@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { createFleetAlert, deleteFleetAlert, listFleetAlerts, updateFleetAlert } from "../api.js";
 import { formatDateTime } from "../dates.js";
 import { CardHeader } from "./ui/Card.jsx";
@@ -11,6 +10,7 @@ import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { formatDecimals } from "../format.js";
 import Callout, { InlineError } from "./ui/Callout.jsx";
+import ProPrompt from "./ui/ProPrompt.jsx";
 
 
 const fmt = (v, d = 1) => formatDecimals(v, { max: d });
@@ -129,10 +129,9 @@ export default function FleetAlertsCard({ fleetId, version }) {
         )}
       />
       {!canFire && (
-        <Callout tone="warning" role={null} className="fleet-alert-plan">
-          Usage arrives through the API only on Pro, so on your plan these alerts won’t fire.{" "}
-          <Link to="/billing" className="evidence-link">Upgrade to Pro</Link>
-        </Callout>
+        <ProPrompt role={null} className="fleet-alert-plan">
+          Usage arrives through the API only on Pro, so on your plan these alerts won’t fire.
+        </ProPrompt>
       )}
 
       {rules.length > 0 && (

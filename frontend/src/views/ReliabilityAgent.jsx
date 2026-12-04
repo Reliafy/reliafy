@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import Fold from "../components/ui/Fold.jsx";
 import "./ReliabilityAgent.css";
-import { useNavigate } from "react-router-dom";
 import {
   reliabilityAgentInfo,
   reliabilityAgentUpload,
@@ -18,6 +17,7 @@ import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import Chip from "../components/ui/Chip.jsx";
+import ProPrompt from "../components/ui/ProPrompt.jsx";
 
 // A conversational chat with the Reliability Agent (Anthropic Managed Agents).
 // The agent assesses the task, builds the solution with surpyval/repyability in
@@ -111,7 +111,6 @@ function Bubble({ msg, onApprove, approvable }) {
 }
 
 export default function ReliabilityAgent() {
-  const navigate = useNavigate();
   const [info, setInfo] = useState(null);
   const [messages, setMessages] = useState([]); // [{role, text} | {role:'agent', parts:[], status, pending}]
   const [input, setInput] = useState("");
@@ -292,14 +291,10 @@ export default function ReliabilityAgent() {
       />
 
       {upgradeRequired && (
-        <div className="card agent-upgrade">
-          <strong>The Reliability Agent is a paid feature.</strong>
-          <p className="text-muted" style={{ margin: "0.35rem 0 0.7rem" }}>
-            It runs Python (surpyval/repyability) in a managed sandbox to build and save models
-            for you. Subscribe to Pro or buy AI credits to use it — the everyday assistant stays free.
-          </p>
-          <button className="chat-approve-btn" onClick={() => navigate("/billing")}>Get Pro or credits →</button>
-        </div>
+        <ProPrompt className="agent-upgrade" role={null} title="The Reliability Agent is a paid feature.">
+          It runs Python (surpyval/repyability) in a managed sandbox to build and save models for you. Subscribe to
+          Pro or buy AI credits to use it — the everyday assistant stays free.
+        </ProPrompt>
       )}
 
       {view === "list" ? (

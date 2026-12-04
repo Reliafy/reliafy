@@ -8,6 +8,7 @@ import CovariateMethod from "./CovariateMethod.jsx";
 import { heldSaidBeside } from "../covariateMethod.js";
 import { formatCount } from "../format.js";
 import { intervalWords } from "../levels.js";
+import { ProLink } from "./ui/ProPrompt.jsx";
 
 // A mission's two answers as plain cards (the Missions tab, 23 Nov 2026): the chance of completing
 // the whole phased mission, with its 90% one-sided lower bound, and the part failures to expect
@@ -125,10 +126,10 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
           )}
           {failures?.method === "simulated" && <Chip tone="warning" title={`${formatCount(failures.range?.runs || 0)} simulated missions, seeded`}>Simulated</Chip>}
           {failures?.pro && failures?.expected != null && (
-            <p className="text-muted sm wrap-anywhere m-0">The {intervalWords("range")} comes from simulated missions, which is Pro: it adds the range of outcomes. <Link to="/billing">Upgrade to Pro</Link></p>
+            <p className="text-muted sm wrap-anywhere m-0">The {intervalWords("range")} comes from simulated missions, which is Pro: it adds the range of outcomes. <ProLink /></p>
           )}
           {failures?.pro && failures?.expected == null && (
-            <p className="text-muted sm wrap-anywhere m-0">{failures.note} <Link to="/billing">Upgrade to Pro</Link></p>
+            <p className="text-muted sm wrap-anywhere m-0">{failures.note} <ProLink /></p>
           )}
         </Card>
       </div>

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import Plot from "./Plot.jsx";
 import { ACCENT, MUTED, bandPair, referenceShape } from "../plotTheme.js";
 import { missionCurve, otherDrivers, placePhaseLabels } from "../rbdMission.js";
+import ProPrompt from "./ui/ProPrompt.jsx";
 
 // The whole mission as one curve (A18): the chance the mission is still going at each point of its
 // clock, through every phase, the phase boundaries dashed and named. A simulated mission (blocks on
@@ -84,11 +84,9 @@ export function driversText(row) {
 // server's reason, then what Pro adds and where to get it.
 export function MissionProNote({ message }) {
   return (
-    <div className="card note mission-pro" role="status">
-      <p>{message}</p>
-      <p className="text-muted sm wrap-anywhere m-0">Pro runs the seeded simulation (20,000 missions), with its range, the curve through the
-        mission and what drives each phase&apos;s failures.</p>
-      <div className="rbd-upgrade-actions"><Link className="cta cta-solid" to="/billing">Upgrade to Pro</Link></div>
-    </div>
+    <ProPrompt title={message}>
+      Pro runs the seeded simulation (20,000 missions), with its range, the curve through the mission and what
+      drives each phase&apos;s failures.
+    </ProPrompt>
   );
 }

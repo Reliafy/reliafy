@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { analyzeRbd, getRbdJob, optimiseIntervals } from "../api.js";
 import { graphSignature } from "./RbdValidation.jsx";
 import { fmtMoney } from "./AvailabilityCosts.jsx";
@@ -15,6 +14,7 @@ import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
 import { formatCount, formatDecimals, formatNumber, formatPercentDecimals, roundSig } from "../format.js";
 import Callout from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
+import ProPrompt from "./ui/ProPrompt.jsx";
 
 // Maintenance and proof-test intervals chosen together (#172, #228), on the
 // Design tab of a repairable diagram: RePyability's
@@ -532,17 +532,13 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                     : <>availability <b>{pct(simFig.availability)}</b> against {pct(result.plan.availability)} with no waiting.</>}
                 </p>
               ) : crewSim?.state === "pro" ? (
-                <div style={{ margin: "6px 0 0" }}>
-                  <p className="m-0">Simulating the plan with your crews is part of Pro.</p>
-                  <div className="rbd-upgrade-actions">
-                    {crewSim.quick?.remaining_today > 0 && (
-                      <button type="button" onClick={() => simulateCrews(true)}>
-                        Quick estimate ({crewSim.quick.remaining_today} left today)
-                      </button>
-                    )}
-                    <Link className="cta cta-solid" to="/billing">Upgrade to Pro</Link>
-                  </div>
-                </div>
+                <ProPrompt className="mt-2" actions={crewSim.quick?.remaining_today > 0 && (
+                  <button type="button" onClick={() => simulateCrews(true)}>
+                    Quick estimate ({crewSim.quick.remaining_today} left today)
+                  </button>
+                )}>
+                  Simulating the plan with your crews is part of Pro.
+                </ProPrompt>
               ) : (
                 <div className="rbd-upgrade-actions">
                   <button type="button" disabled={crewSim?.state === "running" || stale} onClick={() => simulateCrews(false)}>

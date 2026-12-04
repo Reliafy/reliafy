@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import ProPrompt, { ProLink } from "./ui/ProPrompt.jsx";
 import Modal from "./Modal.jsx";
 import { useProTags } from "./ProTag.jsx";
 
@@ -21,11 +21,7 @@ export function useLibrariesLocked() {
 // The upgrade note in a page (a library its owner kept from Pro, the empty "Yours" section).
 export function LibrariesProNotice({ children = null }) {
   return (
-    <div className="card upgrade-nudge" role="status">
-      <p><strong>{LIBRARIES_PRO_TITLE}.</strong> {children || LIBRARIES_PRO_TEXT}{" "}
-        <Link to="/billing">See what Pro adds</Link>
-      </p>
-    </div>
+    <ProPrompt title={`${LIBRARIES_PRO_TITLE}.`}>{children || LIBRARIES_PRO_TEXT}</ProPrompt>
   );
 }
 
@@ -36,7 +32,7 @@ export function LibrariesProDialog({ onClose }) {
            footer={(
              <>
                <button type="button" className="secondary" onClick={onClose}>Not now</button>
-               <Link className="cta cta-solid" to="/billing" onClick={onClose}>See what Pro adds</Link>
+               <ProLink look="primary" onClick={onClose} />
              </>
            )}>
       <p className="rw-fhelp text-muted xs">{LIBRARIES_PRO_TEXT}</p>

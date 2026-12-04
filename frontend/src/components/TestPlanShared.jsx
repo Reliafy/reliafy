@@ -1,7 +1,6 @@
 // Pieces the Test planning tabs share: a number field, the run-and-show
 // hook, the answer card, the assumptions list and the simulation check (Pro).
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { cancelRbdJob, downloadTestPlanPython, getRbdJob, simulateTestPlan, testPlan } from "../api.js";
 import { CANCELLED_TEXT, createRunGuard } from "../jobCancel.js";
@@ -11,6 +10,7 @@ import { Select, TextInput } from "./ui/Controls.jsx";
 import UiField from "./ui/Field.jsx";
 import Callout from "./ui/Callout.jsx";
 import { CardHeader } from "./ui/Card.jsx";
+import ProPrompt from "./ui/ProPrompt.jsx";
 
 // The shared Field (label above) round a TextInput; the value comes back as text.
 export function Field({ label, value, onChange, type = "number", ...props }) {
@@ -247,13 +247,10 @@ export function SimulationCheck({ kind, inputs }) {
       {busy && job && <p className="text-muted" role="status" aria-live="polite">{jobText(job)}</p>}
       {cancelNote && !busy && <p className="text-muted" role="status">{cancelNote}</p>}
       {needsPro && (
-        <div className="card note" role="status">
-          <p className="m-0">
-            <b>Checking by simulation is part of Pro.</b> It fits the model to hundreds of simulated tests on
-            Reliafy&apos;s calculation service. Every plan on this page is free.
-          </p>
-          <div className="rbd-upgrade-actions"><Link className="cta cta-solid" to="/billing">Upgrade to Pro</Link></div>
-        </div>
+        <ProPrompt title="Checking by simulation is part of Pro.">
+          It fits the model to hundreds of simulated tests on Reliafy&apos;s calculation service. Every plan on
+          this page is free.
+        </ProPrompt>
       )}
       {error && <Callout tone="danger">{error}</Callout>}
       {out && (out.verdict === "weak"

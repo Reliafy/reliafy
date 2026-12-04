@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
 import Modal from "../Modal.jsx";
 import { isCapRefusal } from "../../plan.js";
 import Button from "./Button.jsx";
 import Callout from "./Callout.jsx";
 import { formModalFooter } from "./formModalFooter.js";
 import { useSendOnce } from "./useSendOnce.js";
+import ProPrompt from "./ProPrompt.jsx";
 
 // The one form in a dialog (docs/design-system/components/FormModal.md): a
 // Modal with Cancel and the submit button, primary last.
@@ -83,9 +83,7 @@ export default function FormModal({
     >
       <div className="rcm-form" onKeyDown={onKeyDown}>{typeof children === "function" ? children({ busy }) : children}</div>
       {error && (isCapRefusal(failure) ? (
-        <div className="card upgrade-nudge mb-0" role="alert" ref={errorRef}>
-          <p>{failure.message} <Link to="/billing">Upgrade to Pro</Link></p>
-        </div>
+        <ProPrompt role="alert" className="mb-0" ref={errorRef}>{failure.message}</ProPrompt>
       ) : <Callout tone="danger" className="mb-0" ref={errorRef}>{error}</Callout>)}
     </Modal>
   );

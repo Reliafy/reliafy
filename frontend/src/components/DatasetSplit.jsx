@@ -7,6 +7,7 @@ import { useAppConfig } from "../ConfigProvider.jsx";
 import { addedToLibraryWords } from "../libraries.js";
 import { blankWarning, readSheet, splitPlan, splitRoom } from "../datasetSplit.js";
 import { formatCount } from "../format.js";
+import ProPrompt from "./ui/ProPrompt.jsx";
 
 // The Data section's upload (New dataset): "Group by [column]",
 // one sheet saved as several datasets, each value its own dataset named by the
@@ -106,10 +107,10 @@ export function useDatasetSplit({ text, noHeader = false, source = "", enabled =
         Each is saved on its own, without the “{column}” column, and every one is read as set below.
       </p>
       {room && (
-        <div className="card upgrade-nudge" role="status">
-          <p>{room.text} Nothing is saved until they all fit. <Link to="/billing">Upgrade to Pro</Link> for unlimited
-            datasets, or delete some you no longer need.</p>
-        </div>
+        <ProPrompt>
+          {room.text} Nothing is saved until they all fit. Pro has unlimited datasets, or delete some you no longer
+          need.
+        </ProPrompt>
       )}
       <ErrorNotice error={error} />
     </section>

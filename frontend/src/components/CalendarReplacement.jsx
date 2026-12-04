@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ComputeWait } from "./StrategyTool.jsx";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import ModelPicker from "./ModelPicker.jsx";
 import Select from "./Select.jsx";
 import CalendarReplacementResult from "./CalendarReplacementResult.jsx";
@@ -25,6 +25,7 @@ import Callout from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
 import { TextArea, TextInput } from "./ui/Controls.jsx";
 import { QuantityInput } from "./ui/QuantityInput.jsx";
+import ProPrompt from "./ui/ProPrompt.jsx";
 
 const POLL_FIRST_MS = 1500;
 const POLL_MAX_MS = 6000;
@@ -251,13 +252,9 @@ export default function CalendarReplacement({ modelId = null, failure = null, ex
         </p>
       )}
       {needsPro && (
-        <div className="card note" role="status">
-          <p className="m-0">
-            <b>Sampling is part of Pro.</b> It runs the calendar many times on Reliafy's calculation service. The
-            exact methods are free.
-          </p>
-          <div className="rbd-upgrade-actions"><Link className="cta cta-solid" to="/billing">Upgrade to Pro</Link></div>
-        </div>
+        <ProPrompt title="Sampling is part of Pro.">
+          It runs the calendar many times on Reliafy's calculation service. The exact methods are free.
+        </ProPrompt>
       )}
       {error && <Callout tone="danger">{error}</Callout>}
 

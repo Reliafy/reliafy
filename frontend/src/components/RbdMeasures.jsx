@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Fold from "./ui/Fold.jsx";
-import { Link } from "react-router-dom";
 import { getRbdJob, rbdMeasures } from "../api.js";
 import Plot from "./Plot.jsx";
 import { CATEGORY, COLORWAY, DATA_INK } from "../plotTheme.js";
@@ -15,6 +14,7 @@ import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
+import ProPrompt from "./ui/ProPrompt.jsx";
 
 // What to improve's other measures (#225, #325), one tab each beside the
 // ranked steps: RePyability's importance over time, shares of a change, joint
@@ -206,10 +206,7 @@ function UncertaintyControls({ method, setMethod, timesText, setTimesText, sentT
 function MeasureBody({ data, unit, colorOf, onUseSteps = null }) {
   if (data.status === "pro_required") {
     return (
-      <div className="card note" role="status">
-        <p className="m-0">{data.message}</p>
-        <div className="rbd-upgrade-actions"><Link className="cta cta-solid" to="/billing">Upgrade to Pro</Link></div>
-      </div>
+      <ProPrompt>{data.message}</ProPrompt>
     );
   }
   if (data.status === "refused" && data.needs_exact) {

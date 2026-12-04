@@ -1,0 +1,52 @@
+/* ProPrompt (docs/design-system/components/ProPrompt.md): an info Callout
+   with the Pro mark first, and the "See what Pro adds" link drawn as a
+   secondary button. Never the warning colour. */
+.pro-prompt .pro-tag {
+  margin-left: 0;
+  margin-right: var(--space-1-5);
+  vertical-align: baseline;
+}
+
+/* The link as a button (the global button rules only reach <button>): the
+   secondary look, control-md tall, control-lg on a phone. */
+a.pro-link-btn,
+.callout-body a.pro-link-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: var(--control-md);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+a.pro-link-btn:hover,
+.callout-body a.pro-link-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent-text);
+}
+a.pro-link-btn.primary,
+.callout-body a.pro-link-btn.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--text-on-fill);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+a.pro-link-btn.primary:hover,
+.callout-body a.pro-link-btn.primary:hover {
+  background: var(--accent-hover);
+  color: var(--text-on-fill);
+}
+a.pro-link-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+@media (max-width: 720px) {
+  a.pro-link-btn { min-height: var(--control-lg); }
+}

@@ -15,6 +15,7 @@ import { formatCount } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
 import { TextArea, TextInput } from "../components/ui/Controls.jsx";
 import Field from "../components/ui/Field.jsx";
+import ProPrompt from "../components/ui/ProPrompt.jsx";
 
 // The RCM section's landing page, its studies: rollup badge strip per study, create modal, free-plan cap
 // nudge on 402.
@@ -85,12 +86,7 @@ export default function RcmHome() {
 
       {error && <Callout tone="danger">{error}</Callout>}
       {capHit && (
-        <div className="card upgrade-nudge">
-          <p>
-            You've reached the free-plan limit of 1 RCM study.{" "}
-            <Link to="/billing">Upgrade to Pro</Link> for unlimited studies.
-          </p>
-        </div>
+        <ProPrompt role={null}>You've reached the free-plan limit of 1 RCM study. Pro has unlimited studies.</ProPrompt>
       )}
 
       {onTree?.length > 0 && (

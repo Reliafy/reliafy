@@ -31,6 +31,7 @@ import Loading from "../components/ui/Loading.jsx";
 import { saveEditorPrefs, useEditorPrefs } from "../editorPrefs.js";
 import { formatCount } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
+import { ProLink } from "../components/ui/ProPrompt.jsx";
 
 const TABS = [
   { id: "general", label: "General" },
@@ -44,7 +45,6 @@ const PLAN_NAME = { free: "Free", agent: "Agent", pro: "Pro" };
 // allowance (or, while the MCP connector is off, how to ask for it), and the
 // way up. Only where this deployment has plans.
 function PlanCard() {
-  const navigate = useNavigate();
   const { mcp: mcpOn } = useAppConfig();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -91,7 +91,7 @@ function PlanCard() {
           )}
           <div className="row set-plan-acts">
             {plan !== "pro" && !data.admin && (
-              <Button onClick={() => navigate("/billing")}>Upgrade to Pro</Button>
+              <ProLink look="secondary" />
             )}
             <Link className="evidence-link" to="/billing">Usage, limits and billing</Link>
           </div>

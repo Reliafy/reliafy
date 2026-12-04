@@ -1,12 +1,12 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { forwardRef, useEffect, useState } from "react";
 import { getBilling } from "../api.js";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import Callout, { InlineError } from "./ui/Callout.jsx";
+import ProPrompt from "./ui/ProPrompt.jsx";
 import { errorText, isCapRefusal, storageCapReached } from "../plan.js";
 
 // A list page's note when the Free plan's storage limit for ``kind`` is used
-// up: what the limit is, that Pro removes it, and the upgrade link. ``one`` and
+// up: what the limit is, that Pro removes it, and the Pro link (ProPrompt). ``one`` and
 // ``many`` name the item ("saved reliability prediction"). ``refreshKey``
 // re-reads the count (after a delete). Shows nothing on Pro or self-hosted.
 export function StorageCapNotice({ kind, one, many, refreshKey = 0 }) {
@@ -20,26 +20,20 @@ export function StorageCapNotice({ kind, one, many, refreshKey = 0 }) {
   }, [config.billing, kind, refreshKey]);
   if (!hit) return null;
   return (
-    <div className="card upgrade-nudge" role="status">
-      <p>
-        You've reached the free-plan limit of {hit.cap} {hit.cap === 1 ? one : many}.{" "}
-        <Link to="/billing">Upgrade to Pro</Link> for unlimited {many.replace(/^saved /, "")}, or delete one you no
-        longer need to save another. Shared samples don't count.
-      </p>
-    </div>
+    <ProPrompt>
+      You've reached the free-plan limit of {hit.cap} {hit.cap === 1 ? one : many}. Pro has unlimited{" "}
+      {many.replace(/^saved /, "")}, or delete one you no longer need to save another. Shared samples don't count.
+    </ProPrompt>
   );
 }
 
 // A refused save past the cap (the server's 402 ``code: "cap"``): its message
-// with the upgrade link. Anything else renders nothing.
-export function CapRefusal({ error }) {
+// as a ProPrompt (role="alert"). Anything else renders nothing. ``className``
+// is for layout; a ``ref`` reaches the box (to scroll it into view).
+export const CapRefusal = forwardRef(function CapRefusal({ error, className = "" }, ref) {
   if (!isCapRefusal(error)) return null;
-  return (
-    <div className="card upgrade-nudge" role="alert">
-      <p>{error.message} <Link to="/billing">Upgrade to Pro</Link></p>
-    </div>
-  );
-}
+  return <ProPrompt ref={ref} role="alert" className={className}>{error.message}</ProPrompt>;
+});
 
 // A page's or dialog's error that turns a refused save past the cap into the
 // upgrade card (CapRefusal) and shows anything else as a danger Callout, or as

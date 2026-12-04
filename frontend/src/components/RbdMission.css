@@ -74,7 +74,6 @@
 .mission-curve { margin: var(--space-3) 0 0; min-width: 0; }
 .mission-curve figcaption { margin-top: var(--space-1); }
 /* MissionCurve.jsx's MissionProNote: a mission only a simulation can work out, without Pro. */
-.mission-pro p { margin: 0 0 var(--space-2); }
 
 /* RbdRepairAvailability.jsx: the Calculator's "Availability with repairs" section. */
 .rbd-repair-purpose { margin: 0 0 var(--space-3); }
