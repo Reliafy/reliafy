@@ -73,13 +73,9 @@
   color: var(--danger-text);
 }
 
+/* The snapshots' key (a shared Legend of removable chips): its place over the chart. */
 .sg-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1-5) var(--space-2);
-  list-style: none;
   margin: 0 0 var(--space-1-5);
-  padding: 0;
 }
 
 .sg-chip {
@@ -104,13 +100,6 @@
 .sg-chip-now {
   border-color: var(--accent-border);
   background: var(--accent-subtle);
-}
-
-.sg-swatch {
-  width: 14px;
-  height: 3px;
-  border-radius: var(--radius-full);
-  display: inline-block;
 }
 
 .sg-x {

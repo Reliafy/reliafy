@@ -9,7 +9,7 @@ import {
   addSignalBand, getSignalChannel, getSignalSpectra, listSignalChannels, previewSignalBand,
   removeSignalBand, updateSignalChannel,
 } from "../api.js";
-import { ACCENT, COLORWAY, DANGER, REFERENCE, WARNING } from "../plotTheme.js";
+import { ACCENT, BAND_FILL, COLORWAY, DANGER, INK, REFERENCE, SURFACE, WARNING, withAlpha } from "../plotTheme.js";
 import {
   DEFAULT_LOOP_MS, SPEEDS, bandLabel, convertRange, defaultPicks, dropStopped, elapsedFor, fadeWeights, fmt, fmtBytes,
   fmtWhen, frameAt, hzRange, limitLines, runningOnly, xFor,
@@ -32,6 +32,8 @@ import { CardHeader } from "./ui/Card.jsx";
 import Section from "./ui/Section.jsx";
 import { RowActions } from "./LibRows.jsx";
 import { rowOpenProps } from "../rowLinks.js";
+import Legend from "./ui/Legend.jsx";
+import Swatch from "./ui/Swatch.jsx";
 
 const flag = (key, fallback = false) => {
   try {
@@ -420,7 +422,7 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
   }
   const shapes = range && range.high > range.low
     ? [{ type: "rect", xref: "x", yref: "paper", x0: range.low, x1: range.high, y0: 0, y1: 1,
-         fillcolor: "rgba(47,109,246,0.12)", line: { width: 0 }, layer: "below" }] : [];
+         fillcolor: BAND_FILL, line: { width: 0 }, layer: "below" }] : [];
   for (const b of ch.bands.filter((x) => !x.retired && x.rule.type === "band" && x.rule.axis === axis)) {
     // A band shows on the strip in the chart's unit: a Hz band in Hz view, an orders band in orders view.
     // (A band in the other unit is shown at the chart's current speed.)
@@ -431,7 +433,7 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
       if (!k) continue;
       [x0, x1] = inOrders ? [x0 / k, x1 / k] : [x0 * k, x1 * k];
     }
-    shapes.push({ type: "rect", xref: "x", yref: "paper", x0, x1, y0: 0, y1: 0.04, fillcolor: "rgba(20,23,28,0.35)", line: { width: 0 } });
+    shapes.push({ type: "rect", xref: "x", yref: "paper", x0, x1, y0: 0, y1: 0.04, fillcolor: withAlpha(INK, 0.35), line: { width: 0 } });
   }
   const spectrumLayout = {
     height: 320, dragmode: "select", selectdirection: "h", hovermode: "closest", showlegend: false,
@@ -471,7 +473,7 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
       line: { color: REFERENCE, width: 1.5, shape: "hv" }, marker: { size: 4, color: REFERENCE }, name: "Band level",
       hovertemplate: `%{x|%d %b %Y %H:%M}<br>%{y:.3g} ${bandUnit}<extra></extra>` },
     ...(marker ? [{ type: "scatter", mode: "markers", x: [marker.t], y: [marker.value], name: "Now showing",
-                    marker: { size: 12, color: ACCENT, line: { color: "#fff", width: 2 } }, hoverinfo: "skip" }] : []),
+                    marker: { size: 12, color: ACCENT, line: { color: SURFACE, width: 2 } }, hoverinfo: "skip" }] : []),
   ] : [];
   // Warning (dotted, amber) and alarm (dashed, red) levels, each labelled; the band's changes of range as a marker.
   const lines = limitLines(chosen);
@@ -582,19 +584,19 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
             <SegmentedControl size="sm" label="Amplitude axis" value={logY ? "log" : "linear"} onChange={(v) => setLogY(v === "log")}
                               options={[{ value: "linear", label: "Linear" }, { value: "log", label: "Log" }]} />
           </div>
-          <ul className="sg-legend" aria-label="Snapshots on the chart" onMouseLeave={() => setHot(null)}>
+          <Legend className="sg-legend" label="Snapshots on the chart" onMouseLeave={() => setHot(null)}>
             {entries.map((e) => (
               <li key={e.id}>
                 <span className="sg-chip" tabIndex={0} onMouseEnter={() => setHot(e.id)} onFocus={() => setHot(e.id)} onBlur={() => setHot(null)}>
-                  <span className="sg-swatch" style={{ background: e.color }} aria-hidden="true" />
+                  <Swatch shape="line" color={e.color} />
                   {labelOf(e.id)}{e.kind === "baseline" ? " (baseline)" : ""}
                   <button type="button" className="sg-x" aria-label={`Remove ${labelOf(e.id)} from the chart`}
                           onClick={() => (e.kind === "baseline" ? setBaseline(null) : setPicked((p) => p.filter((x) => x !== e.id)))}>×</button>
                 </span>
               </li>
             ))}
-            {headId && <li><span className="sg-chip sg-chip-now"><span className="sg-swatch" style={{ background: ACCENT }} aria-hidden="true" />Showing {labelOf(headId)}</span></li>}
-          </ul>
+            {headId && <li><span className="sg-chip sg-chip-now"><Swatch shape="line" color={ACCENT} />Showing {labelOf(headId)}</span></li>}
+          </Legend>
           <Plot data={traces} layout={spectrumLayout} onSelected={onSelected} onRelayout={onRelayout} download={`${ch.name} spectrum`} />
           {!traces.length && <Loading inline as="p" label="Loading spectra…" />}
           {inOrders && noSpeed > 0 && <p className="sg-hint text-muted xs">{noSpeed} snapshot{noSpeed === 1 ? " has" : "s have"} no running speed, so {noSpeed === 1 ? "it isn't" : "they aren't"} drawn in orders. Give the channel an rpm or a speed source below.</p>}

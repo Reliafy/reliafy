@@ -9,6 +9,7 @@ import { InlineError } from "./ui/Callout.jsx";
 import Loading from "./ui/Loading.jsx";
 import { boundText } from "./panel.js";
 import "./CalcRail.css";
+import Swatch from "./ui/Swatch.jsx";
 
 // The life card of a regression model (#54): B1, B5, B10, B50 and the MTTF at
 // the calculator's first covariate combination, each B-life with its one-sided
@@ -48,8 +49,7 @@ export default function RegressionLife({ path, note, values, level = 90, unit, d
   // over its one-sided lower bound, in the Panel's bound form).
   const title = (
     <>
-      {dot && <span className="combo-dot rl-dot" style={{ background: dot }} aria-hidden="true" />}
-      Life
+      {dot ? <Swatch color={dot}>Life</Swatch> : "Life"}
     </>
   );
   if (!path) {

@@ -242,6 +242,14 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Guard:** `frontend/src/components/proPromptGuard.test.js`: "Upgrade to Pro" only in `ProPrompt.jsx` and the Billing page's purchase button; `/billing` links only in an allow-list with reasons; `cta` only on public pages; no `upgrade-nudge`.
 - **Size:** medium.
 
+### 28. Colour keys (legend dots and swatches): `done`
+
+- **Use:** `Swatch` (a dot, square, bar or line; size from the `swatch-*` tokens; colour passed in from plotTheme helpers or tokens) and `Legend` (a wrapping row of swatches and words), both in `components/ui/`, guideline [`components/Swatch.md`](components/Swatch.md). `Chip`'s `dot` is a small Swatch.
+- **Retired (December 2026), with their CSS:** `combo-dot` (Calculator, Compare two models, Compare groups, Compare result), `rl-dot`, `cr-dot`, `rec-dot`, `chip-dot`, `dm-dot`, `fm-swatch` / `fm-key` / `fm-key-note`, `sg-swatch`, `op-key` / `op-legend` / `op-specific-key` / `op-background-key`, `dm-key-*` and the hand-built legends in the FMEA criticality matrix, the operating plan strip, the vibration spectrum and the data model. The series dots in the Calculator's and Compare groups' tables now show (a bare span in a table cell had no size).
+- **Guard:** `frontend/src/components/swatchGuard.test.js` fails on a retired class and on any new `-dot`/`-swatch` class not on its list of non-keys.
+- **Left on purpose:** status dots (`chat-tool-dot`, `rbd-save-dot`), SVG data points in the public illustrations (`hp-dot`, `viz-dot`), the blog's `·` separator (`blog-dot`), the stepper's numbered `.dot`, the fault tree's ⋯ button (`ft-row-dots`); `cov-legend` is a fieldset `<legend>` and `rbd-avail-legend` a list of column definitions, not colour keys. The RCM worksheets' `rw-legend` / `rsw-legend` go with role 9.
+- **Size:** small.
+
 ## Already one way: `done`
 
 - **Tabs:** `Tabs` (`HeaderTabs` wraps it), guarded by `guardTabs.test.js`.

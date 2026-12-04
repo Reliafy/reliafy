@@ -30,23 +30,9 @@
 }
 .dm-updated { margin: var(--space-2) 0 0; }
 
-.dm-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  list-style: none;
-  padding: 0;
-  margin: var(--space-3) 0;
-  font-size: var(--fs-12);
-  color: var(--text-secondary);
-}
-.dm-legend li { display: inline-flex; align-items: center; gap: var(--space-1-5); }
-.dm-key { display: inline-block; flex-shrink: 0; }
-.dm-key-node { width: 12px; height: 12px; border-radius: var(--radius-full); background: var(--accent); }
-.dm-key-line, .dm-key-dash, .dm-key-warn { width: 26px; height: 0; border-top: 2px solid var(--text-secondary); }
-.dm-key-dash { border-top-style: dashed; border-top-color: var(--text); }
-.dm-key-warn { border-top-width: 3px; }
-.dm-key-loop { width: 12px; height: 12px; border: 2px solid var(--text-secondary); border-radius: var(--radius-full); border-bottom-color: transparent; }
+/* The diagram's key (a shared Legend): its place under the toolbar. A loop's key is an open ring, a shape no colour gives. */
+.dm-legend { margin: var(--space-3) 0; }
+.swatch.dm-key-loop { background: none; border: var(--swatch-stroke) solid var(--text-secondary); border-bottom-color: transparent; }
 
 .dm-main {
   display: grid;
@@ -95,12 +81,9 @@
 .dm-table-card td { white-space: nowrap; }
 .dm-kind { display: inline-flex; align-items: center; gap: var(--space-1-5); }
 .dm-type, .dm-mono { font-family: var(--font-mono); font-size: var(--fs-12); }
-.dm-dot { display: inline-block; width: 10px; height: 10px; border-radius: var(--radius-full); margin-right: var(--space-1-5); vertical-align: -1px; flex-shrink: 0; }
-.dm-kind .dm-dot { margin-right: 0; }
 
 /* The details: the shared Panel (Panel.jsx) beside the diagram or table. */
 .dm-details { min-width: 0; overflow-wrap: anywhere; }
-.dm-details .pnl-kind .dm-dot { margin-right: 0; }
 .dm-details .pnl-sec-body { font-size: var(--fs-13); line-height: var(--lh-13); }
 .dm-details .pnl-sec-body p { margin: 0; }
 .dm-text { white-space: pre-line; }

@@ -6,6 +6,7 @@ import { ciLevelOf, ciPct } from "../levels.js";
 import Panel from "./Panel.jsx";
 import { boundText } from "./panel.js";
 import "./RecurrentAside.css";
+import Swatch from "./ui/Swatch.jsx";
 import {
   endNumber,
   ciText, dataText, faultsReading, familyOf, growthReading, pct, perUnit, ratioText, repairTitle, restoresRange,
@@ -215,7 +216,7 @@ export function CausesSide({ r, chosen, onChoose }) {
             <button type="button" key={c.label}
                     className={"rec-cause-row" + (c === current ? " on" : "")}
                     aria-pressed={c === current} onClick={() => onChoose(c.label)}>
-              <span className="rec-cause-k"><span className="rec-dot" style={{ background: COLORWAY[k % COLORWAY.length] }} />{c.label}</span>
+              <Swatch color={COLORWAY[k % COLORWAY.length]} className="rec-cause-k">{c.label}</Swatch>
               <span className="rec-cause-v">
                 <span className="pnl-v">{c.failures} <span className="text-muted xs">({pct(c.share)})</span></span>
                 {c.fit && <span className="pnl-b text-muted xs">β {formatNumber(c.fit.beta, { sig: 3 })}</span>}

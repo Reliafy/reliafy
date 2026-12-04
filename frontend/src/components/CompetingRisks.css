@@ -1,7 +1,6 @@
 /* Competing risks (#177): the failure-mode panel beside the chart, the
    calculator's table, and the tables in Diagnostics and Data. */
 .cr-name { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
-.cr-dot { width: 8px; height: 8px; border-radius: var(--radius-full); flex: 0 0 auto; }
 
 /* Failure modes (a compact Panel): each mode's row, its name and counts under it, its share. */
 .pnl.cr-modes > .pnl-facts .pnl-fact-k { display: flex; flex-direction: column; gap: var(--space-0-5); flex: 1 1 0; min-width: 0; }

@@ -31,6 +31,7 @@ import "./CompetingRisks.css";
 import Callout, { InlineError } from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
+import Swatch from "./ui/Swatch.jsx";
 
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 const pText = (p) => (p == null ? "—" : p < 0.001 ? "< 0.001" : formatNumber(p, { sig: 2 }));
@@ -40,10 +41,7 @@ const at = (v, unit) => `${formatNumber(v)}${unit ? ` ${unit}` : ""}`;
 
 function ModeName({ name, i }) {
   return (
-    <span className="cr-name">
-      <span className="cr-dot" style={{ background: causeColor(i) }} aria-hidden="true" />
-      {cap(name)}
-    </span>
+    <Swatch color={causeColor(i)} className="cr-name">{cap(name)}</Swatch>
   );
 }
 
