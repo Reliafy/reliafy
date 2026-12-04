@@ -9,6 +9,14 @@ Every tab row is this component: never hand-roll `role="tab"` or `role="tablist"
 
 Follows the ARIA tab pattern: only the active tab is in the Tab order (roving tabindex); arrow keys, Home and End move to and open the next tab.
 
+## Where tabs go
+
+- **A page's tabs go on the page, under its header** (Derryn's default, 4 Dec 2026): the `PageHeader`, then the tab row across the content's width, then the selected tab's panel. Settings and Orders already do this.
+- The tabs belong to the page, not to a card: never put a page's tab row inside a card, and never stack a second header between the page header and the tabs.
+- **Not moved yet:** the model and RBD pages draw their tabs inside a card. They move to the rule when those pages are next touched (`consolidation.md`, job 34); a new page follows the rule now.
+- Inside a panel (the Explorer's detail panel, a side Panel) the tab row sits at the top of the panel, under its head: there the panel is the page.
+- A few views of one thing inside a tab are a `SegmentedControl` under the tab row (see "Inner views"), never a second row of tabs.
+
 ## Props
 
 - `tabs` — `[{id, label, title?, wt?}]`, ordered by use. Leave out a tab a thing doesn't have; never grey it out. The order never changes.

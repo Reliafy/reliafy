@@ -174,7 +174,7 @@
 .ds-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: var(--z-dropdown); min-width: 260px;
   display: flex; flex-direction: column; background: var(--bg-surface); border: 1px solid var(--border);
   border-radius: var(--radius-md); box-shadow: var(--shadow-md); padding: var(--space-1); text-align: left; }
-.ds-menu button { text-align: left; background: none; border: 0; box-shadow: none; min-height: 0; color: inherit; font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 400; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.ds-menu button { text-align: left; min-height: 0; font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 400; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
 .ds-menu button:hover, .ds-menu button:focus { background: var(--bg-subtle); }
 .ds-menu-h { padding: var(--space-2) var(--space-3) var(--space-0-5); pointer-events: none; }
 .ds-menu-h + button, .ds-menu-h ~ button:not(.ds-menu-del) { padding-left: var(--space-4); }

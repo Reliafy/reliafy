@@ -289,7 +289,7 @@ function AddMenu({ onUpload, onOpen }) {
       </button>
       {open && (
         <div className="ds-menu" role="menu">
-          <button type="button" role="menuitem" onClick={() => { setOpen(false); onUpload(); }}>Upload data…</button>
+          <button type="button" role="menuitem" className="plain" onClick={() => { setOpen(false); onUpload(); }}>Upload data…</button>
           <div className="ds-menu-sep" />
           <div className="ds-menu-h text-muted xs">Already saved? Open the dataset or model and choose Add to library…</div>
           <Link role="menuitem" className="lib-add-link" to="/data" onClick={close}>Your data</Link>

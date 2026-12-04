@@ -3,8 +3,8 @@
 .rec-causes { display: flex; flex-direction: column; }
 button.rec-cause-row {
   display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); width: 100%; min-height: 0;
-  padding: var(--space-3) var(--space-4); margin: 0; border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0;
-  background: none; box-shadow: none; color: inherit; font: inherit; font-size: var(--fs-13); line-height: var(--lh-13);
+  padding: var(--space-3) var(--space-4); margin: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0;
+  font-size: var(--fs-13); line-height: var(--lh-13);
   text-align: left; cursor: pointer;
 }
 button.rec-cause-row:last-child { border-bottom: 0; }

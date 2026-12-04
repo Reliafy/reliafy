@@ -214,7 +214,7 @@ export function CausesSide({ r, chosen, onChoose }) {
         <div className="rec-causes" role="group" aria-label="Choose a cause">
           {causes.map((c, k) => (
             <button type="button" key={c.label}
-                    className={"rec-cause-row" + (c === current ? " on" : "")}
+                    className={"plain rec-cause-row" + (c === current ? " on" : "")}
                     aria-pressed={c === current} onClick={() => onChoose(c.label)}>
               <Swatch color={COLORWAY[k % COLORWAY.length]} className="rec-cause-k">{c.label}</Swatch>
               <span className="rec-cause-v">

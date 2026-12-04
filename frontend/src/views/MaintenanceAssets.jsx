@@ -144,7 +144,7 @@ export default function MaintenanceAssets() {
     <>
       <tr className="is-clickable maint-not-placed reg-products-row" onClick={() => setItemsOpen((o) => !o)}>
         <td>
-          <button type="button" className="reg-disclose" aria-expanded={itemsOpen}
+          <button type="button" className="plain reg-disclose" aria-expanded={itemsOpen}
                   onClick={(e) => { e.stopPropagation(); setItemsOpen((o) => !o); }}>
             <span aria-hidden="true" className="reg-disclose-mark">{itemsOpen ? "▾" : "›"}</span> Items of your products
           </button>
