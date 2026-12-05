@@ -745,22 +745,86 @@ def _number_reading(values: list[str]) -> Optional[tuple[str, str]]:
     return None
 
 
+# A column is called a number column with a few bad cells when no more than this share of its cells
+# (or three, in a short column) don't read as a number and most do.
+_BAD_CELLS_SHARE = 0.1
+# The bad cells named (row and value), and the distinct bad values kept (for leaving those rows out).
+_BAD_CELLS_NAMED = 6
+_BAD_VALUES_KEPT = 100
+
+
+def _reads_as_number(cell: str) -> bool:
+    """Whether one cell reads as a number on its own (plain, with a thousands separator, or with a
+    decimal comma)."""
+    if _PLAIN.match(cell) or _DECIMAL_COMMA.match(cell):
+        return True
+    if any(_grouped(sep).match(cell) for sep in _THOUSANDS):
+        return True
+    try:
+        return math.isfinite(float(cell))
+    except ValueError:
+        return False
+
+
+def _bad_number_cells(values: list[str]) -> list[int]:
+    """The positions of the cells that keep a column of numbers from reading as one: a typo
+    (``l0,740``), a note in a number cell. Empty when the column isn't mostly numbers (a text
+    column: names, statuses), or when every cell reads as a number."""
+    bad = [i for i, v in enumerate(values) if not _reads_as_number(v)]
+    if not bad or len(bad) >= len(values) - len(bad):
+        return []
+    if len(bad) > max(3, int(len(values) * _BAD_CELLS_SHARE)):
+        return []
+    return bad
+
+
+def bad_number_message(col: str, bad: dict) -> str:
+    """What to do about a number column a few cells keep from reading (read_formatted_numbers):
+    those cells named by row and value. Rows count from 1 under the header."""
+    n = int(bad["n"])
+    cells = bad.get("cells") or []
+    named = ", ".join(f"row {c['row']:,} “{c['value']}”" for c in cells)
+    more = n - len(cells)
+    if more > 0:
+        named += f" and {more:,} more"
+    if n == 1:
+        return f"One cell in “{col}” isn't a number: {named}. Correct it in the file, or leave that row out."
+    return f"{n:,} cells in “{col}” aren't numbers: {named}. Correct them in the file, or leave those rows out."
+
+
 def read_formatted_numbers(df: pd.DataFrame) -> list[str]:
     """Read number columns written with thousands separators (14,010; 14 010; 14'010), or with
     decimal commas when the whole column uses them (12,5), as numbers, in place. The file is never
-    changed: each column read this way gets a note saying how (one example), for the Data step."""
+    changed: each column read this way gets a note saying how (one example), for the Data step.
+
+    A column of numbers with a few cells that aren't numbers (a typo, ``l0,740``) stays as it is,
+    and ``df.attrs["bad_numbers"]`` names them per column: ``{column: {"n", "cells": [{"row",
+    "value"}], "values"}}``, rows numbered from 1 under the header as the Data step names them, so
+    the user can correct those cells or leave those rows out."""
     notes = []
+    bad_numbers: dict = {}
+    df.attrs["bad_numbers"] = bad_numbers
     for col in df.columns:
         series = df[col]
         if pd.api.types.is_numeric_dtype(series) or not (
                 series.dtype == object or pd.api.types.is_string_dtype(series)):
             continue
         cells = series.dropna().astype(str).str.strip()
-        values = [v for v in cells.tolist() if v]
+        cells = cells[cells != ""]
+        values = cells.tolist()
         if not values:
             continue
         how = _number_reading(values)
         if how is None:
+            bad = _bad_number_cells(values)
+            if bad:
+                positions = [series.index.get_loc(cells.index[i]) for i in bad]
+                bad_numbers[str(col)] = {
+                    "n": len(bad),
+                    "cells": [{"row": int(p) + 1, "value": values[i]}
+                              for p, i in zip(positions[:_BAD_CELLS_NAMED], bad[:_BAD_CELLS_NAMED])],
+                    "values": list(dict.fromkeys(values[i] for i in bad))[:_BAD_VALUES_KEPT],
+                }
             continue
         sep, point = how
 
@@ -864,7 +928,9 @@ def preview(file_bytes: bytes, rows: int = 5, distinct: bool = False) -> dict:
            # Rows left wholly blank, skipped (see read_dataframe).
            "blank_rows": int(df.attrs.get("blank_rows", 0)),
            # Number columns written with thousands separators or decimal commas, read as numbers.
-           "number_notes": list(df.attrs.get("number_notes") or [])}
+           "number_notes": list(df.attrs.get("number_notes") or []),
+           # Number columns held back by a few cells that aren't numbers, named (read_formatted_numbers).
+           "bad_numbers": dict(df.attrs.get("bad_numbers") or {})}
     if distinct:
         out["n_unique"] = [int(n) for n in df.nunique(dropna=True).tolist()]
         # What the Data step needs to guess the time and status columns, map a
@@ -1546,6 +1612,10 @@ def build_fit_inputs(df: pd.DataFrame, mapping: dict, check_truncation: bool = T
     an ``xl``/``xr`` range is read row by row (:func:`combine_exact_and_ranges`).
     """
     mapping = {k: v for k, v in mapping.items() if v}  # drop unset fields
+    bad_numbers = df.attrs.get("bad_numbers") or {}
+    for field in ("x", "xl", "xr", "n", "tl", "tr"):
+        if mapping.get(field) in bad_numbers:
+            raise FitError(bad_number_message(mapping[field], bad_numbers[mapping[field]]))
     df, mapping = combine_exact_and_ranges(df, mapping)
     if check_truncation:
         problem = truncation_problem(df, mapping)

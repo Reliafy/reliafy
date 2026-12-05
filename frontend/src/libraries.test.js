@@ -68,6 +68,14 @@ test("a model's headline, and where it came from: fitted on a dataset in the lib
     "B10 6,320 hours (no confidence bound: not fitted to data)");
   assert.equal(modelHeadline({ headline: { text: "B10 5 days (no confidence bound)" } }), "B10 5 days (no confidence bound)");
   assert.equal(modelHeadline(PARAMS.model), "Exponential, in hours");
+  // A rate stored with a two-sided between-site interval: its own quantity, unit and both ends, in
+  // plain figures (never "years (at least 7.72e-4, 90% one-sided)").
+  const rate = { label: "Rate", value: 0.196, lower: 0.000772, upper: 0.754, confidence: 0.9, bound: "two-sided",
+    unit: "Years", text: "0.196 per turbine per year (90% for a site like yours: 0.000772 to 0.754)" };
+  assert.equal(modelHeadline({ headline: rate }), "Rate 0.196 per year (0.000772 to 0.754, 90% two-sided)");
+  // An upper bound is said as one; a two-sided one missing an end falls back to the stored sentence.
+  assert.equal(modelHeadline({ headline: { ...rate, bound: "upper", lower: null } }), "Rate 0.196 per year (at most 0.754, 90% one-sided)");
+  assert.equal(modelHeadline({ headline: { ...rate, upper: null } }), rate.text);
   assert.deepEqual(modelBasis(FITTED.model), { fittedOn: { entry_id: "L:1", name: "Bearing lives" } });
   // Not fitted on data: its basis, never a gap or a warning.
   assert.deepEqual(modelBasis(PARAMS.model), { text: "From parameters" });

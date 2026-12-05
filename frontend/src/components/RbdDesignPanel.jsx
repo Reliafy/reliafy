@@ -656,10 +656,10 @@ function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designabl
         </table>
       </div>
       <div className="rbd-calc-actions">
-        <button type="button" onClick={onApply} title="Draw this design on the canvas — nothing is saved">
+        <button type="button" onClick={onApply} title="Draw this design on the canvas — nothing is saved until you save">
           Apply to diagram
         </button>
-        <span className="text-muted">Draws the design on the canvas for you to review; nothing is saved.</span>
+        <span className="text-muted">Draws the design on the canvas for you to review; nothing is saved until you press Save (or Save as new, to keep this diagram as it is).</span>
       </div>
 
       {front.length > 1 && (

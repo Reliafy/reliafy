@@ -10,7 +10,7 @@ import { RbdDiagramCanvas } from "./RbdDiagramView.jsx";
 import { PYTHON_EXPORT_TIP, downloadPublicRbdPython } from "../api.js";
 import useFullScreen from "./useFullScreen.js";
 import FullScreenButton from "./FullScreenButton.jsx";
-import { roundSig } from "../format.js";
+import { publicEvalTime } from "../rbdCalcText.js";
 
 import Card from "./ui/Card.jsx";
 // Read-only rendering of a publicly linked RBD: the diagram on a non-editable
@@ -66,12 +66,9 @@ export default function PublicRbd({ a, token, unlock }) {
     (n) => n.type !== "input" && n.type !== "output"
   ).length;
 
-  // Read R(t) off at the middle of the computed grid, as the builder prefills.
-  const evalT = useMemo(() => {
-    const time = analysis?.time;
-    if (!time?.length) return null;
-    return roundSig(time[time.length - 1] / 2, 4);
-  }, [analysis]);
+  // Read R(t) off at the time the owner calculated the diagram at (``evaluated_at``), else at
+  // the middle of the computed grid, as the builder prefills. Either way the figure says its time.
+  const evalT = useMemo(() => publicEvalTime(a.evaluated_at, analysis?.time), [a.evaluated_at, analysis]);
 
   return (
     <RbdUnitContext.Provider value={unit}>

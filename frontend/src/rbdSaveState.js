@@ -42,12 +42,20 @@ export function rbdDirty({ tracked = true, rebasing = false, graph, savedSnap })
   return rbdSaveSnapshot(graph) !== savedSnap;
 }
 
+// Whether the open diagram saves itself: autosave on (``pref``), a diagram the user saved, named
+// and can write, and not ``held``. A design or intervals applied from the Design tab hold it:
+// "Apply to diagram" says nothing is saved, so the saved diagram stays as it was until the user
+// saves (Save writes it here, Save as new keeps it as a copy) or undoes back to it.
+export function autosaveActive({ pref, savedId, readOnly, name, held = false }) {
+  return !!pref && !!savedId && !readOnly && !!String(name || "").trim() && !held;
+}
+
 // The words for the status: { text, tone, icon, title, action } (icon: "saved" | "saving" | "warn" | "dot", the status on a phone, where the words are for screen readers). Tone is a hint for the styling
 // only; the text says it. `autosave`: the diagram saves itself (on, and it's the user's to
 // write), with `saveState` the autosaver's ("idle" | "pending" | "saving" | "failed") and
 // `error` a failed save's. `action`: what the status offers ("retry", or "copy" when someone
 // else saved the diagram meanwhile and trying again can't work).
-export function rbdSaveStatus({ savedId, readOnly, dirty, autosave = false, saveState = "idle", error = null }) {
+export function rbdSaveStatus({ savedId, readOnly, dirty, autosave = false, saveState = "idle", error = null, held = false }) {
   if (!savedId) {
     return { text: "Not saved yet", tone: "todo", icon: "dot", title: "This diagram hasn't been saved. Save keeps it." };
   }
@@ -69,6 +77,10 @@ export function rbdSaveStatus({ savedId, readOnly, dirty, autosave = false, save
       return { text: "Saving…", tone: "plain", icon: "saving", title: "Saving your changes." };
     }
     return { text: "Saved", tone: "ok", icon: "saved", title: "Every change saves itself. Undo with Ctrl+Z (⌘Z on a Mac)." };
+  }
+  if (held && dirty) {
+    return { text: "Not saved", tone: "todo", icon: "dot",
+      title: "An applied design is on the canvas, not saved. Save keeps it in this diagram; Save as new keeps it as a copy." };
   }
   return dirty
     ? { text: "Unsaved changes", tone: "todo", title: "Changed since the last save. Autosave is off." }

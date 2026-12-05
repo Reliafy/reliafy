@@ -315,3 +315,29 @@ test("readCounts: a word-coded status column counted as it is read", () => {
   assert.equal(readCounts(rows, mapping), "Read as 30 failed · 18 still running · 2 not yet read");
   assert.equal(readCounts([], mapping), null);
 });
+
+test("a number column held back by one bad cell names that cell, not a good one", () => {
+  // "l0,740" (a letter l) in Run hrs: the message quotes it with its row, never "e.g. “14,010”".
+  const f = columnFacts({
+    columns: ["Pump tag", "Run hrs", "Status"],
+    preview: [["SP-101", "14,010", "Running"]],
+    n_rows: 3,
+    dtypes: ["str", "str", "str"],
+    blanks: [0, 0, 0],
+    values: [null, null, { Failed: 2, Running: 1 }],
+    bad_numbers: { "Run hrs": { n: 1, cells: [{ row: 3, value: "l0,740" }], values: ["l0,740"] } },
+  });
+  const issues = dataStepIssues({ ...EMPTY_MAPPING, x: "Run hrs", c: "Status", c_map: { Failed: 0, Running: 1 } }, f, 3);
+  assert.equal(issues.length, 1);
+  assert.equal(issues[0].kind, "bad-number");
+  assert.deepEqual(issues[0].values, ["l0,740"]);
+  assert.equal(issues[0].text, "One cell in “Run hrs” isn't a number: row 3 “l0,740”. Correct it in the file, or leave that row out.");
+  assert.doesNotMatch(issues[0].text, /14,010|holds text/);
+  // Several: each named, up to the server's list, then how many more.
+  const many = columnFacts({
+    columns: ["Hours"], preview: [[1]], n_rows: 40, dtypes: ["str"], blanks: [0], values: [null],
+    bad_numbers: { Hours: { n: 4, cells: [{ row: 2, value: "n/a" }, { row: 9, value: "?" }], values: ["n/a", "?"] } },
+  });
+  const [m] = dataStepIssues({ ...EMPTY_MAPPING, x: "Hours" }, many, 40);
+  assert.equal(m.text, "4 cells in “Hours” aren't numbers: row 2 “n/a”, row 9 “?” and 2 more. Correct them in the file, or leave those rows out.");
+});

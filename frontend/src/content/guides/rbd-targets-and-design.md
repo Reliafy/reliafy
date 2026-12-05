@@ -114,8 +114,11 @@ longer-lived pump. With **Mix types within a block** ticked, a block's
 copies can be of different types.
 
 Press **Apply to diagram** to draw the design on the canvas. Review it on the
-Builder tab: a saved diagram keeps it by itself, and **Undo** (`Ctrl+Z`) takes it
-back.
+Builder tab; nothing is saved yet, and autosave waits. **Save** keeps the design
+in this diagram; **Save as new…** (in the ⋯ menu) keeps it as a copy and leaves
+this diagram as it was, so you can keep rev A and rev B side by side. **Undo**
+(`Ctrl+Z`) takes it back. The Design tab keeps what you typed while the diagram
+is open.
 
 Only single components and parallel blocks of identical units can be given
 copies. The tab lists any other blocks (standby, k-out-of-n, sub-systems)

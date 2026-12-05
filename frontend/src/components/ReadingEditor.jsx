@@ -27,8 +27,9 @@ import { formatCount } from "../format.js";
 // a table of readings needs none): readingIssues says why beside the selector.
 // ``readings``: a table of readings (Measurements: degradation, condition): i, x and m first,
 // no failure status needed (c is optional, under More columns) and no "every row failed" tick.
-// ``onLeaveOut(col)``: leave out the rows with no value in x (the new-dataset
-// dialog reads its file again without them); offered beside that note.
+// ``onLeaveOut(col, issue)``: leave out the rows with no value in x, or with a cell that isn't a
+// number in a number column (the new-dataset dialog reads its file again without them); offered
+// beside that note.
 // ``need``: roles the fit in hand needs that are usually folded under More columns (i, for a
 // condition-and-life fit): shown first, not folded, and not marked optional.
 export default function ReadingEditor({ columns, facts, nRows, reading, onChange, disabled = false, readings = false, onLeaveOut = null, need = [] }) {
@@ -36,8 +37,8 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
   const moreRows = readings ? READINGS_MORE : READING_MORE;
   const promoted = need.filter((r) => moreRows.includes(r));
   const issues = readingIssues(reading, facts, nRows, { readings, need }).map((i) => (
-    i.kind === "blank-x" && onLeaveOut && !disabled
-      ? { ...i, action: { label: `Leave out ${i.n === 1 ? "that row" : `those ${formatCount(i.n)} rows`}`, onClick: () => onLeaveOut(i.col) } }
+    (i.kind === "blank-x" || (i.kind === "bad-number" && i.values?.length)) && onLeaveOut && !disabled
+      ? { ...i, action: { label: `Leave out ${i.n === 1 ? "that row" : `those ${formatCount(i.n)} rows`}`, onClick: () => onLeaveOut(i.col, i) } }
       : i));
   // A 0 in x, named (a failure there can't be fitted). Readings (m) start at 0 as a matter of course.
   const notes = [...(reading.x && !reading.m ? dataStepNotes(lifeMapping(reading), facts) : []), ...readingNotes(reading)];

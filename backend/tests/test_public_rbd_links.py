@@ -208,3 +208,27 @@ def test_rbd_link_dies_with_diagram(client):
     assert client.delete(f"/api/rbds/{rbd_id}").status_code == 200
     client.act_as(None)
     assert client.get(f"/api/public/{token}").status_code == 404
+
+
+def test_rbd_link_reads_r_at_the_owners_calculated_time(client):
+    # The owner calculated the saved diagram at 4,000 h: its shared page (and a report section,
+    # which renders the same payload) reads R(t) there, not at the middle of the axis.
+    client.act_as(A)
+    rbd_id = _save_rbd(client)
+    token = _link_rbd(client, rbd_id)
+    client.act_as(None)
+    assert client.get(f"/api/public/{token}").json()["artifact"]["evaluated_at"] is None  # none kept yet
+
+    client.act_as(A)
+    r = client.post("/api/rbds/analyze", json={"graph": _rbd_graph(), "rbd_id": rbd_id, "evaluate_at": 400})
+    assert r.status_code == 200, r.text
+    # A changed, unsaved diagram calculated at another time doesn't replace it.
+    other = _rbd_graph()
+    other["nodes"][2]["data"]["model"]["params"][0]["value"] = 5000
+    assert client.post("/api/rbds/analyze", json={"graph": other, "rbd_id": rbd_id, "evaluate_at": 9}).status_code == 200
+    client.act_as(None)
+    a = client.get(f"/api/public/{token}").json()["artifact"]
+    assert a["evaluated_at"] == 400
+    imp = a["analysis"]["importance"]
+    assert imp["time"] == 400 and imp["time_basis"] == "given"
+    assert 0 < imp["reliability"] < 1

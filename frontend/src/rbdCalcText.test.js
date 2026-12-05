@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answerAtTime, formatProbability, formatReliability, oneIn, timeInWords, importanceOutOfDate } from "./rbdCalcText.js";
+import { answerAtTime, formatProbability, formatReliability, oneIn, timeInWords, importanceOutOfDate, publicEvalTime } from "./rbdCalcText.js";
 
 test("a reliability near 1 keeps the digits that show its gap to 1", () => {
   assert.equal(formatReliability(0.99994), "0.99994");
@@ -245,4 +245,10 @@ test("key figures carry their one-sided bounds as hints; a design life at a set 
   // A repairable diagram's time to first stoppage.
   const ff = rbdKeyFigures({ kind: "first_failure", unit: "Hours", t: 200, r: 0.1353, mttf: 100 });
   assert.deepEqual(ff.tiles.map((x) => [x.label, x.value]), [["Chance of no stoppage over the first 200 hours", "13.53%"], ["Mean time to first failure", "100 hours"]]);
+});
+
+test("a shared diagram reads R(t) at its owner's time, else mid-axis", () => {
+  assert.equal(publicEvalTime(4000, [0, 22870, 45740]), 4000);
+  assert.equal(publicEvalTime(null, [0, 22870, 45740]), 22870);
+  assert.equal(publicEvalTime(undefined, []), null);
 });

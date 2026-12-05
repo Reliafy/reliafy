@@ -146,6 +146,7 @@ def _with_rbd_analysis(session, payload: dict, rbd_id: str, owner_id: str, ctx) 
     """
     graph = payload.get("graph") or {}
     note = None
+    evaluated_at = None
     try:
         if graph.get("repairable"):
             doc = session.rbds.find_one({"_id": rbd_id})
@@ -171,7 +172,12 @@ def _with_rbd_analysis(session, payload: dict, rbd_id: str, owner_id: str, ctx) 
                 # As in the builder (#265): no proof tests, common cause, A(t)'s saw-tooth.
                 analysis = rbd_policies.safety_notes(graph, analysis)
         else:
-            analysis = rbds_service.analyze_graph(session, graph, [*ctx.read_owners, owner_id])
+            # At the time the owner calculated it with, with its band when that was on; none
+            # kept, the analysis' own default and the page reads it mid-axis.
+            calc = rbds_service.saved_calc(session.rbds.find_one({"_id": rbd_id}, {"calc": 1}))
+            analysis = rbds_service.analyze_graph(session, graph, [*ctx.read_owners, owner_id],
+                                                  band=calc["band"], evaluate_at=calc["evaluate_at"])
+            evaluated_at = calc["evaluate_at"]
         error = None
     except AnalysisError as exc:
         analysis, error = None, client_message(exc)
@@ -184,6 +190,8 @@ def _with_rbd_analysis(session, payload: dict, rbd_id: str, owner_id: str, ctx) 
         "analysis": generic_engine_fields(analysis),
         "analysis_error": error,
         "analysis_note": note,
+        # The time the owner calculated the diagram at (non-repairable), None when not kept.
+        "evaluated_at": evaluated_at if analysis is not None else None,
     }
 
 

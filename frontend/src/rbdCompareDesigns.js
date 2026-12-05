@@ -4,6 +4,14 @@
 // R(t) is the analysis' own value at the time (``evaluate_at``), not read off
 // a curve. Display only: every number comes from the server.
 
+// Single points of failure: the server's count (``single_points``), which leaves out a block
+// drawn with copies (parallel ×n, standby, load-sharing): a cut set of one node, but one copy
+// failing doesn't take the system down. An older result without it: the cut sets of one.
+export function singlePoints(structure) {
+  if (Array.isArray(structure?.single_points)) return structure.single_points.length;
+  return (structure?.min_cut_sets || []).filter((s) => s.length === 1).length;
+}
+
 // One design's row from its analysis result.
 export function designRow(name, result, { id = null, current = false } = {}) {
   const imp = result?.importance || {};
@@ -16,7 +24,7 @@ export function designRow(name, result, { id = null, current = false } = {}) {
     b10: Number.isFinite(result?.blife?.b10) ? result.blife.b10 : null,
     b50: Number.isFinite(result?.blife?.b50) ? result.blife.b50 : null,
     unit: result?.unit || "",
-    singlePoints: (result?.structure?.min_cut_sets || []).filter((s) => s.length === 1).length,
+    singlePoints: singlePoints(result?.structure),
   };
 }
 

@@ -46,6 +46,7 @@ A block whose model counts in a measure of use (cycles, landings, starts) on a d
 ## Saving
 
 - **Autosave** (the default): a diagram the user can write, once named, saves itself 1.2 s after the last change, one save at a time (`rbdAutosave.js`). The status reads **Saving…**, **Saved**, or **Couldn't save** with a **Retry** link (or **Save a copy…** when someone else saved it meanwhile). Closing the pane or the page saves what's waiting. Until the diagram is saved and named, ⋯ › Autosave reads **Autosave ✓ (starts after the first save)**, so the tick never sits beside **Not saved yet** unexplained.
+- **A design applied from the Design tab** (Apply to diagram: copies, a cheapest design or intervals): drawn for review and not saved, as the tab says. Autosave waits: the status reads **Not saved** (its title: Save keeps it here, Save as new keeps it as a copy), **Save** shows, ⋯ › Autosave reads **Autosave ✓ (waits until you save the applied design)**, and leaving asks first. Save or Save as new ends the wait; Undo back to the saved diagram ends it too. So a kept revision is never overwritten by an applied design.
 - **Not saved yet / a sample**: the status says so and **Save…** / **Save a copy…** asks for a name.
 - **Autosave off** (Settings › Editing, or ⋯ › Autosave; one account setting): **Save** and **Unsaved changes** as before, and leaving asks first (the pane's discard question, a link away, or the browser's own prompt on closing the tab).
 - **Save as new…** is in ⋯.

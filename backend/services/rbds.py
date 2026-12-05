@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import threading
 import uuid
 from collections import OrderedDict
@@ -846,6 +847,26 @@ def remember_exact(key: str, result: dict, owner_id=None) -> None:
 def clear_exact_lru() -> None:
     with _exact_lock:
         _exact_lru.clear()
+
+
+def saved_calc(doc: dict | None) -> dict:
+    """The settings the owner last calculated the saved diagram with (non-repairable): ``{"evaluate_at",
+    "band"}``, each None when not set. A shared page or a report shows the diagram at that time, with
+    its band when it was on (:func:`remember_calc`)."""
+    calc = (doc or {}).get("calc") or {}
+    t = calc.get("evaluate_at")
+    t = float(t) if isinstance(t, (int, float)) and not isinstance(t, bool) and math.isfinite(t) and t > 0 else None
+    band = calc.get("band") if isinstance(calc.get("band"), dict) else None
+    return {"evaluate_at": t, "band": band}
+
+
+def remember_calc(db, doc: dict, evaluate_at, band) -> None:
+    """Keep the time and band the owner calculated the saved diagram with, when they changed."""
+    t = float(evaluate_at) if isinstance(evaluate_at, (int, float)) and evaluate_at > 0 else None
+    calc = {"evaluate_at": t, "band": band if isinstance(band, dict) else None}
+    if saved_calc(doc) == calc:
+        return
+    db.rbds.update_one({"_id": doc["_id"]}, {"$set": {"calc": calc}})
 
 
 def store_exact(db, rbd_id: str, key: str, result: dict) -> None:

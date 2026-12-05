@@ -14,7 +14,7 @@ import {
 import NotationEntry, { useNotationReading } from "./NotationEntry.jsx";
 import { unitSettled } from "../lifeData.js";
 import { useDatasetSplit } from "./DatasetSplit.jsx";
-import { sourceStem, withoutBlankRows } from "../datasetSplit.js";
+import { sourceStem, withoutBlankRows, withoutValueRows } from "../datasetSplit.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import DatasetPartInput, { EMPTY_PART, PART_WORDS, partHasData, submitPart } from "./DatasetPartInput.jsx";
 import { dtypeLabel, fileStem, firstRowIsData, parsePreview } from "../datasetGuess.js";
@@ -57,7 +57,12 @@ const listLen = (s) => {
 function serverPreview(up) {
   const cols = up?.cols;
   if (!cols?.columns?.length || !cols.preview?.length) return null;
-  const types = Object.fromEntries(cols.columns.map((c) => [c, dtypeLabel(up.facts?.[c]?.dtype)]));
+  // A column of numbers held back by a few cells that aren't numbers says so, not "text".
+  const typeOf = (c) => {
+    const bad = up.facts?.[c]?.badNumbers;
+    return bad ? `number · ${bad.n} to fix` : dtypeLabel(up.facts?.[c]?.dtype);
+  };
+  const types = Object.fromEntries(cols.columns.map((c) => [c, typeOf(c)]));
   // Number columns written with thousands separators or decimal commas: read as numbers, and said.
   const notes = cols.number_notes || [];
   return (
@@ -216,22 +221,26 @@ export default function NewDatasetModal({
   // Rows with no value in x, left out on the user's word: the file (an Excel
   // sheet as its CSV) or the paste is read again without them, the reading
   // kept, and the dialog says how many went.
-  const [leftOut, setLeftOut] = useState(null); // { n, col }
-  const leaveOutBlank = async (col) => {
+  // Also rows whose cell in a number column isn't a number (``issue.kind`` "bad-number"), named by the server.
+  const [leftOut, setLeftOut] = useState(null); // { n, col, bad }
+  const leaveOutBlank = async (col, issue = null) => {
+    const bad = issue?.kind === "bad-number";
     setError(null);
     try {
       const pasted = step === "enter";
       const source = pasted ? text
         : picked.excel ? (sheetCsv?.text ?? await (await excelToCsvFile(picked.file, picked.excel.sheet, picked.excel.headerRow)).text())
           : picked.text;
-      if (source == null) throw new Error("This file can't be changed here. Delete the rows with no value in the file, then choose it again.");
-      const out = withoutBlankRows(source, col, pasted || !picked.excel ? noHeader : false);
-      if (!out.left) throw new Error(`No rows with a blank “${col}” could be found to leave out. Delete them in the file, then choose it again.`);
+      const what = bad ? "a cell that isn't a number" : "no value";
+      if (source == null) throw new Error(`This file can't be changed here. Delete the rows with ${what} in the file, then choose it again.`);
+      const header = pasted || !picked.excel ? noHeader : false;
+      const out = bad ? withoutValueRows(source, col, issue.values, header) : withoutBlankRows(source, col, header);
+      if (!out.left) throw new Error(`No rows with ${what} in “${col}” could be found to leave out. Delete them in the file, then choose it again.`);
       setKeep(reading);
       setHeaderChoice(false);
       if (pasted) setText(out.text);
       else setPicked({ file: new File([out.text], `${fileStem(picked.file.name)}.csv`, { type: "text/csv" }), text: out.text });
-      setLeftOut((cur) => ({ col, n: out.left + (cur?.col === col ? cur.n : 0) }));
+      setLeftOut((cur) => ({ col, bad, n: out.left + (cur?.col === col && !!cur?.bad === bad ? cur.n : 0) }));
     } catch (e) { setError(e); }
   };
   const readingWait = reading ? readingWaiting(reading, up.facts, up.nRows, { readings })
@@ -251,7 +260,7 @@ export default function NewDatasetModal({
       )}
       {leftOut && (
         <p className="text-muted" role="status">
-          ✓ Left out {leftOut.n === 1 ? "1 row" : `${formatCount(leftOut.n)} rows`} with no value in “{leftOut.col}”. The dataset is saved without {leftOut.n === 1 ? "it" : "them"}.
+          ✓ Left out {leftOut.n === 1 ? "1 row" : `${formatCount(leftOut.n)} rows`} with {leftOut.bad ? (leftOut.n === 1 ? "a cell that isn't a number" : "cells that aren't numbers") : "no value"} in “{leftOut.col}”. The dataset is saved without {leftOut.n === 1 ? "it" : "them"}.
         </p>
       )}
     </section>

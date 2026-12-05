@@ -108,10 +108,21 @@ export const sourceStem = (name) => String(name || "").replace(/\.(csv|tsv|txt|x
 // written as the server names them, "col 1", …, so the reading still matches);
 // every other cell is written back as it was.
 export function withoutBlankRows(text, column, noHeader = false) {
+  return withoutRowsWhere(text, column, (v) => v !== "", noHeader);
+}
+
+// The same without the rows whose cell in ``column`` is one of ``values`` (trimmed): cells that
+// aren't numbers in a number column ("l0,740"), named by the server, left out on the user's word.
+export function withoutValueRows(text, column, values, noHeader = false) {
+  const drop = new Set((values || []).map((v) => String(v).trim()));
+  return withoutRowsWhere(text, column, (v) => !drop.has(v), noHeader);
+}
+
+function withoutRowsWhere(text, column, keep, noHeader) {
   const sheet = readSheet(text, noHeader);
   const at = sheet.header.indexOf(column);
   if (at < 0) return { text, left: 0 };
-  const kept = sheet.rows.filter((r) => String(r[at] ?? "").trim() !== "");
+  const kept = sheet.rows.filter((r) => keep(String(r[at] ?? "").trim()));
   // Quoted only where a cell needs it; never the export's formula guard, which would turn "-5" into "'-5".
   const cell = (v) => (/[",\n\r]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v);
   const out = [sheet.header, ...kept].map((r) => r.map((v) => cell(String(v ?? ""))).join(",")).join("\n");

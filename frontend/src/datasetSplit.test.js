@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  blankWarning, parseCsv, readSheet, splitNames, splitPlan, splitRoom, splitSheet, sourceStem, withoutBlankRows,
+  blankWarning, parseCsv, readSheet, splitNames, splitPlan, splitRoom, splitSheet, sourceStem, withoutBlankRows, withoutValueRows,
 } from "./datasetSplit.js";
 
 // A sheet shaped like a joint industry template: one row per unit, the
@@ -92,4 +92,12 @@ test("leaving out the rows with no value: only those go, every other cell as wri
   assert.equal(bare.text, "col 1,col 2\n1,F\n3,F");
   // A column it can't find: nothing changes.
   assert.deepEqual(withoutBlankRows(text, "age"), { text, left: 0 });
+});
+
+test("the rows whose number cell isn't a number are left out by their values, the rest as they were", () => {
+  const text = 'tag,hrs,status\nSP-101,"14,010",Running\nSP-103,"l0,740",Failed\nSP-104,"11,190",Failed';
+  const out = withoutValueRows(text, "hrs", ["l0,740"]);
+  assert.equal(out.left, 1);
+  assert.equal(out.text, 'tag,hrs,status\nSP-101,"14,010",Running\nSP-104,"11,190",Failed');
+  assert.deepEqual(withoutValueRows(text, "nope", ["l0,740"]), { text, left: 0 });
 });

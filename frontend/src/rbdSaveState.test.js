@@ -2,7 +2,7 @@
 // Whether an RBD has changes to save, as the Explorer's pane is told.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rbdDirty, rbdSaveSnapshot } from "./rbdSaveState.js";
+import { autosaveActive, rbdDirty, rbdSaveSnapshot, rbdSaveStatus } from "./rbdSaveState.js";
 
 const io = [
   { id: "in", type: "input", position: { x: 0, y: 0 }, data: {} },
@@ -30,4 +30,22 @@ test("rbdDirty: the render after a diagram loads, before its snapshot is taken, 
 test("rbdDirty: untracked, or no snapshot yet, is never a change", () => {
   assert.equal(rbdDirty({ graph: loaded, savedSnap: null }), false);
   assert.equal(rbdDirty({ tracked: false, graph: loaded, savedSnap: rbdSaveSnapshot(empty) }), false);
+});
+
+test("Apply to diagram holds autosave: the saved diagram stays until the user saves", () => {
+  const saved = { pref: true, savedId: "r1", readOnly: false, name: "Rev A" };
+  assert.equal(autosaveActive(saved), true);
+  // A design applied from the Design tab: no autosave over the saved diagram.
+  assert.equal(autosaveActive({ ...saved, held: true }), false);
+  // Off, unsaved, unnamed or read only: never on.
+  assert.equal(autosaveActive({ ...saved, pref: false }), false);
+  assert.equal(autosaveActive({ ...saved, savedId: null }), false);
+  assert.equal(autosaveActive({ ...saved, name: "  " }), false);
+  assert.equal(autosaveActive({ ...saved, readOnly: true }), false);
+  // The status says it isn't saved, and how to keep it.
+  const held = rbdSaveStatus({ savedId: "r1", readOnly: false, dirty: true, autosave: false, held: true });
+  assert.equal(held.text, "Not saved");
+  assert.match(held.title, /Save as new keeps it as a copy/);
+  // Back to the saved diagram (Undo): plain "Saved".
+  assert.equal(rbdSaveStatus({ savedId: "r1", readOnly: false, dirty: false, autosave: false, held: true }).text, "Saved");
 });

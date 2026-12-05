@@ -347,6 +347,18 @@ SIMULATION_PRO_MESSAGE = (
 )
 
 
+def _remember_calc(session, ctx: AccessCtx, rbd_id: str, graph: dict, evaluate_at, band) -> None:
+    """A non-repairable diagram calculated as saved, by someone who may edit it: keep the time and
+    band it was calculated with, so its shared page and report sections show it at that time."""
+    try:
+        doc = session.rbds.find_one({"_id": rbd_id})
+        if doc is None or not access_service.can_write(ctx, doc.get("owner_id")) or not _matches_saved(doc, graph):
+            return
+        rbds_service.remember_calc(session, doc, evaluate_at, band)
+    except Exception:  # noqa: BLE001 - remembering the settings never fails a calculation
+        logger.exception("Couldn't keep the RBD's calculation settings")
+
+
 def _matches_saved(doc: dict | None, graph: dict) -> bool:
     """Whether ``graph`` is the diagram as saved (layout aside)."""
     if doc is None:
@@ -768,7 +780,8 @@ def analyze_graph(
     Repairable graphs get the exact availability figures (free) and the
     availability simulation (paid; see :func:`availability_payload`).
     ``rbd_id`` names the saved diagram being edited so a saved result can be
-    served / stored; ``force`` re-runs even when a saved result matches
+    served / stored (a non-repairable one calculated as saved keeps its
+    ``evaluate_at`` and ``band``, which its shared page and report sections use); ``force`` re-runs even when a saved result matches
     (entitled users only); ``simulate`` false skips the simulation, true asks
     for it; ``current_state`` (``{node_id: {"down": true, "since": …} |
     {"age": …}}``) starts the figures from now, over ``t_max``; ``exact``
@@ -824,6 +837,8 @@ def analyze_graph(
                 target_reliability=target_reliability,
                 evaluate_at=evaluate_at,
             )
+        if rbd_id and current_state is None and not conditional_age:
+            _remember_calc(session, ctx, rbd_id, graph, evaluate_at, band)
         return JSONResponse(content=content)
     except rbd_standby.SimulationNeedsPro as exc:
         return JSONResponse(status_code=402, content=standby_pro_payload(exc))

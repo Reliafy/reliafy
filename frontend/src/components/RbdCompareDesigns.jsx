@@ -131,7 +131,7 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null }) {
                   <th>MTTF{u}</th>
                   <th>B10{u}</th>
                   <th>B50{u}</th>
-                  <th>Single points of failure <ColumnTip about="Single points of failure">Blocks that alone take the system down (cut sets of one)</ColumnTip></th>
+                  <th>Single points of failure <ColumnTip about="Single points of failure">Blocks whose one failure takes the system down. A block with copies (×n, standby) isn’t one</ColumnTip></th>
                 </tr>
               </thead>
               <tbody>
