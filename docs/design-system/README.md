@@ -174,7 +174,7 @@ Write like an engineer briefing a manager: **the figures first, then the detail.
 
 - The app has a sticky top bar on `bg-surface` with a `border` bottom edge, and a collapsible sidebar. Content sits on `bg-canvas`.
 - A page is a `PageHeader` (breadcrumb, name, one meta line, one primary action), then cards.
-- A result page is a `ResultSummary` (at most four labelled `StatTile`s, no sentence), then one chart, then the details folded away.
+- A result page is a `ResultSummary` (at most four labelled `StatTile`s, no sentence), then one chart, then the details folded away. Tiles are a fixed width (232px, four to a desktop card), aligned left, and wrap; a reliability is always a percentage and a unit goes with its value.
 - Nothing scrolls the page sideways at 400px wide: wide tables scroll inside their own container.
 - **A list page** is the list-page template: `SectionHeader`, at most one `SectionStarter`, then `SectionList`, the table on the page ([`components/ListPage.md`](components/ListPage.md)). One bar, `SectionToolbar` (the count, one type filter as a drop-down, `ListFilter`, and the search); status as a `Chip`; a ⋯ at the end of each row; on a phone each row is its name, one meta line and its ⋯. A list that can't be a `SectionList` still uses `SectionToolbar` and the same rows.
 - **A page's tabs go on the page, under its header** (`PageHeader`, then the tab row, then the panel), never inside a card, and never a `<Tabs>` inside a tab panel: views inside a tab are a `SegmentedControl` ([`components/Tabs.md`](components/Tabs.md), "Where tabs go"; `guardTabs.test.js`). Every tab is `control-lg` tall.

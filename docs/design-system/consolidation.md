@@ -150,7 +150,8 @@ A review of the frontend (December 2026) found the same job done by several hand
 - **Use:** `StatTile` (built, December 2026, [`components/StatTile.md`](components/StatTile.md)), taken out of `ResultSummary`, which uses it. Labelled numbers only: no sentence that interprets the outcome.
 - **Retire:** `.stats` / `.stat` written by hand (23 uses in 6 files), `calc-answer` (29 in 4), `alt-metric` (24 in 4), the RBD calculator's `rbd-answer` and `rbd-design-life` (12 uses in 1 file), and about 10 big-number one-offs; `StatTile.md` lists the same. Today `StatTile` is used only by `ResultSummary`.
 - **Rule:** several key figures are one strip (`.stats`, hairline-divided), at most four together; the unit goes with the value, never in the label.
-- **Left (second review):** three looks for a key figure on one RBD Calculator result (a sentence box, an answer box and a strip); tiles stretch to fill the row (one tile 946px wide); five tiles in the RBD strip. The default is fixed-width tiles aligned left, which waits on Derryn's answer (review round two, job 3).
+- **Done (review round two, job 3, first PR):** tiles are a fixed width (232px), aligned left, wrapping (Derryn, 5 Dec 2026: the default), in every `.stats` strip; the RBD Calculator's non-repairable result is one `ResultSummary` of at most four tiles (the sentence box, the answer box, the design-life box and the five-tile strip are gone; reliability is a percentage; units with the value; the rest under Details).
+- **Left:** `calc-answer` (29 in 4), `alt-metric` (24 in 4), the RBD's `AnswerCard` (availability and safety function: rows in a box), the hand-written `.stats`/`.params` strips (model parameters, a dataset, Saved models, the fault tree's tiles under a bare heading, the public forecast), and the guard "key-figure classes may only fall; at most four tiles".
 - **Size:** medium.
 
 ### 15. Charts: `planned` (priority 5)
