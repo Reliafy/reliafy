@@ -1,7 +1,7 @@
 // Plain words for the RBD calculator's figures: a reliability that keeps the
 // digits that matter near 1, a failure probability with its "1 in N", and the
 // time it's over. Display only: every number comes from the calculation.
-import { formatBound, formatCount, formatDecimals, formatNumber, formatPercent, formatPlain, roundSig } from "./format.js";
+import { formatBound, formatChanceSig, formatCount, formatDecimals, formatNumber, formatPercent, formatPlain, formatTarget, roundSig } from "./format.js";
 import { unitInText } from "./components/unitText.js";
 import { windowWords } from "./lifeResults.js";
 import { LEVEL_TEXT } from "./levels.js";
@@ -279,4 +279,100 @@ export function upDownSplit(window, downtime) {
   const up = w - down;
   const whole = up >= 1 ? Math.floor(Math.log10(up)) + 1 : 1;
   return { down: formatNumber(down, { sig: 3 }), up: formatNumber(up, { sig: Math.max(4, whole) }) };
+}
+
+// A reliability (a chance of surviving) as a percentage, four significant figures of its smaller
+// side so a figure near 100% never rounds up to it: 0.2205 → "22.05%", 0.99994 → "99.994%".
+export function reliabilityPct(v) {
+  if (v == null || v === "" || !Number.isFinite(Number(v))) return MISSING;
+  const r = Number(v);
+  if (1 - r < TINY) return "100%";
+  return formatChanceSig(r, { sig: 4 });
+}
+
+const KEY_FIGURES = 4;
+
+// A non-repairable diagram's key figures (docs/design-system/components/StatTile.md): labelled
+// numbers only, at most four tiles; the figures past the fourth, and the secondary ones, go to
+// Details rows. Order: the answer at the time asked about, common cause with and without, the mean
+// life, B10, a design life at a target other than 90%, B50. Reliabilities are percentages; times
+// carry their unit with the value. Every number comes from the calculation.
+//
+//   kind        result.kind ("first_failure": a repairable diagram's time to its first stoppage)
+//   now / survived   "as of now", or the age survived (conditional), for the wording
+//   t, r, bound      the time asked about, the system reliability there and its one-sided bound
+//                    ({ value, level }, reliabilityBoundOf)
+//   ccf         result.ccf ({ time, reliability_with, reliability_without, groups })
+//   mttf, blife, band, designLife, counts, shot ({ low, blocks, level }) as on the result
+// Returns { tiles: [{ key, label, value, hint? }], rows: [{ label, value }] }.
+export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 0, t = null, r = null, bound = null,
+                                ccf = null, mttf = null, blife = null, band = null, designLife = null,
+                                counts = null, shot = null } = {}) {
+  const u = unitInText(unit || "");
+  const time = (v) => `${formatNumber(v, { sig: 4 })}${u ? ` ${u}` : ""}`;
+  const level = band?.level;
+  const lifeHint = (iv) => (iv && level ? lifeBoundText(iv, level, unit) : null);
+  const relBound = (b) => (b ? formatBound(null, { lower: b.value }, { side: "lower", level: b.level, fmt: reliabilityPct }) || null : null);
+  const from = now ? " from now" : "";
+  const chance = kind === "first_failure" ? "Chance of no stoppage" : "Reliability";
+  const cands = [];
+  const rows = [];
+
+  const a = answerAtTime({ r, t, unit, now, survived });
+  const hasCcf = !!(ccf && ccf.groups?.length > 0 && ccf.reliability_with != null && ccf.reliability_without != null);
+  const ccfOver = hasCcf ? answerAtTime({ r: ccf.reliability_with, t: roundSig(Number(ccf.time), 4), unit, now, survived })?.over : null;
+  // The common-cause figures are at the time the importances are for: the time asked about when
+  // one was typed, so the answer is already the "with" figure.
+  const ccfAtT = hasCcf && a && !importanceOutOfDate(ccf.time, t);
+  if (a) {
+    cands.push({ key: "answer", label: `${chance} over ${a.over}${ccfAtT ? ", with common cause" : ""}`, value: reliabilityPct(r), hint: relBound(bound) });
+  }
+  if (hasCcf) {
+    if (!ccfAtT) cands.push({ key: "ccf-with", label: `${chance} over ${ccfOver}, with common cause`, value: reliabilityPct(ccf.reliability_with) });
+    cands.push({ key: "ccf-without", label: `${chance} over ${ccfAtT ? a.over : ccfOver}, without common cause`, value: reliabilityPct(ccf.reliability_without) });
+  }
+  if (mttf != null && Number.isFinite(Number(mttf))) {
+    const label = kind === "first_failure" ? `Mean time to first failure${from}`
+      : now ? "Mean remaining life" : survived > 0 ? "Mean residual life" : "MTTF";
+    cands.push({ key: "mttf", label, value: time(mttf), hint: lifeHint(band?.mttf) });
+  }
+  if (blife?.b10 != null) cands.push({ key: "b10", label: `B10 life${from}`, value: time(blife.b10), hint: lifeHint(band?.blife?.b10) });
+  // At 90% the design life is the B10 life: shown once.
+  const dl = designLife;
+  if (dl && !(dl.time != null && blife?.b10 != null && Math.abs(dl.target - 0.9) < 1e-9)) {
+    const label = `Design life at R = ${formatTarget(dl.target)}${dl.from === "now" ? ", from now" : dl.from === "age" ? ", past the age survived" : ""}`;
+    if (dl.time != null) cands.push({ key: "design", label, value: time(dl.time), hint: lifeHint(band?.design_life) });
+    else if (dl.message) rows.push({ label, value: dl.message });
+  }
+  if (blife?.b50 != null) cands.push({ key: "b50", label: `B50 life${from}`, value: time(blife.b50), hint: lifeHint(band?.blife?.b50) });
+
+  const tiles = cands.slice(0, KEY_FIGURES);
+  const more = cands.slice(KEY_FIGURES).map((c) => ({ label: c.label, value: c.hint ? `${c.value} (${c.hint})` : c.value }));
+  if (a) {
+    const f = 1 - Number(r);
+    const n = oneIn(f);
+    const fb = bound && 1 - bound.value >= 1e-6
+      ? formatBound(null, { upper: 1 - bound.value }, { side: "upper", level: bound.level, fmt: formatProbability }) : "";
+    rows.unshift({
+      label: `Failure probability over ${a.over}`,
+      value: f < TINY ? "Below 10⁻¹², the precision calculated" : `${formatProbability(f)}${n ? ` (1 in ${n})` : ""}${fb ? ` · ${fb}` : ""}`,
+    });
+  }
+  if (a && shot?.low != null) {
+    rows.push({
+      label: `${chance} bound with the tests behind ${shot.blocks.join(", ")} (the other blocks at their point values)`,
+      value: formatBound(null, { lower: shot.low }, { side: "lower", level: shot.level || 0.9, fmt: reliabilityPct }) || MISSING,
+    });
+  }
+  rows.push(...more);
+  if (hasCcf) {
+    rows.push({
+      label: "Common-cause groups",
+      value: ccf.groups.map((g) => (g.shocks
+        ? `${g.members.join(" & ")}: shocks once every ${time(1 / g.shocks.rate)}`
+        : `${g.members.join(" & ")}: ${g.alpha?.length ? `α ${g.alpha.map((x) => formatNumber(x, { sig: 3 })).join(", ")}, so β ` : "β "}${formatPercent(g.beta)}`)).join("; "),
+    });
+  }
+  if (counts) rows.push({ label: "Blocks", value: `${formatCount(counts.blocks)}${counts.text ? ` (${counts.text})` : ""}` });
+  return { tiles, rows };
 }

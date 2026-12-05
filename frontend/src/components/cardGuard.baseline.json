@@ -10,8 +10,7 @@
       "index.css: .rbd-ccf-list",
       "views/AssetExplorer.css: .rcm-ghost"
     ],
-    "Key figures (a label over a big value, in a box of their own): they move onto StatTile with the key-figures job (review round two, job 3), which waits on the tile-width answer; boxing them as inner cards first would be redone there": [
-      "index.css: .rbd-design-life",
+    "Key figures (a label over a big value, in a box of their own): they move onto StatTile with the key-figures job (review round two, job 3; the RBD Calculator's non-repairable result moved first): .rbd-answer is now only the availability and safety-function answer card; boxing them as inner cards first would be redone there": [
       "index.css: .rbd-answer",
       "index.css: .alt-metric"
     ],
