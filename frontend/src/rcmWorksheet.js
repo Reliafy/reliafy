@@ -58,7 +58,8 @@ LEVEL_OF.task = { type: "task", label: "Task", plural: "Tasks", child: null, dep
 
 export const OUTCOME_LABEL = {
   on_condition: "On condition",
-  fixed_interval: "Fixed interval",
+  // One name for the kind everywhere (12 Nov 2026): the task panel, the tables and the RCM say "Replace at age".
+  fixed_interval: "Replace at age",
   rtf: "Run to failure",
   failure_finding: "Failure finding",
   redesign: "Redesign",
@@ -337,7 +338,7 @@ export function failuresOn(display, positionId) {
 // interval_unit, task_id}], the first the decision's own), only on a combination.
 export const isCombination = (d) => Array.isArray(d?.outcomes) && d.outcomes.length > 1;
 
-// A combination's member as a line: "Fixed interval: Replace the bearing · every 24 months".
+// A combination's member as a line: "Replace at age: Replace the bearing · every 24 months".
 export function memberLine(o) {
   const label = OUTCOME_LABEL[o.outcome] || o.outcome;
   if (o.outcome === "redesign") return `${label} (until the change is made)`;
@@ -346,8 +347,8 @@ export function memberLine(o) {
 }
 
 // A combination's member's evidence as a line (the worksheet's Evidence card):
-// "Fixed interval: Supported · Bearing replacement (the decision's)", or
-// "Fixed interval: none linked"; a redesign needs none.
+// "Replace at age: Supported · Bearing replacement (the decision's)", or
+// "Replace at age: none linked"; a redesign needs none.
 export function memberEvidenceLine(o) {
   return `${OUTCOME_LABEL[o.outcome] || o.outcome}: ${memberEvidenceText(o)}`;
 }

@@ -44,7 +44,8 @@ test("rows from points and channels: place, value, sparkline, next due, whether 
   ], [{ id: "c1", name: "Plug", unit: "W", tag: "smoke.plug", position: { id: "pos2", name: "Pump" }, latest: { t: "2026-11-08T10:00:00Z", value: 400 }, recent: [{ t: "2026-11-07T10:00:00Z", value: 390 }, { t: "2026-11-08T10:00:00Z", value: 400 }], bands: [] }],
   TODAY, new Map([["it1", "Bay 2"]]));
   const by = Object.fromEntries(rows.map((r) => [r.key, r]));
-  assert.equal(by.p.due, "2026-11-02");
+  assert.equal(by.p.due, "2026-10-29"); // its usual 7-day gap after the last: an estimate, marked so
+  assert.equal(by.p.dueEstimate, true);
   assert.deepEqual(by.p.values.map((v) => v.value), [120, 121, 119, 120]);
   assert.equal(by.s.step, true);
   assert.equal(by.s.due, null);

@@ -175,15 +175,15 @@ const COMBO = {
 };
 
 test("a combination reads as its outcomes joined, one outcome as before", () => {
-  assert.equal(decisionText(COMBO), "On condition + Fixed interval");
-  assert.equal(decisionText({ outcome: "fixed_interval" }), "Fixed interval");
+  assert.equal(decisionText(COMBO), "On condition + Replace at age");
+  assert.equal(decisionText({ outcome: "fixed_interval" }), "Replace at age");
   assert.equal(decisionText({ outcome: "rtf", rtf_basis: "random" }), "Run to failure (random)");
   assert.equal(decisionText({ outcome: "on_condition", outcomes: [{ outcome: "on_condition" }] }), "On condition");
   assert.equal(isCombination(COMBO), true);
   assert.equal(isCombination({ outcome: "on_condition" }), false);
-  assert.equal(memberLine(COMBO.outcomes[1]), "Fixed interval: Replace the bearing · every 24 months");
+  assert.equal(memberLine(COMBO.outcomes[1]), "Replace at age: Replace the bearing · every 24 months");
   assert.equal(memberLine({ outcome: "redesign", task_id: null }), "Redesign (until the change is made)");
-  assert.equal(memberLine({ outcome: "fixed_interval", task_id: null }), "Fixed interval: no task now");
+  assert.equal(memberLine({ outcome: "fixed_interval", task_id: null }), "Replace at age: no task now");
 });
 
 test("a combination goes back whole, a cell's change on its first task", () => {
@@ -247,10 +247,10 @@ test("a combination's evidence: each member's own goes back with it, and each re
   assert.deepEqual(decisionBody(withOwn).outcomes[1].evidence, { type: "strategy_analysis", id: "sa1" });
   assert.equal(decisionBody(withOwn).outcomes[0].evidence, undefined);
   assert.equal(memberEvidenceLine({ outcome: "fixed_interval", status: "supported", artifact_name: "Bearing replacement", evidence_from: "own" }),
-    "Fixed interval: Supported · Bearing replacement");
+    "Replace at age: Supported · Bearing replacement");
   assert.equal(memberEvidenceLine({ outcome: "on_condition", status: "linked", evidence_kind: "working", artifact_name: "Pump water", evidence_from: "decision" }),
     "On condition: Notes linked · Pump water (the decision's)");
-  assert.equal(memberEvidenceLine({ outcome: "fixed_interval", status: "unevidenced" }), "Fixed interval: none linked");
+  assert.equal(memberEvidenceLine({ outcome: "fixed_interval", status: "unevidenced" }), "Replace at age: none linked");
   assert.equal(memberEvidenceLine({ outcome: "redesign", status: null }), "Redesign: needs no evidence");
   // Partly evidenced counts with the decisions that still want evidence.
   assert.equal(modeCounts({ decision: { ...COMBO, status: "partly" } }).unlinked, 1);
@@ -281,13 +281,13 @@ test("the decision card's lines: the decision in words with its task, one line p
   const tasks = [{ id: "t1", name: "Vibration check", interval: 1, unit: "months" }, { id: "t3", name: "Grease", interval: 3, unit: "months" }];
   const combo = { outcomes: [{ outcome: "on_condition", task_id: "t1" }, { outcome: "fixed_interval", task_id: "gone" }, { outcome: "redesign" }] };
   assert.deepEqual(text(combo, tasks),
-    ["On condition · Vibration check · every 1 month", "Fixed interval · no task now", "Redesign · until the change is made", "Grease · every 3 months"]);
+    ["On condition · Vibration check · every 1 month", "Replace at age · no task now", "Redesign · until the change is made", "Grease · every 3 months"]);
   // Run to failure: the decision and its action on failure.
   assert.deepEqual(text({ outcome: "rtf", task: "Replace on failure" }, []), ["Run to failure · Replace on failure"]);
   assert.deepEqual(text({ outcome: "accept" }, []), ["Accept"]);
   // No task ids (outside the Explorer): read from the decision itself.
   assert.deepEqual(text({ outcome: "fixed_interval", task: "Replace the seal", interval: 2, interval_unit: "years" }, tasksOf({ outcome: "fixed_interval", task: "Replace the seal", interval: 2 })),
-    ["Fixed interval · Replace the seal · every 2 years"]);
+    ["Replace at age · Replace the seal · every 2 years"]);
   assert.deepEqual(text({ outcomes: [{ outcome: "on_condition", task: "Listen", interval: 1, interval_unit: "weeks" }, { outcome: "redesign" }] }, []),
     ["On condition · Listen · every 1 week", "Redesign · until the change is made"]);
   // A scheduled decision with no task yet: the decision alone.
@@ -421,8 +421,8 @@ const POOL = {
 };
 
 test("two members of one kind: counted in the chip, a line and a row each, told apart by their task", () => {
-  assert.equal(decisionText(POOL), "2 fixed interval + On condition");
-  assert.equal(decisionText({ ...POOL, outcomes: [POOL.outcomes[2], POOL.outcomes[0], POOL.outcomes[1]] }), "On condition + 2 fixed interval");
+  assert.equal(decisionText(POOL), "2 replace at age + On condition");
+  assert.equal(decisionText({ ...POOL, outcomes: [POOL.outcomes[2], POOL.outcomes[0], POOL.outcomes[1]] }), "On condition + 2 replace at age");
   const tasks = [{ id: "w", name: "Acid top-up" }, { id: "a", name: "Deep clean" }, { id: "s", name: "Shop water test" }];
   const rows = decisionRows(POOL, tasks);
   assert.deepEqual(rows.map((r) => [r.key, r.outcome]), [["w", "fixed_interval"], ["a", "fixed_interval"], ["s", "on_condition"]]);

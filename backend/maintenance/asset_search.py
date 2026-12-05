@@ -234,7 +234,9 @@ class AssetSearchOps:
             return {"name": name, "context": " · ".join(x for x in (serial, where, product) if x), "path": path}
         if kind == "part":
             pt = self.part(node["id"])
-            stock = f"{pt['on_hand']:g} on hand" + (" · low" if pt.get("low") else "") if pt.get("stock") else "no stock kept"
+            # A critical spare says its keep, what's usable and how short, as its part page and
+            # parts lists do; any other part what's on hand (0 with none on record).
+            stock = pt.get("critical_text") or (f"{pt['on_hand']:g} on hand" + (" · low" if pt.get("low") else ""))
             by = pt.get("superseded_by") and f"superseded by {pt['superseded_by']['part_number']}"
             title = f"{pt['part_number']} · {pt['name']}" if pt.get("name") and pt["name"] != pt["part_number"] else pt["part_number"]
             return {"name": title, "context": " · ".join(x for x in ("Part", stock, by) if x),

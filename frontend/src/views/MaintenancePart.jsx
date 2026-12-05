@@ -55,7 +55,7 @@ export default function MaintenancePart() {
       <PageHeader
         crumbs={[{ label: "Assets", to: "/asset-register" }, { label: "Parts and stock", to: partsPath() }]}
         title={`${part.part_number} ${part.name}`}
-        meta={[part.level, part.manufacturer_entry?.name || part.manufacturer, `${qtyNumber(part.on_hand)} on hand`]
+        meta={[part.level, part.manufacturer_entry?.name || part.manufacturer, `${qtyNumber(part.on_hand)} on hand`, part.critical_text]
           .filter(Boolean).join(" · ")}
         id={part.id}
         actions={<>
@@ -80,6 +80,10 @@ export default function MaintenancePart() {
             {(part.on_hand > 0 || part.counted_on) && (
               <span className={countIsOld(part, workspaceToday()) ? "maint-overdue" : "text-muted"}>
                 {" "}· {countedText(part, workspaceToday())}{part.counted_on ? ` (${part.counted_on})` : ""}</span>)}</dd>
+          {/* A critical spare's keep, what's usable (with what supersedes it) and how short: said as its
+              parts lists and search say it. */}
+          {part.critical_text && <><dt>Critical spare</dt>
+            <dd className={part.critical_short ? "maint-overdue" : undefined}>{part.critical_text.replace(/^Critical spare · /, "")}</dd></>}
           <dt>Items of it</dt><dd>{part.items}</dd>
           {part.superseded_by && <><dt>Superseded by</dt><dd><Link to={`/asset-register/parts/${part.superseded_by.id}`}>{part.superseded_by.part_number}</Link></dd></>}
           {part.notes && <><dt>Notes</dt><dd>{part.notes}</dd></>}

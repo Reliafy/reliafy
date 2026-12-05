@@ -14,7 +14,7 @@ import { dayOf } from "./dates.js";
 import { dayText, numberText } from "./measuringPoint.js";
 import { consumableState, monthlyTotals, qtyText, stockText } from "./consumables.js";
 import {
-  STATES, channelChip, channelPlace, channelValues, isFed, isSetting, needsAttention, nextReadingOn, placeOf, pointChip,
+  STATES, channelChip, channelPlace, channelValues, isFed, isSetting, needsAttention, nextReading, nextReadingOn, placeOf, pointChip,
   pointState, readingDue, recentValues, withUnit,
 } from "./measurementsTab.js";
 import { typedNumber } from "./typedNumber.js";
@@ -28,7 +28,7 @@ export const MEAS_COLUMNS = [
   { id: "latest", label: "Latest", width: 150, num: true, title: "The latest value, and when" },
   { id: "state", label: "State", width: 150, title: "OK, needs attention, a reading due, or no reading yet; a setting says when it was set" },
   { id: "trend", label: "Trend", width: 132, title: "The recent values (a setting: a step line)" },
-  { id: "due", label: "Next due", width: 112, title: "When the next hand reading falls due, by its usual round" },
+  { id: "due", label: "Next due", width: 112, title: "When the next hand reading falls due: the last reading plus the interval of the task that reads it; with no task, an estimate from its usual gap" },
   { id: "record", label: "Record", width: 128, title: "Type a value and press Enter to record it now" },
 ];
 export const DEFAULT_MEAS_COLUMNS = MEAS_COLUMNS.map((c) => c.id);
@@ -91,6 +91,8 @@ export function tableRows(points = [], channels = [], today, fittedAt = new Map(
       value: p.reading, unit: p.unit || "", when: p.read_at ? String(p.read_at) : null,
       state: rowState(p, today), values: recentValues(p, 12), step: isSetting(p),
       due: isSetting(p) ? null : (p.reading == null && readingDue(p, today) ? today : nextReadingOn(p)),
+      // An estimate from past gaps (no task reads it): the cell says so ("≈ 15 Nov").
+      dueEstimate: !isSetting(p) && p.reading != null && nextReading(p)?.basis === "gaps",
       canRecord: p.source === "manual" && !p.derived && !p.retired,
       attention: isSetting(p) ? false : needsAttention(p, today),
     });

@@ -270,7 +270,7 @@ def category_beside_hidden(raw: Any) -> Optional[str]:
 _OUTCOME_WORDS = {
     "on_condition": ["on condition", "oncondition", "condition based", "condition based maintenance",
                      "condition monitoring", "cbm", "predictive", "predictive maintenance", "pdm"],
-    "fixed_interval": ["fixed interval", "fixed time", "time based", "time based maintenance", "tbm",
+    "fixed_interval": ["fixed interval", "replace at age", "replacement at age", "age replacement", "fixed time", "time based", "time based maintenance", "tbm",
                        "scheduled restoration", "scheduled discard", "scheduled replacement",
                        "hard time", "hard life", "preventive replacement", "periodic replacement",
                        "age based replacement", "block replacement", "scheduled overhaul"],

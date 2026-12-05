@@ -5085,8 +5085,8 @@ select:disabled {
   text-decoration: none;
 }
 
-.home-figure:hover,
-.home-figure:focus-visible {
+a.home-figure:hover,
+a.home-figure:focus-visible {
   background: var(--accent-subtle);
 }
 

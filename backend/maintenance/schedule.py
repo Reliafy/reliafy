@@ -161,6 +161,16 @@ class Cadence:
         if unit == "weeks" and self.weekday is not None:
             return Recurrence.weekly(self.weekday, every=n, anchor=anchor)
         if unit == "months" and (self.weekday is not None or self.day is not None):
+            # Every n months counts from the anchor's month. When the pattern's date in that month
+            # is already behind the anchor (the first Monday on the 1st, anchored on the 23rd), the
+            # months count from the next one: the first visit is the pattern's next date, never a
+            # whole cycle later (Dec 2026: a yearly package anchored 23 Nov 2027 visited first on
+            # 6 Nov 2028; now 6 Dec 2027).
+            first = anchor.replace(day=1)
+            own = Recurrence.monthly(day=self.day, weekday=self.weekday, nth=self.nth, every=1,
+                                     anchor=first).on_or_after(first)
+            if n > 1 and own is not None and own.year == anchor.year and own.month == anchor.month and own < anchor:
+                anchor = (first + timedelta(days=32)).replace(day=1)
             return Recurrence.monthly(day=self.day, weekday=self.weekday, nth=self.nth, every=n, anchor=anchor)
         return Recurrence.every(n, unit, anchor)
 

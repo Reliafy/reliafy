@@ -102,7 +102,13 @@ test("rate or trend in words, and the dates a point has", () => {
   assert.equal(pointDates(point({ projected_alarm: "2027-01-10" })).reachesLimit, "2027-01-10");
   const weekly = [["2026-10-22", 3.1], ["2026-10-15", 3.0], ["2026-10-08", 2.9], ["2026-10-01", 2.8]]
     .map(([at, value], i) => ({ id: `r${i}`, at, on: at, value, status: "ok" }));
-  assert.equal(pointDates(point({ readings: weekly })).nextReading, "2026-11-02");
+  // No task reads it: an estimate from its usual gap (7 days after the last), labelled so.
+  assert.deepEqual(pointDates(point({ readings: weekly })).nextReading,
+    { label: "Next reading expected (from past gaps)", on: "2026-10-29", bound: "usual gap 7 days; no task reads it" });
+  // A task reads it: the last reading plus its interval.
+  assert.deepEqual(pointDates(point({ readings: weekly, read_at: "2026-10-22",
+    read_every: { interval: 30, unit: "days", task: { id: "t", name: "Measure vibration" } } })).nextReading,
+  { label: "Next reading due", on: "2026-11-21", bound: "every 30 days (Measure vibration)" });
   assert.equal(pointDates(point({ reading: null, readings: [] })).nextReading, null);
 });
 

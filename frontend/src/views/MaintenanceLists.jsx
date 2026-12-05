@@ -689,6 +689,12 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
       </div>
       {error && <Callout tone="danger">{error}</Callout>}
       {data === null && !error && <Loading inline as="p" label="Calculating…" />}
+      {/* Fitted on other records than today's: said beside every number it feeds (never refitted for them). */}
+      {data?.model?.out_of_date && (
+        <Callout tone="warning" title="Model out of date">
+          {data.model.out_of_date.text}. Refit the class's model to forecast from today's records.
+        </Callout>
+      )}
       {data && !sparesOnly && (
         <>
           <ResultSummary
@@ -810,7 +816,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
               </tbody>
             </table></div>
           )}
-          {data.notes.map((n) => <p key={n} className="text-muted">{n}</p>)}
+          {data.notes.filter((n) => n !== data.model?.out_of_date?.note).map((n) => <p key={n} className="text-muted">{n}</p>)}
         </Section>
       )}
     </Panel.Section>

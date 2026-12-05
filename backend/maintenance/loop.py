@@ -23,6 +23,7 @@ import math
 
 import pandas as pd
 
+from backend.maintenance import model_basis
 from backend.maintenance import service as svc
 from backend.maintenance.service import Invalid, Maintenance, NotFound, class_id
 from backend.maintenance.store import new_id
@@ -104,6 +105,8 @@ def fit_class_model(m: Maintenance, db, position_class: str, distribution: str =
         "id": class_id(m.org, key), "name": key, "model_id": model.id, "distribution": model.distribution_id,
         "params": params, "extras": (model.results.get("options") or None), "unit": unit,
         "fitted_on": m.today(), "failures": failures, "suspensions": len(rows) - failures,
+        # What it was fitted on (Dec 2026), so a read can tell when the records have changed since.
+        "records": model_basis.records_key(rows),
         # By use, failures the readings can't count yet aren't in the fit: the daily refit
         # waits for failures beyond those on record now, not for those to be counted.
         **({"failures_seen": m.position_class(key)["failures"]} if use else {}),

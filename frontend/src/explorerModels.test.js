@@ -302,12 +302,22 @@ test("classModelHint: a position with no model whose class has one says so, and 
   const { classModelHint } = await import("./explorerModels.js");
   const r = { type: "pos", ref: { position_class: "Seal" }, lsum: { n: 0 } };
   const cms = { Seal: { failures: 14, failures_now: 15 } };
-  assert.match(classModelHint(r, cms), /Its class \(Seal\) has one: Life model › From the class… \(fitted before 1 new failure: refit it\)/);
-  assert.equal(classModelHint(r, cms, { short: true }), "class model · 1 new failure since");
+  assert.match(classModelHint(r, cms), /Its class \(Seal\) has one: Life model › From the class… \(out of date: 1 new failure since it was fitted: refit it\)/);
+  assert.equal(classModelHint(r, cms, { short: true }), "class model · out of date");
   assert.equal(classModelHint(r, { Seal: { failures: 14, failures_now: 14 } }, { short: true }), "class model to attach");
   assert.equal(classModelHint({ ...r, lsum: { n: 1 } }, cms), "");
   assert.equal(classModelHint({ ...r, ref: { position_class: "Pump" } }, cms), "");
   assert.equal(classModelHint(r, null), "");
+});
+
+test("classModelHint: a class model fitted on other records than today's is out of date, fewer failures too", async () => {
+  const { classModelHint } = await import("./explorerModels.js");
+  const r = { type: "pos", ref: { position_class: "Bearing" }, lsum: { n: 0 } };
+  // Fewer failures now than it was fitted on (records corrected or deleted): failures_now - failures < 0.
+  const cms = { Bearing: { failures: 8, failures_now: 5, suspensions: 5, suspensions_now: 4,
+    out_of_date: { text: "Fitted on 8 failures, 5 suspensions; records now 5 failures, 4 suspensions" } } };
+  assert.match(classModelHint(r, cms), /\(out of date: fitted on 8 failures, 5 suspensions; records now 5 failures, 4 suspensions: refit it\)/);
+  assert.equal(classModelHint(r, cms, { short: true }), "class model · out of date");
 });
 
 test("Strategy is optional: a model row has a Strategy item only once one is saved for it", () => {

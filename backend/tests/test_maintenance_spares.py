@@ -141,8 +141,14 @@ def test_a_part_lists_where_its_used(m, plant):
     assert [(u["position"]["name"], u["quantity"], u["critical"]) for u in part["used_at"]] == [
         ("Pump A", 2, False), ("Pump B", 1, True)]
     assert part["critical_min"] == 3 and part["critical_short"]
+    # Dec 2026: the same labelled facts on the part, its parts list entry and in search (never "no stock kept").
+    said = "Critical spare · keep 3 · usable 0 · short 3"
+    assert part["critical_text"] == said and part["critical_usable"] == 0
+    assert next(e for e in m.position(other)["parts_list"] if e["critical"])["critical_text"] == said
+    assert said in m._search_hit("part", m.s.node(m.org, plant["kit"]), set())["context"]
     m.adjust_stock(plant["kit"], plant["store"], 3)
     assert not m.part(plant["kit"])["critical_short"]
+    assert m.part(plant["kit"])["critical_text"] == "Critical spare · keep 3 · usable 3"
     # A retired position is out of the plant: it uses nothing.
     m.retire_position(other)
     assert [u["position"]["name"] for u in m.part(plant["kit"])["used_at"]] == ["Pump A"]

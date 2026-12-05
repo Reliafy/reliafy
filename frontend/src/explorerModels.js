@@ -247,9 +247,12 @@ export function rollupText(r, open = false) {
 }
 
 // A position with no model of its own whose class has a fitted one (`classModels`: the
-// position-models read's {class name: {failures, failures_now}}): "Its class has a model:
-// From the class… (1 new failure since its fit)"; "" otherwise. The class's model isn't the
-// position's until it's attached, so the roll-up never counts it.
+// position-models read's {class name: {failures, failures_now, out_of_date}}): "Its class has a
+// model: From the class…", and when the class's records differ from those the model was fitted on
+// (more or fewer failures or suspensions, changed dates: `out_of_date`, or failures_now above
+// failures from an older read) "(out of date: fitted on 8 failures, 5 suspensions; records now
+// 5 failures, 4 suspensions: refit it)"; "" otherwise. The class's model isn't the position's until
+// it's attached, so the roll-up never counts it.
 export function classModelHint(r, classModels, { short = false } = {}) {
   if (!r || r.type !== "pos" || (r.lsum?.n || 0) > 0) return "";
   // Keyed by the class's key: a built position's is its design position's ("design:<id>").
@@ -257,8 +260,10 @@ export function classModelHint(r, classModels, { short = false } = {}) {
   const cm = name && classModels ? classModels[name] : null;
   if (!cm) return "";
   const fresh = Number.isFinite(cm.failures_now) && Number.isFinite(cm.failures) ? cm.failures_now - cm.failures : 0;
-  const since = fresh > 0 ? ` (fitted before ${formatCount(fresh)} new failure${fresh === 1 ? "" : "s"}: refit it)` : "";
-  if (short) return fresh > 0 ? `class model · ${formatCount(fresh)} new failure${fresh === 1 ? "" : "s"} since` : "class model to attach";
+  const ood = cm.out_of_date?.text
+    || (fresh > 0 ? `${formatCount(fresh)} new failure${fresh === 1 ? "" : "s"} since it was fitted` : "");
+  if (short) return ood ? "class model · out of date" : "class model to attach";
+  const since = ood ? ` (out of date: ${ood.charAt(0).toLowerCase()}${ood.slice(1)}: refit it)` : "";
   return `No model here yet. Its class (${name}) has one: Life model › From the class…${since}`;
 }
 
@@ -344,7 +349,7 @@ export function lifeModelOf(links, positionId) {
 // The tab's chip: models behind their history or gone.
 export const MODEL_CHIPS = [
   { id: "stale", label: "Stale", rcmOnly: true, tab: "models",
-    title: "Fitted models with failures recorded since, and models that are gone", test: (r) => isModelRow(r) && !r.ref.strategy && (!!r.ref.link.stale || !r.ref.link.model) },
+    title: "Models fitted on other records than today's (out of date), and models that are gone", test: (r) => isModelRow(r) && !r.ref.strategy && (!!r.ref.link.stale || !r.ref.link.model) },
 ];
 
 // The positions to open when the tab opens: the way down to the one picked.

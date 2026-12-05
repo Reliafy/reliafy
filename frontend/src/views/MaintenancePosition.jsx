@@ -563,7 +563,7 @@ function PartsListCard({ p, onChanged }) {
                 <td>{e.quantity}</td>
                 <td className="text-muted sm">{stockText(e.part)}
                   {e.critical && <div className={e.short ? "maint-overdue" : "text-muted sm"}>
-                    keep {e.min_on_hand}; {e.usable_on_hand} usable{e.short ? " (short)" : ""}</div>}</td>
+                    {e.critical_text || `Critical spare · keep ${e.min_on_hand} · usable ${e.usable_on_hand}`}</div>}</td>
                 <td className="text-muted sm" style={{ whiteSpace: "pre-wrap" }}>{e.notes || "—"}</td>
                 <RowActions name={`${e.part.part_number}: ${e.part.name}`} deleteLabel="Remove from parts list…" onDelete={() => remove(e)}
                             actions={[{ id: "edit", label: "Edit…", onSelect: () => setModal(e) }]} />

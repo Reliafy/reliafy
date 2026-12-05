@@ -60,6 +60,7 @@ import logging
 import re
 
 from backend.errors import client_message
+from backend.maintenance import model_basis
 from backend.maintenance.store import GraphStore
 
 #: Where a linked model lives: the saved non-repairable models (also condition and
@@ -225,22 +226,50 @@ class PositionModelOps:
         """Each position class with a fitted model: {class name: {model_id, fitted_on,
         failures (pooled when it was fitted), failures_now (pooled today), unit}}. A
         position of the class can take it (From the class…), and failures_now above
-        failures says the class has had new failures since the fit."""
+        failures says the class has had new failures since the fit. ``suspensions`` and
+        ``suspensions_now`` likewise; ``out_of_date`` (model_basis.change: {failures,
+        suspensions, dates_changed, text}, or None) whenever the records differ from those
+        it was fitted on, in either direction."""
         out: dict[str, dict] = {}
         for node in self.s.nodes(self.org, "PositionClass"):
             model = node.get("model") or {}
             name = node.get("name")
             if not name or not model.get("model_id"):
                 continue
-            try:
+            rows = self.class_model_rows(name, model)
+            now = s_now = None
+            if rows is not None:
                 # Counted as the class fit counts them (a life above 0), so a fit made today reads 0 new.
-                rows = self.class_life_data(name)["rows"]
-                now = sum(1 for r in rows if r["c"] != 1 and (r["xr"] if r["c"] == 2 else r["x"]) > 0)
-            except _sv().NotFound:  # a class with no positions left: nothing pooled now
-                now = None
+                now, s_now = model_basis.counts(rows)
             out[name] = {"model_id": model["model_id"], "fitted_on": model.get("fitted_on"),
-                         "failures": model.get("failures"), "failures_now": now, "unit": model.get("unit")}
+                         "failures": model.get("failures"), "failures_now": now,
+                         "suspensions": model.get("suspensions"), "suspensions_now": s_now,
+                         "out_of_date": model_basis.change(model, rows) if rows is not None else None,
+                         "unit": model.get("unit")}
         return out
+
+    def class_model_rows(self, name: str, model: dict | None = None) -> list[dict] | None:
+        """The class's life records now, counted in its model's unit (as its fit counted
+        them); None when there's nothing pooled (no positions left) or they can't be read."""
+        sv = _sv()
+        unit = (model or {}).get("unit")
+        try:
+            use = self._life_unit(unit)
+        except sv.Invalid:
+            use = None
+        try:
+            return self.class_life_data(name, use)["rows"]
+        except (sv.NotFound, sv.Invalid):
+            return None
+
+    def class_model_out_of_date(self, name: str) -> dict | None:
+        """model_basis.change for the class's fitted model against its records now, or None."""
+        node = self.s.node(self.org, _sv().class_id(self.org, name)) or {}
+        model = node.get("model") or {}
+        if not model.get("model_id"):
+            return None
+        rows = self.class_model_rows(node.get("name") or name, model)
+        return model_basis.change(model, rows) if rows is not None else None
 
     def _mode_ids_on(self, position_id: str, failure_mode_ids) -> list[str]:
         sv = _sv()
@@ -1169,12 +1198,21 @@ def unit_check(m, position_id: str | None, unit) -> str | None:
 
 
 def stale(m, link: dict) -> str | None:
-    """Why a fitted model is behind its history ("2 failures since it was fitted"), or None:
-    failures recorded at the position (or its class) since the fit."""
+    """Why a model fitted from maintenance records is out of date, or None: the records it
+    was fitted on (at the position, or pooled over its class) differ from today's, in
+    either direction (a failure since, a record corrected or deleted, changed dates). A
+    class model attached as it is (From the class…) is out of date when the class's is.
+    Said as labelled facts and what to do: "Out of date: fitted on 8 failures, 5
+    suspensions; records now 5 failures, 4 suspensions. Refit it"."""
+    role = link.get("role")
     src = link.get("source") or {}
-    if link.get("role") not in ("fitted", "bayesian") or src.get("failures") is None:
-        return None
     sv = _sv()
+    if role == "class":
+        got = m.class_model_out_of_date(src.get("class_key") or src.get("class_name") or "")
+        return f"Out of date: the class model is {got['text'][0].lower()}{got['text'][1:]}. Refit the class's model" \
+            if got else None
+    if role not in ("fitted", "bayesian") or src.get("failures") is None:
+        return None
     try:
         if src.get("scope") == "class":
             rows = m.class_life_data(src.get("class_key") or src.get("class_name") or "")["rows"]
@@ -1184,14 +1222,17 @@ def stale(m, link: dict) -> str | None:
             return None
     except (sv.NotFound, sv.Invalid):
         return None
+    from backend.maintenance import rcm_evidence
+
     texts = {(f.get("text") or "").strip().lower() for f in link.get("failure_modes") or []}
-    now = sum(1 for r in _rows_for(m, rows, texts) if r["c"] != 1)
-    more = now - int(src["failures"])
-    if more <= 0:
-        return None
-    if link.get("role") == "bayesian":
-        return f"{more} failure{'s' if more != 1 else ''} since it was updated: update it with them"
-    return f"{more} failure{'s' if more != 1 else ''} since it was fitted: refit it"
+    rows = _rows_for(m, rcm_evidence.in_window(rows, src.get("window")), texts)
+    if role == "bayesian":
+        # An update keeps the failures it took, not its suspensions: out of date when there are more.
+        more = model_basis.counts(rows)[0] - int(src["failures"])
+        return f"{more} failure{'s' if more != 1 else ''} since it was updated: update it with them" if more > 0 \
+            else None
+    got = model_basis.change(src, rows)
+    return f"Out of date: {got['text'][0].lower()}{got['text'][1:]}. Refit it" if got else None
 
 
 def _curves(model_type: str, doc, db, owners) -> dict | None:
@@ -1622,7 +1663,7 @@ def fit_position_model(m, db, position_id: str, distribution: str = "weibull", f
                                               buf.getvalue().encode(), m.org)
     model = models_service.save_model(db, name, dataset, distribution, mapping, [], None, "days", owner_id=m.org)
     source = {"scope": used, "failures": failures, "suspensions": len(rows) - failures,
-              "distribution": model.distribution_id} | (
+              "records": model_basis.records_key(rows), "distribution": model.distribution_id} | (
                   {"class_name": class_name, "class_key": class_key} if used == "class" else {}) | (
                   {"window": {**window, "lives": len(rows), "failures": failures}} if window else {})
     return m.link_position_model(position_id, "model", model.id, "fitted", modes, model.name, note, source,

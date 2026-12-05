@@ -9,7 +9,7 @@
 import { dayOf, formatDateTime, formatDay, formatMonth } from "./dates.js";
 import { formatNumber } from "./format.js";
 import { isStruck, liveReadings, readingStatusText } from "./maintenanceReadings.js";
-import { isSetting, needsAttention, nextReadingOn, pointChip, pointState, rangeText, STATES, withUnit } from "./measurementsTab.js";
+import { isSetting, needsAttention, nextReadingFact, pointChip, pointState, rangeText, STATES, withUnit } from "./measurementsTab.js";
 
 // The line over the readings, in plain words.
 export const READINGS_INTRO =
@@ -142,7 +142,8 @@ export function trendText(point) {
 export function pointDates(point) {
   return {
     reachesLimit: point?.projected_alarm || null,
-    nextReading: point && point.reading != null ? nextReadingOn(point) : null,
+    // {label, on, bound}: due by the task that reads it, or expected from past gaps (said so).
+    nextReading: point && point.reading != null ? nextReadingFact(point) : null,
   };
 }
 

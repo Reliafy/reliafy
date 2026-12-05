@@ -1441,7 +1441,18 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
                        "text": f"{names}: no duty and no hours counter, so its failures assume it runs 24 h a day, "
                                "since it was fitted and through the forecast. Set its duty in Operations, or record "
                                "an hours reading."})
+    from backend.maintenance import position_models as pmodels
+
     for r in models:
+        # A model fitted on other records than today's (model_basis.py): said, never refitted for them.
+        try:
+            behind = pmodels.stale(m, m.model_link(r["link_id"])) if r.get("link_id") else None
+        except (svc.NotFound, svc.Invalid):
+            behind = None
+        if behind:
+            r["out_of_date"] = behind
+            states.append({"kind": "model_out_of_date",
+                           "text": f"{r['position']['name']}: its life model, {r['name']}. {behind}."})
         if r["placeholder"]:
             states.append({"kind": "placeholder",
                            "text": f"{r['position']['name']}: its life model, {r['name']}, was typed in, not fitted "

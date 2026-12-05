@@ -159,7 +159,8 @@ export function MeasCell({ r, col, onSaved }) {
     case "trend":
       if (row.bars) return <UseBars values={row.values} unit={row.unit} name={row.name} />;
       return <Trend point={{ ...row.item, kind: row.step ? "setting" : row.item.kind, name: row.name }} values={row.values} />;
-    case "due": return row.due ? <span className={row.state.label === "Due" || row.state.label === "No reading" ? "pk-overdue" : undefined}>{whenText(row.due)}</span> : null;
+    case "due": return row.due ? <span className={row.state.label === "Due" || row.state.label === "No reading" ? "pk-overdue" : undefined}
+      title={row.dueEstimate ? "Expected from its past gaps: no task reads it" : undefined}>{row.dueEstimate ? "≈ " : ""}{whenText(row.due)}</span> : null;
     case "record": return <RecordBox row={row} onSaved={onSaved} />;
     default: return null;
   }

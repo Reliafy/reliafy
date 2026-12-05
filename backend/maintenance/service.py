@@ -629,6 +629,14 @@ def _dated_value(value, what: str, today: str | None = None) -> dict | None:
     return {"date": day, "precision": precision, "source": _text(value.get("source"), f"{what}'s source")}
 
 
+def critical_text(minimum, usable) -> str:
+    """A critical spare's stock as labelled facts, said the same on every page (search, the
+    part, a position's parts list): "Critical spare · keep 2 · usable 0 · short 2"."""
+    keep, have = float(minimum or 0), float(usable or 0)
+    words = f"Critical spare · keep {keep:g} · usable {have:g}"
+    return words + (f" · short {keep - have:g}" if have < keep else "")
+
+
 def _check_order(start: str, start_precision, end: str, end_precision) -> None:
     """Refuse an end that can't be after the start, whatever the precisions allow."""
     if date_range(end, end_precision)[1] < date_range(start, start_precision)[0]:
@@ -2643,7 +2651,9 @@ def _class_model_fitted(s: GraphStore, org: str, p: dict) -> None:
     _class_upsert(s, org, p, {"model": {k: p.get(k) for k in (
         "model_id", "distribution", "params", "extras", "unit", "fitted_on", "failures", "suspensions")}
         # A model by use: the class's failures on record when it was fitted (some may not be countable yet).
-        | ({"failures_seen": p["failures_seen"]} if "failures_seen" in p else {})})
+        | ({"failures_seen": p["failures_seen"]} if "failures_seen" in p else {})
+        # The records' fingerprint (Dec 2026, model_basis.py): older fits compare by their counts.
+        | ({"records": p["records"]} if "records" in p else {})})
 
 
 def _proposal_made(s: GraphStore, org: str, p: dict) -> None:
@@ -7590,14 +7600,17 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         by = pt.get("superseded_by") and self.s.node(self.org, pt["superseded_by"])
         alike = self.s.out(self.org, part_id, "INTERCHANGEABLE")
         locs = self._stock_rows(stocks)
-        used_at, critical_min, critical_short = [], None, False
+        used_at, critical_min, critical_short, critical_usable = [], None, False, None
         for listing in self._listings_of(part_id):
             position = self.s.out(self.org, listing["id"], "LISTED_AT")[0]
             used_at.append({"listing_id": listing["id"], "position": {"id": position["id"], "name": position["name"]},
                             **{k: listing.get(k) for k in ("role", "quantity", "critical", "min_on_hand")}})
             if listing.get("critical"):
                 critical_min = max(critical_min or 0, listing.get("min_on_hand") or 0)
-                critical_short = critical_short or self._listing_view(listing)["short"]
+                view = self._listing_view(listing)
+                critical_short = critical_short or view["short"]
+                # Usable: the part, what supersedes it and its alternatives, as its parts lists count it.
+                critical_usable = view["usable_on_hand"]
         return {
             "id": part_id, **{k: pt.get(k) for k in ("part_number", "name", "manufacturer", "unit", "unit_cost", "notes")},
             **{k: pt.get(k) for k in PART_STOCKING}, "retired": bool(pt.get("retired")),
@@ -7607,7 +7620,8 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
             "used_last_year": used, "months_of_cover": round(on_hand / monthly, 1) if monthly else None,
             "low": any(x["low"] for x in locs),
             "used_at": sorted(used_at, key=lambda u: u["position"]["name"].lower()),
-            "critical_min": critical_min, "critical_short": critical_short,
+            "critical_min": critical_min, "critical_short": critical_short, "critical_usable": critical_usable,
+            "critical_text": critical_text(critical_min, critical_usable) if critical_min is not None else None,
             # What kind of thing it is, and its maker in the register (both optional).
             "item_class": self._class_brief(self._effective_class(pt)[0]),
             "manufacturer_entry": self._maker_brief(self._made_by(pt)[0]),
@@ -7739,6 +7753,7 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
             "superseded_by": successors and {k: successors[0][k] for k in ("id", "part_number", "name")} or None,
             "use_instead": successors[-1] if successors else None, "alternatives": alternatives,
             "usable_on_hand": usable, "short": short, "summary": " ".join(words),
+            "critical_text": critical_text(minimum, usable) if critical else None,
         }
 
     def _parts_list(self, position_id: str) -> list[dict]:
@@ -8734,6 +8749,31 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
             before = r["value"]
         return out[::-1][:limit]
 
+    def _point_rounds(self) -> dict:
+        """{point_id: {interval, unit, task {id, name}}}: each hand-read point's round, from the
+        tasks (not retired, on the calendar) whose LSA tools read it; the shortest wins."""
+        memo = self._memo.get("point_rounds")
+        if memo is not None:
+            return memo
+        out: dict = {}
+        per = {"days": 1, "weeks": 7, "months": 30.4375, "years": 365.25}
+        for task in self.s.nodes(self.org, "Task"):
+            if task.get("retired") or task.get("unit") not in per or not task.get("interval"):
+                continue
+            for line in (task.get("resources") or {}).get("tools") or []:
+                pid = line.get("point_id")
+                if not pid:
+                    continue
+                days = float(task["interval"]) * per[task["unit"]]
+                have = out.get(pid)
+                if have is None or days < have["_days"]:
+                    out[pid] = {"interval": task["interval"], "unit": task["unit"], "_days": days,
+                                "task": {"id": task["id"], "name": task.get("name", "")}}
+        for v in out.values():
+            v.pop("_days")
+        self._memo["point_rounds"] = out
+        return out
+
     def point(self, point_id: str) -> dict:
         """A measurement point: its latest reading and when, the rate (a counter) or the
         trend and projected alarm date (condition), status against its limits, and its
@@ -8763,6 +8803,11 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
                "range_min": mp.get("range_min"), "range_max": mp.get("range_max")}
         if mp.get("derived"):
             out["derived"] = {"from": mp["derived"]["from"], "rule": mp["derived"]["rule"]}
+        # How often it's read by hand: the task whose LSA reads it with a tool, on the calendar
+        # (the shortest, with several). The next reading is the last plus that, never a guess.
+        rounds = self._point_rounds().get(point_id)
+        if rounds and out["source"] == "manual" and not mp.get("derived"):
+            out["read_every"] = rounds
         on = self.s.out(self.org, point_id, "ON")
         # What it measures: a position (position), an item (item: it travels with it), or a
         # location (location: a counter for every position there).
@@ -11690,7 +11735,11 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
                     if top_pkg is None or d_fields is None:
                         left.append((d, d_on, d_fields))
                         continue
-                    layer = {**d_fields, "anchor": max(d_fields["anchor"], top_pkg["anchor"])}
+                    # Anchored on the top's first visit on or after its own first due date, so its
+                    # cycle starts on one of the top's visits (never a cycle later).
+                    due = max(d_fields["anchor"], top_pkg["anchor"])
+                    first = self._calendar_cadence(top_pkg).on_or_after(due)
+                    layer = {**d_fields, "anchor": first.isoformat() if first is not None else due}
                     try:
                         self._check_layer_dates(layer, top_pkg, d["name"])
                     except Invalid:
