@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkFigure, checkRows, pText } from "./modelChecks.js";
+import { checkFigure, checkRows, pBelowText, pText } from "./modelChecks.js";
 
 const mc = {
   available: true,
@@ -39,4 +39,10 @@ test("checkFigure: the statistic and the p-value only", () => {
   assert.equal(checkFigure({ p: 0.0004 }), "p < 0.001");
   assert.equal(checkFigure({ statistic: 0.5 }), "0.5");
   assert.equal(checkFigure({}), null);
+});
+
+test("pBelowText: a test level reads as a sensible threshold", () => {
+  assert.equal(pBelowText(1 - 0.9), "p < 0.1");
+  assert.equal(pBelowText(0.05), "p < 0.05");
+  assert.equal(pBelowText(null), "");
 });

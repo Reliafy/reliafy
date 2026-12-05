@@ -4,8 +4,15 @@
 
 import { termName } from "./modelFrame.js";
 
-import { formatDecimals, formatNumber } from "./format.js";
+import { formatDecimals, formatNumber, roundSig } from "./format.js";
 // "p = 0.012", "p < 0.001", or "" when the check has no p-value.
+// A test's significance level as a threshold: 0.09999999999999998 → "p < 0.1".
+export function pBelowText(level) {
+  const v = Number(level);
+  if (level == null || !Number.isFinite(v) || v <= 0) return "";
+  return `p < ${roundSig(v, 3)}`;
+}
+
 export function pText(p) {
   if (p == null || !Number.isFinite(Number(p))) return "";
   const v = Number(p);

@@ -715,15 +715,16 @@ def _ratio_reading(name: str, meta: list, ratio: float, ci) -> tuple[str, str]:
     effect = "unclear"
     if ci:
         effect = "higher" if ci[0] > 1 else "lower" if ci[1] < 1 else "unclear"
+    # Labelled numbers only: the ratio and its 90% two-sided range, no reading of them.
     if col and col["kind"] == "category":
-        text = f"At {subject}, failures come about {ratio:.2g}× as often{versus}"
+        text = f"Rate ratio at {subject}{versus}: {ratio:.2g}×"
         if ci:
-            text += f" (we're 90% sure it's {ci[0]:.2g}× to {ci[1]:.2g}×)"
+            text += f" (90% two-sided: {ci[0]:.2g}× to {ci[1]:.2g}×)"
     else:
-        text = f"With {subject}, failures come {_change(ratio)}"
+        text = f"Rate change with {subject}: {_change(ratio, short=True)} often"
         if ci:
-            text += f" (we're 90% sure: {_change(ci[0], short=True)} to {_change(ci[1], short=True)})"
-    text += "." if effect != "unclear" else ", but the data can't rule out no effect."
+            text += f" (90% two-sided: {_change(ci[0], short=True)} to {_change(ci[1], short=True)})"
+    text += "." if effect != "unclear" else "; the 90% range includes no change."
     return text[0].upper() + text[1:], effect
 
 
@@ -851,18 +852,33 @@ _RESTORATION = {
 }
 
 
+def _signed_pct(v: float) -> str:
+    """A share with its sign and enough digits to tell it from 0%: "−14%", "−0.5%"."""
+    p = abs(v * 100)
+    t = f"{round(p):.0f}" if p >= 10 else f"{float(f'{p:.2g}'):g}"
+    return f"{'−' if v < 0 and float(t) != 0 else ''}{t}%"
+
+
+def clipped_pct(v: float) -> str:
+    """A restored share kept inside 0%–100%, labelled when clipped:
+    "0% (clipped; unclipped −14%)". The Python export prints the unclipped value."""
+    kept = min(max(v, 0.0), 1.0)
+    if kept == v:
+        return _pct(v)
+    return f"{_pct(kept)} (clipped; unclipped {_signed_pct(v)})"
+
+
 def restored_range_words(eci, model_id: str) -> str:
     """A restored share's 90% two-sided range in words, kept inside 0% (as bad
     as old) to 100% (as good as new): the fitted interval on q or ρ isn't
-    bounded, so it can pass either end, and an end it reaches is named
-    instead of printing an impossible share ("90% two-sided range 0% to 70%,
-    reaching as bad as old")."""
-    lo, hi = min(max(eci[0], 0.0), 1.0), min(max(eci[1], 0.0), 1.0)
+    bounded, so it can pass either end. A clipped end is labelled with its
+    unclipped value, and an end it reaches is named ("90% two-sided range 0%
+    (clipped; unclipped −14%) to 70%, reaching as bad as old")."""
     top = "the most a repair can remove" if model_id == "ari" else "as good as new"
     old, new = eci[0] <= 0.0, eci[1] >= 1.0
     reach = (f", from as bad as old to {top}" if old and new else ", reaching as bad as old" if old
              else f", reaching {top}" if new else "")
-    return f"90% two-sided range {_pct(lo)} to {_pct(hi)}{reach}"
+    return f"90% two-sided range {clipped_pct(eci[0])} to {clipped_pct(eci[1])}{reach}"
 
 
 def restoration(model_id: str, opts: dict, value: float, ci, method: str = "wald") -> dict:
@@ -962,7 +978,7 @@ def repair_verdict(model, model_id: str, rest: dict | None = None) -> dict | Non
                 "statistic": float(fit.statistic), "rejected": bool(fit.p_value < 1 - CI_LEVEL)}
 
     best, worst = (part(rt.perfect), part(rt.minimal)) if rt is not None else (None, None)
-    base = {"conclusion": str(rt.conclusion) if rt is not None else None, "level": 1 - CI_LEVEL,
+    base = {"conclusion": str(rt.conclusion) if rt is not None else None, "level": round(1 - CI_LEVEL, 6),
             "perfect": best, "minimal": worst}
     if model_id == "g1":
         if rt is None:
@@ -978,7 +994,7 @@ def repair_verdict(model, model_id: str, rest: dict | None = None) -> dict | Non
         return None if rt is None else {"verdict": "unclear", "sentence": str(rt.conclusion), **base}
     top = "the most an ARI repair can do" if model_id == "ari" else "as good as new"
     what = rest.get("what") or "the age gained"
-    amount = f"Repairs {'remove' if model_id == 'ari' else 'restore'} about {_pct(max(eff, 0.0))} of {what}"
+    amount = f"Repairs {'remove' if model_id == 'ari' else 'restore'} about {clipped_pct(eff)} of {what}"
     if eci:
         amount += f" ({restored_range_words(eci, model_id)})"
     if not eci:

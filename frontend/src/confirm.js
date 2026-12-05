@@ -97,6 +97,16 @@ export function renamePrompt({ kind, name }) {
   };
 }
 
+// After a rename: take the new name and the server's new save stamp, so the
+// next save isn't refused as someone else's edit.
+export function afterRename(record, updated) {
+  return {
+    ...record,
+    name: updated?.name ?? record?.name,
+    updated_at: updated?.updated_at ?? record?.updated_at,
+  };
+}
+
 const quoted = (name) => `“${name || "Untitled"}”`;
 
 // Deleting something you own: it's gone for good.

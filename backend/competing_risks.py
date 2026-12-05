@@ -352,7 +352,7 @@ def _reading(causes: list[dict], horizon: float, leads: list[dict], us: str) -> 
     text = (f"{top['name'][:1].upper()}{top['name'][1:]} causes {_pct(top['share'])} of failures by {when}: "
             f"{_pct(at['cif'])} of units fail from it by then")
     if at.get("lower") is not None and at.get("upper") is not None:
-        text += f" (we're 90% sure it's between {_pct(at['lower'])} and {_pct(at['upper'])})"
+        text += f" (90% two-sided: {_pct(at['lower'])} to {_pct(at['upper'])})"
     text += "."
     if len(leads) > 1:
         first, then = leads[0], leads[1]

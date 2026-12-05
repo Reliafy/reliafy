@@ -32,8 +32,9 @@ const LABEL = { hours: "Hours", days: "Days", weeks: "Weeks", months: "Months", 
 
 // The switch beside the answers: "Also in" one of hours … years (the model's
 // own unit shows nothing extra), with the conversion's convention once.
-// Nothing renders when the model's unit isn't calendar time.
-export default function FriendlyUnitSwitch({ unit, value, className }) {
+// Nothing renders when the model's unit isn't calendar time. ``note`` replaces
+// the convention when the readings use a typed duty instead of running all the time.
+export default function FriendlyUnitSwitch({ unit, value, className, note }) {
   if (!calendarUnit(unit) || !value) return null;
   return (
     <div className={"friendly-unit-switch" + (className ? " " + className : "")}>
@@ -48,7 +49,7 @@ export default function FriendlyUnitSwitch({ unit, value, className }) {
           title: u === calendarUnit(unit) ? "The model's own unit: nothing extra" : undefined,
         }))}
       />
-      <span className="friendly-unit-note text-muted xs">{FRIENDLY_CONVENTION}</span>
+      <span className="friendly-unit-note text-muted xs">{note || FRIENDLY_CONVENTION}</span>
     </div>
   );
 }

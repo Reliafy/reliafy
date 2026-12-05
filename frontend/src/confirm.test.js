@@ -4,7 +4,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
   normaliseConfirm, deleteConfirm, removeSampleConfirm, removeSharedConfirm, deleteOrRemoveConfirm,
-  normalisePrompt, renamePrompt, changedText, saveErrorText, confirmDetails,
+  normalisePrompt, renamePrompt, changedText, saveErrorText, confirmDetails, afterRename,
 } from "./confirm.js";
 
 test("normaliseConfirm fills defaults", () => {
@@ -171,4 +171,14 @@ test("a big delete waits for the name, typed", () => {
   const c = normaliseConfirm({ title: "Delete team?", confirmLabel: "Delete everything", typeToConfirm: { label: "Type the team name to confirm", value: "Ops" } });
   assert.deepEqual(c.typeToConfirm, { label: "Type the team name to confirm", value: "Ops" });
   assert.equal(normaliseConfirm({ title: "t", confirmLabel: "Delete", typeToConfirm: { value: "" } }).typeToConfirm, undefined);
+});
+
+test("afterRename keeps the server's new save stamp so the next save isn't a false conflict", () => {
+  const before = { id: "f1", name: "Old", updated_at: "2026-12-05T01:00:00", items: [1] };
+  const after = afterRename(before, { id: "f1", name: "New", updated_at: "2026-12-05T01:00:01" });
+  assert.equal(after.name, "New");
+  assert.equal(after.updated_at, "2026-12-05T01:00:01");
+  assert.deepEqual(after.items, [1]);
+  // A response without a stamp keeps the one we had.
+  assert.equal(afterRename(before, { name: "New" }).updated_at, "2026-12-05T01:00:00");
 });

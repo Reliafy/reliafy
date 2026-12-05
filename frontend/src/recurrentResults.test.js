@@ -4,7 +4,7 @@ import {
   rateWords,
   cvmCheck, duanePoints, fittedToData, growingCheck, logSlope, mtbfWords, planViews, recurrentAnswer, recurrentTabs,
   resolveRecurrentTab, systemsCheck, trendCheck, poissonUpperTail, scaledParam,
-  beyondDataWords, boundsWords, restoresRange, dataText, fitSystemsHref, ratioCiText, familyOf, growthReading, orderedParams, paramLabel, pct, perUnit, ratioText, terminationText,
+  beyondDataWords, boundsWords, restoresRange, clippedPct, signedPct, dataText, fitSystemsHref, ratioCiText, familyOf, growthReading, orderedParams, paramLabel, pct, perUnit, ratioText, terminationText,
 } from "./recurrentResults.js";
 
 test("paramLabel: plain names with the unit, per model", () => {
@@ -251,9 +251,12 @@ test("terminationText: says how the record ends", () => {
 });
 
 test("restoresRange keeps a restored share inside 0%–100% and names the end it reaches", () => {
-  assert.equal(restoresRange({ effectiveness_ci: [-0.14, 0.7] }).words, "0%–70%, reaching as bad as old");
-  assert.equal(restoresRange({ effectiveness_ci: [0.3, 1.2] }).words, "30%–100%, reaching as good as new");
-  assert.equal(restoresRange({ effectiveness_ci: [0.3, 0.7] }).words, "30%–70%");
+  // A clipped end says so, with the unclipped value the Python export prints.
+  assert.equal(restoresRange({ effectiveness_ci: [-0.14, 0.7] }).words,
+    "0% (clipped; unclipped −14%) to 70%, reaching as bad as old");
+  assert.equal(restoresRange({ effectiveness_ci: [0.3, 1.2] }).words,
+    "30% to 100% (clipped; unclipped 120%), reaching as good as new");
+  assert.equal(restoresRange({ effectiveness_ci: [0.3, 0.7] }).words, "30% to 70%");
   assert.equal(restoresRange({}), null);
 });
 
@@ -297,4 +300,12 @@ test("a Fit best result says it was chosen, and by what", async () => {
   const r = { family: "nhpp", model: { id: "crow_amsaa", name: "Crow-AMSAA (NHPP)" }, n_systems: 1, n_events: 40,
     selection: { criterion: "aic", criterion_label: "AIC", candidates: [{ id: "crow_amsaa" }, { id: "hpp" }, { id: "cox_lewis" }] } };
   assert.ok(recurrentAnswer(r).includes("chosen by Fit best: lowest AIC of 3 models"));
+});
+
+test("clippedPct: a restored share outside 0%–100% is shown clipped and labelled", () => {
+  assert.equal(clippedPct(0.52), "52%");
+  assert.equal(clippedPct(0), "0%");
+  assert.equal(clippedPct(-0.005), "0% (clipped; unclipped −0.5%)");
+  assert.equal(clippedPct(1.14), "100% (clipped; unclipped 114%)");
+  assert.equal(signedPct(-0.14), "−14%");
 });

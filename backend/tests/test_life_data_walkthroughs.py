@@ -330,9 +330,10 @@ def test_compare_two_says_whether_the_b10s_are_clearly_apart():
     res = strategy_service.compare_two(a, b, unit="hours")
     out = strategy_service.with_life_bounds(res, {"a": {"b10": 1055, "median": 3663}, "b": {"b10": 2557, "median": 5900}})
     assert out["b"]["lower"]["b10"] == 2557
-    assert out["b10_reading"].startswith("Supplier B's B10 is clearly longer: we're 90% sure it's at least 2,557")
+    assert out["b10_reading"].startswith("Supplier B's B10 lower bound (90% one-sided): 2,557")
+    assert "above Supplier A's B10 estimate" in out["b10_reading"] and "sure" not in out["b10_reading"]
     close = strategy_service.with_life_bounds(res, {"b": {"b10": 1000, "median": 5000}})
-    assert "not clearly" in close["b10_reading"]
+    assert "below Supplier A's B10 estimate" in close["b10_reading"]
 
 
 def test_mpp_and_friends_say_why_they_have_no_bound():

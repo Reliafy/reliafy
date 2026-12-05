@@ -7,7 +7,7 @@ import Select from "../components/Select.jsx";
 import FleetAlertsCard from "../components/FleetAlertsCard.jsx";
 import { ShareButton } from "../components/ShareDialog.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
-import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
+import { afterRename, changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
 import { deleteFleet, duplicateFleet, getFleet, putFleetItems, renameFleet } from "../api.js";
 import { fleetForecastCsv } from "../fleetCsv.js";
 import { rangeLevelText } from "../levels.js";
@@ -136,6 +136,7 @@ export default function FleetForecastPage() {
         setPeriodNote(null);
         setDirty(false);
         setConflict(false);
+        setError(null);
         setSelected(new Set());
         setEditing((open) => open || (!f.read_only && !(f.items || []).length));
       })
@@ -301,7 +302,7 @@ export default function FleetForecastPage() {
     if (!name) return;
     try {
       const updated = await renameFleet(id, name);
-      setFleet((f) => ({ ...f, name: updated.name }));
+      setFleet((f) => afterRename(f, updated));
     } catch (err) {
       setError(err.message);
     }

@@ -1,7 +1,7 @@
 // Plain-words helpers for a fitted recurrent-event model (#65): parameter
 // names in full, the growth shape with its range, a rate with its unit, and
 // the model's family. Labelled numbers only: no reading of the outcome. Pure functions, so `node --test` covers them.
-import { formatBound, formatCount, formatNumber, formatRange } from "./format.js";
+import { formatBound, formatCount, formatNumber, formatRange, roundSig } from "./format.js";
 import { ciLevelOf, ciPct, levelPct } from "./levels.js";
 import { checkFigure } from "./modelChecks.js";
 
@@ -161,11 +161,29 @@ export const ratioCiText = (ci) =>
 // A percentage of a fraction, whole numbers: 0.793 → "79%".
 export const pct = (v) => (v == null || !Number.isFinite(v) ? "—" : `${Math.round(v * 100)}%`);
 
+// A share with its sign and enough digits to tell it from 0%: −0.14 → "−14%",
+// −0.005 → "−0.5%".
+export function signedPct(v) {
+  if (v == null || !Number.isFinite(v)) return "—";
+  const p = Math.abs(v * 100);
+  const t = p >= 10 ? Math.round(p) : roundSig(p, 2);
+  return `${v < 0 && t !== 0 ? "−" : ""}${t}%`;
+}
+
+// A restored share kept inside 0%–100%, saying so when it was clipped:
+// "0% (clipped; unclipped −14%)". The Python export prints the unclipped value.
+export function clippedPct(v) {
+  if (v == null || !Number.isFinite(v)) return "—";
+  const kept = Math.min(Math.max(v, 0), 1);
+  return kept === v ? pct(v) : `${pct(kept)} (clipped; unclipped ${signedPct(v)})`;
+}
+
 // A repair's restored share's interval as shown: a share runs from 0% (as bad
 // as old) to 100% (as good as new), so the range is shown inside those ends,
-// and an end the interval reaches (or passes) is named in words. The fit's
-// own interval on q is unbounded, so it can pass either end; the parameter
-// table keeps it as fitted. "0%–70%, reaching as bad as old". null without one.
+// each clipped end labelled with its unclipped value (the parameter table and
+// the Python export keep it as fitted), and an end the interval reaches (or
+// passes) is named in words. "0% (clipped; unclipped −14%) to 70%, reaching
+// as bad as old". null without one.
 export function restoresRange(rest) {
   const ci = rest?.effectiveness_ci;
   if (!ci || !Number.isFinite(ci[0]) || !Number.isFinite(ci[1])) return null;
@@ -175,7 +193,15 @@ export function restoresRange(rest) {
   const old = ci[0] <= 0;
   const fresh = ci[1] >= 1;
   const reach = old && fresh ? `from as bad as old to ${top}` : old ? "reaching as bad as old" : fresh ? `reaching ${top}` : "";
-  return { lo, hi, text: `${pct(lo)}–${pct(hi)}`, reach, words: `${pct(lo)}–${pct(hi)}${reach ? `, ${reach}` : ""}` };
+  const text = `${clippedPct(ci[0])} to ${clippedPct(ci[1])}`;
+  return { lo, hi, text, reach, words: `${text}${reach ? `, ${reach}` : ""}` };
+}
+
+// A bound's method by name, as said beside it: the headline and the Calculator
+// use the same words.
+export function boundMethodName(method) {
+  return method === "crow" ? "Crow's exact method (MIL-HDBK-189C)"
+    : method === "chi_square" ? "the exact (chi-square) method" : "the Wald (delta) method";
 }
 
 // Which side and method each bound on a repairable model's page is, in
@@ -195,7 +221,7 @@ export function boundsWords(r) {
   }
   const dm = r?.demonstrated_mtbf;
   if (dm?.lower != null) {
-    const how = dm.method === "crow" ? "Crow's exact method (MIL-HDBK-189C)" : "the Wald (delta) method";
+    const how = boundMethodName(dm.method);
     out.push(`MTBF now's "at least" is a ${levelPct(dm.confidence || 0.9)} one-sided lower bound (the demonstrated MTBF), by ${how}; `
       + `its ${lv} interval is two-sided.`);
   }

@@ -82,6 +82,8 @@ def test_proportional_intensity_matches_surpyval_and_reads_each_covariate():
     site = by_name["site: Inland"]
     assert site["effect"] == "higher" and "Coastal" in site["reading"] and "×" in site["reading"]
     assert by_name["duty_pct"]["effect"] == "higher" and "% more often" in by_name["duty_pct"]["reading"]
+    assert all("sure" not in c["reading"] for c in by_name.values() if c.get("reading"))
+    assert "(90% two-sided:" in site["reading"]
     assert payload["covariates"][0] == {"column": "site", "kind": "category", "reference": "Coastal",
                                         "levels": ["Coastal", "Inland"]}
     # One fitted line per site, the average pump's for the calculator.
@@ -142,6 +144,7 @@ def test_generalized_renewal_matches_surpyval(model_id, kijima):
     assert verdict["perfect"]["p_value"] == pytest.approx(rt.perfect.p_value, rel=1e-6)
     assert verdict["minimal"]["p_value"] == pytest.approx(rt.minimal.p_value, rel=1e-6)
     assert verdict["verdict"] == "partial"  # the interval excludes both ends on the compressors
+    assert verdict["level"] == 0.1  # not 0.09999999999999998 ("ruled out when p < 0.1")
     assert 1 - hi > 0 and 1 - lo < 1
 
     # Each compressor's next failure, from SurPyval's next-failure survival.
@@ -432,3 +435,15 @@ def test_get_model_matches_only_a_string_id():
     assert recurrent_service.get_model(db, {"$ne": None}) is None
     assert recurrent_service.get_model(db, "") is None
     assert recurrent_service.get_model(db, "nope") is None
+
+
+def test_a_clipped_restored_share_is_labelled_with_its_unclipped_value():
+    from backend import recurrent_models as rec
+    # The page and the Python export agree: the export prints −14%, the page
+    # shows 0% and says it was clipped from −14%.
+    assert rec.clipped_pct(0.52) == "52%"
+    assert rec.clipped_pct(-0.14) == "0% (clipped; unclipped −14%)"
+    assert rec.clipped_pct(-0.005) == "0% (clipped; unclipped −0.5%)"
+    assert rec.clipped_pct(1.14) == "100% (clipped; unclipped 114%)"
+    words = rec.restored_range_words([-0.14, 0.70], "grp_i")
+    assert words == "90% two-sided range 0% (clipped; unclipped −14%) to 70%, reaching as bad as old"

@@ -13,6 +13,7 @@ import { formatNumber } from "../format.js";
 import { cvmCheck, dataText, duanePoints, fitSystemsHref, growingCheck, systemsCheck, trendCheck } from "../recurrentResults.js";
 import { xTitle } from "./RecurrentCharts.jsx";
 import { csvFileName } from "../csv.js";
+import { pBelowText } from "../modelChecks.js";
 import { duaneCsvRows } from "../recurrentCsv.js";
 
 const SMALL = { margin: { t: 6, r: 10, b: 40, l: 54 } };
@@ -111,7 +112,7 @@ function RepairCheck({ rt }) {
   const rows = [rt.perfect, rt.minimal].filter(Boolean);
   return (
     <CheckCard question="Is repair as good as new, or as bad as old?" term="repair test"
-               footer={<p className="text-muted">Likelihood-ratio tests at the {Math.round((rt.level ?? 0.1) * 100)}% level (ruled out when p is below {rt.level ?? 0.1}).</p>}>
+               footer={<p className="text-muted">Likelihood-ratio tests at the {Math.round((rt.level ?? 0.1) * 100)}% level (ruled out when {pBelowText(rt.level ?? 0.1)}).</p>}>
       <dl className="rec-stats-dl">
         {rows.map((h) => (
           <div key={h.hypothesis}>

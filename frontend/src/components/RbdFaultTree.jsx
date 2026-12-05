@@ -11,7 +11,8 @@ import { rbdFaultTree } from "../api.js";
 import ValidationPanel, { graphSignature } from "./RbdValidation.jsx";
 import RbdEmptyState from "./RbdEmptyState.jsx";
 import { diagramGap } from "../rbdReadiness.js";
-import { formatCount, formatNumber, formatPercent, formatPercentDecimals, roundSig } from "../format.js";
+import { formatCount, formatNumber, formatPercent, roundSig } from "../format.js";
+import { shareText } from "../faultTree.js";
 import "./RbdFaultTree.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import Callout from "./ui/Callout.jsx";
@@ -54,8 +55,9 @@ const fmtP = (v) => formatNumber(v);
 const fmtX = (v) => formatNumber(v);
 // The time evaluated at, the same text in the box and in the heading (four figures).
 const timeText = (t) => String(roundSig(Number(t), 4));
-const fmtPct = (v) =>
-  v == null || !Number.isFinite(v) ? "—" : v >= 0.001 ? formatPercentDecimals(v, { decimals: 1 }) : "<0.1%";
+// Shares of the top event (cut sets, criticality, F-V): one form, a percentage to
+// 3 significant figures (faultTree.js shareText).
+const fmtPct = shareText;
 const fullLabel = (e) => [...(e.path || []), e.label].join(" › ");
 
 // How the tree is read off the diagram (the caption's "?").
@@ -303,7 +305,7 @@ export function TreeCanvas({ result, name, active }) {
           id: n.key, type: "event", position: { x, y },
           data: {
             event: n.event,
-            tip: `${fullLabel(n.event)}\nP = ${fmtP(n.event.probability)} · criticality ${formatPercent(imp.criticality)} · Birnbaum ${fmtX(imp.birnbaum)}`,
+            tip: `${fullLabel(n.event)}\nP = ${fmtP(n.event.probability)} · criticality ${fmtPct(imp.criticality)} · Birnbaum ${fmtX(imp.birnbaum)}`,
           },
         });
       } else {
@@ -522,11 +524,11 @@ function CommonCause({ result }) {
 }
 
 const IMP_COLS = [
-  { key: "criticality", label: "Criticality", fmt: formatPercent,
+  { key: "criticality", label: "Criticality", fmt: fmtPct,
     help: "Share of the top event this event accounts for: Birnbaum × P(event) ÷ P(top)." },
   { key: "birnbaum", label: "Birnbaum", fmt: fmtX,
     help: "How much the top event probability rises per unit rise in this event's probability." },
-  { key: "fussell_vesely", label: "F-V", fmt: fmtX,
+  { key: "fussell_vesely", label: "F-V", fmt: fmtPct,
     help: "Fussell–Vesely: the share of the top event carried by the cut sets containing this event." },
   { key: "risk_achievement_worth", label: "RAW", fmt: fmtX,
     help: "Risk achievement worth: how many times likelier the top event is once this event has occurred." },

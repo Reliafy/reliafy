@@ -9,7 +9,7 @@ import "./RecurrentAside.css";
 import Swatch from "./ui/Swatch.jsx";
 import {
   endNumber,
-  ciText, dataText, faultsReading, familyOf, growthReading, pct, perUnit, ratioText, restoresRange,
+  ciText, clippedPct, dataText, faultsReading, familyOf, growthReading, pct, perUnit, ratioText, restoresRange,
   scaledParam,
 } from "../recurrentResults.js";
 
@@ -138,12 +138,13 @@ function FaultsCard({ r, unit }) {
   );
 }
 
-// A repair's effectiveness as shown: a little below 0% reads 0% (a minimal
-// repair) unless its whole interval is below 0%, as the words say.
+// A repair's effectiveness as shown: kept inside 0%–100%, a clipped value
+// labelled with its unclipped one ("0% (clipped; unclipped −0.5%)"), unless its
+// whole interval is below 0%, as the words say.
 const shownEffectiveness = (rest) => {
   const e = rest.effectiveness;
   const ci = rest.effectiveness_ci;
-  return e < 0 && !(ci && ci[1] < 0) ? 0 : e;
+  return e < 0 && ci && ci[1] < 0 ? pct(e) : clippedPct(e);
 };
 
 // Imperfect repair: how much of the age a repair takes away (or, for G1, the
@@ -158,7 +159,7 @@ function RepairCard({ rest, level }) {
              key: "restores",
              label: rest.ratio != null ? "Gap ratio" : rest.parameter === "q"
                ? <>Restores <span className="text-muted xs">1 − q, q = {formatNumber(rest.value, { sig: 3 })}</span></> : "Restores",
-             value: rest.ratio != null ? ratioText(rest.ratio) : pct(shownEffectiveness(rest)),
+             value: rest.ratio != null ? ratioText(rest.ratio) : shownEffectiveness(rest),
              bound: shown ? `${shown} · ${level} two-sided` : null,
              title: rest.scale || undefined,
            }]}>
