@@ -885,12 +885,16 @@ export function getRbd(id) {
 
 // ``auto``: the builder's autosave, which saves after each change: not counted as a save event.
 // ``keepalive``: the save goes on after the page is gone (leaving with a save waiting).
-export function saveRbd(name, graph, id, expectedUpdatedAt, { auto = false, keepalive = false } = {}) {
+// ``calc`` ({ evaluate_at, band }): the builder's last calculation at a typed time, kept with the
+// diagram as the time its shared page and report sections read it at.
+export function saveRbd(name, graph, id, expectedUpdatedAt, { auto = false, keepalive = false, calc = null } = {}) {
   const saving = request("/api/rbds", {
     method: "POST",
     ...(keepalive ? { keepalive: true } : {}),
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name, graph, id: id || null, expected_updated_at: expectedUpdatedAt || null }),
+    body: JSON.stringify({
+      name, graph, id: id || null, expected_updated_at: expectedUpdatedAt || null, ...(calc ? { calc } : {}),
+    }),
   });
   return auto ? saving : withEvent(saving, "rbd_save");
 }

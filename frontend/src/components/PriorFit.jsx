@@ -12,7 +12,7 @@ import { fmt, rangeBound } from "../explorerModels.js";
 import "./RcmWorksheet.css";
 import "./FitLifeModel.css";
 import { paramLabel } from "../paramLabels.js";
-import { formatBound, formatChanceSig } from "../format.js";
+import { formatBound, formatChanceSig, formatNumber } from "../format.js";
 
 // A fit with a prior, shared by every place that fits one: the Explorer's "Fit a life model…"
 // (FitLifeModel.jsx, a position's history) and New model's "With a prior" (FitFlow.jsx, a saved
@@ -195,17 +195,19 @@ export function FitOutcome({ d, priorKind, unit: u = "", chart, onChart, downloa
       )}
       <div className="maint-scroll fit2-numbers">
         <table className="table">
-          <thead><tr><th />{bayes && <th className="num">Prior</th>}<th className="num">{bayes ? "Fitted" : "Value"} ({d.interval_label})</th></tr></thead>
+          {/* A Bayesian fit names each point's kind: the parameters and the B10 are posterior medians,
+              the mean life is the posterior mean (SurPyval's mean() and quantile_cri(point=True)). */}
+          <thead><tr><th />{bayes && <th className="num">Prior median</th>}<th className="num">{bayes ? "Fitted" : "Value"} ({d.interval_label})</th></tr></thead>
           <tbody>
             {d.posterior.map((p) => (
               <tr key={p.name}>
-                <td>{PARAM_WORDS[p.name] || p.label}</td>
+                <td>{PARAM_WORDS[p.name] || p.label}{bayes ? ", posterior median" : ""}</td>
                 {bayes && <td className="num">{priorOf(p.name)}</td>}
                 <td className="num"><Range p={p} /></td>
               </tr>
             ))}
-            {d.b10 && <tr><td>B10 life{u ? ` (${u})` : ""}</td>{bayes && <td className="num">{priorOf("B10")}</td>}<td className="num"><Range p={d.b10} /></td></tr>}
-            {d.mean && <tr><td>Mean life{u ? ` (${u})` : ""}</td>{bayes && <td className="num">{priorOf("mean")}</td>}<td className="num"><Range p={d.mean} /></td></tr>}
+            {d.b10 && <tr><td>{bayes ? "Posterior median B10 life" : "B10 life"}{u ? ` (${u})` : ""}</td>{bayes && <td className="num">{priorOf("B10")}</td>}<td className="num"><Range p={d.b10} /></td></tr>}
+            {d.mean && <tr><td>{bayes ? "Posterior mean life" : "Mean life"}{u ? ` (${u})` : ""}</td>{bayes && <td className="num">{priorOf("mean")}</td>}<td className="num"><Range p={d.mean} /></td></tr>}
           </tbody>
         </table>
       </div>
@@ -219,9 +221,11 @@ export function FitOutcome({ d, priorKind, unit: u = "", chart, onChart, downloa
             {(() => {
               const chance = (n) => formatChanceSig(n, { sig: 3 });
               const a = d.at_age;
-              return a.upper != null
+              // A Bayesian fit's reliability is the posterior predictive (the posterior mean of R(t)).
+              const kind = bayes ? `R(${formatNumber(a.age)}${u ? ` ${u}` : ""}), posterior predictive: ` : "";
+              return kind + (a.upper != null
                 ? formatBound(a.reliability, { lower: a.lower, upper: a.upper }, { form: "sentence", fmt: chance, credible: bayes })
-                : formatBound(a.reliability, { lower: a.lower }, { side: "lower", form: "sentence", fmt: chance, credible: bayes });
+                : formatBound(a.reliability, { lower: a.lower }, { side: "lower", form: "sentence", fmt: chance, credible: bayes }));
             })()}
           </span>
         )}

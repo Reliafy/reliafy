@@ -7,7 +7,7 @@
 // tree as rows (outlineRows); a basic event under several gates (a repeated
 // event) shows at each place, with `repeated` set.
 
-import { formatNumber, roundSig } from "./format.js";
+import { formatNumber, formatProbability, roundSig } from "./format.js";
 
 // A share of the top event (a cut set's share, criticality, Fussell–Vesely), one
 // form everywhere: a percentage to 3 significant figures (0.3192 → "31.9%"),
@@ -283,7 +283,7 @@ export function plainUnit(unit) {
 // One line about a basic event's data, for its row (plain words: the panel
 // calls these "Fixed probability" and "Failure rate").
 export function eventSummary(node, unit = "") {
-  if (node.probability !== undefined && node.probability !== null) return `Fixed probability ${node.probability}`;
+  if (node.probability !== undefined && node.probability !== null) return `Fixed probability ${formatProbability(node.probability)}`;
   const m = node.model;
   if (!m) return "No failure data";
   if (m.source === "saved" || m.modelId) return m.name ? `Saved model: ${m.name}` : "Saved model";

@@ -13,6 +13,7 @@ Every number a person reads is written by `frontend/src/format.js`, in its one l
 | A value as entered or read (a typed interval, a meter reading, money) | `formatDecimals(v, { max = 3, min = 0 })` | 12345.6 → "12,345.6"; (1234.56, { max: 1 }) → "1,234.6"; (12.5, { min: 2, max: 2 }) → "12.50" |
 | A value someone acts on, never scientific | `formatPlain(v, { sig })` | 2.01e-7 → "0.000000201" |
 | An expected count (failures, outages, repairs over a window) or a chance as a decimal | `formatExpected(v, { sig = 3, approx })`, with `expectedTitle(v)` as the element's `title` | 0.000834 → "0.000834"; 8.3e-6 → "< 0.0001" (title "0.0000083"); 0 → "0"; (3.21, { approx: true }) → "≈ 3.21" |
+| A probability as a decimal (a fault tree's top event, gates, basic events, cut sets) | `formatProbability(v, { sig = 3 })` | 0.000579 → "0.000579" (never "5.79e-4"); below 0.0001 as a power of ten: 1e-9 → "1.00 × 10⁻⁹" (never "0.00000000100" or "1e-9"); 0.1025 → "0.103"; 0.999421 → "0.999421" (never "1"). Its shares of the top event are percentages (`faultTree.js` `shareText`) |
 | A very small or large constant, for reading | `formatReadable(v)` | "5.16 × 10⁻²⁶" |
 | A fraction as a percentage | `formatPercent(f, { sig })` | 0.5714 → "57%"; 0.0532 → "5.3%"; with no `sig`, 10% and above round to a whole percent; a `sig` given holds there too: (0.10083, { sig: 3 }) → "10.1%" |
 | A chance near 0 or 100% | `formatChanceSig(f, { sig = 3 })` | 0.99973 → "99.973%" (never rounds up to 100%) |

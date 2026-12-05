@@ -11,7 +11,7 @@ import { rbdFaultTree } from "../api.js";
 import ValidationPanel, { graphSignature } from "./RbdValidation.jsx";
 import RbdEmptyState from "./RbdEmptyState.jsx";
 import { diagramGap } from "../rbdReadiness.js";
-import { formatCount, formatNumber, formatPercent, roundSig } from "../format.js";
+import { formatCount, formatPercent, formatPlain, formatProbability, roundSig } from "../format.js";
 import { shareText } from "../faultTree.js";
 import "./RbdFaultTree.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
@@ -49,10 +49,11 @@ const CANVAS_MARGIN = 20;
 // Rows shown in the tables before "Show all".
 const TABLE_ROWS = 15;
 
-// Probabilities and importance measures: the shared number format (three
-// significant figures, scientific below 0.001), as on the stat tiles.
-const fmtP = (v) => formatNumber(v);
-const fmtX = (v) => formatNumber(v);
+// Probabilities: one form on the canvas, the tiles and the tables (format.js formatProbability:
+// decimals at 3 significant figures, never scientific). Importance ratios (Birnbaum, RAW, RRW) in
+// plain figures too.
+const fmtP = (v) => formatProbability(v);
+const fmtX = (v) => formatPlain(v);
 // The time evaluated at, the same text in the box and in the heading (four figures).
 const timeText = (t) => String(roundSig(Number(t), 4));
 // Shares of the top event (cut sets, criticality, F-V): one form, a percentage to
@@ -697,17 +698,17 @@ export default function RbdFaultTree({ graph, validation, stale, active, name, o
                 <div className="k">
                   {availability ? "Unavailability (top event)" : `Top event F(${timeText(result.t)}${u})`}
                 </div>
-                <div className="v">{formatNumber(result.top_event_probability)}</div>
+                <div className="v">{fmtP(result.top_event_probability)}</div>
               </div>
               <div className="stat">
                 <div className="k">{availability ? "Availability" : "Reliability R(t)"}</div>
                 <div className="v">
-                  {formatNumber(result.top_event_probability == null ? null : 1 - result.top_event_probability, { sig: 5 })}
+                  {fmtP(result.top_event_probability == null ? null : 1 - result.top_event_probability)}
                 </div>
               </div>
               <div className="stat">
                 <div className="k">Minimal cut sets</div>
-                <div className="v">{formatNumber(result.cut_sets.count)}</div>
+                <div className="v">{formatCount(result.cut_sets.count)}</div>
               </div>
             </div>
           )}

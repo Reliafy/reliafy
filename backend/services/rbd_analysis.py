@@ -3505,19 +3505,35 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
     def _named_sets(sets) -> list:
         return sorted((sorted(_set_member(n) for n in s_) for s_ in sets), key=len)
 
+    nodes_by_id = {n.get("id"): n for n in graph.get("nodes") or [] if isinstance(n, dict)}
+
+    def _named_cut_sets(sets) -> list:
+        # A block drawn with copies (parallel ×n, standby, load-sharing) is one node of a cut set
+        # but fails only when several of its units do: named with that count, and the sets
+        # ordered by how many unit failures each takes, so the list agrees with ``single_points``.
+        rows = []
+        for s_ in sets:
+            failures, names = 0, []
+            for n in s_:
+                order = 1 if is_shock_node(n) or is_common_cause_event(n) else block_failure_order(
+                    nodes_by_id.get(n))
+                failures += order
+                names.append(_set_member(n) + (f" (needs {order} failures)" if order > 1 else ""))
+            rows.append((failures, len(names), sorted(names)))
+        return [names for _, _, names in sorted(rows, key=lambda r: (r[0], r[1]))]
+
     # The common-cause groups' shared causes join the cut sets where they're in the answer.
     cuts, n_ccf_cuts = _with_common_cause_cuts(rbd, sets["cuts"]) if baseline is not None else (sets["cuts"], 0)
     structure = {
         "min_path_sets": _named_sets(sets["paths"] or [])[:_LISTED_SETS],
-        "min_cut_sets": _named_sets(cuts)[:_LISTED_SETS],
+        "min_cut_sets": _named_cut_sets(cuts)[:_LISTED_SETS],
         "n_min_path_sets": sets["n_paths"],
         "n_min_cut_sets": sets["n_cuts"] + n_ccf_cuts if sets["n_cuts"] is not None else None,
         "cut_sets_complete": sets["cuts_complete"],
         # Single points of failure: a cut set of one block that fails on one unit's failure. A
         # block drawn with copies (parallel ×n, standby, load-sharing) is a cut set of one node
         # but needs several failures, so it isn't one.
-        "single_points": sorted(_set_member(n) for n in single_points(
-            cuts, {n.get("id"): n for n in graph.get("nodes") or [] if isinstance(n, dict)})),
+        "single_points": sorted(_set_member(n) for n in single_points(cuts, nodes_by_id)),
     }
     if not sets["cuts_complete"]:
         structure["cut_sets_max_order"] = _LOW_ORDER_CUT_MAX

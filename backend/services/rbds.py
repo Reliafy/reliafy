@@ -861,8 +861,14 @@ def saved_calc(doc: dict | None) -> dict:
 
 
 def remember_calc(db, doc: dict, evaluate_at, band) -> None:
-    """Keep the time and band the owner calculated the saved diagram with, when they changed."""
-    t = float(evaluate_at) if isinstance(evaluate_at, (int, float)) and evaluate_at > 0 else None
+    """Keep the time and band the owner last calculated the saved diagram with, when they changed.
+    Only a calculation at a time the owner typed replaces them: one with no time (the page's own
+    Calculate on opening, or a plain Calculate with "Evaluate at t" left automatic) keeps what was
+    kept, so a later look never wipes the time a shared page or report reads the diagram at."""
+    t = (float(evaluate_at) if isinstance(evaluate_at, (int, float)) and not isinstance(evaluate_at, bool)
+         and math.isfinite(evaluate_at) and evaluate_at > 0 else None)
+    if t is None:
+        return
     calc = {"evaluate_at": t, "band": band if isinstance(band, dict) else None}
     if saved_calc(doc) == calc:
         return

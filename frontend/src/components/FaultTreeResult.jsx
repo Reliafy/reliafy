@@ -6,7 +6,7 @@ import { ReactFlowProvider } from "reactflow";
 import "reactflow/dist/style.css";
 import ResultSummary from "./ui/ResultSummary.jsx";
 import { CutSetTable, TreeCanvas } from "./RbdFaultTree.jsx";
-import { formatNumber } from "../format.js";
+import { formatCount, formatNumber, formatProbability } from "../format.js";
 import { plainUnit, shareText } from "../faultTree.js";
 import "./RbdFaultTree.css";
 import Callout from "./ui/Callout.jsx";
@@ -23,9 +23,9 @@ export function topEventAnswer(result, unitWord) {
   const leadLabel = lead ? lead.events.map((id) => events[id]?.label || id).join(" + ") : null;
   const tiles = [
     { label: timed ? `Top event probability by ${when}` : "Top event probability",
-      value: p == null ? "—" : formatNumber(p, { sig: 4 }), hint: timed ? "chance it has occurred by then" : "chance it occurs" },
-    { label: "Reliability", value: p == null ? "—" : formatNumber(1 - p, { sig: 4 }), hint: "1 − the top event probability" },
-    { label: "Minimal cut sets", value: formatNumber(cuts.count), hint: "smallest groups of failures that cause it" },
+      value: formatProbability(p), hint: timed ? "chance it has occurred by then" : "chance it occurs" },
+    { label: "Reliability", value: p == null ? "—" : formatProbability(1 - p), hint: "1 − the top event probability" },
+    { label: "Minimal cut sets", value: formatCount(cuts.count), hint: "smallest groups of failures that cause it" },
     lead && lead.share != null && p != null && { label: "Largest cut set", value: shareText(lead.share), hint: leadLabel },
   ];
   const note = p == null ? "The top event's probability couldn't be worked out."

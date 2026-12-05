@@ -46,8 +46,8 @@ CURVE_ONLY_NOTE = ("No bounds on the B-lives: this model's confidence bounds are
 HR_MEAN_NOTE = ("No bound on the mean life: SurPyval doesn't give one for a model adjusted by a hazard ratio. "
                 "The B-lives keep their bounds.")
 EXACT_NOTES = tuple(exact_exponential.NOTE.values())  # a constant rate's exact bounds: notes, not refusals
-CREDIBLE_NOTE = ("The bounds are credible intervals from a Bayesian update: there's that chance the value lies "
-                 "beyond the bound, given the baseline and the data. They aren't confidence bounds.")
+CREDIBLE_NOTE = ("The bounds are credible intervals from a Bayesian update: the level shown is the chance, given "
+                 "the baseline and the data, that the value lies within the bound. They aren't confidence bounds.")
 
 
 def _num(v) -> Optional[float]:

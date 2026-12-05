@@ -232,3 +232,53 @@ def test_rbd_link_reads_r_at_the_owners_calculated_time(client):
     imp = a["analysis"]["importance"]
     assert imp["time"] == 400 and imp["time_basis"] == "given"
     assert 0 < imp["reliability"] < 1
+
+
+def test_rbd_link_keeps_the_typed_time_when_reopened_and_calculated_with_no_time(client):
+    # Calculated at 4,000 h with its band, then reopened: the page's own Calculate (and a plain one
+    # with "Evaluate at t" left automatic) sends no time. The shared page stays at 4,000 h, band and all.
+    client.act_as(A)
+    rbd_id = _save_rbd(client)
+    token = _link_rbd(client, rbd_id)
+    band = {"level": 0.9, "b_lives": [1, 10, 50], "times": None}
+    r = client.post("/api/rbds/analyze", json={"graph": _rbd_graph(), "rbd_id": rbd_id, "evaluate_at": 4000,
+                                               "band": band})
+    assert r.status_code == 200, r.text
+    client.act_as(None)
+    before = client.get(f"/api/public/{token}").json()["artifact"]
+    assert before["evaluated_at"] == 4000
+
+    client.act_as(A)
+    for body in ({"graph": _rbd_graph(), "rbd_id": rbd_id},
+                 {"graph": _rbd_graph(), "rbd_id": rbd_id, "evaluate_at": None, "band": band}):
+        assert client.post("/api/rbds/analyze", json=body).status_code == 200
+    client.act_as(None)
+    after = client.get(f"/api/public/{token}").json()["artifact"]
+    assert after["evaluated_at"] == 4000
+    assert before["analysis"].get("band") and after["analysis"].get("band") == before["analysis"]["band"]
+    assert after["analysis"]["importance"]["time"] == 4000
+
+
+def test_rbd_save_keeps_a_calculation_made_just_before_it(client):
+    # Calculated at 4,000 h a moment before the diagram as calculated was saved (the analyse
+    # didn't match the saved diagram yet): the save carries the time, so the shared page reads it there.
+    client.act_as(A)
+    first = _rbd_graph()
+    first["nodes"][2]["data"]["model"]["params"][0]["value"] = 5000
+    rbd_id = _save_rbd(client, graph=first)
+    token = _link_rbd(client, rbd_id)
+    assert client.post("/api/rbds/analyze", json={"graph": _rbd_graph(), "rbd_id": rbd_id,
+                                                  "evaluate_at": 4000}).status_code == 200
+    client.act_as(None)
+    assert client.get(f"/api/public/{token}").json()["artifact"]["evaluated_at"] is None  # not the saved one
+
+    client.act_as(A)
+    r = client.post("/api/rbds", json={"name": "Cooling loop", "graph": _rbd_graph(), "id": rbd_id,
+                                       "calc": {"evaluate_at": 4000, "band": {"level": 0.9, "b_lives": [10]}}})
+    assert r.status_code == 200, r.text
+    # A save with no typed time, or a malformed one, keeps it.
+    for calc in ({"evaluate_at": None}, {"evaluate_at": "soon"}, {"evaluate_at": -3}):
+        assert client.post("/api/rbds", json={"name": "Cooling loop", "graph": _rbd_graph(), "id": rbd_id,
+                                              "calc": calc}).status_code == 200
+    client.act_as(None)
+    assert client.get(f"/api/public/{token}").json()["artifact"]["evaluated_at"] == 4000
