@@ -12,6 +12,10 @@ export const countWords = (kind) => (kind === "series"
   ? "All of them must work: the block fails at the first unit to fail."
   : "Any one of them working is enough: the block fails when the last unit fails.");
 
+// A Parallel block's units fail on their own: it takes no common-cause group. Said where n is set.
+export const PARALLEL_CCF_NOTE = "Its units fail independently: a block of n can't join a common-cause group (β). "
+  + "For a shared cause, use the block's right-click › Split into n blocks, then Common-cause group.";
+
 export function countError(value) {
   const num = Number(value);
   return Number.isInteger(num) && num >= 1 && num <= 1000 ? null : "Enter a whole number of units, 1 or more.";
@@ -21,7 +25,8 @@ export function countError(value) {
 export function CountField({ kind, value, onChange, autoFocus = false }) {
   const error = String(value).trim() === "" ? null : countError(value);
   return (
-    <Field label="Identical units (n)" size="compact" help={countWords(kind)} error={error}>
+    <Field label="Identical units (n)" size="compact" error={error}
+           help={kind === "parallel" ? `${countWords(kind)} ${PARALLEL_CCF_NOTE}` : countWords(kind)}>
       <TextInput type="number" inputMode="numeric" min="1" step="1" value={value} autoFocus={autoFocus}
                  onChange={(e) => onChange(e.target.value)} />
     </Field>

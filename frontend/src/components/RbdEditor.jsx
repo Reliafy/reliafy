@@ -43,7 +43,7 @@ import {
 } from "../api.js";
 import { registerRbdCanvas } from "../rbdBridge.js";
 import { normalizeRbdGraph } from "../rbdGraph.js";
-import { isRepeat, makeRepeat, originalId, promoteRepeats, turnIntoRepeat } from "../rbdRepeats.js";
+import { isRepeat, makeRepeat, markSeparate, originalId, promoteRepeats, turnIntoRepeat } from "../rbdRepeats.js";
 // The node components (and the contexts they read) live in RbdNodes.jsx so
 // the public read-only view renders the very same blocks.
 import {
@@ -74,7 +74,7 @@ import { createAutosaver, leaveLosesChanges, unloadAction, savePending } from ".
 import { canRedo, canUndo, emptyHistory, historyKey, recordHistory, redoHistory, resetHistory, undoHistory } from "../rbdHistory.js";
 import { formatNumber, formatPercent } from "../format.js";
 import {
-  RBD_EVALUATE_AT_EVENT, STEP_Y, addParallelPair, allInstant, bridgeEdges, chainPairs, clearSpot, copyForAlongside, gatherable, inPlaceItems, insertAfter, insertAlongside, insertOnEdge, setInstantRepair, trackSelection, unwiredBlocks, wireNewBlock, blockName, connectMenuItems, connectTargets, splitIdentical,
+  RBD_EVALUATE_AT_EVENT, STEP_Y, addParallelPair, allInstant, bridgeEdges, chainPairs, clearSpot, copyForAlongside, gatherable, inPlaceItems, insertAfter, insertAlongside, insertOnEdge, setInstantRepair, trackSelection, unwiredBlocks, wireNewBlock, wrapInStandby, onParallelPaths, blockName, connectMenuItems, connectTargets, splitIdentical,
 } from "../rbdBuilderOps.js";
 // Phased missions and undirected networks (#160).
 import RbdPhasesPane from "./RbdPhasesPane.jsx";
@@ -342,7 +342,8 @@ function useKeepOnScreen(open, popRef) {
 // a chip, "✓ Valid", "! 1 warning" or "✕ 2 problems", toned by the worst item, that opens the
 // full check. It never stops a save: a half-built diagram saves as it is and the chip says
 // what's left to do.
-function ValidationStatus({ validation, stale, validating, onValidate, onOpenBlock = null, onMakeRepeat = null }) {
+function ValidationStatus({ validation, stale, validating, onValidate, onOpenBlock = null, onMakeRepeat = null,
+                           onSeparate = null }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const close = useCallback(() => setOpen(false), []);
@@ -392,7 +393,7 @@ function ValidationStatus({ validation, stale, validating, onValidate, onOpenBlo
         <span className="rbd-tb-caret"><Caret /></span>
       </button>
       <div className="ovm-menu rbd-valid-pop" hidden={!open} ref={popRef}>
-        <ValidationPanel validation={validation} stale={false} onMakeRepeat={onMakeRepeat}
+        <ValidationPanel validation={validation} stale={false} onMakeRepeat={onMakeRepeat} onSeparate={onSeparate}
           onOpenBlock={onOpenBlock ? (id) => { setOpen(false); onOpenBlock(id); } : null} />
         <button type="button" className="secondary sm" onClick={() => onValidate()}>
           Check again
@@ -1009,6 +1010,12 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     setNodes((nds) => turnIntoRepeat(nds, origId, copyId));
     const name = (id) => nodes.find((x) => x.id === id)?.data?.label || "the block";
     setConnectHint(`${name(copyId)} is now ↺ ${name(origId)}: one unit, drawn in both places.`);
+  }, [setNodes, nodes]);
+  // "They're separate units": the like pair is two real units; the check stops asking.
+  const keepSeparate = useCallback((origId, copyId) => {
+    setNodes((nds) => markSeparate(nds, origId, copyId));
+    const name = (id) => nodes.find((x) => x.id === id)?.data?.label || "the block";
+    setConnectHint(`${name(copyId)} and ${name(origId)} stay two units.`);
   }, [setNodes, nodes]);
   // "Make it 1 of 2" on a vote node that needs all of its inputs.
   const fixVote = useCallback((id, n) => {
@@ -1750,7 +1757,9 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
       },
       actions: [
         connectItem(id),
-        ...(t === "component" || t === "series" || t === "parallel" ? [{ id: "node-model", label: menu.repeat ? "Edit non-repairable model (original)" : "Edit non-repairable model",
+        ...(t === "component" || t === "series" || t === "parallel" ? [{ id: "node-model",
+          // A repairable diagram's block has a failure model and a repair time (#1205 review).
+          label: `${repairable ? "Edit failure and repair" : "Edit non-repairable model"}${menu.repeat ? " (original)" : ""}`,
           onSelect: () => { setModalNodeId(originalId(nodes, id)); setModal("lifemodel"); } }] : []),
         ...(t === "series" || t === "parallel" ? [{ id: "node-count", label: "Set count (n)…",
           onSelect: () => { setCountCtx({ nodeId: id, kind: node?.type, label: node?.data.label, n: node?.data.n ?? 2 }); setModal("count"); } },
@@ -2063,6 +2072,35 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
 
   placeNewRef.current = placeNew;
 
+  // "Standby group" with two or more components selected wraps them, as Junction and Voting node
+  // gather theirs: the first is the duty unit, the rest its spares, in their place on the diagram.
+  // Anything else selected (or nothing): a new empty standby block, wired in as any block is.
+  const standbyWraps = gathering
+    ? wrapInStandby({ nodes, edges }, gathering, { id: "probe", type: "standby", data: {}, position: { x: 0, y: 0 } })
+    : null;
+  const addStandbyFromMenu = useCallback(() => {
+    const block = makeBlock("standby");
+    // The duty unit is the one clicked first, when they were clicked one at a time.
+    const order = clickOrder.current;
+    const ids = gathering && order.ordered && order.ids.length === gathering.length
+      && gathering.every((id) => order.ids.includes(id)) ? order.ids : gathering;
+    const out = ids ? wrapInStandby({ nodes, edges }, ids, block, { repairable }) : null;
+    if (!out) {
+      placeNew(block, "a standby group");
+      return;
+    }
+    setNodes(out.nodes);
+    setEdges(out.edges.map((e) => (e.type ? e : { ...EDGE_OPTIONS, ...e })));
+    // The units are one block now: a common-cause group loses them (and goes, left with one).
+    const gone = new Set(gathering);
+    setCcfGroups((prev) => prev.map((g) => ({ ...g, members: (g.members || []).filter((m) => !gone.has(m)) }))
+      .filter((g) => g.members.length >= 2));
+    fitWhenMeasured([out.nodes.find((n) => n.id === block.id)]);
+    const [duty, ...spares] = out.units;
+    setConnectHint(`${out.units.join(" and ")} are now one cold standby block: ${duty} on duty, ${spares.join(", ")} `
+      + `${spares.length === 1 ? "the spare" : "the spares"}${out.differ && repairable ? `, all on ${duty}'s life and repair` : ""}.`);
+  }, [gathering, nodes, edges, repairable, makeBlock, placeNew, setNodes, setEdges, fitWhenMeasured]);
+
   const addComponentFromMenu = useCallback(() => {
     const n = idRef.current++;
     placeNew({
@@ -2109,6 +2147,11 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     // A repeated block is its original, not another member.
     () => nodes.filter((n) => n.selected && n.type === "component" && !isRepeat(n)).map((n) => n.id),
     [nodes]
+  );
+  // The Common-cause group button: only for blocks on parallel paths (redundant ones), never a series pair.
+  const ccfOffered = useMemo(
+    () => selectedComponentIds.length >= 2 && onParallelPaths(nodes, edges, selectedComponentIds),
+    [selectedComponentIds, nodes, edges]
   );
   const labelFor = (id) => nodes.find((n) => n.id === id)?.data?.label || id;
   // The Maintenance plan: open it (on one block, from its dialog), edit a block's data in it, and
@@ -2222,7 +2265,11 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           : "A k-of-n vote: select the blocks that vote first, and they're wired into it"}>
           {gathering ? `Voting node over the ${gathering.length} selected…` : "Voting node (MooN)…"}
         </button>
-        <button className="ovm-item" onClick={() => placeNew(makeBlock("standby"), "a standby group")}>Standby group</button>
+        <button className="ovm-item" onClick={addStandbyFromMenu}
+                title={standbyWraps ? `The ${standbyWraps.count} selected become one standby block in their place: the first on duty, the rest its spares`
+                  : "A duty unit with spares that start when it fails"}>
+          {standbyWraps ? `Standby group of the ${standbyWraps.count} selected` : "Standby group"}
+        </button>
         {repairable && (
           <button className="ovm-item" onClick={addPairFromMenu}
                   title="Two components side by side through a junction: either one keeps the system up. Each is repaired on its own">
@@ -2320,6 +2367,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           onValidate={runValidate}
           onOpenBlock={openBlockModel}
           onMakeRepeat={savedRbdReadOnly || repairable || network ? null : makeRepeatOf}
+          onSeparate={savedRbdReadOnly || repairable || network ? null : keepSeparate}
         />
         {/* The explicit Save: a diagram not saved yet, a sample (a copy), or autosave turned off. */}
         {!autosave && (
@@ -2486,7 +2534,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         proOptions={{ hideAttribution: true }}
       >
         <Panel position="top-center" className="rbd-float-panel">
-        {selectedComponentIds.length >= 2 && (
+        {ccfOffered && (
           <div className="rbd-toolbar-float">
             <button className="secondary sm ccf" onClick={openCcfForSelection}
                     title="Couple these redundant components by a shared failure cause">

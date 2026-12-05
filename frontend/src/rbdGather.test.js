@@ -3,7 +3,7 @@
 // already side by side. Run with: node --test src/
 import test from "node:test";
 import assert from "node:assert/strict";
-import { STEP_X, gatherInto, gatherable, inPlaceItems, insertAlongside, unwiredBlocks, wireNewBlock } from "./rbdBuilderOps.js";
+import { STEP_X, gatherInto, gatherable, inPlaceItems, insertAlongside, unwiredBlocks, wireNewBlock, wrapInStandby, onParallelPaths } from "./rbdBuilderOps.js";
 
 const io = () => [
   { id: "input", type: "input", data: { label: "Input" }, position: { x: 0, y: 0 } },
@@ -87,4 +87,56 @@ test("a vote over a block and its copy takes the copy's junction's place, leavin
   const kept = gatherInto({ nodes: [...nodes, { id: "j", type: "knode", data: { n: 1 }, position: { x: 2 * STEP_X, y: 150 } }], edges },
     ["a", "b"], vote(2));
   assert.deepEqual(pairs(kept.edges), ["a>k9", "b>k9", "c>j", "input>a", "input>b", "input>c", "j>output", "k9>j"]);
+});
+
+const standby = () => ({ id: "sb", type: "standby",
+  data: { kind: "standby", label: "Standby", model: null, spares: 1, cold: true, dormancy: 0, startProb: 1, standbyModel: null },
+  position: { x: 0, y: 0 } });
+const pump = (id, y, data = {}) => block(id, STEP_X, y, { data: { label: id, model: { rate: 1 }, ...data } });
+
+test("Standby group with two pumps selected wraps them: duty and spare in their place, wired as they were", () => {
+  // input → (Pump A, Pump B) → junction → z → output: a pair "Copy of it beside it" drew.
+  const nodes = [...io(), pump("Pump A", 0, { repair: { mttr: 8 } }), pump("Pump B", 150),
+    { id: "j", type: "knode", data: { n: 1 }, position: { x: 2 * STEP_X, y: 75 } }, block("z", 3 * STEP_X)];
+  const edges = [e("input", "Pump A"), e("input", "Pump B"), e("Pump A", "j"), e("Pump B", "j"), e("j", "z"), e("z", "output")];
+  const out = wrapInStandby({ nodes, edges }, ["Pump A", "Pump B"], standby(), { repairable: true });
+  assert.equal(out.how, "wrapped");
+  // The units and the junction they merged into are gone: one block, fed and feeding as they were.
+  assert.deepEqual(out.nodes.map((n) => n.id).sort(), ["input", "output", "sb", "z"]);
+  assert.deepEqual(pairs(out.edges), ["input>sb", "sb>z", "z>output"]);
+  assert.equal(unwiredBlocks(out.nodes, out.edges).length, 0);
+  const sb = out.nodes.find((n) => n.id === "sb");
+  assert.equal(sb.data.label, "Pump A / Pump B");
+  assert.deepEqual(sb.data.model, { rate: 1 });
+  assert.equal(sb.data.spares, 1);
+  assert.deepEqual(sb.data.repair, { mttr: 8 });
+  assert.equal(sb.data.k, undefined);
+  assert.equal(sb.data.spareModels, undefined);
+  assert.equal(sb.position.x, STEP_X);
+  assert.ok(out.edges.every((x) => x.type === "smoothstep"));
+});
+
+test("Standby group: units on different lives keep them; two in series become a standby pair", () => {
+  const nodes = [...io(), pump("a", 0), block("b", 2 * STEP_X, 0, { data: { label: "b", model: { rate: 2 } } })];
+  const out = wrapInStandby({ nodes, edges: [e("input", "a"), e("a", "b"), e("b", "output")] }, ["a", "b"], standby());
+  assert.deepEqual(pairs(out.edges), ["input>sb", "sb>output"]);
+  const sb = out.nodes.find((n) => n.id === "sb");
+  assert.deepEqual([sb.data.model, sb.data.spareModels], [{ rate: 1 }, [{ rate: 2 }]]);
+  assert.equal(out.differ, true);
+  // Not plain components (a junction, a repeat), or fewer than two: nothing to wrap.
+  assert.equal(wrapInStandby({ nodes, edges: [] }, ["a"], standby()), null);
+  assert.equal(wrapInStandby({ nodes: [...nodes, { id: "k", type: "knode", data: { n: 1 }, position: { x: 0, y: 0 } }], edges: [] },
+    ["a", "k"], standby()), null);
+  assert.equal(wrapInStandby({ nodes: [...nodes, pump("r", 300, { repeat_of: "a" })], edges: [] }, ["a", "r"], standby()), null);
+});
+
+test("Common-cause group is offered for blocks on parallel paths only, a repeat counting as its block", () => {
+  // input → psu → a → output, input → ↺psu → b → output
+  const nodes = [...io(), block("psu", STEP_X), block("psu2", STEP_X, 150, { data: { label: "psu", repeat_of: "psu" } }),
+    block("a", 2 * STEP_X), block("b", 2 * STEP_X, 150)];
+  const edges = [e("input", "psu"), e("psu", "a"), e("a", "output"), e("input", "psu2"), e("psu2", "b"), e("b", "output")];
+  assert.equal(onParallelPaths(nodes, edges, ["a", "b"]), true);
+  assert.equal(onParallelPaths(nodes, edges, ["psu", "a"]), false);
+  assert.equal(onParallelPaths(nodes, edges, ["psu", "b"]), false); // through its repeat
+  assert.equal(onParallelPaths(nodes, edges, ["a"]), false);
 });

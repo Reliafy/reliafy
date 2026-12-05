@@ -63,9 +63,11 @@ menu starts with four choices, next to that block:
   for you to wire in where it appears again: one power supply feeding two
   pump trains is drawn once in each train. It works or fails in every place at
   once, so the supply is counted once. A copy there would count two supplies
-  and make the system look more reliable than it is; the check asks when two
-  blocks with the same name and model sit on parallel paths, with a **Make it a
-  Repeat block** button.
+  and make the system look more reliable than it is. The check asks when two
+  blocks with the same model and the same name (or the name and a number, as in
+  "Power supply 2") sit on parallel paths, with **Make it a Repeat block** and
+  **They're separate units** buttons. Names that differ by a unit letter or
+  number ("Pump A", "Pump B") are taken as two units and never asked about.
 
 Select a line of blocks joined one after another and **New block beside them**
 bypasses the whole line. Select a connection and **Insert on this line** splits
@@ -249,6 +251,12 @@ has block types for the common cases:
   **Chance a spare starts** is 1 (every spare starts) until you set it, and 0.95–0.99 is
   typical for generators and pumps. A spare that fails to start is skipped and
   the next one is tried, on cold, warm and hot standby alike.
+
+  Two pumps already drawn? Select them and choose **+ Add block → Standby group
+  of the 2 selected**: they become one standby block in their place, wired as
+  they were, the first one clicked on duty and the rest its spares, each with
+  its own life (on a repairable diagram, all on the duty unit's life and repair
+  time).
 
   Set it up the way the plant runs it. **Units running** is how many must run
   at once (2 running and 1 spare is a 2-of-3 duty/standby train), and a warm
