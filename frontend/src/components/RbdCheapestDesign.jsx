@@ -17,6 +17,7 @@ import ProPrompt from "./ui/ProPrompt.jsx";
 import Reason from "./ui/Reason.jsx";
 
 import Card from "./ui/Card.jsx";
+import ResultSummary from "./ui/ResultSummary.jsx";
 // The Design tab for a repairable diagram (#99): how many copies of each block
 // with a purchase price own the system at the lowest total cost over a
 // horizon — buying them, running them (repairs, parts, maintenance, tests)
@@ -194,13 +195,14 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
       {result && (
         <div className={"rbd-cheapest-result" + (stale ? " stale" : "")}>
           {stale && <p className="text-muted">The diagram changed since this design was found — find it again.</p>}
-          <p className={`rbd-compare-verdict ${result.changed ? "b_higher" : ""}`}>
-            {!result.changed
-              ? <>The design as drawn is already the cheapest over {formatNumber(result.horizon, { sig: 5 })}{unit}{pv}: extra copies cost more than the downtime they save.</>
-              : result.saving >= 0
-                ? <>Adding copies saves <b>{fmtMoney(result.saving)}</b> over {formatNumber(result.horizon, { sig: 5 })}{unit}{pv}: {fmtMoney(result.current.total_cost)} → <b>{fmtMoney(result.design.total_cost)}</b>.</>
-                : <>Meeting {pct(result.min_availability)} availability at the lowest cost takes <b>{fmtMoney(-result.saving)}</b> more than the design as drawn (which is {pct(result.current.availability)} available).</>}
-          </p>
+          <ResultSummary stats={[
+            { label: "Cheapest design", value: result.changed ? "Copies added" : "As drawn" },
+            result.changed && { label: result.saving >= 0 ? "Saving" : "Extra cost",
+                                value: fmtMoney(Math.abs(result.saving)),
+                                hint: `Over ${formatNumber(result.horizon, { sig: 5 })}${unit}${pv}` },
+            { label: "Long-run availability", value: pct(result.design.availability),
+              hint: result.min_availability != null ? `Minimum set: ${pct(result.min_availability)}` : null },
+          ].filter(Boolean)} />
           <ScrollCue className="rbd-avail-imp-scroll">
             <table className="table table-numbers">
               <thead>

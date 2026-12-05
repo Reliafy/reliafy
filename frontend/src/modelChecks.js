@@ -4,17 +4,7 @@
 
 import { termName } from "./modelFrame.js";
 
-import { formatDecimals } from "./format.js";
-const VERDICT_WORDS = { ok: "Passes", warn: "Borderline", fail: "Fails" };
-
-// The card's tone: bad if any check fails, caveat if any is borderline.
-export function checksTone(mc) {
-  if (!mc?.available || !mc.rows?.length) return undefined;
-  if (mc.rows.some((r) => r.verdict === "fail")) return "bad";
-  if (mc.rows.some((r) => r.verdict === "warn")) return "caveat";
-  return "good";
-}
-
+import { formatDecimals, formatNumber } from "./format.js";
 // "p = 0.012", "p < 0.001", or "" when the check has no p-value.
 export function pText(p) {
   if (p == null || !Number.isFinite(Number(p))) return "";
@@ -31,8 +21,7 @@ export function checkRows(mc) {
       key: `${r.check}-${(r.covariates || []).join("+")}-${i}`,
       title: r.title,
       covariates: (r.covariates || []).map((c) => termName(c).label).join(", "),
-      verdict: r.verdict,
-      verdictLabel: VERDICT_WORDS[r.verdict] || r.verdict,
+      statistic: Number.isFinite(r.statistic) ? formatNumber(r.statistic, { sig: 3 }) : "",
       p: pText(r.p),
       detail: r.detail,
       // Several rows share a check (calibration at three times): say which.
@@ -41,4 +30,17 @@ export function checkRows(mc) {
       i,
     }))
     .sort((a, b) => a.order - b.order || a.i - b.i);
+}
+
+// A test's figure for a check card's head: its statistic (with its symbol) and its p-value,
+// "χ² 3.21 · p = 0.201"; null when the test gave neither. Numbers only, never a reading.
+// ``fmtP`` writes the p-value the way the card's own line does (default pText).
+export function checkFigure({ symbol = "", statistic = null, p = null, fmtP = pText } = {}) {
+  const parts = [];
+  if (statistic != null && Number.isFinite(Number(statistic))) {
+    parts.push(`${symbol ? `${symbol} ` : ""}${formatNumber(Number(statistic), { sig: 3 })}`);
+  }
+  const pt = p != null && Number.isFinite(Number(p)) ? fmtP(Number(p)) : "";
+  if (pt) parts.push(pt);
+  return parts.length ? parts.join(" · ") : null;
 }

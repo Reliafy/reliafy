@@ -470,7 +470,7 @@ function BandsChart({ result, name }) {
 
 function GrayCheck({ gray, unit }) {
   if (!gray.available) {
-    return <CheckCard question={`Do the modes differ by ${gray.group_column}?`} term="Gray's test" verdict={gray.reason} />;
+    return <CheckCard question={`Do the modes differ by ${gray.group_column}?`} term="Gray's test" finding={gray.reason} />;
   }
   return (
     <CheckCard question={`Do the modes differ by ${gray.group_column}?`} term="Gray's test"
@@ -503,8 +503,7 @@ function RegressionCheck({ reg }) {
   const notes = reg.warnings || [];
   return (
     <CheckCard question="Did the regression fit?" term={reg.model === "Cox" ? "cause-specific Cox" : "Fine-Gray"}
-               tone={ok ? (notes.length ? "caveat" : "good") : "bad"}
-               verdict={ok
+               finding={ok
                  ? `The fit found its maximum${notes.length ? ", with a note from the fit" : ""}.`
                  : "The fit has no finite maximum: the ratios on Effects aren't estimates."}>
       {reg.aic != null && <p className="text-muted">AIC {formatNumber(reg.aic, { sig: 5 })}</p>}
@@ -542,8 +541,8 @@ function CrDiagnostics({ result, name }) {
         </>
       )}
     >
-      <CheckCard question="Is there enough data for each mode?" term="failures per mode" tone={support.tone}
-                 verdict={support.words}>
+      <CheckCard question="Is there enough data for each mode?" term="failures per mode"
+                 finding={support.words}>
         <table className="table table-compact table-numbers">
           <thead><tr><th>Failure mode</th><th>Failures</th><th>Share of failures by {at(result.horizon, unit)}</th></tr></thead>
           <tbody>
@@ -558,7 +557,7 @@ function CrDiagnostics({ result, name }) {
         </table>
       </CheckCard>
       <CheckCard chart question="How sure is each mode's chance?" term={result.mode_bounds === false ? "Kaplan-Meier bounds" : `Aalen's ${ciPct(result)} bounds`}
-                 verdict={result.mode_bounds === false
+                 finding={result.mode_bounds === false
                    ? "Each mode's curve comes without a band here; only any mode has one."
                    : widestBand(result, unit)}>
         <BandsChart result={result} name={name} />

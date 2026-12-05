@@ -174,14 +174,13 @@ the assumption fails, try an AFT or PO model, or stratify a Cox model on the
 offending column.
 
 For the other families the card is **Do the model's own assumptions hold?**:
-a table of tests, each marked *Passes*, *Borderline* or *Fails*, with what to
-try under it. A proportional-odds or additive-hazards model is tested for an
+a table of tests, each with its statistic and p-value. A proportional-odds or additive-hazards model is tested for an
 effect that changes with age. An AFT or PO model is also checked for its
 baseline (does another distribution fit more than 2 AIC points better?), for
 each covariate acting in a straight line, and for predicted survival matching
 what happened. A frailty model is tested for whether the groups differ at all.
-A "Fails" is a reason to try another family or baseline, not a verdict on your
-data. Buckley-James has no such checks; judge it by its ranking score.
+SurPyval tests at the 5% level: a p-value under 0.05 says the data don't fit
+that assumption, and is a reason to try another family or baseline. Buckley-James has no such checks; judge it by its ranking score.
 
 **Predictive accuracy.** **Harrell's C** is how often the model ranks the unit
 that failed first as the riskier one (0.87 for the seals: strong). The

@@ -193,10 +193,10 @@ test("a hazard rate's shape in words", () => {
 });
 
 test("units beyond ±2.5 on the deviance residuals are counted", () => {
-  assert.equal(oddUnits({ y: [0.1, -1, 2] }).tone, "good");
+  assert.equal(oddUnits({ y: [0.1, -1, 2] }).odd, 0);
+  assert.ok(!("tone" in oddUnits({ y: [0.1, -1, 2] })));
   const some = oddUnits({ y: [3, -0.2, 0.5, 1, 0.1, 0, 0.2, 0.1, 0.3, 0.2, 0.1, 0.4, 0.2, 0.1, 0.3, 0.2, 0.1, 0.4, 0.3, 0.1, 0.2] });
   assert.equal(some.odd, 1);
-  assert.equal(some.tone, "neutral");
   assert.equal(oddUnits({ y: [3, -3] }).words, "Units beyond ±2.5: 2 of 2");
 });
 

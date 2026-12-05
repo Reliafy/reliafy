@@ -21,13 +21,13 @@ import { TextInput } from "../components/ui/Controls.jsx";
 
 const fmt = (v) => formatCount(v);
 
-// Health-chip strip for one tracked fleet (mirrors the item badges).
+// State-chip strip for one tracked fleet (mirrors the item badges): counts by state.
 function HealthChips({ tracking }) {
   if (!tracking) return <span className="text-muted sm">—</span>;
   const parts = [
-    ["replace", tracking.replace, "danger", "replace now"],
-    ["plan", tracking.plan, "warning", "plan replacement"],
-    ["healthy", tracking.healthy, "success", "healthy"],
+    ["replace", tracking.replace, "danger", "past replace threshold"],
+    ["plan", tracking.plan, "warning", "past plan threshold"],
+    ["healthy", tracking.healthy, "success", "inside limits"],
     ["monitoring", tracking.monitoring, "neutral", "monitoring"],
   ].filter(([, n]) => n > 0);
   if (!parts.length) return <span className="text-muted sm">No items yet</span>;

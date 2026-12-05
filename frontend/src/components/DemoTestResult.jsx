@@ -92,7 +92,7 @@ function WhenShown({ children }) {
   return <div ref={ref}>{shown && children}</div>;
 }
 
-// What the plan demonstrates, and its two risks, as one muted line of labelled figures.
+// What the plan demonstrates, and the producer's risk, as one muted line of labelled figures.
 function planNote(result, unit) {
   const conf = pctIn(result.confidence);
   const target = result.method === "mtbf"
@@ -102,15 +102,13 @@ function planNote(result, unit) {
     : result.mission_time != null
     ? `≥ ${pctIn(result.reliability)} reliability over ${formatWithUnit(result.mission_time, unit)}`
     : `≥ ${pctIn(result.reliability)} mission reliability`;
+  // The pass chance at the target is a tile; the fail chance at the design's own figure stays here.
   let risks = "";
-  if (result.consumer_risk != null) {
-    risks = ` · Pass chance at the target: ${pct(result.consumer_risk)}`;
-    if (result.pass_probability != null) {
-      const good = result.method === "mtbf"
-        ? `MTBF ${formatWithUnit(result.design_mtbf, unit)}`
-        : `${pctIn(result.design_reliability)} reliability`;
-      risks += ` · Fail chance at ${good}: ${pct(result.producer_risk ?? 1 - result.pass_probability)}`;
-    }
+  if (result.consumer_risk != null && result.pass_probability != null) {
+    const good = result.method === "mtbf"
+      ? `MTBF ${formatWithUnit(result.design_mtbf, unit)}`
+      : `${pctIn(result.design_reliability)} reliability`;
+    risks = ` · Fail chance at ${good}: ${pct(result.producer_risk ?? 1 - result.pass_probability)}`;
   }
   // #295: where β came from, and which end of its interval.
   const from = result.shape_model
@@ -215,6 +213,7 @@ export default function DemoTestResult({ result, actions = null }) {
     isMtbf && result.failure_terminated
       ? { label: "Run to failure number", value: String(result.failures) }
       : { label: "Failures allowed", value: String(result.failures) },
+    result.consumer_risk != null && { label: "Pass chance at the target", value: pct(result.consumer_risk) },
   ].filter(Boolean);
 
   // The risks (and β's warning) are in the note line; the assumptions keep the rest.

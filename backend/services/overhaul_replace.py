@@ -257,8 +257,8 @@ def optimal_overhaul_replace(model_or_params, *, cost_repair, cost_overhaul, cos
 
     if k_best == max_cycles:
         base["warnings"].append(
-            f"The best plan has the most overhauls searched ({kmax}): more might pay. Raise the most overhauls to "
-            "search and compare.")
+            f"The lowest cost rate found is at the most overhauls searched ({kmax}). Raise the most overhauls to "
+            "search further.")
     others = [c for c in comparisons if c.get("cost_rate") is not None and math.isfinite(c["cost_rate"])]
     runner = min(others, key=lambda c: c["cost_rate"]) if others else None
     # A plan of another kind can be cheaper still: RePyability searches N up to the limit, and the
@@ -267,8 +267,8 @@ def optimal_overhaul_replace(model_or_params, *, cost_repair, cost_overhaul, cos
     cheaper = runner if runner and runner["cost_rate"] < g_best * (1 - 1e-9) else None
     if cheaper:
         base["warnings"].append(
-            f"{cheaper['label']} costs {(-cheaper['vs_best_pct']):.1f}% less than the best overhaul-and-replace "
-            f"plan searched (up to {kmax} overhauls). Consider it, or raise the most overhauls to search.")
+            f"{cheaper['label']}: cost rate {(-cheaper['vs_best_pct']):.1f}% lower than the best overhaul-and-replace "
+            f"plan searched (up to {kmax} overhauls). Raise the most overhauls to search further.")
 
     # The curves: cost rate over X for N = 0 … a few (and the best N), around the best X.
     t = np.linspace(0.15 * x_best, 3.0 * x_best, 120)
@@ -356,8 +356,10 @@ def headline(results: dict) -> str:
 
     best = (results or {}).get("best")
     if not best:
-        return "Repair on failure: overhauls don't pay"
+        return "Minimum cost rate: Repair on failure"
     u = f" {unit_in_text(results.get('unit'))}" if results.get("unit") else ""
     if best["overhauls"] == 0:
-        return f"Replace every ~{_fmt(best['interval'])}{u}"
-    return f"Overhaul every ~{_fmt(best['interval'])}{u}, replace after {best['overhauls']}"
+        return f"Optimal replacement interval: {_fmt(best['interval'])}{u}"
+    n = best["overhauls"]
+    return (f"Optimal overhaul interval: {_fmt(best['interval'])}{u} · "
+            f"Overhauls before replacement: {n}")

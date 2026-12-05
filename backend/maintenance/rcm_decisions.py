@@ -1182,7 +1182,8 @@ def _resolve_decision_core(decision: dict, fetch) -> dict:
             unit = f" {unit_in_text(r['unit'])}" if r.get("unit") else ""
             checked = _far_shorter({
                 "status": "supported",
-                "summary": f"Check every ~{fmt_num(interval)}{unit} for {r.get('target_availability', 0):.0%} availability."},
+                "summary": (f"Check interval: {fmt_num(interval)}{unit} "
+                            f"(target availability {r.get('target_availability', 0):.0%}).")},
                 decision, interval, r.get("unit"), "the interval that meets the availability target")
             return {**base, **_with_conversion(checked, decision, r.get("unit"), interval)}
         return {**base, "status": "inconclusive", "reason": "The analysis has no computed interval."}

@@ -35,7 +35,7 @@ function TrendCheck({ r, name }) {
                            marker: { size: 4, line: { width: 0 } }, name: "The data" }));
   return (
     <CheckCard chart question="Is the failure rate changing?" term="Laplace and MIL-HDBK-189C trend tests"
-               verdict={c?.words || "No trend test for this model."}>
+               finding={c?.words || "No trend test for this model."}>
       <Plot fill data={traces} download={`${name} — trend`}
             layout={{ ...SMALL, legend: LEGEND, showlegend: true, xaxis: { title: { text: xTitle(r.unit) }, rangemode: "tozero" },
                       yaxis: { title: { text: "Failures per system" }, rangemode: "tozero" } }} />
@@ -54,7 +54,7 @@ function GrowthCheck({ r, name }) {
   ];
   if (d.fitted.x.length) traces.push(fitLine({ x: d.fitted.x, y: d.fitted.y, name: "The model" }));
   return (
-    <CheckCard chart question="Is reliability growing?" term="Duane plot" verdict={c?.words || null}>
+    <CheckCard chart question="Is reliability growing?" term="Duane plot" finding={c?.words || null}>
       {d.observed.x.length > 1 ? (
         <Plot fill data={traces} download={`${name} — Duane plot`}
               csv={{ rows: () => duaneCsvRows(r), filename: csvFileName(name, "Duane plot") }}
@@ -75,7 +75,7 @@ function SystemsCheck({ r, modelId }) {
   const top = c.rows[0]?.system;
   return (
     <CheckCard question="Does any system fail more than the model expects?" term="martingale residuals"
-               verdict={c.words} className="rec-systems"
+               finding={c.words} className="rec-systems"
                footer={(
                  <>
                    <p className="text-muted">Most excess failures first, each over its own window.</p>
@@ -132,8 +132,8 @@ export default function RecurrentDiagnostics({ r, name, modelId = null }) {
       side={
         <>
           {cvm && (
-            <CheckCard question="Do the failure times follow the model?" term="Cramér-von Mises" tone={cvm.tone || undefined}
-                       verdict={cvm.words} />
+            <CheckCard question="Do the failure times follow the model?" term="Cramér-von Mises" figure={cvm.figure}
+                       finding={cvm.words} />
           )}
           {r.selection?.candidates?.length > 0 && (
             <CompareCheck result={r} question="Which repairable model fits best?" showParams showReasons

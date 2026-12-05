@@ -34,7 +34,7 @@ test("needs attention: worst first, samples left out, only contradicted evidence
   // "Inspect" has a work order open: it shows as that work order (none in this overview), not twice.
   assert.deepEqual(rows.map((r) => r.name), ["Line 2", "Pads", "Trucks", "Belts", "Grease"]);
   assert.equal(rows.find((r) => r.name === "Line 2").url, "/asset-register/explorer?arrange=positions&tab=rcm&sel=p1");
-  assert.equal(rows.find((r) => r.name === "Pads").detail, "2 items to replace now");
+  assert.equal(rows.find((r) => r.name === "Pads").detail, "2 items past the replace threshold");
   assert.equal(rows.find((r) => r.name === "Grease").url, "/maintenance/work-orders?tab=due");
   assert.match(rows.find((r) => r.name === "Grease").detail, /^Due 20 Oct 2026 · no work order yet$/);
 });

@@ -206,26 +206,27 @@ def delete_analysis(db, analysis_id: str, owner_id: str) -> None:
 
 def _about(value) -> str:
     """An interval for a list row, rounded as the result page shows it (3
-    significant figures) before it is written: "~2,000 hours", not the
-    "~1,999" that 1,999.4 gave beside the page's "2,000"."""
+    significant figures) before it is written: "2,000 hours", not the
+    "1,999" that 1,999.4 gave beside the page's "2,000"."""
     return strategy_service.fmt_num(float(f"{float(value):.3g}"))
 
 
 def headline(doc: StrategyAnalysis) -> str:
-    """One-line summary for list rows."""
+    """One line for list rows: the key figure as a label and its value ("Optimal replacement
+    age: 580 hours"), or a factual state ("Minimum cost rate: Run to failure"). Never advice."""
     r = doc.results or {}
     if doc.kind == "optimal_replacement":
         if r.get("beneficial"):
             unit = f" {unit_in_text(r['unit'])}" if r.get("unit") else ""
             t = r.get("optimal_time")
-            return f"Replace at ~{_about(t)}{unit}" if t is not None else "Beneficial"
-        return "Run-to-failure is optimal (no beneficial interval)"
+            return f"Optimal replacement age: {_about(t)}{unit}" if t is not None else "Optimal replacement age"
+        return "Minimum cost rate: Run to failure"
     if doc.kind == "compare_two":
         return strategy_service.compare_headline(r) or (r.get("verdict") or {}).get("text") or "Comparison"
     if doc.kind == "failure_finding":
         unit = f" {unit_in_text(r['unit'])}" if r.get("unit") else ""
         i = r.get("interval")
-        return f"Check every ~{_about(i)}{unit}" if i is not None else "Failure finding"
+        return f"Check interval: {_about(i)}{unit}" if i is not None else "Failure finding"
     if doc.kind == "demonstration_test":
         return demonstration_headline(r)
     if doc.kind == "sequential_test":
@@ -239,10 +240,10 @@ def headline(doc: StrategyAnalysis) -> str:
         return overhaul_replace.headline(r)
     if doc.kind in ("on_condition_interval", "failure_finding_interval"):
         rec = r.get("recommended")
+        what = "Check interval" if doc.kind == "on_condition_interval" else "Test interval"
         if not rec:
-            return "Checking never pays"
-        verb = "Check" if doc.kind == "on_condition_interval" else "Test"
-        return f"{verb} every {strategy_service.fmt_num(rec['value'])} {unit_in_text(rec['unit'])}"
+            return f"{what}: none found"
+        return f"{what}: {strategy_service.fmt_num(rec['value'])} {unit_in_text(rec['unit'])}"
     return doc.kind
 
 

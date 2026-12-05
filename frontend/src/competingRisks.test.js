@@ -114,12 +114,10 @@ test("timeToChance is a life: a 90% one-sided lower bound where the fit gives on
 
 test("modeSupport flags a mode resting on few failures; widestBand names the least certain", () => {
   const s = modeSupport(FULL);
-  assert.equal(s.tone, "caveat");
   assert.equal(s.words, "Fewer than 5 failures: Seal leak.");
   assert.equal(s.rows[0].few, false);
   assert.ok(Math.abs(s.rows[0].width - 0.24) < 1e-9);
   const ok = modeSupport({ causes: [{ name: "a", failures: 12, at: {} }] });
-  assert.equal(ok.tone, undefined);
   assert.equal(ok.words, "Fewest failures in a mode: 12.");
   assert.equal(widestBand(FULL, "hours"), "Widest band by 5,000 hours: bearing wear, 28% to 52% of units.");
   assert.equal(widestBand({ causes: [{ name: "a", failures: 1, at: { cif: 0.1 } }] }), "");

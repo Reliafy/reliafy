@@ -94,23 +94,20 @@ test("diagnostics in words", () => {
       { label: "Load", levels: 2, levels_verdict: "warn", use: 0.35, distance: 0.61, use_verdict: "ok" },
     ],
   };
-  assert.equal(shapeCheck(diag, FLUID).tone, null);
+  assert.ok(!("tone" in shapeCheck(diag, FLUID)));
   const life = lifeCheck(diag, { life_model: "Temperature–nonthermal" });
   assert.equal(life.words, "Lack-of-fit test against the Temperature–nonthermal line: p = 0.021.");
-  assert.equal(life.tone, "bad");
+  assert.ok(!("tone" in life));
   const c = compareCheck(diag);
-  assert.equal(c.tone, null);
   assert.equal(c.words, "Lowest AIC: General log-linear (AIC 6.8 lower than this one; not offered here); "
     + "Dual power: AIC 3.8 lower than this one.");
   const d = distanceCheck(diag);
-  assert.equal(d.tone, "caveat");
   assert.match(d.words, /Temperature \(°C\): the use stress is 1.1 times/);
   assert.match(d.words, /Load was tested at only 2 levels/);
   assert.equal(distanceWords(diag.extrapolation[0]), "1.1× the range");
   assert.equal(distanceWords({ use: 30, distance: 0 }), "inside");
   // No use stress yet: it asks for one.
   const none = distanceCheck({ extrapolation: [{ label: "Voltage (kV)", levels: 4, levels_verdict: "ok" }] });
-  assert.equal(none.tone, null);
   assert.match(none.words, /Enter your use stress/);
   // An exponential has no shape to test; a test that couldn't run says why.
   assert.match(shapeCheck({ common_shape: null }, { distribution_id: "exponential" }).words, /no shape/);
@@ -184,7 +181,7 @@ test("shapeCheck: the common-shape test in plain words, with its statistic and t
     shapes: [{ stress: [378.15], shape: 2.474 }, { stress: [398.15], shape: 1.69 }, { stress: [418.15], shape: 2.602 }],
     left_out: [],
   } }, r);
-  assert.equal(same.tone, null);
+  assert.equal(same.figure, "χ² 1.68 · p = 0.43");
   assert.equal(same.words, "Common-shape test (one β at every tested stress): p = 0.43.");
   assert.equal(same.detail, "Likelihood-ratio statistic 1.68 on 2 degrees of freedom (χ²); each level's own β 2.47 "
     + "at 105 °C, 1.69 at 125 °C, 2.6 at 145 °C; one β for all 2.24.");
@@ -192,7 +189,7 @@ test("shapeCheck: the common-shape test in plain words, with its statistic and t
   const differ = shapeCheck({ common_shape: {
     computed: true, p: 0.003, statistic: 9.1, df: 1, shapes: [], left_out: [{ stress: [358.15], failures: 1 }],
   } }, r);
-  assert.equal(differ.tone, "caveat");
+  assert.equal(differ.figure, "χ² 9.1 · p = 0.003");
   assert.equal(differ.words, "Common-shape test (one β at every tested stress): p = 0.003.");
   assert.match(differ.detail, /on 1 degree of freedom/);
   assert.equal(differ.leftOut, "Left out of the test: 85 °C (1 failure). A level needs two failures for a shape of its own.");
