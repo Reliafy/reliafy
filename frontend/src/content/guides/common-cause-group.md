@@ -137,11 +137,12 @@ you can change a group's β or ungroup it.
 
 ![Grouped components showing their β chips, with the common-cause chip in the toolbar](/guides/img/ccf-03-grouped.png)
 
-Validate and calculate, and the results lead with the number worth knowing: the
-system reliability **with** the common cause against what you'd have got
-**without** it.
+Validate and calculate, and the results lead with two tiles side by side: the
+system reliability **with common cause** and **without common cause**, at the
+time in **Evaluate at t** (or, with none typed, where the system reliability
+falls to 90%). **Details** under the chart lists the groups and their β.
 
-![The results showing the common-cause reliability impact callout](/guides/img/ccf-04-impact.png)
+![The results showing the reliability with and without common cause as two tiles](/guides/img/ccf-04-impact.png)
 
 In this example a β of 10% takes the design-point reliability from 91.7% down
 to 89.9%. A repairable diagram says the same under its availability: the

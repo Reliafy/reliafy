@@ -19,7 +19,7 @@ import BoundCovariatesModal from "./BoundCovariatesModal.jsx";
 import { boundNodes } from "../covariate.js";
 import { getBoundBlocks, getRbdAgesNow } from "../api.js";
 import { prefillAges, takenAsNew } from "../rbdAgesNow.js";
-import { BandControls, BandInterval, BandNote, BandTargets, bandTraces, hasBand } from "./RbdBand.jsx";
+import { BandControls, BandNote, BandTargets, bandTraces, hasBand } from "./RbdBand.jsx";
 import AvailabilityCompare from "./AvailabilityCompare.jsx";
 import RbdCompareDesigns from "./RbdCompareDesigns.jsx";
 import AvailabilityCosts, { DowntimeSplit, PlanEffect } from "./AvailabilityCosts.jsx";
@@ -36,13 +36,13 @@ import { jobStatusLine, runsPath } from "../rbdRuns.js";
 import { unitInText } from "./unitText.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import Chip from "./ui/Chip.jsx";
-import { ResultDetails } from "./ui/ResultSummary.jsx";
-import { expectedTitle, formatBound, formatChanceSig, formatCount, formatExpected, formatNumber, formatPercent, formatPercentDecimals, formatTarget, roundSig } from "../format.js";
+import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
+import { expectedTitle, formatBound, formatChanceSig, formatCount, formatExpected, formatNumber, formatPercent, formatPercentDecimals, roundSig } from "../format.js";
 import { AT_TIME_NOTE, atTimeLabel } from "../rbdAtTime.js";
 import { formatDate } from "../dates.js";
 import { hoursPerUnit } from "./rbdModelText.js";
 import { RBD_EVALUATE_AT_EVENT } from "../rbdBuilderOps.js";
-import { answerAtTime, bandDefault, blockCounts, boundsStatement, formatProbability, formatReliability, importanceHeading, importanceOutOfDate, lifeBoundSentence, reliabilityBoundOf, reliabilityRow, reliabilitySentence, failureSentence, timeInWords, upDownSplit } from "../rbdCalcText.js";
+import { bandDefault, blockCounts, boundsStatement, importanceHeading, importanceOutOfDate, rbdKeyFigures, reliabilityBoundOf, reliabilityPct, timeInWords, upDownSplit } from "../rbdCalcText.js";
 import { VoteFix } from "./RbdValidation.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { importanceRows } from "../rbdImportance.js";
@@ -91,91 +91,10 @@ const NODE_COLORS = COLORWAY.slice(1);
 
 
 
-// The design life at R = 90% and the B10 life are the same number.
-export function designLifeIsB10(result) {
-  const dl = result?.design_life;
-  return !!dl && dl.time != null && result.blife?.b10 != null && Math.abs(dl.target - 0.9) < 1e-9;
-}
-
-// The design life (#173): "R ≥ 90% until 4,200 hours (at least 3,800 hours, 90% one-sided)" —
-// from new, for a further time past a survived age, or from now.
-export function DesignLife({ result }) {
-  const dl = result.design_life;
-  if (!dl) return null;
-  // At 90% the design life is the B10 life (both solved exactly): the B10
-  // card says it, so it isn't shown twice.
-  if (designLifeIsB10(result)) return null;
-  const unit = result.unit ? ` ${unitInText(result.unit)}` : "";
-  const iv = result.band?.design_life;
-  const level = result.band?.level;
-  const lead = dl.from === "now" ? "for the next" : dl.from === "age" ? "for a further" : "until";
-  return (
-    <div className="rbd-design-life" role="status">
-      <span className="rbd-design-life-name">Design life</span>
-      {dl.time != null ? (
-        <>
-          <span>
-            R ≥ {formatTarget(dl.target)} {lead}{" "}
-            <b className="rbd-design-life-value">{formatNumber(dl.time, { sig: 4 })}</b>
-            {unit}
-          </span>
-          {iv && level && lifeBoundSentence(iv, level, result.unit) && (
-            <span className="text-muted" title="One-sided lower bound from the fitted blocks' parameter uncertainty: at least this long, at this confidence">
-              {lifeBoundSentence(iv, level, result.unit)}
-            </span>
-          )}
-        </>
-      ) : (
-        <span>{dl.message}</span>
-      )}
-    </div>
-  );
-}
-
-// The answer at the time the user asked about (Evaluate at t), first: the
-// system's reliability over that time and its failure probability in words,
-// read off the same curve as the R(t) figure below.
 // A schedule's "held at the edge of the model's data" warning, already said beside the answer
 // (covariate_schedules): not repeated above it (it stays in Details).
 function heldBesideAnswer(w, result) {
   return heldSaidBeside(w, result.covariate_schedules);
-}
-
-function AnswerAtTime({ result, t, now, survived }) {
-  if (t == null || t === "") return null;
-  const r = interp(result.time, result.system.sf, Number(t));
-  const a = answerAtTime({ r, t, unit: result.unit, now, survived });
-  if (!a) return null;
-  // The stated chance of surviving gets its one-sided lower bound (the app's rule: the complement of
-  // a chance of failing); the failure probability the matching upper one. The band drawn stays two-sided.
-  const band = result.band;
-  const bound = hasBand(band) ? reliabilityBoundOf(band, (ys) => interp(result.time, ys, Number(t))) : null;
-  // A per-demand fit's one-sided bound carried through (rbd_one_shot): its own line.
-  const shot = result.one_shot_bound;
-  const shotLow = shot?.sf_lower ? interp(result.time, shot.sf_lower, Number(t)) : null;
-  return (
-    <div className="rbd-answer" role="status">
-      <span className="rbd-answer-name">{result.kind === "first_failure" ? `Chance of no stoppage over ${a.over}` : `Reliability over ${a.over}`}</span>
-      <span>
-        <b className="rbd-answer-value">{a.reliability}</b>
-        {bound && <span className="text-muted"> {reliabilitySentence(bound)}</span>}
-      </span>
-      <span className="rbd-answer-words">
-        {a.failure}
-        {/* The failure probability's bound too, from the same draws (the upper side). */}
-        {bound && 1 - bound.value >= 1e-6 && <span className="text-muted"> Its bound {failureSentence(bound)}.</span>}
-      </span>
-      {/* A block on a covariate schedule: how the changing value is applied (proportional hazards and
-          cumulative wear give different answers) and what is held at the fitted range, by the number. */}
-      <CovariateMethod schedules={result.covariate_schedules} className="rbd-answer-words" />
-      {shotLow != null && (
-        <span className="rbd-answer-words" title={shot.note}>
-          With the tests behind {shot.blocks.join(", ")} (the other blocks at their point values):{" "}
-          <b>{formatBound(r, { lower: shotLow }, { side: "lower", level: shot.level || 0.9, form: "sentence", fmt: formatReliability })}</b>.
-        </span>
-      )}
-    </div>
-  );
 }
 
 // The importance columns in words, under the table: on a phone there is no
@@ -322,9 +241,6 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   const sysAtT = t == null ? null : interp(x, sysY, Number(t));
   // Confidence band (#103), when asked for: shaded under the system curve.
   const band = result.band || null;
-  // R(t)'s one-sided lower bound (F(t)'s upper one), the app's rule for a chance of surviving or failing.
-  const boundAtT = hasBand(band) && t != null && t !== ""
-    ? reliabilityBoundOf(band, (ys) => interp(x, ys, Number(t))) : null;
 
   // System curve plus a faint dotted curve per node.
   const traces = [
@@ -372,22 +288,20 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   // One statement on bounds, on every result: what they are, or why there are none.
   const bounds = bandAsked == null ? null : boundsStatement({ band, asked: bandAsked, reason: bandReason });
   const counts = blockCounts(result.nodes, graphNodes);
+  // The key figures (StatTile): the answer at the time asked about, common cause with and without,
+  // the lives; the rest under Details below the chart.
+  const tAsked = t == null || t === "" ? null : Number(t);
+  const rAtT = tAsked == null ? null : interp(x, result.system.sf, tAsked);
+  const shot = result.one_shot_bound;
+  const figures = rbdKeyFigures({
+    kind: result.kind, unit, now, survived: cond ? conditionalAge : 0, t: tAsked, r: rAtT,
+    bound: hasBand(band) && tAsked != null ? reliabilityBoundOf(band, (ys) => interp(x, ys, tAsked)) : null,
+    ccf: result.ccf, mttf: result.mttf, blife: result.blife, band, designLife: result.design_life, counts,
+    shot: shot?.sf_lower && tAsked != null ? { low: interp(x, shot.sf_lower, tAsked), blocks: shot.blocks || [], level: shot.level } : null,
+  });
 
   return (
     <div className="calc">
-      {result.ccf && result.ccf.groups?.length > 0 && (
-        <Callout tone="warning" role={null} className="rbd-ccf-impact">
-          <span>Common cause cuts system reliability at the design point from</span>{" "}
-          <span className="drop">{formatPercentDecimals(result.ccf.reliability_without, { decimals: 1 })}</span>{" "}
-          <span>to</span>{" "}
-          <span className="drop">{formatPercentDecimals(result.ccf.reliability_with, { decimals: 1 })}</span>{" "}
-          <span>
-            ({result.ccf.groups.map((g) => (g.shocks
-              ? `${g.members.join(" & ")} shocks once every ${formatNumber(1 / g.shocks.rate, { sig: 4 })}${unit ? ` ${unitInText(unit)}` : ""}`
-              : `${g.members.join(" & ")} ${g.alpha?.length ? `α ${g.alpha.map((a) => formatNumber(a, { sig: 3 })).join(", ")}, so β ` : "β "}${formatPercent(g.beta)}`)).join("; ")}, at t={formatNumber(result.ccf.time, { sig: 4 })}{unit ? ` ${unitInText(unit)}` : ""})
-          </span>
-        </Callout>
-      )}
       {(result.warnings || []).filter((w) => t == null || t === "" || !heldBesideAnswer(w, result)).map((w) => (
         <p className="text-muted" key={w}>⚠ {w} <VoteFix message={w} voteNodes={voteNodes} onFix={onFixVote} /></p>
       ))}
@@ -397,53 +311,15 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
       ))}
       {(now || result.as_of_all_new) && <AsOfNote result={result} idToLabel={idToLabel} />}
       <JointAgesNote result={result} />
-      <AnswerAtTime result={result} t={t} now={now} survived={cond ? conditionalAge : 0} />
+      <ResultSummary className="rbd-key-figures" stats={figures.tiles.map(({ key, ...tile }) => (key === "mttf" && now && result.mean_residual_life
+        ? { ...tile, label: <>{tile.label} <MethodTag method={result.mean_residual_life.method} /></> } : tile))} />
+      {/* A block on a covariate schedule: how the changing value is applied (proportional hazards and
+          cumulative wear give different answers) and what is held at the fitted range, by the number. */}
+      {figures.tiles.some((f) => f.key === "answer") && (
+        <CovariateMethod as="p" schedules={result.covariate_schedules} className="rbd-covariate-method text-muted sm" />
+      )}
       {bounds && <p className={"rbd-bounds-note text-muted sm" + (bounds.bounds ? "" : " is-none")} role="note">{bounds.text}</p>}
       <FirstFailureMethod result={result} />
-      <DesignLife result={result} />
-      <div className="params">
-        <div className="stat">
-          <div className="value">{formatNumber(result.mttf, { sig: 4 })}</div>
-          <div className="name">
-            {result.kind === "first_failure" ? `Mean time to first failure${now ? " from now" : ""}`
-              : now ? "Mean remaining life" : cond ? "Mean residual life" : "MTTF"}
-            {unit ? ` (${unit})` : ""}
-            {now && result.mean_residual_life && <> <MethodTag method={result.mean_residual_life.method} /></>}
-          </div>
-          <BandInterval band={band} interval={band?.mttf} life unit={unit} />
-        </div>
-        {result.blife && (
-          <>
-            <div className="stat">
-              <div className="value">{formatNumber(result.blife.b10, { sig: 4 })}</div>
-              <div className="name" title={`Time${now ? " from now" : ""} by which 10% of systems have failed: the design life at R = 90%`}>
-                B10 life{now ? " from now" : ""}{unit ? ` (${unit})` : ""}
-              </div>
-              <BandInterval band={band} interval={band?.blife?.b10} life unit={unit} />
-            </div>
-            <div className="stat">
-              <div className="value">{formatNumber(result.blife.b50, { sig: 4 })}</div>
-              <div className="name" title={`Median system life${now ? " from now" : ""} (50% failed)`}>
-                B50 life{now ? " from now" : ""}{unit ? ` (${unit})` : ""}
-              </div>
-              <BandInterval band={band} interval={band?.blife?.b50} life unit={unit} />
-            </div>
-          </>
-        )}
-        <div className="stat">
-          <div className="value">{active === "sf" ? formatReliability(sysAtT) : formatNumber(sysAtT, { sig: 3 })}</div>
-          <div className="name">
-            {active === "sf" ? "R" : "F"}(t={t ?? "—"}
-            {cond ? ` | ${sLabel}` : ""})
-          </div>
-          {boundAtT && <div className="rbd-band-iv text-muted xs" title="One-sided bound from the fitted blocks' parameter uncertainty: the cautious side">{reliabilityRow(boundAtT, active)}</div>}
-        </div>
-        <div className="stat" title="The blocks in the diagram (Input, Output and junctions aside); a Series or Parallel (n identical) block counts once, with its units below">
-          <div className="value">{counts.blocks}</div>
-          <div className="name">{counts.blocks === 1 ? "block" : "blocks"}</div>
-          {counts.text && <div className="rbd-band-iv text-muted xs">{counts.text}</div>}
-        </div>
-      </div>
 
       <div className="calc-controls">
         <SegmentedControl
@@ -455,6 +331,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
       </div>
 
       <Plot data={traces} layout={layout} download={`${name || "System"} — ${activeLabel}`} />
+      {figures.rows.length > 0 && <ResultDetails rows={figures.rows} />}
       <BandNote band={band} />
       <BandTargets band={band} unit={unit} onChange={onBandTargets} />
 
@@ -462,7 +339,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
         <div className="rbd-importance">
           <div className="rbd-section-head">
             Importance at {impHead ? impHead.at : formatNumber(importance.time, { sig: 4 })}
-            {impR != null && <span className="text-muted"> (system reliability {formatReliability(impR)} there)</span>}
+            {impR != null && <span className="text-muted"> (system reliability {reliabilityPct(impR)} there)</span>}
           </div>
           {impHead && <p className="text-muted rbd-importance-why">{impHead.why.charAt(0).toUpperCase() + impHead.why.slice(1)}. The ranking can change with time.</p>}
           {impOff && (
@@ -1221,7 +1098,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           ),
         },
         top?.pending
-          ? { label: "Largest single gain", value: <span className="text-muted">Working it out…</span> }
+          ? { label: "Largest single gain", value: <span className="text-muted">Calculating…</span> }
           : best && { label: "Largest single gain", value: best },
       ]}
       note={caveats.length ? caveats.map((c) => <p key={c}>{c}</p>) : null}
@@ -1293,7 +1170,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           {exact.status === "on_request" && onCompute && (
             <div className="rbd-upgrade-actions">
               <button type="button" onClick={onCompute} disabled={busy === "exact"}>
-                {busy === "exact" ? "Computing…" : "Compute exact figures"}
+                {busy === "exact" ? "Calculating…" : "Calculate exact figures"}
               </button>
             </div>
           )}
@@ -2220,8 +2097,8 @@ export default function RbdCalculator({
           ? "Checking…"
           : phase === "calculating"
           ? "Calculating…"
-          : result && !stale
-          ? "Recalculate"
+          : result && (stale || dirty)
+          ? "Calculate again"
           : "Calculate"}
       </button>
       <Reason>
@@ -2235,7 +2112,7 @@ export default function RbdCalculator({
         </button>
       )}
       {dirty && (
-        <span className="text-muted">Recalculate to apply your changes.</span>
+        <span className="text-muted">Calculate again to apply your changes.</span>
       )}
       {job && (
         <span className="rbd-job-status text-muted sm" role="status" aria-live="polite">

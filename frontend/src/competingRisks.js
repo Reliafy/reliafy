@@ -141,7 +141,7 @@ export function modeSupport(result, few = FEW_FAILURES) {
     : thin.length
       ? `Fewer than ${few} failures: ${thin.map((r) => cap(r.name)).join(", ")}.`
       : `Fewest failures in a mode: ${formatNumber(fewest)}.`;
-  return { rows, tone: thin.length ? "caveat" : undefined, words };
+  return { rows, words };
 }
 
 // The widest band (90%) at the horizon, as a label: "Widest band by 5,000 hours: bearing wear,

@@ -314,7 +314,7 @@ test("Strategy is optional: a model row has a Strategy item only once one is sav
   const none = graftModels(buildDisplay(DATA, "positions"), LINKS);
   assert.ok(![...none.rows.keys()].some((k) => k.startsWith("S:")));
   assert.equal(rowActions(none.rows.get(modelKey("a"))).find((a) => a.id === "model-strategy-add").label, "Add a strategy…");
-  const saved = { a: [{ id: "s1", kind: "optimal_replacement", name: "Pump plan", headline: "Replace at ~2,000 hours" }] };
+  const saved = { a: [{ id: "s1", kind: "optimal_replacement", name: "Pump plan", headline: "Optimal replacement age: 2,000 hours" }] };
   const g = graftModels(buildDisplay(DATA, "positions"), LINKS, saved);
   const row = g.rows.get("S:a");
   assert.ok(row && row.ref.strategy && row.parent === modelKey("a") && row.ref.position_id === "pump");

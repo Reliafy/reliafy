@@ -59,9 +59,9 @@ test("the repairable calculator's Reliability view gives the time to the first f
     await page.getByRole("radio", { name: "Custom" }).click();
     await page.getByLabel(/^Horizon/).fill("200");
     await page.getByRole("button", { name: /^Calculate/ }).first().click();
-    const answer = page.locator(".rbd-answer").first();
+    const answer = page.locator(".rbd-key-figures").first();
     await expect(answer).toContainText("Chance of no stoppage over the first 200", { timeout: 30_000 });
-    await expect(answer).toContainText("0.1353");
+    await expect(answer).toContainText("13.53%");
     await expect(page.getByText(/Mean time to first failure/).first()).toBeVisible();
     await expect(page.locator(".rbd-bounds-note").filter({ hasText: "Exact" }).first()).toBeVisible();
     await shot(page, `rbd-first-failure-${width}`);

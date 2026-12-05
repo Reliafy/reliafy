@@ -74,7 +74,7 @@ def test_save_an_optimal_replacement_analysis(env):  # noqa: F811
     out = r.json()
     assert out["saved"] and out["kind"] == "optimal_replacement"
     assert out["results"]["optimal_time"] == pytest.approx(answer["optimal_time"])
-    assert out["headline"].startswith("Replace at ~") and out["url"].endswith(f"/strategy/analyses/{out['id']}")
+    assert out["headline"].startswith("Optimal replacement age: ") and out["url"].endswith(f"/strategy/analyses/{out['id']}")
     doc = env.db.strategy_analyses.find_one({"_id": out["id"]})
     assert doc["owner_id"] == A and doc["inputs"]["planned_cost"] == 200
     # It reads back in the app like one saved from Strategy > Replacement.

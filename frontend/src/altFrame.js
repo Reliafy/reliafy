@@ -11,6 +11,7 @@ import { unitInText } from "./components/unitText.js";
 import { stressName, withUnit as nameWithUnit } from "./components/stressName.js";
 import { ciLevelOf } from "./levels.js";
 import { stressExtrapolation } from "./extrapolation.js";
+import { checkFigure } from "./modelChecks.js";
 
 export const ALT_TAB_LABELS = {
   life: "Life-stress",
@@ -312,26 +313,22 @@ export function pWords(p) {
   return p < 0.001 ? "p < 0.001" : `p = ${formatNumber(p, { sig: 2 })}`;
 }
 
-const TONE = { ok: "good", warn: "caveat", fail: "bad" };
-
 // "Is the failure mechanism the same at every stress?" — SurPyval's
 // likelihood-ratio test of one shape at every tested level against a shape
 // for each (common_shape_test(), chi-squared on k − 1 degrees of freedom).
 // The test's result as numbers, never a reading: ``words`` is the line
 // under the question, ``detail`` the statistic, each level's shape and any
-// level left out. A p-value under 0.05 is flagged to check (tone "caveat").
-export const SHAPE_ALPHA = 0.05;
+// level left out; ``figure`` the statistic and p-value for the card's head.
 export function shapeCheck(diag, results) {
   const r = results || {};
   if (r.distribution_id === "exponential" || (diag && diag.common_shape === null)) {
-    return { tone: null, words: "Nothing to test: an exponential has no shape, only a constant failure rate at each stress." };
+    return { figure: null, words: "Nothing to test: an exponential has no shape, only a constant failure rate at each stress." };
   }
   const s = diag?.common_shape;
   if (!s) return null;
-  if (!s.computed) return { tone: null, words: `Can't tell: ${s.detail}.` };
+  if (!s.computed) return { figure: null, words: `Can't tell: ${s.detail}.` };
   const p = pWords(s.p);
   const sym = shapeParam(r)?.symbol || s.parameter || "shape";
-  const differ = Number.isFinite(s.p) && s.p < SHAPE_ALPHA;
   const words = `Common-shape test (one ${sym} at every tested stress): ${p}.`;
   const ss = r.stresses || [];
   const parts = [];
@@ -348,7 +345,7 @@ export function shapeCheck(diag, results) {
     ? `Left out of the test: ${left.join(", ")}. A level needs two failures for a shape of its own.`
     : null;
   return {
-    tone: differ ? "caveat" : null,
+    figure: checkFigure({ symbol: "χ²", statistic: s.statistic, p: s.p, fmtP: pWords }),
     words,
     detail: parts.length ? `${parts.join("; ")}.` : null,
     leftOut,
@@ -360,11 +357,11 @@ export function shapeCheck(diag, results) {
 export function lifeCheck(diag, results) {
   const s = diag?.life_stress;
   if (!s) return null;
-  if (!s.computed) return { tone: null, words: `Can't tell: ${s.detail}.` };
+  if (!s.computed) return { figure: null, words: `Can't tell: ${s.detail}.` };
   const p = pWords(s.p);
   const model = results?.life_model || "life";
-  // The test's result at its level carries the tone; the words are the test and its p-value.
-  return { tone: TONE[s.verdict] || "bad", words: `Lack-of-fit test against the ${model} line: ${p}.` };
+  // The test's statistic and p-value for the card's head; the words are the test and its p-value.
+  return { figure: checkFigure({ statistic: s.statistic, p: s.p, fmtP: pWords }), words: `Lack-of-fit test against the ${model} line: ${p}.` };
 }
 
 // "Would another life model fit better?" — every other life model for the
@@ -374,13 +371,13 @@ export function compareCheck(diag) {
   if (!rows.length) return null;
   const lowerRows = rows.filter((r) => !r.current && Number.isFinite(r.delta) && r.delta < 0)
     .sort((a, b) => a.delta - b.delta);
-  if (!lowerRows.length) return { tone: null, words: "Lowest AIC: this life model." };
+  if (!lowerRows.length) return { words: "Lowest AIC: this life model." };
   const lower = (r) => `AIC ${formatNumber(-r.delta, { sig: 2 })} lower than this one`;
   const best = lowerRows[0];
   const offered = lowerRows.find((r) => r.life_model_id);
   let words = `Lowest AIC: ${best.name} (${lower(best)}${best.life_model_id ? "" : "; not offered here"})`;
   if (!best.life_model_id && offered) words += `; ${offered.name}: ${lower(offered)}`;
-  return { tone: null, words: `${words}.` };
+  return { words: `${words}.` };
 }
 
 // "How far is the use stress from the tested stresses?" — the levels tested
@@ -401,12 +398,12 @@ export function distanceCheck(diag) {
   const hasUse = rows.some((r) => r.use != null);
   if (!hasUse) {
     words.push("Enter your use stress (on Life-stress or the Calculator) to see how far it is.");
-    return { tone: few.length ? "caveat" : null, words: words.join(" ") };
+    return { words: words.join(" ") };
   }
   if (!far.length && !few.length) {
-    return { tone: null, words: "Use stress: within one range-width of the tested stresses." };
+    return { words: "Use stress: within one range-width of the tested stresses." };
   }
-  return { tone: "caveat", words: words.join(" ") };
+  return { words: words.join(" ") };
 }
 
 // "1.07×" — a distance in range widths; "inside" for none.

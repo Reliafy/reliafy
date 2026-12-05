@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BLANK, BLANK_WORK, answerOf, boundText, lineCells, missing, requestOf, seriesOf } from "./quickForecast.js";
+import { BLANK, BLANK_WORK, answerOf, lineCells, noFailureTile, missing, requestOf, seriesOf } from "./quickForecast.js";
 
 const WEIBULL = { distribution_id: "weibull", params: [{ name: "alpha", value: 14000 }, { name: "beta", value: 2.2 }], name: "Engine" };
 
@@ -88,7 +88,8 @@ test("the answer is labelled tiles, the view's total first; gaps make it the kno
   // Schedule only: the total and the times done.
   const sched = { ...OUT, lines: [OUT.lines[0]], totals: { ...OUT.totals, hours: { expected: 43.5, interval: [43.5, 43.5], known: true, leaves_out: [] } } };
   assert.deepEqual(answerOf(sched, "hours").tiles.map((t) => [t.label, t.value]), [["Expected hours", "43.5 h"], ["Times done", "29"]]);
-  assert.equal(boundText(OUT), "90% chance of no failure before month 2 (90% one-sided).");
+  assert.deepEqual(noFailureTile(OUT), { label: "90% chance of no failure before", value: "month 2", hint: "90% one-sided" });
+  assert.equal(noFailureTile({}), null);
 });
 
 test("a line's cells: certain has no range; a gap says not given", () => {

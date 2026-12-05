@@ -55,18 +55,16 @@ function Params({ params, level = "90%", unit = "" }) {
             <th>Parameter</th>
             <th className="num">Estimate</th>
             <th className="num">{level} interval</th>
-            <th>What it means</th>
           </tr>
         </thead>
         {groups.map((g) => (
           <tbody key={g.part}>
-            <tr className="joint-part"><th colSpan={4}>{g.label}</th></tr>
+            <tr className="joint-part"><th colSpan={3}>{g.label}</th></tr>
             {g.rows.map((p) => (
               <tr key={p.name}>
                 <td>{jointParamLabel(p, { unit })}</td>
                 <td className="num">{n3(p.value)}</td>
                 <td className="num">{p.lower == null ? "—" : `${n3(p.lower)} to ${n3(p.upper)}`}</td>
-                <td className="joint-meaning">{p.meaning}</td>
               </tr>
             ))}
           </tbody>

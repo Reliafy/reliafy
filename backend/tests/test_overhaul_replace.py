@@ -73,7 +73,7 @@ def test_a_cheaper_plan_of_another_kind_is_said():
     # In the library example, overhauling forever (no replacement) is cheaper than any plan up to 4 overhauls.
     out = optimal_overhaul_replace(CROW, **COSTS, max_overhauls=4)
     assert out["cheaper"] in ("overhaul_only", "run_to_failure")
-    assert any("costs" in w and "less" in w for w in out["warnings"])
+    assert any("cost rate" in w and "lower" in w for w in out["warnings"])
     assert "less than it" in out["sentence"]
 
 
@@ -174,7 +174,7 @@ def test_rest_route_free_saved_model_and_saved_analysis(monkeypatch):
         assert saved.status_code == 200, saved.text
         assert saved.json()["results"]["best"]["cycles"] == 2
         listed = client.get("/api/strategy/analyses").json()["analyses"]
-        assert any(a["kind"] == "overhaul_replace" and "replace after 1" in a["headline"] for a in listed)
+        assert any(a["kind"] == "overhaul_replace" and "Overhauls before replacement: 1" in a["headline"] for a in listed)
     finally:
         app.dependency_overrides.clear()
 
@@ -230,5 +230,5 @@ def test_a_cheaper_plan_is_said_as_a_share_of_the_best_plan():
     assert only["vs_best_pct"] == pytest.approx((only["cost_rate"] / out["best"]["cost_rate"] - 1) * 100)
     assert only["vs_best_pct"] == pytest.approx(-5.0, abs=0.05)
     assert "costs 5.0% less than it" in out["sentence"]
-    assert any("costs 5.0% less than the best" in w for w in out["warnings"])
+    assert any("cost rate 5.0% lower than the best" in w for w in out["warnings"])
     assert not any("5.3%" in w for w in out["warnings"]) and "5.3%" not in out["sentence"]

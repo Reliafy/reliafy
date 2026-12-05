@@ -146,7 +146,7 @@ def test_on_condition_ffi_mismatch_unevidenced_stale(session):
          "target_availability": 0.99, "unit": "h"}, A)
     ff = {"outcome": "failure_finding", "evidence": {"type": "strategy_analysis", "id": ffi.id}}
     r = _status(session, A, ff)
-    assert r["status"] == "supported" and "Check every" in r["summary"]
+    assert r["status"] == "supported" and r["summary"].startswith("Check interval: ")
 
     # Type mismatch -> inconclusive.
     mm = {"outcome": "on_condition", "evidence": {"type": "strategy_analysis", "id": ffi.id}}

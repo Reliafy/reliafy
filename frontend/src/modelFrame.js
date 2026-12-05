@@ -439,14 +439,6 @@ export function effectText(row, ratioLabel = "hazard ratio") {
 
 // ---- Diagnostics -----------------------------------------------------------
 
-// The verdict chips: tone, its word and an icon, so colour is never the only
-// signal.
-export const VERDICT = {
-  good: { label: "OK", icon: "✓" },
-  caveat: { label: "Check", icon: "!" },
-  bad: { label: "Problem", icon: "✕" },
-};
-
 // The P-P plot's largest gap between the data's fraction failed and the
 // model's, in percentage points, and where: a labelled figure, no reading.
 export function ppSummary(empirical, unit = "") {
@@ -517,7 +509,6 @@ export function oddUnits(deviance, limit = 2.5) {
   const odd = ys.filter((v) => Math.abs(v) > limit).length;
   return {
     odd,
-    tone: odd === 0 ? "good" : odd / Math.max(ys.length, 1) > 0.05 ? "caveat" : "neutral",
     words: `Units beyond ±${limit}: ${odd} of ${ys.length}`,
   };
 }

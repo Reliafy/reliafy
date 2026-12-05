@@ -4,9 +4,9 @@ import Swatch from "./Swatch.jsx";
 // it means something (#304):
 //   neutral  the default: a kind, a source, a flag ("Sample", "Shared")
 //   accent   the current or chosen thing ("Current plan", "Suggested")
-//   success  a good verdict ("Supported", "Healthy")
-//   warning  a caveat ("Simulated", "Unsaved", "Plan replacement")
-//   danger   a bad verdict ("Contradicted", "Replace now")
+//   success  a good state ("Supported", "Inside limits")
+//   warning  a caveat ("Simulated", "Unsaved", "Past plan threshold")
+//   danger   a bad state ("Contradicted", "Past replace threshold")
 // dot puts a small coloured dot before the text (a distribution's colour).
 // With onClick it renders as a button (an editable value, e.g. a decision).
 const TONES = new Set(["neutral", "accent", "success", "warning", "danger"]);

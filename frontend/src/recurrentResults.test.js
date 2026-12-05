@@ -177,8 +177,10 @@ test("the Duane plot: cumulative MTBF over the data's span, and its slope", () =
 });
 
 test("cvmCheck and systemsCheck", () => {
-  assert.equal(cvmCheck({ gof_test: { p_value: 0.9, adequate: true, n_boot: 40 } }).tone, "good");
-  assert.equal(cvmCheck({ gof_test: { p_value: 0.01, adequate: false } }).tone, "bad");
+  // The card's head: the statistic and the p-value only, never a pass or fail.
+  assert.equal(cvmCheck({ gof_test: { statistic: 0.0412, p_value: 0.9, adequate: true, n_boot: 40 } }).figure, "W² 0.0412 · p = 0.9");
+  assert.equal(cvmCheck({ gof_test: { p_value: 0.01, adequate: false } }).figure, "p = 0.01");
+  assert.ok(!("tone" in cvmCheck({ gof_test: { p_value: 0.01, adequate: false } })));
   assert.equal(cvmCheck({ gof_test: { p_value: 0.9, adequate: true, n_boot: 40 } }).words, "Cramér-von Mises p = 0.9, 40 bootstrap samples.");
   assert.equal(cvmCheck({ gof_test: { p_value: null, reason: "Skipped" } }).words, "Skipped");
   assert.equal(cvmCheck({}), null);

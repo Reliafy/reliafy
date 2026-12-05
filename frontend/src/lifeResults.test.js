@@ -15,14 +15,13 @@ const CANDIDATES = [
   { id: "logistic", name: "Logistic", aic: Number.NaN },
 ];
 
-test("compareRows: sorted by the criterion, with ΔAIC and a verdict", () => {
+test("compareRows: sorted by the criterion, with ΔAIC and no grading", () => {
   const rows = compareRows(CANDIDATES, "aic", "weibull");
   assert.deepEqual(rows.map((r) => r.id), ["rayleigh", "lognormal", "weibull", "gamma", "normal", "exponential"]);
-  assert.deepEqual(rows.map((r) => r.verdict), ["best", "about", "about", "about", "worse", "clearly"]);
+  assert.ok(rows.every((r) => !("verdict" in r) && !("verdictLabel" in r)));
   assert.equal(rows[0].delta, 0);
   assert.ok(Math.abs(rows[2].delta - 1.3) < 1e-9);
   assert.equal(rows.find((r) => r.current).id, "weibull");
-  assert.equal(rows[4].verdictLabel, "Worse");
 });
 
 test("compareRows: nothing to rank", () => {

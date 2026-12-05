@@ -102,10 +102,10 @@ export function attentionRows({ changes = null, tracked = [], maintenance = null
     const t = f.tracking || {};
     if (t.replace > 0) {
       rows.push({ key: `track-${f.id}`, kind: "Degradation", tone: "danger", name: f.name,
-        url: `/risk/${f.id}`, detail: `${plural(t.replace, "item")} to replace now`, at: null });
+        url: `/risk/${f.id}`, detail: `${plural(t.replace, "item")} past the replace threshold`, at: null });
     } else if (t.plan > 0) {
       rows.push({ key: `track-${f.id}`, kind: "Degradation", tone: "warning", name: f.name,
-        url: `/risk/${f.id}`, detail: `${plural(t.plan, "item")} to plan a replacement for`, at: null });
+        url: `/risk/${f.id}`, detail: `${plural(t.plan, "item")} past the plan threshold`, at: null });
     }
   }
   rows.push(...maintenanceRows(maintenance));

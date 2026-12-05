@@ -224,7 +224,7 @@ function BestFitCard({ results, onPick }) {
     && c.life_model_id === results.life_model_id)?.id ?? null;
   return (
     <CheckCard className="alt-best-fit" question="Which model fits these data best?" term="Best fit"
-               verdict={`Best fit compared ${n} ${n === 1 ? "candidate" : "candidates"} across the ${what}, `
+               finding={`Best fit compared ${n} ${n === 1 ? "candidate" : "candidates"} across the ${what}, `
                  + "each fitted to the same data, and this model scored lowest."}
                footer={(sel.use_stress || sel.summary) && (
                  <>
@@ -256,12 +256,12 @@ export default function AltDiagnostics({ results, modelId, name, use, onPick = n
   const noteLines = (list) => list.map((n) => <p className="text-muted" key={n}>{n}</p>);
   const stats = (r.gof || []).map((g) => `${g.label} ${formatNumber(g.value, { sig: 5 })}`);
   // Two columns of checks over the whole width: on a laptop screen each
-  // question and verdict then takes a line or two, and the charts the rest.
+  // question and finding then take a line or two, and the charts the rest.
   return (
     <ChecksGrid className="alt-checks">
       {(r.selection?.candidates?.length || 0) > 1 && <BestFitCard results={r} onPick={onPick} />}
       <CheckCard chart question="Is the failure mechanism the same at every stress?" term="common-shape test"
-                 tone={shape?.tone} verdict={shape?.words || pending}
+                 figure={shape?.figure} finding={shape?.words || pending}
                  footer={r.distribution_id !== "exponential" && (
                    <>
                      {shape?.detail && <p className="text-muted alt-shape-test">{shape.detail}</p>}
@@ -273,7 +273,7 @@ export default function AltDiagnostics({ results, modelId, name, use, onPick = n
         {r.distribution_id === "exponential" ? null : <ShapeChart results={r} name={name} />}
       </CheckCard>
       <CheckCard chart question="Do the levels follow the life model?" term="lack-of-fit test"
-                 tone={life?.tone} verdict={life?.words || pending}
+                 figure={life?.figure} finding={life?.words || pending}
                  footer={(
                    <>
                      <p className="text-muted">Dots: each level's own life, with its {ciPct(results, 0.9)} interval. Diamonds: the life the model gives it.</p>
@@ -285,7 +285,7 @@ export default function AltDiagnostics({ results, modelId, name, use, onPick = n
       {/* A fit not saved yet (the wizard) has the charts; the other two
           checks ask the saved model. */}
       {modelId && <CheckCard question="Would another life model fit better?" term="AIC ranking"
-                 tone={compare?.tone} verdict={compare?.words || pending}
+                 finding={compare?.words || pending}
                  footer={(
                    <>
                      {diag && <p className="text-muted">Lower AIC is better; under 2 apart, the data can't tell two models apart.</p>}
@@ -300,7 +300,7 @@ export default function AltDiagnostics({ results, modelId, name, use, onPick = n
         {diag && <CompareTable diag={diag} unit={r.unit} />}
       </CheckCard>}
       {modelId && <CheckCard question="How far is the use stress from the tested stresses?" term="extrapolation"
-                 tone={distance?.tone} verdict={distance?.words || pending}
+                 finding={distance?.words || pending}
                  footer={plan && (
                    <p className="text-muted">
                      Testing again? <Link to={altPlanLink(modelId, use)}>Plan the next test from this fit</Link>.

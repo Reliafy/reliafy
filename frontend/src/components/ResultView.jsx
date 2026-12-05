@@ -62,12 +62,6 @@ export function PerDemandPanel({ result }) {
       <div className="result-head">
         <Chip dot={color}>Per-demand</Chip>
       </div>
-      {exact && d.reliability_lower != null && (
-        <p className="pd-answer" data-testid="pd-answer">
-          {c}% confident it works on at least <b>{pct(d.reliability_lower)}</b> of demands
-          (a one-sided bound: the low end only, the figure to check against a requirement).
-        </p>
-      )}
       <div className="params">
         <div className="stat">
           <div className="value">{pct(d.p)}</div>

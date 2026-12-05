@@ -3,6 +3,7 @@
 // the model's family. Labelled numbers only: no reading of the outcome. Pure functions, so `node --test` covers them.
 import { formatBound, formatCount, formatNumber, formatRange } from "./format.js";
 import { ciLevelOf, ciPct, levelPct } from "./levels.js";
+import { checkFigure } from "./modelChecks.js";
 
 // "Hours" → "hour", for "per hour"; any other unit as written, lower case.
 export function perUnit(unit) {
@@ -504,10 +505,10 @@ export function growingCheck(r) {
 export function cvmCheck(r) {
   const c = r?.gof_test;
   if (!c) return null;
-  if (c.p_value == null) return { tone: null, words: c.reason || "Not computed for this fit." };
-  // The test's result at its level carries the tone; the words are the numbers only.
+  if (c.p_value == null) return { figure: null, words: c.reason || "Not computed for this fit." };
+  // The test's statistic and p-value, for the card's head; the words are the numbers only.
   const boot = c.n_boot ? `, ${c.n_boot} bootstrap samples` : "";
-  return { tone: c.adequate ? "good" : "bad", words: `Cramér-von Mises ${pText(c.p_value)}${boot}.` };
+  return { figure: checkFigure({ symbol: "W²", statistic: c.statistic, p: c.p_value, fmtP: pText }), words: `Cramér-von Mises ${pText(c.p_value)}${boot}.` };
 }
 
 // The chance of ``k`` or more events from a Poisson count with mean ``mu``.

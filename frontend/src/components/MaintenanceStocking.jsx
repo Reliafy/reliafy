@@ -17,8 +17,24 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import { workspaceCurrency } from "../money.js";
 import Fold from "./ui/Fold.jsx";
 import Callout from "./ui/Callout.jsx";
+import ResultSummary from "./ui/ResultSummary.jsx";
 
 const blank = (v) => v === null || v === undefined || v === "";
+
+// The chosen part's figures as labelled tiles (the table row's numbers, for the part the
+// what-if and the plan by period are about): never the server's sentence.
+function stockTiles(s) {
+  const st = s.stocking;
+  return [
+    { label: st.repairable ? "Pool" : "Hold", value: formatNumber(st.hold),
+      hint: `${levelText(st.service_level)} service level · ${windowText(st)}` },
+    !st.repairable && { label: "Reorder at",
+      value: st.reorder_at == null ? "—"
+        : !st.review_days && st.hold > 0 && st.reorder_at >= st.hold ? "one for one" : formatNumber(st.reorder_at) },
+    s.usable_on_hand != null && { label: `Runs out with ${formatNumber(s.usable_on_hand)}`, value: riskText(st.risk_at_stock),
+                                  hint: `over ${windowText(st)}` },
+  ].filter(Boolean);
+}
 const num = (v) => (blank(v) ? null : Number(v));
 const fileName = (name) => `${String(name).replace(/[^\w\- ]+/g, "").trim() || "spares"} — stocking plan.csv`;
 
@@ -134,7 +150,9 @@ export function ClassStocking({ data, name, serviceLevel, reviewDays, onOptions,
               </Select>
             </p>
           )}
-          <p data-testid="spares-summary">{chosen.stocking.summary}</p>
+          <div data-testid="spares-summary">
+            <ResultSummary stats={stockTiles(chosen)} />
+          </div>
           <SparesWhatIf curve={chosen.stocking.risk_curve} unit={chosen.unit} initial={chosen.stocking.hold}
                   over={overText(chosen.stocking.repairable, chosen.stocking.review_days)} idPrefix="class" />
           <Fold title={`Stock to hold by ${data.period} (${chosen.part.part_number})`}>

@@ -182,7 +182,8 @@ test("a class's spares stock levels and the what-if", async ({ page, problems })
   await expect(stocking.getByRole("heading", { name: "Stock to hold" })).toBeVisible({ timeout: 30_000 });
   const row = stocking.getByRole("row", { name: /SMOKE-PUMP/ });
   await expect(row).toContainText("60 days lead time at 95%");
-  await expect(page.getByTestId("spares-summary")).toContainText(/^Hold \d+: a 95% chance of no stock-out/);
+  await expect(page.getByTestId("spares-summary")).toContainText(/Hold\s*\d+/);
+  await expect(page.getByTestId("spares-summary")).toContainText("95% service level");
   await page.getByLabel("If we hold").fill("0");
   await expect(page.getByTestId("spares-whatif")).toContainText("chance of running out over the lead time");
   await choose(stocking.getByLabel("Service level"), "0.99");

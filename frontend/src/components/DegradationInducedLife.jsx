@@ -7,7 +7,7 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import { fitLine, referenceLine, legendBg } from "../plotTheme.js";
 import { degradationInducedLife } from "../api.js";
 import { formatCount, formatNumber, formatPercent, roundSig } from "../format.js";
-import { routesVerdict } from "../degradationFrame.js";
+import { routesCheck } from "../degradationFrame.js";
 import { unitInText } from "./unitText.js";
 import Loading from "./ui/Loading.jsx";
 import { InlineError } from "./ui/Callout.jsx";
@@ -65,15 +65,15 @@ export function useInducedLife(modelId) {
 }
 
 // "Do the two routes to a life agree?": the two reliability curves, and the
-// verdict on their medians.
+// figures on their medians.
 export function InducedLifeCheck({ induced, unit, name }) {
   const { data, error } = induced;
-  const v = routesVerdict(data, unit);
+  const v = routesCheck(data, unit);
   let body;
-  let verdict = v?.words || null;
+  let finding = v?.words || null;
   if (!data) {
     body = <p className="text-muted">{error || "Drawing 10,000 paths from the fitted population…"}</p>;
-    verdict = null;
+    finding = null;
   } else if (!data.available) {
     body = <p className="text-muted">No induced life for this model: {data.reason}</p>;
   } else {
@@ -104,7 +104,7 @@ export function InducedLifeCheck({ induced, unit, name }) {
   }
   return (
     <CheckCard chart question="Do the two routes to a life agree?" term="induced life, Lu–Meeker"
-               tone={v?.tone} verdict={verdict}
+               finding={finding}
                footer={data?.available && (
                  <p className="text-muted">
                    Solid: {formatCount(Number(data.n_samples || 0))} paths drawn from the fitted population, each

@@ -59,7 +59,7 @@ function lifeFromCurve(result, q) {
 }
 
 // A Weibull shape and its interval keep three figures ("1.00", not "1"): the
-// verdict turns on which side of 1 they fall.
+// interval is read against 1.
 const fmtShape = (v) => formatNumber(v, { keepZeros: Math.abs(v) >= 0.001 && Math.abs(v) < 1e7 });
 
 const HOW_CI = `${LEVEL_TEXT} intervals (two-sided). A positive parameter's interval is taken on the log scale, so it stays above zero.`;
@@ -74,11 +74,11 @@ function boundWords(result) {
 
 // One labelled figure beside the parameters, where the parameters alone don't show it: an
 // exponential's mean life, a Rayleigh's fixed shape, otherwise the median life (B50). A Weibull
-// shows only its parameters (β with its interval): no failure-pattern verdict. ``label`` and
+// shows only its parameters (β with its interval): no failure-pattern reading. ``label`` and
 // ``short`` are the panel row; ``text`` opens on click. ``friendly`` (friendlyTime.js): a calendar
 // unit to show the life in as well ("9,730 days (≈ 26.6 years)").
-export function verdict(result, friendly = null) {
-  const v = verdictText(result, friendly);
+export function lifeFigure(result, friendly = null) {
+  const v = lifeFigureText(result, friendly);
   if (!v) return null;
   return { label: v.title, short: v.short, ...v };
 }
@@ -91,7 +91,7 @@ export function headlineLife(result) {
   return result.life?.b_lives?.find((b) => b.label === "B50")?.value ?? lifeFromCurve(result, 0.5);
 }
 
-function verdictText(result, friendly) {
+function lifeFigureText(result, friendly) {
   const id = distId(result);
   const also = (v) => {
     const t = friendlyText(v, result.unit, friendly);
@@ -135,14 +135,13 @@ function dataText(result, split) {
   return result.n != null ? `${formatCount(result.n)} observations` : null;
 }
 
-// Every distribution on the same data, best first (#293): ΔAIC and a verdict
-// in words. A Best fit carries the ranking; any other fit can run it
-// (``compare``: () => Promise<selection>). ``onPick(id)`` (a fit not yet
+// Every distribution on the same data, best first (#293), each with its ΔAIC.
+// A Best fit carries the ranking; any other fit can run it (``compare``: () => Promise<selection>). ``onPick(id)`` (a fit not yet
 // saved) refits with the chosen distribution.
 // Other model kinds reuse it (accelerated life's Best fit): ``title`` and
 // ``nameHeading`` name what is ranked, ``currentId`` marks the row on screen
 // (else the result's distribution), and ``columns`` ([{ key, label, title,
-// render(candidate) }]) add columns after the verdict.
+// render(candidate) }]) add columns after ΔAIC.
 export function CompareDistributions({ result, compare, onPick, title = "Compare distributions",
                                        nameHeading = "Distribution", currentId = undefined, columns = [] }) {
   const own = (result.selection?.candidates?.length || 0) > 1 ? result.selection : null;
@@ -261,7 +260,7 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
   );
   const data = dataText(result, split);
   const friendly = useFriendlyUnit(result.unit, headlineLife(result));
-  const reading = verdict(result, friendly);
+  const reading = lifeFigure(result, friendly);
   // Maximum likelihood goes without saying; another method is named.
   // A Bayesian update says so above its parameters already.
   const method = result.options?.how && result.options.how !== "MLE" && result.method !== "bayesian_update" ? result.options.how : null;

@@ -21,8 +21,8 @@ test("Interval based on: other evidence by name; nothing yet says so and offers 
   assert.equal(basisAction(none), "Calculate…");
 });
 
-test("Interval based on: a saved calculation's own answer leads (Check every 60 hours)", () => {
+test("Interval based on: a saved calculation's own answer leads (Check interval: 60 hours)", () => {
   const got = { previous: { kind: "on_condition_interval", inputs: { pf_interval: 120, pf_unit: "hours" } } };
-  assert.equal(basisLine(task, got, { artifact_name: "Belt (P-F)", headline: "Check every 60 hours" }).text,
-    "Check every 60 hours · from a P-F interval of 120 hours");
+  assert.equal(basisLine(task, got, { artifact_name: "Belt (P-F)", headline: "Check interval: 60 hours" }).text,
+    "Check interval: 60 hours · from a P-F interval of 120 hours");
 });

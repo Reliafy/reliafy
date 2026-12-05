@@ -7,10 +7,9 @@ import { degradationReliability } from "../api.js";
 import { unitInText } from "./unitText.js";
 import { paramView } from "./LifeSummary.jsx";
 import { formatBound, formatCount, formatDecimals, formatNumber, formatPercent, formatRange } from "../format.js";
-import { levelPct } from "../levels.js";
 import { meanLevels } from "../meanLife.js";
 import { ModelTabs } from "./model/ModelFrame.jsx";
-import { CheckCard, ChecksGrid, NumbersSheet, PlotCard, PlotPanel, ScrollCard, TablePanel, VerdictChip } from "./model/ModelLayouts.jsx";
+import { CheckCard, ChecksGrid, NumbersSheet, PlotCard, PlotPanel, ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import ChartPair from "./model/ChartPair.jsx";
 import Panel from "./Panel.jsx";
 import Field from "./ui/Field.jsx";
@@ -18,7 +17,7 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import { InducedLifeCard, InducedLifeCheck, useInducedLife } from "./DegradationInducedLife.jsx";
 import {
   PATH_FORMULAS, POPULATION_METHODS, bLives, bandLevel, degradationTabs, lifeBoundLevel, meanAnswer, pathParams, pathRanking,
-  reliabilityAt, resolveDegradationTab, routesVerdict, scatterCheck, thresholdText, timeAtReliability,
+  reliabilityAt, resolveDegradationTab, scatterCheck, thresholdText, timeAtReliability,
 } from "../degradationFrame.js";
 import WearProcessView from "./WearProcessView.jsx";
 import "./DegradationResultView.css";
@@ -182,27 +181,24 @@ function PathsTab({ r, name, design, onDiag, onCalc }) {
   );
 }
 
-// The design life in a line: the band's lower end at the chosen reliability,
-// said as the one-sided lower bound it is (the life pages' "≥ … at 90%").
+// The design life as a fact row: the B-life's best estimate, with its one-sided
+// lower bound (the band's lower end at the chosen reliability) under it.
 function DesignLife({ design, onCalc }) {
   const { life, relPct, lifeLevel, unit } = design;
   const u = unit ? ` ${unitInText(unit)}` : "";
-  const os = pct(lifeLevel);
+  const label = `B${pct(100 - relPct)} life`;
+  const fact = life?.value != null || life?.lower != null
+    ? { key: "b", label,
+        value: life.value != null ? `${formatNumber(life.value)}${u}` : "—",
+        bound: life.lower != null
+          ? formatBound(null, { lower: life.lower }, { side: "lower", level: lifeLevel / 100, unit: u.trim() }) || null
+          : "Lower bound: not on the band" }
+    : { key: "b", label, value: `Not reached within the curve (${pct(relPct)}% survival)` };
   return (
-    <div className="life-reading">
-      <div className="life-reading-title">Design life</div>
-      {life?.lower != null ? (
-        <div>
-          <b>{formatNumber(life.lower)}{u}</b>: the B{pct(100 - relPct)} life's {levelPct(lifeLevel / 100)} one-sided lower bound. We're {os}% sure
-          at least {pct(relPct)}% survive this long{life.value != null ? <>; the best estimate is {formatNumber(life.value)}{u}</> : null}.
-        </div>
-      ) : life?.value != null ? (
-        <div>Best estimate <b>{formatNumber(life.value)}{u}</b> for {pct(relPct)}% survival; the band's lower end doesn't reach it on the curve.</div>
-      ) : (
-        <div>The curve doesn't fall to {pct(relPct)}% within its range.</div>
-      )}
+    <>
+      <Panel mode="inline" compact title="Design life" facts={[fact]} />
       {onCalc && <button type="button" className="link quiet deg-to-calc" onClick={onCalc}>Another reliability or confidence ›</button>}
-    </div>
+    </>
   );
 }
 
@@ -389,7 +385,7 @@ function ResidualsCheck({ r, name }) {
   }
   return (
     <CheckCard chart question="Do the readings scatter evenly about each path?" term="residuals"
-               tone={s?.tone} verdict={s?.words}
+               finding={s?.words}
                footer={<p className="text-muted">Each reading less its item's path; dashed: ±2.5 σ. A curve or a funnel says the path shape doesn't suit the readings.</p>}>
       <Plot fill data={traces} download={`${name || "Degradation model"} — residuals`}
             layout={{ ...SMALL, showlegend: false, shapes,
@@ -403,8 +399,8 @@ function PathRankingCheck({ r }) {
   const ranking = pathRanking(r);
   if (!ranking) return null;
   return (
-    <CheckCard question="Which path shape fits the readings best?" term="AICc ranking" tone={ranking.tone}
-               verdict={ranking.words}
+    <CheckCard question="Which path shape fits the readings best?" term="AICc ranking"
+               finding={ranking.words}
                footer={<p className="text-muted">Every shape fitted to every item's readings; lower AICc is better, and the best is used.</p>}>
       <table className="table table-compact table-numbers">
         <thead><tr><th>Path</th><th>ΔAICc</th></tr></thead>
@@ -426,17 +422,16 @@ function DiagTab({ r, name, modelId }) {
   const s = scatterCheck(r);
   const ranking = pathRanking(r);
   // The two charted checks are alternatives: where both can't sit side by
-  // side at a readable width, a switch shows one, and each one's verdict
-  // stays in view in the switch.
+  // side at a readable width, a switch shows one.
   const checks = [
     modelId && {
       id: "induced",
-      label: <>Two routes to a life<VerdictChip tone={routesVerdict(induced.data, r.unit)?.tone} /></>,
+      label: "Two routes to a life",
       node: <InducedLifeCheck induced={induced} unit={r.unit} name={name} />,
     },
     s && {
       id: "resid",
-      label: <>Scatter about each path<VerdictChip tone={s.tone} /></>,
+      label: "Scatter about each path",
       node: <ResidualsCheck r={r} name={name} />,
     },
   ].filter(Boolean);

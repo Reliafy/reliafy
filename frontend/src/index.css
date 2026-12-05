@@ -1496,10 +1496,17 @@ h6 {
 }
 
 /* Model library */
-/* Stat strip — 4 figures across a hairline-divided card (Instrument). */
+/* Stat strip (StatTile.md): at most four key figures, each a fixed-width tile (232px, so four
+   fit a desktop card), aligned left in a hairline-divided card that is only as wide as its
+   tiles; when the row runs out of room the tiles wrap onto the next. The dividers are each
+   tile's own right and bottom hairline (a shadow), clipped at the card's edge, so a wrapped row
+   needs no extra rule. */
 
 .stats {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 232px));
+  width: fit-content;
+  max-width: 100%;
   margin: var(--space-6) 0 var(--space-1-5);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -1508,13 +1515,9 @@ h6 {
 }
 
 .stats .stat {
-  flex: 1;
+  min-width: 0;
   padding: var(--space-4) var(--space-5);
-  border-right: 1px solid var(--border-subtle);
-}
-
-.stats .stat:last-child {
-  border-right: none;
+  box-shadow: 1px 0 0 var(--border-subtle), 0 1px 0 var(--border-subtle);
 }
 
 .stats .stat .k {
@@ -2612,14 +2615,6 @@ h1 .chip,
   order: 3;
 }
 
-/* Per-demand: the one-sided figure in a sentence, above the cards. */
-.pd-answer {
-  margin: 0 0 var(--space-3);
-  font-size: var(--fs-14);
-  line-height: var(--lh-14);
-  color: var(--text);
-}
-
 /* Detail panel: plot + goodness-of-fit aside (Instrument). */
 .detail-panel {
   display: flex;
@@ -2702,9 +2697,7 @@ h1 .chip,
 .rec-plan-panel .gp-card .table { min-width: 620px; }
 .rec-plan-panel .gp-card .gp-mode { min-width: 110px; }
 .rec-plan-panel .gp-card .gp-kind { min-width: 170px; }
-.rec-plan-panel .result-summary .stats { flex-direction: column; }
-.rec-plan-panel .result-summary .stats .stat { border-right: 0; border-bottom: 1px solid var(--border-subtle); }
-.rec-plan-panel .result-summary .stats .stat:last-child { border-bottom: 0; }
+.rec-plan-panel .result-summary .stats { grid-template-columns: minmax(0, 1fr); width: auto; }
 .rec-diag .mf-l3-side > .mf-check { flex: none; }
 .rec-diag .mf-l3-side .mf-check.rec-systems .mf-check-body { max-height: 220px; }
 .detail-panel .aside.mf-side.rec-plan-side { width: 330px; }
@@ -6923,26 +6916,12 @@ button.tree-placeholder { font-size: inherit; padding: 0; }
   margin-top: var(--space-3); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text);
 }
 .rbd-asof-note.is-failed { border-color: var(--danger-border); background: var(--danger-bg); }
-.rbd-design-life {
-  display: flex; align-items: baseline; gap: var(--space-2); flex-wrap: wrap;
-  padding: var(--space-2) var(--space-3); margin-top: var(--space-3); border: 1px solid var(--accent-border);
-  background: var(--accent-wash); border-radius: var(--radius-lg); font-size: var(--fs-14); line-height: var(--lh-14); margin-bottom: var(--space-2);
-}
-.rbd-design-life-name {
-  font-size: var(--fs-13);
-  line-height: var(--lh-13); font-weight: 500; color: var(--text-secondary);
-}
-.rbd-design-life-value { font-size: var(--fs-20); line-height: var(--lh-20); font-variant-numeric: tabular-nums; color: var(--accent-text); }
-/* The answer at the time asked about (Evaluate at t), above the design life. */
+/* The answer card (AnswerCard: availability, a safety function's PFDavg). */
 .rbd-answer {
   display: flex; align-items: baseline; gap: var(--space-1) var(--space-2); flex-wrap: wrap;
   padding: var(--space-2) var(--space-3); margin-top: var(--space-3); border: 1px solid var(--accent-border);
   background: var(--accent-wash); border-radius: var(--radius-lg); font-size: var(--fs-14); line-height: var(--lh-14);
 }
-.rbd-answer-name { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 500; color: var(--text-secondary); }
-.rbd-answer-value { font-size: var(--fs-20); line-height: var(--lh-20); font-variant-numeric: tabular-nums; color: var(--accent-text); }
-.rbd-answer-words { flex-basis: 100%; color: var(--text); }
-.rbd-answer + .rbd-design-life { margin-top: var(--space-2); }
 /* The importance columns in words, folded under the table. */
 .rbd-imp-help { margin-top: var(--space-1-5); }
 .rbd-imp-help dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: var(--space-2) 0 0; }
@@ -6965,7 +6944,6 @@ button.tree-placeholder { font-size: inherit; padding: 0; }
 .rbd-compare-bar > :first-child { flex: 1 1 240px; min-width: 0; max-width: 420px; }
 .rbd-compare-verdict { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); font-size: var(--fs-14); line-height: var(--lh-14); background: var(--bg-subtle); border-left: 3px solid var(--text-secondary); }
 .rbd-compare-verdict.b_higher { border-left-color: var(--success); }
-.rbd-compare-verdict.a_higher { border-left-color: var(--warning); }
 .rbd-compare-name { white-space: nowrap; }
 .rbd-compare-diff td { font-weight: 600; border-top: 1px solid var(--border); }
 .rbd-compare-tag { display: inline-block; min-width: 16px; margin-right: var(--space-1-5); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 600; text-align: center; color: var(--text-secondary); border: 1px solid var(--border); border-radius: var(--radius-md); }
@@ -7014,8 +6992,6 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .rbd-ccf-row-x:hover { color: var(--danger-text); }
 .ccf-slider-row input[type="range"] { flex: 1; }
 
-/* CCF impact in the RBD results: a warning Callout, its two reliabilities in the figures' weight. */
-.rbd-ccf-impact .drop { font-weight: 600; font-variant-numeric: tabular-nums; }
 /* Load-sharing RBD node */
 .rbd-block.rbd-loadshare { border-color: var(--cat-violet-border); background: var(--cat-violet-bg); }
 .rbd-block.rbd-loadshare .rbd-block-title { color: var(--text); }
@@ -7706,11 +7682,13 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
     gap: 1px;
     background: var(--border-subtle);
   }
+  .stats { width: auto; }
   .stats .stat,
   .params .stat {
     min-width: 0;
     background: var(--bg-surface);
     border-right: none;
+    box-shadow: none;
   }
   .stats .stat:last-child:nth-child(odd),
   .params .stat:last-child:nth-child(odd) {
@@ -7959,7 +7937,6 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
 .joint-check-out { margin-top: var(--space-3); }
 .joint-warn { color: var(--warning); }
 .joint-params .joint-part th { padding-top: var(--space-3); font-weight: 600; }
-.joint-params td.joint-meaning { min-width: 220px; }
 .joint-params td:first-child { min-width: 160px; }
 .joint-enter { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); align-items: flex-end; }
 .joint-enter > .field { flex: 1 1 160px; min-width: 0; max-width: 240px; }
@@ -8252,8 +8229,6 @@ main.content:focus { outline: none; }
 .tc-plot { min-width: 0; }
 @media (min-width: 1101px) {
   .tc-life:not(.tc-compact) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start; }
-  .tc-life:not(.tc-compact) .rs-stats { flex-wrap: wrap; }
-  .tc-life:not(.tc-compact) .rs-stats .stat { flex: 1 1 40%; }
 }
 
 /* The unit of a model's times where it is typed (Units.jsx): the box and its

@@ -170,3 +170,75 @@ test("a chance of surviving states its one-sided lower bound, its chance of fail
   assert.equal(reliabilityBoundOf({ level: 0.9, sf_bound: [1, null] }, at), null);
   assert.equal(reliabilitySentence(null), null);
 });
+
+test("a reliability shows as a percentage that never rounds up to 100%", async () => {
+  const { reliabilityPct } = await import("./rbdCalcText.js");
+  assert.equal(reliabilityPct(0.2205), "22.05%");
+  assert.equal(reliabilityPct(0.99994), "99.994%");
+  assert.equal(reliabilityPct(0.905), "90.5%");
+  assert.equal(reliabilityPct(1), "100%");
+  assert.equal(reliabilityPct(null), "—");
+});
+
+test("a non-repairable result's key figures: at most four tiles, the rest in Details", async () => {
+  const { rbdKeyFigures } = await import("./rbdCalcText.js");
+  const base = { unit: "Hours", t: 11940, r: 0.2205, mttf: 8737, blife: { b10: 3399, b50: 8286 }, counts: { blocks: 7, text: "8 units" } };
+  const f = rbdKeyFigures(base);
+  assert.deepEqual(f.tiles.map((x) => [x.label, x.value]), [
+    ["Reliability over the first 11,940 hours", "22.05%"],
+    ["MTTF", "8,737 hours"],
+    ["B10 life", "3,399 hours"],
+    ["B50 life", "8,286 hours"],
+  ]);
+  assert.deepEqual(f.rows, [
+    { label: "Failure probability over the first 11,940 hours", value: "78%" },
+    { label: "Blocks", value: "7 (8 units)" },
+  ]);
+  // No interpreting sentence anywhere: labels name quantities, values are numbers.
+  for (const x of [...f.tiles, ...f.rows]) assert.doesNotMatch(`${x.label} ${x.value}`, /cuts|means|sure|confident/);
+});
+
+test("common cause: with and without as two tiles, at the time asked about or at the design point", async () => {
+  const { rbdKeyFigures } = await import("./rbdCalcText.js");
+  const ccf = { time: 3398.69, reliability_with: 0.9, reliability_without: 0.905,
+                groups: [{ members: ["A", "B", "C"], beta: 0.1 }] };
+  const base = { unit: "Hours", mttf: 8737, blife: { b10: 3399, b50: 8286 }, ccf };
+  // At the time asked about: the answer is the "with" figure.
+  const at = rbdKeyFigures({ ...base, t: 3399, r: 0.9 });
+  assert.deepEqual(at.tiles.map((x) => [x.label, x.value]), [
+    ["Reliability over the first 3,399 hours, with common cause", "90%"],
+    ["Reliability over the first 3,399 hours, without common cause", "90.5%"],
+    ["MTTF", "8,737 hours"],
+    ["B10 life", "3,399 hours"],
+  ]);
+  assert.deepEqual(at.rows.slice(1), [
+    { label: "B50 life", value: "8,286 hours" },
+    { label: "Common-cause groups", value: "A & B & C: β 10%" },
+  ]);
+  // Another time typed: both common-cause figures at their own time, after the answer.
+  const other = rbdKeyFigures({ ...base, t: 11940, r: 0.2205 });
+  assert.deepEqual(other.tiles.map((x) => x.label), [
+    "Reliability over the first 11,940 hours",
+    "Reliability over the first 3,399 hours, with common cause",
+    "Reliability over the first 3,399 hours, without common cause",
+    "MTTF",
+  ]);
+  assert.equal(other.tiles.length, 4);
+});
+
+test("key figures carry their one-sided bounds as hints; a design life at a set target is a tile", async () => {
+  const { rbdKeyFigures } = await import("./rbdCalcText.js");
+  const band = { level: 0.9, mttf: { lower: 900, upper: 1300, bound: 950 }, design_life: { bound: 400 } };
+  const f = rbdKeyFigures({ unit: "Hours", t: 100, r: 0.9359, bound: { value: 0.8921, level: 0.9 }, mttf: 1000,
+                            blife: { b10: 318, b50: 900 }, band, designLife: { time: 500, target: 0.95, from: "new" } });
+  assert.equal(f.tiles[0].hint, "≥ 89.21% · 90% one-sided");
+  assert.equal(f.tiles[1].hint, "≥ 950 hours · 90% one-sided");
+  assert.deepEqual(f.tiles.map((x) => x.label), ["Reliability over the first 100 hours", "MTTF", "B10 life", "Design life at R = 95%"]);
+  assert.equal(f.rows[0].value, "6.4% · ≤ 11% · 90% one-sided");
+  // At 90% the design life is the B10 life: once.
+  const same = rbdKeyFigures({ unit: "Hours", mttf: 1000, blife: { b10: 318, b50: 900 }, designLife: { time: 318, target: 0.9 } });
+  assert.deepEqual(same.tiles.map((x) => x.label), ["MTTF", "B10 life", "B50 life"]);
+  // A repairable diagram's time to first stoppage.
+  const ff = rbdKeyFigures({ kind: "first_failure", unit: "Hours", t: 200, r: 0.1353, mttf: 100 });
+  assert.deepEqual(ff.tiles.map((x) => [x.label, x.value]), [["Chance of no stoppage over the first 200 hours", "13.53%"], ["Mean time to first failure", "100 hours"]]);
+});
