@@ -14,6 +14,17 @@
   .section-tablebar .search { flex: 1 1 100%; min-width: 0; width: auto; }
 }
 
+/* ---- A narrow list (721px and up) ---------------------------------------------------------
+
+   A list under 720px of its own width (a 768px window: 632px beside the folded
+   menu) leaves out its .lib-opt columns, as a phone does, so the name, the key
+   figures and the ⋯ stay on screen and the page never scrolls sideways. A
+   container query: it measures the list, not the window. */
+.list-rows { container: listrows / inline-size; }
+@container listrows (max-width: 720px) {
+  .list-rows > .table :is(th, td).lib-opt { display: none; }
+}
+
 /* ---- A list's rows on a phone ------------------------------------------------------------
 
    On a phone a list table (.list-rows around a .table) is a list: each row is

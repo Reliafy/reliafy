@@ -135,20 +135,29 @@ function readCollapsed() {
   }
 }
 
+// True while the window matches `query`, following it as it changes.
+function useMedia(query) {
+  const [on, setOn] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const onChange = () => setOn(mq.matches);
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [query]);
+  return on;
+}
+
 // Below this width the sidebar leaves the layout and becomes an off-canvas
 // drawer, opened from the menu button in the top bar. Keep in step with the
 // `max-width: 720px` sidebar rules in index.css.
 const PHONE_QUERY = "(max-width: 720px)";
-function usePhone() {
-  const [phone, setPhone] = useState(() => window.matchMedia(PHONE_QUERY).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(PHONE_QUERY);
-    const onChange = () => setPhone(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  return phone;
-}
+// Between a phone and this width (721–1100px) the rail starts folded, so the
+// page keeps the room its desktop layout needs (an open rail takes 205px).
+// It still opens from its toggle; that choice lasts until the window crosses
+// this width or the page reloads, and never changes the remembered choice
+// for a wide window.
+const NARROW_QUERY = "(max-width: 1100px)";
 
 export default function AppShell() {
   return (
@@ -159,20 +168,31 @@ export default function AppShell() {
 }
 
 function Shell() {
-  const [collapsed, setCollapsed] = useState(readCollapsed);
-  const phone = usePhone();
+  const [wideCollapsed, setWideCollapsed] = useState(readCollapsed);
+  const phone = useMedia(PHONE_QUERY);
+  const narrow = useMedia(NARROW_QUERY);
+  const [narrowOpen, setNarrowOpen] = useState(false);
+  const collapsed = narrow ? !narrowOpen : wideCollapsed;
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef(null);
   const { pathname } = useLocation();
   const toggleCollapsed = () => {
-    const next = !collapsed;
-    setCollapsed(next);
+    if (narrow) {
+      setNarrowOpen((o) => !o);
+      return;
+    }
+    const next = !wideCollapsed;
+    setWideCollapsed(next);
     try {
       localStorage.setItem(COLLAPSED_KEY, next ? "1" : "0");
     } catch {
       // Not remembered on this device; the toggle still applies.
     }
   };
+  // Crossing 1100px either way: a narrow window starts folded again.
+  useEffect(() => {
+    setNarrowOpen(false);
+  }, [narrow]);
   // The drawer closes on navigation, and whenever the window grows wide
   // enough for the rail.
   useEffect(() => {

@@ -39,7 +39,7 @@ A list filters by type, kind or status with **one drop-down**, `ListFilter` (a `
 - **The row's name** is the first cell: `RowLink` (it is the `lib-name`), its chips beside it, any quiet line under it (`text-muted sm`); a name that opens in place (a field report, a position class's forecast) is a button, `link quiet lib-name` (see `Link.md`). Either way it is in the text colour at weight 500, the accent and an underline only on hover or focus (`table.css`): never link blue, never grey.
 - **Status in a table is a `Chip`**, never grey text ("Active", "Paused", "New", "3 supported"; see `Chip.md`). The tone means something (warning for a caveat, danger for late), neutral otherwise.
 - **The last cell is the row's ⋯** (`RowActions`).
-- Columns that can go on a phone are `lib-opt`. A row's compare box (a `Checkbox` picking rows) is the first cell, `td.lib-pick`. Group rows (`tr.lib-group`: Yours, Samples, Late, a package's tasks) head the rows under them.
+- Columns that can go on a phone are `lib-opt`. A list under 720px of its own width (a container query on `list-rows`: a 768px window, the menu folded) leaves them out too, so the name, the key figures and the ⋯ stay on screen. A row's compare box (a `Checkbox` picking rows) is the first cell, `td.lib-pick`. Group rows (`tr.lib-group`: Yours, Samples, Late, a package's tasks) head the rows under them.
 
 ## On a phone: one row look
 

@@ -360,6 +360,39 @@ button.use-model-primary { white-space: nowrap; }
 }
 html.print-layout .app.model-frame { height: auto !important; overflow: visible !important; }
 
+/* ---- A narrow frame (721px and up) ----------------------------------------
+   Breakpoints measure the window, but the frame is what's left beside the
+   menu: 632px in a 768px window. Under 680px of its own width the tab body
+   stacks as on a phone (the chart, then the panel beside it under it), and
+   the card scrolls inside the frame, which keeps its height. A container
+   query, so it follows the frame, whether the menu is open or folded. */
+.mf-result { container: mfresult / inline-size; }
+@container mfresult (max-width: 680px) {
+  .card.mf-body { overflow-y: auto; overscroll-behavior: contain; }
+  .card.mf-body > * { flex: 0 0 auto; }
+  .plot-fill { flex: none; height: 360px; min-height: 300px; }
+  .detail-panel.mf-l1 { flex-direction: column; }
+  .detail-panel .aside.mf-side { width: auto; overflow: visible; }
+  .detail-panel.mf-l3, .detail-panel.mf-l5, .detail-panel.mf-l5.mf-l5-wide { display: flex; flex-direction: column; }
+  .mf-checks { display: flex; flex-direction: column; }
+  .mf-check { flex: none; }
+  .mf-check-plot { flex: none; }
+  .mf-check-plot .plot-fill { height: 260px; min-height: 260px; }
+  .mf-check-body { max-height: 50vh; }
+  .mf-l3-side .mf-check-body { max-height: none; }
+  .mf-l3-side, .mf-l5-side { overflow: visible; }
+  .detail-panel.mf-l6 { display: flex; flex-direction: column; overflow: visible; }
+  .mf-scroll { max-height: 60vh; }
+  .mf-l1 .mf-effects-card { max-height: none; }
+  .mf-body .calc > .calc-body { flex-direction: column; }
+  .mf-body .calc-side-rail { flex: none; width: auto; overflow: visible; }
+  .mf-joint-risk-top { display: flex; flex-direction: column; max-height: none; min-height: 0; }
+  .mf-joint-risk > .chart-pair { flex: none; }
+  .mf-joint-risk-words { overflow: visible; }
+  .mf-joint-calc { display: flex; flex-direction: column; }
+  .mf-joint-calc-form { overflow: visible; }
+}
+
 /* A visible focus on the model tabs (the arrow keys move between them). */
 .mf-tabs .tab:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); border-radius: var(--radius-md) var(--radius-md) 0 0; }
 
