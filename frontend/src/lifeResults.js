@@ -59,8 +59,17 @@ export function boundWords(level, bound, lower, upper, fmt = String, noun = "") 
   const head = noun && noun !== "it" ? `${noun}: ` : "";
   if (bound === "two-sided" && lower != null && upper != null)
     return `${head}${fmt(lower)} to ${fmt(upper)} (${lv} two-sided)`;
-  if (bound === "lower" && lower != null) return `${head}at least ${fmt(lower)} (${lv} one-sided)`;
-  if (bound === "upper" && upper != null) return `${head}at most ${fmt(upper)} (${lv} one-sided)`;
+  // A bound below what can be shown ("under 0.0000001%") or exactly 0 never reads "at least under …" or
+  // "at least 0%": it's named as the lower bound; an upper bound under the floor is at most the floor.
+  if (bound === "lower" && lower != null) {
+    const shown = fmt(lower);
+    if (String(shown).startsWith("under ") || Number(lower) === 0) return `${head}lower bound ${shown} (${lv} one-sided)`;
+    return `${head}at least ${shown} (${lv} one-sided)`;
+  }
+  if (bound === "upper" && upper != null) {
+    const shown = String(fmt(upper)).replace(/^under /, "");
+    return `${head}at most ${shown} (${lv} one-sided)`;
+  }
   return "";
 }
 

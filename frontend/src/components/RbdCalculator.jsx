@@ -41,7 +41,7 @@ import { expectedTitle, formatBound, formatChanceSig, formatCount, formatExpecte
 import { AT_TIME_NOTE, atTimeLabel } from "../rbdAtTime.js";
 import { formatDate } from "../dates.js";
 import { hoursPerUnit } from "./rbdModelText.js";
-import { RBD_EVALUATE_AT_EVENT } from "../rbdBuilderOps.js";
+import { RBD_CALCULATED_EVENT, RBD_EVALUATE_AT_EVENT } from "../rbdBuilderOps.js";
 import { bandDefault, blockCounts, boundsStatement, importanceHeading, importanceOutOfDate, rbdKeyFigures, reliabilityBoundOf, reliabilityPct, timeInWords, upDownSplit } from "../rbdCalcText.js";
 import { VoteFix } from "./RbdValidation.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
@@ -1828,6 +1828,9 @@ export default function RbdCalculator({
       const sInput = asOf || graph.repairable ? "" : condAge;
       const s = sInput === "" ? null : Number(sInput);
       const now = statePayload();
+      const bandSent = bandOn && relView
+        ? { level: band.level, b_lives: band.b_lives, times: band.times?.length ? band.times : null }
+        : null;
       const res = await analyzeRbd(
         graph,
         tSent,
@@ -1839,9 +1842,7 @@ export default function RbdCalculator({
         {
           rbdId,
           force,
-          band: bandOn && relView
-            ? { level: band.level, b_lives: band.b_lives, times: band.times?.length ? band.times : null }
-            : null,
+          band: bandSent,
           ...(firstFailure ? { firstFailure: true, quick } : {}),
           ...(!relView
             ? {
@@ -1863,6 +1864,11 @@ export default function RbdCalculator({
       // result says so rather than reading as an answer from today's ages.
       setResult(asOf && relView && !res?.current_state ? { ...res, as_of_all_new: true } : res);
       setRunBand({ asked: bandOn && relView, reason: bandOn ? null : band.on === false ? "off" : bandAuto.reason });
+      // At a typed time (non-repairable, from new, no "given survived to"): the builder's next save keeps
+      // it too, so a calculation made just before the diagram is first saved isn't lost.
+      if (!graph.repairable && relView && atUsed != null && !now && s == null) {
+        window.dispatchEvent(new CustomEvent(RBD_CALCULATED_EVENT, { detail: { rbdId, evaluate_at: atUsed, band: bandSent } }));
+      }
       setResultSig(sentSig);
       // The blocks' states the figures are from, for the phased mission beside them.
       if (onCurrentState) onCurrentState(res.current_state || null);

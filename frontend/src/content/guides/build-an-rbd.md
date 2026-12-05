@@ -406,8 +406,9 @@ takes the system down. A cut set of size one is a single point of failure, and
 seeing them listed explicitly is often the most immediately useful output of the
 whole exercise. A block drawn with copies (×2 in parallel, a standby block, a
 load-sharing group) is one node of the diagram, so it can make a cut set of one
-on its own; it isn't counted as a single point of failure, since one copy failing
-doesn't take the system down.
+on its own. The list names it with the failures it takes (for example "Fan (needs
+2 failures)") and orders the sets by that count, and it isn't counted as a single
+point of failure, since one copy failing doesn't take the system down.
 
 ![System reliability results with importance measures and cut sets](/guides/img/rbd-02-results.png)
 

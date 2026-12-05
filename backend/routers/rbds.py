@@ -115,9 +115,13 @@ def save_rbd(
     graph: dict = Body(...),
     id: str | None = Body(default=None),
     expected_updated_at: str | None = Body(default=None),
+    calc: dict | None = Body(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
+    """``calc`` (optional, ``{"evaluate_at", "band"}``): the time the builder's last calculation was
+    typed at, and its band. Kept as the diagram's calculation settings (:func:`_remember_calc`), so a
+    calculation made a moment before the diagram was first saved still sets its shared page's time."""
     denied = access_service.workspace_write_denial(ctx)
     if denied is not None:
         status, payload = denied
@@ -156,6 +160,8 @@ def save_rbd(
         return JSONResponse(status_code=409, content={"detail": access_service.CONFLICT_MSG, "code": "conflict"})
     access_service.stamp_editor(session, "rbds", rbd.id, ctx)
     rbd.updated_by = access_service.editor_of(ctx)
+    if isinstance(calc, dict) and not graph.get("repairable"):
+        _remember_calc(session, ctx, rbd.id, graph, calc.get("evaluate_at"), _saved_band(calc.get("band")))
     return JSONResponse(content=_summary(rbd, ctx))
 
 
@@ -357,6 +363,23 @@ def _remember_calc(session, ctx: AccessCtx, rbd_id: str, graph: dict, evaluate_a
         rbds_service.remember_calc(session, doc, evaluate_at, band)
     except Exception:  # noqa: BLE001 - remembering the settings never fails a calculation
         logger.exception("Couldn't keep the RBD's calculation settings")
+
+
+def _saved_band(band) -> dict | None:
+    """A band sent with a save, kept only in the shape a calculation takes (a level, and B-lives and
+    times :func:`rbd_uncertainty.parse_targets` accepts); anything else keeps no band."""
+    from backend.services import rbd_uncertainty
+
+    if not isinstance(band, dict):
+        return None
+    level = band.get("level", rbd_uncertainty.DEFAULT_LEVEL)
+    if isinstance(level, bool) or not isinstance(level, (int, float)) or not 0.5 <= float(level) < 1.0:
+        return None
+    try:
+        rbd_uncertainty.parse_targets(band)
+    except AnalysisError:
+        return None
+    return {"level": float(level), "b_lives": band.get("b_lives"), "times": band.get("times")}
 
 
 def _matches_saved(doc: dict | None, graph: dict) -> bool:

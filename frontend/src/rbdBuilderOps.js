@@ -620,6 +620,11 @@ export function bridgeEdges(edges, removedIds) {
 // Download as Python ranks importance at the same time.
 export const RBD_EVALUATE_AT_EVENT = "reliafy:rbd-evaluate-at";
 
+// A non-repairable calculation at a typed "Evaluate at t" ({ rbdId, evaluate_at, band }), told to
+// the builder so its next save keeps that time and band as the diagram's calculation settings (its
+// shared page and report sections read it there), even when it was calculated just before the save.
+export const RBD_CALCULATED_EVENT = "reliafy:rbd-calculated";
+
 // "Parallel (two units, 1 of 2)" on a repairable diagram, where a block standing for n identical
 // units can't go (each unit is repaired on its own, so each is its own block): two components
 // side by side, merged through a junction. On an empty diagram they're wired from Input to Output;

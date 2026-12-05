@@ -66,6 +66,22 @@ export function formatPlain(v, { sig = 3 } = {}) {
   return new Intl.NumberFormat("en-US", { maximumSignificantDigits: sig, maximumFractionDigits: 20 }).format(n);
 }
 
+// A probability written as a decimal (a fault tree's top event, gates, basic events and cut sets),
+// one form everywhere: plain figures at 3 significant figures, never scientific notation
+// (0.000579 → "0.000579", 0.1025 → "0.103"), and a chance near 1 keeps the decimals that tell it
+// from 1 (0.999421 → "0.999421", never "1"). A share of it goes as a percentage (faultTree.js
+// shareText).
+export function formatProbability(v, { sig = 3 } = {}) {
+  if (v == null || v === "") return MISSING;
+  const n = Number(v);
+  if (!Number.isFinite(n)) return MISSING;
+  if (n > 0.5 && n < 1) {
+    const max = Math.max(sig, Math.ceil(-Math.log10(1 - n)) + sig - 1);
+    return formatDecimals(n, { max });
+  }
+  return formatPlain(n, { sig });
+}
+
 // The smallest expected count or chance shown as a figure; anything above 0 and under it reads
 // "< 0.0001" (the exact value goes in the element's title: expectedTitle).
 export const SMALL_FLOOR = 0.0001;

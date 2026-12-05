@@ -668,7 +668,15 @@ export default function Calculator({ functions, unit, params, state, setState, n
     return ci.bound !== "none" && ciOk && b && b.on === active && cond === 0 ? b : null;
   };
 
-  // Chart: the active function for every series, plus a marker at t.
+  // Chart: the active function for every series, plus a marker at t. The hover reads like the
+  // answer above it: the time with its unit, the value as the read-out gives it (a probability in
+  // %, a rate per unit), never Plotly's raw "(1932.36, 0.4107905)".
+  const hoverUnit = unit ? ` ${unitInText(unit)}` : "";
+  const hoverOf = (xs, ys, name) => ({
+    text: (xs || []).map((xv, j) => (xv == null || ys?.[j] == null ? ""
+      : `${formatNumber(xv)}${hoverUnit} · ${fmtFn(active, ys[j], unit)}`)),
+    hovertemplate: `%{text}<extra>${name || ""}</extra>`,
+  });
   const traces = [];
   (spreadBand ? series.slice(0, 1) : banded).forEach((s, i) => {
     const b = bandOf(s);
@@ -703,14 +711,17 @@ export default function Calculator({ functions, unit, params, state, setState, n
       name: multi ? labelOf(s) : baseLabel,
       type: "scatter",
       connectgaps: false,
+      ...hoverOf(cv.x, cv[active], multi ? labelOf(s) : baseLabel),
     });
     if (timeMode) {
-      if (tarTimes[i] != null) traces.push({ ...pointMarker(color), x: [tarTimes[i]], y: [rNum / 100] });
+      if (tarTimes[i] != null) {
+        traces.push({ ...pointMarker(color), x: [tarTimes[i]], y: [rNum / 100], ...hoverOf([tarTimes[i]], [rNum / 100], "") });
+      }
       return;
     }
     const y = answerOf(i, active).value;
     if (y != null && tNum != null) {
-      traces.push({ ...pointMarker(color), x: [tNum], y: [y] });
+      traces.push({ ...pointMarker(color), x: [tNum], y: [y], ...hoverOf([tNum], [y], "") });
     }
   });
 

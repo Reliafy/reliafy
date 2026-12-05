@@ -201,6 +201,12 @@ def test_a_block_with_copies_is_no_single_point_of_failure():
     s = analyze(graph)["structure"]
     assert len([c for c in s["min_cut_sets"] if len(c) == 1]) == 5  # the diagram's own nodes
     assert s["single_points"] == ["Airend", "Motor", "Valve"]
+    # The list says so too: the ×2 blocks are named with the failures they take, after the single
+    # points, so no entry reads as a cut set of one unit that the count leaves out.
+    assert sorted(s["min_cut_sets"][:3]) == [["Airend"], ["Motor"], ["Valve"]]
+    assert sorted(s["min_cut_sets"][3:]) == [["Controller (needs 2 failures)"], ["Fan (needs 2 failures)"]]
+    plain = [c for c in s["min_cut_sets"] if len(c) == 1 and "needs" not in c[0]]
+    assert sorted(c[0] for c in plain) == s["single_points"]
     # One copy only: the block is a single point again.
     graph["nodes"][3]["data"]["n"] = 1
     assert analyze(graph)["structure"]["single_points"] == ["Airend", "Controller", "Motor", "Valve"]

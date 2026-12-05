@@ -315,3 +315,16 @@ test("formatBound: a two-sided range widened and written once like formatRange",
   assert.equal(formatBound(5e-6, { lower: 1e-7, upper: 9e-6 }, { fmt: formatExpected, form: "sentence" }), "< 0.0001 (< 0.0001, 90% two-sided)");
   assert.equal(formatBound(1200, { lower: 980, upper: 1450 }, { unit: "h", form: "bracket" }), "(980 to 1,450 h, 90% two-sided)");
 });
+
+test("formatProbability: one decimal form, never scientific, never a near-1 chance rounded to 1", async () => {
+  const { formatProbability } = await import("./format.js");
+  assert.equal(formatProbability(5.79e-4), "0.000579"); // was "5.79e-4" on a fault tree's cut sets
+  assert.equal(formatProbability(0.1025), "0.103"); // the tile and the canvas's "P =" read the same
+  assert.equal(formatProbability(1 - 5.79e-4), "0.999421");
+  assert.equal(formatProbability(0.99999), "0.99999");
+  assert.equal(formatProbability(2.01e-9), "0.00000000201");
+  assert.equal(formatProbability(0), "0");
+  assert.equal(formatProbability(1), "1");
+  assert.equal(formatProbability(null), "—");
+  assert.equal(formatProbability(Number.NaN), "—");
+});

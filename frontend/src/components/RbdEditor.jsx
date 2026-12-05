@@ -74,7 +74,7 @@ import { createAutosaver, leaveLosesChanges, unloadAction, savePending } from ".
 import { canRedo, canUndo, emptyHistory, historyKey, recordHistory, redoHistory, resetHistory, undoHistory } from "../rbdHistory.js";
 import { formatNumber, formatPercent } from "../format.js";
 import {
-  RBD_EVALUATE_AT_EVENT, STEP_Y, addParallelPair, allInstant, bridgeEdges, chainPairs, clearSpot, copyForAlongside, gatherable, inPlaceItems, insertAfter, insertAlongside, insertOnEdge, setInstantRepair, trackSelection, unwiredBlocks, wireNewBlock, wrapInStandby, onParallelPaths, blockName, connectMenuItems, connectTargets, splitIdentical,
+  RBD_CALCULATED_EVENT, RBD_EVALUATE_AT_EVENT, STEP_Y, addParallelPair, allInstant, bridgeEdges, chainPairs, clearSpot, copyForAlongside, gatherable, inPlaceItems, insertAfter, insertAlongside, insertOnEdge, setInstantRepair, trackSelection, unwiredBlocks, wireNewBlock, wrapInStandby, onParallelPaths, blockName, connectMenuItems, connectTargets, splitIdentical,
 } from "../rbdBuilderOps.js";
 // Phased missions and undirected networks (#160).
 import RbdPhasesPane from "./RbdPhasesPane.jsx";
@@ -1327,10 +1327,24 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   // newer one (else the server would call it a conflict).
   const updatedAtRef = useRef(null);
   updatedAtRef.current = savedRbdUpdatedAt;
+  // The Calculator's last calculation at a typed time ({ rbdId, evaluate_at, band }): sent with the
+  // next save of that diagram (or of the unsaved one it was made on), which keeps it as the time its
+  // shared page and report sections read it at.
+  const lastCalcRef = useRef(null);
+  useEffect(() => {
+    const onCalc = (e) => { lastCalcRef.current = e.detail || null; };
+    window.addEventListener(RBD_CALCULATED_EVENT, onCalc);
+    return () => window.removeEventListener(RBD_CALCULATED_EVENT, onCalc);
+  }, []);
+  const calcFor = (id) => {
+    const c = lastCalcRef.current;
+    return c && (c.rbdId == null || c.rbdId === id) ? { evaluate_at: c.evaluate_at, band: c.band ?? null } : null;
+  };
   const onSaveRbd = useCallback(
     async (name, asNew = false, { auto = false } = {}) => {
       const graph = saveGraphRef.current;
-      const saved = await saveRbd(name, graph, asNew ? null : savedRbdId, asNew ? null : updatedAtRef.current, { auto });
+      const saved = await saveRbd(name, graph, asNew ? null : savedRbdId, asNew ? null : updatedAtRef.current,
+        { auto, calc: calcFor(savedRbdId) });
       loadedRef.current = saved.id;
       updatedAtRef.current = saved.updated_at || null;
       setSavedSnap(rbdSaveSnapshot(graph));
@@ -1417,7 +1431,8 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     const bodyBytes = state.dirty || savePending(state) ? JSON.stringify(graph || {}).length : 0;
     const act = unloadAction({ ...state, bodyBytes });
     if (act === "send") {
-      saveRbd(savedRbdName, graph, savedRbdId, updatedAtRef.current, { auto: true, keepalive: true }).catch(() => {});
+      saveRbd(savedRbdName, graph, savedRbdId, updatedAtRef.current,
+        { auto: true, keepalive: true, calc: calcFor(savedRbdId) }).catch(() => {});
     }
     return act === "ask";
   };
@@ -1632,14 +1647,17 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   useEffect(() => {
     if (rbdId && loadedRef.current !== rbdId) {
       loadedRef.current = rbdId;
+      lastCalcRef.current = null; // another diagram: the last calculation was on the one before
       // A diagram that isn't there (a mistyped or old link) must not look
       // like an empty, lost diagram: the page says so instead.
       openRbd(rbdId, addModel).catch((err) => onLoadError?.(err));
     } else if (!rbdId && imported?.graph && loadedRef.current !== imported) {
       loadedRef.current = imported;
+      lastCalcRef.current = null;
       loadGraph(imported.graph, null, imported.name || "");
     } else if (!rbdId && addModel && loadedRef.current !== addModel) {
       loadedRef.current = addModel;
+      lastCalcRef.current = null;
       loadGraph(graphWithModel(null, addModel).graph, null, "");
       onModelAdded?.(plainName(addModel.name), true);
     }

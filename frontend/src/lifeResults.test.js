@@ -45,6 +45,10 @@ test("boundWords: one-sided and two-sided bounds as labels", () => {
   assert.equal(boundWords(95, "two-sided", 0.29, 0.57, pct), "29% to 57% (95% two-sided)");
   assert.equal(boundWords(90, "lower", null, null, pct), "");
   assert.equal(boundWords(97.5, "lower", 3, null, String, "B10"), "B10: at least 3 (97.5% one-sided)");
+  // Below what a percentage shows, or exactly 0: named as the bound, never "at least under …" or "at least 0%".
+  assert.equal(boundWords(90, "lower", 1e-12, null, precisePercent), "lower bound under 0.0000001% (90% one-sided)");
+  assert.equal(boundWords(90, "lower", 0, null, precisePercent), "lower bound 0% (90% one-sided)");
+  assert.equal(boundWords(90, "upper", null, 1e-12, precisePercent), "at most 0.0000001% (90% one-sided)");
 });
 
 
