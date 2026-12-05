@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { getMeasurementPoint, listSignalChannels, updateMeasurementPoint } from "../api.js";
+import { getMaintenancePosition, getMeasurementPoint, listSignalChannels, updateMaintenanceTask, updateMeasurementPoint } from "../api.js";
 import Chip from "./ui/Chip.jsx";
 import Panel from "./Panel.jsx";
 import Plot from "./Plot.jsx";
 import ReadingsTable from "./ReadingsTable.jsx";
 import { Field, today as workspaceToday } from "./MaintenanceParts.jsx";
 import FormModal from "./ui/FormModal.jsx";
-import { editLabel, isSetting, pointMoveItem } from "../measurementsTab.js";
+import { editLabel, isSetting, pointMoveItem, readingTaskChoices, withReadingTool } from "../measurementsTab.js";
 import PointMoveModal from "./PointMoveModal.jsx";
 import { ChannelView } from "./SignalsPanel.jsx";
 import SignalStorage from "./SignalStorage.jsx";
@@ -133,7 +133,64 @@ function ReadingsChart({ point }) {
 }
 
 // What a point offers in the panel heading's "…".
-export function pointViewMenu(point, { onRead, onLimits, onMove }) {
+// Link a reading task…: a hand-read point no task reads gets its round from a task on its
+// position, picked here. The task gains a tool line that reads the point (its LSA panel's Tool
+// lines › Reads, where the link can be changed later), so the point's next reading follows it.
+export function canLinkReadingTask(point) {
+  return !!point && point.source === "manual" && !point.derived && !point.retired && !isSetting(point)
+    && !!point.position?.id && !point.read_every;
+}
+
+export function LinkReadingTaskModal({ point, onClose, onDone }) {
+  const [tasks, setTasks] = useState(null);
+  const [error, setError] = useState(null);
+  const [taskId, setTaskId] = useState("");
+  useEffect(() => {
+    getMaintenancePosition(point.position.id)
+      .then((p) => {
+        const choices = readingTaskChoices(p.tasks);
+        setTasks(choices);
+        const named = choices.find((t) => t.name.toLowerCase().includes(point.name.toLowerCase().split(" ")[0] || ""));
+        setTaskId((named || choices[0] || {}).id || "");
+      })
+      .catch((e) => setError(e.message));
+  }, [point]);
+  const submit = async () => {
+    const task = tasks.find((t) => t.id === taskId);
+    const tools = withReadingTool(task?.resources?.tools, point);
+    if (tools) await updateMaintenanceTask(task.id, { resources: { tools } });
+    onDone();
+  };
+  const none = tasks && !tasks.length;
+  return (
+    <FormModal title={`Link a reading task: ${point.name}`} submitLabel="Link" pendingLabel="Linking…"
+               canSubmit={!!taskId} onClose={onClose} onSubmit={submit}
+               missing={tasks == null || taskId ? null : "Pick the task that reads it."}>
+      {error && <Callout tone="danger">{error}</Callout>}
+      {tasks == null && !error && <Loading />}
+      {none && (
+        <p className="text-muted">
+          No task on {point.position.name} repeats on the calendar. Add one on its Maintenance tab, then link it here.
+        </p>
+      )}
+      {tasks?.length > 0 && (
+        <>
+          <p className="text-muted">
+            Its next reading then falls due on the task&apos;s round. The link is a tool line on the task (Tool lines ›
+            Reads, in its LSA), where it can be changed.
+          </p>
+          <Field label="Task that reads it">
+            <Select value={taskId} onChange={(e) => setTaskId(e.target.value)} aria-label="Task that reads it">
+              {tasks.map((t) => <option key={t.id} value={t.id}>{t.name} (every {t.interval} {t.unit})</option>)}
+            </Select>
+          </Field>
+        </>
+      )}
+    </FormModal>
+  );
+}
+
+export function pointViewMenu(point, { onRead, onLimits, onMove, onLinkTask }) {
   if (!point) return [];
   const readable = canEditReadings(point) && !point.retired;
   const why = point.derived ? "Worked out from a signal channel" : point.source === "automated"
@@ -143,6 +200,7 @@ export function pointViewMenu(point, { onRead, onLimits, onMove }) {
     { id: "point-read", label: isSetting(point) ? "Record a change…" : "Add reading…", onSelect: onRead, disabled: !readable, title: readable ? "" : why },
     !point.retired && { id: "point-limits", label: editLabel(point), onSelect: onLimits },
     !point.retired && { id: "point-move", label: "Move…", onSelect: onMove, disabled: !!move.disabled, title: move.reason || "" },
+    onLinkTask && canLinkReadingTask(point) && { id: "point-link-task", label: "Link a reading task…", onSelect: onLinkTask },
   ].filter(Boolean);
 }
 
@@ -151,7 +209,7 @@ export function PointView({ id, onMenu = null, onChanged }) {
   const workOrders = useWorkManagementOn();
   const [point, setPoint] = useState(null);
   const [error, setError] = useState(null);
-  const [modal, setModal] = useState(null); // "read" | "limits" | "move"
+  const [modal, setModal] = useState(null); // "read" | "limits" | "move" | "task"
   const [moved, setMoved] = useState(null); // what the last Move… said
   const load = useCallback(() => {
     setError(null);
@@ -160,6 +218,7 @@ export function PointView({ id, onMenu = null, onChanged }) {
   useEffect(() => { setPoint(null); load(); }, [load]);
   usePanelMenu(onMenu, pointViewMenu(point, {
     onRead: () => setModal("read"), onLimits: () => setModal("limits"), onMove: () => setModal("move"),
+    onLinkTask: () => setModal("task"),
   }));
 
   if (error && !point) {
@@ -204,7 +263,10 @@ export function PointView({ id, onMenu = null, onChanged }) {
         { key: "state", label: "State", value: <Chip tone={state.tone}>{state.label}</Chip>, bound: state.title || null },
         trend && { key: "trend", label: trend.label, value: trend.text, bound: trend.detail || null },
         dates.reachesLimit && { key: "limit", label: "Reaches its limit", value: `about ${dayText(dates.reachesLimit)}`, bound: "at its current trend" },
-        dates.nextReading && { key: "next", label: dates.nextReading.label, value: dayText(dates.nextReading.on), bound: dates.nextReading.bound },
+        dates.nextReading && { key: "next", label: dates.nextReading.label, value: dayText(dates.nextReading.on),
+          bound: canLinkReadingTask(point)
+            ? <>{dates.nextReading.bound} · <Button variant="link" size="sm" onClick={() => setModal("task")}>Link a reading task…</Button></>
+            : dates.nextReading.bound },
         workOrders && point.alarm_work_order && {
           key: "wo", label: "Alarm work order", bound: "open",
           value: <Link to={`/maintenance/work-orders/${point.alarm_work_order.id}`}>#{point.alarm_work_order.number}</Link>,
@@ -258,6 +320,7 @@ export function PointView({ id, onMenu = null, onChanged }) {
 
       {modal === "read" && <PointReadingModal point={point} onClose={() => setModal(null)} onDone={done} />}
       {modal === "limits" && <LimitsModal point={point} onClose={() => setModal(null)} onDone={done} />}
+      {modal === "task" && <LinkReadingTaskModal point={point} onClose={() => setModal(null)} onDone={done} />}
       {modal === "move" && (
         <PointMoveModal point={point} onClose={() => setModal(null)}
                         onDone={(r) => {

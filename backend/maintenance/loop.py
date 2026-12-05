@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import io
 import math
+import re
 
 import pandas as pd
 
@@ -134,15 +135,39 @@ def _interval_rows(rows: list[dict]) -> list[tuple]:
     return out
 
 
+def _rate(value, unit: str) -> str:
+    """A cost rate to 3 significant figures, per the model's unit: "1.23 per day", "1,234 per hour"."""
+    v = float(value)
+    per = {"days": "day", "hours": "hour", "weeks": "week", "months": "month", "years": "year"}.get(unit, unit)
+    return f"{round(v):,} per {per}" if abs(v) >= 100 else f"{float(f'{v:.3g}'):,.6g} per {per}"
+
+
+# The words older proposals carried (before Dec 2026): read without them, as labelled values only.
+_VERDICTS = (
+    (re.compile(r" \((?:wear-out|random failures|early-life failures)\)"), ""),
+    (re.compile(r" has the lowest long-run cost, \d+% below running to failure\."), " has the lowest long-run cost."),
+    (re.compile(r": there's no wear-out to get ahead of\. Consider running to failure\."), "."),
+)
+
+
+def plain_reason(text: str | None) -> str | None:
+    """A proposal's reason as shown: an older one's interpretation sentences taken out (the record
+    itself is never changed)."""
+    if not text:
+        return text
+    for pattern, repl in _VERDICTS:
+        text = pattern.sub(repl, text)
+    return text
+
+
 def _describe(model: dict) -> str:
     params = {p["name"]: p["value"] for p in model.get("params") or []}
     dist = model.get("distribution", "")
     text = f"{dist.capitalize()} fit to {model['failures'] + model['suspensions']} fitments " \
            f"({model['failures']} failures, {model['suspensions']} removed or still in service)"
     if dist == "weibull" and "beta" in params:
-        beta = params["beta"]
-        shape = "wear-out" if beta > 1.2 else "random failures" if beta >= 0.8 else "early-life failures"
-        text += f": shape β {beta:.2f} ({shape}), characteristic life {params.get('alpha', 0):,.0f} " \
+        # Labelled values only: what a shape means is the guide's to explain, never a verdict here.
+        text += f": shape β {params['beta']:.2f}, characteristic life η {params.get('alpha', 0):,.0f} " \
                 f"{model_unit(model)}"
     if model["failures"] < FEW_FAILURES:
         text += ". Few failures yet, so treat this as rough"
@@ -217,18 +242,23 @@ def propose(m: Maintenance, position_class: str, refused: list | None = None) ->
                         life_unit, model.get("extras"))
                 except Exception:  # noqa: BLE001 - a model the calculator can't use proposes nothing
                     continue
+                costs = f"Planned replacement {node['planned_cost']:,.0f}; failure {node['failure_cost']:,.0f}"
+                rtf = res.get("run_to_failure_cost_rate")
+                rtf_text = f"run to failure: {_rate(rtf, life_unit)}" if rtf is not None else ""
                 if res.get("beneficial") and res.get("optimal_time"):
                     best = float(res["optimal_time"])
                     saving = res.get("savings") or 0
+                    rates = "; ".join(x for x in (
+                        f"Cost rate at that age: {_rate(res.get('optimal_cost_rate'), life_unit)}"
+                        if res.get("optimal_cost_rate") is not None else "", rtf_text,
+                        f"difference: −{saving:.0%}") if x)
                     proposal = ("interval", in_task_unit(best, unit, clock), unit,
-                                f"{_describe(model)}. With a planned replacement at {node['planned_cost']:,.0f} "
-                                f"and a failure at {node['failure_cost']:,.0f}, replacing every "
-                                f"{in_task_unit(best, unit, clock):g} {unit} has the lowest long-run cost, "
-                                f"{saving:.0%} below running to failure.{converted(unit, clock, best)}")
+                                f"{_describe(model)}. {costs}. Lowest long-run cost rate: replace every "
+                                f"{in_task_unit(best, unit, clock):g} {unit}. {rates}.{converted(unit, clock, best)}")
                 else:
                     proposal = ("retire", None, unit,
-                                f"{_describe(model)}. With these costs no replacement age beats replacing "
-                                f"on failure: there's no wear-out to get ahead of. Consider running to failure.")
+                                f"{_describe(model)}. {costs}. Lowest long-run cost rate: replace on failure"
+                                f"{' (' + rtf_text + ')' if rtf_text else ''}.")
             elif task.get("outcome") == "failure_finding" and node.get("availability_target"):
                 try:
                     res = strategy_service.failure_finding(model["distribution"], model["params"],

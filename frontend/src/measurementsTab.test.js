@@ -292,3 +292,20 @@ test("a setting: a Setting chip with its value, never due, its range in words", 
   assert.equal(pointMenu({ ...setting, position: { id: "a" } })[1].label, "Record a change…");
   assert.equal(pointMenu({ ...setting, position: { id: "a" } }).find((i) => i.id === "limits").label, "Edit…");
 });
+
+test("link a reading task: calendar tasks only, and a tool line that reads the point added once", async () => {
+  const { readingTaskChoices, withReadingTool } = await import("./measurementsTab.js");
+  const tasks = [
+    { id: "b", name: "Measure gearbox vibration", interval: 30, unit: "days" },
+    { id: "a", name: "Change oil", interval: 250, unit: "hours" },
+    { id: "c", name: "Align", interval: 6, unit: "months", retired: true },
+    { id: "d", name: "Check guards", interval: 1, unit: "months" },
+  ];
+  assert.deepEqual(readingTaskChoices(tasks).map((t) => t.id), ["d", "b"]);
+  const point = { id: "v", name: "Gearbox vibration" };
+  assert.deepEqual(withReadingTool([{ name: "Torch", qty: 1 }], point), [
+    { name: "Torch", qty: 1, note: "", point_id: null },
+    { name: "Gearbox vibration", qty: null, note: "", point_id: "v" },
+  ]);
+  assert.equal(withReadingTool([{ name: "Meter", point_id: "v" }], point), null);
+});

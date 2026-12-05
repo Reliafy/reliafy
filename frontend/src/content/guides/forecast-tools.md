@@ -188,7 +188,10 @@ enough; 4 gives 91.7%).
 **Not counted** lists every gap with a link to where it's fixed: a failure mode
 with no cost of a failure (its failures are still counted, their cost isn't), a
 check with no P-F interval (its finds aren't counted, so every failure goes to
-the corrective line), a fitted position with no life model, a task that can't
+the corrective line), a fitted position with no life model (one with none of its
+own whose position class has a fitted model is forecast from the class's, as the
+Models tab shows it, and says so; an out-of-date class model is flagged beside
+it), a task that can't
 be put on dates, a task with no cost or no labour, and a failure mode with no
 response if it fails (**Add** opens the form for it on the Maintenance tab),
 and one whose finds have nothing recorded for them (**Add** opens the form for

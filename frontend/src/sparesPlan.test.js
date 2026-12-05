@@ -111,9 +111,9 @@ test("the fleet spares CSV rounds expected use", () => {
 test("the answer for the whole forecast reads plainly and goes in the CSV", () => {
   const year = { periods: 12, period_label: "months", mean: 2.402, p10: 1, p90: 4, planned: 1, failures: 1.402,
     order_now: 0, buy: 1, buy_high_case: 2 };
-  assert.equal(yearText(year), "about 2.4 over 12 months (likely 1–4): 1.4 failures + 1 planned");
+  assert.equal(yearText(year), "about 2.4 over 12 months (1–4 · 80% two-sided): 1.4 failures + 1 planned");
   assert.equal(yearText({ ...year, planned: undefined, periods: 1, period_label: "years" }),
-    "about 2.4 over 1 year (likely 1–4)");
+    "about 2.4 over 1 year (1–4 · 80% two-sided)");
   assert.equal(yearText(null), "");
   // The planned count reads to 3 figures, as the strategy beside it does (109, not 110).
   assert.ok(yearText({ ...year, mean: 120.4, p10: 114, p90: 123, planned: 109.4, failures: 11 })

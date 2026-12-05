@@ -438,8 +438,23 @@ def _lives_on(m: Maintenance, pos: dict) -> tuple[list[tuple[dict, list | None]]
                             "reason": "left out: this position's failure modes have lives of their own, "
                                       "forecast instead (so no failure is counted twice)"})
         return list(reversed(own)), skipped
-    link = m.in_use_link(pos["id"])
+    link = m.in_use_link(pos["id"]) or class_link(m, pos["id"])
     return ([(link, None)] if link else []), skipped
+
+
+def class_link(m: Maintenance, position_id: str) -> dict | None:
+    """The position class's fitted model, as a link view, for a position with no model of its
+    own: the model the Models tab shows for it (position's own, else the class's). Not attached:
+    ``id`` is None and ``class_model`` names the class, so its out-of-date check is the class's."""
+    try:
+        cm = m.class_model_of(position_id)
+    except (svc.NotFound, svc.Invalid):
+        return None
+    if not cm:
+        return None
+    return {"id": None, "role": "class", "model_type": "model", "model_id": cm["model_id"],
+            "name": f"{cm['position_class']} class model", "source": {"class_key": cm["class_key"]},
+            "class_model": {"position_class": cm["position_class"], "class_key": cm["class_key"]}}
 
 
 def _lives_served(m: Maintenance, pos: dict, lives, served: set):
@@ -679,6 +694,8 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
     if link is None:
         return None, None
     brief = {"link_id": link["id"], "name": link.get("name") or "", "model_type": link["model_type"]}
+    if link.get("class_model"):
+        brief["class_model"] = link["class_model"]  # the class's, not attached here
     if mode_ids:
         brief["failure_modes"] = [{"id": i, "text": (m.s.node(m.org, i) or {}).get("text", "")} for i in mode_ids]
     if link["model_type"] == "rbd":
@@ -850,6 +867,8 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
     except Exception:  # noqa: BLE001 - a life with no finite mean says nothing here
         mean_life = None
     quality = "typed in, not fitted from data" if placeholder else "fitted from data"
+    if link.get("class_model"):
+        quality += f"; the class model of {link['class_model']['position_class']}, not attached to this position"
     # A model edited since it was saved says so (its version, when, what it was): never silently new numbers.
     from backend.maintenance.position_models import edited_words
 
@@ -1446,7 +1465,10 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
     for r in models:
         # A model fitted on other records than today's (model_basis.py): said, never refitted for them.
         try:
-            behind = pmodels.stale(m, m.model_link(r["link_id"])) if r.get("link_id") else None
+            if r.get("class_model"):
+                behind = pmodels.stale(m, {"role": "class", "source": r["class_model"]})
+            else:
+                behind = pmodels.stale(m, m.model_link(r["link_id"])) if r.get("link_id") else None
         except (svc.NotFound, svc.Invalid):
             behind = None
         if behind:

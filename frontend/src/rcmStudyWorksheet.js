@@ -39,7 +39,7 @@ LEVEL_OF.cause = { type: "cause", label: "Caused by", plural: "Causes below", ch
 
 export const OUTCOME_LABEL = {
   on_condition: "On-condition",
-  fixed_interval: "Fixed-interval",
+  fixed_interval: "Replace at age",
   rtf: "Run-to-failure",
   failure_finding: "Failure-finding",
   redesign: "Redesign",

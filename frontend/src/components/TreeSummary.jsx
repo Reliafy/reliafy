@@ -10,6 +10,7 @@ import OperatingContextCard from "./OperatingContextCard.jsx";
 import ForecastLinks from "./ForecastLinks.jsx";
 import { byName, insideWords, summaryStatus } from "../assetTree.js";
 import { safeHref } from "../maintenanceFields.js";
+import { positionClassPath } from "../redirects.js";
 import { dueBasisText, taskDueText } from "../taskTrigger.js";
 import { annualLsa, annualText, nextVisit } from "../lsaTab.js";
 import { explorerHere } from "../products.js";
@@ -178,7 +179,9 @@ function Facts({ r, display, fittedFrom, fitments = null, design = false, onFitt
     // Built from a product's design: its design position is its class (by product and path).
     rows.push(["Position class", isDesignClass(p) ? (
       <>{classLabel(p)}<span className="text-muted xs td-sub">From its product's design</span></>
-    ) : (p.position_class || quiet("None"))]);
+    ) : p.position_class ? (
+      <Link to={positionClassPath(p.position_class)} title="Its class: the class's forecast, spares and how many to hold">{p.position_class}</Link>
+    ) : quiet("None")]);
     rows.push(["Fitted", p.item ? (
       <>
         <Link to={`/asset-register/items/${p.item.id}`}>{p.item.name}</Link>

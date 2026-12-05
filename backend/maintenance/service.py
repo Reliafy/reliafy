@@ -8511,6 +8511,15 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
                           "through the feed.")
         links = self._reading_links(work_order_id, task_id)
         value, day, timed = self._checked_reading(point, value, on, at=at, precision=precision)
+        # The same value at the same time again (a double save): refused, so a trend isn't skewed by a
+        # reading counted twice. A correction goes through correct_reading, not here.
+        when = (timed.get("at") or "")[:16]
+        if any(r["on"] == day and (r.get("at") or "")[:16] == when and float(r["value"]) == value
+               for r in _manual_readings(self.s, self.org, point["id"])):
+            u = f" {point['unit']}" if point.get("unit") else ""
+            at_text = when.replace("T", " ") if when else day
+            raise Invalid(f"{point['name']} already has a reading of {value:g}{u} at {at_text}: it's recorded once. "
+                          "To change it, correct it from its ⋯ in the Readings list.")
         return point, value, day, timed, links
 
     def _reading_links(self, work_order_id, task_id) -> dict:
@@ -8751,7 +8760,9 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
 
     def _point_rounds(self) -> dict:
         """{point_id: {interval, unit, task {id, name}}}: each hand-read point's round, from the
-        tasks (not retired, on the calendar) whose LSA tools read it; the shortest wins."""
+        tasks (not retired, on the calendar) that read it: their LSA tool lines name it, the task
+        names it as its point (``point_id``), or the task's reading trigger watches it on the task's
+        own interval (``with_interval``: the round it's read on); the shortest wins."""
         memo = self._memo.get("point_rounds")
         if memo is not None:
             return memo
@@ -8760,8 +8771,12 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         for task in self.s.nodes(self.org, "Task"):
             if task.get("retired") or task.get("unit") not in per or not task.get("interval"):
                 continue
-            for line in (task.get("resources") or {}).get("tools") or []:
-                pid = line.get("point_id")
+            trigger = task.get("trigger") or {}
+            reads = [line.get("point_id") for line in (task.get("resources") or {}).get("tools") or []]
+            reads.append(task.get("point_id"))
+            if trigger.get("kind") == "reading" and trigger.get("with_interval"):
+                reads.append(trigger.get("point_id"))
+            for pid in dict.fromkeys(reads):
                 if not pid:
                     continue
                 days = float(task["interval"]) * per[task["unit"]]
@@ -14834,16 +14849,28 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
                 "life_units": self.life_units(key)}
 
     def proposals(self, status: str | None = "pending") -> list[dict]:
+        """Proposed changes to tasks. Each names its task and the position it's on, with that
+        position's ``path`` (the way down to it, top first: "Pump station › HLP-01 › Mechanical
+        seal"), so proposals on like positions are told apart."""
+        from backend.maintenance.loop import plain_reason
+
         out = []
         for pr in self.s.nodes(self.org, "Proposal"):
             if status and pr.get("status") != status:
                 continue
             task = self.s.out(self.org, pr["id"], "ABOUT")
             position = task and self.s.out(self.org, task[0]["id"], "ON")
-            out.append({k: pr.get(k) for k in ("id", "kind", "current", "proposed", "reason", "status",
+            where = None
+            if position:
+                where = {"id": position[0]["id"], "name": position[0]["name"]}
+                if position[0].get("label") == "Position":
+                    where["path"] = " › ".join([x["name"] for x in self._position_path(position[0]["id"])]
+                                               + [position[0]["name"]])
+            out.append({k: pr.get(k) for k in ("id", "kind", "current", "proposed", "status",
                                                 "made_on", "decided_on", "class_name")} | {
+                "reason": plain_reason(pr.get("reason")),
                 "task": {"id": task[0]["id"], "name": task[0]["name"]} if task else None,
-                "position": position and {"id": position[0]["id"], "name": position[0]["name"]},
+                "position": where,
             })
         return sorted(out, key=lambda p: p["made_on"] or "", reverse=True)
 
