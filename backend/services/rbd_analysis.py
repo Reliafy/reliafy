@@ -2224,25 +2224,56 @@ def series_redundancy_runs(graph: dict, labels: Optional[dict] = None) -> list:
     return out
 
 
+def _copy_named(la: str, lb: str) -> bool:
+    """Whether two labels could name one part drawn twice: the same label, or one
+    the other's name with a bare copy number ("Power supply", "Power supply 2").
+    Labels that differ by a unit suffix ("Pump A", "Pump B"; "Motor 1", "Motor 2";
+    left/right) name separate units, so they never do."""
+    a = re.sub(r"\s+", " ", str(la or "").lower()).strip()
+    b = re.sub(r"\s+", " ", str(lb or "").lower()).strip()
+    if a == b:
+        return True
+    short, long_ = sorted((a, b), key=len)
+    return bool(short) and re.fullmatch(re.escape(short) + r"[ _#-]*\d+", long_) is not None
+
+
+def _separate_pairs(graph: dict) -> set:
+    """Pairs the user has said are separate units ("They're separate units": a component's
+    ``data.separate_from``, the ids it isn't a copy of), as frozensets: never asked about again."""
+    out = set()
+    for n in graph.get("nodes") or []:
+        for other in (n.get("data") or {}).get("separate_from") or []:
+            out.add(frozenset((str(n.get("id")), str(other))))
+    return out
+
+
 def parallel_copies(graph: dict, labels: Optional[dict] = None) -> list[dict]:
     """Components that look like one part drawn twice on parallel paths, counted as two::
 
         [{"ids": [original id, copy id], "labels": [..], "message": str}]
 
-    A pair is two ordinary (not repeated) components with the same name stem ("Power supply",
-    "Power supply 2") and the same life model, where neither feeds the other (so they're on
-    parallel paths) but they aren't a plain side-by-side pair either: a pair fed by the same blocks
-    and feeding the same blocks is ordinary redundancy (two of these pumps), which "Copy of it beside
-    it" makes. One supply feeding two trains, drawn once in each train, is the case caught: as
-    drawn it is two independent supplies, and the system looks more reliable than it is. A warning
-    only, asking whether they're the same part: two identical trains each with their own supply
-    are drawn the same way. Repeat block fixes it (non-repairable diagrams; a repairable diagram
-    can't take repeats, so it isn't asked there)."""
+    A pair is two ordinary (not repeated) components with the same life model whose labels could
+    name one part drawn twice (:func:`_copy_named`: "Power supply", "Power supply 2"; never "Pump A",
+    "Pump B"), where neither feeds the other (so they're on parallel paths) but they aren't a plain
+    side-by-side pair either: a pair fed by the same blocks and feeding the same blocks is ordinary
+    redundancy (two of these pumps), which "Copy of it beside it" makes. A repeat block counts as
+    its original when the feeds are compared, so two pumps fed by one supply drawn once plus a
+    repeat are such a plain pair. One supply feeding two trains, drawn once in each train, is the
+    case caught: as drawn it is two independent supplies. A question only: two identical trains
+    each with their own supply are drawn the same way, and a pair the user marked as separate
+    units (a component's ``data.separate_from``) is never asked again. Repeat block is the fix
+    (non-repairable diagrams; a repairable diagram can't take repeats, so it isn't asked there)."""
     if graph.get("repairable") or isinstance(graph.get("network"), dict):
         return []
     import json
 
     nodes = {n.get("id"): n for n in graph.get("nodes") or [] if n.get("id") is not None}
+
+    def unit(nid):
+        """A repeat block stands for its original: one unit, wherever it is drawn."""
+        orig = rbd_repeats.repeat_of(nodes[nid])
+        return orig if orig is not None and orig in nodes else nid
+
     succ: dict = {}
     pred: dict = {}
     for e in graph.get("edges") or []:
@@ -2281,15 +2312,23 @@ def parallel_copies(graph: dict, labels: Optional[dict] = None) -> list[dict]:
                     todo.append(nxt)
         return seen
 
+    def feeds(nid, side):
+        return {unit(x) for x in side.get(nid, ())}
+
+    separate = _separate_pairs(graph)
     out = []
     for ids in groups.values():
         if len(ids) < 2:
             continue
         downstream = {nid: reach(nid) for nid in ids}
         for a, b in combinations(ids, 2):
+            if frozenset((str(a), str(b))) in separate:
+                continue  # the user said they're separate units
+            if not _copy_named(label(a), label(b)):
+                continue  # "Pump A" and "Pump B": two units by name
             if b in downstream[a] or a in downstream[b]:
                 continue  # in series: the series check's business
-            if pred.get(a) == pred.get(b) and succ.get(a) == succ.get(b):
+            if feeds(a, pred) == feeds(b, pred) and feeds(a, succ) == feeds(b, succ):
                 continue  # a plain side-by-side pair: ordinary redundancy
             # The original is the one named without a number ("Power supply" before "Power supply 2").
             first, second = sorted((a, b), key=lambda nid: (_label_stem(label(nid))[1] is not None, label(nid)))
@@ -2297,8 +2336,7 @@ def parallel_copies(graph: dict, labels: Optional[dict] = None) -> list[dict]:
             out.append({"ids": [first, second], "labels": [la, lb], "message": (
                 f"“{la}” and “{lb}” have the same model and sit on parallel paths, so they're counted as two "
                 f"separate units that fail on their own. Are they the same part drawn twice (one supply "
-                f"feeding two trains)? If so, make “{lb}” a Repeat block of “{la}”, or the system looks "
-                "more reliable than it is.")})
+                f"feeding two trains)? If so, make “{lb}” a Repeat block of “{la}”, and it counts once.")})
             break  # one question per like group is enough
     return out
 
@@ -2711,6 +2749,46 @@ def _structure_sets(rbd) -> dict:
                 "n_cuts": len(cuts), "cuts_complete": True}
     return {"paths": paths, "n_paths": n_paths, "cuts": _low_order_cut_sets(rbd),
             "n_cuts": n_cuts, "cuts_complete": False}
+
+
+def is_common_cause_event(nid) -> bool:
+    """Whether a cut-set member is a common-cause group's shared cause (beta factor, MGL or
+    alpha factors), written ``("common cause", members)`` by :func:`_with_common_cause_cuts`."""
+    return isinstance(nid, tuple) and len(nid) == 2 and nid[0] == "common cause"
+
+
+def common_cause_label(nid, labels: dict) -> str:
+    """"Common cause of A & B": a group's shared cause in words, by the members it fails."""
+    return "Common cause of " + " & ".join(labels.get(m, str(m)) for m in nid[1])
+
+
+def _with_common_cause_cuts(rbd, cuts) -> tuple[list, int]:
+    """The minimal cut sets with each common-cause group's shared cause in them, and how many
+    were added. A group's shared event fails all its members at once, so every cut set holding
+    members of the group also has a version with those members replaced by the event (two pumps
+    in a 1-of-2 pair: "Pump A · Pump B" and the order-1 "Common cause of Pump A & Pump B"); only the
+    minimal ones are kept. The structure alone has none of these: RePyability applies a group to
+    the probabilities, not the diagram. Shock groups are nodes of the structure already."""
+    groups = []
+    for g in getattr(rbd, "ccf_groups", None) or []:
+        if type(getattr(g, "model", None)).__name__ == "Shocks":
+            continue
+        members = tuple(g.members)
+        if len(set(members)) >= 2:
+            groups.append((frozenset(members), ("common cause", members)))
+    if not groups:
+        return list(cuts), 0
+    added: list = []
+    for cut in cuts:
+        cut = frozenset(cut)
+        for members, event in groups:
+            if cut & members:
+                cand = (cut - members) | {event}
+                if cand not in added:
+                    added.append(cand)
+    # An original set holds no event, so it stays minimal; keep the added ones no other added one is inside.
+    minimal = [c for c in added if not any(o < c for o in added)]
+    return list(cuts) + minimal, len(minimal)
 
 
 def _fussell_vesely(probs: dict, cut_sets, q_sys: float) -> dict:
@@ -3377,18 +3455,23 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
 
     blife = {"b10": _blife(0.10), "b50": _blife(0.50)}
 
-    def _named_sets(sets) -> list:
-        return sorted(
-            (sorted(shock_label(n, labels) if is_shock_node(n) else labels.get(n, str(n)) for n in s_)
-             for s_ in sets),
-            key=len,
-        )
+    def _set_member(n) -> str:
+        if is_shock_node(n):
+            return shock_label(n, labels)
+        if is_common_cause_event(n):
+            return common_cause_label(n, labels)
+        return labels.get(n, str(n))
 
+    def _named_sets(sets) -> list:
+        return sorted((sorted(_set_member(n) for n in s_) for s_ in sets), key=len)
+
+    # The common-cause groups' shared causes join the cut sets where they're in the answer.
+    cuts, n_ccf_cuts = _with_common_cause_cuts(rbd, sets["cuts"]) if baseline is not None else (sets["cuts"], 0)
     structure = {
         "min_path_sets": _named_sets(sets["paths"] or [])[:_LISTED_SETS],
-        "min_cut_sets": _named_sets(sets["cuts"])[:_LISTED_SETS],
+        "min_cut_sets": _named_sets(cuts)[:_LISTED_SETS],
         "n_min_path_sets": sets["n_paths"],
-        "n_min_cut_sets": sets["n_cuts"],
+        "n_min_cut_sets": sets["n_cuts"] + n_ccf_cuts if sets["n_cuts"] is not None else None,
         "cut_sets_complete": sets["cuts_complete"],
     }
     if not sets["cuts_complete"]:
@@ -3419,6 +3502,11 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
                 "reliability_without": r_without,
                 "baseline_sf": _clean(base_sf),
             }
+            # The mean life without the coupling, beside the one with it (the MTTF above).
+            if mttf is not None and not any(_is_joint_node(m) for m in reliabilities.values()):
+                mttf_without = _system_mttf(baseline, baseline, float(grid[-1]), s, overrides)[0]
+                if mttf_without is not None:
+                    ccf["mttf_without"] = mttf_without
         except Exception:  # noqa: BLE001 - the main result still stands
             ccf = None
 

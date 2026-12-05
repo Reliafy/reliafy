@@ -105,6 +105,20 @@ function link(like, source, target, taken) {
   return { ...look, id: edgeId(source, target, taken), source, target };
 }
 
+// Whether the blocks ``ids`` sit on parallel paths: none of them feeds another, directly or further
+// on (a repeat of a block counts as the block). A common-cause group couples redundant blocks, so
+// it's offered only then: a supply and the pump it feeds are in series, and a shared cause between
+// them changes nothing.
+export function onParallelPaths(nodes, edges, ids) {
+  if (!ids || ids.length < 2) return false;
+  const unitOf = (id) => nodes.find((n) => n.id === id)?.data?.repeat_of || id;
+  const drawn = (id) => [id, ...nodes.filter((n) => n.data?.repeat_of === id).map((n) => n.id)];
+  return ids.every((a) => {
+    const below = new Set([...downstreamOf(edges, drawn(a))].map(unitOf));
+    return ids.every((b) => b === a || !below.has(b));
+  });
+}
+
 // Every node reachable downstream of ``ids`` (not ``ids`` themselves).
 export function downstreamOf(edges, ids) {
   const start = new Set(ids);
@@ -307,6 +321,50 @@ export function gatherInto({ nodes, edges }, ids, gate) {
     outNodes = outNodes.filter((n) => n.id !== j.id);
   }
   return { nodes: selectOnly(outNodes, g.id), edges: unselectEdges(outEdges), how: "branches", count: order.length };
+}
+
+// "Standby group" with two or more ordinary components selected: one standby block takes their
+// place, the first as the duty unit and the rest as its spares, each with its own life (and, on a
+// repairable diagram, the first's repair). It's fed by what fed them and feeds where they went, as a
+// junction or vote over them would (gatherInto), and a junction they merged into is folded into it.
+// ``{nodes, edges, how: "wrapped", count, units: [labels]}``, or null when fewer than two are
+// selected or any isn't a plain component (a repeat, a gate, a structure block).
+export function wrapInStandby({ nodes, edges }, ids, block, { repairable = false } = {}) {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const picked = (ids || []).map((id) => byId.get(id)).filter(Boolean);
+  if (picked.length < 2 || picked.some((n) => n.type !== "component" || n.data?.repeat_of)) return null;
+  const gathered = gatherInto({ nodes, edges }, picked.map((n) => n.id), block);
+  if (!gathered) return null;
+  const sel = new Set(picked.map((n) => n.id));
+  const taken = new Set(gathered.edges.map((e) => e.id));
+  // Each unit's feeds now feed the standby block; the lines from the units into it go with them.
+  const into = gathered.edges.filter((e) => sel.has(e.target) && !sel.has(e.source));
+  const feeds = [...new Map(into.map((e) => [e.source, e])).values()].map((e) => link(e, e.source, block.id, taken));
+  const kept = gathered.edges.filter((e) => !sel.has(e.source) && !sel.has(e.target));
+  const [duty, ...spares] = picked;
+  const models = picked.map((n) => n.data?.model ?? null);
+  const same = models.every((m) => JSON.stringify(m) === JSON.stringify(models[0]));
+  const placed = gathered.nodes.find((n) => n.id === block.id);
+  const { k: _k, ...data } = placed.data || {};
+  Object.assign(data, {
+    label: picked.length <= 3 ? picked.map((n) => n.data?.label || n.id).join(" / ") : data.label,
+    model: models[0],
+    spares: spares.length,
+  });
+  if (!same && !repairable) data.spareModels = spares.map((n) => n.data?.model ?? null);
+  if (repairable && duty.data?.repair) data.repair = duty.data.repair;
+  // It stands where the units stood (their column is free now).
+  const x = Math.min(...gathered.nodes.filter((n) => sel.has(n.id)).map((n) => n.position.x));
+  const outNodes = gathered.nodes.filter((n) => !sel.has(n.id))
+    .map((n) => (n.id === block.id ? { ...n, data, position: { ...n.position, x } } : n));
+  return {
+    nodes: outNodes,
+    edges: [...kept, ...feeds],
+    how: "wrapped",
+    count: picked.length,
+    units: picked.map((n) => n.data?.label || n.id),
+    differ: !same,
+  };
 }
 
 // Series, after ``id``: the new block takes over everything ``id`` fed, and

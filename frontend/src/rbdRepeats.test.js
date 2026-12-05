@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { repeatFixFor, turnIntoRepeat } from "./rbdRepeats.js";
+import { markSeparate, repeatFixFor, turnIntoRepeat } from "./rbdRepeats.js";
 
 const EXP = { distribution_id: "exponential", params: [{ name: "failure_rate", value: 2.5e-5 }] };
 const comp = (id, label, extra = {}) => ({ id, type: "component", data: { label, model: EXP, ...extra }, position: { x: 0, y: 0 } });
@@ -20,4 +20,13 @@ test("the Repeat fix is found only beside its own warning", () => {
   assert.deepEqual(repeatFixFor("M", copies).ids, ["psu", "psu2"]);
   assert.equal(repeatFixFor("other", copies), null);
   assert.equal(repeatFixFor("M", undefined), null);
+});
+
+test("They're separate units: the copy remembers the original, once", () => {
+  const nodes = [comp("psu", "Power supply"), comp("psu2", "Power supply 2")];
+  const out = markSeparate(nodes, "psu", "psu2");
+  assert.deepEqual(out[1].data.separate_from, ["psu"]);
+  assert.equal(out[0], nodes[0]);
+  assert.equal(markSeparate(out, "psu", "psu2")[1], out[1]);
+  assert.equal(markSeparate(nodes, "psu", "gone"), nodes);
 });

@@ -34,6 +34,11 @@ button appears at the top of the canvas.
 
 ![Two redundant pump blocks selected, with the Common-cause group button showing](/guides/img/ccf-01-select.png)
 
+The button shows only for blocks on parallel paths: a shared cause between blocks
+in series changes nothing. A **Parallel (n identical)** block can't join a
+group, as its units fail independently; right-click it and choose **Split into n
+blocks** to get its units as blocks of their own, selected, ready to group.
+
 Group only components that genuinely share something — the same design, batch,
 environment, utility, or maintenance crew. Two pumps from different vendors on
 separate power feeds are much closer to genuinely independent, and grouping them
@@ -140,7 +145,11 @@ you can change a group's β or ungroup it.
 Validate and calculate, and the results lead with two tiles side by side: the
 system reliability **with common cause** and **without common cause**, at the
 time in **Evaluate at t** (or, with none typed, where the system reliability
-falls to 90%). **Details** under the chart lists the groups and their β.
+falls to 90%). The MTTF and B-lives beside them are **with common cause**, and
+**Details** under the chart gives the MTTF without it and lists the groups and
+their β. The minimal cut sets include each group's shared cause as an event of
+its own, **Common cause of Pump A & Pump B**: one event that fails the whole
+group, so in a 1-of-2 pair it is a cut set of one.
 
 ![The results showing the reliability with and without common cause as two tiles](/guides/img/ccf-04-impact.png)
 

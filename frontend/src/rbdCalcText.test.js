@@ -200,7 +200,7 @@ test("a non-repairable result's key figures: at most four tiles, the rest in Det
 
 test("common cause: with and without as two tiles, at the time asked about or at the design point", async () => {
   const { rbdKeyFigures } = await import("./rbdCalcText.js");
-  const ccf = { time: 3398.69, reliability_with: 0.9, reliability_without: 0.905,
+  const ccf = { time: 3398.69, reliability_with: 0.9, reliability_without: 0.905, mttf_without: 9100,
                 groups: [{ members: ["A", "B", "C"], beta: 0.1 }] };
   const base = { unit: "Hours", mttf: 8737, blife: { b10: 3399, b50: 8286 }, ccf };
   // At the time asked about: the answer is the "with" figure.
@@ -208,11 +208,13 @@ test("common cause: with and without as two tiles, at the time asked about or at
   assert.deepEqual(at.tiles.map((x) => [x.label, x.value]), [
     ["Reliability over the first 3,399 hours, with common cause", "90%"],
     ["Reliability over the first 3,399 hours, without common cause", "90.5%"],
-    ["MTTF", "8,737 hours"],
-    ["B10 life", "3,399 hours"],
+    ["MTTF, with common cause", "8,737 hours"],
+    ["B10 life, with common cause", "3,399 hours"],
   ]);
+  // The lives are all with common cause; the mean life without it is a Details row.
   assert.deepEqual(at.rows.slice(1), [
-    { label: "B50 life", value: "8,286 hours" },
+    { label: "B50 life, with common cause", value: "8,286 hours" },
+    { label: "MTTF, without common cause", value: "9,100 hours" },
     { label: "Common-cause groups", value: "A & B & C: β 10%" },
   ]);
   // Another time typed: both common-cause figures at their own time, after the answer.
@@ -221,9 +223,11 @@ test("common cause: with and without as two tiles, at the time asked about or at
     "Reliability over the first 11,940 hours",
     "Reliability over the first 3,399 hours, with common cause",
     "Reliability over the first 3,399 hours, without common cause",
-    "MTTF",
+    "MTTF, with common cause",
   ]);
   assert.equal(other.tiles.length, 4);
+  // No common-cause group: the lives are plain.
+  assert.deepEqual(rbdKeyFigures({ ...base, ccf: null }).tiles.map((x) => x.label), ["MTTF", "B10 life", "B50 life"]);
 });
 
 test("key figures carry their one-sided bounds as hints; a design life at a set target is a tile", async () => {

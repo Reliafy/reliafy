@@ -142,9 +142,57 @@ def test_common_cause_lowers_redundant_reliability():
     assert ccf["groups"] == [{"members": ["Pump A", "Pump B"], "beta": 0.1, "basis": "rate"}]
     # Common cause erodes the redundancy benefit.
     assert ccf["reliability_with"] < ccf["reliability_without"]
+    # The mean life without the coupling is the structure's own, above the one with it.
+    g0 = {k: v for k, v in graph.items() if k != "ccf_groups"}
+    assert ccf["mttf_without"] == pytest.approx(analyze(g0)["mttf"], rel=1e-6)
+    assert ccf["mttf_without"] > res["mttf"]
     # A graph without groups carries no ccf payload.
     g2 = {k: v for k, v in graph.items() if k != "ccf_groups"}
     assert analyze(g2)["ccf"] is None
+
+
+def test_cut_sets_carry_the_common_cause():
+    # Two pumps in a 1-of-2 pair with a beta-factor group: the shared cause fails both at once, so
+    # it is an order-1 cut set of its own beside "Pump A · Pump B".
+    graph = {
+        "unit": "hours",
+        "nodes": _io_nodes() + [
+            _component("pA", "Pump A", "weibull", [("alpha", 900), ("beta", 1.4)]),
+            _component("pB", "Pump B", "weibull", [("alpha", 900), ("beta", 1.4)]),
+            _component("v", "Valve", "weibull", [("alpha", 5000), ("beta", 1.0)]),
+        ],
+        "edges": [
+            _edge("input", "pA"), _edge("input", "pB"),
+            _edge("pA", "v"), _edge("pB", "v"), _edge("v", "output"),
+        ],
+        "ccf_groups": [{"id": "g1", "members": ["pA", "pB"], "beta": 0.1}],
+    }
+    s = analyze(graph)["structure"]
+    assert sorted(s["min_cut_sets"]) == sorted([["Valve"], ["Common cause of Pump A & Pump B"],
+                                                ["Pump A", "Pump B"]])
+    assert s["n_min_cut_sets"] == 3
+    # Without the group the structure alone: no common-cause event.
+    g2 = {k: v for k, v in graph.items() if k != "ccf_groups"}
+    s2 = analyze(g2)["structure"]
+    assert sorted(s2["min_cut_sets"]) == [["Pump A", "Pump B"], ["Valve"]] and s2["n_min_cut_sets"] == 2
+
+
+def test_common_cause_of_a_two_of_three_group_is_one_event():
+    from backend.services.rbd_analysis import _with_common_cause_cuts
+
+    class _G:
+        def __init__(self, members):
+            self.members, self.model = members, object()
+
+    class _R:
+        ccf_groups = [_G(["a", "b", "c"])]
+
+    cuts = [frozenset("ab"), frozenset("ac"), frozenset("bc"), frozenset("d")]
+    out, added = _with_common_cause_cuts(_R(), cuts)
+    assert added == 1 and out[-1] == frozenset({("common cause", ("a", "b", "c"))})
+    # A group member in a cut set with another block: the event takes the members' place.
+    out, added = _with_common_cause_cuts(type("R", (), {"ccf_groups": [_G(["a", "b"])]})(), [frozenset("abx")])
+    assert out[-1] == frozenset({"x", ("common cause", ("a", "b"))})
 
 
 def test_validate_repairable_requires_repair_times():

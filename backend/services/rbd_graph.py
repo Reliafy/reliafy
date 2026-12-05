@@ -733,7 +733,7 @@ def normalize_node(raw, resolve_saved_model: Optional[Callable[[str], object]] =
     data = dict(raw.get("data") or {})
     for key in ("label", "model", "repair", "n", "k", "spares", "cold", "dormancy",
                 "standbyModel", "startProb", "runningModels", "spareModels", "simulate",
-                "repeat_of", "state") + MAINTENANCE_KEYS + CAPACITY_KEYS + COVARIATE_KEYS:
+                "repeat_of", "separate_from", "state") + MAINTENANCE_KEYS + CAPACITY_KEYS + COVARIATE_KEYS:
         if raw.get(key) is not None and key not in data:
             data[key] = raw[key]
     if raw.get("subsystem_rbd_id") and "rbd" not in data:
@@ -977,7 +977,8 @@ def compact_graph(graph: dict) -> dict:
         for key in ("runningModels", "spareModels"):  # standby units with models of their own
             if isinstance(d.get(key), list) and any(isinstance(m, dict) for m in d[key]):
                 node[key] = [_compact_model(m) if isinstance(m, dict) else None for m in d[key]]
-        for key in ("n", "k", "spares", "cold", "dormancy", "startProb", "simulate", "repeat_of", "state") \
+        for key in ("n", "k", "spares", "cold", "dormancy", "startProb", "simulate", "repeat_of", "separate_from",
+                    "state") \
                 + MAINTENANCE_KEYS + CAPACITY_KEYS:
             if d.get(key) is not None:
                 node[key] = d[key]

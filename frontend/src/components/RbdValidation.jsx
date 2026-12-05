@@ -33,30 +33,43 @@ export function VoteFix({ message, voteNodes, onFix }) {
 }
 
 // "Make it a Repeat block" beside a warning that two like blocks on parallel paths may be one part
-// drawn twice: the second becomes a repeat of the first. ``onFix(originalId, copyId)`` is the
-// builder's; without it, or for any other warning, nothing.
-export function RepeatFix({ message, copies, onFix }) {
-  const fix = onFix ? repeatFixFor(message, copies) : null;
+// drawn twice: the second becomes a repeat of the first. "They're separate units" answers the
+// question the other way: the pair is two real units and isn't asked about again.
+// ``onFix(originalId, copyId)`` and ``onSeparate(originalId, copyId)`` are the builder's; without
+// them, or for any other warning, nothing.
+export function RepeatFix({ message, copies, onFix, onSeparate = null }) {
+  const fix = onFix || onSeparate ? repeatFixFor(message, copies) : null;
   if (!fix) return null;
+  const [first, second] = [fix.labels?.[0] || "the first", fix.labels?.[1] || "The second block"];
   return (
-    <Button variant="secondary" size="sm" className="rbd-vote-fix" onClick={() => onFix(fix.ids[0], fix.ids[1])}
-            title={`${fix.labels?.[1] || "The second block"} becomes the same unit as ${fix.labels?.[0] || "the first"}`}>
-      Make it a Repeat block
-    </Button>
+    <>
+      {onFix && (
+        <Button variant="secondary" size="sm" className="rbd-vote-fix" onClick={() => onFix(fix.ids[0], fix.ids[1])}
+                title={`${second} becomes the same unit as ${first}`}>
+          Make it a Repeat block
+        </Button>
+      )}
+      {onSeparate && (
+        <Button variant="ghost" size="sm" className="rbd-vote-fix" onClick={() => onSeparate(fix.ids[0], fix.ids[1])}
+                title={`${second} and ${first} stay two units, each failing on its own`}>
+          They're separate units
+        </Button>
+      )}
+    </>
   );
 }
 
 // A result's warnings: each on its own line, the "like blocks in series" hints
 // folded into one line that opens to the list when there are several
 // (rbdWarnings.js), so they never bury the answer.
-function Warnings({ validation, onFixVote = null, onMakeRepeat = null }) {
+function Warnings({ validation, onFixVote = null, onMakeRepeat = null, onSeparate = null }) {
   const { plain, hints, summary } = foldWarnings(validation);
   if (!plain.length && !hints.length) return null;
   const list = (items) => (
     <ul className="rbd-check-list rbd-check-warn">
       {items.map((w, i) => (
         <li key={i}>⚠ {w} <VoteFix message={w} voteNodes={validation.vote_nodes} onFix={onFixVote} />
-          <RepeatFix message={w} copies={validation.parallel_copies} onFix={onMakeRepeat} /></li>
+          <RepeatFix message={w} copies={validation.parallel_copies} onFix={onMakeRepeat} onSeparate={onSeparate} /></li>
       ))}
     </ul>
   );
@@ -134,7 +147,8 @@ export function NeedsRates({ blocks, onOpenBlock = null }) {
 // carries amber warnings (never green), or a red panel that explains what
 // makes the RBD invalid, and notes which nodes are simulated.
 // ``stale`` means the diagram has changed since this result was produced.
-export default function ValidationPanel({ validation, stale, onOpenBlock = null, onFixVote = null, onMakeRepeat = null }) {
+export default function ValidationPanel({ validation, stale, onOpenBlock = null, onFixVote = null, onMakeRepeat = null,
+                                          onSeparate = null }) {
   if (!validation) return null;
 
   if (stale) {
@@ -210,7 +224,7 @@ function routesSentence(routes) {
               ? "The simulation adds the spread of outcomes (distributions, criticality)."
               : routes.over_time?.reason || ""}
           </p>
-          <Warnings validation={validation} onFixVote={onFixVote} onMakeRepeat={onMakeRepeat} />
+          <Warnings validation={validation} onFixVote={onFixVote} onMakeRepeat={onMakeRepeat} onSeparate={onSeparate} />
         </div>
       </div>
     );
@@ -234,7 +248,7 @@ function routesSentence(routes) {
               {nonAnalyticList.map(([label, type]) => `${label} (${type})`).join(", ")}.
             </p>
           )}
-          <Warnings validation={validation} onFixVote={onFixVote} onMakeRepeat={onMakeRepeat} />
+          <Warnings validation={validation} onFixVote={onFixVote} onMakeRepeat={onMakeRepeat} onSeparate={onSeparate} />
         </div>
       </div>
     );
@@ -269,7 +283,7 @@ function routesSentence(routes) {
             )}
           </>
         )}
-        <Warnings validation={validation} onFixVote={onFixVote} onMakeRepeat={onMakeRepeat} />
+        <Warnings validation={validation} onFixVote={onFixVote} onMakeRepeat={onMakeRepeat} onSeparate={onSeparate} />
       </div>
     </div>
   );

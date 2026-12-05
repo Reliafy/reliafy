@@ -302,7 +302,8 @@ const KEY_FIGURES = 4;
 //   now / survived   "as of now", or the age survived (conditional), for the wording
 //   t, r, bound      the time asked about, the system reliability there and its one-sided bound
 //                    ({ value, level }, reliabilityBoundOf)
-//   ccf         result.ccf ({ time, reliability_with, reliability_without, groups })
+//   ccf         result.ccf ({ time, reliability_with, reliability_without, groups, mttf_without? }); with
+//               one, every life is labelled "with common cause" and the one without goes to Details
 //   mttf, blife, band, designLife, counts, shot ({ low, blocks, level }) as on the result
 // Returns { tiles: [{ key, label, value, hint? }], rows: [{ label, value }] }.
 export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 0, t = null, r = null, bound = null,
@@ -331,20 +332,22 @@ export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 
     if (!ccfAtT) cands.push({ key: "ccf-with", label: `${chance} over ${ccfOver}, with common cause`, value: reliabilityPct(ccf.reliability_with) });
     cands.push({ key: "ccf-without", label: `${chance} over ${ccfAtT ? a.over : ccfOver}, without common cause`, value: reliabilityPct(ccf.reliability_without) });
   }
+  // Beside the with/without reliabilities, the lives say which they are: all with common cause.
+  const withCc = hasCcf ? ", with common cause" : "";
+  const mttfLabel = kind === "first_failure" ? `Mean time to first failure${from}`
+    : now ? "Mean remaining life" : survived > 0 ? "Mean residual life" : "MTTF";
   if (mttf != null && Number.isFinite(Number(mttf))) {
-    const label = kind === "first_failure" ? `Mean time to first failure${from}`
-      : now ? "Mean remaining life" : survived > 0 ? "Mean residual life" : "MTTF";
-    cands.push({ key: "mttf", label, value: time(mttf), hint: lifeHint(band?.mttf) });
+    cands.push({ key: "mttf", label: `${mttfLabel}${withCc}`, value: time(mttf), hint: lifeHint(band?.mttf) });
   }
-  if (blife?.b10 != null) cands.push({ key: "b10", label: `B10 life${from}`, value: time(blife.b10), hint: lifeHint(band?.blife?.b10) });
+  if (blife?.b10 != null) cands.push({ key: "b10", label: `B10 life${from}${withCc}`, value: time(blife.b10), hint: lifeHint(band?.blife?.b10) });
   // At 90% the design life is the B10 life: shown once.
   const dl = designLife;
   if (dl && !(dl.time != null && blife?.b10 != null && Math.abs(dl.target - 0.9) < 1e-9)) {
-    const label = `Design life at R = ${formatTarget(dl.target)}${dl.from === "now" ? ", from now" : dl.from === "age" ? ", past the age survived" : ""}`;
+    const label = `Design life at R = ${formatTarget(dl.target)}${dl.from === "now" ? ", from now" : dl.from === "age" ? ", past the age survived" : ""}${withCc}`;
     if (dl.time != null) cands.push({ key: "design", label, value: time(dl.time), hint: lifeHint(band?.design_life) });
     else if (dl.message) rows.push({ label, value: dl.message });
   }
-  if (blife?.b50 != null) cands.push({ key: "b50", label: `B50 life${from}`, value: time(blife.b50), hint: lifeHint(band?.blife?.b50) });
+  if (blife?.b50 != null) cands.push({ key: "b50", label: `B50 life${from}${withCc}`, value: time(blife.b50), hint: lifeHint(band?.blife?.b50) });
 
   const tiles = cands.slice(0, KEY_FIGURES);
   const more = cands.slice(KEY_FIGURES).map((c) => ({ label: c.label, value: c.hint ? `${c.value} (${c.hint})` : c.value }));
@@ -365,6 +368,9 @@ export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 
     });
   }
   rows.push(...more);
+  if (hasCcf && mttf != null && ccf.mttf_without != null && Number.isFinite(Number(ccf.mttf_without))) {
+    rows.push({ label: `${mttfLabel}, without common cause`, value: time(ccf.mttf_without) });
+  }
   if (hasCcf) {
     rows.push({
       label: "Common-cause groups",

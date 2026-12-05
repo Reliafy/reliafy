@@ -83,3 +83,15 @@ export function turnIntoRepeat(nodes, origId, copyId) {
   return nodes.map((n) => (n.id === copyId
     ? { ...n, data: { label: orig.data?.label || origId, repeat_of: origId } } : n));
 }
+
+// "They're separate units": the pair is two real units, never asked about again. The copy remembers
+// the original's id in ``data.separate_from`` (the check skips such a pair). Nodes unchanged when
+// the copy isn't there.
+export function markSeparate(nodes, origId, copyId) {
+  if (!nodes.some((n) => n.id === copyId)) return nodes;
+  return nodes.map((n) => {
+    if (n.id !== copyId) return n;
+    const prior = Array.isArray(n.data?.separate_from) ? n.data.separate_from : [];
+    return prior.includes(origId) ? n : { ...n, data: { ...n.data, separate_from: [...prior, origId] } };
+  });
+}
