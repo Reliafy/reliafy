@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { SectionHeader } from "../components/SectionPage.jsx";
+import ToolPage, { RunButton } from "../components/ToolPage.jsx";
 import Card from "../components/ui/Card.jsx";
 import Field from "../components/ui/Field.jsx";
 import InputGroup, { Addon } from "../components/ui/InputGroup.jsx";
@@ -175,13 +175,12 @@ export default function MaintainabilityNewPage() {
     ...(products || []).map((p) => ({ value: p.id, label: p.name, hint: p.part?.part_number || "" }))];
 
   return (
-    <div className="app">
-      <SectionHeader
-        section="maintainability"
-        title="New maintainability prediction"
-        purpose="List what can fail and how long each repair takes; Reliafy works out the mean repair time, the time most repairs are done by, availability and what drives them."
-        help={HELP}
-      />
+    <ToolPage
+      section="maintainability"
+      title="New maintainability prediction"
+      purpose="List what can fail and how long each repair takes; Reliafy works out the mean repair time, the time most repairs are done by, availability and what drives them."
+      help={HELP}
+    >
 
       <Card>
         <div className="mp-start cluster gap-3">
@@ -242,12 +241,7 @@ export default function MaintainabilityNewPage() {
           </span>
         </div>
 
-        <div className="mp-compute cluster gap-3">
-          <button onClick={run} disabled={!!problem || busy} aria-describedby={problem ? "mp-why" : undefined}>
-            {busy ? "Computing…" : "Compute"}
-          </button>
-          {problem && <span id="mp-why" className="compute-why text-muted sm">{problem}</span>}
-        </div>
+        <RunButton onClick={run} busy={busy} reason={problem || null} />
 
         {error && <Callout tone="danger">{error}</Callout>}
 
@@ -294,6 +288,6 @@ export default function MaintainabilityNewPage() {
           <p className="text-muted m-0">The lines are kept with the result, computed again on the server when saved.</p>
         </FormModal>
       )}
-    </div>
+    </ToolPage>
   );
 }

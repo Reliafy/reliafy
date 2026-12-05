@@ -62,7 +62,7 @@ twenty minutes can be more available than one that fails yearly but takes a
 week to source parts for. A diagram with only non-repairable models can't tell you that,
 which is why Reliafy insists on both.
 
-Double-click a component to set them, each as a **Mean**, **Parameters** or a
+Double-click a component to set them, each as a **Mean**, **Type parameters** or a
 **Saved model**. Repair times are usually right-skewed — most repairs are quick,
 a few drag on — so a **lognormal** is the conventional choice for
 mean-time-to-repair. The block's summary shows the result: *MTTR 10.8 h* for a

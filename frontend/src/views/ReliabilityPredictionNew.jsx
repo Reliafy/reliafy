@@ -1,3 +1,4 @@
+import { runLabel } from "../components/ToolPage.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -330,7 +331,7 @@ export default function ReliabilityPredictionNew() {
       </div>
 
       <div className="pred-actions">
-        <button onClick={calculate} disabled={Boolean(problem) || computing}>{computing ? "Calculating…" : "Calculate"}</button>
+        <button onClick={calculate} disabled={Boolean(problem) || computing}>{runLabel({ busy: computing, stale: !!results && stale })}</button>
         {problem && <span className="text-muted">{problem}</span>}
         {!problem && stale && <span className="text-muted">The inputs changed: calculate again before saving.</span>}
         {!problem && results && !stale && !name.trim() && <span className="text-muted">Give it a name, then Save prediction.</span>}

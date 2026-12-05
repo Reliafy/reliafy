@@ -674,7 +674,7 @@ async function main() {
         await page.getByLabel(/Test length per unit/).fill("2");
         await page.getByLabel(/true reliability|Good design's reliability/).fill("97");
         await page.getByLabel(/Producer's risk/).fill("20");
-        await page.getByRole("button", { name: /^Compute$/ }).click(); await wait(3500);
+        await page.getByRole("button", { name: /^Calculate( again)?$/ }).click(); await wait(3500);
         // The answer sits under the form: bring it to the top of the view.
         await page.locator(".result-summary").first().evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 232));
         await wait(600);
@@ -682,7 +682,7 @@ async function main() {
     // The Sequential test tab, on its own worked example.
     { file: "req-03-sequential.png", url: "/strategy/test-planning/sequential", settle: 1500,
       async act(page) {
-        await page.getByRole("button", { name: /^Compute$/ }).click();
+        await page.getByRole("button", { name: /^Calculate( again)?$/ }).click();
         await page.locator(".result-summary").first().waitFor({ timeout: 30000 }); await wait(1500);
         await page.locator(".result-summary").first().evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 120));
         await wait(600);
@@ -694,12 +694,12 @@ async function main() {
       async act(page) { await press(page, /^Probability plot$/); await wait(1800); } },
     { file: "alt-04-uselevel.png", url: `/models/alt/${S.altModel}`, settle: 1800,
       async act(page) { await press(page, /^Calculator$/); await wait(1200);
-                        await page.getByRole("button", { name: /Compute at use level/i }).click().catch(() => {}); await wait(3000); } },
+                        await page.getByRole("button", { name: /Calculate at use level/i }).click().catch(() => {}); await wait(3000); } },
     // Planning the next accelerated test from the sample fit, at a use stress of 20 kV.
     { file: "alt-05-plan.png", url: `/strategy/test-planning/accelerated?model=${S.altModel}`, settle: 2000,
       async act(page) {
         await page.getByLabel("Use stress").fill("20");
-        await page.getByRole("button", { name: /^Compute$/ }).click();
+        await page.getByRole("button", { name: /^Calculate( again)?$/ }).click();
         await page.locator(".result-summary").first().waitFor({ timeout: 30000 }); await wait(1500);
         await page.locator(".result-summary").first().evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 120));
         await wait(600);
@@ -718,7 +718,7 @@ async function main() {
         await page.locator(".sel-trigger", { hasText: /Bearing life — Weibull/ }).waitFor(); await wait(400);
         await page.getByLabel(/Planned replacement cost/).fill("1000");
         await page.getByLabel(/Unplanned/).fill("8000");
-        await page.getByRole("button", { name: /^Compute$/ }).click(); await wait(3000);
+        await page.getByRole("button", { name: /^Calculate( again)?$/ }).click(); await wait(3000);
       } },
     // Shutdown calendar: Weibull α 365 days, β 2; a shut every 180 days at 100,
     // a failure 400, a change between shuts 150 → replace if older than 138 days.
@@ -736,7 +736,7 @@ async function main() {
         await chooseOption(page, "Every unit", /^days$/);
         await page.getByLabel(/Failure \(unplanned\) cost/).fill("400");
         await page.getByLabel(/Replacing between shuts costs/).fill("150");
-        await page.getByRole("button", { name: /^Compute$/ }).click();
+        await page.getByRole("button", { name: /^Calculate( again)?$/ }).click();
         await page.getByText(/older than 138 days/).first().waitFor({ timeout: 30000 }); await wait(1500);
         await page.locator(".cal-result, [data-wt=cal-result]").first()
           .evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 100)).catch(() => {});
@@ -767,7 +767,7 @@ async function main() {
         await chooseOption(page, "Distribution", /^Exponential$/);
         await page.locator(".picker .field input").first().fill("0.000114155");
         await page.getByLabel("Unit of the model's times").fill("Hours");
-        await page.getByRole("button", { name: /^Compute$/ }).click();
+        await page.getByRole("button", { name: /^Calculate( again)?$/ }).click();
         await page.getByText(/Test every/).first().waitFor({ timeout: 20000 }); await wait(800);
       } },
     // --- Import a diagram: a Galileo file through RBDs → Import. It opens
@@ -792,7 +792,7 @@ async function main() {
     { file: "cmp-02-plan.png", url: "/strategy/test-planning/comparison", settle: 1500,
       async act(page) {
         await press(page, /Old and new side by side/); await wait(400);
-        await page.getByRole("button", { name: /^Compute$/ }).click();
+        await page.getByRole("button", { name: /^Calculate( again)?$/ }).click();
         await page.locator(".result-summary").first().waitFor({ timeout: 30000 }); await wait(1500);
         await page.locator(".result-summary").first().evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 120));
         await wait(600);

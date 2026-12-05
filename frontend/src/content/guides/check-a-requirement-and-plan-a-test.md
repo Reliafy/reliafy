@@ -56,7 +56,7 @@ life)**, then the **B-life (% failed)** to **10**, the **Life required** to
 **500** and the **Confidence (%)** to **90**: a pass/fail test of **B10 ≥ 500
 hours at 90%**, solving for the number of units to test.
 
-Press **Compute** with **Failures allowed** at **0** and a **Test length per
+Press **Calculate** with **Failures allowed** at **0** and a **Test length per
 unit** of **1** (× the life):
 
 > **Units:** 22 · **Time each:** 500 hours · **Failures allowed:** 0
@@ -131,7 +131,7 @@ SurPyval's test-planning functions from the inputs you gave, and prints the same
 
 A demonstration test answers one question: *does it meet the target?* The other
 tabs on **Test planning** answer the questions that come before and after it.
-Each opens with a worked example: press **Compute** to see it, then put in your
+Each opens with a worked example: press **Calculate** to see it, then put in your
 own numbers. Every plan is free.
 
 - **Demonstration**: show a design meets a reliability, B-life or MTBF target.

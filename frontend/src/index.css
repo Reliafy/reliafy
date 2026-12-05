@@ -645,11 +645,6 @@ h6 {
   margin: 0.05rem 0 var(--space-1) var(--space-3);
 }
 
-/* Strategy tools */
-.strategy-actions {
-  margin-bottom: var(--space-4);
-}
-
 /* Compare two models */
 /* The two sides sit straight on the card (no box inside a card, Card.md), a hairline
    between them: beside each other on a wide screen, one above the other on a phone. */
@@ -669,16 +664,8 @@ h6 {
   .compare-side + .compare-side { border-left: 0; padding-left: 0; border-top: 1px solid var(--border-subtle); padding-top: var(--space-4); }
 }
 
-.compare-side-head {
-  margin-bottom: var(--space-3);
-}
-
 /* The side's name: a compact TextInput, in the heading's weight. */
 .ctl.compare-label { flex: 1; font-weight: 600; }
-
-.compare-data {
-  margin-top: var(--space-3);
-}
 
 .compare-cols {
   margin-top: var(--space-3);
@@ -794,16 +781,6 @@ h6 {
 
 /* A tool's text and number boxes share one width on the row (a QuantityInput sizes itself). */
 .strategy-costs > .field > input.ctl { width: 160px; }
-
-/* Why Compute is greyed out: on the button's line, wrapping under it on a phone. */
-.strategy-costs .compute-why {
-  margin: 0;
-  align-self: center;
-  flex-basis: 100%;
-}
-@media (min-width: 721px) {
-  .strategy-costs .compute-why { flex-basis: auto; }
-}
 
 /* A saved analysis' inputs: what gave the answer (a reviewer's first question). */
 .analysis-inputs { margin: 0 0 var(--space-4); }

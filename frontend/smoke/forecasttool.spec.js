@@ -1,6 +1,6 @@
 // The quick forecast tool (Decisions › Forecasts: Spares, Hours and Cost forecast; redesigned Nov 2026 after
 // Derryn's "this screen doesn't look very good. Also there is no calculate button!"). One inputs card on a
-// grid, Calculate bottom right; results only after Calculate, marked stale when the inputs change; nothing
+// grid, Calculate at the end of the inputs, on the left; results only after Calculate, marked stale when the inputs change; nothing
 // blocks silently: Calculate says what's missing beside the field and goes there. Three views share the
 // inputs and the result. At 400 px the fields stack and nothing scrolls sideways.
 //
@@ -21,7 +21,7 @@ for (const width of [1440, 400]) {
     await open(page, "/forecasts/spares");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Spares forecast");
     await expect(page.getByText("Set the inputs and press")).toBeVisible();
-    const calc = page.getByRole("button", { name: "Calculate", exact: true });
+    const calc = page.getByRole("button", { name: /^Calculate( again)?$/ });
     await expect(calc).toBeEnabled();
     // Nothing filled in: Calculate says what's missing beside the fields, and goes to the first.
     await calc.click();
@@ -50,9 +50,10 @@ for (const width of [1440, 400]) {
     if (width <= 400) expect(await sideways(page)).toBeLessThanOrEqual(0);
     // An input changes: the answer stays, marked stale, until Calculate again (Enter in a field calculates).
     await label(page, "Age now").fill("50");
-    await expect(page.locator(".ft-stale")).toHaveText("Inputs changed: Calculate again.");
+    await expect(page.getByRole("button", { name: "Calculate again", exact: true })).toBeVisible();
+    await expect(page.locator(".ft-result")).toContainText("Inputs changed: Calculate again to update this answer.");
     await label(page, "Age now").press("Enter");
-    await expect(page.locator(".ft-stale")).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Calculate", exact: true })).toBeVisible({ timeout: 30_000 });
     // Another view: the same inputs and the same result, shown for that view.
     await page.getByRole("radiogroup", { name: "Show" }).getByRole("radio", { name: "Costs" }).click();
     await expect(page).toHaveURL(/\/forecasts\/costs$/);
@@ -65,7 +66,7 @@ for (const width of [1440, 400]) {
     await page.setViewportSize({ width, height: 1000 });
     await open(page, "/forecasts/costs");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cost forecast");
-    const calc = page.getByRole("button", { name: "Calculate", exact: true });
+    const calc = page.getByRole("button", { name: /^Calculate( again)?$/ });
     // Work on a schedule alone: no model needed.
     await choose(page.getByRole("combobox", { name: "Running" }), "week");
     await label(page, "Hours a week").fill("12");

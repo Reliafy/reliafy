@@ -1,5 +1,5 @@
 import { useSearchParams } from "react-router-dom";
-import { SectionHeader } from "../components/SectionPage.jsx";
+import ToolPage from "../components/ToolPage.jsx";
 import { SavedOfKind } from "../components/StrategyTool.jsx";
 import { STRATEGY_TOOLS } from "../strategyTools.js";
 import Card from "../components/ui/Card.jsx";
@@ -19,17 +19,16 @@ export default function StrategyOverhaulReplace() {
   };
   const model = modelFromSearch(`?${params}`);
   return (
-    <div className="app">
-      <SectionHeader
-        section="strategy"
-        title="Overhaul and replace"
-        help={TOOL.help}
-        purpose="For a repairable unit: how often to overhaul it, and after how many overhauls to replace it, for the lowest long-run cost."
-      />
+    <ToolPage
+      section="strategy"
+      title="Overhaul and replace"
+      help={TOOL.help}
+      purpose="For a repairable unit: how often to overhaul it, and after how many overhauls to replace it, for the lowest long-run cost."
+    >
       <Card>
         <OverhaulReplace key={[...params.values()].join("|")} modelId={model} presets={presets} />
       </Card>
       <SavedOfKind kind={TOOL.kind} noun={TOOL.noun} />
-    </div>
+    </ToolPage>
   );
 }

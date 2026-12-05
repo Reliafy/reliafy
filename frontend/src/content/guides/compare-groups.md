@@ -126,7 +126,7 @@ would count one unit many times. Fit a
 **Decisions → Strategy → Compare two models** puts **Item A** against **Item B**. Each side
 is either a **Model** (a saved non-repairable model, or one you enter) or **Data
 (non-parametric)**, a CSV of times with an optional censor column. Name each
-side, set the **Unit**, and press **Compare**.
+side, set the **Unit**, and press **Calculate**.
 
 The answer says which item is more reliable across the range, or where the
 curves cross and which leads on each side of the crossing. It shows both

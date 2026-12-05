@@ -147,11 +147,11 @@ report will call it (a tag, or "Feed pump A"), because every result names the
 block by it. To rename without opening the block, select it on the canvas and
 press F2, or right-click it and choose **Rename**.
 
-Then set its non-repairable model, as a **Mean** life, as **Parameters** or as a **Saved
+Then set its non-repairable model, as a **Mean** life, as **Type parameters** or as a **Saved
 model**. The two sources are both legitimate:
 
 - **A saved model** — a fit from your own data. Best when you have it.
-- **Parameters** — type a distribution and its parameters directly. This is how
+- **Type parameters** — type a distribution and its parameters directly. This is how
   you use a handbook value, a vendor figure, or a researched estimate, and it
   means you can build a useful diagram before you have failure data for
   everything in it.
@@ -402,7 +402,7 @@ whole exercise.
 Reliability answers "will it last the mission?". If you repair what fails, the
 question is usually how much of the time the system is running. **Availability
 with repairs**, under the results, answers that for the diagram as drawn (a
-mission's diagram, or one built from the asset tree, too): click **Work out
+mission's diagram, or one built from the asset tree, too): click **Calculate
 availability** and it shows the availability over the period (98.7% over a
 year, say), the long-run figure and the downtime over the period (about 114
 hours), with the blocks that drive the downtime listed under them.

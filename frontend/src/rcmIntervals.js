@@ -9,9 +9,9 @@ export const TIME_UNITS = ["hours", "days", "weeks", "months", "years"];
 
 // The calculator for a task's kind (its decision member's outcome), or null.
 export const CALCULATOR = {
-  on_condition: { key: "pf", title: "Work out the check interval", name: "P-F calculator", word: "check interval" },
-  failure_finding: { key: "ff", title: "Work out the test interval", name: "failure-finding calculator", word: "test interval" },
-  fixed_interval: { key: "fixed", title: "Work out the replacement interval", name: "replacement calculator", word: "replacement interval" },
+  on_condition: { key: "pf", title: "Calculate the check interval", name: "P-F calculator", word: "check interval" },
+  failure_finding: { key: "ff", title: "Calculate the test interval", name: "failure-finding calculator", word: "test interval" },
+  fixed_interval: { key: "fixed", title: "Calculate the replacement interval", name: "replacement calculator", word: "replacement interval" },
 };
 export const calculatorFor = (outcome) => CALCULATOR[outcome] || null;
 

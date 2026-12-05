@@ -1,3 +1,4 @@
+import { runLabel } from "./ToolPage.jsx";
 import { LEVEL_TEXT } from "../levels.js";
 import { useEffect, useRef, useState } from "react";
 import { positiveAsk } from "../urlAsks.js";
@@ -97,7 +98,7 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
               </Field>
               <p className="text-muted sm">Same currency for both.</p>
               <button onClick={run} disabled={!canRun || loading}>
-                {loading ? "Calculating…" : "Calculate"}
+                {runLabel({ busy: loading })}
               </button>
             </div>
           </Panel>

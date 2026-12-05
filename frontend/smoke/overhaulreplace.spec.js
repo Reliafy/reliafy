@@ -46,7 +46,7 @@ for (const width of [1440, 400]) {
     await open(page, `/strategy/overhaul-replace?model=${model.id}`);
     await expect(page.getByRole("heading", { name: "Overhaul and replace", level: 1 })).toBeVisible();
     await fill(page);
-    await page.getByRole("button", { name: "Compute" }).click();
+    await page.getByRole("button", { name: "Calculate", exact: true }).click();
     const summary = page.locator(".result-summary").first();
     await expect(summary).toContainText(/Overhaul every\s*[\d,]+ Flight hours/i);
     await expect(page.locator(".or-scroll .table").first()).toContainText("Overhaul only, never replace");
@@ -74,7 +74,7 @@ for (const width of [1440, 400]) {
     // A repairable (minimal repair) model: overhaul and replace, and the optimal overhaul.
     await expect(pane.getByRole("tab")).toHaveText(["Overhaul and replace", "Optimal overhaul"]);
     await fill(pane);
-    await pane.getByRole("button", { name: "Compute" }).click();
+    await pane.getByRole("button", { name: "Calculate", exact: true }).click();
     await expect(pane.locator(".result-summary").first()).toContainText(/Flight hours/);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await shot(page, `overhaul-replace-explorer-pane-${width}`);
@@ -113,7 +113,7 @@ test("a life model's strategies: replacement, shutdown replacement and failure f
 test("failure finding: a rate that looks like an MTBF is asked about, and the MTBF can be entered", async ({ page, problems }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, "/strategy/failure-finding");
-  await page.getByRole("radio", { name: "Parameters" }).click();
+  await page.getByRole("radio", { name: "Type parameters" }).click();
   await choose(page.getByRole("combobox", { name: "Distribution" }), "exponential");
   await page.getByLabel("Unit of the model's times").fill("hours");
   await page.getByLabel(/Failure rate λ/).fill("4000");
@@ -128,7 +128,7 @@ test("failure finding: a rate that looks like an MTBF is asked about, and the MT
   await page.getByTestId("rate-looks-like-mean").getByRole("button", { name: "Enter 4000 as the mean life" }).click();
   await expect(page.getByRole("radio", { name: "Mean" })).toBeChecked();
   await expect(page.getByLabel(/Mean life \(MTBF\)/)).toHaveValue("4000");
-  await page.getByRole("button", { name: "Compute" }).click();
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
   const summary = page.locator(".result-summary").first();
   await expect(summary).toContainText("≈ 80.5 hours");
   await expect(summary).toContainText("4,000 hours");
@@ -148,7 +148,7 @@ test("overhaul and replace: a cheaper plan is said as a share of the best plan's
   await page.getByLabel(/Overhaul cost/).fill("15000");
   await page.getByLabel(/Replacement cost/).fill("60000");
   await page.getByLabel("An overhaul takes off (% of its age)").fill("60");
-  await page.getByRole("button", { name: "Compute" }).click();
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
   // Overhaul only at about 37.34 an hour against the best plan's 39.31: 5.0% less, never "5.3%".
   const summary = page.locator(".result-summary").first();
   await expect(summary).toContainText("Outside the overhaul-and-replace plans searched: overhaul only, never replace costs 5.0% less than this plan");

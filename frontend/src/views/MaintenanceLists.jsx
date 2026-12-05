@@ -627,7 +627,7 @@ function EconomicsCard({ name, label = name, modelUnit = "days" }) {
         <QuantityInput label="Over how many years" min="1" max="100" inputMode="numeric" value={years} chars={3} suffix="years" onChange={setYears} />
         <span className="text-muted">at</span>
         <QuantityInput label="Discount rate" min="0" max="99" value={rate} chars={3} suffix="%" onChange={setRate} />
-        <button className="secondary" onClick={load}>Work it out</button>
+        <button className="secondary" onClick={load}>Calculate</button>
       </div>
       {data && (
         <>
@@ -688,7 +688,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
         <button className="secondary" onClick={load}>Forecast</button>
       </div>
       {error && <Callout tone="danger">{error}</Callout>}
-      {data === null && !error && <Loading inline as="p" label="Working it out…" />}
+      {data === null && !error && <Loading inline as="p" label="Calculating…" />}
       {data && !sparesOnly && (
         <>
           <ResultSummary

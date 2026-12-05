@@ -1,3 +1,4 @@
+import { RunButton } from "./ToolPage.jsx";
 import "./OverhaulReplace.css";
 import { useEffect, useMemo, useState } from "react";
 import Select from "./Select.jsx";
@@ -5,7 +6,6 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import Fold from "./ui/Fold.jsx";
 import SaveAnalysisButton from "./SaveAnalysisButton.jsx";
 import OverhaulReplaceResult from "./OverhaulReplaceResult.jsx";
-import { ComputeReason } from "./StrategyTool.jsx";
 import { repairableRef } from "./ModelPicker.jsx";
 import { getRecurrentModel, listRecurrentModels, overhaulReplace } from "../api.js";
 import { unitInText } from "./unitText.js";
@@ -115,7 +115,7 @@ export default function OverhaulReplace({ modelId = null, lockModel = false, pre
       <div className="strategy-form">
         {!lockModel && (
           <SegmentedControl size="sm" label="Repairable model" value={source} onChange={setSource}
-            options={[{ value: "saved", label: "Saved model" }, { value: "params", label: "Parameters" }]} />
+            options={[{ value: "saved", label: "Saved model" }, { value: "params", label: "Type parameters" }]} />
         )}
         {!lockModel && source === "saved" && (
           <Field label="Repairable model (minimal repair)" className="or-model">
@@ -144,21 +144,21 @@ export default function OverhaulReplace({ modelId = null, lockModel = false, pre
             </Field>
           </div>
         )}
-        <div className="strategy-costs">
+        <div className="strategy-costs items-start">
           {money("cost_repair", "Repair cost, per failure")}
           {money("cost_overhaul", "Overhaul cost")}
           {money("cost_replace", "Replacement cost")}
-          <Field label="An overhaul takes off (% of its age)">
-            <QuantityInput label="An overhaul takes off (% of its age)" unit="%" chars={4} min="0" max="100"
-              value={f.overhaul_restores ?? ""} onChange={(v) => setF((x) => ({ ...x, overhaul_restores: v }))}
-              aria-describedby="or-restores-help" />
-          </Field>
           <Field label="Most overhauls to search">
             <TextInput type="number" inputMode="numeric" min="1" max="60" step="1" value={f.max_overhauls ?? ""}
               onChange={set("max_overhauls")} placeholder="19" />
           </Field>
+          {/* Last in the row: its help sits under it, never under the field before (it was a line under the row). */}
+          <Field label="An overhaul takes off (% of its age)"
+                 help="100% makes it as good as new; 50% takes off half its age. Ask whoever does the overhaul.">
+            <QuantityInput label="An overhaul takes off (% of its age)" unit="%" chars={4} min="0" max="100"
+              value={f.overhaul_restores ?? ""} onChange={(v) => setF((x) => ({ ...x, overhaul_restores: v }))} />
+          </Field>
         </div>
-        <p className="field-help" id="or-restores-help">100% makes it as good as new; 50% takes off half its age. Ask whoever does the overhaul.</p>
         <Fold className="or-downtime" title="Downtime (optional)" summary={downtimeSummary(f, currency)}>
           <div className="strategy-costs">
             {hours("downtime_repair", "Hours down per repair")}
@@ -168,16 +168,11 @@ export default function OverhaulReplace({ modelId = null, lockModel = false, pre
           </div>
           <p className="field-help">Downtime is added to each event's cost. The model's clock{ut ? ` (${ut})` : ""} stops while the unit is down.</p>
         </Fold>
-        <div className="strategy-costs">
-          <button onClick={run} disabled={!!missing || loading} aria-describedby={missing ? "or-why" : undefined}>
-            {loading ? "Computing…" : "Compute"}
-          </button>
-          <ComputeReason id="or-why" reason={missing} />
-        </div>
+        <RunButton onClick={run} busy={loading} stale={!!result && stale} reason={missing || null} />
       </div>
 
       {error && <Callout tone="danger">{error}</Callout>}
-      {result && stale && <p className="text-muted" role="status">The inputs changed: Compute to update the answer below.</p>}
+      {result && stale && <p className="text-muted" role="status">The inputs changed: Calculate again to update the answer below.</p>}
       {result && (
         <OverhaulReplaceResult
           result={result}

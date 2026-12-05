@@ -155,8 +155,8 @@ test("update a baseline with a position's one failure, and save it as the positi
   await dialog.getByRole("radio", { name: "With a prior" }).click();
   await choose(dialog.getByRole("combobox", { name: "Prior", exact: true }), "model");
   await choose(dialog.getByRole("combobox", { name: "Prior model" }), { label: /Bearing life — Weibull/ });
-  // A fit with a prior runs on SurPyval's grid: on a shared CI runner it can still be "Working it
-  // out…" after an expect's 10 s (release PR #884), so wait for the answer as saveFit does.
+  // A fit with a prior runs on SurPyval's grid: on a shared CI runner it can still be
+  // "Calculating…" after an expect's 10 s (release PR #884), so wait for the answer as saveFit does.
   await expect(dialog.getByRole("status")).toContainText("90% one-sided credible bound", { timeout: 60_000 }); // B-life bounds are one-sided (#818)
   await expect(dialog.locator(".js-plotly-plot")).toBeVisible();
   await expect(dialog.getByRole("checkbox")).toHaveCount(2);
@@ -544,8 +544,8 @@ test("a Bayesian update from numbers I know, on a position whose class has no mo
   await dialog.getByLabel(/^Scale η/).fill("4");
   await dialog.getByLabel("Shape β").fill("2");
   await choose(dialog.getByLabel("Unit"), "years");
-  // A fit with a prior runs on SurPyval's grid: on a shared CI runner it can still be "Working it
-  // out…" after an expect's 10 s (release PR #884), so wait for the answer as saveFit does.
+  // A fit with a prior runs on SurPyval's grid: on a shared CI runner it can still be
+  // "Calculating…" after an expect's 10 s (release PR #884), so wait for the answer as saveFit does.
   await expect(dialog.getByRole("status")).toContainText("90% one-sided credible bound", { timeout: 60_000 }); // B-life bounds are one-sided (#818)
   await expect(dialog.getByRole("status")).toContainText("1 failure at");
   await expect(dialog.locator(".js-plotly-plot")).toBeVisible();

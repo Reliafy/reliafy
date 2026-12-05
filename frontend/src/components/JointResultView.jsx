@@ -145,7 +145,7 @@ function RiskNow({ modelId, results, name, unitId, onUnitId, onEnter }) {
           {riskBoundNote(results.risk) && <p className="text-muted">{riskBoundNote(results.risk)}</p>}
           {!modelId && <p className="text-muted">{SIGN_IN}</p>}
           {error && <Callout tone="danger">{error}</Callout>}
-          {busy && !shown && <p className="text-muted">Working…</p>}
+          {busy && !shown && <p className="text-muted">Calculating…</p>}
           {!unitId && modelId && <p className="text-muted">Choose a unit in the table to see its prediction.</p>}
           {shown && shown.markers?.length > 0 && (
             <p className="text-muted">To try newer readings for this unit, enter it in the Calculator:{" "}

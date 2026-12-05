@@ -2,10 +2,11 @@
 // at each, and how many failures to expect, to estimate the B-life at the use
 // stress as precisely as the test allows. ``modelId`` (from an ALT model's
 // "Plan the next test") starts it from that model's fit.
+import { RunButton } from "./ToolPage.jsx";
 import { useEffect, useState } from "react";
 import Plot from "./Plot.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
-import { Assumptions, Choice, ComputeButton, Field, PlanAnswer, SimulationCheck, usePlan } from "./TestPlanShared.jsx";
+import { Assumptions, Choice, Field, PlanAnswer, SimulationCheck, usePlan } from "./TestPlanShared.jsx";
 import { getAltModel } from "../api.js";
 import { formatNumber, formatPercent, formatWithUnit, roundSig } from "../format.js";
 import { ACCENT, COLORWAY } from "../plotTheme.js";
@@ -231,17 +232,17 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
           <Field label="Time unit" type="text" value={unit} onChange={setUnit} placeholder="e.g. hours" />
           <PercentField label="B-life (% failed)" value={bLife} onChange={setBLife} check={pcts.checks.bLife} />
           <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence} />
-          <ComputeButton loading={loading} onClick={compute} disabled={!pcts.ready} />
         </div>
+        <RunButton onClick={compute} busy={loading} stale={!!result && otherMode} disabled={!pcts.ready} />
       </div>
 
       {error && <Callout tone="danger">{error}</Callout>}
       {/* The answer belongs to the form it was worked out from: after a switch
-          between finding a test and checking one, Compute again. */}
+          between finding a test and checking one, Calculate again. */}
       {result && otherMode && (
         <p className="text-muted" role="status">
           The last answer was for {inputs?.mode === "check" ? "checking your own test" : "the best test"}:
-          press Compute to {mode === "check" ? "check this test" : "find the best test"}.
+          press Calculate to {mode === "check" ? "check this test" : "find the best test"}.
         </p>
       )}
       {result && !otherMode && (

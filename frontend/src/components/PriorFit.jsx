@@ -150,14 +150,14 @@ export function fitCharts(d, bayes) {
 //   need       a required B10 typed; onNeed (text) => void (a fit with a prior: the chance it is met)
 export function FitOutcome({ d, priorKind, unit: u = "", chart, onChart, download, age, onAge, dataWords,
                              need = "", onNeed = null, asking = false, askRefused = null }) {
-  // A refit for a newly typed number takes a few seconds: the box says "Working it out…" meanwhile
+  // A refit for a newly typed number takes a few seconds: the box says "Calculating…" meanwhile
   // (never the answer to the number before), or why it couldn't answer.
   const typedAge = Number(age) > 0;
   const typedNeed = Number(need) > 0;
   const ageNow = asking ? null : d.at_age;
   const needNow = asking ? null : d.need;
   const pending = (typed) => typed && (asking
-    ? <span className="text-muted sm wrap-anywhere" role="status">Working it out…</span>
+    ? <span className="text-muted sm wrap-anywhere" role="status">Calculating…</span>
     : askRefused ? <span className="field-error" role="alert">{askRefused}</span> : null);
   const bayes = d.method === "bayes";
   const charts = fitCharts(d, bayes);

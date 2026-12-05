@@ -1,9 +1,10 @@
 // Test planning › Life test: how precisely a test will pin down a B-life or
 // the mean life, or how many units (or how long) it takes to get there.
+import { RunButton } from "./ToolPage.jsx";
 import { useState } from "react";
 import Plot from "./Plot.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
-import { Assumptions, Choice, ComputeButton, Field, PlanAnswer, SimulationCheck, usePlan } from "./TestPlanShared.jsx";
+import { Assumptions, Choice, Field, PlanAnswer, SimulationCheck, usePlan } from "./TestPlanShared.jsx";
 import { formatNumber, formatWithUnit } from "../format.js";
 import { optimumMarker, fitLine } from "../plotTheme.js";
 import { PLAN_DISTRIBUTIONS, logTicks, num } from "../testPlanning.js";
@@ -165,12 +166,12 @@ export default function LifeTestPlan() {
           {solveFor !== "length" && testEnd === "failures" && (
             <PercentField label="Share failed at the stop" value={share} onChange={setShare} check={pcts.checks.share} />
           )}
-          <ComputeButton loading={loading} onClick={compute} disabled={!pcts.ready} />
         </div>
         <p className="text-muted">
           Precision here means the width of the confidence interval: ±30% means the interval runs from about the
           estimate ÷ 1.3 to the estimate × 1.3.
         </p>
+        <RunButton onClick={compute} busy={loading} disabled={!pcts.ready} />
       </div>
 
       {error && <Callout tone="danger">{error}</Callout>}

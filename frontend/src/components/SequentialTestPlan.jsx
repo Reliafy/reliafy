@@ -1,10 +1,11 @@
 // Test planning › Sequential test: test, count failures as they come, and
 // stop as soon as the evidence is clear either way (Wald's sequential test,
 // stopped at the fixed-length test with the same risks).
+import { RunButton } from "./ToolPage.jsx";
 import { useState } from "react";
 import Plot from "./Plot.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
-import { Assumptions, ComputeButton, Field, PlanAnswer, TestPlanPythonButton, usePlan } from "./TestPlanShared.jsx";
+import { Assumptions, Field, PlanAnswer, TestPlanPythonButton, usePlan } from "./TestPlanShared.jsx";
 import SaveAnalysisButton from "./SaveAnalysisButton.jsx";
 import { formatNumber, formatPercentDecimals, formatWithUnit } from "../format.js";
 import { DANGER, INK, SUCCESS, SURFACE, fitLine } from "../plotTheme.js";
@@ -228,13 +229,13 @@ export default function SequentialTestPlan() {
             min="0"
             placeholder="optional"
           />
-          <ComputeButton loading={loading} onClick={compute} disabled={!pcts.ready} />
         </div>
         <p className="text-muted">
           The consumer&apos;s risk (one minus the confidence) is the chance a design only as good as the target
           passes. The producer&apos;s risk is the chance a good design fails. The closer the good design is to the
           target, the longer any test must run to tell them apart.
         </p>
+        <RunButton onClick={compute} busy={loading} disabled={!pcts.ready} />
       </div>
 
       {error && <Callout tone="danger">{error}</Callout>}

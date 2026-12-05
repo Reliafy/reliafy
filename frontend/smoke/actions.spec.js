@@ -319,7 +319,7 @@ test("replacement over a shutdown calendar: the rule, the next months and one un
   await open(page, "/strategy/replacement");
   await page.getByRole("radio", { name: "Shutdown calendar" }).click();
   await expect(page).toHaveURL(/mode=calendar/);
-  await page.getByRole("radio", { name: "Parameters" }).click();
+  await page.getByRole("radio", { name: "Type parameters" }).click();
   await page.getByLabel(/Scale η/).fill("365");
   await page.getByLabel(/Shape β/).fill("2");
   await page.getByRole("combobox", { name: "Model time unit" }).click();
@@ -335,7 +335,7 @@ test("replacement over a shutdown calendar: the rule, the next months and one un
   await shut.getByLabel("Starting").fill(iso);
   await page.getByLabel("Failure (unplanned) cost").fill("400");
   await page.getByLabel("Replacing between shuts costs").fill("150");
-  await page.getByRole("button", { name: "Compute" }).click();
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
   const rule = page.getByTestId("calendar-rule");
   await expect(rule).toContainText(/replace the part if it is older than 13\d days/, { timeout: 30_000 });
   await expect(page.getByTestId("calendar-schedule").getByRole("row")).toHaveCount(3); // a header and 2 shuts

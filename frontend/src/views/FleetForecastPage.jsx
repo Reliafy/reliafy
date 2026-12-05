@@ -399,7 +399,7 @@ export default function FleetForecastPage() {
           <>
             {noUsage > 0 && <Reason>Set the usage per {settingsWord} first</Reason>}
             <button onClick={onSave} disabled={saving || !dirty || noUsage > 0}>
-              {saving ? "Computing…" : dirty ? "Save & forecast" : "Saved"}
+              {saving ? "Calculating…" : dirty ? "Save & forecast" : "Saved"}
             </button>
           </>
         )}

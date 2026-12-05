@@ -76,7 +76,7 @@ export default function RbdRepairAvailability({ graph, rbdId = null, active, onN
         repaired after it fails{periodLabel ? `, over ${periodLabel} unless you set a period` : ""}.
       </p>
       {!asked && (
-        <button type="button" className="secondary" onClick={() => setAsked(true)}>Work out availability</button>
+        <button type="button" className="secondary" onClick={() => setAsked(true)}>Calculate availability</button>
       )}
       {asked && error && !stale && <InlineError>{error}</InlineError>}
       {asked && !result && !error && <p className="text-muted">Working out the availability…</p>}

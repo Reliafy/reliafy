@@ -338,7 +338,7 @@ function NextFailure({ modelId, unit, start, ageLabel = "A system's age now" }) 
             <QuantityInput min={0} placeholder="e.g. 1000" suffix={ut || null} chars={8} value={ahead}
                            onChange={setAhead} onKeyDown={onKey} />
             <button type="button" className="btn" onClick={run} disabled={busy || !ok}>
-              {busy ? "Working…" : "Work out"}
+              {busy ? "Calculating…" : "Calculate"}
             </button>
           </span>
         </Field>
@@ -403,7 +403,7 @@ function FromNow({ modelId, unit, renewal }) {
             <QuantityInput min={0} placeholder="e.g. 8000" suffix={ut || null} chars={8} value={h}
                            onChange={setH} onKeyDown={(e) => { if (e.key === "Enter") run(); }} />
             <button type="button" className="btn" onClick={() => run()} disabled={busy || !(Number(h) > 0)}>
-              {busy ? (renewal ? "Simulating…" : "Working…") : "Work out"}
+              {busy ? (renewal ? "Simulating…" : "Calculating…") : "Calculate"}
             </button>
           </span>
         </Field>

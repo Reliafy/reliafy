@@ -92,7 +92,7 @@ export default function SparesYear({ id, root = null, name = "", design = false,
             <QuantityInput label="Hours a day each (lives by use)" suffix="h a day" chars={4} min="0" max="24" value={fleet.hours}
                            placeholder="e.g. 24" onChange={(text) => setFleet({ ...fleet, hours: text })} />
           </Field>
-          <button type="submit" className="secondary">Work it out</button>
+          <button type="submit" className="secondary">Calculate</button>
         </form>
       )}
       {error && <Callout tone="danger">Couldn&apos;t work out the spares: {error}</Callout>}

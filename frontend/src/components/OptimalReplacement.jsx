@@ -1,9 +1,9 @@
+import { RunButton } from "./ToolPage.jsx";
 import { useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import ModelPicker from "./ModelPicker.jsx";
 import ReplacementResult from "./ReplacementResult.jsx";
 import SaveAnalysisButton from "./SaveAnalysisButton.jsx";
-import { ComputeReason } from "./StrategyTool.jsx";
 import { replacementMissing, strategyUnit } from "../strategyTools.js";
 import { optimalReplacement } from "../api.js";
 import { analysisName, modelFromSearch } from "../modelNext.js";
@@ -119,18 +119,14 @@ export default function OptimalReplacement({ modelId = null, planned = null, unp
             <TextInput type="number" inputMode="numeric" min="0" step="1" value={units} placeholder="optional"
               onChange={(e) => setUnits(e.target.value)} />
           </Field>
-          <button data-wt="repl-run" onClick={run} disabled={!canRun || loading}
-                  aria-describedby={missing ? "repl-why" : undefined}>
-            {loading ? "Computing…" : "Compute"}
-          </button>
-          <ComputeReason id="repl-why" reason={missing} />
         </div>
+        <RunButton data-wt="repl-run" onClick={run} busy={loading} stale={!!result && stale} disabled={!canRun} reason={missing} />
       </div>
 
       {error && <Callout tone="danger">{error}</Callout>}
 
       {result && stale && (
-        <p className="text-muted" role="status">The inputs changed: Compute to update the answer below.</p>
+        <p className="text-muted" role="status">The inputs changed: Calculate again to update the answer below.</p>
       )}
       {result?.calendar && (
         <p className="text-muted" data-testid="repl-calendar">On the calendar: {result.calendar.note.replace(/\.$/, "")}.</p>

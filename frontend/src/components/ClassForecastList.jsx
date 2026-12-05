@@ -66,7 +66,7 @@ export default function ClassForecastList() {
 
   const cell = (name) => {
     const f = forecasts[name];
-    if (!f) return <Loading inline label="Working it out…" />;
+    if (!f) return <Loading inline label="Calculating…" />;
     if (f.error) return <span className="text-muted sm">Couldn't work it out: open it to see why</span>;
     if (!f.n_forecast) return <span className="text-muted sm">{f.headline}</span>;
     return `${formatExpected(f.expected, { approx: true })} in 12 months`;

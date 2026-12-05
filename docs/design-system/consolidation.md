@@ -281,7 +281,7 @@ A review of the frontend (December 2026) found the same job done by several hand
 A second review (4 Dec 2026) found the parts inside a page each have one way now; what's left is the frame round them. Defaults are Derryn's "defaults will do" (4 Dec 2026). Where each of its 14 jobs is written up:
 
 - **Done:** the review's list of guards (job 39); 1 phone-width faults (job 31 below); 2 the page header (job 8, "header layout", and job 18); 3 list pages (job 32); 4 links (job 30); 5 upgrade prompts (job 27); 6 base text (job 29); 7 cards (job 33); 10 the RCM worksheets' one stylesheet (job 9); 12 colour keys (job 28); 13 one phone breakpoint (job 37).
-- **In progress:** 8 hover-only reasons (job 34), 14 buttons (job 38). **Done in round two:** 9 tabs (job 35). 11 layout utilities (job 36): stage 1 done.
+- **In progress:** 8 hover-only reasons (job 34), 14 buttons (job 38). **Done in round two:** 9 tabs (job 35); round two's job 4, tool pages (job 40). 11 layout utilities (job 36): stage 1 done.
 - **A second review (4 Dec 2026, round two)** checked these against the screens; what it found left is added to each entry's "Left".
 
 ### 31. Phone-width faults in shared parts: `done` (review job 1)
@@ -368,4 +368,13 @@ A second review (4 Dec 2026) found the parts inside a page each have one way now
 - **Elsewhere:** own-box classes (job 33), upgrade prompts (job 27), the list bar (job 32), swatches, links, reasons and plain buttons each have their guard; allowed `@media` widths come with job 37.
   - **Phone width and type scale (smoke):** `phonewidth.spec.js` (job 31) and `typescale.spec.js` (job 29).
 - **Left:** the baselines themselves, as files are touched.
+
+### 40. Tool pages: one template: `done` (round two, review job 4)
+
+- **Decision (Derryn, 5 Dec 2026, "do the defaults"):** one run verb, **Calculate** ("Calculating…", "Calculate again" when the inputs changed); the model switch always **Saved model | Type parameters**; the run button at the end of the inputs, on the left; one gap under the header.
+- **Use:** `ToolPage`, `RunButton`, `runLabel` (`components/ToolPage.jsx`). See [`components/ToolPage.md`](components/ToolPage.md).
+- **Done (December 2026):** the Strategy tools, Test planning, the Spares, Hours and Cost forecast and the new maintainability prediction are `ToolPage`s: one gap under the header (the section pages' `space-3`), `space-4` between the mode switch or tabs and the card, `space-6` card to card (the replacement page's card started 42px under its switch, the compare page's 24px under its note, the overhaul page's 16px under its header). Run buttons were "Compute" (7 files), "Work it out" / "Work out" (4), "Compare", "Calculate" in four places (under the fields, inside the row of fields, beside the unit, bottom right); all are "Calculate" at the end of the inputs on the left. The smaller calculators kept their place and took the words (the model Calculator's wait, the repairable calculators, a task's interval calculator and Optimise, the RBD's availability and measures, the ALT use level, the p-value, the spares-for-a-year, the NPV line). The model switch read "Parameters | Saved model" in most tools, "Saved model | Parameters" on Overhaul and replace: now one order and wording (`ModelPicker` lost `typeLabel` and `savedFirst`). Small faults: Overhaul and replace's "100% makes it as good as new…" was a line under the row (under "Repair cost"); it is the field's own help, the field last in the row. Compare two models' two switches no longer touch (each side is a `stack`). The forecast tool's "Remove" is a quiet button like "+ Add". Guides name the new words.
+- **Guard:** `components/runVerbGuard.test.js` (`runVerbGuard.baseline.json`, shrink only).
+- **Left:** the RBD Calculator's own run button and its "Recalculate" (5 in the baseline; that file is round two's job 3). "Allocate" (RBD targets) and "Find design" (RBD design) name a different job than working out a figure and were kept. The Reliability prediction page is a record's editor (`PageHeader`, Save), not a tool page: only its button's words moved.
+- **Size:** medium.
 

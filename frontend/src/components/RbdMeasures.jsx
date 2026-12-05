@@ -61,7 +61,7 @@ function useBlockColors(graph) {
 
 function jobText(job) {
   if (!job) return "";
-  if (job.status === "running") return "Working it out on the calculation service…";
+  if (job.status === "running") return "Calculating on the calculation service…";
   const ahead = job.queue_position;
   return ahead == null || ahead <= 0 ? "Queued — you're next…" : `Queued — ${ahead} ahead of you…`;
 }
@@ -166,7 +166,7 @@ export default function RbdMeasure({ graph, rbdId = null, measure, windowLen = n
       {controls && <div className="rbd-improve-controls">{controls}</div>}
       {error && <Callout tone="danger">{error}</Callout>}
       {job && <p className="rbd-job-status text-muted sm" role="status" aria-live="polite">{jobText(job)}</p>}
-      {busy && !job && <p className="text-muted m-0" role="status">Working it out…</p>}
+      {busy && !job && <p className="text-muted m-0" role="status">Calculating…</p>}
       {shown && !busy && <MeasureBody data={shown} unit={unit} colorOf={colorOf} onUseSteps={onUseSteps} />}
     </div>
   );
@@ -189,7 +189,7 @@ function UncertaintyControls({ method, setMethod, timesText, setTimesText, sentT
           </Field>
           <button type="button" className="secondary" disabled={busy || (!valid && !sentTimes)}
                   onClick={() => setSentTimes(valid ? parsed : null)}>
-            {valid ? "Work out at these times" : "Clear times"}
+            {valid ? "Calculate at these times" : "Clear times"}
           </button>
         </div>
       </Fold>

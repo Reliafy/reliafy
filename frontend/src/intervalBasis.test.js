@@ -18,7 +18,7 @@ test("Interval based on: other evidence by name; nothing yet says so and offers 
   assert.equal(basisLine(task, {}, { artifact_name: "Belt life" }).text, "Every 50 hours · from Belt life");
   const none = basisLine(task, {});
   assert.equal(none.text, "Every 50 hours · not worked out yet");
-  assert.equal(basisAction(none), "Work it out…");
+  assert.equal(basisAction(none), "Calculate…");
 });
 
 test("Interval based on: a saved calculation's own answer leads (Check every 60 hours)", () => {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { getForecastLines, getOperatingPlan, quickForecast } from "../api.js";
-import { SectionHeader } from "../components/SectionPage.jsx";
+import ToolPage, { RunButton } from "../components/ToolPage.jsx";
 import Card, { CardHeader } from "../components/ui/Card.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import SegmentedControl from "../components/ui/SegmentedControl.jsx";
@@ -231,17 +231,18 @@ function WhenNext({ fc }) {
   );
 }
 
-function ToolHeader({ view }) {
+// The tool page (ToolPage.md) with the Spares · Hours · Costs switch under its header. The purpose
+// line says it's a quick forecast, not saved: no chip repeating it.
+function ToolFrame({ view, children }) {
   const location = useLocation();
   const navigate = useNavigate();
   return (
-    <>
-      {/* The purpose line says it's a quick forecast, not saved: no chip repeating it. */}
-      <SectionHeader section="forecasts" title={view.title} purpose={view.purpose} help={HELP} />
-      <SegmentedControl label="Show" className="ft-views" value={view.value}
+    <ToolPage className="ft" section="forecasts" title={view.title} purpose={view.purpose} help={HELP}>
+      <SegmentedControl label="Show" value={view.value}
                         onChange={(v) => navigate(`${VIEWS.find((x) => x.value === v).path}${location.search}`, { replace: true })}
                         options={VIEWS.map((v) => ({ value: v.value, label: v.label }))} />
-    </>
+      {children}
+    </ToolPage>
   );
 }
 
@@ -301,8 +302,7 @@ function FromRecords({ view, from, root }) {
   };
   const altTotal = alt ? (altKey === "times" ? null : alt.lines.totals[altKey]?.expected) : null;
   return (
-    <div className="app ft">
-      <ToolHeader view={view} />
+    <ToolFrame view={view}>
       {/* A refusal or failure shows once, in the error box: the note is only for where it came from. */}
       {(!got.error || refused) && <p className="ft-from text-muted sm" role="note">
         {!out ? "Reading the records…"
@@ -386,7 +386,7 @@ function FromRecords({ view, from, root }) {
           {!refused && <ByPeriodRecords out={out} money={money} hoursView={view.value === "hours"} />}
         </Card>
       )}
-    </div>
+    </ToolFrame>
   );
 }
 
@@ -488,7 +488,7 @@ function PlanWhatIf({ out, root, money, asked, onAsk, busy }) {
           {problem && <p className="field-error" role="alert">{problem}</p>}
         </div>
       )}
-      {asked && !side && <p className="text-muted sm mt-1 mb-0" role="status">{busy ? "Working it out…" : ""}</p>}
+      {asked && !side && <p className="text-muted sm mt-1 mb-0" role="status">{busy ? "Calculating…" : ""}</p>}
       {side && (
         <section className="ft-plan-compare" aria-label="As planned against the what-if plan">
           <p className="ft-lead-line"><b>{side.words}.</b> {side.ended.length ? `It takes over from ${side.ended.map((p) => p.text).join("; ")} that day. ` : ""}{side.left_out.length ? `A later plan of its own is left out: ${side.left_out.map((p) => p.text).join("; ")}. ` : ""}{side.note}</p>
@@ -624,7 +624,7 @@ function SupportWhatIf({ worth, changes, setChanges, alt, busy, money }) {
           );
         })}
       </ul>
-      {alt && <p className="text-muted sm mt-1 mb-0">{busy ? "Working it out… " : ""}The column &quot;With your changes&quot; is the forecast with these changes; the plan as recorded is unchanged and nothing is written.</p>}
+      {alt && <p className="text-muted sm mt-1 mb-0">{busy ? "Calculating… " : ""}The column &quot;With your changes&quot; is the forecast with these changes; the plan as recorded is unchanged and nothing is written.</p>}
     </section>
   );
 }
@@ -691,8 +691,7 @@ function SentenceTool({ view }) {
   const viewWord = view.value === "hours" ? "Hours" : view.value === "costs" ? `Cost (${currency})` : "Spares";
 
   return (
-    <div className="app ft">
-      <ToolHeader view={view} />
+    <ToolFrame view={view}>
       <form className="ft-form" onSubmit={calculate} noValidate aria-label="What to forecast">
         <Card className="ft-inputs">
           <div className="ft-fields">
@@ -719,7 +718,7 @@ function SentenceTool({ view }) {
           </div>
 
           <Section title="Work on a schedule" className="ft-sec"
-                   action={form.work ? { label: "Remove", onClick: () => set({ work: null }), ariaLabel: "Remove the work on a schedule" }
+                   action={form.work ? { label: "Remove", quiet: true, onClick: () => set({ work: null }), ariaLabel: "Remove the work on a schedule" }
                      : { label: "Add", plus: true, onClick: () => set({ work: { ...BLANK_WORK } }), ariaLabel: "Add work on a schedule" }}>
             {!form.work ? <p className="ft-quiet text-muted sm">Not included. Add work done on a schedule (greasing, a test, a planned replacement): no model needed.</p> : (
               <div className="ft-fields">
@@ -777,12 +776,12 @@ function SentenceTool({ view }) {
           </Section>
 
           <Section title="A part that fails" className="ft-sec"
-                   action={form.part ? { label: "Remove", onClick: () => set({ part: false }), ariaLabel: "Remove the part that fails" }
+                   action={form.part ? { label: "Remove", quiet: true, onClick: () => set({ part: false }), ariaLabel: "Remove the part that fails" }
                      : { label: "Add", plus: true, onClick: () => set({ part: true }), ariaLabel: "Add a part that fails" }}>
             {!form.part ? <p className="ft-quiet text-muted sm">Not included. Add a part with a life model to forecast its failures.</p> : (
               <>
                 <div id="ft-life" className="ft-life">
-                  <ModelPicker layout="grid" savedFirst typeLabel="Type parameters" value={model} onChange={setModel} preferSaved unit={unit}
+                  <ModelPicker layout="grid" value={model} onChange={setModel} preferSaved unit={unit}
                                onSource={setSource}>
                     {source !== "params" ? (model?.unit && (
                       <Field label="Unit">
@@ -861,16 +860,13 @@ function SentenceTool({ view }) {
             </div>
           </ResultDetails>
 
-          <div className="ft-actions actions justify-end gap-3">
-            {stale && <span className="ft-stale" role="status">Inputs changed: Calculate again.</span>}
-            <Button type="submit" disabled={run.busy}>{run.busy ? "Calculating…" : "Calculate"}</Button>
-          </div>
+          <RunButton type="submit" busy={run.busy} stale={stale} />
         </Card>
       </form>
       {run.error && <LoadFailed what="Couldn't work out the forecast." error={run.error} />}
       {run.out && run.out.status !== "ok" && <Callout tone="danger">{run.out.reason}</Callout>}
       {!run.out && !run.error && (
-        <EmptyState className="ft-result" title={run.busy ? "Working it out…" : <>Set the inputs and press Calculate</>}>
+        <EmptyState className="ft-result" title={run.busy ? "Calculating…" : <>Set the inputs and press Calculate</>}>
           <p className="ft-quiet text-muted sm">{viewWord} for {Number(form.units) === 1 ? "1 unit" : `${form.units} units`} over {formWindowWords(form)}, by period, with the likely range ({LEVEL_TEXT} two-sided). Nothing is saved.</p>
         </EmptyState>
       )}
@@ -895,6 +891,6 @@ function SentenceTool({ view }) {
         <FleetSparesCard fleet={{ name: "Spares forecast" }} settings={{ ...out.part.settings, spares: form.spares }} forecast={out.part}
                          dirty={stale} runWord="Calculate" onChange={(v) => set({ spares: v || {} })} />
       )}
-    </div>
+    </ToolFrame>
   );
 }

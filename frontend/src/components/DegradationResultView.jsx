@@ -299,7 +299,7 @@ function BandInput({ band }) {
                        onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />
       </Field>
       {!band.can && <span className="life-method text-muted xs">{SIGN_IN}</span>}
-      {band.busy && <span className="life-method text-muted xs">Working…</span>}
+      {band.busy && <span className="life-method text-muted xs">Calculating…</span>}
     </>
   );
 }
@@ -356,7 +356,7 @@ function CharsTab({ r, curves, band, onCalc }) {
                title: `${b.label}: the time by which ${Math.round(b.p * 100)}% have reached the threshold`,
              }))}>
         {!rows.length && <p className="text-muted sm mf-pad">This model gives no reliability curve.</p>}
-        {band.busy && <Loading inline as="p" label="Working…" className="mf-pad" />}
+        {band.busy && <Loading inline as="p" label="Calculating…" className="mf-pad" />}
         {band.error && <InlineError className="mf-pad">{band.error}</InlineError>}
         <p className="text-muted sm mf-pad">
           B10 is the time by which 10% have reached the threshold (90% still in service). The band's lower end is the

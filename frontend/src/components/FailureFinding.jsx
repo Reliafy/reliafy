@@ -1,9 +1,9 @@
+import { RunButton } from "./ToolPage.jsx";
 import { useState } from "react";
 import { useLocation } from "react-router-dom";
 import ModelPicker from "./ModelPicker.jsx";
 import FfiResult from "./FfiResult.jsx";
 import SaveAnalysisButton from "./SaveAnalysisButton.jsx";
-import { ComputeReason } from "./StrategyTool.jsx";
 import { failureFindingMissing, strategyUnit } from "../strategyTools.js";
 import { failureFinding } from "../api.js";
 import { analysisName, modelFromSearch } from "../modelNext.js";
@@ -125,12 +125,8 @@ export default function FailureFinding({ modelId = null, target = null, extraInp
                            { value: "no", label: "No, a working device is left as it was" },
                          ]} />
           </Field>
-          <button onClick={run} disabled={!canRun || loading}
-                  aria-describedby={missing ? "ffi-why" : undefined}>
-            {loading ? "Computing…" : "Compute"}
-          </button>
-          <ComputeReason id="ffi-why" reason={missing} />
         </div>
+        <RunButton onClick={run} busy={loading} stale={!!result && stale} disabled={!canRun} reason={missing} />
       </div>
 
       {error && <Callout tone="danger">{error}</Callout>}

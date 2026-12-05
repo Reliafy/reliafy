@@ -172,7 +172,7 @@ test("with the split on, every line has a box for each of the five steps, under 
   Object.assign(line.elements, { isolation: "20", access: "40", replace: "60", restore: "30", checkout: "30" });
   assert.equal(mttrIsSum(line), true);
   assert.equal(lineMttr(line), 180);
-  // Compute takes it: the steps go to the server, their sum is the line's MTTR.
+  // Calculate takes it: the steps go to the server, their sum is the line's MTTR.
   const form = { ...emptyForm(), lines: [line] };
   assert.equal(formProblem(form), null);
   assert.deepEqual(toInputs(form).lines[0].elements, { isolation: 20, access: 40, replace: 60, restore: 30, checkout: 30 });

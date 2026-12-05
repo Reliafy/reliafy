@@ -158,7 +158,7 @@ export function InducedLifeCard({ induced, unit }) {
         data.mean != null && !(data.prob_never_fails > 0) && { key: "mean", label: "Mean life", value: `${formatNumber(data.mean)}${u}` },
         data.prob_never_fails > 0 && { key: "never", label: "Never reach the threshold", value: formatPercent(data.prob_never_fails) },
       ]} />
-      {busy && <Loading inline as="p" label="Working…" className="mf-pad" />}
+      {busy && <Loading inline as="p" label="Calculating…" className="mf-pad" />}
       {error && <InlineError className="mf-pad">{error}</InlineError>}
     </Panel>
   );

@@ -45,7 +45,7 @@ export default function FfiResult({ result, actions = null, stale = false }) {
           },
         ]}
       >
-        {stale && "The inputs changed: Compute to update."}
+        {stale && "The inputs changed: Calculate again to update."}
         {!stale && rough && "Below about 90% the approximation is conservative: the true interval can be longer."}
       </ResultSummary>
       {actions && <div className="rs-actions">{actions}</div>}

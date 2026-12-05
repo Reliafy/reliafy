@@ -16,7 +16,7 @@ order: 23
 - [Cost forecast](/forecasts/costs): what they will cost to maintain.
 
 It's a scratch pad: nothing is saved. Fill in the inputs and press
-**Calculate** (bottom right of the inputs, or Enter in any field). The three
+**Calculate** (at the end of the inputs, or Enter in any field; it reads **Calculate again** once you change an input). The three
 views share the same inputs and the same answer, so you can switch between
 **Spares**, **Hours** and **Costs** at the top without typing anything
 twice or calculating again. Change an input after an answer and it says

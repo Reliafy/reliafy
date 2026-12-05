@@ -230,7 +230,7 @@ function ResidualPlots({ path, ph, unit }) {
   }, [path]);
   if (!path) return null;
   if (error) return <p className="text-muted">Couldn't load the residuals: {error}</p>;
-  if (!res) return <p className="text-muted">Computing the residuals…</p>;
+  if (!res) return <p className="text-muted">Calculating the residuals…</p>;
   if (!res.available) return <p className="text-muted">{res.reason}</p>;
 
   const u = unit ? ` (${unitInText(unit)})` : "";

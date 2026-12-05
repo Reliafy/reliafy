@@ -137,7 +137,7 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   await expect(section(page, "Serves").getByRole("listitem")).toHaveCount(1);
   await expect(section(page, "Serves")).toContainText("Serves 1 failure mode here");
   await expect(section(page, "Interval based on")).toContainText("Every 1 week · not worked out yet");
-  await expect(section(page, "Interval based on").getByRole("button", { name: /^Work it out/ })).toBeVisible();
+  await expect(section(page, "Interval based on").getByRole("button", { name: /^Calculate/ })).toBeVisible();
   // Cost, Labour and Parts: the Maintenance tab's fold-outs, read here.
   const needs = section(page, "Cost and needs");
   await expect(needs.getByRole("button", { name: /^Cost/ })).toBeVisible();
@@ -436,9 +436,9 @@ test("Interval based on, in an on-condition task's details: the calculation in p
   const kind = section(page, "Interval");
   await expect(kind.getByRole("spinbutton", { name: "Interval" })).toHaveValue("1");
   // No Calculate… beside the interval: Interval based on works it out, in place (no dialog).
-  await section(page, "Interval based on").getByRole("button", { name: `Work it out: how often to do “Weekly pH check ${tag}”` }).click();
+  await section(page, "Interval based on").getByRole("button", { name: `Calculate: how often to do “Weekly pH check ${tag}”` }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  const calc = section(page, "Interval based on").getByRole("group", { name: "Work out the check interval" });
+  const calc = section(page, "Interval based on").getByRole("group", { name: "Calculate the check interval" });
   await expect(calc).toBeVisible();
   // What it works out, in words, before any number.
   await expect(calc.locator(".ivc-what").first()).toHaveText("Check at least every half P-F interval to catch the warning in time. Why?");
@@ -450,7 +450,7 @@ test("Interval based on, in an on-condition task's details: the calculation in p
   await calc.getByRole("spinbutton", { name: "P-F interval" }).fill("10");
   await choose(calc.getByRole("combobox", { name: "P-F interval unit" }), "weeks");
   await expect(calc.getByText("Assumed: every check finds it.", { exact: false })).toBeVisible();
-  await calc.getByRole("button", { name: "Work it out" }).click();
+  await calc.getByRole("button", { name: "Calculate", exact: true }).click();
   await expect(calc.locator(".ivc-answer")).toHaveText("Check every 5 weeks: half the P-F interval of 10 weeks.");
   await expect(calc.locator(".ivc-result")).toContainText("Costs only matter for whether the check pays for itself, not for the P-F interval.");
   // With the costs: the cheapest interval too, never in place of the P-F answer.
@@ -459,7 +459,7 @@ test("Interval based on, in an on-condition task's details: the calculation in p
   await calc.getByRole("spinbutton", { name: "Cost of a check ($)" }).fill("20");
   await calc.getByRole("spinbutton", { name: "Cost when found ($)" }).fill("200");
   await calc.getByRole("spinbutton", { name: "Cost of a failure ($)" }).fill("2000");
-  await calc.getByRole("button", { name: "Work it out" }).click();
+  await calc.getByRole("button", { name: "Calculate", exact: true }).click();
   await expect(calc.locator(".ivc-answer")).toContainText("The cheapest interval is 2 months");
   await expect(calc.getByRole("button", { name: "Use the cheapest, 2 months" })).toBeVisible();
   await expect(calc.locator(".ivc-facts")).toContainText("Half the P-F interval");

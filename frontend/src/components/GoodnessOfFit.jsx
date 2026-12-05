@@ -48,7 +48,7 @@ export function PValueButton({ gof }) {
   return (
     <div className="mt-2">
       <button type="button" className="secondary sm" onClick={gof.run} disabled={gof.busy}>
-        {gof.busy ? "Working out the p-value\u2026" : "Work out the p-value"}
+        {gof.busy ? "Calculating the p-value\u2026" : "Calculate the p-value"}
       </button>
       {gof.busy && <p className="text-muted">Up to about 10 seconds.</p>}
       {gof.error && <Callout tone="danger" className="mt-2">{gof.error}</Callout>}
