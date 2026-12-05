@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { getForecastStart } from "../api.js";
 import { fromParam } from "../sparesForecast.js";
-import { SectionHeader } from "../components/SectionPage.jsx";
+import ToolPage from "../components/ToolPage.jsx";
 import { SavedOfKind } from "../components/StrategyTool.jsx";
 import { STRATEGY_TOOLS } from "../strategyTools.js";
 import Card from "../components/ui/Card.jsx";
@@ -54,21 +54,19 @@ export default function StrategyReplacement() {
   };
   const tool = STRATEGY_TOOLS[mode === "calendar" ? "calendar" : "replacement"];
   return (
-    <div className="app">
-      <SectionHeader
-        section="strategy"
-        title="Optimal replacement"
-        help={tool.help}
-        purpose={mode === "calendar"
-          ? "The best replacement rule when replacing at a shutdown costs less than between shuts, against running to failure and plain age replacement."
-          : "The age-based preventive-replacement interval that minimises the long-run cost rate, versus running to failure."}
-      />
+    <ToolPage
+      section="strategy"
+      title="Optimal replacement"
+      help={tool.help}
+      purpose={mode === "calendar"
+        ? "The best replacement rule when replacing at a shutdown costs less than between shuts, against running to failure and plain age replacement."
+        : "The age-based preventive-replacement interval that minimises the long-run cost rate, versus running to failure."}
+    >
       {fromLine}
       <SegmentedControl
         label="Replacement mode"
         value={mode}
         onChange={pick}
-        style={{ marginBottom: "var(--space-4)" }}
         options={[
           { value: "age", label: "Age replacement" },
           { value: "calendar", label: "Shutdown calendar" },
@@ -81,6 +79,6 @@ export default function StrategyReplacement() {
           : <OptimalReplacement key={["model", "planned", "unplanned"].map((k) => params.get(k) || "").join("|")} />}
       </Card>
       <SavedOfKind kind={tool.kind} noun={tool.noun} />
-    </div>
+    </ToolPage>
   );
 }

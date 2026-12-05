@@ -364,7 +364,7 @@ function ResidualChecks({ result, name }) {
   const u = result.unit ? ` (${unitInText(result.unit)})` : "";
   const dots = (color) => ({ type: "scatter", mode: "markers", marker: { size: 4, color, opacity: 0.55 }, hoverinfo: "x+y" });
   const empty = (text) => <p className="text-muted">{text}</p>;
-  const body = (draw) => (loading ? empty("Computing the residuals…")
+  const body = (draw) => (loading ? empty("Calculating the residuals…")
     : error ? empty(`Couldn't load the residuals: ${error}`)
     : !res ? empty("No residuals for this model.")
     : !res.available ? empty(res.reason || "Not available for this model.")

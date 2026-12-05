@@ -41,7 +41,7 @@ export function SavedOfKind({ kind, noun }) {
         {rows.length > 0 && <Link className="link quiet" to={strategyListFor(kind)}>See all {rows.length} →</Link>}
       </div>
       {rows.length === 0 ? (
-        <p className="text-muted">None yet. Compute a result and press Save to keep it here and link it as evidence for an RCM decision.</p>
+        <p className="text-muted">None yet. Calculate a result and press Save to keep it here and link it as evidence for an RCM decision.</p>
       ) : (
         <ul className="strategy-saved-list">
           {newest.slice(0, SHOWN).map((a) => (
@@ -58,16 +58,9 @@ export function SavedOfKind({ kind, noun }) {
   );
 }
 
-// Why Compute is greyed out, beside it ("Enter both costs."). Nothing when
-// it's ready.
-export function ComputeReason({ id, reason }) {
-  if (!reason) return null;
-  return <p className="text-muted compute-why" id={id} role="status">{reason}</p>;
-}
-
 // While an exact compute runs in the request itself: after a few seconds, say
 // what it's doing and how long it has taken, so a long wait isn't a silent
-// "Computing…" (Cancel sits beside the button).
+// "Calculating…" (Cancel sits beside the button).
 export function ComputeWait({ running, doing }) {
   const [secs, setSecs] = useState(0);
   useEffect(() => {

@@ -619,7 +619,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
   // The answer is on its way: say so, rather than show the one before.
   const working = timeMode ? tarTimes[0] == null && rValid && (!!series[0]?.pending || (lifePath && tar.key !== tarKey))
     : answer0?.state === "working";
-  const WORKING = "Working it out…";
+  const WORKING = "Calculating…";
 
   // Backend flags impossible reliability (sf > 1 from a negative cumulative
   // hazard — additive-hazards models). Surface it rather than hide it.

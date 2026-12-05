@@ -271,7 +271,7 @@ export default function FitLifeModel({ position, start = {}, link = null, onClos
         </section>
         <section className="fit2-out" aria-label="The fit" aria-busy={preview.busy || undefined}>
           <p className="fit2-sub text-muted sm">{METHOD_LINE[eff.method]}</p>
-          {preview.busy && <p className="text-muted sm wrap-anywhere m-0">Working it out…</p>}
+          {preview.busy && <p className="text-muted sm wrap-anywhere m-0">Calculating…</p>}
           {!preview.busy && wanting && <p className="text-muted sm wrap-anywhere m-0">{wanting}</p>}
           {!preview.busy && preview.refused && (
             <p className="field-error" role="alert">

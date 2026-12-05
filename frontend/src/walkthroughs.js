@@ -57,7 +57,7 @@ export const WALKTHROUGHS = {
       },
       {
         target: '[data-wt="repl-run"]',
-        text: "Compute finds the replacement age with the lowest long-run cost per hour.",
+        text: "Calculate finds the replacement age with the lowest long-run cost per hour.",
         next: "click",
       },
       {

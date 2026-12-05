@@ -86,7 +86,7 @@ export default function StressStrength({ modelId, unit = "" }) {
                help="1 for a single load. The strength stays the same; each load is drawn afresh.">
           <TextInput inputMode="numeric" autoComplete="off" value={loads} onChange={(e) => setLoads(e.target.value)} />
         </Field>
-        {busy && !result && <Loading inline as="p" label="Working…" />}
+        {busy && !result && <Loading inline as="p" label="Calculating…" />}
         {error && <InlineError>{error}</InlineError>}
       </div>
       {result && !error && (

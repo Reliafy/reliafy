@@ -178,7 +178,7 @@ fitted life), how the model was fitted and every parameter with its interval.
 
 Save the model and open the **Calculator** tab. Enter the stress your
 equipment actually runs at — below your tested range, which is the whole point —
-and press **Compute at use level**: you get the extrapolated reliability curve,
+and press **Calculate at use level**: you get the extrapolated reliability curve,
 the characteristic life, mean life (MTTF, with its 90% two-sided range), and
 B-lives at that condition, with their bounds (Wald, likelihood ratio or, on Pro, bootstrap): the life's range is 90%
 two-sided, and the B-life and mission bounds are 90% one-sided lower bounds. The use stress is one for
@@ -213,7 +213,7 @@ extrapolated, and the less precise it is. The plan picks the lowest test stress
 and splits the units between the stresses so the life at use comes out as
 precisely as the test allows.
 
-Give the **Use stress** and press **Compute**. For the sample insulating-fluid
+Give the **Use stress** and press **Calculate**. For the sample insulating-fluid
 model (failures against voltage, in minutes), a use stress of **20 kV**, 40
 units and a 1,000-minute test give:
 

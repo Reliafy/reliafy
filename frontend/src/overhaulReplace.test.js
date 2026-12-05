@@ -6,7 +6,7 @@ const saved = { source: "saved", modelId: "r1", name: "Gearbox", form: "crow_ams
   params: [{ name: "alpha", value: 100 }, { name: "beta", value: 2.5 }], unit: "Flight hours" };
 const f = { cost_repair: "1", cost_overhaul: "5", cost_replace: "20", overhaul_restores: "40" };
 
-test("Compute says what it still needs", () => {
+test("Calculate says what it still needs", () => {
   assert.match(overhaulReplaceMissing({ model: null, f, unit: "" }), /repairable model/);
   assert.equal(overhaulReplaceMissing({ model: saved, f, unit: "" }), null);
   assert.match(overhaulReplaceMissing({ model: saved, f: { ...f, cost_replace: "" }, unit: "" }), /replacement cost/);

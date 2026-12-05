@@ -73,7 +73,7 @@ export default function CovariateCalculator({ recordId, inputs = [], unit, value
       </div>
       <Card size="inner" pad="sm" className="cov-out" role="status" aria-live="polite">
         {error && <p className="field-error">{error}</p>}
-        {!answer && !error && <p className="text-muted sm wrap-anywhere m-0">Working it out…</p>}
+        {!answer && !error && <p className="text-muted sm wrap-anywhere m-0">Calculating…</p>}
         {answer && !answer.ok && (
           <div className="cov-problems">
             <p className="cov-head">{answer.problems.some((p) => p.includes(" is needed")) ? "Needs these before it gives a rate:" : "Can’t give a rate for these inputs:"}</p>

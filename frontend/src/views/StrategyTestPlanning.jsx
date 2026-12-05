@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { SectionHeader } from "../components/SectionPage.jsx";
+import ToolPage from "../components/ToolPage.jsx";
 import { SavedOfKind } from "../components/StrategyTool.jsx";
 import { STRATEGY_TOOLS } from "../strategyTools.js";
 import Card from "../components/ui/Card.jsx";
@@ -48,13 +48,7 @@ export default function StrategyTestPlanning() {
 
   const tool = STRATEGY_TOOLS[tab === "accelerated" ? "accelerated" : tab === "sequential" ? "sequential" : "testPlanning"];
   return (
-    <div className="app">
-      <SectionHeader
-        section="strategy"
-        title="Test planning"
-        help={tool.help}
-        purpose={INTRO[tab]}
-      />
+    <ToolPage section="strategy" title="Test planning" help={tool.help} purpose={INTRO[tab]}>
       <Tabs
         label="Kind of test"
         tabs={TEST_PLAN_TABS.map((t) => ({ id: t.id, label: t.label }))}
@@ -76,6 +70,6 @@ export default function StrategyTestPlanning() {
         {show("comparison") && <div hidden={tab !== "comparison"}><ComparisonPlan /></div>}
       </Card>
       {(tab === "demonstration" || tab === "sequential") && <SavedOfKind kind={tool.kind} noun={tool.noun} />}
-    </div>
+    </ToolPage>
   );
 }

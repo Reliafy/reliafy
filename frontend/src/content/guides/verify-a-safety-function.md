@@ -54,7 +54,7 @@ or right-click it and choose **Rename**.
 - **Name** — the tag or description your report will use: every result calls
   the block by it.
 - **Failure** — the dangerous undetected failures. Enter them as a **Mean**
-  (the mean time to a dangerous failure, 1/λDU) or as **Parameters**
+  (the mean time to a dangerous failure, 1/λDU) or as **Type parameters**
   (Exponential, failure rate λ per hour). In a safety function the non-repairable model is
   labelled λDU.
 - **Proof test** — how often the element is tested, when its first test is (to
@@ -62,7 +62,7 @@ or right-click it and choose **Rename**.
   a test can't find every dangerous failure).
 
 Redundant channels that belong to one common-cause group must be identical:
-give them the same λDU, as a **Mean** or as **Parameters** (a mean of
+give them the same λDU, as a **Mean** or as **Type parameters** (a mean of
 1,000,000 hours is λ = 1e-6 exactly). If a group's members differ, the check
 (at the right of the toolbar) says so before you calculate.
 
@@ -138,7 +138,7 @@ partner:
    New block beside it (in parallel)**. The new block is wired beside the valve, the
    pair merged through a junction: either valve closing is enough, a 1oo2.
 2. Double-click the new block. Name it *Shutdown valve B*, choose
-   **Parameters**, Exponential, failure rate **1e-6**, and under **Proof test**
+   **Type parameters**, Exponential, failure rate **1e-6**, and under **Proof test**
    press **Edit in the plan**. That saves the block and opens the diagram's
    **Maintenance plan** on it: set its **Task** to **Proof test**, every
    **8,760** hours.

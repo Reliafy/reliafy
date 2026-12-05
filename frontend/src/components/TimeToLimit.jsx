@@ -153,7 +153,7 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
       </div>
 
       {error && <InlineError className="sg-note">{error}</InlineError>}
-      {!result && !error && <Loading inline as="p" className="sg-note" label="Working it out…" />}
+      {!result && !error && <Loading inline as="p" className="sg-note" label="Calculating…" />}
       {result && (
         <>
           <p className={ok ? "ttl-answer" : "ttl-answer ttl-plain"} role="status" data-status={result.status}>{result.message}</p>

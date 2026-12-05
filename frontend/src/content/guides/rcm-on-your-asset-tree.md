@@ -182,7 +182,7 @@ fields, then the quieter things at the foot:
   shown and kept on Enter; a task by use also says what it counts, in one line
   with **Change…**); **Interval based on**, what the interval rests on in one
   line (*Check every 60 hours · from a P-F interval of 120 hours*) with its
-  evidence's status and **Work it out…** or **Change…**, which opens the
+  evidence's status and **Calculate…** or **Change…**, which opens the
   calculation in place (see Working out the interval); **Then, if found**
   (**Then, if failed** for failure finding), what's done when the check finds
   something; for a check, **Outcome**: pass or fail unless you **Add a
@@ -492,14 +492,14 @@ goes to the corrective line) and the forecast says **Add the P-F interval**.
 
 ## Working out the interval
 
-Each scheduled task's details have **Interval based on**: **Work it out…** (or
+Each scheduled task's details have **Interval based on**: **Calculate…** (or
 **Change…** once there's a calculation) opens the calculator the kind of task
 calls for in place, under the line, not in a dialog. It says in a sentence or
 two what it works out, and starts from what
 the failure mode already has: its linked model or analysis, and the failures
 recorded at the position, or the calculation saved with the task, which it
 works out again at once. Anything it assumed says so; change any input and
-press **Work it out** again. **Use** saves the interval with the calculation,
+press **Calculate again**. **Use** saves the interval with the calculation,
 which becomes (or replaces) the task's evidence.
 
 - **On condition: the P-F calculator.** A failure often gives a warning first
@@ -562,7 +562,7 @@ tree kept beside it, with one section for each failure mode the task prevents:
   under it says why. Routine work, a task that
   restores only part of the age, and run to failure have nothing to optimise,
   and say so.
-- Change any input and press **Work it out again**.
+- Change any input and press **Calculate again**.
 
 **Use every 96 h** (or whatever it found) sets the task's interval in its own
 unit (running hours meet the calendar at the position's duty), saves the

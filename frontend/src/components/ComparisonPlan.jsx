@@ -1,10 +1,11 @@
 // Test planning › Comparison: "did the change work?" planning. Either old and
 // new units side by side (a log-rank test), or one fleet's failure rate before
 // and after a change (the exact test of two failure rates).
+import { RunButton } from "./ToolPage.jsx";
 import { useState } from "react";
 import Plot from "./Plot.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
-import { Assumptions, ComputeButton, Field, PlanAnswer, usePlan } from "./TestPlanShared.jsx";
+import { Assumptions, Field, PlanAnswer, usePlan } from "./TestPlanShared.jsx";
 import { formatNumber, formatWithUnit } from "../format.js";
 import { REFERENCE, fitLine, optimumMarker } from "../plotTheme.js";
 import { num } from "../testPlanning.js";
@@ -186,12 +187,12 @@ export default function ComparisonPlan() {
           <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence} />
           <Checkbox className="tp-check" checked={oneSided} onChange={(e) => setOneSided(e.target.checked)}
                     label="Only looking for an improvement" />
-          <ComputeButton loading={loading} onClick={compute} disabled={!pcts.ready} />
         </div>
         <p className="text-muted">
           Power is the chance the test detects the change if it is real; 80% is usual. Operating time is the
           fleet&apos;s total: ten units for 100 hours is 1,000 hours.
         </p>
+        <RunButton onClick={compute} busy={loading} disabled={!pcts.ready} />
       </div>
 
       {error && <Callout tone="danger">{error}</Callout>}

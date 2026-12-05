@@ -485,7 +485,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
               <div><dt>Still going</dt><dd><b>{pct(atRes.reliability_at_end)}</b> <span className="text-muted">at its end, from the mission's start</span></dd></div>
               {atRes.weakest && <div><dt>Weakest block</dt><dd><b>{atRes.weakest.label}</b> <span className="text-muted">{fmt(atRes.weakest.share * 100)}% of this phase's failures{driversText(atRes) ? `; also ${driversText(atRes)}` : ""}</span></dd></div>}
             </dl>
-          ) : <p className="text-muted sm wrap-anywhere m-0">{calc.busy ? "Working it out…" : "Calculate to work it out."}</p>}
+          ) : <p className="text-muted sm wrap-anywhere m-0">{calc.busy ? "Calculating…" : "Calculate to work it out."}</p>}
       </Section>
       <nav className="mission-phase-nav cluster flex-nowrap items-stretch justify-between" aria-label="Phases">
         <button type="button" className="secondary sm" disabled={ai <= 0} onClick={() => setAt(ai - 1)}>‹ Previous phase</button>
@@ -524,7 +524,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
               )}
               <button type="button" className={dirty && !readOnly ? "secondary" : ""} onClick={() => calculate()}
                       disabled={calc.busy || !rows.length} aria-busy={calc.busy || undefined} data-wt="mission-calculate">
-                {calc.busy ? "Working it out…" : "Calculate"}
+                {calc.busy ? "Calculating…" : "Calculate"}
               </button>
               {!readOnly && (
                 <button type="button" onClick={save} disabled={!(dirty || setupChanged) || saving} aria-busy={saving || undefined}>
@@ -720,7 +720,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
               )}
               <button type="button" className={dirty && !readOnly ? "secondary" : ""} onClick={() => calculate()}
                       disabled={calc.busy || !rows.length} aria-busy={calc.busy || undefined} data-wt="mission-calculate">
-                {calc.busy ? "Working it out…" : "Calculate"}
+                {calc.busy ? "Calculating…" : "Calculate"}
               </button>
               {!readOnly && (
                 <button type="button" onClick={save} disabled={!(dirty || setupChanged) || saving} aria-busy={saving || undefined}>

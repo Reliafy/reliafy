@@ -26,11 +26,11 @@ function**, choose where the non-repairable model comes from:
 
 - **Saved model** — a fit from your own failure data.
 - **Mean** — the mean life (MTBF) typed in, for a vendor or handbook MTBF.
-- **Parameters** — a distribution and its parameters typed in, for a handbook
+- **Type parameters** — a distribution and its parameters typed in, for a handbook
   or vendor figure.
 
 For a protective device the vendor figure is usually a constant failure rate.
-Choose **Parameters**, set the **Distribution** to **Exponential**, and enter
+Choose **Type parameters**, set the **Distribution** to **Exponential**, and enter
 the **Failure rate λ**. For a trip that fails, on average, once a year (8,760
 hours), that's 1 ÷ 8,760 = 0.000114 per hour. If you have the MTBF instead,
 choose **Mean** and type 8760. A rate above 1 per hour reads like an MTBF
@@ -56,7 +56,7 @@ Then the inputs that shape the answer:
   wearing-out device the two answers can differ several times over, so the
   result gives both.
 
-Press **Compute**.
+Press **Calculate**.
 
 ![The failure-finding interval: a test interval of 176 hours for 99% availability](/guides/img/ff-01-result.png)
 

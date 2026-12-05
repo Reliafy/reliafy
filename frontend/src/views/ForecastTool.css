@@ -1,6 +1,5 @@
 /* Decisions › Forecasts: the quick forecast tool (ForecastTool.jsx). Tokens only. */
 .ft-from { margin: 0 0 var(--space-3); }
-.ft-views { margin-bottom: var(--space-4); }
 .ft-result { margin-top: var(--space-4); }
 .ft-result.is-busy { opacity: 0.6; }
 .ft-next-list {
@@ -46,7 +45,7 @@
 .ft-worth, .ft-whatif-line { margin: 0 0 var(--space-2); font-size: var(--fs-14); line-height: var(--lh-14); }
 .ft-lines .ft-alt { color: var(--accent-text); }
 /* The inputs card (Nov 2026 redesign): one grid of the shared fields at one width, the two sections equal,
-   More options, then Calculate bottom right. The grid stacks to one column on a phone. */
+   More options, then Calculate (ToolPage.md: at the end of the inputs, on the left). The grid stacks to one column on a phone. */
 .ft-fields, .ft-life .picker-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
@@ -60,8 +59,6 @@
 .ft-inputs .ft-sec { margin-top: var(--space-6); }
 .ft-quiet { margin: var(--space-2) 0 0; }
 .ft-fixed { display: flex; align-items: center; min-height: var(--control-md); color: var(--text); font-size: var(--fs-14); line-height: var(--lh-14); }
-.ft-actions { margin-top: var(--space-6); }
-.ft-stale { color: var(--warning-text); font-size: var(--fs-13); line-height: var(--lh-13); }
 .ft-next-rate { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); }
 .ft-period-actions { margin-bottom: var(--space-2); }
 .ft-window-note { margin: 0 0 var(--space-3); }

@@ -54,7 +54,7 @@ test("Optimise the plug's replacement → Use every 96 h → the evidence reads 
   // No failure cost yet: it asks for one; typed, it works the answer out.
   await expect(pane).toContainText("what a failure costs");
   await pane.getByRole("spinbutton", { name: /A failure/ }).fill("900");
-  await pane.getByRole("button", { name: "Work it out again" }).click();
+  await pane.getByRole("button", { name: "Calculate again" }).click();
   // A labelled figure (#1392): the optimal age, then Use every 96 h.
   await expect(pane).toContainText(/Optimal replacement age\s*96 hours/);
   await shot(page, "optimise-desktop");

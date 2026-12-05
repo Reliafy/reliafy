@@ -43,10 +43,6 @@
 .mp-lines td.mp-sum { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mp-add { margin-top: var(--space-2); }
 
-.mp-compute {
-  margin-top: var(--space-4);
-}
-
 .mp-result { margin-top: var(--space-4); }
 .mp-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0 0; }
 .mp-section { margin-top: var(--space-6); }

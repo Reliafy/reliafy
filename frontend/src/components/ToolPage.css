@@ -1,0 +1,11 @@
+/* The tool-page template (ToolPage.jsx; docs/design-system/components/ToolPage.md). Tokens only.
+   Under the header, the usual section-page gap (.page-header.section-header + *); then one gap,
+   space-4, between what sits on the page (a mode switch, the tabs, a note line, a card), and a
+   card's gap, space-6, before a card that follows a card. Margins collapse, so a child's own
+   bottom margin never adds to these. */
+.app.tool-page > * + * { margin-top: var(--space-4); }
+.app.tool-page > .page-header.section-header + * { margin-top: var(--space-3); }
+.app.tool-page > :is(.card, form, section) + :is(.card, form, section) { margin-top: var(--space-6); }
+
+/* The run button: its own row at the end of the inputs, on the left, a field's gap under them. */
+.tool-run { margin-top: var(--space-4); }

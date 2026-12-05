@@ -16,7 +16,7 @@ test("Demonstration: an MTBF test that stops at a failure", async ({ page, probl
   await page.getByRole("radio", { name: "MTBF (constant rate)" }).click();
   await page.getByRole("radio", { name: "At the last failure allowed" }).click();
   await page.getByLabel("Failures allowed").fill("2");
-  await page.getByRole("button", { name: "Compute" }).click();
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
   await expect(page.getByText(/Run to failure number/).first()).toBeVisible({ timeout: 20_000 });
   await expectHealthy(page, problems, { label: "failure-terminated test", chart: true });
 });
@@ -33,10 +33,10 @@ for (const [tab, path, answer] of TABS) {
     await open(page, "/strategy/test-planning");
     await page.getByRole("tab", { name: tab }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
-    // Tabs stay mounted once visited (#822): wait for this tab's render, or Compute can
+    // Tabs stay mounted once visited (#822): wait for this tab's render, or Calculate can
     // resolve to the Demonstration tab's button just before it is hidden.
     await expect(page.getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
-    await page.getByRole("button", { name: "Compute" }).click();
+    await page.getByRole("button", { name: "Calculate", exact: true }).click();
     await expect(page.locator(".result-summary:visible").first()).toContainText(answer, { timeout: 30_000 });
     await expectHealthy(page, problems, { label: `${tab} plan`, chart: true });
   });
@@ -44,7 +44,7 @@ for (const [tab, path, answer] of TABS) {
 
 test("Life test: the simulation check runs (billing is off locally)", async ({ page, problems }) => {
   await open(page, "/strategy/test-planning/life");
-  await page.getByRole("button", { name: "Compute" }).click();
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
   await page.getByRole("button", { name: /^Simulate this test/ }).click();
   await expect(page.locator(".tp-sim-out")).toContainText(/Simulated tests/, { timeout: 60_000 });
   await expectHealthy(page, problems, { label: "life test simulation", chart: true });
@@ -54,14 +54,14 @@ test("Life test: the simulation check runs (billing is off locally)", async ({ p
 // percent before anything is computed, and a value of 1 or less questioned
 // ("Did you mean 99%?") instead of taken as a tiny percentage. Plus the
 // workspace's currency symbol on the Strategy tools' costs.
-test("Test planning: 150% gets a message in percent and Compute waits", async ({ page, problems }) => {
+test("Test planning: 150% gets a message in percent and Calculate waits", async ({ page, problems }) => {
   await open(page, "/strategy/test-planning");
   await page.getByLabel("Target reliability").fill("150");
   await expect(page.getByText("Enter a percentage between 0 and 100, e.g. 95.")).toBeVisible();
   await expect(page.getByText(/between 0 and 1\b/)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Compute" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Calculate", exact: true })).toBeDisabled();
   await page.getByLabel("Target reliability").fill("95");
-  await expect(page.getByRole("button", { name: "Compute" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Calculate", exact: true })).toBeEnabled();
   await expectHealthy(page, problems, { label: "test planning percent check" });
 });
 
@@ -73,17 +73,18 @@ test("Failure finding: 0.99 asks 'Did you mean 99%?' and computes only once answ
   const field = page.getByLabel("Target availability");
   await field.fill("0.99");
   await expect(page.getByText("Did you mean 99%?")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Compute" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Calculate", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Use 99%" }).click();
   await expect(field).toHaveValue("99");
-  await expect(page.getByRole("button", { name: "Compute" })).toBeEnabled({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Compute" }).click();
+  await expect(page.getByRole("button", { name: "Calculate", exact: true })).toBeEnabled({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
   await expect(page.locator(".result-summary .stat .k").first()).toContainText("99%", { timeout: 20_000 });
   // Keeping the small value is a choice, said with the % sign.
   await field.fill("0.99");
   await page.getByRole("button", { name: "Keep 0.99%" }).click();
   await expect(field).toHaveValue("0.99%");
-  await expect(page.getByRole("button", { name: "Compute" })).toBeEnabled();
+  // The answer on show was for 99%: the run button says so.
+  await expect(page.getByRole("button", { name: "Calculate again", exact: true })).toBeEnabled();
   await expectHealthy(page, problems, { label: "failure finding percent check" });
 });
 

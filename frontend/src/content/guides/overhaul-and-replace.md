@@ -22,7 +22,7 @@ beside the simpler ones, so you can see what each choice costs.
 ## Choose the model and enter the costs
 
 Open **Decisions → Strategy → Overhaul and replace**. Under **Repairable model**,
-choose **Saved model** for a model from Models › Repairable, or **Parameters**
+choose **Saved model** for a model from Models › Repairable, or **Type parameters**
 to type in a Crow-AMSAA or Duane model's scale alpha and shape beta (with its
 unit). The model must be a minimal-repair one: an imperfect-repair model can't
 say how often an overhauled unit fails, so it's refused with that reason. Times
@@ -43,7 +43,7 @@ keep the unit down, and the cost of an hour down. Each event's cost then
 includes its downtime. The model's clock stops while the unit is down, so
 downtime adds cost, not time.
 
-Press **Compute**.
+Press **Calculate**.
 
 ## Read the answer
 

@@ -174,7 +174,7 @@ function useIntervalCalc({ r, ops, can, busy = false, onSaid }) {
   };
   const link = (t, kind, fill = null) => (t?.id && can && ops?.editTask && ops?.set && calculatorFor(kind) ? (
     <button type="button" className="link rim-calc" disabled={busy} aria-label={`Calculate how often to do “${t.name}”`}
-            title="Work out the interval from the failure's numbers" onClick={() => setCalc({ task: t, kind, fill })}>
+            title="Calculate the interval from the failure's numbers" onClick={() => setCalc({ task: t, kind, fill })}>
       Calculate…
     </button>
   ) : null);

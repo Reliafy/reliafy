@@ -43,7 +43,7 @@ test("the RCM tab: a task's details, across the table, come back after following
   await expect(basis).toContainText("Check every 60 hours · from a P-F interval of 120 hours");
   await expect(basis).toContainText("Supported");
   await basis.getByRole("button", { name: /^Change: how often/ }).click();
-  const calc = basis.getByRole("group", { name: "Work out the check interval" });
+  const calc = basis.getByRole("group", { name: "Calculate the check interval" });
   await expect(calc.getByRole("spinbutton", { name: "P-F interval" })).toHaveValue("120");
   await expect(calc.locator(".ivc-answer")).toContainText("Check every 60 hours", { timeout: 15_000 });
   await expect(page.getByRole("dialog")).toHaveCount(0);

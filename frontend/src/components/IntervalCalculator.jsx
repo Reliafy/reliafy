@@ -275,7 +275,7 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
         </Button>
       )}
       <Button onClick={() => apply()} disabled={!use || busy} aria-busy={busy || undefined}
-              reason={!use && !busy ? "Work it out first." : undefined}>
+              reason={!use && !busy ? "Calculate it first." : undefined}>
         {use ? `Use ${withUnit(use.value, use.unit)}` : "Use"}
       </Button>
     </>
@@ -391,7 +391,7 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
         )}
         {answerUnitWords(calc.key, form) && <p className="ivc-unit text-muted">{answerUnitWords(calc.key, form)}</p>}
         <div className="ivc-go">
-          <button type="submit" className="secondary" disabled={busy}>{busy && !result ? "Working it out…" : result ? "Work it out again" : "Work it out"}</button>
+          <button type="submit" className="secondary" disabled={busy}>{busy && !result ? "Calculating…" : result ? "Calculate again" : "Calculate"}</button>
         </div>
       </form>
       {failed && <p className="field-error" role="alert">{failed}</p>}

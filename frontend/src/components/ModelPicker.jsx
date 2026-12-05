@@ -40,18 +40,18 @@ const GIVEN_LABEL = {
 // ``preferSaved`` (the Strategy tools, #294) opens on "Saved model": with
 // ``wanted`` (a link's ?model=, "Use this model") chosen, else none chosen
 // ("— choose —"), so Compute never runs on a model nobody picked; with no
-// saved models it falls back to Parameters. ``autoPick`` false never picks,
+// saved models it falls back to Type parameters. ``autoPick`` false never picks,
 // even ``wanted``. ``onSource`` hears which source is showing ("saved",
 // "params", ...), so a tool can say what's missing in the right words.
 // ``initialSavedId`` opens on that saved model and emits it (a link's preset).
 // ``wt`` is a guided walkthrough's anchor (walkthroughs.js).
-// ``typeEntry`` (the quick forecast tool, forecast plan 5.5): no Parameters / Saved model switch. The
+// ``typeEntry`` (the quick forecast tool, forecast plan 5.5): no Saved model / Type parameters switch. The
 // saved-model list carries "Type parameters…" as its first entry, which opens the distribution and its
 // parameters, with "Pick a saved model" to go back.
 // ``layout="grid"`` (the quick forecast tool): one grid of the shared fields (Field, Select, TextInput) at
 // one width: the source switch, then the distribution and its parameters (or the saved model), then
-// ``children`` (the unit). ``typeLabel`` names the parameters source ("Type parameters"); ``savedFirst``
-// puts "Saved model" first.
+// ``children`` (the unit). The source switch is always "Saved model | Type parameters" (then "Mean"
+// where ``meanEntry`` asks for it), in that order (ToolPage.md).
 // ``joint`` (an RBD block's non-repairable model: ``{repairable}``) adds "Condition-based":
 // one unit of a condition and life model, given its readings.
 // ``repairableModels`` (a block in a repairable diagram, #367) adds a "Repairable models" group to
@@ -84,7 +84,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
                                       preferSaved = false, wanted = null, autoPick = true, initialSavedId = "", wt,
                                       joint = null, onSource = null, repairableModels = false,
                                       degradationModels = false, typeEntry = false, layout = "stack",
-                                      typeLabel = "Parameters", savedFirst = false, children = null,
+                                      children = null,
                                       oneShot = false, wear = false }) {
   const hasParams = value?.source === "params" && (value.params || []).length > 0;
   const [source, setSource] = useState(
@@ -287,7 +287,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
   };
 
   // Strategy tools start on a saved model (#294): once the list is in, pick
-  // the preferred plain distribution, or fall back to Parameters. A preset
+  // the preferred plain distribution, or fall back to Type parameters. A preset
   // (``initialSavedId``) is picked on mount instead.
   const autoRef = useRef(false);
   useEffect(() => {
@@ -344,10 +344,10 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
           else onPickSaved(savedId);
         }}
         options={[
+          // One wording and order everywhere (ToolPage.md): Saved model, then Type parameters.
+          { value: "saved", label: "Saved model" },
+          { value: "params", label: "Type parameters" },
           ...(meanEntry ? [{ value: "mean", label: "Mean" }] : []),
-          ...(savedFirst ? [{ value: "saved", label: "Saved model" }] : []),
-          { value: "params", label: typeLabel },
-          ...(savedFirst ? [] : [{ value: "saved", label: "Saved model" }]),
           ...(wear ? [{ value: "wear", label: "Wear", title: "Wear that builds up to a limit (a liner worn to 12 mm): its life from the wear measured today" }] : []),
           ...(oneShot ? [{ value: "oneshot", label: "One-shot", title: "A chance per demand: it works or fails each time it's called on (an igniter, a relay)" }] : []),
           ...(joint ? [{ value: "joint", label: "Condition and life", title: "One unit of a condition and life model (remaining life from its readings)" }] : []),

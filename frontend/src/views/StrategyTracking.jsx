@@ -225,7 +225,7 @@ export default function StrategyTracking() {
                 bound && { label: `Crossing, lower bound (${bound.level} one-sided)`, value: `${fmt(bound.lower)}${ut}` },
               ]}
             >
-              {previewBusy && "Computing…"}
+              {previewBusy && "Calculating…"}
             </ResultSummary>
           ) : (
             activePred && activePred.method !== "error" && (

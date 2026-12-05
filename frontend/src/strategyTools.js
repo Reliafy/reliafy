@@ -1,5 +1,5 @@
 // The Strategy tools' shared bits: which guide "Read the guide" opens, which
-// saved analyses each tool makes, and why Compute is greyed out.
+// saved analyses each tool makes, and why Calculate is greyed out.
 
 // Each tool's saved-analysis kind and its guide.
 export const STRATEGY_TOOLS = {
@@ -26,9 +26,9 @@ export const strategyListFor = (kind) => `/strategy?kind=${encodeURIComponent(ki
 
 const blank = (v) => v === "" || v === null || v === undefined;
 
-// What a model-based tool still needs before Compute can run: a model, and a
+// What a model-based tool still needs before Calculate can run: a model, and a
 // plain distribution (not a proportional-hazards fit). ``source`` is what the
-// picker shows: with "Parameters" open, the parameters are what's missing.
+// picker shows: with "Type parameters" open, the parameters are what's missing.
 function modelMissing(model, source) {
   if (!model) {
     if (source === "params") return "Enter the model's parameters.";

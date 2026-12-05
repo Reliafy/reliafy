@@ -35,7 +35,7 @@ for (const unit of ["flight hours", "cycles"]) {
     const basis = panel(page).getByRole("group", { name: "Interval based on" });
     await expect(basis).toContainText(`from a P-F interval of 400 ${unit}`);
     await basis.getByRole("button", { name: /^Change: how often/ }).click();
-    const calc = basis.getByRole("group", { name: "Work out the check interval" });
+    const calc = basis.getByRole("group", { name: "Calculate the check interval" });
     await expect(calc.getByRole("spinbutton", { name: "P-F interval" })).toHaveValue("400");
     await expectChosen(calc.getByRole("combobox", { name: "P-F interval unit" }), unit);
     await expect(calc.getByRole("spinbutton", { name: "Time needed to act" })).toHaveValue("20");
@@ -63,13 +63,13 @@ test("a task by its Flight hours counter: P-F in flight hours, warnings found at
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, `/asset-register/explorer?arrange=positions&root=${jet.id}&sel=${jet.id}&tab=rcm&fm=T:${mode.id}:${taskId}`);
   const basis = panel(page).getByRole("group", { name: "Interval based on" });
-  await basis.getByRole("button", { name: /^Work it out: how often/ }).click();
-  const calc = basis.getByRole("group", { name: "Work out the check interval" });
+  await basis.getByRole("button", { name: /^Calculate: how often/ }).click();
+  const calc = basis.getByRole("group", { name: "Calculate the check interval" });
   const unit = calc.getByRole("combobox", { name: "P-F interval unit" });
   await expectChosen(unit, "flight hours");
   await calc.getByRole("spinbutton", { name: "P-F interval" }).fill("120");
   await calc.getByRole("spinbutton", { name: /Chance a check finds the warning/ }).fill("90");
-  await calc.getByRole("button", { name: "Work it out", exact: true }).click();
+  await calc.getByRole("button", { name: "Calculate", exact: true }).click();
   const result = calc.getByRole("status");
   await expect(result).toContainText("Check every 60 flight hours");
   await expect(result).toContainText("99% at 60 flight hours; 99.99% at 25 flight hours, the task's now");
@@ -77,7 +77,7 @@ test("a task by its Flight hours counter: P-F in flight hours, warnings found at
   // Calendar hours, a cost of a check typed and nothing else: the P-F answer still comes.
   await choose(unit, "hours");
   await calc.getByRole("spinbutton", { name: /Cost of a check/ }).fill("28.5");
-  await calc.getByRole("button", { name: "Work it out", exact: true }).click();
+  await calc.getByRole("button", { name: "Calculate", exact: true }).click();
   await expect(calc.getByRole("status")).toContainText("Check every 60 hours");
   await expect(calc.getByRole("alert")).toHaveCount(0);
 });

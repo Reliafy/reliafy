@@ -1,3 +1,4 @@
+import { RunButton } from "./ToolPage.jsx";
 import { useEffect, useState } from "react";
 import DemoTestResult from "./DemoTestResult.jsx";
 import DemoShapeSource, { fmtBeta } from "./DemoShapeSource.jsx";
@@ -243,9 +244,6 @@ export default function DemonstrationTest({ initial = null }) {
               })}
           <PercentField label="Producer's risk (optional)" value={producerRisk} onChange={setProducerRisk}
             check={pcts.checks.producerRisk} placeholder="e.g. 20" />
-          <button onClick={run} disabled={loading || !pcts.ready}>
-            {loading ? "Computing…" : "Compute"}
-          </button>
         </div>
         {attribute && (
           <DemoShapeSource source={betaSrc} onSource={onSource} bound={betaBound} onBound={setBetaBound} />
@@ -268,6 +266,7 @@ export default function DemonstrationTest({ initial = null }) {
             ? "With a producer’s risk, the plan chooses the failures allowed."
             : "A test sized for the consumer’s risk alone often fails a good design. Give a good design and a producer’s risk (e.g. 20%) for a plan that keeps both."}
         </p>
+        <RunButton onClick={run} busy={loading} disabled={!pcts.ready} />
       </div>
 
       {error && <Callout tone="danger">{error}</Callout>}

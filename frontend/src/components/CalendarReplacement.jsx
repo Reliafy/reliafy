@@ -1,3 +1,4 @@
+import { RunButton } from "./ToolPage.jsx";
 import { useEffect, useRef, useState } from "react";
 import { ComputeWait } from "./StrategyTool.jsx";
 import { useLocation } from "react-router-dom";
@@ -236,10 +237,9 @@ export default function CalendarReplacement({ modelId = null, failure = null, ex
             </>
           )}
         </p>
-        <div className="strategy-costs">
-          <button onClick={run} disabled={loading}>{loading ? "Computing…" : "Compute"}</button>
+        <RunButton onClick={run} busy={loading}>
           {loading && <button type="button" className="secondary" onClick={cancel}>Cancel</button>}
-        </div>
+        </RunButton>
       </div>
 
       <ComputeWait running={loading && !job} doing="Working out the best rule over the calendar, exactly" />

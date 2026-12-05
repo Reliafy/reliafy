@@ -69,15 +69,6 @@ export function usePlan(kind) {
   return { result, inputs, error, loading, run };
 }
 
-// ``disabled``: a field still needs fixing (its message says how).
-export function ComputeButton({ loading, onClick, disabled = false }) {
-  return (
-    <button type="button" onClick={onClick} disabled={loading || disabled}>
-      {loading ? "Computing…" : "Compute"}
-    </button>
-  );
-}
-
 export const TEST_PLAN_PYTHON_TIP =
   "A script that works out this plan with SurPyval from the inputs above, and prints the numbers on this page";
 

@@ -44,4 +44,4 @@ export function basisLine(task, got, evidence = null) {
 }
 
 // The one action beside it: work it out (nothing yet) or change it.
-export const basisAction = (line) => (line.worked ? "Change…" : "Work it out…");
+export const basisAction = (line) => (line.worked ? "Change…" : "Calculate…");

@@ -586,7 +586,7 @@ function RcmBasis({ modeId, task, to }) {
   return (
     <p className="field-help mt-basis" role="note">
       <strong>Interval based on:</strong> {line.text}{" "}
-      <Link to={to} className="link quiet mt-rcm-link">{line.worked ? "Change in RCM ›" : "Work it out in RCM ›"}</Link>
+      <Link to={to} className="link quiet mt-rcm-link">{line.worked ? "Change in RCM ›" : "Calculate in RCM ›"}</Link>
     </p>
   );
 }

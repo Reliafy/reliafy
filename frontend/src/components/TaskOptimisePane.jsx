@@ -226,7 +226,7 @@ function ModeOptimise({ task, start, many, position, onUsed }) {
         )}
         {dirty && (
           <div className="to-go">
-            <button type="submit" className="secondary" disabled={!!busy}>{busy === "work" ? "Working it out…" : "Work it out again"}</button>
+            <button type="submit" className="secondary" disabled={!!busy}>{busy === "work" ? "Calculating…" : "Calculate again"}</button>
           </div>
         )}
       </form>
@@ -239,7 +239,7 @@ function ModeOptimise({ task, start, many, position, onUsed }) {
                   aria-busy={busy === "use" || undefined}>
             {busy === "use" ? "Saving…" : useLabel(row.use)}
           </button>
-          {dirty ? <Reason>Work it out again first</Reason>
+          {dirty ? <Reason>Calculate again first</Reason>
             : <span className="text-muted sm">Sets the task&apos;s interval and saves this as the failure mode&apos;s evidence.</span>}
         </div>
       )}

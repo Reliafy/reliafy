@@ -267,12 +267,12 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
                 </div>
               )}
             </div>
-            {stale && <p className="text-muted alt-calc-note">You changed the use stress: press Compute to update.</p>}
+            {stale && <p className="text-muted alt-calc-note">You changed the use stress: Calculate again to update.</p>}
             <ExtrapolationNote words={farWarning} />
             {res.no_finite_maximum && <Callout tone="warning">{res.no_finite_maximum.message || "This fit has no finite maximum: the extrapolation means nothing."}</Callout>}
             {boundsBusy && (
               <p className="text-muted alt-calc-note" role="status" aria-live="polite">
-                {st.job ? jobText(st.job) : `Computing ${METHODS.find((x) => x.id === st.method)?.label.toLowerCase()} bounds…`}{" "}
+                {st.job ? jobText(st.job) : `Calculating ${METHODS.find((x) => x.id === st.method)?.label.toLowerCase()} bounds…`}{" "}
                 <button type="button" className="link sm" onClick={cancelBounds}>Cancel</button>
               </p>
             )}
@@ -308,7 +308,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
           </>
         ) : (
           <EmptyState card={false} className="alt-calc-before" body={<>Enter your use stress on the right and press{" "}
-              <button type="button" className="link" onClick={run} disabled={busy}>Compute at use level</button>:
+              <button type="button" className="link" onClick={run} disabled={busy}>Calculate at use level</button>:
               the life, the B-lives and the reliability there, with their bounds.</>} />
         )}
       </div>
@@ -358,7 +358,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
               {!methods.includes("bootstrap") && interval && " · Bootstrap bounds aren't available for inspection (interval) data."}
             </span>
           </div>
-          <button onClick={run} disabled={busy}>{busy ? "Computing…" : "Compute at use level"}</button>
+          <button onClick={run} disabled={busy}>{busy ? "Calculating…" : "Calculate at use level"}</button>
           {error && <Callout tone="danger">{error}</Callout>}
           {(bounds?.coefficients || []).length > 0 && (
             <div className="alt-calc-cis">

@@ -365,7 +365,7 @@ export default function PredictionPane({ position, link = null, phone = false, h
           )}
         </div>
         <Section className="pred2-out" title="The prediction" aside={busy && lines ? <span className="rw-sum text-muted xs">· updating…</span> : null}>
-          {!out ? <p className="text-muted sm wrap-anywhere m-0">Working it out…</p> : (
+          {!out ? <p className="text-muted sm wrap-anywhere m-0">Calculating…</p> : (
             <div role="status" className="pred2-status">
               {out.rate ? (
                 <>

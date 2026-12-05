@@ -85,7 +85,7 @@ average, however long or short its repair.
 
 ## Read the answer
 
-Press **Compute**. The figures come first, as tiles: Mct, M_max, inherent
+Press **Calculate**. The figures come first, as tiles: Mct, M_max, inherent
 availability and the MTBF behind it.
 
 ![A saved prediction: Mct, M_max, availability and the lines that take the time](/guides/img/mp-01-result.png)
