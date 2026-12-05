@@ -46,7 +46,8 @@ export function mappingFields(mapping) {
 // when the server didn't say); ``decimal``: a value from the preview that
 // isn't one, for a message.
 export function columnFacts(csv) {
-  const { columns = [], dtypes, blanks, values, n_unique: nUnique, whole, nonpositive, low_rows: lowRows, preview = [] } = csv || {};
+  const { columns = [], dtypes, blanks, values, n_unique: nUnique, whole, nonpositive, low_rows: lowRows, bad_numbers: badNumbers,
+    preview = [] } = csv || {};
   return Object.fromEntries(
     columns.map((name, i) => {
       const sample = preview.map((r) => r[i]).filter((v) => v !== null && v !== "");
@@ -57,6 +58,8 @@ export function columnFacts(csv) {
         whole: whole?.[i] ?? (decimal !== undefined ? false : undefined), decimal,
         nonpositive: nonpositive?.[i] ?? null,
         lowRows: lowRows?.[i] ?? null,
+        // A column of numbers held back by a few cells that aren't numbers: { n, cells: [{ row, value }], values }.
+        badNumbers: badNumbers?.[name] ?? null,
       }];
     })
   );
@@ -554,6 +557,20 @@ export function dataStepNotes(mapping, facts) {
   }];
 }
 
+// A column of numbers that a few cells keep from reading as numbers (a typo: "l0,740"): those
+// cells named by row and value, and what to do. ``kind``/``values``: the new-dataset dialog offers
+// to leave those rows out (one click). Rows count from 1 under the header, as the fit names them.
+export function badNumberIssue(col, bad) {
+  const one = bad.n === 1;
+  const named = (bad.cells || []).map((c) => `row ${formatCount(c.row)} “${c.value}”`).join(", ");
+  const more = bad.n > (bad.cells || []).length ? ` and ${formatCount(bad.n - bad.cells.length)} more` : "";
+  return {
+    col, kind: "bad-number", n: bad.n, values: bad.values || [],
+    text: `${one ? "One cell" : `${formatCount(bad.n)} cells`} in “${col}” ${one ? "isn't a number" : "aren't numbers"}: `
+      + `${named}${more}. Correct ${one ? "it" : "them"} in the file, or leave ${one ? "that row" : "those rows"} out.`,
+  };
+}
+
 // Column names that say which item a row is about (a tag, a serial, a gearbox).
 const ITEM_LIKE = /\b(id|tag|serial|sn|asset|equipment|unit|item|pump|motor|gearbox|machine|vehicle|truck|engine|compressor|component|system|specimen|sample)\b/i;
 
@@ -574,7 +591,9 @@ export function dataStepIssues(mapping, facts, nRows, unit = undefined) {
   const itemLike = (col) => ITEM_LIKE.test(String(col).replace(/[_\-.]+/g, " "))
     || (f(col).n_unique != null && nRows > 0 && f(col).n_unique < nRows);
   const numericCol = (col, what) => {
-    if (col && !isNumeric(f(col).dtype)) {
+    if (col && !isNumeric(f(col).dtype) && f(col).badNumbers) {
+      out.push(badNumberIssue(col, f(col).badNumbers));
+    } else if (col && !isNumeric(f(col).dtype)) {
       add(col, `“${col}” holds text${sample(col)}, not ${what}. ${itemLike(col) && col !== mapping.i
         ? "It looks like the item column: give it i (which item each row is) instead." : "Pick another column."}`);
     }
@@ -589,6 +608,8 @@ export function dataStepIssues(mapping, facts, nRows, unit = undefined) {
   numericCol(mapping.xr, "numbers");
   if (!mapping.x && !range) {
     add(null, "Pick x: the column with the value when each unit failed or was removed.");
+  } else if (mapping.x && !isNumeric(f(mapping.x).dtype) && f(mapping.x).badNumbers) {
+    out.push(badNumberIssue(mapping.x, f(mapping.x).badNumbers));
   } else if (mapping.x && !isNumeric(f(mapping.x).dtype)) {
     add(mapping.x, `“${mapping.x}” holds text${sample(mapping.x)}, not numbers. Pick the column with the values (hours, cycles, km…).`);
   } else if (mapping.x && !range && f(mapping.x).blanks) {

@@ -177,6 +177,44 @@ def test_cut_sets_carry_the_common_cause():
     assert sorted(s2["min_cut_sets"]) == [["Pump A", "Pump B"], ["Valve"]] and s2["n_min_cut_sets"] == 2
 
 
+def test_a_block_with_copies_is_no_single_point_of_failure():
+    # Rev B as "Apply to diagram" draws it: Controller ×2 and Fan ×2 are one parallel node each, a
+    # cut set of one node that needs two failures. Airend, Motor and Valve are the 3 single points.
+    def copies(nid, label, n):
+        node = _component(nid, label, "weibull", [("alpha", 9000), ("beta", 1.5)])
+        node["type"] = "parallel"
+        node["data"].update({"kind": "parallel", "n": n})
+        return node
+
+    chain = ["air", "ctl", "fan", "mot", "val"]
+    graph = {
+        "unit": "hours",
+        "nodes": _io_nodes() + [
+            _component("air", "Airend", "weibull", [("alpha", 26600), ("beta", 2.35)]),
+            copies("ctl", "Controller", 2),
+            copies("fan", "Fan", 2),
+            _component("mot", "Motor", "weibull", [("alpha", 60000), ("beta", 1.2)]),
+            _component("val", "Valve", "weibull", [("alpha", 40000), ("beta", 1.0)]),
+        ],
+        "edges": [_edge(a, b) for a, b in zip(["input", *chain], [*chain, "output"])],
+    }
+    s = analyze(graph)["structure"]
+    assert len([c for c in s["min_cut_sets"] if len(c) == 1]) == 5  # the diagram's own nodes
+    assert s["single_points"] == ["Airend", "Motor", "Valve"]
+    # One copy only: the block is a single point again.
+    graph["nodes"][3]["data"]["n"] = 1
+    assert analyze(graph)["structure"]["single_points"] == ["Airend", "Controller", "Motor", "Valve"]
+
+
+def test_block_failure_order():
+    assert ra.block_failure_order({"type": "component", "data": {}}) == 1
+    assert ra.block_failure_order({"type": "series", "data": {"n": 3}}) == 1
+    assert ra.block_failure_order({"type": "parallel", "data": {"n": 3}}) == 3
+    assert ra.block_failure_order({"type": "standby", "data": {"spares": 2}}) == 3
+    assert ra.block_failure_order({"type": "loadshare", "data": {"units": 3, "k": 2}}) == 2
+    assert ra.block_failure_order(None) == 1
+
+
 def test_common_cause_of_a_two_of_three_group_is_one_event():
     from backend.services.rbd_analysis import _with_common_cause_cuts
 

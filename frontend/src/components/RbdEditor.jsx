@@ -88,7 +88,7 @@ import Tabs from "./ui/Tabs.jsx";
 import useFullScreen from "./useFullScreen.js";
 import FullScreenButton from "./FullScreenButton.jsx";
 import { hasOpenLayer, isFullScreenKey, isTyping } from "../fullScreen.js";
-import { rbdDirty, rbdSaveSnapshot, rbdSaveStatus } from "../rbdSaveState.js";
+import { autosaveActive, rbdDirty, rbdSaveSnapshot, rbdSaveStatus } from "../rbdSaveState.js";
 import { builderWidthClass } from "../rbdEditorLayout.js";
 import { applyTreePlan, treeGraph, treeKey, treePositionPath, treeRow } from "../rbdTreePlan.js";
 import { getRbdTreePlan } from "../api.js";
@@ -1339,6 +1339,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
       setSavedRbdUpdatedAt(saved.updated_at || null);
       setSavedRbdReadOnly(false);
       if (!auto) setModal(null);
+      if (!auto) setAutosaveHeld(false);
       onSaved?.(saved.id, { auto });
     },
     [savedRbdId, onSaved]
@@ -1370,7 +1371,12 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   // a shared diagram or one not saved yet keeps the explicit Save. Invalid half-built diagrams
   // save too: the check says what's wrong, it never stops a save.
   const { autosave: autosavePref } = useEditorPrefs();
-  const autosave = autosavePref && !!savedRbdId && !savedRbdReadOnly && !!savedRbdName.trim();
+  // A design applied from the Design tab holds autosave until the user saves (autosaveActive).
+  const [autosaveHeld, setAutosaveHeld] = useState(false);
+  const autosave = autosaveActive({ pref: autosavePref, savedId: savedRbdId, readOnly: savedRbdReadOnly,
+    name: savedRbdName, held: autosaveHeld });
+  // Back to the saved diagram (Undo): nothing to hold.
+  useEffect(() => { if (!dirty) setAutosaveHeld(false); }, [dirty]);
   const [saveState, setSaveState] = useState({ state: "idle", error: null });
   const autoSaveRef = useRef(null);
   autoSaveRef.current = () => onSaveRbd(savedRbdName, false, { auto: true });
@@ -1390,8 +1396,9 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     saver.dispose();
   }, []);
   const saveStatus = useMemo(
-    () => rbdSaveStatus({ savedId: savedRbdId, readOnly: savedRbdReadOnly, dirty, autosave, saveState: saveState.state, error: saveState.error }),
-    [savedRbdId, savedRbdReadOnly, dirty, autosave, saveState]
+    () => rbdSaveStatus({ savedId: savedRbdId, readOnly: savedRbdReadOnly, dirty, autosave, saveState: saveState.state,
+      error: saveState.error, held: autosaveHeld }),
+    [savedRbdId, savedRbdReadOnly, dirty, autosave, saveState, autosaveHeld]
   );
   // Leaving would lose changes (autosave off, or its save failed): the Explorer's pane asks
   // before closing, and the page asks before a link takes it away.
@@ -1597,7 +1604,10 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
 
   // Put a redundancy design (Design tab) on the canvas as it is — unsaved, and
   // keeping the user's layout — clearing the id counter past any new ids.
+  // "Apply to diagram" (Design tab): drawn for review, nothing saved. Autosave waits for the
+  // user's Save or Save as new, so the saved diagram (and a revision kept under its name) stays.
   const applyDesign = useCallback((graph) => {
+    setAutosaveHeld(true);
     const nums = graph.nodes
       .map((n) => parseInt(String(n.id).replace(/^\D+/, ""), 10))
       .filter((x) => !Number.isNaN(x));
@@ -2396,7 +2406,9 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
               rather than a tick beside "Not saved yet". */}
           <button className="ovm-item" role="menuitemcheckbox" aria-checked={!!autosavePref} onClick={toggleAutosave}
                   title="Save each change a moment after you make it. For all your diagrams; also in Settings.">
-            {autosavePref && !autosave
+            {autosavePref && autosaveHeld && !autosave
+              ? "Autosave ✓ (waits until you save the applied design)"
+              : autosavePref && !autosave
               ? "Autosave ✓ (starts after the first save)"
               : `Autosave${autosavePref ? " ✓" : ""}`}
           </button>

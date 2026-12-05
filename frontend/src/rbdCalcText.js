@@ -382,3 +382,12 @@ export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 
   if (counts) rows.push({ label: "Blocks", value: `${formatCount(counts.blocks)}${counts.text ? ` (${counts.text})` : ""}` });
   return { tiles, rows };
 }
+
+// The time a shared diagram's R(t) is read at (PublicRbd): the time its owner calculated it at
+// (``evaluated_at`` from the server), else the middle of the computed axis, as the builder
+// prefills. Either way the figure is labelled with its time.
+export function publicEvalTime(evaluatedAt, time) {
+  if (Number.isFinite(evaluatedAt) && evaluatedAt > 0) return evaluatedAt;
+  if (!time?.length) return null;
+  return roundSig(time[time.length - 1] / 2, 4);
+}

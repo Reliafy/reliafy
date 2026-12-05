@@ -563,10 +563,10 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                 </>
               ) : (
                 <>
-                  <button type="button" onClick={apply} title="Write these intervals on the blocks — nothing is saved">
+                  <button type="button" onClick={apply} title="Write these intervals on the blocks — nothing is saved until you save">
                     Apply to diagram
                   </button>
-                  <span className="text-muted">Writes the intervals{kind === "proof_test" ? " and first tests" : ""} on the blocks; nothing is saved.</span>
+                  <span className="text-muted">Writes the intervals{kind === "proof_test" ? " and first tests" : ""} on the blocks; nothing is saved until you press Save.</span>
                 </>
               )}
             </div>

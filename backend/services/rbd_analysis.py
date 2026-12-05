@@ -2751,6 +2751,46 @@ def _structure_sets(rbd) -> dict:
             "n_cuts": n_cuts, "cuts_complete": False}
 
 
+def block_failure_order(node: Optional[dict]) -> int:
+    """How many of a block's own units must fail before the block fails: 1 for a component or a
+    series block, ``n`` for ``n`` active copies (parallel), the spares plus one for a standby block,
+    and ``units - k + 1`` for a load-sharing group needing ``k``. A cut set holding only blocks of
+    order 1 is a single point of failure; a block with copies inside it isn't one, though it is a
+    node of its own in the diagram's cut sets."""
+    if not isinstance(node, dict):
+        return 1
+    ntype = node.get("type")
+    data = node.get("data") or {}
+    try:
+        if ntype == "parallel":
+            return max(int(data.get("n") or 1), 1)
+        if ntype == "standby":
+            from backend.services import rbd_standby
+
+            return rbd_standby.spare_count(data) + 1
+        if ntype == "loadshare":
+            units = max(int(data.get("units") or 2), 2)
+            k = max(int(data.get("k") or 1), 1)
+            return max(units - k + 1, 1)
+    except (TypeError, ValueError):
+        return 1
+    return 1
+
+
+def single_points(cuts, nodes_by_id: dict) -> list:
+    """The cut sets that are single points of failure: one member, and that member fails on one
+    unit's failure (:func:`block_failure_order`). A common-cause group's shared cause or a shock
+    alone is one too."""
+    out = []
+    for cut in cuts:
+        if len(cut) != 1:
+            continue
+        (nid,) = tuple(cut)
+        if is_common_cause_event(nid) or is_shock_node(nid) or block_failure_order(nodes_by_id.get(nid)) == 1:
+            out.append(nid)
+    return out
+
+
 def is_common_cause_event(nid) -> bool:
     """Whether a cut-set member is a common-cause group's shared cause (beta factor, MGL or
     alpha factors), written ``("common cause", members)`` by :func:`_with_common_cause_cuts`."""
@@ -3473,6 +3513,11 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
         "n_min_path_sets": sets["n_paths"],
         "n_min_cut_sets": sets["n_cuts"] + n_ccf_cuts if sets["n_cuts"] is not None else None,
         "cut_sets_complete": sets["cuts_complete"],
+        # Single points of failure: a cut set of one block that fails on one unit's failure. A
+        # block drawn with copies (parallel ×n, standby, load-sharing) is a cut set of one node
+        # but needs several failures, so it isn't one.
+        "single_points": sorted(_set_member(n) for n in single_points(
+            cuts, {n.get("id"): n for n in graph.get("nodes") or [] if isinstance(n, dict)})),
     }
     if not sets["cuts_complete"]:
         structure["cut_sets_max_order"] = _LOW_ORDER_CUT_MAX

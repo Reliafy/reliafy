@@ -280,10 +280,10 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
                 </>
               ) : (
                 <>
-                  <button type="button" onClick={apply} title="Draw these copies on the canvas — nothing is saved">
+                  <button type="button" onClick={apply} title="Draw these copies on the canvas — nothing is saved until you save">
                     Apply to diagram
                   </button>
-                  <span className="text-muted">Draws the copies on the canvas for you to review; nothing is saved.</span>
+                  <span className="text-muted">Draws the copies on the canvas for you to review; nothing is saved until you press Save (or Save as new, to keep this diagram as it is).</span>
                 </>
               )}
             </div>

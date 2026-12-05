@@ -1833,9 +1833,11 @@ export default function RbdCalculator({
         tSent,
         cov,
         s,
-        // Saved repairable diagrams can be served a saved availability result.
+        // Saved repairable diagrams can be served a saved availability result; a saved
+        // non-repairable one keeps the time and band it was calculated with (its shared page
+        // and report sections show it at that time).
         {
-          rbdId: graph.repairable ? rbdId : null,
+          rbdId,
           force,
           band: bandOn && relView
             ? { level: band.level, b_lives: band.b_lives, times: band.times?.length ? band.times : null }

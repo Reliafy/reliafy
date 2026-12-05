@@ -3,7 +3,7 @@
 // handbooks. The words, the grouping and the filtering behind the pages (views/Libraries.jsx,
 // views/PublicLibraryPage.jsx and components/LibraryEntries.jsx).
 
-import { formatBound, formatNumber } from "./format.js";
+import { formatBound, formatPlain } from "./format.js";
 
 export const LIBRARIES_PATH = "/libraries";
 export const libraryPath = (id) => `${LIBRARIES_PATH}/${encodeURIComponent(id)}`;
@@ -94,18 +94,34 @@ export function filterEntries(entries = [], { kind = "", tag = "", q = "" } = {}
     && (!t || entryText(e).includes(t)));
 }
 
-// A model entry's headline: its B-life with its bound, rounded and worded as the model's own page
-// says it ("B10 5,980 hours (at least 4,830, 90% one-sided)"), so a shared copy reads the same as its original;
-// else the server's sentence; else its distribution and unit.
+// A model entry's headline: its own quantity, unit and interval as stored, rounded and worded as the
+// model's own page says it. A B-life with its one-sided lower bound ("B10 5,980 hours (at least 4,830,
+// 90% one-sided)"); a rate with a two-sided interval ("Rate 0.196 per year (0.000772 to 0.754, 90%
+// two-sided)"), the side the entry states (``bound``: "lower", "upper" or "two-sided"); else the
+// server's sentence; else its distribution and unit. A rate's unit is per that unit of time.
+const SIDES = { lower: "lower", upper: "upper", "two-sided": "two", two: "two" };
+const isRate = (label) => /\brate\b/i.test(String(label || ""));
+const singular = (unit) => {
+  const u = String(unit).toLowerCase();
+  return u.length > 1 && u.endsWith("s") ? u.slice(0, -1) : u;
+};
+
 export function modelHeadline(model) {
   if (!model) return "";
   const h = model.headline;
   if (h && Number.isFinite(Number(h.value)) && h.label) {
-    const u = h.unit && h.unit !== "units" ? ` ${String(h.unit).toLowerCase()}` : "";
-    if (h.lower != null && Number.isFinite(Number(h.lower))) {
-      return `${h.label} ${formatBound(h.value, { lower: h.lower }, { side: "lower", level: h.confidence || 0.9, unit: u.trim(), form: "sentence" })}`;
+    const hasUnit = h.unit && h.unit !== "units";
+    const unit = !hasUnit ? "" : isRate(h.label) ? `per ${singular(h.unit)}` : String(h.unit).toLowerCase();
+    const side = SIDES[h.bound] || "lower";
+    const end = (v) => (v != null && Number.isFinite(Number(v)) ? Number(v) : null);
+    const lower = end(h.lower);
+    const upper = end(h.upper);
+    const bounded = side === "two" ? lower != null && upper != null : side === "upper" ? upper != null : lower != null;
+    if (bounded) {
+      return `${h.label} ${formatBound(h.value, { lower, upper }, { side, level: h.confidence || 0.9, unit, form: "sentence", fmt: formatPlain })}`;
     }
-    return `${h.label} ${formatNumber(h.value)}${u} (no confidence bound: not fitted to data)`;
+    if (side !== "lower" && h.text) return h.text;
+    return `${h.label} ${formatPlain(h.value)}${unit ? ` ${unit}` : ""} (no confidence bound: not fitted to data)`;
   }
   if (h?.text) return h.text;
   return [model.distribution, model.unit && `in ${model.unit}`].filter(Boolean).join(", ");

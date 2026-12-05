@@ -28,3 +28,14 @@ test("designs in different time units are flagged", () => {
   assert.equal(unitClash([{ unit: "Hours" }, { unit: "hours" }]), false);
   assert.equal(unitClash([{ unit: "Hours" }, { unit: "Cycles" }]), true);
 });
+
+test("a block with copies isn't a single point of failure: the server's count wins", () => {
+  // Rev B: Controller ×2 and Fan ×2 are cut sets of one node, but need two failures each.
+  const structure = {
+    min_cut_sets: [["Airend"], ["Controller ×2"], ["Fan ×2"], ["Motor"], ["Valve"]],
+    single_points: ["Airend", "Motor", "Valve"],
+  };
+  assert.equal(designRow("Rev B", { structure }).singlePoints, 3);
+  // An older result without the field: the cut sets of one.
+  assert.equal(designRow("Old", { structure: { min_cut_sets: [["a"], ["b"], ["c", "d"]] } }).singlePoints, 2);
+});

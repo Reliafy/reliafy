@@ -154,8 +154,9 @@ hours"), and blank **Intervals to choose from** uses the monthly to
 four-yearly calendar at the block's **Runs** share. **What to improve** reads
 those intervals in running hours too.
 
-**Apply to diagram** writes the intervals on the blocks without saving.
-Review them, then save. With fewer crews than jobs, the intervals are chosen as if no
+**Apply to diagram** writes the intervals on the blocks without saving, and
+autosave waits. Review them, then press **Save** (or **Save as new…** to keep them
+as a copy). With fewer crews than jobs, the intervals are chosen as if no
 repair waits; **Simulate with your 2 crews** (or however many) then checks the plan
 with the waiting included (a full run is Pro, a quick estimate is free). The same tab also finds
 the [cheapest number of copies](/guides/rbd-targets-and-design) to own.
