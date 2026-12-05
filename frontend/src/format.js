@@ -79,6 +79,13 @@ export function formatProbability(v, { sig = 3 } = {}) {
     const max = Math.max(sig, Math.ceil(-Math.log10(1 - n)) + sig - 1);
     return formatDecimals(n, { max });
   }
+  // Safety-level chances (1e-9 is routine in a fault tree) read as powers of ten below 0.0001:
+  // "1.00 × 10⁻⁹", never "0.00000000100" or "1e-9".
+  if (n > 0 && n < 0.0001) {
+    const [mant, exp] = n.toExponential(sig - 1).split("e");
+    const sup = String(Number(exp)).replace(/-/g, "⁻").replace(/\d/g, (d) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[d]);
+    return `${mant} × 10${sup}`;
+  }
   return formatPlain(n, { sig });
 }
 

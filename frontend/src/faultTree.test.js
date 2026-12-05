@@ -82,7 +82,7 @@ test("rename and the one-line summaries", () => {
   const { t, a } = build();
   assert.equal(rename(t, a, "Pump A fails").nodes.find((n) => n.id === a).label, "Pump A fails");
   assert.equal(eventSummary({ probability: 0.01 }), "Fixed probability 0.01");
-  assert.equal(eventSummary({ probability: 0.000025 }), "Fixed probability 0.000025");
+  assert.equal(eventSummary({ probability: 0.000025 }), "Fixed probability 2.50 × 10⁻⁵");
   assert.equal(eventSummary({ model: { distribution_id: "exponential", params: [{ name: "failure_rate", value: 2e-5 }] } }, "Hours"),
     "Failure rate 20 per million hours");
   assert.equal(eventSummary({ model: { distribution_id: "exponential", params: [{ name: "failure_rate", value: 0.02 }] } }, "Days"),
