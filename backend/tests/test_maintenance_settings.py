@@ -164,7 +164,7 @@ def test_the_app_routes_take_kind_range_and_work_order_readings(monkeypatch):
 
 
 def test_a_point_read_by_a_task_says_how_often_it_is_read(m):
-    """MNT-13: the next reading is due by the task that reads the point (its LSA tool line):
+    """Dec 2026: the next reading is due by the task that reads the point (its LSA tool line):
     read_every says its interval and which task, the shortest with several. A point no task
     reads has none (the page then shows an estimate from past gaps, labelled so)."""
     gearbox = m.create_position("Gearbox")

@@ -257,7 +257,7 @@ test("work management off: the plan card's figures, and no late or open work wai
   for (const f of planFigures(m)) assert.doesNotMatch(f.label, /work order|overdue|late|due/);
 });
 
-test("LOG-06: critical spares short links where they can be seen, never the Assets list", () => {
+test("critical spares short links where they can be seen, never the Assets list", () => {
   const one = { critical_spares: [{ id: "c1", part: { id: "pt" } }] };
   const two = { critical_spares: [{ id: "c1", part: { id: "pt" } }, { id: "c2", part: { id: "pu" } }] };
   assert.equal(shortSparesPath(one, false), "/asset-register/parts/pt");

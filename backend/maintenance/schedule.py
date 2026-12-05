@@ -164,7 +164,7 @@ class Cadence:
             # Every n months counts from the anchor's month. When the pattern's date in that month
             # is already behind the anchor (the first Monday on the 1st, anchored on the 23rd), the
             # months count from the next one: the first visit is the pattern's next date, never a
-            # whole cycle later (LOG-12: a yearly package anchored 23 Nov 2027 visited first on
+            # whole cycle later (Dec 2026: a yearly package anchored 23 Nov 2027 visited first on
             # 6 Nov 2028; now 6 Dec 2027).
             first = anchor.replace(day=1)
             own = Recurrence.monthly(day=self.day, weekday=self.weekday, nth=self.nth, every=1,

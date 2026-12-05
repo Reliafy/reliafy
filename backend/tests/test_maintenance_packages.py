@@ -868,7 +868,7 @@ def test_a_task_on_another_asset_is_refused_with_the_reason(m):
 
 
 def test_packaged_tasks_first_visit_is_never_a_whole_cycle_late(m, today):
-    """LOG-12: tasks first due on the 23rd, packaged into visits on the first Monday of every
+    """Dec 2026: tasks first due on the 23rd, packaged into visits on the first Monday of every
     1, 3, 6 and 12 months. Each first visit is the pattern's first date on or after the tasks'
     due date (the yearly one 6 Dec 2027), never a cycle later (it was 6 Nov 2028)."""
     today.set("2026-11-23")

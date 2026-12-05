@@ -194,7 +194,7 @@ def test_the_shutdowns_seal_changes_are_in_the_demand_and_the_hold(m):
     assert fc["spares"][0]["stocking"]["hold"] == 5
     assert fc["spares"][0]["planned_expected"] == pytest.approx(2.852, abs=0.05)
 
-    # A visit needs only its tasks' own parts (LOG-12): with none in their LSA, no kit on the visit.
+    # A visit needs only its tasks' own parts: with none in their LSA, no kit on the visit.
     assert sy.package_parts(m, pkg, fetch=fetch)["parts"] == []
     for tid in tasks.values():
         m.set_task_resources(tid, {"spares": [{"name": "Seal kit", "part_id": ids["sk"], "qty": 1}]})

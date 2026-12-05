@@ -252,7 +252,7 @@ export function workTodayRows(maintenance) {
     }));
 }
 
-// Where the critical spares short can be seen (LOG-06): one short, its part page; Parts and
+// Where the critical spares short can be seen: one short, its part page; Parts and
 // stock switched on, that list; otherwise null (no link: the card lists each one under its
 // figures, each row opening its part), never the Assets list partsPath() falls back to.
 export function shortSparesPath(maintenance, shown = partsShown()) {

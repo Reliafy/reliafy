@@ -812,7 +812,7 @@ def package_parts(m: Maintenance, package_id: str, *, fetch=None, leave_out=(), 
             continue
         subject = svc._subject(m.s, m.org, task) or {}
         # Only the task's own parts (its LSA's spares and consumables), as the package's rollup lists
-        # them: a task with none needs none on this visit, never its position's parts (LOG-12: a
+        # them: a task with none needs none on this visit, never its position's parts (Dec 2026: a
         # monthly coolant check was given the engine's oil filter, a component there).
         parts = _task_parts(task)
         for pid, qty in parts.items():

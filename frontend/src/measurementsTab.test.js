@@ -67,7 +67,7 @@ test("a hand-read point is due when never read, or when it's been longer than us
   assert.equal(needsAttention(cond({ readings: weekly }), "2026-10-27"), false);
 });
 
-test("MNT-13: the next reading is the last plus its task's round, and a reading past alarm never moves it further", () => {
+test("the next reading is the last plus its task's round, and a reading past alarm never moves it further", () => {
   const monthly = trail([["2026-07-15", 5.1], ["2026-08-15", 5.2], ["2026-09-15", 5.3], ["2026-10-15", 5.4]]);
   const every = { interval: 30, unit: "days", task: { id: "t", name: "Measure gearbox vibration" } };
   const before = cond({ readings: monthly, read_at: "2026-10-15", read_every: every });

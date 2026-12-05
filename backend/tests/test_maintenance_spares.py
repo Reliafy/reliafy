@@ -141,7 +141,7 @@ def test_a_part_lists_where_its_used(m, plant):
     assert [(u["position"]["name"], u["quantity"], u["critical"]) for u in part["used_at"]] == [
         ("Pump A", 2, False), ("Pump B", 1, True)]
     assert part["critical_min"] == 3 and part["critical_short"]
-    # LOG-06: the same labelled facts on the part, its parts list entry and in search (never "no stock kept").
+    # Dec 2026: the same labelled facts on the part, its parts list entry and in search (never "no stock kept").
     said = "Critical spare · keep 3 · usable 0 · short 3"
     assert part["critical_text"] == said and part["critical_usable"] == 0
     assert next(e for e in m.position(other)["parts_list"] if e["critical"])["critical_text"] == said

@@ -682,7 +682,7 @@ def test_a_non_repairable_rbd_never_shows_an_infinite_mean_life(db, monkeypatch)
 
 
 def test_a_class_model_is_out_of_date_whenever_its_records_differ(m, db):
-    """MNT-21: a class model fitted on records that have since been corrected or struck out
+    """Dec 2026: a class model fitted on records that have since been corrected or struck out
     (fewer failures, changed dates) is out of date, not only one with failures since; a
     position using it as it is (From the class…) says so, and so does the class forecast."""
     from backend.maintenance import forecast, loop
@@ -733,7 +733,7 @@ def test_model_basis_change_counts_both_ways_and_ignores_running_ages():
 
 
 def test_a_forecast_from_an_out_of_date_model_says_so(m, db):
-    """MNT-21: a position's forecast (Explorer Forecast › Spares and the rest) names a life model
+    """Dec 2026: a position's forecast (Explorer Forecast › Spares and the rest) names a life model
     fitted on other records than today's beside its numbers; it isn't refitted."""
     from backend.maintenance import loop
     from backend.maintenance import position_forecast as pf

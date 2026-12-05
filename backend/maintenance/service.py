@@ -11736,7 +11736,7 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
                         left.append((d, d_on, d_fields))
                         continue
                     # Anchored on the top's first visit on or after its own first due date, so its
-                    # cycle starts on one of the top's visits (never a cycle later, LOG-12).
+                    # cycle starts on one of the top's visits (never a cycle later).
                     due = max(d_fields["anchor"], top_pkg["anchor"])
                     first = self._calendar_cadence(top_pkg).on_or_after(due)
                     layer = {**d_fields, "anchor": first.isoformat() if first is not None else due}
