@@ -28,7 +28,7 @@ import ExtrapolationNote from "./ui/ExtrapolationNote.jsx";
 import { timeExtrapolation } from "../extrapolation.js";
 import { unitInText } from "./unitText.js";
 import { applyAnswer, autoRangeEnd, curveIsCurrent, markPending, nextCombinationValues, requestKey, startNote, startValues } from "../calcSeries.js";
-import { answerFor, exactBound, exactKey, exactTimes, exactValues } from "../calcExact.js";
+import { answerFor, exactBound, exactKey, exactTimes, exactValues, timeAnswerFor } from "../calcExact.js";
 import { SPREAD_LABEL, spreadCurves, spreadRangeText, spreadTime, spreadWords } from "../rateSpread.js";
 import { CONDITIONAL_BOUNDED, conditionalOn, reliabilityBoundFor } from "../calcConditional.js";
 import Callout, { InlineError } from "./ui/Callout.jsx";
@@ -611,13 +611,20 @@ export default function Calculator({ functions, unit, params, state, setState, n
   });
   const shownValue = (a, fn) => (a.value == null ? "—" : `${a.state === "approx" ? "≈ " : ""}${fmtFn(fn, a.value, unit)}`);
   const answer0 = !timeMode && series[0] ? answerOf(0, active) : null;
-  const tarTimes = series.map((s, i) =>
-    i === 0 && tarPoint && !multi ? tarPoint.time
-      : multi && tarOf(s)?.time != null ? tarOf(s).time
-      : rValid && current[i] ? timeAtValue(views[i]?.x, views[i]?.sf, rNum / 100) : null
-  );
+  // Each series' time: the model's own (from the life path), or "working" while it is on its
+  // way; the drawn curve's crossing only where the model can't be asked (marked "≈"). Never
+  // the curve while the model's answer is pending: a Bayesian model's curve is the posterior
+  // predictive, whose B10 is not the B10 the model gives.
+  const canAskTime = timeMode && !!lifePath && rValid && ciOk;
+  const tarAnswers = series.map((s, i) => {
+    const curveTime = rValid && current[i] ? timeAtValue(views[i]?.x, views[i]?.sf, rNum / 100) : null;
+    if (!multi) return i === 0 ? timeAnswerFor(tar, tarKey, curveTime, { canAsk: canAskTime }) : null;
+    return timeAnswerFor(tars[s.id], tarKeyOf(s), curveTime, { canAsk: canAskTime && hasCov });
+  });
+  const tarTimes = tarAnswers.map((a) => a?.value ?? null);
+  const tarApprox = tarAnswers.map((a) => a?.state === "approx");
   // The answer is on its way: say so, rather than show the one before.
-  const working = timeMode ? tarTimes[0] == null && rValid && (!!series[0]?.pending || (lifePath && tar.key !== tarKey))
+  const working = timeMode ? tarTimes[0] == null && rValid && (!!series[0]?.pending || tarAnswers[0]?.state === "working")
     : answer0?.state === "working";
   const WORKING = "Calculating…";
 
@@ -773,7 +780,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
           </span>
           {!multi && (
             <span className="calc-answer-value">
-              <b aria-live="polite">{tarTimes[0] != null ? fmtTime(tarTimes[0])
+              <b aria-live="polite">{tarTimes[0] != null ? `${tarApprox[0] ? "≈ " : ""}${fmtTime(tarTimes[0])}`
                 : tarPoint?.between ? `between ${formatNumber(tarPoint.between[0])} and ${fmtTime(tarPoint.between[1])}`
                 : working ? WORKING : "—"}</b>
               {spread && !confidencePath && rValid && (() => {
@@ -883,7 +890,8 @@ export default function Calculator({ functions, unit, params, state, setState, n
               return (
                 <tr key={s.id}>
                   <td><Swatch color={COLORS[i % COLORS.length]}>{labelOf(s)}</Swatch></td>
-                  <td>{tarTimes[i] != null ? formatNumber(tarTimes[i]) : s.pending ? WORKING : "—"}</td>
+                  <td>{tarTimes[i] != null ? `${tarApprox[i] ? "≈ " : ""}${formatNumber(tarTimes[i])}`
+                    : s.pending || tarAnswers[i]?.state === "working" ? WORKING : "—"}</td>
                   {lifePath && ci.bound !== "none" && (
                     <td>
                       {pt ? (tarBound === "two-sided"

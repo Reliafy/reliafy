@@ -150,7 +150,7 @@ def test_on_a_weibull_the_rate_is_a_prior_on_the_mean_life(m, db):
     assert all(p["median"] is not None for p in prior.values())
     assert got["baseline"]["params_from"] == "prior" and set(got["baseline"]["params"]) == {"alpha", "beta"}
     assert got["curves"]["baseline_sf"][0] == pytest.approx(1) and got["curves"]["baseline_hf"] is not None
-    assert "pulled the characteristic life from the prior's" in got["words"] and "gave the belief its numbers" not in got["words"]
+    assert "Characteristic life: prior median " in got["words"] and "gave the belief its numbers" not in got["words"]
     assert "centred on about" in got["words"]
 
 

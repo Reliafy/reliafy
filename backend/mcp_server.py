@@ -6350,8 +6350,8 @@ def model_gof_test(
     model_id: Annotated[str, Field(description="A saved single-distribution model id from list kind models.")],
 ) -> dict[str, Any]:
     """The Anderson-Darling goodness-of-fit test of a saved non-repairable model on its own data, with its
-    parametric-bootstrap p-value (capped at about 10 s; n_boot says how many refits it used). A small p-value is
-    evidence the distribution doesn't fit; a large one is no proof that it does. Saves nothing. Free."""
+    parametric-bootstrap p-value (capped at about 10 s; n_boot says how many refits it used). Null hypothesis: the
+    data come from the fitted distribution. Saves nothing. Free."""
     from backend import gof_test
 
     user, db = _caller(ctx), _db()

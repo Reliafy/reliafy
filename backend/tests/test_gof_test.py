@@ -56,7 +56,7 @@ def test_a_fit_request_never_runs_the_bootstrap(no_bootstrap, dist):
     gt = r["gof_test"]
     assert gt["test"] == "Anderson-Darling" and math.isfinite(gt["statistic"])
     assert gt["p_value"] is None and gt["n_boot"] is None
-    assert gt["p_available"] is True and "Work out the p-value" in gt["note"]
+    assert gt["p_available"] is True and "Calculate the p-value" in gt["note"]
 
 
 def test_the_fit_carries_the_same_statistic_as_surpyval():
@@ -71,7 +71,8 @@ def test_the_p_value_on_asking_is_surpyvals_bootstrap():
     assert gt["n_boot"] == 200 and gt["note"] is None
     assert gt["statistic"] == pytest.approx(want["observed"]["AD"], rel=1e-9)
     assert gt["p_value"] == pytest.approx(want["p"]["AD"], rel=1e-9)
-    assert 0 < gt["p_value"] <= 1 and "not that it is proven right" in gt["meaning"]
+    assert 0 < gt["p_value"] <= 1 and "Null hypothesis: the data come from the fitted distribution." in gt["meaning"]
+    assert "evidence" not in gt["meaning"] and "proven" not in gt["meaning"]
     assert "p_available" not in gt
     # No verdict words, anywhere.
     assert not any(w in str(gt).lower() for w in ("good fit", "poor fit", "passes", "fails"))
@@ -189,3 +190,18 @@ def test_an_unsaved_fit_is_tested_at_its_own_path(export_client):  # noqa: F811
     assert got.json()["p_value"] is not None
     export_client.act_as("user-b")
     assert export_client.post(path).status_code == 404
+
+
+def test_bic_and_aicc_say_their_n_is_the_failures_not_the_rows():
+    """SurPyval's BIC and AICc use n = observed failures; the fit says so on those two entries
+    (the card shows it beside "Observations"), and the numbers are unchanged."""
+    c = np.array([0] * 10 + [1] * 20)
+    df = pd.DataFrame({"t": T, "c": c})
+    r = fitting.fit("weibull", df, {"x": "t", "c": "c"})
+    gof = {g["id"]: g for g in r["gof"]}
+    assert r["n"] == 30
+    assert gof["bic"]["n"] == 10 and gof["aic_c"]["n"] == 10
+    assert "n" not in gof["aic"] and "n" not in gof["log_likelihood"]
+    model = Weibull.fit(T, c=c)
+    assert gof["bic"]["value"] == pytest.approx(model.bic(), rel=1e-9)
+    assert gof["bic"]["value"] == pytest.approx(-2 * model.log_likelihood + 2 * math.log(10), rel=1e-6)

@@ -39,6 +39,11 @@ test("formatPercent", () => {
   assert.equal(formatPercent(0.00123), "0.12%");
   assert.equal(formatPercent(0), "0%");
   assert.equal(formatPercent(null), "—");
+  // A sig asked for holds above 10% too: a plot point at 10.083% isn't "10%".
+  assert.equal(formatPercent(0.10083, { sig: 3 }), "10.1%");
+  assert.equal(formatPercent(0.53975, { sig: 3 }), "54%");
+  assert.equal(formatPercent(0.64612, { sig: 3 }), "64.6%");
+  assert.equal(formatPercent(0.10083), "10%");
 });
 
 test("formatWithUnit", () => {

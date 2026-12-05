@@ -424,7 +424,7 @@ def fit_dataset(db, owners, dataset_id: str | None, time_column: str, censor_col
         extra = f"{extra} {base['unit_note']}".strip()
     try:
         model, result, _ = bl.update(base, trust if base["source"] != "update" else "guide", rows,
-                                     float(age) * per if age else None, priors, subject="the best B10",
+                                     float(age) * per if age else None, priors,
                                      need=float(need) * per if need else None)
     except Exception as err:  # noqa: BLE001 - SurPyval's refusals in words
         raise sv.Invalid(f"The fit with that prior didn't work: {err}") from None

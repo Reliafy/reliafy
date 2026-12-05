@@ -121,14 +121,16 @@ export function formatChanceSig(fraction, { sig = 3 } = {}) {
 }
 
 // A fraction as a percentage: 0.5714 → "57%", 0.0532 → "5.3%", 0.00123 → "0.12%".
-export function formatPercent(fraction, { sig = 2 } = {}) {
+// With no ``sig``, 10% and above round to a whole percent; a ``sig`` asked for holds
+// everywhere (0.10083 at { sig: 3 } → "10.1%", never "10%").
+export function formatPercent(fraction, { sig } = {}) {
   if (fraction == null || fraction === "") return MISSING;
   const p = Number(fraction) * 100;
   if (!Number.isFinite(p)) return MISSING;
   const a = Math.abs(p);
   if (a === 0) return "0%";
-  if (a >= 10) return `${Math.round(p).toLocaleString("en-US")}%`;
-  return `${formatNumber(p, { sig })}%`;
+  if (sig == null && a >= 10) return `${Math.round(p).toLocaleString("en-US")}%`;
+  return `${formatNumber(p, { sig: sig ?? 2 })}%`;
 }
 
 // A fraction as a percentage at a set number of decimals: (0.95123, { decimals: 2 })

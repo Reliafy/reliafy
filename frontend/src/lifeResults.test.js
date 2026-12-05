@@ -194,3 +194,20 @@ test("startingTime: inside the data, and says where it came from", () => {
   // Nothing better: the middle of the grid, as before.
   assert.deepEqual(startingTime({ x: [0, 10, 20], sf: [1, 1, 1] }, []), { t: 10, from: "grid" });
 });
+
+test("fit statistics say which n BIC and AICc use: the failures, beside the rows", async () => {
+  const { fitStatsCounts } = await import("./lifeResults.js");
+  const gof = [
+    { id: "log_likelihood", label: "Log-likelihood", value: -90.678 },
+    { id: "aic", label: "AIC", value: 185.356 },
+    { id: "aic_c", label: "AICc", value: 187.07, n: 10 },
+    { id: "bic", label: "BIC", value: 185.96, n: 10 },
+  ];
+  const c = fitStatsCounts(gof, 30);
+  assert.deepEqual(c.facts.map((f) => [f.label, f.value]), [["Failures", "10"], ["Observations", "30"]]);
+  assert.equal(c.note, "BIC and AICc use n = failures (10).");
+  // A model saved before its entries carried n: the rows only, and nothing claimed.
+  const old = fitStatsCounts(gof.map(({ n, ...g }) => g), 30);
+  assert.deepEqual(old.facts.map((f) => f.label), ["Observations"]);
+  assert.equal(old.note, null);
+});

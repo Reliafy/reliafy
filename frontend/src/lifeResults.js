@@ -2,7 +2,7 @@
 // the distribution comparison, the lowest-criterion label, a confidence bound
 // as a label, and the time at a reliability read off a curve.
 // Pure functions, so `node --test` covers them.
-import { formatDecimals, formatNumber, formatPercent, formatPercentDecimals, roundSig, singularUnit } from "./format.js";
+import { formatCount, formatDecimals, formatNumber, formatPercent, formatPercentDecimals, roundSig, singularUnit } from "./format.js";
 
 import { levelPct } from "./levels.js";
 import { unitInText } from "./components/unitText.js";
@@ -257,4 +257,20 @@ export function stretchTo(reach) {
     if (m * decade >= want) return roundSig(m * decade, 12);
   }
   return 10 * decade;
+}
+
+// The counts beside the fit statistics: BIC and AICc use n = the observed failures
+// (SurPyval's sample size; right-censored rows add nothing), not the rows, so a card that
+// shows the rows also shows the failures and says which n the criteria use. ``gof``: the
+// fit's entries (BIC/AICc carry ``n`` from fits made since); ``n``: the rows (observations).
+// { facts: [{ key, label, value }], note } — note null when no entry carries its n.
+export function fitStatsCounts(gof, n) {
+  const icN = (gof || []).map((g) => g?.n).find((v) => v != null && Number.isFinite(Number(v)));
+  const facts = [];
+  if (icN != null) facts.push({ key: "failures", label: "Failures", value: formatCount(Number(icN)) });
+  if (n != null) facts.push({ key: "n", label: "Observations", value: formatCount(Number(n)) });
+  const named = (gof || []).filter((g) => g?.n != null).map((g) => g.label);
+  const note = icN != null && named.length
+    ? `${named.slice().reverse().join(" and ")} use n = failures (${formatCount(Number(icN))}).` : null;
+  return { facts, note };
 }

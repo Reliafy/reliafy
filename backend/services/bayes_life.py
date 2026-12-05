@@ -20,8 +20,9 @@ machine. The baseline becomes a prior with SurPyval's helpers:
 * a belief about a B-life: ``prior.on_quantities(Weibull, B10=around(...), beta=between(...))``.
 
 The results are credible intervals, never confidence bounds: the parameters' are 90%
-two-sided; the B10 and mean life carry a 90% one-sided lower bound ("we're 90% sure the
-B10 is at least ..."), as every life bound in the app does. A saved update keeps its recipe (the data and the prior) and is
+two-sided; the B10 and mean life carry a 90% one-sided lower bound ("Posterior B10: 5,590
+hours (≥ 4,340, 90% one-sided credible)"), as every life bound in the app does. The result's
+words are labelled numbers only, never a reading of them. A saved update keeps its recipe (the data and the prior) and is
 rebuilt by refitting (``rebuild``), about a third of a second, rather than storing the
 posterior grid (megabytes).
 """
@@ -69,14 +70,14 @@ def _f(v) -> float | None:
     return x if math.isfinite(x) else None
 
 
-def num(v) -> str:
-    """A number for a sentence: 3–4 significant figures, thousands separated."""
+def num(v, sig: int | None = None) -> str:
+    """A number for a sentence: 3–4 significant figures (``sig`` to fix it), thousands separated."""
     x = _f(v)
     if x is None:
         return "—"
     if x != 0 and (abs(x) < 0.001 or abs(x) >= 1e9):
         return f"{x:.3g}"
-    sig = 4 if abs(x) >= 1000 else 3
+    sig = sig or (4 if abs(x) >= 1000 else 3)
     r = float(f"{x:.{sig}g}")
     return f"{r:,.0f}" if r == int(r) and abs(r) >= 1 else f"{r:,}"
 
@@ -463,38 +464,39 @@ def rebuild(spec: dict):
 
 
 def _moved(base: dict, post: list[dict], rows: list[dict], unit: str) -> str:
-    """What moved the baseline and how far, in words."""
+    """The data used and each parameter before and after, as labelled numbers (no reading of them):
+    "Data: 2 failures at 1,400 and 1,900 hours. Characteristic life: baseline 3,000 hours,
+    posterior 2,650 hours. Shape: baseline 2, posterior 2.03."."""
     used = [r for r in rows if r.get("used", True)]
     fails = [r for r in used if r["c"] != 1]
+    running = len(used) - len(fails)
     u = _unit_word(unit)
     if fails:
         ages = sorted(r["x"] for r in fails)
         at = ", ".join(num(a) for a in ages[:-1]) + (" and " if len(ages) > 1 else "") + num(ages[-1])
         who = f"{len(fails)} failure{'s' if len(fails) != 1 else ''} at {at}{(' ' + u) if u else ''}"
+        if running:
+            who += f", {running} unit{'s' if running != 1 else ''} still running"
     else:
-        who = f"{len(used)} unit{'s' if len(used) != 1 else ''} still running and none failed"
+        who = f"{len(used)} unit{'s' if len(used) != 1 else ''} still running, 0 failures"
+    text = f"Data: {who}."
+
+    def with_unit(name, v):
+        return f"{num(v)}{(' ' + u) if name == 'alpha' and u else ''}"
+
     if not base.get("params"):
-        said = [f"{WORDS.get(p['name'], p['name'])} about {num(p['median'])}" for p in post if p["median"] is not None]
-        return f"{who[0].upper()}{who[1:]} gave the belief its numbers: {', '.join(said)}." if said \
-            else f"{who[0].upper()}{who[1:]} gave the belief its numbers."
-    whose = "the prior's " if base.get("params_from") == "prior" else ""
-    parts, still = [], []
+        said = [f"{WORDS.get(p['name'], p['name'])} {with_unit(p['name'], p['median'])}" for p in post
+                if p["median"] is not None]
+        return text + (f" Posterior: {', '.join(said)}." if said else "")
+    before = "prior median" if base.get("params_from") == "prior" else "baseline"
     for p in post:
         b = base["params"].get(p["name"])
         if b is None or p["median"] is None:
             continue
-        change = (p["median"] - b) / b if b else 0
         word = WORDS.get(p["name"], p["name"])
-        if abs(change) < 0.05:
-            still.append(word)
-        else:
-            unit_txt = f" {u}" if p["name"] == "alpha" and u else ""
-            parts.append(f"{'pulled' if change < 0 else 'pushed'} the {word} from {whose}{num(b)}{unit_txt} to about "
-                         f"{num(p['median'])}{unit_txt}")
-    text = who + (" " + " and ".join(parts) if parts else " left the baseline about where it was")
-    if still and parts:
-        text += f"; the {' and the '.join(still)} barely moved"
-    return text + "."
+        text += (f" {word[0].upper()}{word[1:]}: {before} {with_unit(p['name'], b)}, "
+                 f"posterior {with_unit(p['name'], p['median'])}.")
+    return text
 
 
 def chance_at_least(model, p: float, life: float) -> float | None:
@@ -527,10 +529,9 @@ def chance_at_least(model, p: float, life: float) -> float | None:
 
 
 def update(base: dict, trust: str, rows: list[dict], age: float | None = None,
-           priors=None, subject: str = "the position's best B10", need: float | None = None) -> tuple[Any, dict, Any]:
+           priors=None, need: float | None = None) -> tuple[Any, dict, Any]:
     """The update: (the SurPyval model or None with no data, the result for the reader, the prior).
     ``priors``: built by the caller (a power prior from the class's history: fit_life.py).
-    ``subject``: what the result's words call the B10 (a dataset's fit isn't a position's).
     ``need``: a required B10 (in the data's unit): ``result["need"]`` says the chance it is met."""
     dist_id = base["distribution"]
     if priors is not None:
@@ -614,10 +615,15 @@ def update(base: dict, trust: str, rows: list[dict], age: float | None = None,
     b = result["b10"]
     how = ("its earlier prior" if base["source"] == "update" else "as stated" if base["source"] in ("around", "belief", "library")
            else t["label"].lower())
-    result["words"] = (f"{result['moved']} Starting from {base['name']} ({how}), "
-                       f"{subject} is about {num(b['point'])}{(' ' + u) if u else ''}: we're {LEVEL:.0%} sure "
-                       f"it's at least {num(b['lower'])}{(' ' + u) if u else ''} ({LEVEL:.0%} one-sided credible "
-                       "bound).")
+    prior_b10 = next((p["median"] for p in prior if p["name"] == "B10"), None)
+
+    def with_u(v):
+        return f"{num(v, 3)}{(' ' + u) if u else ''}"
+
+    result["words"] = (f"{result['moved']} Prior: {base['name']} ({how})."
+                       + (f" Prior B10: {with_u(prior_b10)}." if prior_b10 is not None else "")
+                       + f" Posterior B10: {with_u(b['point'])} (≥ {with_u(b['lower'])}, "
+                         f"{LEVEL:.0%} one-sided credible).")
     return model, result, priors
 
 
