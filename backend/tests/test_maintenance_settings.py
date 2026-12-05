@@ -177,3 +177,35 @@ def test_a_point_read_by_a_task_says_how_often_it_is_read(m):
     got = m.point(vib["id"])["read_every"]
     assert got == {"interval": 30, "unit": "days", "task": {"id": monthly["id"], "name": "Measure gearbox vibration"}}
     assert "read_every" not in m.point(lonely["id"])
+
+
+def test_a_task_whose_reading_trigger_checks_a_point_on_its_interval_reads_it(m):
+    """A task with a reading trigger kept on its interval (with_interval) reads the point on that
+    round: read_every comes from it too. A trigger alone (no interval kept) reads nothing."""
+    gearbox = m.create_position("Gearbox")
+    vib = m.add_point(gearbox["id"], "Vibration", "condition", "mm/s")
+    temp = m.add_point(gearbox["id"], "Oil temperature", "condition", "°C")
+    checked = m.create_task(gearbox["id"], "Check gearbox vibration", 2, "weeks")
+    m.set_task_trigger(checked["id"], {"kind": "reading", "point_id": vib["id"], "above": 7.1, "with_interval": True})
+    raised = m.create_task(gearbox["id"], "Change gearbox oil", None, "months",
+                           trigger={"kind": "reading", "point_id": temp["id"], "above": 90})
+    assert raised["id"]
+    assert m.point(vib["id"])["read_every"] == {"interval": 2, "unit": "weeks",
+                                                "task": {"id": checked["id"], "name": "Check gearbox vibration"}}
+    assert "read_every" not in m.point(temp["id"])
+
+
+def test_the_same_reading_twice_is_refused(m):
+    """The same value at the same time on one point (a double save) is refused with what to do; the
+    same value at another time, or another value, is a reading of its own."""
+    gearbox = m.create_position("Gearbox")
+    vib = m.add_point(gearbox["id"], "Vibration", "condition", "mm/s")
+    m.record_reading(vib["id"], 7.4, at="2026-11-05T10:14")
+    with pytest.raises(Invalid, match=r"already has a reading of 7.4 mm/s at 2026-11-05 10:14.*correct it"):
+        m.record_reading(vib["id"], 7.4, at="2026-11-05T10:14")
+    m.record_reading(vib["id"], 7.4, at="2026-11-05T10:30")
+    m.record_reading(vib["id"], 7.5, at="2026-11-05T10:14")
+    m.record_reading(vib["id"], 3.1, on="2026-11-01")
+    with pytest.raises(Invalid, match="already has a reading of 3.1 mm/s at 2026-11-01"):
+        m.record_reading(vib["id"], 3.1, on="2026-11-01")
+    assert len(m.point(vib["id"])["readings"]) == 4

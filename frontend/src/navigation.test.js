@@ -5,7 +5,7 @@ import {
   ENTRIES, MENU_ENTRIES, RESERVED_IDS, ROLES, ROLE_IDS, activeEntry, activeTrail, buildMenu, childActive, crumbsFor,
   datasetPath, entryActive, flatEntries, homeCards, itemPath, liveEntries, rolesInUse,
 } from "./navigation.js";
-import { MOVED, classesPath, movedHref, movedTo, partsPath } from "./redirects.js";
+import { MOVED, classesPath, movedHref, movedTo, partsPath, positionClassPath } from "./redirects.js";
 import { EXPLORER_PARTS_CLASSES_TABS } from "./explorerTabs.js";
 import { PLANNED } from "./plannedPages.js";
 import { DEFAULT_CONFIG, settledConfig } from "./appConfig.js";
@@ -515,6 +515,8 @@ test("every earlier address redirects to its page's new place, with its id", () 
   assert.equal(partsPath(), movedTo("/asset-register/parts"));
   assert.equal(classesPath(), movedTo("/asset-register/classes"));
   assert.equal(classesPath("Pool pump"), movedTo("/asset-register/classes/Pool%20pump"));
+  // A position's class links to its own forecast (Fleet forecasts' row) while the Classes tab is off.
+  assert.equal(positionClassPath("Pulley bearing"), "/forecasts?class=Pulley%20bearing");
   // Each part's own page stays.
   assert.equal(movedTo("/asset-register/parts/pt1"), null);
   assert.equal(movedTo("/modelling/m/"), null);

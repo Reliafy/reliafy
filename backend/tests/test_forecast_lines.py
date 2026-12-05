@@ -443,3 +443,38 @@ def test_a_failure_line_costs_the_same_dollar_as_the_forecast(setting):
     line = _by(out, "corrective")["cost"]["expected"]
     assert round(line) == round(out["totals"]["failure_cost"]) == round(out["lines"]["totals"]["cost"]["expected"])
     assert line == pytest.approx(out["totals"]["failure_cost"], abs=0.01)
+
+
+def test_a_position_with_no_model_of_its_own_is_forecast_from_its_class_model(setting):
+    """The model the Models tab shows for a position with none of its own is its class's: its spares
+    forecast counts its failures from it (never "no life model"), says so, and says the class model is
+    out of date when the class's records differ from those it was fitted on."""
+    m, db, fetch = setting
+    _life(db, "bearing-class", "Bearing (from maintenance records)", 800, 3.5)
+    db.models.update_one({"_id": "bearing-class"}, {"$set": {"spec": {"unit": "days"}, "results.unit": "days"}})
+    bearing = m.create_position("Head pulley bearing", position_class="Pulley bearing")["id"]
+    m.fit(bearing, new_item={"name": "Bearing SN 1"}, on="2025-06-01")
+    m._emit("class.model_fitted", {
+        "id": __import__("backend.maintenance.service", fromlist=["class_id"]).class_id(ORG, "Pulley bearing"),
+        "name": "Pulley bearing", "model_id": "bearing-class", "distribution": "weibull",
+        "params": [{"name": "alpha", "value": 800}, {"name": "beta", "value": 3.5}], "unit": "days",
+        "fitted_on": TODAY, "failures": 8, "suspensions": 5})
+    out = fl.node_forecast(m, fetch, "position", bearing, bearing, 12)
+    row = next(r for r in out["models"] if r["position"]["id"] == bearing)
+    assert row["class_model"]["position_class"] == "Pulley bearing" and row["link_id"] is None
+    assert "the class model of Pulley bearing" in row["rests_on"]
+    # 541 days old today, a year ahead: 1 − R(906) / R(541) for Weibull 800, 3.5 is 0.725.
+    assert row["probability"] == pytest.approx(0.725, abs=0.002)
+    likes = out["lines"]["totals"]["spares"]["like_items"]
+    assert likes is not None and likes["expected"] == pytest.approx(row["expected_failures"], rel=1e-3)
+    assert not [x for x in out["lines"]["not_counted"] if x["kind"] == "no_life_model"]
+    # Fitted on 8 failures and 5 suspensions; the records now hold none: out of date, said beside it.
+    assert "Out of date" in (row.get("out_of_date") or "")
+    assert any(s["kind"] == "model_out_of_date" for s in out["states"])
+    # Its own model wins over the class's.
+    _life(db, "own", "Own life", 900, 2.0)
+    db.models.update_one({"_id": "own"}, {"$set": {"spec": {"unit": "days"}, "results.unit": "days"}})
+    pm.link_saved(m, db, [ORG], set(), bearing, "model", "own", [])
+    out = fl.node_forecast(m, fetch, "position", bearing, bearing, 12)
+    row = next(r for r in out["models"] if r["position"]["id"] == bearing)
+    assert row["link_id"] and not row.get("class_model")

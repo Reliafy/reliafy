@@ -9,7 +9,7 @@ import { rowOpenProps } from "../rowLinks.js";
 
 const OUTCOME_LABEL = {
   on_condition: "On-condition",
-  fixed_interval: "Fixed-interval",
+  fixed_interval: "Replace at age",
   rtf: "Run-to-failure",
   failure_finding: "Failure-finding",
   redesign: "Redesign",

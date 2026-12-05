@@ -350,6 +350,13 @@ export function LifeTable({ rows, showPosition = false, onFix, unit = "days" }) 
 // The Every cell (taskEvery.js): "1 month", a pattern, an event.
 export const everyText = taskEveryText;
 
+// Where a proposal's task is: the last three steps of its position's path ("High-lift pump
+// station › HLP-01 › Mechanical seal"), so proposals on like positions are told apart.
+export function proposalWhere(position) {
+  const steps = String(position?.path || position?.name || "").split(" › ").filter(Boolean);
+  return steps.slice(-3).join(" › ");
+}
+
 // Proposed changes to the plan, each with its reason, to accept or reject.
 export function Proposals({ proposals, onDecided, showPosition = true }) {
   const [busy, setBusy] = useState(null);
@@ -374,7 +381,7 @@ export function Proposals({ proposals, onDecided, showPosition = true }) {
         <div key={p.id} className="maint-proposal">
           <p>
             <strong>{p.task?.name}</strong>
-            {showPosition && p.position && <> on <Link to={`/asset-register/positions/${p.position.id}`}>{p.position.name}</Link></>}
+            {showPosition && p.position && <> on <Link to={`/asset-register/positions/${p.position.id}`} title={p.position.path || p.position.name}>{proposalWhere(p.position)}</Link></>}
             {": "}
             {p.kind === "interval"
               ? <>every {p.current.interval} {p.current.unit} → <strong>every {p.proposed.interval} {p.proposed.unit}</strong></>

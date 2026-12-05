@@ -39,6 +39,13 @@ export const partsShown = () => EXPLORER_PARTS_CLASSES_TABS;
 export const classesPath = (name) =>
   tabAt(name == null ? "tab=classes&scope=all" : `tab=classes&scope=all&class=${encodeURIComponent(name)}`);
 
+// A position class's own page, for a link from a position: its panel on the Classes tab when that's
+// switched on, else its row in Fleet forecasts (?class= opens its whole forecast: the periods, the
+// positions most at risk, the spares and how many to hold). A class with no fitted model isn't in
+// that list, so the page then lists the classes that have one.
+export const positionClassPath = (name) =>
+  (EXPLORER_PARTS_CLASSES_TABS ? classesPath(name) : `/forecasts?class=${encodeURIComponent(name)}`);
+
 export const MOVED = [
   // The reliability data library moved from Data to Models (9 Nov 2026), then to Libraries with
   // the user's own libraries (13 Nov 2026): every handbook page keeps its ids.

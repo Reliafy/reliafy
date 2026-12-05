@@ -115,7 +115,7 @@ which is what a budget needs:
   place of the expected use.
 
 For example, four bearings 844 days old (Weibull 1,173 days, shape 1.96), a
-5-day lead time and 2 in stock: about 1.7 needed over 12 months (likely 0–3),
+5-day lead time and 2 in stock: about 1.7 needed over 12 months (0–3 · 80% two-sided),
 hold 0, order none now and buy none over the year (high case 1). Reliafy gives
 the quantities. Turn them into money with your own prices: the CSV columns are
 plain numbers, ready for a spreadsheet.

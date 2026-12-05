@@ -464,3 +464,19 @@ export function pointsCsv(points, today, fittedAt = new Map(), channels = []) {
   ]);
   return toCsv([head, ...rows, ...chRows]);
 }
+
+// Link a reading task (a hand-read point no task reads): the tasks on its position that can read
+// it on a round, live and on the calendar, by name.
+const CALENDAR = new Set(["days", "weeks", "months", "years"]);
+export function readingTaskChoices(tasks) {
+  return (tasks || []).filter((t) => t && !t.retired && CALENDAR.has(t.unit) && Number(t.interval) > 0)
+    .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+}
+
+// The task's tool lines with one that reads the point added (its LSA "Reads"), as the task's
+// resources take them; null when a line reads it already.
+export function withReadingTool(tools, point) {
+  const lines = (tools || []).map((x) => ({ name: x.name, qty: x.qty ?? null, note: x.note || "", point_id: x.point_id || null }));
+  if (lines.some((x) => x.point_id === point.id)) return null;
+  return [...lines, { name: point.name, qty: null, note: "", point_id: point.id }];
+}
