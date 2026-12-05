@@ -267,7 +267,7 @@ def test_a_saved_calculation_evidences_the_decision_and_the_notes_keep_the_ratio
     api.patch(f"{M}/tasks/{decision['task_id']}", json={"interval": rec["value"], "unit": rec["unit"]})
     saved = api.post("/api/strategy/analyses", json={"name": "Seal leaks: check interval", "kind": "on_condition_interval",
                                                      "inputs": {**inputs, "unit": rec["unit"]}}).json()
-    assert saved["headline"] == "Check every 5 weeks"
+    assert saved["headline"] == "Check interval: 5 weeks"
     assert saved["results"]["recommended"] == rec  # recomputed on the server, never the client's
     mode = api.get(f"{M}/positions/{_position_of(api, mode_id)}/rcm?scope=this").json()
     current = _decision_in(mode, mode_id)

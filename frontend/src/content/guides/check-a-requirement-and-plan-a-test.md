@@ -92,9 +92,10 @@ really has at 500 hours, say **97%**) and a **Producer's risk** (the chance you
 accept of failing that good design, say **20%**). The plan now chooses the
 failures allowed as well:
 
-> **Units:** 18 · **Time each:** 1,000 hours · **Failures allowed:** 3
+> **Units:** 18 · **Time each:** 1,000 hours · **Failures allowed:** 3 ·
+> **Pass chance at the target:** 9.6%
 >
-> Pass chance at the target: 9.6% · Fail chance at 97% reliability: 13.5%
+> Fail chance at 97% reliability: 13.5%
 
 ![The demonstration test plan: 18 units for 1,000 hours, pass if 3 or fewer fail](/guides/img/req-02-plan.png)
 

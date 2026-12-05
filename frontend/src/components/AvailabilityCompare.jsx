@@ -8,7 +8,7 @@ import { fmtMoney } from "./AvailabilityCosts.jsx";
 import { unitInText } from "./unitText.js";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import ProTag from "./ProTag.jsx";
-import { formatCount, formatDecimals, formatNumber } from "../format.js";
+import { formatCount, formatNumber } from "../format.js";
 import Callout from "./ui/Callout.jsx";
 import ProPrompt from "./ui/ProPrompt.jsx";
 import Reason from "./ui/Reason.jsx";
@@ -28,15 +28,12 @@ import ColumnTip from "./ui/ColumnTip.jsx";
 // Each compared quantity is one entry of QUANTITIES, read from
 // ``result.differences[key]``: availability, and cost (#99) when both designs
 // are priced — what owning each for the window costs, purchases included. ``digits`` sizes the rounding to the interval, ``value`` formats
-// a design's figure, ``diff`` a signed difference, ``amount`` the verdict's.
+// a design's figure, ``diff`` a signed difference.
 const signed = (v, f) => (v == null || !Number.isFinite(v) ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${f(Math.abs(v))}`);
 const QUANTITIES = [
   {
     key: "availability",
     label: "Availability",
-    more: "more available",
-    less: "less available",
-    unit: " percentage points",
     longRun: "Long-run availability",
     window: "Over the window",
     diffLabel: "Difference (B − A), points",
@@ -47,15 +44,10 @@ const QUANTITIES = [
     exactValue: (v, d) => pctAt(v, Math.max(d, 3)),
     diff: (v, d) => pointsAt(v, d),
     exactDiff: (v, d) => pointsAt(v, Math.max(d, 3)),
-    amount: (v, d) => formatDecimals(Math.abs(v * 100), { min: d, max: d }),
-    tone: (verdict) => verdict,
   },
   {
     key: "cost",
     label: "Cost",
-    more: "costs more to own",
-    less: "costs less to own",
-    unit: ", purchases included",
     longRun: "Running cost per unit time",
     window: "Owning it for the window",
     diffLabel: "Difference (B − A)",
@@ -66,35 +58,11 @@ const QUANTITIES = [
     exactValue: (v) => fmtMoney(v),
     diff: (v) => signed(v, fmtMoney),
     exactDiff: (v) => signed(v, fmtMoney),
-    amount: (v) => fmtMoney(Math.abs(v)),
-    // Costing more is the worse outcome: colour it as the other way round.
-    tone: (verdict) => (verdict === "b_higher" ? "a_higher" : verdict === "a_higher" ? "b_higher" : verdict),
   },
 ];
 
 // Design A: whatever is in the builder, saved or not.
 const THIS = "This diagram";
-
-// The plain-language verdict for one quantity's difference (B − A).
-function verdict(q, diff, nameA, nameB, over = "the window") {
-  const exact = diff.method === "exact";
-  if (diff.estimate === 0 && diff.standard_error === 0) {
-    return exact
-      ? <>No difference: {nameA} and <b>{nameB}</b> have the same expected {q.label.toLowerCase()} over {over}.</>
-      : <>No difference: {nameA} and <b>{nameB}</b> behaved identically in every simulated history.</>;
-  }
-  const conf = Math.round((diff.confidence || 0.95) * 100);
-  const d = q.digits(diff.half_width || diff.tolerance || diff.estimate);
-  const ci = (lo, hi) => (exact ? "exact" : `${conf}% CI ${q.diff(lo, d)} to ${q.diff(hi, d)}`);
-  const is = q.key === "availability" ? "is " : "";
-  if (diff.verdict === "b_higher") {
-    return <><b>{nameB}</b> {is}{q.more} than {nameA} by <b>{q.amount(diff.estimate, d)}</b>{q.key === "cost" ? ` over ${over}` : ""}{q.unit} ({ci(diff.lower, diff.upper)}).</>;
-  }
-  if (diff.verdict === "a_higher") {
-    return <><b>{nameB}</b> {is}{q.less} than {nameA} by <b>{q.amount(diff.estimate, d)}</b>{q.key === "cost" ? ` over ${over}` : ""}{q.unit} ({ci(diff.lower, diff.upper)}).</>;
-  }
-  return <>No detectable difference in {q.label.toLowerCase()} between {nameA} and <b>{nameB}</b> ({ci(diff.lower, diff.upper)}).</>;
-}
 
 // ``tMax`` is the window the Calculator used (null: the long run, when the
 // comparison picks its own simulated window); ``windowLabel`` names it ("1 year").
@@ -235,9 +203,6 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
         const longRunBoth = longRunA != null && longRunB != null;
         return (
           <div className="stack" key={q.key}>
-            <p className={`rbd-compare-verdict ${q.tone(diff.verdict)}`}>
-              {verdict(q, diff, nameA === THIS ? "this diagram" : nameA, nameB, windowText)}
-            </p>
             <ScrollCue className="rbd-avail-imp-scroll">
               <table className="table table-numbers">
                 <thead>

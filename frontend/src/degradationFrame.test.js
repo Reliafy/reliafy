@@ -5,7 +5,7 @@ import {
   processBLife, processLabel,
   bLives, bandLevel, bandWords, degradationAnswer, degradationTabs, hasResiduals, itemsWords, lowerBoundWords, meanAnswer,
   lifeBoundLevel, oneSidedLevel,
-  pathParams, pathRanking, reliabilityAt, resolveDegradationTab, routesVerdict, scatterCheck, timeAtReliability,
+  pathParams, pathRanking, reliabilityAt, resolveDegradationTab, routesCheck, scatterCheck, timeAtReliability,
 } from "./degradationFrame.js";
 
 // A straight-line curve from 1 at t = 0 to 0 at t = 1000, with a band 0.1
@@ -120,19 +120,17 @@ test("the path's parameters by name, falling back to letters", () => {
 });
 
 test("do the two routes to a life agree?", () => {
-  const close = routesVerdict({ available: true, median: 5000, life_median: 5200 }, "Hours");
-  assert.equal(close.tone, null);
+  const close = routesCheck({ available: true, median: 5000, life_median: 5200 }, "Hours");
+  assert.ok(!("tone" in close));
   assert.match(close.words, /^Median by the path model: 5,000 hours · by the crossing times: 5,200 hours · gap: /);
-  const far = routesVerdict({ available: true, median: 5000, life_median: 8000 }, "Hours");
-  assert.equal(far.tone, "caveat");
+  const far = routesCheck({ available: true, median: 5000, life_median: 8000 }, "Hours");
   assert.doesNotMatch(far.words, /Yes|Not closely|Check/);
-  assert.equal(routesVerdict({ available: false }), null);
-  assert.equal(routesVerdict({ available: true, median: 5000, life_median: null }), null);
+  assert.equal(routesCheck({ available: false }), null);
+  assert.equal(routesCheck({ available: true, median: 5000, life_median: null }), null);
 });
 
 test("which path shape fits best?", () => {
   const r = pathRanking(results);
-  assert.equal(r.tone, null);
   assert.equal(r.rows[0].name, "Linear");
   assert.ok(r.rows[0].current);
   assert.equal(r.words, "Lowest AICc: Linear.");
@@ -144,12 +142,11 @@ test("do the readings scatter evenly about each path?", () => {
   const s = scatterCheck(results); // σ = 0.1: two readings at ±0.3 are beyond 2.5 σ
   assert.equal(s.odd, 2);
   assert.equal(s.n, 9);
-  assert.equal(s.tone, "caveat");
+  assert.ok(!("tone" in s));
   assert.equal(s.words, "Readings beyond 2.5 σ of their item's path: 2 of 9 (σ = 0.1 mm).");
   const tidy = { ...results, units: results.units.slice(0, 2) };
-  assert.equal(scatterCheck(tidy).tone, null);
   assert.equal(scatterCheck({ ...results, units: [unit("A")] }), null);
-  assert.equal(scatterCheck({ ...tidy, measurement_var: 0 }).tone, null);
+  assert.equal(scatterCheck({ ...tidy, measurement_var: 0 }).odd, 0);
 });
 
 test("life bounds come off the 90% one-sided curve where the curves carry it", () => {

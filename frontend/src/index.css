@@ -2638,14 +2638,6 @@ h1 .chip,
   order: 3;
 }
 
-/* Per-demand: the one-sided figure in a sentence, above the cards. */
-.pd-answer {
-  margin: 0 0 var(--space-3);
-  font-size: var(--fs-14);
-  line-height: var(--lh-14);
-  color: var(--text);
-}
-
 /* Detail panel: plot + goodness-of-fit aside (Instrument). */
 .detail-panel {
   display: flex;
@@ -6975,7 +6967,6 @@ button.tree-placeholder { font-size: inherit; padding: 0; }
 .rbd-compare-bar > :first-child { flex: 1 1 240px; min-width: 0; max-width: 420px; }
 .rbd-compare-verdict { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); font-size: var(--fs-14); line-height: var(--lh-14); background: var(--bg-subtle); border-left: 3px solid var(--text-secondary); }
 .rbd-compare-verdict.b_higher { border-left-color: var(--success); }
-.rbd-compare-verdict.a_higher { border-left-color: var(--warning); }
 .rbd-compare-name { white-space: nowrap; }
 .rbd-compare-diff td { font-weight: 600; border-top: 1px solid var(--border); }
 .rbd-compare-tag { display: inline-block; min-width: 16px; margin-right: var(--space-1-5); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 600; text-align: center; color: var(--text-secondary); border: 1px solid var(--border); border-radius: var(--radius-md); }
@@ -7969,7 +7960,6 @@ html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll
 .joint-check-out { margin-top: var(--space-3); }
 .joint-warn { color: var(--warning); }
 .joint-params .joint-part th { padding-top: var(--space-3); font-weight: 600; }
-.joint-params td.joint-meaning { min-width: 220px; }
 .joint-params td:first-child { min-width: 160px; }
 .joint-enter { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); align-items: flex-end; }
 .joint-enter > .field { flex: 1 1 160px; min-width: 0; max-width: 240px; }

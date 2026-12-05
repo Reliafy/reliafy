@@ -176,7 +176,7 @@ def test_saved_analyses_roundtrip_and_isolation(monkeypatch):
         "user-a",
     )
     assert abs(ffi.results["interval"] - 176.4) < 0.1  # exact; 2(1 - A)MTTF would say 175.2
-    assert "Check every" in strategy_store.headline(ffi)
+    assert strategy_store.headline(ffi) == "Check interval: 176 hours"
 
 
 def test_failure_finding_without_an_interval_is_headed_as_the_menu_names_it():

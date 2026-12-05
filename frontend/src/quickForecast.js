@@ -231,13 +231,14 @@ export function answerOf(out, view, money = (v) => `$${sig(v, 4)}`) {
   return { tiles: tiles.slice(0, 4), note: null, known: t.known, leavesOut: t.leaves_out || [] };
 }
 
-// "90% chance of no failure before month 2" (90% one-sided), from the part's life bound.
-export function boundText(out) {
+// The time with a 90% chance of no failure, from the part's life bound, as a tile:
+// "No failure before: month 2 · 90% one-sided". Null without one.
+export function noFailureTile(out) {
   const b = out?.no_failure_before;
   if (!b || b.days == null) return null;
   const months = b.days / 30.4375;
   const when = months < 1 ? `${sig(b.days, 2)} days` : `month ${Math.floor(months) + 1}`;
-  return `${LEVEL_TEXT} chance of no failure before ${when} (${LEVEL_TEXT} one-sided).`;
+  return { label: `${LEVEL_TEXT} chance of no failure before`, value: when, hint: `${LEVEL_TEXT} one-sided` };
 }
 
 // One line's cells for a view: the times and the view's amount, in words.

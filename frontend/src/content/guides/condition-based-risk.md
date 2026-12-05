@@ -186,8 +186,21 @@ The **Effects** tab charts each hazard ratio with its interval and puts the
 fitted effects as labelled figures: *vibration, per +1 mm/s: hazard ratio
 2.79*, with its interval. A hazard ratio of 2 doubles the failure rate at any
 moment; 0.5 halves it. When the interval includes 1, the data can't rule out no
-effect. The **Data** tab has every fitted value with its 90% interval and a
-line on what it means. **Diagnostics** draws the units' readings against the
+effect. The **Data** tab has every fitted value with its 90% interval, in
+four groups:
+
+- **Path**: the reading's starting level (at age 0, for a linear path), its
+  rate (how fast the reading changes with age), its curvature, and how each
+  covariate shifts them.
+- **Spread**: how much each path parameter differs from unit to unit (a
+  standard deviation), and how they move together (a correlation, −1 to 1).
+- **Reading scatter**: how far single readings fall from a unit's own path.
+- **Life**: the Weibull scale (the characteristic life with the reading held
+  steady and covariates at 0) and shape, and each effect as the change in the
+  log failure rate per unit of the reading or covariate; exp of it is the
+  hazard ratio.
+
+**Diagnostics** draws the units' readings against the
 fitted path, says whether the fit settled, and gives its fit statistics.
 
 ## One unit's view

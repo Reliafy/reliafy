@@ -24,7 +24,7 @@ import { downloadCsv } from "../csv.js";
 import { unitInText } from "../components/unitText.js";
 import { VIEWS, fromParam, parseAges, viewOf, whenNext, whenText } from "../sparesForecast.js";
 import {
-  BLANK, BLANK_WORK, CALENDAR_WINDOW, EFFECTS, HOURS_WINDOW, ON_REPLACE, PART_UNITS, RUNNING, WHATIFS, WORK_UNITS, answerOf, boundText,
+  BLANK, BLANK_WORK, CALENDAR_WINDOW, EFFECTS, HOURS_WINDOW, ON_REPLACE, PART_UNITS, RUNNING, WHATIFS, WORK_UNITS, answerOf, noFailureTile,
   changeText, formWindowWords, isCalendar, isHours, kindWords, lineCells, problems, requestOf, seriesOf, viewKey, windowUnits, windowWords,
 } from "../quickForecast.js";
 import { formatCount, formatDecimals, formatNumber, formatRange, roundSig } from "../format.js";
@@ -154,12 +154,14 @@ function Answer({ out, view, money }) {
   if (fail && fail.owner && fail.owner !== "The part") notes.push(`${fail.owner}.`);
   if (work?.number === "certain" && !fail) notes.push("From the schedule: no chance involved.");
   if (work?.number === "certain") notes.push("Assumes it was just done.");
-  const bound = boundText(out);
-  if (bound) notes.push(bound);
+  // The no-failure time is a tile where there's room (four at most), else a labelled figure in the note.
+  const free = noFailureTile(out);
+  const tiles = free && a.tiles.length < 4 ? [...a.tiles, free] : a.tiles;
+  if (free && tiles === a.tiles) notes.push(`${free.label}: ${free.value} (${free.hint}).`);
   notes.push(`Running ${out.running.text}.`);
   if (out.window?.conversion) notes.push(`The window: ${out.window.conversion}`);
   return (
-    <ResultSummary stats={a.tiles}>
+    <ResultSummary stats={tiles}>
       {notes.join(" ")}
     </ResultSummary>
   );

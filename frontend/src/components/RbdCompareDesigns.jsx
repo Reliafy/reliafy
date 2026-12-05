@@ -78,7 +78,6 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null }) {
   const unit = graph.unit || "";
   const u = unit ? ` (${unitInText(unit)})` : "";
   const best = rows ? bestOf(rows, "reliability") : null;
-  const bestName = best ? rows.find((r) => r.id === best)?.name : null;
 
   return (
     <div className="rbd-compare">
@@ -118,12 +117,6 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null }) {
       {error && <Callout tone="danger">{error}</Callout>}
       {rows && (
         <div className="stack">
-          {bestName && (
-            <p className="rbd-compare-verdict b_higher">
-              <b>{bestName}</b> is the most reliable over {timeInWords(time, unit)}
-              {" "}(R = {formatReliability(rows.find((r) => r.id === best).reliability)}).
-            </p>
-          )}
           {unitClash(rows) && (
             <p className="text-muted warn m-0">
               These diagrams use different time units, so their figures aren&rsquo;t on the same scale.

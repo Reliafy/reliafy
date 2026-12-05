@@ -14,7 +14,7 @@ const dollars = (v) => `$${num(v)}`;
 //   task      the task (its interval now)
 //   got       the interval inputs read for its failure mode (null while reading)
 //   evidence  the decision's (or the member's) evidence: {artifact_name, headline?} or null; a saved
-//             calculation's headline ("Check every 60 hours") leads, else the task's interval
+//             calculation's headline ("Check interval: 60 hours") leads, else the task's interval
 export function basisLine(task, got, evidence = null) {
   const every = everyText(task);
   const lead = evidence?.headline || (every ? every[0].toUpperCase() + every.slice(1) : "No interval yet");

@@ -9,18 +9,6 @@ import { unitInText } from "./components/unitText.js";
 import { calendarUnit, convertTime } from "./friendlyTime.js";
 import { ungroup } from "./typedNumber.js";
 
-// ΔAIC below 2: the data can't tell the two apart (Burnham and Anderson).
-export const ABOUT_AS_GOOD = 2;
-// Above 10: essentially no support beside the best.
-export const CLEARLY_WORSE = 10;
-
-const VERDICTS = {
-  best: "Best",
-  about: "About as good",
-  worse: "Worse",
-  clearly: "Clearly worse",
-};
-
 // What a less familiar distribution is, beside its name in the sentence.
 const GLOSS = {
   rayleigh: "a Weibull with β = 2",
@@ -34,7 +22,7 @@ const LABELS = { aic: "AIC", aic_c: "AICc", bic: "BIC", neg_ll: "−log L" };
 export const criterionLabel = (key) => LABELS[key] || "AIC";
 
 // Best fit's candidates as table rows, lowest criterion first:
-// { id, name, value, delta, verdict, verdictLabel, current, source } (``source``
+// { id, name, value, delta, current, source } (``source``
 // the candidate as given, for a caller's own columns). ``currentId``
 // marks the distribution on screen. Candidates without a finite value for
 // the criterion are left out.
@@ -45,10 +33,9 @@ export function compareRows(candidates, criterion = "aic", currentId = null) {
     .sort((a, b) => a.value - b.value);
   if (!rows.length) return [];
   const best = rows[0].value;
-  return rows.map((r, i) => {
+  return rows.map((r) => {
     const delta = r.value - best;
-    const verdict = i === 0 ? "best" : delta < ABOUT_AS_GOOD ? "about" : delta <= CLEARLY_WORSE ? "worse" : "clearly";
-    return { ...r, delta, verdict, verdictLabel: VERDICTS[verdict], current: r.id === currentId };
+    return { ...r, delta, current: r.id === currentId };
   });
 }
 

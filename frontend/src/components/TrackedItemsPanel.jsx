@@ -15,15 +15,16 @@ import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 
-// Health badge from a cached prediction: how worried should the owner be?
+// State badge from a cached prediction: where its chance of having failed sits against the
+// fixed thresholds (5% plan, 50% replace). A state, never advice.
 export function healthBadge(pred) {
   if (!pred || pred.method === "error") return { label: "Monitoring", tone: "neutral" };
   if ((pred.prob_never_fails ?? 0) > 0.5) return { label: "May never fail", tone: "neutral" };
   const p = pred.prob_failed;
   if (p === null || p === undefined) return { label: "Estimate", tone: "neutral" };
-  if (p >= 0.5) return { label: "Replace now", tone: "danger" };
-  if (p >= 0.05) return { label: "Plan replacement", tone: "warning" };
-  return { label: "Healthy", tone: "success" };
+  if (p >= 0.5) return { label: "Past replace threshold", tone: "danger" };
+  if (p >= 0.05) return { label: "Past plan threshold", tone: "warning" };
+  return { label: "Inside limits", tone: "success" };
 }
 
 export function rulText(pred, unit) {
