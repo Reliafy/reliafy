@@ -14,7 +14,7 @@ Every number a person reads is written by `frontend/src/format.js`, in its one l
 | A value someone acts on, never scientific | `formatPlain(v, { sig })` | 2.01e-7 → "0.000000201" |
 | An expected count (failures, outages, repairs over a window) or a chance as a decimal | `formatExpected(v, { sig = 3, approx })`, with `expectedTitle(v)` as the element's `title` | 0.000834 → "0.000834"; 8.3e-6 → "< 0.0001" (title "0.0000083"); 0 → "0"; (3.21, { approx: true }) → "≈ 3.21" |
 | A very small or large constant, for reading | `formatReadable(v)` | "5.16 × 10⁻²⁶" |
-| A fraction as a percentage | `formatPercent(f, { sig = 2 })` | 0.5714 → "57%"; 0.0532 → "5.3%" |
+| A fraction as a percentage | `formatPercent(f, { sig })` | 0.5714 → "57%"; 0.0532 → "5.3%"; with no `sig`, 10% and above round to a whole percent; a `sig` given holds there too: (0.10083, { sig: 3 }) → "10.1%" |
 | A chance near 0 or 100% | `formatChanceSig(f, { sig = 3 })` | 0.99973 → "99.973%" (never rounds up to 100%) |
 | A percentage at decimals chosen for it (a simulation's precision, a column lined up) | `formatPercentDecimals(f, { decimals, trim, signed })` | (0.95123, { decimals: 2 }) → "95.12%"; (0.999996, { decimals: 2 }) → "99.9996%" (never "100.00%"); (0.0123, { decimals: 1, signed: true }) → "+1.2%" |
 | A chance as a whole percentage | `formatChance(f)` | ">99%", "<1%" |

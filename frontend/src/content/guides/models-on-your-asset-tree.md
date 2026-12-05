@@ -386,9 +386,10 @@ running units move that prior.
    - *Only a starting point*: within about 60%, or a fifth of it.
 3. Check the history it will use, and untick anything that doesn't belong.
 
-The result says first what moved and how far, for example "2 failures at 1,400
-and 1,900 hours pulled the characteristic life from 3,000 hours to about 2,600
-hours; the shape barely moved". Then the numbers before and after, each with
+The result lists the data used and each number before and after, for example
+"Data: 2 failures at 1,400 and 1,900 hours. Characteristic life: baseline 3,000
+hours, posterior 2,650 hours", then the prior's B10 and the posterior B10 with
+its 90% one-sided lower credible bound. Then the numbers before and after, each with
 a **90% credible interval**: there's a 90% chance the value lies in it, given
 the baseline and the data. The plot shows the baseline dashed and the update
 with its band. **Save as this position's model** keeps it in Models and

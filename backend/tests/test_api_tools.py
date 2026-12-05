@@ -604,7 +604,7 @@ def test_bayes_update_over_rest(maint):
     assert r.status_code == 200, r.text
     out = r.json()
     assert out["method"] == "bayesian_update" and out["counts"] == {"failures": 2, "suspensions": 1}
-    assert "pulled the characteristic life" in out["moved"] and "data_notice" in out
+    assert "Characteristic life: baseline 3,000 hours, posterior " in out["moved"] and "data_notice" in out
     pos = maint.post("/api/v1/maintenance/positions.create", {"name": "Pump B"}).json()
     maint.post("/api/v1/maintenance/fitments.fit", {"position_id": pos["id"], "item_name": "U1", "on": "2024-01-01"})
     maint.post("/api/v1/maintenance/fitments.remove", {"position_id": pos["id"], "on": "2024-03-01", "reason": "failure"})

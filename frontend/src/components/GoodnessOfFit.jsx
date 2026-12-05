@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { formatCount, formatDecimals, formatNumber } from "../format.js";
+import { formatDecimals, formatNumber } from "../format.js";
 import { gofTestLive, gofTestModel } from "../api.js";
+import { fitStatsCounts } from "../lifeResults.js";
 import Panel from "./Panel.jsx";
 import "./GoodnessOfFit.css";
 import Callout from "./ui/Callout.jsx";
@@ -24,8 +25,9 @@ export function formatAd(v) {
 // ``bestFit`` (the fit chose among distributions) drops the pointer to it.
 // ``test`` (a plain fit): the Anderson-Darling goodness-of-fit test (the statistic, and its
 // bootstrap p-value on asking), which says whether the distribution describes the data at all
-// (the criteria above only rank fits). Shown as the numbers and their meaning, never a verdict.
-const SHORT_MEANING = "A small p-value (under 0.05 or 0.10, say) is evidence the distribution doesn't describe the data; a large one is no proof that it does.";
+// (the criteria above only rank fits). Shown as labelled numbers and the null hypothesis; what a
+// p-value means is in the guide, never on the result.
+const SHORT_MEANING = "Null hypothesis: the data come from the fitted distribution.";
 
 // The p-value refits the model up to 200 times, so a fit carries only the statistic (``p_available``
 // says the p-value can be asked for). This works it out on asking: a saved model by ``modelId``, an
@@ -102,6 +104,7 @@ export default function GoodnessOfFit({ gof, n, note, bestFit = false, test = nu
   if (!gof || gof.length === 0) {
     return <p className="text-muted">No goodness-of-fit metrics available.</p>;
   }
+  const counts = fitStatsCounts(gof, n);
   return (
     <>
       <Panel mode="inline" compact className="gof-panel" title="Goodness of fit" sub="Lower is better"
@@ -110,9 +113,11 @@ export default function GoodnessOfFit({ gof, n, note, bestFit = false, test = nu
                  key: g.id, value: fmt(g.value),
                  label: <>{g.label}{g.id === "log_likelihood" && <span className="text-muted xs"> · higher is better</span>}</>,
                })),
-               n != null && { key: "n", label: "Observations", value: formatCount(n) },
+               ...counts.facts,
              ]} />
-      {note && <p className="text-muted" style={{ margin: "8px 0 0" }}>{note}</p>}
+      {(note || counts.note) && (
+        <p className="text-muted" style={{ margin: "8px 0 0" }}>{[note, counts.note].filter(Boolean).join(" ")}</p>
+      )}
       <FitTest test={test} modelId={modelId} path={testPath} />
       {!bestFit && (
         <p className="text-muted" style={{ margin: "8px 0 0" }}>

@@ -4794,6 +4794,22 @@ def _goodness_of_fit(model) -> list:
         ("bic", "BIC", _value("bic")),
     ]
 
+    # BIC's and AICc's sample size: SurPyval's, the number of observed failures (right-censored
+    # rows add nothing), so the card can say which n they use rather than leave the row count
+    # beside them. Only where the fit's data is SurPyval's plain xcnt dict.
+    ic_n = None
+    data = getattr(model, "data", None)
+    if isinstance(data, dict) and data.get("c") is not None:
+        try:
+            from surpyval.univariate.information_criteria import ic_sample_size
+
+            c = np.asarray(data["c"])
+            n = data.get("n")
+            v = float(ic_sample_size(c, np.ones(c.shape[0]) if n is None else np.asarray(n)))
+            ic_n = v if np.isfinite(v) else None
+        except Exception:  # noqa: BLE001 - an older SurPyval or odd data: no n said, as before
+            ic_n = None
+
     out = []
     for id_, label, value in candidates:
         if value is None:
@@ -4803,7 +4819,10 @@ def _goodness_of_fit(model) -> list:
         except (TypeError, ValueError):
             continue
         if np.isfinite(value):
-            out.append({"id": id_, "label": label, "value": value})
+            entry = {"id": id_, "label": label, "value": value}
+            if ic_n is not None and id_ in ("aic_c", "bic"):
+                entry["n"] = int(ic_n) if float(ic_n).is_integer() else ic_n
+            out.append(entry)
     return out
 
 

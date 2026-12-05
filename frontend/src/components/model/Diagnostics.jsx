@@ -14,8 +14,8 @@ import { CheckCard, ChecksGrid } from "./ModelLayouts.jsx";
 import Panel from "../Panel.jsx";
 import { getModelValidation, getResiduals } from "../../api.js";
 import { FitTest, PValueButton, formatAd, useGofPValue } from "../GoodnessOfFit.jsx";
-import { formatCount, formatDecimals, formatNumber } from "../../format.js";
-import { compareRows, criterionLabel } from "../../lifeResults.js";
+import { formatDecimals, formatNumber } from "../../format.js";
+import { compareRows, criterionLabel, fitStatsCounts } from "../../lifeResults.js";
 import { COLORWAY, DATA_INK, INK, REFERENCE, dataPoints, fitLine, referenceShape, legendBg, withAlpha } from "../../plotTheme.js";
 import { checkFigure, checkRows, pText } from "../../modelChecks.js";
 import { termName } from "../../modelFrame.js";
@@ -36,9 +36,11 @@ const SMALL = { margin: { t: 6, r: 10, b: 40, l: 50 } };
 const BETTER = { log_likelihood: "higher is better", aic: "lower is better", aic_c: "lower is better",
   aicc: "lower is better", bic: "lower is better" };
 
-// AIC and the other criteria (today's "Fit statistics"), in the panel's card style.
+// AIC and the other criteria (today's "Fit statistics"), in the panel's card style. Beside
+// the rows (Observations), the failures BIC and AICc count as their n, said as a fact.
 export function FitStatsCard({ gof, n, note, extra = [] }) {
   const rows = [...(gof || []), ...extra];
+  const counts = fitStatsCounts(gof, n);
   return (
     <Panel mode="inline" compact title="Fit statistics"
            facts={[
@@ -46,11 +48,11 @@ export function FitStatsCard({ gof, n, note, extra = [] }) {
                key: g.id, value: fmt5(g.value),
                label: <>{g.label}{BETTER[g.id] && <span className="text-muted xs"> · {BETTER[g.id]}</span>}</>,
              })),
-             n != null && { key: "n", label: "Observations", value: formatCount(Number(n)) },
+             ...counts.facts,
            ]}>
       {!rows.length && <p className="text-muted sm mf-pad">No fit statistics for this model.</p>}
       <p className="text-muted sm mf-pad">
-        {note ? `${note} ` : ""}Comparable only between models fitted to the same data.
+        {note ? `${note} ` : ""}{counts.note ? `${counts.note} ` : ""}Comparable only between models fitted to the same data.
       </p>
     </Panel>
   );

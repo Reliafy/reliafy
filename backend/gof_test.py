@@ -13,12 +13,12 @@ refits to data simulated from the fit, censored as the data were.
 The statistic is cheap and comes with every fit (:func:`at_fit`). The p-value
 refits the model up to 200 times, which takes seconds for a quick
 distribution and minutes for a slow one, so it is never worked out inside a
-fit: it is asked for separately (:func:`test`, behind "Work out the p-value"
+fit: it is asked for separately (:func:`test`, behind "Calculate the p-value"
 in the app and the ``model_gof_test`` tool), capped by time, and the result
 says how many refits it used.
 
-No verdict is given: the result is the statistic, the p-value and what they
-mean, in words. Left- and interval-censored data have no such test (a
+No verdict is given: the result is the statistic, the p-value, the method and
+the null hypothesis, as labelled facts; what a p-value means is in the guide. Left- and interval-censored data have no such test (a
 resample would need the inspection times), and the result says so.
 """
 
@@ -48,17 +48,16 @@ SEED = 20261201  # fixed, so the same fit always gives the same p-value
 NO_P_DISTS = ("Beta4", "Uniform")
 
 TEST = "Anderson-Darling"
-MEANING = ("The Anderson-Darling statistic measures how far the data sit from the fitted curve, with extra "
-           "weight in the tails, where B-lives and early failures are read. The p-value is how often data "
-           "drawn from this fitted model would sit at least that far off: a small one (under 0.05 or 0.10, "
-           "say) is evidence the distribution doesn't describe the data; a large one means the data give no "
-           "reason to doubt it, not that it is proven right.")
+MEANING = ("Statistic: Anderson-Darling distance between the data's Kaplan-Meier estimate and the fitted "
+           "curve, weighted towards the tails. p-value: parametric bootstrap (refits to data simulated from "
+           "the fitted model, censored as these were). Null hypothesis: the data come from the fitted "
+           "distribution.")
 NOT_TESTABLE = ("No goodness-of-fit test for inspection (interval- or left-censored) data: the test simulates "
                 "new data censored as these were, which needs each unit's inspection times.")
 TOO_MANY = ("No p-value: with more than {n:,} units the bootstrap would take too long. The statistic is still "
             "shown; with this much data almost any small departure gives a small p-value anyway.")
 ON_ASKING = ("The p-value isn't worked out with the fit: it refits the model up to {n} times. Ask for it with "
-             "\"Work out the p-value\".")
+             "\"Calculate the p-value\".")
 ENDS_FITTED = ("No p-value for a distribution whose ends are fitted to the smallest and largest values: its refits "
                "are slow and the usual bootstrap doesn't apply. The statistic is shown on its own.")
 TOO_SLOW = ("No p-value here: each refit takes about {each:.1f} s, so even {least} of them would take longer than "

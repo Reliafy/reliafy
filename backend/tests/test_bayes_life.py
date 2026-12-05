@@ -60,7 +60,7 @@ def test_no_data_leaves_the_baseline_as_given():
     assert "stands as given" in result["words"]
 
 
-def test_an_early_failure_pulls_the_life_in_and_the_result_says_so():
+def test_an_early_failure_pulls_the_life_in_and_the_result_gives_labelled_numbers():
     base = {"source": "params", "name": "the class model", "distribution": "weibull", "unit": "hours",
             "params": {"alpha": 3000.0, "beta": 2.0}}
     rows = bl.given_rows([1400, 1900, 800, 800], [0, 0, 1, 1])
@@ -69,9 +69,16 @@ def test_an_early_failure_pulls_the_life_in_and_the_result_says_so():
     assert post["alpha"]["median"] < 3000
     assert post["alpha"]["lower"] < post["alpha"]["median"] < post["alpha"]["upper"]
     assert result["counts"] == {"failures": 2, "suspensions": 2}
-    assert result["moved"].startswith("2 failures at 1,400 and 1,900 hours pulled the characteristic life from 3,000")
-    assert "we're 90% sure it's at least" in result["words"] and "one-sided credible" in result["words"]
-    assert "confidence" not in result["words"] and "lies between" not in result["words"]
+    alpha = bl.num(post["alpha"]["median"])
+    assert result["moved"].startswith("Data: 2 failures at 1,400 and 1,900 hours, 2 units still running. "
+                                      f"Characteristic life: baseline 3,000 hours, posterior {alpha} hours. Shape: baseline 2, ")
+    b10 = result["b10"]
+    assert (f"Posterior B10: {bl.num(b10['point'], 3)} hours (≥ {bl.num(b10['lower'], 3)} hours, 90% one-sided credible)."
+            in result["words"])
+    assert "Prior B10: " in result["words"] and "Prior: the class model (" in result["words"]
+    # Labelled numbers only: no reading of them, no verdict.
+    for said in ("we're", "sure", "pulled", "pushed", "barely moved", "about where it was", "confidence", "lies between"):
+        assert said not in result["words"], said
     # One-sided: a 90% lower credible bound on reliability, as for a B-life.
     assert 0 < result["at_age"]["lower"] < result["at_age"]["reliability"] < 1
     assert result["at_age"]["upper"] is None and result["at_age"]["bound"] == "lower"
@@ -95,7 +102,8 @@ def test_a_b10_belief_is_a_baseline_too():
     assert result["baseline"]["params_from"] == "prior"
     assert result["baseline"]["params"]["beta"] == pytest.approx(2.19, rel=0.02)
     _, moved, _ = bl.update(base, "guide", bl.given_rows([1400, 1900, 800, 800], [0, 0, 1, 1]))
-    assert moved["moved"].startswith("2 failures at 1,400 and 1,900 hours pulled the characteristic life from the prior's 14,")
+    assert moved["moved"].startswith("Data: 2 failures at 1,400 and 1,900 hours, 2 units still running. "
+                                     "Characteristic life: prior median 14,")
     assert "gave the belief its numbers" not in moved["words"]
     assert moved["curves"]["baseline_sf"][0] == pytest.approx(1) and len(moved["curves"]["baseline_hf"]) == bl.GRID
 
@@ -259,7 +267,7 @@ def test_the_fit_result_gives_the_same_one_sided_b10_bound_as_the_saved_page(db)
     assert saved["confidence"] == 0.9
     assert b10["lower"] == pytest.approx(page_b10["lower"], rel=1e-6)
     assert mean["lower"] == pytest.approx(saved["mttf"]["lower"], rel=1e-6)
-    assert f"at least {bl.num(b10['lower'])} hours (90% one-sided credible bound)" in result["words"]
+    assert f"(≥ {bl.num(b10['lower'], 3)} hours, 90% one-sided credible)" in result["words"]
 
 
 def test_a_b10_belief_is_centred_on_the_b10_said():

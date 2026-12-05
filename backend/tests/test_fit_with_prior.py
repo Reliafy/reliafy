@@ -41,7 +41,7 @@ def test_each_prior_kind_fits_a_saved_dataset(web):
         if kind != "around":
             assert out["curves"]["baseline_sf"], kind
         # A dataset's fit isn't a position's: the words say so.
-        assert "position" not in out["words"] and "the best B10 is about" in out["words"]
+        assert "position" not in out["words"] and "Posterior B10: " in out["words"]
         assert out["dataset"]["id"] == dsid
 
 

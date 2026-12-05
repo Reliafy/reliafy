@@ -397,8 +397,11 @@ plots stay in the data's unit.
 **Diagnostics** asks whether you can trust the fit: the fitted curve over the
 data's own estimate, a P-P plot of where the failures fell against where the
 model expects them, the ranking of every other distribution on the same data,
-and the fit statistics (log-likelihood, AIC, AICc and BIC). **Data** lists the
-failures, how the model was fitted and every parameter.
+and the fit statistics (log-likelihood, AIC, AICc and BIC). BIC and AICc count
+their sample size n as the number of failures, not the rows (a unit still
+running adds nothing to n), so the card shows **Failures** beside
+**Observations**. **Data** lists the failures, how the model was fitted and
+every parameter.
 
 AIC only ranks distributions against each other: the best of a bad bunch still
 comes first. The **Goodness-of-fit test** card answers the other question,

@@ -234,8 +234,7 @@ export function FitOutcome({ d, priorKind, unit: u = "", chart, onChart, downloa
           {pending(typedNeed)}
           {needNow?.chance != null && (
             <span className="fit2-age-r">
-              <b>{Math.round(needNow.chance * 100)}%</b>, given the prior and the data
-              {d.b10?.lower != null && needNow.life > d.b10.lower ? " (not yet shown at 90%)" : ""}
+              <b>{Math.round(needNow.chance * 100)}%</b> (posterior)
             </span>
           )}
           {needNow && needNow.chance == null && (
