@@ -3,6 +3,10 @@
 // (control-lg), and nothing sticks out past the screen's right edge unless it's inside a
 // scroller (a table scrolls inside its card; the page never scrolls sideways).
 //
+// The widths between a phone and a desktop (768 and 1024 px: the menu folded, the page 632
+// and 888 px wide) get the same overflow check, as the desktop layout starts there with less
+// room than it has at 1280 (design-system README, Layout).
+//
 // Controls below 40 px that were there when the check came in are allowed by their
 // signature (tag, role, classes) in phonewidth.allow.json, per page. A new one fails; the
 // list may only shrink (take a signature out when it's fixed: the test notes allowed ones it
@@ -80,3 +84,25 @@ test("phone width: controls at least 40px, nothing overflows outside a scroller"
   expect(overflow, "nothing sticks out past the screen at 400px outside a scroller").toEqual([]);
   expect(added, "a control on a phone is at least 40px tall (control-lg): docs/design-system/README.md, touch rule").toEqual([]);
 });
+
+// Tablet and small-laptop widths: nothing sticks out past the window outside a scroller.
+for (const width of [768, 1024]) {
+  test(`${width}px wide: nothing overflows outside a scroller`, async ({ page, request }) => {
+    test.setTimeout(600_000);
+    await page.setViewportSize({ width, height: 900 });
+    const pages = await mainPages(request);
+    // The Explorer's widest headings (its forecast links, the RCM roll-up) ran off the edge here.
+    if (pages.explorer) {
+      pages.explorerRcm = `${pages.explorer}&tab=rcm`;
+      pages.explorerOperations = `${pages.explorer}&tab=operations`;
+    }
+    const overflow = [];
+    for (const [name, url] of Object.entries(pages)) {
+      await open(page, url);
+      await page.waitForTimeout(400);
+      const m = await page.evaluate(measure, MIN);
+      if (m.sideways > 0 || m.over.length) overflow.push(`${name} (${url}): the page scrolls ${m.sideways}px sideways; ${m.over.join(", ")}`);
+    }
+    expect(overflow, `nothing sticks out past the window at ${width}px outside a scroller`).toEqual([]);
+  });
+}

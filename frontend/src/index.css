@@ -7469,6 +7469,9 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 .rbd-answer .rbd-sim-actions .rbd-upgrade-actions { margin-top: 0; }
 @media (max-width: 720px) {
   .rbd-answer-rows > div { grid-template-columns: 1fr; gap: var(--space-0-5); }
+}
+/* The gain's figures stay on one line only where the answer box has the room (it ran 70px out at 768px). */
+@media (max-width: 1100px) {
   .rbd-answer-gain { white-space: normal; }
 }
 /* Details and the method line under the results (#311, #313). */

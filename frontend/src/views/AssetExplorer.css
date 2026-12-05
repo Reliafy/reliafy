@@ -569,6 +569,20 @@ button.rw-cklink {
    move when the tab changes. */
 .tt-headslot .tt-bar-head { flex-wrap: nowrap; }
 .tt-headslot .tt-name { flex: 1 1 0; min-width: 4em; }
+/* A narrow heading (the columns' side under 560px: a 768px window, or the menu
+   open at 1024px): the name takes its own line, whole, with its roll-up under
+   it if it doesn't fit, and the tab's actions, the "…" and Full screen go on a
+   line under it at the right. The bar grows rather than anything running off
+   the edge; at a desktop width the heading stays one line (above). */
+@container tthead (max-width: 560px) {
+  .tt-headslot .tt-bar-head { flex-wrap: wrap; padding-bottom: var(--space-1); }
+  .tt-headslot .tt-name { flex: 1 1 100%; }
+  .tt-headslot .tt-name-row { flex-wrap: wrap; row-gap: var(--space-0-5); white-space: normal; }
+  .tt-headslot .tt-name-row > .tt-h1 { max-width: 100%; }
+  .tt-headslot .tt-name-row > .tt-rollup { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+  .tt-headslot .tt-actions { padding-top: 0; }
+  .tt-headslot .tt-actions .fc-links { flex-wrap: wrap; }
+}
 .tt-bar-head {
   flex: 1 1 auto;
   display: flex;
