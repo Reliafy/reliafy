@@ -390,6 +390,12 @@ def _forecast(m: Maintenance, name: str, period: str, periods: int, days: float,
     except StrategyError as exc:
         raise Invalid(f"The class's model can't be evaluated: {exc}") from None
 
+    # Fitted on other records than today's (more or fewer failures or suspensions, changed dates):
+    # said beside every number it feeds, never refitted behind the user's back (model_basis.py).
+    out_of_date = m.class_model_out_of_date(name)
+    if out_of_date:
+        out_of_date["note"] = (f"Model out of date: {out_of_date['text'][0].lower()}{out_of_date['text'][1:]}. "
+                               "Refit the class's model to forecast from today's records.")
     today = m.today()
     start = date.fromisoformat(today)
     starts = [(start + timedelta(days=round(k * days))).isoformat() for k in range(periods + 1)]
@@ -425,11 +431,13 @@ def _forecast(m: Maintenance, name: str, period: str, periods: int, days: float,
         **m._class_view(name), "status": "ok", "today": today, "period": period, "periods": periods,
         "period_days": days, "horizon_end": starts[-1], "interval_level": LEVEL,
         "model": {k: model.get(k) for k in ("model_id", "distribution", "params", "fitted_on", "failures",
-                                            "suspensions")} | {"unit": unit},
+                                            "suspensions")} | {"unit": unit, "out_of_date": out_of_date},
         "n_positions": len(positions), "n_forecast": len(units),
         "n_not_forecast": len(skipped), "not_forecast": skipped[:MAX_RANKED],
     }
     notes = []
+    if out_of_date:
+        notes.append(out_of_date["note"])
     if (model.get("failures") or 0) < FEW_FAILURES:
         notes.append(f"The model rests on {model.get('failures') or 0} failures: treat the forecast as rough.")
     if any(s["reason"] != "nothing fitted" for s in skipped):

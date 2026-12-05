@@ -15,3 +15,10 @@ test("a replacement shows the part that came out, newest first", () => {
   assert.equal(pastFitments(fitments).rows[1].ended, "failed: Spring broken");
   assert.deepEqual(pastFitments(null), { rows: [], more: 0 });
 });
+
+test("a failure mode as the API sends it ({id, text}) reads as its words, never [object Object]", () => {
+  const fitments = [{ id: "b", from: "2024-01-01", to: "2025-06-02", end_reason: "failure",
+    failure_mode: { id: "fm1", text: "Bearing seizes" }, item: { name: "Bearing 3" } }];
+  assert.equal(pastFitments(fitments).rows[0].ended, "failed: Bearing seizes");
+  assert.equal(pastFitments([{ ...fitments[0], failure_mode: { id: "fm1", text: "" } }]).rows[0].ended, "failed");
+});

@@ -789,8 +789,8 @@ def class_spares(m: Maintenance, name: str, positions: list[dict], periods: int,
 # ---- a work package's next visit: its parts against stock and lead time -----------------------
 
 def package_parts(m: Maintenance, package_id: str, *, fetch=None, leave_out=(), service_level=None) -> dict:
-    """The parts the package's next visit needs (its tasks' LSA spares, and what a replacement there
-    uses), against usable stock, and when an order placed today arrives: before the visit or after,
+    """The parts the package's next visit needs (its tasks' own LSA spares and consumables, as its
+    rollup lists them), against usable stock, and when an order placed today arrives: before the visit or after,
     and the chance that what's wanted before it lands (the visit's jobs and failures everywhere the
     part is used) is more than the stock usable now. ``leave_out``: tasks taken off this visit (a
     what-if)."""
@@ -811,8 +811,10 @@ def package_parts(m: Maintenance, package_id: str, *, fetch=None, leave_out=(), 
         if task is None:
             continue
         subject = svc._subject(m.s, m.org, task) or {}
-        fail = _fail_parts(m, subject["id"]) if subject.get("label") == "Position" else {}
-        parts = _task_parts(task) or (dict(fail) if task.get("outcome") == "fixed_interval" else {})
+        # Only the task's own parts (its LSA's spares and consumables), as the package's rollup lists
+        # them: a task with none needs none on this visit, never its position's parts (LOG-12: a
+        # monthly coolant check was given the engine's oil filter, a component there).
+        parts = _task_parts(task)
         for pid, qty in parts.items():
             lines.setdefault(pid, []).append({
                 "task": {"id": tid, "name": task["name"]}, "position": {"id": subject.get("id"),

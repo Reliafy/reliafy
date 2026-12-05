@@ -161,3 +161,19 @@ def test_the_app_routes_take_kind_range_and_work_order_readings(monkeypatch):
         assert r.json()["changes"][0]["work_order"]["number"] == wo["number"]
     finally:
         app.dependency_overrides.clear()
+
+
+def test_a_point_read_by_a_task_says_how_often_it_is_read(m):
+    """MNT-13: the next reading is due by the task that reads the point (its LSA tool line):
+    read_every says its interval and which task, the shortest with several. A point no task
+    reads has none (the page then shows an estimate from past gaps, labelled so)."""
+    gearbox = m.create_position("Gearbox")
+    vib = m.add_point(gearbox["id"], "Vibration", "condition", "mm/s")
+    lonely = m.add_point(gearbox["id"], "Oil temperature", "condition", "°C")
+    monthly = m.create_task(gearbox["id"], "Measure gearbox vibration", 30, "days")
+    m.set_task_resources(monthly["id"], {"tools": [{"name": "Vibration meter", "point_id": vib["id"]}]})
+    quarterly = m.create_task(gearbox["id"], "Gearbox survey", 3, "months")
+    m.set_task_resources(quarterly["id"], {"tools": [{"name": "Vibration meter", "point_id": vib["id"]}]})
+    got = m.point(vib["id"])["read_every"]
+    assert got == {"interval": 30, "unit": "days", "task": {"id": monthly["id"], "name": "Measure gearbox vibration"}}
+    assert "read_every" not in m.point(lonely["id"])

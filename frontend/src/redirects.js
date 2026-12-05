@@ -33,6 +33,9 @@ const tabAt = (query) => (EXPLORER_PARTS_CLASSES_TABS ? `${EXPLORER}?${query}` :
 // place their old addresses redirect to, without the extra hop. A class's
 // name opens its panel.
 export const partsPath = () => tabAt("tab=parts&scope=all");
+// Whether Parts and stock can be seen anywhere (its Explorer tab switched on): while it's
+// hidden, partsPath() is only the Assets list, so a link that promises parts mustn't use it.
+export const partsShown = () => EXPLORER_PARTS_CLASSES_TABS;
 export const classesPath = (name) =>
   tabAt(name == null ? "tab=classes&scope=all" : `tab=classes&scope=all&class=${encodeURIComponent(name)}`);
 

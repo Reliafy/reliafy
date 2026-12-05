@@ -5,6 +5,7 @@ import { expectedTitle, formatExpected, formatNumber, formatPercent } from "../f
 import { classForecastGroups, horizonText, scopedForecast } from "../maintenanceForecast.js";
 import ResultSummary from "./ui/ResultSummary.jsx";
 import Loading from "./ui/Loading.jsx";
+import Callout from "./ui/Callout.jsx";
 
 import Card from "./ui/Card.jsx";
 // An item class's Forecast and Spares tabs, beside the Explorer's tree arranged by Classes.
@@ -72,8 +73,15 @@ export function ClassForecastTab({ row, display, onSelect }) {
     { label: `${name} positions forecast`, value: f.rows.length < count ? `${formatNumber(f.rows.length)} of ${formatNumber(count)}` : formatNumber(count) },
   ];
 
+  // A position class whose model was fitted on other records than today's: said beside its numbers.
+  const outOfDate = groups.filter((g) => reads[g.key]?.model?.out_of_date);
   return (
     <div className="cf">
+      {outOfDate.map((g) => (
+        <Callout key={g.key} tone="warning" title={`${g.label}: model out of date`}>
+          {reads[g.key].model.out_of_date.text}. Refit the class's model to forecast from today's records.
+        </Callout>
+      ))}
       <ResultSummary stats={stats}>
         Each position's expected failures come from its position class's life model, fitted to that class's own history,
         and are added up here. The whole position class, with its likely range and budget, is on Forecasts.

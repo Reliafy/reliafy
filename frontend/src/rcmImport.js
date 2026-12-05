@@ -51,7 +51,7 @@ const PLAN_REQUIRED = new Set(["task", "interval"]);
 const PLAN_LABEL = { outcome: "Task type", task: "Task" };
 const PLAN_HELP = {
   task: "What's done (“Grease the bearings”): one task per row.",
-  outcome: "Optional: fixed interval, on condition or failure finding. Left out, it's read from the task's words.",
+  outcome: "Optional: replace at age (fixed interval), on condition or failure finding. Left out, it's read from the task's words.",
 };
 
 // The import's fields (the server's, for an RCM worksheet) cut to a plan's.

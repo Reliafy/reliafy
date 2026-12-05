@@ -204,7 +204,7 @@ export function PointView({ id, onMenu = null, onChanged }) {
         { key: "state", label: "State", value: <Chip tone={state.tone}>{state.label}</Chip>, bound: state.title || null },
         trend && { key: "trend", label: trend.label, value: trend.text, bound: trend.detail || null },
         dates.reachesLimit && { key: "limit", label: "Reaches its limit", value: `about ${dayText(dates.reachesLimit)}`, bound: "at its current trend" },
-        dates.nextReading && { key: "next", label: "Next reading due", value: dayText(dates.nextReading), bound: "by its usual round" },
+        dates.nextReading && { key: "next", label: dates.nextReading.label, value: dayText(dates.nextReading.on), bound: dates.nextReading.bound },
         workOrders && point.alarm_work_order && {
           key: "wo", label: "Alarm work order", bound: "open",
           value: <Link to={`/maintenance/work-orders/${point.alarm_work_order.id}`}>#{point.alarm_work_order.number}</Link>,

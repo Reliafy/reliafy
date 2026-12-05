@@ -7,9 +7,10 @@
 // tenth of the way to the limit, or heading there within 30 days at its
 // trend), OK, no limits set (a counter, or a condition point with none), or no
 // reading yet. A hand-read point is due a reading when it has never been read,
-// or when it's been longer since its last reading than half as long again as
-// its usual spacing (the middle gap between its recent readings). Points fed
-// automatically are never "due": the feed sends them.
+// when it's past its round (a task reads it: the last reading plus the task's
+// interval), or, with no task, when it's been longer since its last reading
+// than half as long again as its usual spacing (the middle gap between its
+// recent readings). Points fed automatically are never "due": the feed sends them.
 
 import { dayOf, formatDay } from "./dates.js";
 import { liveReadings } from "./maintenanceReadings.js";
@@ -106,35 +107,80 @@ export function recentValues(point, n = 12) {
   return ordered.slice(-n).map((r) => ({ at: r.at, value: Number(r.value) }));
 }
 
-// How long a hand-read point can go between readings before one is due:
-// half as long again as its usual spacing (at least a day), in days. null
-// when it isn't read by hand or has too few readings to know its round.
-function allowedGap(point) {
+// A hand-read point's usual spacing: the middle gap between its recent
+// readings, in days (at least a day), after its last reading. null when it
+// isn't read by hand or has too few readings to know its round.
+function usualGap(point) {
   // A setting holds until it's changed: it's never due a reading.
   if (!point || point.source !== "manual" || point.derived || isSetting(point)) return null;
   const rs = recentValues(point, 7);
   if (rs.length < 3) return null;
   const gaps = rs.slice(1).map((r, i) => daysBetween(rs[i].at, r.at)).filter((g) => g > 0).sort((a, b) => a - b);
   if (!gaps.length) return null;
-  const usual = gaps[Math.floor(gaps.length / 2)];
-  return { last: rs[rs.length - 1].at, days: Math.max(1, usual * 1.5) };
+  return { last: rs[rs.length - 1].at, days: Math.max(1, gaps[Math.floor(gaps.length / 2)]) };
 }
 
-// Is a hand-read point due a reading?
+// A day plus an interval on the calendar (days, weeks, months, years), as YYYY-MM-DD; a month
+// added to the 31st lands on the month's last day.
+function addInterval(day, n, unit) {
+  const t = dayMs(dayOf(day));
+  if (Number.isNaN(t) || !(n > 0)) return null;
+  const d = new Date(t);
+  if (unit === "days" || unit === "weeks") return new Date(t + Math.round(n * (unit === "weeks" ? 7 : 1)) * DAY).toISOString().slice(0, 10);
+  if (unit !== "months" && unit !== "years") return null;
+  const months = Math.round(n * (unit === "years" ? 12 : 1));
+  const y = d.getUTCFullYear(), m = d.getUTCMonth() + months;
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m, Math.min(d.getUTCDate(), last))).toISOString().slice(0, 10);
+}
+
+// The next hand reading: {on (YYYY-MM-DD), basis, every?, task?, gapDays?}, or null.
+// - basis "task": the point's round from the task that reads it (read_every on the point view):
+//   the last reading plus its interval.
+// - basis "gaps": no task reads it, so an estimate from past gaps: the last reading plus its
+//   usual gap. Labelled as an estimate wherever it's shown.
+// A reading only ever moves it to that reading's date plus the round: never further on.
+export function nextReading(point) {
+  if (!point || point.source !== "manual" || point.derived || isSetting(point)) return null;
+  const every = point.read_every;
+  if (every?.interval && point.read_at) {
+    const on = addInterval(point.read_at, Number(every.interval), every.unit);
+    if (on) return { on, basis: "task", every, task: every.task || null };
+  }
+  const gap = usualGap(point);
+  if (!gap) return null;
+  const t = dayMs(dayOf(gap.last)) + Math.round(gap.days) * DAY;
+  return Number.isNaN(t) ? null : { on: new Date(t).toISOString().slice(0, 10), basis: "gaps", gapDays: Math.round(gap.days) };
+}
+
+// Is a hand-read point due a reading? Past its task's round when a task reads it; else when
+// it's been longer since the last than half as long again as its usual gap.
 export function readingDue(point, today = workspaceToday()) {
   if (!point || point.source !== "manual" || point.derived || isSetting(point)) return false;
   if (point.reading == null) return true;
-  const gap = allowedGap(point);
-  return gap ? daysBetween(gap.last, today) > gap.days : false;
+  const next = nextReading(point);
+  if (next?.basis === "task") return daysBetween(next.on, today) > 0;
+  const gap = usualGap(point);
+  return gap ? daysBetween(gap.last, today) > gap.days * 1.5 : false;
 }
 
-// The day a hand-read point's next reading falls due (YYYY-MM-DD), by its
-// usual round; null when it has no round yet (or isn't read by hand).
+// The day a hand-read point's next reading falls due or is expected (YYYY-MM-DD): see nextReading.
 export function nextReadingOn(point) {
-  const gap = allowedGap(point);
-  if (!gap) return null;
-  const t = dayMs(dayOf(gap.last)) + Math.ceil(gap.days) * DAY;
-  return Number.isNaN(t) ? null : new Date(t).toISOString().slice(0, 10);
+  return nextReading(point)?.on || null;
+}
+
+// The next reading as a labelled fact for a page: {label, value (the day), bound}.
+export function nextReadingFact(point) {
+  const next = nextReading(point);
+  if (!next) return null;
+  if (next.basis === "task") {
+    const n = Number(next.every.interval);
+    const unit = n === 1 ? String(next.every.unit).replace(/s$/, "") : next.every.unit;
+    return { label: "Next reading due", on: next.on,
+      bound: `every ${n} ${unit}${next.task?.name ? ` (${next.task.name})` : ""}` };
+  }
+  return { label: "Next reading expected (from past gaps)", on: next.on,
+    bound: `usual gap ${next.gapDays} day${next.gapDays === 1 ? "" : "s"}; no task reads it` };
 }
 
 // Needs a look: past its alarm, near a limit, or due a reading.

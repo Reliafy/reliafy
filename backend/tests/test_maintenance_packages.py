@@ -865,3 +865,23 @@ def test_a_task_on_another_asset_is_refused_with_the_reason(m):
         m.add_package_task(pkg["id"], elsewhere)
     with pytest.raises(Invalid, match="another asset"):
         m.create_package("Across", position_id=w["top"], every=1, unit="weeks", tasks=[elsewhere])
+
+
+def test_packaged_tasks_first_visit_is_never_a_whole_cycle_late(m, today):
+    """LOG-12: tasks first due on the 23rd, packaged into visits on the first Monday of every
+    1, 3, 6 and 12 months. Each first visit is the pattern's first date on or after the tasks'
+    due date (the yearly one 6 Dec 2027), never a cycle later (it was 6 Nov 2028)."""
+    today.set("2026-11-23")
+    gen = m.create_position("Generator set")["id"]
+    for name, every in (("Check coolant", 1), ("Change oil", 3), ("Check belt", 6), ("Change air filter", 12)):
+        m.create_task(gen, name, every, "months", trade="Mechanic")
+    drafts = m.propose_packages(position_id=gen, weekday="monday")["drafts"]
+    made = m.create_packages([{**d["create"], "ref": d["ref"]} for d in drafts])
+    visits = sorted(m.package(p["id"])["next_visit"] for p in made["created"])
+    assert visits == ["2027-01-04", "2027-03-01", "2027-06-07", "2027-12-06"]
+    # A month-pattern cadence anchored after its date in the anchor's month starts the next month.
+    assert Cadence(12, "months", "2027-11-23", weekday="Monday", nth=1).on_or_after("2027-11-23").isoformat() \
+        == "2027-12-06"
+    assert Cadence(12, "months", "2027-11-01", weekday="Monday", nth=1).on_or_after("2027-11-01").isoformat() \
+        == "2027-11-01"
+    _same_after_rebuild(m)

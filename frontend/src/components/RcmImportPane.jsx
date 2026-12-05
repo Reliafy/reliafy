@@ -19,7 +19,7 @@ const CONSEQUENCES = [
 ];
 const OUTCOMES = [
   ["on_condition", "On condition"],
-  ["fixed_interval", "Fixed interval"],
+  ["fixed_interval", "Replace at age"],
   ["rtf:random", "Run to failure — failures are random"],
   ["rtf:uneconomic", "Run to failure — prevention isn't economic"],
   ["failure_finding", "Failure finding"],

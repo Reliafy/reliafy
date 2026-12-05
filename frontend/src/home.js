@@ -6,7 +6,7 @@ import { rcmDetail } from "./changes.js";
 import { formatDate, formatDay } from "./dates.js";
 import { datasetPath } from "./navigation.js";
 
-import { partsPath } from "./redirects.js";
+import { partsPath, partsShown } from "./redirects.js";
 import { ORDERS_PATH, PACKAGES_PATH, daysLate, lateText, lateWorkText, ordersPath, workOrderPath } from "./maintenanceOrders.js";
 
 // A saved diagram in the Recent list, named as the menu names them ("RBDs").
@@ -252,6 +252,15 @@ export function workTodayRows(maintenance) {
     }));
 }
 
+// Where the critical spares short can be seen (LOG-06): one short, its part page; Parts and
+// stock switched on, that list; otherwise null (no link: the card lists each one under its
+// figures, each row opening its part), never the Assets list partsPath() falls back to.
+export function shortSparesPath(maintenance, shown = partsShown()) {
+  const short = maintenance?.critical_spares || [];
+  if (short.length === 1 && short[0].part?.id) return `/asset-register/parts/${short[0].part.id}`;
+  return shown ? partsPath() : null;
+}
+
 // Supportability / logistics: critical spares with fewer usable than kept.
 export function sparesRows(maintenance) {
   return (maintenance?.critical_spares || []).map((v) => ({
@@ -260,7 +269,8 @@ export function sparesRows(maintenance) {
     tone: v.usable_on_hand > 0 ? "warning" : "danger",
     name: `${v.part.part_number} ${v.part.name}`,
     url: v.part.id ? `/asset-register/parts/${v.part.id}` : partsPath(),
-    detail: `${v.usable_on_hand} usable, keep ${v.min_on_hand}${v.position?.name ? ` · ${v.position.name}` : ""}`,
+    // Said as the part page, search and parts lists say it: "keep 2 · usable 0 · short 2".
+    detail: `keep ${v.min_on_hand} · usable ${v.usable_on_hand}${v.usable_on_hand < v.min_on_hand ? ` · short ${v.min_on_hand - v.usable_on_hand}` : ""}${v.position?.name ? ` · ${v.position.name}` : ""}`,
     at: null,
   }));
 }
@@ -301,7 +311,7 @@ export function planFigures(maintenance) {
   if (!maintenance) return [];
   return [
     { label: "changes proposed", n: (maintenance.proposals || []).length, to: PACKAGES_PATH, alert: true },
-    { label: "critical spares short", n: (maintenance.critical_spares || []).length, to: partsPath(), alert: true },
+    { label: "critical spares short", n: (maintenance.critical_spares || []).length, to: shortSparesPath(maintenance), alert: true },
     { label: "planned tasks", n: maintenance.summary?.tasks ?? 0, to: PACKAGES_PATH },
   ];
 }

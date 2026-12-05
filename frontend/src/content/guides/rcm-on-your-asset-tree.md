@@ -244,7 +244,7 @@ Reliafy follows the decision diagram of SAE JA1011 and RCM II (Moubray).
   **Safety**, **Environmental**, **Operational**, **Non-operational**. For a
   hidden failure, it's what the *multiple failure* would do: the hidden
   failure plus the one it was there to protect against.
-- **Tasks, in order.** An on condition task first, then a fixed interval task
+- **Tasks, in order.** An on condition task first, then a replace at age task
   (scheduled restoration or discard), then, for a hidden failure only, a
   failure finding task. For safety or environmental, a task is worth doing
   only if it makes the risk tolerable; cost isn't the test. For operational or
@@ -281,7 +281,7 @@ none is:
 | Decision | Evidence it expects |
 |---|---|
 | **On condition** | A degradation model that shows the failure develops measurably, or a saved check interval from the P-F calculator |
-| **Fixed interval** | A saved optimal-replacement analysis with a worthwhile interval |
+| **Replace at age** | A saved optimal-replacement analysis with a worthwhile interval |
 | **Failure finding** (hidden failures only) | A saved failure-finding analysis, or a saved test interval |
 | **Run to failure**, *failures are random* | A Weibull fit whose β interval contains 1, or an exponential fit |
 | **Run to failure**, *prevention isn't economic* | A saved optimal-replacement analysis that finds no worthwhile interval |
@@ -322,13 +322,13 @@ Sometimes no single task is good enough on its own. RCM II calls the answer a
 say. One kind can come more than once: a weekly acid top-up and an annual deep
 clean are both fixed-interval tasks, beside an on-condition shop test. In the
 decision dialog, choose the first outcome, then pick under **Add another
-task**: *On condition*, *Fixed interval replacement* or *Failure finding*
+task**: *On condition*, *Replace at age* or *Failure finding*
 (failure finding only for a hidden failure). Each click adds a task with its
 own name and interval, and each becomes its own scheduled task on the
 position; **Remove** takes one back out. A **Redesign** can sit beside the
 tasks, the tasks done until the change is made. Run-to-failure and accept stand
 alone. The notes are once for the whole decision, and the **Decision** column
-reads *On condition + 2 fixed interval*.
+reads *On condition + 2 replace at age*.
 
 Each task of a combination needs its own evidence. The evidence you link in
 step 4 counts for every task it fits: a degradation model backs the
@@ -355,7 +355,7 @@ many other failure modes share it.
 
 - **+ Add a task**, the dashed row under the list of tasks, adds a task to
   the decision, making it a combination of tasks. It asks its kind in place
-  first (*On condition*, *Fixed interval* or *Failure finding*, or a
+  first (*On condition*, *Replace at age* or *Failure finding*, or a
   *Redesign* beside the tasks), then its name and how often, then Enter. The
   new task's row is picked (its instructions go in the LSA, from **Open in
   LSA**). One kind can come more than once (two fixed-interval tasks, each with
@@ -522,7 +522,7 @@ which becomes (or replaces) the task's evidence.
   shows yours beside it, for example *1 month → 0.42% unavailability*. Costs
   are optional: the test cost, the demand rate and what a demand on a failed
   device costs add the cheapest interval (clear the target to use that alone).
-- **Fixed interval: the replacement age.** The same calculation as
+- **Replace at age: the replacement age.** The same calculation as
   [optimal replacement](/guides/optimal-replacement-interval), from a
   non-repairable model and the planned and unplanned costs, in the model's
   time unit.

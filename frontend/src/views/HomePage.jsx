@@ -20,7 +20,7 @@ import WhatChangedPanel, { ChangeList } from "../components/WhatChanged.jsx";
 import UnsavedFitReminder from "../components/UnsavedFitReminder.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
-import { partsPath } from "../redirects.js";
+import { partsPath, partsShown } from "../redirects.js";
 import {
   DUE_HORIZON_KEY, ORDERS_PATH, dueDays, dueHorizonOf, dueHorizonParams, dueWithinText, ordersPath,
 } from "../maintenanceOrders.js";
@@ -99,10 +99,18 @@ function Figures({ items }) {
     <ul className="home-figures">
       {items.map((f) => (
         <li key={f.label}>
-          <Link to={f.to} className={"home-figure" + (f.alert && f.n > 0 ? " alert" : "")}>
-            <span className="home-figure-n">{f.n}</span>
-            <span className="home-figure-label">{f.label}</span>
-          </Link>
+          {/* A figure with nowhere to show its rows (to null) is plain: never a link to a page that doesn't list them. */}
+          {f.to ? (
+            <Link to={f.to} className={"home-figure" + (f.alert && f.n > 0 ? " alert" : "")}>
+              <span className="home-figure-n">{f.n}</span>
+              <span className="home-figure-label">{f.label}</span>
+            </Link>
+          ) : (
+            <span className={"home-figure" + (f.alert && f.n > 0 ? " alert" : "")}>
+              <span className="home-figure-n">{f.n}</span>
+              <span className="home-figure-label">{f.label}</span>
+            </span>
+          )}
         </li>
       ))}
     </ul>
@@ -198,7 +206,7 @@ function RoleCard({ card, recent, attention, maintenance, rcm, has, failedParts,
     case "spares":
       if (!has.maintenance) return null;
       return (
-        <HomeList id={id} title="Critical spares short" all={{ to: partsPath(), label: "Parts and stock" }}
+        <HomeList id={id} title="Critical spares short" all={partsShown() ? { to: partsPath(), label: "Parts and stock" } : null}
                   rows={first(sparesRows(maintenance))} loading={maintenance === undefined} failed={overviewFailed}
                   empty={maintenance ? "Every critical spare is stocked." : NO_OVERVIEW} />
       );

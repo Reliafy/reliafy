@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   ATTENTION_ROWS, LITTLE_WORK, NEAR_EMPTY, RECENT_ROWS, attentionFailed, attentionReady, attentionRest, attentionRows, dayText,
   recentRows, dueRows, fleetRows, lateFigures, lateSummary, maintenanceRows, otherRecent, recentFor, sparesRows, startersPlace,
-  waitingFigures, workTodayRows, planFigures,
+  waitingFigures, workTodayRows, planFigures, shortSparesPath,
 } from "./home.js";
 import { lateWorkText, ordersSummary } from "./maintenanceOrders.js";
 import { dueText } from "./maintenanceAssets.js";
@@ -162,7 +162,7 @@ test("role cards: due tasks, today's work orders and short spares from the overv
   assert.deepEqual(workTodayRows(OVERVIEW).map((r) => [r.kind, r.name]), [["Overdue", "#7 Grease"], ["Today", "#8 Seal"]]);
   assert.deepEqual(workTodayRows(null), []);
   assert.deepEqual(sparesRows(OVERVIEW).map((r) => [r.kind, r.url, r.detail]),
-    [["None left", "/asset-register/parts/pt", "0 usable, keep 2"]]);
+    [["None left", "/asset-register/parts/pt", "keep 2 · usable 0 · short 2"]]);
 });
 
 test("role cards: the manager's figures, from the tree's RCM rollup and the overview, each only when it's there", () => {
@@ -255,4 +255,13 @@ test("work management off: the plan card's figures, and no late or open work wai
   assert.deepEqual(labels, ["changes to decide"]);
   assert.equal(waitingFigures(null, m)[0].to, "/maintenance/packages");
   for (const f of planFigures(m)) assert.doesNotMatch(f.label, /work order|overdue|late|due/);
+});
+
+test("LOG-06: critical spares short links where they can be seen, never the Assets list", () => {
+  const one = { critical_spares: [{ id: "c1", part: { id: "pt" } }] };
+  const two = { critical_spares: [{ id: "c1", part: { id: "pt" } }, { id: "c2", part: { id: "pu" } }] };
+  assert.equal(shortSparesPath(one, false), "/asset-register/parts/pt");
+  // Several, with Parts and stock hidden: no link (the card lists each one, each opening its part).
+  assert.equal(shortSparesPath(two, false), null);
+  assert.ok(shortSparesPath(two, true)); // Parts and stock shown: its list
 });

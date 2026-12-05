@@ -108,7 +108,8 @@ def test_fit_from_the_position_history_then_the_class(m, db):
     assert pm.source_text(pooled).startswith("Fitted from the class Slurry pump's pooled history")
     assert pm.stale(m, link) is None
     _history(m, pump, [200], start=date(2021, 1, 1))
-    assert pm.stale(m, link) == "1 failure since it was fitted: refit it"
+    assert pm.stale(m, link) == ("Out of date: fitted on 4 failures, 0 suspensions; records now 5 failures, "
+                                 "0 suspensions. Refit it")
     lonely = m.create_position("Odd pump")["id"]
     with pytest.raises(Invalid, match="has 0 failures"):
         pm.fit_position_model(m, db, lonely)
@@ -678,3 +679,76 @@ def test_a_non_repairable_rbd_never_shows_an_infinite_mean_life(db, monkeypatch)
     assert "mtbf" not in nums
     assert nums["mean"]["value"] is None and nums["mean"]["text"] == "not finite (the system may never fail)"
     assert nums["b10"]["value"] == 441.0 and nums["b10"]["note"].startswith("no bounds")
+
+
+def test_a_class_model_is_out_of_date_whenever_its_records_differ(m, db):
+    """MNT-21: a class model fitted on records that have since been corrected or struck out
+    (fewer failures, changed dates) is out of date, not only one with failures since; a
+    position using it as it is (From the class…) says so, and so does the class forecast."""
+    from backend.maintenance import forecast, loop
+
+    pumps = [m.create_position(f"Pump {i}", position_class="Duty pump")["id"] for i in range(2)]
+    _history(m, pumps[0], [300, 420, 380])
+    _history(m, pumps[1], [350, 410])
+    loop.fit_class_model(m, db, "Duty pump")
+    attached = pm.link_from_class(m, db, OWNERS, set(), pumps[0])
+    assert m.class_models()["Duty pump"]["out_of_date"] is None
+    assert pm.stale(m, attached) is None
+    assert forecast.class_forecast(m, "Duty pump")["model"]["out_of_date"] is None
+    # One failure struck out as a mistake: fewer failures than it was fitted on.
+    fitment = next(f for f in m._fitments_at(pumps[1]) if f.get("to"))
+    m.void_fitment(fitment["id"], "recorded twice")
+    cm = m.class_models()["Duty pump"]
+    assert cm["failures"] == 5 and cm["failures_now"] == 4
+    assert cm["out_of_date"]["text"] == "Fitted on 5 failures, 0 suspensions; records now 4 failures, 0 suspensions"
+    assert pm.stale(m, attached).startswith("Out of date: the class model is fitted on 5 failures")
+    fc = forecast.class_forecast(m, "Duty pump")
+    assert fc["model"]["out_of_date"]["failures"] == [5, 4]
+    assert any(n.startswith("Model out of date: fitted on 5 failures") for n in fc["notes"])
+    # Refit: in date again (never refitted for the user).
+    loop.fit_class_model(m, db, "Duty pump")
+    assert m.class_models()["Duty pump"]["out_of_date"] is None
+    # The same counts with a changed date: still out of date.
+    m.correct_fitment(m._fitments_at(pumps[0])[0]["id"], end="2018-10-01")
+    assert m.class_models()["Duty pump"]["out_of_date"]["dates_changed"] is True
+    _same_after_rebuild(m)
+
+
+def test_model_basis_change_counts_both_ways_and_ignores_running_ages():
+    from backend.maintenance import model_basis as mb
+
+    rows = [{"from": "2020-01-01", "to": "2021-01-01", "x": 366, "c": 0, "status": "failed"},
+            {"from": "2021-01-01", "to": None, "x": 400, "c": 1, "status": "still fitted"}]
+    then = {"failures": 1, "suspensions": 1, "records": mb.records_key(rows)}
+    assert mb.change(then, rows) is None
+    # A running item a day older: the same records.
+    older = [rows[0], {**rows[1], "x": 401}]
+    assert mb.change(then, older) is None
+    # A suspension gone (the running item struck out): out of date.
+    got = mb.change(then, rows[:1])
+    assert got["suspensions"] == [1, 0] and got["text"].endswith("records now 1 failure, 0 suspensions")
+    # An older fit kept no fingerprint: its counts alone.
+    assert mb.change({"failures": 1, "suspensions": 1}, [{**rows[0], "x": 300}, rows[1]]) is None
+
+
+
+def test_a_forecast_from_an_out_of_date_model_says_so(m, db):
+    """MNT-21: a position's forecast (Explorer Forecast › Spares and the rest) names a life model
+    fitted on other records than today's beside its numbers; it isn't refitted."""
+    from backend.maintenance import loop
+    from backend.maintenance import position_forecast as pf
+
+    pumps = [m.create_position(f"Pump {i}", position_class="Duty pump")["id"] for i in range(2)]
+    _history(m, pumps[0], [300, 420, 380])
+    _history(m, pumps[1], [350, 410])
+    m.fit(pumps[0], new_item={"name": "Unit now"}, on="2025-01-01")
+    loop.fit_class_model(m, db, "Duty pump")
+    link = pm.link_from_class(m, db, OWNERS, set(), pumps[0])
+    fetch = pm.fetcher(db, OWNERS, set())
+    fc = pf.position_forecast(m, pumps[0], root=pumps[0], fetch=fetch)
+    assert not [s for s in fc["states"] if s["kind"] == "model_out_of_date"]
+    m.void_fitment(next(f for f in m._fitments_at(pumps[1]) if f.get("to"))["id"], "recorded twice")
+    fc = pf.position_forecast(m, pumps[0], root=pumps[0], fetch=fetch)
+    said = [s["text"] for s in fc["states"] if s["kind"] == "model_out_of_date"]
+    assert len(said) == 1 and "Out of date: the class model is fitted on 5 failures, 1 suspension" in said[0]
+    assert next(r for r in fc["models"] if r["link_id"] == link["id"])["out_of_date"]
