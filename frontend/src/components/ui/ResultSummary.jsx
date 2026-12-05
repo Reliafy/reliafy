@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { hasNote } from "./resultNote.js";
 import Fold from "./Fold.jsx";
 import Callout from "./Callout.jsx";
 import StatTile from "./StatTile.jsx";
@@ -18,6 +19,7 @@ import "./ResultSummary.css";
 export default function ResultSummary({ tone = "neutral", stats = [], children, className, wt }) {
   const tiles = stats.filter(Boolean).slice(0, 4);
   const caveat = tone === "caveat";
+  const note = hasNote(children);
   return (
     <section className={"result-summary" + (className ? " " + className : "")} aria-label="Result" data-wt={wt}>
       {tiles.length > 0 && (
@@ -25,7 +27,7 @@ export default function ResultSummary({ tone = "neutral", stats = [], children, 
           {tiles.map((s, i) => <StatTile key={i} {...s} />)}
         </div>
       )}
-      {children && (caveat
+      {note && (caveat
         ? <Callout tone="warning" role={null} className="mt-2 mb-0">{children}</Callout>
         : <p className="text-muted sm mt-2 mb-0">{children}</p>)}
     </section>

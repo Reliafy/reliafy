@@ -59,22 +59,45 @@ export function pickFriendlyUnit(chosen, headline, unit) {
   return calendarUnit(chosen) || defaultFriendlyUnit(headline, unit);
 }
 
+// A use in the model's unit as calendar time in ``to``, at a duty of ``perYear``
+// (model units used a calendar year: 2,000 h at 6,000 h a year is a third of a
+// year). Without a duty it is convertTime: running all the time.
+export function calendarTime(value, unit, to, perYear) {
+  const duty = Number(perYear);
+  if (perYear == null || perYear === "" || !Number.isFinite(duty) || duty <= 0) {
+    return convertTime(value, unit, to);
+  }
+  const t = calendarUnit(to);
+  const n = Number(value);
+  if (!t || !calendarUnit(unit) || value == null || value === "" || !Number.isFinite(n)) return null;
+  return ((n / duty) * DAYS.years) / DAYS[t];
+}
+
 // "≈ 26.6 years" for a value in the model's unit, or "" when there's nothing
-// to add (not calendar time, the same unit, or no number).
-export function friendlyText(value, unit, friendly, opts) {
+// to add (not calendar time, the same unit, or no number). ``perYear``: the
+// duty typed with the answer (model units a year), else running all the time.
+export function friendlyText(value, unit, friendly, opts, perYear) {
   const f = calendarUnit(friendly);
   if (!f || !calendarUnit(unit) || calendarUnit(unit) === f) return "";
-  const v = convertTime(value, unit, f);
+  const v = calendarTime(value, unit, f, perYear);
   return v == null ? "" : `≈ ${formatWithUnit(v, f, opts)}`;
 }
 
 // "≈ 21.9–32.9 years" for a range in the model's unit, or "".
-export function friendlyRange(lower, upper, unit, friendly, opts) {
+export function friendlyRange(lower, upper, unit, friendly, opts, perYear) {
   const f = calendarUnit(friendly);
   if (!f || !calendarUnit(unit) || calendarUnit(unit) === f) return "";
-  const lo = convertTime(lower, unit, f);
-  const hi = convertTime(upper, unit, f);
+  const lo = calendarTime(lower, unit, f, perYear);
+  const hi = calendarTime(upper, unit, f, perYear);
   return lo == null || hi == null ? "" : `≈ ${formatNumber(lo, opts)}–${formatWithUnit(hi, f, opts)}`;
+}
+
+// The basis of a calendar reading, said beside it: "at 6,000 hours a year" for
+// a typed duty, else "running continuously".
+export function dutyBasis(perYear, unitWords) {
+  const duty = Number(perYear);
+  if (perYear == null || perYear === "" || !Number.isFinite(duty) || duty <= 0) return "running continuously";
+  return `at ${formatWithUnit(duty, unitWords)} a year`;
 }
 
 // The viewer's chosen friendly unit, remembered per browser (a convenience:

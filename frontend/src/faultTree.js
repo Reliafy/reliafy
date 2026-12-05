@@ -7,7 +7,18 @@
 // tree as rows (outlineRows); a basic event under several gates (a repeated
 // event) shows at each place, with `repeated` set.
 
-import { roundSig } from "./format.js";
+import { formatNumber, roundSig } from "./format.js";
+
+// A share of the top event (a cut set's share, criticality, Fussell–Vesely), one
+// form everywhere: a percentage to 3 significant figures (0.3192 → "31.9%"),
+// "<0.001%" below that, never a bare fraction or scientific notation.
+export function shareText(v) {
+  if (v == null || v === "" || !Number.isFinite(Number(v))) return "—";
+  const p = Number(v) * 100;
+  if (p === 0) return "0%";
+  if (Math.abs(p) < 0.001) return "<0.001%";
+  return `${formatNumber(p, { sig: 3 })}%`;
+}
 
 export const GATE_LABELS = { or: "OR", and: "AND", vote: "Vote" };
 export const GATE_WORDS = {

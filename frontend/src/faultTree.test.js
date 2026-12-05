@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   addChild, addRepeat, emptyTree, eventSummary, gateSummary, indentRow, moveRow, newId, outdentRow, outlineRows,
-  plainUnit, removeRow, rename, setEventData, setGate, treeIssues,
+  plainUnit, removeRow, rename, setEventData, setGate, shareText, treeIssues,
 } from "./faultTree.js";
 
 const build = () => {
@@ -122,4 +122,12 @@ test("a vote gate's name follows its k when the name stated it", async () => {
   const off = { ...tree, nodes: [tree.nodes[0], { ...tree.nodes[1], k: 1 }] };
   assert.match(voteWarnings(off)[0].text, /the name says 2 of 3, but the gate is 1 of 3/);
   assert.deepEqual(voteWarnings(tree), []);
+});
+
+test("shareText: a share of the top event in one form, a percentage to 3 significant figures", () => {
+  assert.equal(shareText(0.3192), "31.9%");   // the cut-set share, the F-V and the tile alike
+  assert.equal(shareText(0.00025), "0.025%");
+  assert.equal(shareText(0), "0%");
+  assert.equal(shareText(1e-9), "<0.001%");
+  assert.equal(shareText(null), "—");
 });

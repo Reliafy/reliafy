@@ -7,7 +7,7 @@ import { unitInText } from "./unitText.js";
 import { useCurrency } from "../WorkspaceProvider.jsx";
 import { formatCost, formatCostRate } from "../money.js";
 import FriendlyUnitSwitch, { useFriendlyUnit } from "./FriendlyUnit.jsx";
-import { friendlyRange, friendlyText } from "../friendlyTime.js";
+import { dutyBasis, friendlyRange, friendlyText } from "../friendlyTime.js";
 
 // Presentational renderer for an optimal-replacement result — used by the live
 // tool and by saved analyses (which render the stored payload without refetch).
@@ -59,9 +59,14 @@ export default function ReplacementResult({ result, name = null, actions = null,
   const span = result.optimal_time_range;
   const range = pays && span?.lower != null && span?.upper != null && span.upper > span.lower
     ? `${formatNumber(span.lower)}–${formatWithUnit(span.upper, unitInText(unit))}` : null;
-  const ageAlso = pays ? friendlyText(result.optimal_time, unit, friendly) : "";
-  const rangeAlso = range ? friendlyRange(span.lower, span.upper, unit, friendly) : "";
+  // The calendar reading uses the duty typed with the costs (6,000 h a year), and
+  // says so; without one it is running continuously, and says that.
   const yearly = result.yearly;
+  const perYear = yearly?.use_per_year;
+  const basis = dutyBasis(perYear, unitInText(unit));
+  const withBasis = (text) => (text ? `${text} ${basis}` : "");
+  const ageAlso = pays ? withBasis(friendlyText(result.optimal_time, unit, friendly, undefined, perYear)) : "";
+  const rangeAlso = range ? withBasis(friendlyRange(span.lower, span.upper, unit, friendly, undefined, perYear)) : "";
   const money = (v) => formatCost(v, currency, { sig: 3 });
 
   return (
@@ -93,7 +98,8 @@ export default function ReplacementResult({ result, name = null, actions = null,
         />
       )}
       {actions && <div className="rs-actions">{actions}</div>}
-      {pays && <FriendlyUnitSwitch unit={unit} value={friendly} />}
+      {pays && <FriendlyUnitSwitch unit={unit} value={friendly}
+        note={perYear ? `Calendar time at ${formatWithUnit(perYear, unitInText(unit))} a year (the use you typed).` : undefined} />}
 
       <Plot data={traces} layout={layout} download={`${name || "Optimal replacement"} — cost rate`} />
 

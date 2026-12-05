@@ -237,6 +237,26 @@ def test_calculator_bounds_match_surpyval():
     assert w["ci"][0] < w["expected"] < w["ci"][1]
 
 
+def test_calculator_takes_the_headlines_crow_bounds_at_the_end_of_the_record():
+    """A time-terminated test gets Crow's exact MTBF bound in the headline; the
+    Calculator at the same t gives the same figures (never 824 beside 828), and
+    names the method. Elsewhere it stays Wald and says so."""
+    from backend import recurrent_forecast as rf
+
+    df = FLEET.copy()
+    df["observed_to"] = 11500
+    df = df[df["hours"] <= 11500]
+    r, live = _fit(df, FLEET_MAP)
+    assert r["demonstrated_mtbf"]["method"] == "crow"
+    out = rf.calculate(live, r, 11500.0)
+    assert out["mtbf"]["lower"] == pytest.approx(r["demonstrated_mtbf"]["lower"], rel=1e-12)
+    assert out["mtbf"]["ci"] == pytest.approx(r["mtbf_ci"], rel=1e-12)
+    assert out["rocof"]["ci"] == pytest.approx(r["rocof_ci"], rel=1e-12)
+    assert out["bounds_method"] == "crow" and "Crow's exact method" in out["bounds_note"]
+    other = rf.calculate(live, r, 9000.0)
+    assert other["bounds_method"] == "wald" and other["bounds_note"].startswith("Wald")
+
+
 def test_calculator_imperfect_repair_beyond_the_data():
     from backend import recurrent_forecast as rf
 

@@ -731,7 +731,10 @@ def calculate(model, results: dict, t: float, start: float | None = None, profil
     out.update(_rates(n_t, n_ci, rocof, r_ci, r_up))
     if n_ci is None:
         out["bounds_note"] = "No bounds: this model was built from parameters, not fitted, so it has no uncertainty."
+    elif _same_bounds_as_headline(out, results, t):
+        pass
     else:
+        out["bounds_method"] = "wald"
         out["bounds_note"] = "Wald (delta method) from the fit."
     if start is not None:
         with np.errstate(all="ignore"):
@@ -771,6 +774,30 @@ def _with_constant_rate(win: dict, model, span: float, systems: int = 1) -> dict
     if cr is not None:
         win["constant_rate"] = {**cr, "expected": cr["rate"] * span * systems}
     return win
+
+
+_METHOD_NAMES = {"crow": "Crow's exact method (MIL-HDBK-189C)", "chi_square": "the exact (chi-square) method"}
+
+
+def _same_bounds_as_headline(out: dict, results: dict, t: float) -> bool:
+    """At the end of observation the Calculator's MTBF and failure-rate bounds
+    are the headline's own (Crow's exact or chi-square where the page uses
+    them), so the same quantity never shows two "at least" figures. Returns
+    True when it took them, with ``bounds_note`` naming the method."""
+    dm = (results or {}).get("demonstrated_mtbf") or {}
+    method = dm.get("method")
+    at = dm.get("at")
+    if method not in _METHOD_NAMES or at is None or not np.isclose(t, float(at), rtol=1e-9, atol=1e-9):
+        return False
+    mtbf_ci, rocof_ci, lower = results.get("mtbf_ci"), results.get("rocof_ci"), dm.get("lower")
+    if lower is None or not mtbf_ci or not rocof_ci:
+        return False
+    out["mtbf"] = {**out["mtbf"], "ci": list(mtbf_ci), "lower": lower}
+    out["rocof"] = {**out["rocof"], "ci": list(rocof_ci)}
+    out["bounds_method"] = method
+    out["bounds_note"] = (f"Failure rate and MTBF bounds: {_METHOD_NAMES[method]}, as the model's headline (t is "
+                          "the end of the record). Expected failures: Wald (delta method) from the fit.")
+    return True
 
 
 def _rates(n_t, n_ci, rocof, r_ci, r_up) -> dict:

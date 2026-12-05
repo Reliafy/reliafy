@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  FRIENDLY_CONVENTION, calendarUnit, convertTime, defaultFriendlyUnit, friendlyRange, friendlyText,
+  FRIENDLY_CONVENTION, calendarTime, calendarUnit, convertTime, dutyBasis, defaultFriendlyUnit, friendlyRange, friendlyText,
   loadFriendlyUnit, pickFriendlyUnit, saveFriendlyUnit,
 } from "./friendlyTime.js";
 
@@ -80,4 +80,21 @@ test("the choice is remembered per browser, and storage failing is harmless", ()
   } finally {
     delete globalThis.window;
   }
+});
+
+test("a typed duty sets the calendar reading: 2,000 h at 6,000 h a year is about 4 months, not 2.74", () => {
+  assert.equal(friendlyText(2000, "hours", "months"), "≈ 2.74 months");
+  assert.equal(friendlyText(2000, "hours", "months", undefined, 6000), "≈ 4 months");
+  assert.equal(friendlyRange(1799, 2221, "hours", "months", undefined, 6000), "≈ 3.6–4.44 months");
+  assert.ok(Math.abs(calendarTime(6000, "hours", "years", 6000) - 1) < 1e-12);
+  // No duty (or a blank one) is running all the time.
+  assert.equal(calendarTime(8766, "hours", "years", null), 1);
+  assert.equal(calendarTime(8766, "hours", "years", ""), 1);
+  assert.equal(calendarTime(2000, "cycles", "months", 6000), null);
+});
+
+test("dutyBasis says what the calendar reading assumes", () => {
+  assert.equal(dutyBasis(6000, "hours"), "at 6,000 hours a year");
+  assert.equal(dutyBasis(null, "hours"), "running continuously");
+  assert.equal(dutyBasis(0, "hours"), "running continuously");
 });

@@ -261,6 +261,9 @@ def test_optimal_replacement_range_says_when_a_bound_stops_paying():
     assert res["beneficial"] is True
     assert res["optimal_time_range"]["always_beneficial"] is False
     assert "beta at its lower bound (0.9)" in res["optimal_time_range_note"]
+    # Labelled values, no verdict on them (no-verdicts rule).
+    assert "Minimum cost rate with beta at its lower bound (0.9): run to failure." in res["optimal_time_range_note"]
+    assert "stops paying" not in res["optimal_time_range_note"] and "not certain" not in res["optimal_time_range_note"]
 
 
 @pytest.mark.parametrize("dist, params, reason, words", [

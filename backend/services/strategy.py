@@ -302,29 +302,26 @@ def _replacement_range(
 
     pays = [c for c in cases if c["beneficial"]]
     fails = [c for c in cases if not c["beneficial"]]
+    # Labelled values only (no reading of them): the best age, or the minimum-cost
+    # policy, with each parameter at the ends of its bounds.
     if point["beneficial"]:
         note = (
-            f"The best age runs from about {fmt_num(lower)} to {fmt_num(upper)}{unit_s} when each "
-            f"fitted parameter is moved to the ends of its {pct} confidence bounds, one at a time."
+            f"Best age with each fitted parameter at the ends of its {pct} confidence bounds, one at a "
+            f"time: {fmt_num(lower)} to {fmt_num(upper)}{unit_s}."
         )
         if fails:
             note += (
-                f" With {' or '.join(named(c) for c in fails)}, replacing on age stops paying, "
-                "so the case for a planned replacement is not certain."
+                f" Minimum cost rate with {' or '.join(named(c) for c in fails)}: run to failure."
             )
     elif pays:
         best = "; ".join(
-            f"with {named(c)}, replacing at about {fmt_num(c['optimal_time'])}{unit_s} would save "
-            f"{c['savings']:.0%}" for c in pays
+            f"with {named(c)}, best age {fmt_num(c['optimal_time'])}{unit_s}, cost rate "
+            f"−{c['savings']:.0%} vs run to failure" for c in pays
         )
-        note = (
-            f"This answer is not certain. Within the parameters' {pct} confidence bounds it can "
-            f"change: {best}."
-        )
+        note = f"Within each parameter's {pct} confidence bounds, one at a time: {best}."
     else:
         note = (
-            f"The answer is the same at both ends of each parameter's {pct} confidence bounds: "
-            "replacing on age doesn't pay at any of them."
+            f"Minimum cost rate at both ends of each parameter's {pct} confidence bounds: run to failure."
         )
     note += (
         " This shows how much the answer leans on the fit; it is not a confidence interval "
@@ -634,15 +631,14 @@ def with_life_bounds(result: dict, bounds: dict) -> dict:
     if ea and eb and (la is not None or lb is not None):
         long_, short_ = (a, b) if ea >= eb else (b, a)
         lo = (long_.get("lower") or {}).get("b10")
-        if lo is not None and lo > short_["metrics"]["b10"]:
-            text = (f"{long_['label']}'s B10 is clearly longer: we're 90% sure it's at least {fmt_num(lo)}{us}, above "
-                    f"{short_['label']}'s best estimate of {fmt_num(short_['metrics']['b10'])}{us}.")
-        elif lo is not None:
-            text = (f"{long_['label']}'s B10 is longer at its best estimate, but not clearly: its 90% lower bound "
-                    f"({fmt_num(lo)}{us}) is below {short_['label']}'s estimate ({fmt_num(short_['metrics']['b10'])}{us}). "
-                    "More data would settle it.")
+        # Labelled numbers only: the longer B10's lower bound against the other's estimate.
+        other = f"{short_['label']}'s B10 estimate ({fmt_num(short_['metrics']['b10'])}{us})"
+        if lo is not None:
+            side = "above" if lo > short_["metrics"]["b10"] else "below"
+            text = (f"{long_['label']}'s B10 lower bound (90% one-sided): {fmt_num(lo)}{us}, {side} {other}.")
         else:
-            text = f"{long_['label']}'s B10 is longer at its best estimate; it has no bound to say how sure."
+            text = (f"{long_['label']}'s B10 estimate: {fmt_num(long_['metrics']['b10'])}{us}, no bound; "
+                    f"{other}.")
         out["b10_reading"] = text
     return out
 

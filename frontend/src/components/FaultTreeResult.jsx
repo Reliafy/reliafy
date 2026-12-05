@@ -6,13 +6,10 @@ import { ReactFlowProvider } from "reactflow";
 import "reactflow/dist/style.css";
 import ResultSummary from "./ui/ResultSummary.jsx";
 import { CutSetTable, TreeCanvas } from "./RbdFaultTree.jsx";
-import { formatNumber, formatPercent } from "../format.js";
-import { plainUnit } from "../faultTree.js";
+import { formatNumber } from "../format.js";
+import { plainUnit, shareText } from "../faultTree.js";
 import "./RbdFaultTree.css";
 import Callout from "./ui/Callout.jsx";
-
-// A share as a percentage with one decimal where it matters: 0.1025 → "10.3%".
-const pct = (x) => `${formatNumber(x * 100, { sig: 3 })}%`;
 
 // The figures first: the top event's probability, the reliability, the cut sets and the
 // largest cut set's share, as tiles; ``note`` is a factual line for under them (or null).
@@ -29,7 +26,7 @@ export function topEventAnswer(result, unitWord) {
       value: p == null ? "—" : formatNumber(p, { sig: 4 }), hint: timed ? "chance it has occurred by then" : "chance it occurs" },
     { label: "Reliability", value: p == null ? "—" : formatNumber(1 - p, { sig: 4 }), hint: "1 − the top event probability" },
     { label: "Minimal cut sets", value: formatNumber(cuts.count), hint: "smallest groups of failures that cause it" },
-    lead && lead.share != null && p != null && { label: "Largest cut set", value: formatPercent(lead.share), hint: leadLabel },
+    lead && lead.share != null && p != null && { label: "Largest cut set", value: shareText(lead.share), hint: leadLabel },
   ];
   const note = p == null ? "The top event's probability couldn't be worked out."
     : timed ? null : "Every basic event is a fixed probability, so time doesn't enter.";

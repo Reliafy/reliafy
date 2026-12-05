@@ -3,7 +3,7 @@
 // uncertainty), the expected number's own narrower range, the stock to hold
 // for a chosen chance of not running out (spares in parts; the dollars are
 // worked out elsewhere), and the same stretch at the record's average rate.
-import { formatCount, formatNumber } from "./format.js";
+import { formatCount, formatNumber, formatPercent } from "./format.js";
 import { riskText } from "./sparesPlan.js";
 
 const n3 = (v) => formatNumber(v, { sig: 3 });
@@ -21,14 +21,27 @@ export function meanRange(ci) {
   return `${n3(ci[0])}–${n3(ci[1])}`;
 }
 
+// Two chances to enough digits that they read differently (0.0996 and 0.1004
+// are "9.96%" and "10.04%", not both "10%"); as riskText when they already differ.
+export function distinctRisks(a, b) {
+  let ra = riskText(a);
+  let rb = riskText(b);
+  if (a == null || b == null || a === b) return [ra, rb];
+  for (let sig = 3; ra === rb && sig <= 6; sig += 1) {
+    ra = formatPercent(a, { sig });
+    rb = formatPercent(b, { sig });
+  }
+  return [ra, rb];
+}
+
 // The chance a stock runs out, and one fewer's: "9.4% chance of running out
 // (12 would be 14%)".
 export function runoutText(stock) {
   if (!stock || stock.hold == null) return null;
-  let text = `${riskText(stock.runout)} chance of running out`;
-  if (stock.hold >= 1 && stock.runout_one_less != null) {
-    text += ` (${whole(stock.hold - 1)} would be ${riskText(stock.runout_one_less)})`;
-  }
+  const withLess = stock.hold >= 1 && stock.runout_one_less != null;
+  const [risk, less] = withLess ? distinctRisks(stock.runout, stock.runout_one_less) : [riskText(stock.runout)];
+  let text = `${risk} chance of running out`;
+  if (withLess) text += ` (${whole(stock.hold - 1)} would be ${less})`;
   return text;
 }
 
