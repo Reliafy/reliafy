@@ -17,6 +17,7 @@ import { isEditable, panelRowMore } from "../contextMenu.js";
 import { areaMenu } from "../explorerMenu.js";
 import { badge as redundancyBadge } from "../redundancy.js";
 import "./RedundancyPane.css";
+import "./TreeAsk.css";
 import { formatCount } from "../format.js";
 import ListSearch from "./ListSearch.jsx";
 import Reason from "./ui/Reason.jsx";
@@ -74,6 +75,10 @@ import IconButton from "./ui/IconButton.jsx";
 // (`focused`: {name, onClear}) the tree column's header says "Focused: <name>"
 // in an accent pill with a Clear focus button (on a phone, a line under the
 // search box), and the ⋯ menu offers Clear focus too: what was open before, back.
+//
+// A question under a row (`ask`: {key, node}; the plain tree only): a gap a whole number of rows
+// tall under that row, the rows after it moved down, with the page's question in it (TreeAsk.jsx:
+// does a new look-alike position back up its sibling?). `fresh`: rows just added, marked.
 //
 // Presentational: the page (AssetExplorer) holds the state.
 
@@ -383,7 +388,7 @@ function dropClass(drag, key) {
   return o.state === "no" ? " drop-no" : ` drop-${o.zone || "into"}${o.copy ? " drop-copy" : ""}`;
 }
 
-function Row({ v, r, top, height, open, focused, dim, pinned, pinGap = false, underPin = false, phone, query, onToggle, onPick, rcm, table, onMenu, menuOpen, rowW, pinRoot }) {
+function Row({ v, r, top, height, open, focused, dim, pinned, pinGap = false, underPin = false, phone, query, onToggle, onPick, rcm, table, onMenu, menuOpen, rowW, pinRoot, fresh = false }) {
   const has = r.kids.length > 0;
   const drag = table && !phone ? table.drag : null;
   const multi = table?.multi || null;
@@ -397,7 +402,9 @@ function Row({ v, r, top, height, open, focused, dim, pinned, pinGap = false, un
     + (movable ? " movable" : "") + dropClass(drag, r.key) + (drag?.dragging?.has(r.key) ? " dragged" : "")
     // A row whose pinned copy is on show at the top: hidden under it, so no half of it peeks
     // out below the pins as a ghost (kept when it has the focus, for the keyboard).
-    + (underPin && !focused ? " under-pin" : "");
+    + (underPin && !focused ? " under-pin" : "")
+    // Just added (New position inside, Add several…): marked, while the parent stays picked.
+    + (fresh && !pinned ? " is-new" : "");
   const common = {
     className: cls,
     role: pinned ? undefined : table ? "row" : "treeitem",
@@ -643,7 +650,7 @@ export default function TreePane({
   addRow = null, canArrange = true, arrangements = null, menuActions = [], notice, statusText, empty, scrollTo, onEnter, rcmMarks = false, table: tableIn = null,
   head = null, headTabs = null, phoneTabs = null, layoutKey = "", anchorKey = null, side = null, arrangeLocked = null,
   rowMenu = null, branch = null, branchNote = null, focused = null, fullScreenKey = false, design = false, titleLevel = 2,
-  chipCounts = null, floor = null,
+  chipCounts = null, floor = null, ask = null, fresh = null,
 }) {
   const TitleTag = titleLevel === 1 ? "h1" : "h2";
   // A phone's table row: 2px, the 40px first line (its touch targets), then a 16px meta line
@@ -1063,6 +1070,12 @@ export default function TreePane({
 
   // A row on the Summary tab (a wide screen) is as wide as the RCM tab's tree cell.
   const rowProps = { phone, query, onToggle, rcm: rcmMarks, table, rowW: wide && !table ? width : undefined };
+  // A question under a row (the plain tree only: `ask` {key, node}, TreeAsk.jsx): the rows after it
+  // move down by its height, a whole number of rows (three where the tree is narrow), so the tree's
+  // own scrolling sums stay in rows.
+  const askAt = ask && !table && index.has(ask.key) ? index.get(ask.key) : null;
+  const askH = askAt == null ? 0 : (phone || (width && width < 360) ? 3 : 2) * H;
+  const topOf = (i) => i * H + (askAt != null && i > askAt ? askH : 0);
   // The pinned row on a phone: the pin before its name and the ✕ at its end.
   const pinRootOf = (key) => (phone && branch && key === branch.key ? branch : undefined);
   const menuProps = (key) => (itemsFor(key).length ? { onMenu: openMenu, menuOpen: rowOpen?.key === key } : {});
@@ -1132,15 +1145,21 @@ export default function TreePane({
               </div>
             </div>
           )}
-          <div className="tp-body" style={{ height: list.length * H, width: wideTable ? table.total : wide ? width : undefined }}>
+          <div className="tp-body" style={{ height: list.length * H + askH, width: wideTable ? table.total : wide ? width : undefined }}>
             {drawn.map((i) => {
               const v = list[i];
               const r = display.rows.get(v.key);
               return (
-                <Row key={v.key} v={v} r={r} top={i * H} height={H} open={open.has(v.key)} focused={v.key === focus}
-                     dim={dim(v.key)} underPin={pinnedKeys.has(v.key)} onPick={onPick} {...rowProps} {...menuProps(v.key)} pinRoot={pinRootOf(v.key)} />
+                <Row key={v.key} v={v} r={r} top={topOf(i)} height={H} open={open.has(v.key)} focused={v.key === focus}
+                     dim={dim(v.key)} underPin={pinnedKeys.has(v.key)} onPick={onPick} {...rowProps} {...menuProps(v.key)} pinRoot={pinRootOf(v.key)}
+                     fresh={!!fresh?.has(v.key)} />
               );
             })}
+            {askAt != null && (
+              <div className="tp-ask" style={{ top: (askAt + 1) * H, height: askH, paddingLeft: Math.min(list[askAt].depth, phone ? 8 : 30) * 14 + 26 }}>
+                {ask.node}
+              </div>
+            )}
           </div>
           {/* Adding at the top level: a quiet last row of the tree (a row's
               own menu adds inside it). Not while filtering: what's added

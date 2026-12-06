@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { markFresh } from "../freshRows.js";
 import { addSeveralPositions, fitEveryEmpty, undoAddSeveral, undoFitEveryEmpty } from "../api.js";
 import Field from "./ui/Field.jsx";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
@@ -76,6 +77,8 @@ export function AddSeveral({ parent, onChanged, onClose }) {
       if (!preview) setPreview(await addSeveralPositions({ ...body(), dry_run: true }));
       else {
         const out = await addSeveralPositions({ ...body(), dry_run: false });
+        // Marked in the tree, which asks whether the look-alikes back each other up (treeAsk.js).
+        markFresh(out.position_ids);
         setDone(out);
         onChanged?.();
       }

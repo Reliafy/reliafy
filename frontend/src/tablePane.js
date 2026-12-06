@@ -35,6 +35,15 @@ export const TABLE_PANES = {
       confirmLabel: "Discard it", cancelLabel: "Keep editing",
     },
   },
+  // Add a backup… on a position's ⋯ menu (?backup=<position id>; the Summary tab): copies beside it
+  // and the redundancy set they make with it (BackupPane.jsx).
+  backup: {
+    param: "backup",
+    discard: {
+      title: "Leave without adding the backup?", body: "Nothing has been added yet.",
+      confirmLabel: "Leave it", cancelLabel: "Keep going",
+    },
+  },
   // A covariate model with some covariates fixed at a position (?bind=<source>:<ref>&on=<position>).
   bind: {
     param: "bind",

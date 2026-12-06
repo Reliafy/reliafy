@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import RedundancyAsk from "../components/RedundancyAsk.jsx";
+import { arrangementsFrom, askProblem } from "../redundancyAsk.js";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import LoadFailed from "../components/LoadFailed.jsx";
 import {
@@ -708,17 +710,34 @@ function RbdCard({ p, onChanged }) {
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  // Look-alikes inside with no set and no answer: asked about first (RedundancyAsk), the answers
+  // saved as sets on the tree, as every other way of building an RBD from the plant does.
+  const [sets, setSets] = useState(null);
+  const [answers, setAnswers] = useState({});
+  const [tried, setTried] = useState(false);
   const make = async () => {
     // One made before is never overwritten unasked: rebuilding it replaces its edits.
     const had = result?.rbd_id || p.rbd_id;
-    if (had && !(await confirm({
+    if (sets === null && had && !(await confirm({
       title: "Regenerate the RBD from the plant?",
       body: "The diagram is drawn again from the positions inside. Everything changed on it since it was made is "
         + "lost: repairable or not, repair times, costs, models set on blocks, wiring and layout.",
       confirmLabel: "Regenerate and replace my edits",
     }))) return;
     setBusy(true); setError(null);
-    try { setResult(await generatePositionRbd(p.id, had ? { existing: "rebuild" } : {})); onChanged(); }
+    try {
+      if (sets === null) {
+        const asked = await generatePositionRbd(p.id, { check: true });
+        if (asked.ask?.length) { setSets(asked.ask); setBusy(false); return; }
+      } else {
+        setTried(true);
+        if (askProblem(sets, answers)) { setBusy(false); return; }
+      }
+      const arrangements = sets ? arrangementsFrom(sets, answers) : [];
+      setResult(await generatePositionRbd(p.id, { ...(had ? { existing: "rebuild" } : {}), ...(arrangements.length ? { arrangements } : {}) }));
+      setSets(null); setAnswers({}); setTried(false);
+      onChanged();
+    }
     catch (e) { setError(e.message); }
     setBusy(false);
   };
@@ -729,6 +748,7 @@ function RbdCard({ p, onChanged }) {
           <button onClick={make} disabled={busy}>{busy ? "Generating…" : rbdId ? "Regenerate from the plant" : "Generate from the plant"}</button>
         </div></>}>
       {error && <Callout tone="danger">{error}</Callout>}
+      {sets && <RedundancyAsk sets={sets} answers={answers} onChange={setAnswers} disabled={busy} tried={tried} />}
       <p className="text-muted">The positions inside {p.name} become blocks, wired by their connections, with redundancy groups as k of n. Blocks take their class's fitted non-repairable model.</p>
       {result?.notes?.length > 0 && <ul className="maint-list">{result.notes.map((n, i) => <li key={i} className="text-muted">{n}</li>)}</ul>}
     </Panel.Section>

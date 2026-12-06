@@ -1,6 +1,7 @@
 // The Explorer's row menu on the Summary tab (right-click a row, its ⋯
 // button, or Shift+F10): changing the tree itself. New position (or location)
 // inside, Add failure report… (a position: a report sits at a position),
+// Add a backup… (a position: copies beside it and the redundancy set they make with it),
 // Rename, Move to…, Export this branch… (to Excel) and Delete…, beside Focus › and Pin this branch. The RCM
 // tab's rows keep their own menu (explorerRcm.js rowActions).
 //
@@ -43,12 +44,15 @@ export function viewOnlyReason(team) {
 // branch is added by the page.
 const DELETE = { id: "tree-delete", label: "Delete…", danger: true };
 export const POS_HERE = { id: "pos-here", label: "New position here" };
+export const BACKUP = { id: "tree-backup", label: "Add a backup…" };
 export const TREE_EXPORT = { id: "tree-export", label: "Export this branch…" };
 export function summaryActions(r, { mode, viewOnly = null } = {}) {
   if (!r) return [];
   const out = [];
   if (r.type === "pos") {
     out.push(write({ id: "tree-new", label: "New position inside" }, viewOnly));
+    // Copies beside it that back it up, saved as a redundancy set with it (BackupPane.jsx).
+    out.push(write(BACKUP, viewOnly || (r.ref.carried_by ? "It sits on an item: add the backup on the item's product." : null)));
     out.push(write({ id: "report-new", label: "Add failure report…" }, viewOnly));
     // Something that happened there (a storm, a lightning strike): tasks triggered by it raise their work.
     out.push(write({ id: "event-log", label: "Log an event…" }, viewOnly));
@@ -147,7 +151,7 @@ export const showsAddRow = (tab) => !tab || tab === "summary";
 //   A tab with nothing of its own for it: New … inside, Rename…, Move to… and
 //   Delete… go last, after Focus and Pin (they change the tree, not what the
 //   tab shows), so the tab never opens on New position inside.
-const TREE_CHANGES = ["pos-here", "tree-new", "tree-rename", "tree-move", "tree-delete"];
+const TREE_CHANGES = ["pos-here", "tree-new", "tree-backup", "tree-rename", "tree-move", "tree-delete"];
 export function tabMenu(tab, items, { lead = [], pin = [] } = {}) {
   if (!tab || tab === "summary") return withPin(items, pin);
   const ids = TAB_LEADS[tab] || [];

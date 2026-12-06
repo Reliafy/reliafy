@@ -7,8 +7,9 @@ import "./RedundancyAsk.css";
 // Asked before an RBD is built from a structure: for each set of positions inside that look like
 // units of one job and aren't marked as a redundancy set, how they work together. Nothing is
 // assumed: the build waits for an answer to each, and for "Fewer will do" or "Duty and standby"
-// among three or more, how many (never a default of 1, the most generous answer). Parallel and standby answers are saved on the
-// tree as redundancy sets (shown there, and used by every rebuild).
+// among three or more, how many (never a default of 1, the most generous answer). Every answer is saved on the
+// tree as a redundancy set (shown there, and used by every rebuild; "Every one needed" as a set where all are
+// needed), so the tree and later builds agree and nobody is asked again.
 //   sets [{position_ids, names}]   answers {[key]: {how, k}}   onChange(answers)   tried: show what's missing
 export default function RedundancyAsk({ sets, answers, onChange, disabled = false, tried = false }) {
   if (!sets?.length) return null;

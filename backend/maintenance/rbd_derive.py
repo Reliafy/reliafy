@@ -17,8 +17,8 @@ k of n is enough.
   downstream end at the output. With no connections at all, the blocks are
   taken to be in series (every one needed), and the notes say so; a block not
   connected to the others is put in series too.
-* Positions that look alike (the same name but for a unit suffix, "Pump set 1" and "Pump set
-  2", and the same class) with no redundancy set are never quietly taken as both needed:
+* Positions that look alike (look_alike: names that differ only by a trailing number or letter,
+  "Controller" and "Controller 2", or the same class, or the same part fitted) with no redundancy set are never quietly taken as both needed:
   ``ask`` lists them, the app asks how they work together before building
   (``arrangements``: parallel, standby or series), and a diagram built without an answer says
   in its notes that they're drawn in series until the tree says otherwise.
@@ -47,30 +47,74 @@ def _children(m: Maintenance, scope_id: str) -> list[dict]:
                    if c["label"] == "Position" and not c.get("retired")], key=lambda c: c["name"].lower())
 
 
-def suspected_sets(m: Maintenance, children: list[dict], said_series=()) -> list[dict]:
-    """Positions among ``children`` that look like units of one job (the same name but for a unit
-    suffix, as the Calculator's series-redundancy check reads labels, and the same class) and are
-    in no redundancy set: [{position_ids, names}]. ``said_series``: sets of ids the user has said
-    are all needed, left out."""
+def names_alike(a: str, b: str) -> bool:
+    """Whether two positions' names differ only by a trailing unit: a number or a letter ("Controller"
+    and "Controller 2", "Pump A" and "Pump B", "Motor 1" and "Motor 2"; also i / ii, left / right…),
+    read as the Calculator's series-redundancy check reads labels (``_label_stem``). A bare name and
+    the same name numbered count. The app's lookAlike.js follows the same rules."""
     from backend.services.rbd_analysis import _label_stem
 
+    (stem_a, tok_a), (stem_b, tok_b) = _label_stem(a), _label_stem(b)
+    return bool(stem_a) and stem_a == stem_b and tok_a != tok_b
+
+
+def _part_of(m: Maintenance, position_id: str) -> str | None:
+    """The catalogue part of the item fitted at a position now, or None."""
+    f = m.current_fitment(position_id)
+    if not f:
+        return None
+    for item in m.s.inn(m.org, f["id"], "IN"):
+        if item["label"] == "Item":
+            part = m.s.out(m.org, item["id"], "OF_PART")
+            return part[0]["id"] if part else None
+    return None
+
+
+def look_alike(a: dict, b: dict, parts: dict | None = None) -> str | None:
+    """Why two positions look alike (units of one job that may back each other up), or None:
+    "name" (they differ only by a trailing number or letter), "class" (the same position class)
+    or "part" (the same catalogue part fitted). ``parts``: position id -> part id."""
+    if names_alike(a.get("name") or "", b.get("name") or ""):
+        return "name"
+    # The free-text class, not _class_key: on a product (and items built from it) each design
+    # position is a class of its own, so Pump set 1 and Pump set 2 would never match.
+    ca = (a.get("position_class") or "").strip().lower()
+    if ca and ca == (b.get("position_class") or "").strip().lower():
+        return "class"
+    pa = (parts or {}).get(a["id"])
+    if pa and pa == (parts or {}).get(b["id"]):
+        return "part"
+    return None
+
+
+def suspected_sets(m: Maintenance, children: list[dict], said_series=()) -> list[dict]:
+    """Positions among ``children`` that look like units of one job (look_alike: names that differ
+    only by a trailing number or letter, the same class, or the same part fitted) and are in no
+    redundancy set: [{position_ids, names}], each a group of look-alikes joined pair by pair.
+    ``said_series``: sets of ids the user has said are all needed, left out (an answer saved on
+    the tree is a set, so those are left out already)."""
     said = {frozenset(x) for x in said_series}
-    buckets: dict = {}
-    for c in children:
-        if m.groups_of(c["id"]):
-            continue
-        stem, tok = _label_stem(c["name"])
-        if not stem or tok is None:
-            continue
-        # The free-text class, not _class_key: on a product (and items built from it) each design
-        # position is a class of its own, so Pump set 1 and Pump set 2 would never match.
-        buckets.setdefault((stem, (c.get("position_class") or "").strip().lower()), []).append(c)
+    free = [c for c in children if not m.groups_of(c["id"])]
+    parts = {c["id"]: _part_of(m, c["id"]) for c in free}
+    head = {c["id"]: c["id"] for c in free}
+
+    def find(x):
+        while head[x] != x:
+            head[x] = head[head[x]]
+            x = head[x]
+        return x
+
+    for i, a in enumerate(free):
+        for b in free[i + 1:]:
+            if look_alike(a, b, parts):
+                head[find(a["id"])] = find(b["id"])
+    groups: dict = {}
+    for c in free:
+        groups.setdefault(find(c["id"]), []).append(c)
     out = []
-    for kids in buckets.values():
-        if len(kids) < 2 or len({_label_stem(c["name"])[1] for c in kids}) < len(kids):
-            continue
+    for kids in groups.values():
         ids = [c["id"] for c in kids]
-        if frozenset(ids) in said:
+        if len(kids) < 2 or frozenset(ids) in said:
             continue
         out.append({"position_ids": ids, "names": [c["name"] for c in kids]})
     return sorted(out, key=lambda x: x["names"][0].lower())
@@ -90,7 +134,9 @@ def apply_arrangements(m: Maintenance, scope_id: str, arrangements) -> list[froz
     each ``{position_ids, how: parallel | standby | series, k?, standby?}``. parallel: a set where
     any k (default 1) will do; standby: k running (default 1), the others waiting (cold unless
     ``standby`` says warm or hot); both are redundancy sets on the tree (shown there, and used by
-    every rebuild). series: every one needed, nothing recorded. Returns the series answers."""
+    every rebuild). series: every one needed, kept as a set where all are needed (k = n), so the
+    tree and later builds agree and nobody is asked again; it's drawn as if there were no set.
+    Returns the series answers."""
     ids = {c["id"] for c in _children(m, scope_id)}
     series: list[frozenset] = []
     for a in arrangements or []:
@@ -105,6 +151,7 @@ def apply_arrangements(m: Maintenance, scope_id: str, arrangements) -> list[froz
             raise Invalid("An arrangement names two or more of the positions directly inside this one.")
         if how == "series":
             series.append(frozenset(members))
+            m.create_group(str(a.get("name") or ""), members, k=len(members), mode="active")
             continue
         m.create_group(str(a.get("name") or ""), members, k=a.get("k") or 1,
                        mode="active" if how == "parallel" else "standby",
@@ -295,6 +342,15 @@ def redundancy_units(m: Maintenance, children: list[dict], nodes: list[dict], no
     for g in {g["id"]: g for c in children for g in m.groups_of(c["id"])}.values():
         members = [mm for mm in g["members"] if mm["id"] in ids and mm["id"] not in taken]
         if len(members) < 2:
+            continue
+        if g["mode"] != "standby" and g["k"] >= g["n"]:
+            # Every one needed ("No, both needed" on look-alikes): no redundancy to draw, so the
+            # members are wired as they would be with no set (connections, else in series). Marked
+            # on their blocks, so the series check doesn't warn about what was answered.
+            for mm in members:
+                block = by_bid.get(_bid(mm["id"]))
+                if block is not None:
+                    block["data"] = {**(block.get("data") or {}), "all_needed": g["id"]}
             continue
         taken |= {mm["id"] for mm in members}
         bids = [_bid(mm["id"]) for mm in members]

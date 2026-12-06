@@ -63,6 +63,9 @@ A pump set has a pump and a motor inside it. Open its asset from **Assets**
 (it opens in the **Explorer**), pick the pump set and choose **New
 position inside** from its row's menu (right-click, or its **⋯**). A position
 inside another is wherever that one is, unless you give it a place of its own.
+After you add one, the pump set stays picked and the new row is marked under
+it, so choosing **New position inside** again adds another beside it, not
+inside the one you just made.
 
 Eight motors or four legs alike? **Add several…**, under **Directly inside**
 on a position's Summary, makes them from a name and a count: `Motor {n}` × 8
@@ -74,6 +77,28 @@ With like parts inside (Motor 1 to Motor 8, or positions of one class),
 **Directly inside** offers **Redundancy…**: say which back each other up (any 7
 of the 8 motors, or a pump on duty and one on standby). It opens beside the
 Models tab's table, where an RBD built from what's inside takes the sets.
+
+### Backups and look-alikes
+
+Positions look alike when their names differ only by a number or letter at
+the end (Controller and Controller 2, Pump A and Pump B, Motor 1 and Motor 2),
+when they have the same class, or when the same part is fitted to both.
+
+- **Add a backup…** on a position's row menu opens beside the tree. Choose
+  **How many in all** (2 to start with) and **How they share**: **Any 1 of
+  them running** or **Duty and standby** (cold standby; change it under
+  **Redundancy…**). **New positions** shows their names first: Controller gets
+  Controller 2, Pump 1 gets Pump 2, Fan A gets Fan B. Each is a copy of the
+  position with everything inside it, its class and its life models. **Add**
+  makes them and the redundancy set in one go, and the message that follows
+  has **Undo**. If the position is in a set already, the copies join that set.
+- When you add a position (or **Add several…**) next to one that looks like
+  it, and neither is in a set, a line under the new row asks **Backs up
+  Controller?** with **Either will do**, **Standby** and **No, both needed**.
+  Each answer is saved as a redundancy set (the last as one where every one is
+  needed, shown as **All needed**), so you aren't asked again and the RBDs built
+  from the tree match. **×** leaves it unanswered for now. With three or more
+  alike, **Redundancy…** beside the answers says how many are needed.
 
 In the Explorer arranged by **Locations**, a place's menu has **New position
 here** too: the new position is at that place.

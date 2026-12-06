@@ -42,6 +42,13 @@ import {
 import CovariateBindPane from "../components/CovariateBindPane.jsx";
 import AdjustModelPane from "../components/AdjustModelPane.jsx";
 import RedundancyPane from "../components/RedundancyPane.jsx";
+import BackupPane from "../components/BackupPane.jsx";
+import TreeAsk from "../components/TreeAsk.jsx";
+import { backupDoneText } from "../backup.js";
+import { askBody, treeAsk } from "../treeAsk.js";
+import { forgetFresh, freshNow, markFresh, onFresh } from "../freshRows.js";
+import { setWords as redundancyWords } from "../redundancy.js";
+import { createRedundancyGroup, undoAddBackup } from "../api.js";
 import StrategyPane from "../components/StrategyPane.jsx";
 import { SAVED_EVENT } from "../components/SaveAnalysisButton.jsx";
 import { isStrategyRow, strategiesByLink } from "../positionStrategy.js";
@@ -419,6 +426,12 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // inside, and the row being renamed, moved or retired ({kind, row}).
   const [newParent, setNewParent] = useState(null);
   const [newAt, setNewAt] = useState(null); // New position here: the place it's made at
+  // Positions just added (freshRows.js), newest last: marked under their parent, and asked about
+  // when one looks like a sibling (treeAsk.js). Dismissed questions, and one being answered.
+  const [fresh, setFresh] = useState(freshNow);
+  useEffect(() => onFresh(setFresh), []);
+  const [askDismissed, setAskDismissed] = useState(() => new Set());
+  const [askBusy, setAskBusy] = useState(false);
   const [rowModal, setRowModal] = useState(null);
   // A failure report being filed ({id, name}: the position; select: the row
   // to show it under on the Failure reports tab once filed).
@@ -1299,6 +1312,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   const paneQuery = paneFromQuery(params);
   const paneAt = modelsOn || missionTabOn ? paneQuery
     : (measOn || opsOn || tab === "summary") && paneQuery?.kind === "plan" ? paneQuery
+      : tab === "summary" && paneQuery?.kind === "backup" ? paneQuery
       : tasksOn && paneQuery?.kind === "optimise" ? paneQuery : null;
   const paneRow = paneAt && whole.rows.has(paneAt.id) ? whole.rows.get(paneAt.id) : null;
   const panePosition = paneRow?.type === "pos"
@@ -1816,8 +1830,24 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       announce(`Couldn't undo it: ${why}`);
     }
   };
+  // An undo of its own (Add a backup…): `undoFn` runs it and the tree is read again.
+  const undoOwn = async (t) => {
+    setToast({ ...t, busy: true });
+    try {
+      await t.undoFn();
+      if (t.show) pending.current = t.show;
+      load();
+      setToast({ text: "Undone.", undo: null, at: Date.now() });
+      announce("Undone.");
+    } catch (e) {
+      const why = e.status === 422 ? refusalText(e) : saveErrorText(e, { offline: offline() });
+      setToast({ text: `Couldn't undo it: ${why}`, undo: null, tone: "error", at: Date.now() });
+      announce(`Couldn't undo it: ${why}`);
+    }
+  };
   const undoMove = async () => {
     const t = toast;
+    if (t?.undoFn && !t.busy) return undoOwn(t);
     if (t?.restore && !t.busy) return undoDelete(t);
     if (!t?.undo?.length || t.busy) return;
     setToast({ ...t, busy: true });
@@ -1839,7 +1869,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     }
   };
   useEffect(() => {
-    if (!toast?.undo?.length && !toast?.restore) return undefined;
+    if (!toast?.undo?.length && !toast?.restore && !toast?.undoFn) return undefined;
     const onKey = (e) => {
       if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "z") return;
       if (e.target.closest?.("input, textarea, select, [contenteditable='true']") || hasOpenLayer(document)) return;
@@ -2481,6 +2511,10 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       } else if (id === "tree-new") {
         setNewParent(r.key);
         setModal(r.type === "loc" ? "location" : "position");
+      } else if (id === "tree-backup") {
+        // Add a backup…: its pane beside the tree, on the Summary tab.
+        leavePane().then((ok) => ok && openPane("backup", { id: r.key, name: r.ref.name || "(no name)" },
+          { query: tab === "summary" ? null : (q) => { q.delete(tabKey); q.delete("mview"); } }));
       } else if (id === "tree-delete") deleteTreeRow(r);
       else if (id === "tree-rename" || id === "tree-move") setRowModal({ kind: id.slice(5), row: r });
       else if (id === "report-new") setReportFor({ id: r.key, name: r.ref.name, select: r.key });
@@ -2864,13 +2898,24 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
 
   // A position or place created from the dialog: the row in the tree and picked at once, with a
   // few words to say so, then the tree read again (its counts and roll-up).
+  // A position added inside another (New position inside, or the Summary's add row): the parent
+  // stays picked, opened, with the new row marked under it (fresh), so the next New position inside
+  // adds a sibling, never a position inside the one just made (record SYS-J02). One at the top level,
+  // or a location, is picked itself, as before.
   const created = (kind, made, sent) => {
     setModal(null);
     setNewParent(null);
     setNewAt(null);
-    pending.current = made.id;
+    const parent = kind === "position" && sent?.parentId ? sent.parentId : null;
+    pending.current = parent || made.id;
+    if (parent) {
+      if (filter) setFopen((x) => new Set([...(x || filterOpen(filter)), parent]));
+      else setOpenBy((o) => ({ ...o, [mode]: new Set([...(o[mode] || defaultOpen), parent]) }));
+    }
+    if (kind === "position") markFresh([made.id]);
     setData((d) => withNewRow(d, kind, made, sent));
-    say(`Added ${made.name || (kind === "location" ? "the location" : "the position")}.`, "ok", { fade: true });
+    const inside = parent ? whole.rows.get(parent)?.ref?.name : null;
+    say(`Added ${made.name || (kind === "location" ? "the location" : "the position")}${inside ? ` inside ${inside}` : ""}.`, "ok", { fade: true });
     load();
   };
   const closeModal = () => {
@@ -3756,7 +3801,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   ) : paneKind === "rbd" ? (
     <div className="rw tt-side">
       <RbdPane key={`${paneAt.rbd}:${seed?.n || 0}`} rbdId={paneAt.rbd} position={panePosition} built={seed?.built || null}
-               onRebuild={seed?.start?.rebuild && seed.link && !viewOnly ? () => buildRbd(panePosition, seed.link) : null}
+               onRebuild={seed?.start?.rebuild && seed.link && !viewOnly ? (arrangements) => buildRbd(panePosition, seed.link, undefined, arrangements) : null}
                phone={phone} headingRef={paneHeading} onClose={closeRbd}
                onDirty={(d) => { paneDirty.current = d; }}
                onSaved={(id, { auto = false } = {}) => {
@@ -3812,6 +3857,22 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
                       onHow={(h) => setQuery_((q) => { setPaneQuery(q, "strategy", panePosition.id, { rbd: paneAt.strategy, how: h }); })} />
       </div>
     ) : null
+  ) : paneKind === "backup" ? (
+    <div className="rw tt-side">
+    <BackupPane key={`${panePosition.id}:${seed?.n || 0}`} position={panePosition} phone={phone} headingRef={paneHeading}
+                mark={whole.rows.get(panePosition.id)?.ref?.redundancy || null} readOnly={viewOnly || null}
+                onClose={() => closePane()}
+                onAdded={(out) => {
+                  const parent = whole.rows.get(panePosition.id)?.ref?.parent_id || null;
+                  closePane({ focusRow: false });
+                  markFresh((out.positions || []).map((x) => x.id));
+                  pending.current = parent || panePosition.id;
+                  const text = backupDoneText(out);
+                  setToast({ text, undoFn: () => undoAddBackup(out.undo), show: panePosition.id, at: Date.now() });
+                  announce(`${text} Press Control Z to undo.`);
+                  load();
+                }} />
+    </div>
   ) : paneKind === "redundancy" ? (
     <div className="rw tt-side">
       <RedundancyPane key={`${panePosition.id}:${seed?.n || 0}`} position={panePosition} phone={phone} headingRef={paneHeading}
@@ -3935,6 +3996,49 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // The tree's quiet last row: a new position (or location) at the top level.
   // Inside a pinned branch, or one tree on show (a product's structure, an
   // item's tree), it goes inside that branch's top instead.
+  // Look-alike positions just added (record SYS-J02): the newest one with a sibling that looks alike,
+  // neither in a redundancy set, is asked about in a line under its row ("Backs up Controller?"),
+  // and the answer saved as a set (treeAsk.js). The Summary tab's plain tree only; never view only.
+  const posById = useMemo(() => new Map((data?.positions || []).map((p) => [p.id, p])), [data]);
+  const posInfo = (id) => {
+    const p = posById.get(id);
+    return p ? { id, name: p.name, position_class: p.position_class, part_id: p.item?.part_id, redundancy: p.redundancy,
+      parent: p.parent_id || null } : null;
+  };
+  const siblingsOf = (row) => (data?.positions || []).filter((p) => p.parent_id === row.parent).map((p) => posInfo(p.id));
+  const askNow = !tableOn && tab === "summary" && !viewOnly && !filter ? treeAsk(fresh, askDismissed, posInfo, siblingsOf) : null;
+  const answerAsk = async (how) => {
+    if (!askNow || askBusy) return;
+    const ids = [...askNow.others.map((o) => o.id), askNow.key]; // the older first: "Controller / Controller 2"
+    setAskBusy(true);
+    try {
+      const g = await createRedundancyGroup(askBody(how, ids));
+      forgetFresh(ids);
+      say(`Marked ${g.name}: ${redundancyWords(g)}.`, "ok", { fade: true });
+      load();
+    } catch (e) {
+      say(saveErrorText(e, { offline: navigator.onLine === false }), "error");
+    } finally {
+      setAskBusy(false);
+    }
+  };
+  const askMore = () => {
+    const parent = posInfo(askNow.key)?.parent;
+    const p = parent ? posById.get(parent) : null;
+    if (!p) return;
+    const position = { id: p.id, name: p.name || "(no name)", type: "pos" };
+    if (modelsOn) openRedundancy(position);
+    else { redundancyNext.current = position; setTab("models"); }
+  };
+  const treeAskLine = askNow ? {
+    key: askNow.key,
+    node: <TreeAsk name={posById.get(askNow.key)?.name || "(no name)"} others={askNow.others} busy={askBusy}
+                   onAnswer={answerAsk} onMore={askMore}
+                   onDismiss={() => setAskDismissed((x) => new Set([...x, askNow.key, ...askNow.others.map((o) => o.id)]))} />,
+  } : null;
+  // The rows just added under the row picked: marked, so a run of adds shows where they went.
+  const freshHere = useMemo(() => new Set(fresh.filter((id) => selPos && posById.get(id)?.parent_id === selPos)), [fresh, posById, selPos]);
+
   const addRow = (() => {
     if (!data || nothing || !showsAddRow(tab)) return null; // the Summary tab only, as New … inside in a row's menu
     if (mode === "classes") return null; // a class's rows come from what's fitted: positions are added by Positions
@@ -4017,6 +4121,8 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
         collapsed={collapsed}
         onCollapse={setCollapsed}
         addRow={addRow}
+        ask={treeAskLine}
+        fresh={freshHere}
         canArrange={!root || !!data?.scope}
         // One tree on show: an asset's has all three; a product's design, Positions and Locations.
         arrangements={root ? scopedArrangements(scopedClasses) : null}
@@ -4094,8 +4200,8 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
         // Busy, or with more to read (stay), it stays until dismissed; one with Undo stays longer.
         <Toast key={toast.at} message={toast.text} live={false} onClose={() => setToast(null)}
                tone={toast.tone === "error" ? "danger" : null}
-               duration={toast.busy || toast.stay ? null : toast.undo || toast.restore ? 12000 : 5000}
-               action={(toast.undo?.length > 0 || (toast.restore && !toast.undo))
+               duration={toast.busy || toast.stay ? null : toast.undo || toast.restore || toast.undoFn ? 12000 : 5000}
+               action={(toast.undo?.length > 0 || (toast.restore && !toast.undo) || toast.undoFn)
                  ? { label: "Undo", busyLabel: "Undoing…", busy: toast.busy, onSelect: undoMove, title: "Undo (Ctrl+Z or Cmd+Z)" }
                  : null} />
       )}

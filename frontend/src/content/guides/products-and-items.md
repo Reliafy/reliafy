@@ -67,9 +67,19 @@ under **⋯** at the end of the row):
     parts-count rate; a part made of others becomes a sub-system). Where
     there's nothing to go on, the block has no model, and the diagram isn't
     calculated until you give it one (no life is invented for it). Parts that look alike
-    (Pump set 1 and Pump set 2) and aren't marked as backing each other up are
+    (names that differ only by a number or letter at the end, such as
+    Controller and Controller 2 or Pump set 1 and Pump set 2, the same class,
+    or the same part fitted) and aren't marked as backing each other up are
     asked about first: **Every one needed**, **Fewer will do** or **Duty and
-    standby**. The last two are saved on the tree as a redundancy set.
+    standby**. The same question comes before **Make a new copy** and
+    **Rebuild**. Every answer is saved on the tree as a redundancy set
+    (**Every one needed** as one where all are needed), so the tree and later
+    builds agree and you aren't asked again. To add a backup to a part, use
+    **Add a backup…** on its row menu: it copies the part beside it (with what's
+    inside it, its class and its life models) and saves the set in one go, with
+    **Undo**. A part added next to one that looks like it gets a line under its
+    row in the tree: **Backs up Controller?** with **Either will do**,
+    **Standby** or **No, both needed**.
 - **Maintenance**: the design's maintenance programme. **Tasks** lists every
   task in the design; **What it needs** shows what each one needs to be done
   (labour, tools, spares, consumables, method), added up. Its tasks are

@@ -449,6 +449,21 @@ def undo_add_several(body: dict = Body(...), m: Maintenance = Depends(maintenanc
     return _run(m.undo_add_several, body.get("position_ids"))
 
 
+@router.post("/positions/{position_id}/backup")
+def add_backup(position_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Add a backup…: copies of the position beside it, total in all (the original included), and the
+    redundancy set they make with it (mode active: any 1 running; standby: duty and cold standby), or
+    one more member of the set it's in. dry_run (default true) only lists the names."""
+    return _run(m.add_backup, position_id, body.get("total", 2), body.get("mode") or "active",
+                body.get("dry_run", True) is not False)
+
+
+@router.post("/setup/backup/undo")
+def undo_add_backup(body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Take back an Add a backup: position_ids, group_id and created, as its answer's undo gave them."""
+    return _run(m.undo_add_backup, body.get("position_ids"), body.get("group_id"), bool(body.get("created")))
+
+
 @router.post("/setup/fit-every-empty")
 def fit_every_empty(body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     """Fit every empty position new (#1007): a new item fitted on `on` to every empty position inside

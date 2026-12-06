@@ -11,3 +11,7 @@ test("like parts inside: numbered names first, then a shared class (#1013)", () 
   assert.equal(likeParts([]), null);
   assert.equal(likePartsText({ label: "Motor", n: 8 }), "8 alike inside (Motor). If fewer than all can do the job, or some wait on standby, say so:");
 });
+
+test("a bare name and the same name numbered are alike (SYS-J02)", () => {
+  assert.deepEqual(likeParts([{ name: "Controller" }, { name: "Controller 2" }, { name: "Frame" }]), { label: "Controller", n: 2 });
+});
