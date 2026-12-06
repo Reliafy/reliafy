@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
+import PercentField from "./PercentField.jsx";
+import { checkPercent } from "../percent.js";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import Select from "./Select.jsx";
 import { getModel, listModels } from "../api.js";
@@ -20,7 +22,12 @@ export default function OneShotFields({ value, onChange, unit = "" }) {
   const [savedId, setSavedId] = useState(initial?.source === "saved" ? initial.modelId : TYPED);
   const [saved, setSaved] = useState(initial?.source === "saved"
     ? { modelId: initial.modelId, name: initial.name, reliability: initial.reliability, bound: initial.bound } : null);
-  const [chance, setChance] = useState(initial && initial.source !== "saved" ? chanceText(initial.reliability).replace("%", "") : "");
+  // A chance of 1% or less keeps its % sign on reopening, so it isn't asked about as a fraction.
+  const [chance, setChance] = useState(() => {
+    if (!initial || initial.source === "saved") return "";
+    const t = chanceText(initial.reliability);
+    return initial.reliability > 0.01 ? t.replace("%", "") : t;
+  });
   const [how, setHow] = useState(demandsHow(initial));
   const [count, setCount] = useState(initial?.demands != null ? String(initial.demands) : "");
   const [rate, setRate] = useState(initial?.demand_rate != null ? String(initial.demand_rate) : "");
@@ -31,9 +38,12 @@ export default function OneShotFields({ value, onChange, unit = "" }) {
     listModels().then((d) => setSavedList((d.models || []).filter((m) => m.kind === "per_demand"))).catch(() => {});
   }, []);
 
+  // The chance is a percentage (99.5 for 99.5%). A value of 1 or less asks "Did you mean 99.5%?"
+  // and holds the block until answered (NET-J06: a 0–1 number was read silently).
+  const usable = (text) => (checkPercent(text, { allowMax: true }).state === "ok" ? text : "");
   const emit = (next) => {
     const s = { chance, how, count, rate, rateUnit, per, saved, ...next };
-    onChange(oneShotModel(s));
+    onChange(oneShotModel({ ...s, chance: usable(s.chance) }));
   };
   const pickSaved = async (id) => {
     setSavedId(id);
@@ -52,9 +62,9 @@ export default function OneShotFields({ value, onChange, unit = "" }) {
     }
   };
 
-  const model = oneShotModel({ chance, how, count, rate, rateUnit, per, saved });
+  const model = oneShotModel({ chance: usable(chance), how, count, rate, rateUnit, per, saved });
   const perOptions = PER_MEASURES.includes(per) ? PER_MEASURES : [per, ...PER_MEASURES];
-  const chanceBad = !saved && chance.trim() !== "" && model == null && how === "once";
+
   const units = RATE_UNITS.includes(unit) || !unit ? RATE_UNITS : [unit, ...RATE_UNITS];
   const bound = saved?.bound;
   return (
@@ -69,11 +79,9 @@ export default function OneShotFields({ value, onChange, unit = "" }) {
         </Field>
       )}
       {!saved && (
-        <Field size="compact" label="Chance it works per demand (%)" error={chanceBad ? "Enter a chance above 0 and at most 100%, e.g. 99.95." : null}
-               help="Each time it is called on, it works or it doesn't, however long the mission.">
-          <TextInput inputMode="decimal" value={chance} placeholder="e.g. 99.95"
-                     onChange={(e) => { setChance(e.target.value); emit({ chance: e.target.value }); }} />
-        </Field>
+        <PercentField size="compact" label="Chance it works per demand" allowMax value={chance} placeholder="e.g. 99.95"
+                      hint="Each time it is called on, it works or it doesn't, however long the mission."
+                      onChange={(v) => { setChance(v); emit({ chance: v }); }} />
       )}
       <Field size="compact" label="Called on" as="fieldset">
         <ChoiceChips label="Called on" value={how}

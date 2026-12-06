@@ -81,6 +81,12 @@ a few drag on — so a **lognormal** is the conventional choice for
 mean-time-to-repair. The block's summary shows the result: *MTTR 10.8 h* for a
 lognormal with μ = 2.3 and σ = 0.4.
 
+An exponential life or repair reopens as its **Mean** (the MTBF or MTTR you
+typed), so a new value typed there is a mean too. If a number typed into a
+**Type parameters** rate box looks like a mean (72 for a repair rate per hour),
+the dialog asks: **Use 0.0139**, **Enter 72 as the MTTR**, or **Keep 72 as the
+rate**. **Save block** waits until you choose.
+
 When the repair time doesn't matter (or you have no data for it), tick
 **Repaired instantly**: the block still fails, and still costs, but is never
 down. **Every block repaired instantly** in the toolbar's **⋯** menu does the

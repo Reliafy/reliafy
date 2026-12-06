@@ -5,6 +5,8 @@ import Section from "./ui/Section.jsx";
 import Field from "./ui/Field.jsx";
 import InputGroup from "./ui/InputGroup.jsx";
 import { Select as NativeSelect, TextInput } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import { percentReadAs } from "../percent.js";
 import Select from "./Select.jsx";
 import ResultSummary from "./ui/ResultSummary.jsx";
 import ReplacementResult from "./ReplacementResult.jsx";
@@ -225,10 +227,10 @@ function ModeOptimise({ task, start, many, position, onUsed }) {
           </div>
         )}
         {row.calculator === "ff" && (
-          <Field label="Target unavailability (%)" help={row.inputs?.target_unavailability?.text}>
-            <TextInput type="number" inputMode="decimal" min="0" max="100" step="any" disabled={!!busy}
-                       value={edits.target ?? (row.inputs?.target_unavailability?.value != null ? String(roundSig(row.inputs.target_unavailability.value * 100, 6)) : "")}
-                       onChange={set("target")} />
+          <Field label="Target unavailability (%)" help={percentReadAs(edits.target) || row.inputs?.target_unavailability?.text}>
+            <QuantityInput label="Target unavailability" suffix="%" chars={5} min="0" max="100" disabled={!!busy}
+                           value={edits.target ?? (row.inputs?.target_unavailability?.value != null ? String(roundSig(row.inputs.target_unavailability.value * 100, 6)) : "")}
+                           onChange={(v) => set("target")({ target: { value: v } })} />
           </Field>
         )}
         {dirty && (

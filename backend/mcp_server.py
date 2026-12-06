@@ -4162,14 +4162,40 @@ def upload_dataset(
     added = _upload_into_library(db, user["uid"], lib, [(ds, reused)])
     if upload is not None:
         uploads_service.delete(db, upload["_id"])
+    reading_out = _reading_out(*dataset_reading.for_dataset(ds))
     out = {"id": ds.id, "name": ds.name, "n_rows": ds.n_rows, "columns": [c["name"] for c in ds.columns],
            "preview": datasets_service.preview_rows(ds, 5), "url": _url(f"/data/{ds.id}"),
            "header_guess": guess,
-           "reading": _reading_out(*dataset_reading.for_dataset(ds))}
+           "reading": reading_out, **_upload_row_notes(ds, reading_out)}
     if hint:
         out["hint"] = hint
     if added:
         out["library"] = added
+    return out
+
+
+def _upload_row_notes(ds, reading: dict) -> dict:
+    """What an upload says about its rows (DSC-J06): wholly blank rows skipped, number columns a few
+    cells keep from reading, and ``problem_rows``, every row of the time column (x) a fit can't take
+    as it is ({row, column, value, problem: blank | not a number | below 0}, rows from 1 under the
+    header), with ``problem_note`` saying what to do. Empty keys left out."""
+    try:
+        df = datasets_service.load_dataframe(ds)
+    except Exception:  # noqa: BLE001 - the upload is saved; these are notes
+        return {}
+    out: dict[str, Any] = {}
+    if df.attrs.get("blank_rows"):
+        out["blank_rows"] = int(df.attrs["blank_rows"])
+    if df.attrs.get("bad_numbers"):
+        out["bad_numbers"] = dict(df.attrs["bad_numbers"])
+    x = reading.get("x")
+    problems = fitting.time_row_problems(df, x) if x and not (reading.get("xl") or reading.get("xr")) else []
+    if problems:
+        out["problem_rows"] = problems
+        out["problem_note"] = (fitting.missing_times_message(problems)
+                               or "Below 0 in the time column: only a distribution over the whole number line "
+                                  "(Normal, Logistic, Gumbel) takes these rows. Correct them in the file, or "
+                                  "leave them out.")
     return out
 
 
@@ -5617,6 +5643,33 @@ def _availability_summary(result: dict) -> dict:
     costs = _costs_summary(result.get("costs"))
     if costs:
         out["costs"] = costs
+    split = _downtime_split_summary(result.get("downtime"))
+    if split:
+        out["downtime_split"] = split
+    return out
+
+
+def _downtime_split_summary(split: Optional[dict]) -> Optional[dict]:
+    """The planned vs unplanned downtime the page shows (DSC-J10), for a diagram with scheduled
+    maintenance or proof tests: each part as unavailability (a fraction), its share of the
+    total, and hours a year where the diagram's unit is a time. None without maintenance."""
+    if not isinstance(split, dict) or split.get("total") is None:
+        return None
+    total = float(split.get("total") or 0.0)
+    per_year = split.get("units_per_year")
+    out: dict[str, Any] = {"basis": split.get("basis")}
+    for key, part in (("unplanned", split.get("failures")), ("planned", split.get("maintenance"))):
+        if part is None:
+            continue
+        part = float(part)
+        out[key] = {"unavailability": part, "share": (part / total) if total > 0 else None,
+                    **({"hours_a_year": part * 8760.0} if per_year else {})}
+    out["total_unavailability"] = total
+    if split.get("planned_outages_per_window") is not None:
+        out["planned_outages_per_window"] = split["planned_outages_per_window"]
+    out["method"] = ("Downtime is unplanned when the system would still be down with every block in planned work "
+                     "counted as up, planned otherwise (RePyability's maintenance effect). basis exact: the long "
+                     "run; simulation: over the window.")
     return out
 
 
@@ -5733,7 +5786,7 @@ _SUMMARY_KEYS = (
     # Repairable.
     "availability", "steady_state_availability", "unavailability", "mean_up_time", "mean_down_time",
     "failure_frequency", "has_simulation", "cached", "needs_simulation", "code", "reason",
-    "proof_test_note", "importance_note", "warnings", "start_chance",
+    "proof_test_note", "importance_note", "warnings", "start_chance", "downtime_split",
 )
 _SUMMARY_EXACT = ("status", "from", "window", "unit", "mission_availability", "availability_min",
                   "expected_failures", "expected_outages", "downtime", "cost", "no_stoppage", "start_chance")
@@ -8433,6 +8486,8 @@ def plan_comparison(
     = None,
     event_probability: _PCT = None,
     units_per_group: Annotated[Optional[int], Field(ge=2)] = None,
+    allocation_ratio: Annotated[Optional[float], Field(gt=0, description="logrank: new units per old (2 = 2:1); "
+                                                                          "default 1.")] = None,
     failures_before: Annotated[Optional[int], Field(ge=1)] = None,
     exposure_before: Annotated[Optional[float], Field(gt=0, description="Operating time the failures_before "
                                                                          "came in.")] = None,
@@ -8457,8 +8512,8 @@ def plan_comparison(
     _caller(ctx)
     out = _run_plan("comparison", python,
         kind=kind, solve_for=solve_for, hazard_ratio=hazard_ratio, event_probability=event_probability,
-        units_per_group=units_per_group, power=power, confidence=confidence, one_sided=bool(one_sided),
-        failures_before=failures_before, exposure_before=exposure_before, exposure_after=exposure_after,
+        units_per_group=units_per_group, allocation_ratio=allocation_ratio, power=power, confidence=confidence,
+        one_sided=bool(one_sided), failures_before=failures_before, exposure_before=exposure_before, exposure_after=exposure_after,
         rate_ratio=rate_ratio, unit=unit, looks=looks, boundary=boundary, futility=bool(futility))
     return _lean_plan(out)
 

@@ -1137,7 +1137,7 @@ def to_python(
 
     network = not repairable and rbd_network.is_network(graph)
     if repairable:
-        body = _repairable_body(script, graph)
+        body = _repairable_body(script, _expanded(graph, resolve_model, resolve_subsystem))
     elif network:
         body = rbd_network.python_body(script, graph, resolve_model,
                                        resolve_subsystem)
@@ -1167,6 +1167,20 @@ def to_python(
             + "\n\n\n".join(p.strip("\n") for p in parts) + "\n")
     # Collapse runs of blank lines (PEP 8: at most two).
     return re.sub(r"\n{4,}", "\n\n\n", text)
+
+
+def _expanded(graph: dict, resolve_model, resolve_subsystem) -> dict:
+    """A repairable graph with its n-identical and sub-system blocks drawn out, exactly as the
+    analysis does (rbd_repairable_expand), so the script runs the diagram Reliafy analysed
+    (DSC-J09: a 'parallel' n=3 block was analysed but the script stopped on it). A block the
+    analysis refuses (load-sharing, a sub-system that can't be read) stays, and the script stops
+    on it in its own words."""
+    from backend.services import rbd_repairable_expand
+
+    try:
+        return rbd_repairable_expand.expand(graph, resolve_model, resolve_subsystem)
+    except Exception:  # noqa: BLE001 - the analysis's refusal; the script names the block
+        return graph
 
 
 _MAIN_CALL = 'if __name__ == "__main__":\n    main()'

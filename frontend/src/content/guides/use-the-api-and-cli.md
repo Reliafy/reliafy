@@ -92,6 +92,11 @@ upload`:
 reliafy upload bearings.csv --name "Bearings" --x-col hours --c-col censored --unit hours
 ```
 
+The answer names every row of the time column a fit can't take as it is, in
+`problem_rows` (row, column, value, and whether it's blank, not a number or
+below 0), with `problem_note` saying what to do. A fit of that dataset is
+refused naming the same rows, so a nightly script can log them.
+
 A handful of lives needs no file: type them in SurPyval's notation, the same
 text the app's **Type it in** reads (`1000+` is still running at 1000, `[400,
 450]` failed some time in that window):

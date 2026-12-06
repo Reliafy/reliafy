@@ -713,8 +713,99 @@ def read_dataframe(file_bytes: bytes) -> pd.DataFrame:
         if df.empty:
             raise FitError("The uploaded CSV is empty.")
     df.attrs["blank_rows"] = int(blank.sum())
+    df.attrs["na_text"] = _na_text(file_bytes, df, blank)
     df.attrs["number_notes"] = read_formatted_numbers(df)
     return df
+
+
+# The cells read as no number that held text ("n/a", "NA", "-"), kept to name them (DSC-J06).
+_NA_TEXT_KEPT = 200
+
+
+def _na_text(file_bytes: bytes, df: pd.DataFrame, blank: pd.Series) -> dict:
+    """``{column: {row position: text}}`` for cells pandas read as missing that weren't blank in the
+    file ("n/a", "NA", "null"), so a refusal can name what each holds; rows are positions in ``df``
+    (wholly blank rows already dropped). Empty when there's none, or the file can't be re-read."""
+    if not df.isna().to_numpy().any():
+        return {}
+    try:
+        try:
+            raw = read_csv_capped(io.BytesIO(file_bytes), dtype=str, keep_default_na=False)
+        except UnicodeDecodeError:
+            raw = read_csv_capped(io.BytesIO(file_bytes), dtype=str, keep_default_na=False, encoding="latin-1")
+    except Exception:  # noqa: BLE001 - only the words of a refusal depend on it
+        return {}
+    if len(raw) != len(blank) or list(raw.columns) != list(df.columns):
+        return {}
+    raw = raw.loc[~blank.to_numpy()].reset_index(drop=True)
+    out: dict = {}
+    kept = 0
+    for col in df.columns:
+        missing = np.flatnonzero(df[col].isna().to_numpy())
+        for pos in missing:
+            text = str(raw[col].iat[pos]).strip()
+            if text:
+                out.setdefault(str(col), {})[int(pos)] = text
+                kept += 1
+                if kept >= _NA_TEXT_KEPT:
+                    return out
+    return out
+
+
+# The bad rows a refusal or an upload names, at most.
+_PROBLEM_ROWS_NAMED = 50
+
+
+def time_row_problems(df: pd.DataFrame, column: str, na_text: Optional[dict] = None) -> list[dict]:
+    """Every row of a time column that a fit can't take as it is (DSC-J06): ``[{"row", "column",
+    "value", "problem"}]``, rows counted from 1 under the header as the Data step names them, in row
+    order, at most :data:`_PROBLEM_ROWS_NAMED`. ``problem`` is ``"blank"``, ``"not a number"`` (with
+    the cell's text) or ``"below 0"`` (a life distribution can't take it; Normal, Logistic and
+    Gumbel can). Wholly blank rows were dropped on reading and aren't counted."""
+    if column not in df.columns:
+        return []
+    na_text = (na_text if na_text is not None else df.attrs.get("na_text") or {}).get(str(column)) or {}
+    raw = df[column]
+    values = pd.to_numeric(raw, errors="coerce").to_numpy(dtype=float)
+    out = []
+    for pos, v in enumerate(values):
+        if np.isnan(v):
+            cell = raw.iat[pos]
+            text = na_text.get(pos)
+            if text is None and not (cell is None or (isinstance(cell, float) and math.isnan(cell))):
+                text = str(cell).strip() or None
+            out.append({"row": pos + 1, "column": str(column), "value": text,
+                        "problem": "not a number" if text else "blank"})
+        elif np.isfinite(v) and v < 0:
+            out.append({"row": pos + 1, "column": str(column), "value": f"{v:g}", "problem": "below 0"})
+        if len(out) >= _PROBLEM_ROWS_NAMED:
+            break
+    return out
+
+
+def _problem_cell(p: dict) -> str:
+    if p["problem"] == "blank":
+        return f"row {p['row']:,} (blank)"
+    return f"row {p['row']:,} (“{p['value']}”)"
+
+
+def missing_times_message(problems: list[dict]) -> Optional[str]:
+    """A fit's refusal naming every row with no number in its time column (blank or text), and the
+    rows below 0 beside them, or None when every row has a number."""
+    missing = [p for p in problems if p["problem"] != "below 0"]
+    if not missing:
+        return None
+    col = missing[0]["column"]
+    one = len(missing) == 1
+    named = _join_names([_problem_cell(p) for p in missing])
+    text = (f"{'One row has' if one else f'{len(missing):,} rows have'} no number in “{col}”: {named}. "
+            f"Fill {'it' if one else 'them'} in, give {'that row' if one else 'those rows'} a range (xl to xr), "
+            f"or leave {'it' if one else 'them'} out.")
+    below = [p for p in problems if p["problem"] == "below 0"]
+    if below:
+        text += (f" Also below 0: {_join_names([_problem_cell(p) for p in below])}, which a life distribution "
+                 "(Weibull, Lognormal, Gamma) can't take.")
+    return text
 
 
 # Thousands separators read in a number column: a comma, a space (thin, narrow no-break, no-break
@@ -2638,6 +2729,8 @@ def fit(
         # The failure-mode and group columns (#177) are read by competing risks only.
         mapping = competing_risks.plain_mapping(mapping)
     options = dict(options or {})
+    # The text of cells read as no number ("n/a"), before the frame is copied (DSC-J06).
+    na_text = df.attrs.get("na_text") or {}
     # A column giving each row's time unit (hrs / days): every time to ``unit`` first.
     from backend import unit_column  # local: it imports services that import this module
 
@@ -2668,6 +2761,12 @@ def fit(
     # An exact value on some rows and only a range on others: one xl/xr pair.
     x_and_range = x_and_range_rows(df, mapping)
     df, mapping = combine_exact_and_ranges(df, mapping)
+    if mapping.get("x") and not (mapping.get("xl") or mapping.get("xr") or mapping.get("i") or per_item):
+        # Every row with no number in the time column named, not the library's bare "Variable 'x'
+        # cannot contain NaN values" (DSC-J06).
+        refused = missing_times_message(time_row_problems(df, mapping["x"], na_text))
+        if refused:
+            raise FitError(refused)
     # Callers that send censor codes themselves (the API and MCP tools) keep
     # the strict reading: a row with two different times must be flagged 2.
     # The pages read "failed" beside two times as failed between them.

@@ -404,7 +404,8 @@ down time, failure frequency, and in `exact` A(t), the mission availability and 
 failures, outages, downtime and cost, plus no_stoppage: the chance of no system failure over the window \
 (exact for a series of any lives, or exponential lives and repairs; otherwise status simulation_only with the \
 reason) — from new, or from now with current_state ({node: {down: true, since} | {age} | {joint}}) over t_max. Safety functions add PFDavg and SIL; priced diagrams costs (a present value with \
-discount_rate); capacities the production availability. The Monte-Carlo simulation adds only the spread \
+discount_rate); capacities the production availability; scheduled replacements or proof tests downtime_split \
+(unplanned and planned: unavailability, share, hours_a_year; its method). The Monte-Carlo simulation adds only the spread \
 (percentiles, P(no outage) where no_stoppage isn't exact, criticality; from current_state the time to the next \
 failure; downtime_risk (every simulation): the window's downtime, mean, 90% band and p90 (the worst 1 window in 10), its cost and P(above costs.downtime_threshold) once set; \
 contract: P(a period meets costs.contract's target) and the expected penalty per period) and is Pro; it runs \

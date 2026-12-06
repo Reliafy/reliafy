@@ -185,3 +185,33 @@ def test_saved_subsystem_through_the_api(client):
     client.post("/api/rbds", json={"id": sub_id, "name": "Pump set", "graph": sub})
     again = client.post("/api/rbds/analyze", json={"graph": graph, "rbd_id": parent, "simulate": False}).json()
     assert again["steady_state_availability"] == pytest.approx((1 - (1 - A) ** 2) * (0.2 / 0.21), rel=1e-9)
+
+
+def test_python_export_draws_out_n_identical_blocks():
+    """DSC-J09: a repairable diagram with a 'parallel' n=3 and a 'series' n=2 block is analysed
+    as the drawn-out diagram, so Download as Python writes that diagram, not a stopping placeholder."""
+    from backend.services import rbd_export
+
+    graph = _graph([_identical("parallel", 3), {**_unit("c", "Controller"), "type": "series",
+                                                 "data": {**_unit("c", "Controller")["data"], "n": 2}}],
+                   [("input", "p"), ("p", "c"), ("c", "output")])
+    text = rbd_export.to_python(graph, "pumps")
+    compile(text, "pumps.py", "exec")
+    assert "doesn't support in repairable" not in text
+    assert "placeholder - this block raises" not in text
+    for label in ("Pumps 1", "Pumps 2", "Pumps 3", "Controller 1", "Controller 2"):
+        assert f"# {label} (life)" in text
+
+
+def test_structure_summary_with_api_end_ids():
+    """DSC-J09: the API's graph form names its ends "in" and "out"; two count blocks in series
+    are series-parallel, not "Not series-parallel (e.g. a bridge)"."""
+    from backend.mcp_server import _structure_summary
+
+    graph = {"repairable": True, "nodes": [
+        {"id": "in", "type": "input"}, {"id": "out", "type": "output"},
+        {"id": "pumps", "type": "parallel", "data": {"label": "Pump", "n": 3}},
+        {"id": "ctl", "type": "series", "data": {"label": "Controller", "n": 2}}],
+        "edges": [{"source": "in", "target": "pumps"}, {"source": "pumps", "target": "ctl"},
+                  {"source": "ctl", "target": "out"}]}
+    assert _structure_summary(graph) == "Pump ×3 (parallel) → Controller ×2 (series)"

@@ -5,6 +5,8 @@ import "./IntervalCalculator.css";
 import Field from "./ui/Field.jsx";
 import InputGroup from "./ui/InputGroup.jsx";
 import { Select, TextInput } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import { percentReadAs } from "../percent.js";
 import { saveErrorText } from "../confirm.js";
 import {
   getFailureModeIntervalInputs, getModel, getTaskMeasurement, listModels, modelAtRate, optimalReplacement, rcmFailureFindingInterval, rcmOnConditionInterval,
@@ -319,8 +321,9 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
                 </div>
               </>
             )}
-            <Field label="Chance a check finds the warning (%)" help={Number(form.detection_probability) === 100 ? "Assumed: every check finds it." : null}>
-              <TextInput type="number" inputMode="decimal" min="1" max="100" step="any" value={form.detection_probability} onChange={set("detection_probability")} />
+            <Field label="Chance a check finds the warning (%)" help={Number(form.detection_probability) === 100 ? "Assumed: every check finds it." : percentReadAs(form.detection_probability)}>
+              <QuantityInput label="Chance a check finds the warning" suffix="%" chars={5} min="1" max="100" value={form.detection_probability}
+                             onChange={(v) => set("detection_probability")({ target: { value: v } })} />
             </Field>
           </>
         )}
@@ -351,9 +354,9 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
             <Field label="Target unavailability (%)" optional
                    help={form.targetAssumed && Number(form.target) === 1
                      ? "Assumed: 1%, common for safety. Clear it for the cheapest."
-                     : "Most it may be failed when needed. Blank: cheapest."}>
-              <TextInput type="number" inputMode="decimal" min="0" max="100" step="any" value={form.target}
-                         onChange={(e) => { const v = e.target.value; setForm((f) => ({ ...f, target: v, targetAssumed: false })); setResult(null); }} />
+                     : percentReadAs(form.target) || "Most it may be failed when needed. Blank: cheapest."}>
+              <QuantityInput label="Target unavailability" suffix="%" chars={5} min="0" max="100" value={form.target}
+                             onChange={(v) => { setForm((f) => ({ ...f, target: v, targetAssumed: false })); setResult(null); }} />
             </Field>
             <CostsToggle safety={safety} show={showCosts} onShow={() => { setShowCosts(true); setResult(null); }}
                          words="Optional: add costs for the cheapest interval too." />
