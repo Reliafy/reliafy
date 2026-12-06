@@ -1716,7 +1716,7 @@ def gof_test_model(
         return JSONResponse(status_code=422, content={
             "detail": "The goodness-of-fit test is for a single distribution fitted with a finite maximum."})
     try:
-        entry = models_service.get_live_model(session, model_id, [*ctx.read_owners, model.owner_id]) or {}
+        entry = models_service.live_entry_with_data(session, model_id, [*ctx.read_owners, model.owner_id]) or {}
     except (models_service.ModelNotFound, FitError):
         entry = {}
     out = gof_test.test(entry.get("model"))
@@ -1742,7 +1742,7 @@ def likelihood_contour_model(
     if model.kind != "distribution" or (model.results or {}).get("no_finite_maximum"):
         return JSONResponse(content=likelihood_contour._refusal(likelihood_contour.NOT_TWO))
     try:
-        entry = models_service.get_live_model(session, model_id, [*ctx.read_owners, model.owner_id]) or {}
+        entry = models_service.live_entry_with_data(session, model_id, [*ctx.read_owners, model.owner_id]) or {}
     except (models_service.ModelNotFound, FitError):
         entry = {}
     return JSONResponse(content=likelihood_contour.contour(entry.get("model")))

@@ -1707,7 +1707,7 @@ def _model_contour(db, m, owners) -> dict[str, Any]:
     if m.kind != "distribution" or (m.results or {}).get("no_finite_maximum"):
         return likelihood_contour._refusal(likelihood_contour.NOT_TWO)
     try:
-        entry = models_service.get_live_model(db, m.id, owners) or {}
+        entry = models_service.live_entry_with_data(db, m.id, owners) or {}
     except (models_service.ModelNotFound, FitError):
         entry = {}
     return likelihood_contour.brief(likelihood_contour.contour(entry.get("model")))
@@ -6560,7 +6560,7 @@ def model_gof_test(
     if m.kind != "distribution" or (m.results or {}).get("no_finite_maximum"):
         raise ToolError("The goodness-of-fit test is for a single distribution fitted with a finite maximum.")
     try:
-        entry = models_service.get_live_model(db, m.id, [*owners, m.owner_id]) or {}
+        entry = models_service.live_entry_with_data(db, m.id, [*owners, m.owner_id]) or {}
     except (models_service.ModelNotFound, FitError):
         entry = {}
     out = gof_test.test(entry.get("model"))

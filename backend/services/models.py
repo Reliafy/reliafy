@@ -933,6 +933,30 @@ def get_live_model(db, model_id: str, owner_id: str | list[str]) -> dict | None:
     return fitting._MODEL_STORE.get(_live_cache_id(db, model_id, owner_id))
 
 
+def live_entry_with_data(db, model_id: str, owner_id: str | list[str]) -> dict | None:
+    """:func:`get_live_model`, but with the fit's data on it, for what needs the data as well as the
+    parameters (the likelihood contour, the goodness-of-fit test). A saved fit rehydrated from its
+    ``to_dict`` (another worker, a restart: so any model fitted through the API and opened in the app
+    elsewhere) has no data; it's refitted from its dataset here, same spec, so same parameters, and kept
+    as the live model. ``None``, or the entry without data, when there's no dataset to refit from."""
+    entry = get_live_model(db, model_id, owner_id)
+    live = (entry or {}).get("model")
+    if live is None or getattr(live, "data", None) is not None:
+        return entry
+    model = get_model(db, model_id, owner_id)
+    if model is None or not model.dataset_id or _spec(model).get("method") == "bayesian_update":
+        return entry
+    try:
+        cache_id = _with_hazard_ratio(model, _refit(model))
+    except (ModelNotFound, fitting.FitError):
+        return entry
+    refit = fitting._MODEL_STORE.get(cache_id)
+    if not refit or getattr(refit.get("model"), "data", None) is None:
+        return entry
+    keep_live(model_id, cache_id, replace=True, updated_at=model.updated_at)
+    return refit
+
+
 def metrics_at_covariate_means(db, model: Model, owner_id) -> dict | None:
     """A regression model's median / B10 / MTTF at its covariate means (#265):
     as stored with the fit, or — for a model saved before — from the live
