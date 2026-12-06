@@ -968,7 +968,7 @@ def test_every_rbd_field_the_server_reads_is_in_the_published_schema(env):
     set_reads = _reads(rbd_edit._Editor.set, "op") | _reads(rbd_edit._Editor._set_repairable_settings, "op")
     assert set_reads <= _props(edit, "SetOp"), set_reads - _props(edit, "SetOp")
     cost_reads = _reads(rbd_maintenance.diagram_costs, "costs") | _reads(rbd_edit._Editor._set_costs, "costs")
-    assert cost_reads == {"downtime_rate", "horizon", "discount_rate"}
+    assert cost_reads == {"downtime_rate", "horizon", "discount_rate", "contract"}
     for schema in (edit, create):
         assert cost_reads <= _props(schema, "DiagramCosts")
     # The diagram settings a graph holds: set and change rbd_create both take each one.
