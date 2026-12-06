@@ -528,8 +528,8 @@ check: analyse plan_demonstration_test / check_life_requirement. Fleets: guide t
 Fleets (Reliafy Pro).
 - A fleet is in-service items run against one saved model; usage arrives through the ingest API. list kind fleets \
 lists them (model_kind life, regression, alt or recurrent). change fleet_create saves one (name, model_id, \
-model_kind, settings, items, e.g. from a spreadsheet); change fleet_update renames it, merges settings, and \
-replaces (items) or adds (add_items) items.
+model_kind, settings, items, e.g. from a spreadsheet) and returns fleet_id; change fleet_update renames it, merges \
+settings, and replaces (items) or adds (add_items) items; change fleet_delete deletes it with its alerts.
 - Start date: settings.start_date (ISO; unset = today) starts the horizon on that day, e.g. 2027-01-01 for a \
 calendar-year budget. Items run, fail and are replaced (or repaired) from today until then; only failures from the \
 start are counted. fleet_forecast's start_date tries one without saving. Needs periods that are a length of time.
@@ -600,7 +600,7 @@ go on that dataset.
 from what Reliafy stores: new and changed items, refits that moved B10 or MTTF, moved forecasts, fired alerts, \
 RCM evidence changes, moved simulations. Start from its sentence; report not_compared as unknown, never guess.
 - Tidying: change model_update / change dataset_update rename or annotate (never the data or the fit).
-- Deleting: change model_delete, change dataset_delete, change rbd_delete — permanent, own items only. Only on the user's \
+- Deleting: change model_delete, change dataset_delete, change rbd_delete, change fleet_delete — permanent, own items only. Only on the user's \
 explicit request: confirm by name first, and relay what the response lists as affected. A dataset a model was \
 fitted to, or a model a fleet runs on, can't be deleted until those are dealt with.
 - Every saved item has a url: give it to the user so they can open it in Reliafy.

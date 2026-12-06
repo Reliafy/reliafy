@@ -4,6 +4,7 @@ The one warning that an answer lies outside the data behind it. Use it wherever 
 
 - **A life model's Calculator:** a time typed or found before the first failure in the data, or past the oldest age seen (the fit's `data_range`).
 - **An accelerated life model:** a use stress outside the tested stresses, on Life-stress and the Calculator.
+- **A regression model's Calculator:** a covariate typed outside the data's range for it ("hours_aged 1,635 is past the data's range (0 to 1,000)"), said with the time's note when both apply.
 
 ## Look
 
@@ -11,7 +12,7 @@ A warning `Callout` (see [`Callout.md`](Callout.md)): `warning-bg` with a `warni
 
 ## Props
 
-- `words`: the sentence, from `extrapolation.js` (`timeExtrapolation`, `stressExtrapolation`). Renders nothing when empty.
+- `words`: the sentence, from `extrapolation.js` (`timeExtrapolation`, `stressExtrapolation`, `covariateExtrapolation`). Renders nothing when empty.
 - `className`: optional extra class.
 
 ## Words

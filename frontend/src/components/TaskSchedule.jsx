@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { scheduleDates } from "../api.js";
 import { formatDate } from "../dates.js";
-import { MONTH_NAMES, changeType, isCalendar, monthsBetween, moreScheduleSummary, seasonEnds, takesAlso, takesFirstDue, takesSeason, unitWord, withUnit } from "../howOften.js";
+import { MONTH_NAMES, WINDOW_MONTHS, changeType, datesCsv, daysInMonth, isCalendar, moreScheduleSummary, seasonFrom, seasonSpan, takesAlso, takesFirstDue, takesSeason, unitWord, windowRequest, withUnit } from "../howOften.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import { Select as FormSelect } from "./ui/Controls.jsx";
 import { RuleLine, usePreview } from "./HowOften.jsx";
 import Field from "./ui/Field.jsx";
 import Fold from "./ui/Fold.jsx";
+import Button from "./ui/Button.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import TriggerFields from "./TriggerFields.jsx";
 import Select from "./Select.jsx";
@@ -31,6 +34,8 @@ import "./HowOften.css";
 //                      a rule's dates count from it.
 //   seasons            offer "Only in" (the months it's done in) and "Except" (dates it isn't done on) on
 //                      a saved calendar task (task_season.py): its dates out of them are skipped.
+//   allDates           offer "All dates in a window" (operators only, the caller's check): every date
+//                      the preview's rule gives over a window, listed and copied as CSV (SUP-SCH-01).
 const WHEN = [
   { value: "count", label: "From when it was last done (default)" },
   { value: "rule", label: "On set calendar dates" },
@@ -39,7 +44,7 @@ const WHEN = [
 ];
 
 export default function TaskSchedule({ value, onChange, units, shutdowns = false, replace = null, preview = null, problem = null,
-  disabled = false, startOpen = false, trigger = null, fromToday = false, seasons = false }) {
+  disabled = false, startOpen = false, trigger = null, fromToday = false, seasons = false, allDates = false }) {
   const trig = trigger?.state || null;
   const onEvent = trig?.mode === "event";
   const eventOnly = onEvent && !trig.withInterval;
@@ -122,34 +127,108 @@ export default function TaskSchedule({ value, onChange, units, shutdowns = false
         {byLimit && !problem && dates}
         {replace?.node}
       </Fold>
+      {allDates && !eventOnly && !problem && preview?.request && <AllDates request={preview.request} />}
     </div>
+  );
+}
+
+// "All dates in a window" (SUP-SCH-01): every date the preview's rule gives over a window from the
+// preview's start (12 months by default), by the same rule, season and excluded dates (the server's schedule/dates with
+// until; RePyability's dates), listed with a CSV copy for a spreadsheet.
+function AllDates({ request }) {
+  const [open, setOpen] = useState(false);
+  const [months, setMonths] = useState("12");
+  const [got, setGot] = useState({ key: null, dates: null, until: null, truncated: false, error: "" });
+  const [copied, setCopied] = useState(false);
+  const body = windowRequest(request, Number(months));
+  const key = open && body ? JSON.stringify(body) : null;
+  useEffect(() => {
+    if (!key) return undefined;
+    let live = true;
+    const t = setTimeout(() => {
+      scheduleDates(JSON.parse(key)).then(
+        (out) => live && setGot({ key, dates: out.dates || [], until: out.until, truncated: !!out.truncated, error: "" }),
+        (err) => live && setGot({ key, dates: [], until: null, truncated: false, error: err?.message || "Couldn't work out the dates." }));
+    }, 250);
+    return () => { live = false; clearTimeout(t); };
+  }, [key]);
+  const ready = got.key === key;
+  const dates = ready ? got.dates : null;
+  const copy = () => {
+    try {
+      navigator.clipboard.writeText(datesCsv(dates)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }, () => {});
+    } catch { /* no clipboard: nothing to do */ }
+  };
+  return (
+    <Fold title="All dates in a window" summary="" open={open} onToggle={setOpen} className="mt-all-dates">
+      <div className="ho-line ho-window">
+        <Field label="Window">
+          <FormSelect value={months} onChange={(e) => setMonths(e.target.value)} aria-label="Window">
+            {WINDOW_MONTHS.map((m) => <option key={m} value={String(m)}>{m} months</option>)}
+          </FormSelect>
+        </Field>
+        {dates && dates.length > 0 && <Button variant="secondary" size="sm" onClick={copy}>{copied ? "Copied" : "Copy as CSV"}</Button>}
+      </div>
+      {ready && got.error && <InlineError>{got.error}</InlineError>}
+      {!ready && <p className="field-help">Working out the dates…</p>}
+      {dates && !got.error && (
+        <>
+          <p className="field-help" aria-live="polite">
+            {dates.length} {dates.length === 1 ? "date" : "dates"}, {formatDate(body.start)} to {formatDate(got.until)}
+            {got.truncated ? ` (the first ${dates.length} listed)` : ""}.
+          </p>
+          {dates.length > 0 && (
+            <div className="table-scroll ho-all-dates">
+              <table className="table table-compact table-sticky">
+                <thead><tr><th>Date</th></tr></thead>
+                <tbody>{dates.map((d) => <tr key={d}><td>{formatDate(d, { weekday: true })}</td></tr>)}</tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+    </Fold>
   );
 }
 
 // "Only in [October] to [March]" and "Except [date] to [date]": a calendar task's season and excluded
 // dates (task_season.py; howOften.js seasonBody). The preview under Every shows the dates with them.
+// Each month takes a day too (SUP-SCH-01: 12 June to 4 October); left blank, the season starts on the
+// month's first and ends on its last.
+function DaySelect({ month, value, onChange, disabled, label, blank }) {
+  return (
+    <FormSelect value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} aria-label={label}>
+      <option value="">{blank}</option>
+      {Array.from({ length: daysInMonth(month) }, (_, i) => <option key={i + 1} value={String(i + 1)}>{i + 1}</option>)}
+    </FormSelect>
+  );
+}
+
 function SeasonFields({ value, onChange, disabled }) {
-  const ends = seasonEnds(value.season);
-  const custom = value.season && !ends;
-  const setEnds = (from, to) => {
-    if (!from) { onChange({ ...value, season: null }); return; }
-    const months = monthsBetween(from, to || from);
-    onChange({ ...value, season: months ? { months } : null });
-  };
+  const span = seasonSpan(value.season);
+  const custom = value.season && !span;
+  const setSpan = (next) => onChange({ ...value, season: seasonFrom(next) });
   const rows = value.excluding || [];
   const setRows = (next) => onChange({ ...value, excluding: next });
   return (
     <>
-      <Field label="Only in" optional help={custom ? "Saved as a span of days; choosing months replaces it." : "The months it's done in; its dates outside them are skipped."}>
+      <Field label="Only in" optional help={custom ? "Saved as months that aren't one run; choosing here replaces it." : "When in the year it's done; its dates outside that are skipped. Leave a day blank for the whole month."}>
         <div className="ho-line">
-          <FormSelect value={ends?.from || ""} onChange={(e) => setEnds(e.target.value, ends?.to)} disabled={disabled} aria-label="First month it's done in">
+          {span && (
+            <DaySelect month={span.from} value={span.fromDay} disabled={disabled} label="First day it's done on" blank="Day"
+                       onChange={(d) => setSpan({ ...span, fromDay: d })} />
+          )}
+          <FormSelect value={span?.from || ""} disabled={disabled} aria-label="First month it's done in"
+                      onChange={(e) => (e.target.value ? setSpan({ ...(span || { fromDay: "", toDay: "" }), from: e.target.value, to: span?.to || e.target.value }) : setSpan({ from: "" }))}>
             <option value="">Any time of year</option>
             {MONTH_NAMES.map((m, i) => <option key={m} value={String(i + 1)}>{m}</option>)}
           </FormSelect>
-          {ends && (
+          {span && (
             <>
               <span className="ho-word">to</span>
-              <FormSelect value={ends.to} onChange={(e) => setEnds(ends.from, e.target.value)} disabled={disabled} aria-label="Last month it's done in">
+              <DaySelect month={span.to} value={span.toDay} disabled={disabled} label="Last day it's done on" blank="Day"
+                         onChange={(d) => setSpan({ ...span, toDay: d })} />
+              <FormSelect value={span.to} onChange={(e) => setSpan({ ...span, to: e.target.value })} disabled={disabled} aria-label="Last month it's done in">
                 {MONTH_NAMES.map((m, i) => <option key={m} value={String(i + 1)}>{m}</option>)}
               </FormSelect>
             </>

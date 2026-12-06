@@ -4,6 +4,11 @@
 
 Needs a server on the same release.
 
+- **Delete a fleet** (server change): `change fleet_delete` (`fleet_id`) deletes one of your own fleets and its
+  alert rules, as the app's Delete does. `fleet_create` and `fleet_update` now also return `fleet_id` at the top
+  level (as `model_save` returns `model_id`); the nested `fleet` object is unchanged.
+- **`model_save` params as a plain object** (server change): `params` takes `{"alpha": 5000, "beta": 2}` as well
+  as `[{"name": "alpha", "value": 5000}, …]`.
 - **Split datasets keep their name** (server change): `change dataset_upload` with `dataset_col` names each part
   "<name> – <value>" (was the value alone, "A", "B"), so the name given isn't lost.
 - **A bare `status` column reads 0 = failed** (server change): a 0/1 column named just "status" doesn't say which

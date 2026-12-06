@@ -65,8 +65,8 @@ def _mission_of(graph: dict, positions) -> dict | None:
             "position": positions(owner["position_id"])}
 
 
-def _position_names(ctx: AccessCtx):
-    """position id -> its name in the caller's maintenance workspace (None where Maintenance is off
+def _position_nodes(ctx: AccessCtx):
+    """position id -> its node in the caller's maintenance workspace (None where Maintenance is off
     for them, or the position is gone)."""
     try:
         from backend.maintenance.access import allowed
@@ -78,14 +78,24 @@ def _position_names(ctx: AccessCtx):
     except Exception:  # noqa: BLE001 - the list never fails for want of a name
         return lambda pid: None
 
-    def name(pid: str):
+    def node(pid: str):
         try:
-            node = store.node(ctx.write_owner, pid, "Position")
+            return store.node(ctx.write_owner, pid, "Position")
         except Exception:  # noqa: BLE001
             return None
-        return (node or {}).get("name") or None
 
-    return name
+    return node
+
+
+def _mission_of_retired(graph: dict, nodes) -> bool:
+    """Whether the diagram is a mission's own RBD whose position was deleted (retired). Deleting a
+    position is undoable, so its missions are left out of the list rather than removed."""
+    from backend.services import rbd_missions
+
+    owner = rbd_missions.mission_of(graph)
+    if not owner or not owner.get("position_id"):
+        return False
+    return bool((nodes(owner["position_id"]) or {}).get("retired"))
 
 
 @router.get("/rbds")
@@ -95,10 +105,17 @@ def list_rbds(session=Depends(get_session), ctx: AccessCtx = Depends(get_access)
     another (a sub-assembly's, or a mission's copy) carries ``parent_id``, the one it's listed under."""
     shared_by = shares_service.shared_by_map(session, ctx.uid, "rbds") if ctx.is_personal else {}
     rows = rbds_service.list_rbds(session, ctx.list_owners, ctx.hidden, shared=set(shared_by))
-    positions = _position_names(ctx) if any((r.graph or {}).get("mission_of") for r in rows) else (lambda pid: None)
+    nodes = _position_nodes(ctx) if any((r.graph or {}).get("mission_of") for r in rows) else (lambda pid: None)
+
+    def positions(pid):
+        return (nodes(pid) or {}).get("name") or None
+
     parents = rbds_service.list_parents(rows)
     out = []
     for r in rows:
+        if _mission_of_retired(r.graph or {}, nodes):
+            # A deleted position's (or product's) missions go with it, and come back if it's restored.
+            continue
         row = {**_summary(r, ctx), **({"shared_by": shared_by[r.id]} if r.id in shared_by else {})}
         if r.id in parents:
             row["parent_id"] = parents[r.id]

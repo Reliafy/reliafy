@@ -252,3 +252,14 @@ test("a shared diagram reads R(t) at its owner's time, else mid-axis", () => {
   assert.equal(publicEvalTime(null, [0, 22870, 45740]), 22870);
   assert.equal(publicEvalTime(undefined, []), null);
 });
+
+test("the result card says exact and free, or which blocks were simulated and from how many lifetimes", async () => {
+  const { reliabilityMethod } = await import("./rbdCalcText.js");
+  assert.deepEqual(reliabilityMethod({ system: {} }).method, "exact");
+  assert.match(reliabilityMethod({}).text, /No simulation\. Free\./);
+  const sim = reliabilityMethod({ simulated: { blocks: [{ label: "Generators", lives: 200000, half_width: 0.003 }] } });
+  assert.equal(sim.method, "simulated");
+  assert.equal(sim.text, "“Generators” simulated from 200,000 lifetimes (Pro); the rest of the diagram exact.");
+  assert.equal(reliabilityMethod({ first_failure: { exact: true } }), null);
+  assert.equal(reliabilityMethod(null), null);
+});

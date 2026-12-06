@@ -67,3 +67,26 @@ export function voteFixFor(message, voteNodes) {
   const v = (voteNodes || []).find((x) => x?.kind === "all_must_work" && x.message === message);
   return v && v.id ? { id: v.id, inputs: v.inputs } : null;
 }
+
+// A vote node's own name, or null: the server stamps an unnamed node's id as its label when the
+// diagram is saved ("k7"), which is no name to show anyone (EDU-J04).
+export function voteLabel(id, data) {
+  const label = String(data?.label ?? "").trim();
+  return label && label !== id ? label : null;
+}
+
+// What an unnamed vote node says it is, in plain words with the textbook's k of n beside MooN:
+// "Voting node: 2 of 3 must work".
+export function voteWords(need, inputs) {
+  return `Voting node: ${Number.isFinite(need) ? need : "M"} of ${inputs || "N"} must work`;
+}
+
+// The junction dot's tooltip (a vote node needing 1): what it is and how to make it a k of n
+// (EDU-J03: the dot was the way to a 2-of-3 and said nothing). ``editable`` adds the how.
+export function junctionTip(label, inputs, editable = true) {
+  return [
+    label,
+    `Junction (voting node: any 1${inputs ? ` of ${inputs}` : ""} must work): merges branches back into one path.`,
+    editable ? "Double-click to set how many must work, e.g. 2 of 3." : null,
+  ].filter(Boolean).join("\n");
+}

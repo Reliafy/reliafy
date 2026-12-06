@@ -18,6 +18,7 @@ import { formatDate } from "../dates.js";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
 import TaskSchedule from "./TaskSchedule.jsx";
+import { useRoles } from "../RolesProvider.jsx";
 import TaskExtras from "./TaskExtras.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { formFromTask, howOftenProblem, newTaskHow, previewFor, seasonProblem, taskAnchor, taskBody, taskUnitChoices, takesFirstDue } from "../howOften.js";
@@ -153,6 +154,8 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   onOptimise = null, needsOpen = false, section = null, respond = null }) {
   const location = useLocation();
   const confirm = useConfirm();
+  // Reliafy Maintenance's operators (the roles' check): "All dates in a window" is theirs (SUP-SCH-01).
+  const operator = !!useRoles()?.has?.maintenance;
   const adding = !taskId;
   const [loaded, setLoaded] = useState({ key: null, task: null, data: null, modes: [], counters: [], costs: null, error: null });
   // The extras' fold-outs: Cost, Labour, Parts, Tools and method (and a corrective response's failure
@@ -442,6 +445,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
                    action={onOptimise ? { label: "Optimise…", quiet: true, onClick: onOptimise, ariaLabel: `Optimise how often to do ${task.name}`, disabled: send.busy } : null}>
             <TaskSchedule value={f.how} onChange={setHow} units={units} shutdowns={onPosition} disabled={send.busy}
                           problem={howShown} preview={preview} replace={replaceField} fromToday={!!task && !task.last_done} seasons
+                          allDates={operator}
                           trigger={task ? { task, state: f.trig, set: (trig) => setF((x) => ({ ...x, trig })) } : null} />
             {trigProblem && f.trig.mode === "event" && <p className="field-error" role="alert">{trigProblem}</p>}
             {task && <DueBasis task={task} positionId={task.subject?.kind === "position" ? task.subject.id : null}

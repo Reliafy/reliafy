@@ -245,7 +245,9 @@ has block types for the common cases:
   (it starts at 1); *n* is the branches you wire into it. A node that needs more than are wired in
   can't be calculated, and one that needs all of them (2 of 2) adds no redundancy, so it says so
   and offers **Make it 1 of 2**: on the node, in its dialog, and beside the warning on the
-  Calculator.
+  Calculator. An unnamed node reads "2oo3" with "Voting node: 2 of 3 must work" under it. A node
+  that needs only 1 is drawn as a small dot, a **junction**: point at it to see "any 1 of 3 must
+  work", and double-click it to set how many must work.
 - **Standby group** — spares that sit dormant (cold, the default) or lightly
   loaded (warm), or run all the time (hot), until switched in. The risk here is the *switching*: the
   **Chance a spare starts** is 1 (every spare starts) until you set it, and 0.95–0.99 is
@@ -278,7 +280,8 @@ has block types for the common cases:
   with); change it later under **Identical units (n)** in the block's dialog (double-click it), or
   right-click › **Set count (n)…**. The block shows ×*n*. To give one unit its own model, or to put
   the units in a common-cause group, right-click › **Split into n blocks**: the units become blocks
-  of their own, wired the same way, so the answer doesn't change.
+  of their own, wired the same way, so the answer doesn't change. A parallel block's units then
+  meet at a junction dot: for a 2-of-3, double-click that dot and set it to need 2.
 - **Sub-system** — embeds another saved RBD as a single block, so you can build
   a diagram of pumping stations where each station is its own diagram. On a repairable
   diagram the sub-system must be repairable too ([how it's worked out](/guides/repairable-availability)). **Select a saved RBD**
@@ -290,7 +293,10 @@ has block types for the common cases:
 There's also **common-cause grouping**, for redundant units that can fail
 together from a shared cause — the correction that stops parallel redundancy from
 flattering you. That has [its own guide](/guides/common-cause-group), and it's
-worth reading if you're relying on redundancy for anything that matters.
+worth reading if you're relying on redundancy for anything that matters. When
+you select two or more redundant blocks (or split a parallel block), a
+**Common-cause group** button appears above the canvas; its **?** says what it
+does. It's optional: nothing changes until you make a group.
 
 ## Check before you calculate
 
@@ -349,6 +355,9 @@ at t** first); the rest, with the failure probability and the block count, are
 under **Details** below the chart.
 The B-lives are solved exactly, so B10 is also the design life at 90%
 reliability; at that default target it's shown once, as B10.
+Under the tiles, a line says how the figures were found: **Exact** and free
+for most diagrams, or **Simulated** with the standby blocks that had no exact
+answer named, the lifetimes simulated, and Pro.
 
 Two things are worth more attention than they usually get:
 

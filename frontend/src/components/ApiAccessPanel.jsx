@@ -14,15 +14,7 @@ import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import { RowActions } from "./LibRows.jsx";
 import ProPrompt from "./ui/ProPrompt.jsx";
-
-// What a token may do. Each token carries a subset; a token created before
-// scopes existed carries all three.
-const SCOPES = [
-  { id: "ingest", label: "Push data", hint: "the /api/ingest endpoints and model import: meter readings, measurements, failure data" },
-  { id: "read", label: "Read", hint: "read your models, datasets, diagrams and forecasts; run calculations" },
-  { id: "write", label: "Write", hint: "create, change and delete items, and create share links (API and MCP)" },
-];
-const SCOPE_LABEL = Object.fromEntries(SCOPES.map((s) => [s.id, s.label]));
+import { DEFAULT_SCOPES, SCOPE_LABEL, SCOPES } from "../apiTokenScopes.js";
 
 // A first request for a new token, matching what it may do: pushing usage
 // for a token that can push data, else listing models, else creating a
@@ -48,7 +40,7 @@ export default function ApiAccessPanel() {
   const [allowed, setAllowed] = useState(true);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
-  const [scopes, setScopes] = useState(["ingest"]);
+  const [scopes, setScopes] = useState(DEFAULT_SCOPES);
   const [minted, setMinted] = useState(null); // {name, token, scopes} — show-once
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -167,6 +159,7 @@ export default function ApiAccessPanel() {
                   label={<><b>{s.label}</b> — {s.hint}</>}
                 />
               ))}
+              <p className="text-muted">A script that uploads data and fits saved models needs Read and Write.</p>
               {scopes.length === 0 && <p className="text-muted">Pick at least one.</p>}
             </fieldset>
             <div className="row token-form-acts">

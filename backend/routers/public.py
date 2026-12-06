@@ -372,7 +372,35 @@ def view_public(token: str, request: Request, session=Depends(get_session)) -> J
     payload = json.loads(response.body)
     if link["collection"] == "rbds":
         payload = _with_rbd_analysis(session, payload, link["artifact_id"], doc["owner_id"], ctx)
+    elif link["collection"] == "datasets":
+        payload = _with_dataset_rows(session, payload, link["artifact_id"], doc["owner_id"])
     return _shared(session, link, links_service.sanitize(payload))
+
+
+#: A shared dataset shows its rows up to this many (scrolling inside the card), and says "first N of M"
+#: past it (EDU-J04: the 8-row preview hid most of an exercise's data).
+PUBLIC_DATASET_ROWS = 1000
+
+
+def _with_dataset_rows(session, payload: dict, dataset_id: str, owner_id: str) -> dict:
+    """A shared dataset's rows in place of the 8-row preview, life part and readings part alike, each
+    with its ``n_rows``; the payload as it was if the rows can't be read."""
+    from backend.services import datasets as datasets_service
+
+    dataset = datasets_service.get_dataset(session, dataset_id, owner_id=owner_id)
+    if dataset is None:
+        return payload
+    try:
+        life = datasets_service.rows_window(dataset, "life", 0, PUBLIC_DATASET_ROWS)
+        out = {**payload, "preview": life["rows"], "preview_columns": life["columns"], "n_rows": life["n_rows"]}
+        if dataset.measurements is not None and isinstance(payload.get("measurements"), dict):
+            readings = datasets_service.rows_window(dataset, "measurements", 0, PUBLIC_DATASET_ROWS)
+            out["measurements"] = {**payload["measurements"], "preview": readings["rows"],
+                                   "preview_columns": readings["columns"], "n_rows": readings["n_rows"]}
+    except Exception:  # noqa: BLE001 - the preview still stands
+        logger.warning("Failed to read a shared dataset's rows", exc_info=True)
+        return payload
+    return out
 
 
 def _shared(session, link: dict, payload: dict) -> JSONResponse:

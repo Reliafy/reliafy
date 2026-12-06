@@ -277,3 +277,37 @@ def test_an_item_fitted_to_a_live_position_still_refuses(m):
     item = m.s.inn(m.org, m.current_fitment(pos)["id"], "IN")[0]["id"]
     with pytest.raises(Invalid, match="Take it out first"):
         m.delete_item(item)
+
+
+def test_a_deleted_product_s_missions_leave_the_rbd_list_and_come_back_with_an_undo(m):
+    """SYS-RED-01: deleting a product left its mission's RBD in the RBD list, and the delete didn't
+    mention it. The preview names the missions on it or inside it; once deleted their RBDs drop out
+    of the list (the delete can be undone, so they're kept), and an undo brings them back."""
+    import mongomock
+
+    from backend.maintenance import rbd_tree_plan as tp
+    from backend.routers import rbds as rbds_router
+
+    db = mongomock.MongoClient().db
+    skid = m.create_position("CB-2 air skid")["id"]
+    dryer = m.create_position("Dryer", parent_id=skid)["id"]
+    other = m.create_position("Elsewhere")["id"]
+    db.rbds.insert_many([
+        {"_id": "r1", "owner_id": ORG, "name": "CB-2 — 2000 h", "graph": {"mission_of": {"position_id": skid},
+                                                                       "mission_name": "2000 h mission"}},
+        {"_id": "r2", "owner_id": ORG, "name": "Dryer — warm-up", "graph": {"mission_of": {"position_id": dryer},
+                                                                         "mission_name": "Warm-up"}},
+        {"_id": "r3", "owner_id": ORG, "name": "Other", "graph": {"mission_of": {"position_id": other},
+                                                                "mission_name": "Other"}},
+    ])
+    assert [x["name"] for x in tp.missions_holding(m, db, [ORG], set(), skid)] == ["2000 h mission", "Warm-up"]
+
+    def node(pid):
+        return m.s.node(m.org, pid, "Position")
+
+    graphs = {d["_id"]: d["graph"] for d in db.rbds.find()}
+    assert not any(rbds_router._mission_of_retired(g, node) for g in graphs.values())
+    m.retire_position(skid, cascade=True)
+    assert [k for k, g in graphs.items() if rbds_router._mission_of_retired(g, node)] == ["r1", "r2"]
+    m.restore_position(skid, cascade=True)
+    assert not any(rbds_router._mission_of_retired(g, node) for g in graphs.values())

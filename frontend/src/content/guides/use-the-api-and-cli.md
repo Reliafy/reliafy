@@ -25,8 +25,11 @@ A script signs in with a personal API token. Open **Settings →**
 [API access](/settings?tab=api), give the token a name you'll recognise later
 ("Nightly meter export"), and choose what it can do:
 
-- **Read**: reads and calculations, the tools that change nothing.
-- **Write**: anything that saves, changes, shares or deletes.
+- **Read** (ticked to start with): reads and calculations, the tools that
+  change nothing (`get`, `list`, `analyse`, including a fit that saves nothing).
+- **Write**: anything that saves, changes, shares or deletes (`change`):
+  uploading a dataset, fitting and saving a model. A script that uploads data
+  and fits saved models needs **Read** and **Write**.
 - **Push data**: the ingest routes only. A token that only pushes data can
   never read your analyses, which makes it the safe choice for a job on a
   shared server.

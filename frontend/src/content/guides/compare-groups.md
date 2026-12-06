@@ -88,7 +88,10 @@ months is the share of units returned inside a 24-month warranty.
 The table lists each group's units, failures, median life, average life with
 its interval and the fraction failed by the window. With three or more groups,
 the last column's **vs** chooser picks the group every other group is measured
-against.
+against. Each of those intervals is that pair on its own, not adjusted for
+multiple comparisons, and the table says so. Groups that are all numbers (30,
+32, 34 kV) are listed in numeric order; otherwise in the order they first
+appear in your data, so put the rows in the order you want them shown.
 
 ### When the curves cross
 
@@ -97,6 +100,14 @@ Open **Tests of the difference** for the full set of tests:
 - **Log-rank** ★ weights every failure equally. It's the standard test.
 - **Gehan–Wilcoxon** weights early failures more.
 - **Tarone–Ware** sits in between.
+- **Log-rank for trend** (when every group is a number, such as a voltage or a
+  duty level coded 1, 2, 3): one test, on 1 degree of freedom, of a trend
+  across the groups in the order of their values, with the values as scores.
+
+With three or more groups, **Each pair (log-rank)** lists every pair's own
+log-rank test, with its p-value and the p-value adjusted by Holm's method for
+the number of pairs. Read the adjusted one when you look at several pairs at
+once.
 
 If the tests disagree, look at the chart. Curves that cross mean one group is
 better early and the other later: a new design that cures infant mortality but

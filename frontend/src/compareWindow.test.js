@@ -23,3 +23,15 @@ test("the fraction failed by the window, in percent and percentage points", () =
   assert.equal(pointsRange(0.01594010997630277, 0.1653775228343464), "1.59 to 16.5 points");
   assert.equal(pointsRange(-0.02, 0.1), "−2 to 10 points");
 });
+
+test("each pair's log-rank with Holm's adjustment, and the unadjusted note (ANA-NRP-31)", async () => {
+  const { UNADJUSTED_NOTE, pairwiseRows } = await import("./compareWindow.js");
+  const result = { pairwise: { method: "Holm", count: 3, pairs: [
+    { a: "Low duty", b: "Medium duty", statistic: 2.5, p_value: 0.11, p_adjusted: 0.11 },
+    { a: "Low duty", b: "High duty", statistic: 30, p_value: 0.0001, p_adjusted: 0.0003 },
+  ] } };
+  const rows = pairwiseRows(result, (p) => String(p), (v) => String(v));
+  assert.deepEqual(rows[1], { key: "Low duty|High duty", pair: "Low duty vs High duty", chi2: "30", p: "0.0001", adjusted: "0.0003" });
+  assert.deepEqual(pairwiseRows({}, String, String), []);
+  assert.match(UNADJUSTED_NOTE, /not adjusted for multiple comparisons/);
+});

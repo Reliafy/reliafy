@@ -1352,11 +1352,11 @@ def schedule_dates(body: dict = Body(default={}), m: Maintenance = Depends(maint
     """The next dates a "how often" gives (the task panel's and a package's preview; nothing saved): rule
     (a how-often rule; {kind: every, every, unit} for a plain interval, {kind: shutdowns, every, unit}
     with position_id), start (default today), after (done that day: only later dates), also ({every,
-    unit}: whichever comes first), season and excluding (a task's, task_season.py) and count (default 5). The
-    dates are RePyability's."""
+    unit}: whichever comes first), season and excluding (a task's, task_season.py) and count (default 5);
+    or until (a date): every date from start to it, by the same rule. The dates are RePyability's."""
     return _run(m.schedule_dates, body.get("rule"), start=body.get("start"), count=body.get("count") or 5,
                 after=bool(body.get("after")), position_id=body.get("position_id"), also=body.get("also"),
-                season=body.get("season"), excluding=body.get("excluding"))
+                season=body.get("season"), excluding=body.get("excluding"), until=body.get("until"))
 
 
 @router.get("/tasks/{task_id}/interval-basis")
@@ -1515,7 +1515,8 @@ def retire_position(position_id: str, body: dict = Body(default={}), session=Dep
     def run():
         out = m.retire_position(position_id, body.get("reason", ""), bool(body.get("cascade")), bool(body.get("dry_run")))
         if body.get("dry_run") and isinstance(out, dict):
-            out = {**out, "rbds": tp.rbds_holding(m, session, ctx.read_owners, ctx.hidden, position_id)}
+            out = {**out, "rbds": tp.rbds_holding(m, session, ctx.read_owners, ctx.hidden, position_id),
+                   "missions": tp.missions_holding(m, session, ctx.read_owners, ctx.hidden, position_id)}
         return out
 
     return _run(run)

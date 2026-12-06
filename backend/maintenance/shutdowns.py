@@ -30,6 +30,8 @@ MAX_DATES = 100
 MAX_SCOPE = 200
 MAX_HOURS = 24 * 366
 MAX_COST = 1e12
+#: The most dates "All dates in a window" lists (a daily task over 10 years is 3,653).
+WINDOW_DATES = 4000
 
 
 def _package_shutdown_set(s: GraphStore, org: str, p: dict) -> None:
@@ -225,13 +227,15 @@ class ShutdownOps:
         return out
 
     def schedule_dates(self, rule, start=None, count: int = 5, after: bool = False, position_id=None,
-                       also=None, season=None, excluding=None) -> dict:
+                       also=None, season=None, excluding=None, until=None) -> dict:
         """The next ``count`` dates a task's "how often" gives, worked out by RePyability's Task
         (nothing saved): from ``start`` (default today; ``after``: it was done that day, so only
         later dates count). ``rule`` is a how_often rule (``{kind: every, every, unit}`` for a
         plain interval); ``also`` a second calendar limit {every, unit}, whichever comes first.
-        At shutdowns needs ``position_id``: its dates are that position's shutdowns. {rule, words,
-        dates, shutdowns?}."""
+        At shutdowns needs ``position_id``: its dates are that position's shutdowns. ``until`` (a
+        date) gives every date from ``start`` to it instead (at most :data:`WINDOW_DATES`;
+        ``truncated`` says when there were more), by the same rule. {rule, words, dates,
+        shutdowns?, until?, truncated?}."""
         from datetime import timedelta
 
         from backend.maintenance import how_often, schedule
@@ -245,6 +249,15 @@ class ShutdownOps:
         first = sv._day(start, "start") if start not in (None, "") else self.today()
         years = 2 if checked.get("unit") in ("days", "weeks") or checked["kind"] == "weekly" else 10
         end = (date.fromisoformat(first) + timedelta(days=366 * years)).isoformat()
+        last = None
+        if until not in (None, ""):
+            # Every date in a window (the task panel's "All dates in a window", SUP-SCH-01).
+            last = sv._day(until, "until")
+            if last < first:
+                raise sv.Invalid("until is before start: give a later date.")
+            if date.fromisoformat(last) > date.fromisoformat(first) + timedelta(days=366 * 10):
+                raise sv.Invalid("The window is at most 10 years: give an earlier until.")
+            end = (date.fromisoformat(last) + timedelta(days=1)).isoformat()
         kind = checked["kind"]
         if kind == "every" and checked.get("anchor"):
             # A package on set dates: every so many units from its anchor, the first on or after start.
@@ -291,6 +304,9 @@ class ShutdownOps:
         except (ValueError, TypeError) as err:
             raise sv.Invalid(str(err)) from None
         days = due.done if visits is not None else due.dates
+        if last is not None:
+            within = [d.isoformat() for d in days if d.isoformat() <= last]
+            return out | {"until": last, "dates": within[:WINDOW_DATES], "truncated": len(within) > WINDOW_DATES}
         return out | {"dates": [d.isoformat() for d in days[:count]]}
 
     def _package_tree_members(self, pkg: dict) -> list[dict]:

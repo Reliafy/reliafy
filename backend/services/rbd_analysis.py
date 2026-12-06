@@ -1007,6 +1007,10 @@ def _repyability_message(exc: Exception) -> str:
                 "Check each vote node's n against the branches wired into it.")
     if "not correctly structured" in text.lower():
         return "it isn't wired as a single flow from the input node to the output node"
+    m = re.search(r"'([^']+)' appears in more than one CCF group", text)
+    if m:
+        return (f"block {m.group(1)} is in more than one common-cause group, and a block can be in only one: "
+                "edit that group, or remove the extra one")
     return text
 
 
@@ -1462,6 +1466,12 @@ def _ccf_groups(graph: dict, reliabilities: dict, repairable: bool = False) -> l
     ≥2 redundant components coupled by a beta-factor shared cause, on the
     group's basis (:func:`ccf_basis`). Groups whose members aren't all
     present (or fewer than two) are skipped."""
+    from backend.services import rbd_ccf_models
+
+    overlaps = rbd_ccf_models.overlap_errors(graph)
+    if overlaps:
+        # Said in the blocks' names, before RePyability refuses it in its own words.
+        raise AnalysisError(overlaps[0])
     out = []
     for g in graph.get("ccf_groups") or []:
         # A repeated block (its model is the name of its original) is no member.
@@ -1771,6 +1781,7 @@ def _validate_graph_in_unit(
     errors.extend(_io_errors(graph))
     from backend.services import rbd_ccf_models
 
+    errors.extend(rbd_ccf_models.overlap_errors(graph, labels))  # a block in two groups
     errors.extend(rbd_ccf_models.errors(graph, labels))  # MGL letters (#84)
     koon_errors, koon_warnings = _koon_checks(nodes, edges, labels)
     errors.extend(koon_errors)
@@ -5406,6 +5417,10 @@ def _stoppage_reason(text: Optional[str], labels: dict) -> Optional[str]:
     if not text:
         return text
     text = _with_labels(_SIMULATE_TAIL.sub("", text), labels).strip()
+    # RePyability says "The exact values do not cover …" of the first failure only; on the result it sat
+    # beside exact figures (the downtime split, from maintenance_effect, is exact), so it names its figure
+    # (ANA-RBD-31).
+    text = re.sub(r"^The exact values do not cover\b", "The exact chance of no stoppage doesn't cover", text)
     return text if text.endswith(".") else text + "."
 
 
@@ -5497,6 +5512,7 @@ def availability_at_times(graph: dict, times, resolve_model=None, state: Optiona
     node_states = _node_states(state, labels, resolve_model)
     state_kw = {"state": node_states} if node_states else {}
     summary = _routes_summary(rbd.analysis_routes(), labels, _priced(rbd))
+    ccf_status = common_cause_status(rbd)
     rbd = _start_mixed(rbd, graph, state, labels, resolve_model)  # blocks that may not start at the window's start
     ts = [float(t) for t in times]
     base: dict[str, Any] = {"from": "now" if node_states else "new", "unit": (graph.get("unit") or "").strip(),
@@ -5535,12 +5551,88 @@ def availability_at_times(graph: dict, times, resolve_model=None, state: Optiona
                 })
     except NotImplementedError as exc:
         return {**base, "status": "simulation_only", "rows": [], "message": _with_labels(client_message(exc), labels)}
+    if ccf_status is not None:
+        base["common_cause_included"] = ccf_status["included"]
+    if graph.get("safety_function"):
+        # A safety function reads its PFD at each time (one less A(t), worked
+        # out in its own right so a small one keeps its digits) and the
+        # highest PFD, just before a proof test (FSE-J01).
+        base.update(_safety_pfd_at(rbd, graph, ts, rows, overrides, state_kw))
     return {**base, "status": "ok", "rows": rows, "method": "exact",
             "methods": {**{k: (summary.get(k) or {}).get("route")
                            for k in ("point_availability", "mission_availability", "expected_events")},
                         "no_stoppage": (stoppage or {}).get("method")},
             **({"no_stoppage_reason": stoppage.get("reason")}
                if stoppage and stoppage.get("status") != "ok" else {})}
+
+
+#: Proof tests looked at for the peak PFD: beyond this many, the latest are left out.
+_PEAK_TESTS = 2000
+
+
+def _test_times(graph: dict, until: float) -> list[float]:
+    """Every proof test's time in ``(0, until]``: a block tested every ``I``
+    with offset ``o`` is tested at ``o, o + I, ...`` (at ``I, 2I, ...`` for no
+    offset), as RePyability schedules it."""
+    times: set[float] = set()
+    for n in graph.get("nodes") or []:
+        if n.get("type") != "component":
+            continue
+        spec = (n.get("data") or {}).get("inspection") or {}
+        try:
+            interval = float(spec.get("interval"))
+            offset = float(spec.get("offset") or 0.0)
+        except (TypeError, ValueError):
+            continue
+        if not (np.isfinite(interval) and interval > 0):
+            continue
+        t = offset if offset > 0 else interval
+        while t <= until * (1 + 1e-12) and len(times) < _PEAK_TESTS:
+            times.add(t)
+            t += interval
+    return sorted(times)
+
+
+def _safety_pfd_at(rbd, graph: dict, ts: list, rows: list, overrides: dict, state_kw: dict) -> dict:
+    """``pfd`` on each row (PFD(t), the chance the safety function is down at
+    ``t``) and ``peak_pfd``: the highest PFD(t) from 0 to the latest time
+    asked about (at least the longest test interval), reached just before a
+    proof test. PFD(t) climbs between tests and drops at each, so its peak
+    is at one of the instants just before a test. A time at a test reads
+    just after it, as A(t) does."""
+    out: dict[str, Any] = {}
+
+    def down(x):
+        if hasattr(rbd, "point_unavailability"):
+            return np.asarray(rbd.point_unavailability(x, **overrides, **state_kw), dtype=float)
+        return 1.0 - np.asarray(rbd.point_availability(x, **overrides, **state_kw), dtype=float)
+
+    try:
+        with ignore_warnings(RuntimeWarning), np.errstate(all="ignore"):
+            asked = [r for r in rows if r.get("t") and r["t"] > 0]
+            if asked:
+                pfd = down(np.array([r["t"] for r in asked]))
+                for r, v in zip(asked, pfd):
+                    r["pfd"] = _f(v)
+            for r in rows:
+                if r.get("t") is not None and r["t"] <= 0:
+                    r["pfd"] = None if r.get("availability") is None else _f(1.0 - r["availability"])
+            longest = 0.0
+            for n in graph.get("nodes") or []:
+                try:
+                    longest = max(longest, float(((n.get("data") or {}).get("inspection") or {}).get("interval")))
+                except (TypeError, ValueError):
+                    pass
+            until = max([*ts, longest, 0.0])
+            tests = _test_times(graph, until)
+            if tests:
+                before = np.array([t * (1 - 1e-9) for t in tests])
+                values = down(before)
+                i = int(np.nanargmax(values))
+                out["peak_pfd"] = {"value": _f(values[i]), "t": float(tests[i]), "until": float(until)}
+    except (NotImplementedError, ValueError) as exc:
+        out["peak_pfd_reason"] = client_message(exc)
+    return out
 
 
 def exact_availability(graph: dict, resolve_model=None, horizon: Optional[float] = None,
@@ -5668,6 +5760,8 @@ def exact_availability(graph: dict, resolve_model=None, horizon: Optional[float]
         "curve": {"t": _clean(grid), "availability": _clean(curve),
                   **({"unavailability": pfd["unavailability"]} if pfd else {})},
         **({"mission_unavailability": pfd["mission_unavailability"]} if pfd else {}),
+        # A safety function's highest PFD(t), just before a proof test (FSE-J01).
+        **(_safety_pfd_at(rbd, graph, [], [], overrides, state_kw) if pfd else {}),
         "availability_start": _f(curve[0]),
         "availability_end": _f(curve[-1]),
         "availability_min": None if i_min is None else _f(curve[i_min]),

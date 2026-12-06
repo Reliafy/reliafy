@@ -391,3 +391,24 @@ export function publicEvalTime(evaluatedAt, time) {
   if (!time?.length) return null;
   return roundSig(time[time.length - 1] / 2, 4);
 }
+
+// A non-repairable diagram's result card: how its figures were found, and whether that's free, said
+// on the card as other results say it (EDU-J05). Exact R(t) from each block's exact reliability, with
+// the MTTF and B-lives read numerically off that curve; a standby block with no exact answer is
+// simulated (Pro), and named. ``{ method, text }``, or null where the result says it its own way
+// (a repairable diagram's first failure).
+export function reliabilityMethod(result) {
+  if (!result || result.first_failure) return null;
+  const runs = result.simulated?.blocks || [];
+  if (runs.length) {
+    const names = runs.map((b) => `“${b.label}”`).join(", ");
+    const lives = Math.max(...runs.map((b) => Number(b.lives) || 0));
+    return {
+      method: "simulated",
+      text: `${names} simulated from ${formatCount(lives)} lifetimes${runs.length > 1 ? " each" : ""} (Pro); `
+        + "the rest of the diagram exact.",
+    };
+  }
+  return { method: "exact", text: "R(t) from each block's exact reliability; MTTF and B-lives worked out from that "
+    + "curve. No simulation. Free." };
+}

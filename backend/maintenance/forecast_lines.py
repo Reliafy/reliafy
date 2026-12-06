@@ -732,9 +732,21 @@ def _side(fc: dict) -> dict:
             "tasks": t.get("tasks"), "hours": t.get("hours"),
             "hours_by_position": [{"position": x["position"], "total": x["total"]}
                                   for x in fc.get("hours_by_position") or []],
+            # Each position's own failures, so the what-if's split by part follows its plan too (FLT-J04).
+            "parts": [{"position": x["position"], "failures": x["failures"]}
+                      for x in fc.get("by_position") or [] if x.get("failures")],
             "services": [{"id": x["id"], "name": x["name"], "position": x["position"], "dates": x["dates"],
                           "moments": x["moments"], "cost_known": x.get("cost_each") is not None}
                          for x in fc.get("tasks") or []]}
+
+
+def _hours_of(fc: dict, position_id: str, opened: bool):
+    """One position's operating hours over a forecast's window: its own (``hours_by_position``), else,
+    for the position opened, the forecast's hours; None where it has none to go on."""
+    for x in fc.get("hours_by_position") or []:
+        if (x.get("position") or {}).get("id") == position_id:
+            return x.get("total")
+    return (fc.get("totals") or {}).get("hours") if opened else None
 
 
 def _unchanged_why(out: dict, said: dict, as_is: dict, alt: dict) -> str | None:
@@ -782,6 +794,11 @@ def plan_whatif_side(m, out: dict, run, position_id: str, raw, root: str | None 
     if said.get("inherited_from"):
         words += f" (until then, as {said['inherited_from']['name']} runs)"
     as_is, alt = _side(out), _side(changed)
+    # Like with like (FLT-J04): the what-if position's own operating hours on both sides, never the
+    # parts' hours added up on one side against the position's on the other.
+    opened = target == str(position_id)
+    for side, fc in ((as_is, out), (alt, changed)):
+        side["target_hours"] = _hours_of(fc, target, opened)
     return {"position": said["position"], "from": said["from"], "plan": said["plan"], "text": said["text"],
             "words": words, "as_is": as_is, "whatif": alt, "rows": changed["rows"],
             "unchanged": _unchanged_why(out, said, as_is, alt), "inherited_from": said.get("inherited_from"),

@@ -298,3 +298,24 @@ test("the range note says what a count's whole-number range means (#993)", () =>
   assert.match(RANGE_NOTE, /90% two-sided/);
   assert.match(RANGE_NOTE, /whole numbers/);
 });
+
+// FLT-J04: the truck has no hours of its own as planned (its five parts each have a meter, about
+// 121 h each in the window); the what-if runs the truck 600 h. The hours row compared 606.84 h (the
+// parts added up) with 600 h; now it is the truck's own hours on both sides, and each part's failures.
+test("a plan what-if compares the position's own hours on both sides, and each part's failures", () => {
+  const part = (id, f) => ({ position: { id, name: id }, failures: f });
+  const side = {
+    position: { id: "ht", name: "HT-02" },
+    as_is: { hours: null, target_hours: null, failures: 0.2, hours_by_position: [1, 2, 3, 4, 5].map((k) => ({ position: { id: `p${k}` }, total: 121.368 })),
+      parts: [part("Engine", 0.05), part("Pump", 0.15)], services: [] },
+    whatif: { hours: 600, target_hours: 600, failures: 0.39, hours_by_position: [{ position: { id: "ht" }, total: 600 }],
+      parts: [part("Engine", 0.09), part("Pump", 0.3)], services: [] },
+  };
+  const rows = Object.fromEntries(planCompareRows(side).map((r) => [r.key, r]));
+  assert.equal(rows.hours.label, "Operating hours: HT-02");
+  assert.equal(rows.hours.now, "—");
+  assert.equal(rows.hours.alt, "600 h");
+  assert.equal(rows.hours.change, "");
+  assert.equal(rows["part:Pump"].label, "Pump: failures expected");
+  assert.equal(rows["part:Pump"].change, "+0.15");
+});

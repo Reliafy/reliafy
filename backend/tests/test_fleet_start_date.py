@@ -190,3 +190,27 @@ def test_mcp_create_update_and_forecast_from_a_start(env):  # noqa: F811 - env i
     # B can't change A's fleet.
     assert "not found" in tm._err(tm._call(env.token[tm.B], "change", {"action": "fleet_update", "fleet_id": fid,
                                                                        "name": "Mine"})).lower()
+
+
+def test_mcp_fleet_id_at_the_top_and_fleet_delete(env):  # noqa: F811 - env is a fixture
+    """DSC-J03: fleet_create gives fleet_id at the top (as model_save gives model_id), keeping "fleet";
+    change fleet_delete removes one, with its alerts; B can't delete A's."""
+    from backend.tests import test_mcp as tm
+
+    model = _make_model(env.db, tm.A)
+    tok = env.token[tm.A]
+    out = tm._ok(tm._call(tok, "change", {"action": "fleet_create", "name": "Pumps", "model_id": model.id,
+                                          "items": [{"name": "U1", "current_use": 500}]}))
+    fid = out["fleet_id"]
+    assert fid == out["fleet"]["id"]
+    up = tm._ok(tm._call(tok, "change", {"action": "fleet_update", "fleet_id": fid, "name": "Pumps 2"}))
+    assert up["fleet_id"] == fid
+    tm._ok(tm._call(tok, "change", {"action": "fleet_create_alert", "fleet_id": fid,
+                                    "kind": "above", "threshold": 1}))
+    assert "not found" in tm._err(tm._call(env.token[tm.B], "change",
+                                           {"action": "fleet_delete", "fleet_id": fid})).lower()
+    gone = tm._ok(tm._call(tok, "change", {"action": "fleet_delete", "fleet_id": fid}))
+    assert gone == {"deleted": True, "fleet_id": fid, "name": "Pumps 2"}
+    assert env.db.fleets.count_documents({"_id": fid}) == 0
+    assert env.db.fleet_alerts.count_documents({"fleet_id": fid}) == 0
+    assert "not found" in tm._err(tm._call(tok, "change", {"action": "fleet_delete", "fleet_id": fid})).lower()

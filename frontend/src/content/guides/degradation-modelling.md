@@ -68,7 +68,12 @@ m falls to** (or **rises to**) the **failure threshold**, in m's unit, and the
 first readings and checked against the threshold; the fit itself reads each
 item's path. The
 default, **Best (auto-select by AICc)**, tries all nine paths and keeps the one
-that fits best. **Linear** is the common case for steady wear; choose another
+with the lowest AICc whose paths keep heading to the threshold: a shape whose
+path for some item turns back before it gets there (a quadratic wall loss that
+curves up again) is left out, and Diagnostics names it and the items. Shapes
+with no AICc (Power, Logarithmic, Lloyd-Lipow and Michaelis-Menten aren't
+defined at time 0, so readings at 0 leave them out) are listed as not fitted,
+with the reason. **Linear** is the common case for steady wear; choose another
 when the physics says wear accelerates or plateaus. Under **Advanced** (the
 defaults are fine) are the life distribution and the population method. What the model does is fit a path to each item, extrapolate each to the
 threshold, and then fit a life distribution to the resulting crossing times —

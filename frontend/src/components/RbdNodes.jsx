@@ -7,7 +7,7 @@ import { formatChanceSig, formatNumber, formatPercent } from "../format.js";
 import { blockUnit, lifeLine, repairLine } from "./rbdModelText.js";
 import { jointBlockLine } from "../joint.js";
 import { describeStandby, hasOwnUnits } from "../standbyWords.js";
-import { voteNeed, voteNote, voteState } from "../rbdVotes.js";
+import { junctionTip, voteLabel, voteNeed, voteNote, voteState, voteWords } from "../rbdVotes.js";
 import { TextInput } from "./ui/Controls.jsx";
 
 // The React Flow node components of a reliability block diagram, shared by the
@@ -299,14 +299,18 @@ export function KNode({ id, data }) {
   const fix = useContext(RbdVoteFixContext);
   const need = voteNeed(data);
   const state = voteState(need, inputs);
+  // Its own name, never the id the server stamps on an unnamed node ("k7"); editable only in the
+  // builder (the vote fix's provider), so a share page doesn't say "double-click to edit".
+  const label = voteLabel(id, data);
+  const editable = !!fix;
   // n = 1 is a junction: any one branch is enough. Same node and same maths (a
   // perfectly reliable gate), but drawn as a bare dot, because "1-out-of-k
   // voting" is a confusing way to describe merging branches back together and
   // there is no number worth showing inside it.
   if (state === "ok" && need === 1) {
     return (
-      <div className={"rbd-junction" + stateClass(data.state)}
-           title={(data.label ? `${data.label}\n` : "") + "Junction — merges branches back into one path"}>
+      <div className={"rbd-junction" + stateClass(data.state)} role="img"
+           aria-label={label || voteWords(1, inputs)} title={junctionTip(label, inputs, editable)}>
         <Handle type="target" position={Position.Left} />
         <StatusBadge state={data.state} />
         <Handle type="source" position={Position.Right} />
@@ -322,12 +326,12 @@ export function KNode({ id, data }) {
            ? `${need} of ${inputs}: all must work, so these add no redundancy. Did you mean 1 of ${inputs}?` : undefined}>
       <Handle type="target" position={Position.Left} />
       <StatusBadge state={data.state} />
-      <NodeTitle nodeId={id} label={data.label} className="rbd-knode-title">
-        {data.label || moon}
+      <NodeTitle nodeId={id} label={label || ""} className="rbd-knode-title">
+        {label || moon}
       </NodeTitle>
       <div className="rbd-knode-sub">
         {note ? <>{state === "too_many" ? "✕ " : "! "}{note}</>
-          : data.label ? `${moon} voting` : "voting · double-click to edit"}
+          : label ? `${moon} voting` : voteWords(need, inputs) + (editable ? " · double-click to edit" : "")}
       </div>
       {state === "all_must_work" && fix && (
         <button type="button" className="secondary sm nodrag rbd-knode-fix"

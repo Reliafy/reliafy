@@ -27,7 +27,7 @@ import { FAULT_TREES_PATH, FAULT_TREES_TITLE, RBDS_PATH, SYSTEM_MODELS_LABEL } f
 import {
   DYNAMIC_GATES, GATE_LABELS, GATE_WORDS, STATIC_GATES, addChild, emptyTree, eventSummary, gateSummary, indentRow,
   moveRow, nodeOf, outdentRow, outlineRows, plainUnit, removeRow, rename, setDormancy, setEventData, setGate,
-  treeIssues, voteWarnings,
+  treeIssues, voteWarnings, withEvaluateAt,
 } from "../faultTree.js";
 import { ErrorNotice } from "../components/StorageCap.jsx";
 import "../components/RbdFaultTree.css";
@@ -354,6 +354,7 @@ export default function FaultTreeEditor() {
         setDoc(d);
         setName(d.name);
         setTree(d.tree);
+        setTInput(d.tree?.evaluate_at != null ? String(d.tree.evaluate_at) : "");
         setDirty(false);
         setNotes([]);
         setSelected(null);
@@ -621,7 +622,7 @@ export default function FaultTreeEditor() {
                     <Field label="Evaluate at t">
                       <QuantityInput unit={result.unit || null} min="0" chars={8} value={tInput}
                                      placeholder={result.t_default != null ? String(roundSig(result.t_default, 4)) : "auto"}
-                                     onChange={setTInput} />
+                                     onChange={(v) => { setTInput(v); edit(withEvaluateAt(tree, v)); }} />
                     </Field>
                     <button type="submit" disabled={analysis.phase === "loading"}>
                       {analysis.phase === "loading" ? "Evaluating…" : "Evaluate"}

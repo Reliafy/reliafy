@@ -3339,6 +3339,11 @@ h1 .chip,
 .calc-answer-ci {
   font-variant-numeric: tabular-nums;
 }
+/* The covariate values the answer used (ANA-CVR-14), on their own line in the card. */
+.calc-answer-inputs {
+  flex-basis: 100%;
+  font-variant-numeric: tabular-nums;
+}
 /* The ages a further time covers, "ages 2,610 → 3,050 hours". */
 .calc-answer-window {
   font-variant-numeric: tabular-nums;
@@ -6877,6 +6882,8 @@ button.tree-placeholder { font-size: inherit; padding: 0; }
 .rbd-avail-bar-track { height: 9px; border-radius: var(--radius-md); background: var(--bg-subtle); overflow: hidden; }
 .rbd-avail-bar-fill { display: block; height: 100%; background: var(--accent); border-radius: var(--radius-md); }
 .rbd-avail-bar-pct { text-align: right; font-variant-numeric: tabular-nums; }
+/* Planned vs unplanned: each share with its time a year beside it, so the last column takes its text. */
+.rbd-downtime-split .rbd-avail-bar { grid-template-columns: minmax(90px, 160px) 1fr auto; }
 .rbd-avail-imp { display: flex; flex-direction: column; gap: var(--space-1-5); min-width: 0; }
 /* The calculator's table of functions at t for several combinations (Calculator.jsx). */
 .calc-multi-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
@@ -8287,3 +8294,7 @@ main.content:focus { outline: none; }
 }
 .tt-actions .fc-links { flex-wrap: nowrap; margin-right: var(--space-2); }
 .fc-links-pane { margin-bottom: var(--space-3); }
+/* The Common-cause group button with its "?", and the tip's words under it on the canvas. */
+.rbd-ccf-float { flex-direction: column; align-items: center; gap: var(--space-1); }
+.rbd-ccf-tip { max-width: 320px; padding: var(--space-2) var(--space-3); background: var(--bg-surface);
+  border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); }
