@@ -11,7 +11,7 @@
 import { toCsv } from "./csv.js";
 import { nextSort, sortParam } from "./lsaTab.js";
 import { dayOf } from "./dates.js";
-import { dayText, numberText } from "./measuringPoint.js";
+import { dayText, numberText, readingValueText } from "./measuringPoint.js";
 import { consumableState, monthlyTotals, qtyText, stockText } from "./consumables.js";
 import {
   STATES, channelChip, channelPlace, channelValues, isFed, isSetting, needsAttention, nextReading, nextReadingOn, placeOf, pointChip,
@@ -133,7 +133,7 @@ export function cellText(r, col) {
     case "position": return r.place.name;
     case "point": return [r.name, r.tag].filter(Boolean).join(" ");
     case "kind": return r.kind;
-    case "latest": return r.value == null ? "" : `${withUnit(numberText(r.value), r.unit)} ${whenText(r.when)}`.trim();
+    case "latest": return r.value == null ? "" : `${withUnit(readingValueText(r.value), r.unit)} ${whenText(r.when)}`.trim();
     case "state": return r.state.label;
     case "due": return r.due ? dayText(r.due) : "";
     default: return "";
@@ -197,7 +197,7 @@ export function checkValue(text, point) {
     if (point.range_max != null && v > point.range_max) return { error: `Highest allowed is ${withUnit(point.range_max, point.unit || "")}` };
   }
   if (point.kind === "counter" && point.reading != null && v < point.reading) {
-    return { error: `A counter only goes up: the last was ${withUnit(numberText(point.reading), point.unit || "")}` };
+    return { error: `A counter only goes up: the last was ${withUnit(readingValueText(point.reading), point.unit || "")}` };
   }
   return { value: v };
 }
@@ -205,7 +205,7 @@ export function checkValue(text, point) {
 // What the box says once saved: "✓ Saved", or for a setting "✓ Set to 28 °C".
 export function savedText(point, value) {
   if (point.uses !== undefined && point.position) return `✓ Added ${qtyText(value, point.unit)}`;
-  return isSetting(point) ? `✓ Set to ${withUnit(numberText(value), point.unit || "")}` : "✓ Saved";
+  return isSetting(point) ? `✓ Set to ${withUnit(readingValueText(value), point.unit || "")}` : "✓ Saved";
 }
 
 // The row's ⋯ menu: Open, Record a reading… (a setting: Record a change…), Edit

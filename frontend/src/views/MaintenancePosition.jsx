@@ -45,7 +45,7 @@ import Modal from "../components/Modal.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { liveReadings, readingSavedAs, readingTimeFor, readingWhen, readingWhere } from "../maintenanceReadings.js";
 import ReadingsTable from "../components/ReadingsTable.jsx";
-import { READINGS_INTRO } from "../measuringPoint.js";
+import { READINGS_INTRO, readingValueText } from "../measuringPoint.js";
 import { pointPagePath } from "../measurementsTab.js";
 import MaintenancePhotos from "../components/MaintenancePhotos.jsx";
 import { PartEntryModal } from "../components/PartForms.jsx";
@@ -807,7 +807,7 @@ export function MeasurementsCard({ measurements, target, onChanged }) {
               <tr key={c.id}>
                 <td>{c.name}
                   <div className="text-muted sm">{c.kind === "counter" ? "counts use" : c.kind === "setting" ? "setting" : "condition"} · {c.source === "automated" ? `feed: ${c.tag}` : "read by hand"}</div></td>
-                <td>{c.reading != null ? `${c.reading} ${c.unit}` : "—"}
+                <td>{c.reading != null ? `${readingValueText(c.reading)} ${c.unit}` : "—"}
                   {c.status !== "ok" && <span className="maint-overdue"> {c.status}</span>}
                   <div className="text-muted sm">{c.read_at ? readingWhen({ when: c.read_when, precision: c.read_precision, at: c.read_at }, fmtDate) : ""}</div></td>
                 <td><Sparkline point={c} /></td>

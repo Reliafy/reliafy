@@ -7,7 +7,7 @@
 // tasks list)}. Pure functions, tested in consumables.test.js.
 
 import { MONTHS } from "./dates.js";
-import { dayText, numberText } from "./measuringPoint.js";
+import { dayText, numberText, readingValueText } from "./measuringPoint.js";
 import { withUnit } from "./measurementsTab.js";
 
 import { formatDecimals } from "./format.js";
@@ -19,7 +19,7 @@ const iso = (t) => new Date(t).toISOString().slice(0, 10);
 export const WINDOW_DAYS = 90;
 
 // A quantity with its unit, as people write it: "20 kg", "1.5 L".
-export const qtyText = (qty, unit) => withUnit(numberText(qty), unit || "");
+export const qtyText = (qty, unit) => withUnit(readingValueText(qty), unit || "");
 
 // "1 Sep" (this year) or "1 Sep 2025".
 export function shortDay(d, today) {

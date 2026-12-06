@@ -5,7 +5,7 @@
 // order closes or when Record is pressed (POST …/readings), each linked to the
 // work order. Pure functions, tested in workOrderReadings.test.js.
 
-import { numberText } from "./measuringPoint.js";
+import { readingValueText as numberText } from "./measuringPoint.js";
 import { withUnit } from "./measurementsTab.js";
 
 const WHY = {

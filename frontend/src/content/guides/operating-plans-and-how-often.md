@@ -215,6 +215,11 @@ anything set, it says what in one line (*Also every 6 months, whichever first*):
   intervals from when it was last done. **Remove** takes one off. The next
   dates under the line, next due and the forecasts all skip them.
 
+Under the schedule, a saved task has a **Last done** date: when it was last
+done, if you know it (*15 October 2026*). The next dates, **Next due** and the
+forecasts count from it: a 6-monthly clean last done on 15 October 2026 is next
+due on 15 April 2027. Clear it to go back to having no record.
+
 A work package's **How often** picks its type first (days, weeks or months, a
 calendar rule, or running hours), then the same sentences.
 

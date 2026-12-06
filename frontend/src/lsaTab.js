@@ -668,6 +668,12 @@ export function lsaCsv(tasks) {
 const n = (v) => (v === "" || v == null ? null : Number(v));
 const filled = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== "" && v != null));
 
+// The labour typed on a new task's Labour boxes (hours and a trade, one person), as its LSA keeps
+// it, or null with no hours: saved with the task, never dropped (PLN-HND-01).
+export function typedLabour(hours, trade = "") {
+  return Number(hours) > 0 ? cleanSection("labour", [{ hours, trade, people: 1 }]) : null;
+}
+
 export function cleanSection(kind, value) {
   if (kind === "labour") {
     const rows = (value || []).filter((x) => String(x.hours ?? "").trim() !== "" || (x.trade || "").trim())

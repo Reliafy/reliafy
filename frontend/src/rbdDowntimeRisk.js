@@ -12,7 +12,17 @@ const money = (v) =>
 const time = (v, unit) => formatWithUnit(v, unitInText(unit || ""));
 const band = (s, opts) => formatBound(s.median, { lower: s.lower, upper: s.upper }, { level: 0.9, ...opts });
 
-// The downtime-risk tiles: the median downtime per window with its 90% band, the mean, its cost
+// What a window is called in the worst-1-in-10 label: "year" when the window is a year in the
+// diagram's unit (8,760 or 8,766 hours, 365 days, 52 weeks, 12 months, 1 year), else "window".
+const YEAR_IN = { hours: [8760, 8766], days: [365, 365.25], weeks: [52, 52.18], months: [12], years: [1] };
+export function windowWord(window, unit) {
+  const u = String(unit || "").toLowerCase().trim();
+  const key = Object.keys(YEAR_IN).find((k) => u === k || u === k.replace(/s$/, ""));
+  return key && YEAR_IN[key].some((y) => Math.abs(Number(window) - y) < 1e-6 * y + 1e-9) ? "year" : "window";
+}
+
+// The downtime-risk tiles: the median downtime per window with its 90% band, the mean, the worst
+// window in 10 (its 90th percentile), its cost
 // and the chance it's above the threshold (90% one-sided upper bound). [] without figures.
 export function downtimeRiskStats(risk, unit) {
   if (!risk?.downtime) return [];
@@ -22,6 +32,11 @@ export function downtimeRiskStats(risk, unit) {
     { label: "Downtime per window, median", value: time(d.median, unit), hint: band(d, { unit: u }) },
     { label: "Downtime per window, mean", value: time(d.mean, unit) },
   ];
+  // The bad year: the 90th percentile of the simulated windows (MGR-J14).
+  if (d.p90 != null) {
+    const w = windowWord(risk.window, unit);
+    stats.push({ label: `Downtime in the worst 1 ${w} in 10`, value: time(d.p90, unit), hint: "90th percentile of the simulated windows" });
+  }
   if (risk.cost) {
     stats.push({ label: "Downtime cost per window, mean", value: money(risk.cost.mean),
                  hint: band(risk.cost, { fmt: money }) });

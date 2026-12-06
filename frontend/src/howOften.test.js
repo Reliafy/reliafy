@@ -169,3 +169,12 @@ test("every date in a window: the preview's request until the window's last day,
   assert.equal(windowRequest(null, 12), null);
   assert.equal(datesCsv(["2027-06-21", "2027-10-04"]), "date,weekday\n2027-06-21,Monday\n2027-10-04,Monday\n");
 });
+
+// PLN-HND-01: "last done 15 Oct 2026" can be said on a task from the task pane.
+import { lastDoneChange } from "./howOften.js";
+test("a task's Last done box sends only a change", () => {
+  assert.equal(lastDoneChange({ last_done: null }, "2026-10-15"), "2026-10-15");
+  assert.equal(lastDoneChange({ last_done: "2026-10-15" }, "2026-10-15"), null);
+  assert.equal(lastDoneChange({ last_done: "2026-10-15" }, ""), "none");
+  assert.equal(lastDoneChange({}, ""), null);
+});

@@ -441,10 +441,16 @@ def _with_placeholders(check: dict, graph: dict, resolve_subsystem) -> dict:
 
 def with_series_hints(check: dict, graph: dict) -> dict:
     """A check plus ``series_hints``: which of its warnings are the "like blocks wired in series"
-    hints, so the app can fold several of them into one line. Left out where there are none."""
-    hints = set(rbd_analysis.series_redundancy_warnings(graph or {}))
+    hints, so the app can fold several of them into one line, and ``series_runs`` ([{ids, message}]):
+    each hint's blocks, for the builder's "Both needed" answer. Left out where there are none."""
+    runs = rbd_analysis.series_redundancy_runs(graph or {})
+    hints = {text for _, text in runs}
     found = [w for w in check.get("warnings") or [] if w in hints]
-    return {**check, "series_hints": found} if found else check
+    if not found:
+        return check
+    # Each hint's blocks, in order: the builder offers "Both needed" on it (data.all_needed).
+    told = [{"ids": list(ids), "message": text} for ids, text in runs if text in found]
+    return {**check, "series_hints": found, "series_runs": told}
 
 
 def validate_rbd(db, rbd_id: str, owner_id: str) -> dict:

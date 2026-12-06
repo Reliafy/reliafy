@@ -323,7 +323,7 @@ def test_redundant_pair_in_series_is_a_warning(env):
     out = _ok(_call(env.token[A], "change", {"action": "rbd_create", "name": "Pumps", **_chain("Pump A", "Pump B (standby)")}))
     assert any("Pump A" in w and "Pump B (standby)" in w and "parallel" in w for w in out["warnings"])
     res = _ok(_call(env.token[A], "analyse", {"action": "rbd", "rbd_id": out["id"]}))
-    assert any("redundant pair" in w for w in res["warnings"])
+    assert any("are both needed?" in w for w in res["warnings"])
 
 
 def test_redundancy_heuristic_keeps_false_positives_low():
@@ -379,9 +379,9 @@ def test_a_run_of_like_blocks_in_series_is_one_warning():
 
     graph = rbd_graph.normalize_graph(_chain("Motor 1", "Motor 2", "Motor 3", "Motor 4", "ESC 1", "ESC 2", "Battery"))
     motors, escs = rbd_analysis.series_redundancy_warnings(graph)
-    assert motors.startswith("“Motor 1”, “Motor 2”, “Motor 3” and “Motor 4” are wired in series but look like redundant units")
-    assert "keep them in series only if every one must work" in motors
-    assert escs.startswith("“ESC 1” and “ESC 2” are wired in series but look like a redundant pair")
+    assert motors.startswith("“Motor 1”, “Motor 2”, “Motor 3” and “Motor 4” are wired in series (")
+    assert "are all of them needed?" in motors and "mark them all needed" in motors
+    assert escs.startswith("“ESC 1” and “ESC 2” are wired in series (") and "are both needed?" in escs
     assert rbd_analysis.design_warnings(graph) == [motors, escs]
     # A run stops where the reason changes: "Pump 2" beside a spare is its own pair.
     graph = rbd_graph.normalize_graph(_chain("Pump 1", "Pump 2", "Spare fan"))
@@ -398,9 +398,29 @@ def test_the_app_is_told_which_warnings_are_series_hints():
     assert "series_hints" not in check and len(check["warnings"]) == 2
     told = rbds_service.with_series_hints(check, graph)
     assert told["series_hints"] == check["warnings"] and told["warnings"] == check["warnings"]
+    # Each hint's blocks, so the builder can offer "Both needed" on it.
+    assert [r["ids"] for r in told["series_runs"]] == [["n0", "n1"], ["n2", "n3"]]
+    assert [r["message"] for r in told["series_runs"]] == check["warnings"]
     other = rbd_graph.normalize_graph(_chain("Motor", "Gearbox"))
     plain = rbd_analysis.validate_graph(other)
     assert rbds_service.with_series_hints(plain, other) is plain  # none of its warnings is a hint
+
+
+def test_series_pumps_marked_both_needed_are_not_asked_again():
+    """SUP-AVL-02: Pump 1 and Pump 2 really are in series. The warning asks (it never says they're
+    redundant), and once both are marked all needed (a shared ``data.all_needed``, as an answer on the
+    tree saves) it isn't raised again. A different mark on each still asks."""
+    from backend.services import rbd_analysis, rbd_graph
+
+    graph = rbd_graph.normalize_graph(_chain("Pump 1", "Pump 2"))
+    (text,) = rbd_analysis.series_redundancy_warnings(graph)
+    assert "are both needed?" in text and "redundant pair" not in text
+    for n in graph["nodes"]:
+        if n["id"] in ("n0", "n1"):
+            n["data"] = {**(n.get("data") or {}), "all_needed": "said-n0"}
+    assert rbd_analysis.series_redundancy_warnings(graph) == []
+    next(n for n in graph["nodes"] if n["id"] == "n1")["data"]["all_needed"] = "said-other"
+    assert len(rbd_analysis.series_redundancy_warnings(graph)) == 1
 
 
 # ---- P2.8 conflicting inputs are refused, never resolved silently ----------------

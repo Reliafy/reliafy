@@ -44,6 +44,7 @@ import {
 import { registerRbdCanvas } from "../rbdBridge.js";
 import { normalizeRbdGraph } from "../rbdGraph.js";
 import { isRepeat, makeRepeat, markSeparate, originalId, promoteRepeats, turnIntoRepeat } from "../rbdRepeats.js";
+import { markAllNeeded } from "../rbdWarnings.js";
 // The node components (and the contexts they read) live in RbdNodes.jsx so
 // the public read-only view renders the very same blocks.
 import {
@@ -347,7 +348,7 @@ function useKeepOnScreen(open, popRef) {
 // full check. It never stops a save: a half-built diagram saves as it is and the chip says
 // what's left to do.
 function ValidationStatus({ validation, stale, validating, onValidate, onOpenBlock = null, onMakeRepeat = null,
-                           onSeparate = null }) {
+                           onSeparate = null, onAllNeeded = null }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const close = useCallback(() => setOpen(false), []);
@@ -397,7 +398,7 @@ function ValidationStatus({ validation, stale, validating, onValidate, onOpenBlo
         <span className="rbd-tb-caret"><Caret /></span>
       </button>
       <div className="ovm-menu rbd-valid-pop" hidden={!open} ref={popRef}>
-        <ValidationPanel validation={validation} stale={false} onMakeRepeat={onMakeRepeat} onSeparate={onSeparate}
+        <ValidationPanel validation={validation} stale={false} onMakeRepeat={onMakeRepeat} onSeparate={onSeparate} onAllNeeded={onAllNeeded}
           onOpenBlock={onOpenBlock ? (id) => { setOpen(false); onOpenBlock(id); } : null} />
         <button type="button" className="secondary sm" onClick={() => onValidate()}>
           Check again
@@ -1020,6 +1021,12 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     setNodes((nds) => markSeparate(nds, origId, copyId));
     const name = (id) => nodes.find((x) => x.id === id)?.data?.label || "the block";
     setConnectHint(`${name(copyId)} and ${name(origId)} stay two units.`);
+  }, [setNodes, nodes]);
+  // "Both needed": like blocks in series really are all needed; the check stops asking (SUP-AVL-02).
+  const keepAllNeeded = useCallback((ids) => {
+    setNodes((nds) => markAllNeeded(nds, ids));
+    const names = ids.map((id) => nodes.find((x) => x.id === id)?.data?.label || "the block");
+    setConnectHint(`${names.join(" and ")} stay in series, each needed.`);
   }, [setNodes, nodes]);
   // "Make it 1 of 2" on a vote node that needs all of its inputs.
   const fixVote = useCallback((id, n) => {
@@ -2418,6 +2425,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           onOpenBlock={openBlockModel}
           onMakeRepeat={savedRbdReadOnly || repairable || network ? null : makeRepeatOf}
           onSeparate={savedRbdReadOnly || repairable || network ? null : keepSeparate}
+          onAllNeeded={savedRbdReadOnly || network ? null : keepAllNeeded}
         />
         {/* The explicit Save: a diagram not saved yet, a sample (a copy), or autosave turned off. */}
         {!autosave && (

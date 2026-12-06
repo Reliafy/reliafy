@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getClassFleet, getConditionBelow } from "../api.js";
 import { formatCount, formatNumber } from "../format.js";
+import { readingValueText } from "../measuringPoint.js";
 import { belowAnswer, fleetAnswer } from "../joint.js";
 import WhereItLives from "./ui/WhereItLives.jsx";
 import { tabPlace } from "../explorerTabs.js";
@@ -37,7 +38,7 @@ const n3 = (v) => formatNumber(v);
 
 function readingText(r) {
   if (!r) return "—";
-  return `${n3(r.value)}${r.unit ? ` ${r.unit}` : ""}`;
+  return `${readingValueText(r.value)}${r.unit ? ` ${r.unit}` : ""}`;
 }
 
 export default function ClassFleet({ row, version, onSelect, within = null, below = false }) {

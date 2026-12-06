@@ -400,7 +400,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
                   <td>{fmtImp(importance.risk_achievement_worth?.[id])}</td>
                   <td>{fmtImp(importance.risk_reduction_worth?.[id])}</td>
                   {/* A share of the system's failures: a percent, as in the fault tree's table. */}
-                  <td>{formatPercent(importance.criticality?.[id])}</td>
+                  <td>{importance.criticality?.[id] == null ? "—" : formatChanceSig(importance.criticality[id])}</td>
                   <td>{fmtImp(importance.improvement_potential?.[id])}</td>
                   {importance.structural && <td>{fmtImp(importance.structural[id])}</td>}
                 </tr>
@@ -462,15 +462,15 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
 const IMP_COLS = [
   { key: "birnbaum", label: "Birnbaum", fmt: formatNumber,
     help: "How much system availability changes per unit change in this block's availability." },
-  { key: "crit", label: "Share of downtime", fmt: (v) => formatPercent(v, { sig: 3 }),
+  { key: "crit", label: "Share of downtime", fmt: (v) => formatChanceSig(v),
     help: "Long-run share of system downtime caused by this block (failure-oriented criticality: Birnbaum × block unavailability ÷ system unavailability). Exact, at the long-run availabilities." },
   { key: "risk_achievement_worth", label: "RAW", fmt: formatNumber,
     help: "Risk achievement worth: how many times worse system unavailability gets while this block is down." },
   { key: "structural", label: "Structural", fmt: formatNumber,
     help: "From the diagram's structure alone: the share of the other blocks' up/down states in which this block decides whether the system is up. Needs no failure or repair data." },
-  { key: "failure_criticality", label: "Drives trips", fmt: (v) => formatPercent(v, { sig: 3 }),
+  { key: "failure_criticality", label: "Drives trips", fmt: (v) => formatChanceSig(v),
     help: "Share of simulated system failures this block's failure triggered." },
-  { key: "restoration_criticality", label: "Drives restoration", fmt: (v) => formatPercent(v, { sig: 3 }),
+  { key: "restoration_criticality", label: "Drives restoration", fmt: (v) => formatChanceSig(v),
     help: "Share of simulated system restorations this block's repair completed." },
 ];
 
@@ -1141,7 +1141,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           label: "Weakest link",
           value: (
             <>
-              <b>{weakest.label}</b> — {formatPercent(weakest.share)} of the system&rsquo;s
+              <b>{weakest.label}</b> — {formatChanceSig(weakest.share, { sig: 2 })} of the system&rsquo;s
               {weakest.simulated ? " simulated" : ""} downtime
             </>
           ),
@@ -1366,7 +1366,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           <div className="rbd-sim">
             <div className="ds-section-h">Simulation</div>
             <p className="rbd-details-p text-muted sm">
-              A Monte-Carlo simulation adds the spread of outcomes: {noStop?.status === "ok" ? "" : "the chance of no outage, "}percentiles,
+              A Monte-Carlo simulation adds the spread of outcomes: {noStop?.status === "ok" ? "" : "the chance of no outage, "}downtime per window (its percentiles and the worst 1 in 10),
               criticality indices (which block trips the system, which restores it) and a confidence band.
               {fromNow && " From now, it also gives the time to the next system failure, its mean residual life and its likely cause."}
             </p>

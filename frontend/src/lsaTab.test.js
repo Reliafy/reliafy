@@ -328,3 +328,12 @@ test("a new package's tasks: a whole multiple of its interval on every Nth visit
   assert.equal(packageNameFor(1, "months"), "Monthly service");
   assert.equal(packageNameFor(3, "months"), "3-monthly service");
 });
+
+// PLN-HND-01: labour typed on a new task is saved with it, as its LSA keeps labour.
+import { typedLabour } from "./lsaTab.js";
+test("labour typed on a new task becomes its LSA labour", () => {
+  assert.deepEqual(typedLabour("3.5", " Fitter "), [{ trade: "Fitter", people: 1, hours: 3.5 }]);
+  assert.deepEqual(typedLabour(3.5), [{ trade: "", people: 1, hours: 3.5 }]);
+  assert.equal(typedLabour(""), null);
+  assert.equal(typedLabour("0"), null);
+});

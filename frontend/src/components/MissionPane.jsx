@@ -3,8 +3,8 @@ import { calculateMission, createRedundancyGroup, generatePositionRbd, getMissio
 import RedundancyAsk from "./RedundancyAsk.jsx";
 import { arrangementsFrom, askProblem, groupBodiesFrom } from "../redundancyAsk.js";
 import MissionSetup from "./MissionSetup.jsx";
-import MissionAnswers from "./MissionAnswers.jsx";
-import { DEFAULT_SETUP, NEW_LENGTH, phaseShown, phaseStored, runsOnBody, sameButStartingState, sameSetup, setupBody, setupErrors, setupForm, startBlocks, whatIfBody, whatIfToSend } from "../missionSetup.js";
+import MissionAnswers, { OutOfDate } from "./MissionAnswers.jsx";
+import { DEFAULT_SETUP, NEW_LENGTH, phaseShown, phaseStored, runsOnBody, sameButStartingState, sameSetup, missionStale, setupBody, setupErrors, setupForm, startBlocks, whatIfBody, whatIfToSend } from "../missionSetup.js";
 import Field from "./ui/Field.jsx";
 import PhaseCovValue from "./PhaseCovValue.jsx";
 import TablePane from "./TablePane.jsx";
@@ -357,7 +357,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
   // in use now (the phases kept), then it's read and worked out again.
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {
-    const pid = ans.data?.out_of_date?.position_id || detail?.summary?.out_of_date?.position_id;
+    const pid = missionStale({ result, answers: ans.data, detail })?.position_id;
     if (!pid) return;
     setRefreshing(true);
     setSaveError(null);
@@ -675,6 +675,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                 </p>
               </section>
             )}
+            <OutOfDate stale={missionStale({ result, answers: ans.data, detail })} onRefresh={readOnly ? null : refresh} busy={refreshing} />
             {calc.needs?.length && !calc.stale ? (
               <MissionNeedsModels blocks={calc.needs} readOnly={readOnly} onOpenRbd={onOpenRbd}
                                   onLeaveOut={(ids) => change((rs) => leaveOut(rs, ids))} />

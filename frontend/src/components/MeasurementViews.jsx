@@ -13,7 +13,7 @@ import { ChannelView } from "./SignalsPanel.jsx";
 import SignalStorage from "./SignalStorage.jsx";
 import { usePanelMenu } from "../panelMenu.js";
 import {
-  READINGS_INTRO, canEditReadings, chartData, dayText, numberText, pageState, pointDates, pointMeta, rangeFact, readingDate,
+  READINGS_INTRO, canEditReadings, chartData, dayText, numberText, pageState, readingValueText, pointDates, pointMeta, rangeFact, readingDate,
   settingChangeRows, settingSummary, trendText,
 } from "../measuringPoint.js";
 import { ACCENT, DANGER, MUTED } from "../plotTheme.js";
@@ -252,7 +252,7 @@ export function PointView({ id, onMenu = null, onChanged }) {
       {/* The figures as the Panel's key-fact rows (label left, value right over its line). */}
       <Panel.Facts label="Latest reading and limits" facts={[
         { key: "latest", label: isSetting(point) ? "Set to" : "Latest",
-          value: point.reading != null ? `${numberText(point.reading)}${unit}` : "No reading yet", bound: latestWhen || null },
+          value: point.reading != null ? `${readingValueText(point.reading)}${unit}` : "No reading yet", bound: latestWhen || null },
         isSetting(point) && { key: "range", label: "Allowed range", value: rangeFact(point).text, bound: rangeFact(point).detail || null },
         point.kind === "condition" && {
           key: "limits", label: "Alarm limits",

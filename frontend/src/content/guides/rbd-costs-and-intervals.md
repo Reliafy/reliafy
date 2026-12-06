@@ -140,16 +140,18 @@ failures drop from 0.73 to 0.69 a year, and the running cost from 8.22 to
 7.99 an hour. These are exact long-run figures. Where a diagram has none
 (limited crews with planned work, imperfect repair), it says so instead.
 
-**Downtime risk** comes with a simulation, once a system downtime cost or a
-downtime threshold is set. It reads each simulated window's downtime, planned
-and unplanned:
+**Downtime risk** comes with every simulation. It reads each simulated
+window's downtime, planned and unplanned:
 
 - **Downtime per window, median**, with its 90% band (the 5th to 95th
   percentile of the simulated windows), and the **mean**.
+- **Downtime in the worst 1 year in 10** (**window** when the window isn't a
+  year): the 90th percentile of the simulated windows. This is the bad year, not
+  the precision of the average availability.
 - **Downtime cost per window, mean**, at the system downtime cost, with its
-  band.
+  band, once a system downtime cost is set under Costs….
 - **Chance of more than** the threshold **down**, with its 90% one-sided upper
-  bound.
+  bound, once a downtime threshold is set.
 
 For one pump that fails on average every 1,000 hours and isn't repaired within a
 100-hour window, a threshold of 10 hours gives a chance of about 8.6% (the
