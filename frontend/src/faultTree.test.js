@@ -165,3 +165,12 @@ test("NOT and dynamic gates: summaries, dormancy and what stops analysis", async
   assert.match(treeIssues(one).find((i) => i.id === g).text, /SEQ gate needs at least two inputs/);
   void a;
 });
+
+test("the time typed in Evaluate at t is saved with the tree; blank goes back to the default (SYS-FTA-01)", async () => {
+  const { withEvaluateAt } = await import("./faultTree.js");
+  const tree = emptyTree();
+  assert.equal(withEvaluateAt(tree, "8760").evaluate_at, 8760);
+  assert.equal("evaluate_at" in withEvaluateAt({ ...tree, evaluate_at: 8760 }, ""), false);
+  assert.equal("evaluate_at" in withEvaluateAt(tree, "0"), false);
+  assert.equal("evaluate_at" in withEvaluateAt(tree, "-3"), false);
+});
