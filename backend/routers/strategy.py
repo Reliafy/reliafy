@@ -51,6 +51,17 @@ def _position_clock(ctx: AccessCtx, position_id, unit) -> dict:
     return {"clock": clock.to_dict(), **({"hours_per_day": rate[0]} if rate else {})}
 
 
+def _covariance(session, ctx: AccessCtx, model_id, distribution_id, params) -> dict:
+    """``{"covariance": …}`` from a saved model's live fit when ``params`` are its own (the 90% interval
+    on the optimum, strategy_uncertainty.py); empty otherwise."""
+    from backend.services import strategy_uncertainty
+
+    if not model_id or not distribution_id:
+        return {}
+    cov = strategy_uncertainty.saved_covariance(session, model_id, ctx.read_owners, distribution_id, params or [])
+    return {"covariance": cov} if cov is not None else {}
+
+
 @router.post("/optimal-replacement")
 def optimal_replacement_endpoint(
     distribution_id: str = Body(...),
@@ -62,10 +73,13 @@ def optimal_replacement_endpoint(
     use_per_year: float | None = Body(default=None),
     units: float | None = Body(default=None),
     position_id: str | None = Body(default=None, max_length=200),
+    model_id: str | None = Body(default=None, max_length=200),
+    session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
     """Compute the cost-optimal preventive-replacement interval (and the
-    saving a year with ``use_per_year``). With
+    saving a year with ``use_per_year``). With ``model_id`` (the saved model the parameters are from),
+    the best age gets its 90% two-sided interval from that fit's covariance. With
     ``position_id`` and a model in running hours, ``calendar`` gives the interval in days at
     the position's duty (else running all the time)."""
     try:
@@ -73,7 +87,8 @@ def optimal_replacement_endpoint(
             content=strategy_store.compute("optimal_replacement", {
                 "distribution_id": distribution_id, "params": params, "planned_cost": planned_cost,
                 "unplanned_cost": unplanned_cost, "unit": unit, "extras": extras, "use_per_year": use_per_year,
-                "units": units, **_position_clock(ctx, position_id, unit)})
+                "units": units, **_covariance(session, ctx, model_id, distribution_id, params),
+                **_position_clock(ctx, position_id, unit)})
         )
     except StrategyError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
@@ -204,6 +219,34 @@ def calendar_next_endpoint(
         )
 
 
+@router.post("/replacement-options")
+def replacement_options_endpoint(
+    distribution_id: str = Body(...),
+    params: list = Body(default=[]),
+    extras: dict | None = Body(default=None),
+    unit: str | None = Body(default=None),
+    planned_cost: float | None = Body(default=None),
+    unplanned_cost: float | None = Body(default=None),
+    age: float | None = Body(default=None),
+    due_in: float | None = Body(default=None),
+    every: float | None = Body(default=None),
+    delay: float | None = Body(default=None),
+    ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """One unit and its next planned replacement on a plan on fixed times: as planned, now, deferred by
+    ``delay``, or skipped, each option's expected cost (exact, free); with ``delay``, what the slip adds.
+    MCP: analyse next_replacement with ``every``."""
+    try:
+        return JSONResponse(content=strategy_service.replacement_options(
+            distribution_id, params, planned_cost, unplanned_cost, age, due_in, every, delay=delay, unit=unit,
+            extras=extras))
+    except StrategyError as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+    except Exception:  # pragma: no cover - defensive
+        logger.exception("Replacement options failed")
+        return JSONResponse(status_code=500, content={"detail": "Calculation failed. The error has been logged."})
+
+
 def _saved_bounds(session, model_id, ctx: AccessCtx) -> dict | None:
     """A saved model's B10 and median lower bounds (90% one-sided), or None
     when it can't be read or bounded (the comparison stands without them)."""
@@ -264,6 +307,8 @@ def failure_finding_endpoint(
     test_cost: float | None = Body(default=None),
     renewed_at_test: bool = Body(default=True),
     position_id: str | None = Body(default=None, max_length=200),
+    model_id: str | None = Body(default=None, max_length=200),
+    session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
     """Failure-finding interval for a hidden failure (protective device),
@@ -274,7 +319,9 @@ def failure_finding_endpoint(
             content=strategy_store.compute("failure_finding", {
                 "distribution_id": distribution_id, "params": params, "target_availability": target_availability,
                 "unit": unit, "extras": extras, "test_duration": test_duration, "test_cost": test_cost,
-                "renewed_at_test": renewed_at_test, **_position_clock(ctx, position_id, unit)})
+                "renewed_at_test": renewed_at_test,
+                **_covariance(session, ctx, model_id, distribution_id, params),
+                **_position_clock(ctx, position_id, unit)})
         )
     except StrategyError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
@@ -369,6 +416,10 @@ def save_analysis(
                 (inputs or {}).get("position_id") and "clock" not in (inputs or {}):
             # Saved from a position: the duty it was run at is kept with it, so it recomputes the same.
             inputs = {**inputs, **_position_clock(ctx, inputs["position_id"], inputs.get("unit"))}
+        if kind in ("optimal_replacement", "failure_finding") and "covariance" not in (inputs or {}):
+            # A saved model's fit gives the optimum its 90% interval; kept with the inputs, so it recomputes the same.
+            inputs = {**(inputs or {}), **_covariance(session, ctx, (inputs or {}).get("model_id"),
+                                                      (inputs or {}).get("distribution_id"), (inputs or {}).get("params"))}
         doc = strategy_store.save_analysis(session, name, kind, inputs, ctx.write_owner)
         access_service.stamp_editor(session, "strategy_analyses", doc.id, ctx)
     except StrategyError as exc:
