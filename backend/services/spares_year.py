@@ -20,7 +20,8 @@ The rule, stated with every answer (:data:`RULE`):
 * buy for the year = expected demand over the horizon + the hold's buffer - usable now, rounded up
   (not below 0). The buffer is the hold less the planned replacements in its window: those are in
   the demand already, so adding the whole hold bought each of them twice. The high case puts the
-  demand's 90th percentile in place of the expected.
+  top of the demand's 90% two-sided range (its 95th percentile) in place of the expected, never below
+  the base case.
 
 The simulation follows ``services.fleet._renewal_events`` draw for draw (each unit its own seeded
 stream, one draw a round), so a unit with no planned jobs fails at the same times there and here:
@@ -42,7 +43,10 @@ SIMS = 4000
 MAX_DRAWS = 4_000_000  # units x runs
 MAX_EVENTS = 20_000_000
 YEAR_DAYS = 12 * 30.4375  # the class forecast's 12 months
-Q_LOW, Q_HIGH = 0.1, 0.9  # the demand's likely range, as the class Spares tab gives it (P10-P90)
+from backend import levels as _levels
+
+# The demand's range: 90% two-sided (the 5th to the 95th percentile), like every other range (SPC-J02).
+Q_LOW, Q_HIGH = _levels.Q_LOW, _levels.Q_HIGH
 _TINY = 1e-9
 
 RULE = ("Demand = planned replacements falling due + failures (a renewal simulation from each part's age: "
@@ -271,10 +275,11 @@ def answer_part(events: dict, units: list[dict], key, *, horizon_days: float, le
     jobs = _jobs(events, weights, units, key, horizon_days)
     by = order_plan(jobs, usable, hold, order_now, protect_days, lead_days, today)
     mean = float(total.mean()) if total.size else 0.0
-    p90 = _q(total, Q_HIGH)
+    high = _q(total, Q_HIGH)
     in_window = spares.Demand.from_samples(window(events, weights, 0.0, protect_days, kind=1)).mean
     out = {
-        "demand": {"mean": mean, "p10": _q(total, Q_LOW), "p50": _q(total, 0.5), "p90": p90,
+        "demand": {"mean": mean, "low": _q(total, Q_LOW), "p50": _q(total, 0.5), "high": high,
+                   "level": _levels.LEVEL,
                    "failures": float(fails.mean()) if fails.size else 0.0,
                    "planned": float(planned.mean()) if planned.size else 0.0},
         "lead_window": {"days": protect_days, "mean": protect.mean, "planned": in_window,
@@ -286,7 +291,8 @@ def answer_part(events: dict, units: list[dict], key, *, horizon_days: float, le
         "order_now": order_now, "arrives": _day(today, lead_days) if order_now > 0 else None,
         "order_by": by,
         "buy_for_year": buy(mean, hold, in_window, usable),
-        "buy_high_case": buy(p90, hold, in_window, usable),
+        # Never below the base case: a rare part's upper percentile can sit under its mean (SPC-J02).
+        "buy_high_case": max(buy(mean, hold, in_window, usable), buy(high, hold, in_window, usable)),
         "jobs": [{**j, "date": _day(today, j["day"])} for j in jobs],
     }
     if months:
@@ -308,7 +314,7 @@ def words(row: dict, part_label: str, level: float, lead_days: float, horizon_wo
     """The answer in words, the number first."""
     d = row["demand"]
     each = f" {unit}" if unit and unit != "each" else ""
-    text = (f"{part_label}: about {_n(d['mean'])}{each} over {horizon_words} (likely {d['p10']:g}–{d['p90']:g})")
+    text = (f"{part_label}: about {_n(d['mean'])}{each} over {horizon_words} ({d['low']:g}–{d['high']:g}, 90% two-sided)")
     if d["planned"] > _TINY:
         text += f": {_n(d['failures'])} failures + {_n(d['planned'])} planned"
     text += (f". Hold {row['hold']:g}: a {spares.level_text(level)} chance of no stock-out over the lead time "

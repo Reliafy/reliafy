@@ -36,6 +36,10 @@ export const partsPath = () => tabAt("tab=parts&scope=all");
 // Whether Parts and stock can be seen anywhere (its Explorer tab switched on): while it's
 // hidden, partsPath() is only the Assets list, so a link that promises parts mustn't use it.
 export const partsShown = () => EXPLORER_PARTS_CLASSES_TABS;
+// A position's empty Parts list (SPC-J03): it names the parts catalogue as a link only where Parts and
+// stock is switched on; off, partsPath() lands on the Assets list, so the sentence ends without it.
+export const NO_PARTS_TEXT = "No parts listed. Add the part that replaces what's fitted, and the kits and consumables its maintenance uses";
+export const partsCatalogueLinked = () => !!partsShown();
 export const classesPath = (name) =>
   tabAt(name == null ? "tab=classes&scope=all" : `tab=classes&scope=all&class=${encodeURIComponent(name)}`);
 

@@ -12,7 +12,7 @@ import { guessStatus, statusMeaning, statusValues, statusValuesWithBlank } from 
 import StatusMeanings from "./StatusMeanings.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { ciPct } from "../levels.js";
-import { failedPct, pointsRange, pointsText, windowText } from "../compareWindow.js";
+import { UNADJUSTED_NOTE, failedPct, pairwiseRows, pointsRange, pointsText, windowText } from "../compareWindow.js";
 import "./Datasets.css";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
@@ -422,6 +422,9 @@ function CompareGroupsResult({ result, reference, onReference }) {
         </table>
       </div>
 
+      {result.groups.length > 2 && result.differences_adjusted === false && (
+        <p className="text-muted sm mb-0" data-testid="cg-unadjusted">{UNADJUSTED_NOTE}</p>
+      )}
       {hasFailed && (
         <p className="text-muted sm" data-testid="cg-failed-method">
           Failed by {tauText}: Kaplan–Meier, 1 − R({formatNumber(result.tau)}), with its {LEVEL_TEXT} one-sided upper bound;
@@ -445,12 +448,41 @@ function CompareGroupsResult({ result, reference, onReference }) {
                   <td className={t.p_value < result.alpha ? "strategy-best" : ""}>{fmtP(t.p_value)}</td>
                 </tr>
               ))}
+              {result.trend && (
+                <tr key="trend">
+                  <td>Log-rank for trend (scores: {result.trend.scores})</td>
+                  <td>{formatNumber(result.trend.statistic)}</td>
+                  <td>{result.trend.dof}</td>
+                  <td className={result.trend.p_value < result.alpha ? "strategy-best" : ""}>{fmtP(result.trend.p_value)}</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
         <p className="text-muted sm mt-1 mb-0">
           ★ the log-rank test. Significance level α = {result.alpha}.
         </p>
+
+        {result.pairwise && (
+          <>
+            <div className="ds-section-h cg-h">Each pair (log-rank)</div>
+            <div className="demo-table-wrap">
+              <table className="table table-numbers">
+                <thead>
+                  <tr><th>Pair</th><th>χ²</th><th>p-value</th><th>p-value, {result.pairwise.method}-adjusted</th></tr>
+                </thead>
+                <tbody>
+                  {pairwiseRows(result, fmtP, formatNumber).map((r) => (
+                    <tr key={r.key}><td>{r.pair}</td><td>{r.chi2}</td><td>{r.p}</td><td>{r.adjusted}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-muted sm mt-1 mb-0">
+              Each pair's log-rank test (1 dof); the adjusted p-values use {result.pairwise.method}'s method over the {result.pairwise.count} pairs.
+            </p>
+          </>
+        )}
 
         {result.competing_risks && (
           <>

@@ -17,6 +17,7 @@
 //   the shape backend/maintenance/how_often.py checks ({kind: "monthly", every: 1, weekday:
 //   "Saturday", nth: 1}; {kind: "shutdowns", every: 12, unit: "months"}; null: none);
 // * a package: its cadence fields (every, unit, weekday, nth, day, month, anchor, clear_pattern).
+import { formatDate } from "./dates.js";
 import { formatDecimals } from "./format.js";
 
 export const CALENDAR = ["days", "weeks", "months", "years"];
@@ -97,6 +98,8 @@ export function formFromTask(task) {
     also: task?.also_interval ? String(task.also_interval) : "", alsoUnit: task?.also_unit || "months",
     ...(task?.season ? { season: task.season } : {}),
     ...(task?.excluding?.length ? { excluding: excludedRows(task.excluding) } : {}),
+    // The date it first falls due, while one set for it stands (PLN-SCH-02).
+    firstDue: task?.first_due || "",
   };
   if (!r || r.kind === "every") return base;
   if (r.kind === "shutdowns") return { ...base, type: "shutdowns", every: String(r.every), unit: r.unit, also: "" };
@@ -174,21 +177,29 @@ export function ruleOf(form, anchor = null) {
 
 // A task's update or create body: interval, unit, the second limit and the rule (null clears it); on the
 // calendar, its season and excluded dates too (null clears them; task_season.py).
+//
+// A first due date (a calendar task's: takesFirstDue) goes as `start`, and a rule counts its weeks,
+// months and years from it, so "every 4 weeks on Monday, first due Mon 4 Jan" keeps to 4 Jan's
+// cycle after it's done (PLN-SCH-02: counted from today, it landed on 28 Dec's). '' clears it.
 export function taskBody(form, anchor = null) {
-  const rule = ruleOf(form, anchor);
+  const first = takesFirstDue(form) && "firstDue" in form ? { start: form.firstDue || "" } : {};
+  const rule = ruleOf(form, (takesFirstDue(form) && form.firstDue) || anchor);
   // Only from a saved task's form (formFromTask carries them): a form without them leaves them as they are.
   const has = "season" in form || "excluding" in form;
   const limits = !has ? {} : takesSeason(form) ? seasonBody(form) : { season: null, excluding: null };
   if (form.type === "rule") {
     const { unit, every } = stepOf(form);
-    return { interval: every, unit, also_interval: 0, also_unit: null, rule, ...limits };
+    return { interval: every, unit, also_interval: 0, also_unit: null, rule, ...limits, ...first };
   }
   const also = takesAlso(form) && form.also;
   return {
     interval: Number(form.every), unit: form.unit,
-    also_interval: also ? Number(form.also) : 0, also_unit: also ? form.alsoUnit : null, rule, ...limits,
+    also_interval: also ? Number(form.also) : 0, also_unit: also ? form.alsoUnit : null, rule, ...limits, ...first,
   };
 }
+
+// A task that can take a first due date: one on the calendar (an interval or set dates).
+export const takesFirstDue = (form) => takesSeason(form);
 
 // ---- a season and excluded dates (a calendar task: an interval or set dates) -----------------------
 
@@ -285,7 +296,9 @@ export function seasonProblem(form) {
 }
 
 // What a task's pattern counts from: its rule's own anchor, else today (a new or newly patterned task).
-export const taskAnchor = (task, today) => task?.rule?.anchor || today;
+// A first due date typed in the form wins (`form`, optional).
+export const taskAnchor = (task, today, form = null) =>
+  (form && takesFirstDue(form) && form.firstDue) || task?.rule?.anchor || today;
 
 // The every / unit a form steps by (a rule's step; else its interval): what a package's visit plan reads.
 export function cadenceOf(form) {
@@ -348,6 +361,7 @@ export function moreScheduleSummary(form, { replace = "" } = {}) {
   }
   const ex = (form.excluding || []).filter((r) => r.from).length;
   if (takesSeason(form) && ex) bits.push(`${ex} excluded ${ex === 1 ? "date" : "dates"}`);
+  if (takesFirstDue(form) && form.firstDue) bits.push(`first due ${formatDate(form.firstDue)}`);
   if (replace === "restart") bits.push("restarts when the item is replaced");
   if (replace === "keep") bits.push("keeps its schedule when the item is replaced");
   const text = bits.join(" · ");

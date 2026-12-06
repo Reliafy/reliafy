@@ -45,6 +45,12 @@ export function deleteLines(c) {
   if (c.positions_unplaced) out.push(`${n(c.positions_unplaced, "position")} placed there kept, with no place in the layout`);
   if (c.items_placed) out.push(`${n(c.items_placed, "item")} stored there kept, with no place now: ${c.items_placed === 1 ? "it stays" : "they stay"} on the Assets list`);
   if (c.stock_lines) out.push(`Stock recorded there: kept`);
+  // Its missions (each with its own RBD) go with it, and come back with an undo.
+  const missions = (c.missions || []).filter((x) => x && x.name);
+  if (missions.length) {
+    out.push(`${n(missions.length, "mission")} with ${missions.length === 1 ? "its RBD" : "their RBDs"}: `
+      + missions.slice(0, 3).map((x) => `“${x.name}”`).join(", ") + (missions.length > 3 ? ` and ${missions.length - 3} more` : ""));
+  }
   return out;
 }
 

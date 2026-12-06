@@ -385,3 +385,23 @@ def test_failures_to_expect_count_a_block_in_starts_from_the_phases_starts(db):
     assert got["chance"]["value"] == pytest.approx(0.98 * math.exp(-hazards), rel=1e-9)
     assert any("spread the starts" in n for n in got["assumed"])
     assert any("one-shot" in n and "START" in n for n in got["assumed"])
+
+
+def test_a_standby_block_in_a_mission_still_gives_failures_to_expect(db, monkeypatch):
+    """SYS-RED-01: a mission (not a repairable diagram) with a standby dryer gave no failures to
+    expect ("repairable diagrams need a repair-time distribution"). With a failed unit replaced at
+    once no spare is switched in, so by hand on exponentials: the duty unit fails rate x 30 h; a cold
+    spare never ages (0); a warm one at dormancy 0.5 ages 15 h (rate x 15)."""
+    from backend.services import rbd_standby
+
+    monkeypatch.setattr(rbd_standby, "simulation_allowed", lambda: True)
+    for dormancy, spare_hours in ((0.0, 0.0), (0.5, 15.0), (1.0, 30.0)):
+        graph = _diagram([("input", "a"), ("a", "d"), ("d", "output")], {"a": _exp()})
+        graph["nodes"].append({"id": "d", "type": "standby",
+                               "data": {"label": "Dryer", "model": _exp(), "spares": 1, "dormancy": dormancy}})
+        g, mission = _mission(graph, [{"name": "Whole mission", "duration": 30}])
+        got = ma.answers(db, [OWNER], g, mission, simulate=False, today="2026-12-06")
+        f = got["failures"]
+        assert f["expected"] == pytest.approx(RATE * 30 + RATE * 30 + RATE * spare_hours, rel=1e-6), f
+        assert f["method"] == "exact"
+        assert any("standby block" in n and "Dryer" in n for n in got["assumed"])

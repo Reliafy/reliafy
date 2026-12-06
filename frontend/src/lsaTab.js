@@ -33,9 +33,18 @@ export function ordinal(n) {
   return `${k}${tail}`;
 }
 
-// A member's visit rule in words: "every visit", "every 4th visit".
+// Which visits an "every Nth visit" task goes on: it counts from the first visit, so every 3rd is
+// visits 1, 4, 7 (backend: (visit - 1) % N == 0). "Visits 1, 4, 7 and so on", or "" for no N.
+export function nthVisitsText(n) {
+  const k = Number(n);
+  if (!Number.isInteger(k) || k < 2) return "";
+  return `Visits ${[1, 1 + k, 1 + 2 * k].join(", ")} and so on: the first visit, then every ${ordinal(k)}.`;
+}
+
+// A member's visit rule in words: "every visit", "every 4th visit (1, 5, 9…)".
 export function visitRuleText(member) {
-  if (member?.visit_rule === "nth" && member.every_nth) return `every ${ordinal(member.every_nth)} visit`;
+  const k = Number(member?.every_nth);
+  if (member?.visit_rule === "nth" && Number.isInteger(k) && k >= 2) return `every ${ordinal(k)} visit (${1}, ${1 + k}, ${1 + 2 * k}…)`;
   return "every visit";
 }
 

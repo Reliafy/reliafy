@@ -6,7 +6,7 @@ import { formatBound, formatCount, formatNumber, formatPercent, formatRange } fr
 import { levelPct } from "../levels.js";
 import ColumnTip from "./ui/ColumnTip.jsx";
 import ResultSummary from "./ui/ResultSummary.jsx";
-import { contractNote, contractStats, downtimeRiskNote, downtimeRiskStats } from "../rbdDowntimeRisk.js";
+import { contractNote, contractStats, downtimeRiskNote, downtimeRiskStats, shareWithYearly } from "../rbdDowntimeRisk.js";
 
 // Cost of ownership (#99) and the failures/maintenance downtime split (#100)
 // in a repairable diagram's availability results. Shown only when the diagram
@@ -101,8 +101,8 @@ export function DowntimeSplit({ result, unit }) {
         Planned vs unplanned {basisTag(d.basis)}
       </div>
       <div className="rbd-split-sub">Downtime</div>
-      {bar("Unplanned", d.failures, total, "Failures, including the time a hidden failure lies undetected until a proof test.", false, formatPercent(d.failures, { sig: 3 }))}
-      {bar("Planned", d.maintenance, total, "The time scheduled replacements and proof tests take blocks off-line, where that takes the system down.", true, formatPercent(d.maintenance, { sig: 3 }))}
+      {bar("Unplanned", d.failures, total, "Failures, including the time a hidden failure lies undetected until a proof test.", false, shareWithYearly(d.failures, d.units_per_year, unit))}
+      {bar("Planned", d.maintenance, total, "The time scheduled replacements and proof tests take blocks off-line, where that takes the system down.", true, shareWithYearly(d.maintenance, d.units_per_year, unit))}
       {cost && costTotal > 0 && (
         <>
           <div className="rbd-split-sub">Running cost{per(unit)} {basisTag(cost.basis)}</div>

@@ -283,3 +283,19 @@ def test_the_rest_route(monkeypatch):
         assert client.get(url, params={"position_class": "Nope"}).status_code == 404
     finally:
         app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_no_class_model_names_the_routes_for_a_typed_model(m):
+    # SPC-J01: a data-sheet model typed in and attached to one bearing position isn't the class's
+    # model (the class forecast runs on the one fitted to its pooled history). The message says so
+    # and names where a typed model does forecast.
+    pids = _pumps(m)
+    with pytest.raises(Invalid) as plain:
+        forecast.class_forecast(m, "Pump")
+    assert "data-sheet model works in Fleet forecasts or the Spares forecast" in str(plain.value)
+    m.link_position_model(pids[0], "model", "typed-1", name="Bearing data sheet")
+    with pytest.raises(Invalid) as typed:
+        forecast.class_forecast(m, "Pump", "month", 10)
+    text = str(typed.value)
+    assert "1 of its 3 positions carries a saved model of their own" in text
+    assert "Fleet forecasts" in text and "different age for each unit under More options" in text

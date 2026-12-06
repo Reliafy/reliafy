@@ -94,14 +94,77 @@ def statuses_from_modes(cause: list, c: Optional[np.ndarray], mode_name: str) ->
     return c, [None if c[i] == 1 else cause[i] for i in range(len(c))]
 
 
+def _number(label) -> Optional[float]:
+    try:
+        v = float(label)
+    except (TypeError, ValueError):
+        return None
+    return v if np.isfinite(v) else None
+
+
 def _natural_order(labels) -> list[str]:
-    """Numbers in numeric order, then text alphabetically."""
-    def key(s):
-        try:
-            return (0, float(s), "")
-        except ValueError:
-            return (1, 0.0, s.lower())
-    return sorted(labels, key=key)
+    """Numbers in numeric order when every group is a number; otherwise the order the groups first
+    appear in the data (``labels`` in row order), never alphabetical: "Low, Medium, High" stays so,
+    not "High, Low, Medium" (ANA-NRP-31)."""
+    seen = list(dict.fromkeys(labels))
+    if seen and all(_number(g) is not None for g in seen):
+        return sorted(seen, key=lambda g: float(g))
+    return seen
+
+
+def _pairwise(x, c, n, lab, order) -> Optional[dict]:
+    """The log-rank test of each pair of groups (three groups or more), with Holm's adjustment of the
+    p-values for the number of pairs (step-down: the i-th smallest p times (m − i + 1), kept in order,
+    capped at 1)."""
+    if len(order) < 3:
+        return None
+    pairs = []
+    with ignore_warnings():
+        for i, a in enumerate(order):
+            for b in order[i + 1:]:
+                m = (lab == a) | (lab == b)
+                r = logrank(x[m], lab[m], c=c[m], n=n[m])
+                pairs.append({"a": a, "b": b, "statistic": float(r.statistic), "dof": int(r.dof),
+                              "p_value": float(r.p_value)})
+    k = len(pairs)
+    running = 0.0
+    for rank, pair in enumerate(sorted(pairs, key=lambda q: q["p_value"])):
+        running = max(running, min(1.0, (k - rank) * pair["p_value"]))
+        pair["p_adjusted"] = running
+    return {"method": "Holm", "pairs": pairs, "count": k}
+
+
+def _trend(x, c, n, lab, order) -> Optional[dict]:
+    """The log-rank test for trend across ordered groups (three or more, every group a number, the
+    numbers its scores): U = Σ s_j (O_j − E_j), V = Σ over event times of d (r − d) / (r − 1) ×
+    [Σ s_j² r_j / r − (Σ s_j r_j / r)²]; χ² = U² / V on 1 degree of freedom."""
+    scores = [_number(g) for g in order]
+    if len(order) < 3 or any(s is None for s in scores):
+        return None
+    return _trend_test(x, c, n, lab, dict(zip(order, scores)))
+
+
+def _trend_test(x, c, n, lab, s_of: dict) -> Optional[dict]:
+    """:func:`_trend`'s statistic for the scores ``s_of`` ({group: score})."""
+    from scipy.stats import chi2
+
+    s = np.array([s_of[g] for g in lab], dtype=float)
+    u = v = 0.0
+    for t in np.unique(x[c == 0]):
+        at_risk = x >= t
+        died = (x == t) & (c == 0)
+        r = float(n[at_risk].sum())
+        d = float(n[died].sum())
+        if r <= 1 or d <= 0:
+            continue
+        sr = float((s[at_risk] * n[at_risk]).sum())
+        s2r = float((s[at_risk] ** 2 * n[at_risk]).sum())
+        u += float((s[died] * n[died]).sum()) - d * sr / r
+        v += d * (r - d) / (r - 1.0) * (s2r / r - (sr / r) ** 2)
+    if v <= 0:
+        return None
+    stat = u * u / v
+    return {"statistic": stat, "dof": 1, "p_value": float(chi2.sf(stat, 1)), "scores": "the group values"}
 
 
 def _columns_check(df: pd.DataFrame, **columns) -> None:
@@ -364,7 +427,7 @@ def compare_groups(
     (#211): past it a curve would be held flat and the average life — and
     the verdict on it — extrapolated."""
     x, c, n, lab = data["x"], data["c"], data["n"], data["group"]
-    present = _natural_order(set(lab.tolist()))
+    present = _natural_order(lab.tolist())
     if groups:
         wanted = [g for g in (_label(g) for g in groups) if g is not None]
         missing = [g for g in wanted if g not in present]
@@ -491,9 +554,16 @@ def compare_groups(
         failed_differences.append({"group": g, "reference": reference, "difference": diff,
                                    "lower": max(diff - half, -1.0), "upper": min(diff + half, 1.0)})
 
+    pairwise = _pairwise(x, c, n, lab, order)
+    trend = _trend(x, c, n, lab, order)
     out = {
         "unit": (unit or "").strip(),
         "group_column": group_column,
+        # Each pair's log-rank with Holm's adjustment, and the trend test over number groups (ANA-NRP-31).
+        "pairwise": pairwise,
+        "trend": trend,
+        # The differences from the reference are each pair on its own: not adjusted for multiple comparisons.
+        "differences_adjusted": False,
         "groups": summaries,
         "reference": reference,
         "tau": float(tau),

@@ -127,7 +127,12 @@ failures). The system's downtime counts as unplanned when it would still be
 down with every block in planned work counted as up, and as planned
 otherwise; lost production is shared out in the same proportions. Where the
 long-run answer isn't exact, the shares come from a simulation of the window
-and are applied to the run's unavailability.
+and are applied to the run's unavailability. Each share of the downtime shows
+its time a year beside it (the share of a year, in the long run) when the
+diagram's unit is a time, such as hours: it can differ from the Calculator's
+first-year downtime, which counts the early years from new. The chance of no
+stoppage has no exact value with scheduled maintenance, so only a simulation
+gives that one; the split is exact where its tag says so.
 
 **What the plan buys** compares the diagram with the same one run to
 failure. The pumps' replacements avoid about **4.7 failures a year**. System

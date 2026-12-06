@@ -2,6 +2,7 @@
 // answer reads. The server works the numbers out (maintenance get.spares_year); this words them.
 import { formatDate } from "./dates.js";
 import { formatNumber } from "./format.js";
+import { levelPct } from "./levels.js";
 
 // "13 Nov 2026".
 export function dayText(iso) {
@@ -24,10 +25,10 @@ export function countIsOld(row, today) {
   return (new Date(`${today}T00:00:00`) - new Date(`${row.counted_on}T00:00:00`)) / 864e5 > 84;
 }
 
-// The demand: "≈ 5.4 (likely 4–7)" and its split "4.5 failures + 0.91 planned".
+// The demand: "≈ 5.4 (4–7 · 90% two-sided)" and its split "4.5 failures + 0.91 planned".
 export function demandText(d) {
   if (!d) return "";
-  return `≈ ${formatNumber(d.mean, { sig: 2 })} (likely ${formatNumber(d.p10)}–${formatNumber(d.p90)})`;
+  return `≈ ${formatNumber(d.mean, { sig: 2 })} (${formatNumber(d.low ?? d.p10)}–${formatNumber(d.high ?? d.p90)} · ${d.low != null ? levelPct(d.level) : "80%"} two-sided)`;
 }
 export function splitText(d) {
   if (!d || !(d.planned > 0)) return d && d.mean > 0 ? "all failures" : "";

@@ -54,3 +54,11 @@ test("contract: the chance of meeting the target with its one-sided lower bound,
   assert.match(note, /95% over 100 hours \(the window\), \$1,000 a point short, at most \$10,000 a period/);
   assert.match(note, /−\$4,373/);
 });
+
+test("the planned vs unplanned split says each share in hours a year too (ANA-RBD-31)", async () => {
+  const { shareWithYearly } = await import("./rbdDowntimeRisk.js");
+  // The pump replaced at 1,000 h: 0.338% unplanned and 0.350% planned, long run; 8,760 h a year.
+  assert.equal(shareWithYearly(0.003381, 8760, "hours"), "0.338% · 29.6 hours a year");
+  assert.equal(shareWithYearly(0.003497, 8760, "hours"), "0.35% · 30.6 hours a year");
+  assert.equal(shareWithYearly(0.003381, null, "cycles"), "0.338%");
+});

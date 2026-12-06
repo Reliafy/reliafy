@@ -263,7 +263,18 @@ def normalize_tree(raw, resolve_saved_model: Optional[Callable[[str], object]] =
             "Every gate and basic event must be under the top event; these aren't: "
             + ", ".join(f"“{s}”" for s in stray[:8]) + (" …" if len(stray) > 8 else "") + ".")
     unit = _text(raw.get("unit"), "The tree", "the time unit", 40)
-    return {"unit": unit, "top": top, "nodes": nodes}
+    out = {"unit": unit, "top": top, "nodes": nodes}
+    # The time it's evaluated at, saved with the tree (SYS-FTA-01); blank: where the top event is about 10%.
+    at = raw.get("evaluate_at")
+    if at not in (None, ""):
+        try:
+            at = float(at)
+        except (TypeError, ValueError):
+            raise FaultTreeError("The time to evaluate at must be a number.") from None
+        if not (math.isfinite(at) and at > 0):
+            raise FaultTreeError("The time to evaluate at must be a positive number.")
+        out["evaluate_at"] = at
+    return out
 
 
 def placeholder_labels(tree: dict) -> list[str]:
@@ -414,6 +425,8 @@ def analyse(tree: dict, resolve_model=None, t: Optional[float] = None, t_max: Op
     ``curve``; with only fixed probabilities, ``kind`` is ``probability`` and
     time doesn't enter. Raises :class:`FaultTreeError` /
     :class:`AnalysisError` with a fixable message."""
+    if t is None and tree.get("evaluate_at") is not None:
+        t = tree["evaluate_at"]  # the time saved with the tree
     if t is not None:
         try:
             t = float(t)

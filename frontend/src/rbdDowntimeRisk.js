@@ -86,3 +86,13 @@ export function contractNote(c, unit) {
     + "a point is one percentage point of availability, part points pay in proportion, and the payment per period is RePyability's. "
     + `Expected payment per period, bonus less penalty: ${money(c.expected_payment)}. Not discounted.`;
 }
+
+// A share of the time down (the planned vs unplanned split) with its time a year beside it, where the
+// diagram's unit is a time (ANA-RBD-31): "0.338% · 29.6 hours a year". Long-run shares, so the time a
+// year is the share of a year; without a unit a year can be read in, the share alone.
+export function shareWithYearly(share, unitsPerYear, unit) {
+  if (share == null || !Number.isFinite(share)) return "—";
+  const pct = formatPercent(share, { sig: 3 });
+  if (!(unitsPerYear > 0)) return pct;
+  return `${pct} · ${time(share * unitsPerYear, unit)} a year`;
+}

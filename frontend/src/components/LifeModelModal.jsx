@@ -1,5 +1,5 @@
 import BoundBlockFields from "./BoundBlockFields.jsx";
-import { useContext, useState } from "react";
+import { useCallback, useContext, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { treeBlockPlan } from "../rbdTreePlan.js";
 import FormModal from "./ui/FormModal.jsx";
@@ -112,6 +112,12 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   const unit = useContext(RbdUnitContext) || "";
   // Two failure modes built here (#318); a saved mixture comes from the picker.
   const [mixture, setMixture] = useState(isMixture(initial?.model) && initial?.model?.source !== "saved");
+  // The picker's tab and its last model: ticking Two failure modes or Degrades in stages hides the
+  // picker, and unticking shows it again on the tab and values the user had (NET-J04), never back on Mean.
+  const picked = useRef({ source: null, model: undefined });
+  const onPickerSource = useCallback((src) => { picked.current.source = src; }, []);
+  const onPickerModel = (m) => { picked.current.model = m; setModel(m); };
+  const restorePick = () => (picked.current.model !== undefined ? picked.current.model : null);
   // Degrades in stages, each with its own capacity (RePyability's DegradingNode): component blocks.
   const canDegrade = !!capacity && !safety && !countKind;
   const [degrading, setDegrading] = useState(canDegrade && isDegrading(initial?.model));
@@ -287,7 +293,8 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
                     title="A part that runs at full output, then at a lower output once worn, then fails: a pump at half output, a compressor with a fouled stage."
                     onChange={(e) => {
                       setDegrading(e.target.checked);
-                      setModel(e.target.checked ? null : isDegrading(initial?.model) ? null : initial?.model ?? null);
+                      setModel(e.target.checked ? null : picked.current.model !== undefined ? restorePick()
+                        : isDegrading(initial?.model) ? null : initial?.model ?? null);
                     }}
                     label={<>Degrades in stages <span className="text-muted">— each with its own capacity, before it fails</span></>} />
         )}
@@ -295,7 +302,9 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
           <>
             <ModelPicker label={safety ? "Non-repairable model (dangerous undetected failures, λDU)"
                            : repairable ? "Failure model (time to failure, or a repairable model)" : "Non-repairable model (time to failure)"}
-                         value={initial?.model} onChange={setModel} rbdBlock unit={unit}
+                         value={picked.current.model !== undefined ? picked.current.model : initial?.model}
+                         initialSource={picked.current.source} onSource={onPickerSource}
+                         onChange={onPickerModel} rbdBlock unit={unit}
                          repairableModels={repairable && !safety && !!capacity}
                          oneShot={!repairable && !safety}
                          wear={!safety}
@@ -310,7 +319,8 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
         {!keepBound && !processBlock && !degrading && model?.kind !== "per_demand" && model?.kind !== "wear" && <RbdMixtureBuilder on={mixture} initial={initial?.model} unit={unit} onChange={setModel}
                            onToggle={(on) => {
                              setMixture(on);
-                             if (!on) setModel(isMixture(initial?.model) ? null : initial?.model ?? null);
+                             if (!on) setModel(picked.current.model !== undefined ? restorePick()
+                               : isMixture(initial?.model) ? null : initial?.model ?? null);
                            }} />}
       </Panel.Section>
       {degrading && <RbdDegradingStages initial={initial?.model} unit={unit} onChange={setModel} />}

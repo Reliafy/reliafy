@@ -256,14 +256,34 @@ export function byPeriodCsv(out) {
     n4(r.labour_hours), n4(r.planned_cost), n4(r.failures), n4(r.unplanned_cost)])];
 }
 
+// Each part's failures on both sides of a plan what-if (two parts or more), so the split by part
+// follows the what-if as the total does.
+function partRows(now, alt, diff, dash) {
+  const ids = [];
+  const name = {};
+  for (const x of [...(now.parts || []), ...(alt.parts || [])]) {
+    const id = x.position?.id;
+    if (id && !ids.includes(id)) { ids.push(id); name[id] = x.position.name; }
+  }
+  if (ids.length < 2) return [];
+  const of = (side, id) => (side.parts || []).find((x) => x.position?.id === id)?.failures ?? null;
+  return ids.map((id) => {
+    const a = of(now, id);
+    const b = of(alt, id);
+    return { key: `part:${id}`, label: `${name[id]}: failures expected`, now: a == null ? dash : countText(a),
+      alt: b == null ? dash : countText(b), change: diff(a ?? 0, b ?? 0, countText) };
+  });
+}
+
 // An unsaved what-if operating plan beside the plans as they are (the forecast's plan_whatif): the rows
 // of the comparison, [{key, label, now, alt, change}], each already in words. Operating hours are the
 // opened position's own, else the positions' with hours of their own added up; services list each
 // task's dates (the moment, by use).
 export function planCompareRows(side, given = (v) => `$${sig(v, 4)}`) {
   const money = tidyMoney(given);
-  const hoursOf = (x) => (x.hours != null ? x.hours
-    : (x.hours_by_position || []).length ? x.hours_by_position.reduce((a, p) => a + Number(p.total || 0), 0) : null);
+  // Like with like (FLT-J04): the what-if position's own hours on both sides (target_hours), never
+  // the parts' hours added up on one side against the position's on the other.
+  const hoursOf = (x) => ("target_hours" in x ? x.target_hours : x.hours ?? null);
   const MINUS = "\u2212";
   const diff = (a, b, fmt) => {
     if (a == null || b == null) return "";
@@ -279,9 +299,10 @@ export function planCompareRows(side, given = (v) => `$${sig(v, 4)}`) {
   const h = (v) => (v == null ? "\u2014" : `${formatNumber(v, { sig: 5 })} h`);
   const dash = "\u2014";
   const rows = [
-    { key: "hours", label: "Operating hours", now: h(hoursOf(now)), alt: h(hoursOf(alt)), change: diff(hoursOf(now), hoursOf(alt), (v) => `${formatNumber(v, { sig: 4 })} h`) },
+    { key: "hours", label: side.position?.name ? `Operating hours: ${side.position.name}` : "Operating hours", now: h(hoursOf(now)), alt: h(hoursOf(alt)), change: diff(hoursOf(now), hoursOf(alt), (v) => `${formatNumber(v, { sig: 4 })} h`) },
     { key: "failures", label: `Failures expected (${LEVEL_TEXT} two-sided)`, now: now.failures == null ? dash : `${countText(now.failures)}${range(now)}`,
       alt: alt.failures == null ? dash : `${countText(alt.failures)}${range(alt)}`, change: diff(now.failures, alt.failures, countText) },
+    ...partRows(now, alt, diff, dash),
     { key: "none", label: "No failure at all", now: now.no_failure_percent || pct(now.no_failure), alt: alt.no_failure_percent || pct(alt.no_failure), change: pts(now.no_failure, alt.no_failure) },
     { key: "unplanned", label: "Failure cost", now: now.failure_cost == null ? dash : money(now.failure_cost),
       alt: alt.failure_cost == null ? dash : money(alt.failure_cost), change: diff(now.failure_cost, alt.failure_cost, money) },

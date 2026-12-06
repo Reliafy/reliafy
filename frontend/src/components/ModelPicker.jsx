@@ -13,6 +13,7 @@ import { blockConversion } from "../unitConvert.js";
 import { formatNumber, formatPlain, roundSig } from "../format.js";
 import Button from "./ui/Button.jsx";
 import { rateLooksLikeMean } from "../rateCheck.js";
+import { pickerStartSource } from "../modelPickerSource.js";
 import ExponentialLifeField from "./ExponentialLifeField.jsx";
 import { exponentialRate } from "../explorerModels.js";
 import { DEG, degradationLifeRef, latestOnly, savedModelRef, twoClockAt } from "../modelNext.js";
@@ -44,6 +45,8 @@ const GIVEN_LABEL = {
 // even ``wanted``. ``onSource`` hears which source is showing ("saved",
 // "params", ...), so a tool can say what's missing in the right words.
 // ``initialSavedId`` opens on that saved model and emits it (a link's preset).
+// ``initialSource`` opens on that source: a dialog that hides the picker and shows it again
+// (an RBD block's Two failure modes ticked and unticked) keeps the tab the user chose (NET-J04).
 // ``wt`` is a guided walkthrough's anchor (walkthroughs.js).
 // ``typeEntry`` (the quick forecast tool, forecast plan 5.5): no Saved model / Type parameters switch. The
 // saved-model list carries "Type parameters…" as its first entry, which opens the distribution and its
@@ -84,12 +87,10 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
                                       preferSaved = false, wanted = null, autoPick = true, initialSavedId = "", wt,
                                       joint = null, onSource = null, repairableModels = false,
                                       degradationModels = false, typeEntry = false, layout = "stack",
-                                      children = null,
+                                      children = null, initialSource = null,
                                       oneShot = false, wear = false }) {
-  const hasParams = value?.source === "params" && (value.params || []).length > 0;
-  const [source, setSource] = useState(
-    oneShot && value?.kind === "per_demand" ? "oneshot" : wear && value?.kind === "wear" ? "wear" : joint && value?.kind === "joint" ? "joint" : value?.source === "saved" || initialSavedId || (preferSaved && !hasParams) ? "saved" : hasParams || !meanEntry ? "params" : "mean"
-  );
+  const [source, setSource] = useState(() => pickerStartSource({ value, initialSource, oneShot, wear, joint, initialSavedId, preferSaved, meanEntry }));
+
   const [dists, setDists] = useState([]);
   const [saved, setSaved] = useState([]);
   const [savedLoaded, setSavedLoaded] = useState(false);
