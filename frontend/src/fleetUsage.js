@@ -125,3 +125,9 @@ export function convertPeriod(settings, items, fromLabel, toLabel) {
   const nextItems = (items || []).map((it) => (blank(it.rate) ? it : { ...it, rate: scaled(it.rate, up) }));
   return { settings: next, items: nextItems };
 }
+
+// A fleet forecast's start date when it is after today (ISO days compare as text), else
+// null: unset or passed, the forecast starts today.
+export function laterStart(start, today) {
+  return typeof start === "string" && /^\d{4}-\d{2}-\d{2}$/.test(start) && start > today ? start : null;
+}

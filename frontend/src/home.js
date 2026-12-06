@@ -4,6 +4,7 @@
 // list draws (components/WhatChanged.jsx), so the three lists look alike.
 import { rcmDetail } from "./changes.js";
 import { formatDate, formatDay } from "./dates.js";
+import { formatNumber } from "./format.js";
 import { datasetPath } from "./navigation.js";
 
 import { partsPath, partsShown } from "./redirects.js";
@@ -85,8 +86,9 @@ export const lateSummary = (maintenance) => lateWorkText(maintenance?.late);
 // What needs the user: fleet alerts that fired and RCM decisions whose
 // evidence now contradicts them (from GET /api/changes), tracked items due
 // for replacement (the tracked fleets' health), and — for Maintenance
-// operators — every open work order and the tasks due with no work order yet
-// (maintenanceRows). Worst first: danger, then warning, then the rest; within
+// operators — critical spares short today (sparesRows), readings past their
+// alarm limit (alarmRows), every open work order and the tasks due with no
+// work order yet (maintenanceRows). Worst first: danger, then warning, then the rest; within
 // each, in the order given (the maintenance rows oldest due first).
 export function attentionRows({ changes = null, tracked = [], maintenance = null } = {}) {
   const rows = [];
@@ -108,7 +110,7 @@ export function attentionRows({ changes = null, tracked = [], maintenance = null
         url: `/risk/${f.id}`, detail: `${plural(t.plan, "item")} past the plan threshold`, at: null });
     }
   }
-  rows.push(...maintenanceRows(maintenance));
+  rows.push(...sparesRows(maintenance), ...alarmRows(maintenance), ...maintenanceRows(maintenance));
   const rank = { danger: 0, warning: 1 };
   return rows
     .map((r, i) => ({ r, i }))
@@ -145,13 +147,18 @@ const ATTENTION_HOMES = [
   ["rcm-", { to: "/changes", label: "What changed" }],
 ];
 
+// The page listing every critical spare short, when Parts and stock is shown (else none:
+// Home's rows are the list).
+const spareHome = (shown) => (shown ? { to: partsPath(), label: "Parts and stock" } : null);
+
 // Where the rows "Needs attention" has no room for are listed in full: the
 // pages ([{ to, label }], each once, in the rows' order) holding the rows
 // after the first `shown`. Empty when every row is shown.
-export function attentionRest(rows = [], shown = ATTENTION_ROWS) {
+export function attentionRest(rows = [], shown = ATTENTION_ROWS, parts = partsShown()) {
   const pages = [];
   for (const r of rows.slice(shown)) {
-    const home = ATTENTION_HOMES.find(([prefix]) => r.key.startsWith(prefix))?.[1];
+    const home = r.key.startsWith("spare-") ? spareHome(parts)
+      : ATTENTION_HOMES.find(([prefix]) => r.key.startsWith(prefix))?.[1];
     if (home && !pages.some((p) => p.to === home.to)) pages.push(home);
   }
   return pages;
@@ -259,6 +266,24 @@ export function shortSparesPath(maintenance, shown = partsShown()) {
   const short = maintenance?.critical_spares || [];
   if (short.length === 1 && short[0].part?.id) return `/asset-register/parts/${short[0].part.id}`;
   return shown ? partsPath() : null;
+}
+
+// Condition readings at or past an alarm limit (the overview's alarms): what reads it,
+// the reading and the limit, e.g. "Pump 3 · Bearing vibration" — "7.4 mm/s on 4 Dec 2026 · high alarm 7.1".
+export function alarmRows(maintenance) {
+  return (maintenance?.alarms || []).map((a) => {
+    const unit = a.unit ? ` ${a.unit}` : "";
+    return {
+      key: `alarm-${a.id}`,
+      kind: "Past alarm",
+      tone: "danger",
+      name: a.on?.name ? `${a.on.name} · ${a.name}` : a.name,
+      url: `/asset-register/points/${a.id}`,
+      detail: `${formatNumber(a.reading, { sig: 4 })}${unit}${a.read_on ? ` on ${dayText(a.read_on)}` : ""} · `
+        + `${a.status === "low" ? "low" : "high"} alarm ${formatNumber(a.limit, { sig: 4 })}${unit}`,
+      at: null,
+    };
+  });
 }
 
 // Supportability / logistics: critical spares with fewer usable than kept.

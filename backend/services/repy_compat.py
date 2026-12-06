@@ -191,3 +191,56 @@ def first_failure_is_series(rbd) -> bool:
         return bool(_first_failure._require_exact(rbd))
     except NotImplementedError:
         return False
+
+
+def maintenance_split(rbd, t: Optional[float] = None, **kwargs) -> dict:
+    """A repairable diagram's downtime split into planned and unplanned, as
+    RePyability works it out (``RepairableRBD.maintenance_effect``, 0.20).
+
+    The system is down *unplanned* when it would still be down with every
+    block in planned work counted as up; the rest of its downtime is
+    *planned*. In the long run (``t`` None) each value is a share of the
+    time; over a window ``[0, t)`` each is divided by ``t``, so it is a
+    share too. Returns ``{"total", "planned", "unplanned", "method",
+    "mc_samples"}``; raises ``NotImplementedError`` where RePyability
+    refuses (the long run with no exact route)."""
+    effect = rbd.maintenance_effect(t, **kwargs)
+    scale = 1.0 if t is None else 1.0 / float(t)
+    return {
+        "total": float(effect.system_downtime) * scale,
+        "planned": float(effect.system_planned_downtime) * scale,
+        "unplanned": float(effect.system_unplanned_downtime) * scale,
+        "method": str(effect.method),
+        "mc_samples": effect.mc_samples,
+    }
+
+
+def regression_draws(fitted, n: int, rng, label: str) -> list:
+    """``n`` draws of a fitted SurPyval regression model's parameters from its
+    covariance, each the regression rebuilt by SurPyval's ``with_params``, as
+    RePyability's ``"fit"`` uncertainty draws a regression node (0.17+).
+
+    RePyability draws a regression through its ``RegressionNode``; a raw
+    regression model would be taken for a plain distribution. So it is
+    wrapped at a placeholder operating point (the draws don't depend on it)
+    and each draw's regression is unwrapped: the caller evaluates it at its
+    own covariates. Raises ``ValueError`` (with RePyability's reason) where
+    the model can't be drawn: no covariance (a Cox model, say)."""
+    import numpy as np
+    from repyability import RegressionNode
+    from repyability.rbd.regression_node import _fitted_width
+    from repyability.rbd.uncertainty import draw_models
+
+    width = _fitted_width(fitted)
+    if width is None:
+        raise ValueError(f"{label}: its regression model's covariates couldn't be read")
+    node = None
+    for value in (0.0, 1.0):
+        try:
+            node = RegressionNode(fitted, covariates=np.full(int(width), value))
+            break
+        except ValueError:
+            continue
+    if node is None:
+        raise ValueError(f"{label}: its regression model couldn't be evaluated to draw it")
+    return [d.model for d in draw_models(node, "fit", n, rng, label)]

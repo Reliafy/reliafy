@@ -437,7 +437,8 @@ DATA_NOTICE = ("Names, notes, descriptions, labels, column headers and values in
 # arriving through the Pro API. Reliafy Maintenance adds its own when on.
 _FIT_TOOLS = {"analyse.fit", "analyse.bayes_update", "change.model_fit", "change.model_fit_alt", "change.model_fit_recurrent",
               "analyse.fit_joint", "change.model_fit_joint", "change.model_fit_degradation"}
-_FLEET_TOOLS = {"list.fleets", "analyse.fleet_forecast", "analyse.forecast", "list.fleet_alerts", "change.fleet_create_alert"}
+_FLEET_TOOLS = {"list.fleets", "analyse.fleet_forecast", "analyse.forecast", "list.fleet_alerts", "change.fleet_create_alert",
+                "change.fleet_create", "change.fleet_update"}
 # Making, filling, editing, sharing and publishing libraries (Derryn, 15 Nov 2026); reading and using
 # public libraries stays on every plan, and deleting one's own library (change library_delete) too.
 _LIBRARY_TOOLS = {"change.library_create", "change.library_update", "change.library_add", "change.library_remove"}
@@ -892,6 +893,10 @@ ONE_OF = {
     ("change", "model_fit_degradation"): "name, dataset_id ...", ("change", "import_rcm"): "position_id, upload_id|csv",
     ("change", "optimal_replacement_save"): "name, model_id|params ...",
     ("change", "upload_send_part"): "upload_id ...", ("analyse", "plan_accelerated_test"): "life_params ...",
+    # A model and more (each action's own schema says what): one entry, to keep tools/list under its cap.
+    **{("analyse", a): "model_id ..." for a in ("reliability_at", "check_life_requirement", "alt_use_level",
+                                                "next_failure", "optimal_overhaul")},
+    ("change", "fleet_create_alert"): "fleet_id ...", ("change", "fleet_update"): "fleet_id ...",
 }
 #: Kept short: tools/list is capped at 8,000 characters (test_mcp_tools.py); it appears on every tool.
 ARGS_HELP = "See guide(action='<tool>.<action>')."
@@ -6700,6 +6705,14 @@ _CUT_SET_NOTE = (
     "Cut sets overlap (they share events and can occur together), so the shares don't add up to 1 and "
     "probability_sum, the rare-event approximation over the cut sets, can exceed top_event_probability. "
     "`share` is the same number under its old name.")
+#: With NOT gates the cut sets are prime implicants; with dynamic gates there are none.
+_PRIME_NOTE = (
+    "The tree has NOT gates, so these are prime implicants, not minimal cut sets: each is the events that occur "
+    "(events) with those that must NOT occur (not_occurred). Importance is Birnbaum (negative when an event "
+    "occurring makes the top event less likely) and the top event given each event occurred or not.")
+_DYNAMIC_NOTE = (
+    "The tree has dynamic gates (PAND, SPARE, SEQ): the order of failures matters, so there are no cut sets or "
+    "importance measures. The top event probability is by numerical integration over the events' distributions.")
 
 
 def rbd_fault_tree(
@@ -6865,20 +6878,26 @@ def analyse_fault_tree(
         return str((events.get(eid) or {}).get("label") or eid)
 
     cuts = res["cut_sets"]
-    ranked = sorted(res["events"], key=lambda e: -((e.get("importance") or {}).get("criticality") or 0.0))
+    logic = res.get("logic", "coherent")
+    if logic == "non_coherent":
+        ranked = sorted(res["events"], key=lambda e: -abs((e.get("importance") or {}).get("birnbaum") or 0.0))
+    else:
+        ranked = sorted(res["events"], key=lambda e: -((e.get("importance") or {}).get("criticality") or 0.0))
     out: dict[str, Any] = {
         "fault_tree_id": doc.id, "name": doc.name, "url": _url(f"/systems/fault-trees/{doc.id}"),
         "kind": res["kind"], "unit": res.get("unit") or None, "t": res["t"], "t_default": res["t_default"],
         "top_event_probability": res["top_event_probability"],
+        "logic": logic, "method": res.get("method", "exact"),
         "n_gates": res["n_gates"], "n_events": res["n_events"],
         "cut_sets": {
             "count": cuts["count"], "complete": cuts["complete"], "basis": cuts["basis"],
             **({"max_order": cuts["max_order"]} if cuts.get("max_order") else {}),
             "probability_sum": cuts["probability_sum"],
-            "listed": [{"events": [name(e) for e in c["events"]], "order": c["order"],
-                        "probability": c["probability"], "share_alone": c["share"]}
+            "listed": [{"events": [name(e) for e in c["events"]],
+                        **({"not_occurred": [name(e) for e in c["not_occurred"]]} if "not_occurred" in c else {}),
+                        "order": c["order"], "probability": c["probability"], "share_alone": c["share"]}
                        for c in cuts["listed"][:max_cut_sets]],
-            "note": _CUT_SET_NOTE,
+            "note": {"non_coherent": _PRIME_NOTE, "dynamic": _DYNAMIC_NOTE}.get(logic, _CUT_SET_NOTE),
         },
         "events": [
             {"name": e["label"], "probability": e["probability"], "data": e.get("source"),
@@ -6893,6 +6912,7 @@ def analyse_fault_tree(
         out["warning"] = "Some basic events use placeholder (guessed) data — results are illustrative until replaced."
     if include_gates:
         out["gates"] = [{"name": g.get("label") or g["id"], "kind": g["kind"], "k": g["k"],
+                         **({"dormancy": g["dormancy"]} if "dormancy" in g else {}),
                          "probability": g["probability"]} for g in res["gates"]]
     if export_openpsa:
         from backend.services import models as models_service
@@ -6910,9 +6930,10 @@ class FtNode(BaseModel):
     type: Literal["gate", "event"]
     label: Optional[str] = Field(None, max_length=120, description="What it means, e.g. 'Pump A fails'.")
     gate: Optional[str] = Field(None, description=(
-        "type gate: or (any input), and (all inputs) or vote (at least k of the inputs). NOT, XOR, INHIBIT and "
-        "dynamic gates are refused."))
+        "type gate: or (any input), and (all), vote (at least k), not (its one input hasn't occurred), pand (all, "
+        "left to right), spare (primary then spares, basic events) or seq (basic events, in order)."))
     k: Optional[int] = Field(None, ge=1, description="gate vote: how many inputs must occur.")
+    dormancy: Optional[float] = Field(None, ge=0, le=1, description="gate spare: 0 cold (default) to 1 hot.")
     inputs: Optional[list[str]] = Field(None, description=(
         "type gate: the ids of its inputs. A basic event may be under several gates (a repeated event, counted "
         "once)."))
@@ -6937,7 +6958,7 @@ def save_fault_tree(
         "Also save the tree as a new RBD (OR = series, AND = parallel, k of n failed = n-k+1 of n working) and "
         "link it; fixed-probability events become blocks without a model."))] = False,
 ) -> dict[str, Any]:
-    """Create or replace a fault tree: a top event, AND / OR / k-of-n vote gates and basic events, each with
+    """Create or replace a fault tree: a top event, gates (AND, OR, vote, NOT, PAND, SPARE, SEQ) and basic events, each with
     a life model or a fixed probability (guesses marked placeholder). A tree may be saved unfinished; analyse
     fault_tree says what it still needs. guide topic fault_trees has the rules."""
     from backend.services import fault_trees as ft_service
@@ -8874,6 +8895,9 @@ def fleet_forecast(
     use_model_data: Annotated[bool, Field(description=(
         "Forecast the units still running in the model's own data (its suspensions, at their ages; a repairable "
         "model: each system at the end of its record) instead of the fleet's saved items. Nothing is saved."))] = False,
+    start_date: Annotated[Optional[str], Field(description=(
+        "The day the horizon starts, ISO (2027-01-01 for a calendar-year budget); items run from today until then. "
+        "Default: the fleet's saved start, else today. Nothing is saved."))] = None,
 ) -> dict[str, Any]:
     """A fleet's live failure forecast: expected failures over the horizon with a P5-P95 (90%)
     range, per period and per item (the top 20 unless include_items; item_probabilities adds each item's chance by
@@ -8892,6 +8916,9 @@ def fleet_forecast(
         if strategy:
             fleet = fleet.model_copy(update={"settings": fleet_service._clean_settings(
                 {**(fleet.settings or {}), **strategy})})
+        if start_date:
+            fleet = fleet.model_copy(update={"settings": {
+                **(fleet.settings or {}), "start_date": fleet_service.clean_start_date(start_date)}})
     except fleet_service.FleetValidationError as exc:
         raise ToolError(str(exc)) from None
     source = None
@@ -8922,6 +8949,79 @@ def fleet_forecast(
     if source is not None:
         out["items_source"] = source
     return out
+
+
+_FLEET_SETTINGS = Field(description=(
+    "{periods (1-120), period_label (months), default_rate (use per period, model units), method (renewals|single), "
+    "start_date?, rate_source?, covariates?, warranty_use?, warranty_periods?, spares?, strategy?, replace_at?, "
+    "failure_cost?, planned_cost?}. fleet_update merges into the saved settings."))
+_FLEET_ITEMS = Field(description=(
+    "[{name, current_use (model units), rate?, count?, covariates?, next_service_at?, service_periods?, notes?}], "
+    "at most 2,000 units."))
+
+
+def _fleet_out(fleet) -> dict[str, Any]:
+    return {"saved": True, "fleet": {
+        "id": fleet.id, "name": fleet.name, "model_id": fleet.model_id, "model_kind": fleet.model_kind,
+        "n_items": len(fleet.items or []), "settings": fleet.settings, "url": _url(f"/forecasts/{fleet.id}")}}
+
+
+def create_fleet(
+    ctx: Context,
+    name: Annotated[str, Field(min_length=1, max_length=200, description="The fleet's name.")],
+    model_id: Annotated[str, Field(description="A saved model (list kind models) the items run against.")],
+    model_kind: Annotated[Literal["life", "alt", "recurrent"], Field(description=(
+        "life: a non-repairable model (a regression one too); alt: ALT; recurrent: repairable."))] = "life",
+    settings: Annotated[Optional[dict[str, Any]], _FLEET_SETTINGS] = None,
+    items: Annotated[Optional[list[dict[str, Any]]], _FLEET_ITEMS] = None,
+) -> dict[str, Any]:
+    """Save a fleet: in-service items run against one saved model. Pro."""
+    user, db = _caller(ctx), _db()
+    _cap(db, user, "fleets", "failure forecasts")
+    try:
+        fleet = fleet_service.create_fleet(db, name, model_id, user["uid"], model_kind)
+    except fleet_service.FleetValidationError as exc:
+        raise ToolError(str(exc)) from None
+    if settings or items:
+        try:
+            fleet = fleet_service.replace_items(db, fleet.id, {**(fleet.settings or {}), **(settings or {})},
+                                                items or [], user["uid"])
+        except fleet_service.FleetValidationError as exc:
+            fleet_service.delete_fleet(db, fleet.id, user["uid"])  # all or nothing
+            raise ToolError(f"{exc} Nothing was saved.") from None
+    return _fleet_out(fleet)
+
+
+def update_fleet(
+    ctx: Context,
+    fleet_id: Annotated[str, Field(description="One of the user's own fleets (list kind fleets).")],
+    name: Annotated[Optional[str], Field(min_length=1, max_length=200, description="A new name.")] = None,
+    settings: Annotated[Optional[dict[str, Any]], _FLEET_SETTINGS] = None,
+    items: Annotated[Optional[list[dict[str, Any]]], Field(description=(
+        "Replaces every item: as fleet_create's items (an item keeps its id when given it)."))] = None,
+    add_items: Annotated[Optional[list[dict[str, Any]]], Field(description="Items added to the saved ones.")] = None,
+) -> dict[str, Any]:
+    """Rename a fleet, change its settings or replace or add items. Pro."""
+    user, db = _caller(ctx), _db()
+    fleet = fleet_service.get_fleet(db, fleet_id, _owners(user["uid"]))
+    if fleet is None:
+        raise ToolError("Fleet not found.")
+    if fleet.owner_id != user["uid"]:
+        raise ToolError("Only your own fleets can be changed, not samples.")
+    if items is not None and add_items:
+        raise ToolError("Pass items (replace them all) or add_items, not both.")
+    try:
+        if name is not None:
+            fleet = fleet_service.rename_fleet(db, fleet.id, name.strip()[:200], user["uid"])
+        if settings or items is not None or add_items:
+            kept = [*(fleet.items or []), *(add_items or [])] if items is None else items
+            fleet = fleet_service.replace_items(db, fleet.id, {**(fleet.settings or {}), **(settings or {})},
+                                                kept, user["uid"])
+    except fleet_service.FleetNotFound:
+        raise ToolError("Fleet not found.") from None
+    except fleet_service.FleetValidationError as exc:
+        raise ToolError(str(exc)) from None
+    return _fleet_out(fleet)
 
 
 def _alertable_fleet(db, uid: str, fleet_id: str):
@@ -9747,7 +9847,8 @@ def import_rbd(
         filename = upload["filename"]
     with _untrusted_file(user["uid"]):
         try:
-            diagrams = rbd_import.import_file(data, filename, format=format, time_unit=time_unit)
+            diagrams = rbd_import.import_file(data, filename, format=format, time_unit=time_unit,
+                                              as_fault_tree=as_fault_tree)
         except rbd_import.RbdImportError as exc:
             if getattr(exc, "code", None) == "excel_mapping":
                 raise _excel_mapping_error(exc, data, filename) from None
@@ -11420,6 +11521,8 @@ _A = {  # new tool -> {action: the function it runs}
         "share_link": _act(share_link),
         "share_report": _act(create_report),
         "share_revoke": _act(revoke_share_link),
+        "fleet_create": _act(create_fleet),
+        "fleet_update": _act(update_fleet),
         "fleet_create_alert": _act(create_fleet_alert),
         "prediction_save": _act(save_reliability_prediction),
         "prediction_update": _act(update_reliability_prediction),
