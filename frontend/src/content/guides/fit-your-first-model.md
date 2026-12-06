@@ -490,6 +490,13 @@ names the choices, and Download as Python repeats them. Only a
 maximum-likelihood fit gives confidence bounds on the B-lives, so an MPP fit
 shows its values without them, and says why.
 
+A fit by any method other than maximum likelihood (MPP, MPS, MSE, MOM) labels
+its fit statistics with the method, as **AIC (MPS)**, under **Fit statistics**.
+They compare only with fits by the same method on the same data, never with a
+maximum-likelihood fit's AIC. **Best fit** with a fit method chosen ranks every
+distribution by that method, and **Would another distribution fit better?** on
+Diagnostics compares with fits by the same method as the model.
+
 For the sample bearing model, 30 failures fit a Weibull with shape **β = 2.50**
 (90% 1.96–3.17) and scale **α = 1,440 hours**. For a Weibull fit, **β is the
 number worth understanding**:

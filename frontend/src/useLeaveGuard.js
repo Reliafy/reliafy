@@ -37,6 +37,24 @@ export function useLeaveGuard(isDirty, ask) {
   }, [navigate]);
 }
 
+// useLeaveGuard for a dialog: asks once anything has been typed or changed inside the element
+// `selector` names (an input or change event there), as a form keeps its values in many children.
+// Returns the ref, so a save can clear it (`typed.current = false`).
+export function useTypedLeaveGuard(selector, ask) {
+  const typed = useRef(false);
+  useEffect(() => {
+    const on = (e) => { if (e.target?.closest?.(selector)) typed.current = true; };
+    document.addEventListener("input", on, true);
+    document.addEventListener("change", on, true);
+    return () => {
+      document.removeEventListener("input", on, true);
+      document.removeEventListener("change", on, true);
+    };
+  }, [selector]);
+  useLeaveGuard(() => typed.current, ask);
+  return typed;
+}
+
 // Whether a link goes to another page of the app (another origin isn't ours to hold; the same page
 // with another query is the page's own business: its rows and tabs ask for themselves).
 export function leavesPage(url, here) {

@@ -37,6 +37,7 @@ import getpass
 import glob
 import hashlib
 import json
+import math
 import os
 import sys
 import time
@@ -365,12 +366,18 @@ def _read_lives(path: str, time_column: str | None, censor_column: str | None, c
         raise ReliafyError(f"{path} has no rows.")
     cols = list(rows[0])
 
-    def numeric(c):
+    def number(text):
         try:
-            [float(r[c]) for r in rows if r[c] not in ("", None)]
-            return True
-        except ValueError:
-            return False
+            v = float(text)
+        except (TypeError, ValueError):
+            return None
+        return v if math.isfinite(v) else None
+
+    def numeric(c):
+        # A number column with a few bad cells ("n/a", a note) is still the time column; its bad rows are
+        # named below rather than the column being passed over.
+        filled = [r[c] for r in rows if (r[c] or "").strip()]
+        return bool(filled) and sum(number(v) is not None for v in filled) > len(filled) / 2
 
     time_column = time_column or next((c for c in cols if numeric(c)), None)
     if time_column not in cols:
@@ -388,14 +395,43 @@ def _read_lives(path: str, time_column: str | None, censor_column: str | None, c
                 f"Column {flag!r} looks like a censoring flag. Say how to read it: --censor-column {flag} "
                 f"(Reliafy reads 0 = failed, 1 = still running), adding --c-invert if 1 means failed.")
     data, censored, counts = [], [], []
-    for r in rows:
-        if r[time_column] in ("", None):
-            continue
-        data.append(float(r[time_column]))
+    bad: dict[str, list[str]] = {}
+
+    def problem(col, n, text):
+        text = (text or "").strip()
+        bad.setdefault(col, []).append(f"row {n:,} ({'blank' if not text else repr(text)})")
+
+    for n, r in enumerate(rows, start=1):  # rows from 1 under the header, as the server names them
+        if not any((v or "").strip() for v in r.values() if isinstance(v, str)):
+            continue  # a wholly blank row is no unit (the server drops it too)
+        t = number(r[time_column])
+        if t is None:
+            problem(time_column, n, r[time_column])
         if censor_column:
-            censored.append(int(float(r[censor_column] or 0)))
+            raw = (r[censor_column] or "").strip()
+            c = number(raw) if raw else 0.0
+            if c is None or c != int(c):
+                problem(censor_column, n, raw)
+            elif t is not None:
+                censored.append(int(c))
         if count_column:
-            counts.append(int(float(r[count_column] or 1)))
+            raw = (r[count_column] or "").strip()
+            k = number(raw) if raw else 1.0
+            if k is None or k != int(k) or k <= 0:
+                problem(count_column, n, raw)
+            elif t is not None:
+                counts.append(int(k))
+        if t is not None:
+            data.append(t)
+    if bad:
+        parts = []
+        for col, cells in bad.items():
+            shown = ", ".join(cells[:20]) + (f" and {len(cells) - 20:,} more" if len(cells) > 20 else "")
+            what = "no number" if col == time_column else "no usable value"
+            parts.append(f"{'One row has' if len(cells) == 1 else f'{len(cells):,} rows have'} {what} in "
+                         f"{col!r}: {shown}.")
+        raise ReliafyError(" ".join(parts) + f" Fill them in or leave those rows out of {path}, then run fit "
+                           "again.")
     return data, (censored or None), (counts or None), time_column, censor_column
 
 

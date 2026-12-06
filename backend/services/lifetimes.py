@@ -218,6 +218,26 @@ def life_data(df: pd.DataFrame, reading: dict):
     return data, rows[keep], left_out
 
 
+def _stretches(df: pd.DataFrame, reading: dict) -> bool:
+    """Whether an item's rows are stretches of its one life (start and stop
+    rows: a tl and tr pair, or each row starting where the item's previous
+    row stopped), the only non-repairable layout whose rows share a line. Any
+    other item column names the unit of each row, one life per row, as the
+    fit reads it."""
+    i = reading.get("i")
+    if reading.get("tl") and reading.get("tr"):
+        return True
+    tl, x, xl, xr = (reading.get(k) or "" for k in ("tl", "x", "xl", "xr"))
+    start, stop = (tl, x) if tl and x else ((xl, xr) if xl and xr and not x else ("", ""))
+    if not (i and start) or not {i, start, stop} <= set(df.columns):
+        return False
+    rows = df[[i, start, stop]].dropna(subset=[i])
+    lo = pd.to_numeric(rows[start], errors="coerce")
+    previous = pd.to_numeric(rows[stop], errors="coerce").groupby(rows[i]).shift(1)
+    follows = previous.notna() & lo.notna()
+    return bool(follows.any()) and float((lo[follows] == previous[follows]).mean()) >= 0.8
+
+
 def item_data(df: pd.DataFrame, reading: dict):
     """``(SurpyvalData, None, left_out)`` for rows that follow an item over
     time (an item column, not repairable): start and stop rows each a stretch
@@ -367,15 +387,24 @@ def for_frame(df: pd.DataFrame, reading: dict, *, repairable: bool = False, limi
     if repairable or stream:
         mode = "repairable"
         data, rows, left_out = repairable_data(df, reading)
-    elif reading.get("i"):
+    elif reading.get("i") and _stretches(df, reading):
         mode = "items"
         # Each drawn once (a repeat would be a stretch of no length); every row still counts in a fit.
         data, rows, left_out = item_data(df.drop(index=[r - 1 for r in repeats]), reading)
     else:
+        # An item column on non-repairable data names the units; each row is
+        # still one life, as the fit reads it. Read as one item followed over
+        # time, 14 lives on 2 pumps showed as "2 units: 2 failed" (SYS-HND-01).
         mode = "rows"
         data, rows, left_out = life_data(df, reading)
     drawn = lines_of(data, rows)
     lines = drawn["lines"]
+    if mode == "rows" and reading.get("i") in df.columns:
+        names = df[reading["i"]].to_numpy()
+        for line in lines:
+            first = (line.get("rows") or [None])[0]
+            if first is not None and not pd.isna(names[first - 1]):
+                line["id"] = str(names[first - 1])
     for line in lines:
         bounds = [m["at"] for m in line["marks"] if m["kind"] == "bound"]
         if mode == "repairable" and bounds:

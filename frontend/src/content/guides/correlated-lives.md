@@ -44,8 +44,9 @@ many.
 4. Pick each life's **Distribution** (Weibull to begin with) and the
    **Copula**. **Best (lowest AIC)** fits every copula that can take this many
    lives and keeps the one with the lowest AIC. **Frank**, **Clayton**,
-   **Gumbel** and **Joe** join two lives only; **Gaussian** and **Student-t**
-   take any number.
+   **Gumbel** and **Joe**, and **Survival Gumbel**, **Survival Clayton** and
+   **Survival Joe**, join two lives only; **Gaussian** and **Student-t** take
+   any number.
 5. Choose **Fit Correlated lives (copula)**, then **Save this model**. It's
    listed with your non-repairable models.
 
@@ -61,7 +62,7 @@ life and at its own median.
 
 **Model characteristics** lists:
 
-- the copula's dependence parameter (θ for Frank, Clayton, Gumbel and Joe; ρ
+- the copula's dependence parameter (θ for Frank, Clayton, Gumbel and Joe and the Survival families; ρ
   for Gaussian and Student-t, one per pair of lives) with its 90% two-sided
   interval;
 - **Kendall's τ** for two lives, the same dependence on a scale from −1 to 1
@@ -79,8 +80,10 @@ life and at its own median.
 - The copula families differ in **where** the lives move together most:
   Clayton in early failures (one fails early, the other tends to), Gumbel and
   Joe in long lives, Frank, Gaussian and Student-t evenly (Student-t with more
-  weight in both tails). Clayton, Gumbel and Joe model positive dependence
-  only; Frank, Gaussian and Student-t take either sign.
+  weight in both tails). The **Survival** families are the same three turned
+  round: Survival Gumbel and Survival Joe in early failures, Survival Clayton
+  in long lives. Clayton, Gumbel and Joe (and their Survival turns) model
+  positive dependence only; Frank, Gaussian and Student-t take either sign.
 - Kendall's τ near 0, or a Gaussian ρ whose interval includes 0, means the data
   show little relation: the product of the lives is then a fair answer.
 

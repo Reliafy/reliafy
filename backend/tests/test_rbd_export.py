@@ -169,6 +169,14 @@ def test_instrument_air_availability_matches_app(tmp_path, monkeypatch):
         assert row["birnbaum"] == pytest.approx(app["importance"][node]["birnbaum"], rel=1e-9)
     assert "vote" not in res["blocks"] and "dvote" not in res["blocks"]
     assert "Steady-state availability: 0.999682" in proc.stdout
+    # The script's share of system downtime is the page's (DSC-J09): the
+    # failure-oriented criticality, not the split of summed block downtime.
+    for node, row in res["blocks"].items():
+        assert row["share_of_system_downtime"] == pytest.approx(
+            app["importance"][node]["unavailability_criticality"], rel=1e-9)
+    assert "downtime_share" not in next(iter(res["blocks"].values()))
+    assert "Share of system downtime" in proc.stdout
+    assert "Downtime share" not in proc.stdout
 
 
 def test_availability_precision_run_matches_app_exactly(tmp_path):

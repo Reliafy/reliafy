@@ -462,8 +462,8 @@ function CorrelatedLivesFields({ selected, value, mapping, columns, usedColumns,
         </Field>
       </div>
       <p className="text-muted xs">
-        Best fits every copula that takes this many lives and keeps the lowest AIC. Frank, Clayton, Gumbel and Joe
-        join two lives only.
+        Best fits every copula that takes this many lives and keeps the lowest AIC. Frank, Clayton, Gumbel and Joe,
+        and their Survival turns (the same families for the other tail), join two lives only.
       </p>
       <Reason under>{problem}</Reason>
     </div>

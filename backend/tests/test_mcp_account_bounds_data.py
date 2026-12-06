@@ -256,7 +256,7 @@ def test_bounds_agree_with_the_apps_confidence_band(env):
             [band["lower"][j], band["upper"][j]], rel=1e-9)
 
 
-def test_sample_model_with_data_has_bounds_and_no_confidence_means_no_bounds(samples):
+def test_sample_model_with_data_has_bounds_and_no_confidence_means_the_apps_90pct(samples):
     out = _ok(_call(samples.token[A], "analyse", {"action": "reliability_at", "model_id": BEARINGS,
                                                              "times": [250],
                                                          "confidence": 0.95}))
@@ -265,7 +265,10 @@ def test_sample_model_with_data_has_bounds_and_no_confidence_means_no_bounds(sam
 
     plain = _ok(_call(samples.token[A], "analyse", {"action": "reliability_at", "model_id": BEARINGS,
                                                                "times": [250]}))
-    assert "reliability_bounds" not in plain["points"][0] and "bounds_note" not in plain
+    # No confidence: the app's rule, 90% (narrower than the 95% interval above).
+    lo90, hi90 = plain["points"][0]["reliability_bounds"]
+    assert plain["confidence"] == 0.9 and lo < lo90 < hi90 < hi
+    assert plain["points"][0]["reliability_lower"] is not None
 
 
 def test_ph_bounds_are_surpyvals_at_the_covariates_used(samples):

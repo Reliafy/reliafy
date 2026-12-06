@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { treeBlockPlan } from "../rbdTreePlan.js";
 import FormModal from "./ui/FormModal.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
+import { useTypedLeaveGuard } from "../useLeaveGuard.js";
 import Panel from "./Panel.jsx";
 import "./LifeModelModal.css";
 import ModelPicker from "./ModelPicker.jsx";
@@ -88,6 +89,12 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   // never refused, as a rate above 1 is right in days or years. The value it was confirmed for.
   const confirm = useConfirm();
   const [rateOkFor, setRateOkFor] = useState(null);
+  // Leaving for another page (the menu, a link, closing the tab) with something typed here asks
+  // first: the block's values aren't in the diagram until Save block (persona runs, Dec 2026).
+  useTypedLeaveGuard(".rbd-block-dlg", () => confirm({
+    title: "Leave without saving this block?", body: "What you've typed in this block isn't saved.",
+    confirmLabel: "Leave without saving", cancelLabel: "Keep editing",
+  }));
   // A block whose model's covariates were left open at its position (covariate_binding.py): its
   // covariates are set here (or from the diagram's values) unless another model is chosen.
   const wasBound = initial?.model?.kind === "bound";

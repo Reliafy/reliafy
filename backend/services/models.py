@@ -875,8 +875,11 @@ def compare(db, model: Model) -> dict:
     # Only the options Best fit applies to every candidate, and how the fit read
     # the censor column (the flip, or a status column's words: "F"/"S" mapped to
     # 0/1). Without the mapping a status column isn't numbers and nothing fits.
+    # The fit method too: an MPS fit is ranked among MPS fits, never against
+    # maximum-likelihood ones (their AICs aren't comparable). A probability-plot
+    # fit's own plotting choices apply to one distribution, so they stay out.
     options = {k: v for k, v in (spec.get("options") or {}).items()
-               if k in ("offset", "zi", "lfp", fitting.CENSOR_INVERT_KEY, fitting.CENSOR_MAP_KEY)}
+               if k in ("offset", "zi", "lfp", "how", fitting.CENSOR_INVERT_KEY, fitting.CENSOR_MAP_KEY)}
     result = fitting.fit(fitting.BEST_ID, datasets_service.load_dataframe(dataset),
                          spec.get("mapping", {}), unit=spec.get("unit"), options=options)
     selection = result.get("selection") or {}
