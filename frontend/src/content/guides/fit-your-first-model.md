@@ -63,8 +63,8 @@ with small typos forgiven. Use the arrow keys to move and Enter to open.
 
 Upload it under [Data](/data) → **New dataset**: drop a CSV or Excel file (for
 a workbook, choose the sheet and the header row), **Paste the data** from a
-spreadsheet, or **Type it in** (below). Reliafy shows the first rows, then asks
-once how the columns are read.
+spreadsheet, **Type it in** (below), or bring a **Warranty table** (below).
+Reliafy shows the first rows, then asks once how the columns are read.
 Each column's name carries a small tag (text, integer, number, date): the way
 Reliafy read it. A column of times tagged *text* is the sign to look at the
 file: a value like `14,010` with a thousands separator, or a stray letter, is
@@ -115,6 +115,39 @@ A dataset of up to 200 rows offers **Show as text** under its preview: the
 same text, to copy into an email or a report, or to type in again. Over the
 API, MCP and the command line it's `change dataset_upload` with `notation`
 (`reliafy upload --notation "120, 310, 1000+" --name Seals --unit hours`).
+
+### Warranty returns: a warranty table
+
+Field returns are often kept as a warranty table (a "Nevada chart"): one row per
+shipment month with the units shipped, and how many of them came back in each
+later month. Choose **Warranty table** under **New dataset** and paste the table
+from your spreadsheet, or press **Read from a file…** for a CSV or Excel sheet.
+Each row is the shipment's label, the number shipped, then its returns in each
+period; a header row is optional:
+
+| Shipment | Shipped | Jun | Jul | Aug |
+| --- | --- | --- | --- | --- |
+| Jun | 100 | 3 | 3 | 5 |
+| Jul | 140 |  | 2 | 4 |
+| Aug | 150 |  |  | 4 |
+
+Under **Columns**, **Calendar periods** is the layout above: each column is a
+month, and each shipment starts one column further right, so the table is a
+staircase. If your columns are months in service instead (every row starts in
+the first column, and a row ends at its first blank), choose **Periods in
+service**. Give the **Unit of one period** (Months by default, or Weeks…).
+
+As you paste, Reliafy says what it read (*3 shipments, 390 units: 21 returned
+in service, 369 still in service (1 to 3 months)*), each shipment with its time
+in service, returns and units still in service, and the rows it will save. A
+return in a shipment's third month in service failed some time between 2 and 3
+months old, so it is saved as interval censored; the units not returned are
+still running at their shipment's age on the last month (right censored). This
+is the reading of SurPyval's `NevadaTable`. The dataset is ordinary
+Non-repairable life data (columns xl, xr, c and n), so you fit it as any other.
+Over the API, MCP and the command line it's `change dataset_upload` with
+`layout` `warranty` (or `warranty_age`) and a unit
+(`reliafy upload returns.csv --layout warranty --name Returns --unit months`).
 
 ### See every unit's lifetime
 
@@ -416,6 +449,22 @@ the distribution doesn't fit; a large one means the data give no reason to
 doubt it, which isn't proof it is right. The Best fit ranking lists each
 candidate's Anderson-Darling statistic beside its AIC. Inspection data (failures
 found between two checks) has no such test, and the card says so.
+
+For a two-parameter distribution (Weibull, Lognormal, Normal, Gamma…), the
+**Which pairs of parameter values fit the data?** card draws the likelihood
+contour: how the log-likelihood falls away from its maximum as the two
+parameters move together. The solid line is the 90% joint region, every pair of
+values within 2.303 of the maximum log-likelihood (a likelihood-ratio test,
+chi-squared with 2 degrees of freedom); the dashed lines are other levels below
+the maximum, and the dot is the fitted pair. The line under the card gives the
+least and greatest value of each parameter inside the region. The region is
+joint, for the two parameters together, so it reaches a little past each
+parameter's own 90% bounds on **Model characteristics**, which hold one at a
+time. A long, tilted region means the two estimates move together: a larger
+scale goes with a larger shape, say. A model with one parameter or more than
+two, or a region that runs to the edge of the parameters' range, has no
+contour, and the card says why. Over MCP, `get model` with `contour` gives the
+region's boundary and bounds.
 
 ![A fitted Weibull model: probability plot, parameters and the failure pattern](/guides/img/fit-02-result.png)
 

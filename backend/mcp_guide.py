@@ -550,6 +550,7 @@ fallback says where).
 picks diagrams by name; time_unit when the file states none), change import_excel (target dataset or \
 rbd_template), change import_rcm (an RCM worksheet or task plan, CSV or .xlsx, onto a position), change dataset_upload, or change rbd_upload_outage_log.
 A handful of lives the user tells you (no file): change dataset_upload notation="120, 310, [400, 450], 1000+" with unit and name (1000+ still running, [a, b] failed in a window, <50 failed before, 3*200 three alike, | (tl, tr] observed window; one "P1: 120, 310, 1000+" history per line for repairable data); read_as says what it read.
+A warranty table (Nevada chart: one row per shipment, its label, units shipped, then returns per period): change dataset_upload csv|upload_id with layout="warranty" (columns are calendar periods, the staircase) or "warranty_age" (columns are periods in service), unit (one period) and name; saved as Non-repairable life data, fitted as usual.
 Relay the import notes: they say what was approximated. Blocks imported without a non-repairable model (needs_model) \
 need one before analysis: ask the user, don't invent values."""),
 

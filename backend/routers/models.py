@@ -569,6 +569,70 @@ def create_from_notation(
                                  **({"library": added} if added else {})})
 
 
+@router.post("/datasets/warranty/read")
+def read_warranty_table(
+    text: str = Body(default=""),
+    unit: str | None = Body(default=None),
+    layout: str = Body(default="warranty"),
+    ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """New dataset's "Warranty table": what a pasted shipment-by-return-period table (a Nevada chart) reads
+    as, and the life data it would be saved as. Saves nothing. ``layout``: ``warranty`` (the staircase, the
+    columns calendar periods) or ``warranty_age`` (the columns periods in service). A table that can't be
+    read is an answer here (``{"error"}`` with 200), as it's being pasted."""
+    from backend.services import warranty_table
+
+    try:
+        return JSONResponse(content=warranty_table.read(text, unit, layout))
+    except warranty_table.WarrantyTableError as exc:
+        return JSONResponse(content={"error": str(exc)})
+
+
+@router.post("/datasets/warranty")
+def create_from_warranty_table(
+    name: str = Body(default=""),
+    text: str = Body(default=""),
+    unit: str | None = Body(default=None),
+    layout: str = Body(default="warranty"),
+    library_id: str | None = Body(default=None),
+    session=Depends(get_session),
+    ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """Save a warranty table as a Non-repairable dataset: stored as its life data (returns interval censored
+    in their period of service, survivors right censored at their age; columns xl, xr, c, n) with its
+    reading. ``name`` and ``unit`` (the length of one period: months, weeks…) are needed."""
+    from backend.services import warranty_table
+
+    if not (name or "").strip():
+        return JSONResponse(status_code=422, content={"detail": "Give the dataset a name."})
+    if not (unit or "").strip():
+        return JSONResponse(status_code=422, content={"detail": "Give the unit of one period (months, weeks…)."})
+    try:
+        out = warranty_table.read(text, unit, layout)
+    except warranty_table.WarrantyTableError as exc:
+        return JSONResponse(status_code=422, content={"detail": str(exc)})
+    lib = _upload_library(session, ctx, library_id)
+    if isinstance(lib, JSONResponse):
+        return lib
+    csv_bytes, reading, name = out["csv"].encode(), out["reading"], name.strip()
+    denied = _creation_denied(session, ctx, "datasets")
+    if denied is not None and datasets_service.find_reusable(
+            session, ctx.write_owner, storage.checksum(csv_bytes), name, reading) is None:
+        return denied
+    try:
+        dataset, reused = datasets_service.create_or_reuse(session, name, csv_bytes, ctx.write_owner, reading=reading)
+    except (FitError, dataset_reading.ReadingError) as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+    except Exception:  # pragma: no cover - defensive
+        logger.exception("Failed to store a warranty table")
+        return JSONResponse(status_code=500, content={"detail": "Failed to store the dataset. The error has been logged."})
+    added = _into_library(session, ctx, lib, [(dataset, reused)])
+    if isinstance(added, JSONResponse):
+        return added
+    return JSONResponse(content={**_created(dataset, reused, session, ctx, 1, None),
+                                 **({"library": added} if added else {})})
+
+
 def _reading_form(raw: str | None):
     """The ``reading`` form field (JSON) as a dict, None when left out, or the 422."""
     import json
@@ -1628,6 +1692,28 @@ def gof_test_model(
         return JSONResponse(status_code=422, content={
             "detail": "This model can't be tested: it needs its data, and a single fitted distribution."})
     return JSONResponse(content=out)
+
+
+@router.post("/models/{model_id}/likelihood-contour")
+def likelihood_contour_model(
+    model_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)
+) -> JSONResponse:
+    """The Diagnostics tab's likelihood contour of a saved two-parameter distribution
+    (backend.likelihood_contour): the log-likelihood over a grid of its two parameters with the 90% joint
+    region's boundary. Worked out on asking; saves nothing. ``{"available": False, "reason"}`` when the model
+    has none (one parameter or more than two, no data, an open region)."""
+    from backend import likelihood_contour
+
+    model, _ = access_service.fetch_readable(session, "models", Model, model_id, ctx)
+    if model is None or model.id in ctx.hidden:
+        return JSONResponse(status_code=404, content={"detail": "Model not found."})
+    if model.kind != "distribution" or (model.results or {}).get("no_finite_maximum"):
+        return JSONResponse(content=likelihood_contour._refusal(likelihood_contour.NOT_TWO))
+    try:
+        entry = models_service.get_live_model(session, model_id, [*ctx.read_owners, model.owner_id]) or {}
+    except (models_service.ModelNotFound, FitError):
+        entry = {}
+    return JSONResponse(content=likelihood_contour.contour(entry.get("model")))
 
 
 @router.post("/models/{model_id}/compare")

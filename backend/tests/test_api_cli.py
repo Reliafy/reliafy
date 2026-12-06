@@ -547,6 +547,18 @@ def test_cli_and_client_upload_typed_lives(server, capsys):
     assert made["columns"] == ["i", "x", "c"]
 
 
+def test_cli_uploads_a_warranty_table(server, capsys, tmp_path):
+    table = tmp_path / "returns.csv"
+    table.write_text("Shipment,Shipped,Jun,Jul,Aug\nJun,100,3,3,5\nJul,140,,2,4\nAug,150,,,4\n")
+    code, out, _ = run(capsys, "upload", str(table), "--layout", "warranty", "--name", "Returns",
+                       "--unit", "months", "--json")
+    assert code == 0, out
+    got = json.loads(out)
+    assert got["columns"] == ["xl", "xr", "c", "n"] and got["read_as"].startswith("3 shipments, 390 units")
+    code, _, err = run(capsys, "upload", str(table), "--layout", "warranty", "--name", "Returns")
+    assert code == 1 and "--unit" in err
+
+
 def test_cli_and_client_make_a_sortie_once(server, capsys):
     """reliafy mission create | list | get: a phased mission on a position, made once however often
     it's re-run, then its answers."""
