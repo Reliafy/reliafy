@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import surpyval as sp
-from surpyval.multivariate import Clayton, Frank, Gaussian
+from surpyval.multivariate import Clayton, Frank, Gaussian, Gumbel
 
 from backend import correlated_lives, fitting
 from backend.fitting import FitError
@@ -167,12 +167,36 @@ def test_joint_reliability_and_its_lower_bound_are_surpyvals():
 def test_best_keeps_the_lowest_aic_of_the_families_that_fit():
     out = fitting.fit("correlated_lives", brakes(), MAPPING, options={"correlated": OTHER})
     ranked = {r["id"]: r for r in out["comparison"]}
-    assert set(ranked) == {"gaussian", "student_t", "frank", "clayton", "gumbel", "joe"}
+    assert set(ranked) == {"gaussian", "student_t", "frank", "clayton", "gumbel", "joe",
+                           "gumbel_survival", "clayton_survival", "joe_survival"}
     chosen = min((r for r in ranked.values() if r["aic"] is not None and "note" not in r), key=lambda r: r["aic"])
     assert out["copula"]["id"] == chosen["id"] == "clayton"  # the family the data were drawn from
     assert ranked["clayton"]["aic"] == pytest.approx(float(_direct(Clayton).aic()), rel=1e-6)
     # Saved as the family chosen, so a refit is the same fit.
     assert out["options"]["correlated"]["copula"] == "clayton"
+
+
+def test_best_sees_lives_that_fail_early_together_through_the_survival_families():
+    """MNE-COP-01: two bearings that fail early together (a Gumbel copula on their survival). Set on F
+    only, Best picked Gaussian and understated the joint survival; the survival Gumbel fits better and
+    is SurPyval's own Gumbel turned 180 degrees."""
+    margins = [sp.Weibull.from_params([28000, 1.4]), sp.Weibull.from_params([33000, 1.4])]
+    X = Gumbel.rotated(180).from_params([2.2], margins).random(400, random_state=4)
+    df = pd.DataFrame({"de": X[:, 0], "nde": X[:, 1]})
+    out = fitting.fit("correlated_lives", df, {"x": "de"}, options={"correlated": {"lives": [{"x": "nde"}]}})
+    ranked = {r["id"]: r for r in out["comparison"]}
+    assert out["copula"]["id"] == "gumbel_survival"
+    assert out["copula"]["name"] == "Survival Gumbel"
+    assert ranked["gumbel_survival"]["aic"] < ranked["gaussian"]["aic"]
+    direct = Gumbel.rotated(180).fit(df[["de", "nde"]].to_numpy(), margins=[sp.Weibull, sp.Weibull])
+    assert out["copula"]["params"][0]["value"] == pytest.approx(float(direct.params[0]), rel=1e-6)
+    live = fitting._MODEL_STORE[out["functions"]["model_id"]]["model"]
+    j = correlated_lives.joint(live, [10000, 10000])
+    assert j["reliability"] == pytest.approx(float(direct.sf([[10000, 10000]])[0]), rel=1e-6)
+    # A named survival family refits to the same model (as a saved model's refit does).
+    again = fitting.fit("correlated_lives", df, {"x": "de"},
+                        options={"correlated": {"lives": [{"x": "nde"}], "copula": "gumbel_survival"}})
+    assert again["copula"]["params"][0]["value"] == pytest.approx(float(direct.params[0]), rel=1e-6)
 
 
 def test_three_lives_take_a_gaussian_copula_and_each_their_own_distribution():

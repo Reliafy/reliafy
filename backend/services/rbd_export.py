@@ -2456,22 +2456,39 @@ def main():
     print(f"  simulated failure frequency: {sim.failure_frequency:.6g}")
 
     node_availability = rbd.node_availability()
-    downtime = {n: sim.node_downtime.get(n, 0.0) for n in blocks}
-    total_downtime = sum(downtime.values()) or 1.0
+    # Share of system downtime, as on Reliafy's Block importance table: the
+    # failure-oriented criticality, Birnbaum x block unavailability / system
+    # unavailability, exact at the long-run availabilities (pinned blocks count
+    # as always up or always down). The simulated split of summed block
+    # downtime is a different measure, so it is kept apart and named as such.
+    unavailability = 1.0 - availability
+    block_downtime = {n: sim.node_downtime.get(n, 0.0) for n in blocks}
+    total_block_downtime = sum(block_downtime.values()) or 1.0
     width = max([len(LABELS[n][:28]) for n in blocks] + [5])
     print("\\n  " + "Block".ljust(width) + f"{'Availability':>15}"
-          f"{'Birnbaum':>12}{'Downtime share':>16}")
+          f"{'Birnbaum':>12}{'Share of system downtime':>26}")
     per_block = {}
     for node in blocks:
-        share = downtime[node] / total_downtime
+        if node in WORKING_NODES:
+            a_i = 1.0
+        elif node in BROKEN_NODES:
+            a_i = 0.0
+        else:
+            a_i = float(node_availability[node])
+        b = float(birnbaum[node])
+        share = b * (1.0 - a_i) / unavailability if unavailability > 0 and np.isfinite(b) else None
         per_block[node] = {
             "availability": node_availability[node],
-            "birnbaum": float(birnbaum[node]),
-            "downtime_share": share,
+            "birnbaum": b,
+            "share_of_system_downtime": share,
+            "simulated_share_of_block_downtime": block_downtime[node] / total_block_downtime,
         }
+        shown = f"{share:>26.1%}" if share is not None else f"{'-':>26}"
         print("  " + LABELS[node][:28].ljust(width)
               + f"{node_availability[node]:>15.6f}"
-              + f"{float(birnbaum[node]):>12.4g}{share:>16.1%}")
+              + f"{b:>12.4g}" + shown)
+    print("  (Share of system downtime: Birnbaum x block unavailability / system "
+          "unavailability, exact, long run.)")
 
     results = {
         "unit": UNIT,

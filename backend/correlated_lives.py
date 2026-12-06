@@ -59,6 +59,14 @@ FAMILIES = {
     "clayton": {"copula": Clayton, "name": "Clayton", "max_lives": 2},
     "gumbel": {"copula": Gumbel, "name": "Gumbel", "max_lives": 2},
     "joe": {"copula": Joe, "name": "Joe", "max_lives": 2},
+    # The same three turned round (rotated 180 degrees, SurPyval's ``rotation``): their strong
+    # tail moves from late failures together to early failures together. Gumbel, Clayton and Joe
+    # are set on the chance of failure F; without these, Best couldn't see a pair of parts that
+    # fail early together and fell back to a weaker fit (MNE-COP-01: Gaussian, joint 73.7%
+    # against the survival Gumbel's 75.1%).
+    "gumbel_survival": {"copula": Gumbel.rotated(180), "name": "Survival Gumbel", "max_lives": 2},
+    "clayton_survival": {"copula": Clayton.rotated(180), "name": "Survival Clayton", "max_lives": 2},
+    "joe_survival": {"copula": Joe.rotated(180), "name": "Survival Joe", "max_lives": 2},
 }
 #: Fits every family that takes this many lives and keeps the lowest AIC.
 BEST = "best"

@@ -159,8 +159,35 @@ def test_an_item_column_with_no_status_reads_every_row_failed_as_the_fit_does():
     df = pd.DataFrame({"pump": ["P1", "P2", "P3"], "seal_hours": [4100.0, 6200.0, 8800.0],
                        "bearing_hours": [7000.0, 9100.0, 11000.0]})
     out = L.for_frame(df, {"x": "seal_hours", "i": "pump", "z": ["bearing_hours"]})
-    assert out["mode"] == "items"
+    assert out["mode"] == "rows"
     assert out["summary"]["units"] == 3 and out["summary"]["failed"] == 3 and out["summary"]["running"] == 0
-    # With a status column, a blank still carries on to the next row (an item's last row: still running).
-    df2 = pd.DataFrame({"pump": ["P1", "P1"], "t": [10.0, 20.0], "c": [None, None]})
-    assert L.for_frame(df2, {"x": "t", "i": "pump", "c": "c"})["summary"]["running"] == 1
+    assert [ln["id"] for ln in out["lines"]] == ["P1", "P2", "P3"]
+    # Start and stop rows: a blank status still carries on to the item's next row (its last row: still running).
+    df2 = pd.DataFrame({"pump": ["P1", "P1"], "a": [0.0, 10.0], "b": [10.0, 20.0], "c": [None, None]})
+    assert L.for_frame(df2, {"xl": "a", "xr": "b", "i": "pump", "c": "c"})["summary"]["running"] == 1
+
+
+def test_an_item_column_on_lives_names_the_units_and_counts_each_life_as_the_fit_does():
+    """SYS-HND-01 / SUP-HND-01: an item column on non-repairable lives names each row's unit. The page read
+    an item's rows as one unit followed over time ("2 units: 2 failed" for 14 lives, 10 failed and 4
+    running; a skid whose current coupling is younger than its failed one counted as failed)."""
+    from backend import fitting
+
+    hours = [2100, 3900, 4400, 5200, 6100, 1200, 3000, 4800, 5600, 6900, 2500, 3300, 800, 4100]
+    status = ["Failed"] * 10 + ["Running"] * 4
+    item = ["HX5-101"] * 7 + ["HX5-102"] * 7
+    df = pd.DataFrame({"item": item, "hours": hours, "outcome": status})
+    reading = {"x": "hours", "c": "outcome", "i": "item"}
+    out = L.for_frame(df, reading)
+    s = out["summary"]
+    assert out["mode"] == "rows"
+    assert (s["units"], s["failed"], s["running"]) == (14, 10, 4)
+    # The fit reads the same rows the same way.
+    kw = fitting.build_fit_inputs(df.assign(outcome=[0] * 10 + [1] * 4), {"x": "hours", "c": "outcome"})
+    assert int((kw["c"] == 0).sum()) == 10 and int((kw["c"] == 1).sum()) == 4
+    assert {ln["id"] for ln in out["lines"]} == {"HX5-101", "HX5-102"}
+
+    # A skid's failed first coupling (4,007 h) and its current one (243 h, running): one failed, one running.
+    skids = pd.DataFrame({"skid": ["SK-1", "SK-2", "SK-2"], "hours": [2694, 4007, 243], "c": [1, 0, 1]})
+    s = L.for_frame(skids, {"x": "hours", "c": "c", "i": "skid"})["summary"]
+    assert (s["units"], s["failed"], s["running"]) == (3, 1, 2)

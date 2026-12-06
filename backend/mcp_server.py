@@ -1850,9 +1850,11 @@ _FitLives = Annotated[Optional[list[LifeColumn]], Field(
     min_length=2, max_length=6,
     description="distribution='correlated_lives' with dataset_id: every life of the unit, one column each (the "
                 "left and right brake, say), one row per unit; in place of time_column / censor_column.")]
-_FitCopula = Annotated[Optional[Literal["best", "gaussian", "student_t", "frank", "clayton", "gumbel", "joe"]],
+_FitCopula = Annotated[Optional[Literal["best", "gaussian", "student_t", "frank", "clayton", "gumbel", "joe",
+                                         "gumbel_survival", "clayton_survival", "joe_survival"]],
                        Field(description="correlated_lives: the copula (default best, the lowest AIC). Frank, "
-                                         "Clayton, Gumbel and Joe join two lives only.")]
+                                         "Clayton, Gumbel and Joe (and their _survival turns, for early failures "
+                                         "together) join two lives only.")]
 
 
 _FitFrailtyFamily = Annotated[Optional[Literal["gamma", "lognormal"]], Field(
