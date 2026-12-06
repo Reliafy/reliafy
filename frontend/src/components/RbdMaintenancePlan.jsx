@@ -211,7 +211,10 @@ function PlanRow({ row, unit, u, crews, listId, open, onToggle, onChange }) {
   return (
     <tbody className={"rbd-plan-block" + (problems.length ? " has-problem" : "")}>
       <tr>
-        <th scope="row" className="rbd-plan-name">{name}</th>
+        <th scope="row" className="rbd-plan-name">
+          {name}
+          {row.units != null && <small className="text-muted xs">Each of its {row.units} units</small>}
+        </th>
         <td className="rbd-plan-duty-cell">
           <DraftInput value={dutyText(data.duty)} parse={parseDuty} placeholder="100" label={`${name}: runs, % of the time`}
                       onCommit={(v) => onChange(setDuty(data, v))} unit="%" chars={4} />

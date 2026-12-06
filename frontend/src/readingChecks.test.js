@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { inchesToMm, partRoles, suspectReadings, withoutRows } from "./readingChecks.js";
+import { csvWithoutRepeats, inchesToMm, partRoles, lifeRepeatsChecked, suspectReadings, withoutRows } from "./readingChecks.js";
 
 // CMA-J06: FP-3's 2024 reading in inches (0.328 among mm) and FP-4's 2026 row twice went in silently.
 const PLATES = [
@@ -38,4 +38,23 @@ test("the rows are left out, or the inch value converted, only when asked", () =
 test("a measurements part with no reading is checked on its unit and last value column", () => {
   assert.deepEqual(partRoles("pump,age_days,vibration_mm_s\nP-01,0,2.1\nP-01,10,2.4"), { i: "pump", m: "vibration_mm_s" });
   assert.deepEqual(partRoles("a,b\n1,2"), { i: "", m: "" });
+});
+
+test("life data with an item column: exact repeated rows are flagged on upload (NEW-J14)", () => {
+  const log = "Seal,Life,Unit,Status\nS07,1200,hrs,failed\nS08,3400,hrs,still fitted\nS08,3400,hrs,still fitted\nS09,40,days,failed\n";
+  const reading = { x: "Life", c: "Status", i: "Seal" };
+  assert.equal(lifeRepeatsChecked(reading), true);
+  const got = suspectReadings(log, { i: reading.i, m: "" });
+  assert.deepEqual(got.duplicates, [3]);
+  assert.deepEqual(got.scale, []);
+  assert.equal(withoutRows(log, got.duplicates).left, 1);
+  // No item column: two identical rows are two units, not flagged; readings keep their own check.
+  assert.equal(lifeRepeatsChecked({ x: "Life", c: "Status" }), false);
+  assert.equal(lifeRepeatsChecked({ x: "age", i: "unit", m: "wear" }), false);
+});
+
+test("a saved table's copy without its repeated rows (NEW-J14)", () => {
+  const out = csvWithoutRepeats(["Seal", "Life"], [["S1", 10], ["S2", 20], ["S1", 10], ["S3", null]]);
+  assert.equal(out.left, 1);
+  assert.equal(out.text, "Seal,Life\nS1,10\nS2,20\nS3,");
 });

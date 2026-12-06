@@ -120,7 +120,6 @@ def test_the_wilson_interval():
 @pytest.mark.parametrize("costs, words", [
     ({"downtime_threshold": -1}, "downtime threshold"),
     ({"contract": {"target": 120, "penalty_per_point": 1}}, "contracted availability"),
-    ({"contract": {"target": 95}}, "penalty per point"),
 ])
 def test_terms_it_cant_use(costs, words):
     with pytest.raises(AnalysisError, match=words):
@@ -138,3 +137,17 @@ def test_set_costs_edits_the_threshold_and_the_contract():
     assert "costs" not in out
     with pytest.raises(EditError, match="contracted availability"):
         apply_ops(g, [{"op": "set", "costs": {"contract": {"target": 150, "penalty_per_point": 1}}}], "Pump")
+
+
+def test_a_target_alone_gives_the_chance_a_month_falls_below_it():
+    """FLT-J07: one truck (MTBF 120 h, repair 8 h, both exponential), a 92% guarantee each 720 h
+    month, no penalty. Long run 93.75%, but about 27-30% of months fall below 92% (the persona's
+    hand simulation, and the normal approximation). Blank penalty: no penalty."""
+    from backend.tests.test_rbd_costs import _exp, _node
+
+    truck = _series(_node("t", model=_exp(1 / 120), repair=_exp(1 / 8)),
+                    costs={"contract": {"target": 92, "period": 720}})
+    c = ra.analyze_availability(truck, t_simulation=720, n_simulations=4000)["contract"]
+    assert c["penalty_per_point"] == 0.0 and c["expected_penalty"] == 0.0
+    below = 1 - c["met"]["probability"]
+    assert 0.2 < below < 0.36

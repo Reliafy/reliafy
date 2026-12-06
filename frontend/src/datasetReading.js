@@ -109,6 +109,27 @@ export function defaultZ(columns, facts, used, nRows) {
   return { z, not_used: off };
 }
 
+// A column named like a life of its own ("nde_hours" beside "de_hours", "life 2", "time"): two lives
+// on one unit, for Correlated lives, not a covariate (MNE-COP-01). The backend's guess says the same
+// (dataset_reading.second_lives).
+const LIFE_NAMES = /\b(hours?|hrs?|hr|time|times|life|lives|lifetime|ttf|cycles?|km|kms|miles?|days?)\b/i;
+
+// The numeric columns left over that look like another life of the unit whose first life is ``x``
+// (named like one, and x is too): kept out of Z, as not used.
+export function secondLives(columns, facts, x, used) {
+  if (!x || !LIFE_NAMES.test(words(x))) return [];
+  return (columns || []).filter((c) => !used.has(c) && c !== x && isNumeric(facts[c]?.dtype)
+    && LIFE_NAMES.test(words(c)));
+}
+
+// A reading's other lives (columns set aside by secondLives), for the fit's suggestion of Correlated
+// lives in place of Regression on Z.
+export function otherLives(reading) {
+  const r = reading || {};
+  if (!r.x || !LIFE_NAMES.test(words(r.x))) return [];
+  return (r.not_used || []).filter((c) => c !== r.x && LIFE_NAMES.test(words(c)));
+}
+
 // The item each row belongs to: a column named like one (a tag, serial,
 // asset; a bare "ID" last), preferring one whose values repeat.
 function itemColumn(columns, facts, nRows, used) {
@@ -163,7 +184,9 @@ function complete(mapping, unit, columns, facts, nRows, timeVarying = false) {
     r.m = columns.find((c) => !used.has(c) && isNumeric(facts[c]?.dtype) && VALUE_NAMES.test(words(c))) || "";
     if (r.m) used.add(r.m);
   }
-  return { ...r, ...defaultZ(columns, facts, used, nRows) };
+  const lives = timeVarying ? [] : secondLives(columns, facts, r.x, used);
+  const split = defaultZ(columns, facts, new Set([...used, ...lives]), nRows);
+  return { ...r, z: split.z, not_used: [...split.not_used, ...lives] };
 }
 
 // The app's first reading of a sheet: lifeData's guessMapping for the life

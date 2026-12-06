@@ -42,14 +42,20 @@ const CONTRACT = {
 
 test("contract: the chance of meeting the target with its one-sided lower bound, and the penalty", () => {
   const s = contractStats(CONTRACT);
-  assert.deepEqual(s.map((t) => t.label), ["Chance a period meets 95%", "Expected penalty per period",
-    "Availability per period, median"]);
+  assert.deepEqual(s.map((t) => t.label), ["Chance a period meets 95%", "Chance a period falls below 95%",
+    "Expected penalty per period", "Availability per period, median"]);
   assert.equal(s[0].value, "90.94%");
   assert.equal(s[0].hint, "≥ 90.5% · 90% one-sided");
-  assert.equal(s[1].value, "$4,373");
-  assert.equal(s[1].hint, "95th percentile $45,000");
+  assert.equal(s[1].value, "9.06%");
+  assert.equal(s[1].hint, "≤ 9.5% · 90% one-sided");
+  assert.equal(s[2].value, "$4,373");
+  assert.equal(s[2].hint, "95th percentile $45,000");
   const withBonus = contractStats({ ...CONTRACT, bonus_per_point: 100, expected_bonus: 905 });
-  assert.equal(withBonus[2].label, "Expected bonus per period");
+  assert.equal(withBonus[3].label, "Expected bonus per period");
+  // A target with no penalty (FLT-J07): no penalty tile, and the note says so.
+  const plain = contractStats({ ...CONTRACT, penalty_per_point: 0, expected_penalty: 0 });
+  assert.ok(!plain.some((t) => t.label.startsWith("Expected penalty")));
+  assert.match(contractNote({ ...CONTRACT, penalty_per_point: 0 }, "Hours"), /95% over 100 hours \(the window\), no penalty/);
   const note = contractNote({ ...CONTRACT, cap: 10000 }, "Hours");
   assert.match(note, /95% over 100 hours \(the window\), \$1,000 a point short, at most \$10,000 a period/);
   assert.match(note, /−\$4,373/);

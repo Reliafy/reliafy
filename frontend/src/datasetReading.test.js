@@ -10,7 +10,7 @@ import { SHEETS } from "./dataStepSheets.js";
 import { FAMILY_SHEETS } from "./dataStepFamilySheets.js";
 import { columnFacts, mappingFields, startingMapping } from "./lifeData.js";
 import {
-  datasetReading, emptyReading, fitFromReading, guessReading, itemRows, missingFor, notUsedReason, readingIssues,
+  datasetReading, emptyReading, fitFromReading, guessReading, itemRows, missingFor, notUsedReason, otherLives, readingIssues,
   readingNotes, readingParts, readingPayload, readingText, readingWaiting, setRole, toggleZ, withoutColumn, zLine,
   READINGS_MAIN, READINGS_MORE,
 } from "./datasetReading.js";
@@ -347,4 +347,21 @@ test("a 0/1 column named like an end of record is the status, never a time", () 
   // a numeric end of record (hours) is still tr
   const hours = { ...sheet, columns: ["meter", "hours", "end_of_record"], n_unique: [30, 214, 30], values: [null, null, null], whole: [null, false, false] };
   assert.equal(guessReading(hours.columns, columnFacts(hours), hours.n_rows).tr, "end_of_record");
+});
+
+test("a second life column is not a covariate; the fit suggests Correlated lives (MNE-COP-01)", () => {
+  const cols = ["motor", "de_hours", "nde_hours", "load"];
+  const facts = {
+    motor: { dtype: "object", nUnique: 120 },
+    de_hours: { dtype: "float64", nUnique: 120 },
+    nde_hours: { dtype: "float64", nUnique: 119 },
+    load: { dtype: "float64", nUnique: 12 },
+  };
+  const r = guessReading(cols, facts, 120);
+  assert.equal(r.x, "de_hours");
+  assert.deepEqual(r.z, ["load"]);
+  assert.ok(r.not_used.includes("nde_hours"));
+  assert.deepEqual(otherLives(r), ["nde_hours"]);
+  // A covariate not named like a life stays in Z.
+  assert.deepEqual(otherLives({ x: "de_hours", not_used: ["Commissioning date"] }), []);
 });

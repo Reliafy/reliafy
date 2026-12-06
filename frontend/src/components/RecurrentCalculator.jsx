@@ -411,7 +411,8 @@ function FromNow({ modelId, unit, renewal }) {
         {res && (
           <>
             <dl className="rec-window" aria-live="polite">
-              <div><dt>Fleet failures</dt><dd>≈ {fmt(res.expected)}</dd></div>
+              {/* One system is no fleet (FLT-J06). */}
+              <div><dt>{(res.n_systems ?? 0) > 1 ? "Fleet failures" : "Failures"}</dt><dd>≈ {fmt(res.expected)}</dd></div>
               <CountRows res={{ ci: res.interval, mean_ci: res.mean_interval, stock: res.stock,
                                 constant_rate: res.constant_rate }} unit={ut} />
               {(res.n_systems ?? 0) > 1 && (res.systems || []).slice(0, 3).map((s) => (

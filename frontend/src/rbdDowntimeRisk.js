@@ -73,15 +73,27 @@ export function downtimeRiskNote(risk, unit) {
 export function contractStats(c) {
   if (!c?.met) return [];
   const pct = (v) => formatChanceSig(v, { sig: 3 });
+  const target = `${formatNumber(c.target, { sig: 4 })}%`;
+  const below = c.met.probability == null ? null : 1 - c.met.probability;
   const stats = [
     {
-      label: `Chance a period meets ${formatNumber(c.target, { sig: 4 })}%`,
+      label: `Chance a period meets ${target}`,
       value: pct(c.met.probability),
       hint: formatBound(c.met.probability, { lower: c.met.lower }, { side: "lower", level: c.met.level, fmt: pct }),
     },
-    { label: "Expected penalty per period", value: money(c.expected_penalty),
-      hint: `95th percentile ${money(c.penalty_upper)}` },
+    // The other side, with its upper bound (FLT-J07: how often a month falls short of 92%).
+    {
+      label: `Chance a period falls below ${target}`,
+      value: pct(below),
+      hint: c.met.lower == null ? undefined
+        : formatBound(below, { upper: 1 - c.met.lower }, { side: "upper", level: c.met.level, fmt: pct }),
+    },
   ];
+  // A target with no penalty (a guarantee to check, not a contract to price) shows no penalty.
+  if (c.penalty_per_point > 0) {
+    stats.push({ label: "Expected penalty per period", value: money(c.expected_penalty),
+                 hint: `95th percentile ${money(c.penalty_upper)}` });
+  }
   if (c.expected_bonus != null) stats.push({ label: "Expected bonus per period", value: money(c.expected_bonus) });
   stats.push({ label: "Availability per period, median", value: pct(c.availability.median),
                hint: band(c.availability, { fmt: pct }) });
@@ -93,7 +105,7 @@ export function contractNote(c, unit) {
   if (!c?.met) return "";
   const terms = [
     `${formatNumber(c.target, { sig: 4 })}% over ${time(c.period, unit)}${c.period_basis === "window" ? " (the window)" : ""}`,
-    `${money(c.penalty_per_point)} a point short`,
+    c.penalty_per_point > 0 ? `${money(c.penalty_per_point)} a point short` : "no penalty",
     c.bonus_per_point > 0 && `${money(c.bonus_per_point)} a point over`,
     c.cap != null && `at most ${money(c.cap)} a period`,
   ].filter(Boolean).join(", ");

@@ -37,12 +37,24 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
 
 
+#: Node types that aren't blocks: the diagram's ends and vote nodes.
+_NOT_BLOCKS = {"input", "output", "knode"}
+
+
+def block_count(graph: dict) -> int:
+    """The diagram's blocks (components, ×n, standby, sub-systems...): its
+    nodes without Input, Output and vote nodes (DES-J10: one component read
+    "3 blocks")."""
+    return sum(1 for n in (graph or {}).get("nodes") or [] if (n or {}).get("type") not in _NOT_BLOCKS)
+
+
 def _summary(rbd, ctx: AccessCtx) -> dict:
     graph = rbd.graph or {}
     return {
         "id": rbd.id,
         "name": rbd.name,
         "n_nodes": len(graph.get("nodes", [])),
+        "n_blocks": block_count(graph),
         "n_edges": len(graph.get("edges", [])),
         "repairable": bool(graph.get("repairable")),
         "created_at": rbd.created_at.isoformat(),

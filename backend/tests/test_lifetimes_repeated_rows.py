@@ -1,0 +1,63 @@
+"""NEW-J14: a seal log with two rows entered twice. The dataset page said "a fit would refuse
+them" in left-truncation words while the fit took them; now the repeats are named, drawn once,
+and the message for an item's two rows at one time is in plain words and doesn't claim a fit
+refuses them."""
+
+import pandas as pd
+import pytest
+
+from backend.services import lifetimes as L
+
+READING = {"x": "life", "c": "status", "i": "seal", "c_map": {"failed": 0, "still fitted": 1}}
+
+
+def _log():
+    rows = [("S01", 1200, "failed"), ("S02", 3400, "still fitted"), ("S03", 2100, "failed"),
+            ("S02", 3400, "still fitted"), ("S04", 900, "failed"), ("S04", 900, "failed")]
+    return pd.DataFrame(rows, columns=["seal", "life", "status"])
+
+
+def test_exact_repeats_are_named_and_drawn_once():
+    out = L.for_frame(_log(), READING)
+    assert out["repeated_rows"] == [4, 6]
+    assert out["mode"] == "items" and out["summary"]["units"] == 4
+
+
+def test_no_item_column_no_repeat_flag():
+    df = pd.DataFrame({"life": [100, 100, 250], "status": ["failed"] * 3})
+    out = L.for_frame(df, {"x": "life", "c": "status", "c_map": {"failed": 0}})
+    assert out["repeated_rows"] == []
+
+
+def test_an_items_two_rows_at_one_time_are_said_plainly_and_not_as_a_fit_refusal():
+    df = pd.DataFrame([("S08", 3200, "failed"), ("S08", 3200, "still fitted")], columns=["seal", "life", "status"])
+    with pytest.raises(L.LifetimesError) as err:
+        L.for_frame(df, READING)
+    assert err.value.fit is False
+    text = str(err.value)
+    assert "“S08” has 2 rows at 3200 (rows 1 and 2)" in text and "truncat" not in text
+
+
+def test_a_second_life_column_is_not_guessed_as_a_covariate():
+    """MNE-COP-01: de_hours and nde_hours on one motor; nde_hours was put in Z."""
+    from backend.services import dataset_reading
+
+    preview = {"columns": ["motor", "de_hours", "nde_hours", "load"], "n_rows": 120,
+               "preview": [["M001", 21000.0, 25000.0, 3.5]], "dtypes": ["str", "float64", "float64", "float64"],
+               "n_unique": [120, 120, 119, 12], "blanks": [0, 0, 0, 0], "values": [None, None, None, None],
+               "whole": [None, False, False, False]}
+    r = dataset_reading.guess(preview)
+    assert r["x"] == "de_hours" and r["z"] == ["load"] and "nde_hours" in r["not_used"]
+
+
+def test_from_now_on_one_system_says_one_system_not_fleet():
+    """FLT-J06: HT-04's final drive, five failures to 24,000 h. From now on: 5 ((29/24)^1.829 - 1)
+    = 2.07 in the next 5,000 h, and the note names the one system instead of a "fleet rate"."""
+    from backend import recurrent as rec
+    from backend import recurrent_forecast as rf
+
+    df = pd.DataFrame({"truck": ["HT-04"] * 6, "hours": [6100, 11800, 15900, 19700, 22600, 24000],
+                       "failed": [0, 0, 0, 0, 0, 1]})
+    _, cid = rec.fit(df, {"x": "hours", "i": "truck", "c": "failed"}, "crow_amsaa", "hours", gof_test=False)
+    out = rf.from_now(rec.get_live(cid), 5000)
+    assert out["n_systems"] == 1 and "fleet" not in out["note"] and "HT-04" in out["note"]

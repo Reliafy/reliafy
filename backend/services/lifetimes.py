@@ -44,7 +44,28 @@ _KIND = {0: "failed", 1: "running", -1: "before", 2: "window"}
 
 
 class LifetimesError(ValueError):
-    """Why the rows can't be drawn, in words for the user (what a fit would say)."""
+    """Why the rows can't be drawn, in words for the user (what a fit would say).
+    ``fit``: whether a fit would refuse the rows too (False where only the
+    drawing, an item's rows joined into one line, can't take them)."""
+
+    def __init__(self, message: str = "", *, fit: bool = True):
+        super().__init__(message)
+        self.fit = fit
+
+
+def repeated_rows(df: pd.DataFrame) -> list[int]:
+    """The rows (data rows from 1) that repeat an earlier row exactly, every
+    column the same (NEW-J14: two seals entered twice were counted, 6% off
+    the mean, with nothing said)."""
+    if df.empty:
+        return []
+    keyed = df.astype(str).apply(lambda col: col.str.strip())
+    return [int(k) + 1 for k in np.flatnonzero(keyed.duplicated(keep="first").to_numpy())]
+
+
+def _rows_words(rows: list[int]) -> str:
+    rows = [str(r) for r in rows]
+    return f"row {rows[0]}" if len(rows) == 1 else f"rows {', '.join(rows[:-1])} and {rows[-1]}"
 
 
 def _finite(v) -> float | None:
@@ -221,6 +242,18 @@ def item_data(df: pd.DataFrame, reading: dict):
         raise LifetimesError(f"No row has both an item in “{i}” and a time in “{end_col}”.")
     prev = frame.groupby("i", sort=False)["end"].shift(1)
     frame["start"] = frame["start"].where(frame["start"].notna(), prev)
+    # Two rows of one item at the same time leave a stretch of no length between them, which a line
+    # can't draw. Said in plain words, naming them (a fit reads each row on its own, so it doesn't
+    # refuse them).
+    flat = frame["start"].notna() & (frame["start"] >= frame["end"])
+    if flat.any():
+        first = frame.index[flat][0]
+        item, at = frame.at[first, "i"], frame.at[first, "end"]
+        same = frame.index[(frame["i"] == item) & (frame["end"] == at)]
+        raise LifetimesError(
+            f"“{item}” has {len(same)} rows at {at:g} ({_rows_words([int(k) + 1 for k in same])}), so its "
+            f"lifetimes can't be drawn one after another: each of an item's rows has to be at a later time "
+            f"than its last. If a row was entered twice, leave one out.", fit=False)
     # A blank status carries on to the next row (on an item's last row: still running).
     frame["c"] = frame["c"].fillna(1).astype(int)
     tl = frame["start"].to_numpy(dtype=float)
@@ -328,12 +361,16 @@ def for_frame(df: pd.DataFrame, reading: dict, *, repairable: bool = False, limi
         df = df.assign(**{STATUS_COLUMN: [1 if _label(v) is None else 0 for v in df[e].tolist()]})
         reading = {**reading, "c": STATUS_COLUMN, "c_map": None, "c_invert": False, "all_failed": False}
     stream = bool(reading.get("one_stream")) and not reading.get("i")
+    # Exact repeats, flagged where rows carry an item's id (without one, two units failing at the same
+    # time are two identical rows, and nothing's wrong).
+    repeats = repeated_rows(df) if reading.get("i") else []
     if repairable or stream:
         mode = "repairable"
         data, rows, left_out = repairable_data(df, reading)
     elif reading.get("i"):
         mode = "items"
-        data, rows, left_out = item_data(df, reading)
+        # Each drawn once (a repeat would be a stretch of no length); every row still counts in a fit.
+        data, rows, left_out = item_data(df.drop(index=[r - 1 for r in repeats]), reading)
     else:
         mode = "rows"
         data, rows, left_out = life_data(df, reading)
@@ -359,7 +396,7 @@ def for_frame(df: pd.DataFrame, reading: dict, *, repairable: bool = False, limi
     return {
         "mode": mode, "lines": lines, "summary": summary, "floor": drawn["floor"], "ceiling": drawn["ceiling"],
         "unit": reading.get("unit") or "", "total": total, "sampled": sampled, "groups": groups,
-        "left_out": left_out, "notes": notes,
+        "left_out": left_out, "notes": notes, "repeated_rows": repeats,
     }
 
 

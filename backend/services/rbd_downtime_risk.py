@@ -73,9 +73,8 @@ def parse(graph: dict) -> dict:
     contract = None
     if isinstance(raw, dict) and not _blank(raw.get("target")):
         target = _num(raw.get("target"), "contracted availability (%)", positive=True, maximum=100.0)
-        penalty = _num(raw.get("penalty_per_point"), "penalty per point short")
-        if penalty is None:
-            raise AnalysisError("“Diagram costs”: enter the contract's penalty per point short (0 for none).")
+        # Blank: no penalty, a target alone (the chance a period meets it, FLT-J07).
+        penalty = _num(raw.get("penalty_per_point"), "penalty per point short") or 0.0
         contract = {
             "target": target,
             "penalty_per_point": penalty,

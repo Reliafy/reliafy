@@ -1586,10 +1586,11 @@ const VIEWS = [
 ];
 
 // Window presets for a repairable diagram (#311), in hours.
+// ``chip`` says the length it uses (FLT-J07: a contract month of 720 h isn't the app's 730 h).
 const WINDOW_PRESETS = [
-  { id: "month", label: "1 month", hours: 730 },
-  { id: "year", label: "1 year", hours: 8760 },
-  { id: "5y", label: "5 years", hours: 43800 },
+  { id: "month", label: "1 month", chip: "1 month (730 h)", hours: 730 },
+  { id: "year", label: "1 year", chip: "1 year (8,760 h)", hours: 8760 },
+  { id: "5y", label: "5 years", chip: "5 years (43,800 h)", hours: 43800 },
 ];
 
 export default function RbdCalculator({
@@ -2247,7 +2248,7 @@ export default function RbdCalculator({
           if (p) answerAtHorizon(value);
         }}
         options={[
-          ...(hpu ? WINDOW_PRESETS.map((w) => ({ value: w.id, label: w.label })) : []),
+          ...(hpu ? WINDOW_PRESETS.map((w) => ({ value: w.id, label: w.chip })) : []),
           relView
             ? { value: "long", label: "Auto", title: "An automatic horizon, sized to the system" }
             : { value: "long", label: "Long run", title: "The long-run (steady-state) availability; figures over time use an automatic horizon" },

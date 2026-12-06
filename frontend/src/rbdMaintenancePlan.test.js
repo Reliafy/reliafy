@@ -21,6 +21,15 @@ test("the plan lists component blocks, not repeats, gates or standby groups", ()
   assert.deepEqual(rows.map((r) => [r.id, r.task]), [["a", "block"], ["c", "test"], ["d", "none"]]);
 });
 
+test("a Series or Parallel (n identical) block gets a plan row: its task is every unit's (DES-J11)", () => {
+  const rows = planRows([
+    { id: "s", type: "series", data: { label: "Pumps", n: 3, preventive: { policy: "age", interval: 900 } } },
+    { id: "p", type: "parallel", data: { label: "Fans" } },
+    block("c"),
+  ]);
+  assert.deepEqual(rows.map((r) => [r.id, r.task, r.units]), [["s", "age", 3], ["p", "none", 2], ["c", "none", undefined]]);
+});
+
 test("the crew column shows only with limited crews; nothing the library can't do yet is offered", () => {
   assert.ok(!planColumns().includes("crew"));
   assert.ok(planColumns({ crews: true }).includes("crew"));

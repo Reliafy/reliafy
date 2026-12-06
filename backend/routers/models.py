@@ -830,7 +830,8 @@ def _lifetimes(session, ctx: AccessCtx, dataset_id: str, draft: dict | None) -> 
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
     except lifetimes_service.LifetimesError as exc:
         # What a fit would say about these rows: shown in place of the lines.
-        return JSONResponse(content={"error": client_message(exc), "lines": [], "source": source})
+        return JSONResponse(content={"error": client_message(exc), "lines": [], "source": source,
+                                     "fit_refuses": exc.fit})
     return JSONResponse(content={**out, "source": source})
 
 

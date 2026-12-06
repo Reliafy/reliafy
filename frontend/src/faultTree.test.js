@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   addChild, addRepeat, emptyTree, eventSummary, gateSummary, perMillionRates, indentRow, moveRow, newId, outdentRow, outlineRows,
-  plainUnit, removeRow, rename, setEventData, setGate, shareText, treeIssues,
+  plainUnit, rbdBlocker, removeRow, rename, setEventData, setGate, shareText, treeIssues,
 } from "./faultTree.js";
 
 const build = () => {
@@ -188,4 +188,12 @@ test("the time typed in Evaluate at t is saved with the tree; blank goes back to
   assert.equal("evaluate_at" in withEvaluateAt({ ...tree, evaluate_at: 8760 }, ""), false);
   assert.equal("evaluate_at" in withEvaluateAt(tree, "0"), false);
   assert.equal("evaluate_at" in withEvaluateAt(tree, "-3"), false);
+});
+
+test("Open as RBD knows before the click when a tree can't be drawn as blocks (DES-J11)", () => {
+  const gate = (id, g) => ({ id, type: "gate", gate: g, label: id, inputs: ["e"] });
+  assert.equal(rbdBlocker({ nodes: [gate("t", "or"), gate("a", "and"), gate("s", "spare"), gate("v", "vote")] }), null);
+  assert.equal(rbdBlocker({ nodes: [gate("t", "or"), gate("n", "not")] }), "It has NOT gates, which a block diagram can't draw");
+  assert.equal(rbdBlocker({ nodes: [gate("p", "pand"), gate("q", "seq"), gate("n", "not")] }),
+    "It has NOT, PAND and SEQ gates, which a block diagram can't draw");
 });

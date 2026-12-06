@@ -1,4 +1,5 @@
-// Readings that look wrong, on upload of degradation or measurement data
+// Readings that look wrong, on upload of degradation or measurement data (and exact repeated rows in
+// life data with an item column: lifeRepeatsChecked)
 // (CMA-J06: an inch reading among millimetres and a repeated row went in
 // silently and moved a projection by 7 years). Said, never fixed silently:
 // the dialog offers to leave the rows out, or to convert an inch value.
@@ -67,9 +68,32 @@ export function suspectReadings(text, { noHeader = false, i = "", m = "" } = {})
   return { duplicates, scale };
 }
 
+// Whether a life table's exact repeated rows are checked on upload (NEW-J14): life data (x, or a range
+// xl) whose rows carry an item's id (i). Without an id, two units that failed at the same time are two
+// identical rows and nothing's wrong, so they aren't flagged. The out-of-scale check stays with
+// readings (m).
+export function lifeRepeatsChecked(reading) {
+  return !!(reading && !reading.m && (reading.x || reading.xl) && reading.i);
+}
+
 // Quoted only where a cell needs it (never the export's formula guard).
 const cell = (v) => (/[",\n\r]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v);
 const write = (header, rows) => [header, ...rows].map((r) => r.map((v) => cell(String(v ?? ""))).join(",")).join("\n");
+
+// A saved dataset's table (its columns and rows, as GET /api/datasets/:id/rows gives them) as CSV
+// text without the rows that repeat an earlier row exactly: { text, left }. For the dataset page's
+// "Save a copy without the repeated rows" (NEW-J14); the dataset itself never changes.
+export function csvWithoutRepeats(columns, rows) {
+  const seen = new Set();
+  const kept = [];
+  for (const r of rows || []) {
+    const key = JSON.stringify(r.map((c) => String(c ?? "").trim()));
+    if (seen.has(key)) continue;
+    seen.add(key);
+    kept.push(r);
+  }
+  return { text: write(columns, kept), left: (rows || []).length - kept.length };
+}
 
 // The text without the given data rows (counted from 1): { text, left }.
 export function withoutRows(text, rows, noHeader = false) {

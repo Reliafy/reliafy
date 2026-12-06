@@ -179,7 +179,7 @@ export function recentRows({
     ...own(datasets).map((d) => ({ key: `ds-${d.id}`, kind: "Dataset", name: d.name, url: datasetPath(d.id),
       detail: d.n_rows != null ? plural(d.n_rows, "row") : null, at: when(d) })),
     ...own(rbds).map((r) => ({ key: `rbd-${r.id}`, kind: RBD_KIND, name: r.name, url: `/systems/b/${r.id}`,
-      detail: r.n_nodes != null ? plural(r.n_nodes, "block") : null, at: when(r) })),
+      detail: r.n_blocks != null ? plural(r.n_blocks, "block") : null, at: when(r) })),
     ...own(forecasts).map((f) => ({ key: `fleet-${f.id}`, kind: "Failure forecast", name: f.name,
       url: `/forecasts/${f.id}`, detail: f.n_items != null ? plural(f.n_items, "item") : null, at: when(f) })),
     ...own(analyses).map((a) => ({ key: `sa-${a.id}`, kind: "Strategy analysis", name: a.name,

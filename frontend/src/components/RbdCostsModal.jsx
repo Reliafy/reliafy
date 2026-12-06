@@ -62,14 +62,15 @@ export default function RbdCostsModal({ initial, unit, onClose, onSubmit }) {
       </div>
       <div className="ds-section-h mt-3">Availability contract</div>
       <p className="text-muted sm mt-0">
-        A target availability over each period, with a penalty for every percentage point short. The Calculator's
-        simulation gives the chance a period meets it and the expected penalty. All optional.
+        A target availability over each period (a contract month, say), with an optional penalty for every
+        percentage point short. The Calculator's simulation gives the chance a period meets it and the chance it
+        falls below, and the expected penalty when there is one. All optional.
       </p>
       <div className="param-fields">
         <Field label="Target availability" help="% · e.g. 95" size="compact">
           <TextInput type="number" inputMode="decimal" step="any" min="0" max="100" value={contract.target ?? ""} placeholder="—" onChange={setTerm("target")} />
         </Field>
-        <Field label={costLabel("Penalty per point short", workspaceCurrency())} help="per percentage point, per period" size="compact">
+        <Field label={costLabel("Penalty per point short", workspaceCurrency())} help="optional: per percentage point, per period" size="compact">
           <TextInput type="number" inputMode="decimal" step="any" min="0" value={contract.penalty_per_point ?? ""} placeholder="—" onChange={setTerm("penalty_per_point")} />
         </Field>
         <Field label={costLabel("Bonus per point over", workspaceCurrency())} help="optional" size="compact">

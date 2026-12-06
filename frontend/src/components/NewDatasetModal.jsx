@@ -27,7 +27,7 @@ import { Checkbox, TextArea, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import { formatCount } from "../format.js";
 import SuspectReadingsNotice from "./SuspectReadingsNotice.jsx";
-import { inchesToMm, suspectReadings, withoutRows } from "../readingChecks.js";
+import { inchesToMm, lifeRepeatsChecked, suspectReadings, withoutRows } from "../readingChecks.js";
 import Loading from "./ui/Loading.jsx";
 
 // ---- structured form fields (SurPyval survival inputs, no covariates) --------
@@ -257,18 +257,24 @@ export default function NewDatasetModal({
   // Readings that look wrong (CMA-J06): exact repeated rows and readings far out of scale for their item,
   // on a file or paste whose reading has m (degradation or measurement data). Said, with a fix offered;
   // never changed without the user's word.
-  const checkText = step === "enter" ? (enterMode === "paste" ? text : null) : picked && !picked.excel ? picked.text : null;
+  // An Excel sheet is checked as the CSV it's stored as (the same text Leave out works on).
+  const checkText = step === "enter" ? (enterMode === "paste" ? text : null)
+    : picked ? (picked.excel ? sheetCsv?.text ?? null : picked.text) : null;
+  const checkNoHeader = step !== "enter" && picked?.excel ? false : noHeader;
+  // Life data too (NEW-J14: two seals entered twice were counted, the mean 6% high), for exact repeats
+  // only (lifeRepeatsChecked): where rows carry an item's id, a repeated row is the same record twice.
   const suspects = useMemo(
-    () => (checkText && reading?.m ? suspectReadings(checkText, { noHeader, i: reading.i || "", m: reading.m }) : null),
-    [checkText, noHeader, reading?.i, reading?.m],
+    () => (checkText && (reading?.m || lifeRepeatsChecked(reading))
+      ? suspectReadings(checkText, { noHeader: checkNoHeader, i: reading.i || "", m: reading.m || "" }) : null),
+    [checkText, checkNoHeader, reading?.i, reading?.m, reading?.x, reading?.xl],
   );
   const [fixed, setFixed] = useState(null);
   const applyFix = (kind) => {
     const pasted = step === "enter";
-    const source = pasted ? text : picked.text;
+    const source = checkText;
     const out = kind === "inches"
-      ? inchesToMm(source, suspects.scale.map((x) => x.row), reading.m, noHeader)
-      : withoutRows(source, kind === "duplicates" ? suspects.duplicates : suspects.scale.map((x) => x.row), noHeader);
+      ? inchesToMm(source, suspects.scale.map((x) => x.row), reading.m, checkNoHeader)
+      : withoutRows(source, kind === "duplicates" ? suspects.duplicates : suspects.scale.map((x) => x.row), checkNoHeader);
     setKeep(reading);
     setHeaderChoice(false);
     if (pasted) setText(out.text);

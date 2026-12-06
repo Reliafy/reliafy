@@ -94,6 +94,9 @@ test("phases are cleaned and checked in plain words", () => {
 test("a reliability near 1 never rounds to 100%", () => {
   assert.equal(reliabilityPercent(0.8969), "89.7%");
   assert.equal(reliabilityPercent(0.98), "98%");
+  // Four significant figures from 90% up: a small change shows (FLT-J08).
+  assert.equal(reliabilityPercent(0.97853), "97.85%");
+  assert.equal(reliabilityPercent(0.97789), "97.79%");
   assert.equal(reliabilityPercent(0.99956), "99.956%");
   assert.equal(reliabilityPercent(1), "100%");
   assert.equal(reliabilityPercent(null), "—");
