@@ -1602,6 +1602,8 @@ h6 {
    the row the arrow keys are on is tinted as a hovered one is. */
 .rbd-sub-picker-bar .search { flex: 1 1 200px; width: auto; min-width: 0; }
 .rbd-sub-picker-rows { max-height: 50vh; overflow: auto; }
+/* A diagram this one can't use (non-repairable in a repairable diagram): greyed, with its reason (ANA-RBD-34). */
+.rbd-sub-picker-rows tr.is-disabled { cursor: not-allowed; }
 
 /* A row listed under another (Systems › RBDs: a part's diagram under the one it was built for),
    indented a step per level, marked ↳. */
@@ -3337,6 +3339,11 @@ h1 .chip,
   font-variant-numeric: tabular-nums;
 }
 .calc-answer-ci {
+  font-variant-numeric: tabular-nums;
+}
+/* The covariate values the answer used (ANA-CVR-14), on their own line in the card. */
+.calc-answer-inputs {
+  flex-basis: 100%;
   font-variant-numeric: tabular-nums;
 }
 /* The ages a further time covers, "ages 2,610 → 3,050 hours". */
@@ -6877,6 +6884,8 @@ button.tree-placeholder { font-size: inherit; padding: 0; }
 .rbd-avail-bar-track { height: 9px; border-radius: var(--radius-md); background: var(--bg-subtle); overflow: hidden; }
 .rbd-avail-bar-fill { display: block; height: 100%; background: var(--accent); border-radius: var(--radius-md); }
 .rbd-avail-bar-pct { text-align: right; font-variant-numeric: tabular-nums; }
+/* Planned vs unplanned: each share with its time a year beside it, so the last column takes its text. */
+.rbd-downtime-split .rbd-avail-bar { grid-template-columns: minmax(90px, 160px) 1fr auto; }
 .rbd-avail-imp { display: flex; flex-direction: column; gap: var(--space-1-5); min-width: 0; }
 /* The calculator's table of functions at t for several combinations (Calculator.jsx). */
 .calc-multi-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }

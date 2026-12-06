@@ -259,7 +259,7 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
                 <p className="text-muted sm mt-1 mb-0">
                   {nFrom != null && !(nt > nFrom)
                     ? "The window ends at the time chosen above the chart: make that later than the start."
-                    : "Enter a start time to see the failures to expect between then and the time chosen: for a budget or a spares order."}
+                    : "Enter a start time to see the failures to expect between then and the time chosen, with the stock to hold: for a budget or a spares order."}
                 </p>
               )}
               {!analytic && !modelId && (

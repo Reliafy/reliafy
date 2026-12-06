@@ -272,8 +272,9 @@ class _Converter:
         if t == "not":
             raise RbdImportError(
                 f"Gate “{_shown(name)}” uses NOT logic. A reliability block diagram can only express coherent logic "
-                "(AND / OR / at-least), so this tree can't be imported as an RBD. Import it on the Fault trees "
-                "page instead: a fault tree keeps NOT gates.")
+                "(AND / OR / at-least), so this tree can't be imported as an RBD. Import it as a fault tree "
+                "instead, which keeps NOT gates: on the Fault trees page, with `reliafy import rbd FILE "
+                "--as-fault-tree`, or with import_rbd's as_fault_tree.")
         if t in _NON_COHERENT and self.as_fault_tree:
             raise RbdImportError(
                 f"Gate “{_shown(name)}” uses {_NON_COHERENT[t]} logic, which a fault tree here doesn't take: it takes AND, "

@@ -88,6 +88,13 @@ test("the answer line gives the distribution, the shape, B10 with its bound, the
   ]);
 });
 
+test("a fit with no finite maximum quotes no headline figures (ANA-DAT-01)", () => {
+  const runaway = { ...weibull, no_finite_maximum: { maximum: "no finite maximum", parameters: ["gamma"] } };
+  const parts = answerParts(runaway);
+  assert.deepEqual(parts, ["Weibull", "no finite estimate", "30 failed"]);
+  assert.ok(!parts.some((p) => /β|B10|mean/.test(p)));
+});
+
 test("no mean life where it can be infinite", () => {
   const lfp = { ...weibull, extras: { p: 0.6 }, life: { ...weibull.life, mttf: { value: null } } };
   assert.ok(!answerParts(lfp).some((p) => p.startsWith("mean")));

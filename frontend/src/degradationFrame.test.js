@@ -173,3 +173,41 @@ test("processAnswer: a wear process to its limit, B10 with its 90% one-sided low
   assert.equal(processLabel({ process: "wiener" }), "Wiener wear");
   assert.equal(processBLife(r, 0.5).value, 7177);
 });
+
+test("unfitted path shapes aren't ranked as 0, and Best's rule is said (CMA-J01, J03, J06)", async () => {
+  const { pathChosenText } = await import("./degradationFrame.js");
+  // The tank-floor plates (CMA-J06): readings at t = 0, so Power and friends have no AICc (null).
+  const plates = {
+    path_model: { id: "exponential", name: "Exponential" },
+    path_selection: [
+      { id: "exponential", name: "Exponential", aicc: 58.63 },
+      { id: "linear", name: "Linear", aicc: 59.54 },
+      { id: "power", name: "Power", aicc: null, not_fitted: "not defined at time 0, and there are readings there" },
+    ],
+  };
+  const r = pathRanking(plates);
+  assert.equal(r.words, "Lowest AICc: Exponential.");
+  assert.deepEqual(r.rows.map((x) => [x.name, x.delta == null ? null : Math.round(x.delta * 100) / 100]),
+    [["Exponential", 0], ["Linear", 0.91], ["Power", null]]);
+  assert.equal(r.rows[2].notFitted, "not defined at time 0, and there are readings there");
+  assert.equal(pathChosenText(plates), "the lowest AICc of the path shapes");
+  // The quadratic turned back for S0 (CMA-J01): left out, and the line and the rule say so.
+  const walls = {
+    path_model: { id: "offset-exponential", name: "Offset Exponential" },
+    path_selection: [{ id: "quadratic", name: "Quadratic", aicc: -376.4 }, { id: "offset-exponential", name: "Offset Exponential", aicc: -360.7 }],
+    path_choice: { left_out: [{ id: "quadratic", name: "Quadratic", items: ["S0"] }], flagged: [] },
+  };
+  const w = pathRanking(walls);
+  assert.equal(w.words, "Lowest AICc: Quadratic. Used: Offset Exponential, the lowest whose paths keep heading to the threshold.");
+  assert.deepEqual(w.rows[0].turnsBack, ["S0"]);
+  assert.match(pathChosenText(walls), /^the lowest AICc of the path shapes whose paths keep heading to the threshold \(Quadratic left out: its path turns back before the threshold for S0\)$/);
+});
+
+test("the B-lives band shows the two-sided band's own lower end, not the one-sided bound (CMA-J03)", async () => {
+  const { bandLowerOf } = await import("./degradationFrame.js");
+  // B10 12.4 months: at least 6.82 (90% one-sided, the answer line); the 90% two-sided band 5.02–17.67.
+  const b10 = { value: 12.4, lower: 6.82, bandLower: 5.02, upper: 17.67 };
+  assert.equal(bandLowerOf(b10), 5.02);
+  assert.equal(bandLowerOf({ value: 1, lower: 0.5, upper: 2 }), 0.5); // curves saved before: the band's own end
+  assert.equal(bandLowerOf(null), null);
+});

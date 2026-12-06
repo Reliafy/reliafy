@@ -53,3 +53,9 @@ test("one asset open: its branch only, never the whole register's tree", () => {
   assert.deepEqual(exportChoices({ id: "p", name: "Unit 2" }, { whole: false }).map((c) => c.id), ["branch"]);
   assert.deepEqual(exportChoices(null, { whole: false }), []);
 });
+
+test("counters and readings in the preview (SPC-J01)", () => {
+  const r = { dry_run: true, counters_created: 12, readings_added: 12 };
+  assert.deepEqual(previewLines(r).map((l) => l.text), ["12 new counters", "12 readings to record"]);
+  assert.equal(importBlocker({ readings_added: 1 }), null);
+});

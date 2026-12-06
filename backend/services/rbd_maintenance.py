@@ -789,6 +789,7 @@ def downtime_split(graph: dict, rbd, overrides: dict, steady, res, t_sim: float,
     failures: about 1% for short tasks and 8% or more for long ones.)
     """
     from backend.services import repy_compat
+    from backend.units import normalize_unit
 
     blocks = maintained_blocks(graph)
     if not blocks:
@@ -802,6 +803,8 @@ def downtime_split(graph: dict, rbd, overrides: dict, steady, res, t_sim: float,
         "preventive_blocks": sum(1 for d in data if d.get("preventive")),
         "tested_blocks": sum(1 for d in data if d.get("inspection")),
         "method": "repyability_maintenance_effect",
+        # So the shares can be said in time a year too, where the diagram's unit is a time (ANA-RBD-31).
+        "units_per_year": UNITS_PER_YEAR.get(normalize_unit(graph.get("unit")) or ""),
     }
     outages = any(_has_outage(d.get("preventive")) or _has_outage(d.get("inspection")) for d in data)
     pins = {k: overrides.get(k) for k in ("working_nodes", "broken_nodes") if overrides.get(k)}

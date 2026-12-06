@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  formFromPackage, formFromTask, howOftenProblem, newTaskHow, packageBody, previewFor, ruleOf, stepChoices, taskBody, typesFor,
+  formFromPackage, formFromTask, howOftenProblem, newTaskHow, packageBody, previewFor, ruleOf, stepChoices, taskAnchor, taskBody, typesFor,
 } from "./howOften.js";
 
 const TODAY = "2026-12-01";
@@ -19,7 +19,20 @@ test("a task on the first Saturday of every month: its form, its rule and its bo
   assert.equal(form.step, "months:1");
   assert.deepEqual(ruleOf(form), { kind: "monthly", every: 1, weekday: "Saturday", nth: 1 });
   assert.deepEqual(taskBody(form, TODAY), { interval: 1, unit: "months", also_interval: 0, also_unit: null,
-    rule: { kind: "monthly", every: 1, weekday: "Saturday", nth: 1, anchor: TODAY } });
+    rule: { kind: "monthly", every: 1, weekday: "Saturday", nth: 1, anchor: TODAY }, start: "" });
+});
+
+test("a first due date: sent as the start, and a rule counts from it (PLN-SCH-02)", () => {
+  const form = { ...formFromTask({ interval: 4, unit: "weeks", rule: { kind: "weekly", every: 4, weekdays: ["Monday"] } }),
+    firstDue: "2027-01-04" };
+  const body = taskBody(form, "2026-12-06");
+  assert.equal(body.start, "2027-01-04");
+  assert.deepEqual(body.rule, { kind: "weekly", every: 4, weekdays: ["Monday"], anchor: "2027-01-04" });
+  assert.equal(taskAnchor(null, "2026-12-06", form), "2027-01-04");
+  assert.match(moreScheduleSummary(form), /first due 4 Jan 2027/i);
+  // Read back from a task with one set; a task by use takes none.
+  assert.equal(formFromTask({ interval: 3, unit: "months", first_due: "2027-02-01" }).firstDue, "2027-02-01");
+  assert.equal("start" in taskBody({ ...formFromTask({ interval: 500, unit: "hours" }), firstDue: "2027-01-04" }), false);
 });
 
 test("1 March and 1 September; the last day of each quarter; every second Tuesday", () => {

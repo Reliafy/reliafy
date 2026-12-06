@@ -5440,6 +5440,10 @@ def _stoppage_reason(text: Optional[str], labels: dict) -> Optional[str]:
     if not text:
         return text
     text = _with_labels(_SIMULATE_TAIL.sub("", text), labels).strip()
+    # RePyability says "The exact values do not cover …" of the first failure only; on the result it sat
+    # beside exact figures (the downtime split, from maintenance_effect, is exact), so it names its figure
+    # (ANA-RBD-31).
+    text = re.sub(r"^The exact values do not cover\b", "The exact chance of no stoppage doesn't cover", text)
     return text if text.endswith(".") else text + "."
 
 

@@ -225,7 +225,9 @@ readings (`reliafy ingest measurements`) and new failures for a dataset
 `reliafy upload` sends a CSV or Excel file as a dataset, or, with
 `--measurements-for DATASET_ID`, as a dataset's measurements (readings on its
 units: unit id, age, value, for a condition and life model). `reliafy import rbd`
-brings in a diagram from BlockSim, Open-PSA, Galileo or RePyability JSON, and
+brings in a diagram from BlockSim, Open-PSA, Galileo or RePyability JSON (add
+`--as-fault-tree` to save an Open-PSA or Galileo file as fault trees, which keep
+NOT gates), and
 `reliafy import excel` reads an .xlsx workbook: a sheet as a dataset, or Reliafy's
 RBD template as a diagram. The details are on [Files and photos](/api-docs/files); to import
 from the app instead, see [import a diagram](/guides/import-a-diagram).

@@ -35,3 +35,42 @@ export function stressExtrapolation(parts, factor = null) {
     + "not on failures seen there: treat it as a rough guide, and test nearer the use stress if the decision "
     + "depends on it.";
 }
+
+// A number as typed (to six figures), not rounded to three: "1,635", not "1,640".
+const typedNum = (v) => formatNumber(v, { sig: 6 });
+
+// A regression or accelerated life model's covariate typed outside the data's range (ANA-DEG-04):
+// "hours_aged 1,635 is past the data's range (0 to 1,000)". ``covariates``: the calculator's
+// covariate fields ({name, type, min, max, unit?}); ``valuesList``: each combination's values.
+// Null when every number is inside its range (or the range isn't known).
+export function covariateExtrapolation(covariates, valuesList) {
+  const parts = [];
+  for (const c of covariates || []) {
+    if (c.type === "category" || c.flag) continue;
+    const lo = Number(c.min);
+    const hi = Number(c.max);
+    if (!Number.isFinite(lo) || !Number.isFinite(hi)) continue;
+    const u = c.unit ? ` ${c.unit}` : "";
+    const range = `${typedNum(lo)} to ${typedNum(hi)}${u}`;
+    const typed = (valuesList || []).map((v) => Number(v?.[c.name])).filter(Number.isFinite);
+    const above = typed.filter((v) => v > hi);
+    const below = typed.filter((v) => v < lo);
+    if (above.length) parts.push(`${c.name} ${typedNum(Math.max(...above))}${u} is past the data's range (${range})`);
+    else if (below.length) parts.push(`${c.name} ${typedNum(Math.min(...below))}${u} is below the data's range (${range})`);
+  }
+  if (!parts.length) return null;
+  return `${parts.join("; ")}. The answer there rests on the fitted relationship holding that far, not on data `
+    + "seen there: treat it as a rough guide, and quote it with that caveat.";
+}
+
+// The covariate values an answer used, as labelled inputs beside it (ANA-CVR-14):
+// "hours_aged 1,635 · site East". "" without covariates.
+export function covariateInputsText(covariates, values) {
+  if (!values) return "";
+  return (covariates || []).filter((c) => values[c.name] != null && values[c.name] !== "")
+    .map((c) => {
+      const v = values[c.name];
+      const num = c.type !== "category" && Number.isFinite(Number(v));
+      return `${c.name} ${num ? typedNum(Number(v)) : String(v)}${num && c.unit ? ` ${c.unit}` : ""}`;
+    }).join(" · ");
+}

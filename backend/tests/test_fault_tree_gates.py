@@ -428,8 +428,10 @@ def test_openpsa_not_still_refused_as_an_rbd_and_other_operators_as_a_tree():
     from backend.services.rbd_import import import_file
     from backend.services.rbd_import.types import RbdImportError
 
-    with pytest.raises(RbdImportError, match="Import it on the Fault trees page"):
+    with pytest.raises(RbdImportError, match="Import it as a fault tree") as err:
         import_file(_NOT_XML.encode(), "x.xml", format="openpsa")
+    # ANA-API-02: the refusal names the way in from the command line and the API too.
+    assert "--as-fault-tree" in str(err.value) and "as_fault_tree" in str(err.value)
     xor = _NOT_XML.replace("<or><gate", "<xor><gate").replace("</or></define-gate>", "</xor></define-gate>", 1)
     with pytest.raises(RbdImportError, match="XOR logic, which a fault tree here doesn't take"):
         _opsa(xor)

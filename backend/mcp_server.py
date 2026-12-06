@@ -3783,6 +3783,7 @@ def _degradation_report(results: dict, top: int = 20) -> dict:
         "path_model": (results.get("path_model") or {}).get("name"),
         "path_selection": [{"name": p.get("name"), "aicc": _sig(_finite(p.get("aicc")))}
                            for p in (results.get("path_selection") or [])[:6]],
+        **({"path_choice": results["path_choice"]} if results.get("path_choice") else {}),
         "population_method": results.get("population_method"),
         "life_model": {"distribution": life.get("distribution"),
                        "params": [{"name": p.get("name"), "value": _sig(_finite(p.get("value")))}

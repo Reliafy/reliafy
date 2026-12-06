@@ -1515,7 +1515,8 @@ def retire_position(position_id: str, body: dict = Body(default={}), session=Dep
     def run():
         out = m.retire_position(position_id, body.get("reason", ""), bool(body.get("cascade")), bool(body.get("dry_run")))
         if body.get("dry_run") and isinstance(out, dict):
-            out = {**out, "rbds": tp.rbds_holding(m, session, ctx.read_owners, ctx.hidden, position_id)}
+            out = {**out, "rbds": tp.rbds_holding(m, session, ctx.read_owners, ctx.hidden, position_id),
+                   "missions": tp.missions_holding(m, session, ctx.read_owners, ctx.hidden, position_id)}
         return out
 
     return _run(run)

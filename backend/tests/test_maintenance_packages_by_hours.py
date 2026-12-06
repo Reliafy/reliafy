@@ -190,3 +190,36 @@ def test_a_duty_still_dates_the_visits_as_before(m):
     assert m._task_view(m.s.node(m.org, x["oil"]))["next_due"] == "2027-01-19"
     alone = m.create_task(x["top"], "Grease the deck", 30, "hours")["id"]
     assert m._task_view(m.s.node(m.org, alone))["limits"][0]["basis"]["kind"] == "plan"
+
+
+def test_every_third_visit_counts_from_the_first(m, today):
+    # PLN-SCH-02: a visit every 4 weeks from Mon 4 Jan 2027, grease every visit, a filter on every 3rd:
+    # the filter goes on visits 1, 4, 7 (counted from the first visit), as the form now says.
+    drive = m.create_position("Conveyor drive")["id"]
+    grease = m.create_task(drive, "Grease drive", 4, "weeks")["id"]
+    filt = m.create_task(drive, "Change filter", 12, "weeks")["id"]
+    pkg = m.create_package("Drive visit", position_id=drive, every=4, unit="weeks", anchor="2027-01-04",
+                           tasks=[grease, {"task_id": filt, "visit_rule": "nth", "every_nth": 3}])
+    visits = pkg["next_visits"]
+    assert visits[0]["on"] == "2027-01-04"
+    with_filter = [i + 1 for i, v in enumerate(visits) if filt in v["task_ids"]]
+    assert with_filter[:2] == [1, 4]
+    assert all(grease in v["task_ids"] for v in visits)
+
+
+def test_a_task_on_set_dates_takes_a_first_due_date(m, today):
+    # PLN-SCH-02: "every 4 weeks on Monday" made on Sun 6 Dec 2026 counted its weeks from today's week,
+    # so it fell on 28 Dec. With a first due date (Mon 4 Jan 2027, the form's start and the rule's
+    # anchor) it falls on 4 Jan, and after that's done on 1 Feb: the same cycle.
+    today.set("2026-12-06")
+    drive = m.create_position("Conveyor drive")["id"]
+    plain = m.create_task(drive, "Grease (no start)", 4, "weeks",
+                          rule={"kind": "weekly", "every": 4, "weekdays": ["Monday"], "anchor": "2026-12-06"})
+    assert m._task_view(m.s.node(m.org, plain["id"]))["next_due"] == "2026-12-28"
+    task = m.create_task(drive, "Grease drive", 4, "weeks", start="2027-01-04",
+                         rule={"kind": "weekly", "every": 4, "weekdays": ["Monday"], "anchor": "2027-01-04"})
+    view = m._task_view(m.s.node(m.org, task["id"]))
+    assert view["next_due"] == "2027-01-04" and view["first_due"] == "2027-01-04"
+    today.set("2027-01-04")
+    m.set_last_done(task["id"], "2027-01-04")
+    assert m._task_view(m.s.node(m.org, task["id"]))["next_due"] == "2027-02-01"

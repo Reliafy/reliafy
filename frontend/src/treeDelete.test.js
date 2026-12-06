@@ -88,3 +88,9 @@ test("rbdsNote: the RBDs that keep blocks for what's deleted, by name", async ()
     "Used in 1 RBD: “Station”. It keeps the blocks for it: rebuild or edit the diagram to take them out.");
   assert.match(rbdsNote([{ name: "A" }, { name: "B" }, { name: "C" }, { name: "D" }]), /^Used in 4 RBDs: “A”, “B”, “C” and 1 more\. They keep/);
 });
+
+test("a product's missions are named in the delete, with their RBDs (SYS-RED-01)", () => {
+  const skid = { kind: "position", name: "CB-2", positions: 5, positions_inside: 4,
+    missions: [{ id: "r1", name: "2000 h mission" }] };
+  assert.deepEqual(deleteLines(skid), ["4 positions inside it", "1 mission with its RBD: “2000 h mission”"]);
+});

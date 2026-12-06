@@ -40,7 +40,8 @@ def test_an_alt_fit_with_every_failure_in_one_cell_says_so():
     assert payload["maximum"] == "no finite maximum"
     notice = payload["no_finite_maximum"]
     assert notice["parameters"] == ["c", "m", "n"]  # DualPower's coefficients, by name
-    assert notice["message"] == ("These data don't pin down the model: c, m and n run off to infinity. "
+    assert notice["message"] == ("These data don't pin down the model: c, m and n run to the edge of their "
+                                 "allowed range, so there is no finite estimate. "
                                  "The numbers below aren't estimates.")
     assert notice["suggestion"].startswith("Spread the failures across more stress levels")
     assert notice["detail"].startswith("No finite maximum")
@@ -81,7 +82,8 @@ def test_a_regression_fit_names_the_covariate_that_runs_off():
     assert r["maximum"] == "no finite maximum"
     notice = r["no_finite_maximum"]
     assert notice["parameters"] == ["grp"]
-    assert notice["message"].startswith("These data don't pin down the model: grp runs off to infinity.")
+    assert notice["message"].startswith(
+        "These data don't pin down the model: grp runs to the edge of its allowed range, so there is no finite estimate.")
     assert "remove or coarsen it" in notice["suggestion"]
     assert all(c["ci"] is None for c in r["coefficients"] + r["params"])
     # An ordinary regression fit reports its verified maximum, and no notice.
@@ -100,6 +102,11 @@ def test_an_offset_fit_onto_the_first_failure_points_at_mps():
     assert r["maximum"] == "no finite maximum" and r["fit_ok"] is False
     notice = r["no_finite_maximum"]
     assert notice["parameters"] == ["gamma"]
+    # ANA-DAT-01: gamma runs onto the first failure (the edge of its range), not "off to infinity".
+    assert notice["message"].startswith(
+        "These data don't pin down the model: the offset gamma runs to the edge of its allowed range "
+        "(the first failure, 55), so there is no finite estimate.")
+    assert "infinity" not in notice["message"]
     assert "maximum product of spacings (MPS)" in notice["suggestion"]
     # The fit warning is the plain one (shown once, not "the optimiser failed").
     assert r["fit_warning"] == f"{notice['message']} {notice['suggestion']}"
@@ -130,7 +137,7 @@ def test_an_offset_fit_running_to_its_limit_names_the_limit():
 def test_best_fit_names_the_reason_in_its_failed_list():
     r = fitting.fit("best", pd.DataFrame({"t": RUN_ONTO_FIRST}), {"x": "t"}, options={"offset": True})
     failed = {f["id"]: f["reason"] for f in r["selection"]["failed"]}
-    assert failed["weibull"] == "no finite maximum: gamma runs off to infinity"
+    assert failed["weibull"] == "no finite maximum: the offset gamma runs to the edge of its allowed range"
     assert r["distribution_id"] not in failed
     assert "no_finite_maximum" not in r
 
@@ -140,7 +147,7 @@ def test_mcp_leads_with_it_and_drops_the_metrics():
     out = _fit_summary(r)
     assert list(out)[:3] == ["fit_ok", "maximum", "warning"]
     assert out["fit_ok"] is False and out["maximum"] == "no finite maximum"
-    assert "grp runs off to infinity" in out["warning"] and "Don't quote" in out["warning"]
+    assert "grp runs to the edge of its allowed range" in out["warning"] and "Don't quote" in out["warning"]
     assert out["metrics"] is None and "no finite maximum" in out["metrics_omitted"]
     ok = _fit_summary(fitting.fit("weibull", pd.DataFrame({"t": [120, 340, 510, 700, 980]}), {"x": "t"}))
     assert ok["maximum"] == "verified" and "fit_ok" not in ok

@@ -369,6 +369,31 @@ def class_forecast(m: Maintenance, position_class, period: str = "month", period
     return copy.deepcopy(out)
 
 
+def _no_class_model(m: Maintenance, name: str) -> str:
+    """Why a class has no forecast, and what to do. The class forecast runs on one model for the whole
+    class, the one fitted to its pooled history; a saved model typed in (a data sheet's) and attached
+    position by position isn't the class's (SPC-J01), so the message names the routes that take it."""
+    label = m._class_label(name)
+    text = (f"{label} has no fitted life model yet, so there's nothing to forecast from. "
+            "Fit one from the class's pooled history: on any of its positions, open the Models tab "
+            "and choose Fit a life model.")
+    positions = _class_positions(m, name)
+    typed = 0
+    for p in positions:
+        link = m.in_use_link(p["id"])
+        if link and link.get("model_type") == "model" and link.get("role") != "class":
+            typed += 1
+    if typed:
+        text += (f" {typed} of its {len(positions)} positions {'carries' if typed == 1 else 'carry'} a saved model of their own, which the class "
+                 "forecast doesn't use. With no history to fit, forecast from that model instead: Fleet forecasts "
+                 "(each item's age, with a lead time for the spares), or Spares forecast with a different age for "
+                 "each unit under More options.")
+    else:
+        text += (" With no history to fit, a data-sheet model works in Fleet forecasts or the Spares forecast, "
+                 "with each unit's age.")
+    return text
+
+
 def _forecast(m: Maintenance, name: str, period: str, periods: int, days: float, opts: dict | None = None) -> dict:
     from backend.maintenance.loop import FEW_FAILURES
     from backend.services import fleet
@@ -377,9 +402,7 @@ def _forecast(m: Maintenance, name: str, period: str, periods: int, days: float,
     node = m.s.node(m.org, class_id(m.org, name)) or {}
     model = node.get("model")
     if not model:
-        raise Invalid(f"{m._class_label(name)} has no fitted life model yet, so there's nothing to forecast from. "
-                      "Fit one from the class's pooled history: on any of its positions, open the Models tab "
-                      "and choose Fit a life model.", agent="Fit it with maintenance reliability.fit_class_model.")
+        raise Invalid(_no_class_model(m, name), agent="Fit it with maintenance reliability.fit_class_model.")
     unit = svc._norm_unit(model.get("unit")) or "days"
     calendar = unit in svc.CALENDAR_UNITS
     if (model.get("extras") or {}).get("p") is not None:

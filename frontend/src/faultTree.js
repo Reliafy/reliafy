@@ -323,9 +323,26 @@ export function plainUnit(unit) {
   return /^[A-Z][a-z]+$/.test(u) ? u.toLowerCase() : u;
 }
 
+const hourly = (unit) => plainUnit(unit).replace(/s$/, "").toLowerCase() === "hour";
+const rateOf = (n) => {
+  const m = n?.model;
+  if (!m || m.source === "saved" || m.modelId || m.distribution_id !== "exponential") return null;
+  const r = (m.params || []).find((x) => x.name === "failure_rate")?.value;
+  return Number.isFinite(Number(r)) && Number(r) > 0 ? Number(r) : null;
+};
+
+// One unit for every failure rate in a tree (ANA-RBD-35: "500 per million hours" beside
+// "0.001 per hour"): per million hours when the tree is in hours and any rate is below
+// 1e-3 an hour (the prediction pages' convention), else per hour.
+export function perMillionRates(tree) {
+  if (!hourly(tree?.unit)) return false;
+  return (tree?.nodes || []).some((n) => n.type !== "gate" && rateOf(n) != null && rateOf(n) < 1e-3);
+}
+
 // One line about a basic event's data, for its row (plain words: the panel
-// calls these "Fixed probability" and "Failure rate").
-export function eventSummary(node, unit = "") {
+// calls these "Fixed probability" and "Failure rate"). ``perMillion``: the
+// tree's one rate unit (``perMillionRates``); null decides from this event alone.
+export function eventSummary(node, unit = "", perMillion = null) {
   if (node.probability !== undefined && node.probability !== null) return `Fixed probability ${formatProbability(node.probability)}`;
   const m = node.model;
   if (!m) return "No failure data";
@@ -335,8 +352,8 @@ export function eventSummary(node, unit = "") {
   if (m.distribution_id === "exponential" && p.failure_rate != null) {
     // A small hourly rate reads as failures per million hours ("80 per million hours", not "8e-5 per hour"),
     // the prediction pages' convention.
-    const word = plainUnit(unit).replace(/s$/, "").toLowerCase();
-    if (word === "hour" && p.failure_rate > 0 && p.failure_rate < 1e-3) {
+    const small = p.failure_rate > 0 && p.failure_rate < 1e-3;
+    if (hourly(unit) && (perMillion ?? small)) {
       return `Failure rate ${short(p.failure_rate * 1e6)} per million hours`;
     }
     return `Failure rate ${short(p.failure_rate)}${u}`;
@@ -358,4 +375,13 @@ export function gateSummary(node) {
   }
   if (node.gate === "and") return `AND · all of ${n}`;
   return `OR · any of ${n}`;
+}
+
+// The time the tree is evaluated at, saved with it (SYS-FTA-01): a positive number typed in
+// "Evaluate at t" is kept on the tree; blank (or not a positive number) leaves it to the default,
+// where the top event reaches about 10%.
+export function withEvaluateAt(tree, text) {
+  const v = Number(String(text ?? "").trim());
+  const { evaluate_at: _old, ...rest } = tree;
+  return String(text ?? "").trim() !== "" && Number.isFinite(v) && v > 0 ? { ...rest, evaluate_at: v } : rest;
 }

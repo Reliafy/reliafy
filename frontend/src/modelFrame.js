@@ -232,6 +232,15 @@ export function answerParts(result, { split = null, saved = null } = {}) {
   const r = result || {};
   const parts = [];
   const add = (p) => p && parts.push(p);
+  // No finite maximum (ANA-DAT-01): the parameters aren't estimates, so no
+  // shape, B-life or mean is quoted as if they were.
+  if (r.no_finite_maximum && r.kind !== "alt") {
+    add(r.distribution);
+    add("no finite estimate");
+    add(r.params_only ? null : dataWords(r, split));
+    add(saved);
+    return parts.filter(Boolean);
+  }
   switch (r.kind) {
     case "per_demand": {
       const d = r.per_demand || {};

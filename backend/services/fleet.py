@@ -135,10 +135,20 @@ _PERIOD_LABEL_RE = re.compile(r"[A-Za-z][A-Za-z -]{0,23}")
 def _clean_settings(settings) -> dict:
     settings = settings or {}
     try:
-        periods = int(settings.get("periods", 12))
+        horizon = float(settings.get("periods", 12))
+    except (TypeError, ValueError):
+        raise FleetValidationError("The horizon must be a number of periods.")
+    # The forecast is counted period by period, so the horizon is a whole number of them (SPC-J01:
+    # 2.3 months read "must be numbers"); a shorter step is a shorter period.
+    if not math.isfinite(horizon) or abs(horizon - round(horizon)) > 1e-9:
+        raise FleetValidationError(
+            "The horizon is a whole number of periods (1 to 120). For part of a period, pick a shorter "
+            "Period, such as weeks or days.")
+    periods = int(round(horizon))
+    try:
         default_rate = float(settings.get("default_rate", 0))
     except (TypeError, ValueError):
-        raise FleetValidationError("Horizon and usage rate must be numbers.")
+        raise FleetValidationError("The usage rate must be a number.")
     if not 1 <= periods <= 120:
         raise FleetValidationError("The horizon must be between 1 and 120 periods.")
     if default_rate < 0:
@@ -1480,6 +1490,20 @@ def spares_answer(opts: dict, method: str, model, ages, rates, periods: int, lab
         planned_in_hold = float(np.asarray(events["planned"][:in_hold], dtype=float).sum()) * per / max(events["sims"], 1)
         basis = (f"From {events['sims']:,} simulated runs, counting planned replacements at age "
                  f"{opts['_replace_at']:g} as well as failures.")
+    elif method == "renewals" and spares.constant_hazard(model) is not None:
+        # A constant rate renews to the same rate: each item's failures over a stretch are Poisson with
+        # rate x use, whatever its age, so the fleet's count is Poisson and the answer exact (SPC-J02: the
+        # simulation gave a 9.2% run-out chance where the exact one is 9.52%).
+        lam = spares.constant_hazard(model)
+        use = float(np.clip(rates, 0.0, None).sum())
+        means = [lam * use * (b - a) for a, b in bounds]
+        demand = [spares.Demand.from_pmf(spares.poisson_pmf(mu), per) for mu in means]
+        alike = np.unique(rates[rates > 0]).size <= 1
+        for k in range(periods):
+            demand[k].with_waiting(spares.Waiting(
+                running, per, exact=alike,
+                short=lambda st, mu=means[k], units=running: spares.poisson_short(mu, units, st, per)))
+        basis = "Exact, given the model: a constant failure rate, so the count, replacements included, is Poisson."
     elif method == "renewals":
         events = _renewal_events(model, ages, rates, horizon)
         demand = [spares.Demand.from_samples(spares.window_demand(events, a, b) * per) for a, b in bounds]
@@ -1580,19 +1604,27 @@ def _year_answer(year, now: dict, stock, periods: int, label: str, planned, repa
     """The demand over the whole forecast and what to buy for it (``services.spares_year``'s rule):
     order now = hold - in stock; buy = expected demand + the hold's buffer (the hold less the planned
     replacements in its window, already in the demand) - in stock, rounded up, and a high case with the
-    90th percentile in place of the expected. A repairable pool isn't bought by the year."""
+    top of the demand's 90% two-sided range in place of the expected. A repairable pool isn't bought by
+    the year.
+
+    The range is the 5th to the 95th percentile (``levels``: 90% two-sided, like every other range).
+    The high case never falls below the expected: a rare part's demand is skewed, so its upper
+    percentile can sit below its mean (0 when the expected use is 0.1), and a "high case" under the
+    base case read as a mistake (SPC-J02)."""
+    from backend import levels
     from backend.services import spares_year
 
     mean = year.mean
-    out = {"periods": periods, "period_label": label, "mean": mean, "p10": year.quantile(0.1),
-           "p90": year.quantile(0.9), "rule": spares_year.RULE}
+    low, high = year.quantile(levels.Q_LOW), year.quantile(levels.Q_HIGH)
+    out = {"periods": periods, "period_label": label, "mean": mean, "low": low, "high": high,
+           "level": levels.LEVEL, "rule": spares_year.RULE}
     if planned is not None:
         out.update(planned=planned, failures=max(0.0, mean - planned))
     if stock is not None and not repairable:
         have = float(stock)
-        out.update(order_now=max(0.0, now["hold"] - have),
-                   buy=spares_year.buy(mean, now["hold"], planned_in_hold, have),
-                   buy_high_case=spares_year.buy(out["p90"], now["hold"], planned_in_hold, have))
+        base = spares_year.buy(mean, now["hold"], planned_in_hold, have)
+        out.update(order_now=max(0.0, now["hold"] - have), buy=base,
+                   buy_high_case=max(base, spares_year.buy(high, now["hold"], planned_in_hold, have)))
     return out
 
 

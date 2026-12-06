@@ -68,7 +68,9 @@ gate's inputs indented beneath it.
    gate, or delete it. Deleting a gate deletes its whole branch.
 3. Select a basic event to give it its **failure data**:
    - **Life model**: a model you've saved under Models, a failure rate or a
-     mean life (MTBF), or Weibull parameters, just as an RBD block takes;
+     mean life (MTBF), or Weibull parameters, just as an RBD block takes. Each
+     row shows its rate, all in one unit: per million hours when the tree is in
+     hours and any rate is below 0.001 an hour, otherwise per hour;
    - **Fixed probability**: a probability that doesn't change with time, such
      as a failure on demand or an unavailability (q);
    - **Not yet**: you can save a tree that isn't finished.
@@ -86,7 +88,9 @@ the reliability, the number of minimal cut sets and the largest cut set's share)
 - **Top event probability**: the chance the top event has happened by the
   time shown, with the **reliability** (the chance it hasn't) beside it.
   Reliafy picks the time where it reaches about 10% (reliability about 90%);
-  type another time in **Evaluate at t** and press **Evaluate**. When every
+  type another time in **Evaluate at t** and press **Evaluate**. The time you
+  type is saved with the tree when you **Save**, so it opens at that time next
+  time; clear the box to go back to the 10% time. When every
   event is a fixed probability, time doesn't matter and there's one number.
 - **Top event probability over time**: the same, as a curve.
 - **The tree, drawn**: the gates and events with each one's probability.

@@ -189,6 +189,10 @@ adding positions one by one.
    A newly fitted item needs its **Installed on**: a date, a month or a year,
    or `unknown` when nobody knows. A blank one is refused, so an old part
    never goes in as new today.
+   A position's hour meter (or any counter of use) can come in too: put its
+   unit in **Counter** (hours, cycles, km), the meter's **Reading** and the
+   day it was **Read on** (blank: the day you import). A position with no
+   counter in that unit gets one, read by hand, with that reading.
    A row's parent must be in the file or already in Reliafy.
 3. Choose **Import from Excel…** in the same menu (or on an empty Explorer)
    and pick the file. Reliafy checks every row first and shows what will
@@ -208,6 +212,15 @@ in Excel and import again:
 - An item already fitted is never swapped by an import (close a work order to
   replace it), and its fitted date isn't changed.
 - Locations and item classes the file names are made if they don't exist.
+- A **Reading** later than its counter's last goes on that counter; the same
+  reading again changes nothing, and an earlier one is left alone (the preview
+  says so).
+
+An item class nobody uses any more (one an import made by mistake, say) can be
+retired: on the Explorer's **Classes** tab switch on **Show all classes**, then
+under **Item classes** choose **Retire…** from the class's **⋯**. It's greyed,
+with the reason, while items, parts or classes inside it still use it. A
+position class needs nothing: it goes when no position has it.
 
 To export one part of the tree, choose **Export this branch…** from a
 position's row menu. A CSV holds the Hierarchy sheet alone; Excel also has the

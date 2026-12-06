@@ -133,6 +133,8 @@ MEAN_PARAMETERS = {
     ("Logistic", "mu"): "shift",
     ("Gumbel", "mu"): "shift",
     ("GumbelLEV", "mu"): "shift",
+    # A fixed duration (SurPyval's ExactEventTime): its time T is its mean (ANA-RBD-31).
+    ("ExactEventTime", "T"): "scale",
 }
 _GREEK = {"alpha": "α", "beta": "β", "mu": "μ", "sigma": "σ", "gamma": "γ", "failure_rate": "λ"}
 _DIST_NAMES = {"LogNormal": "lognormal", "LogLogistic": "log-logistic", "ExpoWeibull": "exponentiated Weibull",
@@ -218,6 +220,9 @@ class _Lever:
                     self.mean_kind, self.mean = kind, mean
                     self.kind = "mean"
                     self.label, self.noun, _ = _MODELS[prefix]
+                    if dist == "ExactEventTime":  # a fixed time: no "mean", and never the internal name
+                        thing = _MODELS[prefix][2]
+                        self.label, self.noun = f"{thing[0].upper()}{thing[1:]} (fixed)", f"fixed {thing}"
                     return
                 thing = _MODELS[prefix][2]
                 symbol = _GREEK.get(param, param)

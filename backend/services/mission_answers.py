@@ -464,19 +464,75 @@ def _on_shares(g: dict, shares: dict) -> tuple[dict, list[str]]:
     return g, idle
 
 
+STANDBY_UNITS_NOTE = ("Failures to expect count each running unit of a standby block over the whole mission and each "
+                      "spare at its dormancy while it waits (none when cold): a failed unit is replaced at once, so a "
+                      "spare isn't called on. Standby blocks counted this way: {names}.")
+
+
+def _standby_as_units(g: dict) -> tuple[dict, list[str]]:
+    """``g`` with each standby block drawn as its units side by side, for failures to expect: with
+    a failed unit replaced at once (like new) no spare is ever switched in, so each running unit runs
+    the whole mission and each spare ages only at its dormancy while it waits (RePyability's duty;
+    a cold spare never ages, so it's held working). A repairable standby group would need a repair
+    time, which a non-repairable mission has none of. The first running unit keeps the block's id, so
+    its age now and covariates still apply. (graph, labels of the blocks drawn so)."""
+    from backend.services import rbd_standby
+    from backend.services.rbd_analysis import _standby_dormancy
+
+    nodes, edges, done = [], list(g.get("edges") or []), []
+    for n in g.get("nodes") or []:
+        if n.get("type") != "standby":
+            nodes.append(n)
+            continue
+        data = n.get("data") or {}
+        nid = n.get("id")
+        label = data.get("label") or nid
+        specs = rbd_standby.unit_specs(data, label)
+        names = rbd_standby.unit_names(data, label)
+        k = rbd_standby.operating(data, label)
+        dormancy = _standby_dormancy(data, label)
+        keep = {key: data[key] for key in ("covariate_schedules", "state") if key in data}
+        ids = []
+        for i, (spec, name) in enumerate(zip(specs, names)):
+            uid = nid if i == 0 else f"{nid}__unit{i + 1}"
+            unit = {"label": name, "model": copy.deepcopy(spec), **copy.deepcopy(keep)}
+            if i >= k:  # a spare, waiting the whole mission
+                if dormancy <= 0.0:
+                    unit.pop("model", None)
+                    unit["state"] = "working"
+                elif dormancy < 1.0:
+                    unit["duty"] = float(f"{dormancy:.12g}")
+            nodes.append({**{key: v for key, v in n.items() if key != "data"}, "id": uid, "type": "component",
+                          "data": unit})
+            ids.append(uid)
+        for e in list(edges):
+            for uid in ids[1:]:
+                if e.get("source") == nid:
+                    edges.append({**e, "source": uid, "id": f"{e.get('id') or nid}__{uid}"})
+                if e.get("target") == nid:
+                    edges.append({**e, "target": uid, "id": f"{e.get('id') or nid}__{uid}"})
+        done.append(label)
+    if done:
+        g = {**g, "nodes": nodes, "edges": edges}
+    return g, done
+
+
 def _twin(merged: dict, covs: dict) -> dict:
     """The mission's diagram as a repairable one whose failed blocks are replaced at once, like new:
-    each block's covariates (constant ones too) on the mission's clock."""
+    each block's covariates (constant ones too) on the mission's clock; a standby block drawn as its
+    units (:func:`_standby_as_units`)."""
     g = copy.deepcopy(merged)
     g["repairable"] = True
     for k in ("phases", "missions", "mission_name", rbd_missions.START_KEY, rbd_missions.SETUP_KEY):
         g.pop(k, None)
+    g, _ = _standby_as_units(g)
     for n in g.get("nodes") or []:
         if n.get("type") != "component":
             continue
         data = n.setdefault("data", {})
         data["instant_repair"] = True
-        values = (covs or {}).get(n.get("id"))
+        nid = str(n.get("id"))
+        values = (covs or {}).get(n.get("id")) or (covs or {}).get(nid.split("__unit")[0])
         if values and (data.get("model") or {}).get("kind") == "regression":
             sched = dict(data.get("covariate_schedules") or {})
             for key, v in values.items():
@@ -676,6 +732,10 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
             fails = expected_failures(twin, resolve_model, total, start_state, simulate)
             if fails.get("expected") is not None:
                 notes += counted_notes + share_notes
+                standby_names = [(n.get("data") or {}).get("label") or n.get("id")
+                                 for n in merged.get("nodes") or [] if n.get("type") == "standby"]
+                if standby_names:
+                    notes.append(STANDBY_UNITS_NOTE.format(names=", ".join(standby_names[:6])))
                 if past:
                     notes.append(PAST_FAILURES_NOTE)
                 if share_notes and PHASE_SYSTEM_NOTE in share_notes:

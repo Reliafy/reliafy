@@ -1103,6 +1103,44 @@ def map_censor_column(df: pd.DataFrame, column: str, codes: dict) -> pd.DataFram
     return out
 
 
+def status_words_map(df: pd.DataFrame, column: str) -> Optional[dict]:
+    """A status column of words with no map given (``"failed"``, ``"in
+    service"``): each value's censor code, read the way the dataset page reads
+    it (``services.datasets.status_code``), or None when the column is
+    numeric. Codes written as text ("0", "1", "-1", "2") keep their meaning.
+    A value that can't be read is refused by name, with how to map it
+    (ANA-API-01: an unmapped "in service" reached SurPyval as NaN)."""
+    if column not in df.columns or pd.api.types.is_numeric_dtype(df[column]):
+        return None
+    from backend.services.datasets import status_code  # local: services import this module
+
+    codes, unknown = {}, {}
+    for v in df[column].dropna().tolist():
+        label = _status_label(v)
+        if not label or label in codes or label in unknown:
+            if label in unknown:
+                unknown[label] += 1
+            continue
+        key = _status_key(v)
+        if key in ("0", "1", "-1", "2"):
+            codes[label] = int(key)
+            continue
+        code = status_code(label, str(column))
+        if code is None:
+            unknown[label] = 1
+        else:
+            codes[label] = code
+    if unknown:
+        shown = ", ".join(f"'{k}' ({n} row{'s' if n != 1 else ''})" for k, n in sorted(unknown.items())[:5])
+        example = next(iter(sorted(unknown)))
+        raise FitError(
+            f"Reliafy can't tell whether these values in '{column}' mean failed or still running: {shown}. "
+            f"Map each one to 0 (failed) or 1 (still running), for example c_meanings "
+            f'{{"{example}": 1}} when you upload the dataset (c_map on a fit), or choose its meaning on the '
+            "dataset's page.")
+    return codes or None
+
+
 def invert_censor_column(df: pd.DataFrame, column: str) -> pd.DataFrame:
     """Return a copy of ``df`` with ``column``'s 0/1 flags swapped.
 
@@ -1364,7 +1402,7 @@ def nonparametric_range_message(kwargs: dict, estimator_name: str, what: Optiona
 # No finite maximum (#230)
 # ---------------------------------------------------------------------------
 # SurPyval 0.23 recognises fits whose likelihood keeps rising as a parameter
-# runs off to infinity -- regression and accelerated-life fits (#628), offset
+# runs to the edge of its allowed range -- regression and accelerated-life fits (#628), offset
 # fits running to the first failure or to a limiting family (#616, #622,
 # #599), univariate runaways (#584) -- sets ``model.maximum`` to this and
 # warns once, "No finite maximum: <what>. <consequence>; <advice>.".
@@ -1431,12 +1469,7 @@ def no_maximum_notice(model, caught=(), coefficient_names: Optional[list] = None
     text = next((str(w.message) for w in caught
                  if str(w.message).startswith(_NO_MAXIMUM_PREFIX)), "")
     params = _runaway_parameters(text, coefficient_names)
-    if params:
-        who = _join_names(params)
-        verb = "runs" if len(params) == 1 else "run"
-        lead = f"These data don't pin down the model: {who} {verb} off to infinity."
-    else:
-        lead = "These data don't pin down the model: a parameter runs off to infinity."
+    lead = "These data don't pin down the model: " + _runaway_words(params, text) + "."
     return {
         "maximum": NO_FINITE_MAXIMUM,
         "parameters": params,
@@ -1464,13 +1497,27 @@ def without_intervals(params: list) -> list:
     return [{**p, "ratio_ci": None} if "ratio_ci" in p else p for p in out]
 
 
+def _runaway_words(params: list, text: str = "", short: bool = False) -> str:
+    """What runs away, in words that are true of every case (ANA-DAT-01): a
+    parameter runs to the edge of its allowed range -- an offset onto the
+    first failure, a scale or coefficient without limit -- so it has no
+    finite estimate. (It's the likelihood that grows without bound, not
+    necessarily the parameter.)"""
+    names = ["the offset gamma" if p == "gamma" else p for p in params] or ["a parameter"]
+    one = len(names) == 1
+    who = _join_names(names)
+    words = f"{who} {'runs' if one else 'run'} to the edge of {'its' if one else 'their'} allowed range"
+    m = re.search(r"ran onto the smallest observation ([-+0-9.eE]+)", text or "")
+    if m and params == ["gamma"]:
+        words += f" (the first failure, {float(m.group(1)):g})"
+    if short:
+        return words
+    return words + ", so there is no finite estimate"
+
+
 def no_maximum_reason(notice: dict) -> str:
     """One line for Best fit's "failed" list."""
-    params = notice.get("parameters") or []
-    if params:
-        verb = "runs" if len(params) == 1 else "run"
-        return f"no finite maximum: {_join_names(params)} {verb} off to infinity"
-    return "no finite maximum: a parameter runs off to infinity"
+    return "no finite maximum: " + _runaway_words(notice.get("parameters") or [], short=True)
 
 
 def _fit_failure_hint(exc: Exception, kwargs: dict, distribution_name: str,
@@ -2604,6 +2651,10 @@ def fit(
     c_invert = bool(options.pop(CENSOR_INVERT_KEY, False)) and bool(mapping.get("c"))
     c_map = options.pop(CENSOR_MAP_KEY, None) if mapping.get("c") else None
     options.pop(CENSOR_MAP_KEY, None)
+    if not c_map and mapping.get("c") and not c_invert:
+        # Status words with no map ("failed", "in service"): read as the dataset page reads them,
+        # and kept with the fit's options so the result says how each was read (ANA-API-01).
+        c_map = status_words_map(df, mapping["c"])
     if c_map:
         # The map already says which way round each value is.
         df = map_censor_column(df, mapping["c"], c_map)
@@ -4525,7 +4576,7 @@ def regression_group_test(df: pd.DataFrame, mapping: dict, fields: list, unit: O
     try:
         data = cg.prepare(df, time_column=mapping.get("x"), group_column=column,
                           censor_column=mapping.get("c"), count_column=mapping.get("n"))
-        groups = cg._natural_order(set(data["group"].tolist()))
+        groups = cg._natural_order(data["group"].tolist())
         if not 2 <= len(groups) <= cg.MAX_GROUPS:
             return None
         out = cg.compare_groups(data, unit=unit, group_column=column)

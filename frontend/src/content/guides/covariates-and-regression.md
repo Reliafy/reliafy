@@ -177,7 +177,12 @@ above its chart: reliability at a time, or a time at a reliability, each with
 its bound. It starts with each number at its data mean and each text covariate
 at its base level, the one the Effects tab compares against, and says so under
 the row. With **Age now** set, the answer is the model's value with no bound,
-and the Calculator says why: clear it for the value from new with its bound. **+ Compare another** draws another set of values on the same chart,
+and the Calculator says why: clear it for the value from new with its bound.
+The answer card lists the covariate values it used ("At hours_aged 1,635"),
+and a number typed outside the range the data covered gets an extrapolation
+note naming that range ("past the data's range (0 to 1,000)"). The age is
+counted at the values typed for the whole time: a unit that ran at other
+conditions before is not the same age at these. **+ Compare another** draws another set of values on the same chart,
 such as the same seal at 60 °C and at 100 °C. With a text covariate, the new set
 starts at the next value not yet shown (design B beside design A), so comparing
 groups takes one click. The **Model characteristics** tab
@@ -264,7 +269,11 @@ gives the B-lives and the mean life along the Calculator's schedule.
 
 Save the model and it can drive a block in a
 [reliability block diagram](/guides/build-an-rbd). The block takes the covariate
-values to run at, or a schedule of them over time instead. In a non-repairable
+values to run at, or a schedule of them over time instead: set them with **Set
+covariates** on the diagram's Calculator. Until you do, a number runs at the
+data's mean and a category at its most common level. The result names the value
+each block used under **Covariates used**, and marks any you didn't set as
+"not set". In a non-repairable
 diagram the schedule is worked out exactly. In a repairable diagram it follows
 the plant's clock: a repaired or replaced unit carries on under the load in
 force at that time. Each unit's life then depends on when it starts, so those

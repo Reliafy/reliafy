@@ -41,3 +41,16 @@ test("the sub-system picker filters by every word typed and sorts by name or las
   assert.deepEqual(subsystemRows(rows, { query: "skid pump" }).map((r) => r.id), ["c"]);
   assert.deepEqual(subsystemRows(rows, { exclude: "b" }).map((r) => r.id), ["c", "a"]);
 });
+
+test("the sub-system picker says each diagram's kind and greys out what a repairable one can't use (ANA-RBD-34)", async () => {
+  const { subsystemRows, SUBSYSTEM_NOT_REPAIRABLE } = await import("./rbdList.js");
+  const rows = [
+    { id: "a", name: "Pump line", repairable: true, updated_at: "2026-11-02T00:00:00" },
+    { id: "b", name: "Pump line (last year)", repairable: false, updated_at: "2026-11-01T00:00:00" },
+  ];
+  const inRepairable = subsystemRows(rows, { repairable: true });
+  assert.deepEqual(inRepairable.map((r) => [r.kind, r.reason]), [
+    ["Repairable", null], ["Non-repairable", SUBSYSTEM_NOT_REPAIRABLE]]);
+  // In a non-repairable diagram either kind can be picked.
+  assert.ok(subsystemRows(rows).every((r) => r.reason === null));
+});

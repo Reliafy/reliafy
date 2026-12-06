@@ -1016,11 +1016,14 @@ def _logrank_group_sequential(tp, solve_for, hazard_ratio, event_probability, al
             "futility_z": None if fut_z is None else _r(fut_z[k], 4),
             "futility_hazard_ratio": None if hr_fut is None else _r(hr_fut[k], 4),
             "alpha_spent": _r(design.alpha_spent[k], 4),
-            # The chance of stopping at this look (either boundary); the last
-            # look takes whatever is left.
+            # The chance the test ends at this look (either boundary); the last
+            # look takes whatever is left, ending without a finding included.
             "stop_no_change": _r(stop0["efficacy"][k] + stop0["futility"][k], 4),
             "stop_with_change": _r(stop1["efficacy"][k] + stop1["futility"][k], 4),
+            # The chance of crossing the efficacy boundary here (a finding for
+            # the change), kept apart from ending there (ANA-TPL-05).
             "efficacy_with_change": _r(stop1["efficacy"][k], 4),
+            "efficacy_no_change": _r(stop0["efficacy"][k], 4),
         })
     change = f"{abs(1 - hr):.0%} {'lower' if hr < 1 else 'higher'}"
     summary = (

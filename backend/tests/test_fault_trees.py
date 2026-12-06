@@ -78,6 +78,25 @@ def test_time_based_events_over_time():
     assert d["t"] == d["t_default"] and d["top_event_probability"] == pytest.approx(0.1, abs=0.01)
 
 
+def test_the_time_to_evaluate_at_is_saved_with_the_tree():
+    """SYS-FTA-01: the time typed in Evaluate at t is kept with the tree, and its analysis (no t given)
+    is at that time: UPS (MTBF 100,000 h) OR both channels (MTBF 20,000 h each) at 8,760 h is 0.199."""
+    nodes = [_gate("top", "or", ["ups", "both"]), _gate("both", "and", ["a", "b"]),
+             _ev("ups", rate=1e-5), _ev("a", rate=5e-5), _ev("b", rate=5e-5)]
+    tree = F.normalize_tree({"unit": "hours", "top": "top", "nodes": nodes, "evaluate_at": "8760"})
+    assert tree["evaluate_at"] == 8760.0
+    r = F.analyse(tree)
+    assert r["t"] == 8760.0 and r["t"] != r["t_default"]
+    ch = 1 - math.exp(-5e-5 * 8760)
+    assert r["top_event_probability"] == pytest.approx(1 - (1 - ch ** 2) * math.exp(-1e-5 * 8760), rel=1e-9)
+    assert round(r["top_event_probability"], 3) == 0.199
+    # A time given to the analysis wins; none saved, the default (about 10%).
+    assert F.analyse(tree, t=1000.0)["t"] == 1000.0
+    assert "evaluate_at" not in _tree(*nodes)
+    with pytest.raises(F.FaultTreeError, match="positive"):
+        F.normalize_tree({"unit": "hours", "top": "top", "nodes": nodes, "evaluate_at": 0})
+
+
 def test_placeholders_are_flagged_never_silent():
     r = F.analyse(_tree(_gate("top", "or", ["a", "b"]), _ev("a", 0.1, placeholder=True), _ev("b", 0.2)))
     assert r["placeholders"] == ["A"] and "Placeholder" in r["notes"][0]

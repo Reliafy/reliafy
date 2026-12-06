@@ -73,6 +73,18 @@ export function periodsText(n, label) {
   return `${n} ${periodWord(n, label)}`;
 }
 
+// The horizon box's check as you type (SPC-J01): the forecast is counted period
+// by period, so it's a whole number of them; a part period is a shorter Period.
+export function horizonCheck(text) {
+  const t = String(text ?? "").trim();
+  if (t === "") return null;
+  const n = Number(t);
+  if (!Number.isFinite(n)) return "Enter a number of periods.";
+  if (!Number.isInteger(n)) return "A whole number of periods. For part of one, pick a shorter Period, such as weeks or days.";
+  if (n < 1 || n > 120) return "Between 1 and 120 periods.";
+  return null;
+}
+
 // A whole number of periods from a converted count, or null when it isn't
 // near one (5 months is 0.4167 years). Within 2% rounds (12 months is 365.25
 // days, so 365; 5 months is 21.7 weeks, so 22): the same span, near enough.

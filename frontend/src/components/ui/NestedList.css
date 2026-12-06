@@ -55,3 +55,8 @@
 .nl-controls {
   margin-bottom: var(--space-2);
 }
+
+/* A row's ⋯ (RowMore, put last by the row's renderRow) sits at the line's end. */
+.nl-row > .row-more {
+  margin-left: auto;
+}

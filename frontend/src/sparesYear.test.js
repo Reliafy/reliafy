@@ -13,8 +13,10 @@ test("a count says how old it is", () => {
 });
 
 test("the demand, the order and the hold read plainly", () => {
-  const d = { mean: 5.397, p10: 4, p90: 7, failures: 4.483, planned: 0.914 };
-  assert.equal(demandText(d), "≈ 5.4 (likely 4–7)");
+  const d = { mean: 5.397, low: 4, high: 7, level: 0.9, failures: 4.483, planned: 0.914 };
+  // SPC-J02: the range is 90% two-sided and says so (it was the 10th–90th, "likely").
+  assert.equal(demandText(d), "≈ 5.4 (4–7 · 90% two-sided)");
+  assert.equal(demandText({ mean: 5.397, p10: 4, p90: 7 }), "≈ 5.4 (4–7 · 80% two-sided)"); // an answer from before
   assert.equal(splitText(d), "4.5 failures + 0.91 planned");
   assert.equal(splitText({ mean: 3, planned: 3, failures: 0 }), "3 planned");
   assert.equal(splitText({ mean: 1.7, planned: 0, failures: 1.7 }), "all failures");

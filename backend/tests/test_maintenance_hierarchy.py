@@ -85,7 +85,8 @@ def test_export_writes_every_column_with_paths_ids_items_and_side_sheets(m):
                  "name": "Feed pump A", "tag": "P-101", "position_class": "Centrifugal pump", "description": "",
                  "location": "Site A > Pump house", "item_id": ids["item"], "item": "KSB Etanorm 50",
                  "serial": "SN-1", "part_number": "ETN-50", "manufacturer": "KSB", "model": "Etanorm",
-                 "item_class": "Rotating > Pump", "installed_on": "2023-04-01"}
+                 "item_class": "Rotating > Pump", "installed_on": "2023-04-01",
+                 "counter": "", "reading": "", "read_on": ""}
     assert rows["Plant 1 > Unit 2 > Feed pump B"]["installed_on"] == "2022"  # a year stays a year
     assert rows["Plant 1"]["location"] == "Site A" and rows["Plant 1"]["parent_id"] == ""
     assert [x["path"] for x in data["locations"]] == ["Site A", "Site A > Pump house"]
@@ -485,3 +486,51 @@ def test_a_comma_csv_with_semicolons_in_a_name_stays_a_comma_csv():
     text = "Path,Tag,Description\nPlant 1,P1,\"wet; dusty\"\n"
     rows = hierarchy.read_file(text.encode(), "tree.csv")["hierarchy"]
     assert rows[0][1]["Description"] == "wet; dusty"
+
+
+def test_counters_and_a_first_reading_come_in_with_the_tree(m):
+    # SPC-J01: twelve drives' bearing hours had to be typed in one position at a time. The sheet now
+    # takes an optional Counter (its unit), Reading and Read on.
+    text = ("Path,Counter,Reading,Read on\n"
+            "Conveyor,,,\n"
+            "Conveyor > Drive 01,hours,3000,2026-12-01\n"
+            "Conveyor > Drive 02,Hours,\"30,000\",\n")
+    sheets = hierarchy.read_file(text.encode(), "drives.csv")
+    dry = hierarchy.run(m, sheets)
+    assert dry["ok"], dry["problems"]
+    assert (dry["counters_created"], dry["readings_added"]) == (2, 2)
+    assert "2 counters" in dry["summary"] and "record 2 readings" in dry["summary"]
+    hierarchy.run(m, sheets, dry_run=False)
+    drive = {p["name"]: p["id"] for p in m.s.nodes(ORG, "Position")}
+    one = [p for p in m._points_on(drive["Drive 01"]) if p["kind"] == "counter"]
+    assert len(one) == 1 and one[0]["unit"] == "hours" and one[0]["reading"] == 3000
+    assert one[0]["read_at"] == "2026-12-01"
+    two = [p for p in m._points_on(drive["Drive 02"]) if p["kind"] == "counter"]
+    assert two[0]["reading"] == 30000 and two[0]["read_at"] == m.today()  # blank Read on: the import's day
+    # The export writes them, and importing it again changes nothing (no second counter or reading).
+    row = next(r for r in hierarchy.export(m)["hierarchy"] if r["name"] == "Drive 01")
+    assert (row["counter"], row["reading"], row["read_on"]) == ("hours", "3000", "2026-12-01")
+    again = hierarchy.run(m, _sheets(hierarchy.export(m)), dry_run=False)
+    assert (again["counters_created"], again["readings_added"]) == (0, 0) and not again["notes"]
+    assert len([p for p in m._points_on(drive["Drive 01"]) if p["kind"] == "counter"]) == 1
+    # A later reading goes on the same counter; an earlier one is left alone with a note.
+    later = hierarchy.read_file(b"Path,Counter,Reading,Read on\nConveyor > Drive 01,hours,3100,2026-12-05\n", "x.csv")
+    assert hierarchy.run(m, later, dry_run=False)["readings_added"] == 1
+    early = hierarchy.read_file(b"Path,Counter,Reading,Read on\nConveyor > Drive 01,hours,2900,2026-11-01\n", "x.csv")
+    out = hierarchy.run(m, early)
+    assert out["ok"] and out["readings_added"] == 0 and "left alone" in out["notes"][0]["text"]
+    _rebuilds(m)
+
+
+def test_counter_cells_are_checked_by_row(m):
+    text = ("Path,Counter,Reading,Read on\n"
+            "A,hours,,\n"
+            "B,months,10,\n"
+            "C,hours,ten,\n"
+            "D,hours,5,2099-01-01\n")
+    out = hierarchy.run(m, hierarchy.read_file(text.encode(), "bad.csv"))
+    texts = {p["row"]: p["text"] for p in out["problems"]}
+    assert "needs both its Counter" in texts[2]
+    assert "isn't a unit of use" in texts[3]
+    assert "isn't a number" in texts[4]
+    assert "in the future" in texts[5]
