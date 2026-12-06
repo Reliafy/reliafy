@@ -495,7 +495,7 @@ def expected_failures(twin: dict, resolve_model, length: float, state: Optional[
     except (AnalysisError, NotImplementedError, ValueError) as exc:
         out["note"] = f"Not worked out: {client_message(exc)}"
         return out
-    node_states = ra._node_states(state, labels)
+    node_states = ra._node_states(state, labels, resolve_model)
     kw = {"state": node_states} if node_states else {}
     held = {"working_nodes": working or None, "broken_nodes": broken or None}
     scheduled = any((n.get("data") or {}).get("covariate_schedules") for n in twin.get("nodes") or [])

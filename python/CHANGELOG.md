@@ -4,6 +4,10 @@
 
 Needs a server on the same release.
 
+- **A repairable block's unit now by its condition** (server change): `analyse rbd` (and `rbd_simulate`) on a
+  repairable diagram takes `current_state {node: {joint: {saved_model_id, joint_unit}}}`, the unit in service now
+  as one unit of a condition and life model; the block's own model is the life of the units that replace it.
+  Repairable diagrams also take series / parallel (n identical) and subsystem blocks (`change rbd_edit`).
 - **NOT and dynamic fault-tree gates**: `change fault_tree_save` takes gates `not`, `pand`, `spare` (with
   `dormancy`, 0 cold to 1 hot) and `seq`. `analyse fault_tree` adds `logic` (`coherent`, `non_coherent`,
   `dynamic`) and `method` (`exact`, `exact_bdd`, `integration`); with NOT gates the cut sets are prime implicants

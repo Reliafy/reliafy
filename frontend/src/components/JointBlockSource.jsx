@@ -12,7 +12,8 @@ import { TextArea, TextInput } from "./ui/Controls.jsx";
 // An RBD block that is one unit of a condition and life (joint) model: a
 // running unit of the fit, or one entered (its age now, readings, covariates).
 // Its reliability runs from the unit's age now. ``repairable`` diagrams can't
-// take it (a replacement unit has none of its readings): a note says so.
+// take it as the block's model (a replacement unit has none of its readings): a note
+// points to As of now, where it judges the unit in service now (planning #911).
 export default function JointBlockSource({ value, onChange, repairable = false }) {
   const init = value?.kind === "joint" ? value : null;
   const [models, setModels] = useState(null);
@@ -66,9 +67,9 @@ export default function JointBlockSource({ value, onChange, repairable = false }
   if (repairable) {
     return (
       <p className="text-muted" role="status">
-        A condition and life block is one unit in service now, given its readings. A repairable diagram replaces a
-        failed unit with a new one that has none of those readings, so it can't take one: use it in a
-        non-repairable diagram, or give this block a life distribution.
+        A repairable diagram replaces a failed unit with a new one that has none of the readings, so give this block
+        the life of the units that replace it (a life distribution). Then judge the unit in service now by its
+        readings in Calculator › As of now › By condition.
       </p>
     );
   }

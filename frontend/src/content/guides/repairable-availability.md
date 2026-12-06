@@ -215,7 +215,9 @@ runs a chosen time without a stoppage. It's laid out like a non-repairable diagr
 month, a year, five years, **Auto** or **Custom**) sets the horizon and the time the answer is read at, then the
 **chance of no stoppage** over it, the **mean time to first failure**, the **B10** and **B50** lives, the **design
 life** at the reliability you set, and the curve. **As of now** starts it from today's ages, with any block down
-now counted as in repair for as long as you say.
+now counted as in repair for as long as you say. A block's **State now** can also be **By condition**: the
+unit in service now judged by a condition and life model from its readings, its replacements by the block's own
+life model ([how](/guides/condition-based-risk)).
 
 Repairs count: one pump can fail and be repaired while its partner keeps the system up, so a redundant system
 lasts longer than the same diagram without repairs. In series no repair can come before the first stoppage, so

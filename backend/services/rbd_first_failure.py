@@ -93,8 +93,15 @@ def _nonrepairable_state(state: Optional[dict]) -> Optional[dict]:
     return out or None
 
 
-def _as_nonrepairable(graph: dict) -> dict:
-    return {**graph, "repairable": False}
+def _as_nonrepairable(graph: dict, state: Optional[dict] = None) -> dict:
+    """The diagram as non-repairable; a block whose unit now is judged by a condition and life model
+    (planning #911) is that unit, already as of now (until its first failure, all that counts here)."""
+    joint = {nid: spec["joint"] for nid, spec in (state or {}).items() if isinstance(spec, dict) and "joint" in spec}
+    if not joint:
+        return {**graph, "repairable": False}
+    nodes = [{**n, "data": {**(n.get("data") or {}), "model": joint[n.get("id")]}} if n.get("id") in joint else n
+             for n in graph.get("nodes") or []]
+    return {**graph, "nodes": nodes, "repairable": False}
 
 
 def _shown_state(state: Optional[dict]) -> Optional[dict]:
@@ -102,6 +109,7 @@ def _shown_state(state: Optional[dict]) -> Optional[dict]:
     if not state:
         return None
     return {nid: ({"down": True, "since": float(v.get("since") or 0.0)} if v.get("down")
+                  else {"joint": v["joint"]} if "joint" in v
                   else {"age": float(v.get("age") or 0.0)}) for nid, v in state.items()}
 
 
@@ -188,7 +196,7 @@ def _series(graph, state, resolve_subsystem, resolve_model, covariates, t_max, b
             at_times) -> dict:
     """In series, no repair comes before the first stoppage: the non-repairable analysis itself."""
     result = ra.analyze(
-        _as_nonrepairable(graph), resolve_subsystem=resolve_subsystem, t_max=t_max, covariates=covariates,
+        _as_nonrepairable(graph, state), resolve_subsystem=resolve_subsystem, t_max=t_max, covariates=covariates,
         resolve_model=resolve_model, at_times=at_times, band=band, current_state=_nonrepairable_state(state),
         target_reliability=target, evaluate_at=evaluate_at)
     if state:
@@ -202,7 +210,7 @@ def _base(graph, state, resolve_subsystem, resolve_model, covariates, hi: float,
     with it: the time grid, each block's own life curve and the path and cut sets. ``None`` where the
     diagram has blocks the non-repairable analysis doesn't take (a standby group with repairs, say)."""
     try:
-        return ra.analyze(_as_nonrepairable(graph), resolve_subsystem=resolve_subsystem, t_max=hi,
+        return ra.analyze(_as_nonrepairable(graph, state), resolve_subsystem=resolve_subsystem, t_max=hi,
                           covariates=covariates, resolve_model=resolve_model,
                           current_state=_nonrepairable_state(state), evaluate_at=asked_at)
     except Exception:  # noqa: BLE001 - the answer stands without the blocks' own curves
@@ -245,7 +253,7 @@ def _grid_for(hi: float, asked_at: Optional[float]) -> np.ndarray:
 
 def _markov(graph, rbd, labels, state, resolve_subsystem, resolve_model, covariates, t_max, band, target,
             asked_at, at_times) -> dict:
-    node_states = ra._node_states(state, labels)
+    node_states = ra._node_states(state, labels, resolve_model)
     kw = {"state": node_states} if node_states else {}
 
     def sf_at(t) -> np.ndarray:
@@ -376,7 +384,7 @@ def _markov_band(graph, rbd, labels, state, resolve_model, grid, band: dict, tar
                  "blife": None, **({"design_life": None} if target is not None else {})}
     if not graphs:
         return out
-    node_states = ra._node_states(state, labels)
+    node_states = ra._node_states(state, labels, resolve_model)
     kw = {"state": node_states} if node_states else {}
     life = np.linspace(0.0, max(float(grid[-1]), scale) * 8.0, LIFE_POINTS)
     at = np.asarray(times or [], dtype=float)
@@ -428,7 +436,7 @@ def _simulated(graph, rbd, labels, state, resolve_subsystem, resolve_model, cova
     """The histories' first system failures (the next-failure simulation, from new or from now)."""
     from backend.services import rbd_next_failure as nf
 
-    node_states = ra._node_states(state, labels)
+    node_states = ra._node_states(state, labels, resolve_model)
     overrides = {"state": node_states} if node_states else {}
     start = float(t_max) if t_max is not None and np.isfinite(t_max) and t_max > 0 else \
         float(ra._availability_horizon(graph, state))
