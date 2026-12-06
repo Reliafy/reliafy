@@ -135,7 +135,7 @@ test("items with a count: the summary counts their units", () => {
   assert.equal(summary({ items: [{ name: "A", current_use: 1 }] }), "1 item read");
 });
 
-test("a Units column makes each row a batch of identical units (WQA-J02)", () => {
+test("a Units column makes each row a batch of identical units", () => {
   const block = readBlock("Batch\tAge\tUnits\nJan\t12\t830\nFeb\t11\t1\nMar\t10\t760");
   assert.deepEqual(block.mapping, ["name", "current_use", "count"]);
   const { items, skipped } = readItems(block.rows, block.mapping, { modelUnit: "months" });

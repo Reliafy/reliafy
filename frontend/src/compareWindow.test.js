@@ -14,7 +14,7 @@ test("a typed window says so, and a capped one says why it was cut", () => {
   assert.match(windowText({ tau_source: "capped", tau_group: "B" }, "900 h"), /was longer, so it was cut to the last time seen in group B/);
 });
 
-test("the fraction failed by the window, in percent and percentage points (WQA-J01)", () => {
+test("the fraction failed by the window, in percent and percentage points", () => {
   assert.equal(failedPct(0.18383665993276022), "18.4%");
   assert.equal(failedPct(0.2744954763380848), "27.4%");
   assert.equal(failedPct(null), "—");

@@ -432,7 +432,7 @@ def test_compare_groups_is_not_pro_only():
 
 
 def test_fraction_failed_by_the_window_and_its_difference():
-    """WQA-J01: the fraction failed by the end of the window per group (Kaplan–Meier)
+    """The fraction failed by the end of the window per group (Kaplan–Meier)
     and the difference from the reference with a 90% two-sided Greenwood interval.
     By hand on AML at 20 weeks: Maintained S = 10/11 · 9/10 · 7/8, Nonmaintained
     S = 10/12 · 8/10 · 7/8."""

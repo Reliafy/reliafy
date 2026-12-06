@@ -372,7 +372,7 @@ def test_start_stop_rows_with_late_entry_and_an_item_are_not_repairable():
     assert out["summary"] == "3 motors · 2 failed"
 
 
-# WQA-J03: a warranty table reshaped to one row per ship month and return
+# A warranty table reshaped to one row per ship month and return
 # month (an interval and a count per row, survivors as exact ages). The
 # repeating ship month and the "from" column rising on a grid every month
 # shares looked like degradation readings, so the page offered only a

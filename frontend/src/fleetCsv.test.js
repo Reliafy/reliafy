@@ -56,7 +56,7 @@ test("the export says how each item's expected failures were worked out", () => 
   assert.match(exact, /expected_failures_method,exact($|\r?\n)/);
 });
 
-test("the export stands on its own: start, period dates, model and when it was made (CAP-J05)", () => {
+test("the export stands on its own: start, period dates, model and when it was made", () => {
   const forecast = {
     expected: 5.63, interval: [2.95, 9], periods: 4, period_label: "quarters", start_date: "2027-07-01",
     model_name: "Network pump", model_id: "m1", method: "renewals", interval_level: 0.9,

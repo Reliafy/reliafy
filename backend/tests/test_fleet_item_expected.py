@@ -1,4 +1,4 @@
-"""Each item's expected failures in a renewals forecast (WQA-J02): exact where
+"""Each item's expected failures in a renewals forecast: exact where
 it can be (run to failure from today), never below the item's own chance of
 failing, and labelled simulated with its run count otherwise."""
 

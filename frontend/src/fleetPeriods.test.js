@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { periodLabels, periodRange, periodStart, periodStep } from "./fleetPeriods.js";
 
-test("a forecast from 1 Jul 2027 names its months, quarters and years (CAP-J04)", () => {
+test("a forecast from 1 Jul 2027 names its months, quarters and years", () => {
   assert.deepEqual(periodStep("months"), { months: 1 });
   assert.equal(periodStep("cycles"), null);
   assert.equal(periodRange("2027-07-01", "months", 1, 12), "Jul 2027 – Jun 2028");
@@ -35,7 +35,7 @@ test("the horizon and the years say when they are", async () => {
   assert.equal(yearDetail({ ...f, period_label: "cycles" }, { from_period: 1, to_period: 12, complete: false }), "cycles 1–12, part year");
 });
 
-test("the Period box takes a word, never a date (CAP-J05)", async () => {
+test("the Period box takes a word, never a date", async () => {
   const { periodLabelError } = await import("./fleetPeriods.js");
   assert.equal(periodLabelError("quarters"), null);
   assert.equal(periodLabelError("quar"), null); // typing passes through

@@ -107,7 +107,7 @@ test("the split notice says what goes where", () => {
   assert.equal(splitText(null), "");
 });
 
-test("a degradation-looking profile still offers the non-repairable fit when the tags allow it (WQA-J03)", () => {
+test("a degradation-looking profile still offers the non-repairable fit when the tags allow it", () => {
   const ds = { id: "d1", tags: ["Non-repairable", "Covariates"], columns: [], profile: { repeated_units: { column: "ship_month", kind: "degradation" } } };
   const out = datasetActions(ds);
   assert.equal(out.primary.label, "Fit a degradation model");
