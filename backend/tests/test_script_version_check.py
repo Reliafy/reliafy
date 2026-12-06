@@ -73,7 +73,14 @@ def test_a_diagram_names_both_libraries_and_a_missing_one(monkeypatch):
         _run_check(source, {"surpyval": "0.11"}, monkeypatch)
     message = str(stop.value.code)
     assert "surpyval 0.11 is installed; repyability isn't installed" in message
-    assert 'pip install "surpyval>=0.29" "repyability>=0.20"' in message
+    # The same commands as the script's header (DSC-J02): RePyability from git at its tag, as the app runs it.
+    commands = rbd_export.install_commands(V)
+    assert message.endswith("Install with:\n" + "\n".join("    " + c for c in commands))
+    assert 'git+https://github.com/derrynknife/RePyability.git@v0.20' in message
+    assert '"repyability>=0.20"' not in message
+    header = " ".join(ast.get_docstring(ast.parse(source)).replace("\\\n", " ").split())
+    assert all(c in header for c in commands)
+    assert max(len(line) for line in source.splitlines()[:80]) <= 79
 
 
 @pytest.mark.parametrize("installed", [{"surpyval": "0.29"}, {"surpyval": "0.29.1"}, {"surpyval": "1.0rc1"},
