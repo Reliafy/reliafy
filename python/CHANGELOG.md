@@ -4,6 +4,15 @@
 
 Needs a server on the same release.
 
+- **The value of a maintenance task** (operators): `maintenance rcm.optimise` takes `value` (and `months`,
+  default 12): what a replace task is worth against not doing it, per failure mode (expected failures with
+  and without it, their cost, the task's own cost and the difference, not discounted), with a range across
+  the model's 90% parameter bounds.
+- **Layered visits** (operators): `maintenance get.package` takes `layers` (and `light_task_id`,
+  `deep_task_id`): a task every visit and one every k-th, the cost a year now, the best interval and k, and
+  running both to failure.
+- **Seasons and excluded dates on a task** (operators): `maintenance tasks.update` takes `season` and
+  `excluding`; next due and the forecasts skip the dates out of them.
 - **An aged block's stress so far in a mission**: `analyse rbd_mission`'s `current_state` takes
   `stress_so_far` beside a block's `age` (`{temp_C: 75}`, keyed as a phase's `block_values`): the values it ran at
   before the mission, in place of the first phase's. `change rbd_mission`'s `setup` takes `stress_so_far` and

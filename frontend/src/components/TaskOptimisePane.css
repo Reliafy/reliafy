@@ -22,3 +22,5 @@
 }
 /* A supporting task's break-even (forecast plan step 8). */
 .to-support .to-gaps { margin: var(--space-2) 0 0; padding-left: var(--space-5); }
+/* The value of a task at its interval now (TaskValue.jsx). */
+.optimise-pane .to-value-notes { margin: var(--space-2) 0 0; padding-left: var(--space-5); }
