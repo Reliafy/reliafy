@@ -14,6 +14,14 @@ Needs a server on the same release.
 - **Acceleration factors in an accelerated test plan** (server change): `analyse plan_accelerated_test` gives each
   row's `acceleration_factor` (life at the use stress over life at that stress), and a test with too few stresses
   is refused naming the model picked ("The Arrhenius model has 2 parameters…").
+- **Correlated lives and cure regression** (server change): `analyse fit` and `change model_fit` take
+  `distribution` `correlated_lives` with `lives` (`[{column, censor_column?, distribution?}]`, two to six
+  columns of one dataset) and `copula` (`best` by default): each life's distribution, the copula's parameters
+  with 90% two-sided intervals, Kendall's tau and `joint_reliability` with 90% one-sided lower bounds; `list
+  models` adds `correlated_lives_models`. The cure regressions `weibull_cure`, `lognormal_cure`,
+  `loglogistic_cure`, `exponential_cure` and `gamma_cure` give a coefficient per covariate per `part`
+  (`incidence`: odds ratio of ever failing; `life`: time ratio) and `cure.cured_at_defaults`.
+
 - **A repairable block's unit now by its condition** (server change): `analyse rbd` (and `rbd_simulate`) on a
   repairable diagram takes `current_state {node: {joint: {saved_model_id, joint_unit}}}`, the unit in service now
   as one unit of a condition and life model; the block's own model is the life of the units that replace it.

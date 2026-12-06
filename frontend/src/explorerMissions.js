@@ -727,8 +727,8 @@ export const BLOCK_STATES = [
   { id: "guaranteed", label: "Guaranteed working", title: "Running and ageing, but it can't fail in this phase (one that failed earlier stays failed)" },
   { id: "off", label: "Not needed", title: "The phase works without it; its clock keeps running, so a failure now is found by a later phase that needs it" },
 ];
-// Short words for a cell or a row.
-export const STATE_SHORT = { working: "Working", standby: "Standby", guaranteed: "Guaranteed", off: "Not needed" };
+// Words for a cell or a row: the same as the labels (one name per state, the guides' too).
+export const STATE_SHORT = { working: "Working", standby: "Standby", guaranteed: "Guaranteed working", off: "Not needed" };
 // A rule's state as the server names it (phase_rules: not_needed) and as the grid does (off).
 export const ruleState = (s) => (s === "not_needed" ? "off" : s);
 export function blockState(phase, id) {

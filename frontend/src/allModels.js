@@ -18,7 +18,7 @@ export { TYPE_LABEL, TYPE_FILTERS, distLabel, modelRows } from "./modelRows.js";
 
 export async function loadAllModels() {
   const [life, degradation, alt, recurrent, joint] = await Promise.all([
-    listModels(), listDegradationModels(), listAltModels(), listRecurrentModels(),
+    listModels({ withCorrelated: true }), listDegradationModels(), listAltModels(), listRecurrentModels(),
     listJointModels().catch(() => ({ models: [] })),
   ]);
   return modelRows({ life, degradation, alt, recurrent, joint });

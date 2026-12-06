@@ -215,3 +215,17 @@ test("fit statistics say which n BIC and AICc use: the failures, beside the rows
   assert.deepEqual(old.facts.map((f) => f.label), ["Observations"]);
   assert.equal(old.note, null);
 });
+
+test("precisePercent: never rounds up to a round threshold (98.97% is not 99%)", () => {
+  // A 170 h burn-in left 98.973% reliability, which read "99%".
+  assert.equal(precisePercent(0.98973), "98.97%");
+  assert.equal(precisePercent(0.9895), "98.95%");
+  assert.equal(precisePercent(0.98995), "99.00%");
+  assert.notEqual(precisePercent(0.98999), "99%");
+  assert.equal(precisePercent(0.9902), "99.02%");
+  assert.equal(precisePercent(0.99), "99%");
+  assert.equal(precisePercent(0.9504), "95.04%");
+  // The low end too: just under 10% never reads "10%".
+  assert.equal(precisePercent(0.09996), "10.00%");
+  assert.equal(precisePercent(0.1), "10%");
+});

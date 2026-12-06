@@ -99,7 +99,10 @@ const MAX_PERCENT_DECIMALS = 8;
 // 0.9982 → "99.82%" (not "100%"), 0.00177 → "0.177%", 0.5714 → "57.1%".
 // Only exactly 0 and 1 read "0%" and "100%". Near 100% the decimals are
 // chosen so the distance from 100% shows two significant figures, the same
-// information "0.18%" carries at the other end.
+// information "0.18%" carries at the other end. Between 90% and 99% that
+// means two decimals (98.97%, never "99%"), so a value just short of a round
+// threshold is never rounded up to it. Trailing zeros are dropped only when
+// the value is exactly that number: 0.57 → "57%", but 0.98996 → "99.00%".
 export function precisePercent(fraction) {
   if (fraction == null || fraction === "") return "—";
   const f = Number(fraction);
@@ -109,14 +112,27 @@ export function precisePercent(fraction) {
   if (p === 100) return "100%";
   // Outside 0–100 (a model that isn't a proper probability): as it comes.
   if (p < 0 || p > 100) return formatPercent(f, { sig: 3 });
-  // Tiny chances in plain decimals ("0.000964%", never "9.64e-4%").
-  if (p < 0.001) return p < 1e-7 ? "under 0.0000001%" : formatPercentDecimals(f, { decimals: Math.min(MAX_PERCENT_DECIMALS, 2 - Math.floor(Math.log10(p))), trim: true });
-  if (p < 10) return `${formatNumber(p, { sig: 3 })}%`;
+  if (p < 1e-7) return "under 0.0000001%";
+  // Small chances: three significant figures in plain decimals ("0.000964%",
+  // never "9.64e-4%").
+  if (p < 10) return exactTrimPercent(f, Math.min(MAX_PERCENT_DECIMALS, 2 - Math.floor(Math.log10(p))));
   const gap = 100 - p;
-  const decimals = gap >= 10 ? 1 : Math.min(MAX_PERCENT_DECIMALS, Math.max(1, 1 - Math.floor(Math.log10(gap))));
+  const decimals = gap >= 10 ? 1 : Math.min(MAX_PERCENT_DECIMALS, Math.max(2, 1 - Math.floor(Math.log10(gap))));
   // Closer to 100% than the decimals can show: say so rather than print 100%.
   if (Math.round(p * 10 ** decimals) / 10 ** decimals >= 100) return `>99.${"9".repeat(MAX_PERCENT_DECIMALS)}%`;
-  return formatPercentDecimals(f, { decimals, trim: true });
+  return exactTrimPercent(f, decimals);
+}
+
+// A percentage to `decimals` places, with trailing zeros dropped only when
+// the value really is the shorter number (so a rounded "99.00%" keeps its
+// zeros and never reads as an exact 99%).
+function exactTrimPercent(f, decimals) {
+  const p = f * 100;
+  let d = decimals;
+  for (let k = 0; k < decimals; k += 1) {
+    if (Math.abs(p - Math.round(p * 10 ** k) / 10 ** k) < 1e-9 * Math.max(1, Math.abs(p))) { d = k; break; }
+  }
+  return formatPercentDecimals(f, { decimals: d });
 }
 
 // A time in a sentence: (1, "Months") → "1 month"; (1000, "Hours") → "1,000

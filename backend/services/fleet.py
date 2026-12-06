@@ -30,6 +30,7 @@ import copy
 import hashlib
 import json
 import math
+import re
 import threading
 import uuid
 from collections import OrderedDict
@@ -128,6 +129,9 @@ def _list_query(owner_id, shared=frozenset()):
 
 # ---- Validation ----------------------------------------------------------------
 
+_PERIOD_LABEL_RE = re.compile(r"[A-Za-z][A-Za-z -]{0,23}")
+
+
 def _clean_settings(settings) -> dict:
     settings = settings or {}
     try:
@@ -143,6 +147,11 @@ def _clean_settings(settings) -> dict:
     if method not in METHODS:
         raise FleetValidationError(f"Unknown forecast method '{method}'.")
     label = str(settings.get("period_label") or "months").strip() or "months"
+    # A period is a word (months, weeks, or a unit of use such as cycles), never a date
+    # or a number: one typed there read "Usage per 6 Dec 2026" across the page.
+    if not _PERIOD_LABEL_RE.fullmatch(label):
+        raise FleetValidationError(
+            f"'{label[:24]}' isn't a period: use a word such as days, weeks, months, quarters or years.")
     rate_source = settings.get("rate_source") or "manual"
     if rate_source not in RATE_SOURCES:
         raise FleetValidationError(f"Unknown usage-rate source '{rate_source}'.")
@@ -697,6 +706,20 @@ def _compute_life(inputs: _LifeInputs) -> dict:
             return {"status": "stale", "reason": client_message(exc)}
         _add_count_years(out, "first_failures", groups, settings)
     else:
+        # A warranty limit with replacements counted: a replacement is covered for
+        # the rest of the original item's term, so each item's failures are
+        # counted up to its warranty end (whichever limit comes first), replacements
+        # included: its use over the horizon stops there. Run to failure from today
+        # only (planned replacement and a later start simulate on their own clock).
+        limits = _period_limits(settings, items, ages, rates, periods)
+        warranty_note = None
+        if limits is not None:
+            if (settings.get("strategy") or "run_to_failure") == "age" or _lead(settings) > 0:
+                warranty_note = ("The warranty limit isn't applied with planned replacement or a later start "
+                                 "date: every failure in the horizon is counted.")
+                limits = None
+            else:
+                uses = rates * np.minimum(float(periods), limits)
         try:
             out = {**base, **fleet_strategy.renewals(dist, ages, uses, rates, periods, items, settings,
                                                      _forecast_renewals, period_days(base["period_label"]))}
@@ -705,6 +728,12 @@ def _compute_life(inputs: _LifeInputs) -> dict:
         if (results.get("distribution_id") == "exponential" and not surpyval_extras(results.get("extras"))
                 and (out.get("strategy") or {}).get("kind") == "run_to_failure"):
             _exact_constant_rate(out, dist, uses, rates, periods, settings.get("failure_cost"))
+        if limits is not None:
+            out["out_of_warranty"] = int((limits <= 0).sum())
+        if warranty_note:
+            out["warnings"] = [*(out.get("warnings") or []), warranty_note]
+    if method == "renewals":
+        _item_expected(out, dist, ages, uses, settings)
     for row, (rate, basis) in zip(out["per_item"], chosen):
         row["rate_used"] = rate
         row["rate_basis"] = basis  # "estimated" | "manual" | "default"
@@ -754,6 +783,67 @@ def _exact_constant_rate(out: dict, dist, uses, rates, periods: int, failure_cos
         if st.get("yearly"):
             st["yearly"] = [{**y, **block(per_period_mean * (y["to_period"] - y["from_period"] + 1))}
                             for y in st["yearly"]]
+
+
+# Distinct (age, use) pairs worked out exactly, and the renewals they may
+# hold between them (the work grows with the renewals in each window); past
+# either, each item's expected failures stay simulated, labelled so.
+_EXACT_ITEM_GROUPS = 60
+_EXACT_ITEM_RENEWALS = 100.0
+
+
+def _item_expected(out: dict, dist, ages, uses, settings: dict) -> None:
+    """Each item's expected failures in a renewals forecast, exact where it
+    can be: run to failure from today, the renewal expectation from the
+    item's age over its use in the horizon (RePyability's numerical count
+    distribution, about 1e-6).
+    A simulation's per-item mean could read below the same item's exact
+    chance of failing (0.095 against 0.108 for a drive a month old), which
+    can't be when replacements are counted. Otherwise (age replacement, a
+    later start, too many distinct items) the figures stay simulated, are
+    marked so with their run count, and never read below the item's chance
+    of at least one failure. Sets ``per_item_method`` ("exact" or
+    "simulated") and, when simulated, ``per_item_sims``."""
+    rows = out.get("per_item") or []
+    if out.get("interval_method") == "exact":  # a constant rate: already exact (_exact_constant_rate)
+        out["per_item_method"] = "exact"
+        return
+    st = out.get("strategy") or {}
+    plain = (st.get("kind") or "run_to_failure") == "run_to_failure" and not float(settings.get("_lead") or 0.0) > 0
+    keys = sorted({(float(a), float(u)) for a, u in zip(ages, uses) if u > 0})
+    means = None
+    if plain and len(keys) <= _EXACT_ITEM_GROUPS:
+        try:
+            mean_life = float(np.atleast_1d(dist.mean())[0])
+        except Exception:  # noqa: BLE001 - no finite mean: simulate
+            mean_life = float("nan")
+        work = sum(u / mean_life + 1.0 for _a, u in keys) if np.isfinite(mean_life) and mean_life > 0 else np.inf
+        if work <= _EXACT_ITEM_RENEWALS:
+            from repyability import NonRepairable
+
+            try:
+                part = NonRepairable(dist, unplanned_cost=1.0, planned_cost=0.0)
+                with np.errstate(all="ignore"), ignore_warnings():
+                    means = {k: float(part.cost_distribution(k[1], age=k[0]).expected_failures) for k in keys}
+            except (ValueError, TypeError, NotImplementedError, ArithmeticError, AttributeError):
+                means = None
+            if means is not None and not all(np.isfinite(v) and v >= 0 for v in means.values()):
+                means = None
+    if means is not None:
+        for row, a, u in zip(rows, ages, uses):
+            row["expected"] = means[(float(a), float(u))] if u > 0 else 0.0
+        # The fleet's total, its months, years and range stay the simulation's (they
+        # come from one set of runs, so they add up); the items' sum can differ from
+        # it by the simulation's noise.
+        out["per_item_method"] = "exact"
+        return
+    out["per_item_method"] = "simulated"
+    if out.get("sims"):
+        out["per_item_sims"] = int(out["sims"])
+    for row in rows:
+        p = row.get("prob_any")
+        if p is not None and row.get("expected") is not None and row["expected"] < p:
+            row["expected"] = float(p)
 
 
 def _add_count_years(out: dict, kind: str, groups, settings: dict) -> None:

@@ -370,3 +370,39 @@ def test_start_stop_rows_with_late_entry_and_an_item_are_not_repairable():
     out = _saved(rows, cols, ranged, "reading-tvc-range")
     assert out["tags"] == ["Non-repairable", "Time-varying covariates"]
     assert out["summary"] == "3 motors · 2 failed"
+
+
+# A warranty table reshaped to one row per ship month and return
+# month (an interval and a count per row, survivors as exact ages). The
+# repeating ship month and the "from" column rising on a grid every month
+# shares looked like degradation readings, so the page offered only a
+# degradation fit.
+_SHIP_ROWS = []
+for _i, _m in enumerate(["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06"]):
+    _k = 6 - _i
+    _SHIP_ROWS += [[_m, None, a, a + 1, 0, 10 + a] for a in range(_k)]
+    _SHIP_ROWS.append([_m, _k, None, None, 1, 800])
+_SHIP_COLS = ["ship_month", "age", "age_from", "age_to", "status", "count"]
+
+
+def test_grouped_interval_life_table_is_life_data_not_readings():
+    from backend.services.datasets import life_table, repeated_units
+
+    df = pd.DataFrame(_SHIP_ROWS, columns=_SHIP_COLS)
+    assert life_table(df)
+    assert repeated_units(df) is None
+    out = detect_tags(df)
+    assert out["tags"] == ["Non-repairable", "Covariates"]
+    assert "Measurements" not in out["tags"] and "Time-varying covariates" not in out["tags"]
+    assert out["use_for"][0] == "Non-repairable model with covariates"
+    # The count weights the rows; it isn't a covariate.
+    assert detect_tags(df.drop(columns=["ship_month"]))["tags"] == ["Non-repairable"]
+
+
+def test_readings_on_a_shared_grid_are_still_degradation():
+    from backend.services.datasets import life_table, repeated_units
+
+    rows = [[f"U-{u}", t, 10 - 0.5 * t * (1 + u / 10)] for u in range(4) for t in range(0, 50, 10)]
+    df = pd.DataFrame(rows, columns=["unit", "hours", "wear_mm"])
+    assert not life_table(df)
+    assert repeated_units(df) == {"column": "unit", "kind": "degradation"}

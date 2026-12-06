@@ -98,8 +98,10 @@ SIM_MISSIONS = 20_000
 SIM_SEED = 1
 SIM_CONFIDENCE = 0.90  # the simulated mission reliability's interval, two-sided (backend.levels)
 
-STRESS_NOTE = ("Each block keeps one non-repairable model through the whole mission, ageing from the start of the "
-               "first phase to the end of the last.")
+#: The same words as the phased-missions guide's Limits: a block keeps its model unless a phase changes it.
+STRESS_NOTE = ("Each block keeps its non-repairable model through the mission unless a phase changes it (its "
+               "covariate values, its starts or landings in the phase, or a life model of the phase's own), and "
+               "its wear carries from the start of the first phase to the end of the last.")
 #: When some blocks' covariates change from phase to phase.
 PHASE_VALUES_NOTE = ("Blocks whose covariates change from phase to phase carry their age into each phase and take "
                      "that phase's values. How each one applies the change (the current value only, or wear carried "
@@ -107,7 +109,7 @@ PHASE_VALUES_NOTE = ("Blocks whose covariates change from phase to phase carry t
 #: With covariate schedules (#52): those blocks follow their schedule through
 #: the phases (it is a function of mission time); the others keep one model.
 SCHEDULE_NOTE = ("Blocks with a covariate schedule follow it through the mission, so their stress changes "
-                 "with time as the schedule says; the other blocks keep one non-repairable model throughout.")
+                 "with time as the schedule says; the other blocks keep their model unless a phase changes it.")
 
 
 #: What "not needed" and "standby" mean, for the result.

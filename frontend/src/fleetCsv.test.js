@@ -47,3 +47,30 @@ test("items with a count get a units column", () => {
   assert.equal(lines[1], "Shipped Jan,450,6,1,0.25,112.5");
   assert.equal(lines[2], "Spare,1,0,1,,");
 });
+
+test("the export says how each item's expected failures were worked out", () => {
+  const items = [{ id: "a", name: "A", current_use: 1 }];
+  const sim = fleetForecastCsv({ items, perItem: {}, forecast: { expected: 1, interval: [0, 2], per_item_method: "simulated", per_item_sims: 2000 } });
+  assert.match(sim, /expected_failures_method,simulated,runs,2000/);
+  const exact = fleetForecastCsv({ items, perItem: {}, forecast: { expected: 1, interval: [0, 2], per_item_method: "exact" } });
+  assert.match(exact, /expected_failures_method,exact($|\r?\n)/);
+});
+
+test("the export stands on its own: start, period dates, model and when it was made", () => {
+  const forecast = {
+    expected: 5.63, interval: [2.95, 9], periods: 4, period_label: "quarters", start_date: "2027-07-01",
+    model_name: "Network pump", model_id: "m1", method: "renewals", interval_level: 0.9,
+    per_period: [1.4, 1.4, 1.4, 1.43], per_period_interval: [[0, 3], [0, 3], [0, 3], [0, 3]],
+    strategy: { kind: "first_failures", total: {}, per_period: [{ period: 1, failures: { expected: 1.4, interval: [0, 3] } }],
+                yearly: [{ year: 1, from_period: 1, to_period: 4, failures: { expected: 5.63, interval: [3, 9] } }] },
+  };
+  const text = fleetForecastCsv({ items: [], forecast, name: "Pump budget", exportedAt: new Date(Date.UTC(2026, 11, 6, 3, 0)) });
+  assert.match(text, /period,expected,p5,p95,from,to\n1,1\.4,0,3,2027-07-01,2027-09-30/);
+  assert.match(text, /\n1,1\.4,0,3,2027-07-01,2027-09-30\n/);
+  assert.match(text, /year,from_period,to_period,failures,failures_p5,failures_p95,from,to\n1,1,4,5\.63,3,9,2027-07-01,2028-06-30/);
+  assert.match(text, /forecast,Pump budget/);
+  assert.match(text, /model,Network pump,model_id,m1/);
+  assert.match(text, /start_date,2027-07-01,periods,4,period,quarters/);
+  assert.match(text, /horizon,2027-07-01,2028-06-30/);
+  assert.match(text, /exported_at,2026-12-06T03:00:00\.000Z/);
+});

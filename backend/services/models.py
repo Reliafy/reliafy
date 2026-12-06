@@ -339,7 +339,11 @@ def create_per_demand(db, uid: str, name: str, demands=None, failures=None, conf
 # picker built on it): condition-based (joint) models, which are fitted to
 # two tables and predict a unit given its readings, not a population's life.
 # They have their own list (``backend.services.joint``).
-SEPARATE_KINDS = ("joint",)
+# Correlated lives (a copula over two or more lives of one unit) are listed with
+# the non-repairable models on the Models page only (``list_models(...,
+# with_correlated=True)``): they are not one life, so no picker of a life model
+# (an RBD block, a calculator, a forecast) may offer them.
+SEPARATE_KINDS = ("joint", "correlated_lives")
 
 
 # What a list of models leaves in the database: the serialised live model (the calculator's)
@@ -353,14 +357,15 @@ BRIEF_PROJECTION = {
 
 
 def list_models(db, owner_id: str | list[str], hidden=frozenset(), shared=frozenset(),
-                kinds: tuple | None = None, brief: bool = False) -> list[Model]:
+                kinds: tuple | None = None, brief: bool = False, with_correlated: bool = False) -> list[Model]:
     """The owner's models plus the shared samples, minus hidden samples.
     ``kinds``: only those kinds; by default every kind but the
     :data:`SEPARATE_KINDS`. ``brief``: without the serialised live model and
     the results' curves (:data:`BRIEF_PROJECTION`), which only a model's own
     page needs, for a list of hundreds."""
     query = _list_query(owner_id, shared)
-    kind_filter = {"kind": {"$in": list(kinds)}} if kinds else {"kind": {"$nin": list(SEPARATE_KINDS)}}
+    separate = [k for k in SEPARATE_KINDS if not (with_correlated and k == "correlated_lives")]
+    kind_filter = {"kind": {"$in": list(kinds)}} if kinds else {"kind": {"$nin": separate}}
     return [
         from_doc(Model, m)
         for m in db.models.find(
@@ -550,6 +555,10 @@ def public_results(model: Model) -> dict:
             functions.update(regression_bands.notes(results))
         if model.kind == "regression":  # the residual plots (#61)
             functions["residuals_path"] = f"/api/models/{model.id}/residuals"
+        if model.kind == "correlated_lives":  # the joint reliability at one time per life
+            for key in ("confidence_path", "life_path", "evaluate_path"):
+                functions.pop(key, None)
+            functions["joint_path"] = f"/api/models/{model.id}/joint-reliability"
         results["functions"] = functions
     elif functions and is_params_only(model):
         # Made from parameters: the model is its parameters, so the calculator answers from them —
@@ -670,6 +679,16 @@ def _live_cache_id(db, model_id: str, owner_id: str | list[str]) -> str:
             while len(_LIVE) > _LIVE_MAX:
                 _LIVE_AT.pop(_LIVE.popitem(last=False)[0], None)
     return cache_id
+
+
+def live_model(db, model: Model, owner_id) -> object:
+    """A saved model's live SurPyval model (rehydrated from its saved fit, else refitted).
+    Raises ``ModelNotFound``."""
+    entry = fitting._MODEL_STORE.get(_live_cache_id(db, model.id, owner_id))
+    live = (entry or {}).get("model")
+    if live is None:
+        raise ModelNotFound(model.id)
+    return live
 
 
 def two_clock_live(db, model: Model, owner_id) -> object:

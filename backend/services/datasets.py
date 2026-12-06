@@ -881,7 +881,7 @@ def repeated_units(df: pd.DataFrame) -> dict | None:
     each event as a separate unit.
     """
     n = len(df)
-    if n < 4:
+    if n < 4 or life_table(df):
         return None
     numeric = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c])]
     for g in df.columns:
@@ -910,6 +910,37 @@ def repeated_units(df: pd.DataFrame) -> dict | None:
             shared = sub[t].map(seen_in).gt(1).mean()
             return {"column": str(g), "kind": "degradation" if shared >= 0.5 else "recurrent"}
     return None
+
+
+# The two ends of an interval-censored time ("age_from"/"age_to", "left"/
+# "right", "xl"/"xr", "lower"/"upper", "shortest"/"longest").
+_LOW_END_RE = re.compile(r"(^xl$|from|^left$|lower|shortest|^min)", re.IGNORECASE)
+_HIGH_END_RE = re.compile(r"(^xr$|(^|[_\s])to$|^right$|upper|longest|^max)", re.IGNORECASE)
+
+
+def life_table(df: pd.DataFrame) -> bool:
+    """True when the rows are life records of groups of units, not unit
+    histories: a status column together with a count of units per row, or
+    with an interval (a low and a high end). A warranty table reshaped to
+    one row per ship month and return month has a repeating month column
+    and a rising "from" column on a grid every month shares, which looks
+    like readings over time, but each row is a number of units that failed
+    in (or survived to) an interval: life data, grouped by the month."""
+    if _censor_column(df) is None:
+        return False
+    if any(_is_count_column(df, c) for c in df.columns):
+        return True
+    numeric = [str(c) for c in df.columns if pd.api.types.is_numeric_dtype(df[c])]
+    return any(_LOW_END_RE.search(a) for a in numeric) and any(_HIGH_END_RE.search(b) for b in numeric)
+
+
+def _is_count_column(df: pd.DataFrame, c) -> bool:
+    """A column of units per row ("n", "count", "qty"): named so, whole and
+    never negative. It weights the rows; it isn't a covariate."""
+    if not pd.api.types.is_numeric_dtype(df[c]) or not _COUNT_NAME_RE.fullmatch(str(c).strip()):
+        return False
+    values = df[c].dropna()
+    return not values.empty and bool((values >= 0).all() and (values == values.round()).all())
 
 
 def _start_stop_columns(df: pd.DataFrame, unit: pd.Series, numeric: list) -> tuple[str, str] | None:
@@ -1112,7 +1143,9 @@ def count_reading_of(last_mapping: dict | None) -> dict | None:
 def _detect_guessed(df: pd.DataFrame) -> dict:
     """``detect_tags`` from the columns alone (no saved reading)."""
     tags: set[str] = set()
-    unit = _unit_column(df)
+    # Grouped life records (a count or an interval per row, with a status):
+    # a repeating column is the group, a covariate, not a unit's id.
+    unit = None if life_table(df) else _unit_column(df)
     censor = _censor_column(df)
     times = [str(c) for c in df.columns
              if str(c) not in (unit, censor) and pd.api.types.is_numeric_dtype(df[c]) and _TIME_NAME_RE.search(str(c))]
@@ -1128,7 +1161,9 @@ def _detect_guessed(df: pd.DataFrame) -> dict:
     # A text column unique on every row names the rows (a serial, a tag): not a covariate.
     # A column of words that says failed or still running is the status, not a covariate.
     said = None if censor else _word_status(df, {unit} if unit else set())
-    extra = [str(c) for c in df.columns if str(c) not in (unit, censor, *times) and not (said and str(c) == said[0])
+    counts = {str(c) for c in df.columns if _is_count_column(df, c)}
+    extra = [str(c) for c in df.columns if str(c) not in (unit, censor, *times, *counts)
+             and not (said and str(c) == said[0])
              and not (not pd.api.types.is_numeric_dtype(df[c]) and df[c].nunique(dropna=True) == len(df))]
     repeat = bool(ru and ru["kind"] == "recurrent" and not start_stop
                   and (censor or not any(pd.api.types.is_numeric_dtype(df[c]) for c in extra

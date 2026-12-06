@@ -234,14 +234,19 @@ export default function RbdPhasesPane({ initial, nodes, edges, unit, conditions 
                               </label>
                               {state === "standby" && (
                                 <div className="rbd-phase-standby cluster items-stretch justify-end">
-                                  <QuantityInput label={`${where}: chance it starts`} suffix="% starts" chars={4} min="0" max="100"
-                                                 placeholder="100" value={asPct(row.start_probability?.[b.id], "")}
-                                                 title="The chance it starts when called on (blank: it always starts)"
-                                                 onChange={(x) => setPct("start_probability", x)} />
-                                  <QuantityInput label={`${where}: dormancy`} suffix="% ageing idle" chars={4} min="0" max="100"
-                                                 placeholder="0" value={asPct(row.dormancy?.[b.id], "")}
-                                                 title="How fast it ages while idle, as a share of running: 0 cold standby, 100 hot"
-                                                 onChange={(x) => setPct("dormancy", x)} />
+                                  {/* The Explorer mission's own words (MissionSide, MissionBlockGrid): one name per control. */}
+                                  <Field label="Chance it starts" size="compact">
+                                    <QuantityInput label={`${where}: chance it starts`} suffix="%" chars={4} min="0" max="100"
+                                                   placeholder="100" value={asPct(row.start_probability?.[b.id], "")}
+                                                   title="The chance it starts when called on (blank: it always starts)"
+                                                   onChange={(x) => setPct("start_probability", x)} />
+                                  </Field>
+                                  <Field label="Ages while idle" size="compact">
+                                    <QuantityInput label={`${where}: ages while idle`} suffix="%" chars={4} min="0" max="100"
+                                                   placeholder="0" value={asPct(row.dormancy?.[b.id], "")}
+                                                   title="How fast it ages while idle, as a share of running: 0 cold standby, 100 hot"
+                                                   onChange={(x) => setPct("dormancy", x)} />
+                                  </Field>
                                 </div>
                               )}
                             </div>

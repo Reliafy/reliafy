@@ -1055,14 +1055,17 @@ def split_dataset(
 
 
 @router.get("/models")
-def list_models(session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> dict:
+def list_models(with_correlated: bool = False, session=Depends(get_session),
+                ctx: AccessCtx = Depends(get_access)) -> dict:
+    """The workspace's life models. ``with_correlated``: correlated-lives models too (the
+    Models page lists them; no picker of one life does)."""
     shared_by = shares_service.shared_by_map(session, ctx.uid, "models") if ctx.is_personal else {}
     return {
         "models": [
             {**_model_summary(m, ctx),
              **({"shared_by": shared_by[m.id]} if m.id in shared_by else {})}
             for m in models_service.list_models(session, ctx.list_owners, ctx.hidden, shared=set(shared_by),
-                                                brief=True)
+                                                brief=True, with_correlated=with_correlated)
         ]
     }
 
@@ -1082,6 +1085,8 @@ def save_model(
     tr: str | None = Form(default=None),
     x2: str | None = Form(default=None),
     x2_unit: str | None = Form(default=None),
+    # Correlated lives: the other lives, their distributions and the copula, as JSON.
+    correlated: str | None = Form(default=None),
     i: str | None = Form(default=None),
     e: str | None = Form(default=None),
     g: str | None = Form(default=None),
@@ -1151,7 +1156,7 @@ def save_model(
                 offset, zi, lfp, fixed, mixture, mixture_distribution, how, c_invert=c_invert,
                 include_mixtures=include_mixtures, c_map=c_map, criterion=criterion,
             frailty_family=frailty_family, u_col=u_col, item_lives=item_lives, x2_unit=x2_unit,
-            heuristic=heuristic, rr=rr,
+            heuristic=heuristic, rr=rr, correlated=correlated,
             ), cox),
             covariate_units=covariate_units_from_form(covariate_units),
         )
@@ -1666,6 +1671,33 @@ def model_at_rate(
         return JSONResponse(status_code=404, content={"detail": "Model not found."})
     except (FitError, ValueError, TypeError) as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc, "Invalid usage rate.")})
+
+
+@router.post("/models/{model_id}/joint-reliability")
+def model_joint_reliability(
+    model_id: str,
+    body: dict = Body(default={}),
+    session=Depends(get_session),
+    ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """A saved correlated-lives model's joint reliability at ``{"at": [t1, t2, ...]}``, one
+    time per life in the lives' order: the chance every life survives its own time with its
+    90% one-sided lower bound, each life's own reliability and their product. Free."""
+    from backend import correlated_lives
+
+    model, _ = access_service.fetch_readable(session, "models", Model, model_id, ctx)
+    if model is None or model.id in ctx.hidden:
+        return JSONResponse(status_code=404, content={"detail": "Model not found."})
+    if model.kind != correlated_lives.KIND:
+        return JSONResponse(status_code=422, content={"detail": "Only a correlated-lives model has a joint "
+                                                                "reliability."})
+    try:
+        live = models_service.live_model(session, model, [*ctx.read_owners, model.owner_id])
+        return JSONResponse(content=correlated_lives.joint_for(live, body))
+    except models_service.ModelNotFound:
+        return JSONResponse(status_code=404, content={"detail": "Model not found."})
+    except (FitError, ValueError, TypeError) as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc, "Invalid times.")})
 
 
 @router.post("/models/{model_id}/gof-test")

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  unitTotal,
+  MAX_ITEMS, capBlock, targets, unitTotal,
   calendarUnit, guessAgeUnit, guessMapping, hasHeader, mergeItems, patchSelected, readBlock, readDate, readItems,
   readNumber, removeSelected, sniffDelimiter, splitRows, summary, unitFactor,
 } from "./fleetItemsImport.js";
@@ -133,4 +133,34 @@ test("items with a count: the summary counts their units", () => {
   assert.equal(unitTotal(items), 2872);
   assert.equal(summary({ items }), "2 items read (2,872 units)");
   assert.equal(summary({ items: [{ name: "A", current_use: 1 }] }), "1 item read");
+});
+
+test("a Units column makes each row a batch of identical units", () => {
+  const block = readBlock("Batch\tAge\tUnits\nJan\t12\t830\nFeb\t11\t1\nMar\t10\t760");
+  assert.deepEqual(block.mapping, ["name", "current_use", "count"]);
+  const { items, skipped } = readItems(block.rows, block.mapping, { modelUnit: "months" });
+  assert.equal(skipped.length, 0);
+  assert.deepEqual(items.map((it) => it.count), [830, undefined, 760]);
+  assert.equal(unitTotal(items), 1591);
+  assert.match(summary({ items, skipped }), /3 items read \(1,591 units\)/);
+  // A count that isn't a whole number of at least 1 is skipped with the reason.
+  const bad = readItems([["Apr", "9", "2.5"], ["May", "8", "0"]], ["name", "current_use", "count"], { modelUnit: "months" });
+  assert.equal(bad.items.length, 0);
+  assert.match(bad.skipped[0].why, /whole number of at least 1/);
+  assert.ok(targets().some((t) => t.key === "count"));
+});
+
+test("a paste longer than the forecast holds is cut before it is read", () => {
+  const lines = ["Name\tAge", ...Array.from({ length: 8000 }, (_, k) => `D-${k}\t${k % 24}`)];
+  const t0 = Date.now();
+  const capped = capBlock(lines.join("\n"));
+  assert.ok(Date.now() - t0 < 500);
+  assert.equal(capped.cut, true);
+  assert.equal(capped.rows, 8001);
+  const block = readBlock(capped.text);
+  assert.equal(block.rows.length, MAX_ITEMS);
+  // Within the limit (header plus 500 rows): untouched.
+  const fits = capBlock(lines.slice(0, 501).join("\n"));
+  assert.equal(fits.cut, false);
+  assert.equal(readBlock(fits.text).rows.length, 500);
 });

@@ -106,3 +106,13 @@ test("the split notice says what goes where", () => {
   assert.match(splitText({ ...plan, n_without_outcome: 2 }), /2 units have no outcome flag/);
   assert.equal(splitText(null), "");
 });
+
+test("a degradation-looking profile still offers the non-repairable fit when the tags allow it", () => {
+  const ds = { id: "d1", tags: ["Non-repairable", "Covariates"], columns: [], profile: { repeated_units: { column: "ship_month", kind: "degradation" } } };
+  const out = datasetActions(ds);
+  assert.equal(out.primary.label, "Fit a degradation model");
+  assert.deepEqual(out.secondary, { label: "Fit a non-repairable model", to: "/models/new?dataset=d1" });
+  // Readings alone: no life fit to offer.
+  const readings = { id: "d2", tags: ["Measurements"], columns: [], profile: { repeated_units: { column: "unit", kind: "degradation" } } };
+  assert.equal(datasetActions(readings).secondary, null);
+});

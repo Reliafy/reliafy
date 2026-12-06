@@ -77,6 +77,10 @@ function howWords(result) {
     case "discrete":
       out.push("Discrete distribution: fitted to whole counts to failure (cycles, shocks or demands), so it has no probability plot.");
       break;
+    case "correlated_lives":
+      if (result.copula?.method) out.push(result.copula.method);
+      out.push(`Lives: ${(result.lives || []).map((l) => `${l.column}${l.status_column ? ` (status ${l.status_column})` : ""}, ${l.distribution}`).join("; ")}.`);
+      break;
     default:
   }
   if (result.params_only) out.push("Made from parameters, not fitted to data: the functions and life figures work, but there's nothing to check it against.");

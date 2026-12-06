@@ -1,3 +1,4 @@
+import { formatDecimals } from "./format.js";
 // Compare groups: what the average-life window is and why, in words. The
 // window is where every group's curve still has data: by default the last
 // time seen in the group whose data ends first.
@@ -16,4 +17,33 @@ export function windowText(result, window) {
     return `Window ${window}: the one you typed was longer, so it was cut to${ends || " the shortest group's last time"}. ${past}`;
   }
   return `Window ${window}, as you set it. Average lives count time up to it only.`;
+}
+
+// The fraction failed by the end of the window, as labelled numbers.
+// ``failedPct(0.18384)`` → "18.4%"; ``pointsText(0.09066)`` → "+9.07 points"
+// (a difference of two percentages, in percentage points).
+const sig3 = (v) => {
+  const a = Math.abs(v);
+  if (a === 0) return "0";
+  const d = Math.max(0, Math.min(6, 2 - Math.floor(Math.log10(a))));
+  return formatDecimals(a, { max: d });
+};
+
+export function failedPct(f) {
+  if (f == null || !Number.isFinite(Number(f))) return "—";
+  return `${sig3(Number(f) * 100)}%`;
+}
+
+export function pointsText(d, { signed = true } = {}) {
+  if (d == null || !Number.isFinite(Number(d))) return "—";
+  const p = Number(d) * 100;
+  const sign = signed && p > 0 ? "+" : p < 0 ? "−" : "";
+  return `${sign}${sig3(p)} points`;
+}
+
+// A difference's interval in points: "1.59 to 16.5 points" (signs kept).
+export function pointsRange(lo, hi) {
+  if (lo == null || hi == null) return "—";
+  const one = (v) => `${v < 0 ? "−" : ""}${sig3(Number(v) * 100)}`;
+  return `${one(lo)} to ${one(hi)} points`;
 }

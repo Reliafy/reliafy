@@ -36,6 +36,7 @@ import ColumnTip from "../components/ui/ColumnTip.jsx";
 import { formatDate } from "../dates.js";
 import { workspaceToday } from "../workspaceDate.js";
 import { laterStart } from "../fleetUsage.js";
+import { periodLabelError, periodLabels as datedPeriodLabels } from "../fleetPeriods.js";
 
 const METHOD_OPTIONS = [
   { value: "renewals", label: "Failures with replacement", hint: "Failed items are replaced and can fail again — spares demand." },
@@ -125,6 +126,7 @@ export default function FleetForecastPage() {
   // What's typed in Period while it can't be taken (the horizon isn't a whole
   // number of it): shown until the box loses focus, never saved.
   const [periodDraft, setPeriodDraft] = useState(null);
+  const [periodError, setPeriodError] = useState(null);
   const navigate = useNavigate();
   const runningUnits = useRunningUnits(id, !!fleet && !fleet.read_only && fleet.model_kind !== "alt");
 
@@ -166,10 +168,20 @@ export default function FleetForecastPage() {
     || (fleet.model_kind === "alt" ? `/models/alt/${fleet.model_id}`
       : repairable ? `/models/recurrent/${fleet.model_id}` : `/models/m/${fleet.model_id}`);
   const single = (settings.method || "renewals") === "single";
-  const showService = single && !repairable && !blank(settings.warranty_periods);
+  // A warranty limit counts failures up to each item's warranty end: first
+  // failures, or with replacements (a replacement covered for the rest of the
+  // original term) when run to failure from today. Planned replacement and a
+  // later start simulate on their own clock, so the limit is greyed there.
+  const warrantyBlocked = repairable || single ? null
+    : settings.strategy === "age" ? "Not with planned replacement: switch the strategy to run to failure"
+    : laterStart(settings.start_date, workspaceToday()) ? "Not with a later start date: the horizon must start today"
+    : null;
+  const warrantyOn = !repairable && !warrantyBlocked && (!blank(settings.warranty_use) || !blank(settings.warranty_periods));
+  const showService = warrantyOn && !blank(settings.warranty_periods);
   const nameById = Object.fromEntries(items.map((it) => [it.id, it.name]));
-  // An item can stand for many identical units (a count from the model's data):
-  // the table then has a Units column and the card counts units as well.
+  // An item can stand for many identical units (a batch: 830 drives aged 12
+  // months): the Units column is always there to type a count, and the card
+  // counts units as well once any row stands for more than one.
   const hasCounts = items.some((it) => Number(it.count) > 1);
   const units = unitTotal(items);
   // Items with no usage never age, so the forecast would read "≈ 0": ask for
@@ -188,6 +200,14 @@ export default function FleetForecastPage() {
   // calendar length ("cycles") is just renamed, and typing passes through
   // partial words ("quar…") without converting.
   const setPeriod = (label) => {
+    // A date or a number typed here isn't a period: kept in the box with the reason, never saved.
+    const bad = periodLabelError(label);
+    if (bad) {
+      setPeriodDraft(label);
+      setPeriodError(bad);
+      return;
+    }
+    setPeriodError(null);
     const converted = periodBasis ? convertPeriod({ ...settings, period_label: label }, items, periodBasis, label) : null;
     if (converted?.blocked) {
       // The typed horizon can't be said in the new period: keep the one typed.
@@ -313,7 +333,7 @@ export default function FleetForecastPage() {
 
   const exportCsv = () => {
     const text = fleetForecastCsv({ items, perItem, fields, defaultRate: settings.default_rate,
-                                    covariateDefault: fleetDefault, forecast, repairable });
+                                    covariateDefault: fleetDefault, forecast, repairable, name: fleet.name });
     const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -323,7 +343,10 @@ export default function FleetForecastPage() {
     URL.revokeObjectURL(url);
   };
 
-  const periodLabels = Array.from({ length: forecast.periods || 0 }, (_, i) => i + 1);
+  // Each period by its dates from the forecast's start ("Jul 2027"), or 1, 2, 3 … when the
+  // period has no calendar length.
+  const dated = datedPeriodLabels(forecast.start_date, forecast.period_label, forecast.periods || 0);
+  const periodLabels = dated || Array.from({ length: forecast.periods || 0 }, (_, i) => i + 1);
   const periodBand = forecast.per_period_interval;
   const periodWord = String(forecast.period_label || "period").replace(/s$/, "");
   const settingsPeriod = String(settings.period_label || "periods");
@@ -371,11 +394,21 @@ export default function FleetForecastPage() {
     settingsStart ? `starting ${formatDate(settings.start_date)}` : null,
     methodText,
     settings.rate_source === "estimated" ? "rates from API readings" : null,
-    single && !repairable && (!blank(settings.warranty_use) || !blank(settings.warranty_periods)) ? "warranty limits" : null,
+    (single && !repairable && (!blank(settings.warranty_use) || !blank(settings.warranty_periods))) || warrantyOn
+      ? "warranty limits" : null,
   ].filter(Boolean);
   // The per-item figures are blank while they're out of date: unsaved edits,
   // or a forecast saved without usage (every item at 0).
   const itemFiguresStale = dirty || savedNoUsage > 0;
+  // How each item's expected failures were worked out: exact (first failures,
+  // or the renewal expectation run to failure), else simulated with its runs.
+  const itemSims = forecast.per_item_sims;
+  const itemExact = forecast.method === "single" || forecast.per_item_method === "exact";
+  const itemExpectedTip = itemExact
+    ? (forecast.method === "single"
+      ? "Exact, given the model: each item's chance of failing within the horizon (it fails at most once)."
+      : "Exact, given the model: the expected failures of the item and its replacements over its use in the horizon.")
+    : `Simulated${itemSims ? ` (${formatCount(itemSims)} runs)` : ""}, to 2 significant figures: items with the same inputs can still differ slightly. Never shown below the item's P(failure).`;
   // Figures the user typed, shown as text on a read-only forecast: exact, with separators.
   const asText = (v) => (blank(v) ? "—" : formatNumber(v, { sig: 6 }));
 
@@ -481,7 +514,9 @@ export default function FleetForecastPage() {
             </Field>
             <Field label="Period" className="fleet-fld-period">
               <TextInput value={periodDraft ?? settings.period_label ?? "months"} list="fleet-period-options"
-                         onChange={(e) => setPeriod(e.target.value)} onBlur={() => setPeriodDraft(null)} />
+                         aria-invalid={periodError ? true : undefined}
+                         onChange={(e) => setPeriod(e.target.value)} onBlur={() => { setPeriodDraft(null); setPeriodError(null); }} />
+              {periodError && <InlineError>{periodError}</InlineError>}
               <datalist id="fleet-period-options">
                 {["days", "weeks", "months", "quarters", "years"].map((p) => <option key={p} value={p} />)}
               </datalist>
@@ -550,21 +585,24 @@ export default function FleetForecastPage() {
                 systems uses that system’s own history.
               </p>
             )}
-            {single && !repairable && (
+            {!repairable && (
               <div className="row fleet-warranty">
                 <Field label="Warranty: use">
                   <QuantityInput label={`Warranty: use${unit ? ` (${unit})` : ""}`} suffix={unit || null} min="0"
-                                 value={settings.warranty_use ?? ""} placeholder="no limit"
+                                 value={settings.warranty_use ?? ""} placeholder="no limit" disabled={!!warrantyBlocked}
                                  onChange={(text) => setSetting("warranty_use", text === "" ? null : text)} />
                 </Field>
                 <Field label="Warranty: time in service">
                   <QuantityInput label={`Warranty: ${settings.period_label || "periods"} in service`} suffix={settings.period_label || "periods"}
-                                 min="0" value={settings.warranty_periods ?? ""} placeholder="no limit"
+                                 min="0" value={settings.warranty_periods ?? ""} placeholder="no limit" disabled={!!warrantyBlocked}
                                  onChange={(text) => setSetting("warranty_periods", text === "" ? null : text)} />
                 </Field>
+                {warrantyBlocked && <Reason>{warrantyBlocked}</Reason>}
                 <p className="text-muted">
-                  Failures after an item's warranty ends (whichever limit comes first) aren't counted.
-                  {forecast.out_of_warranty
+                  {single
+                    ? "Failures after an item's warranty ends (whichever limit comes first) aren't counted."
+                    : "Failures after an item's warranty ends (whichever limit comes first) aren't counted; a replacement is covered for the rest of the original item's term."}
+                  {!warrantyBlocked && forecast.out_of_warranty
                     ? ` ${forecast.out_of_warranty} item${forecast.out_of_warranty === 1 ? " is" : "s are"} already out of warranty.`
                     : ""}
                 </p>
@@ -634,7 +672,9 @@ export default function FleetForecastPage() {
                   height: 260,
                   bargap: 0.35,
                   // Whole periods, at most about a dozen labels.
-                  xaxis: { title: { text: sentence(forecast.period_label || "period") }, tick0: 1, dtick: Math.max(1, Math.ceil(periodLabels.length / 12)) },
+                  xaxis: dated
+                    ? { type: "category", title: { text: sentence(forecast.period_label || "period") }, nticks: 12, automargin: true }
+                    : { title: { text: sentence(forecast.period_label || "period") }, tick0: 1, dtick: Math.max(1, Math.ceil(periodLabels.length / 12)) },
                   yaxis: { title: { text: `Expected failures a ${periodWord}` }, rangemode: "tozero" },
                 }}
               />
@@ -727,14 +767,14 @@ export default function FleetForecastPage() {
                     </th>
                   )}
                   <th>Item</th>
-                  {hasCounts && (
+                  {(hasCounts || !readOnly) && (
                     <th className="num" style={{ width: 90 }}>
                       Units
-                    <ColumnTip about="Units">Identical units the row stands for: each is forecast on its own</ColumnTip></th>
+                    <ColumnTip about="Units">Identical units the row stands for (a batch of the same age and use): each is forecast on its own</ColumnTip></th>
                   )}
                   <th className="num" style={{ width: 90 }}>
                     Expected failures
-                  <ColumnTip about="Expected failures">From the simulation, to 2 significant figures: items with the same inputs can still differ slightly.</ColumnTip></th>
+                  <ColumnTip about="Expected failures">{itemExpectedTip}</ColumnTip></th>
                   {!hideProb && <th className="num" style={{ width: 100 }}>{repairable ? "P(≥1 failure)" : "P(failure)"}</th>}
                   <th className="num" style={{ width: 130 }}>Current use{unit ? ` (${unit})` : ""}</th>
                   <th className="num" style={{ width: 120 }}>
@@ -767,7 +807,7 @@ export default function FleetForecastPage() {
                                  onChange={(e) => setItem(idx, "name", e.target.value)} />
                         )}
                       </td>
-                      {hasCounts && (
+                      {(hasCounts || !readOnly) && (
                         <td className="num">
                           {readOnly ? asText(it.count ?? 1) : (
                             <TextInput size="compact" className="cell-input" type="number" inputMode="numeric" min="1" step="1"
@@ -869,6 +909,11 @@ export default function FleetForecastPage() {
             </table>
           </ScrollCue>
           </>
+        )}
+        {showAnswer && !itemFiguresStale && !repairable && forecast.per_item_method === "simulated" && items.length > 0 && (
+          <p className="text-muted sm mt-1 mb-0" data-testid="fleet-items-simulated">
+            Expected failures per item: simulated{itemSims ? `, ${formatCount(itemSims)} runs` : ""}.
+          </p>
         )}
         {hideProb && (
           <p className="text-muted sm mt-1 mb-0">Every item is more than 95% likely to fail within the horizon.</p>

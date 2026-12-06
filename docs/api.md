@@ -432,7 +432,8 @@ it through standby phases, a failed block stays failed, and the notes open with
 what. Over MCP: `analyse rbd_mission` and `change rbd_mission`.
 
 Blocks marked Working, as the builder marks them: a phase's `guaranteed` (block ids that run and age but
-can't fail in that phase), and a block's own `state: "working"` (it never fails at all: structure such as a
+can't fail in that phase: **Guaranteed working** in the phase pane), a phase's `standby` with each standby
+block's `start_probability` (0–1, **Chance it starts**) and `dormancy` (0–1, **Ages while idle**), and a block's own `state: "working"` (it never fails at all: structure such as a
 frame or base, which then needs no model; `"failed"` pins it failed) on `change rbd_create`'s nodes or
 `change rbd_edit` `update_node` (`clear: ["state"]` unpins it). Usage counts are phase behaviour: a
 phase's `usage` (`{"starts": 84}`, `{"landings": 50}`) counts a two-clock block's second clock, or a life
@@ -977,6 +978,29 @@ DATASET_ID`; in Python, `rf.add_measurements(dataset_id, "readings.csv")`.
 | `POST /api/v1/change/optimal_replacement_save` | Saves an optimal-replacement analysis, as Strategy > Replacement's Save analysis does: `name`, `planned_cost`, `unplanned_cost` and `model_id` or `distribution_id` + `params` (optional `unit`, `use_per_year`, `units`, `position_id`). The results are worked out again on the server. Every plan. |
 
 `list/models` with `model_type: "degradation"` lists degradation models and `get/model` reads one.
+
+### Correlated lives and cure regression
+
+`analyse fit` and `change model_fit` take two more non-repairable models:
+
+- `distribution: "correlated_lives"`: two to six lives of one unit (left and right brake) as columns of one
+  dataset, one row per unit, joined by a copula. Give `dataset_id`, `lives`
+  (`[{"column": "left", "censor_column": "left_status", "distribution": "weibull"}, …]`, life 1 first; no
+  `time_column`) and optionally `copula` (`best`, the lowest AIC, by default; `gaussian`, `student_t`, `frank`,
+  `clayton`, `gumbel`, `joe`; the last four join two lives only). The answer gives each life's parameters (90%
+  two-sided intervals) and B-lives (90% one-sided lower bounds), the copula's parameters with 90% two-sided
+  intervals, Kendall's tau (two lives) and `joint_reliability` (every life at its B10 and at its median: the
+  chance every life survives with its 90% one-sided lower bound, each life's own reliability and their
+  product). Saved ones are listed by `list/models` as `correlated_lives_models`, never as a life model.
+- `weibull_cure`, `lognormal_cure`, `loglogistic_cure`, `exponential_cure`, `gamma_cure`: a cure regression
+  (some units never fail), with `covariates`. `coefficients` has one row per covariate per `part`:
+  `incidence` (`ratio` an odds ratio of ever failing) and `life` (a time ratio); `cure.cured_at_defaults` is
+  the share that never fails at the covariate means.
+
+```bash
+reliafy analyse fit --distribution correlated_lives --dataset-id DATASET_ID --copula best \
+  --lives '[{"column": "left_hours", "censor_column": "left_status"}, {"column": "right_hours", "censor_column": "right_status"}]'
+```
 
 ### Models typed in from parameters
 

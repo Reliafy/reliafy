@@ -16,7 +16,7 @@ const HELP = { walkthrough: "fit", guide: "fit-your-first-model" };
 // Models › Non-repairable: the life-data models list.
 export default function ModellingHome() {
   const navigate = useNavigate();
-  const { models, loading, error: loadError, refresh } = useModels();
+  const { models, loading, error: loadError, refresh } = useModels({ withCorrelated: true });
   const [error, setError] = useState(null);
 
   const confirm = useConfirm();

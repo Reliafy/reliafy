@@ -8,7 +8,7 @@ import { paramView } from "../LifeSummary.jsx";
 import { PlotCard, PlotPanel, ScrollCard } from "./ModelLayouts.jsx";
 import Panel from "../Panel.jsx";
 import { ACCENT, DATA_INK, logTicks, referenceShape } from "../../plotTheme.js";
-import { formatBound, formatCount, formatNumber } from "../../format.js";
+import { formatBound, formatCount, formatNumber, formatPercent } from "../../format.js";
 import { SHARED_SHAPE_NOTE, chartRow, dataWords, effectText, forestRows } from "../../modelFrame.js";
 import { fmtP } from "../RegressionChecks.jsx";
 import { LEVEL_TEXT, ciLevelOf, ciPct } from "../../levels.js";
@@ -20,6 +20,7 @@ const sentence = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 // ratio, a lower failure rate for a hazard ratio.
 const AXIS_TITLE = {
   "time ratio": "Time ratio: the life ×",
+  "odds ratio of ever failing": "Odds ratio of ever failing ×",
   "odds ratio": "Odds ratio: the odds of having failed ×",
   "hazard ratio": "Hazard ratio: the failure rate ×",
 };
@@ -147,6 +148,13 @@ function EffectsPanel({ result, split }) {
                !params.length && { key: "baseline", label: "Baseline", value: "none (semi-parametric)" },
                data && { key: "data", label: "Data", value: data },
              ]} />
+      {result.cure?.cured_at_defaults != null && (
+        <Panel mode="inline" compact title="Share that never fails"
+               facts={[
+                 { key: "cured", label: "At the covariate defaults", value: formatPercent(result.cure.cured_at_defaults) },
+                 ...(result.cure.covariates || []).map((c) => ({ key: `cov-${c.name}`, label: c.name, value: formatNumber(c.value) })),
+               ]} />
+      )}
       {f && (
         <Panel mode="inline" compact title="Group effect"
                facts={[
@@ -167,7 +175,45 @@ function EffectsPanel({ result, split }) {
   );
 }
 
+// A cure regression: each covariate acts on two parts, each with its own ratio, so each part
+// gets its own chart and its own list (the chance of ever failing; the life of the units that can).
+const CURE_PARTS = [
+  ["incidence", "Chance of ever failing"],
+  ["life", "Life of the units that can fail"],
+];
+
+function CureEffects({ result, name, split }) {
+  const rows = forestRows(result);
+  const labels = result.ratio_labels || {};
+  const parts = CURE_PARTS.map(([id, title]) => [id, title, rows.filter((r) => r.part === id)]).filter(([, , r]) => r.length);
+  return (
+    <PlotPanel
+      plot={
+        <>
+          {parts.map(([id, title, partRows]) => (
+            <PlotCard key={id} title={`${title}: each covariate's ${labels[id]}, with its ${ciPct(result)} interval`}>
+              <ForestChart rows={partRows} ratioLabel={labels[id]} name={`${name || result.distribution} — ${title.toLowerCase()}`} />
+            </PlotCard>
+          ))}
+        </>
+      }
+      below={
+        <ScrollCard title="Each effect" className="mf-effects-card">
+          {parts.map(([id, title, partRows]) => (
+            <div key={id}>
+              <p className="text-muted sm mf-pad">{title}</p>
+              <EffectWords rows={partRows} ratioLabel={labels[id]} />
+            </div>
+          ))}
+        </ScrollCard>
+      }
+      side={<EffectsPanel result={result} split={split} />}
+    />
+  );
+}
+
 export default function Effects({ result, name, split }) {
+  if (result.cure) return <CureEffects result={result} name={name} split={split} />;
   const rows = forestRows(result);
   return (
     <PlotPanel
