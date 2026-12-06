@@ -1,0 +1,126 @@
+"""Downtime risk and availability contracts on a repairable RBD (gap 4.6): set under Costs…,
+read off the Calculator's simulation, checked against hand calculations."""
+
+import math
+
+import matplotlib
+
+matplotlib.use("Agg")
+
+import numpy as np  # noqa: E402
+import pytest  # noqa: E402
+
+from backend.services import rbd_analysis as ra  # noqa: E402
+from backend.services import rbd_downtime_risk  # noqa: E402
+from backend.services.rbd_analysis import AnalysisError  # noqa: E402
+from backend.services.rbd_edit import EditError, apply_ops  # noqa: E402
+from backend.tests.test_rbd_costs import _exp, _node, _series  # noqa: E402
+
+LAM = 1e-3  # failures per hour
+N = 8000
+
+
+def _slow_pump():
+    """MTTF 1000 h and a repair that takes for ever (MTTR 10^6 h): over a short window the pump
+    is down from its first failure to the end."""
+    return _node("pump", 200, 0, model=_exp(LAM), repair=_exp(1e-6))
+
+
+def test_downtime_spread_and_the_chance_above_a_threshold_match_a_hand_calculation():
+    """Window 100 h: the downtime is 100 - T when the pump fails at T < 100, else 0. So
+    P(downtime > 10 h) = P(T < 90) = 1 - e^(-0.09) = 0.0861, and the 95th percentile d has
+    P(T < 100 - d) = 0.05: d = 100 + ln(0.95) / 0.001 = 48.7 h. Lost production at 200/h."""
+    g = _series(_slow_pump(), costs={"downtime_rate": 200, "downtime_threshold": 10})
+    r = ra.analyze_availability(g, t_simulation=100, n_simulations=N)
+    risk = r["downtime_risk"]
+    assert risk["n_simulations"] == N and risk["window"] == 100 and risk["level"] == 0.9
+    assert risk["above"]["probability"] == pytest.approx(1 - math.exp(-0.09), abs=0.01)
+    # The chance of a bad window gets a 90% one-sided upper bound (the app's level rule).
+    assert risk["above"]["side"] == "upper" and "lower" not in risk["above"]
+    assert risk["above"]["probability"] < risk["above"]["upper"] < risk["above"]["probability"] + 0.02
+    assert risk["downtime"]["upper"] == pytest.approx(100 + math.log(0.95) / LAM, abs=4)
+    assert risk["downtime"]["median"] == 0 and risk["downtime"]["lower"] == 0
+    # Mean downtime: E[(100 - T)+] = 100 - (1 - e^(-0.1)) / 0.001 = 4.837 h.
+    assert risk["downtime"]["mean"] == pytest.approx(100 - (1 - math.exp(-0.1)) / LAM, rel=0.08)
+    # Its cost is the downtime at 200 an hour, run by run.
+    for k in ("mean", "median", "lower", "upper"):
+        assert risk["cost"][k] == pytest.approx(200 * risk["downtime"][k], rel=1e-12)
+    assert risk["threshold_cost"] == 2000
+
+
+def test_a_contract_over_the_window_matches_a_hand_calculation():
+    """95% over a 100 h period, 1,000 a point short: met when the pump fails after 95 h,
+    P = e^(-0.095) = 0.9094; points short are (95 - T)+, E = 95 - (1 - e^(-0.095)) / 0.001 = 4.373,
+    so the expected penalty is 4,373 a period."""
+    contract = {"target": 95, "penalty_per_point": 1000}
+    g = _series(_slow_pump(), costs={"contract": contract})
+    r = ra.analyze_availability(g, t_simulation=100, n_simulations=N)
+    c = r["contract"]
+    assert c["period"] == 100 and c["period_basis"] == "window"
+    assert c["met"]["probability"] == pytest.approx(math.exp(-0.095), abs=0.01)
+    assert c["met"]["side"] == "lower" and c["met"]["lower"] < c["met"]["probability"]
+    hand = (95 - (1 - math.exp(-0.095)) / LAM) * 1000
+    assert c["expected_penalty"] == pytest.approx(hand, rel=0.08)
+    assert c["expected_payment"] == pytest.approx(-c["expected_penalty"])
+    assert "expected_bonus" not in c
+    # No downtime cost or threshold: no downtime risk.
+    assert "downtime_risk" not in r
+
+
+def test_a_contract_period_shorter_than_the_window_is_its_own_run():
+    """The same contract on a 1,000 h window: the period (100 h, from new) is simulated on its own,
+    so the hand figures are the same."""
+    g = _series(_slow_pump(), costs={"contract": {"target": 95, "penalty_per_point": 1000, "period": 100}})
+    c = ra.analyze_availability(g, t_simulation=1000, n_simulations=2000)["contract"]
+    assert c["period"] == 100 and c["period_basis"] == "set" and c["n_simulations"] == 2000
+    assert c["met"]["probability"] == pytest.approx(math.exp(-0.095), abs=0.02)
+
+
+def test_a_bonus_and_a_cap_follow_repyability_payoff():
+    """A cap of 10,000 a period stops a long outage costing more; a bonus pays for points over."""
+    g = _series(_slow_pump(), costs={"contract": {"target": 90, "penalty_per_point": 1000,
+                                                  "bonus_per_point": 100, "cap": 10000}})
+    c = ra.analyze_availability(g, t_simulation=100, n_simulations=2000)["contract"]
+    assert c["penalty_upper"] <= 10000 + 1e-9
+    # Most periods have no failure (100% up, 10 points over): about 100 * 10 * e^(-0.1).
+    assert c["expected_bonus"] == pytest.approx(1000 * math.exp(-0.1), rel=0.06)
+    assert c["expected_payment"] == pytest.approx(c["expected_bonus"] - c["expected_penalty"])
+
+
+def test_no_simulation_no_risk_figures():
+    """The free exact run has no simulated windows, so neither figure."""
+    g = _series(_slow_pump(), costs={"downtime_rate": 200, "downtime_threshold": 10,
+                                     "contract": {"target": 95, "penalty_per_point": 1000}})
+    r = ra.analyze_availability(g, t_simulation=100, simulate=False)
+    assert "downtime_risk" not in r and "contract" not in r
+
+
+def test_the_wilson_interval():
+    """Wilson score, 90% two-sided: 10 of 100 gives (0.0607, 0.1604):
+    z = 1.6449, centre (0.1 + z²/200) / (1 + z²/100) = 0.1105, half 0.0498. One-sided, z = 1.2816:
+    centre 0.1065, half 0.0387, so (0.0678, 0.1451)."""
+    assert rbd_downtime_risk.wilson(10, 100) == pytest.approx((0.06072, 0.16036), abs=1e-4)
+    assert rbd_downtime_risk.wilson(10, 100, one_sided=True) == pytest.approx((0.06778, 0.14514), abs=1e-4)
+
+
+@pytest.mark.parametrize("costs, words", [
+    ({"downtime_threshold": -1}, "downtime threshold"),
+    ({"contract": {"target": 120, "penalty_per_point": 1}}, "contracted availability"),
+    ({"contract": {"target": 95}}, "penalty per point"),
+])
+def test_terms_it_cant_use(costs, words):
+    with pytest.raises(AnalysisError, match=words):
+        rbd_downtime_risk.parse({"costs": costs})
+
+
+def test_set_costs_edits_the_threshold_and_the_contract():
+    g = _series(_slow_pump())
+    out = apply_ops(g, [{"op": "set", "costs": {"downtime_threshold": 24,
+                                                "contract": {"target": 95, "penalty_per_point": 500}}}], "Pump").graph
+    assert out["costs"] == {"downtime_threshold": 24.0, "contract": {"target": 95.0, "penalty_per_point": 500.0}}
+    out = apply_ops(out, [{"op": "set", "costs": {"contract": {"cap": 9000}}}], "Pump").graph
+    assert out["costs"]["contract"]["cap"] == 9000
+    out = apply_ops(out, [{"op": "set", "costs": {"contract": {"target": 0}, "downtime_threshold": 0}}], "Pump").graph
+    assert "costs" not in out
+    with pytest.raises(EditError, match="contracted availability"):
+        apply_ops(g, [{"op": "set", "costs": {"contract": {"target": 150, "penalty_per_point": 1}}}], "Pump")

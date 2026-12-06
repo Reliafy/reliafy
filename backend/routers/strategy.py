@@ -138,6 +138,28 @@ def overhaul_replace_endpoint(
         )
 
 
+@router.post("/repair-or-replace")
+def repair_or_replace_endpoint(body: dict = Body(...), ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
+    """Repair again or replace, for a fleet: the long-run cost rate of keeping on repairing a new
+    unit until it is written off, replacing it at the best age and replacing it at the best count
+    of failures, from a joint frailty model typed as parameters (RePyability, numerical: free).
+    JSON: ``recurrent_scale``, ``recurrent_shape``, ``write_off_scale``, ``write_off_shape``,
+    ``frailty_variance``, optional ``frailty_power`` (1), ``cost_repair``, ``cost_replace``,
+    optional ``cost_failure``, ``cost_write_off``, ``max_failures`` (30) and ``unit``. Read-only."""
+    from backend.fitting import FitError
+    from backend.services import repair_or_replace
+
+    try:
+        return JSONResponse(content=repair_or_replace.from_inputs(dict(body or {})))
+    except (FitError, ValueError, TypeError) as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+    except Exception:  # pragma: no cover - defensive
+        logger.exception("Repair or replace failed")
+        return JSONResponse(
+            status_code=500, content={"detail": "Calculation failed. The error has been logged."}
+        )
+
+
 @router.post("/calendar-replacement")
 def calendar_replacement_endpoint(
     distribution_id: str = Body(...),

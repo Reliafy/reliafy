@@ -198,7 +198,8 @@ time to the next one; on a fitted model (minimal or imperfect repair), each chan
 (prob_failure_upper) and each quantile its 90% one-sided lower bound (time_ahead_lower). analyse growth_projection: the MTBF a growth test reaches once its fixes \
 are in (BD modes with fix-effectiveness factors).
 - analyse optimal_overhaul: the overhaul interval for a system whose failure rate rises (minimal-repair model, β > 1).
-- analyse optimal_overhaul_replace: overhaul every X, replace after N overhauls (guide strategy)."""),
+- analyse optimal_overhaul_replace: overhaul every X, replace after N overhauls (guide strategy).
+- analyse repair_or_replace: a fleet's repair-again-or-replace rule from a joint frailty model (guide strategy)."""),
 
     "rbds": ("Building and editing reliability block diagrams: the structure rules.", """\
 Building RBDs (change rbd_create / clone / edit).
@@ -234,7 +235,7 @@ straight into repair, after any repair it is taken to start; window figures, no_
 the start states, long-run figures unchanged; result.exact.start_chance says so; up to 6 blocks; for spares that \
 may not start use a standby group's startProb); the diagram repair_crews, \
 safety_function + target_sil (needs proof \
-tests), costs (downtime_rate, horizon, discount_rate) and production (capacity demand). Common cause: \
+tests), costs (downtime_rate, horizon, discount_rate, downtime_threshold, contract) and production (capacity demand). Common cause: \
 common_cause_beta on a stage, or edit add_ccf (mgl for 3+ members, or alpha: published alpha factors, one per member; or shocks {rate, p}: outside events at a rate, non-repairable only).
 - Repairable models as blocks (repairable diagrams, component blocks): model = {repairable_model_id: <id from list kind recurrent>} (Crow-AMSAA, Duane, Cox-Lewis, HPP, ARA, ARI, G1, generalised renewal; not proportional intensity), or repairable_form + params. The model is how the unit fails between replacements, and brings its own repairs (no repair_quality); it still needs a repair-time model. Add replacement {rule: age, age} (replaced at that age), {rule: repairs, repairs: N} (replaced at the next failure after N repairs) or {rule: none}. A rule is REQUIRED unless the model never wears out as entered: HPP always; Crow-AMSAA/Duane shape <= 1; Cox-Lewis trend <= 0; ARA/ARI/generalised renewal with an exponential or Weibull shape <= 1 life (ARI: baseline as for its form); G1 also needs q >= 0. Otherwise calculation refuses and says so. HPP takes no rule. How the long-run availability is worked out follows RePyability (exact/numerical is free; simulated is Pro): Crow-AMSAA/Duane/Cox-Lewis with a rule are exact (Cox-Lewis numerical); ARA/ARI/G1/generalised renewal are simulated. A block with no rule whose fit's 90% interval reaches into wear-out gets no long-run uncertainty band.
 - Non-repairable extras: phases (a phased mission), network (an undirected two-terminal network).
@@ -403,7 +404,8 @@ failures, outages, downtime and cost, plus no_stoppage: the chance of no system 
 reason) — from new, or from now with current_state ({node: {down: true, since} | {age} | {joint}}) over t_max. Safety functions add PFDavg and SIL; priced diagrams costs (a present value with \
 discount_rate); capacities the production availability. The Monte-Carlo simulation adds only the spread \
 (percentiles, P(no outage) where no_stoppage isn't exact, criticality; from current_state the time to the next \
-failure) and is Pro; it runs \
+failure; downtime_risk: the window's downtime and its cost, mean and 90% band, and P(above costs.downtime_threshold); \
+contract: P(a period meets costs.contract's target) and the expected penalty per period) and is Pro; it runs \
 only where a figure needs it unless simulate=true. A saved result is served when one matches. When a response \
 says figures are simulation-only (e.g. one crew for wear-out lives), say so; offer rbd_export_python to run it \
 locally. summary_only gives the headline figures.
@@ -489,6 +491,14 @@ overhauls N, replace_every, cost_rate per model unit, repairs_per_cycle), compar
 replace at the best n-th failure; overhaul only; replace only) with saving_pct, by_overhauls (the best X and cost \
 rate for each N) and warnings: a plan of another kind can be cheaper; say so. Exact, free. Imperfect-repair \
 models are refused (failures from any age need a minimal-repair model).
+- analyse repair_or_replace: repair again or replace, for a fleet whose units differ (some fail far more often and \
+are written off sooner). A joint frailty model typed as parameters: recurrent_scale and recurrent_shape (a typical \
+unit expects (t/scale)^shape failures by age t), write_off_scale and write_off_shape (Weibull), frailty_variance \
+(gamma, mean 1; 0 = units alike) and frailty_power (default 1). Give cost_repair, cost_replace; optional \
+cost_failure (downtime per failure), cost_write_off, max_failures (default 30). Back: rules (keep repairing until \
+written off; replace at the best age; replace at the best failure count) each with cost_rate per model unit and \
+vs_lowest_pct, lowest, notes and warnings. Numerical, undiscounted, free; no bands (typed parameters carry no \
+covariance). Quote the numbers; don't call a rule right or wrong.
 - analyse calendar_replacement: when replacing costs less at shuts (annual, quarterly, weekly stops) than between \
 them, the long-run best rule: at each shut, replace the part if it is older than a threshold age (the threshold \
 depends on when the next cheaper shut comes). Give the model in a time unit, the shuts (name, cost, every N \

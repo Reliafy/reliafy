@@ -1,0 +1,184 @@
+"""Downtime risk and availability contracts on a repairable RBD (gap 4.6), set under the
+builder's **Costs…** and shown in the Calculator's results beside the cost of ownership.
+
+* :func:`downtime_risk`: the spread of the system's downtime over the simulated window, and its
+  cost at the diagram's system downtime cost: the mean, the median and the 90% band (5th to 95th
+  percentile of the simulated windows), and, with a threshold, the chance a window's downtime is
+  above it (with its 90% one-sided upper bound). Read straight off the availability run's own
+  per-simulation up times (RePyability's ``AvailabilityResult.uptimes``, and its
+  ``unplanned_downtimes`` for the unplanned part), so it costs no extra simulation.
+* :func:`contract_risk`: an availability contract's terms (a target availability over a period,
+  a penalty per point short, an optional bonus per point over and a cap per period) priced on
+  each simulated period: the chance the period meets the target, and the expected penalty (and
+  bonus). The payment per period is RePyability's (``AvailabilityContract.payoff``, through
+  ``repy_compat``); each period's availability is the simulation's, from the same start as the
+  Calculator's window (every block new, or the blocks' current states). A period other than the
+  window is one more seeded run of the same size. The chance of meeting the target carries its 90%
+  one-sided lower bound.
+
+Both are simulated, so they come only with a simulation (never on the free exact run), and every
+figure says so. Nothing here is a present value: the contract is priced per period, undiscounted.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any, Optional
+
+import numpy as np
+
+from backend.services import repy_compat
+from backend.services.rbd_analysis import AnalysisError
+
+#: The band (two-sided) and the chances' bounds (one-sided, by the app's level rule: the chance
+#: of a bad outcome gets an upper bound, the chance of meeting a target a lower one), all 90%.
+LEVEL = 0.90
+_Z_TWO = 1.6448536269514722  # the 95th percentile of the standard normal
+_Z_ONE = 1.2815515655446004  # the 90th
+#: The most simulations a contract period other than the window runs.
+CONTRACT_MAX_SIMS = 4000
+CONTRACT_MIN_SIMS = 200
+
+
+def _blank(v) -> bool:
+    return v is None or (isinstance(v, str) and not v.strip())
+
+
+def _num(value, what: str, *, positive: bool = False, maximum: Optional[float] = None) -> Optional[float]:
+    if _blank(value):
+        return None
+    if isinstance(value, bool):
+        raise AnalysisError(f"“Diagram costs”: the {what} must be a number.")
+    try:
+        x = float(value)
+    except (TypeError, ValueError):
+        raise AnalysisError(f"“Diagram costs”: the {what} must be a number.") from None
+    if not math.isfinite(x) or x < 0 or (positive and x == 0) or (maximum is not None and x > maximum):
+        bound = f" up to {maximum:g}" if maximum is not None else ""
+        raise AnalysisError(f"“Diagram costs”: the {what} must be {'more than 0' if positive else '0 or more'}"
+                            f"{bound}.")
+    return x
+
+
+def parse(graph: dict) -> dict:
+    """``{"threshold", "contract"}`` from the diagram's costs: the downtime threshold (diagram
+    unit, None when not set) and the contract (``{"target"`` in %, ``"penalty_per_point"``,
+    ``"bonus_per_point"``, ``"cap"``, ``"period"}``, None when not set). Raises AnalysisError for
+    values it can't use."""
+    costs = graph.get("costs") or {}
+    if not isinstance(costs, dict):
+        return {"threshold": None, "contract": None}
+    threshold = _num(costs.get("downtime_threshold"), "downtime threshold")
+    raw = costs.get("contract")
+    contract = None
+    if isinstance(raw, dict) and not _blank(raw.get("target")):
+        target = _num(raw.get("target"), "contracted availability (%)", positive=True, maximum=100.0)
+        penalty = _num(raw.get("penalty_per_point"), "penalty per point short")
+        if penalty is None:
+            raise AnalysisError("“Diagram costs”: enter the contract's penalty per point short (0 for none).")
+        contract = {
+            "target": target,
+            "penalty_per_point": penalty,
+            "bonus_per_point": _num(raw.get("bonus_per_point"), "bonus per point over") or 0.0,
+            "cap": _num(raw.get("cap"), "cap per period", positive=True),
+            "period": _num(raw.get("period"), "contract period", positive=True),
+        }
+    return {"threshold": threshold, "contract": contract}
+
+
+def wilson(k: float, n: float, one_sided: bool = False) -> tuple[float, float]:
+    """The Wilson score interval of a share ``k / n`` at 90%: two-sided, or (``one_sided``) the
+    ends of the two one-sided 90% bounds."""
+    if n <= 0:
+        return 0.0, 1.0
+    z = _Z_ONE if one_sided else _Z_TWO
+    p = k / n
+    den = 1.0 + z * z / n
+    centre = (p + z * z / (2 * n)) / den
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / den
+    return max(0.0, centre - half), min(1.0, centre + half)
+
+
+def _spread(values: np.ndarray) -> dict:
+    return {"mean": float(np.mean(values)), "median": float(np.percentile(values, 50)),
+            "lower": float(np.percentile(values, 5)), "upper": float(np.percentile(values, 95))}
+
+
+def _share(hit: np.ndarray, antithetic: bool, side: str) -> dict:
+    """A share of the simulations with its 90% one-sided Wilson bound on ``side`` ("upper" for
+    the chance of a bad outcome, "lower" for the chance of meeting a target). Antithetic pairs are
+    correlated, so the bound counts the pairs, not the simulations (wider: on the safe side)."""
+    n = int(hit.size)
+    k = float(np.count_nonzero(hit))
+    n_eff = n // 2 if antithetic and n >= 2 else n
+    lo, hi = wilson(k / n * n_eff if n else 0.0, n_eff, one_sided=True)
+    return {"probability": k / n if n else None, side: lo if side == "lower" else hi, "side": side,
+            "level": LEVEL}
+
+
+def downtime_risk(res, t_sim: float, downtime_rate: Optional[float], threshold: Optional[float],
+                  antithetic: bool) -> Optional[dict]:
+    """The spread of the window's downtime (and its cost), from the run's per-simulation up
+    times; None when the run has none."""
+    uptimes = getattr(res, "uptimes", None) if res is not None else None
+    if uptimes is None or not len(uptimes):
+        return None
+    t_sim = float(t_sim)
+    down = np.clip(t_sim - np.asarray(uptimes, dtype=float), 0.0, t_sim)
+    out: dict[str, Any] = {
+        "window": t_sim, "n_simulations": int(down.size), "level": LEVEL, "basis": "simulation",
+        "downtime": _spread(down),
+    }
+    unplanned = getattr(res, "unplanned_downtimes", None)
+    if unplanned is not None and len(unplanned) == down.size:
+        out["unplanned"] = _spread(np.clip(np.asarray(unplanned, dtype=float), 0.0, t_sim))
+    rate = float(downtime_rate or 0.0)
+    if rate > 0:
+        out["downtime_rate"] = rate
+        out["cost"] = _spread(down * rate)
+    if threshold is not None:
+        out["threshold"] = float(threshold)
+        out["above"] = _share(down > threshold, antithetic, "upper")
+        if rate > 0:
+            out["threshold_cost"] = float(threshold) * rate
+    return out
+
+
+def contract_risk(rbd, contract: dict, res, t_sim: float, antithetic: bool, overrides: dict,
+                  seed: Optional[int] = None) -> Optional[dict]:
+    """The contract priced on each simulated period: the chance a period meets the target and the
+    expected penalty (and bonus) per period; None without a simulation. ``overrides`` are the
+    simulation's (held blocks, and the blocks' current ``state`` when it starts from them)."""
+    from backend.services import rbd_analysis as ra
+
+    if res is None or getattr(res, "uptimes", None) is None:
+        return None
+    period = float(contract.get("period") or t_sim)
+    same = math.isclose(period, float(t_sim), rel_tol=1e-9)
+    if same:
+        uptimes = np.asarray(res.uptimes, dtype=float)
+        pair = antithetic
+    else:
+        n = int(min(CONTRACT_MAX_SIMS, max(CONTRACT_MIN_SIMS, int(res.n_simulations))))
+        run, pair = ra._simulate(rbd, period, overrides, n, seed=ra._AVAIL_SEED if seed is None else seed)
+        if getattr(run, "uptimes", None) is None:
+            return None
+        uptimes = np.asarray(run.uptimes, dtype=float)
+    availability = np.clip(uptimes / period, 0.0, 1.0)
+    target = contract["target"] / 100.0
+    pay = np.asarray(repy_compat.contract_payoff(
+        availability, period=period, target=target, penalty_per_point=contract["penalty_per_point"],
+        bonus_per_point=contract["bonus_per_point"], cap=contract["cap"]), dtype=float)
+    penalty = np.maximum(-pay, 0.0)
+    out: dict[str, Any] = {
+        **contract, "period": period, "period_basis": "window" if same else "set",
+        "n_simulations": int(availability.size), "level": LEVEL, "basis": "simulation",
+        "availability": _spread(availability),
+        "met": _share(availability >= target - 1e-12, pair, "lower"),
+        "expected_penalty": float(np.mean(penalty)),
+        "penalty_upper": float(np.percentile(penalty, 95)),
+        "expected_payment": float(np.mean(pay)),
+    }
+    if contract["bonus_per_point"] > 0:
+        out["expected_bonus"] = float(np.mean(np.maximum(pay, 0.0)))
+    return out

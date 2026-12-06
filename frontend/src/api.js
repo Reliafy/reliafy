@@ -1723,6 +1723,11 @@ export function overhaulReplace(body) {
   return postJson("/api/strategy/overhaul-replace", body);
 }
 
+// Repair again or replace, for a fleet, from a joint frailty model typed as parameters (gap 4.6).
+export function repairOrReplace(body) {
+  return postJson("/api/strategy/repair-or-replace", body);
+}
+
 export function recurrentOverhaul(id, costRepair, costOverhaul) {
   return request(`/api/recurrent/models/${id}/overhaul`, {
     method: "POST",
