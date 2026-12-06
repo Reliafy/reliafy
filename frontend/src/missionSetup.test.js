@@ -95,9 +95,16 @@ test("the answers as labelled figures: the bound and the range saying which side
   assert.equal(boundText({ value: 0.97, lower_bound: null, bound_note: "No bound yet." }), "No bound yet.");
   assert.match(rangeShort({ lower: 0, upper: 0, p_any: 0.0233, runs: 2000 }), /missions with a failure: 2\.33%$/);
   assert.match(rangeShort({ lower: 0, upper: 0, p_any: 0, runs: 2000 }), /missions with a failure: 0 of 2,000$/);
-  assert.equal(rangeShort({ lower: 1, upper: 4 }), "1–4 · 90% two-sided");
-  // A sortie mission's range of 0 to 0 : written once, never "0–0".
-  assert.equal(rangeShort({ lower: 0, upper: 0, p_any: 0, runs: 2000 }), "0 · 90% two-sided · missions with a failure: 0 of 2,000");
+  assert.equal(rangeShort({ lower: 1, upper: 4 }), "1–4 part failures · 90% two-sided");
+  // A sortie mission's range of 0 to 0 : written once, never "0–0", and never a bare "0" (FLT-J08).
+  assert.equal(rangeShort({ lower: 0, upper: 0, p_any: 0, runs: 2000 }), "0 part failures · 90% two-sided · missions with a failure: 0 of 2,000");
+  assert.equal(rangeShort({ lower: 1, upper: 1 }), "1 part failure · 90% two-sided");
+  // FLT-J08: the exact share agrees with the chance (97.79% → 2.21%) ...
+  assert.equal(rangeShort({ lower: 0, upper: 0, p_any: 1 - 0.9779, p_any_simulated: false, runs: 2000 }),
+    "0 part failures · 90% two-sided · missions with a failure: 2.21%");
+  // ... and a simulated share (redundancy) says it's simulated part failures, not the complement.
+  assert.equal(rangeShort({ lower: 0, upper: 0, p_any: 0.017, p_any_simulated: true, runs: 2000 }),
+    "0 part failures · 90% two-sided · simulated missions with a part failure: 1.7% of 2,000");
   assert.doesNotMatch(rangeShort({ lower: 0, upper: 0, p_any: 0.0005, runs: 2000 }), /0–0/);
   assert.equal(calendarText({ start: "2026-12-01", end: "2026-12-15", clock: { text: "its own duty: 8 h a day, 5 days a week" } }),
     "1 Dec 2026 to about 15 Dec 2026 · its own duty: 8 h a day, 5 days a week");

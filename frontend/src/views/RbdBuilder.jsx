@@ -9,8 +9,10 @@ import { safetyStarter } from "../rbdSafetyStarter.js";
 import { clearDraft, draftKey, readDraft, writeDraft } from "../rbdDraft.js";
 import { RBDS_LABEL, RBDS_PATH } from "../navigation.js";
 import { plainLoadError } from "../components/loadFailed.js";
-import { useAskText } from "../components/ConfirmProvider.jsx";
+import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, renamePrompt } from "../confirm.js";
+import { deleteRbd } from "../api.js";
+import { rbdDeleteConfirm, rbdDeleteLabel } from "../rbdDelete.js";
 
 import Card from "../components/ui/Card.jsx";
 import Callout from "../components/ui/Callout.jsx";
@@ -64,6 +66,24 @@ export default function RbdBuilder() {
       await meta.rename(name);
     } catch (err) {
       setRenameError(err.message);
+    }
+  };
+  // Delete… (FLT-J02): the page's own ⋯ menu, as on the RBDs list row, so a diagram that isn't on the list
+  // (a mission's RBD whose position was deleted, kept so an undo can bring it back) can still be deleted.
+  // The confirm is the app's own dialog; once deleted, back to the RBDs list.
+  const confirm = useConfirm();
+  const [deleting, setDeleting] = useState(false);
+  const onDelete = async () => {
+    if (!meta.id || deleting) return;
+    if (!(await confirm(rbdDeleteConfirm(meta, SAMPLE_SUFFIX)))) return;
+    setRenameError(null);
+    setDeleting(true);
+    try {
+      await deleteRbd(meta.id);
+      navigate(RBDS_PATH, { replace: true });
+    } catch (err) {
+      setRenameError(err.message);
+      setDeleting(false);
     }
   };
   const [tab, setTab] = useState("builder");
@@ -124,6 +144,7 @@ export default function RbdBuilder() {
               readOnly={meta.readOnly}
               className="ovm-item"
             />
+            <button type="button" className="ovm-item danger" onClick={onDelete} disabled={deleting}>{rbdDeleteLabel(meta)}</button>
           </>
         )}
       />

@@ -60,11 +60,12 @@ export function flatten(tree, depth = 0, out = [], path = []) {
 // `help`: one line under the box saying what goes in it (an example lives here, never as a
 // placeholder that reads as a value already filled in). `as="fieldset"` for a group of controls
 // that each carry their own name; `size="compact"` in a dense panel.
-export function Field({ label, children, text, max = SHORT_TEXT, hint, help = null, as, size, optional, title }) {
+export function Field({ label, children, text, max = SHORT_TEXT, hint, help = null, as, size, optional, title, error = null }) {
   const note = text === undefined ? null : lengthNote(text, max, hint);
+  // `error`: the form's own reason the value isn't kept (a number that isn't one); a length over the limit wins.
   return (
     <SharedField label={label} as={as} size={size} optional={optional} title={title}
-                 error={note?.over ? note.text : null} help={note ? (note.over ? null : note.text) : help}>
+                 error={note?.over ? note.text : error || null} help={note ? (note.over ? null : note.text) : help}>
       {children}
     </SharedField>
   );

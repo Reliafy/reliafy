@@ -591,6 +591,27 @@ def expected_failures(twin: dict, resolve_model, length: float, state: Optional[
     return out
 
 
+def _share_from_chance(fails: dict, chance: Optional[float]) -> None:
+    """The share of missions with a failure, exact where it is the chance's complement (FLT-J08).
+
+    When every part failure takes the system down (the exact counts agree: ``system == expected``),
+    the first part failure is the mission's failure, so the share of missions with one is 1 minus
+    the chance of completing. The simulation's 2,000 runs gave it with noise (1.7% beside a 97.79%
+    chance), so it's replaced by the exact figure. Otherwise (redundancy: a part can fail and the
+    mission still complete) it stays the simulated share of missions with a part failure, marked
+    ``p_any_simulated`` so the card never reads it as the complement."""
+    rng = fails.get("range")
+    if not rng or rng.get("p_any") is None:
+        return
+    exp, sysf = fails.get("expected"), fails.get("system")
+    if (chance is not None and fails.get("method") == "exact" and exp is not None and sysf is not None
+            and abs(float(sysf) - float(exp)) <= 1e-9 * max(1.0, abs(float(exp)))):
+        rng["p_any"] = float(min(1.0, max(0.0, 1.0 - float(chance))))
+        rng["p_any_simulated"] = False
+    else:
+        rng["p_any_simulated"] = True
+
+
 def _single_phase_bound(db, owner_id, got: dict, length: float, state: Optional[dict]) -> Optional[dict]:
     """The 90% one-sided lower bound on a one-phase mission's chance, from the fitted blocks'
     uncertainty (the RBD's band: its 10th percentile over the draws), or None."""
@@ -756,6 +777,7 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
                                      if nid in by and st.get("count") is None and st.get("age") is not None else st)
                                for nid, st in start_state.items()}
             fails = expected_failures(twin, resolve_model, total, start_state, simulate)
+            _share_from_chance(fails, chance.get("reliability"))
             if fails.get("expected") is not None:
                 notes += counted_notes + share_notes
                 standby_names = [(n.get("data") or {}).get("label") or n.get("id")

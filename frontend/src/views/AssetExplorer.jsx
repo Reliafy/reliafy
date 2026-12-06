@@ -731,6 +731,19 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   const strategies = useMemo(() => strategiesByLink(strategyList || []), [strategyList]);
   // The Models tab's missions: every position's RBDs and their missions.
   const pmissions = useTreeMissions({ on: missionsOn && !!data, within: root });
+  // A model attached, changed or removed changes which positions can fly a mission (FLT-J08: the Missions
+  // tab said "needs a life model" after one was attached, until a reload, since the Models and Missions
+  // tabs share one missions read that only ran when the tabs were switched on). So every models' reload
+  // reads the missions again too.
+  // Through a ref, so a handler kept from an earlier render still reloads the missions read in use now.
+  const missionsReload = useRef(null);
+  missionsReload.current = missionsOn ? pmissions.load : null;
+  const loadModels = pmodels.load;
+  const reloadModels = useCallback((at = null) => {
+    const done = loadModels(at);
+    missionsReload.current?.();
+    return done;
+  }, [loadModels]);
   // The Maintenance tab: every task in the asset opened, in one read (the whole register open: the
   // asset the row picked is in, its top row; never every asset's).
   const tasksWithin = useMemo(() => {
@@ -1446,8 +1459,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
                                                           ...(arrangements?.length ? { arrangements } : {}) });
       say(made.existing ? `Opened ${made.name}: ${position.name} already has an RBD built from what's inside.`
         : `${link ? "Rebuilt" : "Built"} ${made.name}.`);
-      pmodels.load();
-      if (missionsOn) pmissions.load();
+      reloadModels();
       paneDirty.current = false;
       openPane("rbd", position, { rbd: made.model_id, built: { name: made.name, rebuilt: !!link, kids: kidsNow, notes: made.notes || [] } });
     } catch (e) {
@@ -2016,7 +2028,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     else if (id === "model-use") {
       linkPositionModel(position.id, { use_link_id: link.id }).then(() => {
         say(`${link.model?.name || link.name} is now ${position.name}'s model in use.`);
-        pmodels.load(position.id);
+        reloadModels(position.id);
       }, (e) => say(e.message, "error"));
     }
     else if (id === "model-bayes") {
@@ -2026,7 +2038,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     }
     else if (id === "model-params-edit") setModelModal({ kind: "params", position, link });
     else if (id === "model-replace") setModelModal({ kind: "assign", position, link });
-    else if (id === "model-unlink") unlinkModel(confirm, link, (text) => { say(text); setPanel(false); setRcmFocus(null); pmodels.load(link.position_id || position.id); });
+    else if (id === "model-unlink") unlinkModel(confirm, link, (text) => { say(text); setPanel(false); setRcmFocus(null); reloadModels(link.position_id || position.id); });
   };
   // The Missions tab: a mission opens in the table area (?mission=<RBD id>:<mission id>&on=<position>).
   // `phase`: the phase to open it on (its index: a phase row's), its name field focused.
@@ -3683,7 +3695,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
                    onFit={() => { setLifeAdd(null); attachAt(lifeAddRow.key, "model-attach-fit-life"); }}
                    onDone={(made, text) => {
                      const position = { id: lifeAddRow.key, name: lifeAddRow.ref.name || "this position" };
-                     setLifeAdd(null); savedLife(made, text, position); pmodels.load(lifeAddRow.key);
+                     setLifeAdd(null); savedLife(made, text, position); reloadModels(lifeAddRow.key);
                    }} />
     </div>
   ) : modelsLoading ? (
@@ -3788,7 +3800,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       say(text);
       // The new row picked and brought into view once the models are read again.
       if (made?.id) pending.current = modelKey(made.id);
-      pmodels.load(made?.position_id || null);
+      reloadModels(made?.position_id || null);
     },
   } : null;
   const predictLink = seed ? seed.link : panePosition ? predictionOf(panePosition.id) : null;
@@ -3807,8 +3819,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
                onSaved={(id, { auto = false } = {}) => {
                  // An autosave changes nothing the tree lists.
                  if (auto) return;
-                 pmodels.load();
-                 if (missionsOn) pmissions.load();
+                 reloadModels();
                  // Save as new: the copy is what's open now, as on the RBD's page.
                  if (id && id !== paneAt.rbd) setQuery_((q) => { setPaneQuery(q, "rbd", panePosition.id, { rbd: id }); });
                }}
@@ -4207,7 +4218,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       )}
       {modelModal?.kind === "library" && (
         <LibraryAttachModal position={modelModal.position} onClose={() => setModelModal(null)}
-                            onDone={(made, text) => { const at = made?.position_id || modelModal?.position?.id; setModelModal(null); say(text); pmodels.load(at); }}
+                            onDone={(made, text) => { const at = made?.position_id || modelModal?.position?.id; setModelModal(null); say(text); reloadModels(at); }}
                             onBind={(rec) => {
                               // A record with covariates (NSWC-11's conditions, a pipe's length, the clock,
                               // the demands a year, a handbook part's environment...): which are fixed
@@ -4225,7 +4236,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
         <ParamsModal position={{ ...modelModal.position, above: aboveOf(whole.rows, modelModal.position.id) }} link={modelModal.link || null} onClose={() => setModelModal(null)}
                      onDone={(made, text) => {
                        const position = modelModal.position;
-                       setModelModal(null); savedLife(made, text, position); pmodels.load(made?.position_id || position.id);
+                       setModelModal(null); savedLife(made, text, position); reloadModels(made?.position_id || position.id);
                      }} />
       )}
       {modelModal?.kind === "rbd-link" && (
@@ -4234,7 +4245,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
                         const position = modelModal.position;
                         setModelModal(null);
                         say(text);
-                        pmodels.load();
+                        reloadModels();
                         // Linked: it opens in the table area.
                         openRbd(position, made.model_id);
                       }} />
@@ -4246,12 +4257,12 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
                        const position = modelModal.position;
                        setModelModal(null);
                        say(text);
-                       pmodels.load();
+                       reloadModels();
                        openRbd(position, made.model_id);
                      }} />
       )}
       <ModelDialogs modal={["rbd-link", "rbd-new", "params", "library", "to-library"].includes(modelModal?.kind) ? null : modelModal} onClose={() => setModelModal(null)}
-                    onDone={(made, text) => { const at = made?.position_id || modelModal?.position?.id; setModelModal(null); say(text); pmodels.load(at); }} />
+                    onDone={(made, text) => { const at = made?.position_id || modelModal?.position?.id; setModelModal(null); say(text); reloadModels(at); }} />
       <MeasDialogs modal={measModal} onClose={() => setMeasModal(null)} onSaid={(text) => say(text)}
                    onDone={() => { setMeasModal(null); meas.load(); }} />
       {moving && (moving.src || moving.taskFrom) && (

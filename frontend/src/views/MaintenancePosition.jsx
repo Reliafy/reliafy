@@ -69,6 +69,7 @@ import { Checkbox, Select, TextInput } from "../components/ui/Controls.jsx";
 import QuantityInput from "../components/ui/QuantityInput.jsx";
 import { COUNTER_UNITS, UNIT_LABELS } from "../lifeUnits.js";
 import { typedNumber } from "../typedNumber.js";
+import { firstReading } from "../addCounter.js";
 import Panel from "../components/Panel.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
@@ -849,13 +850,25 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
   const counter = f.kind === "counter";
   const setting = f.kind === "setting";
   const blank = (v) => (v === "" ? null : v);
+  // A counter read by hand takes its First reading here (FLT-J02), optional: a value and its day,
+  // saved as the counter's first reading (the same reading event Record makes).
+  const [first, setFirst] = useState("");
+  const [firstOn, setFirstOn] = useState(today());
+  const takesFirst = counter && f.source === "manual";
+  const firstGot = takesFirst ? firstReading(first, firstOn, today()) : { reading: null, error: null };
+  const submit = async () => {
+    const point = await (target.kind === "item" ? addItemMeasurementPoint : addMeasurementPoint)(target.id, {
+      ...f, alarm_above: f.kind === "condition" ? blank(f.alarm_above) : null,
+      alarm_below: f.kind === "condition" ? blank(f.alarm_below) : null,
+      range_min: setting ? blank(f.range_min) : null, range_max: setting ? blank(f.range_max) : null,
+    });
+    if (firstGot.reading) await recordMeasurementReading(point.id, firstGot.reading.value, firstGot.reading.on);
+    return onDone(point);
+  };
   return (
-    <FormModal title={kind === "setting" ? "Add a setting" : kind === "counter" ? "Add a counter" : "Add a measuring point"} submitLabel="Add" canSubmit={(counter ? !!f.unit : !!f.name.trim()) && !tooLong(f.name) && (f.source === "manual" || !!f.tag.trim())}
-               onClose={onClose} onSubmit={async () => onDone(await (target.kind === "item" ? addItemMeasurementPoint : addMeasurementPoint)(target.id, {
-                 ...f, alarm_above: f.kind === "condition" ? blank(f.alarm_above) : null,
-                 alarm_below: f.kind === "condition" ? blank(f.alarm_below) : null,
-                 range_min: setting ? blank(f.range_min) : null, range_max: setting ? blank(f.range_max) : null,
-               }))}>
+    <FormModal title={kind === "setting" ? "Add a setting" : kind === "counter" ? "Add a counter" : "Add a measuring point"} submitLabel="Add"
+               canSubmit={(counter ? !!f.unit : !!f.name.trim()) && !tooLong(f.name) && (f.source === "manual" || !!f.tag.trim()) && !firstGot.error}
+               onClose={onClose} onSubmit={submit}>
       <Field label="What it is">
         <Select value={f.kind} onChange={set("kind")}>
           <option value="condition">Condition (vibration, temperature, wear)</option>
@@ -870,7 +883,7 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
             <option value="">Choose…</option>
             {COUNTER_UNITS.map((u) => <option key={u} value={u}>{UNIT_LABELS[u] || u}</option>)}
           </Select></Field>
-          <p className="text-muted">A life model reads the counter in its own unit: a model in landings reads a landings counter, never a cycles one. Record its reading when the item is fitted (0 if it went in new).</p>
+          <p className="text-muted">A life model reads the counter in its own unit: a model in landings reads a landings counter, never a cycles one.</p>
         </>
       ) : setting ? (
         <>
@@ -892,6 +905,20 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
           <option value="automated">A feed (Home Assistant, a PLC, a historian)</option>
         </Select>
       </Field>
+      {takesFirst && (
+        <>
+          <Field label="First reading" optional error={firstGot.field === "value" ? firstGot.error : null}
+                 help="What it reads now, or on the day the item was fitted: 0 if it went in new. Blank: record it later.">
+            <QuantityInput label="First reading" type="text" value={first} suffix={f.unit ? (UNIT_LABELS[f.unit] || f.unit) : null} chars={8}
+                           placeholder="e.g. 6100" onChange={setFirst} invalid={firstGot.field === "value"} />
+          </Field>
+          {first.trim() !== "" && (
+            <Field label="Read on" error={firstGot.field === "on" ? firstGot.error : null}>
+              <DateInput value={firstOn} max={today()} onChange={(e) => setFirstOn(e.target.value)} />
+            </Field>
+          )}
+        </>
+      )}
       {f.source === "automated" && (
         <Field label="Tag the feed sends"><TextInput value={f.tag} placeholder="e.g. sensor.pool_pump_hours" onChange={set("tag")} /></Field>
       )}

@@ -111,7 +111,8 @@ export function BuildItemModal({ product, onClose, onDone }) {
   const [preview, setPreview] = useState(null);
   const change = (set) => (e) => { set(e.target.value); setPreview(null); };
   const onText = roughDateValue(on.text, on.precision);
-  const problem = buildProblem(serial) || (!unknown && !onText ? "Say when it was built, or tick Date unknown." : null);
+  // Why Check is greyed, said beside it (FLT-J02: it was greyed with no word until a date was set).
+  const problem = buildProblem(serial, { dated: unknown || !!onText });
   const submit = async () => {
     const body = { serial: serial.trim(), rev: rev.trim(),
                    ...(unknown ? { date_unknown: true } : onText ? { on: onText, from_precision: on.precision } : {}) };
@@ -124,7 +125,7 @@ export function BuildItemModal({ product, onClose, onDone }) {
   const c = preview?.counts;
   return (
     <FormModal title={`Build an item: ${product.name}`} submitLabel={preview ? "Build item" : "Check"}
-               pendingLabel={preview ? "Building…" : "Checking…"} canSubmit={!problem} onClose={onClose} onSubmit={submit}>
+               pendingLabel={preview ? "Building…" : "Checking…"} canSubmit={!problem} missing={problem} onClose={onClose} onSubmit={submit}>
       <Field label="Serial number" text={serial}><TextInput value={serial} onChange={change(setSerial)} autoFocus placeholder="e.g. 0010" /></Field>
       <Field label="Revision"><TextInput value={rev} onChange={change(setRev)} /></Field>
       {!unknown && <RoughDateField label="Built on" value={on} onChange={setOn} max={today()} />}
