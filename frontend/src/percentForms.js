@@ -3,20 +3,22 @@
 // typed as 95, sent as 0.95, and a value of 1 or less questioned unless a
 // small percentage is normal for that field (a B-life's "% failed", a share,
 // a β-factor). Tested in percentForms.test.js.
-import { checkPercent } from "./percent.js";
+import { FULL_TEST_MESSAGE, checkPercent } from "./percent.js";
 
 const P = {}; // a probability, availability, reliability or confidence
 const SMALL_OK = { fractionCheck: false }; // small percentages are normal here
 const SHARE = { fractionCheck: false, allowMax: true }; // can be all of them
 const opt = (o) => ({ ...o, optional: true });
+// A reliability, confidence or power a test is planned to show: 100% would take endless testing.
+const T = { fullMessage: FULL_TEST_MESSAGE };
 
 export const PERCENT_FORMS = {
   failureFinding: { availability: P },
-  demonstration: { reliability: P, confidence: P, design: opt(P), producerRisk: opt(P), bLife: SMALL_OK },
-  sequential: { rTarget: P, rGood: P, confidence: P, producerRisk: P },
-  lifeTest: { confidence: P, bLife: SMALL_OK, share: SHARE },
-  acceleratedTest: { confidence: P, bLife: SMALL_OK },
-  comparison: { power: P, confidence: P, drop: SMALL_OK, eventPct: SHARE },
+  demonstration: { reliability: T, confidence: T, design: opt(P), producerRisk: opt(P), bLife: SMALL_OK },
+  sequential: { rTarget: T, rGood: P, confidence: T, producerRisk: P },
+  lifeTest: { confidence: T, bLife: SMALL_OK, share: SHARE },
+  acceleratedTest: { confidence: T, bLife: SMALL_OK },
+  comparison: { power: T, confidence: T, drop: SMALL_OK, eventPct: SHARE },
   requirement: { bLife: SMALL_OK },
   rbdTargets: { target: P },
   rbdIntervals: { availability: P },
@@ -24,7 +26,7 @@ export const PERCENT_FORMS = {
   rbdDesignLife: { reliability: opt(P) },
   calculator: { reliability: P, level: P },
   perDemand: { confidence: P },
-  zeroFailure: { level: P },
+  zeroFailure: { level: T },
   degradation: { confidence: P, reliability: P },
   tvc: { reliability: P, level: P },
   ccf: { beta: SMALL_OK },

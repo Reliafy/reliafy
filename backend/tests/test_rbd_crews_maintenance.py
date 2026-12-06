@@ -453,7 +453,7 @@ def test_sil_bands(pfd, sil):
 @pytest.mark.parametrize("test, needle", [
     ({"coverage": 0.9}, "set the full-test interval"),
     ({"coverage": 0.9, "full_test": 250}, "whole multiple"),
-    ({"coverage": 1.2}, "must be a probability"),
+    ({"coverage": 1.2}, "must be a probability, from 0 to 1 (0% to 100%); it's 120%"),
     ({"offset": TAU}, "within the first interval"),
 ])
 def test_proof_test_errors(test, needle):

@@ -211,7 +211,8 @@ export default function DemonstrationTest({ initial = null }) {
             ? <PercentField label="Target reliability" value={reliability} onChange={setReliability} check={pcts.checks.reliability} />
             : field("MTBF to demonstrate", mtbf, setMtbf, { min: "0" })}
           {byB && field("Life required", missionTime, setMissionTime, { min: "0" })}
-          <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence} />
+          <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence}
+                        hint="One-sided: a lower bound on what it demonstrates" />
           {attribute && !byB && field("Mission time (optional)", missionTime, setMissionTime, { min: "0" })}
           <Field label="Unit">
             <TextInput placeholder="e.g. hours" value={unit} onChange={(e) => setUnit(e.target.value)} />

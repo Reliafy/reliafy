@@ -101,6 +101,12 @@ test("a threshold and a coverage are typed as percentages and kept as fractions"
   assert.deepEqual(parsePercent("12.5 %"), { value: 0.125, error: null });
   assert.deepEqual(parsePercent(""), { value: null, error: null });
   assert.match(parsePercent("120").error, /0 to 100/);
+  // c1207 FSE-J09: 120% is kept as typed (1.2) for the diagram's check to refuse, not dropped for the
+  // last good value (blank = every failure found), which let the diagram calculate as "Valid".
+  assert.equal(parsePercent("120").invalid, 1.2);
+  assert.equal(parsePercent("-5").invalid, -0.05);
+  assert.equal(parsePercent("abc").invalid, undefined);
+  assert.deepEqual(setScheduleField(setTask({}, "test"), "coverage", parsePercent("120").invalid).inspection.coverage, 1.2);
   assert.equal(percentText(0.05), "5");
   assert.equal(percentText(null), "");
   assert.match(rowProblems(setInterval(setTask({}, "condition"), 100)).join(), /as a %/);

@@ -16,9 +16,9 @@ const WHY_NOT = {
     t.includes("Non-repairable") ? "One life per unit, not repeated failures: fit a non-repairable model instead."
     : t.includes("Measurements") ? "Readings with no failures: fit a degradation model instead."
     : "No repeated failures of the same units found.",
-  accelerated: (t) =>
+  accelerated: (t, d) =>
     t.includes("Repairable") ? "Repeated failures of the same units: fit a repairable model instead."
-    : t.includes("Non-repairable") ? "No stress column (a covariate such as temperature or load) found."
+    : t.includes("Non-repairable") ? oneLevel(d) || "No stress column (a covariate such as temperature or load) found."
     : "No times to failure found.",
   degradation: (t) =>
     t.includes("Repairable") ? "Repeated failures of the same units: fit a repairable model instead."
@@ -30,11 +30,20 @@ const WHY_NOT = {
     : "Needs life data with its measurements.",
 };
 
+// A stress column at a single level (every unit at 85 °C) is set aside on upload: say that's why, not
+// that there's no stress column (c1207 TQE-J07).
+function oneLevel(d) {
+  const cols = Array.isArray(d?.one_level) ? d.one_level : [];
+  if (!cols.length) return null;
+  const which = cols.map((c) => `${c.name} = ${c.value}`).join(", ");
+  return `Only one stress level (${which}): an accelerated-life fit needs at least two.`;
+}
+
 // ``extra``: the flow's own rule on top of the tags, (dataset) => reason | null.
 export function unsuitableReason(kind, d, extra = null) {
   if (usableFor(kind, d)) return extra ? extra(d) || null : null;
   const rule = WHY_NOT[kind];
-  return rule ? rule(d.tags || []) : "Not suited to this fit.";
+  return rule ? rule(d.tags || [], d) : "Not suited to this fit.";
 }
 
 const SAMPLE_SUFFIX = /\s*\(sample\)\s*$/i;

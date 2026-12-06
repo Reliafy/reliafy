@@ -20,6 +20,9 @@ test("extraParamView: fit options' extras in plain words", async () => {
   assert.deepEqual(extraParamView("p (max fraction failing)", 0.42, "", fmt), { label: "Share that can ever fail, p", value: "42%" });
   assert.deepEqual(extraParamView("hr (hazard ratio)", 1.5, "Hours", fmt), { label: "Hazard ratio (times the original's hazard)", value: "×1.5" });
   assert.deepEqual(extraParamView("Spline terms", 3, "", fmt), { label: "Spline terms", value: "3" });
+  // With its interval (an LFP fit's share, c1207 WQA-J06), in percent like the value.
+  assert.deepEqual(extraParamView("p (max fraction failing)", 0.0834, "", fmt, [0.052, 0.131]),
+    { label: "Share that can ever fail, p", value: "8.34%", ci: "5.2%–13.1%" });
 });
 
 test("wearBlockRows: a wear block's keys by meaning, with units, never raw", async () => {

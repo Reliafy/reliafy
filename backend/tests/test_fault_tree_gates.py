@@ -450,3 +450,38 @@ def test_import_endpoint_keeps_not_gates(client):  # noqa: F811 - the fixture
     a = client.post("/api/fault-trees/analyse", json={"tree": out["tree"]})
     assert a.status_code == 200, a.text
     assert a.json()["top_event_probability"] == pytest.approx(0.29, abs=1e-12)
+
+
+def test_an_inline_not_is_named_after_what_it_negates_not_its_parent():
+    # c1207 FSE-J07: the NOT showed (and exported) as "TripOnHighLevel", the AND gate around it.
+    xml = """<opsa-mef><define-fault-tree name="FT">
+      <define-gate name="top"><or><gate name="TripOnHighLevel"/><basic-event name="b"/></or></define-gate>
+      <define-gate name="TripOnHighLevel"><label>Controller high and the trip works</label>
+        <and><basic-event name="a"/><not><basic-event name="HighLevelTripFails"/></not></and></define-gate>
+      <define-basic-event name="a"><float value="0.06"/></define-basic-event>
+      <define-basic-event name="b"><float value="0.03"/></define-basic-event>
+      <define-basic-event name="HighLevelTripFails"><float value="0.015"/></define-basic-event>
+    </define-fault-tree></opsa-mef>"""
+    tree, _ = _opsa(xml)
+    gates = {n["gate"]: n for n in tree["nodes"] if n["type"] == "gate" and n["gate"] in ("and", "not")}
+    assert gates["not"]["label"] == "NOT HighLevelTripFails"
+    assert gates["and"]["label"] == "Controller high and the trip works"
+    out, _ = F.to_openpsa("x", tree)
+    assert "<label>NOT HighLevelTripFails</label>" in out
+    assert out.count("<label>Controller high and the trip works</label>") == 1
+    back, _ = _opsa(out)
+    assert sorted(n["label"] for n in back["nodes"] if n["type"] == "gate" and n["gate"] == "not") == \
+        ["NOT HighLevelTripFails"]
+
+
+def test_an_rbd_refusal_names_the_files_gate_not_an_internal_one():
+    from backend.services.rbd_import import RbdImportError, import_file
+
+    xml = """<opsa-mef><define-fault-tree name="FT">
+      <define-gate name="Trip"><and><basic-event name="a"/><not><basic-event name="b"/></not></and></define-gate>
+      <define-basic-event name="a"><float value="0.1"/></define-basic-event>
+      <define-basic-event name="b"><float value="0.1"/></define-basic-event>
+    </define-fault-tree></opsa-mef>"""
+    with pytest.raises(RbdImportError) as err:
+        import_file(xml.encode(), "x.xml", format="openpsa")
+    assert "“Trip”" in str(err.value) and "#" not in str(err.value)

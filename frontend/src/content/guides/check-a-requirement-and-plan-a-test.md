@@ -159,7 +159,17 @@ own numbers. Every plan is free.
 - **Comparison**: did a change work? The operating time (one fleet, before and
   after) or the units (old and new side by side) it takes to tell a real drop in
   the failure rate from luck. Use it before you claim a design change or a new
-  maintenance task made a difference.
+  maintenance task made a difference. **Confidence** says under it whether it's
+  one-sided (tick **Only looking for an improvement**) or two-sided. With
+  **Looks at the failures** above 1, **Also stop early for futility** needs a
+  one-sided test: on a two-sided one it's greyed, with the reason beside it, and
+  the plan has no futility boundary. **Save analysis** keeps the plan and its
+  stopping boundaries under **Strategy**, on record before the first look.
+
+Every **Confidence** on these tabs says whether it's one-sided (Demonstration,
+Sequential test: a lower bound) or two-sided (Life test, Accelerated test: the
+interval around the estimate). 100% reliability or confidence can't be shown
+by any finite test, so a value below 100% is asked for.
 
 ![The Sequential test tab: decide as the failures come in](/guides/img/req-03-sequential.png)
 

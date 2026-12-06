@@ -542,3 +542,33 @@ def test_a_sequential_rule_is_saved_recomputed_and_reads_its_verdict(client):  #
     bad = client.post("/api/strategy/analyses", json={"name": "Bad", "kind": "sequential_test",
                                                       "inputs": {"method": "mtbf", "mtbf": 1000}})
     assert bad.status_code == 422 and "good design" in bad.json()["detail"]
+
+
+# ---- A saved comparison plan (c1207 TQE-J08) ----------------------------------------------
+
+
+def test_a_comparison_plan_is_saved_with_its_boundaries_recomputed(client):  # noqa: F811
+    """The agreed group-sequential plan goes on record before the first look, like the other test
+    plans; the server recomputes it from the inputs."""
+    body = {"kind": "logrank", "solve_for": "sample_size", "hazard_ratio": 0.6, "event_probability": 0.5,
+            "power": 0.9, "confidence": 0.95, "one_sided": False, "looks": 3, "boundary": "obrien_fleming",
+            "futility": False}
+    r = client.post("/api/strategy/analyses", json={"name": "Seal trial plan", "kind": "comparison_test",
+                                                    "inputs": body})
+    assert r.status_code == 200, r.text
+    saved = r.json()
+    plan = T.comparison(**body)
+    gs = saved["results"]["group_sequential"]
+    assert gs["max_events"] == plan["group_sequential"]["max_events"]
+    assert [row["efficacy_z"] for row in gs["rows"]] == pytest.approx(
+        [row["efficacy_z"] for row in plan["group_sequential"]["rows"]])
+    assert saved["headline"] == (f"Comparison: at most {plan['group_sequential']['max_events']} failures, "
+                                 f"{plan['units_new']} / {plan['units_old']} units, 3 looks")
+    rate = client.post("/api/strategy/analyses", json={"name": "Before/after", "kind": "comparison_test", "inputs": {
+        "kind": "rate_ratio", "solve_for": "exposure", "failures_before": 40, "exposure_before": 100000,
+        "rate_ratio": 0.5, "unit": "hours"}})
+    assert rate.status_code == 200, rate.text
+    assert rate.json()["headline"].startswith("Comparison: operating time after ")
+    bad = client.post("/api/strategy/analyses", json={"name": "Bad", "kind": "comparison_test",
+                                                      "inputs": {**body, "one_sided": False, "futility": True}})
+    assert bad.status_code == 422 and "one-sided" in bad.json()["detail"]

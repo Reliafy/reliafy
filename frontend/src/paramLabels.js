@@ -51,7 +51,7 @@ const EXTRA = {
   // Adjusted for conditions (model_adjust.py): this many times the original's hazard at every age.
   hr: ["Hazard ratio (times the original's hazard)", "ratio"],
 };
-export function extraParamView(name, value, unit, fmt) {
+export function extraParamView(name, value, unit, fmt, ci_ = null) {
   const key = String(name).split(" ")[0];
   const spec = EXTRA[key];
   const v = Number(value);
@@ -59,8 +59,11 @@ export function extraParamView(name, value, unit, fmt) {
   if (spec[1] === "ratio") return { label: spec[0], value: `×${fmt(value)}` };
   const u = unit ? unitInText(unit) : "";
   if (spec[1] === "share") {
-    const shown = !Number.isFinite(v) ? fmt(value) : Math.abs(v) < 1e-4 ? "about 0%" : `${fmt(v * 100)}%`;
-    return { label: spec[0], value: shown };
+    const pct = (x) => (!Number.isFinite(Number(x)) ? fmt(x) : Math.abs(Number(x)) < 1e-4 ? "about 0%" : `${fmt(Number(x) * 100)}%`);
+    // Its interval (``ci``, from the fit's covariance), in percent like the value.
+    const ci = Array.isArray(ci_) && ci_.length === 2 && ci_.every((x) => Number.isFinite(Number(x)))
+      ? `${pct(ci_[0])}–${pct(ci_[1])}` : null;
+    return ci ? { label: spec[0], value: pct(v), ci } : { label: spec[0], value: pct(v) };
   }
   return { label: spec[0], value: `${fmt(value)}${u ? ` ${u}` : ""}` };
 }

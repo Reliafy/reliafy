@@ -73,6 +73,25 @@ export function inputRows(kind, inputs, currency = "$") {
     (i.opportunities || []).forEach((s, k) => add(k === 0 ? "Shuts" : "", shutText(s, currency)));
     add("Failure (unplanned) cost", blank(i.failure_cost) ? null : formatCost(i.failure_cost, currency));
     add("Replacing between shuts costs", blank(i.anytime_cost) ? "not allowed" : formatCost(i.anytime_cost, currency));
+  } else if (kind === "comparison_test") {
+    const pct = (v) => (blank(v) ? null : `${formatNumber(v * 100, { sig: 4 })}%`);
+    if (i.kind === "rate_ratio") {
+      add("Comparison", "Before and after a change (one fleet)");
+      add("Failures before the change", blank(i.failures_before) ? null : formatNumber(i.failures_before, { sig: 7 }));
+      add("Operating time before", withUnit(i.exposure_before, unit));
+      add("Operating time after", withUnit(i.exposure_after, unit));
+      add("Drop in failure rate to detect", blank(i.rate_ratio) ? null : pct(1 - i.rate_ratio));
+    } else {
+      add("Comparison", "Old and new side by side (two groups)");
+      add("Drop in failure rate to detect", blank(i.hazard_ratio) ? null : pct(1 - i.hazard_ratio));
+      add("Share of units failing during the study", pct(i.event_probability));
+      add("Units in each group", blank(i.units_per_group) ? null : formatNumber(i.units_per_group, { sig: 7 }));
+      add("Looks at the failures", blank(i.looks) ? null : formatNumber(i.looks));
+      add("Stopping boundary", { obrien_fleming: "O'Brien-Fleming type", pocock: "Pocock type" }[i.boundary] || null);
+      if (Number(i.looks) > 1) add("Also stop early for futility", i.futility ? "Yes" : "No");
+    }
+    add("Power", pct(i.power));
+    add("Confidence", blank(i.confidence) ? null : `${pct(i.confidence)} ${i.one_sided ? "one-sided" : "two-sided"}`);
   } else if (kind === "sequential_test") {
     const pct = (v) => (blank(v) ? null : `${formatNumber(v * 100, { sig: 4 })}%`);
     if (i.method === "attribute") {

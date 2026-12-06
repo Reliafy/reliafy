@@ -16,7 +16,11 @@ import { roundSig } from "./format.js";
 
 const trimNum = (n) => String(roundSig(n, 6));
 
-export const RANGE_MESSAGE = "Enter a percentage between 0 and 100, e.g. 95.";
+export const RANGE_MESSAGE = "Enter a percentage above 0 and below 100, e.g. 95.";
+// 100% where it can't be reached (a reliability or a confidence no finite test can show): the default,
+// and the test plans' own (``fullMessage``) that says why.
+export const FULL_MESSAGE = "100% can't be used here: enter a percentage below 100, e.g. 99.9.";
+export const FULL_TEST_MESSAGE = "No finite test can show 100% (it would need endless testing): enter a percentage below 100, e.g. 99.9.";
 
 // The state of one percentage field's text:
 //   { state: "ok", fraction, percent }       usable
@@ -30,17 +34,20 @@ export const RANGE_MESSAGE = "Enter a percentage between 0 and 100, e.g. 95.";
 //                  small percentage is normal, like a B-life's "% failed")
 //   allowMax       100 itself is allowed (a share that can be all of them)
 //   example        the example in messages (default 95)
-export function checkPercent(text, { optional = false, fractionCheck = true, allowMax = false, example = 95 } = {}) {
+//   fullMessage    what to say for 100 when it isn't allowed (default FULL_MESSAGE)
+export function checkPercent(text, { optional = false, fractionCheck = true, allowMax = false, example = 95, fullMessage = FULL_MESSAGE } = {}) {
   const raw = String(text ?? "").trim();
   const explicit = raw.endsWith("%");
   const body = ungroup((explicit ? raw.slice(0, -1) : raw).trim());
-  const range = example === 95 ? RANGE_MESSAGE : `Enter a percentage between 0 and 100, e.g. ${example}.`;
+  const range = allowMax ? `Enter a percentage above 0, up to 100, e.g. ${example}.`
+    : example === 95 ? RANGE_MESSAGE : `Enter a percentage above 0 and below 100, e.g. ${example}.`;
   if (body === "") {
     return optional ? { state: "empty" } : { state: "error", message: `Enter a percentage, e.g. ${example}.` };
   }
   const v = Number(body);
   if (!Number.isFinite(v)) return { state: "error", message: `Enter a number, e.g. ${example}.` };
-  if (v <= 0 || v > 100 || (v === 100 && !allowMax)) return { state: "error", message: range };
+  if (v === 100 && !allowMax) return { state: "error", message: fullMessage };
+  if (v <= 0 || v > 100) return { state: "error", message: range };
   if (fractionCheck && !explicit && v <= 1) {
     const meant = v * 100;
     if (meant < 100 || (allowMax && meant === 100)) {

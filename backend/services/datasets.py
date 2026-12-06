@@ -1116,12 +1116,36 @@ def detect_tags(df: pd.DataFrame, reading: dict | None = None, count_reading: di
     df = df.dropna(how="all")  # a blank row in a sheet is no unit (the fit skips it too)
     roles = _reading_roles(df, reading)
     if roles is not None:
-        return _detect_with_reading(df, reading, roles)
+        out = _detect_with_reading(df, reading, roles)
+        level = _one_level_columns(df, reading, roles)
+        return {**out, "one_level": level} if level else out
     out = _detect_guessed(df)
     count_roles = _reading_roles(df, count_reading)
     if count_roles is not None:
         out["summary"] = _reading_summary(df, count_reading, count_roles, out["tags"])
     return out
+
+
+def _one_level_columns(df: pd.DataFrame, reading: dict, roles: dict) -> list[dict]:
+    """Numeric columns the reading leaves out that hold one value in every row (``[{"name", "value"}]``):
+    a stress column at a single level (every unit at 85 °C) is set aside on upload, as a covariate that
+    can't vary can't be fitted, and an accelerated-life fit is refused for that reason, not for having
+    no stress column."""
+    if len(df) < 2:
+        return []
+    named = {c for c in roles.values() if c} | {str(c) for c in reading.get("z") or []}
+    out = []
+    for col in df.columns:
+        if str(col) in named:
+            continue
+        values = pd.to_numeric(df[col], errors="coerce")
+        if values.isna().any():
+            continue
+        distinct = values.unique()
+        if len(distinct) == 1:
+            v = float(distinct[0])
+            out.append({"name": str(col), "value": int(v) if v.is_integer() else v})
+    return out[:5]
 
 
 def count_reading_of(last_mapping: dict | None) -> dict | None:

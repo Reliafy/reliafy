@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PERCENT_FORMS, readPercents } from "./percentForms.js";
-import { RANGE_MESSAGE } from "./percent.js";
+import { FULL_TEST_MESSAGE, RANGE_MESSAGE } from "./percent.js";
 
 test("failure finding: 99 is 0.99, and 0.99 is questioned, never taken as 0.99%", () => {
   assert.deepEqual(readPercents("failureFinding", { availability: "99" }).fractions, { availability: 0.99 });
@@ -18,6 +18,17 @@ test("test planning: 150 gets a message in percent, not in fractions", () => {
   const ok = readPercents("demonstration", { reliability: "95", confidence: "90", design: "", producerRisk: "" });
   assert.equal(ok.ready, true);
   assert.deepEqual(ok.fractions, { reliability: 0.95, confidence: 0.9, design: null, producerRisk: null });
+});
+
+test("test planning: 100% reliability or confidence is refused with why, not as out of range", () => {
+  const r = readPercents("demonstration", { reliability: "100", confidence: "100" });
+  assert.equal(r.ready, false);
+  assert.equal(r.checks.reliability.message, FULL_TEST_MESSAGE);
+  assert.equal(r.checks.confidence.message, FULL_TEST_MESSAGE);
+  assert.match(FULL_TEST_MESSAGE, /below 100/);
+  for (const form of ["sequential", "lifeTest", "acceleratedTest", "comparison"]) {
+    assert.equal(readPercents(form, { confidence: "100" }).checks.confidence.message, FULL_TEST_MESSAGE, form);
+  }
 });
 
 test("demonstration: a B-life of 1% failed is normal, not questioned", () => {
@@ -82,7 +93,7 @@ test("only the fields on screen count", () => {
 test("every form names only known option keys", () => {
   for (const [form, fields] of Object.entries(PERCENT_FORMS)) {
     for (const [k, o] of Object.entries(fields)) {
-      for (const key of Object.keys(o)) assert.ok(["optional", "fractionCheck", "allowMax"].includes(key), `${form}.${k}.${key}`);
+      for (const key of Object.keys(o)) assert.ok(["optional", "fractionCheck", "allowMax", "fullMessage"].includes(key), `${form}.${k}.${key}`);
     }
   }
 });

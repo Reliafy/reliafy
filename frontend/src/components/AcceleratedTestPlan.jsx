@@ -246,7 +246,8 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
           )}
           <Field label="Time unit" type="text" value={unit} onChange={setUnit} placeholder="e.g. hours" />
           <PercentField label="B-life (% failed)" value={bLife} onChange={setBLife} check={pcts.checks.bLife} />
-          <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence} />
+          <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence}
+                        hint="Two-sided: of the interval around the estimate" />
         </div>
         <RunButton onClick={compute} busy={loading} stale={!!result && otherMode} disabled={!pcts.ready} />
       </div>

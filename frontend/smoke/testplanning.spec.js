@@ -57,7 +57,7 @@ test("Life test: the simulation check runs (billing is off locally)", async ({ p
 test("Test planning: 150% gets a message in percent and Calculate waits", async ({ page, problems }) => {
   await open(page, "/strategy/test-planning");
   await page.getByLabel("Target reliability").fill("150");
-  await expect(page.getByText("Enter a percentage between 0 and 100, e.g. 95.")).toBeVisible();
+  await expect(page.getByText("Enter a percentage above 0 and below 100, e.g. 95.")).toBeVisible();
   await expect(page.getByText(/between 0 and 1\b/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Calculate", exact: true })).toBeDisabled();
   await page.getByLabel("Target reliability").fill("95");

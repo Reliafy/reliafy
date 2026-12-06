@@ -144,7 +144,8 @@ export default function LifeTestPlan() {
             />
           ))}
           {quantity === "b_life" && <PercentField label="B-life (% failed)" value={bLife} onChange={setBLife} check={pcts.checks.bLife} />}
-          <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence} />
+          <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence}
+                        hint="Two-sided: of the interval around the estimate" />
           <Field label="Unit" type="text" value={unit} onChange={setUnit} placeholder="e.g. hours" />
         </div>
         <div className="strategy-costs">

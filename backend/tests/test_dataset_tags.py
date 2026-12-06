@@ -406,3 +406,16 @@ def test_readings_on_a_shared_grid_are_still_degradation():
     df = pd.DataFrame(rows, columns=["unit", "hours", "wear_mm"])
     assert not life_table(df)
     assert repeated_units(df) == {"column": "unit", "kind": "degradation"}
+
+
+def test_a_stress_column_at_one_level_is_named_for_the_accelerated_fit():
+    # c1207 TQE-J07: every unit at 85 °C; the upload set temp_C aside ("not used: one value"), and the
+    # accelerated-life picker then said "No stress column found".
+    df = pd.DataFrame({"unit": list(range(1, 9)), "hours": [210, 340, 400, 520, 610, 700, 800, 800],
+                       "failed": [1, 1, 1, 1, 1, 1, 0, 0], "temp_C": [85] * 8})
+    out = detect_tags(df, {"x": "hours", "c": "failed", "i": "unit", "unit": "Hours"})
+    assert out["one_level"] == [{"name": "temp_C", "value": 85}]
+    assert "Covariates" not in out["tags"]
+    # A column the reading uses (here a constant count) is never offered; two levels aren't one level.
+    df2 = df.assign(n=1, temp_C=[85] * 4 + [105] * 4)
+    assert "one_level" not in detect_tags(df2, {"x": "hours", "c": "failed", "n": "n", "i": "unit"})

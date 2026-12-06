@@ -152,6 +152,13 @@ function EffectsPanel({ result, split }) {
         <Panel mode="inline" compact title="Share that never fails"
                facts={[
                  { key: "cured", label: "At the covariate defaults", value: formatPercent(result.cure.cured_at_defaults) },
+                 result.cure.susceptible_at_defaults != null && {
+                   key: "susceptible", label: "Share that can ever fail", value: formatPercent(result.cure.susceptible_at_defaults),
+                   bound: result.cure.susceptible_ci
+                     ? formatBound(null, { lower: result.cure.susceptible_ci[0], upper: result.cure.susceptible_ci[1] },
+                       { level: result.cure.susceptible_ci_level ?? 0.9, fmt: (v) => formatPercent(v) }) || null
+                     : null,
+                 },
                  ...(result.cure.covariates || []).map((c) => ({ key: `cov-${c.name}`, label: c.name, value: formatNumber(c.value) })),
                ]} />
       )}

@@ -46,7 +46,8 @@ export default function StrategyTestPlanning() {
   useEffect(() => { window.dispatchEvent(new Event("resize")); }, [tab]);
   const show = (id) => tab === id || visited.has(id);
 
-  const tool = STRATEGY_TOOLS[tab === "accelerated" ? "accelerated" : tab === "sequential" ? "sequential" : "testPlanning"];
+  const tool = STRATEGY_TOOLS[tab === "accelerated" ? "accelerated" : tab === "sequential" ? "sequential"
+    : tab === "comparison" ? "comparison" : "testPlanning"];
   return (
     <ToolPage section="strategy" title="Test planning" help={tool.help} purpose={INTRO[tab]}>
       <Tabs
@@ -69,7 +70,7 @@ export default function StrategyTestPlanning() {
         )}
         {show("comparison") && <div hidden={tab !== "comparison"}><ComparisonPlan /></div>}
       </Card>
-      {(tab === "demonstration" || tab === "sequential") && <SavedOfKind kind={tool.kind} noun={tool.noun} />}
+      {(tab === "demonstration" || tab === "sequential" || tab === "comparison") && <SavedOfKind kind={tool.kind} noun={tool.noun} />}
     </ToolPage>
   );
 }

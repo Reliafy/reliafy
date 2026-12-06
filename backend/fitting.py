@@ -3857,8 +3857,9 @@ def _fit_distribution(
         extras = _extract_extras(model, options)
         if extras:
             result["extras"] = extras
+            shares = {} if no_max else extra_share_intervals(model)
             result["extra_params"] = [
-                {"name": _EXTRA_LABELS[k], "value": v} for k, v in extras.items()
+                {"name": _EXTRA_LABELS[k], "value": v, **shares.get(k, {})} for k, v in extras.items()
             ]
         result["options"] = {
             k: options[k] for k in ("offset", "zi", "lfp", "fixed", "how", "heuristic", "rr")
@@ -4171,6 +4172,51 @@ def _life_metrics(model) -> dict:
     return {"median": q(0.5), "b10": q(0.1), "mttf": mttf}
 
 
+def _leading_covariance(model, k: int):
+    """The covariance of the distribution's own ``k`` parameters. A limited-failure (``lfp_p``) or
+    zero-inflated (``f0``) fit's covariance carries that share too, after them (SurPyval's
+    ``covariance_names``, e.g. alpha, beta, lfp_p): its leading k × k block is theirs. Before, the
+    shapes didn't match and every parameter of such a fit lost its interval."""
+    cov = _covariance_of(model)
+    if cov is None or cov.shape == (k, k) or cov.shape[0] < k or cov.shape[0] != cov.shape[1]:
+        return cov
+    names = _covariance_names(model)
+    if names is None or len(names) != cov.shape[0] or any(n not in ("lfp_p", "f0") for n in names[k:]):
+        return cov
+    return cov[:k, :k]
+
+
+def _covariance_names(model) -> Optional[list]:
+    names = getattr(model, "covariance_names", None)
+    try:
+        names = names() if callable(names) else names
+    except Exception:  # noqa: BLE001
+        return None
+    return [str(n) for n in names] if names is not None else None
+
+
+def extra_share_intervals(model) -> dict:
+    """``{"p" | "f0": {"se", "ci"}}``: a limited-failure fit's share that can ever fail (``lfp_p``)
+    and a zero-inflated fit's share failed at the start (``f0``), each with its standard error from
+    SurPyval's covariance and a 90% Wald interval on the logit scale (so it stays in 0–1)."""
+    cov = _covariance_of(model)
+    names = _covariance_names(model)
+    if cov is None or names is None or len(names) != cov.shape[0] or not np.all(np.isfinite(cov)):
+        return {}
+    out = {}
+    for name, key in (("lfp_p", "p"), ("f0", "f0")):
+        if name not in names:
+            continue
+        i = names.index(name)
+        value = float(getattr(model, name, float("nan")))
+        var = float(cov[i, i])
+        if not (math.isfinite(value) and 0.0 < value < 1.0 and var > 0.0):
+            continue
+        se = math.sqrt(var)
+        out[key] = {"se": se, "ci": param_intervals.wald_interval(value, se, 0.0, 1.0)}
+    return out
+
+
 def _params_with_uncertainty(model, param_names, bounds: Optional[dict] = None) -> list[dict]:
     """Parameter estimates with standard errors and 90% Wald CIs from the
     fit's covariance matrix.
@@ -4183,7 +4229,7 @@ def _params_with_uncertainty(model, param_names, bounds: Optional[dict] = None) 
     """
     values = np.atleast_1d(np.asarray(model.params, dtype=float))
     ses = [None] * len(values)
-    cov = _covariance_of(model)
+    cov = _leading_covariance(model, len(values))
     if cov is not None:
         if cov.shape == (len(values), len(values)) and np.all(np.isfinite(cov)):
             diag = np.diag(cov)

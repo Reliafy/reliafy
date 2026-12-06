@@ -361,3 +361,25 @@ def test_tools_fit_and_save_correlated_lives_and_a_cure_regression(monkeypatch):
     cure = r.json()
     assert {c["part"] for c in cure["coefficients"]} == {"life", "incidence"}
     assert cure["cure"]["cured_at_defaults"] is not None
+
+
+def test_the_share_that_can_ever_fail_has_a_90pct_interval_by_the_delta_method(cure_fit):
+    # c1207 WQA-J06: the share had no interval. Worked by hand: logit π(z) = logit(p) + b·z, so its
+    # gradient is (1 / (p (1 − p)), z) on (lfp_p, lfp_p_z); var = g' Σ g from SurPyval's covariance.
+    from scipy.stats import norm
+
+    result, direct = cure_fit
+    cure = result["cure"]
+    z = float(cure["covariates"][0]["value"])
+    names = list(direct.parameter_names)
+    i, j = names.index("lfp_p"), names.index("lfp_p_z")
+    p, b = float(direct.params[i]), float(direct.params[j])
+    C = np.asarray(direct.covariance(), dtype=float)
+    g = np.array([1 / (p * (1 - p)), z])
+    se = math.sqrt(g @ C[np.ix_([i, j], [i, j])] @ g)
+    centre = math.log(p / (1 - p)) + b * z
+    want = [1 / (1 + math.exp(-(centre + s * norm.ppf(0.95) * se))) for s in (-1, 1)]
+    assert cure["susceptible_at_defaults"] == pytest.approx(1 - cure["cured_at_defaults"], rel=1e-9)
+    assert cure["susceptible_ci"] == pytest.approx(want, rel=1e-4)
+    assert cure["susceptible_ci_level"] == 0.90
+    assert cure["susceptible_ci"][0] < cure["susceptible_at_defaults"] < cure["susceptible_ci"][1]
