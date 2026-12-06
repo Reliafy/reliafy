@@ -65,15 +65,23 @@ const fullLabel = (e) => [...(e.path || []), e.label].join(" › ");
 const FT_HOW = "Series blocks become OR gates, parallel blocks AND gates, and k-of-n blocks VOTE gates on the failures that defeat them.";
 const FT_HOW_REPAIRABLE = "Each basic event is a block's long-run unavailability, so the top event is the system's steady-state unavailability.";
 
-// Gate symbols, output at the top and inputs along the bottom.
+// Gate symbols, output at the top and inputs along the bottom, as fault-tree handbooks draw them:
+// AND a flat-bottomed dome, OR a curved shield, VOTE the shield with k/n; NOT the shield with an
+// inverting circle at its output; PAND the AND dome with a bar across it; SPARE a box with the
+// spare's smaller box inside; SEQ a box with an arrow (the order).
+const AND_PATH = "M5 34 L5 18 A18 16 0 0 1 41 18 L41 34 Z";
+const OR_PATH = "M5 34 Q23 24 41 34 Q40 13 23 2 Q6 13 5 34 Z";
 function GateSymbol({ kind, k, n }) {
+  let body;
+  if (kind === "and") body = <path d={AND_PATH} />;
+  else if (kind === "pand") body = <><path d={AND_PATH} /><path className="ft-symbol-line" d="M5 27 L41 27" /></>;
+  else if (kind === "not") body = <><path d="M5 34 Q23 24 41 34 Q40 17 23 8 Q6 17 5 34 Z" /><circle cx="23" cy="4.5" r="3.5" /></>;
+  else if (kind === "spare") body = <><path d="M5 4 L41 4 L41 34 L5 34 Z" /><path d="M14 20 L32 20 L32 34 L14 34 Z" /></>;
+  else if (kind === "seq") body = <><path d="M5 4 L41 4 L41 34 L5 34 Z" /><path className="ft-symbol-line" d="M12 19 L32 19 M27 14 L32 19 L27 24" /></>;
+  else body = <path d={OR_PATH} />;
   return (
     <svg className={`ft-symbol ft-symbol-${kind}`} width="46" height="36" viewBox="0 0 46 36" aria-hidden="true">
-      {kind === "and" ? (
-        <path d="M5 34 L5 18 A18 16 0 0 1 41 18 L41 34 Z" />
-      ) : (
-        <path d="M5 34 Q23 24 41 34 Q40 13 23 2 Q6 13 5 34 Z" />
-      )}
+      {body}
       {kind === "vote" && (
         <text x="23" y="26" textAnchor="middle">{`${k}/${n}`}</text>
       )}
@@ -81,7 +89,7 @@ function GateSymbol({ kind, k, n }) {
   );
 }
 
-const KIND_NAMES = { or: "OR", and: "AND", vote: "VOTE" };
+const KIND_NAMES = { or: "OR", and: "AND", vote: "VOTE", not: "NOT", pand: "PAND", spare: "SPARE", seq: "SEQ" };
 
 function GateNode({ data }) {
   const { gate, title, sub, collapsed, hidden } = data;
@@ -170,13 +178,17 @@ function gateText(gate, events, gates, name) {
     return { title: `${gate.label} fails`, sub: `Independently or by common cause (β = ${formatPercent(gate.beta)})` };
   }
   const names = gate.inputs.map((i) => (i.kind === "event" ? events[i.id]?.label : null));
-  if (n === 2 && names.every(Boolean)) {
+  if (n === 2 && names.every(Boolean) && (gate.kind === "or" || gate.kind === "and")) {
     return gate.kind === "or"
       ? { title: `${names[0]} or ${names[1]} fails`, sub: null }
       : { title: `${names[0]} and ${names[1]} fail`, sub: null };
   }
   if (gate.kind === "or") return { title: `Any of ${n} inputs fails`, sub: null };
   if (gate.kind === "and") return { title: `All ${n} inputs fail`, sub: null };
+  if (gate.kind === "not") return { title: names[0] ? `${names[0]} has not failed` : "Its input has not failed", sub: null };
+  if (gate.kind === "pand") return { title: `All ${n} inputs fail, in order`, sub: null };
+  if (gate.kind === "seq") return { title: `${n} inputs fail in order`, sub: null };
+  if (gate.kind === "spare") return { title: `Primary and ${n - 1} spare${n === 2 ? "" : "s"} fail`, sub: null };
   return { title: `${gate.k} of ${n} inputs fail`, sub: null };
 }
 
@@ -411,6 +423,9 @@ export function CutSetTable({ result }) {
   const [all, setAll] = useState(false);
   const cuts = result.cut_sets;
   const events = useMemo(() => Object.fromEntries(result.events.map((e) => [e.id, e])), [result.events]);
+  // A tree with dynamic gates has no cut sets (the order of failures matters): the summary says so.
+  if (cuts.basis === "none") return null;
+  if (cuts.basis === "prime_implicants") return <PrimeImplicantTable result={result} events={events} all={all} setAll={setAll} />;
   const rows = all ? cuts.listed : cuts.listed.slice(0, TABLE_ROWS);
   const count = cuts.count;
   // The count is on the tiles above: the heading says only what's listed.
@@ -495,6 +510,61 @@ export function CutSetTable({ result }) {
   );
 }
 
+// A tree with NOT gates: its prime implicants, the smallest combinations of events occurring and of
+// events NOT occurring that make the top event occur (they take the place of minimal cut sets).
+function PrimeImplicantTable({ result, events, all, setAll }) {
+  const cuts = result.cut_sets;
+  const rows = all ? cuts.listed : cuts.listed.slice(0, TABLE_ROWS);
+  const more = cuts.count != null && cuts.count > cuts.listed.length;
+  return (
+    <div className="ft-section">
+      <div className="rbd-section-head">
+        Prime implicants, most likely first{more ? ` (the ${cuts.listed.length} most likely of ${formatCount(cuts.count)})` : ""}
+      </div>
+      <ScrollCue className="ft-table-scroll">
+        <table className="table table-numbers">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th className="lbl">Prime implicant (these occur; “not” ones don't)</th>
+              <th>Order <ColumnTip about="Order">Number of basic events in it, occurring or not</ColumnTip></th>
+              <th>Probability <ColumnTip about="Probability">Probability that every event listed has occurred and every “not” event hasn't</ColumnTip></th>
+              <th>Share of top event <ColumnTip about="Share of top event">Its probability on its own as a share of the top event probability. Prime implicants overlap, so these shares don't add up to 100%.</ColumnTip></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((c, i) => (
+              <tr key={i}>
+                <td className="ft-rank">{i + 1}</td>
+                <td className="lbl ft-cut">
+                  {[...c.events.map((id) => ({ id, not: false })), ...(c.not_occurred || []).map((id) => ({ id, not: true }))].map((x, j) => (
+                    <span key={`${x.not ? "n" : "o"}:${x.id}`}>
+                      {j > 0 && <span className="ft-and"> + </span>}
+                      {x.not && <span className="ft-not">not </span>}
+                      {fullLabel(events[x.id] || { label: x.id })}
+                    </span>
+                  ))}
+                </td>
+                <td>{c.order}</td>
+                <td>{fmtP(c.probability)}</td>
+                <td>{fmtPct(c.share)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollCue>
+      {cuts.listed.length > TABLE_ROWS && (
+        <button className="link ft-show-all" onClick={() => setAll(!all)}>
+          {all ? "Show fewer" : `Show all ${cuts.listed.length}`}
+        </button>
+      )}
+      <p className="text-muted sm ft-note">
+        The tree has a NOT gate, so an event not occurring can be what causes the top event: these replace minimal cut sets.
+      </p>
+    </div>
+  );
+}
+
 // Each common-cause group's shared cause (#229): what it fails, how likely it
 // is, and the share of the top event its cut sets carry.
 function CommonCause({ result }) {
@@ -537,14 +607,31 @@ const IMP_COLS = [
     help: "Risk reduction worth: the factor by which the top event would be less likely if this event could not occur." },
 ];
 
+// With NOT gates: Birnbaum (negative when an event occurring makes the top event less likely) and the
+// top event given each event occurred and not. The other measures assume a coherent tree.
+const NON_COHERENT_COLS = [
+  { key: "birnbaum", label: "Birnbaum", fmt: fmtX,
+    help: "P(top | event occurred) − P(top | event not occurred). Negative when the event occurring makes the top event less likely." },
+  { key: "given_occurred", label: "P(top | occurred)", fmt: fmtP,
+    help: "The top event probability with this event occurred." },
+  { key: "given_not_occurred", label: "P(top | not occurred)", fmt: fmtP,
+    help: "The top event probability with this event not occurred." },
+];
+
 export function ImportanceTable({ result }) {
   const [all, setAll] = useState(false);
+  const nonCoherent = result.logic === "non_coherent";
+  const cols = nonCoherent ? NON_COHERENT_COLS : IMP_COLS;
   const sorted = useMemo(
     () => [...result.events].sort(
-      (a, b) => (b.importance?.criticality ?? -1) - (a.importance?.criticality ?? -1)
+      nonCoherent
+        ? (a, b) => Math.abs(b.importance?.birnbaum ?? 0) - Math.abs(a.importance?.birnbaum ?? 0)
+        : (a, b) => (b.importance?.criticality ?? -1) - (a.importance?.criticality ?? -1)
     ),
-    [result.events]
+    [result.events, nonCoherent]
   );
+  // Dynamic gates: no importance measures (the summary says so).
+  if (result.logic === "dynamic") return null;
   const rows = all ? sorted : sorted.slice(0, TABLE_ROWS);
   const fvPartial = result.cut_sets.basis === "low_order";
   return (
@@ -556,7 +643,7 @@ export function ImportanceTable({ result }) {
             <tr>
               <th>Basic event</th>
               <th>P(event) <ColumnTip about="P(event)">Probability that the event has occurred</ColumnTip></th>
-              {IMP_COLS.map((c) => (
+              {cols.map((c) => (
                 <th key={c.key}>
                   {c.label}{c.key === "fussell_vesely" && fvPartial ? "*" : ""}
                 <ColumnTip about={c.label}>{c.help + (c.key === "fussell_vesely" && fvPartial ? " (from the cut sets listed above; there are too many to use them all)" : "")}</ColumnTip></th>
@@ -572,7 +659,7 @@ export function ImportanceTable({ result }) {
                   {e.placeholder && <span className="rbd-avail-pin" title="Guessed data">placeholder</span>}
                 </td>
                 <td>{fmtP(e.probability)}</td>
-                {IMP_COLS.map((c) => (
+                {cols.map((c) => (
                   <td key={c.key}>{c.fmt(e.importance?.[c.key])}</td>
                 ))}
               </tr>

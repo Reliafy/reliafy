@@ -92,9 +92,10 @@ def test_incomplete_tree_saves_but_does_not_analyse():
     assert "“Pump” has no failure data" in str(err.value) and "needs 2 of its inputs but has 1" in str(err.value)
 
 
-@pytest.mark.parametrize("kind", ["not", "xor", "inhibit", "pand", "spare"])
-def test_non_coherent_and_dynamic_gates_refused(kind):
-    with pytest.raises(F.FaultTreeError, match="AND, OR and k-of-n vote gates"):
+@pytest.mark.parametrize("kind", ["xor", "inhibit", "nand", "por", "fdep"])
+def test_gates_not_taken_are_refused(kind):
+    # NOT, PAND, SPARE and SEQ are taken: test_fault_tree_gates.py.
+    with pytest.raises(F.FaultTreeError, match="OR, AND, k-of-n vote and NOT gates"):
         _tree(_gate("top", kind, ["a"]), _ev("a", 0.1))
 
 
@@ -205,12 +206,14 @@ def test_openpsa_export_writes_other_models_as_their_probability():
     assert "<float value=" in xml and "“A” uses a model Open-PSA" in notes[0] and "<!--" in xml
 
 
-def test_galileo_spare_gate_refused_as_a_fault_tree():
+def test_galileo_spare_gate_read_for_an_rbd_is_a_standby_block():
+    # Read for an RBD, a spare gate is a standby block, which a fault tree has no event for; read for a
+    # fault tree (as_fault_tree) it stays a SPARE gate (test_fault_tree_gates.py).
     from backend.services.rbd_import import galileo
 
     dft = b'toplevel "T";\n"T" or "S" "C";\n"S" csp "P" "Q";\n"P" lambda=0.001;\n"Q" lambda=0.001;\n"C" lambda=0.0001;\n'
     gate_tree, fixed, _ = galileo.parse(dft, "x.dft")[0].fault_tree
-    with pytest.raises(F.FaultTreeError, match="spare"):
+    with pytest.raises(F.FaultTreeError, match="standby block"):
         F.from_imported(gate_tree, fixed, "")
 
 

@@ -4,6 +4,11 @@
 
 Needs a server on the same release.
 
+- **NOT and dynamic fault-tree gates**: `change fault_tree_save` takes gates `not`, `pand`, `spare` (with
+  `dormancy`, 0 cold to 1 hot) and `seq`. `analyse fault_tree` adds `logic` (`coherent`, `non_coherent`,
+  `dynamic`) and `method` (`exact`, `exact_bdd`, `integration`); with NOT gates the cut sets are prime implicants
+  (`basis` `prime_implicants`, each row's `not_occurred`), with dynamic gates there are none (`basis` `none`).
+  `change import_rbd` with `as_fault_tree` keeps a Galileo file's spare, PAND and SEQ gates.
 - **Create and edit fleets**: `change fleet_create` (name, model_id, model_kind, settings, items) and
   `change fleet_update` (rename, merge settings, replace `items` or add `add_items`), also on REST
   (`POST /api/v1/change/fleet_create`, `/fleet_update`) and in the CLI. Pro, like every fleet action.

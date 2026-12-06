@@ -63,14 +63,17 @@ def _module(name: str):
 
 
 def import_file(data: bytes, filename: str, excel_mapping: Optional[dict] = None,
-                format: Optional[str] = None, time_unit: Optional[str] = None) -> list[ImportedDiagram]:
+                format: Optional[str] = None, time_unit: Optional[str] = None,
+                as_fault_tree: bool = False) -> list[ImportedDiagram]:
     """Parse an uploaded file into one or more diagrams.
 
     ``excel_mapping`` (Excel workbooks only) says which sheets and columns
     hold the blocks and connections when the workbook doesn't follow the
     template (see :func:`.excel.parse`). ``format`` (a :data:`FORMATS` key)
     skips the sniffing and parses the file as that format. ``time_unit`` is
-    the diagrams' unit when the file states none (see :func:`apply_time_unit`)."""
+    the diagrams' unit when the file states none (see :func:`apply_time_unit`).
+    ``as_fault_tree``: the file is read for a fault tree, so a Galileo file's
+    dynamic gates stay gates (:func:`.galileo.parse`)."""
     if not data:
         raise RbdImportError("The file is empty.")
     if len(data) > MAX_UPLOAD_BYTES:
@@ -87,6 +90,8 @@ def import_file(data: bytes, filename: str, excel_mapping: Optional[dict] = None
         if format or mod.sniff(data, filename or ""):
             if name == "excel":
                 diagrams = mod.parse(data, filename or "", excel_mapping)
+            elif name == "galileo" and as_fault_tree:
+                diagrams = mod.parse(data, filename or "", as_fault_tree=True)
             else:
                 diagrams = mod.parse(data, filename or "")
             for d in diagrams:

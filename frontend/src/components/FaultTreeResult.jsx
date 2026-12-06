@@ -19,19 +19,37 @@ export function topEventAnswer(result, unitWord) {
   const when = timed ? `${formatNumber(result.t)}${unitWord ? ` ${unitWord}` : ""}` : "";
   const events = Object.fromEntries((result.events || []).map((e) => [e.id, e]));
   const cuts = result.cut_sets || {};
-  const lead = cuts.basis !== "low_order" ? cuts.listed?.[0] : null;
-  const leadLabel = lead ? lead.events.map((id) => events[id]?.label || id).join(" + ") : null;
+  const lead = cuts.basis !== "low_order" && cuts.basis !== "none" ? cuts.listed?.[0] : null;
+  const leadLabel = lead ? [...lead.events.map((id) => events[id]?.label || id),
+                            ...(lead.not_occurred || []).map((id) => `not ${events[id]?.label || id}`)].join(" + ") : null;
+  const prime = cuts.basis === "prime_implicants";
   const tiles = [
     { label: timed ? `Top event probability by ${when}` : "Top event probability",
       value: formatProbability(p), hint: timed ? "chance it has occurred by then" : "chance it occurs" },
     { label: "Reliability", value: p == null ? "—" : formatProbability(1 - p), hint: "1 − the top event probability" },
-    { label: "Minimal cut sets", value: formatCount(cuts.count), hint: "smallest groups of failures that cause it" },
-    lead && lead.share != null && p != null && { label: "Largest cut set", value: shareText(lead.share), hint: leadLabel },
+    cuts.basis !== "none" && (prime
+      ? { label: "Prime implicants", value: formatCount(cuts.count), hint: "smallest groups of events occurring and not occurring that cause it" }
+      : { label: "Minimal cut sets", value: formatCount(cuts.count), hint: "smallest groups of failures that cause it" }),
+    lead && lead.share != null && p != null && { label: prime ? "Largest prime implicant" : "Largest cut set", value: shareText(lead.share), hint: leadLabel },
   ];
   const note = p == null ? "The top event's probability couldn't be worked out."
     : timed ? null : "Every basic event is a fixed probability, so time doesn't enter.";
   const guessed = (result.events || []).some((e) => e.placeholder);
   return { tiles, note, tone: p == null || guessed || result.notes?.length ? "caveat" : "neutral" };
+}
+
+// How the numbers were found, one line for under the tiles: exact for AND, OR and vote gates; exact
+// from the decision diagram with NOT gates; numerical integration with dynamic gates.
+export function methodText(result) {
+  if (result.logic === "dynamic") {
+    return "Numerical integration of each dynamic gate over its inputs' distributions (to about 1e-9). " +
+      "The order of failures matters, so there are no cut sets or importance measures.";
+  }
+  if (result.logic === "non_coherent") {
+    return "Exact, from the tree's decision diagram; a basic event that sits under several gates is counted once. " +
+      "With a NOT gate the cut sets are prime implicants.";
+  }
+  return "Exact; a basic event that sits under several gates is counted once.";
 }
 
 // A report's section: the stored tree analysed when the page opened.
@@ -43,7 +61,7 @@ export default function FaultTreeResult({ result, name }) {
       <ResultSummary tone={answer.tone} stats={answer.tiles}>
         {answer.note ? `${answer.note} ` : ""}
         {result.kind === "reliability" ? "Evaluated at the time the top event reaches about 10%. " : ""}
-        Exact; a basic event that sits under several gates is counted once.
+        {methodText(result)}
       </ResultSummary>
       {result.notes?.map((n, i) => <Callout tone="warning" role={null} key={i}>{n}</Callout>)}
       <div className="ft-section">
