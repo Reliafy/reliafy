@@ -207,6 +207,25 @@ def sync(m, db, owners, hidden=frozenset(), position_ids=None) -> dict:
     return out
 
 
+def delete_copies(db, design_rbd_id: str, owner_id: str) -> dict:
+    """A design's mission was deleted: its built items' copies go with it, unless a copy was edited on
+    its item (that one stays, a mission of the item's own, and is named). {removed, kept: [names]}.
+    The same rule sync applies later; done at once so no copy is left in the RBD list (FLT-J01)."""
+    from backend.services import rbds as rbds_service
+
+    out = {"removed": 0, "kept": []}
+    for c in db.rbds.find({"graph.mission_of.from_design.rbd_id": design_rbd_id, "owner_id": owner_id}):
+        if edited(c.get("graph") or {}):
+            out["kept"].append(c.get("name") or c["_id"])
+            continue
+        try:
+            rbds_service.delete_rbd(db, c["_id"], owner_id)
+            out["removed"] += 1
+        except rbds_service.RbdNotFound:
+            pass
+    return out
+
+
 def build_item(m, db, owners, hidden, product_id, serial, rev=None, name=None, dry_run: bool = True, on=None,
                date_unknown: bool = False, require_date: bool = False, from_precision=None) -> dict:
     """Maintenance.build_item, then (made, not a dry run) the item's copies of its design's missions:

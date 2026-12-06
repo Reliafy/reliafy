@@ -42,3 +42,15 @@ test("of two, the count is said beside the choice, not first seen later (#1012)"
   assert.equal(onlyKText(pumps, {}), null);
   assert.equal(onlyKText(bearings, { how: "parallel" }), null);
 });
+
+test("a new mission saves the look-alike answers as sets (MNE-RED-01)", async () => {
+  const { groupBodiesFrom } = await import("./redundancyAsk.js");
+  const fans = { position_ids: ["f1", "f2", "f3"], names: ["Fan 1", "Fan 2", "Fan 3"] };
+  const arr = arrangementsFrom([fans, pumps], { [setKey(fans)]: { how: "parallel", k: 2 }, [setKey(pumps)]: { how: "series" } });
+  assert.deepEqual(groupBodiesFrom(arr), [
+    { name: "", member_ids: ["f1", "f2", "f3"], k: 2, mode: "active", standby: "cold" },
+    { name: "", member_ids: ["a", "b"], k: 2, mode: "active", standby: "cold" },
+  ]);
+  assert.deepEqual(groupBodiesFrom(arrangementsFrom([pumps], { [setKey(pumps)]: { how: "standby" } })),
+                   [{ name: "", member_ids: ["a", "b"], k: 1, mode: "standby", standby: "cold" }]);
+});

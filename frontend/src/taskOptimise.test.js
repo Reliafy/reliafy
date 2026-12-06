@@ -55,3 +55,9 @@ test("a supporting task's break-even: tiles, never an interval", async () => {
   const withRatio = breakEvenTiles({ break_even: 1000, task_cost: 400, ratio: 0.4, k: 2, reference: 250, unit: "hours" });
   assert.equal(withRatio[1].hint, "40% of break-even");
 });
+
+test("Optimise with no failure mode offers Optimal replacement from the task (MNE-OPT-02)", async () => {
+  const { scratchOptimise } = await import("./taskOptimise.js");
+  assert.equal(scratchOptimise("t1"), "/strategy/replacement?from=task%3At1");
+  assert.equal(scratchOptimise("t1", "?arrange=positions&root=p9"), "/strategy/replacement?from=task%3At1&root=p9");
+});

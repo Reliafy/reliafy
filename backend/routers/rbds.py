@@ -314,6 +314,11 @@ def delete_rbd(
             rbds_service.delete_rbd(session, rbd_id, ctx.write_owner)
         except rbds_service.RbdNotFound:
             return JSONResponse(status_code=404, content={"detail": "RBD not found."})
+        if ((rbd.graph or {}).get("mission_of") or {}).get("position_id"):
+            # A design's mission RBD: its built items' unedited copies go with it.
+            from backend.maintenance import built_missions
+
+            built_missions.delete_copies(session, rbd_id, ctx.write_owner)
     elif samples_service.is_sample(rbd.owner_id) or access_service.is_shared_with(session, ctx.uid, rbd_id):
         # Samples and shared-with-me diagrams are hidden, not deleted.
         samples_service.hide_sample(session, ctx.uid, rbd_id)

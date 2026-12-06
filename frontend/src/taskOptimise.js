@@ -107,3 +107,12 @@ export function optimisePath(t, here = null) {
   if (here) return explorerHere(here.pathname, here.search, extra);
   return explorerPath("positions", { ...(t.root ? { root: t.root } : {}), ...extra });
 }
+
+// Optimal replacement filled in from the task (the row menu's Open in › Optimise), keeping the asset
+// opened (`root`) when the Explorer has one.
+export function scratchOptimise(taskId, search = "") {
+  const q = new URLSearchParams({ from: `task:${taskId}` });
+  const root = new URLSearchParams(search || "").get("root");
+  if (root) q.set("root", root);
+  return `/strategy/replacement?${q}`;
+}

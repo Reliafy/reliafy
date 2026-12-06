@@ -780,6 +780,13 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
         use = class_fc._use_age(m, pos["id"], fitment, "hours")
         age = use.get("age")
         if age is None:
+            # The age alone, read as a mission flown as today reads it (one reading today is the age;
+            # a counter with no reading at fitting counts from 0 when the item went in new): the window's
+            # hours come from hours_map, so no counter rate is needed for it (FLT-J04).
+            alone = class_fc._use_age(m, pos["id"], fitment, "hours", age_only=True)
+            if alone.get("age") is not None:
+                use, age = alone, alone["age"]
+        if age is None:
             counter_value = None
             readings = hours_map["readings"]
             if not readings:

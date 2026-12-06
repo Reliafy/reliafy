@@ -3,7 +3,7 @@ import Fold from "./ui/Fold.jsx";
 import Card, { CardHeader } from "./ui/Card.jsx";
 import Chip from "./ui/Chip.jsx";
 import { fmt, lengthText, missionHref, pct } from "../explorerMissions.js";
-import { boundText, calendarText, chanceOf, lengthLine, missionLength, rangeShort } from "../missionSetup.js";
+import { boundText, calendarText, chanceOf, lengthLine, missionLength, rangeShort, takenAsNewText } from "../missionSetup.js";
 import CovariateMethod from "./CovariateMethod.jsx";
 import { heldSaidBeside } from "../covariateMethod.js";
 import { expectedTitle, formatCount, formatExpected } from "../format.js";
@@ -103,12 +103,16 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
           )}
           {/* As today with no age to read (a product's design has no items): said beside the figure (#990). */}
           {chance?.value != null && answers.setup?.from === "today" && answers.setup?.no_ages && (
-            <p className="text-muted sm wrap-anywhere m-0">No block has an age to read (a product&apos;s design has no items, or nothing fitted has a date or counter), so this is the from-new figure.{" "}
+            <p className="text-muted sm wrap-anywhere m-0">No block has an age to read (a product&apos;s design has no items, or nothing fitted has a date or counter, and no counter above it has a reading), so this is the from-new figure. {takenAsNewText(answers)}{" "}
               {builtCopies?.length
                 ? <>Each built item flies it from its own ages: {builtCopies.map((r, i) => (
                     <span key={r.rbd_id}>{i ? ", " : ""}<Link to={missionHref({ top: r.top_position_id, position: r.position_id, rbdId: r.rbd_id })}>{r.serial || r.name}</Link></span>
                   ))}.</>
                 : "Fly the mission on a built item for its own."}</p>
+          )}
+          {/* Some blocks had no age to read (nothing fitted, no counter): named beside the figure. */}
+          {chance?.value != null && !answers.setup?.no_ages && takenAsNewText(answers) && (
+            <p className="text-muted sm wrap-anywhere m-0" role="note">{takenAsNewText(answers)}</p>
           )}
           {!lb && chance?.value != null && <Chip tone="neutral">No bound</Chip>}
           {chance?.method === "out_of_date" && <Chip tone="warning" title="From the models it was built with: Refresh to use the models in use now">Out of date</Chip>}

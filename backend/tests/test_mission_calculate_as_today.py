@@ -138,3 +138,42 @@ def test_calculate_and_the_answers_take_the_unsaved_renew(env):
     assert again["chance"]["value"] == pytest.approx(math.exp(-(_hg(530) - _hg(520)) - FC), rel=1e-6)
     bad = client.post(f"/api/rbds/{rid}/missions/{mid}/calculate", json={"from": "today", "what_if": {"oops": 1}})
     assert bad.status_code == 422
+
+
+def test_as_today_reads_an_empty_positions_counter_and_names_the_rest(env):
+    """MNE-MIS-01 / MNE-RED-01: "As today" stopped at "nothing is fitted" before it read the counter, so
+    a motor's two bearings (Weibull 30,000 h, shape 1.8) with the motor's hour meter at 6,000 h flew from
+    new. With nothing fitted, the counter above them is read from its 0 (said), so each bearing starts at
+    6,000 h: by hand R = [exp(-((8000/30000)^1.8 - (6000/30000)^1.8))]^2 ≈ 0.928. A third block with no
+    counter anywhere (on its own, outside the motor) still starts new, and the answer names it."""
+    client, m, db = env
+    top = m.create_position("Mill")["id"]
+    motor = m.create_position("Mill motor", parent_id=top)["id"]
+    brg = models_service.import_model(db, ORG, "Bearing", "weibull", unit="Hours", params=[
+        {"name": "alpha", "value": 30000}, {"name": "beta", "value": 1.8}]).id
+    fan = models_service.import_model(db, ORG, "Fan", "exponential", unit="Hours", params=[
+        {"name": "failure_rate", "value": 1 / 50000}]).id
+    for name in ("DE bearing", "NDE bearing"):
+        pid = m.create_position(name, parent_id=motor)["id"]
+        pm.link_saved(m, db, OWNERS, set(), pid, "model", brg)
+    pm.link_saved(m, db, OWNERS, set(), m.create_position("Cooling fan", parent_id=top)["id"], "model", fan)
+    hrs = m.add_point(motor, "Hour meter", kind="counter", unit="hours")["id"]
+    m.record_reading(hrs, 6000, at=f"{m.today()}T00:00")
+    made = pm.build_mission_rbd(m, db, OWNERS, set(), top, ORG, "Next 2000 h", tree=True,
+                                setup={"clock": "operating", "from": "today"})
+    rid = made["rbd"]["id"]
+    g, mission = rm.save(db.rbds.find_one({"_id": rid})["graph"], rm.LEGACY_ID,
+                         phases=[{"name": "Run", "duration": 2000}])
+    db.rbds.update_one({"_id": rid}, {"$set": {"graph": g}})
+    head = _ok(client.post(f"/api/rbds/{rid}/missions/{mission['id']}/answers", json={"from": "today"}))
+    calc = _ok(client.post(f"/api/rbds/{rid}/missions/{mission['id']}/calculate", json={"from": "today"}))
+    hb = (8000 / 30000) ** 1.8 - (6000 / 30000) ** 1.8
+    want = math.exp(-2 * hb - 2000 / 50000)
+    assert head["chance"]["value"] == pytest.approx(want, rel=1e-6)
+    assert calc["reliability"] == pytest.approx(want, rel=1e-6)
+    ages = {r["label"]: r for r in head["start_ages"]}
+    assert ages["DE bearing"]["age"] == pytest.approx(6000)
+    assert "nothing is fitted at DE bearing" in ages["DE bearing"]["note"]
+    assert ages["Cooling fan"]["age"] is None and ages["Cooling fan"]["starts_new"]
+    assert "no hours counter" in ages["Cooling fan"]["reason"]
+    assert any("Cooling fan" in n and "Starts new" in n for n in head.get("assumed", []) + head.get("notes", []))

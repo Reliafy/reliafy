@@ -1,5 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
-import { calculateMission, getMission, getMissionMeasures, getRbd, missionAnswers, missionBuiltItems, refreshPositionMission, updateMission } from "../api.js";
+import { calculateMission, createRedundancyGroup, generatePositionRbd, getMission, getMissionMeasures, getRbd, missionAnswers, missionBuiltItems, refreshPositionMission, updateMission } from "../api.js";
+import RedundancyAsk from "./RedundancyAsk.jsx";
+import { arrangementsFrom, askProblem, groupBodiesFrom } from "../redundancyAsk.js";
 import MissionSetup from "./MissionSetup.jsx";
 import MissionAnswers from "./MissionAnswers.jsx";
 import { DEFAULT_SETUP, NEW_LENGTH, phaseShown, phaseStored, runsOnBody, sameButStartingState, sameSetup, setupBody, setupErrors, setupForm, startBlocks, whatIfBody, whatIfToSend } from "../missionSetup.js";
@@ -843,6 +845,18 @@ export function NewMissionPane({ position, taken = [], on = null, phone = false,
     getMissionMeasures(position.id, runsOnBody(pick)).then((d) => live && setMeasures(d.measures || []), () => live && setMeasures([]));
     return () => { live = false; };
   }, [full, position.id, pick]);
+  // Built from its positions: unmarked look-alikes inside are asked about first, as Make an RBD asks
+  // (RedundancyAsk, rbd_derive's look-alike rule); the answers are saved as sets on the tree.
+  const [askSets, setAskSets] = useState([]);
+  const [askAnswers, setAskAnswers] = useState({});
+  const fromTree = full && pick === "tree";
+  useEffect(() => {
+    if (!fromTree) { setAskSets([]); return undefined; }
+    let live = true;
+    generatePositionRbd(position.id, { check: true }).then((r) => live && setAskSets(r.ask || []), () => live && setAskSets([]));
+    return () => { live = false; };
+  }, [fromTree, position.id]);
+  const askWhy = fromTree ? askProblem(askSets, askAnswers) : null;
   const countsBody = Object.fromEntries(measures.filter((k) => String(counts[k] ?? "").trim() !== "").map((k) => [k, Number(counts[k])]));
   const countsBad = Object.values(countsBody).some((v) => !Number.isFinite(v) || v < 0);
   const clean = name.trim().replace(/\s+/g, " ");
@@ -854,7 +868,7 @@ export function NewMissionPane({ position, taken = [], on = null, phone = false,
   const why = nameWhy || runsWhy;
   // Why the greyed button is greyed, a muted line beside it (Reason.md, TablePane.md): the first thing
   // to do. The fields' own errors turn red only once the user tries to add it, never as the pane opens.
-  const blocked = why || setupErrs.start || setupErrs.length || setupErrs.calendar || (countsBad ? "Enter each count as 0 or more." : null);
+  const blocked = why || askWhy || setupErrs.start || setupErrs.length || setupErrs.calendar || (countsBad ? "Enter each count as 0 or more." : null);
   const save = async (e) => {
     e?.preventDefault();
     setTried(true);
@@ -862,6 +876,8 @@ export function NewMissionPane({ position, taken = [], on = null, phone = false,
     setBusy(true);
     setFailed(null);
     try {
+      for (const g of fromTree ? groupBodiesFrom(arrangementsFrom(askSets, askAnswers)) : []) await createRedundancyGroup(g);
+      if (fromTree && askSets.length) setAskSets([]);
       await onCreate(clean, full ? { ...runsOnBody(pick), setup: setupBody(setup), length: { value: Number(setup.length.value), unit: setup.length.unit },
         counts: countsBody } : undefined);
     } catch (err) {
@@ -907,6 +923,7 @@ export function NewMissionPane({ position, taken = [], on = null, phone = false,
                                 </Select>
                               </Field>
                             )} />
+              {fromTree && <RedundancyAsk sets={askSets} answers={askAnswers} onChange={setAskAnswers} tried={tried} disabled={busy} />}
               <p className="text-muted sm mission-form-note wrap-anywhere">
                 A mission is a saved what-if: this system run through phases. It starts as one phase of this length; add phases,
                 their covariates and the blocks each needs once it&apos;s made. It uses the current maintenance plan.{" "}

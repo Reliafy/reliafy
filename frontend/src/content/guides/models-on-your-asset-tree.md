@@ -481,4 +481,8 @@ A task's **Optimise…** (on the Maintenance tab) works its interval out from
 the model of the failure mode it prevents. Once used, the model's row says
 *Sets the interval of* that task, linked to its Optimise, in **Used by**; when
 the model is refitted it says so, and the task can be re-optimised. The RCM
-tab's guide says how, under *Optimise a task from its model*.
+tab's guide says how, under *Optimise a task from its model*. A task that
+prevents no failure mode yet says so, and offers **Open Optimal replacement
+from this task**: the age-replacement tool filled in from the position's own
+life model (the same as the row's **Open in › Optimise**), which doesn't
+change the task.

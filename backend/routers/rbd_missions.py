@@ -231,6 +231,8 @@ def get_mission(rbd_id: str, mission_id: str, session=Depends(get_session),
                     if err:
                         return err
                     graph = rbd.graph or {}
+            else:
+                sync_built_copies(m, session, ctx, rbd_missions.mission_of(graph))
             links = built_missions.links(m, session, ctx.read_owners, graph, rbd.id)
         except Exception:  # noqa: BLE001 - the mission still opens
             logger.exception("Couldn't read a mission's design or built-item links")
@@ -334,7 +336,12 @@ def delete_mission(rbd_id: str, mission_id: str, session=Depends(get_session),
             rbds_service.delete_rbd(session, rbd.id, ctx.write_owner)
         except rbds_service.RbdNotFound:
             return JSONResponse(status_code=404, content={"detail": "RBD not found."})
-        return JSONResponse(content={"deleted": {"mission": mission_id, "rbd": rbd.id}})
+        # A design's mission: its built items' copies go with it (one edited on its item stays, named).
+        from backend.maintenance import built_missions
+
+        copies = built_missions.delete_copies(session, rbd.id, ctx.write_owner)
+        return JSONResponse(content={"deleted": {"mission": mission_id, "rbd": rbd.id},
+                                     "copies_removed": copies["removed"], "copies_kept": copies["kept"]})
     resp = _write(session, ctx, rbd_id, lambda g: (rbd_missions.remove(g, mission_id), None))
     if resp.status_code == 200:
         session.rbds.update_one({"_id": rbd_id}, {"$unset": {f"mission_results.{mission_id}": ""}})
@@ -581,6 +588,25 @@ ALL_TOGETHER_NOTE = ("All together: the product of the items' chances, taking th
                      "each other.")
 
 
+def sync_built_copies(m, session, ctx: AccessCtx, owner: dict) -> None:
+    """Every item built from a design gets its copy of the design's missions (built_missions.sync): one
+    built before the mission was added (with a build date or not) has none yet, and would be left out
+    of the Built items table without a word (FLT-J02)."""
+    from backend.maintenance import built_missions
+
+    pid = (owner or {}).get("position_id")
+    if m is None or not pid or (owner or {}).get("from_design"):
+        return
+    built_here = [p["id"] for p in m.s.nodes(m.org, "Position")
+                  if p.get("design_position_id") == pid and not p.get("retired")]
+    if not built_here:
+        return
+    try:
+        built_missions.sync(m, session, ctx.read_owners, ctx.hidden, built_here)
+    except Exception:  # noqa: BLE001 - shown with the copies as they are
+        logger.exception("Couldn't bring built items' missions up to date")
+
+
 def built_rollup(session, ctx: AccessCtx, rbd, mission_id: str) -> tuple[int, dict]:
     """(status, payload) of one design mission flown on each item built from the design, each from its
     own starting state (as today, with its own what-ifs): {mission, design: {chance, method}, items:
@@ -596,17 +622,15 @@ def built_rollup(session, ctx: AccessCtx, rbd, mission_id: str) -> tuple[int, di
     mission = rbd_missions.find(graph, mission_id)
     if m is None or mission is None or (owner or {}).get("from_design"):
         return 404, {"detail": "Built items are shown on a product design's mission, with Reliafy Maintenance on."}
+    # Every item built from the design gets its copy first: one built before the mission was added (with
+    # a build date or not) has none yet and would be left out of the table without a word (FLT-J02).
+    sync_built_copies(m, session, ctx, owner)
     try:
         links = built_missions.links(m, session, ctx.read_owners, graph, rbd.id)
     except Exception:  # noqa: BLE001 - said, never a 500
         logger.exception("Couldn't read a design mission's built items")
         links = {}
     copies = links.get("built_copies") or []
-    if copies:
-        try:
-            built_missions.sync(m, session, ctx.read_owners, ctx.hidden, [c["position_id"] for c in copies])
-        except Exception:  # noqa: BLE001 - flown on the copies as they are
-            logger.exception("Couldn't bring built items' missions up to date")
 
     def fly(g, mis, state=None, age_now=None) -> dict:
         try:

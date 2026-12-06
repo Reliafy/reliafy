@@ -262,3 +262,13 @@ export function withPast(state, past) {
   for (const [id, s] of Object.entries(state)) out[id] = body[id] && Number(s?.age) > 0 ? { ...s, stress_so_far: body[id] } : s;
   return out;
 }
+
+// As today, beside the figure: the blocks taken as new because no age could be read (MNE-RED-01),
+// "" for none. Renewed blocks are a what-if, not a missing age, so they aren't listed.
+export function takenAsNewText(answers) {
+  if (answers?.setup?.from !== "today") return "";
+  const rows = (answers.start_ages || []).filter((r) => r.age == null && !r.renewed);
+  if (!rows.length) return "";
+  const names = rows.slice(0, 6).map((r) => r.label).join(", ") + (rows.length > 6 ? ` and ${rows.length - 6} more` : "");
+  return `Taken as new, with no age to read: ${names}. Starting ages says why for each.`;
+}

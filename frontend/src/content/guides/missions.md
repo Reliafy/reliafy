@@ -95,7 +95,11 @@ or product. The form asks for its name, then, under **Clock and length** and **W
 - **Runs on:** a saved RBD on this position or one below it (the RBD made
   from a product's structure included), or **Built from its positions**.
   Built from its positions keeps the redundancy sets marked in the tree
-  (k of n, standby) and puts the positions in no set in series; the mission
+  (k of n, standby) and puts the positions in no set in series. Before it's
+  added, **New mission** asks about look-alikes inside that no set marks
+  ("Fan 1", "Fan 2", "Fan 3"), the same question **Make an RBD** asks:
+  **Every one needed**, **Fewer will do** or **Duty and standby**, and how
+  many. The answers are saved on the tree as redundancy sets. The mission
   says so when everything ended up in series, until you rewire its RBD.
   Either way the mission gets an RBD of its own (a copy), so changing it never
   changes the original. A mission built from its positions (or from a
