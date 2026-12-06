@@ -1,6 +1,7 @@
 // The Strategy tools' shared bits: which guide "Read the guide" opens, which
 // saved analyses each tool makes, and why Calculate is greyed out.
 
+import { roundSig } from "./format.js";
 // Each tool's saved-analysis kind and its guide.
 export const STRATEGY_TOOLS = {
   replacement: {
@@ -82,4 +83,29 @@ export function computeWaitText(doing, secs) {
   const took = secs < 60 ? `${secs} s` : `${Math.floor(secs / 60)} min ${secs % 60} s`;
   const tail = secs >= 20 ? " A busy server or a long calendar can take a minute or two; Cancel stops it." : "";
   return `${doing}: ${took} so far.${tail}`;
+}
+
+// One planned replacement (Optimal replacement's third mode): the model, both costs, the unit's age, when its
+// planned replacement is due and the plan's interval; the delay is optional. null when ready.
+export function nextReplacementMissing({ model, planned, unplanned, unit, source, age, dueIn, every }) {
+  const r = replacementMissing({ model, planned, unplanned, unit, source });
+  if (r) return r;
+  if (blank(age)) return "Enter the unit's age now.";
+  if (blank(every)) return "Enter how often the plan replaces it.";
+  if (blank(dueIn)) return "Enter when its planned replacement is due.";
+  if (Number(dueIn) > Number(every)) return "The planned replacement must be due within one interval.";
+  return null;
+}
+
+// What Open in › Optimise fills in for one planned replacement, from the Explorer's start (forecast_start.py):
+// the one unit's age, the task's interval as the plan's, and when it's next due on fixed times (the unit was
+// fitted at a planned replacement). {} where it can't tell (several units, no interval, past its interval).
+export function nextReplacementPrefill(start) {
+  const out = {};
+  const ages = start?.ages || [];
+  const every = start?.replace_at;
+  if (ages.length === 1) out.age = String(ages[0]);
+  if (every) out.every = String(every);
+  if (ages.length === 1 && every && ages[0] >= 0 && ages[0] < every) out.due = String(roundSig(every - ages[0], 6));
+  return out;
 }

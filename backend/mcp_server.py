@@ -886,7 +886,7 @@ ONE_OF = {
     ("analyse", "optimal_replacement"): "model_id|params, planned_cost, unplanned_cost",
     ("analyse", "failure_finding_interval"): "model_id|params, target_availability",
     ("analyse", "calendar_replacement"): "model_id|params, shuts, failure_cost",
-    ("analyse", "next_replacement"): "model_id|params, age, shuts, failure_cost",
+    ("analyse", "next_replacement"): "model_id|params, age, failure_cost ...",
     ("analyse", "prediction"): "lines|product_id", ("analyse", "schedule"): "rule|plan",
     ("change", "prediction_save"): "name, lines|product_id",
     ("change", "library_add"): "library_id, dataset_id|model_id",
@@ -7583,6 +7583,16 @@ def _dist_inputs(db, uid: str, model_id: str | None, distribution_id: str | None
             "params": [p.model_dump() for p in params], "unit": unit or ""}
 
 
+def _fit_covariance(db, uid: str, model_id: Optional[str], inputs: dict) -> dict:
+    """A saved model's fit covariance for the 90% interval on a Strategy optimum (strategy_uncertainty.py), when
+    the parameters are the fit's own (not converted to another unit); empty otherwise."""
+    from backend.services import strategy_uncertainty
+
+    cov = strategy_uncertainty.saved_covariance(db, model_id, _owners(uid), inputs.get("distribution_id"),
+                                                inputs.get("params") or [])
+    return {"covariance": cov} if cov is not None else {}
+
+
 def _with_conversion(out: dict, note: Optional[str]) -> dict:
     """A calculator's answer with the note on the model it converted to the asked unit."""
     return {**out, "unit_conversion": note} if note else out
@@ -7716,7 +7726,7 @@ def optimal_replacement(
     converted = inputs.pop("unit_conversion", None)
     costs = {"planned_cost": planned_cost, "unplanned_cost": unplanned_cost}
     out = strategy_store.compute("optimal_replacement", {**inputs, **costs, "use_per_year": use_per_year,
-                                                         "units": units,
+                                                         "units": units, **_fit_covariance(db, user["uid"], model_id, inputs),
                                                          **_position_clock(user, position_id, inputs["unit"])})
     out.update(_shape_uncertainty(db, user["uid"], model_id, inputs, costs, out))
     return _with_conversion(_maybe_curve(out, include_curve), converted)
@@ -7748,6 +7758,8 @@ def quick_forecast(
         "In place of months: {value, unit}: days, weeks, months, years, hours (operating hours, by running) "
         "or the part's own unit (landings, by part.use_per_day). With no rate it's refused, never assumed."))]
     = None,
+    budget: Annotated[Optional[float], Field(gt=0, description="A budget for the window's cost: "
+                                                               "totals.cost.budget.chance_above.")] = None,
 ) -> dict[str, Any]:
     """The quick forecast as a sentence (the app's Decisions > Forecasts): work on a schedule, a part that
     fails, or both. Lines with one owner each (the work, the part's failures): times, hours, cost and spares,
@@ -7757,7 +7769,7 @@ def quick_forecast(
 
     user, db = _caller(ctx), _db()
     body: dict[str, Any] = {"work": work, "units": units, "running": running, "months": months, "start": start,
-                            "window": window}
+                            "window": window, "budget": budget}
     if part is not None or model_id or distribution_id:
         inputs = _dist_inputs(db, user["uid"], model_id, distribution_id, params, unit)
         inputs.pop("unit_conversion", None)
@@ -7895,12 +7907,21 @@ def calendar_replacement(
 def calendar_next_replacement(
     ctx: Context,
     age: Annotated[float, Field(ge=0, description="The unit in service's age today, in the model's unit.")],
-    shuts: _SHUTS,
     failure_cost: _FAILURE_COST,
+    shuts: Annotated[Optional[list[CalendarShut]], Field(description="The shuts (opportunities to replace cheaply), "
+                                                                     "each every N days/weeks/months/years from a "
+                                                                     "start, or on dates. Or a plan: every.")] = None,
     unit: _UNIT = None,
     model_id: _MODEL_ID = None,
     distribution_id: _DIST_ID = None,
     params: _PARAMS = None,
+    every: Annotated[Optional[float], Field(gt=0, description="In place of shuts: a plan replacing it every so often "
+                                                              "on fixed times (model units), with due_in and "
+                                                              "planned_cost.")] = None,
+    due_in: Annotated[Optional[float], Field(gt=0, description="With every: time to its next planned replacement.")] = None,
+    planned_cost: Annotated[Optional[float], Field(gt=0, description="With every: cost of a planned replacement.")] = None,
+    delay: Annotated[Optional[float], Field(gt=0, description="With every: a slip to try (deferred option, what it "
+                                                              "adds this time and on every replacement).")] = None,
     anytime_cost: _ANYTIME_COST = None,
     now_cost: Annotated[Optional[float], Field(ge=0, description="Cost of replacing it today (default the "
                                                                  "any-day cost, or a shut's falling today).")] = None,
@@ -7909,8 +7930,23 @@ def calendar_next_replacement(
     position_id: _POSITION_ID = None,
 ) -> dict[str, Any]:
     """For one unit in service on a shut calendar: replace it now, at the next shut, between shuts or run it to failure,
-    each choice's cost and the age from which replacing now pays."""
+    each choice's cost and the age from which replacing now pays. With every (a plan on fixed times) in place of
+    shuts: its next planned replacement as planned, now, deferred by delay or skipped, each one's expected cost."""
     user, db = _caller(ctx), _db()
+    if every is not None:
+        inputs = _dist_inputs(db, user["uid"], model_id, distribution_id, params, unit)
+        converted = inputs.pop("unit_conversion", None)
+        try:
+            from backend.services import strategy as strategy_service
+
+            out = strategy_service.replacement_options(
+                inputs["distribution_id"], inputs["params"], planned_cost, failure_cost, age, due_in, every,
+                delay=delay, unit=inputs["unit"], extras=inputs.get("extras"))
+        except StrategyError as exc:
+            raise ToolError(str(exc)) from None
+        return _with_conversion(out, converted)
+    if not shuts:
+        raise ToolError("Give the shuts, or a plan: every with due_in and planned_cost.")
     inputs = _calendar_inputs(db, user["uid"], model_id, distribution_id, params, unit, shuts, failure_cost,
                               anytime_cost, today, max_age)
     inputs.update(_position_clock(user, position_id, inputs["unit"]))
@@ -7937,15 +7973,15 @@ def failure_finding_interval(
     position_id: _POSITION_ID = None,
 ) -> dict[str, Any]:
     """The proof-test interval keeping a hidden protective function (relief valve,
-    trip, standby unit) at a target availability, from the model's curve; interval_bound is the cautious 90%
-    one-sided end. For a saved Weibull fitted to data, shape_uncertainty answers at
+    trip, standby unit) at a target availability, from the model's curve; interval_ci is its 90% two-sided
+    interval from a saved fit. For a saved Weibull fitted to data, shape_uncertainty answers at
     each end of β's interval: relay uncertainty_note (the shorter interval is the safe side)."""
     user, db = _caller(ctx), _db()
     inputs = _dist_inputs(db, user["uid"], model_id, distribution_id, params, unit)
     converted = inputs.pop("unit_conversion", None)
     target = {"target_availability": target_availability, "test_duration": test_duration, "test_cost": test_cost,
               "renewed_at_test": renewed_at_test}
-    out = strategy_store.compute("failure_finding", {**inputs, **target,
+    out = strategy_store.compute("failure_finding", {**inputs, **target, **_fit_covariance(db, user["uid"], model_id, inputs),
                                                      **_position_clock(user, position_id, inputs["unit"])})
     out.update(_ffi_shape_uncertainty(db, user["uid"], model_id, inputs, target, out))
     return _with_conversion(out, converted)

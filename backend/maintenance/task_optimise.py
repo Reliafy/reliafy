@@ -332,7 +332,7 @@ def failure_cost_of(m, mode, position, prev: dict, previous, cls: dict) -> dict:
                                     "and the call-out.")
 
 
-def _replacement(m, mode, position, task, life, previous, over: dict) -> dict:
+def _replacement(m, mode, position, task, life, previous, over: dict, covariance=None) -> dict:
     """The cost-optimal replacement age for one mode."""
     from backend.services import strategy
 
@@ -371,7 +371,8 @@ def _replacement(m, mode, position, task, life, previous, over: dict) -> dict:
         return {"inputs": inputs, "problem": (planned if planned["value"] is None else unplanned)["text"]}
     try:
         out = strategy.optimal_replacement(life["distribution_id"], life["params"], planned["value"],
-                                           unplanned["value"], unit=life.get("unit") or None, extras=life.get("extras"))
+                                           unplanned["value"], unit=life.get("unit") or None, extras=life.get("extras"),
+                                           covariance=covariance)
     except StrategyError as exc:
         return {"inputs": inputs, "problem": str(exc)}
     sent = {"distribution_id": life["distribution_id"], "params": life["params"], "planned_cost": planned["value"],
@@ -384,20 +385,38 @@ def _replacement(m, mode, position, task, life, previous, over: dict) -> dict:
     if value is None:
         return {"inputs": inputs, "result": out, "sent": sent, "problem": how}
     use = round_down(value)
+    ci = out.get("optimal_time_interval") or {}
     span = out.get("optimal_time_range") or {}
     rng = None
-    if span.get("lower") is not None and span.get("upper") is not None:
+    if ci:
+        def end(key):
+            if ci.get(f"{key}_run_to_failure"):
+                return None
+            return _to_task_unit(float(ci[key]), life.get("unit"), task["unit"], clock)[0]
+
+        lo, hi = end("lower"), end("upper")
+        rng = {"lower": lo, "upper": hi, "unit": task["unit"], "level": ci.get("level") or 0.9, "side": "two-sided",
+               "method": ci.get("method"), "lower_run_to_failure": bool(ci.get("lower_run_to_failure")),
+               "upper_run_to_failure": bool(ci.get("upper_run_to_failure")),
+               "note": out.get("optimal_time_interval_note")}
+    elif span.get("lower") is not None and span.get("upper") is not None:
         lo, _ = _to_task_unit(float(span["lower"]), life.get("unit"), task["unit"], clock)
         hi, _ = _to_task_unit(float(span["upper"]), life.get("unit"), task["unit"], clock)
         if lo is not None and hi is not None:
             rng = {"lower": lo, "upper": hi, "unit": task["unit"], "level": span.get("level") or 0.9,
-                   "note": out.get("optimal_time_range_note")}
+                   "sensitivity": True, "note": out.get("optimal_time_range_note")}
     saving = out.get("savings") or 0
     words = (f"Replace every {_with_unit(use, task['unit'])}: the lowest long-run cost, {saving:.0%} below running "
              "to failure.")
-    if rng:
-        words += (f" Across the model's {rng['level']:.0%} parameter bounds the best age runs from "
-                  f"{_with_unit(rng['lower'], task['unit'])} to {_with_unit(rng['upper'], task['unit'])}.")
+    if rng and not rng.get("sensitivity"):
+        def said(key):
+            return "run to failure" if rng[f"{key}_run_to_failure"] or rng[key] is None else _with_unit(rng[key], task["unit"])
+
+        words += f" Best age, 90% two-sided: {said('lower')} to {said('upper')}."
+    elif rng:
+        words += (f" Optimum with each parameter at its {rng['level']:.0%} bounds, one at a time: "
+                  f"{_with_unit(rng['lower'], task['unit'])} to {_with_unit(rng['upper'], task['unit'])} "
+                  "(a sensitivity check, not a confidence interval).")
     else:
         words += f" {out.get('optimal_time_range_note') or ''}".rstrip()
     return {"inputs": inputs, "result": out, "sent": sent, "words": words,
@@ -571,7 +590,13 @@ def optimise(m, db, owners, hidden, task_id: str, *, failure_mode_id: str | None
             row["nothing"] = partial
             row["calculator"] = None
         elif calc["key"] == "replacement":
-            row.update(_replacement(m, mode, position, task, life, previous, over))
+            cov = None
+            if life and life.get("usable") and life.get("family") == "life" and life.get("type") == "model":
+                from backend.services import strategy_uncertainty
+
+                cov = strategy_uncertainty.saved_covariance(db, life["id"], owners, life["distribution_id"],
+                                                            life["params"])
+            row.update(_replacement(m, mode, position, task, life, previous, over, cov))
         elif calc["key"] == "pf":
             row.update(_pf(m, mode, position, task, previous, over))
         else:

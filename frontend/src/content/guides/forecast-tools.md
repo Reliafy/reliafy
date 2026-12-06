@@ -86,7 +86,11 @@ beside its age.
 Each view leads with its figures as labelled tiles: the view's total
 (**Expected cost**, **Expected hours** or **Expected spares**), then, where a
 part can fail, **Likely range**, **Failures expected** and, for one unit,
-**Chance of one or more**; for work alone, **Times done**. The window is on the
+**Chance of one or more**; for work alone, **Times done**. On the Cost
+forecast, fill in **Budget for the window** under the part and a tile gives the
+**Chance above** that budget: the chance the window's cost passes it, worked
+out exactly from the part's failures and planned replacements (not given when
+many different ages are simulated, or when a cost is missing). The window is on the
 card's header. Then:
 
 - **The lines**: one row for each owner, the work and the part's failures, with

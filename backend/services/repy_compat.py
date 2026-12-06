@@ -244,3 +244,15 @@ def regression_draws(fitted, n: int, rng, label: str) -> list:
     if node is None:
         raise ValueError(f"{label}: its regression model couldn't be evaluated to draw it")
     return [d.model for d in draw_models(node, "fit", n, rng, label)]
+
+
+def next_replacement_options(part, *, age: float, due_in: float, every: float, delay: Optional[float] = None) -> dict:
+    """One planned replacement of one unit (RePyability 0.20, ``NonRepairable`` with its costs set): the
+    options compared as expected costs to the following planned replacement (``compare_replacement_options``:
+    as planned, now, deferred by ``delay``, skipped), and with ``delay`` what the slip adds this time
+    (``delay_effect``) and on every replacement (``slack_effect``, age replacement at ``every``)."""
+    out = {"comparison": part.compare_replacement_options(age, due_in, every, defer_by=[delay] if delay else ())}
+    if delay:
+        out["delay"] = part.delay_effect(age, due_in, due_in + delay)
+        out["slack"] = part.slack_effect(every, delay)
+    return out

@@ -341,6 +341,8 @@ export function optimalReplacement(distributionId, params, plannedCost, unplanne
       units: more.units ?? null,
       // From a position (the Explorer's Strategy pane): running hours on the calendar at its duty.
       ...(more.position_id ? { position_id: more.position_id } : {}),
+      // A saved model: its fit's covariance gives the best age a 90% interval (strategy_uncertainty.py).
+      ...(more.model_id ? { model_id: more.model_id } : {}),
     }),
   });
 }
@@ -1946,6 +1948,7 @@ export function failureFinding(distributionId, params, targetAvailability, unit,
       test_cost: more.test_cost ?? null,
       renewed_at_test: more.renewed_at_test ?? true,
       ...(more.position_id ? { position_id: more.position_id } : {}),
+      ...(more.model_id ? { model_id: more.model_id } : {}),
     }),
   });
 }
@@ -4004,6 +4007,22 @@ export function downloadModelPython(kind, id) {
   const path = PYTHON_EXPORT_PATHS[kind];
   if (!path) return Promise.reject(new Error(`No Python download for ${kind} models.`));
   return withEvent(downloadFile(path(encodeURIComponent(id)), "model.py"), "model_export_python");
+}
+
+// An optimal replacement or failure-finding answer as Python (kind: "optimal-replacement" or
+// "failure-finding"): the calculator's inputs, as a SurPyval and RePyability script that works it out
+// and prints the page's numbers. Free, like the calculators.
+export function downloadStrategyPython(kind, body) {
+  return withEvent(downloadFile(`/api/strategy/${encodeURIComponent(kind)}/export.py`, `${kind}.py`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }), "strategy_export_python");
+}
+
+// One unit and its next planned replacement: as planned, now, deferred or skipped (exact, free).
+export function replacementOptions(body) {
+  return postJson("/api/strategy/replacement-options", body);
 }
 
 // A test plan as Python: the same inputs the calculator was given, as a

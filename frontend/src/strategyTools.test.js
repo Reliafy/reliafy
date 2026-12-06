@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkPercent } from "./percent.js";
-import { STRATEGY_TOOLS, computeWaitText, failureFindingMissing, replacementMissing, strategyListFor, strategyUnit } from "./strategyTools.js";
+import { STRATEGY_TOOLS, computeWaitText, failureFindingMissing, nextReplacementMissing, nextReplacementPrefill, replacementMissing, strategyListFor, strategyUnit } from "./strategyTools.js";
 
 const model = { distribution_id: "weibull", params: [] };
 
@@ -65,4 +65,21 @@ test("a long compute says what it's doing and for how long", () => {
 test("failure finding: an empty mean-life entry asks for the mean life", async () => {
   const { failureFindingMissing } = await import("./strategyTools.js");
   assert.equal(failureFindingMissing({ model: null, availability: "99", source: "mean" }), "Enter the mean life.");
+});
+
+test("one planned replacement says what's missing, in order", () => {
+  const ready = { model: { ...model, unit: "days" }, planned: 150, unplanned: 400, age: 200, dueIn: 30, every: 180 };
+  assert.equal(nextReplacementMissing(ready), null);
+  assert.equal(nextReplacementMissing({ ...ready, age: "" }), "Enter the unit's age now.");
+  assert.equal(nextReplacementMissing({ ...ready, every: "" }), "Enter how often the plan replaces it.");
+  assert.equal(nextReplacementMissing({ ...ready, dueIn: "" }), "Enter when its planned replacement is due.");
+  assert.equal(nextReplacementMissing({ ...ready, dueIn: 200 }), "The planned replacement must be due within one interval.");
+  assert.equal(nextReplacementMissing({ ...ready, planned: "" }), "Enter the planned replacement cost.");
+});
+
+test("Open in › Optimise fills in one unit's age, the plan and when it's due", () => {
+  assert.deepEqual(nextReplacementPrefill({ ages: [200], replace_at: 180 }), { age: "200", every: "180" });
+  assert.deepEqual(nextReplacementPrefill({ ages: [120], replace_at: 180 }), { age: "120", every: "180", due: "60" });
+  assert.deepEqual(nextReplacementPrefill({ ages: [1, 2], replace_at: 180 }), { every: "180" });
+  assert.deepEqual(nextReplacementPrefill(null), {});
 });

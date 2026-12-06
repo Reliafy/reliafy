@@ -85,10 +85,10 @@ export default function StrategyAnalysisPage() {
 
       <Card>
         {doc.kind === "calendar_replacement" && <CalendarReplacementResult result={doc.results} name={doc.name} />}
-        {doc.kind === "optimal_replacement" && <ReplacementResult result={doc.results} name={doc.name} />}
+        {doc.kind === "optimal_replacement" && <ReplacementResult result={doc.results} name={doc.name} inputs={doc.inputs} />}
         {doc.kind === "overhaul_replace" && <OverhaulReplaceResult result={doc.results} name={doc.name} />}
         {doc.kind === "compare_two" && <CompareResult result={doc.results} name={doc.name} />}
-        {doc.kind === "failure_finding" && <FfiResult result={doc.results} />}
+        {doc.kind === "failure_finding" && <FfiResult result={doc.results} name={doc.name} inputs={doc.inputs} />}
         {doc.kind === "demonstration_test" && <DemoTestResult result={doc.results} />}
         {doc.kind === "sequential_test" && <SequentialResult result={doc.results} />}
         {(doc.kind === "on_condition_interval" || doc.kind === "failure_finding_interval") && (

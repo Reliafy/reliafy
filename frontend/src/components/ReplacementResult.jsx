@@ -8,13 +8,19 @@ import { useCurrency } from "../WorkspaceProvider.jsx";
 import { formatCost, formatCostRate } from "../money.js";
 import FriendlyUnitSwitch, { useFriendlyUnit } from "./FriendlyUnit.jsx";
 import { dutyBasis, friendlyRange, friendlyText } from "../friendlyTime.js";
+import { csvFileName } from "../csv.js";
+import { optimumInterval, replacementCsvRows, sensitivityRange } from "../strategyExport.js";
+import { StrategyPythonButton } from "./StrategyExport.jsx";
 
 // Presentational renderer for an optimal-replacement result — used by the live
 // tool and by saved analyses (which render the stored payload without refetch).
 // Key figures first (#311): the optimal age and the cost-rate change, the cost-rate
 // curve, then the cost rates and MTTF under Details. ``actions`` (the live
-// tool's Save) sits with the answer.
-export default function ReplacementResult({ result, name = null, actions = null, wt }) {
+// tool's Save) sits with the answer. The best age's 90% two-sided interval (from the fit's parameter
+// uncertainty, gap 1.5) is the tile's hint; without one, the one-at-a-time check sits under Details, named
+// for what it is, never beside the answer. ``inputs`` (the calculator's) adds Download as Python; the
+// chart's CSV button saves the curve.
+export default function ReplacementResult({ result, name = null, actions = null, wt, inputs = null }) {
   const unit = result?.unit || "";
   const u = unit ? ` (${unit})` : "";
   const currency = useCurrency();
@@ -55,10 +61,13 @@ export default function ReplacementResult({ result, name = null, actions = null,
   const pays = result.beneficial && result.optimal_time != null;
   const age = formatWithUnit(result.optimal_time, unitInText(unit));
   const saving = formatPercent(result.savings);
-  // How far the best age moves across the fit's 90% bounds (server-side, #189).
+  // The best age's 90% two-sided interval from the fit's covariance (strategy_uncertainty.py), when there is one.
+  const ci = result.optimal_time_interval || null;
+  const interval = ci ? optimumInterval(ci, unitInText(unit)) : "";
+  // Without it, the one-at-a-time check (each parameter at its bounds): a sensitivity, under Details only.
   const span = result.optimal_time_range;
-  const range = pays && span?.lower != null && span?.upper != null && span.upper > span.lower
-    ? `${formatNumber(span.lower)}–${formatWithUnit(span.upper, unitInText(unit))}` : null;
+  const sensitivity = !ci && pays && span?.lower != null && span?.upper != null && span.upper > span.lower
+    ? sensitivityRange(span, unitInText(unit)) : "";
   // The calendar reading uses the duty typed with the costs (6,000 h a year), and
   // says so; without one it is running continuously, and says that.
   const yearly = result.yearly;
@@ -66,7 +75,8 @@ export default function ReplacementResult({ result, name = null, actions = null,
   const basis = dutyBasis(perYear, unitInText(unit));
   const withBasis = (text) => (text ? `${text} ${basis}` : "");
   const ageAlso = pays ? withBasis(friendlyText(result.optimal_time, unit, friendly, undefined, perYear)) : "";
-  const rangeAlso = range ? withBasis(friendlyRange(span.lower, span.upper, unit, friendly, undefined, perYear)) : "";
+  const rangeAlso = ci && ci.lower != null && ci.upper != null
+    ? withBasis(friendlyRange(ci.lower, ci.upper, unit, friendly, undefined, perYear)) : "";
   const money = (v) => formatCost(v, currency, { sig: 3 });
 
   return (
@@ -77,7 +87,7 @@ export default function ReplacementResult({ result, name = null, actions = null,
           stats={[
             { label: "Optimal replacement age",
               value: <>{age}{ageAlso && <span className="friendly-unit text-muted xs">{ageAlso}</span>}</>,
-              hint: range ? `${range}${rangeAlso ? ` (${rangeAlso})` : ""} across the fit's 90% bounds` : undefined },
+              hint: interval ? `${interval}${rangeAlso ? ` (${rangeAlso})` : ""}` : undefined },
             { label: "Cost rate vs run to failure", value: `−${saving}` },
             yearly?.saving_per_year != null && {
               label: "Saving a year, per unit", value: money(yearly.saving_per_year),
@@ -92,22 +102,29 @@ export default function ReplacementResult({ result, name = null, actions = null,
         <ResultSummary
           wt={wt}
           stats={[
-            { label: "Minimum cost rate", value: "Run to failure" },
+            { label: "Minimum cost rate", value: "Run to failure", hint: interval ? `Best age: ${interval}` : undefined },
             { label: "Run-to-failure cost rate", value: formatCostRate(result.run_to_failure_cost_rate, currency, unit, { sig: 4 }) },
           ]}
         />
       )}
-      {actions && <div className="rs-actions">{actions}</div>}
+      {(actions || inputs) && (
+        <div className="rs-actions">
+          {actions}
+          {inputs && <StrategyPythonButton kind="optimal-replacement" inputs={inputs} />}
+        </div>
+      )}
       {pays && <FriendlyUnitSwitch unit={unit} value={friendly}
         note={perYear ? `Calendar time at ${formatWithUnit(perYear, unitInText(unit))} a year (the use you typed).` : undefined} />}
 
-      <Plot data={traces} layout={layout} download={`${name || "Optimal replacement"} — cost rate`} />
+      <Plot data={traces} layout={layout} download={`${name || "Optimal replacement"} — cost rate`}
+            csv={{ rows: () => replacementCsvRows(result), filename: csvFileName(name || "Optimal replacement", "cost rate") }} />
 
       <ResultDetails
         rows={[
           pays && { label: "Cost rate at the optimum", value: formatCostRate(result.optimal_cost_rate, currency, unit, { sig: 4 }) },
           { label: "Run-to-failure cost rate", value: formatCostRate(result.run_to_failure_cost_rate, currency, unit, { sig: 4 }) },
           { label: `MTTF${u}`, value: formatNumber(result.mttf, { sig: 4 }) },
+          sensitivity && { label: "Optimum with each parameter at its 90% bounds, one at a time", value: sensitivity },
           yearly?.cost_per_year != null && { label: "Cost a year, per unit", value: money(yearly.cost_per_year) },
           yearly?.run_to_failure_per_year != null && { label: "Run to failure a year, per unit", value: money(yearly.run_to_failure_per_year) },
         ]}
@@ -117,7 +134,8 @@ export default function ReplacementResult({ result, name = null, actions = null,
           Replacing at planned shutdowns? Use the <Link to="/strategy/replacement?mode=calendar">shutdown rule</Link>:
           replace at the shutdown if older than a set age.
         </p>
-        {result.optimal_time_range_note && <p className="text-muted sm mt-1 mb-0">{result.optimal_time_range_note}</p>}
+        {ci && result.optimal_time_interval_note && <p className="text-muted sm mt-1 mb-0">{result.optimal_time_interval_note}</p>}
+        {!ci && result.optimal_time_range_note && <p className="text-muted sm mt-1 mb-0">{result.optimal_time_range_note}</p>}
       </ResultDetails>
     </>
   );

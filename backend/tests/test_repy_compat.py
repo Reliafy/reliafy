@@ -157,3 +157,13 @@ def test_regression_draws_give_regressions_from_the_fits_covariance():
     # Centred on the fit: each parameter's draws' mean within 4 standard errors of its estimate.
     spread = params.std(axis=0) / np.sqrt(len(drawn))
     assert np.all(np.abs(params.mean(axis=0) - np.asarray(fit.params)) < 4 * spread)
+
+
+def test_next_replacement_options_reach_the_part_calculators():
+    from repyability.non_repairable import NonRepairable
+
+    part = NonRepairable(sv.Weibull.from_params([365.0, 2.0]), planned_cost=150.0, unplanned_cost=400.0)
+    got = repy_compat.next_replacement_options(part, age=200.0, due_in=30.0, every=180.0, delay=30.0)
+    assert [o.kind for o in got["comparison"].options] == ["replace", "now", "defer", "skip"]
+    assert got["delay"].added_failure_probability > 0 and got["slack"].added_risk > 0
+    assert set(repy_compat.next_replacement_options(part, age=0.0, due_in=180.0, every=180.0)) == {"comparison"}
