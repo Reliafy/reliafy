@@ -4806,6 +4806,31 @@ def analyze_availability(
         import logging
 
         logging.getLogger(__name__).exception("Cost/maintenance summary failed")
+    if res is not None:
+        # Downtime risk and an availability contract (gap 4.6), set under Costs…: the spread of
+        # the window's downtime from the run's own per-simulation up times, and the contract
+        # priced per simulated period.
+        try:
+            from backend.services import rbd_downtime_risk
+
+            terms = rbd_downtime_risk.parse(graph)
+            rate = rbd_maintenance.diagram_costs(graph)["downtime_rate"]
+            if terms["threshold"] is not None or rate:
+                risk = rbd_downtime_risk.downtime_risk(res, float(t_simulation), rate, terms["threshold"],
+                                                       bool(antithetic))
+                if risk is not None:
+                    extras["downtime_risk"] = risk
+            if terms["contract"] is not None:
+                contract = rbd_downtime_risk.contract_risk(mixed, terms["contract"], res, float(t_simulation),
+                                                           bool(antithetic), sim_overrides, seed=seed)
+                if contract is not None:
+                    extras["contract"] = contract
+        except AnalysisError as exc:
+            extras["downtime_risk_error"] = str(exc)
+        except Exception:  # noqa: BLE001 - never lose the availability result
+            import logging
+
+            logging.getLogger(__name__).exception("Downtime risk / contract failed")
     try:
         # How the long-run values were found, the repair crews and a safety
         # function's PFDavg / SIL (#156, #157).

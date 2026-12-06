@@ -4581,6 +4581,19 @@ class MaintenanceGroup(BaseModel):
     system_down: Optional[bool] = Field(None, description="Every system outage is also a stop of the group.")
 
 
+class AvailabilityContractTerms(BaseModel):
+    """An availability contract (gap 4.6): analyse rbd prices it on each simulated period."""
+    model_config = ConfigDict(extra="forbid")
+    target: Optional[float] = Field(None, ge=0, le=100, description="Contracted availability in % (e.g. 95); 0 "
+                                    "clears the contract.")
+    penalty_per_point: Optional[float] = Field(None, ge=0, description="Charged per percentage point short in a "
+                                               "period.")
+    bonus_per_point: Optional[float] = Field(None, ge=0, description="Paid per point over (optional).")
+    cap: Optional[float] = Field(None, ge=0, description="Most one period can charge or pay (optional).")
+    period: Optional[float] = Field(None, ge=0, description="Period length (diagram unit); default the simulated "
+                                    "window.")
+
+
 class DiagramCosts(BaseModel):
     """A repairable diagram's own costs (#99, #219); 0 clears a field."""
     model_config = ConfigDict(extra="forbid")
@@ -4593,6 +4606,12 @@ class DiagramCosts(BaseModel):
     discount_rate: Optional[float] = Field(None, ge=0, le=100, description=(
         "Percent a year, e.g. 7 for 7% (not 0.07): the total cost of ownership is then a present value. Needs a "
         "calendar time unit (hours … years)."))
+    downtime_threshold: Optional[float] = Field(None, ge=0, description=(
+        "Downtime (diagram unit) per simulated window: analyse rbd's downtime_risk gives the chance it is "
+        "exceeded."))
+    contract: Optional[AvailabilityContractTerms] = Field(None, description=(
+        "Availability contract terms; analyse rbd's contract gives the chance a period meets the target and the "
+        "expected penalty."))
 
 
 class RepairQuality(BaseModel):
@@ -8428,6 +8447,48 @@ def optimal_overhaul_replace(
     return _maybe_curve(out, include_curve)
 
 
+def repair_or_replace(
+    ctx: Context,
+    recurrent_scale: Annotated[Optional[float], Field(gt=0, description="Repeat failures (power law): a typical "
+                                                      "unit expects (t/scale)^shape by age t. Required.")] = None,
+    recurrent_shape: Annotated[Optional[float], Field(gt=0, description="Repeat failures' shape. Required.")] = None,
+    write_off_scale: Annotated[Optional[float], Field(gt=0, description="Write-offs' Weibull scale. Required.")] = None,
+    write_off_shape: Annotated[Optional[float], Field(gt=0, description="Write-offs' Weibull shape. Required.")] = None,
+    frailty_variance: Annotated[Optional[float], Field(ge=0, description="Variance of the gamma frailty (mean 1): "
+                                                       "how much units differ. Required.")] = None,
+    frailty_power: Annotated[Optional[float], Field(description="Power of the frailty on the write-off hazard "
+                                                    "(default 1).")] = None,
+    cost_repair: Annotated[Optional[float], Field(ge=0, description="Cost of each repair. Required.")] = None,
+    cost_replace: Annotated[Optional[float], Field(gt=0, description="Cost of a planned replacement. "
+                                                   "Required.")] = None,
+    cost_failure: Annotated[Optional[float], Field(ge=0, description="Cost of each failure besides its repair "
+                                                   "(downtime); default 0.")] = None,
+    cost_write_off: Annotated[Optional[float], Field(ge=0, description="Cost of a write-off; default replacement "
+                                                     "+ failure cost.")] = None,
+    max_failures: Annotated[Optional[int], Field(ge=1, le=100, description="Most failures searched (default "
+                                                                           "30).")] = None,
+    unit: _UNIT = None,
+) -> dict[str, Any]:
+    """Repair again or replace, for a fleet: long-run cost rate of keeping on repairing a new unit until
+    written off, replacing at the best age and at the best failure count, from a joint frailty model (typed
+    parameters). Numerical; times in the model's unit."""
+    from backend.services import repair_or_replace as ror
+
+    args = {"recurrent_scale": recurrent_scale, "recurrent_shape": recurrent_shape,
+            "write_off_scale": write_off_scale, "write_off_shape": write_off_shape,
+            "frailty_variance": frailty_variance, "frailty_power": frailty_power, "cost_repair": cost_repair,
+            "cost_replace": cost_replace, "cost_failure": cost_failure, "cost_write_off": cost_write_off,
+            "max_failures": max_failures, "unit": unit}
+    missing = [k for k in ("recurrent_scale", "recurrent_shape", "write_off_scale", "write_off_shape",
+                           "frailty_variance", "cost_repair", "cost_replace") if args[k] is None]
+    if missing:
+        raise ToolError(f"analyse repair_or_replace needs {', '.join(missing)}: see "
+                        "guide(action='analyse.repair_or_replace').")
+    try:
+        return ror.from_inputs(args)
+    except fitting.FitError as exc:
+        raise ToolError(str(exc)) from exc
+
 def _overhaul_shape_uncertainty(db, doc, cost_repair: float, cost_overhaul: float, t_max: Optional[float],
                                 point: dict) -> dict:
     """``analyse optimal_replacement``'s shape treatment (#189) for the overhaul
@@ -11507,6 +11568,7 @@ _A = {  # new tool -> {action: the function it runs}
         "failure_finding_interval": _act(failure_finding_interval),
         "optimal_overhaul": _act(optimal_overhaul),
         "optimal_overhaul_replace": _act(optimal_overhaul_replace),
+        "repair_or_replace": _act(repair_or_replace),
         "fleet_forecast": _act(fleet_forecast),
         "rbd": _act(analyze_rbd),
         "rbd_quote_simulation": _act(quote_rbd_simulation),

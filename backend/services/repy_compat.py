@@ -256,3 +256,30 @@ def next_replacement_options(part, *, age: float, due_in: float, every: float, d
         out["delay"] = part.delay_effect(age, due_in, due_in + delay)
         out["slack"] = part.slack_effect(every, delay)
     return out
+
+
+def contract_payoff(availability, *, period: float, target: float, penalty_per_point: float,
+                    bonus_per_point: float = 0.0, cap: Optional[float] = None):
+    """Each period's payment under an availability contract (RePyability 0.20's
+    ``AvailabilityContract.payoff``): ``availability`` is each simulated period's share
+    up (0–1), ``target`` the contracted share (0–1); a point is one percentage point.
+    Negative is a penalty, positive a bonus."""
+    from repyability import AvailabilityContract
+
+    terms = AvailabilityContract(float(period), target=float(target), penalty_per_point=float(penalty_per_point),
+                                 bonus_per_point=float(bonus_per_point), cap=None if cap is None else float(cap))
+    return terms.payoff(availability)
+
+
+def repair_or_replace_policy(model, *, repair_cost: float, replacement_cost: float, failure_cost: float = 0.0,
+                             write_off_cost: Optional[float] = None, max_failures: int = 30,
+                             uncertainty: bool = True, seed: Optional[int] = None):
+    """A fleet's best rule for a new unit: keep repairing it, replace it at an age, or replace it at
+    its k-th failure (RePyability 0.20's ``RepairOrReplace(...).fleet_policy``), from a surpyval
+    joint frailty model of repeat failures and write-offs. Undiscounted."""
+    from repyability import RepairOrReplace
+
+    fleet = RepairOrReplace(model, repair_cost=float(repair_cost), replacement_cost=float(replacement_cost),
+                            failure_cost=float(failure_cost),
+                            write_off_cost=None if write_off_cost is None else float(write_off_cost))
+    return fleet.fleet_policy(max_failures=int(max_failures), uncertainty=uncertainty, seed=seed)

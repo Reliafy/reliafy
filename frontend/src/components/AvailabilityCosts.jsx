@@ -5,6 +5,8 @@ import { prefixCurrency } from "../money.js";
 import { formatBound, formatCount, formatNumber, formatPercent, formatRange } from "../format.js";
 import { levelPct } from "../levels.js";
 import ColumnTip from "./ui/ColumnTip.jsx";
+import ResultSummary from "./ui/ResultSummary.jsx";
+import { contractNote, contractStats, downtimeRiskNote, downtimeRiskStats } from "../rbdDowntimeRisk.js";
 
 // Cost of ownership (#99) and the failures/maintenance downtime split (#100)
 // in a repairable diagram's availability results. Shown only when the diagram
@@ -195,6 +197,32 @@ export function PlanEffect({ result, unit }) {
         Against the same diagram with no scheduled replacements (proof tests kept), in the long run.
         {una.with_plan > una.run_to_failure ? " Here the plan costs more downtime than it saves: its work takes longer than the failures it avoids." : ""}
       </p>
+    </div>
+  );
+}
+
+// Downtime risk and an availability contract (gap 4.6), set under ⋯ › Costs…: the spread of the
+// window's downtime and its cost, and the contract priced per simulated period. Labelled numbers
+// (rbdDowntimeRisk.js); only with a simulation.
+export function DowntimeRisk({ result, unit }) {
+  const risk = result.downtime_risk;
+  const c = result.contract;
+  if (!risk && !c && !result.downtime_risk_error) return null;
+  return (
+    <div className="rbd-costs stack">
+      {result.downtime_risk_error && <p className="text-muted m-0" role="note">! {result.downtime_risk_error}</p>}
+      {risk && (
+        <>
+          <div className="ds-section-h">Downtime risk <span className="rbd-basis simulation">simulated</span></div>
+          <ResultSummary stats={downtimeRiskStats(risk, unit)}>{downtimeRiskNote(risk, unit)}</ResultSummary>
+        </>
+      )}
+      {c && (
+        <>
+          <div className="ds-section-h">Availability contract <span className="rbd-basis simulation">simulated</span></div>
+          <ResultSummary stats={contractStats(c)}>{contractNote(c, unit)}</ResultSummary>
+        </>
+      )}
     </div>
   );
 }

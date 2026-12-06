@@ -23,7 +23,7 @@ import { prefillAges, takenAsNew } from "../rbdAgesNow.js";
 import { BandControls, BandNote, BandTargets, bandTraces, hasBand } from "./RbdBand.jsx";
 import AvailabilityCompare from "./AvailabilityCompare.jsx";
 import RbdCompareDesigns from "./RbdCompareDesigns.jsx";
-import AvailabilityCosts, { DowntimeSplit, PlanEffect } from "./AvailabilityCosts.jsx";
+import AvailabilityCosts, { DowntimeRisk, DowntimeSplit, PlanEffect } from "./AvailabilityCosts.jsx";
 import AvailabilityPolicies, { SafetyNotes } from "./AvailabilityPolicies.jsx";
 import RbdSafetyShares from "./RbdSafetyShares.jsx";
 import RbdPfdChart from "./RbdPfdChart.jsx";
@@ -1287,6 +1287,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
         <DowntimeSplit result={result} unit={unit} />
         <PlanEffect result={result} unit={unit} />
         <AvailabilityCosts result={result} unit={unit} />
+        <DowntimeRisk result={result} unit={unit} />
         {/* Before the simulation runs, the answer card says why it's needed. */}
         <AvailabilityPolicies result={result} showReason={!needsSim} />
 

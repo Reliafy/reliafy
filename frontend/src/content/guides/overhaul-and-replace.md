@@ -98,6 +98,46 @@ plan set, it's taken to run all the time, 24 hours a day. The answer says which.
 A model in km or cycles needs the plan's **Other use** (400 km a day, say);
 without it, the answer says it can't be put on dates and what to set.
 
+## Repair or replace, for a fleet
+
+Some units are worse than others: they fail far more often and are written off
+sooner. For a fleet like that, choose **Fleet: repair or replace** at the top of
+the page. It prices three rules for a new unit, whose frailty (how much more
+often than a typical unit it fails) isn't known yet:
+
+- **Keep repairing until written off**: repair every failure.
+- **Replace at an age**: as above, but replace a unit that reaches the best age.
+- **Replace at a failure**: repair the first few failures and replace at the
+  k-th. Counting failures is how a fleet finds its worst units.
+
+Enter the joint frailty model's parameters:
+
+- **Repeat failures: scale** and **shape**: a typical unit expects
+  (t / scale)^shape failures by age t.
+- **Write-offs: scale** and **shape**: the Weibull life to a write-off.
+- **Frailty variance**: how much units differ (0 if they're alike).
+- **Frailty's power on write-offs** (1 if left blank): how much more a frail
+  unit's write-off risk rises.
+- **Unit of the model's times**.
+
+Then the **Repair cost, per failure**, the **Replacement cost**, and optionally
+the **Other cost of a failure** (its downtime), the **Write-off cost** (the
+replacement plus the failure cost if left blank) and the **Most failures to
+search** (30). Press **Calculate**.
+
+For repeat failures at scale 100 and shape 2, write-offs at Weibull 400 and 2,
+a frailty variance of 0.5, a repair at 1, a replacement at 10 and a failure
+cost of 2, the figures are **Lowest cost rate: Replace at a failure**, **Its
+cost rate** 0.08987 per hour, **Best replacement age** 199 hours (0.1108 per
+hour) and **Best failure to replace at** the 4th. **Each rule** lists the three
+with their cost rates and how much more each costs than the lowest; keeping on
+repairing costs 50% more here.
+
+It's worked out numerically from the model's parameters by RePyability (no
+simulation), so it's free. Typed parameters carry no uncertainty, so there are
+no bounds on the cost rates. It's undiscounted. The same calculation is
+`analyse repair_or_replace` in the API, the CLI and over MCP.
+
 ## What it assumes
 
 - Each failure is repaired back to how it was just before it failed (minimal

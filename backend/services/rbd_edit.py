@@ -456,7 +456,7 @@ class _Editor:
         merged = dict(self.graph.get("costs") or {})
         parts = []
         names = {"downtime_rate": "system downtime cost", "horizon": "ownership horizon",
-                 "discount_rate": "discount rate"}
+                 "discount_rate": "discount rate", "downtime_threshold": "downtime threshold"}
         for key, name in names.items():
             if costs.get(key) is None:
                 continue
@@ -467,11 +467,41 @@ class _Editor:
             else:
                 merged.pop(key, None)
                 parts.append(f"{name} cleared")
+        if costs.get("contract") is not None:
+            parts.append(self._set_contract(merged, costs["contract"]))
         if merged:
             self.graph["costs"] = merged
         else:
             self.graph.pop("costs", None)
         return parts
+
+    @staticmethod
+    def _set_contract(merged: dict, given) -> str:
+        """``set costs``' availability contract (gap 4.6): fields given replace the contract's,
+        0 clears an optional one, and {} or a target of 0 clears the contract."""
+        from backend.services import rbd_downtime_risk
+        from backend.services.rbd_analysis import AnalysisError
+
+        given = dict(given or {})
+        if not given or given.get("target") in (0, 0.0):
+            merged.pop("contract", None)
+            return "availability contract cleared"
+        terms = dict(merged.get("contract") or {})
+        for key in ("target", "penalty_per_point", "bonus_per_point", "cap", "period"):
+            if given.get(key) is None:
+                continue
+            if given[key] in (0, 0.0) and key in ("bonus_per_point", "cap", "period"):
+                terms.pop(key, None)
+            else:
+                terms[key] = float(given[key])
+        try:
+            parsed = rbd_downtime_risk.parse({"costs": {"contract": terms}})["contract"]
+        except AnalysisError as exc:
+            raise EditError(str(exc)) from None
+        if parsed is None:
+            raise EditError("An availability contract needs its target availability (%) and penalty per point short.")
+        merged["contract"] = terms
+        return f"availability contract: {parsed['target']:g}% target, {parsed['penalty_per_point']:g} a point short"
 
     def _set_repairable_settings(self, op: dict) -> list[str]:
         """``set``'s repairable-diagram settings (#156, #157) and costs (#219)."""

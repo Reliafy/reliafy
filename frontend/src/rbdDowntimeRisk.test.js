@@ -1,0 +1,56 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { contractNote, contractStats, downtimeRiskNote, downtimeRiskStats } from "./rbdDowntimeRisk.js";
+
+const RISK = {
+  window: 100, n_simulations: 8000, level: 0.9, basis: "simulation",
+  downtime: { mean: 4.84, median: 0, lower: 0, upper: 48.7 },
+  downtime_rate: 200, cost: { mean: 968, median: 0, lower: 0, upper: 9740 },
+  threshold: 10, above: { probability: 0.0861, upper: 0.0901, side: "upper", level: 0.9 }, threshold_cost: 2000,
+};
+
+test("downtime risk: median with its 90% band, mean, cost and the chance above the threshold", () => {
+  const s = downtimeRiskStats(RISK, "Hours");
+  assert.deepEqual(s.map((t) => t.label), [
+    "Downtime per window, median", "Downtime per window, mean", "Downtime cost per window, mean",
+    "Chance of more than 10 hours down",
+  ]);
+  assert.equal(s[0].hint, "0–48.7 hours · 90% two-sided");
+  assert.equal(s[1].value, "4.84 hours");
+  assert.equal(s[2].value, "$968");
+  assert.equal(s[2].hint, "$0–$9,740 · 90% two-sided");
+  assert.equal(s[3].value, "8.61%");
+  assert.equal(s[3].hint, "≤ 9.01% · 90% one-sided");
+  const note = downtimeRiskNote(RISK, "Hours");
+  assert.match(note, /8,000 windows of 100 hours/);
+  assert.match(note, /\$200 per hour/);
+  assert.match(note, /threshold costs \$2,000/);
+  assert.deepEqual(downtimeRiskStats(null, "Hours"), []);
+});
+
+test("downtime risk without a price or threshold: the downtime only", () => {
+  const s = downtimeRiskStats({ ...RISK, cost: undefined, above: undefined }, "Hours");
+  assert.equal(s.length, 2);
+});
+
+const CONTRACT = {
+  target: 95, penalty_per_point: 1000, bonus_per_point: 0, cap: null, period: 100, period_basis: "window",
+  n_simulations: 8000, level: 0.9, availability: { mean: 0.95, median: 1, lower: 0.5, upper: 1 },
+  met: { probability: 0.9094, lower: 0.9050, side: "lower", level: 0.9 },
+  expected_penalty: 4373, penalty_upper: 45000, expected_payment: -4373,
+};
+
+test("contract: the chance of meeting the target with its one-sided lower bound, and the penalty", () => {
+  const s = contractStats(CONTRACT);
+  assert.deepEqual(s.map((t) => t.label), ["Chance a period meets 95%", "Expected penalty per period",
+    "Availability per period, median"]);
+  assert.equal(s[0].value, "90.94%");
+  assert.equal(s[0].hint, "≥ 90.5% · 90% one-sided");
+  assert.equal(s[1].value, "$4,373");
+  assert.equal(s[1].hint, "95th percentile $45,000");
+  const withBonus = contractStats({ ...CONTRACT, bonus_per_point: 100, expected_bonus: 905 });
+  assert.equal(withBonus[2].label, "Expected bonus per period");
+  const note = contractNote({ ...CONTRACT, cap: 10000 }, "Hours");
+  assert.match(note, /95% over 100 hours \(the window\), \$1,000 a point short, at most \$10,000 a period/);
+  assert.match(note, /−\$4,373/);
+});
