@@ -25,6 +25,7 @@ import DemoTestResult from "../components/DemoTestResult.jsx";
 import { SequentialResult } from "../components/SequentialTestPlan.jsx";
 import IntervalAnalysisResult from "../components/IntervalAnalysisResult.jsx";
 import PreviewTable from "../components/PreviewTable.jsx";
+import { sharedRowsHeading } from "../sharedRows.js";
 import PublicRbd from "../components/PublicRbd.jsx";
 import ReportView from "./PublicReport.jsx";
 import { downloadPublicModelPython, getPublicArtifact, unlockPublicLink } from "../api.js";
@@ -199,16 +200,16 @@ export function Body({ collection, a, token, unlock, framed = false }) {
         <Card>
           {a.preview?.length ? (
             <>
-              <div className="ds-section-h">{a.measurements ? "Life data · " : "Preview · "}first {a.preview.length} rows</div>
-              <PreviewTable columns={a.preview_columns} rows={a.preview} />
+              <div className="ds-section-h">{a.measurements ? "Life data · " : ""}{sharedRowsHeading(a.preview.length, a.n_rows)}</div>
+              <PreviewTable columns={a.preview_columns} rows={a.preview} className="pub-rows" />
             </>
           ) : (
             <p className="text-muted">No preview available.</p>
           )}
           {a.measurements?.preview?.length > 0 && (
             <>
-              <div className="ds-section-h">Measurements · first {a.measurements.preview.length} of {formatCount(a.measurements.n_rows)} readings</div>
-              <PreviewTable columns={a.measurements.preview_columns} rows={a.measurements.preview} />
+              <div className="ds-section-h">Measurements · {sharedRowsHeading(a.measurements.preview.length, a.measurements.n_rows, "readings")}</div>
+              <PreviewTable columns={a.measurements.preview_columns} rows={a.measurements.preview} className="pub-rows" />
             </>
           )}
         </Card>

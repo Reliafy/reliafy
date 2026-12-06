@@ -341,6 +341,23 @@ def test_public_dataset_link_lists_no_models_of_the_grantor(client):
     art = client.get(f"/api/public/{token}").json()["artifact"]
     assert art["models"] == [] and art["other_models"] == [] and art["n_models"] == 0
     assert "Customer warranty model" not in str(art)
+    # EDU-J04: every row (up to PUBLIC_DATASET_ROWS), not the 8-row preview.
+    assert art["n_rows"] == 30 and len(art["preview"]) == 30 and art["preview_columns"] == ["t"]
+
+
+def test_a_large_public_dataset_says_how_many_rows_it_shows(client, monkeypatch):
+    from backend.routers import public
+
+    monkeypatch.setattr(public, "PUBLIC_DATASET_ROWS", 12)
+    client.act_as(OWNER)
+    data = _csv(pd.DataFrame({"t": np.arange(1, 41, dtype=float)}))
+    r = client.post("/api/models", data={"name": "M", "distribution": "weibull", "x": "t"},
+                    files={"file": ("d.csv", data, "text/csv")})
+    token = client.post("/api/public-links", json={"collection": "datasets",
+                                                   "artifact_id": r.json()["dataset_id"]}).json()["token"]
+    client.act_as(None)
+    art = client.get(f"/api/public/{token}").json()["artifact"]
+    assert art["n_rows"] == 40 and [row[0] for row in art["preview"]] == list(range(1, 13))
 
 
 # ---- Share requests ----------------------------------------------------------------------

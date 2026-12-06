@@ -45,3 +45,14 @@ test("a warning's Make it 1 of N comes from the check's vote node with the same 
   assert.equal(voteFixFor("“Other” needs 2", nodes), null);
   assert.equal(voteFixFor("anything", null), null);
 });
+
+test("a vote node's label stamped from its id is no name; its words say k of n", async () => {
+  const { voteLabel, voteWords, junctionTip } = await import("./rbdVotes.js");
+  assert.equal(voteLabel("k7", { label: "k7" }), null);
+  assert.equal(voteLabel("k7", { label: " " }), null);
+  assert.equal(voteLabel("k7", { label: "Pumps vote" }), "Pumps vote");
+  assert.equal(voteWords(2, 3), "Voting node: 2 of 3 must work");
+  assert.equal(junctionTip(null, 3), "Junction (voting node: any 1 of 3 must work): merges branches back into one path.\n"
+    + "Double-click to set how many must work, e.g. 2 of 3.");
+  assert.ok(!junctionTip("J", 2, false).includes("Double-click"));
+});
