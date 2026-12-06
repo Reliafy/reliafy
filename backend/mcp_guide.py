@@ -173,7 +173,9 @@ part's change model_fit_alt gives them) and shape: stresses, units at each and e
 (levels 2 = optimum, 3 = compromise, which can show the model is wrong), or the precision of your own stresses \
 and units_at. Relay warnings: stresses with under 3 expected failures make the precision optimistic.
 - Did the change work? plan_comparison. kind logrank: old and new units side by side (hazard_ratio new/old, \
-event_probability = chance a unit fails during the study): sample_size or power. kind rate_ratio: one fleet \
+event_probability = chance a unit fails during the study): sample_size or power; sample_size with looks 2-10 \
+is group-sequential (boundary obrien_fleming|pocock, futility one-sided only): group_sequential.rows give each \
+look's failures and z / hazard-ratio boundaries, plus the most and the expected failures. kind rate_ratio: one fleet \
 before and after (failures_before in exposure_before): exposure after needed for a rate_ratio, the smallest \
 detectable drop for exposure_after, or power. A null exposure_after means no exposure is enough: say so.
 - Checking a plan by simulation is in the app (Pro), not here."""),
@@ -443,8 +445,9 @@ AND/OR/NOT). NOT and dynamic gates can't share a tree.
 - Results: with NOT gates the cut sets are prime implicants (not_occurred lists events that must not occur) \
 and importance is Birnbaum plus the top event given each event; exact. With dynamic gates: numerical \
 integration, no cut sets or importance, and a dynamic gate sharing events with the rest is refused. Open as \
-RBD takes AND/OR/vote only; Open-PSA export refuses dynamic gates. Galileo import (as_fault_tree) keeps \
-csp/wsp/hsp, pand and seq gates.
+RBD takes AND/OR/vote, and a spare as a standby block (same dormancy) where exact: primary and spares basic \
+events with models, used nowhere else. Open-PSA export refuses dynamic gates; its import keeps not. Galileo \
+import (as_fault_tree) keeps csp/wsp/hsp, pand and seq gates.
 - change fault_tree_save: name, top (the top event's gate id) and nodes. A gate: {id, type: gate, label, gate, \
 k (vote), dormancy (spare), inputs: [ids]}. A basic event: {id, type: event, label} plus model (as an RBD block's: \
 saved_model_id, or distribution_id + params, or mean) OR probability (a fixed unavailability q, 0 to 1). A \
@@ -505,8 +508,7 @@ first and cost, this time) and slack_effect (if every replacement may slip that 
 optimal_replacement_save with a name and the same inputs; the server works the results out again. Saved \
 analyses show under Strategy in the app.
 - With a saved Weibull (or Crow-AMSAA) model fitted to data, shape_uncertainty gives the answer at each end of \
-the shape's 90% interval: relay uncertainty_note when present — the recommendation is less firm than it reads \
-(for a protective function, the shorter interval is the safe side).
+the shape's 90% interval.
 - A whole diagram's intervals together: analyse rbd_optimise_intervals. A demonstration test or a B-life \
 check: analyse plan_demonstration_test / check_life_requirement. Fleets: guide topic fleets."""),
 
@@ -557,6 +559,7 @@ fallback says where).
 picks diagrams by name; time_unit when the file states none), change import_excel (target dataset or \
 rbd_template), change import_rcm (an RCM worksheet or task plan, CSV or .xlsx, onto a position), change dataset_upload, or change rbd_upload_outage_log.
 A handful of lives the user tells you (no file): change dataset_upload notation="120, 310, [400, 450], 1000+" with unit and name (1000+ still running, [a, b] failed in a window, <50 failed before, 3*200 three alike, | (tl, tr] observed window; one "P1: 120, 310, 1000+" history per line for repairable data); read_as says what it read.
+A warranty table (Nevada chart: one row per shipment, its label, units shipped, then returns per period): change dataset_upload csv|upload_id with layout="warranty" (columns are calendar periods, the staircase) or "warranty_age" (columns are periods in service), unit (one period) and name; saved as Non-repairable life data, fitted as usual.
 Relay the import notes: they say what was approximated. Blocks imported without a non-repairable model (needs_model) \
 need one before analysis: ask the user, don't invent values."""),
 

@@ -102,6 +102,19 @@ answer's `read_as` says what was read (*4 units: 2 failed, 1 in a window
 400–450, 1 still running at 1,000*). Over MCP and REST it's `change
 dataset_upload` with `notation`.
 
+A warranty table (one row per shipment: its label, the units shipped, then its
+returns in each period, the app's **Warranty table**) goes in with `--layout
+warranty`, or `--layout warranty_age` when the columns are periods in service:
+
+```
+reliafy upload returns.csv --layout warranty --name "Returns" --unit months
+```
+
+It's saved as Non-repairable life data (returns interval censored in their
+period, units still in service right censored at their age), and `read_as`
+says what was read. Over MCP and REST it's `change dataset_upload` with
+`layout`.
+
 Columns you don't name are guessed, and the answer's `reading` says how
 (`source: guessed`): check it, and change it with
 `reliafy change dataset_update`. Every model built from the dataset, in the app or with

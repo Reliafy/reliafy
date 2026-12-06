@@ -30,7 +30,7 @@ def test_log_rank_and_medians_match_the_hand_calculation():
     assert g["p_value"] == pytest.approx(0.018, abs=0.0005)
     assert g["significant"] is True
     assert [(r["group"], r["median"]) for r in g["groups"]] == [("A", 663.0), ("B", 888.0)]
-    assert g["text"].startswith("Design B lasts longer than design A, and the difference is unlikely to be chance")
+    assert g["text"].startswith("Log-rank test p = 0.018. Median life")  # numbers only, no verdict
     assert "p = 0.018" in g["text"]
     assert "design A 663 cycles, design B 888 cycles" in g["text"]
 

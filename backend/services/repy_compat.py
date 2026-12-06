@@ -256,3 +256,13 @@ def next_replacement_options(part, *, age: float, due_in: float, every: float, d
         out["delay"] = part.delay_effect(age, due_in, due_in + delay)
         out["slack"] = part.slack_effect(every, delay)
     return out
+
+
+def stress_strength_over_time(strength_at, stress, times, n_loads: int = 1):
+    """RePyability's interference of a strength that changes with age
+    (``strength_at``, a function of an age giving that age's model) against
+    a stress that doesn't, at each of ``times``: a ``StressStrengthCurve``
+    with ``reliability`` and ``failure_probability`` per age."""
+    import repyability
+
+    return repyability.stress_strength_over_time(strength_at, stress, times, n_loads=n_loads)

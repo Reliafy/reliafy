@@ -956,15 +956,10 @@ def restoration_interval(model, name: str, fallback):
     return fallback, "wald"
 
 
-_NEAR_END = 0.10  # an estimate this close to an end, with the end inside the interval, is called that end
-
-
 def repair_verdict(model, model_id: str, rest: dict | None = None) -> dict | None:
-    """Are the repairs as good as new, as bad as old, or in between? The
-    verdict follows the restoration parameter's 90% interval (``rest``): an
-    end is named only when the interval includes it, and a headline never
-    says what the interval rules out. The likelihood-ratio repair tests
-    (SurPyval's ``repair_test``) are kept beside it as the diagnostics."""
+    """The likelihood-ratio repair tests (SurPyval's ``repair_test``): each
+    end's statistic and p-value at the 90% level, beside the restored share
+    and its 90% interval. Labelled numbers only, no verdict or sentence."""
     try:
         with ignore_warnings(), np.errstate(all="ignore"):
             rt = model.repair_test(alpha_ci=1 - CI_LEVEL)
@@ -977,53 +972,15 @@ def repair_verdict(model, model_id: str, rest: dict | None = None) -> dict | Non
         return {"hypothesis": fit.hypothesis, "value": float(fit.value), "p_value": float(fit.p_value),
                 "statistic": float(fit.statistic), "rejected": bool(fit.p_value < 1 - CI_LEVEL)}
 
-    best, worst = (part(rt.perfect), part(rt.minimal)) if rt is not None else (None, None)
-    base = {"conclusion": str(rt.conclusion) if rt is not None else None, "level": round(1 - CI_LEVEL, 6),
-            "perfect": best, "minimal": worst}
-    if model_id == "g1":
-        if rt is None:
-            return None
-        verdict = "renewal" if best and not best["rejected"] else "not_renewal"
-        sentence = ("The gaps between failures don't change from repair to repair: an ordinary renewal "
-                    "process (as good as new) fits." if verdict == "renewal" else
-                    "The gaps between failures change from repair to repair: not as good as new.")
-        return {"verdict": verdict, "sentence": sentence, **base}
     eff = (rest or {}).get("effectiveness")
-    eci = (rest or {}).get("effectiveness_ci")
-    if eff is None:
-        return None if rt is None else {"verdict": "unclear", "sentence": str(rt.conclusion), **base}
-    top = "the most an ARI repair can do" if model_id == "ari" else "as good as new"
-    what = rest.get("what") or "the age gained"
-    amount = f"Repairs {'remove' if model_id == 'ari' else 'restore'} about {clipped_pct(eff)} of {what}"
-    if eci:
-        amount += f" ({restored_range_words(eci, model_id)})"
-    if not eci:
-        verdict, tail = "unclear", ": this fit gives no interval to judge it by."
-    else:
-        has_old, has_new = eci[0] <= 0.0, eci[1] >= 1.0
-        if has_old and has_new:
-            verdict, tail = "unclear", (": the data can't tell as bad as old from " + top
-                                        + ". More failures per system would.")
-        elif has_old:
-            if eff <= _NEAR_END:
-                verdict = "minimal"
-                tail = (": consistent with minimal repair (as bad as old), each repair leaving the system as it "
-                        "was just before the failure, so a Crow-AMSAA-style model is enough.")
-            else:
-                verdict = "maybe_minimal"
-                tail = (": the data can't rule out as bad as old, but the best estimate is that repairs do "
-                        "restore part of it.")
-        elif has_new:
-            if eff >= 1.0 - _NEAR_END:
-                verdict = "maximal" if model_id == "ari" else "perfect"
-                tail = f": consistent with {top}."
-            else:
-                verdict = "maybe_perfect"
-                tail = f": the data can't rule out {top}, but the best estimate is short of it."
-        else:
-            verdict = "partial"
-            tail = f": better than as bad as old, short of {top}."
-    return {"verdict": verdict, "sentence": amount + tail, "effectiveness": eff, "effectiveness_ci": eci, **base}
+    if rt is None and (model_id == "g1" or eff is None):
+        return None
+    out = {"level": round(1 - CI_LEVEL, 6),
+           "perfect": part(rt.perfect) if rt is not None else None,
+           "minimal": part(rt.minimal) if rt is not None else None}
+    if model_id != "g1" and eff is not None:
+        out.update({"effectiveness": eff, "effectiveness_ci": (rest or {}).get("effectiveness_ci")})
+    return out
 
 
 def _gap_scale(model, inputs: dict) -> float:

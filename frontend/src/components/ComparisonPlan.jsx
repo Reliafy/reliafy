@@ -1,20 +1,23 @@
 // Test planning › Comparison: "did the change work?" planning. Either old and
 // new units side by side (a log-rank test), or one fleet's failure rate before
-// and after a change (the exact test of two failure rates).
+// and after a change (the exact test of two failure rates). The side-by-side
+// plan can look at the failures a few times as they come in (group-sequential:
+// stopping boundaries at each look, the most and the expected failures).
 import { RunButton } from "./ToolPage.jsx";
 import { useState } from "react";
 import Plot from "./Plot.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { Assumptions, Field, PlanAnswer, usePlan } from "./TestPlanShared.jsx";
-import { formatNumber, formatWithUnit } from "../format.js";
+import { formatNumber, formatPercent, formatProbability, formatWithUnit } from "../format.js";
 import { REFERENCE, fitLine, optimumMarker } from "../plotTheme.js";
-import { num } from "../testPlanning.js";
+import { given, num } from "../testPlanning.js";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { unitInText } from "./unitText.js";
 import { Checkbox } from "./ui/Controls.jsx";
 import Callout from "./ui/Callout.jsx";
 import { CardHeader } from "./ui/Card.jsx";
+import Reason from "./ui/Reason.jsx";
 
 const pct = (p) => (p == null ? "—" : `${Math.round(p * 100)}%`);
 
@@ -51,6 +54,55 @@ function Curve({ result }) {
   );
 }
 
+// The group-sequential plan's boundaries, one row per look.
+function Boundaries({ result }) {
+  const gs = result.group_sequential;
+  if (!gs) return null;
+  const cmp = result.hazard_ratio < 1 ? "≤" : "≥";
+  const fut = result.hazard_ratio < 1 ? "≥" : "≤";
+  return (
+    <>
+      <CardHeader level={3} spaced title="Stopping boundaries" />
+      <p className="text-muted sm mt-1 mb-0">
+        {gs.boundary_name}{gs.futility ? ", with a non-binding futility boundary" : ""}. Hazard ratio is new over old;
+        z is the log-rank statistic, signed so that large values favour the change.
+      </p>
+      <div className="table-scroll mt-2">
+        <table className="table table-numbers">
+          <thead>
+            <tr>
+              <th>Look</th>
+              <th className="num">Failures</th>
+              <th className="num">Stop for the change<span className="th-unit">hazard ratio {cmp}</span></th>
+              <th className="num">Efficacy z<span className="th-unit">z ≥</span></th>
+              <th className="num">Nominal p</th>
+              {gs.futility && <th className="num">Stop for futility<span className="th-unit">hazard ratio {fut}</span></th>}
+              {gs.futility && <th className="num">Futility z<span className="th-unit">z ≤</span></th>}
+              <th className="num">Chance of stopping<span className="th-unit">with the change</span></th>
+              <th className="num">Chance of stopping<span className="th-unit">without it</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {gs.rows.map((r) => (
+              <tr key={r.look}>
+                <td>{r.look}</td>
+                <td className="num">{formatNumber(r.events, { sig: 7 })}</td>
+                <td className="num">{formatNumber(r.efficacy_hazard_ratio, { sig: 3 })}</td>
+                <td className="num">{formatNumber(r.efficacy_z, { sig: 4 })}</td>
+                <td className="num">{formatProbability(r.efficacy_p)}</td>
+                {gs.futility && <td className="num">{formatNumber(r.futility_hazard_ratio, { sig: 3 })}</td>}
+                {gs.futility && <td className="num">{formatNumber(r.futility_z, { sig: 3 })}</td>}
+                <td className="num">{formatPercent(r.stop_with_change)}</td>
+                <td className="num">{formatPercent(r.stop_no_change)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
 export default function ComparisonPlan() {
   const [kind, setKind] = useState("rate_ratio");
   const [rrSolve, setRrSolve] = useState("exposure");
@@ -67,9 +119,16 @@ export default function ComparisonPlan() {
   const [confidence, setConfidence] = useState("90");
   const [oneSided, setOneSided] = useState(false);
   const [unit, setUnit] = useState("hours");
+  // Group-sequential (side by side, units needed): looks at the failures as they come in.
+  const [looks, setLooks] = useState("1");
+  const [boundary, setBoundary] = useState("obrien_fleming");
+  const [futility, setFutility] = useState(false);
   const { result, inputs, error, loading, run } = usePlan("comparison");
   const rate = kind === "rate_ratio";
   const solve = rate ? rrSolve : lrSolve;
+  const canLook = !rate && solve === "sample_size";
+  const nLooks = canLook ? Number(looks) : 1;
+  const sequential = Number.isInteger(nLooks) && nLooks > 1;
 
   const pcts = readPercents("comparison", { power, confidence, drop: rate ? drop : hrDrop, eventPct }, [
     "confidence", ...(solve !== "power" ? ["power"] : []),
@@ -87,13 +146,24 @@ export default function ComparisonPlan() {
       Object.assign(body, { hazard_ratio: f.drop == null ? null : 1 - f.drop,
         event_probability: f.eventPct });
       if (solve === "power") body.units_per_group = num(perGroup);
+      // Anything but 1 goes to the server, which says what's wrong with it (2.5, 11).
+      if (canLook && given(looks) && Number(looks) !== 1) body.looks = num(looks);
+      if (sequential) Object.assign(body, { boundary, futility: oneSided && futility });
     }
     run(body);
   };
 
   const u = result?.unit ? unitInText(result.unit) : "";
   let stats = null;
-  if (result?.kind === "logrank") {
+  if (result?.group_sequential) {
+    const gs = result.group_sequential;
+    stats = [
+      { label: "Most failures", value: formatNumber(gs.max_events, { sig: 7 }) },
+      { label: "Units (new / old)", value: `${formatNumber(result.units_new, { sig: 7 })} / ${formatNumber(result.units_old, { sig: 7 })}` },
+      { label: "Expected failures with the change", value: formatNumber(gs.expected_events_with_change, { sig: 3 }) },
+      { label: "Expected failures without it", value: formatNumber(gs.expected_events_no_change, { sig: 3 }) },
+    ];
+  } else if (result?.kind === "logrank") {
     stats = [
       { label: "Failures needed", value: formatNumber(result.events, { sig: 7 }) },
       { label: "New units", value: formatNumber(result.units_new, { sig: 7 }) },
@@ -181,6 +251,9 @@ export default function ComparisonPlan() {
               {solve === "power" && (
                 <Field label="Units in each group" value={perGroup} onChange={setPerGroup} min="2" step="1" />
               )}
+              {canLook && (
+                <Field label="Looks at the failures" value={looks} onChange={setLooks} min="1" max="10" step="1" />
+              )}
             </>
           )}
           {solve !== "power" && <PercentField label="Power" value={power} onChange={setPower} check={pcts.checks.power} />}
@@ -188,9 +261,30 @@ export default function ComparisonPlan() {
           <Checkbox className="tp-check" checked={oneSided} onChange={(e) => setOneSided(e.target.checked)}
                     label="Only looking for an improvement" />
         </div>
+        {sequential && (
+          <div className="demo-toggles stack gap-4">
+            <SegmentedControl
+              label="Stopping boundary"
+              showLabel
+              value={boundary}
+              onChange={setBoundary}
+              options={[
+                { value: "obrien_fleming", label: "O'Brien-Fleming type (strict early)" },
+                { value: "pocock", label: "Pocock type (even)" },
+              ]}
+            />
+            <div>
+              <Checkbox className="tp-check" checked={oneSided && futility} disabled={!oneSided}
+                        onChange={(e) => setFutility(e.target.checked)}
+                        label="Also stop early for futility" />
+              {!oneSided && <Reason under>Tick Only looking for an improvement first</Reason>}
+            </div>
+          </div>
+        )}
         <p className="text-muted">
           Power is the chance the test detects the change if it is real; 80% is usual. Operating time is the
           fleet&apos;s total: ten units for 100 hours is 1,000 hours.
+          {canLook && " Looks at the failures: 1 is a single analysis at the end; 2 to 10 look as the failures come in, at equal shares of them, and can stop early."}
         </p>
         <RunButton onClick={compute} busy={loading} disabled={!pcts.ready} />
       </div>
@@ -199,6 +293,7 @@ export default function ComparisonPlan() {
       {result && (
         <>
           <PlanAnswer kind="comparison" inputs={inputs} result={result} stats={stats} tone={tone} note={result.note || null} />
+          <Boundaries result={result} />
           <Curve result={result} />
           <Assumptions items={result.assumptions} />
         </>

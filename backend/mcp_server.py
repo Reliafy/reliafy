@@ -1287,7 +1287,7 @@ _UNITS_LISTED = 10
 def _recurrent_extras(r: dict) -> dict:
     """#65: what a covariate, imperfect-repair, gapped or cause-marked fit
     adds — each covariate's rate ratio in words, the repair effectiveness
-    and the repair test's verdict, each system's next failure, the
+    and the repair tests, each system's next failure, the
     observation gaps and the growth of each cause."""
     out: dict[str, Any] = {}
     if r.get("fit_warning"):
@@ -1312,7 +1312,7 @@ def _recurrent_extras(r: dict) -> dict:
             "reading": rest.get("sentence"), "scale": rest.get("scale")}
     rt = r.get("repair_test")
     if rt:
-        out["repair_test"] = {"verdict": rt["verdict"], "reading": rt["sentence"],
+        out["repair_test"] = {"level": rt.get("level"),
                               **{k: {"p_value": _sig(rt[k]["p_value"]), "rejected": rt[k]["rejected"]}
                                  for k in ("perfect", "minimal") if rt.get(k)}}
     nf = r.get("next_failure")
@@ -1572,6 +1572,10 @@ def list_models(
 def get_model(
     ctx: Context,
     model_id: Annotated[str, Field(description="A model id from list kind models.")],
+    contour: Annotated[Optional[bool], Field(description=(
+        "True: a two-parameter distribution adds `contour`, its 90% joint likelihood-ratio region: the "
+        "boundary's points over the two parameters, each one's least and greatest value in it, and the method "
+        "(available false, with the reason, for other models)."))] = None,
 ) -> dict[str, Any]:
     """A saved model in full, life or recurrent. Life: parameters with 90% CIs, goodness of fit, metrics and
     `life` (B1–B50 and MTTF with one-sided 90% lower bounds); regression models add `validation` (Harrell's C,
@@ -1636,6 +1640,8 @@ def get_model(
         elif r.get("fit_ok") is False or r.get("fit_warning"):
             # Lead with it, as the fit tools do.
             out = {"fit_ok": False, "warning": _fit_failure_warning(r.get("fit_warning")), **out}
+        if contour:
+            out["contour"] = _model_contour(db, m, owners)
         return out
     doc = recurrent_service.get_model(db, model_id, owners)
     if doc is not None:
@@ -1656,6 +1662,20 @@ def get_model(
         return {**_degradation_brief(deg),
                 **_degradation_report(degradation_service.current_results(db, deg, owners) or {})}
     raise ToolError("Model not found.")
+
+
+def _model_contour(db, m, owners) -> dict[str, Any]:
+    """get model's ``contour``: the 90% joint region of a saved two-parameter distribution (its boundary, not
+    the Diagnostics chart's grid), or why there's none."""
+    from backend import likelihood_contour
+
+    if m.kind != "distribution" or (m.results or {}).get("no_finite_maximum"):
+        return likelihood_contour._refusal(likelihood_contour.NOT_TWO)
+    try:
+        entry = models_service.get_live_model(db, m.id, owners) or {}
+    except (models_service.ModelNotFound, FitError):
+        entry = {}
+    return likelihood_contour.brief(likelihood_contour.contour(entry.get("model")))
 
 
 _FitDistribution = Annotated[str, Field(
@@ -3980,6 +4000,12 @@ def upload_dataset(
     library_id: Annotated[Optional[str], Field(max_length=64, description=(
         "Also add every dataset made (each part of a split too) to this library of the user's, as snapshots: "
         "all or nothing."))] = None,
+    layout: Annotated[Optional[Literal["warranty", "warranty_age"]], Field(description=(
+        "With csv or upload_id: the table is a warranty table (Nevada chart), one row per shipment: its label, "
+        "units shipped, then its returns in each period. warranty: the columns are calendar periods (the "
+        "staircase, each shipment one column further right); warranty_age: the columns are periods in "
+        "service. Saved as Non-repairable life data (returns interval censored in their period, survivors "
+        "right censored at their age); needs unit (one period: months…); no column arguments."))] = None,
 ) -> dict[str, Any]:
     """Save a dataset from CSV text (csv) or a file sent with change upload_create (upload_id; an .xlsx
     needs sheet), with its reading (which column is x, c, n, …, Z); returns its id, columns, a preview and
@@ -3991,6 +4017,11 @@ def upload_dataset(
     if (csv is None) == (upload_id is None):
         raise ToolError("Give either csv (text), upload_id (a file sent through change upload_create) or notation "
                         "(typed lives) — exactly one.")
+    if layout is not None:
+        return _upload_warranty(user, db, name, csv, upload_id, sheet, layout, unit, library_id,
+                                [k for k, v in (("dataset_col", dataset_col), ("no_header", no_header), ("x_col", x_col),
+                                                ("xl_col", xl_col), ("xr_col", xr_col), ("c_col", c_col),
+                                                ("n_col", n_col), ("z_cols", z_cols)) if v is not None])
     if library_id and user.get("mcp_plan", "pro") != "pro":
         raise Refusal(_pro_only_message("change.library_add"), "pro_only")
     lib = _own_library(db, user["uid"], library_id) if library_id else None
@@ -4068,6 +4099,46 @@ def _upload_notation(ctx, user, db, name: str, text: str, unit: Optional[str], l
     result = {"id": ds.id, "name": ds.name, "n_rows": ds.n_rows, "columns": [c["name"] for c in ds.columns],
               "preview": datasets_service.preview_rows(ds, 5), "url": _url(f"/data/{ds.id}"),
               "read_as": out["summary"], "reading": _reading_out(*dataset_reading.for_dataset(ds))}
+    if added:
+        result["library"] = added
+    return result
+
+
+def _upload_warranty(user, db, name: str, csv: Optional[str], upload_id: Optional[str], sheet: Optional[str],
+                     layout: str, unit: Optional[str], library_id: Optional[str], extra: list) -> dict[str, Any]:
+    """upload_dataset with layout: a warranty table (services/warranty_table.py) saved as its life data, as
+    the app's New dataset › Warranty table does."""
+    from backend.services import warranty_table
+
+    if extra:
+        raise ToolError(f"A warranty table names its own columns: leave out {', '.join(extra)}.")
+    if not (unit or "").strip():
+        raise ToolError("A warranty table needs unit: the length of one period (months, weeks…).")
+    if library_id and user.get("mcp_plan", "pro") != "pro":
+        raise Refusal(_pro_only_message("change.library_add"), "pro_only")
+    lib = _own_library(db, user["uid"], library_id) if library_id else None
+    upload = None
+    if upload_id is not None:
+        upload, text, _ = _upload_table(db, user["uid"], upload_id, sheet)
+    else:
+        text = csv
+    try:
+        out = warranty_table.read(text or "", unit, layout)
+    except warranty_table.WarrantyTableError as exc:
+        raise ToolError(f"Couldn't read the warranty table: {exc}") from None
+    _cap(db, user, "datasets", "datasets")
+    try:
+        ds, reused = datasets_service.create_or_reuse(db, name.strip(), out["csv"].encode(), user["uid"],
+                                                      reading=out["reading"])
+    except (dataset_reading.ReadingError, FitError) as exc:
+        raise ToolError(str(exc)) from None
+    added = _upload_into_library(db, user["uid"], lib, [(ds, reused)])
+    if upload is not None:
+        uploads_service.delete(db, upload["_id"])
+    result = {"id": ds.id, "name": ds.name, "n_rows": ds.n_rows, "columns": [c["name"] for c in ds.columns],
+              "preview": datasets_service.preview_rows(ds, 5), "url": _url(f"/data/{ds.id}"),
+              "read_as": out["summary"], "shipments": out["shipments"],
+              "reading": _reading_out(*dataset_reading.for_dataset(ds))}
     if added:
         result["library"] = added
     return result
@@ -7668,9 +7739,8 @@ def _weibull_beta_ci(db, uid: str, model_id: Optional[str], inputs: dict) -> Opt
 def _shape_uncertainty(db, uid: str, model_id: Optional[str], inputs: dict, costs: dict, point: dict) -> dict:
     """How far the replacement answer moves across a fitted Weibull's shape
     interval (#189): the optimum at each end of β's 90% CI, α held at its
-    estimate. A point estimate can read as firm wear-out when the data only
-    weakly show it — at β ≈ 1 preventive replacement doesn't pay. Only for a
-    saved Weibull model whose fit gave β an interval; {} otherwise."""
+    estimate, as numbers only. Only for a saved Weibull model whose fit gave
+    β an interval; {} otherwise."""
     found = _weibull_beta_ci(db, uid, model_id, inputs)
     if found is None:
         return {}
@@ -7690,21 +7760,7 @@ def _shape_uncertainty(db, uid: str, model_id: Optional[str], inputs: dict, cost
     low, high = at(lo), at(hi)
     block = {"beta": _sig(beta_hat), "beta_ci": [_sig(lo), _sig(hi)],
              "held_fixed": "alpha at its estimate", "at_beta_lower": low, "at_beta_upper": high}
-    out: dict[str, Any] = {"shape_uncertainty": block}
-    if not point.get("beneficial"):
-        return out
-    if lo <= 1:
-        out["uncertainty_note"] = (
-            f"The shape's 90% interval [{lo:.3g}, {hi:.3g}] includes 1: the data don't clearly show wear-out. "
-            "If failures are close to random, preventive replacement saves little or nothing — treat this "
-            "recommendation as tentative and say so.")
-    elif low is not None and (not low["beneficial"] or (low["savings"] or 0) < 0.5 * point["savings"]):
-        saving = f"saves {low['savings']:.0%}" if low["beneficial"] else "doesn't pay"
-        out["uncertainty_note"] = (
-            f"The shape's 90% interval reaches down to {lo:.3g}: the data only weakly show wear-out. At that "
-            f"end preventive replacement {saving} (vs {point['savings']:.0%} at the estimate), so the "
-            "recommendation is less firm than the point estimate suggests — say so.")
-    return out
+    return {"shape_uncertainty": block}
 
 
 def optimal_replacement(
@@ -7723,8 +7779,7 @@ def optimal_replacement(
 ) -> dict[str, Any]:
     """The cost-optimal age-replacement interval for a component with a known life
     model; beneficial=false means run to failure is cheaper. For a saved
-    Weibull fitted to data, shape_uncertainty answers at each end of β's 90% interval: relay uncertainty_note when
-    present."""
+    Weibull fitted to data, shape_uncertainty answers at each end of β's 90% interval."""
     user, db = _caller(ctx), _db()
     inputs = _dist_inputs(db, user["uid"], model_id, distribution_id, params, unit)
     converted = inputs.pop("unit_conversion", None)
@@ -7979,7 +8034,7 @@ def failure_finding_interval(
     """The proof-test interval keeping a hidden protective function (relief valve,
     trip, standby unit) at a target availability, from the model's curve; interval_ci is its 90% two-sided
     interval from a saved fit. For a saved Weibull fitted to data, shape_uncertainty answers at
-    each end of β's interval: relay uncertainty_note (the shorter interval is the safe side)."""
+    each end of β's interval."""
     user, db = _caller(ctx), _db()
     inputs = _dist_inputs(db, user["uid"], model_id, distribution_id, params, unit)
     converted = inputs.pop("unit_conversion", None)
@@ -7989,11 +8044,6 @@ def failure_finding_interval(
                                                      **_position_clock(user, position_id, inputs["unit"])})
     out.update(_ffi_shape_uncertainty(db, user["uid"], model_id, inputs, target, out))
     return _with_conversion(out, converted)
-
-
-#: The failure-finding note: an end of the shape's interval asks for an
-#: interval this much shorter than the estimate's (or more).
-_FFI_SHORTER = 0.8
 
 
 def _ffi_shape_uncertainty(db, uid: str, model_id: Optional[str], inputs: dict, target: dict,
@@ -8022,17 +8072,7 @@ def _ffi_shape_uncertainty(db, uid: str, model_id: Optional[str], inputs: dict, 
     low, high = at(lo), at(hi)
     block = {"beta": _sig(beta_hat), "beta_ci": [_sig(lo), _sig(hi)],
              "held_fixed": "alpha at its estimate", "at_beta_lower": low, "at_beta_upper": high}
-    out: dict[str, Any] = {"shape_uncertainty": block}
-    ends = [e for e in (low, high) if e is not None and e["interval"] is not None]
-    shortest = min(ends, key=lambda e: e["interval"], default=None)
-    if shortest is not None and point.get("interval") and shortest["interval"] < _FFI_SHORTER * point["interval"]:
-        u = f" {unit_in_text(point['unit'])}" if point.get("unit") else ""
-        out["uncertainty_note"] = (
-            f"Across the shape's 90% interval [{lo:.3g}, {hi:.3g}] the interval could need to be as short as "
-            f"{shortest['interval']:.3g}{u} (β = {shortest['beta']:.3g}) vs {point['interval']:.3g}{u} at the "
-            "estimate. For a protective function, testing too rarely is the unsafe side: say the interval is "
-            "uncertain and consider the shorter one.")
-    return out
+    return {"shape_uncertainty": block}
 
 
 def _lean_demonstration(out: dict) -> dict:
@@ -8283,16 +8323,23 @@ def plan_comparison(
     confidence: _DEMO_ARG["confidence"] = 0.90,
     one_sided: Optional[bool] = False,
     unit: _UNIT = None,
+    looks: Annotated[Optional[int], Field(ge=1, le=10, description=(
+        "logrank sample_size: 2-10 equally spaced interim looks make it group-sequential."))] = None,
+    boundary: Annotated[Optional[Literal["obrien_fleming", "pocock"]], Field(description=(
+        "With looks: the stopping boundary's spending function."))] = None,
+    futility: Annotated[Optional[bool], Field(description="With looks and one_sided: also stop for futility "
+                                                           "(non-binding).")] = False,
     python: _PYTHON = False,
 ) -> dict[str, Any]:
-    """Did the change work? A log-rank test's failures, units and power, or a before/after failure-rate
-    test's exposure, smallest detectable change and power."""
+    """Did the change work? A log-rank test's failures, units and power (or, with looks, a group-sequential
+    one's boundaries, most and expected failures), or a before/after failure-rate test's exposure, smallest
+    detectable change and power."""
     _caller(ctx)
     out = _run_plan("comparison", python,
         kind=kind, solve_for=solve_for, hazard_ratio=hazard_ratio, event_probability=event_probability,
         units_per_group=units_per_group, power=power, confidence=confidence, one_sided=bool(one_sided),
         failures_before=failures_before, exposure_before=exposure_before, exposure_after=exposure_after,
-        rate_ratio=rate_ratio, unit=unit)
+        rate_ratio=rate_ratio, unit=unit, looks=looks, boundary=boundary, futility=bool(futility))
     return _lean_plan(out)
 
 
@@ -8353,7 +8400,7 @@ def optimal_overhaul(
 ) -> dict[str, Any]:
     """The optimal overhaul interval of a repairable system (minimal repair between
     overhauls) from a saved minimal-repair recurrent model; only a deteriorating system (β > 1) has one. For a
-    Crow-AMSAA fit, shape_uncertainty answers at each end of β's interval: relay uncertainty_note, and
+    Crow-AMSAA fit, shape_uncertainty answers at each end of β's interval; relay
     beyond_data.note when the interval is past the longest record."""
     user, db = _caller(ctx), _db()
     owners = _owners(user["uid"])
@@ -8462,22 +8509,7 @@ def _overhaul_shape_uncertainty(db, doc, cost_repair: float, cost_overhaul: floa
     low, high = at(lo), at(hi)
     block = {"beta": _sig(found["beta"]), "beta_ci": [_sig(lo), _sig(hi)],
              "held_fixed": "alpha at its estimate", "at_beta_lower": low, "at_beta_upper": high}
-    out: dict[str, Any] = {"shape_uncertainty": block}
-    saving = point.get("saving_pct")
-    if not point.get("optimal"):
-        return out
-    if lo <= 1:
-        out["uncertainty_note"] = (
-            f"The growth shape's 90% interval [{lo:.3g}, {hi:.3g}] includes 1: a constant failure rate "
-            "is within it. An overhaul pays only when the failure rate rises — give the interval and let the "
-            "analyst decide.")
-    elif low is not None and saving and (not low["pays"] or (low["saving_pct"] or 0) < 0.5 * saving):
-        what = f"saves {low['saving_pct']:.3g}%" if low["pays"] else "doesn't pay"
-        out["uncertainty_note"] = (
-            f"The growth shape's 90% interval reaches down to {lo:.3g}. "
-            f"At that end overhauling {what} (vs {saving:.3g}% at the estimate), so the answer depends on where in "
-            "the interval β lies — give both ends.")
-    return out
+    return {"shape_uncertainty": block}
 
 
 # ---------------------------------------------------------------------------
@@ -8897,7 +8929,7 @@ def compare_groups(
 ) -> dict[str, Any]:
     """Is A better than B? Split life data by a column (or a group per time) and compare
     without fitting: the log-rank test (and Gehan-Wilcoxon, Tarone-Ware), each group's restricted mean life to
-    tau with 90% CIs and the difference from the reference, Gray's test per failure mode, and a verdict to relay.
+    tau with 90% CIs and the difference from the reference, Gray's test per failure mode, and a one-line numeric summary.
     Right-censored only (0 = failed, 1 = still running; c_invert flips)."""
     user, db = _caller(ctx), _db()
     if (data is None) == (dataset_id is None):

@@ -240,6 +240,242 @@ def _no_covariance(model) -> bool:
     return cov is None
 
 
+# ---- A strength that changes with age ------------------------------------------------------
+#
+# Coupons pulled at a few ages give the strength's model at each (fitted, or typed in from the
+# test report); the stress doesn't change. Between two ages each parameter runs on a straight
+# line (no law of decay is assumed: the ages' models are the data), and RePyability's
+# stress_strength_over_time gives R(t) = P(strength at age t > stress) at any age in the range.
+# It is the chance a part of that age survives one load (or n in a row), not the chance it
+# survives from new to that age. Nothing is assumed beyond the last age, so nothing is answered
+# outside the range. The age at which the chance of failing reaches a target is the root of
+# 1 - R(t) = target, found on a fine grid and then by bisection (brentq).
+
+#: The most ages in the table.
+MAX_AGES = 20
+#: Grid points across the ages' range for the first crossing of the target.
+GRID = 201
+#: The age's tolerance in the search (in the ages' unit).
+AGE_TOL = 1e-6
+
+
+@dataclass
+class AgedSide:
+    """The strength's model at one age."""
+
+    age: float
+    side: Side
+
+
+def _check_aged(rows: list) -> list:
+    """The ages sorted, each a parametric model of one distribution with no offset or shares."""
+    if not isinstance(rows, list) or len(rows) < 2:
+        raise StressStrengthError("Give the strength at two ages or more (for example new and 5 years).")
+    if len(rows) > MAX_AGES:
+        raise StressStrengthError(f"Give at most {MAX_AGES} ages.")
+    ages = [r.age for r in rows]
+    if any(not math.isfinite(a) or a < 0 for a in ages):
+        raise StressStrengthError("Each age must be a number, 0 or more.")
+    if len(set(ages)) != len(ages):
+        raise StressStrengthError("Each age can appear once: two rows have the same age.")
+    rows = sorted(rows, key=lambda r: r.age)
+    dists = set()
+    for r in rows:
+        model = r.side.model
+        dist = getattr(model, "dist", None)
+        if dist is None or getattr(model, "params", None) is None:
+            raise StressStrengthError(
+                f"The strength at age {num(r.age, 4)} isn't a parametric distribution, so its parameters "
+                "can't be drawn on straight lines between ages. Pick a model fitted with one distribution.")
+        if _has_extras(model):
+            raise StressStrengthError(
+                f"The strength at age {num(r.age, 4)} has an offset or a limited-failure share, which the "
+                "ages' straight lines don't carry. Pick a model with neither.")
+        dists.add(dist.name)
+    if len(dists) > 1:
+        raise StressStrengthError(
+            "Every age's strength must use the same distribution, so its parameters can run on straight "
+            f"lines between them; these use {', '.join(sorted(dists))}.")
+    return rows
+
+
+def _has_extras(model) -> bool:
+    for name, plain in (("gamma", 0.0), ("f0", 0.0), ("lfp_p", 1.0)):
+        try:
+            value = float(getattr(model, name, plain))
+        except Exception:  # noqa: BLE001 - a model with no such share
+            continue
+        if value != plain:
+            return True
+    return False
+
+
+def strength_at_age(rows: list):
+    """A function of an age giving the strength's model there: each parameter on straight lines
+    between the ages (``rows`` sorted, as ``_check_aged`` gives them)."""
+    import numpy as np
+
+    ages = [r.age for r in rows]
+    table = np.array([np.asarray(r.side.model.params, dtype=float) for r in rows])
+    dist = rows[0].side.model.dist
+
+    def at(t: float):
+        return dist.from_params([float(np.interp(t, ages, table[:, j])) for j in range(table.shape[1])])
+
+    return at
+
+
+def _crossing(strength_at, stress, lo: float, hi: float, n: int, target: float) -> tuple:
+    """``(age, where)``: the first age in ``[lo, hi]`` at which the chance of failing reaches
+    ``target`` and where it is: "between", "by_first" (already at the first age) or
+    "not_reached" (age None)."""
+    import numpy as np
+    from scipy.optimize import brentq
+
+    from backend.services import repy_compat
+
+    grid = np.linspace(lo, hi, GRID)
+    q = np.asarray(repy_compat.stress_strength_over_time(strength_at, stress, grid, n_loads=n)
+                   .failure_probability, dtype=float)
+    over = np.nonzero(q >= target)[0]
+    if over.size == 0:
+        return None, "not_reached"
+    i = int(over[0])
+    if i == 0:
+        return float(lo), "by_first"
+
+    def gap(t: float) -> float:
+        one = repy_compat.stress_strength_over_time(strength_at, stress, [t], n_loads=n)
+        return float(one.failure_probability[0]) - target
+
+    return float(brentq(gap, float(grid[i - 1]), float(grid[i]), xtol=AGE_TOL)), "between"
+
+
+def _target(value: Any) -> float:
+    try:
+        q = float(value)
+    except (TypeError, ValueError):
+        q = float("nan")
+    if not (0.0 < q < 1.0):
+        raise StressStrengthError("Enter the chance of failing to find the age of as a percentage above 0 "
+                                  "and below 100, e.g. 1 for 1 in 100.")
+    return q
+
+
+def answer_over_age(rows: list, stress: Side, n_loads: Any = 1, target_failure: Any = 0.01,
+                    age_unit: str = "") -> dict:
+    """The interference at each age in ``rows`` (``AgedSide``s: the strength's model at that age)
+    against ``stress``, and the age in their range at which the chance of failing reaches
+    ``target_failure``. No bound: the ages' parameter uncertainty isn't carried between them."""
+    from backend.services import repy_compat
+
+    n = _loads(n_loads)
+    target = _target(target_failure)
+    rows = _check_aged(rows)
+    unit_note = None
+    for r in rows:
+        unit_note = check_units(r.side, stress) or unit_note
+    strength_at = strength_at_age(rows)
+    ages = [r.age for r in rows]
+    try:
+        curve = repy_compat.stress_strength_over_time(strength_at, stress.model, ages, n_loads=n)
+        age, where = _crossing(strength_at, stress.model, ages[0], ages[-1], n, target)
+    except (TypeError, ValueError) as exc:
+        raise StressStrengthError(f"These models can't be set against each other: {exc}") from exc
+    age_unit = (age_unit or "").strip()[:24]
+    out = {
+        "mode": "over_age",
+        "strength_by_age": [{"age": r.age, **r.side.brief()} for r in rows],
+        "stress": stress.brief(),
+        "unit": rows[0].side.unit or stress.unit,
+        "age_unit": age_unit,
+        "n_loads": n,
+        "by_age": [{"age": a, "reliability": float(rv), "failure_probability": float(qv)}
+                   for a, rv, qv in zip(ages, curve.reliability, curve.failure_probability)],
+        "target_failure": target,
+        "target_age": age,
+        "target_where": where,
+        "method": curve.method,
+        "interpolation": "Each parameter on a straight line between the ages; nothing assumed outside them.",
+        "bound": None,
+        "bound_note": "No bound: the uncertainty in each age's parameters isn't carried between ages, so only "
+                      "the values are shown.",
+    }
+    if unit_note:
+        out["unit_note"] = unit_note
+    return out
+
+
+def export_python_over_age(rows: list, stress: Side, n_loads: Any = 1, target_failure: Any = 0.01,
+                           age_unit: str = "") -> tuple[str, str]:
+    """``(filename, source)``: a script that rebuilds each age's strength and the stress and prints
+    the figures the Calculator shows for a strength that changes with age."""
+    out = answer_over_age(rows, stress, n_loads, target_failure, age_unit)
+    rows = _check_aged(rows)
+    n, unit, au = out["n_loads"], out["unit"], out["age_unit"]
+    head = px.header("Stress-strength over age",
+                     "the chance a part of each age fails at a load, as its strength changes with age, with "
+                     "RePyability.",
+                     notes=["Strength and stress must be in the same unit; RePyability doesn't check.",
+                            "Each parameter runs on a straight line between the ages; nothing is assumed "
+                            "outside them."],
+                     unit="", needs_repyability=True,
+                     lead=("Exported from Reliafy. It rebuilds the models the app used and works out the",
+                           "interference at each age with the same RePyability call, printing the numbers",
+                           "the Calculator shows."))
+    code = [f"# Both sides are in {unit_in_text(unit)}." if unit else "# Strength and stress share one unit.",
+            *_side_lines("stress", stress), "", "# The strength at each age."]
+    ages = []
+    for i, r in enumerate(rows):
+        code += _side_lines(f"strength_{i}", r.side)
+        ages.append(f"({px.num(r.age)}, strength_{i})")
+    code += [
+        f"AGED = [{', '.join(ages)}]",
+        "AGES = [age for age, _ in AGED]",
+        "TABLE = np.array([np.asarray(model.params, dtype=float) for _, model in AGED])",
+        "DIST = AGED[0][1].dist",
+        "",
+        "",
+        "def strength_at(t):",
+        '    """The strength at age t: each parameter on a straight line between the ages."""',
+        "    return DIST.from_params([float(np.interp(t, AGES, TABLE[:, j])) for j in range(TABLE.shape[1])])",
+        "",
+        "",
+        f"N_LOADS = {n}",
+        f"TARGET = {px.num(out['target_failure'])}  # the chance of failing to find the age of",
+        "curve = repyability.stress_strength_over_time(strength_at, stress, AGES, n_loads=N_LOADS)",
+        "loads = 'one load' if N_LOADS == 1 else f'{N_LOADS} loads'",
+        "for age, q in zip(AGES, curve.failure_probability):",
+        f"    print_value(f'Chance of failing {{loads}}, age {{fmt(age)}}', q)",
+        "",
+        "# The first age at which the chance of failing reaches TARGET: a fine grid, then brentq.",
+        f"grid = np.linspace(AGES[0], AGES[-1], {GRID})",
+        "q = np.asarray(repyability.stress_strength_over_time(strength_at, stress, grid, n_loads=N_LOADS)"
+        ".failure_probability)",
+        "over = np.nonzero(q >= TARGET)[0]",
+        "if over.size == 0:",
+        "    print('Not reached by the last age.')",
+        "elif over[0] == 0:",
+        "    print_value('Age reached by', AGES[0])",
+        "else:",
+        "    def gap(t):",
+        "        return float(repyability.stress_strength_over_time(strength_at, stress, [t], n_loads=N_LOADS)"
+        ".failure_probability[0]) - TARGET",
+        "",
+        f"    print_value('Age at the target', brentq(gap, grid[over[0] - 1], grid[over[0]], xtol={AGE_TOL!r})"
+        f"{', ' + repr(au) if au else ''})",
+    ]
+    source = px.assemble(
+        head,
+        ["import json", "", "import numpy as np", "import repyability", "import surpyval",
+         "from scipy.optimize import brentq", ""],
+        px.PRINT_HELPERS,
+        ["", ""],
+        code,
+    )
+    return px.filename(f"{stress.label} stress-strength over age", "stress_strength_over_age"), source
+
+
 # ---- Download as Python ---------------------------------------------------------------------
 
 def _side_lines(var: str, side: Side) -> list[str]:
@@ -247,7 +483,7 @@ def _side_lines(var: str, side: Side) -> list[str]:
         text = json.dumps(side.model.to_dict(), sort_keys=True).replace("\\", "\\\\").replace("'''", "\\'\\'\\'")
         return [f"# {side.label}: the saved model as Reliafy holds it (SurPyval's to_dict).",
                 f"{var} = surpyval.from_dict(json.loads('''{text}'''))"]
-    dist = fitting.DISTRIBUTIONS[side.distribution_id]["dist"].__name__
+    dist = fitting.DISTRIBUTIONS[side.distribution_id]["dist"].name  # SurPyval's name: surpyval.<name>
     values = ", ".join(px.num(p["value"]) for p in side.params)
     return [f"# {side.label}: typed in as its parameters.", f"{var} = surpyval.{dist}.from_params([{values}])"]
 

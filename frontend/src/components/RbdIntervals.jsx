@@ -397,7 +397,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
           {stale && <p className="text-muted">The diagram changed since these intervals were chosen — choose them again.</p>}
           <p className={`rbd-compare-verdict ${result.changed ? "b_higher" : ""}`}>
             {!result.changed
-              ? <>The intervals as drawn are already the best for this target.</>
+              ? <>Chosen intervals: as drawn{result.current?.cost_rate != null && <> · running cost <b>{fmtMoney(result.current.cost_rate)}</b>{per(unit)}</>}.</>
               : <>
                   {result.plan.cost_rate != null && result.current?.cost_rate != null && (
                     <>Running cost {fmtMoney(result.current.cost_rate)} → <b>{fmtMoney(result.plan.cost_rate)}</b>{per(unit)}</>
@@ -411,13 +411,9 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                   .
                 </>}
             {showTogether && together.met && together.cost_rate > 0 && result.plan.cost_rate != null && (
-              <> Staggered, the tests cost{" "}
-                {result.plan.cost_rate < together.cost_rate
-                  ? <b>{Math.round((1 - result.plan.cost_rate / together.cost_rate) * 100)}% less</b>
-                  : "no less"}{" "}
-                than the best plan with every test at once ({fmtMoney(together.cost_rate)}{per(unit)}).</>
+              <> Every test at once: running cost {fmtMoney(together.cost_rate)}{per(unit)}.</>
             )}
-            {showTogether && !together.met && <> Tested at once, no intervals to choose from meet the target: staggering does.</>}
+            {showTogether && !together.met && <> Every test at once: no intervals meet the target.</>}
             {untested.map((u) => (
               <span key={u.id}>
                 {" "}The {Math.round((1 - u.coverage) * 100)}% of {u.label}'s failures its tests miss{" "}

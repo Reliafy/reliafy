@@ -11,7 +11,9 @@ chart data the Test planning page and the MCP actions show.
   of an accelerated life test (or the precision of a test you propose).
 - :func:`comparison`: "did the change work?" planning: a log-rank test's
   events, units and power, or the exposure a before/after failure-rate
-  comparison needs and the smallest change it can detect.
+  comparison needs and the smallest change it can detect; with ``looks``, a
+  group-sequential log-rank plan (stopping boundaries at each interim look,
+  the most and the expected failures).
 - :func:`simulate_precision`: checks a life or accelerated test's precision by
   simulating it (hundreds of fits): Pro, run as a compute job.
 
@@ -789,6 +791,9 @@ def comparison(
     exposure_after=None,
     rate_ratio=None,
     unit: Optional[str] = None,
+    looks=None,
+    boundary=None,
+    futility=False,
 ) -> dict:
     """Plan a comparison.
 
@@ -804,6 +809,15 @@ def comparison(
     detect ``rate_ratio`` (after over before); ``'detectable'`` the smallest
     reduction ``exposure_after`` can detect; ``'power'`` the chance it
     detects ``rate_ratio``.
+
+    ``looks`` (log-rank, units for a power only): 2 to 10 equally spaced looks
+    at the data turn the plan group-sequential (SurPyval's
+    ``logrank_group_sequential``): the stopping boundaries at each look, the
+    most failures and units, and the failures expected at the stop.
+    ``boundary``: ``'obrien_fleming'`` (the default; strict at the early looks)
+    or ``'pocock'`` (the same level at every look), as Lan-DeMets spending
+    functions. ``futility``: also stop early when the change is clearly not
+    coming (a non-binding boundary; one-sided only).
     """
     from surpyval import test_planning as tp
 
@@ -813,7 +827,16 @@ def comparison(
     alternative = "one-sided" if one_sided else "two-sided"
     unit_s = (unit or "").strip()
     try:
+        n_looks = _looks(looks)
+        if n_looks > 1 and kind != "logrank":
+            raise StrategyError("Interim looks are for the side-by-side (log-rank) comparison: choose kind "
+                                "'logrank', or drop looks.")
+        if n_looks == 1 and (not _blank(boundary) or futility):
+            raise StrategyError("A stopping boundary or futility stop needs interim looks: give looks of 2 or more.")
         if kind == "logrank":
+            if n_looks > 1:
+                return _logrank_group_sequential(tp, solve_for, hazard_ratio, event_probability, allocation_ratio,
+                                                 pw, alpha, alternative, n_looks, boundary, bool(futility))
             return _logrank(tp, solve_for, hazard_ratio, event_probability, units_per_group, allocation_ratio,
                             pw, alpha, alternative)
         if kind == "rate_ratio":
@@ -890,6 +913,144 @@ def _logrank(tp, solve_for, hazard_ratio, event_probability, units_per_group, al
             "The change scales the failure rate by the same factor at every age (proportional hazards).",
             "The number of failures drives the answer, not the units: the units are the failures divided by the "
             "chance of a failure during the study.",
+        ],
+        "curve": {"x_label": "Units per group (old)", "y_label": "Power", "x": xs, "power": curve,
+                  "selected": n2, "target": pw},
+    }
+
+
+_MAX_LOOKS = 10
+#: The stopping boundaries offered, as SurPyval's Lan-DeMets spending functions.
+GS_BOUNDARIES = {"obrien_fleming": ("lan-demets-obrien-fleming", "O'Brien-Fleming-type spending"),
+                 "pocock": ("lan-demets-pocock", "Pocock-type spending")}
+
+
+def _looks(looks) -> int:
+    """The number of looks at the data: 1 (a single analysis) unless given."""
+    if _blank(looks):
+        return 1
+    return _demo_count(looks, "Looks", 1, _MAX_LOOKS)
+
+
+def _logrank_inputs(hazard_ratio, event_probability, allocation_ratio) -> tuple[float, float, float]:
+    if _blank(hazard_ratio):
+        raise StrategyError("Give the hazard ratio to detect (new design's failure rate over the old's, e.g. 0.6).")
+    hr = _demo_positive(hazard_ratio, "Hazard ratio", 100.0)
+    if abs(hr - 1.0) < 1e-6:
+        raise StrategyError("A hazard ratio of 1 is no change: give the change to detect (e.g. 0.6).")
+    if _blank(event_probability):
+        raise StrategyError("Give the chance a unit fails during the study (e.g. 50%).")
+    pe = _demo_prob(event_probability, "Chance a unit fails during the study") if float(
+        event_probability) < 1 else 1.0
+    ratio = 1.0 if _blank(allocation_ratio) else _demo_positive(allocation_ratio, "Units in the new group per old",
+                                                                100.0)
+    return hr, pe, ratio
+
+
+def _logrank_group_sequential(tp, solve_for, hazard_ratio, event_probability, allocation_ratio, pw, alpha,
+                              alternative, n_looks, boundary, futility) -> dict:
+    """A log-rank comparison looked at ``n_looks`` times as failures come in:
+    SurPyval's ``logrank_group_sequential`` (Schoenfeld's events, Lan-DeMets
+    spending, the boundaries by recursive numerical integration; nothing
+    simulated)."""
+    solve_for = (solve_for or "sample_size").strip().lower()
+    if solve_for != "sample_size":
+        raise StrategyError("Interim looks work out the failures and units for a power: choose solve_for "
+                            "'sample_size' (Units needed), or drop looks.")
+    key = "obrien_fleming" if _blank(boundary) else str(boundary).strip().lower()
+    if key not in GS_BOUNDARIES:
+        raise StrategyError("boundary must be 'obrien_fleming' or 'pocock'.")
+    if futility and alternative != "one-sided":
+        raise StrategyError("A futility stop is for a one-sided comparison: tick 'Only looking for an "
+                            "improvement', or drop the futility stop.")
+    hr, pe, ratio = _logrank_inputs(hazard_ratio, event_probability, allocation_ratio)
+    spending, boundary_name = GS_BOUNDARIES[key]
+    design = tp.logrank_group_sequential(
+        hr, n_looks, pw, alpha_ci=alpha, ratio=ratio, alternative=alternative, efficacy=spending,
+        futility=spending if futility else None, event_probability=pe)
+    n1, n2 = (int(v) for v in design.n)
+    events = int(design.max_events)
+    fixed = int(np.ceil(design.fixed_events - 1e-9))
+    exp_null = float(design.expected_events["null"])
+    exp_alt = float(design.expected_events["alternative"])
+    stop0, stop1 = design.stop_null, design.stop_alternative
+    fut_z = design.futility_z
+    hr_eff = design.hazard_ratio_bounds["efficacy"]
+    hr_fut = design.hazard_ratio_bounds.get("futility")
+    rows = []
+    for k in range(n_looks):
+        rows.append({
+            "look": k + 1,
+            "events": int(design.events[k]),
+            "information": _r(design.timing[k]),
+            "efficacy_z": _r(design.efficacy_z[k], 4),
+            "efficacy_p": _r(design.efficacy_p[k], 4),
+            "efficacy_hazard_ratio": _r(hr_eff[k], 4),
+            "futility_z": None if fut_z is None else _r(fut_z[k], 4),
+            "futility_hazard_ratio": None if hr_fut is None else _r(hr_fut[k], 4),
+            "alpha_spent": _r(design.alpha_spent[k], 4),
+            # The chance of stopping at this look (either boundary); the last
+            # look takes whatever is left.
+            "stop_no_change": _r(stop0["efficacy"][k] + stop0["futility"][k], 4),
+            "stop_with_change": _r(stop1["efficacy"][k] + stop1["futility"][k], 4),
+            "efficacy_with_change": _r(stop1["efficacy"][k], 4),
+        })
+    change = f"{abs(1 - hr):.0%} {'lower' if hr < 1 else 'higher'}"
+    summary = (
+        f"To detect a failure rate {change} in the new design (a hazard ratio of {fmt_num(hr)}) with "
+        f"{pw:.0%} power at {_pct(1 - alpha)} confidence, looking {n_looks} times as failures come in "
+        f"({boundary_name}{', with a futility stop' if futility else ''}): at most {events:,} failures "
+        f"({fixed:,} for a single analysis), {n1:,} new and {n2:,} old units if {pe:.0%} of units fail during the "
+        f"study. Expected failures at the stop: {exp_alt:,.0f} with the change, {exp_null:,.0f} without it."
+    )
+    # Power against units per group with these boundaries: the drift for a
+    # trial's failures is |log HR| sqrt(share (1 - share) d) (Schoenfeld).
+    share = ratio / (1.0 + ratio)
+    top = max(8, int(n2 * 3))
+    xs = sorted({int(v) for v in np.unique(np.geomspace(2, top, _CURVE_POINTS).round())} | {n2})
+    curve = []
+    for x in xs:
+        d = (max(2, int(round(ratio * x))) + x) * pe
+        # The boundaries are on the scale of information fractions, so they
+        # hold for a trial of any size looked at the same shares of its failures.
+        drift = abs(np.log(hr)) * np.sqrt(share * (1 - share) * d)
+        curve.append(float(design.crossing_probabilities(drift)["efficacy"].sum()))
+    return {
+        "kind": "logrank",
+        "solve_for": solve_for,
+        "hazard_ratio": hr,
+        "event_probability": pe,
+        "allocation_ratio": ratio,
+        "power_target": pw,
+        "confidence": 1 - alpha,
+        "alternative": alternative,
+        "events": events,
+        "units_new": n1,
+        "units_old": n2,
+        "power": _r(design.power, 4),
+        "summary": summary,
+        "group_sequential": {
+            "looks": n_looks,
+            "boundary": key,
+            "boundary_name": boundary_name,
+            "futility": bool(futility),
+            "max_events": events,
+            "fixed_events": fixed,
+            "inflation_factor": _r(design.inflation_factor, 5),
+            "expected_events_with_change": _r(exp_alt, 4),
+            "expected_events_no_change": _r(exp_null, 4),
+            "rows": rows,
+        },
+        "assumptions": [
+            "Old and new units run side by side over the same period, and are alike apart from the change.",
+            "The change scales the failure rate by the same factor at every age (proportional hazards).",
+            f"The data are looked at {n_looks} times, at equal shares of the most failures; the boundaries keep the "
+            f"overall chance of a false finding at {_pct(alpha)} ({alternative}) by {boundary_name} "
+            "(Lan-DeMets).",
+            *(["The futility boundary is non-binding: carrying on past it keeps the stated confidence."]
+              if futility else []),
+            "Boundaries and stopping chances are computed by numerical integration (Jennison and Turnbull), "
+            "not simulated. Hazard ratios at the boundaries use Schoenfeld's variance.",
         ],
         "curve": {"x_label": "Units per group (old)", "y_label": "Power", "x": xs, "power": curve,
                   "selected": n2, "target": pw},

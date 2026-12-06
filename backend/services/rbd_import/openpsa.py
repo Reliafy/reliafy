@@ -38,7 +38,10 @@ block, drawn in each place but analysed as one component (see
 :mod:`.fault_tree`).
 
 Refused: non-coherent logic (``not``, ``xor``, ``nand``, ``nor``, ``iff``,
-``imply``) and basic events with no data at all.
+``imply``) and basic events with no data at all. Read for a fault tree
+(``as_fault_tree``), a ``not`` of one argument is kept as a NOT gate, the
+tree is not converted to an RBD and the diagram's ``graph`` holds only its
+unit; the other non-coherent operators are still refused.
 
 Parsing uses ``defusedxml`` (no entity expansion, no external entities or DTD
 fetching) and bounds the element depth.
@@ -185,8 +188,9 @@ def _label(el) -> Optional[str]:
 
 
 class _Converter:
-    def __init__(self, model: _Model):
+    def __init__(self, model: _Model, as_fault_tree: bool = False):
         self.m = model
+        self.as_fault_tree = as_fault_tree
         self.warnings: list[str] = []
         self.nodes: dict[str, ft.Node] = {}
         self.units: set[str] = set()
@@ -254,6 +258,20 @@ class _Converter:
         if depth > ft.MAX_DEPTH:
             raise RbdImportError("The fault tree's formulas are nested too deeply.")
         t = _tag(el)
+        if t == "not" and self.as_fault_tree:
+            kids = _children(el)
+            if len(kids) != 1:
+                raise RbdImportError(f"Gate “{name}”: <not> takes exactly one argument, it has {len(kids)}.")
+            return ft.Gate(name, "not", [self.operand(kids[0], name, depth + 1)], label=label)
+        if t == "not":
+            raise RbdImportError(
+                f"Gate “{name}” uses NOT logic. A reliability block diagram can only express coherent logic "
+                "(AND / OR / at-least), so this tree can't be imported as an RBD. Import it on the Fault trees "
+                "page instead: a fault tree keeps NOT gates.")
+        if t in _NON_COHERENT and self.as_fault_tree:
+            raise RbdImportError(
+                f"Gate “{name}” uses {_NON_COHERENT[t]} logic, which a fault tree here doesn't take: it takes AND, "
+                "OR, at-least and NOT. Rewrite the gate with those (e.g. XOR as (a AND NOT b) OR (NOT a AND b)).")
         if t in _NON_COHERENT:
             raise RbdImportError(
                 f"Gate “{name}” uses {_NON_COHERENT[t]} logic. A reliability block diagram can only "
@@ -704,7 +722,9 @@ def _roots(model: _Model) -> list[str]:
     return [g for g in model.gates if g not in referenced]
 
 
-def parse(data: bytes, filename: str) -> list[ImportedDiagram]:
+def parse(data: bytes, filename: str, as_fault_tree: bool = False) -> list[ImportedDiagram]:
+    """The file's diagrams, one per top event. ``as_fault_tree``: read for a
+    fault tree, so a ``not`` stays a NOT gate (see the module notes)."""
     root = _parse_xml(data)
     model = _Model(root)
     if not model.gates:
@@ -725,7 +745,7 @@ def parse(data: bytes, filename: str) -> list[ImportedDiagram]:
     diagrams, failures = [], []
     for top in roots:
         try:
-            diagrams.append(_convert(model, top))
+            diagrams.append(_convert(model, top, as_fault_tree))
         except RbdImportError as exc:
             if len(roots) == 1:
                 raise
@@ -742,8 +762,8 @@ def parse(data: bytes, filename: str) -> list[ImportedDiagram]:
     return diagrams
 
 
-def _convert(model: _Model, top: str) -> ImportedDiagram:
-    conv = _Converter(model)
+def _convert(model: _Model, top: str, as_fault_tree: bool = False) -> ImportedDiagram:
+    conv = _Converter(model, as_fault_tree)
     conv.gate(top)
     tree = ft.FaultTree(conv.nodes, top)
     # Only report problems for events actually under this top event.
@@ -784,7 +804,11 @@ def _convert(model: _Model, top: str) -> ImportedDiagram:
     elif len(conv.units) > 1:
         conv.warn(f"Parameters use several time units ({', '.join(sorted(conv.units))}); the "
                   "diagram's unit was left blank — check the rates are consistent.")
-    graph, more = ft.to_graph(tree, unit=unit, repairable=repairable, ccf_groups=ccf)
+    if any(isinstance(n, ft.Gate) and n.op == "not" for n in tree.nodes.values()):
+        # Read for a fault tree only (NOT is refused otherwise): no RBD to draw.
+        graph, more = {"unit": unit, "nodes": [], "edges": []}, []
+    else:
+        graph, more = ft.to_graph(tree, unit=unit, repairable=repairable, ccf_groups=ccf)
     name = top
     ft_name = model.gate_ft.get(top)
     if ft_name and ft_name != top:

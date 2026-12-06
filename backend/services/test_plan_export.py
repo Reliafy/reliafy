@@ -483,6 +483,36 @@ def _comparison(body: dict, result: dict) -> tuple[list[str], list[str]]:
         f"ALTERNATIVE = {alt!r}",
         "",
     ]
+    gs = result.get("group_sequential")
+    if gs:
+        spending = tp_service.GS_BOUNDARIES[gs["boundary"]][0]
+        lines += [
+            *px.comment("Two groups (new and old design) followed together; the new design's failure rate is "
+                        "HAZARD_RATIO times the old's. The failures are looked at LOOKS times as they come in, "
+                        "with stopping boundaries that keep the overall level."),
+            f"HAZARD_RATIO = {px.num(result['hazard_ratio'])}",
+            f"EVENT_PROBABILITY = {px.num(result['event_probability'])}  # chance a unit fails during the study",
+            f"RATIO = {px.num(result['allocation_ratio'])}  # new units per old unit",
+            f"LOOKS = {int(gs['looks'])}  # equally spaced looks at the failures",
+            f"BOUNDARY = {spending!r}",
+            f"FUTILITY = {spending!r}  # also stop early when the change is clearly not coming"
+            if gs["futility"] else "FUTILITY = None  # no futility stop",
+            "",
+            "design = tp.logrank_group_sequential(HAZARD_RATIO, LOOKS, POWER, alpha_ci=ALPHA, ratio=RATIO, "
+            "alternative=ALTERNATIVE, efficacy=BOUNDARY, futility=FUTILITY, event_probability=EVENT_PROBABILITY)",
+            "n_new, n_old = design.n",
+            "",
+            "print(design)  # the boundaries at each look",
+            "print()",
+            "print_value('Most failures', design.max_events)",
+            "print_value('Failures for a single analysis', int(np.ceil(design.fixed_events - 1e-9)))",
+            "print_value('New units', n_new)",
+            "print_value('Old units', n_old)",
+            "print_value('Power', design.power)",
+            "print_value('Expected failures at the stop, with the change', design.expected_events['alternative'])",
+            "print_value('Expected failures at the stop, without it', design.expected_events['null'])",
+        ]
+        return ["A group-sequential log-rank test of two groups, old and new, run side by side."], lines
     if result["kind"] == "logrank":
         lines += [
             *px.comment("Two groups (new and old design) followed together; the new design's failure rate is "

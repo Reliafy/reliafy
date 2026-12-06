@@ -61,11 +61,11 @@ def test_fit_recurrent_model_imperfect_repair_from_a_dataset(env):
         "time_column": "hours", "observed_to_column": "test_end", "unit": "hours"}))
     rest = out["repair_effectiveness"]
     assert 0.2 < rest["effectiveness"] < 0.5 and "of the system's age" in rest["reading"]
-    assert out["repair_test"]["verdict"] == "partial"
+    assert "verdict" not in out["repair_test"] and out["repair_test"]["perfect"]["rejected"] is not None
     assert len(out["next_failure_by_system"]) == 4 and out["family"] == "renewal"
 
     got = _ok(_call(a, "get", {"kind": "model", "id": out["model_id"]}))
-    assert got["repair_test"]["verdict"] == "partial" and got["next_failure_by_system"]
+    assert "verdict" not in got["repair_test"] and got["next_failure_by_system"]
     nf = _ok(_call(a, "analyse", {"action": "next_failure", "model_id": out["model_id"], "age": 0,
                                               "within": [500]}))
     assert 0 < nf["within"][0]["prob_failure"] < 1 and "Imperfect repair" in nf["assumption"]

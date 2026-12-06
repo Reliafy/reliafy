@@ -167,3 +167,13 @@ def test_next_replacement_options_reach_the_part_calculators():
     assert [o.kind for o in got["comparison"].options] == ["replace", "now", "defer", "skip"]
     assert got["delay"].added_failure_probability > 0 and got["slack"].added_risk > 0
     assert set(repy_compat.next_replacement_options(part, age=0.0, due_in=180.0, every=180.0)) == {"comparison"}
+
+
+def test_stress_strength_over_time_gives_each_ages_interference():
+    # Strength Normal(100 - 2t, 8) against stress Normal(60, 6): R(t) = Φ((40 - 2t) / 10), by hand.
+    from scipy.stats import norm
+
+    curve = repy_compat.stress_strength_over_time(lambda t: sv.Normal.from_params([100.0 - 2.0 * t, 8.0]),
+                                                  sv.Normal.from_params([60.0, 6.0]), [0.0, 10.0])
+    assert np.allclose(curve.reliability, [norm.cdf(4.0), norm.cdf(2.0)], rtol=1e-9)
+    assert np.allclose(curve.failure_probability, 1 - curve.reliability, rtol=1e-9)
