@@ -131,6 +131,7 @@ def test_cure_regressions_have_surpyvals_band_and_b_lives(dist):
         x = np.asarray(out["x"])
         inner = x > 0
         want = np.asarray(direct.cb(x[inner], Zr, on="sf", alpha_ci=0.1, bound="two-sided"), dtype=float)
+        assert "bounds_note" not in out
         lo, hi = np.asarray(out["lower"], dtype=float)[inner], np.asarray(out["upper"], dtype=float)[inner]
         assert np.allclose(lo, want[:, 0], rtol=1e-6) and np.allclose(hi, want[:, 1], rtol=1e-6)
         sf = np.ravel(model.sf(x[inner], Zr))
@@ -154,6 +155,70 @@ def test_cure_regressions_have_surpyvals_band_and_b_lives(dist):
         assert life["mttf"]["value"] is None and life["mttf_note"] == regression_bands.NO_MTTF_NOTE
     # z = 0: fewer than half can ever fail, so there's no B50.
     assert life["b_lives"][-1]["label"] == "B50"
+
+
+CURE = [d for d, e in more_models.REGRESSION.items() if e.get("cure")]
+CURE_NOTES = (regression_bands.CURE_LIMIT_NOTE.format(share="100%"),
+              regression_bands.CURE_BASELINE_LIMIT_NOTE.format(share="100%"))
+
+
+@pytest.mark.parametrize("dist", CURE)
+def test_cure_fit_at_the_shares_limit_shows_no_bounds_and_says_why(dist):
+    """Rossi: almost every unit can fail (the share is ~100% at the baseline), SurPyval's covariance
+    isn't positive definite, and its bounds come back nan (Weibull, log-logistic) or out of order
+    (lognormal: B50's lower bound ~5 under B10's ~26). No bound anywhere, and the reason in words."""
+    r = fit(dist, _rossi(), MAPPING, covariates=COVS)
+    mid = r["functions"]["model_id"]
+    entry = fitting._MODEL_STORE[mid]
+    model = entry["model"]
+    names = list(model.parameter_names)
+    assert float(np.asarray(model.params, dtype=float)[names.index("lfp_p")]) > 1 - regression_bands.CURE_LIMIT
+    assert regression_bands.cure_bounds_reason(model, Z) in CURE_NOTES
+    band = fitting.confidence_bounds(mid, on="sf", alpha_ci=0.1, bound="two-sided", values=ROW)
+    assert band["bounds_note"] in CURE_NOTES
+    assert all(v is None for v in band["lower"]) and all(v is None for v in band["upper"])
+    life = regression_bands.life_answer(model, entry["fields"], {"covariates": ROW, "confidence": 0.9})
+    assert life["bounds_note"] in CURE_NOTES
+    assert all(b["lower"] is None for b in life["b_lives"])
+    # The values stand: SurPyval's quantiles at the row.
+    want = np.ravel(model.qf(np.array([0.01, 0.05, 0.10]), Z))
+    assert np.allclose([b["value"] for b in life["b_lives"][:3]], want)
+    # Time at a reliability: the same reason, no bound.
+    at = regression_bands.life_answer(model, entry["fields"], {"covariates": ROW, "reliability": [0.9]})
+    assert at["bounds_note"] in CURE_NOTES and at["points"][0]["lower"] is None
+
+
+def test_lognormal_cure_rossi_b50_bound_was_out_of_order():
+    """The wrong number the guard withholds: SurPyval's own lognormal-cure lower bounds on Rossi
+    don't rise with the B-level."""
+    r = fit("lognormal_cure", _rossi(), MAPPING, covariates=COVS)
+    model = fitting._MODEL_STORE[r["functions"]["model_id"]]["model"]
+    lows = [float(np.ravel(model.quantile_cb(np.array([p]), Z, alpha_ci=0.1, bound="lower"))[0])
+            for p in (0.10, 0.50)]
+    assert lows[1] < lows[0]
+
+
+def test_b_lives_whose_lower_bounds_fall_are_dropped_with_a_reason():
+    out = {"b_lives": [{"p": 0.01, "label": "B1", "value": 8.4, "lower": 6.3},
+                       {"p": 0.05, "label": "B5", "value": 22.1, "lower": 16.1},
+                       {"p": 0.10, "label": "B10", "value": 38.2, "lower": 26.0},
+                       {"p": 0.50, "label": "B50", "value": 792.5, "lower": 5.0}]}
+    got = regression_bands._drop_out_of_order_lower(out)
+    assert all(b["lower"] is None and b["lower_note"] == regression_bands.B_LIVES_OUT_OF_ORDER_NOTE
+               for b in got["b_lives"])
+    assert [b["value"] for b in got["b_lives"]] == [8.4, 22.1, 38.2, 792.5]
+    assert got["bounds_note"] == regression_bands.B_LIVES_OUT_OF_ORDER_NOTE
+    fine = {"b_lives": [dict(b, lower=b["value"] * 0.8) for b in out["b_lives"]]}
+    assert regression_bands._drop_out_of_order_lower(fine) is fine
+
+
+def test_a_well_posed_cure_fit_keeps_its_bounds():
+    df = _cure_data()
+    r = fit("weibull_cure", df, {"x": "x", "c": "c"}, covariates=["z"])
+    entry = fitting._MODEL_STORE[r["functions"]["model_id"]]
+    assert regression_bands.cure_bounds_reason(entry["model"], pd.DataFrame({"z": [1.0]})) is None
+    life = regression_bands.life_answer(entry["model"], entry["fields"], {"covariates": {"z": 1}})
+    assert not life.get("bounds_note") and all(b["lower"] is not None for b in life["b_lives"])
 
 
 def test_cox_has_no_band_and_says_why():

@@ -46,6 +46,85 @@ NO_BOUNDS_LIFE_NOTE = (
     "B-lives and a confidence band.")
 
 
+# A cure regression whose fit can't carry its uncertainty: the share that can
+# ever fail at (or next to) 0% or 100% leaves SurPyval's covariance singular,
+# and its Wald bounds come back nan or out of order. No bound, and why.
+CURE_LIMIT = 1e-4
+CURE_LIMIT_NOTE = ("No bound: the share that can ever fail is at its limit (about {share}), so the fit's "
+                   "uncertainty can't be worked out.")
+CURE_BASELINE_LIMIT_NOTE = ("No bound: the share that can ever fail with every covariate at 0 is at its limit "
+                            "(about {share}), so the fit's uncertainty can't be worked out.")
+CURE_SINGULAR_NOTE = ("No bound: the fit's covariance matrix is singular (often because the share that can "
+                      "ever fail is at or near its limit), so the fit's uncertainty can't be worked out.")
+CURE_BAND_NAN_NOTE = "No band: the fit's uncertainty can't be worked out at these covariates."
+B_LIVES_OUT_OF_ORDER_NOTE = ("No bounds on the B-lives: their lower bounds don't rise with the B-level, so the "
+                             "fit's uncertainty can't be worked out at these covariates.")
+
+
+def _is_cure_model(model) -> bool:
+    return callable(getattr(model, "susceptible_probability", None)) and callable(
+        getattr(model, "cure_probability", None))
+
+
+def cure_bounds_reason(model, Z: Optional[pd.DataFrame]) -> Optional[str]:
+    """Why a cure regression has no bounds at the row ``Z``, in words, or None
+    (it has them, or isn't a cure regression): the share that can ever fail
+    there is at its limit, or the fit's covariance isn't positive definite."""
+    if not _is_cure_model(model):
+        return None
+    try:
+        with np.errstate(all="ignore"), ignore_warnings():
+            share = float(np.ravel(np.asarray(model.susceptible_probability(Z), dtype=float))[0])
+    except Exception:  # noqa: BLE001 - judged on the covariance alone
+        share = float("nan")
+    if np.isfinite(share) and (share >= 1.0 - CURE_LIMIT or share <= CURE_LIMIT):
+        return CURE_LIMIT_NOTE.format(share="100%" if share >= 0.5 else "0%")
+    try:
+        C = np.asarray(model.covariance(), dtype=float)
+        if not np.all(np.isfinite(C)):
+            return CURE_SINGULAR_NOTE
+        eig = np.linalg.eigvalsh((C + C.T) / 2.0)
+    except Exception:  # noqa: BLE001 - no covariance at all
+        return CURE_SINGULAR_NOTE
+    if eig.size == 0 or eig.max() <= 0 or eig.min() <= 1e-12 * eig.max():
+        try:
+            names = list(model.parameter_names)
+            base = float(np.asarray(model.params, dtype=float)[names.index("lfp_p")])
+        except Exception:  # noqa: BLE001 - no baseline share to name
+            base = float("nan")
+        if np.isfinite(base) and (base >= 1.0 - CURE_LIMIT or base <= CURE_LIMIT):
+            return CURE_BASELINE_LIMIT_NOTE.format(share="100%" if base >= 0.5 else "0%")
+        return CURE_SINGULAR_NOTE
+    return None
+
+
+def band_reason(model, fields: list, values: Optional[dict], cb: np.ndarray) -> Optional[str]:
+    """Why a regression's band (from :func:`band`) is withheld, or None. Only
+    a cure regression's: its row at the share's limit or a singular
+    covariance, or a band that came back nan anywhere."""
+    if not _is_cure_model(model):
+        return None
+    reason = cure_bounds_reason(model, covariate_row(fields, values))
+    if reason:
+        return reason
+    if not np.all(np.isfinite(np.asarray(cb, dtype=float))):
+        return CURE_BAND_NAN_NOTE
+    return None
+
+
+def _drop_out_of_order_lower(out: dict) -> dict:
+    """B-lives whose lower bounds don't rise with the B-level (B1 ≤ B5 ≤ B10 ≤
+    B50) are wrong numbers: drop every one, and say why."""
+    lives = out.get("b_lives") or []
+    lows = [b.get("lower") for b in lives if b.get("lower") is not None]
+    if all(a < b for a, b in zip(lows, lows[1:])):
+        return out
+    out = dict(out)
+    out["b_lives"] = [dict(b, lower=None, lower_note=B_LIVES_OUT_OF_ORDER_NOTE) for b in lives]
+    out["bounds_note"] = B_LIVES_OUT_OF_ORDER_NOTE
+    return out
+
+
 def is_regression(entry: Optional[dict]) -> bool:
     """A live fitting-cache entry of a regression model (one with covariate
     inputs)."""
@@ -200,6 +279,8 @@ class AtCovariates:
     def __init__(self, model, Z: Optional[pd.DataFrame]):
         self._model = model
         self._Z = Z
+        # Read by backend.life_bounds: a cure fit that can't carry its uncertainty has no bounds.
+        self.app_bounds_reason = cure_bounds_reason(model, Z)
 
     def qf(self, p):
         return self._model.qf(np.atleast_1d(np.asarray(p, dtype=float)), self._Z)
@@ -237,6 +318,8 @@ def life_answer(model, fields: list, body: Optional[dict], no_finite_maximum: bo
     if Z is not None:
         out["covariates"] = {k: (v[0].item() if hasattr(v[0], "item") else v[0])
                              for k, v in Z.to_dict("list").items()}
+    if out.get("b_lives"):
+        out = _drop_out_of_order_lower(out)
     mttf = out.get("mttf")
     if mttf is not None and mttf.get("value") is None and out.get("b_lives"):
         out["mttf_note"] = NO_MTTF_NOTE

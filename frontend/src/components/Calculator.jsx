@@ -361,6 +361,8 @@ export default function Calculator({ functions, unit, params, state, setState, n
   }, [ciValid, active, ciAlpha, bound, confidencePath, xLoNum, effHi, bandValues]);
   // No error left over from a level that has since been changed to a bad one.
   const bandError = ciValid ? banded.map((s) => bands[s.id]?.error).find(Boolean) : null;
+  // A band the server withheld (a cure fit that can't carry its uncertainty) says why.
+  const bandNote = ciValid && !bandError ? banded.map((s) => bands[s.id]?.data?.bounds_note).find(Boolean) : null;
 
   // Time at a reliability (#288): the model's own quantile and its bound(s)
   // from the life path; without one (regression, or parameters only), read
@@ -879,6 +881,9 @@ export default function Calculator({ functions, unit, params, state, setState, n
         <p className="text-muted" style={{ margin: "0 0 0.4rem" }}>
           Couldn't compute {credible ? "credible intervals" : "confidence bounds"}: {bandError}
         </p>
+      )}
+      {confidencePath && ci.bound !== "none" && bandNote && !timeMode && (
+        <p className="text-muted mt-0 mb-1">{bandNote}</p>
       )}
       {remainMode && (
         <p className="text-muted" style={{ margin: "0 0 0.4rem" }}>

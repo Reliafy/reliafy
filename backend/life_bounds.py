@@ -81,6 +81,9 @@ def is_bayesian(model) -> bool:
 
 def _no_bounds_reason(model) -> Optional[str]:
     """Why ``model`` can't bound a quantile, or None when it can."""
+    reason = getattr(model, "app_bounds_reason", None)  # a regression held at a row (regression_bands)
+    if reason:
+        return reason
     if not hasattr(model, "quantile_cb"):
         if hasattr(model, "m") and hasattr(model, "w"):
             return MIXTURE_NOTE
