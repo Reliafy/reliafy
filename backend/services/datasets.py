@@ -313,16 +313,20 @@ def split_by_column(file_bytes: bytes, column: str) -> tuple[list[tuple[str, byt
     return out, blank
 
 
-def split_names(values: list[str], taken: set[str], source: str) -> list[str]:
-    """Each value's dataset name: the value itself, or "<value> – <source>"
-    when the workspace already has a dataset of that name (case-insensitive).
-    A name still taken gets " (2)", " (3)"…"""
+def split_name(value: str, prefix: str) -> str:
+    """A split part's name: "<prefix> – <value>" (the name given for the upload, so the parts keep it), or
+    the value alone when no name was given."""
+    prefix = (prefix or "").strip()
+    return (f"{prefix} – {value}" if prefix else value)[:200]
+
+
+def split_names(values: list[str], taken: set[str], prefix: str) -> list[str]:
+    """Each value's dataset name (``split_name``): "<prefix> – <value>". A name
+    already taken (case-insensitive) gets " (2)", " (3)"…"""
     used = {t.strip().lower() for t in taken}
     out = []
     for value in values:
-        name = value[:200]
-        if name.lower() in used and source:
-            name = f"{value} – {source}"[:200]
+        name = split_name(value, prefix)
         base, k = name, 2
         while name.lower() in used:
             name = f"{base} ({k})"
@@ -332,26 +336,20 @@ def split_names(values: list[str], taken: set[str], source: str) -> list[str]:
     return out
 
 
-def _split_reusable(db, owner_id: str, value: str, data: bytes, source: str,
+def _split_reusable(db, owner_id: str, value: str, data: bytes, prefix: str,
                     reading: dict | None, keep_reading: bool) -> dict | None:
     """A split part the owner already has: the same rows under the part's
-    name (the value, or "<value> – <source>" when the value was taken) and
-    the same reading (``find_reusable``), so splitting a sheet again adds
-    nothing."""
-    digest = storage.checksum(data)
-    for name in dict.fromkeys([value[:200], f"{value} – {source}"[:200] if source else value[:200]]):
-        doc = find_reusable(db, owner_id, digest, name, reading, keep_reading)
-        if doc is not None:
-            return doc
-    return None
+    name ("<prefix> – <value>") and the same reading (``find_reusable``), so
+    splitting a sheet again adds nothing."""
+    return find_reusable(db, owner_id, storage.checksum(data), split_name(value, prefix), reading, keep_reading)
 
 
 def create_split(db, file_bytes: bytes, column: str, owner_id: str,
                  source: str, reading: dict | None = None,
                  keep_reading: bool = False) -> tuple[list[tuple[Dataset, bool]], int]:
     """Save one dataset per value of ``column`` (``split_by_column``), named by
-    ``split_names`` against the owner's datasets: ``([(dataset, reused), ...],
-    blank_rows)``. ``reading``: the one reading every part is kept with (the
+    ``split_names`` against the owner's datasets ("<source> – <value>", ``source``
+    being the name given): ``([(dataset, reused), ...], blank_rows)``. ``reading``: the one reading every part is kept with (the
     split column, left out of each part, left out of it too). A part already
     saved under its name with this reading comes back as it is (``reused``)."""
     from backend.services import dataset_reading
@@ -945,8 +943,10 @@ _CENSOR_NAME_RE = re.compile(r"(^c$|censor|status|failed|event|^c_)", re.IGNOREC
 # other way round from Reliafy's 0 = failed. The same rule as the fit
 # wizard's ``censorInverted`` (frontend/src/datasetGuess.js), so the Data
 # list counts failures the way a fit from the dataset reads them.
+# A bare "status" isn't here: it doesn't say which way round it is, so it is read Reliafy's way (0 = failed),
+# as the frontend's FAILED_RE reads it (datasetGuess.js).
 _FAILED_NAME_RE = re.compile(
-    r"(is_?)?(fail|failed|failure|failures|event|status|dead|death|broken)(_?flag)?",
+    r"(is_?)?(fail|failed|failure|failures|event|dead|death|broken)(_?flag)?",
     re.IGNORECASE,
 )
 # A header that says what 1 means ("Failed (1=yes)", "status (1 = failed)",
@@ -998,7 +998,7 @@ def flag_header_meaning(name) -> str | None:
 
 def one_means_failed(column) -> bool:
     """Whether a 0/1 flag column reads 1 as failed: its header says so, or
-    (saying nothing) it is named like "failed" / "status" / "event"."""
+    (saying nothing) it is named like "failed" / "event" (a bare "status" doesn't say)."""
     said = flag_header_meaning(column)
     if said is not None:
         return said == "failed"
@@ -1620,7 +1620,7 @@ def life_counts(df: pd.DataFrame, censor: str | None = None, times: list[str] | 
         raw = pd.to_numeric(df[censor], errors="coerce")
         if raw.isna().any():
             return None
-        # A flag named "failed" / "status" is 1 = failed; left (-1) and interval (2) stay.
+        # A flag named "failed" / "event" is 1 = failed; left (-1) and interval (2) stay.
         flip = one_means_failed(censor)
         codes = raw.where(~raw.isin((0, 1)), 1 - raw) if flip else raw
     else:

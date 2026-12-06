@@ -203,7 +203,8 @@ export default function NewDatasetModal({
     enabled: !!onSplit && step === "upload" && !!picked,
     text: picked?.excel ? sheetCsv?.text ?? null : picked?.text ?? null,
     noHeader: picked?.excel ? false : noHeader,
-    source: sourceStem(picked?.file?.name),
+    // The typed dataset name is each part's prefix, the file's stem when none is typed.
+    source: name.trim() || sourceStem(picked?.file?.name),
   });
   // How the columns are read (useUploadReading): the file's or the paste's
   // columns as they will be stored, guessed first, checked by the user.
@@ -278,8 +279,8 @@ export default function NewDatasetModal({
   const onSaveSplit = () => split.save(async (column) => {
     const libId = await libraryTarget();
     const out = picked.excel
-      ? await uploadSplitDatasets(sheetCsv.file, sourceStem(picked.file.name), column, false, payload, libId)
-      : await uploadSplitDatasets(picked.file, sourceStem(picked.file.name), column, noHeader, payload, libId);
+      ? await uploadSplitDatasets(sheetCsv.file, name.trim() || sourceStem(picked.file.name), column, false, payload, libId)
+      : await uploadSplitDatasets(picked.file, name.trim() || sourceStem(picked.file.name), column, noHeader, payload, libId);
     onSplit?.(out);
     return out;
   });

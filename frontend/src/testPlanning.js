@@ -105,3 +105,11 @@ export function logTicks(xs) {
   return ticks.length >= 2 ? { tickvals: ticks, ticktext: ticks.map((t) => formatDecimals(t)) } : {};
 }
 
+
+// Arrhenius from an activation energy: engineers quote Ea in eV; the model's a is Ea / k, in kelvin.
+export const BOLTZMANN_EV = 8.617333262e-5; // eV per kelvin
+const finiteText = (v) => String(v ?? "").trim() !== "" && Number.isFinite(Number(v));
+// a (K) from Ea (eV), as the field holds it ("" when Ea isn't a number).
+export const arrheniusA = (ea) => (finiteText(ea) ? String(Number(ea) / BOLTZMANN_EV) : "");
+// Ea (eV) from a (K), to 4 significant figures for the field ("" when a isn't a number).
+export const activationEnergy = (a) => (finiteText(a) ? String(Number((Number(a) * BOLTZMANN_EV).toPrecision(4))) : "");

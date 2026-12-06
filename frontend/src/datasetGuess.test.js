@@ -47,10 +47,11 @@ const PUMP = [
 const PUMP_DISTINCT = { unit: 10, hours: 10, failed: 2, site: 2 };
 
 test("a 'failed'-style censor column is 1 = failed, so it is inverted", () => {
-  for (const n of ["failed", "Failed", "failure", "event", "status", "is_failed", "fail_flag", "dead"]) {
+  for (const n of ["failed", "Failed", "failure", "event", "is_failed", "fail_flag", "dead"]) {
     assert.equal(censorInverted(n), true, n);
   }
-  for (const n of ["censored", "c", "censor", "suspended", "running", "hours", ""]) {
+  // A bare "status" doesn't say which way round: read the app's way, 0 = failed.
+  for (const n of ["censored", "c", "censor", "suspended", "running", "hours", "status", ""]) {
     assert.equal(censorInverted(n), false, n);
   }
 });
@@ -276,4 +277,17 @@ test("inspection and count headers people write are read as what they are", asyn
     assert.equal(g.n, name, name);
     assert.equal(g.x, "Months in service", name);
   }
+});
+
+test("A trial-number column isn't guessed as x; the measure is", async () => {
+  const { guessLifeColumns } = await import("./datasetGuess.js");
+  const cols = [
+    { name: "trial", dtype: "int64", values: null, whole: true },
+    { name: "height_cm", dtype: "float64", values: null, whole: true },
+    { name: "latch_released", dtype: "int64", values: { 0: 16, 1: 14 }, whole: true },
+  ];
+  assert.equal(guessLifeColumns(cols).x, "height_cm");
+  assert.equal(guessLifeColumns([{ name: "Run no", dtype: "int64", values: null }, { name: "load_kN", dtype: "float64", values: null }]).x, "load_kN");
+  // Only a counter is: a column named like a time still wins first.
+  assert.equal(guessLifeColumns([{ name: "trial", dtype: "int64", values: null }, { name: "hours", dtype: "float64", values: null }]).x, "hours");
 });

@@ -163,7 +163,9 @@ export default function ColumnMapper({
     }
     // The reading in effect, with each code's rows (so a flipped column shows
     // in the counts), and a nudge when the header doesn't say which way round.
-    const read = codeReading(facts[cCol]?.values, !!mapping.c_invert);
+    // With a count column, each code's units (its total of the count), not just its rows.
+    const read = codeReading(facts[cCol]?.values, !!mapping.c_invert,
+      mapping.n && !facts[cCol]?.blanks ? facts[cCol]?.totals?.[mapping.n] : null);
     const unsure = flagHeaderMeaning(cCol) === null;
     return (
       <>

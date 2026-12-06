@@ -1732,8 +1732,9 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
       return buildMenu({
         adds: [
           { id: "add-component", label: "Add component", onSelect: () => addComponent(flow) },
+          // In a network a junction is a point where lines meet (it never fails); a vote has no meaning there.
+          { id: "add-junction", label: "Add junction", onSelect: () => addKNode(flow, 1, 2) },
           ...(network ? [] : [
-            { id: "add-junction", label: "Add junction", onSelect: () => addKNode(flow, 1, 2) },
             { id: "add-vote", label: "Add voting node (MooN)", onSelect: () => { setKnodeCtx({ mode: "add", flowPos: flow, n: 1 }); setModal("knode"); } },
           ]),
           // A standby group works in both: repairable, its units are each repaired (#156). So do
@@ -2283,17 +2284,19 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         <button className="ovm-item" onClick={addComponentFromMenu}>Component</button>
         {/* With two or more blocks selected, a junction or vote gathers them as its branches. */}
         <button className="ovm-item" onClick={() => placeNew(makeKNode(1, gathering ? gathering.length : 2), "a junction")}
-                title={gathering ? `The ${gathering.length} selected blocks become branches into it, side by side: any one is enough`
+                title={network ? "A point where lines meet: every line connected to it is joined, and it never fails"
+                  : gathering ? `The ${gathering.length} selected blocks become branches into it, side by side: any one is enough`
                   : "Merge parallel branches back into one — any branch is enough"}>
           {gathering ? `Junction joining the ${gathering.length} selected` : "Junction"}
         </button>
-        <button className="ovm-item" onClick={() => {
+        {/* A vote has no meaning in a network (any working path joins the terminals), so it isn't offered there. */}
+        {!network && <button className="ovm-item" onClick={() => {
           setKnodeCtx({ mode: "add", wire: true, n: 1, ...(gathering ? { inputs: gathering.length } : {}) });
           setModal("knode");
         }} title={gathering ? `The ${gathering.length} selected blocks become its branches, side by side; you set how many must work`
           : "A k-of-n vote: select the blocks that vote first, and they're wired into it"}>
           {gathering ? `Voting node over the ${gathering.length} selected…` : "Voting node (MooN)…"}
-        </button>
+        </button>}
         <button className="ovm-item" onClick={addStandbyFromMenu}
                 title={standbyWraps ? `The ${standbyWraps.count} selected become one standby block in their place: the first on duty, the rest its spares`
                   : "A duty unit with spares that start when it fails"}>

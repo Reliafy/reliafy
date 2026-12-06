@@ -4,14 +4,16 @@
 
 const CENSOR_RE = /^(c|cens|censor|censored|censoring|status|fail|failed|failure|failures|event|suspended|suspension|running)$/i;
 // Flags that are 1 when the unit FAILED: Reliafy's convention is the other way
-// round (0 = failed, 1 = still running), so these need inverting.
-const FAILED_RE = /^(is_?)?(fail|failed|failure|failures|event|status|dead|death|broken)(_?flag)?$/i;
+// round (0 = failed, 1 = still running), so these need inverting. A bare
+// "status" says nothing about which way round it is, so it is read the app's
+// way (0 = failed) and the Data step shows both codes' counts to check.
+const FAILED_RE = /^(is_?)?(fail|failed|failure|failures|event|dead|death|broken)(_?flag)?$/i;
 const UNIT_RE = /^(hours?|hrs?|h|minutes?|mins?|days?|weeks?|months?|years?|cycles?|km|miles?|starts?)$/i;
 
 export const isNumeric = (dtype) => /int|float/.test(String(dtype));
 
 // Is a censor column with this name 1 = failed (so it needs inverting)?
-// "failed", "failure", "event", "status": yes. "censored", "suspended": no.
+// "failed", "failure", "event": yes. "censored", "suspended", a bare "status": no.
 // A header that says what 1 means wins: "Failed (1=yes)", "failed?",
 // "failure (y/n)", "1 = failed" are 1 = failed; "Running (1=yes)" isn't.
 export function censorInverted(name) {
@@ -130,6 +132,9 @@ const NOT_STATUS = /\b(mode|modes|cause|causes|type|code|description|desc|reason
 const PLAIN_STATUS = /\b(status|fail|failed|failure|failures|censor|censored|censoring|cens|event|events|suspend|suspended|suspension|suspensions|running|outcome|survived|alive|dead)\b/i;
 // An identifier: never the time, however numeric.
 const ID_WORDS = /\b(id|ids|no|number|serial|sn|s n|tag|asset|unit|item|equipment|code|row|index)\b/i;
+// A row counter ("trial", "run", "seq", "obs"): the order the rows were taken in, never the time or the
+// measure.
+const INDEX_WORDS = /^(trial|trials|trial no|run|run no|seq|sequence|obs|observation|order|rank|idx|test|test no|step)$/i;
 const CENSOR_WORDS = /\b(censor|censored|censoring|cens)\b/i;
 const COUNT_NAMES = /^(n|count|counts|qty|quantity|units|how many(?: \w+)?|(?:number|no|count) of \w+)$/i;
 // A check that it was still working ("Last checked OK", "Inspected"): the start of an interval at
@@ -259,7 +264,7 @@ export function guessLifeColumns(columns) {
   const x =
     numeric.find((col) => TIME_WORDS.test(words(col.name)) && guessUnit(col.name)) ||
     numeric.find((col) => TIME_WORDS.test(words(col.name))) ||
-    numeric.find((col) => !ID_WORDS.test(words(col.name))) ||
+    numeric.find((col) => !ID_WORDS.test(words(col.name)) && !INDEX_WORDS.test(words(col.name).replace(/\s+/g, " "))) ||
     numeric[0];
   return { x: x?.name || "", c, n, unit: guessUnit(x?.name) };
 }

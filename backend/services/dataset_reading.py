@@ -234,6 +234,9 @@ _PLAIN_STATUS = re.compile(
     r"|suspension|suspensions|running|outcome|survived|alive|dead)\b", re.IGNORECASE)
 _ID_WORDS = re.compile(r"\b(id|ids|no|number|serial|sn|s n|tag|asset|unit|item|equipment|code|row|index)\b",
                        re.IGNORECASE)
+# A row counter ("trial", "run", "seq"): never the time or the measure (frontend INDEX_WORDS).
+_INDEX_WORDS = re.compile(r"^(trial|trials|trial no|run|run no|seq|sequence|obs|observation|order|rank|idx|test|test no"
+                          r"|step)$", re.IGNORECASE)
 _CENSOR_WORDS = re.compile(r"\b(censor|censored|censoring|cens)\b", re.IGNORECASE)
 _CENSOR_RE = re.compile(r"^(c|cens|censor|censored|censoring|status|fail|failed|failure|failures|event|suspended"
                         r"|suspension|running)$", re.IGNORECASE)
@@ -403,7 +406,8 @@ def _life_columns(cols: list[dict]) -> dict:
         numeric = timed
     x = (next((col for col in numeric if _TIME_WORDS.search(_words(col["name"])) and guess_unit(col["name"])), None)
          or next((col for col in numeric if _TIME_WORDS.search(_words(col["name"]))), None)
-         or next((col for col in numeric if not _ID_WORDS.search(_words(col["name"]))), None)
+         or next((col for col in numeric if not _ID_WORDS.search(_words(col["name"]))
+                  and not _INDEX_WORDS.match(" ".join(_words(col["name"]).split()))), None)
          or (numeric[0] if numeric else None))
     return {"x": x["name"] if x else "", "c": c, "n": n, "unit": guess_unit(x["name"]) if x else ""}
 

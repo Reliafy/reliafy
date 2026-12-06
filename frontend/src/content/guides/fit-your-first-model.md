@@ -229,11 +229,12 @@ dataset's page, on its **Measurements** tab, and feed a
 A sheet often holds more than one kind of thing: transformers, coal mills and
 boiler feed pumps, each row naming its class in a column. Once the file is
 chosen, pick that column in **Group by**. Each value becomes its
-own dataset, named by the value (*Transformer*, *Coal mill*). If you already
-have a dataset with that name, the file's name is added (*Transformer – plant*).
+own dataset, named with the **Dataset name** you typed and then the value
+(*Plant – Transformer*, *Plant – Coal mill*). If you already have a dataset with
+that name, " (2)" is added.
 
 - Before anything is saved, the box lists what it will make, with each
-  dataset's rows: *Transformer · 24 rows*.
+  dataset's rows: *Plant – Transformer · 24 rows*.
 - Rows with no value in that column are left out, and the box says how many.
 - The column itself isn't kept: every row of a dataset holds the same value.
 - The one reading you set applies to every dataset the split makes.

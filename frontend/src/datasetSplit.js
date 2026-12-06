@@ -1,5 +1,5 @@
 // One sheet, several datasets: the Data section's upload (New dataset) can
-// split a file by a column, each value its own dataset named by the value (the
+// split a file by a column, each value its own dataset named "<name> – <value>" (the
 // server does the same on save: backend/services/datasets.py, split_by_column).
 // Datasets are stored as their rows; the columns are read when fitting, so the
 // split only counts rows. Rows with no value in the column are left out, with
@@ -64,13 +64,17 @@ export function splitSheet(sheet, column) {
   return { groups: [...byValue.entries()].map(([value, rows]) => ({ value, rows })), blank };
 }
 
-// Each value's dataset name: the value, or "<value> – <source>" when the
-// workspace already has a dataset of that name (as the server names them).
-export function splitNames(values, taken, source) {
+// Each value's dataset name: "<prefix> – <value>", the prefix being the dataset
+// name typed on the upload; a name already
+// taken gets " (2)", " (3)"… (as the server names them: split_names).
+export const splitName = (value, prefix) => {
+  const p = String(prefix || "").trim();
+  return (p ? `${p} – ${value}` : value).slice(0, 200);
+};
+export function splitNames(values, taken, prefix) {
   const used = new Set([...taken].map((t) => String(t).trim().toLowerCase()));
   return values.map((value) => {
-    let name = value.slice(0, 200);
-    if (used.has(name.toLowerCase()) && source) name = `${value} – ${source}`.slice(0, 200);
+    let name = splitName(value, prefix);
     const base = name;
     for (let k = 2; used.has(name.toLowerCase()); k += 1) name = `${base} (${k})`;
     used.add(name.toLowerCase());
@@ -99,7 +103,7 @@ export function splitRoom(billing, n) {
   return { cap, room, text };
 }
 
-// The file name a split's names add when a value's name is taken: its stem.
+// A file's name without its extension (the dataset name filled in when a file is picked).
 export const sourceStem = (name) => String(name || "").replace(/\.(csv|tsv|txt|xlsx|xlsm|xls)$/i, "").trim();
 
 // The file's text without the rows that have no value in ``column`` (the Data

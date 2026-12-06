@@ -5,7 +5,7 @@ import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import Units from "./Units.jsx";
 import { unitSettled } from "../lifeData.js";
-import { whyCantCreate } from "../newModelWhy.js";
+import { whyCantCreate, enterableDistributions } from "../newModelWhy.js";
 import { getDistributions, createModelFromParams } from "../api.js";
 import ExponentialLifeField from "./ExponentialLifeField.jsx";
 import { exponentialRate } from "../explorerModels.js";
@@ -32,7 +32,7 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
 
   useEffect(() => {
     getDistributions()
-      .then((d) => setDists(d.distributions.filter((x) => !x.covariates && !x.nonparametric && !x.discrete && x.id !== "best")))
+      .then((d) => setDists(enterableDistributions(d.distributions)))
       .catch(() => setError("Couldn't load distributions."));
   }, []);
 

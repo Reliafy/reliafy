@@ -105,13 +105,13 @@ def test_summary_counts_failures_when_the_flag_means_1_failed():
         tags(rows, ["unit", "flight_hours", "failed"])["summary"]
         == "20 units · 14 failed"
     )
-    for name in ("Failure", "event", "status", "is_failed", "dead", "failed_flag"):
+    for name in ("Failure", "event", "is_failed", "dead", "failed_flag"):
         assert (
             tags(rows, ["unit", "flight_hours", name])["summary"]
             == "20 units · 14 failed"
         ), name
-    # Columns named the Reliafy way round stay 0 = failed.
-    for name in ("censored", "c", "suspended"):
+    # Columns named the Reliafy way round stay 0 = failed, as does a bare "status", which doesn't say.
+    for name in ("censored", "c", "suspended", "status"):
         assert (
             tags(rows, ["unit", "flight_hours", name])["summary"]
             == "20 units · 6 failed"

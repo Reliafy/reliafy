@@ -234,7 +234,13 @@ warning says the range is too wide to quote and what would narrow it.
 
 For an Arrhenius or Eyring plan, choose **Temperature in** K or °C: temperatures
 typed in °C are worked in kelvin (the note under the model says so, "40 °C is
-313.15 K") and the answer reads back in °C.
+313.15 K") and the answer reads back in °C. An Arrhenius plan takes the
+**Activation energy Ea (eV)** in place of a: a = Ea / k, with Boltzmann's
+constant k = 8.617×10⁻⁵ eV/K. The table's **Acceleration factor (vs use)** is
+the life at the use stress over the life at each test stress, on the planning
+values: for Ea 0.7 eV, 40 °C use and an 85 °C test it is 26.0, so 87,600 hours
+at use is about 3,364 hours in the oven. A **Check a test of my own** test needs
+at least as many different stresses as the model has parameters (two).
 
 Plans take one stress, a Weibull or lognormal distribution, and the Arrhenius,
 Eyring or inverse power law model. Without a fit, open the tab directly and type

@@ -341,3 +341,30 @@ test("a number column held back by one bad cell names that cell, not a good one"
   const [m] = dataStepIssues({ ...EMPTY_MAPPING, x: "Hours" }, many, 40);
   assert.equal(m.text, "4 cells in “Hours” aren't numbers: row 2 “n/a”, row 9 “?” and 2 more. Correct them in the file, or leave those rows out.");
 });
+
+test("With a count column and ranges, the status is counted in units and a bare \"status\" isn't flipped", async () => {
+  const { guessStatus, codeReading, flagQuestion } = await import("./lifeData.js");
+  // The returns file: 21 rows of returns (status 0, 329 units) and 6 rows still running (status 1, 5,621 units).
+  const csv = {
+    columns: ["age_from", "age_to", "status", "count"], n_rows: 27,
+    dtypes: ["int64", "int64", "int64", "int64"], blanks: [0, 0, 0, 0],
+    values: [null, null, { 0: 21, 1: 6 }, null], whole: [true, true, true, true],
+    value_totals: [null, null, { count: { 0: 329, 1: 5621 } }, null],
+  };
+  const facts = columnFacts(csv);
+  // Read the app's way: 0 = failed, not pre-ticked as 1 = failed.
+  assert.deepEqual(guessStatus("status", facts), { c_invert: false, c_map: null });
+  const m = { ...EMPTY_MAPPING, xl: "age_from", xr: "age_to", c: "status", n: "count" };
+  assert.deepEqual(statusSummary(m, facts, 27), { failed: 329, running: 5621, left: 0, interval: 0 });
+  assert.deepEqual(statusSummary({ ...m, c_invert: true }, facts, 27), { failed: 5621, running: 329, left: 0, interval: 0 });
+  assert.equal(codeReading(facts.status.values, false, facts.status.totals.count),
+    "0 = failed (329 units in 21 rows) · 1 = still running (5,621 units in 6 rows)");
+  // The which-way-round question now has both readings, in units.
+  const q = flagQuestion(m, facts, 27);
+  assert.match(q.no, /0 = failed: 329 failures, 5,621 still running/);
+  assert.match(q.yes, /1 = failed: 5,621 failures, 329 still running/);
+  // The swapped-flags check works on units too.
+  assert.deepEqual(flagsLookSwapped(m, statusSummary(m, facts, 27)), { code: "1" });
+  // A count column with no totals (an older preview) still says nothing rather than counting rows.
+  assert.equal(statusSummary(m, columnFacts({ ...csv, value_totals: undefined }), 27), null);
+});
