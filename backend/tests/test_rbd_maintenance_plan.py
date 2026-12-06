@@ -132,3 +132,62 @@ def test_what_the_plan_buys_says_why_when_it_isnt_exact():
     r = ra.analyze_availability(g, n_simulations=60)
     e = r.get("plan_effect")
     assert e is not None and e["available"] is False and e["reason"]
+
+
+def _age_replacement_shares(alpha, beta, tau, duration, mttr):
+    """By hand (a renewal-reward cycle): a block replaced at age ``tau``
+    (taking ``duration``) or on failure (taking ``mttr``). Returns the long-run
+    shares of the time it is failed and in planned work."""
+    from scipy.integrate import quad
+
+    def sf(t):
+        return math.exp(-((t / alpha) ** beta))
+
+    up = quad(sf, 0.0, tau)[0]
+    failed = (1.0 - sf(tau)) * mttr
+    planned = sf(tau) * duration
+    cycle = up + failed + planned
+    return failed / cycle, planned / cycle
+
+
+def test_the_planned_unplanned_split_is_repyabilitys_and_matches_a_hand_calculation():
+    """Since December 2026 the split is RePyability's (``maintenance_effect``),
+    not the unavailability of a copy of the diagram whose planned work takes no
+    time. The copy's cycles leave out the planned time, so it put too much on
+    failures: here (60 h replacements) 0.943% unplanned against the true
+    0.869%, 8.5% too high."""
+    pm = {"policy": "age", "interval": 580, "duration": 60, "cost": 1000}
+    r = ra.analyze_availability(_pump(preventive=pm), simulate=False)
+    d = r["downtime"]
+    mttr = math.exp(3.0 + 0.5**2 / 2)
+    unplanned, planned = _age_replacement_shares(1000, 2.5, 580, 60, mttr)
+    assert d["basis"] == "exact" and d["method"] == "repyability_maintenance_effect"
+    assert d["failures"] == pytest.approx(unplanned, rel=1e-6)
+    assert d["maintenance"] == pytest.approx(planned, rel=1e-6)
+    assert d["failures"] + d["maintenance"] == pytest.approx(d["total"], rel=1e-9)
+    assert d["total"] == pytest.approx(r["unavailability"], rel=1e-9)
+    # The pinned figures: 0.8687% unplanned, 7.843% planned (the twin gave 0.9427% and 7.769%).
+    assert d["failures"] == pytest.approx(0.0086873, rel=1e-4)
+    assert d["maintenance"] == pytest.approx(0.0784294, rel=1e-4)
+    pu = r["planned_unplanned"]
+    assert pu["method"] == "repyability_maintenance_effect"
+    assert pu["downtime"]["unplanned"] == pytest.approx(unplanned, rel=1e-6)
+
+
+def test_a_simulated_split_takes_repyabilitys_shares_of_the_runs_unavailability():
+    """One crew for two maintained pumps has no exact long-run answer, so the
+    split is simulated: RePyability's shares over the window, applied to the
+    run's own unavailability so the two parts add up to it."""
+    from backend.tests.test_rbd_costs import _io
+
+    pm = {"policy": "age", "interval": 580, "duration": 7}
+    nodes = [_node(n, model=_w(1000, 2.5), repair=_ln(3.0, 0.5), preventive=pm) for n in ("p", "q")]
+    edges = ([{"id": f"a{n}", "source": "input", "target": n} for n in ("p", "q")]
+             + [{"id": f"b{n}", "source": n, "target": "output"} for n in ("p", "q")])
+    g = {"repairable": True, "unit": "hours", "nodes": [*_io(), *nodes], "edges": edges, "repair_crews": 1}
+    r = ra.analyze_availability(g, n_simulations=200)
+    d = r["downtime"]
+    assert r["availability_basis"] == "simulation"
+    assert d["basis"] == "simulation" and d["split_simulations"] == rbd_maintenance.SPLIT_SIMS
+    assert d["failures"] + d["maintenance"] == pytest.approx(d["total"], rel=1e-9)
+    assert 0 < d["failures"] < d["maintenance"]

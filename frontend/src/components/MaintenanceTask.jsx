@@ -20,7 +20,7 @@ import Loading from "./ui/Loading.jsx";
 import TaskSchedule from "./TaskSchedule.jsx";
 import TaskExtras from "./TaskExtras.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
-import { formFromTask, howOftenProblem, newTaskHow, previewFor, taskAnchor, taskBody, taskUnitChoices } from "../howOften.js";
+import { formFromTask, howOftenProblem, newTaskHow, previewFor, seasonProblem, taskAnchor, taskBody, taskUnitChoices } from "../howOften.js";
 import { costFields, figureText, placeholderFor, RESPONSE_KIND, responseKindOf, responseTrigger, usedText } from "../failureCosts.js";
 import { costWords, labourWords, partWords } from "../taskExtras.js";
 import { basisLine } from "../intervalBasis.js";
@@ -220,7 +220,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   const supportable = !resp && canSupport(f.outcome);
   const supportIssue = supportable ? supportProblem(f) : null;
   const eventOnly = !resp && f.trig.mode === "event" && !f.trig.withInterval;
-  const howProblem = resp || eventOnly ? null : howOftenProblem(f.how);
+  const howProblem = resp || eventOnly ? null : howOftenProblem(f.how) || seasonProblem(f.how);
   const trigProblem = resp ? "" : triggerWhy(f.trig);
   const failProblem = Object.values(f.fail).every(validMoney) ? null : "Enter the failure's figures as numbers, 0 or more.";
   const respProblem = resp && adding ? (!f.respMode ? "Pick the failure mode it answers." : !validMoney(f.hours) ? "Enter the hours, 0 or more." : null) : null;
@@ -268,6 +268,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
         ...(ids.length && subject.kind === "position" ? { failure_mode_ids: ids } : {}),
       });
       if (f.cost !== "") await updateMaintenanceTask(made.id, { cost: Number(f.cost) });
+      if (how.season || how.excluding) await updateMaintenanceTask(made.id, { season: how.season, excluding: how.excluding });
       const extra = restorationBody(null, f);
       if (Object.keys(extra).length) await updateMaintenanceTask(made.id, extra);
       // Keeps it on its life: after its failure modes are linked (it supports only modes it serves).
@@ -438,7 +439,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
           <Section title="How often" className="ruled mt-sec"
                    action={onOptimise ? { label: "Optimise…", quiet: true, onClick: onOptimise, ariaLabel: `Optimise how often to do ${task.name}`, disabled: send.busy } : null}>
             <TaskSchedule value={f.how} onChange={setHow} units={units} shutdowns={onPosition} disabled={send.busy}
-                          problem={howShown} preview={preview} replace={replaceField} fromToday={!!task && !task.last_done}
+                          problem={howShown} preview={preview} replace={replaceField} fromToday={!!task && !task.last_done} seasons
                           trigger={task ? { task, state: f.trig, set: (trig) => setF((x) => ({ ...x, trig })) } : null} />
             {trigProblem && f.trig.mode === "event" && <p className="field-error" role="alert">{trigProblem}</p>}
             {task && <DueBasis task={task} positionId={task.subject?.kind === "position" ? task.subject.id : null}

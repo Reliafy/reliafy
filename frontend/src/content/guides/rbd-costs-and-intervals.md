@@ -114,9 +114,11 @@ For the train:
 cost. Here 98.9% of the downtime comes from failures. Of the 7.99 an hour,
 1.89 is planned (the pumps' replacements and the lost production while they
 happen) and 6.10 is unplanned (repairs, parts and the lost production from
-failures). Reliafy works the split out from a copy of the diagram whose
-planned work takes no time, and shares out lost production in the same
-proportions.
+failures). The system's downtime counts as unplanned when it would still be
+down with every block in planned work counted as up, and as planned
+otherwise; lost production is shared out in the same proportions. Where the
+long-run answer isn't exact, the shares come from a simulation of the window
+and are applied to the run's unavailability.
 
 **What the plan buys** compares the diagram with the same one run to
 failure. The pumps' replacements avoid about **4.7 failures a year**. System

@@ -252,7 +252,9 @@ phase, and the blocks driving each phase's failures (drivers, weakest first); a 
 (needs). Worked out by RePyability's PhasedMission: exact (free) without standby, or with standby when every \
 block has a constant failure rate; otherwise simulated, seeded (Pro; code pro_required without it). With \
 current_state ({node: {failed: true} | {age}}, as analyse rbd) it flies from now: each aged block starts at \
-its age, a failed block stays failed, and the notes say "As of now". A mission on a position's life model \
+its age, a failed block stays failed, and the notes say "As of now". An aged block's past is taken at the first \
+phase's values unless its state gives stress_so_far ({age: 3000, stress_so_far: {temp_C: 75}}, keyed as \
+block_values): it matters to accelerated life blocks, not to proportional hazards ones. A mission on a position's life model \
 with no covariates (one block) is a length from a starting age saved on it (new, an age, or "now": the fitted \
 item's age): analyse rbd_mission gives R(age + length) / R(age) with start and lower_bound (90% one-sided, \
 for a fitted model).
@@ -426,11 +428,18 @@ back)."""),
 
     "fault_trees": ("Fault trees built by hand: gates, basic events, analysis, RBD and Open-PSA.", """\
 Fault trees: a top event, gates and basic events, saved as their own items (list kind fault_trees).
-- Gates: or (occurs when any input occurs), and (when all do), vote with k (when at least k of its inputs do). \
-NOT, XOR, INHIBIT and dynamic gates (priority-AND, spare, functional dependency, sequence) are refused: say \
-so, and suggest an RBD (standby there) for spares.
+- Gates: or (occurs when any input occurs), and (when all do), vote with k (when at least k of its inputs do), \
+not (while its one input hasn't occurred). Dynamic gates: pand (all inputs occur, left to right), spare (a \
+primary, event or gate, then spares, basic events, switched in in turn; dormancy 0 cold to 1 hot) and seq \
+(basic events that occur in order). XOR, INHIBIT, priority-OR, FDEP and PDEP are refused (build XOR from \
+AND/OR/NOT). NOT and dynamic gates can't share a tree.
+- Results: with NOT gates the cut sets are prime implicants (not_occurred lists events that must not occur) \
+and importance is Birnbaum plus the top event given each event; exact. With dynamic gates: numerical \
+integration, no cut sets or importance, and a dynamic gate sharing events with the rest is refused. Open as \
+RBD takes AND/OR/vote only; Open-PSA export refuses dynamic gates. Galileo import (as_fault_tree) keeps \
+csp/wsp/hsp, pand and seq gates.
 - change fault_tree_save: name, top (the top event's gate id) and nodes. A gate: {id, type: gate, label, gate, \
-k (vote), inputs: [ids]}. A basic event: {id, type: event, label} plus model (as an RBD block's: \
+k (vote), dormancy (spare), inputs: [ids]}. A basic event: {id, type: event, label} plus model (as an RBD block's: \
 saved_model_id, or distribution_id + params, or mean) OR probability (a fixed unavailability q, 0 to 1). A \
 basic event may sit under several gates (a repeated event, counted once); a gate under one. unit: the models' \
 time unit. Up to 500 gates and events.
@@ -496,8 +505,13 @@ check: analyse plan_demonstration_test / check_life_requirement. Fleets: guide t
 
     "fleets": ("Fleet failure forecasts and their email alerts (Pro).", """\
 Fleets (Reliafy Pro).
-- A fleet is in-service items run against one saved model; the app creates them and usage arrives through \
-the ingest API. list kind fleets lists them (model_kind life, regression, alt or recurrent).
+- A fleet is in-service items run against one saved model; usage arrives through the ingest API. list kind fleets \
+lists them (model_kind life, regression, alt or recurrent). change fleet_create saves one (name, model_id, \
+model_kind, settings, items, e.g. from a spreadsheet); change fleet_update renames it, merges settings, and \
+replaces (items) or adds (add_items) items.
+- Start date: settings.start_date (ISO; unset = today) starts the horizon on that day, e.g. 2027-01-01 for a \
+calendar-year budget. Items run, fail and are replaced (or repaired) from today until then; only failures from the \
+start are counted. fleet_forecast's start_date tries one without saving. Needs periods that are a length of time.
 - analyse fleet_forecast: expected failures over the horizon with a 90% range (P5–P95), per period and per item (the \
 top 20 unless include_items; item_probabilities adds each item's chance by period). Recurrent fleets count every \
 repeat failure: an item named as a system in the model's data uses its own history (rate_factor; imperfect repair \

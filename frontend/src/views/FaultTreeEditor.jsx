@@ -8,6 +8,7 @@ import {
 import PageHeader from "../components/ui/PageHeader.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import SegmentedControl from "../components/ui/SegmentedControl.jsx";
+import Select from "../components/Select.jsx";
 import ModelPicker from "../components/ModelPicker.jsx";
 import Plot from "../components/Plot.jsx";
 import Panel from "../components/Panel.jsx";
@@ -15,7 +16,7 @@ import LoadFailed from "../components/LoadFailed.jsx";
 import ResultSummary from "../components/ui/ResultSummary.jsx";
 import { PageTitle } from "../components/usePageTitle.js";
 import { CutSetTable, ImportanceTable, TreeCanvas } from "../components/RbdFaultTree.jsx";
-import { topEventAnswer } from "../components/FaultTreeResult.jsx";
+import { methodText, topEventAnswer } from "../components/FaultTreeResult.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
 import RowMenu from "../components/RowMenu.jsx";
@@ -24,8 +25,9 @@ import { fitLine } from "../plotTheme.js";
 import { itemName } from "../components/LibRows.jsx";
 import { FAULT_TREES_PATH, FAULT_TREES_TITLE, RBDS_PATH, SYSTEM_MODELS_LABEL } from "../navigation.js";
 import {
-  GATE_LABELS, GATE_WORDS, addChild, emptyTree, eventSummary, gateSummary, indentRow, moveRow, nodeOf,
-  outdentRow, outlineRows, plainUnit, removeRow, rename, setEventData, setGate, treeIssues, voteWarnings,
+  DYNAMIC_GATES, GATE_LABELS, GATE_WORDS, STATIC_GATES, addChild, emptyTree, eventSummary, gateSummary, indentRow,
+  moveRow, nodeOf, outdentRow, outlineRows, plainUnit, removeRow, rename, setDormancy, setEventData, setGate,
+  treeIssues, voteWarnings,
 } from "../faultTree.js";
 import { ErrorNotice } from "../components/StorageCap.jsx";
 import "../components/RbdFaultTree.css";
@@ -58,7 +60,8 @@ export function outlineMenu(row) {
     general: { open: { id: "ft-open" }, rename: { id: "ft-rename" } },
     adds: gate ? [{ id: "ft-add-gate", label: "Add gate" }, { id: "ft-add-event", label: "Add basic event" }] : [],
     actions: [
-      ...(gate ? ["or", "and", "vote"].filter((g) => g !== node.gate).map((g) => ({ id: `ft-gate-${g}`, label: `Change to ${GATE_LABELS[g]}` })) : []),
+      // The static gates and NOT; a dynamic gate is picked in the panel's Gate type.
+      ...(gate ? STATIC_GATES.filter((g) => g !== node.gate).map((g) => ({ id: `ft-gate-${g}`, label: `Change to ${GATE_LABELS[g]}` })) : []),
       ...(top ? [] : [
         { id: "ft-up", label: "Move up", ...(row.index === 0 ? { disabled: true, reason: "It's first under its gate already." } : {}) },
         { id: "ft-down", label: "Move down", ...(row.last ? { disabled: true, reason: "It's last under its gate already." } : {}) },
@@ -158,6 +161,27 @@ function VoteK({ node, n, readOnly, onK }) {
   );
 }
 
+// A spare gate's dormancy: how fast a spare ages while it waits, 0 (cold) to 1 (hot).
+function Dormancy({ node, readOnly, onDormancy }) {
+  const [text, setText] = useState(String(node.dormancy ?? 0));
+  useEffect(() => setText(String(node.dormancy ?? 0)), [node.dormancy]);
+  const v = Number(text);
+  const bad = text === "" || !(Number.isFinite(v) && v >= 0 && v <= 1);
+  return (
+    <Field label="Dormancy (0 cold to 1 hot)" size="compact"
+           error={bad ? "Enter a number from 0 to 1." : null}
+           help="A spare waiting in reserve ages at this fraction of its working rate: 0 can't fail in reserve, 1 ages as if working. The first input is the primary; the rest are spares, in the order they're switched in.">
+      <TextInput type="number" inputMode="decimal" min="0" max="1" step="any" value={text} disabled={readOnly}
+                 aria-invalid={bad || undefined}
+                 onChange={(e) => {
+                   setText(e.target.value);
+                   const d = Number(e.target.value);
+                   if (e.target.value !== "" && Number.isFinite(d) && d >= 0 && d <= 1) onDormancy(d);
+                 }} />
+    </Field>
+  );
+}
+
 // The selected gate's or basic event's own fields (isTop: the top event, which
 // gets a hint on what to call it), in the shared Panel beside the outline: the kind line and the
 // name, its summary as the answer, the fields in sections, the adds in the footer.
@@ -193,12 +217,20 @@ function NodePanel({ tree, node, unit, onChange, onAdd, readOnly, isTop = false,
         </Field>
         </Panel.Section>
         <Panel.Section title="Gate type" fold={false} bodyClassName="ft-panel">
-        <div>
-          <SegmentedControl label="Gate type" size="sm" value={node.gate}
-            options={["or", "and", "vote"].map((g) => ({ value: g, label: GATE_LABELS[g], title: GATE_WORDS[g], disabled: readOnly }))}
+        <Field label="Gate type" size="compact">
+          <Select value={node.gate} disabled={readOnly} searchable={false}
+            options={[
+              ...STATIC_GATES.map((g) => ({ value: g, label: GATE_LABELS[g] })),
+              { heading: "Dynamic: the order of failures matters" },
+              ...DYNAMIC_GATES.map((g) => ({ value: g, label: GATE_LABELS[g] })),
+            ]}
             onChange={(g) => onChange(setGate(tree, node.id, g))} />
-          <p className="text-muted">{GATE_WORDS[node.gate].replace("k", node.k ?? "k")}.</p>
-        </div>
+        </Field>
+        <p className="text-muted">{GATE_WORDS[node.gate].replace("at least k", `at least ${node.k ?? "k"}`)}.</p>
+        {node.gate === "spare" && (
+          <Dormancy key={node.id} node={node} readOnly={readOnly}
+                    onDormancy={(d) => onChange(setDormancy(tree, node.id, d))} />
+        )}
         {node.gate === "vote" && (
           <VoteK key={node.id} node={node} n={n} readOnly={readOnly}
                  onK={(k) => onChange(setGate(tree, node.id, "vote", k))} />
@@ -601,7 +633,7 @@ export default function FaultTreeEditor() {
                   {timed && result.t === result.t_default
                     ? "Evaluated at the time the top event reaches about 10% (reliability about 90%); type another time above to change it. "
                     : ""}
-                  Exact; a basic event that sits under several gates is counted once.
+                  {methodText(result)}
                   {stale && " Updating…"}
                 </ResultSummary>
                 {/* A vote gate's note is the "Check this vote gate" card's, said once there. */}

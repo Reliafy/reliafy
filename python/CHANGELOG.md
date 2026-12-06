@@ -13,6 +13,32 @@ Needs a server on the same release.
   expected cost, with `delay_effect` and `slack_effect`.
 - **A budget on the forecast**: `analyse forecast` takes `budget`: `totals.cost.budget.chance_above`.
 
+- **The value of a maintenance task** (operators): `maintenance rcm.optimise` takes `value` (and `months`,
+  default 12): what a replace task is worth against not doing it, per failure mode (expected failures with
+  and without it, their cost, the task's own cost and the difference, not discounted), with a range across
+  the model's 90% parameter bounds.
+- **Layered visits** (operators): `maintenance get.package` takes `layers` (and `light_task_id`,
+  `deep_task_id`): a task every visit and one every k-th, the cost a year now, the best interval and k, and
+  running both to failure.
+- **Seasons and excluded dates on a task** (operators): `maintenance tasks.update` takes `season` and
+  `excluding`; next due and the forecasts skip the dates out of them.
+- **An aged block's stress so far in a mission**: `analyse rbd_mission`'s `current_state` takes
+  `stress_so_far` beside a block's `age` (`{temp_C: 75}`, keyed as a phase's `block_values`): the values it ran at
+  before the mission, in place of the first phase's. `change rbd_mission`'s `setup` takes `stress_so_far` and
+  `renew` (block ids that start new, a what-if) for a mission started as today. On a product design's mission,
+  `analyse rbd_mission` with `answers` adds `built_items` (each built item's chance from its own ages, and all of
+  them together). `analyse rbd` refuses `stress_so_far` over time (a phased mission only).
+- **NOT and dynamic fault-tree gates**: `change fault_tree_save` takes gates `not`, `pand`, `spare` (with
+  `dormancy`, 0 cold to 1 hot) and `seq`. `analyse fault_tree` adds `logic` (`coherent`, `non_coherent`,
+  `dynamic`) and `method` (`exact`, `exact_bdd`, `integration`); with NOT gates the cut sets are prime implicants
+  (`basis` `prime_implicants`, each row's `not_occurred`), with dynamic gates there are none (`basis` `none`).
+  `change import_rbd` with `as_fault_tree` keeps a Galileo file's spare, PAND and SEQ gates.
+- **Create and edit fleets**: `change fleet_create` (name, model_id, model_kind, settings, items) and
+  `change fleet_update` (rename, merge settings, replace `items` or add `add_items`), also on REST
+  (`POST /api/v1/change/fleet_create`, `/fleet_update`) and in the CLI. Pro, like every fleet action.
+- **A fleet forecast's start date**: a fleet's `settings.start_date` (ISO; unset = today) starts the horizon on
+  that day, for a calendar-year budget; `analyse fleet_forecast` takes `start_date` to try one without saving, and
+  the forecast says its `start_date`.
 - **A chance of surviving is quoted with a one-sided lower bound** (server change; the 90% rule):
   `analyse reliability_at` with `confidence` adds `reliability_lower` and `failure_upper` at each time (the
   one-sided bounds to quote) beside the two-sided `reliability_bounds` / `failure_bounds`; `analyse rbd`

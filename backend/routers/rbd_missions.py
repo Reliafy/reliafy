@@ -468,7 +468,9 @@ def as_today_state(user, org: str, actor: str, time_zone, graph: dict, phases) -
     m = maintenance_for(user, org, actor, time_zone)
     ages: list = []
     state, notes = mission_answers.today_state(m, position_id, graph, phases, ages=ages)
-    return state, notes, ages
+    # The starting state's what-ifs (parts renewed before it, stress so far), as the answers take them.
+    state, more = rbd_missions.starting_state(state, rbd_missions.setup_of(graph), graph, ages)
+    return state, [*notes, *more], ages
 
 
 def maintenance_for(user, org: str, actor: str, time_zone):
@@ -552,4 +554,102 @@ def mission_answers(rbd_id: str, mission_id: str, body: dict | None = Body(defau
     if want not in (None, "new", "today"):
         return JSONResponse(status_code=422, content={"detail": "from is new or today (the starting state to work it out from)."})
     status, out = mission_answers_for(session, ctx, rbd, mission_id, from_state=want)
+    return JSONResponse(status_code=status, content=out)
+
+
+# ---- a design's mission across its built items (#909, operators only) ------------------------------
+
+#: How the "all together" figure is worked out, said beside it.
+ALL_TOGETHER_NOTE = ("All together: the product of the items' chances, taking the items to fail independently of "
+                     "each other.")
+
+
+def built_rollup(session, ctx: AccessCtx, rbd, mission_id: str) -> tuple[int, dict]:
+    """(status, payload) of one design mission flown on each item built from the design, each from its
+    own starting state (as today, with its own what-ifs): {mission, design: {chance, method}, items:
+    [{rbd_id, position_id, top_position_id, serial, name, chance, method, start, renewed, message}],
+    all_together: {chance, note} | None, notes}. 404 where it isn't a design's mission or Maintenance
+    isn't on for the caller."""
+    from backend.maintenance import built_missions
+    from backend.services import rbd_missions, rbd_standby
+
+    graph = rbd.graph or {}
+    owner = rbd_missions.mission_of(graph)
+    m = maintenance_for(ctx.user, ctx.write_owner, ctx.uid, getattr(ctx, "time_zone", None)) if owner else None
+    mission = rbd_missions.find(graph, mission_id)
+    if m is None or mission is None or (owner or {}).get("from_design"):
+        return 404, {"detail": "Built items are shown on a product design's mission, with Reliafy Maintenance on."}
+    try:
+        links = built_missions.links(m, session, ctx.read_owners, graph, rbd.id)
+    except Exception:  # noqa: BLE001 - said, never a 500
+        logger.exception("Couldn't read a design mission's built items")
+        links = {}
+    copies = links.get("built_copies") or []
+    if copies:
+        try:
+            built_missions.sync(m, session, ctx.read_owners, ctx.hidden, [c["position_id"] for c in copies])
+        except Exception:  # noqa: BLE001 - flown on the copies as they are
+            logger.exception("Couldn't bring built items' missions up to date")
+
+    def fly(g, mis, state=None, age_now=None) -> dict:
+        try:
+            with _simulation(session, ctx):
+                got = rbd_missions.analyze(session, ctx.read_owners, g, mis["phases"], current_state=state,
+                                           age_now=age_now, weakest=False)
+        except rbd_standby.SimulationNeedsPro as exc:
+            return {"chance": None, "method": None, "message": _pro_payload(exc)["detail"], "pro": True}
+        except AnalysisError as exc:
+            return {"chance": None, "method": None, "message": client_message(exc)}
+        if got.get("needs"):
+            return {"chance": None, "method": None, "message": rbd_missions.needs_message(got["needs"])}
+        return {"chance": got.get("reliability"), "method": got.get("method"),
+                **({"interval": got["interval"]} if got.get("interval") else {})}
+
+    design = fly(graph, mission)
+    items = []
+    tz = getattr(ctx, "time_zone", None)
+    for c in copies:
+        row = {k: c.get(k) for k in ("rbd_id", "position_id", "top_position_id", "serial", "name")}
+        doc, err = _rbd_or_404(session, c["rbd_id"], ctx)
+        if err:
+            items.append({**row, "chance": None, "message": "Its mission can't be opened."})
+            continue
+        g = doc.graph or {}
+        mis = rbd_missions.find(g, mission_id) or next(iter(rbd_missions.missions_of(g)), None)
+        if mis is None:
+            items.append({**row, "chance": None, "message": "Its copy of the mission has no phases."})
+            continue
+        setup = rbd_missions.setup_of(g) or {}
+        state, renewed = None, []
+        if setup.get("from") == "today" and not rbd_missions.is_simple(g, mis):
+            state, _, ages = as_today_state(ctx.user, ctx.write_owner, ctx.uid, tz, g, mis["phases"])
+            renewed = [a["label"] for a in ages if a.get("renewed")]
+        age_now = None if state else age_now_for(ctx.user, ctx.write_owner, ctx.uid, tz, g)
+        items.append({**row, "mission_id": mis["id"], "start": setup.get("from") or "new",
+                      "renewed": renewed, **fly(g, mis, state, age_now)})
+    chances = [r.get("chance") for r in items]
+    together = None
+    if len(items) > 1 and all(isinstance(x, (int, float)) for x in chances):
+        prod = 1.0
+        for x in chances:
+            prod *= float(x)
+        together = {"chance": prod, "note": ALL_TOGETHER_NOTE}
+    notes = ["Each item flies its own copy of the mission from its own starting state (as today: each block at "
+             "its item's age now, with that copy's what-ifs)."]
+    if len(copies) >= 50:
+        notes.append("The first 50 built items are shown.")
+    return 200, {"mission": {"id": mission["id"], "name": mission["name"]}, "unit": graph.get("unit") or "",
+                 "design": design, "items": items, "all_together": together, "notes": notes}
+
+
+@router.post("/rbds/{rbd_id}/missions/{mission_id}/built")
+def mission_built_items(rbd_id: str, mission_id: str, session=Depends(get_session),
+                        ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
+    """A product design's mission flown on each item built from it, each from its own ages: each item's
+    chance of completing, the design's from-new figure, and all of them together (independent).
+    Operators only (Reliafy Maintenance)."""
+    rbd, err = _rbd_or_404(session, rbd_id, ctx)
+    if err:
+        return err
+    status, out = built_rollup(session, ctx, rbd, mission_id)
     return JSONResponse(status_code=status, content=out)

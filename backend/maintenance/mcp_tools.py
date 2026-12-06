@@ -205,8 +205,10 @@ GET_KINDS: Table = {
         behind them."""),
     "task_measurement": ("id", "position_id", "What a task by use counts and could count (position_id: if "
                          "moved there)."),
-    "package": ("id", "", """A work package: cadence, tolerance, layers, its tasks (visit rule, what each
-        covers, last done, next due), next visits, open work order with lateness, recent work orders."""),
+    "package": ("id", "layers light_task_id deep_task_id", """A work package: cadence, tolerance, layers, its tasks
+        (visit rule, what each covers, last done, next due), next visits, open work order with lateness, recent
+        work orders. layers true: its layered visits instead: a task every visit (light_task_id) and one every
+        k-th (deep_task_id), the cost a year now, the best interval and k, and running both to failure."""),
     "class_life_data": ("id", "unit", """id = a position class's name. Every fitment at every position of the
         class, pooled: x = days in service, c = 0 failed or 1 censored; rough dates add xl / xr (a failure is
         then c = 2, interval censored). unit = a counter's unit (hours, km) for lives by use; excluded lists
@@ -549,7 +551,7 @@ TASKS: Table = {
     "update": ("task_id", "name interval unit also_interval also_unit point_id last_done_reading instructions "
                "checklist failure_mode_id unlink_failure_mode source reference outcome clear_outcome trade "
                "while_stored include_positions trigger clear_trigger start cost clear_cost restoration basis older_than "
-               "rule visit_cost support on_replace", """Rename it or change its interval, second limit (also_interval 0
+               "rule visit_cost support on_replace season excluding", """Rename it or change its interval, second limit (also_interval 0
         removes it), measurement (point_id, last_done_reading), instructions, checklist, trade ('' clears), failure mode link (unlink_failure_mode
         true removes it), source / reference / outcome (clear_outcome true) of a hand-made task, while_stored
         or include_positions, or its trigger (clear_trigger true: the interval alone again), or when it next
@@ -942,7 +944,7 @@ RCM: Table = {
         save_evidence true, with failure_mode_id (task_id optional): as pf_interval's. With task_id and demand_rate
         but no test_cost, the task's own cost is used (task_cost_used)."""),
     "optimise": ("task_id", "failure_mode_id model_type model_id planned_cost unplanned_cost pf_interval pf_unit "
-                                 "act_time target_unavailability use as_rule", """The app's Optimise… on a task: how
+                                 "act_time target_unavailability use as_rule value months", """The app's Optimise… on a task: how
         often to do it, for each failure mode it prevents, from that mode's life model (the one an earlier
         Optimise used, the decision's evidence or the position's model; model_type model or degradation_model
         + model_id to choose). Replace or restore: the cost-optimal age with its range across the model's 90%
@@ -950,7 +952,10 @@ RCM: Table = {
         its class's); condition check: half the P-F interval (pf_interval, pf_unit, act_time); hidden
         function: the test interval for target_unavailability (default 0.01). Each mode's use is the interval
         in the task's unit. use true (with failure_mode_id when it prevents several): sets the task's
-        interval, saves the calculation as the mode's evidence and adds a line to its notes."""),
+        interval, saves the calculation as the mode's evidence and adds a line to its notes. value true: instead,
+        what a replace task is worth against not doing it over months from today (default 12): expected failures
+        with and without it, their cost, the task's cost and the difference, not discounted; range across the 90%
+        parameter bounds, one at a time."""),
 }
 
 
@@ -1408,7 +1413,10 @@ def register() -> None:
                             "forecast: {plan, from?, position_id?}, unsaved."))] = None,
                         hours_per_day: float | None = None,
                         leave_out: Annotated[list[str] | None, Field(description=(
-                            "spares_year, package_parts: task ids taken off their next visit."))] = None
+                            "spares_year, package_parts: task ids taken off their next visit."))] = None,
+                        layers: Annotated[bool | None, Field(description=(
+                            "package: true for its layered visits in place of the package record."))] = None,
+                        light_task_id: str | None = None, deep_task_id: str | None = None
                         ) -> dict[str, Any]:
         """One maintenance record, or one answer about a record, by kind and id. Ids come from
         maintenance overview, maintenance list.… and the records themselves."""
@@ -1460,6 +1468,11 @@ def register() -> None:
             out = run(m.position, rid)
             out["ages"] = run(pm.ages_now, m, pm.fetcher(_db(), reader.read_owners, reader.hidden), rid)
             return out
+        if kind == "package" and layers:
+            from backend.maintenance import task_value as tv
+
+            reader = _reader(_caller(ctx))
+            return run(tv.layered, m, _db(), reader.read_owners, reader.hidden, rid, light_task_id, deep_task_id)
         if kind == "operating_plan":
             return run(m.operating_plan, rid, root)
         if kind == "operations":
@@ -2146,7 +2159,13 @@ def register() -> None:
                           start: Annotated[str | None, Field(description=(
                               "create/update: the date it (next) falls due, e.g. 2027-10-01; then every "
                               "interval. Default one interval from today; '' clears."))] = None,
-                          rule: Rule = None) -> dict[str, Any]:
+                          rule: Rule = None,
+                          season: Annotated[dict[str, Any] | None, Field(description=(
+                              "update: the months a calendar task is done in, {months: [10, 11, 12, 1, 2, 3]} or "
+                              "{start: 'MM-DD', end: 'MM-DD'}; {} clears."))] = None,
+                          excluding: Annotated[list[Any] | None, Field(description=(
+                              "update: dates it isn't done on, '2026-12-25' or ['2026-12-24', '2027-01-02'] "
+                              "ranges; [] clears."))] = None) -> dict[str, Any]:
         """Scheduled tasks: they fall due and raise work orders (maintenance work_orders.generate). A task
         is on a position (the job; it counts again from each new item fitted), an item (follows the serial
         number, into a store too) or a location (a round). A task from an RCM decision comes with
@@ -2170,6 +2189,9 @@ def register() -> None:
                                      while_stored, include_positions, last_done_reading,
                                      None if clear_trigger else trigger if trigger is not None else ..., start=start,
                                      rule=... if rule is None else rule)
+                if season is not None or excluding is not None:
+                    view = m.set_task_season(task_id, ... if season is None else season,
+                                             ... if excluding is None else excluding)
                 if clear_cost or cost is not None:
                     view = m.set_task_cost(task_id, None if clear_cost else cost)
                 if visit_cost is not None:
@@ -3242,6 +3264,10 @@ def register() -> None:
                         model_type: Literal["model", "degradation_model"] | None = None,
                         planned_cost: float | None = None, unplanned_cost: float | None = None,
                         use: bool | None = None,
+                        value: Annotated[bool | None, Field(description=(
+                            "optimise: true for the task's value against not doing it (read only)."))] = None,
+                        months: Annotated[int | None, Field(ge=1, le=120, description=(
+                            "optimise with value: the window from today, in months (default 12)."))] = None,
                         as_rule: Annotated[bool | None, Field(description=(
                             "optimise with use: a task on a calendar rule keeps it, at the step nearest the "
                             "answer (its use_rule)."))] = None) -> dict[str, Any]:
@@ -3255,6 +3281,13 @@ def register() -> None:
         from backend.services.strategy import StrategyError
 
         m = m_for(ctx)  # Maintenance users only, like the rest of the tool
+        if action == "optimise" and value:
+            from backend.maintenance import task_value as tv
+            from backend.mcp_server import _owners
+
+            return run(tv.value, m, _db(), _owners(_caller(ctx)["uid"]), frozenset(), task_id, months=months,
+                       failure_mode_id=failure_mode_id, planned_cost=planned_cost, unplanned_cost=unplanned_cost,
+                       model={"type": model_type or "model", "id": model_id} if model_id else None)
         if action == "optimise":
             from backend.maintenance import task_optimise
             from backend.mcp_server import _require_scope

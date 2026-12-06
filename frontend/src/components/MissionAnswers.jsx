@@ -49,7 +49,7 @@ export function StartingAges({ answers }) {
       <ul>
         {rows.map((r) => (
           <li key={r.block}>
-            <b>{r.label}</b>: {r.age == null ? <>starts new, because {r.reason}.</> : <>{fmt(r.age)} {r.unit}{r.note ? `, ${r.note}` : ""}
+            <b>{r.label}</b>: {r.age == null ? <>starts new, because {r.reason}.</> : r.renewed ? <>starts new, renewed before the mission (a what-if; {fmt(r.age)} {r.unit} today).</> : <>{fmt(r.age)} {r.unit}{r.note ? `, ${r.note}` : ""}
               {/* A life on two clocks: its starts now as well, from its starts counter. */}
               {r.count ? `; and ${fmt(r.count.value)} ${r.count.unit}${r.count.note ? `, ${r.count.note}` : ""}` : ""}.</>}
           </li>

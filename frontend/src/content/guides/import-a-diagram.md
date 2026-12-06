@@ -108,9 +108,11 @@ can't import honestly.
 Open-PSA and Galileo files can also come in as **fault trees** rather than
 block diagrams: press **Import** on the [Fault trees](/systems/fault-trees)
 page instead. Each top event becomes a tree, gates and basic events as they are
-in the file; a fixed probability stays a probability there. Spare gates can't
-come in as a fault tree (they're dynamic): import those files as an RBD. See
-[Build a fault tree](/guides/build-a-fault-tree).
+in the file; a fixed probability stays a probability there. A Galileo file's
+spare gates come in as SPARE gates (cold, warm or hot), and its `pand` and `seq`
+gates as PAND and SEQ, so a file the RBD import refuses for those gates can come
+in as a fault tree. FDEP, PDEP, POR and MUTEX gates are refused there too, and
+repair rates are left out. See [Build a fault tree](/guides/build-a-fault-tree).
 
 **RePyability JSON**
 

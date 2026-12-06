@@ -67,20 +67,25 @@ def _with_fault_tree_analysis(session, payload: dict, owner_id: str, ctx) -> dic
     return {**payload, "analysis": analysis, "analysis_error": error}
 
 
-def build(session, report: dict, grantor_uid: str) -> dict:
+def build(session, report: dict, grantor_uid: str, with_ids: bool = False) -> dict:
     """The report's public payload: the header fields and one entry per
-    section, each carrying its item's public payload or why it's missing."""
+    section, each carrying its item's public payload or why it's missing.
+    ``with_ids`` (the report read inside the app, never its share link) adds
+    each available section's item id, so the section can open its item."""
     sections = []
     for s in report.get("sections") or []:
         payload = item_payload(session, s["collection"], s["artifact_id"], grantor_uid)
-        sections.append({
+        section = {
             "collection": s["collection"],
             "kind": reports_service.ITEM_KINDS.get(s["collection"], ""),
             "name": (payload or {}).get("name"),
             "note": s.get("note") or "",
             "artifact": payload,
             "unavailable": None if payload is not None else UNAVAILABLE,
-        })
+        }
+        if with_ids and payload is not None:
+            section["item_id"] = s["artifact_id"]
+        sections.append(section)
     updated = report.get("updated_at") or report.get("created_at")
     return {
         "name": report.get("name") or "",

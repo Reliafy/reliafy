@@ -103,6 +103,8 @@ NEW_ACTIONS = {
     ("change", "model_fit_degradation"), ("change", "import_rcm"), ("change", "optimal_replacement_save"),
     # Adjust a model for conditions by a known hazard ratio (SurPyval 0.29's hr, Nov 2026).
     ("change", "model_adjust"),
+    # Create and edit fleets, not only read them (Dec 2026).
+    ("change", "fleet_create"), ("change", "fleet_update"),
 }
 NEW_HEAVY = {"analyse.fault_tree", "change.model_fit_degradation", "change.import_rcm"}
 NEW_TEXT = {"get.maintainability_prediction", "list.maintainability_predictions",
@@ -198,7 +200,8 @@ def test_gating_and_slots_are_the_earlier_ones_renamed():
     # And fitting a degradation model (Nov 2026), Pro like every fit.
     fits = {"analyse.bayes_update", "change.model_fit_degradation"}
     # The quick forecast (Nov 2026) runs the fleet engine: Pro like analyse fleet_forecast.
-    forecasts = {"analyse.forecast"}
+    # Creating and editing fleets (Dec 2026): Pro like every fleet action.
+    forecasts = {"analyse.forecast", "change.fleet_create", "change.fleet_update"}
     assert {_new_key(k) for k in OLD_PRO_ONLY} | fits | libraries | forecasts == mcp_server.PRO_ONLY_TOOLS
     assert {_new_key(k) for k in OLD_HEAVY} | NEW_HEAVY == mcp_server.HEAVY_TOOLS
     assert {_new_key(k) for k in OLD_UNGATED} == mcp_server.UNGATED_TOOLS
@@ -273,8 +276,9 @@ def test_the_listed_tools_are_small(env):
     required lines; 7,987 with change model_adjust; 7,987 with analyse forecast, after shortening four one-of
     lines to "model_id|params"); 7,996 with analyse zero_failure, after shortening three one-of lines; 7,990
     with analyse model_gof_test, after writing every one-of line's "or" as "|"; 7,994 with analyse stress_strength,
-    after shortening the get and guide intros; 7,991 with next_replacement's plan on fixed times, after shortening its
-    one-of line) and
+    after shortening the get and guide intros; 7,961 with change fleet_create and fleet_update, after five
+    analyse actions that take a model and more share one "model_id ..." line; 7,958 with next_replacement's plan on fixed times, after shortening
+    its one-of line) and
     about 1,000 for the instructions (3,663 before)."""
     from backend import mcp_server
 

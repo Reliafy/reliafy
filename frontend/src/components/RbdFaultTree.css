@@ -158,11 +158,13 @@
 }
 
 /* Gate symbols in one neutral style: their shapes say OR, AND and VOTE. */
-.ft-symbol path {
+.ft-symbol path,
+.ft-symbol circle {
   fill: var(--bg-subtle);
   stroke: var(--text-secondary);
   stroke-width: 1.6;
 }
+.ft-symbol .ft-symbol-line { fill: none; }
 .ft-symbol text {
   font-size: var(--fs-12);
   line-height: var(--lh-12);
@@ -285,10 +287,13 @@
 .ft-table-scroll .ft-cut {
   font-weight: 500;
 }
-.ft-and {
+/* The + between a cut set's events, and a prime implicant's "not" (an event that must NOT occur). */
+.ft-and,
+.ft-not {
   color: var(--text-secondary);
   font-weight: 400;
 }
+.ft-not { font-weight: 600; }
 .ft-share-bar {
   width: 70px;
   height: 6px;

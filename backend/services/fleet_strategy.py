@@ -96,11 +96,14 @@ def _spread(samples: np.ndarray) -> dict:
     return {"expected": float(samples.mean()) if samples.size else 0.0, "interval": [float(lo), float(hi)]}
 
 
-def simulate(dist, ages, rates, periods: int, replace_at: Optional[float], *, seed: int = 12345) -> dict:
+def simulate(dist, ages, rates, periods: int, replace_at: Optional[float], *, seed: int = 12345,
+             lead: float = 0.0) -> dict:
     """Every replacement in a simulation over ``periods``: its run (``sim``),
-    time in periods from now (``t``, ascending), item (``item``) and whether it
+    time in periods from the start (``t``, ascending), item (``item``) and whether it
     was planned (``planned``) rather than a failure. ``replace_at`` None is
-    run to failure."""
+    run to failure. ``lead``: the start is that many periods after today; the
+    items run (and are replaced) from today, and only what happens from the
+    start is returned."""
     ages = np.asarray(ages, dtype=float)
     rates = np.asarray(rates, dtype=float)
     n = len(ages)
@@ -108,7 +111,7 @@ def simulate(dist, ages, rates, periods: int, replace_at: Optional[float], *, se
     runs, times, which, planned_flags, total = [], [], [], [], 0
     for i in range(n):
         a, rate = float(ages[i]), float(rates[i])
-        use = rate * periods
+        use = rate * (periods + lead)
         if rate <= 0 or use <= 0:
             continue
         rng = np.random.default_rng([seed, i])
@@ -154,10 +157,12 @@ def simulate(dist, ages, rates, periods: int, replace_at: Optional[float], *, se
         empty = np.zeros(0)
         return {"sims": sims, "sim": empty.astype(np.int32), "t": empty, "item": empty.astype(np.int32),
                 "planned": empty.astype(bool)}
-    t = np.concatenate(times)
+    t = np.concatenate(times) - lead
+    keep = t >= 0
+    t = t[keep]
     order = np.argsort(t, kind="stable")
-    return {"sims": sims, "sim": np.concatenate(runs)[order], "t": t[order],
-            "item": np.concatenate(which)[order], "planned": np.concatenate(planned_flags)[order]}
+    return {"sims": sims, "sim": np.concatenate(runs)[keep][order], "t": t[order],
+            "item": np.concatenate(which)[keep][order], "planned": np.concatenate(planned_flags)[keep][order]}
 
 
 def _per_sim_period(events: dict, periods: int, mask: np.ndarray) -> np.ndarray:
@@ -203,11 +208,12 @@ def _full_year(group: list[int], period_days: float) -> bool:
     return abs(len(group) * period_days - _DAYS_A_YEAR) < period_days / 2
 
 
-def forecast_age(dist, ages, rates, periods: int, items, replace_at: float) -> dict:
+def forecast_age(dist, ages, rates, periods: int, items, replace_at: Optional[float], lead: float = 0.0) -> dict:
     """The renewals forecast's fields (failures) under age replacement at
-    ``replace_at``, plus ``planned`` and the simulated ``events`` (for the
-    spares answer: every part, planned or not)."""
-    events = simulate(dist, ages, rates, periods, replace_at)
+    ``replace_at`` (None: run to failure), plus ``planned`` and the simulated
+    ``events`` (for the spares answer: every part, planned or not), from a
+    start ``lead`` periods after today."""
+    events = simulate(dist, ages, rates, periods, replace_at, lead=lead)
     sims = events["sims"]
     fail = ~events["planned"]
     fails = _per_sim_period(events, periods, fail)
@@ -224,13 +230,16 @@ def forecast_age(dist, ages, rates, periods: int, items, replace_at: float) -> d
     lo, hi = np.percentile(per_fail, [Q_LOW * 100, Q_HIGH * 100])
     plan_total = plans.sum(axis=1)
     p_lo, p_hi = np.percentile(plan_total, [Q_LOW * 100, Q_HIGH * 100])
-    catch_up = int(np.sum(np.asarray(ages, float) >= replace_at)) if len(items) else 0
+    # Items already past the age are replaced today: in period 1 when the forecast starts today.
+    catch_up = (int(np.sum(np.asarray(ages, float) >= replace_at))
+                if len(items) and replace_at is not None and lead <= 0 else 0)
     return {
         "expected": float(per_fail.mean()),
         "interval": [float(lo), float(hi)],
         "sims": sims,
         "per_item": [{"id": it["id"], "expected": float(fail_by_item[i]), "planned": float(plan_by_item[i]),
-                      "prob_any": float(any_fail[i]), "overdue": bool(float(ages[i]) >= replace_at)}
+                      "prob_any": float(any_fail[i]),
+                      "overdue": bool(replace_at is not None and float(ages[i]) >= replace_at)}
                      for i, it in enumerate(items)],
         "per_period": [float(x) for x in fails.mean(axis=0)],
         "planned": {"expected": float(plan_total.mean()), "interval": [float(p_lo), float(p_hi)],
@@ -248,10 +257,18 @@ def renewals(dist, ages, uses, rates, periods: int, items, settings: dict, run_t
     kind = settings.get("strategy") or "run_to_failure"
     replace_at = settings.get("replace_at") if kind == "age" else None
     failure_cost, planned_cost = settings.get("failure_cost"), settings.get("planned_cost")
-    if replace_at is not None:
-        out = forecast_age(dist, ages, rates, periods, items, float(replace_at))
+    lead = float(settings.get("_lead") or 0.0)  # a start after today (backend.services.fleet._with_start)
+    if replace_at is not None or lead > 0:
+        out = forecast_age(dist, ages, rates, periods, items,
+                           None if replace_at is None else float(replace_at), lead=lead)
         fails, plans = out.pop("_counts")
         out.pop("_events", None)
+        if replace_at is None:
+            out.pop("planned", None)
+            plans = None
+            for row in out["per_item"]:
+                row.pop("planned", None)
+                row.pop("overdue", None)
     else:
         out = run_to_failure(dist, ages, uses, rates, periods, items, weights=np.ones((len(items), 1)))
         tally = out.pop("tally", None)

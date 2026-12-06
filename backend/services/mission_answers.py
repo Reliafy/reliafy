@@ -46,6 +46,8 @@ SIM_RUNS = 2000
 SIM_SEED = 20261123
 #: What a phase can set that changes the diagram itself (not only the blocks' covariates).
 _STRUCTURAL = ("not_needed", "standby", "guaranteed", "dormancy", "start_probability", "models", "votes")
+PAST_FAILURES_NOTE = ("The failures to expect take each aged block's past at the first phase's values; its stress so "
+                      "far is used in the chance of completing.")
 PLAN_NOTE = ("Planned maintenance isn't counted yet: the blocks run from the state they start in, and a failed "
              "one is replaced with a like new one.")
 
@@ -616,12 +618,17 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
         # As today with no age to read anywhere (a product's design has no items): the from-new
         # figure, said beside it rather than only in a truncated note.
         no_ages = state is None
+        # The starting state's what-ifs: parts renewed before the mission, each aged block's stress so far.
+        state, more = rbd_missions.starting_state(state, setup, graph, start_ages)
+        notes += more
     chance = rbd_missions.analyze(db, owner_id, graph, phases, current_state=state, age_now=age_now, weakest=False)
+    # The failures and the bound take each block's age; a stress so far is used in the chance only (said).
+    state, past = rbd_missions.split_past(state)
     total = float(chance.get("duration") or rbd_missions.duration(phases))
     bound = chance.get("lower_bound")
     got = rbd_missions.bind(db, owner_id, graph, phases)
     if not bound and chance.get("reliability") is not None and chance.get("method") == "exact" and not simple \
-            and len(got["phases"]) == 1 and not _structural(got["phases"]):
+            and len(got["phases"]) == 1 and not _structural(got["phases"]) and not past:
         try:
             bound = _single_phase_bound(db, owner_id, got, total, state)
         except (AnalysisError, ValueError):
@@ -629,6 +636,8 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
     if bound:
         bound_note = (f"The bound is {round(BOUND_LEVEL * 100)}% one-sided: at least this chance, from the fitted "
                       "models' uncertainty.")
+    elif past:
+        bound_note = "No bound yet with a stress so far: the figure is the fitted models' own."
     elif len(got["phases"]) > 1:
         bound_note = "No bound yet for a mission of several phases: the figure is the fitted models' own."
     else:
@@ -665,6 +674,8 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
             fails = expected_failures(twin, resolve_model, total, start_state, simulate)
             if fails.get("expected") is not None:
                 notes += counted_notes + share_notes
+                if past:
+                    notes.append(PAST_FAILURES_NOTE)
                 if share_notes and PHASE_SYSTEM_NOTE in share_notes:
                     fails["system"] = None  # the twin's structure isn't each phase's
     clock = clock_for(m, position_id, setup)

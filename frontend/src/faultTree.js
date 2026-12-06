@@ -1,6 +1,7 @@
 // A fault tree being edited, as the server stores it (backend/services/fault_trees.py):
 //
-//   { unit, top, nodes: [ {id, type: "gate", gate: "or"|"and"|"vote", k?, label, inputs: [ids]},
+//   { unit, top, nodes: [ {id, type: "gate", gate: "or"|"and"|"vote"|"not"|"pand"|"spare"|"seq", k?,
+//                          dormancy? (spare: 0 cold to 1 hot), label, inputs: [ids]},
 //                         {id, type: "event", label, model? | probability?, placeholder?} ] }
 //
 // Pure functions: each edit returns a new tree. The outline editor shows the
@@ -20,12 +21,25 @@ export function shareText(v) {
   return `${formatNumber(p, { sig: 3 })}%`;
 }
 
-export const GATE_LABELS = { or: "OR", and: "AND", vote: "Vote" };
+export const GATE_LABELS = { or: "OR", and: "AND", vote: "Vote", not: "NOT", pand: "PAND", spare: "SPARE", seq: "SEQ" };
 export const GATE_WORDS = {
   or: "Occurs when any input occurs",
   and: "Occurs when all its inputs occur",
   vote: "Occurs when at least k of its inputs occur",
+  not: "Occurs while its one input has not occurred",
+  pand: "Occurs when all its inputs occur, in order from first to last",
+  spare: "A primary and its spares: each spare is switched in when the one working fails; occurs when all have failed",
+  seq: "Its inputs can only occur in order: each starts to age when the one before it occurs",
 };
+// The gates: the static ones, NOT, and the dynamic ones (whose output depends on the order of failures).
+export const STATIC_GATES = ["or", "and", "vote", "not"];
+export const DYNAMIC_GATES = ["pand", "spare", "seq"];
+export const GATE_KINDS = [...STATIC_GATES, ...DYNAMIC_GATES];
+// A spare's dormancy in words: 0 cold (can't fail in reserve), 1 hot (ages as if working), between them warm.
+export function dormancyWord(d) {
+  const v = Number(d || 0);
+  return v === 0 ? "cold" : v === 1 ? "hot" : `warm (${formatNumber(v, { sig: 3 })})`;
+}
 // The server's limit on gates and basic events (fault_trees.MAX_NODES).
 export const MAX_NODES = 500;
 
@@ -141,6 +155,8 @@ export function syncVoteName(label, oldK, newK, n) {
 export function setGate(tree, id, gate, k) {
   return replaceNode(tree, id, (n) => {
     const out = { ...n, gate };
+    if (gate !== "spare") delete out.dormancy;
+    else out.dormancy = n.gate === "spare" && n.dormancy != null ? n.dormancy : 0;
     if (gate === "vote") {
       const start = n.gate === "vote" ? n.k : defaultVoteK(n);
       out.k = Math.max(1, Math.round(Number(k ?? start ?? 2)) || 1);
@@ -150,6 +166,13 @@ export function setGate(tree, id, gate, k) {
     } else delete out.k;
     return out;
   });
+}
+
+// A spare gate's dormancy, 0 (cold) to 1 (hot); anything else is left as it was.
+export function setDormancy(tree, id, value) {
+  const v = Number(value);
+  if (!(Number.isFinite(v) && v >= 0 && v <= 1)) return tree;
+  return replaceNode(tree, id, (n) => (n.gate === "spare" ? { ...n, dormancy: v } : n));
 }
 
 // A basic event's failure data: one of {model}, {probability} or nothing
@@ -253,15 +276,35 @@ export function voteWarnings(tree) {
 // What still stops the tree being analysed, in words (the server says the same).
 export function treeIssues(tree) {
   const out = [];
+  const nodes = byId(tree);
+  const held = {};
+  let hasNot = false;
+  let hasDynamic = false;
   for (const n of tree.nodes) {
     if (n.type === "gate") {
       const size = (n.inputs || []).length;
+      hasNot = hasNot || n.gate === "not";
+      hasDynamic = hasDynamic || DYNAMIC_GATES.includes(n.gate);
       if (!size) out.push({ id: n.id, text: `${n.label}: add a gate or basic event under it` });
       else if (n.gate === "vote" && (n.k || 0) > size) out.push({ id: n.id, text: `${n.label}: needs ${n.k} of its inputs but has ${size}` });
+      else if (n.gate === "not" && size > 1) out.push({ id: n.id, text: `${n.label}: a NOT gate takes one input, it has ${size}` });
+      else if (DYNAMIC_GATES.includes(n.gate) && size < 2) out.push({ id: n.id, text: `${n.label}: a ${GATE_LABELS[n.gate]} gate needs at least two inputs` });
+      if (n.gate === "spare" || n.gate === "seq") {
+        const members = n.gate === "spare" ? (n.inputs || []).slice(1) : n.inputs || [];
+        for (const x of members) {
+          const m = nodes[x];
+          if (m && m.type !== "event") {
+            out.push({ id: n.id, text: `${n.label}: ${m.label} must be a basic event${n.gate === "spare" ? " (only the primary, first, may be a gate)" : ""}` });
+          } else if (m && held[x]) {
+            out.push({ id: n.id, text: `${n.label}: ${m.label} is already a spare or sequence member of ${nodes[held[x]].label}` });
+          } else held[x] = n.id;
+        }
+      }
     } else if (!n.model && (n.probability === undefined || n.probability === null)) {
       out.push({ id: n.id, text: `${n.label}: no failure data yet` });
     }
   }
+  if (hasNot && hasDynamic) out.push({ id: tree.top, text: "A tree can't hold both NOT gates and dynamic gates (PAND, SPARE, SEQ)" });
   if (tree.nodes.length > MAX_NODES) out.push({ id: tree.top, text: `More than ${MAX_NODES} gates and basic events` });
   return out;
 }
@@ -306,6 +349,13 @@ export function eventSummary(node, unit = "") {
 export function gateSummary(node) {
   const n = (node.inputs || []).length;
   if (node.gate === "vote") return `Vote · ${node.k} of ${n}`;
+  if (node.gate === "not") return "NOT · its input hasn't occurred";
+  if (node.gate === "pand") return `PAND · all of ${n}, in order`;
+  if (node.gate === "seq") return `SEQ · ${n} in order`;
+  if (node.gate === "spare") {
+    const spares = Math.max(0, n - 1);
+    return `SPARE · ${dormancyWord(node.dormancy)}, 1 primary + ${spares} spare${spares === 1 ? "" : "s"}`;
+  }
   if (node.gate === "and") return `AND · all of ${n}`;
   return `OR · any of ${n}`;
 }

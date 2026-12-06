@@ -225,7 +225,7 @@ class ShutdownOps:
         return out
 
     def schedule_dates(self, rule, start=None, count: int = 5, after: bool = False, position_id=None,
-                       also=None) -> dict:
+                       also=None, season=None, excluding=None) -> dict:
         """The next ``count`` dates a task's "how often" gives, worked out by RePyability's Task
         (nothing saved): from ``start`` (default today; ``after``: it was done that day, so only
         later dates count). ``rule`` is a how_often rule (``{kind: every, every, unit}`` for a
@@ -256,6 +256,17 @@ class ShutdownOps:
         else:
             every = how_often.recurrence(checked, checked.get("anchor") or first)
             last_done = first if after else None
+        if season or excluding:
+            # A season and excluded dates (task_season.py): the dates out of them don't count.
+            from backend.maintenance import task_season
+
+            if kind == "shutdowns":
+                raise sv.Invalid("A task at shutdowns is done on its position's shutdowns: no season or excluded dates.")
+            try:
+                extra = {"season": task_season.check_season(season), "excluding": task_season.check_excluding(excluding)}
+                every = task_season.with_limits(every, extra)
+            except ValueError as err:
+                raise sv.Invalid(str(err)) from None
         second = None
         if also:
             try:

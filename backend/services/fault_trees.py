@@ -5,10 +5,18 @@ A fault tree works down from an undesired *top event* through *gates* to the
 
 * an **OR** gate occurs when any of its inputs occurs;
 * an **AND** gate occurs when all of its inputs occur;
-* a **vote** gate (k of n) occurs when at least ``k`` of its ``n`` inputs occur.
+* a **vote** gate (k of n) occurs when at least ``k`` of its ``n`` inputs occur;
+* a **NOT** gate occurs while its one input has not occurred (a
+  *non-coherent* tree: the cut sets are prime implicants);
+* the dynamic gates, whose output depends on the order of failures:
+  **PAND** (all inputs occur, left to right), **SPARE** (a primary, an event
+  or a gate, and spares, basic events, switched in in turn; ``dormancy`` 0
+  cold, 1 hot, between them warm) and **SEQ** (basic events that can only
+  occur in order).
 
-Only coherent logic: NOT, XOR, INHIBIT and the dynamic gates (priority-AND,
-spare, functional dependency, sequence) are refused with a note saying so.
+XOR, INHIBIT, NAND, NOR, priority-OR and the dependency gates (FDEP, PDEP)
+are refused with a note saying so; NOT and dynamic gates can't share a tree
+(RePyability gives the pair no meaning over time).
 
 The stored tree (``tree``)::
 
@@ -58,17 +66,27 @@ from backend.services.rbd_import import fault_tree as ft
 MAX_NODES = 500
 MAX_LABEL = 120
 MAX_NOTE = 1000
-GATE_KINDS = ("or", "and", "vote")
+STATIC_KINDS = ("or", "and", "vote")
+#: The dynamic gates: their output depends on the order their inputs occur in.
+DYNAMIC_KINDS = ("pand", "spare", "seq")
+GATE_KINDS = STATIC_KINDS + ("not",) + DYNAMIC_KINDS
+#: Other words for a gate kept: (kind, dormancy for a spare).
+GATE_ALIASES = {
+    "atleast": ("vote", None), "koon": ("vote", None), "k_of_n": ("vote", None), "voting": ("vote", None),
+    "priority-and": ("pand", None), "priority_and": ("pand", None), "sequence": ("seq", None),
+    "csp": ("spare", 0.0), "wsp": ("spare", 0.5), "hsp": ("spare", 1.0),
+}
 #: Gate types refused, by the words people use for them.
 REFUSED_GATES = {
-    "not": "NOT", "xor": "XOR", "inhibit": "INHIBIT", "nand": "NAND", "nor": "NOR", "iff": "IFF",
-    "pand": "priority-AND", "por": "priority-OR", "spare": "spare", "csp": "spare", "hsp": "spare",
-    "wsp": "spare", "fdep": "functional dependency", "pdep": "probabilistic dependency",
-    "seq": "sequence enforcer",
+    "xor": "XOR", "inhibit": "INHIBIT", "nand": "NAND", "nor": "NOR", "iff": "IFF",
+    "por": "priority-OR", "fdep": "functional dependency", "pdep": "probabilistic dependency",
 }
 REFUSED_NOTE = (
-    "Reliafy's fault trees use AND, OR and k-of-n vote gates (coherent logic). NOT, XOR and INHIBIT gates, "
-    "and the dynamic gates (priority-AND, spare, functional dependency, sequence), aren't supported.")
+    "Reliafy's fault trees take OR, AND, k-of-n vote and NOT gates, and the dynamic gates PAND, SPARE and SEQ. "
+    "Build XOR, NAND and NOR from AND, OR and NOT, and INHIBIT as an AND with its condition as a basic event; "
+    "priority-OR and the dependency gates (FDEP, PDEP) aren't supported.")
+GATE_NAMES = {"or": "OR", "and": "AND", "vote": "vote", "not": "NOT", "pand": "PAND", "spare": "SPARE",
+              "seq": "SEQ"}
 _ID = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
 
 
@@ -154,18 +172,28 @@ def normalize_tree(raw, resolve_saved_model: Optional[Callable[[str], object]] =
             out["note"] = note
         if ntype == "gate":
             kind = str(n.get("gate") or "or").strip().lower()
-            if kind in ("atleast", "koon", "k_of_n", "voting"):
-                kind = "vote"
+            kind, alias_dormancy = GATE_ALIASES.get(kind, (kind, None))
             if kind in REFUSED_GATES:
                 raise FaultTreeError(f"Gate {where} is a {REFUSED_GATES[kind]} gate. {REFUSED_NOTE}")
             if kind not in GATE_KINDS:
-                raise FaultTreeError(f"Gate {where}: the gate must be or, and or vote (got “{kind}”).")
+                raise FaultTreeError(
+                    f"Gate {where}: the gate must be or, and, vote, not, pand, spare or seq (got “{kind}”).")
             inputs = n.get("inputs") or []
             if not isinstance(inputs, list) or not all(isinstance(x, str) for x in inputs):
                 raise FaultTreeError(f"Gate {where}: inputs must be a list of node ids.")
             if len(set(inputs)) != len(inputs):
                 raise FaultTreeError(f"Gate {where} lists an input more than once.")
             out.update(gate=kind, inputs=list(inputs))
+            if kind == "spare":
+                given = n.get("dormancy", alias_dormancy)
+                try:
+                    dormancy = 0.0 if given is None else float(given)
+                except (TypeError, ValueError):
+                    dormancy = -1.0
+                if not (math.isfinite(dormancy) and 0.0 <= dormancy <= 1.0):
+                    raise FaultTreeError(
+                        f"Spare gate {where}: the dormancy must be a number from 0 (cold) to 1 (hot), got “{given}”.")
+                out["dormancy"] = dormancy
             if kind == "vote":
                 try:
                     k = int(n.get("k"))
@@ -257,14 +285,40 @@ def _names(labels: list[str], limit: int = 8) -> str:
 def check_complete(tree: dict) -> None:
     """What stops a saved tree being analysed, as one :class:`FaultTreeError`."""
     problems = []
+    by_id = {n["id"]: n for n in tree.get("nodes") or []}
+    held_by: dict[str, str] = {}  # a spare's or sequence member's gate
+    kinds = set()
     for n in tree.get("nodes") or []:
         if n.get("type") != "gate":
             continue
+        kinds.add(n["gate"])
         inputs = n.get("inputs") or []
+        name = GATE_NAMES.get(n["gate"], n["gate"])
         if not inputs:
             problems.append(f"gate “{n['label']}” has no inputs yet")
         elif n["gate"] == "vote" and n["k"] > len(inputs):
             problems.append(f"vote gate “{n['label']}” needs {n['k']} of its inputs but has {len(inputs)}")
+        elif n["gate"] == "not" and len(inputs) > 1:
+            problems.append(f"NOT gate “{n['label']}” takes one input but has {len(inputs)}")
+        elif n["gate"] in DYNAMIC_KINDS and len(inputs) < 2:
+            problems.append(f"{name} gate “{n['label']}” needs at least two inputs")
+        if n["gate"] in ("spare", "seq"):
+            held = inputs[1:] if n["gate"] == "spare" else inputs
+            for x in held:
+                what = "spare" if n["gate"] == "spare" else "input"
+                if by_id.get(x, {}).get("type") != "event":
+                    problems.append(
+                        f"{name} gate “{n['label']}”: its {what} “{by_id.get(x, {}).get('label', x)}” must be a "
+                        "basic event" + (" (the primary, first, may be a gate)" if n["gate"] == "spare" else ""))
+                elif x in held_by:
+                    problems.append(
+                        f"basic event “{by_id[x]['label']}” is a spare or sequence member of both "
+                        f"“{by_id[held_by[x]]['label']}” and “{n['label']}”: a unit can be held by one only")
+                else:
+                    held_by[x] = n["id"]
+    if "not" in kinds and kinds & set(DYNAMIC_KINDS):
+        problems.append("a tree can't hold both NOT gates and dynamic gates (PAND, SPARE, SEQ): a NOT gate over an "
+                        "order of failures has no agreed meaning over time")
     missing = missing_data_labels(tree)
     if missing:
         problems.append(
@@ -281,6 +335,8 @@ def check_complete(tree: dict) -> None:
 
 
 def _gate_spec(n: dict) -> tuple:
+    if n["gate"] == "spare" and n.get("dormancy"):
+        return ("spare", float(n["dormancy"]), list(n["inputs"]))
     if n["gate"] == "vote":
         k, size = n["k"], len(n["inputs"])
         # A vote of 1 is an OR and of all its inputs an AND: named as such,
@@ -314,7 +370,7 @@ def build_engine_tree(tree: dict, resolve_model=None):
             event_info[n["id"]] = {"label": n["label"], "path": [], "node_type": "component"}
     try:
         engine = FaultTree(gates, events, top=tree["top"])
-    except ValueError as exc:  # normalize_tree catches these first; defensive
+    except (ValueError, NotImplementedError) as exc:  # check_complete catches these first; defensive
         raise FaultTreeError(f"The tree can't be analysed: {exc}") from None
     return engine, gate_info, event_info
 
@@ -366,7 +422,10 @@ def analyse(tree: dict, resolve_model=None, t: Optional[float] = None, t_max: Op
         if not (math.isfinite(t) and t > 0):
             raise FaultTreeError("The time must be a positive number.")
     engine, gate_info, event_info = build_engine_tree(tree, resolve_model)
+    logic = "dynamic" if engine.is_dynamic else ("coherent" if engine.is_coherent else "non_coherent")
     timed = bool(_lifetime(engine))
+    if logic == "dynamic":
+        _require_integrable(engine, timed)
     curve = None
     t_default = None
     if timed:
@@ -376,7 +435,15 @@ def analyse(tree: dict, resolve_model=None, t: Optional[float] = None, t_max: Op
         curve = {"t": [ra._f(x) for x in grid], "probability": [ra._f(x) for x in top]}
     else:
         t_eval = 1.0  # no event depends on time
-    out = rft._payload(engine, gate_info, event_info, t_eval, "reliability")
+    if logic == "coherent":
+        out = rft._payload(engine, gate_info, event_info, t_eval, "reliability")
+    else:
+        out = _logic_payload(engine, gate_info, event_info, t_eval, logic)
+    out["logic"] = logic
+    # How the numbers are found: exact (closed forms and the decision diagram of what repeated events
+    # tie together), exact from the decision diagram (NOT gates), or numerical integration of each
+    # dynamic gate over its inputs' distributions (to about 1e-9 in probability).
+    out["method"] = {"coherent": "exact", "non_coherent": "exact_bdd", "dynamic": "integration"}[logic]
     # The gates by the tree's own ids too (the payload codes them TOP, G1, …).
     code_of = rft._display_names(engine)
     node_of = {code: nid for nid, code in code_of.items()}
@@ -402,6 +469,158 @@ def analyse(tree: dict, resolve_model=None, t: Optional[float] = None, t_max: Op
     notes.extend(vote_notes(tree))
     out["notes"] = notes
     return out
+
+
+def _require_integrable(engine, timed: bool) -> None:
+    """A :class:`FaultTreeError` unless every dynamic gate can be integrated
+    exactly: each an independent part of the tree, its inputs sharing nothing
+    with the rest. Where they share, RePyability simulates; the app doesn't
+    offer that here yet."""
+    probe = float(ra._time_grid(_lifetime(engine), None)[-1]) if timed else None
+    try:
+        with np.errstate(all="ignore"):
+            engine.top_event_probability(probe)
+    except NotImplementedError:
+        raise FaultTreeError(
+            "The dynamic gates here share basic events with the rest of the tree (or with each other), so they "
+            "can't be worked out exactly. Reliafy works out a dynamic gate exactly, by numerical integration, "
+            "where nothing below it is used elsewhere in the tree; simulating shared events isn't offered yet. "
+            "Give each PAND, SPARE or SEQ gate inputs of its own.") from None
+
+
+def _gate_probabilities(engine, t: float) -> dict:
+    """Each gate's probability of occurring by ``t``: the gate's own subtree
+    evaluated as a tree (exact; dynamic gates integrated as the whole tree's
+    are). None where a subtree can't be worked out on its own."""
+    from repyability import FaultTree
+
+    gates = engine.gates
+    out: dict = {}
+    for g in gates:
+        sub_gates, sub_events, stack = {}, {}, [g]
+        while stack:
+            x = stack.pop()
+            if x in sub_gates or x in sub_events:
+                continue
+            if x in gates:
+                sub_gates[x] = gates[x]
+                stack.extend(gates[x][-1])
+            else:
+                sub_events[x] = engine.events[x]
+        try:
+            with np.errstate(all="ignore"):
+                sub = FaultTree(sub_gates, sub_events, top=g)
+                out[g] = float(np.atleast_1d(sub.top_event_probability(None if sub.is_fixed else t))[0])
+        except (ValueError, NotImplementedError):
+            out[g] = None
+    return out
+
+
+def _logic_payload(engine, gate_info: dict, event_info: dict, t: float, logic: str) -> dict:
+    """The result for a tree with NOT gates (``non_coherent``) or dynamic
+    gates (``dynamic``), in the shape of the coherent payload
+    (``rbd_fault_tree._payload``):
+
+    * with NOT gates the cut sets are the **prime implicants**: the smallest
+      combinations of events occurring and of events *not* occurring that
+      make the top event occur (``not_occurred`` on each row), and the
+      importance is Birnbaum's (it can be negative here: an event occurring
+      can make the top event less likely) with the top event given each
+      event occurred and not. Fussell–Vesely, criticality, RAW and RRW assume
+      a coherent tree and aren't given;
+    * with dynamic gates the order of failures matters, so there are no cut
+      sets and no importance measures (``basis`` ``none``)."""
+    q = rft._event_probabilities(engine, t)
+    gate_p = _gate_probabilities(engine, t)
+    with np.errstate(all="ignore"):
+        top_p = float(np.atleast_1d(engine.top_event_probability(None if engine.is_fixed else t))[0])
+    codes = rft._display_names(engine)
+    gates = engine.gates
+    uses: dict = {}
+    for spec in gates.values():
+        for x in spec[-1]:
+            uses[x] = uses.get(x, 0) + 1
+    order = list(codes)
+    seen_events: list = []
+    for g in order:
+        for x in gates[g][-1]:
+            if x in engine.events and x not in seen_events:
+                seen_events.append(x)
+
+    importance: dict = {e: {} for e in engine.events}
+    listed: list[dict] = []
+    count = None
+    if logic == "non_coherent":
+        with np.errstate(all="ignore"):
+            cond = engine.conditional_probabilities(None if engine.is_fixed else t)
+        for e in engine.events:
+            o = float(np.atleast_1d(cond.given_occurred[e])[0])
+            n = float(np.atleast_1d(cond.given_not_occurred[e])[0])
+            importance[e] = {"birnbaum": ra._f(o - n), "given_occurred": ra._f(o), "given_not_occurred": ra._f(n)}
+        implicants = engine.prime_implicants()
+        count = len(implicants)
+        rows = []
+        for imp in implicants:
+            p = float(np.prod([q[e] for e in imp.occurred]) * np.prod([1.0 - q[e] for e in imp.not_occurred]))
+            rows.append((imp, p))
+        rows.sort(key=lambda r: (-r[1], len(r[0].occurred) + len(r[0].not_occurred),
+                                 sorted(map(str, r[0].occurred)), sorted(map(str, r[0].not_occurred))))
+        for imp, p in rows[:rft._LISTED_CUT_SETS]:
+            listed.append({
+                "events": sorted(imp.occurred, key=lambda e: (-q[e], str(e))),
+                "not_occurred": sorted(imp.not_occurred, key=str),
+                "order": len(imp.occurred) + len(imp.not_occurred),
+                "probability": ra._f(p),
+                "share": ra._f(p / top_p) if top_p > 0 else None,
+            })
+
+    def gate_row(g) -> dict:
+        spec = gates[g]
+        kind = spec[0]
+        info = gate_info.get(g, {})
+        row = {
+            "id": codes[g],
+            "kind": kind,
+            "k": spec[1] if kind == "vote" else (1 if kind in ("or", "not") else len(spec[-1])),
+            "inputs": [{"kind": "gate", "id": codes[x]} if x in gates else {"kind": "event", "id": x}
+                       for x in spec[-1]],
+            "probability": ra._f(gate_p[g]) if gate_p.get(g) is not None else None,
+            "repeated": uses.get(g, 0) > 1,
+        }
+        if kind == "spare":
+            row["dormancy"] = float(spec[1]) if len(spec) == 3 else 0.0
+        for key in ("label", "role"):
+            if key in info:
+                row[key] = info[key]
+        return row
+
+    def event_row(e) -> dict:
+        info = event_info.get(e, {})
+        return {"id": e, "label": info.get("label", e), "path": info.get("path", []),
+                "node_type": info.get("node_type"), "probability": ra._f(q[e]),
+                "repeated": uses.get(e, 0) > 1, "importance": importance[e]}
+
+    return {
+        "kind": "reliability",
+        "t": t,
+        "top": "TOP",
+        "top_event_probability": ra._f(top_p),
+        "gates": [gate_row(g) for g in order],
+        "events": [event_row(e) for e in seen_events],
+        "cut_sets": {
+            "listed": listed,
+            "count": count,
+            "complete": logic == "non_coherent" and count is not None and count <= rft._LISTED_CUT_SETS,
+            # prime_implicants (NOT gates) | none (dynamic gates: the order of failures matters)
+            "basis": "prime_implicants" if logic == "non_coherent" else "none",
+            "max_order": None,
+            "probability_sum": None,
+        },
+        "common_cause": [],
+        "n_gates": len(gates),
+        "n_events": len(engine.events),
+        "repyability_version": ra._repyability_version(),
+    }
 
 
 def vote_notes(tree: dict) -> list[str]:
@@ -438,6 +657,12 @@ def to_import_tree(tree: dict) -> tuple[ft.FaultTree, list[str]]:
     labels of fixed-probability events (an RBD block has no fixed-probability
     model, so they become blocks without one, as an import makes them)."""
     check_complete(tree)
+    other = sorted({GATE_NAMES[n["gate"]] for n in tree["nodes"]
+                    if n["type"] == "gate" and n["gate"] not in STATIC_KINDS})
+    if other:
+        raise FaultTreeError(
+            f"An RBD is made from OR, AND and vote gates only; this tree has {' and '.join(other)} gates, which "
+            "a block diagram can't draw. Analyse the tree here instead.")
     nodes: dict[str, ft.Node] = {}
     fixed: list[str] = []
     for n in tree["nodes"]:
@@ -506,7 +731,10 @@ def to_rbd_graph(tree: dict, resolve_saved_model=None) -> tuple[dict, list[str]]
 def from_imported(tree: ft.FaultTree, fixed: Optional[dict] = None, unit: str = "") -> tuple[dict, list[str]]:
     """A stored tree from an importer's gate tree (Open-PSA, Galileo):
     ``(tree, notes)``. Raises :class:`FaultTreeError` for what a fault tree
-    here can't hold (a spare gate: dynamic)."""
+    here can't hold. A Galileo file read for a fault tree keeps its dynamic
+    gates as gates (``pand``, ``seq``, ``spare`` with its ``dormancy``: see
+    :func:`backend.services.rbd_import.galileo.parse`); read for an RBD, a
+    spare gate is a standby block, refused here."""
     fixed = fixed or {}
     notes: list[str] = []
     ids: dict[str, str] = {}
@@ -542,11 +770,13 @@ def from_imported(tree: ft.FaultTree, fixed: Optional[dict] = None, unit: str = 
         node = tree.nodes[name]
         label = (node.label or name)[:MAX_LABEL]
         if isinstance(node, ft.Gate):
-            gate = {"or": "or", "and": "and", "atleast": "vote"}[node.op]
+            gate = {"or": "or", "and": "and", "atleast": "vote"}.get(node.op, node.op)
             row = {"id": new_id(name), "type": "gate", "gate": gate, "label": label,
                    "inputs": [new_id(c) for c in node.children]}
             if gate == "vote":
                 row["k"] = int(node.k or 1)
+            if gate == "spare":
+                row["dormancy"] = float(node.dormancy or 0.0)
             out.append(row)
             continue
         row = {"id": new_id(name), "type": "event", "label": label}
@@ -558,8 +788,8 @@ def from_imported(tree: ft.FaultTree, fixed: Optional[dict] = None, unit: str = 
             block = node.node or {}
             if block.get("type", "component") != "component":
                 raise FaultTreeError(
-                    f"“{label}” is a spare (standby) gate, which is dynamic logic: a fault tree here holds "
-                    "AND, OR and vote gates only. Import the file as an RBD instead — standby is drawn there.")
+                    f"“{label}” is a standby block, which a fault tree here has no basic event for. Import the "
+                    "file as a fault tree (its spare gates stay SPARE gates) or as an RBD.")
             if block.get("repair"):
                 dropped_repair.append(label)
             if block.get("model"):
@@ -593,6 +823,12 @@ def to_openpsa(name: str, tree: dict, resolve_model=None, t: Optional[float] = N
     form, so it is written as its probability at ``t`` (the analysis time)
     and listed in ``notes`` and in a comment in the file."""
     check_complete(tree)
+    dynamic = sorted({GATE_NAMES[n["gate"]] for n in tree["nodes"]
+                      if n["type"] == "gate" and n["gate"] in DYNAMIC_KINDS})
+    if dynamic:
+        raise FaultTreeError(
+            f"Open-PSA has no dynamic gates, so a tree with {' and '.join(dynamic)} gates can't be written as "
+            "Open-PSA.")
     by_id = {n["id"]: n for n in tree["nodes"]}
     notes: list[str] = []
     gates, events = [], []
@@ -603,8 +839,8 @@ def to_openpsa(name: str, tree: dict, resolve_model=None, t: Optional[float] = N
         label = f"\n      <label>{escape(n['label'])}</label>" if n["label"] != n["id"] else ""
         if n["type"] == "gate":
             kids = "".join(f"\n        {ref(x)}" for x in n["inputs"])
-            head = {"or": "<or>", "and": "<and>", "vote": f'<atleast min="{n.get("k")}">'}[n["gate"]]
-            tail = {"or": "</or>", "and": "</and>", "vote": "</atleast>"}[n["gate"]]
+            head = {"or": "<or>", "and": "<and>", "not": "<not>", "vote": f'<atleast min="{n.get("k")}">'}[n["gate"]]
+            tail = {"or": "</or>", "and": "</and>", "not": "</not>", "vote": "</atleast>"}[n["gate"]]
             gates.append(f'    <define-gate name={quoteattr(n["id"])}>{label}\n      {head}{kids}\n      {tail}\n'
                          "    </define-gate>")
             continue

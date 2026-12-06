@@ -8,6 +8,7 @@ import { Select as NativeSelect, TextInput } from "./ui/Controls.jsx";
 import Select from "./Select.jsx";
 import ResultSummary from "./ui/ResultSummary.jsx";
 import ReplacementResult from "./ReplacementResult.jsx";
+import TaskValue from "./TaskValue.jsx";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
 import { listDegradationModels, listModels, optimiseTask, useTaskOptimise } from "../api.js";
@@ -233,6 +234,10 @@ function ModeOptimise({ task, start, many, position, onUsed }) {
       {row.problem && !dirty && <p className="field-help to-problem" role="note">{row.problem}</p>}
       {failed && <p className="field-error" role="alert">{failed}</p>}
       <Answer row={row} />
+      {row.calculator === "replacement" && (
+        <TaskValue taskId={task.id} body={bodyFor(row.id, JSON.parse(workedOn), model)}
+                   ready={!dirty && !!row.model?.usable && row.inputs?.planned_cost?.value != null && row.inputs?.unplanned_cost?.value != null} />
+      )}
       {row.use && (
         <div className="to-use">
           <button type="button" className={many ? "secondary" : undefined} onClick={use} disabled={!!busy || dirty}

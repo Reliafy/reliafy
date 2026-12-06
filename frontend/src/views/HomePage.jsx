@@ -309,7 +309,8 @@ export default function HomePage() {
   const cards = homeCards(roles, { workManagement })
     .filter((c) => has.maintenance || !["due", "work-today", "spares", "waiting", "plan"].includes(c));
   const cardShows = (r) => (cards.includes("due") && (r.key.startsWith("due-") || r.key.startsWith("order-")))
-    || (cards.includes("fleets") && (r.key.startsWith("alert-") || r.key.startsWith("track-")));
+    || (cards.includes("fleets") && (r.key.startsWith("alert-") || r.key.startsWith("track-")))
+    || (cards.includes("spares") && r.key.startsWith("spare-"));
   const needs = attention.filter((r) => !cardShows(r));
   const rest = otherRecent(cards, recent);
 

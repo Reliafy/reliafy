@@ -74,8 +74,8 @@ function HorizonTable({ table, unit, disc }) {
 
 // Planned vs unplanned (the Maintenance plan's results): the system's downtime from failures vs
 // from planned outages (maintenance and test time), and the running cost the same way. The split is
-// Reliafy's own: the failures' downtime is a copy of the diagram whose planned work takes no time,
-// and lost production is shared out as the downtime is. It says so.
+// RePyability's (maintenance_effect): the system is down unplanned when it would still be down with
+// every block in planned work counted as up. Lost production is shared out as the downtime is.
 export function DowntimeSplit({ result, unit }) {
   const d = result.downtime;
   if (!d) return null;
@@ -113,10 +113,10 @@ export function DowntimeSplit({ result, unit }) {
         Of the {formatPercent(total, { sig: 3 })} unavailability, {formatPercent(share(d.failures))} comes from failures and{" "}
         {formatPercent(share(d.maintenance))} from maintenance and test time
         {d.planned_outages_per_window != null && ` (${formatNumber(d.planned_outages_per_window)} planned outages of the system per ${formatNumber(result.t_simulation, { sig: 5 })}${u} window)`}.
-        {" "}Split by Reliafy:{" "}
-        {d.basis === "simulation" && d.paired_simulations
-          ? `the first ${formatCount(d.paired_simulations)} histories re-run with planned work taking no time`
-          : "the failures' share is the same diagram with planned work taking no time"}
+        {" "}Method: downtime is unplanned when the system would still be down with every block in planned work counted as up, planned otherwise
+        {d.basis === "simulation" && d.split_simulations
+          ? ` (shares from ${formatCount(d.split_simulations)} simulations of the window, applied to this run's unavailability)`
+          : ""}
         {cost?.lost_production ? "; lost production is shared out in the same proportions" : ""}.
       </p>
     </div>
