@@ -106,7 +106,7 @@ export default function MaintenancePackage() {
       <PageHeader
         crumbs={[{ label: "Maintenance", to: workOrders ? ORDERS_PATH : PACKAGES_PATH }, { label: PACKAGES_LABEL, to: PACKAGES_PATH }]}
         title={pkg.name}
-        badges={<StatusChips pkg={pkg} today={today} />}
+        badges={<StatusChips pkg={pkg} today={today} why={false} />}
         meta={[pkg.subject && `on ${pkg.subject.name}`, pkg.trade && `needs: ${pkg.trade}`, `${plural(pkg.tasks?.length || 0, "task")}`]
           .filter(Boolean).join(" · ")}
         primary={live ? <button onClick={() => setEditing(true)} aria-expanded={editing}>Edit</button> : null}
@@ -220,7 +220,9 @@ function NextVisits({ pkg, today, onRaise, canRaiseAny = true }) {
         )}</>}>
       {visits.length === 0 ? (
         <p className="text-muted">
-          {pkg.status === "paused" ? "None while it's paused."
+          {pkg.status === "paused" ? (pkg.after_pause && pkg.pause?.until
+            ? `None while it's paused. Next visit ${fmtDate(pkg.after_pause)}, after it's back on ${fmtDate(pkg.pause.until)}.`
+            : "None while it's paused.")
             : pkg.status === "retired" ? "None: it's retired."
               : pkg.parent ? <>Its tasks go on <Link to={packagePath(pkg.parent.id)}>{pkg.parent.name}</Link>&apos;s visits.</>
                 : "None planned yet."}

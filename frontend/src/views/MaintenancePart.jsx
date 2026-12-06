@@ -14,7 +14,7 @@ import { positionsPlanSummary, qtyNumber, qtyText } from "../maintenanceStructur
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import "./Maintenance.css";
 import { PageTitle } from "../components/usePageTitle.js";
-import { partsPath } from "../redirects.js";
+import { partsPath, partsShown } from "../redirects.js";
 import Loading from "../components/ui/Loading.jsx";
 import Panel from "../components/Panel.jsx";
 import Callout from "../components/ui/Callout.jsx";
@@ -40,7 +40,7 @@ export default function MaintenancePart() {
   }, [id]);
   useEffect(() => { setMade(null); load(); }, [load]);
 
-  if (error && !part) return <div className="app"><LoadFailed header onRetry={() => { setError(null); load(); }} error={error} notFound="Part not found." to={partsPath()} label="See all parts and stock" /></div>;
+  if (error && !part) return <div className="app"><LoadFailed header onRetry={() => { setError(null); load(); }} error={error} notFound="Part not found." to={partsShown() ? partsPath() : "/asset-register"} label={partsShown() ? "See all parts and stock" : "See all assets"} /></div>;
   if (!part || !structure || !used) return <div className="app"><Loading card /></div>;
 
   const lines = structure.tree.children || [];
@@ -53,7 +53,7 @@ export default function MaintenancePart() {
     <div className="app">
       <PageTitle name={part && `${part.part_number} ${part.name}`} />
       <PageHeader
-        crumbs={[{ label: "Assets", to: "/asset-register" }, { label: "Parts and stock", to: partsPath() }]}
+        crumbs={[{ label: "Assets", to: "/asset-register" }, partsShown() && { label: "Parts and stock", to: partsPath() }]}
         title={`${part.part_number} ${part.name}`}
         meta={[part.level, part.manufacturer_entry?.name || part.manufacturer, `${qtyNumber(part.on_hand)} on hand`, part.critical_text]
           .filter(Boolean).join(" · ")}

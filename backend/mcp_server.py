@@ -9300,6 +9300,9 @@ def fleet_forecast(
                   **({"skipped": units["skipped"][:10]} if units.get("skipped") else {})}
     forecast = fleet_service.compute(db, fleet, [*owners, fleet.owner_id], item_periods=item_probabilities,
                                      spares_opts=opts)
+    if not (strategy or start_date or use_model_data or spares):
+        # As saved: model_changed when its model changed since the app last worked it out (only looked at).
+        forecast = changes_service.seen_forecast(db, fleet, forecast, [*owners, fleet.owner_id], record=False)
     names = {it.get("id"): it.get("name") for it in fleet.items or []}
     items = [{"name": names.get(r.get("id")), **r} for r in forecast.get("per_item") or []]
     forecast = {**forecast, "per_item": items}
@@ -11166,8 +11169,8 @@ def search_everything(
     q: Annotated[str, Field(min_length=1, max_length=200, description=(
         "Words to look for: a name, tag, serial or part number; small typos are tolerated."))],
     kinds: Annotated[Optional[list[str]], Field(max_length=20, description=(
-        "Only these kinds (default every one): asset, position, location, item, part, product, work_order "
-        "(Reliafy Maintenance users), dataset, model, rbd, fault_tree, analysis, report, library, "
+        "Only these kinds (default every one): asset, position, location, item, part, product, work_order, "
+        "package (Reliafy Maintenance users), dataset, model, rbd, fault_tree, analysis, report, library, "
         "library_record."))] = None,
     limit: Annotated[int, Field(ge=1, le=20, description="The most results of each kind.")] = 5,
 ) -> dict[str, Any]:

@@ -34,6 +34,7 @@ import EmptyState from "../components/ui/EmptyState.jsx";
 import Reason from "../components/ui/Reason.jsx";
 import ColumnTip from "../components/ui/ColumnTip.jsx";
 import { formatDate } from "../dates.js";
+import { modelChangedText } from "../modelChanged.js";
 import { workspaceToday } from "../workspaceDate.js";
 import { laterStart } from "../fleetUsage.js";
 import { periodLabelError, periodLabels as datedPeriodLabels } from "../fleetPeriods.js";
@@ -489,6 +490,11 @@ export default function FleetForecastPage() {
         <Callout tone="warning">{forecast.reason || "The linked non-repairable model is unavailable."}</Callout>
       )}
 
+      {/* The model changed since this forecast was last worked out: from what to what, and its last figure. */}
+      {forecast.status === "ok" && forecast.model_changed && (
+        <Callout tone="warning" role={null}>{modelChangedText(forecast.model_changed, forecast.expected)}</Callout>
+      )}
+
       {forecast.status === "ok" && (forecast.warnings || []).map((w) => (
         <Callout key={w} tone="warning" role={null}>{w}</Callout>
       ))}
@@ -776,7 +782,11 @@ export default function FleetForecastPage() {
                     Expected failures
                   <ColumnTip about="Expected failures">{itemExpectedTip}</ColumnTip></th>
                   {!hideProb && <th className="num" style={{ width: 100 }}>{repairable ? "P(≥1 failure)" : "P(failure)"}</th>}
-                  <th className="num" style={{ width: 130 }}>Current use{unit ? ` (${unit})` : ""}</th>
+                  <th className="num" style={{ width: 130 }}>
+                    Current use{unit ? ` (${unit})` : ""}
+                    {/* Entered for a start date that has passed: the day it's as at (the forecast carries it to today). */}
+                    {!dirty && forecast.use_as_at && <div className="text-muted sm">as at {formatDate(forecast.use_as_at)}</div>}
+                  </th>
                   <th className="num" style={{ width: 120 }}>
                     Own rate
                   <ColumnTip about="Own rate">{`Usage per ${settingsWord}; blank uses the fleet's ${asText(settings.default_rate || 0)}`}</ColumnTip></th>
@@ -836,6 +846,11 @@ export default function FleetForecastPage() {
                           <TextInput size="compact" className="cell-input" type="number" inputMode="decimal" min="0" step="any" value={it.current_use}
                                  aria-label={`Current use of ${it.name || "item"}`}
                                  onChange={(e) => setItem(idx, "current_use", e.target.value)} />
+                        )}
+                        {!dirty && r.use_now != null && (
+                          <div className="text-muted sm">
+                            {forecast.use_as_at ? "" : `as at ${formatDate(r.use_as_at)} · `}{formatNumber(r.use_now)} today
+                          </div>
                         )}
                       </td>
                       <td className="num">

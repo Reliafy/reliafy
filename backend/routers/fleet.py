@@ -105,16 +105,41 @@ def quick_forecast(body: dict = Body(...), ctx: AccessCtx = Depends(get_access))
 
 @router.get("/fleets")
 def list_fleets(session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> dict:
+    """The fleets with the figure each was last worked out to (when it opened or was saved), never
+    worked out here: a list of many forecasts took 20 s or more computing every one (CAP-J07). A
+    figure older than the fleet's last change or its model's isn't given; the shared sample, which
+    logs none, is worked out (one fleet, and remembered)."""
     shared_by = shares_service.shared_by_map(session, ctx.uid, "fleets") if ctx.is_personal else {}
+    fleets = fleet_service.list_fleets(session, ctx.list_owners, ctx.hidden, shared=set(shared_by))
+    figures = workspace_changes.last_forecasts(session, [f.id for f in fleets])
+    models = fleet_service.models_changed_at(session, fleets)
     out = []
-    for fleet in fleet_service.list_fleets(session, ctx.list_owners, ctx.hidden, shared=set(shared_by)):
-        forecast = fleet_service.compute(session, fleet, [*ctx.read_owners, fleet.owner_id])
-        workspace_changes.note_forecast(session, fleet, forecast)
-        row = _summary(fleet, ctx, forecast)
+    for fleet in fleets:
+        if samples_service.is_sample(fleet.owner_id):
+            row = _summary(fleet, ctx, fleet_service.compute(session, fleet, [*ctx.read_owners, fleet.owner_id]))
+        else:
+            row = _summary(fleet, ctx)
+            row.update(_last_figure(fleet, figures.get(fleet.id), models))
         if fleet.id in shared_by:
             row["shared_by"] = shared_by[fleet.id]
         out.append(row)
     return {"fleets": out}
+
+
+def _last_figure(fleet, logged: dict | None, models: dict) -> dict:
+    """A list row's figure from the forecast logged last: ``forecast_status`` "ok" with
+    ``expected`` and ``figure_at``; "stale" when the model is gone; "pending" when nothing is
+    logged since the fleet or its model last changed (opening it works it out)."""
+    if fleet.model_id not in models:
+        return {"forecast_status": "stale", "headline": fleet_service.headline(fleet, {"status": "stale"})}
+    at = workspace_changes.aware(logged.get("at")) if logged else None
+    changed = [t for t in (workspace_changes.aware(fleet.updated_at), models.get(fleet.model_id)) if t]
+    if at is None or any(t > at for t in changed) or logged.get("periods") != (fleet.settings or {}).get("periods"):
+        return {"forecast_status": "pending", "headline": "Not worked out since its last change: open it to work it out."}
+    figure = {"status": "ok", "expected": logged.get("expected"), "periods": logged.get("periods"),
+              "period_label": logged.get("period_label")}
+    return {"forecast_status": "ok", "expected": logged.get("expected"), "figure_at": at.isoformat(),
+            "headline": fleet_service.headline(fleet, figure)}
 
 
 @router.get("/fleets/{fleet_id}")
@@ -124,9 +149,10 @@ def get_fleet(
     fleet, via_share = access_service.fetch_readable(session, "fleets", Fleet, fleet_id, ctx)
     if fleet is None or fleet.id in ctx.hidden:
         return JSONResponse(status_code=404, content={"detail": "Fleet not found."})
-    forecast = fleet_service.compute(session, fleet, [*ctx.read_owners, fleet.owner_id],
-                                     spares_opts=(fleet.settings or {}).get("spares"))
-    workspace_changes.note_forecast(session, fleet, forecast)
+    owners = [*ctx.read_owners, fleet.owner_id]
+    forecast = fleet_service.compute(session, fleet, owners, spares_opts=(fleet.settings or {}).get("spares"))
+    # Viewed: says when the model changed since it was last worked out, and logs this figure.
+    forecast = workspace_changes.seen_forecast(session, fleet, forecast, owners)
     payload = {**_summary(fleet, ctx, forecast), "items": fleet.items, "forecast": forecast}
     if via_share:
         payload["shared_by"] = shares_service.shared_by_for(session, ctx.uid, fleet.id)
@@ -203,9 +229,9 @@ def put_items(
         return JSONResponse(status_code=409, content={"detail": access_service.CONFLICT_MSG, "code": "conflict"})
     access_service.stamp_editor(session, "fleets", fleet_id, ctx)
     fleet.updated_by = access_service.editor_of(ctx)
-    forecast = fleet_service.compute(session, fleet, [*ctx.read_owners, fleet.owner_id],
-                                     spares_opts=(fleet.settings or {}).get("spares"))
-    workspace_changes.note_forecast(session, fleet, forecast)
+    owners = [*ctx.read_owners, fleet.owner_id]
+    forecast = fleet_service.compute(session, fleet, owners, spares_opts=(fleet.settings or {}).get("spares"))
+    forecast = workspace_changes.seen_forecast(session, fleet, forecast, owners)
     return JSONResponse(content={**_summary(fleet, ctx, forecast), "items": fleet.items, "forecast": forecast})
 
 

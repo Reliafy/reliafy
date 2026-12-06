@@ -7,6 +7,7 @@
 // in the Explorer can fill it in (Open in ›, ?from=<kind>:<id>&root=<asset>). These are the page's
 // pure parts. Tested in sparesForecast.test.js; drawn by views/ForecastTool.jsx.
 import { formatCount, formatNumber, roundSig } from "./format.js";
+import { periodDays } from "./fleetUsage.js";
 
 export const VIEWS = [
   { value: "spares", label: "Spares", path: "/forecasts/spares", title: "Spares forecast",
@@ -212,3 +213,28 @@ export function viewCsv(fc, view) {
     ...rows.map((r) => [r.period, n4(r.failures?.expected), n4(r.failures?.interval?.[0]), n4(r.failures?.interval?.[1]),
       n4(r.planned?.expected ?? 0), n4(r.parts?.expected ?? r.failures?.expected)])];
 }
+
+// The stock question's durations (lead time, review, repair turnaround) keep the period they were
+// typed in (`time_unit`): shown in the answer's periods, converted, never read as the new period
+// (SPC-J02: 26 weeks, then a horizon in years, read "26 quarters ≈ 78 months" and "Hold 3 … 73%").
+// The server converts what's sent the same way (quick_forecast.spares_in_periods).
+const SPARES_DURATIONS = ["lead_time", "review", "turnaround"];
+
+// The spares form as the card shows it, in `label`'s periods.
+export function sparesShown(spares, label) {
+  if (!spares?.time_unit) return spares || {};
+  const was = periodDays(spares.time_unit);
+  const now = periodDays(label);
+  const out = { ...spares };
+  delete out.time_unit;
+  if (!was || !now || was === now) return out;
+  for (const key of SPARES_DURATIONS) {
+    const v = out[key];
+    if (v == null || v === "" || !Number.isFinite(Number(v))) continue;
+    out[key] = roundSig(Number(v) * was / now, 4);
+  }
+  return out;
+}
+
+// What the card typed (in `label`'s periods), kept with that period.
+export const sparesTyped = (value, label) => (value ? { ...value, time_unit: label } : {});

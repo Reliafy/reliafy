@@ -25,9 +25,11 @@ import Field from "../components/ui/Field.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import ProPrompt from "../components/ui/ProPrompt.jsx";
 
-// A forecast's row figure: "≈ 40.3 in 12 months", or why there isn't one.
+// A forecast's row figure: "≈ 40.3 in 12 months" as last worked out (the list works nothing out:
+// opening a forecast does), or why there isn't one.
 function expectedCell(f) {
   if (!f.n_items) return <span className="text-muted sm">No items yet</span>;
+  if (f.forecast_status === "pending") return <span className="text-muted sm">Open it to work it out</span>;
   if (f.forecast_status !== "ok") return <span className="text-muted sm">{f.headline}</span>;
   // Items with no usage don't age: the forecast's 0 isn't an answer.
   if (!f.expected && !(Number(f.settings?.default_rate) > 0)) {
@@ -36,7 +38,14 @@ function expectedCell(f) {
   const periods = f.settings?.periods ?? 12;
   const label = String(f.settings?.period_label || "months");
   const word = Number(periods) === 1 ? label.replace(/s$/i, "") : label;
-  return `≈ ${formatNumber(f.expected)} in ${periods} ${word}`;
+  const figure = `≈ ${formatNumber(f.expected)} in ${periods} ${word}`;
+  if (!f.figure_at) return figure;
+  return (
+    <>
+      {figure}
+      <div className="text-muted sm">worked out {relativeTime(f.figure_at)}</div>
+    </>
+  );
 }
 
 const HELP = { walkthrough: "fleet", guide: "forecast-fleet-failures-and-spares" };

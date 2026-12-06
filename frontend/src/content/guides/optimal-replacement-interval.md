@@ -82,7 +82,10 @@ Three more things sit with the answer:
   fleet: the run-to-failure cost a year less the cost a year at the optimal age.
 
 A saved analysis lists its inputs (the model and the costs) above the answer,
-with **Open in Optimal replacement** to rerun it with a new price.
+with **Open in Optimal replacement** to rerun it with a new price. Its answer is
+as it was saved: when the model has changed since (refitted, or its parameters
+edited), it says "Model changed since …" with the parameters then and now. The
+model's page lists the saved analyses that use it under **Used in**.
 
 To take the answer elsewhere, the chart's **CSV** button (beside **PNG** and
 **SVG**) downloads the cost-rate curve, and **Download as Python** downloads a

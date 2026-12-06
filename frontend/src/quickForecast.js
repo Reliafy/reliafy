@@ -152,7 +152,8 @@ export function requestOf(f, model, unit, start = null) {
       use_per_day: num(f.usePerDay),
     };
     if (ages.length > 1) body.units = ages.length;
-    const spares = f.spares && Object.values(f.spares).some((v) => v != null && v !== "") ? f.spares : null;
+    // The period its durations were typed in (time_unit) goes with them: the server converts (SPC-J02).
+    const spares = f.spares && Object.entries(f.spares).some(([k, v]) => k !== "time_unit" && v != null && v !== "") ? f.spares : null;
     if (spares) body.spares = spares;
   }
   return body;

@@ -248,7 +248,12 @@ def api_fleet_forecast(
     fleet = fleet_service.get_fleet(session, fleet_id, _read_owners(user["uid"]))
     if fleet is None:
         return _err(404, "Fleet not found.")
-    forecast = fleet_service.compute(session, fleet, [*_read_owners(user["uid"]), fleet.owner_id])
+    owners = [*_read_owners(user["uid"]), fleet.owner_id]
+    forecast = fleet_service.compute(session, fleet, owners)
+    # model_changed when its model changed since the app last worked it out (only looked at).
+    from backend.services import workspace_changes
+
+    forecast = workspace_changes.seen_forecast(session, fleet, forecast, owners, record=False)
     return JSONResponse(content={
         "fleet": {"id": fleet.id, "name": fleet.name, "model_id": fleet.model_id},
         "forecast": forecast,

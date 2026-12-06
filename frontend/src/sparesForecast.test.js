@@ -63,3 +63,15 @@ test("when next: the period each of the first spares is likely used, from the ex
   assert.equal(answerText({ ...fc, periods: 1 }).horizon, "1 month");
   assert.equal(rowsOf(fc).length, 4);
 });
+
+// SPC-J02: a 26-week lead time, then a horizon in years (counted in quarters), read "26 quarters".
+import { sparesShown, sparesTyped } from "./sparesForecast.js";
+
+test("a lead time keeps the period it was typed in when the forecast's period changes", () => {
+  const typed = sparesTyped({ lead_time: "26", service_level: 0.95 }, "weeks");
+  assert.deepEqual(typed, { lead_time: "26", service_level: 0.95, time_unit: "weeks" });
+  assert.equal(sparesShown(typed, "weeks").lead_time, "26");
+  assert.equal(sparesShown(typed, "quarters").lead_time, 1.993); // 182 days, not 26 quarters
+  assert.equal(sparesShown(typed, "quarters").time_unit, undefined);
+  assert.deepEqual(sparesShown(null, "weeks"), {});
+});

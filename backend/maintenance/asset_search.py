@@ -130,7 +130,7 @@ class AssetSearchOps:
         {kind, id, name, tier, context, path}, best first, the first ``limit`` of each.
         ``tier(keys, extra)`` ranks a record (None: no match; global_search.Matcher.tier).
         Kinds: asset (a top place), location, position (a product's design positions too,
-        opening on the product), item, part, product, work_order. Each opens where it lives:
+        opening on the product), item, part, product, work_order, package. Each opens where it lives:
         a place, position or item in the Explorer on its own asset (?root=) with it picked;
         a design's position on its product's page; a part, product or work order on its page."""
         designs = self._design_ids()
@@ -168,6 +168,11 @@ class AssetSearchOps:
                 if p.get("design") and not p.get("retired") and self._parent(p["id"]) is None:
                     part = self._part_view((p.get("design") or {}).get("part_id")) or {}
                     keep("product", p, [p.get("name"), part.get("part_number")], [p.get("description")])
+        if "package" in found:
+            # Maintenance packages by name (PLN-RET-01: a planner couldn't find hers again).
+            for pkg in self.s.nodes(self.org, "WorkPackage"):
+                if not pkg.get("retired"):
+                    keep("package", pkg, [pkg.get("name")], [pkg.get("notes")])
         if "work_order" in found:
             for w in self.s.nodes(self.org, "WorkOrder"):
                 keep("work_order", w, [w.get("title"), str(w.get("number") or "")])
@@ -250,6 +255,15 @@ class AssetSearchOps:
             return {"name": name, "context": " · ".join(x for x in (
                 "Product", part and f"part {part}", f"{built} built" if built else "none built yet") if x),
                     "path": f"/products/{node['id']}"}
+        if kind == "package":
+            from urllib.parse import quote
+
+            n = len(node.get("members") or [])
+            paused = self._pause_now(node)
+            return {"name": name, "context": " · ".join(x for x in (
+                "Maintenance package", f"{n} task{'s' if n != 1 else ''}",
+                paused and (f"paused until {paused['until']}" if paused.get("until") else "paused")) if x),
+                    "path": f"/maintenance/packages/{quote(node['id'], safe='')}"}
         if kind == "work_order":
             due = node.get("due") and f"due {node['due']}"
             return {"name": node.get("title") or node.get("number") or "Work order",

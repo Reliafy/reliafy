@@ -27,6 +27,7 @@ import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js"
 import { PageTitle } from "../components/usePageTitle.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import ModelSetsInterval from "../components/ModelSetsInterval.jsx";
+import ModelUsedIn from "../components/ModelUsedIn.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import AdjustModelPanel from "../components/AdjustModelPanel.jsx";
 import { adjustableWhy, adjustedLine } from "../modelAdjust.js";
@@ -142,6 +143,7 @@ export default function ModelPage() {
       notice={(
         <>
           {model && <ModelSetsInterval modelId={model.id} />}
+          {model && <ModelUsedIn modelId={model.id} />}
           {model?.from_library && <FromLibrary from={model.from_library} className="mf-notice" />}
           {savedNote && <p className="mf-notice adj-from" role="status">{savedNote}</p>}
           {adjusted && (

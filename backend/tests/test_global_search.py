@@ -162,6 +162,17 @@ def test_work_orders_by_number_or_title(m):
     assert hits[0]["id"] == wo["id"] and hits[0]["path"] == f"/maintenance/work-orders/{wo['id']}"
 
 
+def test_maintenance_packages_by_name_with_their_pause(m, monkeypatch):
+    """PLN-RET-01: a planner searched her package's name and found nothing."""
+    ids = _plant(m)
+    pkg = m.create_package("Conveyor CV-4 four-weekly", position_id=ids["p1"], every=4, unit="weeks")
+    m.pause_package(pkg["id"], "belt replacement", until="2099-01-01")
+    total, hits = _find(m, "four-weekly", ["package"])["package"]
+    assert total == 1 and hits[0]["id"] == pkg["id"] and hits[0]["path"] == f"/maintenance/packages/{pkg['id']}"
+    assert hits[0]["context"].startswith("Maintenance package") and "paused until 2099-01-01" in hits[0]["context"]
+    assert "package" in global_search.KINDS and "package" in global_search.MAINTENANCE_KINDS
+
+
 # ---- over HTTP: access ---------------------------------------------------------------------
 
 @pytest.fixture()

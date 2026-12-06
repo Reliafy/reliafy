@@ -266,17 +266,22 @@ function liveEntry(e, has) {
   }
   let children = (e.children || []).filter((c) => available(c, has));
   let to = e.to;
+  let onChild = false;
   if (!available(e, has, "landingNeeds")) {
     if (!children.length) return null;
     to = children[0].to;
-    children = children.slice(1);
+    // With other children it stays a list (the full menu's entry only opens it), so the child it
+    // opens on stays listed first: else it could only be reached by its address (PLN-RET-01:
+    // Maintenance › Packages, with work management off). Alone, the entry is that page's link.
+    if (children.length > 1) onChild = true;
+    else children = [];
   }
   const out = { ...e, to, match: e.match || [e.to] };
-  // No landing page of its own for this user: nothing to list under `landingLabel`,
-  // and the child it opened on (the landing page) isn't there to open on.
+  // No landing page of its own for this user: nothing to list under `landingLabel`.
   if (to !== e.to) {
     delete out.landingLabel;
-    delete out.opensOnFirstChild;
+    if (onChild) out.opensOnFirstChild = true;
+    else delete out.opensOnFirstChild;
   }
   if (children.length) out.children = children;
   else delete out.children;

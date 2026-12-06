@@ -76,13 +76,19 @@ function HomeWaiting() {
   );
 }
 
-// "6 of 35", then where the other rows are listed.
-function AttentionNote({ rows }) {
+// "6 of 35 · Show all 35", then where the other rows are listed; shown all, "Show fewer". The rest
+// may have no page of their own (a critical spare with Parts and stock off, SPC-J07), so they open here.
+function AttentionNote({ rows, all, onAll }) {
   const pages = attentionRest(rows);
+  if (all) {
+    return <button type="button" className="link" onClick={() => onAll(false)}>Show fewer</button>;
+  }
   return (
     <>
       {ATTENTION_ROWS} of {rows.length}
-      {pages.length > 0 && " · the rest are in "}
+      {" · "}
+      <button type="button" className="link" onClick={() => onAll(true)}>Show all {rows.length}</button>
+      {pages.length > 0 && " · the rest are also in "}
       {pages.map((p, i) => (
         <Fragment key={p.to}>
           {i > 0 && (i === pages.length - 1 ? " and " : ", ")}
@@ -170,7 +176,7 @@ function RoleCard({ card, recent, attention, maintenance, rcm, has, failedParts,
             <Figures items={[
               ...lateFigures(maintenance),
               { label: `due in ${within}`, n: (maintenance.due || []).length, to: dueList },
-              { label: "critical spares short", n: (maintenance.critical_spares || []).length, to: partsPath(), alert: true },
+              { label: "critical spares short", n: (maintenance.critical_spares || []).length, to: partsShown() ? partsPath() : null, alert: true },
               { label: "changes proposed", n: (maintenance.proposals || []).length, to: ORDERS_PATH },
             ]} />
           )}
@@ -248,6 +254,8 @@ export default function HomePage() {
   // (null when that couldn't be told: "Needs attention" then says it couldn't
   // load, with Try again). Without Maintenance its pieces stay undefined.
   const [summary, setSummary] = useState(undefined);
+  // "Needs attention" shown in full, in place ("Show all N").
+  const [allAttention, setAllAttention] = useState(false);
   // How far ahead "Due and at risk" looks: this viewer's choice (the same one as Orders' Due
   // soon and the Assets list), else 30 days. A new choice reads only what's due again.
   const [horizon, setHorizon] = useState(() => dueHorizonOf(rememberedHorizon(DUE_HORIZON_KEY)));
@@ -360,10 +368,11 @@ export default function HomePage() {
               : <WhatChangedPanel data={changes} />}
 
           {/* "Nothing" before every source has answered would be a guess. */}
-          <HomeList id="home-attention" title="Needs attention" rows={needs.slice(0, ATTENTION_ROWS)}
+          <HomeList id="home-attention" title="Needs attention" rows={allAttention ? needs : needs.slice(0, ATTENTION_ROWS)}
                     loading={!attentionIn}
                     failed={attentionError ? { text: "Couldn't load what needs you.", onRetry: retry } : null}
-                    note={attentionIn && needs.length > ATTENTION_ROWS ? <AttentionNote rows={needs} /> : null}
+                    note={attentionIn && needs.length > ATTENTION_ROWS
+                      ? <AttentionNote rows={needs} all={allAttention} onAll={setAllAttention} /> : null}
                     empty="Nothing needs you right now.">
             {/* The late work in the words Orders and Assets use. */}
             {attentionIn && late && <p className="home-note home-late">{late}</p>}

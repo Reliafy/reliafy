@@ -1395,6 +1395,31 @@ def get_model(
     return JSONResponse(content=detail)
 
 
+@router.get("/models/{model_id}/used-in")
+def model_used_in(
+    model_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)
+) -> JSONResponse:
+    """Where a saved non-repairable model is used, by its id (so a rename keeps them): RBD blocks,
+    fleet forecasts, saved analyses and, with Reliafy Maintenance, positions."""
+    from backend.services import model_uses
+
+    model, _ = access_service.fetch_readable(session, "models", Model, model_id, ctx)
+    if model is None:
+        return JSONResponse(status_code=404, content={"detail": "Model not found."})
+    positions = None
+    from backend.maintenance.access import allowed
+
+    if allowed(ctx.user):
+        from backend.maintenance import position_models
+        from backend.routers import maintenance as maintenance_router
+
+        try:
+            positions = position_models.positions_using(maintenance_router.maintenance(ctx), model.id)
+        except Exception:  # noqa: BLE001 - the rest of the list stands without the positions
+            logger.warning("positions using model=%s failed", model.id, exc_info=True)
+    return JSONResponse(content=model_uses.model_uses(session, model.id, ctx.list_owners, ctx.hidden, positions))
+
+
 @router.get("/models/{model_id}/validation")
 def model_validation(
     model_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)
