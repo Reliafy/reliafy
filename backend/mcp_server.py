@@ -2738,6 +2738,9 @@ def _reliability_bounds(db, m, ts: list[float], owners, ev: dict, confidence: fl
     args = (t,)
     if m.kind == "regression":
         args = (t, pd.DataFrame({c["name"]: [c["value"]] for c in ev.get("covariates") or []}))
+        why = regression_bands.cure_bounds_reason(live, args[1])
+        if why:  # a cure fit that can't carry its uncertainty: no bound rather than a wrong one
+            return None, None, None, why
     try:
         with np.errstate(all="ignore"):
             r = _cb_pairs(live.cb(*args, on="sf", alpha_ci=alpha, bound="two-sided"))

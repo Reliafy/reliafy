@@ -110,7 +110,9 @@ covariance). The **Calculator** gives the reliability at any
 covariates, with its bound as for the other parametric regressions; both
 settle at the share that never fails. The **Model characteristics** tab gives the B-lives with
 their 90% one-sided lower bounds; a B-life past the share that can ever fail
-shows none, and so does the MTTF. Without covariates, the
+shows none, and so does the MTTF. When almost every unit (or almost none) can
+fail, the fit can't work out its uncertainty: the Calculator and the B-lives
+then show no bound and say why. Without covariates, the
 same model is a plain distribution with **Limited failure population** ticked
 under **Advanced fit options**; its **Share that can ever fail, p** has a 90%
 two-sided interval too (on the logit scale), and so do its other parameters.

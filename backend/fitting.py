@@ -4992,6 +4992,10 @@ def confidence_bounds(
     def _col(a):
         return [None if not np.isfinite(v) else float(v) for v in np.asarray(a, dtype=float)]
 
+    bounds_note = regression_bands.band_reason(model, entry["fields"], values, cb) if regression else None
+    if bounds_note:  # a wrong band is worse than none: withhold all of it, and say why
+        cb = np.full(cb.shape, np.nan)
+
     if cb.ndim == 2:  # two-sided → columns [lower, upper]
         lower, upper = _col(cb[:, 0]), _col(cb[:, 1])
     elif bound == "lower":
@@ -5006,6 +5010,7 @@ def confidence_bounds(
         "bound": bound,
         "lower": lower,
         "upper": upper,
+        **({"bounds_note": bounds_note} if bounds_note else {}),
     }
 
 

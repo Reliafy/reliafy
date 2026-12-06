@@ -305,7 +305,10 @@ by maximum likelihood (SurPyval's `MixtureCure`), with every censoring and
 truncation the other parametric regressions take, and 90% Wald intervals. The
 reliability's confidence band and the B-lives' bounds are SurPyval's
 Fisher-matrix ones for the whole population (`cb`, `quantile_cb`); a B-life
-past the share that can ever fail has no value, and there's no MTTF. Use
+past the share that can ever fail has no value, and there's no MTTF. When the
+share that can ever fail is at its limit (within 0.01% of 0% or 100%) or the
+fit's covariance isn't positive definite, or the B-lives' lower bounds don't
+rise with the B-level, the app gives no bounds and says why. Use
 it when many units are still running long after the others failed and a
 plain Weibull would predict they all fail eventually. Without covariates, the
 same model is a plain distribution with **Limited failure population** ticked.
