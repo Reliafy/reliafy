@@ -72,6 +72,18 @@ print_value("Failures", int(np.sum(counts[data["c"] == 0])))
 '''.strip("\n").splitlines()
 
 
+_PANEL_READ = '''
+events = pd.read_csv(io.StringIO(EVENTS), dtype={"system": str}, keep_default_na=False)
+data = {
+    "x": events[["start", "end"]].to_numpy(dtype=float),  # the interval each count covers
+    "i": events["system"].to_numpy(),                      # which system was inspected
+    "c": np.full(len(events), 2, dtype=int),               # 2 = interval-censored: when in it isn't known
+    "n": events["count"].to_numpy(dtype=int),              # the failures found (0 counts too)
+}
+print_value("Failures", int(np.sum(data["n"])))
+'''.strip("\n").splitlines()
+
+
 _SUMMARY = '''
 
 def parameter_table(model):
@@ -141,9 +153,11 @@ def _nhpp_script(doc, df: pd.DataFrame) -> str:
     spec = doc.spec or {}
     mapping = spec.get("mapping") or {}
     model_id = spec.get("model_id", "crow_amsaa")
-    inputs = rec.build_inputs(df, mapping)
+    panel = rec.is_panel(mapping)
+    inputs = ({k: v for k, v in rec.panel_inputs(df, mapping).items() if k != "times"} if panel
+              else rec.build_inputs(df, mapping))
     windows = None
-    if spec.get("windows") or mapping.get("ws"):
+    if not panel and (spec.get("windows") or mapping.get("ws")):
         spans = extra.windows_from(df, mapping, spec.get("windows"))
         if spans:
             inputs, _ = extra.apply_windows(inputs, spans)
@@ -160,10 +174,22 @@ def _nhpp_script(doc, df: pd.DataFrame) -> str:
     ]
     if windows:
         notes.append("Each system was watched over the windows in WINDOWS; time outside them is a gap.")
+    if panel:
+        notes[1] = ("Each row is one inspection: the failures found (count) between the system's previous "
+                    "inspection (start, 0 at its first) and this one (end). The failure times aren't known, so "
+                    "each count is interval-censored (c = 2).")
     imports = [cls] + (["CrowAMSAA"] if (model_id == "crow_amsaa" or twin) else [])
     lines = _common_head(doc, "a repairable-system model (failures over time)", notes, imports)
-    lines += ["# The events, after the app's preparation.", *px.csv_block("EVENTS", _frame(data)), ""]
-    lines += _READ
+    if panel:
+        frame = pd.DataFrame({"system": np.asarray(data["i"]).astype(str),
+                              "start": np.asarray(data["x"], dtype=float)[:, 0],
+                              "end": np.asarray(data["x"], dtype=float)[:, 1],
+                              "count": np.asarray(data["n"], dtype=int)})
+        lines += ["# The inspections, after the app's preparation.", *px.csv_block("EVENTS", frame), ""]
+        lines += _PANEL_READ
+    else:
+        lines += ["# The events, after the app's preparation.", *px.csv_block("EVENTS", _frame(data)), ""]
+        lines += _READ
     if windows:
         lines += ["", "# Each system's observation windows: [start, end] pairs.",
                   f"WINDOWS = {px.literal({str(k): [list(map(float, w)) for w in v] for k, v in windows.items()})}",
@@ -335,7 +361,7 @@ if MODEL_ID == "hpp":
 
     c_ = np.asarray(data.get("c", np.zeros(len(data["x"]))), dtype=int)
     n_ = np.asarray(data.get("n", np.ones(len(data["x"]))), dtype=float)
-    r = float(n_[c_ == 0].sum())
+    r = float(n_[(c_ == 0) | (c_ == 2)].sum())  # 2: a count found at an inspection
     T = r / values[0]
     fails = np.asarray(data["x"], dtype=float)[c_ == 0]
     ends_at_failure = len(set(np.asarray(data["i"]).tolist())) == 1 and fails.size and fails.max() >= END
@@ -886,6 +912,69 @@ def _params_script(doc) -> str:
     return px.assemble(lines)
 
 
+# ---- Fault-count models: Jelinski-Moranda, Littlewood-Verrall ------------------------
+
+
+def _fault_count_script(doc, df: pd.DataFrame) -> str:
+    from backend import recurrent_software as software
+
+    spec = doc.spec or {}
+    model_id = spec.get("model_id")
+    x, c = software._one_campaign(rec.build_inputs(df, spec.get("mapping") or {}), model_id)
+    cls = {"jelinski_moranda": "JelinskiMoranda", "littlewood_verrall": "LittlewoodVerrall"}[model_id]
+    notes = [f"Model: {software.FAULT_COUNT[model_id]['name']}, fitted to one test campaign's failure times.",
+             "Each row is a failure (censored = 0), or the end of testing after the last one (censored = 1)."]
+    lines = _common_head(doc, "a software reliability model (failures in testing)", notes, [cls])
+    frame = pd.DataFrame({"time": x, "censored": c})
+    lines += ["# The campaign, after the app's preparation.", *px.csv_block("EVENTS", frame), ""]
+    lines += [
+        'events = pd.read_csv(io.StringIO(EVENTS))',
+        'x = events["time"].to_numpy(dtype=float)',
+        'c = events["censored"].to_numpy(dtype=int)',
+        'print_value("Failures", int(np.sum(c == 0)))',
+        "",
+        "# Fit the model by maximum likelihood.",
+        "with warnings.catch_warnings():",
+        '    warnings.simplefilter("ignore")',
+        f"    model = {cls}.fit(x, c=c, unit=MODEL_UNIT)",
+        f"MODEL_ID = {model_id!r}",
+        *_FAULT_COUNT_REPORT,
+    ]
+    return px.assemble(lines)
+
+
+_FAULT_COUNT_REPORT = '''
+
+def pair(values):
+    """A 90% two-sided interval; an infinite upper end is no limit (None)."""
+    a = np.ravel(np.asarray(values, dtype=float))
+    return (float(a[0]), float(a[1]) if np.isfinite(a[1]) else None)
+
+
+with warnings.catch_warnings(), np.errstate(all="ignore"):
+    warnings.simplefilter("ignore")
+    for name, value in zip(model.parameter_names, np.ravel(np.asarray(model.params, dtype=float))):
+        try:
+            lo, hi = pair(model.param_cb(name, alpha_ci=1 - LEVEL))
+        except Exception:
+            lo = hi = None
+        print_interval(f"Parameter {name}", float(value), lo, hi)
+    rate = float(model.current_rate())
+    print_value("Failure rate now", rate)
+    print_value("MTBF now", float(model.mtbf()), UNIT)
+    if MODEL_ID == "jelinski_moranda":
+        # Likelihood-ratio bounds; the number of faults is a whole number.
+        print_interval("Failure rate now (interval)", rate, *pair(model.current_rate_cb(alpha_ci=1 - LEVEL)))
+        print_interval("Faults expected in all", float(model.N), *pair(model.param_cb("N", alpha_ci=1 - LEVEL)))
+        print_interval("Faults left", float(model.remaining_faults()),
+                       *pair(model.remaining_faults_cb(alpha_ci=1 - LEVEL)))
+        # Each fault is found by t with chance 1 - exp(-phi t): 95% of them by -log(0.05) / phi.
+        lo, hi = pair(model.param_cb("phi", alpha_ci=1 - LEVEL))
+        k = -np.log(0.05)
+        print_interval("Testing to find 95% of all faults", k / model.phi, k / hi if hi else None,
+                       k / lo if lo else None, unit=UNIT)'''.splitlines()
+
+
 def export_python(db, model, owners=None) -> tuple[str, str]:
     """``(filename, source)``: a script that refits the saved repairable
     model ``model`` (a ``RecurrentModelDoc``) from its data and prints the
@@ -914,8 +1003,12 @@ def export_python(db, model, owners=None) -> tuple[str, str]:
 
 
 def _script_for(model, df: pd.DataFrame, model_id: str) -> str:
+    from backend import recurrent_software as software
+
     if model_id in rec.MODELS:
         return _nhpp_script(model, df)
+    if model_id in software.FAULT_COUNT:
+        return _fault_count_script(model, df)
     if model_id == "pi_nhpp":
         return _regression_script(model, df)
     if model_id == "renewal":

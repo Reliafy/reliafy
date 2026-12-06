@@ -4,13 +4,19 @@
 // the fit already returns: the trend tests, the Duane plot of the data, each
 // system against the model, the Cramér-von Mises test, the repair test
 // (imperfect repair) and the fit statistics.
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import Plot from "./Plot.jsx";
 import { CheckCard, ChecksGrid } from "./model/ModelLayouts.jsx";
 import { CompareCheck, FitStatsCard } from "./model/Diagnostics.jsx";
 import { DATA_INK, REFERENCE, dataPoints, fitLine, legendBg } from "../plotTheme.js";
-import { formatNumber } from "../format.js";
-import { cvmCheck, dataText, duanePoints, fitSystemsHref, growingCheck, systemsCheck, trendCheck } from "../recurrentResults.js";
+import { formatDecimals, formatNumber } from "../format.js";
+import {
+  cvmCheck, dataText, duanePoints, fitSystemsHref, growingCheck, predictionCheckApplies, predictionRows, systemsCheck,
+  trendCheck,
+} from "../recurrentResults.js";
+import { recurrentPredictionCheck } from "../api.js";
+import Callout from "./ui/Callout.jsx";
 import { xTitle } from "./RecurrentCharts.jsx";
 import { csvFileName } from "../csv.js";
 import { pBelowText } from "../modelChecks.js";
@@ -125,6 +131,65 @@ function RepairCheck({ rt }) {
   );
 }
 
+// "Which software model predicts best?": how each model, fitted to the
+// failures so far, would have predicted each next one (the prequential
+// likelihood, the u-plot and the y-plot, in numbers). Run on a saved model,
+// kept with it.
+function PredictionCheck({ r, modelId }) {
+  const [p, setP] = useState(r.prediction_check || null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  if (!predictionCheckApplies(r) || (!p && !modelId)) return null;
+  const run = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      setP((await recurrentPredictionCheck(modelId)).result);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const rows = predictionRows(p);
+  const dist = (v) => (v ? `${formatNumber(v.d, { sig: 2 })} (5% limit ${formatNumber(v.crit, { sig: 2 })})${v.beyond ? " · past it" : ""}` : "—");
+  const finding = rows ? `Highest prequential likelihood: ${rows[0].name}` : busy ? "Refitting every model at every failure…" : null;
+  return (
+    <CheckCard question="Which software model predicts best?" term="prequential likelihood" finding={finding}
+               footer={(
+                 <>
+                   {p && <p className="text-muted">{p.method} Predictions from failure {p.start + 1} of {p.failures}; {p.common} steps every model predicted.</p>}
+                   {modelId && (
+                     <button type="button" className="secondary" onClick={run} disabled={busy}>
+                       {busy ? "Checking… (up to a minute)" : p ? "Run the check again" : "Run the prediction check"}
+                     </button>
+                   )}
+                   {error && <Callout tone="danger">{error}</Callout>}
+                 </>
+               )}>
+      {rows && (
+        <div className="maint-scroll">
+          <table className="table table-compact table-numbers">
+            <thead><tr><th>Model</th><th>Predicted</th><th>Δ log-likelihood</th><th>u-plot</th><th>Failures came</th><th>y-plot</th></tr></thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id} className={row.id === r.model?.id ? "is-selected" : undefined}>
+                  <td>{row.name}{row.id === r.model?.id && <span className="text-muted xs"> · this model</span>}</td>
+                  <td title={row.failedReason || undefined}>{row.predicted} of {row.steps}</td>
+                  <td>{row.delta == null ? "—" : row.delta === 0 ? "0 (highest)" : `−${formatDecimals(row.delta, { min: 2, max: 2 })}`}</td>
+                  <td>{dist(row.u)}</td>
+                  <td>{row.u ? (row.u.side === "sooner" ? "sooner than predicted" : "later than predicted") : "—"}</td>
+                  <td>{dist(row.y)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </CheckCard>
+  );
+}
+
 export default function RecurrentDiagnostics({ r, name, modelId = null }) {
   const cvm = cvmCheck(r);
   return (
@@ -140,6 +205,7 @@ export default function RecurrentDiagnostics({ r, name, modelId = null }) {
             <CompareCheck result={r} question="Which repairable model fits best?" showParams showReasons
                           currentId={r.selection.winner?.id ?? r.selection.candidates[0].id} />
           )}
+          <PredictionCheck r={r} modelId={modelId} />
           <RepairCheck rt={r.repair_test} />
           <SystemsCheck r={r} modelId={modelId} />
           <FitStatsCard gof={r.gof} note={dataText(r) ? `Fitted to ${dataText(r)}.` : null} />

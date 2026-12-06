@@ -186,7 +186,10 @@ Repairable systems: many failures per system.
 inline times + systems (censored: 0 failure, 1 end of observation; or observed_to) or a dataset. Minimal \
 repair: crow_amsaa (default), duane, hpp, cox_lewis; software growth (faults found in testing, one stream: \
 faults left with bounds and the testing to find 95%): goel_okumoto, yamada_delayed_s, inflection_s, musa_okumoto \
-(no total); covariates on the repair rate: pi_nhpp; imperfect repair: grp_i / grp_ii, ara, ari, g1. windows give observation gaps; causes add each cause's growth. Fitting is Pro.
+(no total); one campaign's fault counts: jelinski_moranda, littlewood_verrall (no total); covariates on the repair rate: pi_nhpp; imperfect repair: grp_i / grp_ii, ara, ari, g1. windows give observation gaps; causes add each cause's growth. \
+counts (or count_column) make times the inspection times and fit counts at inspections (minimal repair only). \
+release_costs adds the best release time (software growth); prediction_check=true scores each software model's \
+one-step predictions (one stream; up to a minute). Fitting is Pro.
 - get kind model on one: the growth shape β with its 90% interval and what it means (no verdict), ROCOF and MTBF with bounds, the \
 demonstrated MTBF's lower bound, trend and goodness-of-fit tests, and (imperfect repair) the repair \
 effectiveness and each system's next failure.

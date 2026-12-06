@@ -414,6 +414,26 @@ def save_projection(db, doc: RecurrentModelDoc, payload: dict, mode_column: str 
     doc.updated_at = now
 
 
+def prediction_check(db, doc: RecurrentModelDoc) -> dict:
+    """Run the prediction check on the model's data and keep the result with
+    the model (``results.prediction_check``)."""
+    from backend import recurrent_software as software
+
+    if (doc.spec or {}).get("params_only") or not doc.dataset_id:
+        raise FitError("The prediction check needs the failures the model was fitted to: this one was built from "
+                       "parameters.")
+    dataset = datasets_service.get_dataset(db, doc.dataset_id, owner_id=doc.owner_id)
+    if dataset is None:
+        raise FitError("This model's dataset is gone, so there are no failures to check against.")
+    result = software.prediction_check(software.spec_inputs(datasets_service.load_dataframe(dataset), doc.spec or {}))
+    now = _now()
+    db.recurrent_models.update_one({"_id": doc.id, "owner_id": doc.owner_id},
+                                   {"$set": {"results.prediction_check": result, "updated_at": now}})
+    doc.results = {**(doc.results or {}), "prediction_check": result}
+    doc.updated_at = now
+    return result
+
+
 def _refit(db, doc: RecurrentModelDoc):
     spec = doc.spec or {}
     if spec.get("params_only"):

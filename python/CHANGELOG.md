@@ -26,6 +26,11 @@ Needs a server on the same release.
   spending) and `futility` (one-sided, non-binding): `group_sequential` gives each look's failures, z and
   hazard-ratio boundaries, nominal p and stopping chances, plus the most and the expected failures.
 - **A budget on the forecast**: `analyse forecast` takes `budget`: `totals.cost.budget.chance_above`.
+- **Software reliability and counts at inspections** (server change): `change model_fit_recurrent` takes the models
+  `jelinski_moranda` and `littlewood_verrall` (one test campaign), `counts` (inline) or `count_column` (counts found
+  at inspections, the times being the inspection times; minimal-repair models only), `release_costs` (the best
+  release time with its 90% interval, `release`) and `prediction_check` (each software model's one-step predictions
+  scored, `prediction_check`).
 - **Repair again or replace, for a fleet**: `analyse repair_or_replace` (CLI `reliafy analyse repair_or_replace`)
   takes a joint frailty model as parameters (`recurrent_scale`, `recurrent_shape`, `write_off_scale`,
   `write_off_shape`, `frailty_variance`, `frailty_power`) and costs (`cost_repair`, `cost_replace`, `cost_failure`,

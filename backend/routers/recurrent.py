@@ -31,7 +31,7 @@ router = APIRouter(prefix="/api")
 
 def _spec_from_form(i, x, model, unit, *, c=None, n=None, tl=None, tr=None, t=None, mode=None,
                     z=None, ws=None, we=None, windows=None, baseline=None, m=None, dist=None, record_end=None,
-                    systems=None, downtime=None, cost=None, one_stream=None) -> dict:
+                    systems=None, downtime=None, cost=None, one_stream=None, panel=None) -> dict:
     mapping = {"i": i or "", "x": x}
     # No item column: every row is one stream of events (one system).
     if not i:
@@ -39,6 +39,9 @@ def _spec_from_form(i, x, model, unit, *, c=None, n=None, tl=None, tr=None, t=No
             raise FitError("Say which column holds i (which system each row belongs to), or that every row is one "
                            "stream of events (one_stream).")
         mapping["one_stream"] = True
+    # Counts at inspections: each row an inspection, n the failures found since the one before.
+    if str(panel or "").strip().lower() in ("1", "true", "yes", "on"):
+        mapping["panel"] = True
     # Optional modifiers (c/n/tl/tr); ``t`` is the legacy alias for ``tr``.
     # ``mode`` is each failure's mode (or cause): a growth projection's modes
     # (#232) and the MCF by cause (#65). ``ws``/``we`` are observation-window
@@ -134,6 +137,7 @@ def fit_preview(
     dataset_id: str | None = Form(default=None),
     i: str = Form(default=""),
     one_stream: str | None = Form(default=None),
+    panel: str | None = Form(default=None),
     x: str = Form(...),
     c: str | None = Form(default=None),
     n: str | None = Form(default=None),
@@ -164,7 +168,8 @@ def fit_preview(
         df, preview_dataset_id = datasets_service.preview_frame(session, ctx.write_owner, dataset_id, contents)
         spec = _spec_from_form(i, x, model, unit, c=c, n=n, tl=tl, tr=tr, t=t, mode=mode, z=z, ws=ws, we=we,
                                windows=windows, baseline=baseline, m=m, dist=dist, record_end=record_end,
-                               systems=systems, downtime=downtime, cost=cost, one_stream=one_stream)
+                               systems=systems, downtime=downtime, cost=cost, one_stream=one_stream,
+                               panel=panel)
         spec = with_dataset_end(session, ctx, dataset_id, spec)
         payload, _ = recurrent_fit.fit_spec(df, spec)
     except FitError as exc:
@@ -184,6 +189,7 @@ def save_model(
     dataset_id: str | None = Form(default=None),
     i: str = Form(default=""),
     one_stream: str | None = Form(default=None),
+    panel: str | None = Form(default=None),
     x: str = Form(...),
     c: str | None = Form(default=None),
     n: str | None = Form(default=None),
@@ -223,7 +229,8 @@ def save_model(
         dataset = _resolve_dataset(session, ctx, dataset_id, file)
         spec = _spec_from_form(i, x, model, unit, c=c, n=n, tl=tl, tr=tr, t=t, mode=mode, z=z, ws=ws, we=we,
                                windows=windows, baseline=baseline, m=m, dist=dist, record_end=record_end,
-                               systems=systems, downtime=downtime, cost=cost, one_stream=one_stream)
+                               systems=systems, downtime=downtime, cost=cost, one_stream=one_stream,
+                               panel=panel)
         spec = with_dataset_end(session, ctx, dataset.id, spec)
         doc = recurrent_service.save_model(session, name, dataset, spec, ctx.write_owner)
         access_service.stamp_editor(session, "recurrent_models", doc.id, ctx)
@@ -431,6 +438,55 @@ def overhaul(
         return JSONResponse(status_code=404, content={"detail": "Model not found."})
     except (FitError, ValueError, TypeError) as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+
+
+@router.post("/recurrent/models/{model_id}/release-time")
+def release_time(
+    model_id: str, body: dict = Body(...),
+    session=Depends(get_session), ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """The best time to stop testing and release (Okumoto and Goel) from a
+    saved software growth model. JSON ``{test_cost, fix_cost, field_cost,
+    life?, reliability?, mission?}``. Read-only, like the overhaul interval."""
+    from backend import recurrent_software as software
+
+    doc, _ = access_service.fetch_readable(session, "recurrent_models", RecurrentModelDoc, model_id, ctx)
+    if doc is None or doc.id in ctx.hidden:
+        return JSONResponse(status_code=404, content={"detail": "Model not found."})
+    try:
+        live = recurrent_service.get_live_model(session, model_id, [*ctx.read_owners, doc.owner_id])
+        return JSONResponse(content=software.release_plan(
+            live, body.get("test_cost"), body.get("fix_cost"), body.get("field_cost"), life=body.get("life"),
+            reliability=body.get("reliability"), mission=body.get("mission"),
+            data_end=(doc.results or {}).get("end_of_observation")))
+    except recurrent_service.ModelNotFound:
+        return JSONResponse(status_code=404, content={"detail": "Model not found."})
+    except (FitError, ValueError, TypeError) as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+
+
+@router.post("/recurrent/models/{model_id}/prediction-check")
+def prediction_check(
+    model_id: str,
+    session=Depends(get_session), ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """Run the prediction check on a saved model's data (one stream of
+    failures) and keep it with the model. Takes up to a minute; it writes,
+    so it needs edit access (a viewer sees the kept result)."""
+    from backend import recurrent_software as software
+
+    doc, _ = access_service.fetch_readable(session, "recurrent_models", RecurrentModelDoc, model_id, ctx)
+    if doc is None or doc.id in ctx.hidden:
+        return JSONResponse(status_code=404, content={"detail": "Model not found."})
+    if not access_service.can_write(ctx, doc.owner_id):
+        return JSONResponse(status_code=403, content={"detail": "Only someone who can edit this model can run the "
+                                                                "prediction check."})
+    try:
+        result = recurrent_service.prediction_check(session, doc)
+    except FitError as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+    access_service.stamp_editor(session, "recurrent_models", doc.id, ctx)
+    return JSONResponse(content={"result": result})
 
 
 @router.post("/recurrent/models/{model_id}/calculate")
