@@ -343,3 +343,13 @@ def test_summary_says_a_blank_failure_mode_is_still_running():
     assert "every row failed" not in text
     assert "c: none, a blank failure mode is still running" in text
     assert "c: every row failed" in dr.summary({"x": "hours", "all_failed": True})
+
+
+def test_a_flag_named_like_an_end_of_record_is_the_status_not_a_time():
+    """SWR-J05: end_of_record (0/1) was guessed as tr and c left empty; it is c, as the frontend guesses."""
+    from backend.services import dataset_reading as dr
+
+    rows = "meter,hours,end_of_record\n" + "\n".join(
+        f"M-{k // 5:02d},{(k % 5 + 1) * 100.0 + k},{1 if k % 5 == 4 else 0}" for k in range(30))
+    r = dr.guess_for_bytes(rows.encode())
+    assert (r["c"], r["tr"], r["c_invert"], r["x"]) == ("end_of_record", "", False, "hours")

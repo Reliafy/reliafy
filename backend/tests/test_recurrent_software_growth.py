@@ -97,7 +97,10 @@ def test_the_bounds_are_surpyvals_at_90_percent(go):
     m = surpyval.GoelOkumoto.fit(np.r_[t, T_END], c=np.r_[np.zeros(t.size), 1], i=np.ones(t.size + 1))
     f = go["faults"]
     assert f["remaining_ci"] == pytest.approx(list(m.remaining_faults_cb(T_END, alpha_ci=0.10)), rel=1e-6)
-    assert f["total_ci"] == pytest.approx(list(m.param_cb("a", alpha_ci=0.10)), rel=1e-6)
+    lo, hi = m.param_cb("a", alpha_ci=0.10)
+    # SurPyval's Wald interval on a starts at 37.2, below the 45 found: the shown one starts at 45
+    assert lo < f["found"] == 45
+    assert f["total_ci"] == pytest.approx([f["found"], hi], rel=1e-6)
     assert f["remaining_ci"][0] < f["remaining"] < f["remaining_ci"][1]
     assert go["ci_level"] == 0.9 and f["level"] == 0.9
     assert "mle" == go["fit_method"]["id"] and "software reliability growth" in go["fit_method"]["text"]
@@ -231,3 +234,49 @@ def test_mcp_fit_reports_the_faults(env, go):  # noqa: F811
     assert f["time_to_95pct_found"] == pytest.approx(433.0, abs=0.1)
     assert f["more_testing_to_95pct"] == pytest.approx(33.04, abs=0.01)
     assert len(f["remaining_ci"]) == 2
+
+
+def _rising() -> pd.DataFrame:
+    """SWR-J08: 40 defects over 300 h whose rate still rises (a power law, β 1.33)."""
+    u = np.sort(np.random.default_rng(3).uniform(size=40))
+    return pd.DataFrame({"t": 300.0 * u ** (1 / 1.33)})
+
+
+@pytest.mark.parametrize("model_id", ["yamada_delayed_s", "inflection_s"])
+def test_s_shaped_on_rising_failures_warns_and_the_total_is_no_less_than_found(model_id):
+    payload, _ = rec.fit(_rising(), {"x": "t", "one_stream": True}, model_id, "hours", gof_test=False,
+                         record_end=300)
+    f = payload["faults"]
+    # the Wald interval on a reached 39.8 with 40 found; it now starts at 40
+    assert f["found"] == 40 and f["total_ci"][0] == pytest.approx(40.0)
+    assert f["total_floor"] == 40 and f["total_ci"][1] > f["total"] > 40
+    warn = [w for w in payload["warnings"] if w["id"] == "no_slowing"]
+    assert len(warn) == 1 and "Goel-Okumoto refuses this data" in warn[0]["text"]
+    assert "hours" in warn[0]["text"]
+    # Goel-Okumoto refuses the same data
+    with pytest.raises(rec.FitError, match="no reliability growth"):
+        rec.fit(_rising(), {"x": "t", "one_stream": True}, "goel_okumoto", "hours", gof_test=False,
+                record_end=300)
+
+
+@pytest.mark.parametrize("model_id", ["yamada_delayed_s", "inflection_s"])
+def test_s_shaped_on_slowing_failures_has_no_warning(model_id):
+    payload, _ = rec.fit(_defects(), MAPPING, model_id, "hours", gof_test=False, record_end=T_END)
+    assert not any(w["id"] == "no_slowing" for w in payload.get("warnings") or [])
+
+
+def test_gaps_between_failures_read_as_times_are_named():
+    """SWR-J04: times between failures in a column called hours_since_previous gave '0 faults left' silently."""
+    df = pd.DataFrame({"failure": range(1, 9), "hours_since_previous": [0.4, 4.0, 3.5, 6.1, 2.2, 9.0, 7.5, 12.0]})
+    payload, _ = rec.fit(df, {"x": "hours_since_previous", "one_stream": True}, "crow_amsaa", "hours",
+                         gof_test=False)
+    gap = [w for w in payload["warnings"] if w["id"] == "gaps_as_times"]
+    assert len(gap) == 1 and "hours_since_previous" in gap[0]["text"] and "Sum the gaps" in gap[0]["text"]
+    # the same values summed into failure times: no such note
+    df["t"] = df.hours_since_previous.cumsum()
+    payload, _ = rec.fit(df, {"x": "t", "one_stream": True}, "crow_amsaa", "hours", gof_test=False)
+    assert not any(w["id"] == "gaps_as_times" for w in payload.get("warnings") or [])
+    # falling times without a gap-like name aren't flagged by this note
+    df["hours"] = df.hours_since_previous
+    payload, _ = rec.fit(df, {"x": "hours", "one_stream": True}, "crow_amsaa", "hours", gof_test=False)
+    assert not any(w["id"] == "gaps_as_times" for w in payload.get("warnings") or [])

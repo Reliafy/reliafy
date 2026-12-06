@@ -18,7 +18,8 @@ Open any saved model, diagram, or analysis and choose **Share**: on a model's
 page it's a button at the top right; elsewhere it's in the **⋯** menu there. Under **Public links**, give the link a label if
 you like ("for the client"), choose when it **Expires**, and press **Create public
 link**. You get a URL that anyone can open, with no account and no sign-in,
-showing a read-only view of the result, with the analyses it relies on.
+showing a read-only view of the result, with the analyses it relies on. A link
+that expires says so at the top of the page: *Link expires on 13 Dec 2026*.
 
 ![The Share dialog: share with a colleague by email, or create a public link](/guides/img/share-01-dialog.png)
 

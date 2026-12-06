@@ -26,6 +26,8 @@ import "./Datasets.css";
 import { Checkbox, TextArea, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import { formatCount } from "../format.js";
+import SuspectReadingsNotice from "./SuspectReadingsNotice.jsx";
+import { inchesToMm, suspectReadings, withoutRows } from "../readingChecks.js";
 import Loading from "./ui/Loading.jsx";
 
 // ---- structured form fields (SurPyval survival inputs, no covariates) --------
@@ -252,6 +254,30 @@ export default function NewDatasetModal({
       setLeftOut((cur) => ({ col, bad, n: out.left + (cur?.col === col && !!cur?.bad === bad ? cur.n : 0) }));
     } catch (e) { setError(e); }
   };
+  // Readings that look wrong (CMA-J06): exact repeated rows and readings far out of scale for their item,
+  // on a file or paste whose reading has m (degradation or measurement data). Said, with a fix offered;
+  // never changed without the user's word.
+  const checkText = step === "enter" ? (enterMode === "paste" ? text : null) : picked && !picked.excel ? picked.text : null;
+  const suspects = useMemo(
+    () => (checkText && reading?.m ? suspectReadings(checkText, { noHeader, i: reading.i || "", m: reading.m }) : null),
+    [checkText, noHeader, reading?.i, reading?.m],
+  );
+  const [fixed, setFixed] = useState(null);
+  const applyFix = (kind) => {
+    const pasted = step === "enter";
+    const source = pasted ? text : picked.text;
+    const out = kind === "inches"
+      ? inchesToMm(source, suspects.scale.map((x) => x.row), reading.m, noHeader)
+      : withoutRows(source, kind === "duplicates" ? suspects.duplicates : suspects.scale.map((x) => x.row), noHeader);
+    setKeep(reading);
+    setHeaderChoice(false);
+    if (pasted) setText(out.text);
+    else setPicked({ file: new File([out.text], `${fileStem(picked.file.name)}.csv`, { type: "text/csv" }), text: out.text });
+    const n = out.left ?? out.changed;
+    setFixed(kind === "inches" ? `Converted ${n === 1 ? "1 reading" : `${formatCount(n)} readings`} from inches (× 25.4).`
+      : `Left out ${n === 1 ? "1 row" : `${formatCount(n)} rows`}. The dataset is saved without ${n === 1 ? "it" : "them"}.`);
+  };
+  const suspectBox = (busy) => <SuspectReadingsNotice suspects={suspects} m={reading?.m} busy={busy} onFix={applyFix} />;
   const readingWait = reading ? readingWaiting(reading, up.facts, up.nRows, { readings })
     : up.error ? "The columns couldn't be read." : readingSource ? "Reading the columns…" : null;
   const readingBox = (busy) => (readingSource || up.reading) && (
@@ -267,6 +293,8 @@ export default function NewDatasetModal({
                        onChange={up.setReading} disabled={busy} readings={readings}
                        onLeaveOut={readings ? null : leaveOutBlank} />
       )}
+      {suspectBox(busy)}
+      {fixed && <p className="text-muted" role="status">✓ {fixed}</p>}
       {leftOut && (
         <p className="text-muted" role="status">
           ✓ Left out {leftOut.n === 1 ? "1 row" : `${formatCount(leftOut.n)} rows`} with {leftOut.bad ? (leftOut.n === 1 ? "a cell that isn't a number" : "cells that aren't numbers") : "no value"} in “{leftOut.col}”. The dataset is saved without {leftOut.n === 1 ? "it" : "them"}.
@@ -297,6 +325,7 @@ export default function NewDatasetModal({
     setError(null);
     setKeep(null);
     setLeftOut(null);
+    setFixed(null);
     let next = { file };
     if (isSpreadsheetFile(file)) {
       // An Excel workbook: pick the sheet and header row; the server converts
@@ -545,6 +574,7 @@ export default function NewDatasetModal({
             </>
           )}
           <input ref={fileRef} type="file" accept={`.csv,text/csv,${SPREADSHEET_ACCEPT}`} hidden
+                 aria-label="The dataset's file"
                  onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
           <ErrorNotice error={error} />
           {sheetModal}

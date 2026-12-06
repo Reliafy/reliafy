@@ -250,6 +250,12 @@ def update_link(
     return link
 
 
+def expires_iso(link: dict) -> str | None:
+    """When the link stops opening, as an ISO time in UTC, or None (it doesn't expire)."""
+    expires_at = _aware(link.get("expires_at"))
+    return expires_at.isoformat() if isinstance(expires_at, datetime) else None
+
+
 def _expired(link: dict, now: datetime | None = None) -> bool:
     expires_at = _aware(link.get("expires_at"))
     return expires_at is not None and expires_at <= (now or _now())

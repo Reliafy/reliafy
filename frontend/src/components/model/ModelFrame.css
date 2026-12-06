@@ -226,7 +226,7 @@
 .detail-panel.mf-l6 .model-chars-card { max-width: none; }
 
 /* A card whose body scrolls inside it (tables, long lists). */
-.mf-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.mf-scroll { flex: 1 1 auto; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; }
 .mf-scroll:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
 .mf-scroll thead th { position: sticky; top: 0; z-index: var(--z-raised); background: var(--table-head-bg); }
 .mf-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -291,7 +291,14 @@
   gap: var(--space-4);
 }
 /* No unit shown (none chosen, or a shared page): the table has the height. */
-.mf-joint-risk-table > .mf-joint-risk-top { flex: 1 1 auto; max-height: none; }
+.mf-joint-risk-table > .mf-joint-risk-top {
+  flex: 1 1 auto;
+  max-height: none;
+  /* The table gets the width too, so its last column (median life left) isn't cut off on a share page (CMA-J07);
+     what's still too wide scrolls inside its card. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+}
+.mf-joint-risk-top > .mf-scroll-card { min-width: 0; }
 .mf-joint-risk > .chart-pair { flex: 1 0 300px; }
 .mf-joint-risk-words { min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--space-2); }
 .mf-joint-risk-words > * { flex: none; margin: 0; }

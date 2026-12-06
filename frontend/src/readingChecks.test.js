@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { inchesToMm, partRoles, suspectReadings, withoutRows } from "./readingChecks.js";
+
+// CMA-J06: FP-3's 2024 reading in inches (0.328 among mm) and FP-4's 2026 row twice went in silently.
+const PLATES = [
+  "plate,years,thickness_mm",
+  "FP-3,0,9.6", "FP-3,2,9.0", "FP-3,4,8.7", "FP-3,6,0.328", "FP-3,8,7.9",
+  "FP-4,0,9.5", "FP-4,2,9.2", "FP-4,4,8.9", "FP-4,8,8.4", "FP-4,8,8.4",
+].join("\n");
+
+test("an exact repeated row and a reading about 25 times off its plate's are flagged", () => {
+  const s = suspectReadings(PLATES, { i: "plate", m: "thickness_mm" });
+  assert.deepEqual(s.duplicates, [10]);
+  assert.equal(s.scale.length, 1);
+  const [odd] = s.scale;
+  assert.equal(odd.row, 4);
+  assert.equal(odd.item, "FP-3");
+  assert.equal(odd.inches, true);
+  assert.ok(odd.factor > 20 && odd.factor < 30);
+});
+
+test("ordinary thinning isn't flagged, and nothing is flagged without a readings column", () => {
+  const clean = "plate,years,mm\nA,0,10\nA,5,8\nA,10,6\nA,15,4";
+  assert.deepEqual(suspectReadings(clean, { i: "plate", m: "mm" }), { duplicates: [], scale: [] });
+  assert.deepEqual(suspectReadings(PLATES, {}).scale, []);
+});
+
+test("the rows are left out, or the inch value converted, only when asked", () => {
+  const out = withoutRows(PLATES, [10]);
+  assert.equal(out.left, 1);
+  assert.equal(out.text.split("\n").length, 10);
+  const mm = inchesToMm(PLATES, [4], "thickness_mm");
+  assert.equal(mm.changed, 1);
+  assert.match(mm.text, /FP-3,6,8\.3312/);
+});
+
+test("a measurements part with no reading is checked on its unit and last value column", () => {
+  assert.deepEqual(partRoles("pump,age_days,vibration_mm_s\nP-01,0,2.1\nP-01,10,2.4"), { i: "pump", m: "vibration_mm_s" });
+  assert.deepEqual(partRoles("a,b\n1,2"), { i: "", m: "" });
+});

@@ -330,3 +330,21 @@ test("a fit that needs i says so beside i, and a folded row's note says where it
   // Folded under More columns: said to be there.
   assert.match(waitingOf({ ...r, tr: "gearbox" }, facts, 4), /give it i .*\(at tr, under More columns\)\.$/);
 });
+
+// SWR-J05: "end_of_record" (a 0/1 flag) was guessed as tr, a time, and c was left empty.
+test("a 0/1 column named like an end of record is the status, never a time", () => {
+  const sheet = {
+    columns: ["meter", "hours", "end_of_record"], n_rows: 214, dtypes: ["object", "float64", "int64"],
+    n_unique: [30, 214, 2], values: [null, null, { 0: 184, 1: 30 }], whole: [null, false, true],
+    preview: [["M-01", 58.1, 0], ["M-01", 148.8, 0], ["M-01", 2143, 1]],
+  };
+  const r = guessReading(sheet.columns, columnFacts(sheet), sheet.n_rows);
+  assert.equal(r.c, "end_of_record");
+  assert.equal(r.tr, "");
+  assert.equal(r.c_invert, false);
+  assert.equal(r.i, "meter");
+  assert.equal(r.x, "hours");
+  // a numeric end of record (hours) is still tr
+  const hours = { ...sheet, columns: ["meter", "hours", "end_of_record"], n_unique: [30, 214, 30], values: [null, null, null], whole: [null, false, false] };
+  assert.equal(guessReading(hours.columns, columnFacts(hours), hours.n_rows).tr, "end_of_record");
+});

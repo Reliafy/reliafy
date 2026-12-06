@@ -9,6 +9,8 @@ import "./Datasets.css";
 import { Checkbox, TextArea } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import { formatCount } from "../format.js";
+import SuspectReadingsNotice from "./SuspectReadingsNotice.jsx";
+import { inchesToMm, partRoles, suspectReadings, withoutRows } from "../readingChecks.js";
 
 // One table for a dataset's part (its measurements, or life data for a
 // dataset of readings alone): a file dropped or chosen (CSV or an Excel
@@ -28,7 +30,7 @@ export function submitPart(datasetId, part, value) {
   return pasteDatasetPart(datasetId, part, value.text, noHeader);
 }
 
-export default function DatasetPartInput({ value, onChange, placeholder, label = "readings", disabled = false }) {
+export default function DatasetPartInput({ value, onChange, placeholder, label = "readings", disabled = false, check = label === "readings" }) {
   const [mode, setMode] = useState(value?.text ? "paste" : "file"); // file | paste
   const [dragging, setDragging] = useState(false);
   const fileRef = useRef(null);
@@ -44,8 +46,25 @@ export default function DatasetPartInput({ value, onChange, placeholder, label =
     [shownText, noHeader]
   );
 
+  // Readings that look wrong (CMA-J06): repeated rows and readings far out of scale, offered to fix.
+  const roles = useMemo(() => (check && shownText?.trim() ? partRoles(shownText, noHeader) : null), [check, shownText, noHeader]);
+  const suspects = useMemo(() => (roles?.m ? suspectReadings(shownText, { noHeader, ...roles }) : null),
+    [roles, shownText, noHeader]);
+  const [fixed, setFixed] = useState(null);
+  const applyFix = (kind) => {
+    const out = kind === "inches"
+      ? inchesToMm(shownText, suspects.scale.map((x) => x.row), roles.m, noHeader)
+      : withoutRows(shownText, kind === "duplicates" ? suspects.duplicates : suspects.scale.map((x) => x.row), noHeader);
+    const n = out.left ?? out.changed;
+    if (mode === "paste") set({ text: out.text, headerChoice: false });
+    else set({ file: new File([out.text], v.file.name.replace(/\.\w+$/, "") + ".csv", { type: "text/csv" }), excel: null, fileText: out.text, headerChoice: false });
+    setFixed(kind === "inches" ? `Converted ${n === 1 ? "1 reading" : `${formatCount(n)} readings`} from inches (× 25.4).`
+      : `Left out ${n === 1 ? "1 row" : `${formatCount(n)} rows`}.`);
+  };
+
   const onFile = async (file) => {
     if (!file) return;
+    setFixed(null);
     if (isSpreadsheetFile(file)) {
       const excel = await chooseSheet(file);
       if (!excel) return;
@@ -97,6 +116,8 @@ export default function DatasetPartInput({ value, onChange, placeholder, label =
         </Field>
       )}
       {preview && <PreviewTable columns={preview.columns} rows={preview.preview} />}
+      <SuspectReadingsNotice suspects={suspects} m={roles?.m} busy={disabled} onFix={applyFix} />
+      {fixed && <p className="text-muted" role="status">✓ {fixed}</p>}
       {shownText != null && shownText.trim() && (
         <>
           {v.headerChoice === null && guessedNoHeader && (
@@ -110,6 +131,7 @@ export default function DatasetPartInput({ value, onChange, placeholder, label =
         </>
       )}
       <input ref={fileRef} type="file" accept={`.csv,text/csv,${SPREADSHEET_ACCEPT}`} hidden
+             aria-label={`The file of ${label}`}
              onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
       {sheetModal}
     </div>

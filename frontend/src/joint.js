@@ -349,9 +349,10 @@ export function jointIssues(map, rmap) {
 // reading of the measurements part (``r.measurements``: i, x, m), or, for one
 // table holding both (``combined``), the main reading's i, x and m. The fit
 // takes c as 0/1 codes: a status read by words (c_map) is turned into
-// c_invert when its values are 0 and 1, else said in ``statusIssue``.
+// c_invert when its values are 0 and 1, else sent as ``cMap`` (the words'
+// codes); a word read as anything but 0 or 1 is said in ``statusIssue``.
 // Covariates: Z, numeric columns only (``lifeFacts``: column facts).
-// { map, rmap, invert, unit, markerUnit, covariates, statusIssue }.
+// { map, rmap, invert, cMap, unit, markerUnit, covariates, statusIssue }.
 export function jointMappingsFromReading(r, { combined = false, lifeFacts = {} } = {}) {
   const life = r || {};
   const map = {
@@ -362,27 +363,31 @@ export function jointMappingsFromReading(r, { combined = false, lifeFacts = {} }
   const rmap = { id: meas.i || "", age: meas.x || "", value: meas.m || "" };
   let invert = !!life.c_invert && !!life.c;
   let statusIssue = null;
+  let cMap = null;
   if (life.c && life.c_map && Object.keys(life.c_map).length) {
     const entries = Object.entries(life.c_map);
     if (entries.every(([k, v]) => ["0", "1"].includes(String(k).trim()) && [0, 1].includes(Number(v)))) {
       invert = entries.some(([k, v]) => String(k).trim() === "1" && Number(v) === 0);
+    } else if (entries.every(([, v]) => [0, 1].includes(Number(v)))) {
+      // Words ("failed", "running"): sent as the reading reads them (CMA-J05), not refused.
+      cMap = Object.fromEntries(entries.map(([k, v]) => [k, Number(v)]));
     } else {
-      const words = entries.map(([k]) => k).slice(0, 3).join(", ");
-      statusIssue = `c (“${life.c}”) says failed or running in words (${words}); condition and life reads 0/1 codes `
-        + "only. Change the reading to a column of 0 = failed, 1 = running codes.";
+      statusIssue = `c (“${life.c}”) reads some values as neither failed nor still running; condition and life `
+        + "takes failed (0) or still running (1) only. Change the reading of c.";
     }
   }
   const covariates = (life.z || []).filter((c) => !lifeFacts[c]?.dtype || isNumeric(lifeFacts[c].dtype));
-  return { map, rmap, invert, unit: life.unit || "", markerUnit: meas.m_unit || "", covariates, statusIssue };
+  return { map, rmap, invert, cMap, unit: life.unit || "", markerUnit: meas.m_unit || "", covariates, statusIssue };
 }
 
 // The fit request's column fields, as the page sends them (with dataset_id,
 // name, path_model, unit, marker and marker_unit beside).
-export function jointRequest(map, rmap, invert, covs) {
+export function jointRequest(map, rmap, invert, covs, cMap = null) {
   return {
     mapping: jointLifeMapping(map),
     readings_mapping: rmap,
     c_invert: invert,
+    ...(cMap ? { c_map: cMap } : {}),
     ...covariateParts(covs),
   };
 }

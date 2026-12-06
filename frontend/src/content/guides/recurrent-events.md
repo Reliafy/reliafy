@@ -66,6 +66,15 @@ saved before it kept a reading starts from the columns and unit its last
 repairable model used. With no **i** in the reading, the Model step says so and
 offers **Change the reading** instead of fitting.
 
+### Times between failures
+
+The fit reads **x** as each failure's time counted from the start, not the gap
+since the one before. When **x** is named like gaps (gap, interval, between,
+TBF) and its values fall within a system, the Model step asks whether it holds
+the times between failures. **Sum the gaps** saves a new dataset with the gaps
+added up within each system, in row order, and fits from it; the dataset you
+uploaded stays as it is. A fit on such a column also carries a warning.
+
 ### Counts at inspections
 
 Sometimes you never see when each failure happened, only how many were found
@@ -81,8 +90,10 @@ P01,610,2
 P02,180,1
 ```
 
-On the Model step, set **How the failures are recorded** to **Counts at
-inspections**. Each count then covers the time since that system's previous
+On the Model step, **How the failures are recorded** starts at **Counts at
+inspections** when the dataset's **n** has a 0 count or is named like counts
+found (crashes, defects, found since the last one) and there's no status or end
+of record; otherwise set it yourself. Each count then covers the time since that system's previous
 inspection (from 0 at its first), and each system is watched to its last
 inspection, so there's no end of record, status or gaps to give. Only the
 **Minimal repair** models fit counts (and **Fit best** ranks only them): the
@@ -167,8 +178,9 @@ parameters, so a model pays for each parameter it adds. Lower is better;
 models under 2 apart fit about equally well, and the data can't choose
 between them. The saved model is the winner. **Diagnostics › Which repairable
 model fits best?** shows the ranking with each model's k and its distance from
-the best. It lists any model that couldn't be fitted, with why (imperfect
-repair and renewal need each system watched without a break, for example).
+the best. It lists any model that couldn't be fitted, with why in plain words
+(imperfect repair and renewal need each system watched without a break, and
+a time above 0 between failures, so two failures at the same time are named).
 It also lists the models it leaves out: Duane, which is Crow-AMSAA written
 another way, and the renewal with exponential gaps, which is the constant
 rate (HPP). The software growth models are in the ranking too; on data with
@@ -236,7 +248,15 @@ uncertainty). The
 **Calculator**'s window gives the failures to expect over more testing (for
 example from 400 to 600 hours). The range on the faults left is a Wald
 range: with few faults found, or little of the levelling off seen yet, its
-upper end is too low. Musa-Okumoto shows no Faults card, and says why.
+upper end is too low. The range on the number expected in all starts no
+lower than the faults already found. Musa-Okumoto shows no Faults card, and says why.
+
+Goel-Okumoto refuses data whose failures don't come slower as time goes on.
+The S-shaped models (Yamada delayed and inflection) can still be fitted to
+such data, because their curve rises before it levels off; their result then
+carries a warning with the failures' mean time and the one a constant rate
+would give, since their total and faults left come only from the assumed
+levelling off.
 
 **Effects** (covariate models only) gives each covariate's effect as a rate
 ratio, charted with its 90% interval and listed: *site Inland: failure rate

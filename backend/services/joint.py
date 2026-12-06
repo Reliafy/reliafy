@@ -105,6 +105,7 @@ def spec_from(body: dict) -> dict:
         "hazard_covariates": body.get("hazard_covariates"),
         "path_covariates": body.get("path_covariates"),
         "c_invert": bool(body.get("c_invert")),
+        **({"c_map": _status_words(body.get("c_map"))} if body.get("c_map") else {}),
         "path_model": path,
         "link": link,
         "exposure_above": level,
@@ -112,6 +113,18 @@ def spec_from(body: dict) -> dict:
         "marker": (body.get("marker") or "").strip() or (body.get("readings_mapping") or {}).get("value") or "",
         "marker_unit": (body.get("marker_unit") or "").strip(),
     }
+
+
+def _status_words(value) -> dict:
+    """A status read by words: ``{word: 0 | 1}`` (0 failed, 1 still running)."""
+    if not isinstance(value, dict):
+        raise FitError("c_map gives each status word its code: {\"failed\": 0, \"running\": 1}.")
+    out = {}
+    for word, code in value.items():
+        if code not in (0, 1, "0", "1"):
+            raise FitError(f"'{word}' must mean failed (0) or still running (1).")
+        out[str(word)] = int(code)
+    return out
 
 
 def _outcome_rows(table, mapping: dict):
@@ -144,7 +157,7 @@ def items_for(db, spec: dict, owners) -> tuple[list, dict]:
     """The units of a spec's dataset, grouped (:func:`joint.build_items`)."""
     life, readings = frames_for(db, spec, owners)
     return joint.build_items(life, readings, spec.get("mapping") or {}, spec.get("readings_mapping") or {},
-                             spec.get("covariates") or [], bool(spec.get("c_invert")))
+                             spec.get("covariates") or [], bool(spec.get("c_invert")), spec.get("c_map"))
 
 
 def check(db, body: dict, owners) -> dict:

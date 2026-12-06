@@ -146,9 +146,10 @@ export default function JointNewPage() {
     ...jointIssues(map, rmap),
     ...(derived?.statusIssue ? [{ table: "life", row: "c", text: derived.statusIssue }] : []),
   ];
-  const body = useMemo(() => ({ dataset_id: dataset?.id, ...jointRequest(map, rmap, invert, covs) }),
+  const cMap = derived?.cMap || null;
+  const body = useMemo(() => ({ dataset_id: dataset?.id, ...jointRequest(map, rmap, invert, covs, cMap) }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dataset?.id, JSON.stringify(map), JSON.stringify(rmap), invert, JSON.stringify(covs)]);
+    [dataset?.id, JSON.stringify(map), JSON.stringify(rmap), invert, JSON.stringify(covs), JSON.stringify(cMap)]);
 
   const ready = dataset && dataset.life && dataset.reads && !dataset.missing;
   const editing = rd.editing || measEditing;

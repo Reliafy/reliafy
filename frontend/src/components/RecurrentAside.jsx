@@ -130,7 +130,8 @@ function FaultsCard({ r, unit }) {
            facts={[
              { key: "left", label: "Left", value: sig(f.remaining), bound: twoSided(f.remaining_ci, r),
                title: "The faults expected to be left: the expected total less those expected by the end of the test." },
-             { key: "total", label: "Expected in all", value: sig(f.total), bound: twoSided(f.total_ci, r) },
+             { key: "total", label: "Expected in all", value: sig(f.total), bound: twoSided(f.total_ci, r),
+               title: f.total_floor != null ? "The range starts no lower than the faults already found." : undefined },
              { key: "found", label: "Found", value: formatNumber(f.found, { sig: f.per_system ? 3 : 6 }),
                bound: f.share_found != null ? `${pct(f.share_found)} of the expected total` : null },
              to.at != null && {

@@ -12,6 +12,7 @@
 import { guessUnit } from "./datasetGuess.js";
 import { ROLES, missingFor, withZ } from "./datasetReading.js";
 import { codedStatus, unitColumnProblem } from "./readingCodes.js";
+import { roundSig } from "./format.js";
 
 const words = (name) => String(name ?? "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_\-.()/#:]+/g, " ")
   .replace(/\s+/g, " ").trim().toLowerCase();
@@ -185,4 +186,85 @@ export function readingWithRecurrentMapping(r, kept, facts = {}, nRows = 0) {
     out.z = z;
   }
   return out;
+}
+
+// A column named like the times between failures (gap, interval, between, TBF).
+export const GAP_WORDS = /gap|interval|between|tbf|inter.?arrival|since.?(last|prev)/i;
+
+const cellOf = (row, k, col) => (Array.isArray(row) ? row[k] : row?.[col]);
+
+// SWR-J04: does x look like the times between failures? Its name says so and,
+// in row order, its values fall within a system (``i``; none: one stream).
+// Read as failure times, gaps give a confident wrong answer.
+export function looksLikeGaps(x, i, columns, rows) {
+  if (!x || !GAP_WORDS.test(String(x))) return false;
+  const cols = columns || [];
+  const kx = cols.indexOf(x);
+  const ki = i ? cols.indexOf(i) : -1;
+  if (kx < 0) return false;
+  const last = new Map();
+  for (const row of rows || []) {
+    const v = Number(cellOf(row, kx, x));
+    const raw = cellOf(row, kx, x);
+    if (raw == null || String(raw).trim() === "" || !Number.isFinite(v)) continue;
+    const sys = ki >= 0 ? String(cellOf(row, ki, i) ?? "") : "";
+    if (last.has(sys) && v < last.get(sys)) return true;
+    last.set(sys, v);
+  }
+  return false;
+}
+
+// The rows with a column of the gaps summed within each system, in row order:
+// { columns, rows, column } (``column``: the new column's name, "<x> summed",
+// made unique). A blank gap stays blank and adds nothing.
+export function withSummedGaps(columns, rows, x, i) {
+  const cols = columns || [];
+  const kx = cols.indexOf(x);
+  const ki = i ? cols.indexOf(i) : -1;
+  let column = `${x} summed`;
+  for (let n = 2; cols.includes(column); n += 1) column = `${x} summed ${n}`;
+  const total = new Map();
+  const out = (rows || []).map((row) => {
+    const cells = Array.isArray(row) ? [...row] : cols.map((c) => row?.[c]);
+    const raw = cells[kx];
+    const v = Number(raw);
+    if (raw == null || String(raw).trim() === "" || !Number.isFinite(v)) return [...cells, ""];
+    const sys = ki >= 0 ? String(cells[ki] ?? "") : "";
+    const sum = (total.get(sys) || 0) + v;
+    total.set(sys, sum);
+    // Rounded to 12 significant figures, so 0.1 + 0.2 reads 0.3.
+    return [...cells, roundSig(sum, 12)];
+  });
+  return { columns: [...cols, column], rows: out, column };
+}
+
+// SWR-J06 / SWR-J07: is the mapped data counts at inspections? A count column
+// (n) and no status, start or end of record, with a 0 count (an inspection
+// that found nothing, which only counts at inspections have) or a count
+// column named like counts found per period.
+const COUNT_WORDS = /since|per (week|day|month|period|interval|inspection|upload)|defects|crashes|found|count/i;
+export function looksLikeCounts(mapping, facts = {}) {
+  const m = mapping || {};
+  if (!m.n || m.c || m.tr || m.tl || m.ws || m.we) return false;
+  const f = facts?.[m.n] || {};
+  const zeros = (f.lowRows?.zero ?? 0) > 0 || (f.nonpositive ?? 0) > 0;
+  return zeros || COUNT_WORDS.test(String(m.n));
+}
+
+// The rows with the gaps summed (withSummedGaps) as CSV text, every cell as
+// it was (quoted only where it holds a comma, quote or line break).
+export function summedGapsCsv(columns, rows, x, i) {
+  const out = withSummedGaps(columns, rows, x, i);
+  const cell = (v) => {
+    const t = String(v ?? "");
+    return /[",\n\r]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t;
+  };
+  const text = [out.columns, ...out.rows].map((r) => r.map(cell).join(",")).join("\n");
+  return { text, column: out.column };
+}
+
+// The same as a File to upload as a new dataset: { file, column }.
+export function summedGapsFile(columns, rows, x, i, name = "gaps summed.csv") {
+  const { text, column } = summedGapsCsv(columns, rows, x, i);
+  return { file: new File([text], name, { type: "text/csv" }), column };
 }
