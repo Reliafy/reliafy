@@ -18,6 +18,7 @@
 //   "Saturday", nth: 1}; {kind: "shutdowns", every: 12, unit: "months"}; null: none);
 // * a package: its cadence fields (every, unit, weekday, nth, day, month, anchor, clear_pattern).
 import { formatDate } from "./dates.js";
+import { workspaceToday } from "./workspaceDate.js";
 import { formatDecimals } from "./format.js";
 
 export const CALENDAR = ["days", "weeks", "months", "years"];
@@ -153,7 +154,8 @@ export function howOftenProblem(form, { wholeOnly = false } = {}) {
 
 // The anchor a rule every 2, 3, 4 or 6 months counts from: the 1st of its start month this year.
 function monthAnchor(form, anchor) {
-  const year = String(anchor || new Date().toISOString()).slice(0, 4);
+  // This year on the workspace's calendar (not the UTC year: on 1 Jan in Brisbane it's still 31 Dec in UTC).
+  const year = String(anchor || workspaceToday()).slice(0, 4);
   return `${year}-${String(form.startMonth || 1).padStart(2, "0")}-01`;
 }
 
@@ -297,6 +299,14 @@ export function seasonProblem(form) {
 
 // What a task's pattern counts from: its rule's own anchor, else today (a new or newly patterned task).
 // A first due date typed in the form wins (`form`, optional).
+// Where a task's preview counts from: the Last done typed or saved (that day itself done, so only later
+// dates count), else today. Plain calendar days ("2026-12-07"), never instants, so a browser east or west
+// of UTC can't move them (PLN-SCH-02: the Add task preview ignored a typed Last done and counted from today).
+export function previewStart(lastDone, today) {
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(String(lastDone || "")) ? String(lastDone) : "";
+  return day ? { from: day, after: true } : { from: today, after: false };
+}
+
 export const taskAnchor = (task, today, form = null) =>
   (form && takesFirstDue(form) && form.firstDue) || task?.rule?.anchor || today;
 

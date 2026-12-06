@@ -40,7 +40,8 @@ Open **Modelling → System models → RBDs → New diagram** and set the menu b
   direction on the canvas is ignored: wire it whichever way is easier.
 - The two **terminals** are the points whose connection you care about: the
   input and output by default, which never fail. You can choose any two blocks
-  instead.
+  or junctions instead (a junction never fails either, so it stands for a
+  substation or a switching point).
 
 Add blocks with **+ Add block** or a right-click on the canvas, and set each
 block's non-repairable model by double-clicking it, as in any diagram.
@@ -48,7 +49,11 @@ block's non-repairable model by double-clicking it, as in any diagram.
 Where several lines meet (a switching point, a busbar, a pipe tee), add a
 **Junction** from **+ Add block** and connect each line to it. A junction never
 fails and joins every line connected to it, so four lines meeting at a point
-take four connections, not one between every pair. **Voting node** isn't
+take four connections, not one between every pair. Right-click a junction and
+choose **Rename…** (or select it and press F2) to name it ("A", "Substation 2"):
+the name shows under its dot. An unnamed junction is listed in **Connect to**,
+**From** and **To** by its number and the blocks wired to it ("Junction 1,
+joining S-A, A-B, A-C"), so you can tell them apart. **Voting node** isn't
 offered in a network: any working path joins the terminals, so a vote has no
 meaning there.
 

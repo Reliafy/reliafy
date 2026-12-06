@@ -420,7 +420,9 @@ there is no fit uncertainty to carry through).
 
 A failure rate typed into the λ box that looks like an MTBF (4,000 per hour,
 a mean life of 0.00025 hours) is pointed out as you type, and **Save block**
-asks once before keeping it. It isn't refused: a rate above 1 is right in
+asks once before keeping it. Closing the block's window with Escape, **Cancel**
+or the ✕ after typing in it asks **Discard the changes to this block?** first:
+**Keep editing** goes back to it. It isn't refused: a rate above 1 is right in
 days or years. A block on a Bayesian update follows its model page's curve and
 adds its own range of plausible parameters, so the band is then a *credible*
 band (or "confidence and credible" when the diagram has both kinds of block),

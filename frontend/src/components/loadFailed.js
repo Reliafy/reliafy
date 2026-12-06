@@ -36,3 +36,14 @@ export function plainLoadError(error) {
   }
   return message;
 }
+
+// Whether an error is one a second try may cure: the request never reached the server (the
+// browser's "Failed to fetch"), or the server failed (a 5xx, or text that means nothing to a user).
+// A refusal the server wrote for people (a 4xx's sentence: "The data show no reliability growth…")
+// isn't: the same request gets the same answer. The fit pages offer Try again on these (SWR-J08).
+export function isRetryable(error) {
+  const message = messageOf(error).trim();
+  const status = error && typeof error === "object" ? error.status : undefined;
+  if (status && status < 500) return false;
+  return NETWORK.test(message) || !message || (status && status >= 500) || RAW.test(message);
+}

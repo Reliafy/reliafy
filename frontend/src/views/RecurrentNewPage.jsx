@@ -131,6 +131,9 @@ export default function RecurrentNewPage() {
   const panel = recorded === "inspections";
 
   const [error, setError] = useState(null);
+  // The error a fit ended in, for ErrorNotice's Try again when it never got an answer ("Failed to
+  // fetch") or failed on the server (SWR-J08): offered only while that error is the one on screen.
+  const [retry, setRetry] = useState(null);
   const [loading, setLoading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef(null);
@@ -394,13 +397,19 @@ export default function RecurrentNewPage() {
       setStep(3);
     } catch (err) {
       setError(err);
+      setRetry({ error: err });
     } finally {
       setLoading(false);
     }
   };
 
-  const onSave = async () => {
-    if (!name.trim()) return;
+  // ``view`` (Plan ahead's "Save to plan ahead", SWR-J03): the saved model opens at that Plan ahead view.
+  const onSave = async (view = null) => {
+    if (saving) return;
+    if (!name.trim()) {
+      setError("Give the model a name to save it.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -409,7 +418,7 @@ export default function RecurrentNewPage() {
         recordEnd: endTyped,
         systems: chosen,
       });
-      navigate(`/models/recurrent/${saved.id}`);
+      navigate(`/models/recurrent/${saved.id}${typeof view === "string" ? `?tab=${encodeURIComponent(view)}` : ""}`);
     } catch (err) {
       setError(err);
       setSaving(false);
@@ -736,12 +745,12 @@ export default function RecurrentNewPage() {
             </p>
             {/* The model page's frame, inside the wizard: the answer line over the tabs. */}
             <ModelFrame embedded notice={<div className="mf-wizard-head"><AnswerLine parts={recurrentAnswer(result.results)} /></div>}>
-              <RecurrentResultView results={result.results} name={name || null} />
+              <RecurrentResultView results={result.results} name={name || null} onSaveToPlan={onSave} />
             </ModelFrame>
           </div>
         )}
 
-        <ErrorNotice error={error} />
+        <ErrorNotice error={error} onRetry={retry?.error === error ? onFit : null} busy={loading} />
 
         <div className="fit-flow-foot">
           <div className="row m-0">{nav}</div>

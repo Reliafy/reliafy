@@ -26,7 +26,8 @@ import ReadingSummary, { ReadingChange } from "../components/ReadingSummary.jsx"
 import MeasurementsReadingChange from "../components/MeasurementsReadingChange.jsx";
 import ProTag from "../components/ProTag.jsx";
 import { formatCount } from "../format.js";
-import Callout, { InlineError } from "../components/ui/Callout.jsx";
+import { InlineError } from "../components/ui/Callout.jsx";
+import { ErrorNotice } from "../components/StorageCap.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import Card, { CardHeader } from "../components/ui/Card.jsx";
 import ProPrompt from "../components/ui/ProPrompt.jsx";
@@ -79,6 +80,9 @@ export default function JointNewPage() {
   const [name, setName] = useState("");
   const [check, setCheck] = useState(null);
   const [error, setError] = useState(null);
+  // The error a fit ended in, for ErrorNotice's Try again when it never got an answer ("Failed to
+  // fetch") or failed on the server (SWR-J08): offered only while that error is the one on screen.
+  const [retry, setRetry] = useState(null);
   const [busy, setBusy] = useState(null); // null | "check" | "fit"
   const [job, setJob] = useState(null);
   const [needsPro, setNeedsPro] = useState(null);
@@ -203,7 +207,7 @@ export default function JointNewPage() {
     } catch (err) {
       if (!runGuard.current.isCurrent(token)) return;
       if (err.status === 402) setNeedsPro(err.message);
-      else setError(err.message);
+      else { setError(err); setRetry({ error: err }); }
     } finally {
       // Only this fit's own state: a cancelled one leaves a newer fit alone.
       const mine = runGuard.current.isCurrent(token);
@@ -478,10 +482,10 @@ export default function JointNewPage() {
           {needsPro && (
             <ProPrompt>{needsPro}</ProPrompt>
           )}
-          {error && <Callout tone="danger">{error}</Callout>}
+          <ErrorNotice error={error} onRetry={retry?.error === error ? onFit : null} busy={busy === "fit"} />
         </Card>
       )}
-      {!ready && error && <Callout tone="danger">{error}</Callout>}
+      {!ready && <ErrorNotice error={error} />}
       {addReadings && dataset && (
         <DatasetPartModal
           datasetId={dataset.id}

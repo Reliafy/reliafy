@@ -12,16 +12,16 @@ import { AGE_NOTE, TASK_HINT, tooLong } from "../maintenanceText.js";
 import { TaskMeasurementField } from "./TaskMeasurement.jsx";
 import HowOften from "./HowOften.jsx";
 import { LAST_DONE_NOTE, planWords } from "../workManagement.js";
-import { formFromTask, howOftenProblem, newTaskHow, previewFor, taskAnchor, taskBody } from "../howOften.js";
+import { formFromTask, howOftenProblem, newTaskHow, previewFor, previewStart, taskAnchor, taskBody } from "../howOften.js";
 import { Checkbox, Select, TextArea, TextInput } from "./ui/Controls.jsx";
 
-// What a task's "how often" shows under it: the next dates, from when it was last done (else today);
-// a task at shutdowns, its position's shutdowns.
-function preview(how, task, subject) {
+// What a task's "how often" shows under it: the next dates, from when it was last done (the saved one,
+// or the Last done typed in the form: lastDone), else today; a task at shutdowns, its position's shutdowns.
+function preview(how, task, subject, lastDone = task?.last_done) {
   const day = today();
   const positionId = subject?.kind === "position" ? subject.id : null;
   return {
-    preview: previewFor(how, { from: task?.last_done || day, after: !!task?.last_done, anchor: taskAnchor(task, day), positionId }),
+    preview: previewFor(how, { ...previewStart(lastDone, day), anchor: taskAnchor(task, day), positionId }),
     shutdowns: !!positionId,
   };
 }
@@ -143,7 +143,7 @@ function AddTaskModal({ subject, modes, counters, onClose, onDone }) {
              placeholder={kind === "item" ? "e.g. Calibrate, Statutory inspection, Overhaul"
                : kind === "location" ? "e.g. Area walkdown, Ex inspection" : "e.g. Replace sacrificial anode"} /></Field>
       <HowOften value={how} onChange={setHow} units={units} withAlso problem={how.every !== "" ? howOftenProblem(how) : null}
-                {...preview(how, null, subject)} />
+                {...preview(how, null, subject, f.last_done)} />
       {counters.length > 0 && (
         <Field label="Measurement (for a task by use, optional)">
           <Select value={f.point_id} onChange={set("point_id")}>

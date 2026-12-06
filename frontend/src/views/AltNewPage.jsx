@@ -75,6 +75,9 @@ export default function AltNewPage() {
   const [stressTouched, setStressTouched] = useState(false);
 
   const [error, setError] = useState(null);
+  // The error a fit ended in, for ErrorNotice's Try again when it never got an answer ("Failed to
+  // fetch") or failed on the server (SWR-J08): offered only while that error is the one on screen.
+  const [retry, setRetry] = useState(null);
   const [loading, setLoading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef(null);
@@ -203,7 +206,7 @@ export default function AltNewPage() {
         : dists.find((d) => d.id === dist)?.name || "ALT";
       setName(`${chosen} — ${src}`);
       setStep(3);
-    } catch (err) { setError(err); } finally { setLoading(false); }
+    } catch (err) { setError(err); setRetry({ error: err, pick }); } finally { setLoading(false); }
   };
 
   const onSave = async () => {
@@ -436,7 +439,7 @@ export default function AltNewPage() {
           </div>
         )}
 
-        <ErrorNotice error={error} />
+        <ErrorNotice error={error} onRetry={retry?.error === error ? () => onFit(retry.pick) : null} busy={loading} />
 
         <div className="fit-flow-foot">
           <div className="row m-0">{nav}</div>

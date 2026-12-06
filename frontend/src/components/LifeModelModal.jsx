@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { treeBlockPlan } from "../rbdTreePlan.js";
 import FormModal from "./ui/FormModal.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
-import { useTypedLeaveGuard } from "../useLeaveGuard.js";
+import { guardedClose, useTypedLeaveGuard } from "../useLeaveGuard.js";
 import Panel from "./Panel.jsx";
 import "./LifeModelModal.css";
 import ModelPicker from "./ModelPicker.jsx";
@@ -91,10 +91,15 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   const [rateOkFor, setRateOkFor] = useState(null);
   // Leaving for another page (the menu, a link, closing the tab) with something typed here asks
   // first: the block's values aren't in the diagram until Save block (persona runs, Dec 2026).
-  useTypedLeaveGuard(".rbd-block-dlg", () => confirm({
+  const typed = useTypedLeaveGuard(".rbd-block-dlg", () => confirm({
     title: "Leave without saving this block?", body: "What you've typed in this block isn't saved.",
     confirmLabel: "Leave without saving", cancelLabel: "Keep editing",
   }));
+  // The dialog's own Escape, Cancel and × ask the same once something's typed (DES-J10).
+  const close = guardedClose(typed, () => confirm({
+    title: "Discard the changes to this block?", body: "What you've typed in this block isn't saved.",
+    confirmLabel: "Discard changes", cancelLabel: "Keep editing",
+  }), onClose);
   // A block whose model's covariates were left open at its position (covariate_binding.py): its
   // covariates are set here (or from the diagram's values) unless another model is chosen.
   const wasBound = initial?.model?.kind === "bound";
@@ -254,7 +259,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   );
 
   return (
-    <FormModal title={initial?.label || "Block"} onClose={onClose} className="rbd-block-dlg" submitLabel="Save block" pendingLabel="Checking the rate…"
+    <FormModal title={initial?.label || "Block"} onClose={close} className="rbd-block-dlg" submitLabel="Save block" pendingLabel="Checking the rate…"
                canSubmit={valid} missing={why} onSubmit={submit}>
       {/* The guide, always at hand (the footer's note place says why Save is greyed). */}
       {repairable && (

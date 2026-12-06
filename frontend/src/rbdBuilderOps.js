@@ -480,19 +480,47 @@ export function connectTargets(nodes, edges, id) {
     const dy = (n.position?.y ?? 0) - y0;
     return (dx > 0 ? 0 : 1e9) + Math.hypot(dx, dy);
   };
+  const junctions = junctionLabels(nodes, edges);
   return nodes
     .filter((n) => n.id !== id && n.type !== "input" && !fed.has(n.id))
     .sort((a, b) => score(a) - score(b))
-    .map((n) => ({ id: n.id, label: blockName(n) }));
+    .map((n) => ({ id: n.id, label: junctions.get(n.id) || blockName(n) }));
 }
 
-// A block's name as the builder shows it.
+// A block's name as the builder shows it. A gate whose label is only the id the server stamped on
+// it ("k7") is unnamed.
 export function blockName(n) {
   if (n.type === "output") return "Output";
   if (n.type === "input") return "Input";
-  if (n.data?.label) return n.data.label;
+  if (n.data?.label && !(isGate(n) && n.data.label === n.id)) return n.data.label;
   if (isGate(n)) return isJunction(n) ? "Junction" : `Voting node (${n.data?.n ?? 1} of N)`;
   return n.id;
+}
+
+// The unnamed junctions told apart, wherever one is picked from a list (Connect to ›, a network's
+// From and To): "Junction 1, joining S-B, A-B", numbered left to right (then top to bottom) with the
+// blocks wired to each, so three junctions never read as three identical "Junction"s (NET-J01). Never
+// an internal id. A named junction keeps its name (it isn't in the map). Map of id → label.
+export function junctionLabels(nodes, edges) {
+  const all = nodes || [];
+  const unnamed = all.filter((n) => isJunction(n) && blockName(n) === "Junction");
+  const at = (n) => n.positionAbsolute ?? n.position ?? { x: 0, y: 0 };
+  const sorted = [...unnamed].sort((a, b) => (at(a).x - at(b).x) || (at(a).y - at(b).y) || (a.id < b.id ? -1 : 1));
+  const number = new Map(sorted.map((n, i) => [n.id, `Junction ${i + 1}`]));
+  const byId = new Map(all.map((n) => [n.id, n]));
+  const nameOf = (id) => number.get(id) || (byId.has(id) ? blockName(byId.get(id)) : null);
+  const out = new Map();
+  for (const n of sorted) {
+    const wired = [];
+    for (const e of edges || []) {
+      const other = e.source === n.id ? e.target : e.target === n.id ? e.source : null;
+      if (other && other !== n.id && !wired.includes(other)) wired.push(other);
+    }
+    const names = wired.map(nameOf).filter(Boolean);
+    const shown = names.length > 3 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ");
+    out.set(n.id, names.length ? `${number.get(n.id)}, joining ${shown}` : `${number.get(n.id)}, not connected yet`);
+  }
+  return out;
 }
 
 // Connect to ›'s items: every target when they fit in one menu level (10),

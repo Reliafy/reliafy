@@ -136,6 +136,9 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   const [group, setGroup] = useState("");
   const [datasets, setDatasets] = useState(null); // null while the list loads
   const [error, setError] = useState(null);
+  // The error a fit ended in, for ErrorNotice's Try again when it never got an answer ("Failed to
+  // fetch") or failed on the server (SWR-J08): offered only while that error is the one on screen.
+  const [retry, setRetry] = useState(null);
   const [loading, setLoading] = useState(false);
   const [dragging, setDragging] = useState(false);
   // An Excel workbook becomes a CSV of the chosen sheet before anything else.
@@ -518,7 +521,8 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                              { fileName: file?.name, sourceName }, { prior: true }));
       setStep(4);
     } catch (err) {
-      setError(err.message);
+      setError(err);
+      setRetry({ error: err });
     } finally {
       setLoading(false);
     }
@@ -561,7 +565,8 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
       setName(defaultFitName(res.distribution, { fileName: file?.name, sourceName }));
       setStep(4);
     } catch (err) {
-      setError(err.message);
+      setError(err);
+      setRetry({ error: err });
     } finally {
       setLoading(false);
     }
@@ -1167,7 +1172,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
         </div>
       )}
 
-      <ErrorNotice error={error} />
+      <ErrorNotice error={error} onRetry={retry?.error === error ? onFit : null} busy={loading} />
 
       <div className="fit-flow-foot">
         <div className="row m-0">{nav}</div>

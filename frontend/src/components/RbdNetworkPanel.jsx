@@ -28,7 +28,7 @@ const pct = reliabilityPercent;
 
 export default function RbdNetworkPanel({ graph, active, name, onNetworkChange, onBuild }) {
   const { source, target } = terminals(graph);
-  const options = useMemo(() => terminalOptions(graph.nodes), [graph.nodes]);
+  const options = useMemo(() => terminalOptions(graph.nodes, graph.edges), [graph.nodes, graph.edges]);
   const gap = networkGap(graph);
   const [tText, setTText] = useState("");
   const t = tText.trim() === "" ? null : Number(tText);
@@ -94,12 +94,15 @@ export default function RbdNetworkPanel({ graph, active, name, onNetworkChange, 
       {!tOk && <InlineError>The time must be a number of 0 or more.</InlineError>}
       {error && !stale && <Callout tone="danger">{error}</Callout>}
       {!result && !error && <p className="text-muted">Working out the network…</p>}
-      {result && <NetworkAnswer result={result} unit={unit} name={name} dim={stale || loading} />}
+      {result && <NetworkAnswer result={result} unit={unit} name={name} dim={stale || loading}
+                                labels={new Map(options.map((o) => [o.value, o.label]))} />}
     </div>
   );
 }
 
-function NetworkAnswer({ result, unit, name, dim }) {
+function NetworkAnswer({ result, unit, name, dim, labels }) {
+  // The terminals as the From and To lists name them (an unnamed junction: "Junction 1, joining …").
+  const term = (end) => labels?.get(end.id) || end.label;
   const u = unit ? ` ${unitInText(unit)}` : "";
   const simulated = result.method === "simulated";
   const top = topBlocks(result.importance);
@@ -108,7 +111,7 @@ function NetworkAnswer({ result, unit, name, dim }) {
     : "Worked out exactly.";
   const stats = [
     { label: `Reliability at ${formatNumber(result.t)}${u}`, value: pct(result.reliability),
-      hint: `${result.source.label} to ${result.target.label} connected` },
+      hint: `${term(result.source)} to ${term(result.target)} connected` },
     { label: "Mean time until they part", value: result.mttf == null ? "—" : `${formatNumber(result.mttf)}${u}` },
     top.length
       ? {

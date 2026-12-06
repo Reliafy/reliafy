@@ -12,6 +12,7 @@
 // assistant), exactly like the diagram's costs and policies.
 
 import { formatNumber, formatPercentDecimals } from "./format.js";
+import { blockName, isJunction, junctionLabels } from "./rbdBuilderOps.js";
 
 //   missions: [{ id, name, phases }]  more named missions over the same blocks, and
 //   mission_name: the name of the diagram's own (phases), both set on the Explorer's Missions tab
@@ -111,11 +112,14 @@ export function networkGap(graph) {
   return seen.has(target) ? null : "not_connected";
 }
 
-// The nodes a terminal can be: Input, Output and every block.
-export function terminalOptions(nodes) {
+// The nodes a terminal can be: Input, Output, every block and every junction (a point where lines
+// meet, which never fails, so a terminal as good as Input or Output: NET-J03). Unnamed junctions are
+// told apart by the blocks wired to them (junctionLabels). Never a vote node or a repeated copy.
+export function terminalOptions(nodes, edges = []) {
+  const junctions = junctionLabels(nodes, edges);
   return (nodes || [])
-    .filter((n) => n && n.type !== "knode" && !n.data?.repeat_of)
-    .map((n) => ({ value: n.id, label: nodeLabel(n) }));
+    .filter((n) => n && (n.type !== "knode" || isJunction(n)) && !n.data?.repeat_of)
+    .map((n) => ({ value: n.id, label: junctions.get(n.id) || (n.type === "knode" ? blockName(n) : nodeLabel(n)) }));
 }
 
 // The blocks a phase can do without: every block but vote nodes and
