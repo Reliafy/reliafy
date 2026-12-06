@@ -1,7 +1,9 @@
 import { usageText } from "../rbdMission.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Plot from "./Plot.jsx";
-import { rbdPhases } from "../api.js";
+import { getPhaseCovariates, rbdPhases } from "../api.js";
+import { startBlocks, withPast } from "../missionSetup.js";
+import { TextInput } from "./ui/Controls.jsx";
 import { diagramGap } from "../rbdReadiness.js";
 import { isNetwork, reliabilityPercent } from "../rbdMission.js";
 import { graphSignature } from "./RbdValidation.jsx";
@@ -29,7 +31,23 @@ export default function RbdPhasesResult({ graph, active, name, onEdit, currentSt
   const phases = graph?.phases;
   // A repairable diagram's phases are its next mission, with no repairs during it (the result says so).
   const eligible = !!phases?.length && !isNetwork(graph) && !diagramGap(graph);
-  const now = currentState && Object.keys(currentState).length ? currentState : null;
+  const asOf = currentState && Object.keys(currentState).length ? currentState : null;
+  // Each aged block's stress so far (#906): what it ran at over its age, in place of the first phase's values.
+  const [past, setPast] = useState({});
+  const [covRows, setCovRows] = useState([]);
+  const aged = useMemo(() => Object.entries(asOf || {}).filter(([, s]) => Number(s?.age) > 0)
+    .map(([id, s]) => ({ block: id, age: Number(s.age), unit: graph?.unit || "",
+                         label: (graph?.nodes || []).find((n) => n.id === id)?.data?.label || id })), [asOf, graph]);
+  const covSig = eligible && aged.length ? JSON.stringify({ g: graphSignature(graph), p: phases || null }) : null;
+  useEffect(() => {
+    if (!active || !covSig) return undefined;
+    let live = true;
+    getPhaseCovariates(graph).then((d) => live && setCovRows(d?.rows || []), () => live && setCovRows([]));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, covSig]);
+  const pastBlocks = useMemo(() => startBlocks(aged, covSig ? covRows : []).filter((b) => b.keys.length), [aged, covRows, covSig]);
+  const now = useMemo(() => withPast(asOf, past), [asOf, past]);
   const sig = useMemo(
     () => JSON.stringify({ g: graphSignature(graph), p: phases || null, c: graph?.ccf_groups || null, s: now }),
     [graph, phases, now]
@@ -58,10 +76,48 @@ export default function RbdPhasesResult({ graph, active, name, onEdit, currentSt
   return (
     <section className="rbd-mission" aria-label="Phased mission" aria-busy={loading}>
       <MissionHead onEdit={onEdit} />
+      {pastBlocks.length > 0 && <StressSoFar blocks={pastBlocks} value={past} onChange={setPast} />}
       {error && !stale && (state.pro ? <MissionProNote message={error} /> : <InlineError>{error}</InlineError>)}
       {!result && !error && <p className="text-muted">Working out the mission…</p>}
       {result && <MissionAnswer result={result} unit={graph.unit} name={name} dim={stale || loading} />}
     </section>
+  );
+}
+
+// As of now's aged blocks whose covariates the phases set: the values each ran at over its age. Blank takes
+// the first phase's values (said in the notes). One row a block, one box a covariate.
+function StressSoFar({ blocks, value, onChange }) {
+  const set = (id, key, x) => onChange({ ...value, [id]: { ...(value[id] || {}), [key]: x } });
+  return (
+    <ResultDetails summary={`Stress so far (${blocks.length} aged block${blocks.length === 1 ? "" : "s"})`}>
+      <p className="text-muted sm">What each block ran at over its age, before the mission. Blank takes the first phase&apos;s values. Type a temperature with its unit (75 °C).</p>
+      <ScrollCue>
+        <table className="table table-compact">
+          <thead><tr><th>Block</th><th className="num">Age</th><th>Stress so far</th></tr></thead>
+          <tbody>
+            {blocks.map((b) => (
+              <tr key={b.block}>
+                <td>{b.label}</td>
+                <td className="num">{formatNumber(b.age)}{b.unit ? ` ${unitInText(b.unit)}` : ""}</td>
+                <td>
+                  <div className="cluster gap-2">
+                    {b.keys.map((k) => (
+                      <label key={k.key} className="cluster gap-1 items-center">
+                        <span className="text-muted xs">{k.name}</span>
+                        <TextInput size="compact" value={value[b.block]?.[k.key] ?? ""} aria-label={`${b.label}: ${k.name} so far`}
+                                   placeholder={k.temperature ? `e.g. 75 ${k.unit || "°C"}` : "as phase 1"}
+                                   onChange={(e) => set(b.block, k.key, e.target.value)} />
+                        {!k.temperature && k.unit ? <span className="text-muted xs">{k.unit}</span> : null}
+                      </label>
+                    ))}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollCue>
+    </ResultDetails>
   );
 }
 

@@ -92,7 +92,10 @@ def sniff(data: bytes, filename: str) -> bool:
     return False
 
 
-def parse(data: bytes, filename: str) -> list[ImportedDiagram]:
+def parse(data: bytes, filename: str, as_fault_tree: bool = False) -> list[ImportedDiagram]:
+    """The file's diagram. ``as_fault_tree``: read for a fault tree, not an
+    RBD — spare, PAND and SEQ gates stay gates (:func:`_convert_fault_tree`)
+    and the diagram's ``graph`` is empty."""
     try:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -103,6 +106,8 @@ def parse(data: bytes, filename: str) -> list[ImportedDiagram]:
         top, gates, events = _parse_json(text)
     else:
         top, gates, events = _parse_text(text)
+    if as_fault_tree:
+        return [_convert_fault_tree(top, gates, events, stem)]
     return [_convert(top, gates, events, stem)]
 
 
@@ -607,3 +612,112 @@ def _spare_block(name, gtype, kids, nodes, gates, parents, dorm, warnings) -> ft
     elif ft.model_key(spares[0].node["model"]) != pkey:
         node["standbyModel"] = spares[0].node["model"]
     return ft.Leaf(name, node)
+
+
+#: Galileo's dynamic gates a fault tree keeps, as Reliafy's gate kinds.
+_FT_DYNAMIC = {"pand": "pand", "pand-inclusive": "pand", "seq": "seq"}
+
+
+def _convert_fault_tree(top: str, gates, events, stem: str) -> ImportedDiagram:
+    """The file as a fault tree, dynamic gates kept: ``csp`` / ``wsp`` /
+    ``hsp`` -> a SPARE gate (its primary an event or a gate, its spares
+    basic events; dormancy 0 cold, 1 hot, a ``wsp``'s from its spares'
+    ``dorm``), ``pand`` -> PAND (inclusive, RePyability's), ``seq`` -> SEQ.
+    Refused: ``por``, exclusive PAND, ``fdep``, ``pdep``, ``mutex``,
+    inspection modules, a gate as a spare, a spare held by two spare gates.
+    The events are read as for an RBD (:func:`_event`); repair rates are
+    left out, a fault tree working over time to failure."""
+    warnings: list[str] = []
+    for name, (gtype, kids) in gates.items():
+        if "insp" in gtype:
+            raise RbdImportError(
+                f"“{name}” is an inspection module ({gtype}). Periodic inspection isn't part of a fault tree "
+                "here.")
+        if gtype in ("fdep",) or gtype.startswith("pdep"):
+            raise RbdImportError(
+                f"Gate “{name}” is a functional dependency gate ({gtype}), which Reliafy's fault trees don't take "
+                "yet: they take OR, AND, k-of-n, SPARE, PAND and SEQ gates.")
+        if gtype in _DYNAMIC and gtype not in _FT_DYNAMIC:
+            raise RbdImportError(
+                f"Gate “{name}” is a {_DYNAMIC[gtype]} gate ({gtype}), which Reliafy's fault trees don't take: "
+                "they take OR, AND, k-of-n, SPARE, PAND (inclusive) and SEQ gates.")
+        if gtype not in ("and", "or") and gtype not in _SPARE and gtype not in _FT_DYNAMIC \
+                and not _KOFM.match(gtype):
+            raise RbdImportError(f"Gate “{name}” has an unknown gate type “{gtype}”.")
+        if not kids:
+            raise RbdImportError(f"Gate “{name}” has no inputs.")
+        if len(set(kids)) != len(kids):
+            raise RbdImportError(f"Gate “{name}” lists the same input twice.")
+        for c in kids:
+            if c not in gates and c not in events:
+                raise RbdImportError(f"Gate “{name}” uses “{c}”, which isn't defined.")
+    if top not in gates:
+        raise RbdImportError(f"The top event “{top}” must be a gate.")
+
+    reach, stack = set(), [top]
+    while stack:
+        n = stack.pop()
+        if n in reach:
+            continue
+        reach.add(n)
+        if n in gates:
+            stack.extend(gates[n][1])
+
+    nodes: dict[str, ft.Node] = {}
+    dorm: dict[str, Optional[float]] = {}
+    fixed: dict[str, float] = {}
+    repaired: list[str] = []
+    for name, attrs in events.items():
+        if name not in reach:
+            continue
+        leaf, rep, d = _event(name, attrs, warnings, fixed)
+        leaf.label = name
+        nodes[name] = leaf
+        dorm[name] = d
+        if rep is not None:
+            repaired.append(name)
+
+    held: dict[str, str] = {}
+    for name, (gtype, kids) in gates.items():
+        if name not in reach:
+            continue
+        m = _KOFM.match(gtype)
+        if gtype in ("and", "or"):
+            nodes[name] = ft.Gate(name, gtype, list(kids), label=name)
+        elif m:
+            k, total = int(m.group(1)), int(m.group(2))
+            if total != len(kids):
+                warnings.append(
+                    f"Gate “{name}” is written {gtype} but has {len(kids)} inputs; read as {k} of {len(kids)}.")
+            nodes[name] = ft.Gate(name, "atleast", list(kids), k, label=name)
+        elif gtype in _FT_DYNAMIC:
+            nodes[name] = ft.Gate(name, _FT_DYNAMIC[gtype], list(kids), label=name)
+        else:
+            spares = kids[1:]
+            modules = [c for c in spares if c in gates]
+            if modules:
+                raise RbdImportError(
+                    f"Spare gate “{name}” uses a sub-tree (“{modules[0]}”) as a spare. A SPARE gate's spares are "
+                    "basic events (its primary, first, may be a gate).")
+            for c in spares:
+                if c in held:
+                    raise RbdImportError(
+                        f"“{c}” is a spare of both “{held[c]}” and “{name}”. A spare shared between spare gates "
+                        "isn't supported.")
+                held[c] = name
+            default = _SPARE[gtype]
+            factors = [dorm[c] if dorm.get(c) is not None else default for c in spares]
+            dormancy = max(factors) if factors else default
+            if len(set(factors)) > 1:
+                warnings.append(
+                    f"Spare gate “{name}” has spares with different dormancy factors "
+                    f"({', '.join(f'{f:g}' for f in sorted(set(factors)))}). A SPARE gate has one, so it was "
+                    f"read with the highest, {dormancy:g}: its spares fail in reserve at least as often as in the "
+                    "file, so the top event probability is an upper bound.")
+            nodes[name] = ft.Gate(name, "spare", list(kids), label=name, dormancy=dormancy)
+    if repaired:
+        shown = ", ".join(f"“{e}”" for e in repaired[:8]) + (" …" if len(repaired) > 8 else "")
+        warnings.append(f"Repair rates on {shown} were left out: a fault tree works over time to failure.")
+    tree = ft.FaultTree(nodes, top)
+    return ImportedDiagram(name=stem or top, graph={"unit": "", "nodes": [], "edges": []}, warnings=warnings,
+                           fault_tree=(tree, fixed, list(warnings)))

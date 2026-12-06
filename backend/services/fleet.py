@@ -33,6 +33,7 @@ import math
 import threading
 import uuid
 from collections import OrderedDict
+from datetime import date
 
 import numpy as np
 import pandas as pd
@@ -46,6 +47,7 @@ from backend.services import models as models_service
 from backend.services import recurrent as recurrent_service
 from backend.services import fleet_strategy
 from backend.services import spares
+from backend.services import time_zones
 from backend.services.strategy import _model_from_params, StrategyError
 from backend.fitting import surpyval_extras
 from backend.units import unit_in_text
@@ -160,6 +162,11 @@ def _clean_settings(settings) -> dict:
         value = _optional_number(settings.get(key), f"The warranty limit ({what})")
         if value is not None:
             out[key] = value
+    # The day the horizon starts (a calendar-year budget from 1 Jan), only when set:
+    # unset, it starts today.
+    start = clean_start_date(settings.get("start_date"))
+    if start:
+        out["start_date"] = start
     # #31: the replacement part's spares question, only when asked.
     spares_settings = _clean_spares(settings.get("spares"))
     if spares_settings:
@@ -173,6 +180,57 @@ def _clean_settings(settings) -> dict:
 
 
 MAX_COVARIATES = 20
+MAX_START_YEARS = 5  # how far ahead a forecast's start date may be
+
+
+def clean_start_date(value) -> str | None:
+    """A forecast's start date as stored (an ISO day), or None for today."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    try:
+        day = date.fromisoformat(str(value).strip()[:10])
+    except ValueError:
+        raise FleetValidationError("The start date is a day, like 2027-01-01.") from None
+    return day.isoformat()
+
+
+def _with_start(db, fleet: Fleet, today: date | None = None):
+    """(fleet, start) for a forecast: the fleet with ``_lead`` in its settings (the
+    periods from today to its start date, 0 when it starts today) and ``start``
+    (``{"start_date", "warning"?}``), or (None, a stale answer) when the start
+    can't be counted in the fleet's periods."""
+    settings = fleet.settings or {}
+    if today is None:
+        today = time_zones.today(time_zones.of_owner(db, fleet.owner_id))
+    raw = settings.get("start_date")
+    if not raw:
+        return fleet, {"start_date": today.isoformat()}
+    try:
+        start = date.fromisoformat(str(raw)[:10])
+    except ValueError:
+        return fleet, {"start_date": today.isoformat()}
+    if start <= today:
+        info = {"start_date": today.isoformat()}
+        if start < today:
+            info["warning"] = (f"The start date ({start.isoformat()}) has passed, so the forecast starts "
+                               f"today ({today.isoformat()}).")
+        return fleet, info
+    days = (start - today).days
+    if days > MAX_START_YEARS * 366:
+        return None, {"status": "stale",
+                      "reason": f"The start date is at most {MAX_START_YEARS} years ahead."}
+    per = period_days(settings.get("period_label", "months"))
+    if per is None:
+        return None, {"status": "stale",
+                      "reason": "A start date after today needs periods that are a length of time (days, weeks, "
+                                "months, quarters or years)."}
+    lead = days / per
+    return fleet.model_copy(update={"settings": {**settings, "_lead": lead}}), {"start_date": start.isoformat()}
+
+
+def _lead(settings: dict) -> float:
+    """The periods from today to the forecast's start (set by :func:`_with_start`)."""
+    return float((settings or {}).get("_lead") or 0.0)
 
 
 def _optional_number(value, label: str) -> float | None:
@@ -447,8 +505,12 @@ def replace_items(db, fleet_id: str, settings, items, owner_id: str,
 
 # ---- Forecast --------------------------------------------------------------------
 
-def compute(db, fleet: Fleet, owners, *, item_periods: bool = False, spares_opts: dict | None = None) -> dict:
-    """The live forecast for a fleet (never stored).
+def compute(db, fleet: Fleet, owners, *, item_periods: bool = False, spares_opts: dict | None = None,
+            today: date | None = None) -> dict:
+    """The live forecast for a fleet (never stored), from its start date
+    (``settings.start_date``; today, in the workspace's time zone, when unset).
+    A later start counts only what happens from that day: items keep running,
+    failing and being replaced (or repaired) from today until then.
 
     ``item_periods`` adds each item's cumulative chance of failing by the end
     of every period (first-failures forecasts only). ``spares_opts`` (the
@@ -459,13 +521,22 @@ def compute(db, fleet: Fleet, owners, *, item_periods: bool = False, spares_opts
     is forecast on its own (so nothing is scaled or approximated), and the
     item's row adds its units' expected failures up. ``prob_any`` stays one
     unit's chance."""
+    fleet_at, start = _with_start(db, fleet, today)
+    if fleet_at is None:
+        return start
+    fleet = fleet_at
     items = fleet.items or []
     if all(item_count(it) == 1 for it in items):
-        return _compute(db, fleet, owners, item_periods=item_periods, spares_opts=spares_opts)
-    units = [it for it in items for _ in range(item_count(it))]
-    out = _compute(db, fleet.model_copy(update={"items": units}), owners,
-                   item_periods=item_periods, spares_opts=spares_opts)
-    return _collapse_units(out, items)
+        out = _compute(db, fleet, owners, item_periods=item_periods, spares_opts=spares_opts)
+    else:
+        units = [it for it in items for _ in range(item_count(it))]
+        out = _collapse_units(_compute(db, fleet.model_copy(update={"items": units}), owners,
+                                       item_periods=item_periods, spares_opts=spares_opts), items)
+    if out.get("status") == "ok":
+        out = {**out, "start_date": start["start_date"]}
+        if start.get("warning"):
+            out["warnings"] = [start["warning"], *(out.get("warnings") or [])]
+    return out
 
 
 def _collapse_units(out: dict, items: list[dict]) -> dict:
@@ -620,7 +691,8 @@ def _compute_life(inputs: _LifeInputs) -> dict:
         try:
             out = {**base, **_forecast_single(
                 dist, ages, rates, periods, items, item_periods=item_periods, unit=base["unit"],
-                limits=_period_limits(settings, items, ages, rates, periods), year_groups=groups)}
+                limits=_period_limits(settings, items, ages, rates, periods, _lead(settings)), year_groups=groups,
+                lead=_lead(settings))}
         except StrategyError as exc:
             return {"status": "stale", "reason": client_message(exc)}
         _add_count_years(out, "first_failures", groups, settings)
@@ -838,7 +910,8 @@ def _compute_covariate(db, fleet: Fleet, owners, model, item_periods: bool, spar
     try:
         out = {**base, **_forecast_single(
             live, ages, rates, periods, items, Z=Z, item_periods=item_periods, unit=info["unit"],
-            limits=_period_limits(settings, items, ages, rates, periods), year_groups=groups)}
+            limits=_period_limits(settings, items, ages, rates, periods, _lead(settings)), year_groups=groups,
+            lead=_lead(settings))}
     except StrategyError as exc:
         return {**base, "status": "stale", "reason": client_message(exc)}
     except Exception as exc:  # noqa: BLE001 - SurPyval refusing these values
@@ -909,7 +982,7 @@ class _ItemClock:
                 / np.asarray(self.model.sf(start, *self._args), dtype=float))
 
 
-def _period_limits(settings: dict, items, ages, rates, periods: int):
+def _period_limits(settings: dict, items, ages, rates, periods: int, lead: float = 0.0):
     """Each item's warranty end, in periods from now, or None without one.
 
     A use limit ends where the item's use reaches it; a calendar limit ends
@@ -922,7 +995,7 @@ def _period_limits(settings: dict, items, ages, rates, periods: int):
     calendar = settings.get("warranty_periods")
     if use_limit is None and calendar is None:
         return None
-    far = float(periods) + 1.0
+    far = float(lead) + float(periods) + 1.0
     out = np.full(len(items), far)
     running = rates > 0
     safe_rates = np.where(running, rates, 1.0)
@@ -947,10 +1020,15 @@ def _rows(Z, keep):
 
 
 def _forecast_single(model, ages, rates, periods, items, *, Z=None, limits=None,
-                     item_periods: bool = False, unit: str = "", year_groups=None) -> dict:
+                     item_periods: bool = False, unit: str = "", year_groups=None, lead: float = 0.0) -> dict:
     """First failures (each item fails at most once) from ``surpyval.forecast``:
     expected failures with an exact Poisson-binomial P5–P95 interval, the same
-    per period, and each item's chance of failing (#234)."""
+    per period, and each item's chance of failing (#234). ``lead`` (periods from
+    today to the start date) counts only the failures from the start: an item
+    that fails before then isn't counted."""
+    if lead > 0:
+        return _forecast_single_later(model, ages, rates, periods, items, Z=Z, limits=limits,
+                                      item_periods=item_periods, year_groups=year_groups, lead=lead)
     k = len(items)
     horizon = np.arange(1, periods + 1, dtype=float)
     warranty = limits is not None
@@ -1016,6 +1094,60 @@ def _forecast_single(model, ages, rates, periods, items, *, Z=None, limits=None,
             f"{'they are' if many else 'it is'} counted as certain to fail in the first period. "
             f"Check the current use is in the model's unit{f' ({unit_in_text(unit)})' if unit else ''}."
         ]
+    return out
+
+
+def _forecast_single_later(model, ages, rates, periods, items, *, Z, limits, item_periods, year_groups,
+                           lead: float) -> dict:
+    """:func:`_forecast_single` from a start ``lead`` periods after today. Item
+    ``i`` fails in the window from the start to ``t`` periods after it with
+    ``p_i(lead + t) - p_i(lead)`` (``p_i`` its chance of failing from today,
+    SurPyval's), so an item that fails before the start isn't counted; the
+    counts are Poisson-binomial over those chances, exact as from today."""
+    k = len(items)
+    warranty = limits is not None
+    limits = np.full(k, float(lead) + float(periods) + 1.0) if limits is None else np.asarray(limits, dtype=float)
+    prob = np.zeros((k, periods))
+    running = np.asarray(rates, dtype=float) > 0
+    clock = _ItemClock(model, ages, rates, Z)
+    with np.errstate(all="ignore"), ignore_warnings():
+        check = np.asarray(clock.cs(np.ones(k), np.zeros(k)), dtype=float)
+    # An item past the age any unit survives to fails in the first period from today, before the start.
+    active = running & np.isfinite(check)
+    if active.any():
+        sub = _ItemClock(model, ages[active], rates[active], _rows(Z, active))
+        horizon = float(lead) + np.arange(0, periods + 1, dtype=float)
+        with np.errstate(all="ignore"), ignore_warnings():
+            fc = surpyval.forecast(sub, age=np.zeros(int(active.sum())), horizon=horizon,
+                                   limit=limits[active], alpha_ci=1.0 - INTERVAL_LEVEL)
+        cum = np.asarray(fc.probability, dtype=float).reshape(int(active.sum()), periods + 1)
+        if not np.all(np.isfinite(cum)):
+            raise StrategyError("The linked model couldn't be evaluated at these items' ages.")
+        cum = np.clip(cum, 0.0, 1.0)
+        prob[active] = np.clip(cum[:, 1:] - cum[:, :1], 0.0, 1.0)
+    each = np.diff(np.concatenate([np.zeros((k, 1)), prob], axis=1), axis=1)
+    pmfs = spares.bernoulli_sum_pmfs(np.vstack([prob[:, -1:].T, np.clip(each, 0.0, 1.0).T]))
+    lo, hi = (1.0 - INTERVAL_LEVEL) / 2, 1.0 - (1.0 - INTERVAL_LEVEL) / 2
+    bands = [[_pmf_quantile(pmf, lo), _pmf_quantile(pmf, hi)] for pmf in pmfs]
+    per_item = []
+    for i, it in enumerate(items):
+        row = {"id": it["id"], "prob_any": float(prob[i, -1]), "expected": float(prob[i, -1])}
+        if item_periods:
+            row["probability_by_period"] = [float(v) for v in prob[i]]
+        per_item.append(row)
+    out = {
+        "expected": float(prob[:, -1].sum()),
+        "interval": bands[0],
+        "interval_level": INTERVAL_LEVEL,
+        "interval_method": "exact",
+        "per_item": per_item,
+        "per_period": [float(v) for v in each.sum(axis=0)],
+        "per_period_interval": bands[1:],
+    }
+    if year_groups is not None:
+        out["yearly_interval"] = _window_intervals(prob, year_groups)
+    if warranty:
+        out["out_of_warranty"] = int((limits <= lead).sum())
     return out
 
 
@@ -1455,7 +1587,14 @@ def _compute_repairable(doc, live, family: str, settings: dict, items: list, spa
     rates = np.array([rate for rate, _basis in chosen])
     services = [it.get("next_service_at") for it in items]
     groups = fleet_strategy.count_years(periods, period_days(base["period_label"]))
-    out = {**base, **forecast_repairable(live, ages, rates, periods, items, services, year_groups=groups)}
+    lead = _lead(settings)
+    if lead > 0 and family == "renewal":
+        return {**base, "status": "stale",
+                "reason": "A start date after today isn't available for an imperfect-repair model yet: each item's "
+                          "state at the start depends on its repairs until then. Start the forecast today, or use a "
+                          "minimal-repair model."}
+    out = {**base, **forecast_repairable(live, ages, rates, periods, items, services, year_groups=groups,
+                                         lead=lead)}
     _add_count_years(out, "repairable", groups, settings)
     for row, (rate, basis) in zip(out["per_item"], chosen):
         row["rate_used"] = rate
@@ -1483,7 +1622,7 @@ _FORECAST_GROUPS = 16  # kept for callers and tests; every rate is now one vecto
 
 
 def forecast_repairable(model, ages, rates, periods: int, items, services=None, names=None,
-                        year_groups=None) -> dict:
+                        year_groups=None, lead: float = 0.0) -> dict:
     """Expected failures of repairable items under a recurrent-event fit.
 
     A minimal-repair (Poisson-process) model: item ``i`` at age ``a_i`` using
@@ -1494,7 +1633,10 @@ def forecast_repairable(model, ages, rates, periods: int, items, services=None, 
     uncertainty as well as chance (:mod:`backend.recurrent_forecast`); a
     model built from parameters has only chance (Poisson). ``services[i]``
     (the age the item is next serviced at, or None) adds its chance of at
-    least one failure before then, ``1 − exp(−w·(Λ(s) − Λ(a)))``."""
+    least one failure before then, ``1 − exp(−w·(Λ(s) − Λ(a)))``. ``lead``: the
+    forecast starts that many periods after today; a minimal repair leaves an
+    item as old as it was, so from the start it is ``a_i + lead·r_i`` old
+    whatever failed before then (minimal-repair models only)."""
     from backend import recurrent_forecast as rf
 
     ages = np.asarray(ages, dtype=float)
@@ -1502,7 +1644,10 @@ def forecast_repairable(model, ages, rates, periods: int, items, services=None, 
     k = ages.size
     names = list(names) if names is not None else [it.get("name") for it in items]
     renewal = type(model).__name__ == "RenewalModel"
-    core = (rf.renewal_forecast if renewal else rf.nhpp_forecast)(model, ages, rates, periods, names=names,
+    if lead > 0 and renewal:
+        raise ValueError("A start after today needs a minimal-repair model.")
+    at_start = ages + rates * float(lead) if lead > 0 else ages
+    core = (rf.renewal_forecast if renewal else rf.nhpp_forecast)(model, at_start, rates, periods, names=names,
                                                                   year_groups=year_groups)
     per_item = []
     for i, it in enumerate(items):

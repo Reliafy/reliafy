@@ -63,8 +63,26 @@ export function setupBody(v) {
     ? { hours_per_day: Number(v.calendar.hours_per_day), days_per_week: Number(v.calendar.days_per_week) }
     : { linked: true };
   const label = String(v?.label || "").trim().replace(/\s+/g, " ");
+  const renew = [...new Set((v?.renew || []).filter(Boolean))].sort();
+  const past = pastBody(v?.stress_so_far);
   return { clock: v?.clock === "calendar" ? "calendar" : "operating", ...(label ? { label } : {}), start: v?.start || "now", calendar: cal,
-    from: v?.from === "today" ? "today" : "new" };
+    from: v?.from === "today" ? "today" : "new", ...(renew.length ? { renew } : {}), ...(past ? { stress_so_far: past } : {}) };
+}
+
+// The starting state's stress so far as sent (#906): {block: {key: value}}, blanks left out, a
+// number typed as text sent as a number ("75 °C" stays text, the server reads its unit); null for none.
+export function pastBody(raw) {
+  const out = {};
+  for (const [block, vals] of Object.entries(raw || {})) {
+    const kept = {};
+    for (const [k, x] of Object.entries(vals || {})) {
+      const t = String(x ?? "").trim();
+      if (!t) continue;
+      kept[k] = Number.isFinite(Number(t)) ? Number(t) : t;
+    }
+    if (Object.keys(kept).length) out[block] = kept;
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 // A saved setup (the API's) as the form edits it.
@@ -72,7 +90,8 @@ export function setupForm(saved) {
   if (!saved) return { ...DEFAULT_SETUP };
   const cal = saved.calendar?.linked ? { linked: true }
     : { linked: false, hours_per_day: saved.calendar?.hours_per_day ?? 8, days_per_week: saved.calendar?.days_per_week ?? 5 };
-  return { clock: clockOf(saved), label: saved.label || "", start: saved.start || "now", calendar: cal, from: saved.from || "new" };
+  return { clock: clockOf(saved), label: saved.label || "", start: saved.start || "now", calendar: cal, from: saved.from || "new",
+    renew: saved.renew || [], stress_so_far: saved.stress_so_far || {} };
 }
 
 export const sameSetup = (a, b) => JSON.stringify(setupBody(a)) === JSON.stringify(setupBody(b));
@@ -193,4 +212,32 @@ export function calendarText(cal) {
   const from = formatDate(cal.start);
   const how = cal.clock?.text ? ` · ${cal.clock.text}` : "";
   return cal.end ? `${from} to about ${formatDate(cal.end)}${how}` : `From ${from}${how}`;
+}
+
+// The blocks a mission started as today can renew or give a stress so far (#906, #909): each Starting
+// ages row with an age (the answers' start_ages), with the covariates its phases set (the mission's
+// covariate rows: [{name, unit, blocks: [{id, key}]}]). [{block, label, age, unit, keys: [{key, name, unit}]}].
+export function startBlocks(ageRows, covRows) {
+  const keys = new Map();
+  for (const row of covRows || []) {
+    for (const b of row.blocks || []) {
+      const list = keys.get(b.id) || [];
+      if (!list.some((k) => k.key === b.key)) {
+        list.push({ key: b.key, name: row.name, unit: row.entered_unit || row.unit || "", ...(row.temperature ? { temperature: true } : {}) });
+      }
+      keys.set(b.id, list);
+    }
+  }
+  return (ageRows || []).filter((r) => r.age != null && Number(r.age) > 0)
+    .map((r) => ({ block: r.block, label: r.label, age: Number(r.age), unit: r.unit || "", keys: keys.get(r.block) || [] }));
+}
+
+// The builder's As of now with each aged block's stress so far added (#906): {id: {age, stress_so_far}}.
+// A block not aged (new or failed) takes none. null stays null.
+export function withPast(state, past) {
+  const body = pastBody(past);
+  if (!state || !body) return state;
+  const out = {};
+  for (const [id, s] of Object.entries(state)) out[id] = body[id] && Number(s?.age) > 0 ? { ...s, stress_so_far: body[id] } : s;
+  return out;
 }

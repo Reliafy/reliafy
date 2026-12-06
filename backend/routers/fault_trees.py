@@ -204,7 +204,8 @@ def import_fault_tree_file(
                          "(BlockSim, Excel, RePyability JSON) import as RBDs, on the RBDs page.")
     try:
         diagrams = excel_router.guarded(
-            ctx.uid, lambda: rbd_import.import_file(data, file.filename or "", format=fmt, time_unit=time_unit))
+            ctx.uid, lambda: rbd_import.import_file(data, file.filename or "", format=fmt, time_unit=time_unit,
+                                                 as_fault_tree=True))
     except (import_guard.ImportBusy, import_guard.ImportBudgetExceeded) as exc:
         return excel_router.guard_error(exc)
     except rbd_import.RbdImportError as exc:

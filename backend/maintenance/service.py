@@ -7873,6 +7873,38 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         """Critical spares with fewer usable in stock than their position keeps."""
         return [v for v in self._critical_views() if v["short"]]
 
+    def readings_past_alarm(self) -> list[dict]:
+        """Condition points whose latest reading is at or past an alarm limit (as
+        :meth:`point` sets its status), with what they measure: the list Home's "Needs
+        attention" shows whether or not work orders are on (with them on, an alarm also
+        opens an inspection)."""
+        out = []
+        for mp in self.s.nodes(self.org, "MeasurementPoint"):
+            above, below = mp.get("alarm_above"), mp.get("alarm_below")
+            if mp.get("retired") or (above is None and below is None):
+                continue
+            if mp.get("source") == "automated":
+                latest = self.s.series.latest(self.org, mp["id"])
+                current = latest and {"value": latest["value"], "on": time_zones.day_of(
+                    datetime.fromisoformat(latest["t"]), self.tz)}
+            else:
+                readings = _manual_readings(self.s, self.org, mp["id"])
+                current = readings[-1] if readings else None
+            if not current:
+                continue
+            value = current["value"]
+            status = "high" if above is not None and value >= above else \
+                "low" if below is not None and value <= below else None
+            if status is None:
+                continue
+            on = self.s.out(self.org, mp["id"], "ON")
+            out.append({"id": mp["id"], "name": mp["name"], "unit": mp.get("unit", ""), "reading": value,
+                        "read_on": current.get("on"), "status": status,
+                        "limit": above if status == "high" else below,
+                        "on": on and {"kind": on[0]["label"].lower(), "id": on[0]["id"], "name": on[0]["name"]}
+                        or None})
+        return sorted(out, key=lambda r: ((r["on"] or {}).get("name", "").lower(), r["name"].lower()))
+
     def spares_cover(self, include_unlisted: bool = False) -> dict:
         """Where the spares don't cover the plant: critical spares below their
         minimum (short), positions whose critical replacement part has none usable

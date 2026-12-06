@@ -144,7 +144,7 @@ def view_report(report_id: str, session=Depends(get_session),
     doc = reports_service.get_owned(session, ctx.write_owner, report_id)
     if doc is None:
         return JSONResponse(status_code=404, content=_NOT_FOUND)
-    return JSONResponse(content=_with_access(ctx, report_view.build(session, doc, ctx.write_owner)))
+    return JSONResponse(content=_with_access(ctx, report_view.build(session, doc, ctx.write_owner, with_ids=True)))
 
 
 @router.put("/{report_id}")

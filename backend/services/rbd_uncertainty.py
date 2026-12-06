@@ -43,12 +43,27 @@ A block on a saved Bayesian update is its posterior predictive (see
 band over them is a *credible* band, and ``kind`` says "confidence",
 "credible" or "mixed" as RePyability's ``band`` does.
 
+A block on a saved regression (proportional-hazards / AFT ...) model, and a
+load-sharing group (its units a saved AFT load-life model), draw the regression's
+parameters from its covariance (RePyability's ``"fit"`` draws of a regression,
+through ``repy_compat.regression_draws``, 0.17+), and each draw rebuilds the block
+with the drawn regression in place of the fitted one: at the block's own
+covariates, or the group's load. Every block on one saved regression shares each
+draw, whatever its covariates. A load-sharing group is rebuilt per draw (each
+~0.1 s for Weibull units: RePyability sets up its numerical reliability), so a
+diagram with one uses fewer draws, as with standby blocks. A regression with no
+covariance (a Cox model) stays fixed and says so.
+
+A condition-and-life (joint) block stays fixed at its unit's prediction:
+SurPyval can't rebuild a joint model at other parameters, so RePyability has no
+draws of it. The result names each such block.
+
 Saved models persist their fitted surpyval model (with its covariance), so no
 refit is needed; older saved models without it are refitted once from their
 dataset by the existing refit-on-demand path and cached. Blocks with
-hand-entered parameters, regression (proportional-hazards / AFT) models,
-non-parametric models and load-sharing groups stay fixed, and the result says
-which blocks carried uncertainty and why the others didn't.
+hand-entered parameters, non-parametric models and condition-and-life blocks
+stay fixed, and the result says which blocks carried uncertainty and why the
+others didn't.
 """
 
 from __future__ import annotations
@@ -72,7 +87,7 @@ DEFAULT_LEVEL = 0.90  # two-sided, the app's rule (backend.levels); a request ma
 # uncertain standby blocks use fewer draws to keep the band quick.
 _MAX_DRAWS = 1000
 _MIN_DRAWS = 200
-_STANDBY_DRAW_BUDGET = 300  # draws x uncertain standby blocks
+_STANDBY_DRAW_BUDGET = 300  # draws x uncertain standby (and load-sharing) blocks
 # Fixed seed: the same diagram gives the same band every time.
 SEED = 20261
 # Points on the long grid the per-draw MTTF / B-lives are integrated over.
@@ -85,7 +100,8 @@ _HAND_ENTERED = "hand-entered parameters"
 _DEGRADING = "a degrading block: its stages are held at their point values for now"
 _REGRESSION = "regression (covariate) model — kept at its fitted curve"
 _NONPARAMETRIC = "non-parametric model"
-_JOINT = "condition-based block — kept at its unit's prediction"
+_JOINT = ("condition-and-life block — kept at its unit's prediction (its joint model can't be "
+          "redrawn at other parameters)")
 _LOADSHARE = "load-sharing group — kept at its fitted load-life model"
 _STALE = ("its parameters differ from the saved model's current fit — "
           "re-pick the model to refresh them")
@@ -113,6 +129,32 @@ class _SavedDraws:
         # A life on hours and starts: ``params`` are the whole fit's (the distribution's, then k),
         # turned into a block's life at its own rate per draw (``_drawn_two_clock``).
         self.two_clock = two_clock
+
+
+class _RefitDraws:
+    """The draws of one saved regression model (a regression block's, or a load-sharing group's
+    load-life model), shared by every block using it: ``models`` holds one drawn regression per
+    draw, put in place of the fitted one when each block is rebuilt (``_resolver_at``)."""
+
+    kind = CONFIDENCE
+    from_source = False
+
+    def __init__(self, model_id: str, entry: dict, models: list):
+        self.model_id = model_id
+        self.entry = entry
+        self.models = models
+
+
+def _resolver_at(resolve_model, refits: dict, i: int):
+    """``resolve_model`` with draw ``i`` of each regression in ``refits`` (model id ->
+    ``_RefitDraws``) in place of its fitted model."""
+    def resolve(model_id):
+        got = refits.get(model_id)
+        if got is not None:
+            return {**got.entry, "model": got.models[i]}
+        return resolve_model(model_id) if resolve_model else None
+
+    return resolve
 
 
 def _two_clock_draws(model_id: str, live, n: int, rng):
@@ -200,6 +242,34 @@ class _Collector:
         if model_id not in self._cache:
             self._cache[model_id] = self._load(model_id, label)
         return self._cache[model_id]
+
+    def refits(self, model_id: str, label: str):
+        """``_RefitDraws`` for a saved regression model, or a reason string."""
+        key = ("regression", model_id)
+        if key not in self._cache:
+            self._cache[key] = self._load_regression(model_id, label)
+        return self._cache[key]
+
+    def _load_regression(self, model_id: str, label: str):
+        from backend.services import repy_compat
+
+        if self.resolve_model is None:
+            return _UNREADABLE
+        try:
+            entry = self.resolve_model(model_id)
+        except Exception:  # noqa: BLE001 - a refit that fails leaves it fixed
+            entry = None
+        live = (entry or {}).get("model")
+        if live is None:
+            return _UNREADABLE
+        rng = np.random.default_rng([self.seed, zlib.crc32(model_id.encode())])
+        try:
+            models = repy_compat.regression_draws(live, self.n_draws, rng, label)
+        except ValueError as exc:
+            return str(exc).split(": ", 1)[-1]
+        except Exception:  # noqa: BLE001 - a model RePyability can't draw stays fixed
+            return "its regression model's parameters couldn't be drawn"
+        return _RefitDraws(model_id, entry, models)
 
     def _load(self, model_id: str, label: str):
         if self.resolve_model is None:
@@ -425,8 +495,20 @@ def _draw_graph(
             if sub is not None:
                 drawn[nid] = sub
             continue
+        refits: dict[str, _RefitDraws] = {}
         if ntype == "loadshare":
-            collector.fixed.append({"id": nid, "label": label, "reason": _LOADSHARE})
+            ls_model = data.get("model") or {}
+            ls_id = ls_model.get("modelId") or ls_model.get("model_id")
+            got = collector.refits(ls_id, label) if ls_id else _HAND_ENTERED
+            if not isinstance(got, _RefitDraws):
+                collector.fixed.append({"id": nid, "label": label, "reason": f"{_LOADSHARE} ({got})"})
+                continue
+            refits[ls_id] = got
+            drawn[nid] = [ra._node_reliability(node, None, set(), _resolver_at(resolve_model, refits, i),
+                                               covariates)[0] for i in range(n)]
+            collector.uncertain.append({"id": nid, "label": label,
+                                        "models": [ls_model.get("name") or "saved load-life model"],
+                                        "model_ids": [ls_id], "kind": CONFIDENCE})
             continue
         slots = _model_slots(node)
         if not slots or base is PerfectReliability:
@@ -439,7 +521,13 @@ def _draw_graph(
                 continue
             kind = model.get("kind")
             model_id = _saved_id(model)
-            if kind == "regression":
+            if kind == "regression" and model_id is not None:
+                got = collector.refits(model_id, label)
+                if isinstance(got, _RefitDraws):
+                    refits[model_id] = got
+                else:
+                    reasons.append(f"{_REGRESSION} ({got})")
+            elif kind == "regression":
                 reasons.append(_REGRESSION)
             elif kind == "nonparametric":
                 reasons.append(_NONPARAMETRIC)
@@ -459,7 +547,7 @@ def _draw_graph(
                     reasons.append(_STALE)
                 else:
                     swaps[slot] = got
-        if not swaps:
+        if not swaps and not refits:
             reason = reasons[0] if reasons else _HAND_ENTERED
             collector.fixed.append({"id": nid, "label": label, "reason": reason})
             continue
@@ -476,15 +564,18 @@ def _draw_graph(
                 rbd_standby.set_path(new_data, slot, _drawn_model(
                     _slot(data, slot), saved.params[i], saved.extras[i] if saved.extras else None))
             node_i = {**node, "data": new_data}
-            rel, _ = ra._node_reliability(node_i, None, set(), resolve_model, covariates)
+            resolve_i = _resolver_at(resolve_model, refits, i) if refits else resolve_model
+            rel, _ = ra._node_reliability(node_i, None, set(), resolve_i, covariates)
             models.append(rel)
         drawn[nid] = models
+        used = [*swaps.values(), *refits.values()]
+        named = [slot for slot in slots if (_slot(data, slot) or {}) and (
+            slot in swaps or _saved_id(_slot(data, slot)) in refits)]
         entry = {"id": nid, "label": label,
-                 "models": sorted({(_slot(data, slot).get("name") or "saved model")
-                                   for slot in swaps}),
-                 "model_ids": sorted({s.model_id for s in swaps.values()}),
-                 "kind": band_kind(s.kind for s in swaps.values())}
-        if any(s.from_source for s in swaps.values()):
+                 "models": sorted({(_slot(data, slot).get("name") or "saved model") for slot in named}),
+                 "model_ids": sorted({s.model_id for s in used}),
+                 "kind": band_kind(s.kind for s in used)}
+        if any(s.from_source for s in used):
             entry["from_source"] = SOURCE_SPREAD
         if reasons:  # e.g. a standby spare with hand-entered parameters
             entry["partly_fixed"] = reasons[0]
@@ -509,6 +600,10 @@ def _count_slow_standby(graph: dict, resolve_subsystem, visited=frozenset()) -> 
             _saved_id(_slot(data, s)) for s in _model_slots(node)
         ):
             count += 1
+        elif node.get("type") == "loadshare":
+            # Rebuilt per draw too, and slower (its numerical reliability set up each time, ~0.1 s):
+            # it takes the fewest draws.
+            count += 2
     return count
 
 

@@ -4,6 +4,7 @@
 // item's own share page shows it (`Item`, the share page's renderer). Notes
 // are plain text: blank lines start paragraphs.
 
+import { Link } from "react-router-dom";
 import { formatDate } from "../dates.js";
 
 import Card from "../components/ui/Card.jsx";
@@ -19,7 +20,10 @@ export function Paragraphs({ text, className }) {
   );
 }
 
-export default function ReportView({ report, sharedBy, Item }) {
+// `openPath(section)`: where a section's item opens in the app, or null. Only the
+// report read inside the app passes it (Reports › a report › View); the share page
+// links nowhere.
+export default function ReportView({ report, sharedBy, Item, openPath = null }) {
   const date = fmtDate(report.date);
   const sections = report.sections || [];
   return (
@@ -35,7 +39,12 @@ export default function ReportView({ report, sharedBy, Item }) {
       {sections.map((s, i) => (
         <section className="report-section" key={`${s.collection}-${i}`} aria-labelledby={`report-s${i}`}>
           <div className="report-section-head">
-            <div className="report-section-kind text-muted sm">{s.kind}</div>
+            <div className="report-section-kind text-muted sm">
+              {s.kind}
+              {openPath && openPath(s) && (
+                <> · <Link className="link quiet sm report-open" to={openPath(s)}>Open ›</Link></>
+              )}
+            </div>
             <h2 id={`report-s${i}`}>{s.name || "Unavailable item"}</h2>
             <Paragraphs text={s.note} className="report-text" />
           </div>

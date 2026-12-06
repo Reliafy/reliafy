@@ -1,8 +1,8 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
-import { calculateMission, getMission, getMissionMeasures, getRbd, missionAnswers, refreshPositionMission, updateMission } from "../api.js";
+import { calculateMission, getMission, getMissionMeasures, getRbd, missionAnswers, missionBuiltItems, refreshPositionMission, updateMission } from "../api.js";
 import MissionSetup from "./MissionSetup.jsx";
 import MissionAnswers from "./MissionAnswers.jsx";
-import { DEFAULT_SETUP, NEW_LENGTH, phaseShown, phaseStored, runsOnBody, sameSetup, setupBody, setupErrors, setupForm } from "../missionSetup.js";
+import { DEFAULT_SETUP, NEW_LENGTH, phaseShown, phaseStored, runsOnBody, sameSetup, setupBody, setupErrors, setupForm, startBlocks } from "../missionSetup.js";
 import Field from "./ui/Field.jsx";
 import PhaseCovValue from "./PhaseCovValue.jsx";
 import TablePane from "./TablePane.jsx";
@@ -54,8 +54,8 @@ const RbdDiagramView = lazy(() => import("./RbdDiagramView.jsx"));
 //   onOpenRbd()          the mission's RBD opened in the shared RBD builder, in this table area
 //   phone, headingRef, onClose: TablePane's
 
-// A built item's copy of its product design's mission, or the design's own mission (#967, #994):
-// linked both ways, and a copy says whether it still follows the design's.
+// A built item's copy of its product design's mission (#967, #994): linked to the design's, and says
+// whether it still follows it. The design's own mission lists its built items in a section (BuiltItems).
 function DesignLinks({ detail }) {
   const d = detail?.design;
   if (d) {
@@ -70,15 +70,73 @@ function DesignLinks({ detail }) {
       </p>
     );
   }
-  const rows = detail?.built_copies || [];
-  if (!rows.length) return null;
+  return null;
+}
+
+// A product design's mission on each item built from it (#909): each item's chance of completing from
+// its own starting state, the design's from-new figure, and all of them together (independent). Labelled
+// numbers only; each item's row opens its own copy of the mission.
+function BuiltItems({ detail }) {
+  const [got, setGot] = useState({ data: null, error: null, busy: true });
+  const rbdId = detail.rbd?.id;
+  const missionId = detail.mission?.id;
+  useEffect(() => {
+    let live = true;
+    setGot({ data: null, error: null, busy: true });
+    missionBuiltItems(rbdId, missionId).then((data) => live && setGot({ data, error: null, busy: false }),
+      (e) => live && setGot({ data: null, error: e.message, busy: false }));
+    return () => { live = false; };
+  }, [rbdId, missionId, detail.rbd?.updated_at]);
+  const data = got.data;
   return (
-    <p className="text-muted sm mission-on wrap-anywhere">
-      Flown on the items built from this design, each from its own ages:{" "}
-      {rows.map((r, i) => (
-        <span key={r.rbd_id}>{i ? ", " : ""}<Link to={missionHref({ top: r.top_position_id, position: r.position_id, rbdId: r.rbd_id })}>{r.serial || r.name}</Link></span>
-      ))}.
-    </p>
+    <Section className="mission-sec" title="Built items">
+      {got.busy && <Loading inline as="p" label="Working out each built item's mission…" />}
+      {got.error && <InlineError>{got.error}</InlineError>}
+      {data && (
+        <>
+          <div className="table-scroll">
+            <table className="table table-numbers table-compact">
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Chance of completing</th>
+                  <th className="lbl">Starting state</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>The design</td>
+                  <td>{data.design?.chance != null ? pct(data.design.chance) : "—"}</td>
+                  <td className="lbl">New</td>
+                </tr>
+                {data.items.map((r) => (
+                  <tr key={r.rbd_id}>
+                    <td><Link to={missionHref({ top: r.top_position_id, position: r.position_id, rbdId: r.rbd_id })}>{r.serial || r.name}</Link></td>
+                    <td>{r.chance != null ? pct(r.chance) : "—"}</td>
+                    <td className="lbl wrap-anywhere">
+                      {r.message ? r.message : r.start === "today" ? "As today" : "New"}
+                      {r.renewed?.length ? `, renewed: ${r.renewed.join(", ")}` : ""}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              {data.all_together && (
+                <tfoot>
+                  <tr>
+                    <td>All {data.items.length} together</td>
+                    <td>{pct(data.all_together.chance)}</td>
+                    <td className="lbl">Independent</td>
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
+          <ul className="mission-assumed text-muted sm">
+            {[...(data.notes || []), ...(data.all_together ? [data.all_together.note] : [])].map((n) => <li key={n}>{n}</li>)}
+          </ul>
+        </>
+      )}
+    </Section>
   );
 }
 
@@ -362,7 +420,8 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
       </div>
       <Section className="mission-sec" id="mission-setup-h" title="Set-up">
         {setupOn && <MissionSetup value={setup} onChange={editSetup} withFrom={!simple} tried={tried} disabled={readOnly}
-                                  conversion={setup.clock === "calendar" && !dirty ? ansClock?.words : ""} />}
+                                  conversion={setup.clock === "calendar" && !dirty ? ansClock?.words : ""}
+                                  blocks={startBlocks(ans.data?.start_ages, covRows)} />}
         {simple && (
           <div className="mission-simple-start">
             <ChoiceChips label="Starts at" disabled={readOnly} value={start.mode} onChange={(v) => v && pickStart({ mode: v })}
@@ -394,6 +453,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
                           onRefresh={readOnly ? null : refresh} refreshing={refreshing} builtCopies={detail.built_copies} />
         )}
       </Section>
+      {detail.built_copies?.length > 0 && <BuiltItems detail={detail} />}
       <Section className="mission-sec" id="mission-phases-h" title="Phases">
         {rows.length === 0 ? <EmptyState inline>No phases yet. Add the first: a start-up, steady running, a peak…</EmptyState> : (
           <div className="maint-scroll mission-phase-scroll">
