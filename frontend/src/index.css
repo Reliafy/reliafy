@@ -7204,6 +7204,14 @@ button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: va
 }
 .react-flow__node.selected .rbd-junction::before { box-shadow: var(--ring-selected); }
 .rbd-junction .rbd-status { top: calc(50% - 21px); }
+/* A named junction's name, under its dot (NET-J01); the rename field there while renaming. */
+.rbd-junction-name {
+  position: absolute; top: calc(50% + 16px); left: 13px; transform: translateX(-50%);
+  width: max-content; max-width: 140px; text-align: center;
+  font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 500; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.rbd-junction-name.is-renaming { width: 140px; overflow: visible; }
 
 /* Fit-method picker in the advanced options, and the warning a fitter emits
    when its optimisation failed but it returned numbers anyway. */

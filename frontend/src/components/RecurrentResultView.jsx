@@ -11,7 +11,8 @@ import { CausesPlot, McfPlot, NextFailureView, RecurrentEffects } from "./Recurr
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { PlotCard, PlotPanel } from "./model/ModelLayouts.jsx";
-import { planViews, recurrentTabs, resolveRecurrentTab } from "../recurrentResults.js";
+import { PLAN_LABELS, planViews, recurrentTabs, resolveRecurrentTab } from "../recurrentResults.js";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // A fitted recurrent-event (repairable-system) model in the model frame's
 // tabs (components/model/), those that apply:
@@ -29,9 +30,11 @@ import { planViews, recurrentTabs, resolveRecurrentTab } from "../recurrentResul
 // view keeps its own. Handles data fits and models built from parameters.
 export default function RecurrentResultView({
   results, name = null, modelId = null, paramsOnly = false, datasetId = null, tab: wanted = undefined, onTab = null,
+  onSaveToPlan = null,
 }) {
   const r = results || {};
-  const ctx = { modelId, paramsOnly };
+  // An unsaved fit (the wizard) with a way to save: Plan ahead shows, its saved-model tools asking for the save.
+  const ctx = { modelId, paramsOnly, unsaved: !modelId && !!onSaveToPlan };
   const tabs = recurrentTabs(r, ctx);
   const plans = planViews(r, ctx);
   const first = resolveRecurrentTab(tabs, wanted);
@@ -82,6 +85,14 @@ export default function RecurrentResultView({
       break;
     case "plan":
       if (planView === "next") body = <NextFailureView r={r} name={label} />;
+      else if (!modelId && onSaveToPlan) {
+        // Worked out on the saved model (the server reads it by id): save first, then it opens here.
+        body = (
+          <EmptyState status title={`Save the model to work out its ${PLAN_LABELS[planView].toLowerCase()}`}
+                      body="Plan ahead works on the saved model. Saving keeps this fit and opens it at Plan ahead."
+                      actions={[{ id: "rec-save-plan", label: "Save to plan ahead", primary: true, onSelect: () => onSaveToPlan(planView) }]} />
+        );
+      }
       break;
     case "diag":
       body = <RecurrentDiagnostics r={r} name={label} modelId={datasetId ? modelId : null} />;

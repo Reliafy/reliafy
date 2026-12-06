@@ -189,6 +189,10 @@ ways, so they tie, and the tie goes to Goel-Okumoto, which also gives the
 faults left. Jelinski-Moranda and Littlewood-Verrall are left out (they take
 one campaign); compare them with the **prediction check** below.
 
+If a fit gets no answer (the connection dropped, or the server failed), it says
+so in plain words with **Try again**, which runs the same fit again. A fit the
+data can't support says why instead, with no Try again.
+
 You can also build one **from parameters** if you already know α and β and just
 want the calculator — handy for growth planning before you have data.
 
@@ -347,7 +351,10 @@ same as the `analyse next_failure` tool's, and Download as Python prints them.
 
 ## Plan ahead
 
-**Plan ahead** holds the decisions, each where it applies:
+**Plan ahead** holds the decisions, each where it applies. On a fit that isn't
+saved yet, Plan ahead is there too: its tools work on the saved model, so each
+asks you to **Save to plan ahead**, which saves the fit under its name and opens
+the model at that tool.
 
 - **Next failure** (imperfect repair): each system's chance of running a further
   time without failing, from where its own history leaves it.

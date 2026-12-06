@@ -309,3 +309,15 @@ test("clippedPct: a restored share outside 0%–100% is shown clipped and labell
   assert.equal(clippedPct(1.14), "100% (clipped; unclipped 114%)");
   assert.equal(signedPct(-0.14), "−14%");
 });
+
+test("an unsaved Goel-Okumoto fit offers Plan ahead › Release time, asking for the save (SWR-J03)", () => {
+  const go = { family: "nhpp", model: { id: "goel_okumoto" }, mcf: { observed: { x: [1, 2] } } };
+  assert.deepEqual(planViews(go).map((v) => v.value), []);
+  assert.ok(!recurrentTabs(go).some((t) => t.id === "plan"));
+  const unsaved = planViews(go, { unsaved: true }).map((v) => v.value);
+  assert.deepEqual(unsaved, planViews(go, { modelId: "m1" }).map((v) => v.value));
+  assert.ok(unsaved.includes("release"));
+  assert.ok(recurrentTabs(go, { unsaved: true }).some((t) => t.id === "plan"));
+  // The save opens the saved model at that view: ?tab=release.
+  assert.deepEqual(resolveRecurrentTab(recurrentTabs(go, { modelId: "m1" }), "release"), { tab: "plan", view: "release" });
+});

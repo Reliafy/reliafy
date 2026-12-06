@@ -277,6 +277,38 @@ def test_a_junction_is_a_point_where_lines_meet_in_a_network():
     assert check["valid"] and not check["errors"]
 
 
+def test_a_junction_can_be_a_terminal_of_a_network():
+    """NET-J03: a junction never fails, so it is a terminal as good as Input or Output. B to C in the
+    feed, checked against every one of the 2**7 line states."""
+    import itertools
+    import math
+
+    graph = _feed()
+    graph["network"] = {"source": "B", "target": "C"}
+    out = rbd_network.analyze_network(graph, t=1.0)
+    mtbf = {"sa": 25, "sb": 20, "ab": 50, "ac": 16.6667, "bc": 33.3333, "ah": 14.2857, "ch": 20}
+    lines = {"sa": ("S", "A"), "sb": ("S", "B"), "ab": ("A", "B"), "ac": ("A", "C"), "bc": ("B", "C"),
+             "ah": ("A", "H"), "ch": ("C", "H")}
+    total = 0.0
+    for up in itertools.product((True, False), repeat=len(lines)):
+        p, adj = 1.0, {}
+        for (k, (a, b)), ok in zip(lines.items(), up):
+            r = math.exp(-1.0 / mtbf[k])
+            p *= r if ok else 1 - r
+            if ok:
+                adj.setdefault(a, set()).add(b)
+                adj.setdefault(b, set()).add(a)
+        seen, stack = {"B"}, ["B"]
+        while stack:
+            for nxt in adj.get(stack.pop(), ()):
+                if nxt not in seen:
+                    seen.add(nxt)
+                    stack.append(nxt)
+        total += p if "C" in seen else 0.0
+    assert out["reliability"] == pytest.approx(total, abs=1e-9)
+    assert out["source"]["id"] == "B" and out["target"]["id"] == "C"
+
+
 def test_a_vote_node_in_a_network_is_named_as_the_user_sees_it():
     graph = _bridge(nodes=_bridge()["nodes"] + [_node("k3", "knode", n=2, k=2)],
                     edges=_bridge()["edges"] + [_e("a", "k3"), _e("k3", "output")])

@@ -297,6 +297,7 @@ function conversionChip(c) {
 export function KNode({ id, data }) {
   const inputs = useStore((s) => s.edges.reduce((c, e) => c + (e.target === id ? 1 : 0), 0));
   const fix = useContext(RbdVoteFixContext);
+  const rename = useContext(RbdRenameContext);
   const need = voteNeed(data);
   const state = voteState(need, inputs);
   // Its own name, never the id the server stamps on an unnamed node ("k7"); editable only in the
@@ -307,12 +308,20 @@ export function KNode({ id, data }) {
   // perfectly reliable gate), but drawn as a bare dot, because "1-out-of-k
   // voting" is a confusing way to describe merging branches back together and
   // there is no number worth showing inside it.
+  // Its name, once given (right-click › Rename… or F2), sits under the dot; renaming shows the field
+  // there (NET-J01: Rename on a junction used to do nothing, as the dot had no title to edit).
   if (state === "ok" && need === 1) {
+    const renaming = rename?.renaming === id;
     return (
       <div className={"rbd-junction" + stateClass(data.state)} role="img"
            aria-label={label || voteWords(1, inputs)} title={junctionTip(label, inputs, editable)}>
         <Handle type="target" position={Position.Left} />
         <StatusBadge state={data.state} />
+        {(label || renaming) && (
+          <div className={"rbd-junction-name" + (renaming ? " is-renaming" : "")}>
+            <NodeTitle nodeId={id} label={label || ""}>{label}</NodeTitle>
+          </div>
+        )}
         <Handle type="source" position={Position.Right} />
       </div>
     );

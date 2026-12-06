@@ -338,9 +338,13 @@ export const fittedToData = (r) => !r?.from_params && !!r?.mcf?.observed?.x?.len
 // The Plan ahead views that apply: each system's next failure (imperfect
 // repair), and on a saved model (``modelId``) the growth projection (data
 // models) and the overhaul interval (minimal repair). [{ value, label }].
+// ``unsaved``: a fit not saved yet (the wizard's result), offered the saved
+// model's views too, each asking for the save first (SWR-J03: Plan ahead only
+// appeared after saving, with no hint it would).
 // A deteriorating fleet's question is when to overhaul, so that comes first;
 // a growth test's is the projection.
-export function planViews(r, { modelId = null, paramsOnly = false } = {}) {
+export function planViews(r, { modelId: savedId = null, paramsOnly = false, unsaved = false } = {}) {
+  const modelId = savedId || (unsaved ? "unsaved" : null);
   const projection = modelId && !paramsOnly && !r?.from_params && "projection";
   // A software growth model's failures only slow down: no overhaul to time.
   const overhaul = modelId && familyOf(r) === "nhpp" && !isSoftwareGrowth(r) && "overhaul";
@@ -375,8 +379,8 @@ export function recurrentTabs(r, ctx = {}) {
 const REC_ALIASES = {
   mcf: ["failures", "all"], cause: ["failures", "cause"], "by cause": ["failures", "cause"],
   cov: ["effects"], covariates: ["effects"],
-  next: ["plan", "next"], "next failure": ["plan", "next"],
-  overhaul: ["plan", "overhaul"], projection: ["plan", "projection"], "growth projection": ["plan", "projection"],
+  next: ["plan", "next"], "next failure": ["plan", "next"], release: ["plan", "release"], "release time": ["plan", "release"],
+  overhaul: ["plan", "overhaul"], projection: ["plan", "projection"], replace: ["plan", "replace"], "growth projection": ["plan", "projection"],
   gof: ["diag"], stats: ["diag"], trend: ["diag"], diagnostics: ["diag"], calculator: ["calc"],
 };
 

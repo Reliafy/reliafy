@@ -70,6 +70,9 @@ export default function DegradationNewPage() {
   const [populationMethod, setPopulationMethod] = useState("moments");
   const [datasets, setDatasets] = useState(null); // null while the list loads
   const [error, setError] = useState(null);
+  // The error a fit ended in, for ErrorNotice's Try again when it never got an answer ("Failed to
+  // fetch") or failed on the server (SWR-J08): offered only while that error is the one on screen.
+  const [retry, setRetry] = useState(null);
   const [loading, setLoading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef(null);
@@ -170,6 +173,7 @@ export default function DegradationNewPage() {
       navigate(`/models/degradation/${saved.id}`);
     } catch (err) {
       setError(err);
+      setRetry({ error: err });
       setLoading(false);
     }
   };
@@ -394,7 +398,7 @@ export default function DegradationNewPage() {
           </>
         )}
 
-        <ErrorNotice error={error} />
+        <ErrorNotice error={error} onRetry={retry?.error === error ? onFit : null} busy={loading} />
 
         <div className="fit-flow-foot">
           <div className="row m-0">{nav}</div>

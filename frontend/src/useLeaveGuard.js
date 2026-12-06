@@ -55,6 +55,16 @@ export function useTypedLeaveGuard(selector, ask) {
   return typed;
 }
 
+// A dialog's own close (Escape, Cancel, ×, the overlay) with the same guard: nothing typed, it closes
+// at once; something typed, `ask()` first, and it closes only on a yes. `typed` is the ref
+// useTypedLeaveGuard returns (DES-J10: Escape on the block dialog threw the edits away unasked).
+export function guardedClose(typed, ask, close) {
+  return async () => {
+    if (typed?.current && !(await ask())) return;
+    close?.();
+  };
+}
+
 // Whether a link goes to another page of the app (another origin isn't ours to hold; the same page
 // with another query is the page's own business: its rows and tabs ask for themselves).
 export function leavesPage(url, here) {
