@@ -40,7 +40,7 @@ _FIELDS = {
     "accelerated": tp_service._SIM_INPUTS["accelerated"],
     "comparison": ("kind", "solve_for", "hazard_ratio", "event_probability", "units_per_group", "allocation_ratio",
                    "power", "confidence", "one_sided", "failures_before", "exposure_before", "exposure_after",
-                   "rate_ratio", "unit"),
+                   "rate_ratio", "unit", "looks", "boundary", "futility"),
 }
 _RUN = {
     "sequential": tp_service.sequential_test,

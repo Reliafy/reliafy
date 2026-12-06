@@ -8283,16 +8283,23 @@ def plan_comparison(
     confidence: _DEMO_ARG["confidence"] = 0.90,
     one_sided: Optional[bool] = False,
     unit: _UNIT = None,
+    looks: Annotated[Optional[int], Field(ge=1, le=10, description=(
+        "logrank sample_size: 2-10 equally spaced interim looks make it group-sequential."))] = None,
+    boundary: Annotated[Optional[Literal["obrien_fleming", "pocock"]], Field(description=(
+        "With looks: the stopping boundary's spending function."))] = None,
+    futility: Annotated[Optional[bool], Field(description="With looks and one_sided: also stop for futility "
+                                                           "(non-binding).")] = False,
     python: _PYTHON = False,
 ) -> dict[str, Any]:
-    """Did the change work? A log-rank test's failures, units and power, or a before/after failure-rate
-    test's exposure, smallest detectable change and power."""
+    """Did the change work? A log-rank test's failures, units and power (or, with looks, a group-sequential
+    one's boundaries, most and expected failures), or a before/after failure-rate test's exposure, smallest
+    detectable change and power."""
     _caller(ctx)
     out = _run_plan("comparison", python,
         kind=kind, solve_for=solve_for, hazard_ratio=hazard_ratio, event_probability=event_probability,
         units_per_group=units_per_group, power=power, confidence=confidence, one_sided=bool(one_sided),
         failures_before=failures_before, exposure_before=exposure_before, exposure_after=exposure_after,
-        rate_ratio=rate_ratio, unit=unit)
+        rate_ratio=rate_ratio, unit=unit, looks=looks, boundary=boundary, futility=bool(futility))
     return _lean_plan(out)
 
 

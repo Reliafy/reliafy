@@ -15,6 +15,10 @@ Needs a server on the same release.
 - **One planned replacement**: `analyse next_replacement` takes `every`, `due_in` and `planned_cost` (a plan on
   fixed times) in place of `shuts`, with an optional `delay`: as planned, now, deferred or skipped, each option's
   expected cost, with `delay_effect` and `slack_effect`.
+- **Group-sequential comparison plans** (server change): `analyse plan_comparison` (kind `logrank`, solve_for
+  `sample_size`) takes `looks` (2-10 equally spaced interim looks), `boundary` (`obrien_fleming` or `pocock`
+  spending) and `futility` (one-sided, non-binding): `group_sequential` gives each look's failures, z and
+  hazard-ratio boundaries, nominal p and stopping chances, plus the most and the expected failures.
 - **A budget on the forecast**: `analyse forecast` takes `budget`: `totals.cost.budget.chance_above`.
 
 - **The value of a maintenance task** (operators): `maintenance rcm.optimise` takes `value` (and `months`,
