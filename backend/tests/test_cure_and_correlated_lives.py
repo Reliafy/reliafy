@@ -164,6 +164,24 @@ def test_joint_reliability_and_its_lower_bound_are_surpyvals():
         correlated_lives.joint(live, [50])
 
 
+def test_both_fail_by_t_is_the_joint_cdf_with_its_upper_bound():
+    """DSC-J04: the chance both lives have failed by their times, beside the joint reliability: SurPyval's
+    joint CDF, equal to F1 + F2 - 1 + R12 (inclusion-exclusion), with its 90% one-sided upper bound."""
+    out = fitting.fit("correlated_lives", brakes(), MAPPING, options={"correlated": {**OTHER, "copula": "frank"}})
+    direct = _direct(Frank)
+    live = fitting._MODEL_STORE[out["functions"]["model_id"]]["model"]
+    j = correlated_lives.joint(live, [50, 150])
+    assert j["all_fail"] == pytest.approx(float(direct.ff([[50, 150]])[0]), rel=1e-6)
+    f1, f2 = 1 - j["each"][0], 1 - j["each"][1]
+    assert j["all_fail"] == pytest.approx(f1 + f2 - 1 + j["reliability"], abs=1e-9)
+    assert j["all_fail_upper"] == pytest.approx(float(np.ravel(direct.cb([[50, 150]], on="ff", bound="upper",
+                                                                       alpha_ci=0.10))[0]), rel=1e-6)
+    assert j["all_fail_upper"] > j["all_fail"]
+    assert j["all_fail_independent"] == pytest.approx(f1 * f2, rel=1e-9)
+    # Positively dependent lives also fail together more often than unrelated ones would.
+    assert j["all_fail"] > j["all_fail_independent"]
+
+
 def test_best_keeps_the_lowest_aic_of_the_families_that_fit():
     out = fitting.fit("correlated_lives", brakes(), MAPPING, options={"correlated": OTHER})
     ranked = {r["id"]: r for r in out["comparison"]}

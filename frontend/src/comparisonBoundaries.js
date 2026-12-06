@@ -29,3 +29,27 @@ export function boundaryCells(r) {
     endWithout: chance(r.stop_no_change),
   };
 }
+
+// What the "without the change" crossing column holds (TQE-J05). Without the change, any crossing is a
+// false finding. On a two-sided test the boundary is crossed in either direction (a false drop or a false
+// rise), so the column adds up to the whole false-finding chance (5% at 95% confidence), not half of it.
+// Returns { title, unit, note }: the column heading, its unit line and the sentence for the note.
+export function falseFindingColumn(result) {
+  const twoSided = (result?.alternative || "two-sided") !== "one-sided";
+  const conf = Number(result?.confidence);
+  const total = Number.isFinite(conf) && conf > 0 && conf < 1
+    ? formatPercentDecimals(1 - conf, { decimals: 1, trim: true }) : null;
+  if (twoSided) {
+    return {
+      title: "Chance of a false finding",
+      unit: "without the change, drop or rise",
+      note: "Two-sided: without the change, the boundary can be crossed either way (|z| at or above it), so the "
+        + `false-finding column counts a false drop and a false rise${total ? ` and adds up to ${total}` : ""}.`,
+    };
+  }
+  return {
+    title: "Chance of a false finding for the change",
+    unit: "without it",
+    note: `One-sided: without the change, the false-finding column counts crossings towards the change only${total ? ` and adds up to ${total}` : ""}.`,
+  };
+}

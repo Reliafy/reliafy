@@ -176,7 +176,7 @@ part's change model_fit_alt gives them) and shape: stresses, units at each and e
 and units_at. Relay warnings: stresses with under 3 expected failures make the precision optimistic.
 - Did the change work? plan_comparison. kind logrank: old and new units side by side (hazard_ratio new/old, \
 event_probability = chance a unit fails during the study): sample_size or power; sample_size with looks 2-10 \
-is group-sequential (boundary obrien_fleming|pocock, futility one-sided only): group_sequential.rows give each \
+(the number of analyses, including the final one) is group-sequential (boundary obrien_fleming|pocock, futility one-sided only): group_sequential.rows give each \
 look's failures and z / hazard-ratio boundaries, plus the most and the expected failures. kind rate_ratio: one fleet \
 before and after (failures_before in exposure_before): exposure after needed for a rate_ratio, the smallest \
 detectable drop for exposure_after, or power. A null exposure_after means no exposure is enough: say so.

@@ -13,6 +13,7 @@ import ModelPicker from "../components/ModelPicker.jsx";
 import Plot from "../components/Plot.jsx";
 import Panel from "../components/Panel.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
+import { plainLoadError } from "../components/loadFailed.js";
 import ResultSummary from "../components/ui/ResultSummary.jsx";
 import { PageTitle } from "../components/usePageTitle.js";
 import { CutSetTable, ImportanceTable, TreeCanvas } from "../components/RbdFaultTree.jsx";
@@ -390,7 +391,7 @@ export default function FaultTreeEditor() {
       setAnalysis({ phase: "idle", error: null, sig });
     } catch (err) {
       setResult(null);
-      setAnalysis({ phase: "error", error: err.message, sig });
+      setAnalysis({ phase: "error", error: err, sig });
     }
   }, [tree, sig]);
   useEffect(() => {
@@ -616,7 +617,15 @@ export default function FaultTreeEditor() {
                 <ul>{warnings.map((w) => <li key={w.id}>{w.text}</li>)}</ul>
               </Card>
             )}
-            {analysis.error && <Callout tone="danger">{analysis.error}</Callout>}
+            {analysis.error && (
+              // A failed evaluation (FSE-J06: "Failed to fetch"): plain words, and a way to run it again.
+              <Callout tone="danger" actions={
+                <button className="secondary" disabled={analysis.phase === "loading"}
+                        onClick={() => runAnalysis(tInput)}>Try again</button>
+              }>
+                {plainLoadError(analysis.error)}
+              </Callout>
+            )}
             {analysis.phase === "loading" && !result && <p className="text-muted">Working out the top event…</p>}
             {result && (
               <div className={stale ? "ft-stale" : undefined}>

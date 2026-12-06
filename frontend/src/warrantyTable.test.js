@@ -33,3 +33,22 @@ test("the view: empty, reading, error and ok, only for the latest key", () => {
   assert.equal(ok.nRows, 6);
   assert.equal(ok.shipments[0].label, "Jun");
 });
+
+test("a plain upload spots a warranty table and leaves life data alone (WQA-J03)", async () => {
+  const { looksLikeWarrantyTable } = await import("./warrantyTable.js");
+  const { parsePreview } = await import("./datasetGuess.js");
+  const read = (text) => { const p = parsePreview(text, { rows: 1000 }); return looksLikeWarrantyTable(p.columns, p.preview); };
+  // The service centre's staircase: ship month, shipped, then returns by calendar month.
+  const staircase = "ship_month,shipped,returned_2026-01,returned_2026-02,returned_2026-03\n"
+    + "2026-01,800,11,12,20\n2026-02,950,,15,11\n2026-03,900,,,16\n";
+  assert.equal(read(staircase), true);
+  assert.equal(read(WARRANTY_EXAMPLE.text), true);
+  assert.equal(read(WARRANTY_EXAMPLE_AGE.text), true);
+  // No staircase, but a "Shipped" column of whole units with counts after it.
+  assert.equal(read("Batch,Units shipped,M1,M2\nA,100,3,4\nB,120,2,5\n"), true);
+  // Life data and covariates are not: times with decimals, a status column, too few columns, counts above shipped.
+  assert.equal(read("unit,hours,status\nA,120.5,0\nB,300,1\n"), false);
+  assert.equal(read("unit,hours,load,temp\nA,120.5,3,40\nB,300,2,45\n"), false);
+  assert.equal(read("unit,hours,load,temp\nA,120,3,40\nB,300,2,45\n"), false);
+  assert.equal(read("Batch,Shipped,M1,M2\nA,5,3,4\nB,120,2,5\n"), false);
+});

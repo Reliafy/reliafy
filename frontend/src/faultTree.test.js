@@ -197,3 +197,13 @@ test("Open as RBD knows before the click when a tree can't be drawn as blocks (D
   assert.equal(rbdBlocker({ nodes: [gate("p", "pand"), gate("q", "seq"), gate("n", "not")] }),
     "It has NOT, PAND and SEQ gates, which a block diagram can't draw");
 });
+
+test("a failed evaluation says it in plain words and can be run again (FSE-J06)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { plainLoadError } = await import("./components/loadFailed.js");
+  assert.equal(plainLoadError(new TypeError("Failed to fetch")),
+    "Reliafy couldn't be reached. Check your connection, then try again.");
+  const src = readFileSync(new URL("./views/FaultTreeEditor.jsx", import.meta.url), "utf8");
+  assert.match(src, /plainLoadError\(analysis\.error\)/);
+  assert.match(src, /onClick=\{\(\) => runAnalysis\(tInput\)\}>Try again</);
+});

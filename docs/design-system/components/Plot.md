@@ -28,7 +28,7 @@ Every chart can be zoomed (drag a box over it) and panned. A zoomed chart must a
 ## Behaviour
 
 - A chart is never drawn narrower (or, filling, shorter) than its margins plus a plot area (`minPlotSize`).
-- Numbers are written in full ("12,000") and dates day first ("1 Nov 2026").
+- Numbers are written in full ("12,000") and dates day first ("1 Nov 2026"). An axis whose values all sit below 0.001 (a fault tree's 2 × 10⁻⁷) instead takes three significant figures in powers of ten (`smallValueAxes`, `plotTheme.js`), unless the chart sets its own `tickformat` or `exponentformat`, or the axis is log, date or category: written in full, Plotly shows float noise ("4.004999999").
 - A chart whose layout prop changes is redrawn as drawn, which also clears a zoom. Give a layout a `uirevision` where a zoom should survive new data (the Signals chart does).
 
 Source: `frontend/src/components/Plot.jsx`, `frontend/src/plotTheme.js`, `.plot-frame`/`.plot-dl`/`.plot-reset` in `frontend/src/index.css`.

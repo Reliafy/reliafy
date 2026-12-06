@@ -56,9 +56,13 @@ many.
 time *t*, with its 90% one-sided lower bound, and the product of each life's
 reliability as a dashed line for comparison. Beside it, type a time for each
 life and choose **Calculate**: you get the **Joint reliability** with its 90%
-one-sided lower bound, the **Product of each life's reliability**, and each
-life's own reliability. A table gives the same with every life at its own B10
-life and at its own median.
+one-sided lower bound, **Both fail by t** (**All fail by t** for three or more
+lives: the chance every life has failed by its own time) with its 90% one-sided
+upper bound, the **Product of each life's reliability** and the **Product of
+each life's failure probability** (each figure as it would be if the lives were
+unrelated). Under them, **Life on its own** lists each life's own reliability
+and failure probability at its time. A table gives the joint reliability with
+every life at its own B10 life and at its own median.
 
 **Model characteristics** lists:
 
@@ -96,3 +100,9 @@ each parameter's range is the whole line, from the two-stage covariance. Every
 number comes from SurPyval's copula models. The tools take the same fit:
 `analyse fit` and `change model_fit` with `distribution` `correlated_lives`,
 `lives` and `copula` (see [Use the API and CLI](/guides/use-the-api-and-cli)).
+
+**Download as Python** (in the model's **⋯** menu) gives a script that fits
+each life and the copula with SurPyval from the data, and prints the same
+figures: each life's parameters, the copula's parameter and Kendall's τ with
+their intervals, and at each life's B10 and median the joint reliability and
+the chance every life has failed, with their bounds and products.

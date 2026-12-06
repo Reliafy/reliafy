@@ -172,6 +172,37 @@ export function themedLayout(layout = {}, { narrow = false } = {}) {
   return merged;
 }
 
+// Tiny numbers on an axis (FSE-J06: a fault tree's 2e-7 to 8e-7). The theme's exponentformat "none"
+// writes them out in full, and Plotly then shows float noise ("4.004999999", "2.005e-7"). An axis whose
+// values all sit below 0.001 gets three significant figures in powers of ten instead, unless the chart
+// set its own tick format, or the axis is a log, date or category one. Pure: `node --test` covers it.
+const SMALL = 1e-3;
+
+export function smallValueAxes(layout = {}, data = []) {
+  const most = {};
+  for (const trace of data || []) {
+    for (const dim of ["x", "y"]) {
+      const values = trace?.[dim];
+      if (!Array.isArray(values)) continue;
+      const ref = String(trace[`${dim}axis`] || dim);
+      const key = `${dim}axis${ref.slice(1)}`;
+      for (const v of values) {
+        const n = typeof v === "number" ? Math.abs(v) : NaN;
+        if (Number.isFinite(n)) most[key] = Math.max(most[key] ?? 0, n);
+      }
+    }
+  }
+  let out = layout;
+  for (const [key, top] of Object.entries(most)) {
+    if (!(top > 0 && top < SMALL)) continue;
+    const ax = (layout || {})[key] || {};
+    if (ax.tickformat != null || ax.exponentformat != null || ax.tickvals != null
+        || ["log", "date", "category"].includes(ax.type)) continue;
+    out = { ...out, [key]: { ...ax, tickformat: ".3~g", exponentformat: "power" } };
+  }
+  return out;
+}
+
 export const themedConfig = (config = {}) => deepMerge(PLOT_CONFIG, config);
 
 // ---- Probability-paper hover --------------------------------------------

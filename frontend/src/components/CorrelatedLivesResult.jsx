@@ -22,7 +22,7 @@ import { bandPair, fitLine, referenceLine } from "../plotTheme.js";
 import { unitInText } from "./unitText.js";
 import { LEVEL_TEXT } from "../levels.js";
 import { RunButton } from "./ToolPage.jsx";
-import { jointTiles, parseJointTimes, pct3 } from "../correlatedLives.js";
+import { eachLifeRows, jointTiles, parseJointTimes, pct3 } from "../correlatedLives.js";
 
 function JointCalculator({ result }) {
   const lives = result.lives || [];
@@ -54,8 +54,22 @@ function JointCalculator({ result }) {
     <>
       {answer && (
         <ResultSummary stats={jointTiles(answer, lives, u)}>
-          Joint reliability: the chance every life survives its own time. Its bound is {LEVEL_TEXT} one-sided (lower).
+          Joint reliability: the chance every life survives its own time. {answer.all_fail != null
+            ? `${lives.length > 2 ? "All" : "Both"} fail by t: the chance every life has failed by its own time. Bounds are ${LEVEL_TEXT} one-sided (lower on reliability, upper on failure).`
+            : `Its bound is ${LEVEL_TEXT} one-sided (lower).`}
         </ResultSummary>
+      )}
+      {eachLifeRows(answer, lives, u).length > 0 && (
+        <div className="maint-scroll">
+          <table className="table table-compact table-numbers">
+            <thead><tr><th>Life on its own</th><th>At</th><th>Reliability</th><th>Failure probability</th></tr></thead>
+            <tbody>
+              {eachLifeRows(answer, lives, u).map((row) => (
+                <tr key={row.life}><td>{row.life}</td><td>{row.at}</td><td>{row.reliability}</td><td>{row.failure}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <form className="cluster items-end gap-3" onSubmit={ask}>
         {lives.map((life, k) => (

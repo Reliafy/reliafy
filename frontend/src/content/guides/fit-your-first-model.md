@@ -122,7 +122,9 @@ Field returns are often kept as a warranty table (a "Nevada chart"): one row per
 shipment month with the units shipped, and how many of them came back in each
 later month. Choose **Warranty table** under **New dataset** and paste the table
 from your spreadsheet, or press **Read from a file…** for a CSV or Excel sheet.
-Each row is the shipment's label, the number shipped, then its returns in each
+A CSV dropped on the file box with this layout (a shipment column, then counts
+in each period) shows **Read as a warranty table**, which opens the same reader
+with the file in it. Each row is the shipment's label, the number shipped, then its returns in each
 period; a header row is optional:
 
 | Shipment | Shipped | Jun | Jul | Aug |
