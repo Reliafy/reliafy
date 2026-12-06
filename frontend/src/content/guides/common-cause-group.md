@@ -35,7 +35,10 @@ button appears at the top of the canvas.
 ![Two redundant pump blocks selected, with the Common-cause group button showing](/guides/img/ccf-01-select.png)
 
 The button shows only for blocks on parallel paths: a shared cause between blocks
-in series changes nothing. A **Parallel (n identical)** block can't join a
+in series changes nothing. A block can be in only one group: select blocks
+already in a group and the button opens that group to edit, with any newly
+selected blocks added to it (blocks in two groups are joined into one), and the
+dialog says so before you save. A **Parallel (n identical)** block can't join a
 group, as its units fail independently; right-click it and choose **Split into n
 blocks** to get its units as blocks of their own, selected, ready to group.
 

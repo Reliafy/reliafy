@@ -219,6 +219,48 @@ export function seasonEnds(season) {
   return monthsBetween(first, last)?.length === set.size ? { from: String(first), to: String(last) } : null;
 }
 
+// The days in each month, February with its 29th (a season's end can be 29 February: in a year
+// without one it ends on the 28th).
+const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+export const daysInMonth = (month) => MONTH_DAYS[Number(month) - 1] || 31;
+const pad2 = (n) => String(n).padStart(2, "0");
+
+// A season as the form's four boxes, {from, fromDay, to, toDay} (strings; a day "" = the whole
+// month): from a run of months or from a span of days ({start: "06-12", end: "10-04"}). Null when
+// there's none, or when it's months that aren't one run (SUP-SCH-01).
+export function seasonSpan(season) {
+  if (season?.start && season?.end) {
+    const [fm, fd] = String(season.start).split("-").map(Number);
+    const [tm, td] = String(season.end).split("-").map(Number);
+    if (!(fm >= 1 && fm <= 12 && tm >= 1 && tm <= 12)) return null;
+    return { from: String(fm), fromDay: fd === 1 ? "" : String(fd), to: String(tm), toDay: td === daysInMonth(tm) ? "" : String(td) };
+  }
+  const ends = seasonEnds(season);
+  return ends ? { ...ends, fromDay: "", toDay: "" } : null;
+}
+
+// The season to save from the four boxes: whole months as {months}, else a span of days
+// {start: "MM-DD", end: "MM-DD"} (a day left blank is the month's first or last). Null for none.
+export function seasonFrom({ from, fromDay = "", to, toDay = "" }) {
+  if (!from) return null;
+  const last = to || from;
+  if (!fromDay && !toDay) {
+    const months = monthsBetween(from, last);
+    return months ? { months } : null;
+  }
+  const a = Math.min(Number(fromDay) || 1, daysInMonth(from));
+  const b = Math.min(Number(toDay) || daysInMonth(last), daysInMonth(last));
+  return { start: `${pad2(from)}-${pad2(a)}`, end: `${pad2(last)}-${pad2(b)}` };
+}
+
+// "12 June to 4 October", "June to October": a season in words, or null.
+export function seasonWords(season) {
+  const span = seasonSpan(season);
+  if (!span) return null;
+  const end = (m, d) => (d ? `${d} ${MONTH_NAMES[Number(m) - 1]}` : MONTH_NAMES[Number(m) - 1]);
+  return `${end(span.from, span.fromDay)} to ${end(span.to, span.toDay)}`;
+}
+
 // Saved excluded dates as form rows [{from, to}] (to "" for a single day).
 export function excludedRows(excluding) {
   return (excluding || []).map((x) => (Array.isArray(x) ? { from: x[0], to: x[1] } : { from: x, to: "" }));
@@ -300,10 +342,10 @@ export function moreScheduleSummary(form, { replace = "" } = {}) {
   if (takesAlso(form) && Number(form.also) > 0) {
     bits.push(`also every ${formatDecimals(form.also)} ${unitWord(form.alsoUnit, Number(form.also))}, whichever first`);
   }
-  if (takesSeason(form) && form.season?.months) {
-    const ends = seasonEnds(form.season);
-    bits.push(ends ? `${MONTH_NAMES[Number(ends.from) - 1]} to ${MONTH_NAMES[Number(ends.to) - 1]} only` : "in season only");
-  } else if (takesSeason(form) && form.season) bits.push("in season only");
+  if (takesSeason(form) && form.season) {
+    const words = seasonWords(form.season);
+    bits.push(words ? `${words} only` : "in season only");
+  }
   const ex = (form.excluding || []).filter((r) => r.from).length;
   if (takesSeason(form) && ex) bits.push(`${ex} excluded ${ex === 1 ? "date" : "dates"}`);
   if (replace === "restart") bits.push("restarts when the item is replaced");
@@ -364,4 +406,34 @@ export function previewFor(form, { from, after = false, anchor = null, positionI
   const rule = { ...plain(form.every, form.unit), ...(fixed && anchor ? { anchor } : {}) };
   const also = Number(form.also) > 0 && isCalendar(form.alsoUnit) ? plain(form.also, form.alsoUnit) : null;
   return { request: { ...base, rule, ...(also ? { also: { every: also.every, unit: also.unit } } : {}), ...limits }, lead: "Next", note: "", after: "" };
+}
+
+// ---- every date in a window (the task panel's "All dates in a window", SUP-SCH-01) -------------
+
+// The windows offered, in months (12 the default).
+export const WINDOW_MONTHS = [3, 6, 12, 24, 36, 60];
+
+// The last day of a window of ``months`` from ``start`` ("2027-01-01", 12 → "2027-12-31").
+export function windowEnd(start, months) {
+  const [y, m, d] = String(start).slice(0, 10).split("-").map(Number);
+  if (!y || !m || !d) return null;
+  const end = new Date(Date.UTC(y, m - 1 + Number(months), d) - 86400000);
+  return end.toISOString().slice(0, 10);
+}
+
+// The preview's request for every date in the window: the same rule, season and excluded dates,
+// from the same start, until the window's last day (the server's ``until``). Null without one.
+export function windowRequest(request, months) {
+  if (!request?.start) return null;
+  const until = windowEnd(request.start, months);
+  if (!until) return null;
+  const { count: _count, ...rest } = request;
+  return { ...rest, until };
+}
+
+// The dates as CSV for a spreadsheet: a header, then one ISO date and its weekday a line.
+export function datesCsv(dates) {
+  const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const rows = (dates || []).map((d) => `${d},${days[new Date(`${d}T00:00:00Z`).getUTCDay()]}`);
+  return ["date,weekday", ...rows].join("\n") + "\n";
 }

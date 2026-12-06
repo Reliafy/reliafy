@@ -77,3 +77,27 @@ def test_the_season_is_an_event_and_the_graph_rebuilds_the_same():
     before = m.s.snapshot()
     m.s.rebuild()
     assert m.s.snapshot() == before
+
+
+def test_all_dates_in_a_window_ski_lift_rope_check(api):
+    """SUP-SCH-01: weekly on Mondays, 12 June to 4 October only, not on the 14 June holiday. "All
+    dates in a window" lists every date by the same rule: 16 checks, 21 June to 4 October 2027."""
+    body = {"rule": {"kind": "weekly", "weekdays": ["Monday"], "anchor": "2027-01-04"},
+            "start": "2027-01-01", "until": "2027-12-31",
+            "season": {"start": "06-12", "end": "10-04"}, "excluding": ["2027-06-14"]}
+    r = api.post(f"{M}/schedule/dates", json=body)
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert len(out["dates"]) == 16 and out["truncated"] is False and out["until"] == "2027-12-31"
+    assert out["dates"][:3] == ["2027-06-21", "2027-06-28", "2027-07-05"]
+    assert out["dates"][-1] == "2027-10-04"
+    months = [d[5:7] for d in out["dates"]]
+    assert [months.count(m) for m in ("06", "07", "08", "09", "10")] == [2, 4, 5, 4, 1]
+    # The next three, as the preview shows them, are the window's first three.
+    nxt = api.post(f"{M}/schedule/dates", json={**{k: v for k, v in body.items() if k != "until"}, "count": 3}).json()
+    assert nxt["dates"] == out["dates"][:3]
+    # The window ends on its last day, inclusive.
+    cut = api.post(f"{M}/schedule/dates", json={**body, "until": "2027-07-05"}).json()
+    assert cut["dates"] == ["2027-06-21", "2027-06-28", "2027-07-05"]
+    bad = api.post(f"{M}/schedule/dates", json={**body, "until": "2026-12-31"})
+    assert bad.status_code == 422 and "before start" in bad.json()["detail"]

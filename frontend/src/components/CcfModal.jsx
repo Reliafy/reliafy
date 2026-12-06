@@ -83,6 +83,7 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
                canSubmit={valid} missing={missing}
                note={useShocks ? "Shocks add to each block's own failures." : useAlpha ? "Typical α1 is 0.9–0.99." : "Typical β is 1–20%."}
                onClose={onClose} onSubmit={() => { onSubmit(answer()); }}>
+      {initial?.notice && <Callout tone="info" className="mt-0">{initial.notice}</Callout>}
       <p className="text-muted mt-0">
         These redundant components share a failure cause:{" "}
         <strong>{memberLabels.join(", ")}</strong>.{" "}

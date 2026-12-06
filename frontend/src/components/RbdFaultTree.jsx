@@ -63,7 +63,7 @@ const fullLabel = (e) => [...(e.path || []), e.label].join(" › ");
 
 // How the tree is read off the diagram (the caption's "?").
 const FT_HOW = "Series blocks become OR gates, parallel blocks AND gates, and k-of-n blocks VOTE gates on the failures that defeat them.";
-const FT_HOW_REPAIRABLE = "Each basic event is a block's long-run unavailability, so the top event is the system's steady-state unavailability.";
+const FT_HOW_REPAIRABLE = "Each basic event is a block's long-run unavailability. The top event is the system's exact long-run unavailability, averaged over the proof-test cycle and with its common-cause groups (the Calculator's figure; for a safety function, the PFDavg).";
 
 // Gate symbols, output at the top and inputs along the bottom, as fault-tree handbooks draw them:
 // AND a flat-bottomed dome, OR a curved shield, VOTE the shield with k/n; NOT the shield with an

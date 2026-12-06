@@ -20,7 +20,7 @@ import ReactFlow, {
 import "reactflow/dist/style.css";
 import LifeModelModal from "./LifeModelModal.jsx";
 import CcfModal from "./CcfModal.jsx";
-import { chipValue, groupSummary, groupWith } from "../ccfModels.js";
+import { ccfOverlap, ccfOverlapNotice, chipValue, groupSummary, groupWith } from "../ccfModels.js";
 import KNodeModal from "./KNodeModal.jsx";
 import CountModal from "./CountModal.jsx";
 import StandbyModal from "./StandbyModal.jsx";
@@ -2208,14 +2208,29 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
 
   const openCcfForSelection = () => {
     if (selectedComponentIds.length < 2) return;
-    setCcfCtx({ members: selectedComponentIds, beta: 0.1 });
+    // A block can be in only one group: blocks already in one edit that group (joined with
+    // the rest of the selection, or with each group they're in), never a second, overlapping one.
+    const overlap = ccfOverlap(ccfGroups, selectedComponentIds);
+    if (overlap) {
+      const [g, ...rest] = overlap.existing;
+      setCcfCtx({ members: overlap.members, beta: g.beta, basis: g.basis, mgl: g.mgl, alpha: g.alpha,
+                  testing: g.testing, shocks: g.shocks, groupId: g.id, mergeIds: rest.map((x) => x.id),
+                  notice: ccfOverlapNotice(overlap, labelFor) });
+    } else {
+      setCcfCtx({ members: selectedComponentIds, beta: 0.1 });
+    }
     setModal("ccf");
   };
   // A group keeps a basis only when it isn't the rate (the default, #210), and
   // only its own model's settings: MGL's letters (#84) or the alpha factors (ccfModels.js).
   const submitCcf = (answer) => {
     setCcfGroups((prev) => {
-      if (ccfCtx?.groupId) return prev.map((g) => (g.id === ccfCtx.groupId ? groupWith(g, answer) : g));
+      if (ccfCtx?.groupId) {
+        const merged = new Set(ccfCtx.mergeIds || []);
+        return prev
+          .filter((g) => !merged.has(g.id))
+          .map((g) => (g.id === ccfCtx.groupId ? groupWith({ ...g, members: ccfCtx.members }, answer) : g));
+      }
       const id = `ccf-${Date.now().toString(36)}-${Math.round(Math.random() * 1e4)}`;
       return [...prev, groupWith({ id, members: ccfCtx.members }, answer)];
     });

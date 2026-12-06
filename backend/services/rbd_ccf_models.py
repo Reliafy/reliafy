@@ -209,6 +209,36 @@ def group_model(group: dict, count: int, basis: str, where: str = "A common-caus
     return MGL(*values, basis=basis)
 
 
+def overlap_errors(graph: dict, labels: Optional[dict] = None) -> list[str]:
+    """One error per block in more than one common-cause group (FSE-J01).
+    RePyability refuses a block in two groups ("appears in more than one CCF
+    group"); the builder now edits the existing group instead, so this
+    catches a diagram saved before, or written through the API."""
+    if labels is None:
+        labels = {n.get("id"): (n.get("data") or {}).get("label") or n.get("id")
+                  for n in graph.get("nodes") or []}
+    groups = [list(dict.fromkeys(g.get("members") or [])) for g in graph.get("ccf_groups") or []]
+    groups = [m for m in groups if len(m) >= 2]
+    seen: dict = {}
+    for i, members in enumerate(groups):
+        for m in members:
+            seen.setdefault(m, []).append(i)
+    out = []
+    for m, where in seen.items():
+        if len(where) < 2:
+            continue
+        name = labels.get(m, str(m))
+        others = []
+        for i in where:
+            mates = [labels.get(x, str(x)) for x in groups[i] if x != m]
+            others.append(", ".join(mates))
+        out.append(
+            f"{name} is in {len(where)} common-cause groups (with {'; and with '.join(others)}). A block can be "
+            "in only one group: edit that group to change its members or model, or remove the extra one "
+            "(Common-cause groups in the builder).")
+    return out
+
+
 def errors(graph: dict, labels: dict) -> list[str]:
     """The Validate step's errors on the groups' MGL letters and alpha factors."""
     out = []
