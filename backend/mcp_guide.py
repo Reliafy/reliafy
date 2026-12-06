@@ -252,7 +252,9 @@ phase, and the blocks driving each phase's failures (drivers, weakest first); a 
 (needs). Worked out by RePyability's PhasedMission: exact (free) without standby, or with standby when every \
 block has a constant failure rate; otherwise simulated, seeded (Pro; code pro_required without it). With \
 current_state ({node: {failed: true} | {age}}, as analyse rbd) it flies from now: each aged block starts at \
-its age, a failed block stays failed, and the notes say "As of now". A mission on a position's life model \
+its age, a failed block stays failed, and the notes say "As of now". An aged block's past is taken at the first \
+phase's values unless its state gives stress_so_far ({age: 3000, stress_so_far: {temp_C: 75}}, keyed as \
+block_values): it matters to accelerated life blocks, not to proportional hazards ones. A mission on a position's life model \
 with no covariates (one block) is a length from a starting age saved on it (new, an age, or "now": the fitted \
 item's age): analyse rbd_mission gives R(age + length) / R(age) with start and lower_bound (90% one-sided, \
 for a fitted model).

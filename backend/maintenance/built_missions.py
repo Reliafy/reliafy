@@ -32,9 +32,24 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+#: A copy's own starting-state what-ifs (#906, #909): the item's parts renewed before the mission and its
+#: blocks' stress so far. They belong to the item, so they're kept when the design's mission is copied
+#: over again, and setting them isn't editing the copy (it still follows the design).
+ITEM_SETUP_KEYS = ("renew", "stress_so_far")
+
+
+def _without_item_setup(graph: dict) -> dict:
+    from backend.services import rbd_missions
+
+    setup = graph.get(rbd_missions.SETUP_KEY)
+    if not isinstance(setup, dict) or not any(k in setup for k in ITEM_SETUP_KEYS):
+        return graph
+    return {**graph, rbd_missions.SETUP_KEY: {k: v for k, v in setup.items() if k not in ITEM_SETUP_KEYS}}
+
+
 def fingerprint(graph: dict | None) -> str:
-    """A diagram's content, ``mission_of`` left out, as a short hash."""
-    body = {k: v for k, v in (graph or {}).items() if k != "mission_of"}
+    """A diagram's content, ``mission_of`` and a copy's own what-ifs left out, as a short hash."""
+    body = {k: v for k, v in _without_item_setup(graph or {}).items() if k != "mission_of"}
     return hashlib.sha1(json.dumps(body, sort_keys=True, default=str).encode()).hexdigest()[:20]
 
 
@@ -104,8 +119,16 @@ def _write(m, db, owners, hidden, design_doc: dict, built: dict, copy_id: str | 
     from backend.services import rbds as rbds_service
     from backend.services.rbd_graph import GraphError, normalize_graph
 
+    from backend.services import rbd_missions
+
     positions, groups = _unit_maps(m, built["id"])
     graph = _copy_graph(m, design_doc, built["id"], positions, groups)
+    if copy_id:
+        # The item's own what-ifs on the copy it had (its renewals, its stress so far) stay with it.
+        old = ((db.rbds.find_one({"_id": copy_id}, {"graph": 1}) or {}).get("graph") or {}).get(rbd_missions.SETUP_KEY)
+        mine = {k: old[k] for k in ITEM_SETUP_KEYS if isinstance(old, dict) and old.get(k)}
+        if mine:
+            graph[rbd_missions.SETUP_KEY] = {**(graph.get(rbd_missions.SETUP_KEY) or {}), **mine}
     fetch = fetcher(db, owners, hidden)
     try:
         graph = normalize_graph(graph, resolve_saved_model=lambda mid: fetch("model", mid))

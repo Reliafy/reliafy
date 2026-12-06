@@ -4,6 +4,12 @@
 
 Needs a server on the same release.
 
+- **An aged block's stress so far in a mission**: `analyse rbd_mission`'s `current_state` takes
+  `stress_so_far` beside a block's `age` (`{temp_C: 75}`, keyed as a phase's `block_values`): the values it ran at
+  before the mission, in place of the first phase's. `change rbd_mission`'s `setup` takes `stress_so_far` and
+  `renew` (block ids that start new, a what-if) for a mission started as today. On a product design's mission,
+  `analyse rbd_mission` with `answers` adds `built_items` (each built item's chance from its own ages, and all of
+  them together). `analyse rbd` refuses `stress_so_far` over time (a phased mission only).
 - **A chance of surviving is quoted with a one-sided lower bound** (server change; the 90% rule):
   `analyse reliability_at` with `confidence` adds `reliability_lower` and `failure_upper` at each time (the
   one-sided bounds to quote) beside the two-sided `reliability_bounds` / `failure_bounds`; `analyse rbd`

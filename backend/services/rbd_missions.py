@@ -282,7 +282,59 @@ def parse_setup(raw) -> Optional[dict]:
             raise MissionError("An operating-time mission's length is in operating hours, cycles or km; a calendar-time "
                                "one's in days, weeks, months or years.")
         out["length"] = {"value": v, "unit": length["unit"]}
+    # The starting state's what-ifs, used when it starts as today (#906, #909): blocks renewed before the
+    # mission (each starts new), and each aged block's stress so far (the covariate values it ran at).
+    renew = raw.get("renew")
+    if renew not in (None, []):
+        if not isinstance(renew, list) or len(renew) > MAX_SETUP_BLOCKS \
+                or not all(isinstance(x, str) and x.strip() for x in renew):
+            raise MissionError(f"renew is a list of block ids (at most {MAX_SETUP_BLOCKS}) to start new.")
+        out["renew"] = sorted({x.strip() for x in renew})
+    past = raw.get(PAST_KEY)
+    if past not in (None, {}):
+        if not isinstance(past, dict) or len(past) > MAX_SETUP_BLOCKS:
+            raise MissionError(f"stress_so_far maps a block id to its covariate values before the mission "
+                               f"(at most {MAX_SETUP_BLOCKS} blocks).")
+        kept = {}
+        for nid, vals in past.items():
+            try:
+                got = clean_past(vals, str(nid))
+            except AnalysisError as exc:
+                raise MissionError(str(exc)) from None
+            if got:
+                kept[str(nid)] = got
+        if kept:
+            out[PAST_KEY] = kept
     return out
+
+
+#: The most blocks a setup's renew list or stress so far names.
+MAX_SETUP_BLOCKS = 200
+
+
+def starting_state(state: Optional[dict], setup: Optional[dict], graph: dict,
+                   rows: Optional[list] = None) -> tuple[Optional[dict], list[str]]:
+    """A mission's state as today (``today_state``) with its setup's what-ifs: each block in ``renew``
+    starts new (renewed before the mission), and each aged block takes its ``stress_so_far``. ``rows``
+    (the Starting ages) are marked ``renewed``. ``(state, notes)``."""
+    setup = setup or {}
+    renew, past = set(setup.get("renew") or []), setup.get(PAST_KEY) or {}
+    if not renew and not past:
+        return state, []
+    labels = {n.get("id"): (n.get("data") or {}).get("label") or n.get("id") for n in (graph or {}).get("nodes") or []
+              if isinstance(n, dict)}
+    out = {nid: dict(v) for nid, v in (state or {}).items() if nid not in renew}
+    for nid, vals in past.items():
+        if nid in out and not out[nid].get("failed"):
+            out[nid][PAST_KEY] = dict(vals)
+    for row in rows or []:
+        if row.get("block") in renew:
+            row["renewed"] = True
+    notes = []
+    named = [labels[n] for n in sorted(renew) if n in labels]
+    if named:
+        notes.append(f"Renewed before the mission (a what-if, nothing recorded): {', '.join(named)} start new.")
+    return (out or None), notes
 
 
 def setup_of(graph: dict) -> Optional[dict]:
@@ -1079,18 +1131,20 @@ def _shift(rows: list, age: float) -> list:
     return [r if float(r.get("t") or 0.0) <= 0 else {**r, "t": float(r["t"]) + age} for r in rows]
 
 
-def from_ages(graph: dict, varying: frozenset, current_state: Optional[dict]) -> tuple[dict, bool]:
+def from_ages(graph: dict, varying: frozenset, current_state: Optional[dict],
+              skip: frozenset = frozenset()) -> tuple[dict, bool]:
     """``graph`` (from :func:`combine`) with each aged block's phase schedule moved on by its age:
     the block's model is conditioned on its age (``rbd_phases.with_state``, R(age + t) / R(age)), so
     its schedule must change at age + the phase's start, not at the phase's start, and its past is
-    the first phase's values. ``(graph, any block moved)``."""
+    the first phase's values. ``skip``: blocks given a stress so far (:func:`with_past` lays their
+    schedule out). ``(graph, any block moved)``."""
     ages = {}
     for nid, v in (current_state or {}).items():
         try:
             age = float((v or {}).get("age") or 0.0)
         except (TypeError, ValueError, AttributeError):
             continue
-        if nid in varying and age > 0 and not (v or {}).get("failed"):
+        if nid in varying and nid not in skip and age > 0 and not (v or {}).get("failed"):
             ages[nid] = age
     if not ages:
         return graph, False
@@ -1110,6 +1164,185 @@ def from_ages(graph: dict, varying: frozenset, current_state: Optional[dict]) ->
                 for k, v in data["covariate_schedules"].items()}
         nodes.append({**n, "data": data})
     return {**graph, "nodes": nodes}, True
+
+
+# ---- an aged block's stress so far (#906) ------------------------------------------------------
+#
+# An aged block starts a mission part-worn: R(age + t) / R(age) on its own clock. What it ran at
+# over that age matters to an accelerated-life (cumulative exposure) model: two seals of 3,000 h, one
+# at 60 °C and one at 75 °C, are not equally worn. By default the past is taken at the first phase's
+# values (AGED_VARYING_NOTE). A block's state can say otherwise: {"age": 3000, "stress_so_far":
+# {"temp_C": 75}}, keyed as a phase's block values (the covariates its phases set). Its model then
+# runs at those values from 0 to its age, and at the phases' values from there; its age conditions it
+# as before. A proportional-hazards block's answer doesn't change (its past cancels in R(age + t) /
+# R(age)), nor a constant rate's; both are still taken.
+
+#: The state field (and the Explorer setup's map) for a block's covariate values before the mission.
+PAST_KEY = "stress_so_far"
+MAX_PAST_KEYS = 20
+
+
+def clean_past(raw, where: str) -> dict:
+    """A block's stress so far, checked: {covariate key: a number or a choice}; {} for none.
+    Raises AnalysisError in plain words."""
+    if raw in (None, {}):
+        return {}
+    if not isinstance(raw, dict):
+        raise AnalysisError(f"{where}: stress so far maps each covariate its phases set to the value it ran at "
+                            "before the mission, e.g. {\"temp_C\": 75}.")
+    if len(raw) > MAX_PAST_KEYS:
+        raise AnalysisError(f"{where}: stress so far takes at most {MAX_PAST_KEYS} covariates.")
+    out = {}
+    for key, value in raw.items():
+        if value is None or (isinstance(value, str) and not value.strip()):
+            continue
+        if isinstance(value, bool) or not isinstance(value, (int, float, str)) or rbd_tvc.is_schedule(value):
+            raise AnalysisError(f"{where}: stress so far for {key} is one value (a number or a choice), not "
+                                f"{value!r}.")
+        if isinstance(value, float) and value != value or value in (float("inf"), float("-inf")):
+            raise AnalysisError(f"{where}: stress so far for {key} must be a finite number.")
+        out[str(key)] = value.strip() if isinstance(value, str) else value
+    return out
+
+
+def split_past(current_state: Optional[dict]) -> tuple[Optional[dict], dict]:
+    """``(current_state without stress so far, {block id: its stress so far})``. Raises AnalysisError."""
+    if not isinstance(current_state, dict):
+        return current_state, {}
+    state, past = {}, {}
+    for nid, v in current_state.items():
+        if isinstance(v, dict) and PAST_KEY in v:
+            got = clean_past(v.get(PAST_KEY), str(nid))
+            if got:
+                past[nid] = got
+            v = {k: x for k, x in v.items() if k != PAST_KEY}
+        state[nid] = v
+    return state, past
+
+
+def _past_feeds(rows: list[dict]) -> dict[str, set]:
+    """{block id: the covariate keys its phases set}, from :func:`gather`'s rows."""
+    out: dict[str, set] = {}
+    for row in rows:
+        for b in row.get("blocks") or []:
+            out.setdefault(b["id"], set()).add(b["key"])
+    return out
+
+
+def past_bound(graph: dict, first: dict, rows: list[dict], inputs_for, covariates, past: dict,
+               labels: dict) -> dict:
+    """Each block's past bound as a phase binds it: the first phase (its first step) with the block's
+    stress so far over its own values. {block id: {"data": its bound node data, "covs": its regression
+    covariates}}. Raises AnalysisError for a key its phases don't set or a value its model refuses."""
+    feeds = _past_feeds(rows)
+    for nid, vals in past.items():
+        keys = feeds.get(nid) or set()
+        label = labels.get(nid, nid)
+        if not keys:
+            raise AnalysisError(f"{label}: its phases set no covariates, so it takes no stress so far.")
+        unknown = sorted(set(vals) - keys)
+        if unknown:
+            raise AnalysisError(f"{label}: stress so far names {', '.join(unknown)}, which its phases don't set "
+                                f"(they set {', '.join(sorted(keys))}).")
+    step = flat_steps(first)[0][1]
+    bv = {k: dict(v) for k, v in (step.get("block_values") or {}).items()}
+    for nid, vals in past.items():
+        bv[nid] = {**bv.get(nid, {}), **vals}
+    phase = {**step, "block_values": bv}
+    try:
+        g, c, lines = cb.bind_graph(phase_graph(graph, phase, rows), inputs_for, covariates)
+    except cb.BindingError as exc:
+        raise AnalysisError(f"Stress so far: {client_message(exc)}") from None
+    if lines:
+        raise AnalysisError("Stress so far: " + "; ".join(lines))
+    reg = regression_values(phase_rows(rows, phase))
+    by_id = {n.get("id"): n for n in g.get("nodes") or []}
+    return {nid: {"data": (by_id.get(nid) or {}).get("data") or {}, "given": dict(past[nid]),
+                  "covs": {**((c or {}).get(nid) or {}), **(reg.get(nid) or {})}} for nid in past}
+
+
+def _later(rows: list, age: float) -> list:
+    return [{**r, "t": float(r.get("t") or 0.0) + age} for r in rows]
+
+
+def with_past(graph: dict, covs: dict, current_state: Optional[dict], bound: dict,
+              labels: dict) -> tuple[dict, dict, list[dict], list[str]]:
+    """``graph`` and ``covs`` (from :func:`combine`) with each aged block given a stress so far run at
+    it from 0 to its age, then at the phases' values (its schedule moved on by its age, as
+    :func:`from_ages` moves it). ``(graph, covs, applied: [{block, label, age, values}], left out:
+    the blocks given one with no age, which start new)``. Raises AnalysisError for a block whose kind
+    can't take one."""
+    ages, left = {}, []
+    for nid in bound:
+        v = (current_state or {}).get(nid) or {}
+        try:
+            age = float(v.get("age") or 0.0)
+        except (TypeError, ValueError):
+            age = 0.0
+        if age > 0 and not v.get("failed"):
+            ages[nid] = age
+        else:
+            left.append(labels.get(nid, nid))
+    if not ages:
+        return graph, covs, [], left
+    covs = dict(covs or {})
+    nodes, applied = [], []
+    for n in graph.get("nodes") or []:
+        nid = n.get("id")
+        if nid not in ages:
+            nodes.append(n)
+            continue
+        age, label = ages[nid], labels.get(nid, nid)
+        data = dict(n.get("data") or {})
+        model = data.get("model") or {}
+        then = bound[nid]["data"].get("model") or {}
+        if model.get("kind") == "alt_stress":
+            if then.get("kind") != "alt_stress":
+                raise AnalysisError(f"{label}: its stress so far didn't give an accelerated life stress.")
+            steps = model.get("steps") or [{"t": 0.0, "stress": model.get("stress")}]
+            data["model"] = {**model, "steps": [{"t": 0.0, "stress": then.get("stress")}, *_later(steps, age)]}
+        elif model.get("kind") == "regression":
+            now = dict(covs.get(nid) or {})
+            was = dict(bound[nid]["covs"] or {})
+            schedules = dict(data.get("covariate_schedules") or {})
+            for key in sorted(set(now) | set(was) | set(schedules)):
+                spec = schedules.get(key)
+                if spec is not None and (not isinstance(spec, dict) or "table" not in spec or spec.get("period")):
+                    raise AnalysisError(f"{label}: {key} follows a schedule that repeats or is a formula, so a stress "
+                                        "so far can't be put before it. Give it a table of values instead.")
+                table = list(spec["table"]) if spec else [{"t": 0.0, "value": now.get(key)}]
+                start = was.get(key, table[0].get("value") if table else None)
+                rows_ = [{"t": 0.0, "value": start}, *_later(table, age)]
+                if len({json.dumps(r.get("value"), default=str) for r in rows_}) > 1:
+                    schedules[key] = {**(spec or {}), "table": rows_}
+            data["covariate_schedules"] = schedules
+            data[rbd_tvc.MISSION_STEPS] = True
+            covs[nid] = {**now, **was}
+        elif model.get("kind") == "phase_rates" or model.get("distribution_id") == "exponential":
+            pass  # a constant rate has no memory: the past makes no difference
+        elif not _same(model, then):
+            raise AnalysisError(f"{label}: this kind of block can't take a stress so far (it's for accelerated "
+                                "life and covariate blocks).")
+        applied.append({"block": nid, "label": label, "age": age, "values": dict(bound[nid].get("given") or {})})
+        nodes.append({**n, "data": data})
+    return {**graph, "nodes": nodes}, covs, applied, left
+
+
+def past_note(applied: list[dict], left: list[str], unit: str) -> list[str]:
+    """What the stress so far did, in words: labelled values, never a reading of the outcome."""
+    from backend.services.strategy import fmt_num
+
+    out = []
+    if applied:
+        parts = []
+        for a in applied:
+            vals = ", ".join(f"{k} {fmt_num(v) if isinstance(v, (int, float)) else v}" for k, v in a["values"].items())
+            parts.append(f"{a['label']} ({vals} over its {fmt_num(a['age'])} {unit or 'units'})")
+        out.append("Stress so far, before the mission: " + "; ".join(parts) + ". The phases' values apply from the "
+                   "mission's start.")
+    if left:
+        out.append(f"Stress so far left out for {', '.join(left)}: no age, so it starts new.")
+    return out
 
 
 def needs_message(needs: list[dict]) -> str:
@@ -1205,6 +1438,8 @@ def _analyze(db, owner_id, graph: dict, phases, covariates: Optional[dict] = Non
     phase is a row with ``waiting`` true, and ``needs`` says which blocks need what in each phase."""
     from backend.services import rbds as rbds_service
 
+    current_state, past = split_past(current_state)
+    inputs_for = _inputs_cache(inputs_for or (lambda b: cb.inputs_of(b, db, owner_id)))
     got = bind(db, owner_id, graph, phases, covariates, inputs_for)
     clean, starts, gap, needs = got["phases"], got["starts"], got["gap"], got["needs"]
     bound, covs, step_starts = got["bound"], got["covs"], got["step_starts"]
@@ -1225,12 +1460,22 @@ def _analyze(db, owner_id, graph: dict, phases, covariates: Optional[dict] = Non
         raise AnalysisError(f"{', '.join(labels.get(b, b) for b in own)}: its covariates change from phase to phase, "
                             "so it can't also take a life model of a phase's own. Give it one or the other.")
     resolve_subsystem, resolve_model = rbds_service.resolvers(db, owner_id)
-    merged, aged = from_ages(merged, varying, current_state)
+    applied, left = [], []
+    if past:
+        labels = {n.get("id"): (n.get("data") or {}).get("label") or n.get("id") for n in graph.get("nodes") or []}
+        rows = gather(rbd_phases.mission_graph(graph), inputs_for)["rows"]
+        bound_past = past_bound(rbd_phases.mission_graph(graph), clean[0], rows, inputs_for, covariates, past, labels)
+        merged, merged_covs, applied, left = with_past(merged, merged_covs, current_state, bound_past, labels)
+    merged, aged = from_ages(merged, varying, current_state, skip=frozenset(a["block"] for a in applied))
     out = rbd_phases.analyze_phases(merged, resolve_subsystem, resolve_model, merged_covs or None,
                                     phases=clean[:gap], varying=varying, weakest=weakest,
                                     current_state=current_state)
     if aged:
         out["notes"] = [*(out.get("notes") or []), AGED_VARYING_NOTE]
+    if applied or left:
+        out["notes"] = [*(out.get("notes") or []), *past_note(applied, left, (graph.get("unit") or "").strip())]
+    if applied:
+        out[PAST_KEY] = applied
     out["duration"] = duration(clean)
     if gap < len(clean):
         last = out["phases"][-1]
