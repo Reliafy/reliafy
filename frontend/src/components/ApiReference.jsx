@@ -1120,7 +1120,7 @@ const MCP_TOOLS = [
   ] },
   { name: "change", desc: "Every write to your workspace (Claude asks before running it): models, datasets, diagrams, files in, share links, fleet alerts.", actions: [
     ["model_fit", "The same fit as analyse fit, saved as a model; with demand_batches, a per-demand model. Pro."],
-    ["model_save", "Save a model from parameters your agent fitted itself (e.g. locally with SurPyval) or that you know: a distribution, a life on two clocks (with k), a gamma or Wiener wear process (with its limit) or a Crow-AMSAA model (with a horizon)."],
+    ["model_save", "Save a model from parameters your agent fitted itself (e.g. locally with SurPyval) or that you know: a distribution, a life on two clocks (with k), a gamma or Wiener wear process (with its limit) or a Crow-AMSAA model (with a horizon). Params as {alpha: 5000, beta: 2} or [{name, value}]."],
     ["model_fit_alt", "Fit and save an accelerated life test model — failure times at several stress levels and a life-stress relationship (or \"best\" to rank them all), inspection data and delayed entry included. Pro."],
     ["model_fit_degradation", `Fit and save a degradation model: readings that drift to a failure threshold (wear, crack length), each unit’s crossing time and the life they imply, with B-lives and their ${LEVEL_TEXT} one-sided lower bounds; dry_run reports without saving. Pro.`],
     ["model_fit_recurrent", "Fit and save a repairable model (recurrent events): Crow-AMSAA and the other minimal-repair models, the software reliability growth models (Goel-Okumoto, Yamada delayed S-shaped, inflection S-shaped, Musa-Okumoto: faults left, the testing to find 95% of them and the best release time), Jelinski-Moranda and Littlewood-Verrall, counts at inspections, proportional intensity, or imperfect repair (Kijima I/II, ARA, ARI, G1). Pro."],
@@ -1141,6 +1141,7 @@ const MCP_TOOLS = [
     ["share_link", "Publish one of your own items — a model, dataset, diagram, strategy analysis or fleet — optionally password-protected (a passphrase shown once, for you to send separately) and expiring."],
     ["share_report", "Several of your items on one print-ready page, with a title, an author line, an introduction and a note per item."],
     ["share_revoke", "End a link at once."],
+    ["fleet_create / fleet_update / fleet_delete", "Save a fleet of in-service items on one of your models (its id comes back as fleet_id), change its settings or items, or delete it with its alerts."],
     ["fleet_create_alert", "Email alerts on a fleet’s expected failures — checked each time usage arrives through the ingest API."],
     ["prediction_save / prediction_update / prediction_delete", "Save a reliability prediction (the parts count of analyse prediction) with its parts list, environment and mission time — the results are computed on save and kept as they were; change one of yours (computed again), or delete it."],
   ] },

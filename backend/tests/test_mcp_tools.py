@@ -107,6 +107,8 @@ NEW_ACTIONS = {
     ("change", "model_adjust"),
     # Create and edit fleets, not only read them (Dec 2026).
     ("change", "fleet_create"), ("change", "fleet_update"),
+    # Delete a fleet, as the app can (Dec 2026); on every plan, like deleting a model.
+    ("change", "fleet_delete"),
 }
 NEW_HEAVY = {"analyse.fault_tree", "change.model_fit_degradation", "change.import_rcm"}
 NEW_TEXT = {"get.maintainability_prediction", "list.maintainability_predictions",
@@ -281,7 +283,8 @@ def test_the_listed_tools_are_small(env):
     after shortening the get and guide intros; 7,961 with change fleet_create and fleet_update, after five
     analyse actions that take a model and more share one "model_id ..." line; 7,958 with next_replacement's
     plan on fixed times, after shortening its one-of line; 7,979 with analyse repair_or_replace, its arguments
-    all optional in the schema and checked in the call) and
+    all optional in the schema and checked in the call; 7,992 with change fleet_delete, after analyse rbd_compare
+    and rbd_allocate_targets share one "rbd_id ..." line) and
     about 1,000 for the instructions (3,663 before)."""
     from backend import mcp_server
 
@@ -522,3 +525,15 @@ def test_maintenance_adds_its_calls_to_the_same_sets():
     finally:
         mcp_tools.unregister()
     assert len({t.name for t in anyio.run(mcp_server.mcp.list_tools)}) == 6
+
+
+def test_model_save_takes_params_as_a_plain_object(env):
+    """DSC-J03: params as {name: value} saves the same model as [{name, value}]."""
+    token = env.oauth[PRO]
+    listed = _ok(_call(token, "change", {"action": "model_save", "name": "L", "distribution": "weibull",
+                                         "params": [{"name": "alpha", "value": 5000}, {"name": "beta", "value": 2}]}))
+    plain = _ok(_call(token, "change", {"action": "model_save", "name": "P", "distribution": "weibull",
+                                        "params": {"alpha": 5000, "beta": 2}}))
+    assert plain["params"] == listed["params"]
+    assert "at least one" in _err(_call(token, "change", {"action": "model_save", "name": "E",
+                                                          "distribution": "weibull", "params": {}}))

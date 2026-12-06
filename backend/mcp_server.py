@@ -898,6 +898,8 @@ ONE_OF = {
     **{("analyse", a): "model_id ..." for a in ("reliability_at", "check_life_requirement", "alt_use_level",
                                                 "next_failure", "optimal_overhaul")},
     ("change", "fleet_create_alert"): "fleet_id ...", ("change", "fleet_update"): "fleet_id ...",
+    # Two diagrams, or a diagram and a target: one "rbd_id ..." line, to keep tools/list under its cap.
+    ("analyse", "rbd_compare"): "rbd_id ...", ("analyse", "rbd_allocate_targets"): "rbd_id ...",
 }
 #: Kept short: tools/list is capped at 8,000 characters (test_mcp_tools.py); it appears on every tool.
 ARGS_HELP = "See guide(action='<tool>.<action>')."
@@ -2499,6 +2501,15 @@ def _save_per_demand(ctx: Context, name: str, batches: list, confidence: float) 
 _EXTRA_PARAMS = ("gamma", "p", "f0")  # offset, limited failure population, zero-inflation
 
 
+def _param_list(params) -> list[Param]:
+    """model_save's params as [{name, value}], from that or a plain {name: value} object (DSC-J03)."""
+    if isinstance(params, dict):
+        params = [Param(name=str(k), value=v) for k, v in params.items()]
+    if not params:
+        raise ToolError("params needs at least one parameter, e.g. {alpha: 5000, beta: 2}.")
+    return params
+
+
 def _given_params(params) -> dict:
     given: dict[str, float] = {}
     for p in params:
@@ -2583,8 +2594,9 @@ def save_model(
         "gumbel, gumbel_lev, logistic, rayleigh (SurPyval class names such as 'Weibull' work too). Also: "
         "weibull_two_clock / lognormal_two_clock / exponential_two_clock (life on two clocks), gamma_process / "
         "wiener_process (wear to a limit; needs threshold), crow_amsaa / duane (repairable; needs horizon)."))],
-    params: Annotated[list[Param], Field(min_length=1, description=(
-        "Every fitted parameter by SurPyval name: weibull [alpha (scale), beta (shape)], exponential "
+    params: Annotated[Union[list[Param], dict[str, float]], Field(description=(
+        "Every fitted parameter by SurPyval name, as {alpha: 5000, beta: 2} or [{name, value}]: weibull "
+        "[alpha (scale), beta (shape)], exponential "
         "[failure_rate], normal/lognormal [mu, sigma], gamma [alpha, beta], expo_weibull [alpha, beta, mu]. "
         "Optional extras from a SurPyval fit: gamma (offset / failure-free life), p (limited failure "
         "population), f0 (zero-inflation). *_two_clock: the distribution's plus k (one second-clock unit is "
@@ -2615,6 +2627,7 @@ def save_model(
     blocks, positions, forecasts), but without its data it has no confidence bounds."""
     user, db = _caller(ctx), _db()
     uid = user["uid"]
+    params = _param_list(params)
     special = _save_special(user, db, name.strip(), distribution.strip().lower(), params, unit, dataset_id, notes,
                             second_clock_unit, usage_rate, threshold, y0, measurement_unit, horizon)
     if special is not None:
@@ -9250,7 +9263,8 @@ _FLEET_ITEMS = Field(description=(
 
 
 def _fleet_out(fleet) -> dict[str, Any]:
-    return {"saved": True, "fleet": {
+    # fleet_id at the top, as model_save / model_fit give model_id; "fleet" kept for earlier clients.
+    return {"saved": True, "fleet_id": fleet.id, "fleet": {
         "id": fleet.id, "name": fleet.name, "model_id": fleet.model_id, "model_kind": fleet.model_kind,
         "n_items": len(fleet.items or []), "settings": fleet.settings, "url": _url(f"/forecasts/{fleet.id}")}}
 
@@ -9311,6 +9325,28 @@ def update_fleet(
     except fleet_service.FleetValidationError as exc:
         raise ToolError(str(exc)) from None
     return _fleet_out(fleet)
+
+
+def delete_fleet(
+    ctx: Context,
+    fleet_id: Annotated[str, Field(description="One of the user's own fleets (list kind fleets).")],
+) -> dict[str, Any]:
+    """Permanently delete one of the user's own fleets, with its alert rules. Never a sample. Only on the
+    user's explicit request, confirmed by name."""
+    user, db = _caller(ctx), _db()
+    fleet = fleet_service.get_fleet(db, fleet_id, _owners(user["uid"]))
+    if fleet is None:
+        raise ToolError("Fleet not found.")
+    if samples_service.is_sample(fleet.owner_id):
+        raise _sample_refusal("fleet", fleet.name)
+    if fleet.owner_id != user["uid"]:
+        raise ToolError("Only your own fleets can be deleted.")
+    try:
+        fleet_service.delete_fleet(db, fleet.id, user["uid"])
+    except fleet_service.FleetNotFound:
+        raise ToolError("Fleet not found.") from None
+    alerts_service.delete_for_fleet(db, fleet.id)
+    return {"deleted": True, "fleet_id": fleet.id, "name": fleet.name}
 
 
 def _alertable_fleet(db, uid: str, fleet_id: str):
@@ -11813,6 +11849,7 @@ _A = {  # new tool -> {action: the function it runs}
         "share_revoke": _act(revoke_share_link),
         "fleet_create": _act(create_fleet),
         "fleet_update": _act(update_fleet),
+        "fleet_delete": _act(delete_fleet),
         "fleet_create_alert": _act(create_fleet_alert),
         "prediction_save": _act(save_reliability_prediction),
         "prediction_update": _act(update_reliability_prediction),
