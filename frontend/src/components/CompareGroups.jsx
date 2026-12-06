@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { urlAsk } from "../urlAsks.js";
 import { Link } from "react-router-dom";
 import Select from "./Select.jsx";
+import { LEVEL_TEXT } from "../levels.js";
 import Plot from "./Plot.jsx";
 import { COLORWAY, referenceShape } from "../plotTheme.js";
 import { compareGroups } from "../api.js";
@@ -355,7 +356,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
               <th>Failed</th>
               <th>Median{u && ` (${result.unit})`}</th>
               <th>Average life ({ciPct(result)} CI)</th>
-              {hasFailed && <th>Failed by {tauText} (90% upper, one-sided)</th>}
+              {hasFailed && <th>Failed by {tauText} ({LEVEL_TEXT} upper, one-sided)</th>}
               {hasFailed && <th>Failed by {tauText}, vs {result.reference} ({ciPct(result)} CI)</th>}
               <th>
                 {result.groups.length > 2 ? (
@@ -423,7 +424,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
 
       {hasFailed && (
         <p className="text-muted sm" data-testid="cg-failed-method">
-          Failed by {tauText}: Kaplan–Meier, 1 − R({formatNumber(result.tau)}), with its 90% one-sided upper bound;
+          Failed by {tauText}: Kaplan–Meier, 1 − R({formatNumber(result.tau)}), with its {LEVEL_TEXT} one-sided upper bound;
           the difference from {result.reference} in percentage points, {ciPct(result)} two-sided interval from Greenwood's variances.
         </p>
       )}
