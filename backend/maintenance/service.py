@@ -481,6 +481,15 @@ def _interval(value, unit: str, what: str = "interval") -> float:
     return value
 
 
+def _check_k(k: int, n: int, mode: str) -> None:
+    """k (how many are needed) for a redundancy group of n: 1 to n - 1, or n for an active group
+    (every one needed: look-alikes the user said aren't redundancy)."""
+    top = n if mode == "active" else n - 1
+    if not 1 <= k <= top:
+        raise Invalid(f"k (how many are needed) is 1 to {top} for {n} positions"
+                      + (" (n: every one is needed)." if mode == "active" else "."))
+
+
 def _list(value, what: str, limit: int = MAX_LIST) -> list:
     if value in (None, ""):
         return []
@@ -15055,7 +15064,9 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
     def create_group(self, name, member_ids, k=1, mode="active", standby="cold", start_probability=None,
                      dormancy=None) -> dict:
         """A redundancy group: positions doing the same job where k of them are enough
-        (two pumps, either will do: k = 1). mode 'standby': the others wait to take over
+        (two pumps, either will do: k = 1). An active group with k = n says they look alike but
+        every one is needed (the answer "No, both needed", kept so nobody is asked again): an RBD
+        built from the tree wires those members as it would with no set (rbd_derive). mode 'standby': the others wait to take over
         (standby cold, warm or hot); start_probability: the chance a waiting one starts when
         switched in; dormancy: how fast a warm one ages while it waits (a share of the running
         rate, 0 to 1). A position is in one group at most."""
@@ -15066,10 +15077,9 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
             k = int(k)
         except (TypeError, ValueError):
             raise Invalid("k (how many are needed) is a whole number.")
-        if not 1 <= k < len(members):
-            raise Invalid(f"k (how many are needed) is 1 to {len(members) - 1} for {len(members)} positions.")
         if mode not in ("active", "standby") or standby not in ("cold", "warm", "hot"):
             raise Invalid("mode is active or standby; standby is cold, warm or hot.")
+        _check_k(k, len(members), mode)
         for m in members:
             self._not_in_another_group(m)
         switching = self._standby_settings(start_probability, dormancy)
@@ -15132,8 +15142,7 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         after = (members | set(add or [])) - set(remove or [])
         if len(after) < 2:
             raise Invalid("A redundancy group needs at least two positions: retire it instead.")
-        if not 1 <= new_k < len(after):
-            raise Invalid(f"k (how many are needed) must be 1 to {len(after) - 1}.")
+        _check_k(new_k, len(after), mode or g.get("mode") or "active")
         for pid in add or []:
             if pid not in members:
                 self._not_in_another_group(self._get(pid, "Position"), group_id)
@@ -16128,6 +16137,7 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
             return {k: v for k, v in d.items() if v} or None if d else None
 
         sets = self._redundancy_marks()
+        part_of = dict(self.s.pairs(self.org, "OF_PART"))  # item -> its catalogue part (a look-alike sign)
         if within is not None:  # a set's count is of its members inside this asset
             counts = Counter(mark["id"] for pid, mark in sets.items() if pid in rows)
             sets = {pid: {**mark, "n": counts[mark["id"]]} for pid, mark in sets.items() if pid in rows}
@@ -16144,6 +16154,8 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
                 row["via"] = r["via"]
             if r["item"]:
                 row["item"] = {k: r["item"][k] for k in ("id", "name", "serial") if r["item"].get(k)}
+                if part_of.get(r["item"]["id"]):
+                    row["item"]["part_id"] = part_of[r["item"]["id"]]
                 item_status = lean(r["item_status"])
                 if item_status:
                     row["item"]["status"] = item_status

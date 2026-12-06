@@ -2194,6 +2194,10 @@ def series_redundancy_runs(graph: dict, labels: Optional[dict] = None) -> list:
         if nodes[s].get("type") not in _BLOCK_TYPES or nodes[t].get("type") not in _BLOCK_TYPES:
             continue
         la, lb = label(s), label(t)
+        # Said on the tree to be every one needed (a set where all are needed): answered, no warning.
+        said = (nodes[s].get("data") or {}).get("all_needed")
+        if said and said == (nodes[t].get("data") or {}).get("all_needed"):
+            continue
         auto = bool(_AUTO_LABEL.match(la) or _AUTO_LABEL.match(lb))
         (stem_a, tok_a), (stem_b, tok_b) = _label_stem(la), _label_stem(lb)
         if not auto and stem_a and stem_a == stem_b and tok_a != tok_b:

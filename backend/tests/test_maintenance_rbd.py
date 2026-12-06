@@ -44,7 +44,9 @@ def test_groups_validate_and_duty(plant):
     with pytest.raises(Invalid):
         m.create_group("Too few", [p["a"]])
     with pytest.raises(Invalid):
-        m.create_group("k too big", [p["a"], p["b"]], k=2)
+        m.create_group("k too big", [p["a"], p["b"]], k=3)
+    with pytest.raises(Invalid):  # every one needed (k = n) is an active set's only
+        m.create_group("k = n on standby", [p["a"], p["b"]], k=2, mode="standby")
     g = m.create_group("Pool pumps", [p["a"], p["b"]], mode="standby", standby="cold")
     assert g["n"] == 2 and g["k"] == 1
     assert m.set_duty(g["id"], p["b"])["duty"] == p["b"]

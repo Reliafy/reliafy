@@ -15,6 +15,7 @@
   border-bottom: 1px solid var(--border); background: var(--bg-subtle); font-size: var(--fs-13); line-height: var(--lh-13); }
 .rbd-pane-ask p { margin: 0; flex: 1 1 280px; line-height: 1.45; }
 .rbd-pane-ask-btns { display: flex; gap: var(--space-2); flex: none; }
+.rbd-pane-ask .rask { flex: 1 1 100%; } /* the look-alikes asked about, on their own line */
 .rbd-pane-wait, .rbd-pane-failed { margin: 0; padding: var(--space-4) var(--space-4); }
 .rbd-pane-failed p { margin: 0; color: var(--danger-text); }
 

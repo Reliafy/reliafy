@@ -84,7 +84,7 @@ export default function RedundancyPane({ position, phone = false, headingRef = n
   const setName = (id) => data?.sets.find((s) => s.id === id)?.name || "another set";
   const toggle = (id) => {
     const members = draft.members.includes(id) ? draft.members.filter((x) => x !== id) : [...draft.members, id];
-    edit({ ...draft, members, k: Math.min(Number(draft.k) || 1, Math.max(members.length - 1, 1)) });
+    edit({ ...draft, members, k: Math.min(Number(draft.k) || 1, Math.max(members.length - (draft.mode === "standby" ? 1 : 0), 1)) });
   };
   const set = (key) => (e) => edit({ ...draft, [key]: e.target.value });
 
@@ -156,8 +156,9 @@ export default function RedundancyPane({ position, phone = false, headingRef = n
             </div>
             <div className="redundancy-fields">
               <Field label={draft.mode === "standby" ? "Running at once" : "Needed at once"} className="redundancy-field"
-                     help={`of the ${draft.members.length || "ticked"} (${draft.mode === "standby" ? "the rest wait" : "the rest are spare capacity"})`}>
-                <TextInput type="number" inputMode="numeric" min="1" step="1" max={Math.max(draft.members.length - 1, 1)}
+                     help={`of the ${draft.members.length || "ticked"} (${draft.mode === "standby" ? "the rest wait"
+                       : draft.members.length && Number(draft.k) >= draft.members.length ? "every one needed" : "the rest are spare capacity"})`}>
+                <TextInput type="number" inputMode="numeric" min="1" step="1" max={Math.max(draft.members.length - (draft.mode === "standby" ? 1 : 0), 1)}
                            className="redundancy-k" value={draft.k} onChange={set("k")} />
               </Field>
               {draft.mode === "standby" && (

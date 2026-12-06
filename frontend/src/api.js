@@ -2798,6 +2798,16 @@ export function addSeveralPositions(body) {
 export function undoAddSeveral(positionIds) {
   return postJson("/api/maintenance/setup/add-several/undo", { position_ids: positionIds });
 }
+// Add a backup… (Dec 2026): copies of a position beside it, `total` in all (the original included),
+// and the redundancy set they make with it (mode "active": any 1 running; "standby": duty and cold
+// standby), or one more member of the set it's in. dryRun (the default) only lists the names.
+export function addBackup(positionId, { total = 2, mode = "active", dryRun = true } = {}) {
+  return postJson(`/api/maintenance/positions/${encodeURIComponent(positionId)}/backup`, { total, mode, dry_run: dryRun });
+}
+// Take back an Add a backup: its answer's `undo` ({position_ids, group_id, created}).
+export function undoAddBackup(undo) {
+  return postJson("/api/maintenance/setup/backup/undo", undo);
+}
 // Fit every empty position new: a new item on one date in every empty position inside root_id;
 // dry_run (the default) lists them. Its answer's fitments take it back.
 export function fitEveryEmpty(body) {

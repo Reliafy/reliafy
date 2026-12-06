@@ -154,13 +154,15 @@ def test_a_products_look_alike_parts_are_asked_about(m):
     assert [x["names"] for x in rbd_derive.ask(m, prod)] == [["Pump set 1", "Pump set 2"]]
 
 
-def test_different_classes_or_no_unit_suffix_are_not_asked_about(m):
+def test_unlike_names_and_classes_are_not_asked_about(m):
+    """Names that differ only by a number look alike whatever their classes (Dec 2026: names, class
+    or part, any one of them); a motor and a gearbox don't."""
     top = m.create_position("Plant")["id"]
     m.create_position("Pump 1", parent_id=top, position_class="Centrifugal pump")
     m.create_position("Pump 2", parent_id=top, position_class="Dosing pump")
     m.create_position("Motor", parent_id=top)
     m.create_position("Gearbox", parent_id=top)
-    assert rbd_derive.ask(m, top) == []
+    assert [x["names"] for x in rbd_derive.ask(m, top)] == [["Pump 1", "Pump 2"]]
 
 
 def test_the_rbd_made_from_the_structure_is_a_row_a_mission_can_run_on(m, db):
