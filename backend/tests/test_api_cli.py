@@ -605,3 +605,49 @@ def test_cli_fit_names_blank_and_text_cells_instead_of_crashing(tmp_path):
     clean = tmp_path / "clean.csv"
     clean.write_text("unit,hours,c,n\nA,120,0,2\nB,340,1,\n")
     assert cli._read_lives(str(clean), None, None, "n")[:3] == ([120.0, 340.0], [0, 1], [2, 1])
+
+
+class _Refuses(BaseHTTPRequestHandler):
+    def _no(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        body = json.dumps({"detail": "Invalid, expired or revoked token."}).encode()
+        self.send_response(401)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(body)
+
+    do_GET = do_POST = _no
+
+    def log_message(self, *args):  # noqa: D401 - quiet
+        pass
+
+
+def test_a_401_names_the_server_and_where_the_token_came_from(capsys, monkeypatch, tmp_path):
+    """DSC-J08: a token saved for another server gave a bare 401. The error now names the server and
+    the token's source (option, environment variable or config file path), never the token."""
+    from reliafy import ReliafyError
+    from reliafy import config as rconfig
+
+    httpd = HTTPServer(("127.0.0.1", 0), _Refuses)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
+    secret = "rlf_saved_secret_123"
+    monkeypatch.setenv("RELIAFY_CONFIG_DIR", str(tmp_path))
+    monkeypatch.delenv("RELIAFY_TOKEN", raising=False)
+    monkeypatch.delenv("RELIAFY_BASE_URL", raising=False)
+    path = rconfig.save({"token": secret, "base_url": "https://reliafy.com"})
+    try:
+        with pytest.raises(ReliafyError) as err:
+            Client(base_url=base).request("GET", "/api/v1/account")
+        text = str(err.value)
+        assert f"Server: {base}" in text and f"the config file {path}" in text
+        assert "saved for https://reliafy.com" in text and secret not in text
+        monkeypatch.setenv("RELIAFY_TOKEN", "rlf_env_secret")
+        with pytest.raises(ReliafyError) as err:
+            Client(base_url=base).request("GET", "/api/v1/account")
+        assert "RELIAFY_TOKEN environment variable" in str(err.value) and "rlf_env_secret" not in str(err.value)
+        code, out, errtext = run(capsys, "--base-url", base, "--token", "rlf_flag_secret", "call", "get", "account")
+        assert code != 0 and "Token from the --token option" in out + errtext
+        assert "rlf_flag_secret" not in out + errtext
+    finally:
+        httpd.shutdown()

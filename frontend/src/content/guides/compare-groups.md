@@ -193,8 +193,9 @@ API and the CLI it's `allocation_ratio` on `analyse plan_comparison`.
 
 ### Look at the failures as they come in
 
-With **Units needed** chosen, **Looks at the failures** sets how many times you
-analyse the data: 1 (the default) is a single analysis at the end; 2 to 10 make
+With **Units needed** chosen, **Looks at the failures** sets the number of
+analyses, including the final one: 1 (the default) is a single analysis at the
+end, two looks part-way and the final one is 3. 2 to 10 make
 it a group-sequential plan, which looks at equal shares of the failures and can
 stop early. Each look is held to a stricter level than the whole test, so that
 looking more often doesn't raise the chance of a false finding.
@@ -221,9 +222,13 @@ at most **97 failures** (95 for a single analysis), looking at 33, 65 and 97,
 and about **81** on average if the change is real. The **Stopping boundaries**
 table gives, for each look, the failures, the hazard ratio (3 decimals) and
 z (the **Efficacy boundary** and **Futility boundary**, 2 decimals) it takes to
-stop, the nominal p-value each look is held to (4 decimals), then, with the change and
-without it, the **Chance of crossing the boundary** there (a finding for the
-change) and the **Chance the test ends here**. At the last look the test ends
+stop, the nominal p-value each look is held to (4 decimals), then the **Chance
+of crossing the boundary** there with the change (a finding for it), the
+**Chance of a false finding** there without the change, and the **Chance the
+test ends here** with and without it. On a two-sided test the false-finding
+column counts a false drop and a false rise, so down the looks it adds up to
+the whole 5% at 95% confidence; with **Only looking for an improvement** ticked
+it counts crossings towards the change only. At the last look the test ends
 either way, so its "ends here" chance includes ending without a finding.
 
 **Power** is the chance the test detects the change if it is real; 80% is the

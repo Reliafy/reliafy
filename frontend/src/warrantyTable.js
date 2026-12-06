@@ -39,3 +39,35 @@ export function warrantyView(key, answer) {
   return { state: "ok", summary: r.summary, shipments: r.shipments || [], columns: r.columns, rows: r.rows,
            nRows: r.n_rows, counts: r.counts };
 }
+
+// Whether an uploaded file looks like a warranty table (WQA-J03), so a plain upload can offer "Read as a
+// warranty table" instead of reading the return columns as covariates. ``columns``: the header's cells;
+// ``rows``: the data rows' cells. It needs what the server's reader takes (backend/services/warranty_table.py):
+// a header, then per row a label, a whole number shipped and two or more period columns of whole counts
+// (blank allowed) that add up to no more than the number shipped. And one sign it is one: a second column
+// named for shipments ("Shipped", "Units sold"…), or the staircase of blank cells a shipment table has.
+const SHIPPED_HEADER = /ship|sold|sales|units|qty|quantity|install|deliver|built|produced|volume|population/i;
+const WHOLE = /^\d+$/;
+
+export function looksLikeWarrantyTable(columns, rows) {
+  const head = (columns || []).map((c) => String(c ?? "").trim());
+  const data = (rows || []).filter((r) => (r || []).some((c) => String(c ?? "").trim()));
+  if (head.length < 4 || data.length < 2) return false;
+  if (head[1] === "" || WHOLE.test(head[1].replace(/,/g, ""))) return false; // no header row
+  let staircase = false;
+  for (const row of data) {
+    const cells = row.map((c) => String(c ?? "").replace(/,/g, "").trim());
+    if (!WHOLE.test(cells[1] || "") || Number(cells[1]) <= 0) return false;
+    const periods = cells.slice(2, head.length);
+    if (periods.length < 2) return false;
+    if (periods.some((c) => c !== "" && !WHOLE.test(c))) return false;
+    if (periods.every((c) => c === "")) return false;
+    const returned = periods.reduce((s, c) => s + (c === "" ? 0 : Number(c)), 0);
+    if (returned > Number(cells[1])) return false;
+    // A blank cell before the row's first count (calendar periods) or after its last (periods in service).
+    const first = periods.findIndex((c) => c !== "");
+    const last = periods.length - 1 - [...periods].reverse().findIndex((c) => c !== "");
+    if (first > 0 || last < periods.length - 1) staircase = true;
+  }
+  return staircase || SHIPPED_HEADER.test(head[1]);
+}

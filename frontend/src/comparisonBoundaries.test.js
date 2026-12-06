@@ -27,3 +27,16 @@ test("the boundaries table lines each column up to one set of decimals (DES-J11)
   assert.deepEqual([a.crossWith, b.crossWith, a.crossWithout], ["5.3%", "57.0%", "0.004%"]);
   assert.ok(Object.values(a).every((v) => !/(^|\s)-\d/.test(v)));
 });
+
+test("the false-finding column says which tails it counts (TQE-J05)", async () => {
+  const { falseFindingColumn } = await import("./comparisonBoundaries.js");
+  const two = falseFindingColumn({ alternative: "two-sided", confidence: 0.95 });
+  assert.equal(two.title, "Chance of a false finding");
+  assert.match(two.unit, /drop or rise/);
+  assert.match(two.note, /false drop and a false rise and adds up to 5%\./);
+  const one = falseFindingColumn({ alternative: "one-sided", confidence: 0.9 });
+  assert.equal(one.title, "Chance of a false finding for the change");
+  assert.match(one.note, /towards the change only and adds up to 10%\./);
+  // Never calls the no-change crossing "a finding for the change" on a two-sided test.
+  assert.doesNotMatch(`${two.title} ${two.unit} ${two.note}`, /finding for the change/);
+});

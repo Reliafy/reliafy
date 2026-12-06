@@ -211,3 +211,13 @@ test("the B-lives band shows the two-sided band's own lower end, not the one-sid
   assert.equal(bandLowerOf({ value: 1, lower: 0.5, upper: 2 }), 0.5); // curves saved before: the band's own end
   assert.equal(bandLowerOf(null), null);
 });
+
+test("the two crossing figures say what each is based on (CMA-J01)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const view = readFileSync(new URL("./components/DegradationResultView.jsx", import.meta.url), "utf8");
+  const tracking = readFileSync(new URL("./views/StrategyTracking.jsx", import.meta.url), "utf8");
+  assert.match(view, /Crossing on its own line\{u\}/);
+  assert.match(view, /own fitted line, from all its readings in this dataset/);
+  assert.match(tracking, /\{TRACKED_BASIS\}/);
+  assert.match(tracking, /readings registered here, starting from the spread of the model's/);
+});

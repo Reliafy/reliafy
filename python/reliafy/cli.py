@@ -283,6 +283,7 @@ def _apply_globals(client: Client, ns) -> None:
         client.base_url = ns.base_url.rstrip("/")
     if getattr(ns, "token", None):
         client.token = ns.token
+        client.token_source = "the --token option"
 
 
 def cmd_login(client: Client, ns) -> int:
@@ -292,6 +293,8 @@ def cmd_login(client: Client, ns) -> int:
         print("No token given.", file=sys.stderr)
         return 2
     client.token = token
+    client.token_source = "the --token option" if ns.token else (
+        "the RELIAFY_TOKEN environment variable" if os.environ.get("RELIAFY_TOKEN") else "the token typed at login")
     account = client.call("get", "account")
     data = _config.load()
     data.update({"token": token, "base_url": client.base_url})

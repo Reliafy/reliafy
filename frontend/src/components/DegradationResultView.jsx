@@ -24,6 +24,14 @@ import "./DegradationResultView.css";
 import Loading from "./ui/Loading.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 
+// What a crossing time is (CMA-J01): a point on the item's own fitted line, from every reading of it in the
+// dataset. A tracked item's remaining life (Condition monitoring) is a different figure: from the readings
+// registered there, starting from the spread of the model's paths, with a range. Said here so the two don't
+// read as two answers to one question.
+export const CROSSING_BASIS = "where each item's own fitted line, from all its readings in this dataset, reaches "
+  + "the threshold (a point, no range): the life model is fitted to these. A tracked item's remaining life in "
+  + "Condition monitoring is worked out from the readings registered there instead.";
+
 // A fitted degradation model in the model frame's five tabs:
 //   Paths                  each item's readings and fitted path against the
 //                          failure threshold, beside the model in brief
@@ -491,9 +499,9 @@ function DataTab({ r, datasetId }) {
                    r.unit && { key: "unit", label: "Time unit", value: unitInText(r.unit) },
                    r.measurement_unit && { key: "munit", label: "Measurement unit", value: r.measurement_unit },
                  ]} />
-          <ScrollCard className="deg-crossings" title="Crossing times" sub="when each item's path reaches the threshold: the life model is fitted to these">
+          <ScrollCard className="deg-crossings" title="Crossing times" sub={CROSSING_BASIS}>
             <table className="table table-compact">
-              <thead><tr><th>Item</th><th className="mf-num">Readings</th><th className="mf-num">Crossing{u}</th></tr></thead>
+              <thead><tr><th>Item</th><th className="mf-num">Readings</th><th className="mf-num">Crossing on its own line{u}</th></tr></thead>
               <tbody>
                 {units.map((x) => (
                   <tr key={x.id}>

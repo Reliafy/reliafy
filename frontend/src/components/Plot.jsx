@@ -21,7 +21,7 @@ import Plotly from "plotly.js-basic-dist-min";
 import { downloadCsv } from "../csv.js";
 import {
   DATE_LOCALE, DOWNLOAD_ROW, INK, SURFACE, axisRanges, chartFileName, downloadCorner, minPlotSize, ownHeight, reachesCorner,
-  resetZoomUpdate, shorterBy, themedConfig, themedLayout, zoomedAxes,
+  resetZoomUpdate, shorterBy, smallValueAxes, themedConfig, themedLayout, zoomedAxes,
 } from "../plotTheme.js";
 
 const PlotlyPlot = createPlotlyComponent(Plotly);
@@ -137,8 +137,8 @@ export default function Plot({
     // A filling chart has no height of its own; one that has gives the
     // buttons' row its height, so the chart is no taller with the row.
     const own = fill ? (layout ? { ...layout, height: undefined } : layout) : ownRow ? shorterBy(layout, DOWNLOAD_ROW) : layout;
-    return themedLayout(own, { narrow });
-  }, [layout, narrow, fill, ownRow]);
+    return themedLayout(smallValueAxes(own, rest.data), { narrow });
+  }, [layout, narrow, fill, ownRow, rest.data]);
   // Double-click resets through resetZoom below, not Plotly's own, so it puts
   // the axes back exactly as the button does (Plotly's autoranged a 0–1 axis).
   const cfg = useMemo(() => themedConfig({ doubleClick: false, ...config }), [config]);

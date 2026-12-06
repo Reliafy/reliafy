@@ -402,7 +402,9 @@ def _copula_block(model, family: str) -> dict:
 def joint(model, at) -> dict:
     """The joint reliability at one time per life: the chance every life survives its own time,
     with its 90% one-sided lower bound, each life's own reliability, and the product of those
-    (what the joint reliability would be if the lives were unrelated). Raises
+    (what the joint reliability would be if the lives were unrelated). Also the chance every life
+    has failed by its own time (``all_fail``, the joint CDF) with its 90% one-sided upper bound, and
+    the product of each life's chance of failure (``all_fail_independent``). Raises
     :class:`CorrelatedLivesError` on a bad request."""
     d = len(model.margins)
     try:
@@ -422,9 +424,20 @@ def joint(model, at) -> dict:
         except Exception:  # noqa: BLE001 - no bound rather than a wrong one
             lower = None
         each = [_f(np.asarray(m.sf(t), dtype=float).ravel()[0]) for m, t in zip(model.margins, point)]
+        # Every life failed by its own time (the joint CDF, DSC-J04), with its 90% one-sided upper
+        # bound: a chance of failure takes the upper bound, as the joint reliability takes the lower.
+        all_fail = all_fail_upper = None
+        try:
+            all_fail = _f(np.asarray(model.ff([point]), dtype=float).ravel()[0])
+            all_fail_upper = _f(np.asarray(model.cb([point], on="ff", bound="upper", alpha_ci=levels.ALPHA),
+                                           dtype=float).ravel()[0])
+        except Exception:  # noqa: BLE001 - no bound rather than a wrong one
+            all_fail_upper = None
     independent = float(np.prod(each)) if all(e is not None for e in each) else None
+    all_fail_independent = float(np.prod([1.0 - e for e in each])) if all(e is not None for e in each) else None
     return {"at": point, "reliability": r, "lower": lower, "each": each, "independent": independent,
-            "bound": "lower", "level": levels.LEVEL}
+            "bound": "lower", "level": levels.LEVEL, "all_fail": all_fail, "all_fail_upper": all_fail_upper,
+            "all_fail_independent": all_fail_independent}
 
 
 def _quantile(margin, p: float) -> Optional[float]:

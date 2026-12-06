@@ -8505,7 +8505,8 @@ def plan_comparison(
     one_sided: Optional[bool] = False,
     unit: _UNIT = None,
     looks: Annotated[Optional[int], Field(ge=1, le=10, description=(
-        "logrank sample_size: 2-10 equally spaced interim looks make it group-sequential."))] = None,
+        "logrank sample_size: the number of analyses, including the final one (1 = one analysis at the end; "
+        "2-10, at equal shares of the failures, make it group-sequential)."))] = None,
     boundary: Annotated[Optional[Literal["obrien_fleming", "pocock"]], Field(description=(
         "With looks: the stopping boundary's spending function."))] = None,
     futility: Annotated[Optional[bool], Field(description="With looks and one_sided: also stop for futility "

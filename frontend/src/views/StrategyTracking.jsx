@@ -27,6 +27,11 @@ import Callout from "../components/ui/Callout.jsx";
 import Field from "../components/ui/Field.jsx";
 import QuantityInput from "../components/ui/QuantityInput.jsx";
 
+// What the tracked crossing is (CMA-J01), beside the model's own per-item crossing times.
+export const TRACKED_BASIS = "From this item's readings registered here, starting from the spread of the model's "
+  + "paths (Bayesian). Not the model's Data tab crossing time, which is a point on the item's own fitted line "
+  + "from the dataset's readings.";
+
 // One-sided levels for the lower bound on the crossing time (a life bound: 90% by default).
 const CONFIDENCE_LEVELS = [
   { value: "0.8", label: "80%" },
@@ -225,7 +230,8 @@ export default function StrategyTracking() {
                 bound && { label: `Crossing, lower bound (${bound.level} one-sided)`, value: `${fmt(bound.lower)}${ut}` },
               ]}
             >
-              {previewBusy && "Calculating…"}
+              {TRACKED_BASIS}
+              {previewBusy && " Calculating…"}
             </ResultSummary>
           ) : (
             activePred && activePred.method !== "error" && (

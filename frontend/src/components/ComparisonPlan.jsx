@@ -19,7 +19,7 @@ import Callout from "./ui/Callout.jsx";
 import { CardHeader } from "./ui/Card.jsx";
 import Reason from "./ui/Reason.jsx";
 import SaveAnalysisButton from "./SaveAnalysisButton.jsx";
-import { boundaryCells } from "../comparisonBoundaries.js";
+import { boundaryCells, falseFindingColumn } from "../comparisonBoundaries.js";
 
 const pct = (p) => (p == null ? "—" : `${Math.round(p * 100)}%`);
 
@@ -75,13 +75,14 @@ function Boundaries({ result, futilityLeftOut = false }) {
   if (!gs) return null;
   const cmp = result.hazard_ratio < 1 ? "≤" : "≥";
   const fut = result.hazard_ratio < 1 ? "≥" : "≤";
+  const falseCol = falseFindingColumn(result);
   return (
     <>
       <CardHeader level={3} spaced title="Stopping boundaries" />
       <p className="text-muted sm mt-1 mb-0">
         {gs.boundary_name}{gs.futility ? ", with a non-binding futility boundary" : ""}. Hazard ratio is new over old;
-        z is the log-rank statistic, signed so that large values favour the change. Crossing the boundary is a
-        finding for the change; the test also ends at the last look without one.
+        z is the log-rank statistic, signed so that large values favour the change. With the change, crossing the
+        boundary is a finding for it; the test also ends at the last look without one. {falseCol.note}
         {!gs.futility && futilityLeftOut && " No futility boundary: it needs a one-sided test."}
       </p>
       <div className="table-scroll mt-2">
@@ -96,7 +97,7 @@ function Boundaries({ result, futilityLeftOut = false }) {
               {gs.futility && <th className="num">Stop for futility<span className="th-unit">hazard ratio {fut}</span></th>}
               {gs.futility && <th className="num">Futility boundary<span className="th-unit">z ≤</span></th>}
               <th className="num">Chance of crossing the boundary<span className="th-unit">with the change</span></th>
-              <th className="num">Chance of crossing the boundary<span className="th-unit">without it</span></th>
+              <th className="num">{falseCol.title}<span className="th-unit">{falseCol.unit}</span></th>
               <th className="num">Chance the test ends here<span className="th-unit">with the change</span></th>
               <th className="num">Chance the test ends here<span className="th-unit">without it</span></th>
             </tr>
@@ -339,7 +340,7 @@ export default function ComparisonPlan() {
           Power is the chance the test detects the change if it is real; 80% is usual. Operating time is the
           fleet&apos;s total: ten units for 100 hours is 1,000 hours.
           {!rate && " New units per old unit: 1 is equal groups; 2 puts two new units in the study for each old one."}
-          {canLook && " Looks at the failures: 1 is a single analysis at the end; 2 to 10 look as the failures come in, at equal shares of them, and can stop early."}
+          {canLook && " Looks at the failures: the number of analyses, including the final one. 1 is a single analysis at the end; 2 to 10 look as the failures come in, at equal shares of them, and can stop early (two looks part-way and the final one is 3)."}
         </p>
         <RunButton onClick={compute} busy={loading} disabled={!pcts.ready} />
       </div>

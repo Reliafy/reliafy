@@ -57,17 +57,42 @@ export function parseJointTimes(texts, names = []) {
 }
 
 // The joint-reliability answer as labelled tiles (at most four): the joint reliability with its
-// 90% one-sided lower bound, the product of each life's own reliability, and each life's own.
+// 90% one-sided lower bound, the chance every life has failed by its time ("Both fail by t", the
+// joint CDF) with its 90% one-sided upper bound, and what each would be if the lives were unrelated
+// (the products). Each life's own figures are eachLifeRows'. An older answer without the joint
+// failure keeps the earlier tiles (the product, then each life's own reliability).
 export function jointTiles(answer, lives = [], unit = "") {
   if (!answer) return [];
   const u = unit ? ` ${unit}` : "";
   const at = (answer.at || []).map((t, k) => `${lives[k]?.column || `life ${k + 1}`} ${formatNumber(t)}${u}`).join(", ");
-  const tiles = [
-    { label: "Joint reliability", value: pct3(answer.reliability),
-      hint: formatBound(answer.reliability, { lower: answer.lower }, { side: "lower", fmt: pct3 }) || undefined,
+  const joint = { label: "Joint reliability", value: pct3(answer.reliability),
+    hint: formatBound(answer.reliability, { lower: answer.lower }, { side: "lower", fmt: pct3 }) || undefined,
+    title: at };
+  const product = { label: "Product of each life's reliability", value: pct3(answer.independent) };
+  if (answer.all_fail == null) {
+    const each = (answer.each || []).map((r, k) => ({ label: `${lives[k]?.column || `Life ${k + 1}`} reliability`, value: pct3(r) }));
+    return [joint, product, ...each].slice(0, 4);
+  }
+  const n = (answer.at || answer.each || []).length;
+  return [
+    joint,
+    { label: `${n > 2 ? "All" : "Both"} fail by t`, value: pct3(answer.all_fail),
+      hint: formatBound(answer.all_fail, { upper: answer.all_fail_upper }, { side: "upper", fmt: pct3 }) || undefined,
       title: at },
-    { label: "Product of each life's reliability", value: pct3(answer.independent) },
-    ...(answer.each || []).map((r, k) => ({ label: `${lives[k]?.column || `Life ${k + 1}`} reliability`, value: pct3(r) })),
+    product,
+    { label: "Product of each life's failure probability", value: pct3(answer.all_fail_independent) },
   ];
-  return tiles.slice(0, 4);
+}
+
+// Each life on its own at its time, for the rows under the tiles: { life, at, reliability, failure }.
+// Empty for an older answer, whose tiles still carry each life's reliability.
+export function eachLifeRows(answer, lives = [], unit = "") {
+  if (!answer || answer.all_fail == null) return [];
+  const u = unit ? ` ${unit}` : "";
+  return (answer.each || []).map((r, k) => ({
+    life: lives[k]?.column || `Life ${k + 1}`,
+    at: answer.at?.[k] == null ? "—" : `${formatNumber(answer.at[k])}${u}`,
+    reliability: pct3(r),
+    failure: r == null ? pct3(null) : pct3(1 - r),
+  }));
 }

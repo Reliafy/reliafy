@@ -859,7 +859,8 @@ def comparison(
             raise StrategyError("Interim looks are for the side-by-side (log-rank) comparison: choose kind "
                                 "'logrank', or drop looks.")
         if n_looks == 1 and (not _blank(boundary) or futility):
-            raise StrategyError("A stopping boundary or futility stop needs interim looks: give looks of 2 or more.")
+            raise StrategyError("A stopping boundary or futility stop needs more than one analysis: give looks (the number of "
+                                "analyses, including the final one) of 2 or more.")
         if kind == "logrank":
             if n_looks > 1:
                 return _logrank_group_sequential(tp, solve_for, hazard_ratio, event_probability, allocation_ratio,

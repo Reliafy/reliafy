@@ -1,0 +1,67 @@
+"""Download as Python for a correlated-lives (copula) model (DSC-J04): the script fits each life and
+the copula with SurPyval and prints the page's figures."""
+
+import io
+import json
+
+import mongomock
+import pytest
+
+from backend.tests.python_scripts import close, run
+from backend.tests.test_cure_and_correlated_lives import OTHER, brakes
+
+OWNER = "owner-export"
+
+
+@pytest.fixture()
+def client(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from backend import config, db
+    from backend.auth import get_current_user
+    from backend.main import app
+
+    monkeypatch.setattr(config, "AUTH_DISABLED", False)
+    monkeypatch.setattr(config, "BILLING_ENABLED", False)
+    monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_correlated_export"])
+    monkeypatch.setattr(db, "_simulated", True)
+    app.dependency_overrides[get_current_user] = lambda: {"uid": OWNER, "email": "t@example.org", "name": "T"}
+    try:
+        yield TestClient(app)
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("copula", ["frank", "best"])
+def test_the_script_prints_the_pages_figures(client, tmp_path, copula):
+    df = brakes()
+    form = {"name": "Brakes", "distribution": "correlated_lives", "x": "left", "c": "left_status",
+            "unit": "hours", "correlated": json.dumps({**OTHER, "copula": copula})}
+    res = client.post("/api/models", data=form,
+                      files={"file": ("brakes.csv", io.BytesIO(df.to_csv(index=False).encode()), "text/csv")})
+    assert res.status_code == 200, res.text
+    saved = res.json()
+    results = saved["results"]
+    script = client.get(f"/api/models/{saved['id']}/export.py")
+    assert script.status_code == 200, script.text
+    assert "fit_from_df" in script.text and "requirements: surpyval==" in script.text
+    printed = run(script.text, tmp_path)
+    for life in results["lives"]:
+        for p in life["params"]:
+            got = printed[f"{life['column']} {p['name']}"]
+            close(got["value"], p["value"])
+            if p.get("ci"):
+                close(got["low"], p["ci"][0], rel=1e-4)
+                close(got["high"], p["ci"][1], rel=1e-4)
+    for p in results["copula"]["params"]:
+        close(printed[p["name"]]["value"], p["value"])
+        close(printed[p["name"]]["low"], p["ci"][0], rel=1e-4)
+    close(printed["Kendall's tau"]["value"], results["copula"]["kendall_tau"])
+    aic = next(g for g in results["gof"] if g["id"] == "aic")["value"]
+    close(printed["AIC"]["value"], aic)
+    b10 = results["joint"][0]
+    close(printed["Joint reliability at the B10s"]["value"], b10["reliability"])
+    close(printed["Joint reliability at the B10s"]["bound"], b10["lower"], rel=1e-4)
+    close(printed["Every life failed at the B10s"]["value"], b10["all_fail"])
+    close(printed["Every life failed at the B10s"]["bound"], b10["all_fail_upper"], rel=1e-4)
+    close(printed["Product of each life's failure probability at the B10s"]["value"], b10["all_fail_independent"])

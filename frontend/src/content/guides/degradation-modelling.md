@@ -144,7 +144,9 @@ The page has five tabs:
   suit the readings. When the fit chose the path, *Which path shape fits the
   readings best?* ranks every shape it tried.
 - **Data**: what the model was fitted to, each item's crossing time and every
-  parameter.
+  parameter. **Crossing on its own line** is where the item's own fitted line,
+  from all its readings in the dataset, reaches the threshold: a point, with no
+  range.
 
 ## From population to individual
 
@@ -159,6 +161,13 @@ bound (the sample Truck 12 pad: *4,585 hours, at least 4,290 at 90%*), and its p
 **Expected limit crossing** and **Crossing, lower bound (90% one-sided)**: with 90% confidence it
 won't cross before that. Change the
 **Confidence** there for a stricter or looser bound.
+
+The tracked figure is worked out from the readings registered for that asset
+under Condition monitoring, starting from the spread of the model's paths. It
+isn't the **Crossing on its own line** on the model's **Data** tab, which uses
+only that item's own line through the dataset's readings, so the two differ
+when they're based on different readings (one registered reading against a
+dozen in the dataset, say).
 
 That's the loop that makes condition monitoring worth the effort. A reading taken
 on Tuesday can change a replacement date by Wednesday, for one named asset,

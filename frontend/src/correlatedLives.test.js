@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { correlatedOption, correlatedProblem, familiesFor, jointTiles, parseJointTimes } from "./correlatedLives.js";
+import { correlatedOption, correlatedProblem, eachLifeRows, familiesFor, jointTiles, parseJointTimes } from "./correlatedLives.js";
 import { answerParts, forestRows, modelTabs } from "./modelFrame.js";
 
 test("the option sent fills a distribution per life and drops blank lives", () => {
@@ -67,4 +67,23 @@ test("a cure regression's coefficients keep their own ratio and part", () => {
   assert.ok(!rows.some((x) => x.additive));
   // The answer line's strongest effect names its own ratio.
   assert.match(answerParts({ ...r, distribution: "Weibull cure regression" })[1], /^z: odds ratio of ever failing 4\.4/);
+});
+
+test("both fail by t sits beside the joint reliability, with its one-sided upper bound (DSC-J04)", () => {
+  const answer = { at: [4000, 4000], reliability: 0.576, lower: 0.535, independent: 0.519, each: [0.628, 0.827],
+    all_fail: 0.121, all_fail_upper: 0.142, all_fail_independent: 0.0644 };
+  const lives = [{ column: "seal" }, { column: "bearing" }];
+  const tiles = jointTiles(answer, lives, "hours");
+  assert.deepEqual(tiles.map((t) => t.label), ["Joint reliability", "Both fail by t", "Product of each life's reliability",
+    "Product of each life's failure probability"]);
+  assert.equal(tiles[1].value, "12.1%");
+  assert.match(tiles[1].hint, /^≤ 14\.2% · 90% one-sided$/);
+  assert.equal(tiles[3].value, "6.44%");
+  assert.equal(jointTiles({ ...answer, at: [1, 2, 3], each: [0.9, 0.9, 0.9] }, [], "")[1].label, "All fail by t");
+  const rows = eachLifeRows(answer, lives, "hours");
+  assert.deepEqual(rows[0], { life: "seal", at: "4,000 hours", reliability: "62.8%", failure: "37.2%" });
+  // An older answer (no joint failure) keeps the earlier tiles and no rows.
+  const { all_fail, ...old } = answer;
+  assert.equal(jointTiles(old, lives)[2].label, "seal reliability");
+  assert.deepEqual(eachLifeRows(old, lives), []);
 });

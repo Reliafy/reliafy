@@ -840,6 +840,107 @@ def _two_clock_script(model: Model, df: pd.DataFrame) -> str:
         _imports(entry["fitter"].dist.name + "Equivalence"), px.PRINT_HELPERS, [""], body)
 
 
+def _correlated_script(model: Model, df: pd.DataFrame) -> str:
+    """Correlated lives (a copula, DSC-J04): each life's distribution fitted on its own, then the
+    copula on the fitted lives (SurPyval's ``fit_from_df``, IFM), and the page's figures: each life's
+    parameters, the copula's parameters and Kendall's tau with their 90% two-sided intervals, and at
+    each life's B10 and median the joint reliability (90% one-sided lower bound) and the chance every
+    life has failed (90% one-sided upper bound), each beside its product if the lives were unrelated."""
+    from backend import correlated_lives as cl
+
+    spec = model.spec or {}
+    results = model.results or {}
+    raw_opts = dict(spec.get("options") or {})
+    c_invert = bool(raw_opts.get(fitting.CENSOR_INVERT_KEY))
+    c_map = raw_opts.get(fitting.CENSOR_MAP_KEY)
+    df, mapping, options, notes = prepare(df, spec, results.get("unit") or spec.get("unit"))
+    saved = options.get(cl.KEY) or (results.get("options") or {}).get(cl.KEY) or {}
+    try:
+        opts = cl.clean_options(saved)
+        family = opts["copula"] if opts["copula"] != cl.BEST else (results.get("copula") or {}).get("id")
+        if family not in cl.FAMILIES:
+            raise ExportError("Download as Python needs the copula this model kept; fit it again first.")
+        # Every life after the first reads its status the way the first did (prepare already read the first).
+        data = cl.prepare(df, mapping, opts, c_invert=c_invert, c_map=c_map)
+    except cl.CorrelatedLivesError as exc:
+        raise ExportError(str(exc)) from exc
+    margins = cl._margins_for(len(data["names"]), opts["margins"])
+    margin_names = [_surpyval_name(cl.MARGINS[m]["dist"]) for m in margins]
+    fam = family.split("_survival")[0]
+    base = {"gaussian": "Gaussian", "student_t": "StudentT", "frank": "Frank", "clayton": "Clayton",
+            "gumbel": "Gumbel", "joe": "Joe"}[fam]
+    copula_expr = f"{base}.rotated(180)" if family.endswith("_survival") else base
+    unit = _unit_words(model)
+    frame = data["frame"].copy()
+    frame.columns = [str(c) for c in frame.columns]
+    n_kw = f", n_col={data['n_col']!r}" if data["n_col"] else ""
+    if opts["copula"] == cl.BEST or saved.get("copula") in (None, cl.BEST):
+        notes.append(f"The app compared the copula families by AIC and kept {cl.FAMILIES[family]['name']}; "
+                     "this script fits that family.")
+    body = [
+        *px.comment("The data, one row per unit (or group of identical units): x0, x1, ... each life's time "
+                    "(when it failed, or was last seen running); c0, c1, ... its status (0 = failed, "
+                    "1 = still running, -1 = failed before this time)" + ("; n how many units the row stands for."
+                                                                         if data["n_col"] else ".")),
+        f"# The lives, in order: {', '.join(data['names'])}.",
+        *px.csv_block("DATA", frame),
+        f"LIVES = {list(data['names'])!r}",
+        f"UNIT = {unit!r}",
+        "",
+        "data = pd.read_csv(io.StringIO(DATA))",
+        "",
+        "# Each life's distribution fitted on its own, then the copula on the fitted lives (IFM, two-stage",
+        "# maximum likelihood). Intervals: Wald, from the two-stage (Godambe) covariance.",
+        f"model = {copula_expr}.fit_from_df(data, x_cols={data['x_cols']!r}, c_cols={data['c_cols']!r}, "
+        f"margins=[{', '.join(margin_names)}]{n_kw}{unit_arg(model)})",
+        "",
+        "# Each life on its own: its parameters, each with its 90% two-sided interval.",
+        f"for life, margin, dist in zip(LIVES, model.margins, [{', '.join(margin_names)}]):",
+        "    fill_covariance(margin)",
+        "    values = np.atleast_1d(np.asarray(margin.params, dtype=float))",
+        "    errors = standard_errors(margin, len(values))",
+        "    for name, value, se, (low_limit, high_limit) in zip(dist.parameter_names, values, errors, dist.bounds):",
+        "        low, high = interval(value, se, low_limit, high_limit)",
+        "        print_interval(f\"{life} {name}\", value, low, high)",
+        "",
+        "# The copula: its parameters, and Kendall's tau (two lives), with 90% two-sided intervals.",
+        "for name, value in zip(model.parameter_names, np.atleast_1d(model.params)):",
+        "    low, high = np.ravel(model.param_cb(name, alpha_ci=0.10))",
+        "    print_interval(name, value, low, high)",
+        "if len(model.margins) == 2:",
+        "    low, high = np.ravel(model.kendall_tau_cb(alpha_ci=0.10))",
+        "    print_interval(\"Kendall's tau\", model.kendall_tau(), low, high)",
+        "ll = model.log_likelihood",
+        "print_value(\"Log-likelihood\", ll() if callable(ll) else ll)",
+        "print_value(\"AIC\", model.aic())",
+        "",
+        "# At each life's own B10 and median: the joint reliability (every life survives its time) with its",
+        "# 90% one-sided lower bound, and every life failed by its time (the joint CDF) with its 90% one-sided",
+        "# upper bound, each beside the product of the lives' own figures (what it would be if unrelated).",
+        "for label, p in ((\"B10\", 0.10), (\"median\", 0.50)):",
+        "    at = [float(np.ravel(m.qf(p))[0]) for m in model.margins]",
+        "    each = [float(np.ravel(m.sf(t))[0]) for m, t in zip(model.margins, at)]",
+        "    r = float(np.ravel(model.sf([at]))[0])",
+        "    r_low = float(np.ravel(model.cb([at], on=\"sf\", bound=\"lower\", alpha_ci=0.10))[0])",
+        "    f = float(np.ravel(model.ff([at]))[0])",
+        "    f_up = float(np.ravel(model.cb([at], on=\"ff\", bound=\"upper\", alpha_ci=0.10))[0])",
+        "    print(f\"Each life at its own {label}: \" + \", \".join(f\"{n} {fmt(t)}\" for n, t in zip(LIVES, at))"
+        " + (f\" {UNIT}\" if UNIT else \"\"))",
+        "    print_bound(f\"Joint reliability at the {label}s\", r, r_low)",
+        "    print_value(f\"Product of each life's reliability at the {label}s\", float(np.prod(each)))",
+        "    print_bound(f\"Every life failed at the {label}s\", f, f_up, side=\"upper\")",
+        "    print_value(f\"Product of each life's failure probability at the {label}s\","
+        " float(np.prod([1 - e for e in each])))",
+    ]
+    what = (f"{len(data['names'])} correlated lives ({', '.join(cl.MARGINS[m]['name'] for m in margins)}) joined "
+            f"by a {cl.FAMILIES[family]['name']} copula.")
+    imports = ["import io", "", "import numpy as np", "import pandas as pd",
+               f"from surpyval import {', '.join(sorted(set(margin_names)))}",
+               f"from surpyval.multivariate import {base}", ""]
+    return px.assemble(px.header(model.name, what, notes=notes, unit=unit), imports, px.PRINT_HELPERS, [""],
+                       _WALD, ["", ""], body)
+
+
 # ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
@@ -858,7 +959,7 @@ def source_for(db, model: Model) -> str:
         return _params_only_script(model)
     if model.kind in ("joint",):
         raise ExportError("Use the condition and life page's own download for this model.")
-    supported = ("distribution", "discrete", "nonparametric", "regression", "two_clock")
+    supported = ("distribution", "discrete", "nonparametric", "regression", "two_clock", "correlated_lives")
     if model.kind not in supported:
         raise ExportError(f"Download as Python isn't available for {results.get('distribution') or model.kind} "
                           "models yet.")
@@ -873,6 +974,8 @@ def source_for(db, model: Model) -> str:
         return regression_export.script(model, df)
     if model.kind == "two_clock":
         return _two_clock_script(model, df)
+    if model.kind == "correlated_lives":
+        return _correlated_script(model, df)
     if model.kind == "discrete":
         return _discrete_script(model, df)
     if model.kind == "nonparametric":

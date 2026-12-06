@@ -198,3 +198,18 @@ test("date ranges compare as text", () => {
   assert.deepEqual(zoomedAxes({ xaxis: { range: ["2026-01-01", "2026-12-31"], autorange: false } }, initial), []);
   assert.deepEqual(zoomedAxes({ xaxis: { range: ["2026-03-01", "2026-04-01"], autorange: false } }, initial), ["xaxis"]);
 });
+
+test("an axis of tiny values gets 3 significant figures in powers of ten (FSE-J06)", async () => {
+  const { smallValueAxes } = await import("./plotTheme.js");
+  const data = [{ x: [0, 1, 2], y: [0, 4.005e-7, 8.005e-7] }];
+  const out = smallValueAxes({ yaxis: { title: { text: "Probability" } } }, data);
+  assert.equal(out.yaxis.tickformat, ".3~g");
+  assert.equal(out.yaxis.exponentformat, "power");
+  assert.equal(out.yaxis.title.text, "Probability");
+  assert.equal(out.xaxis, undefined); // x runs to 2: left to the theme
+  // A chart's own format, a log axis or ordinary values are left alone; a second axis is found by its trace.
+  assert.equal(smallValueAxes({ yaxis: { tickformat: ".0%" } }, data).yaxis.tickformat, ".0%");
+  assert.equal(smallValueAxes({ yaxis: { type: "log" } }, data).yaxis.tickformat, undefined);
+  assert.equal(smallValueAxes({}, [{ x: [1], y: [0.2] }]).yaxis, undefined);
+  assert.equal(smallValueAxes({}, [{ x: [1], y: [2e-5], yaxis: "y2" }]).yaxis2.exponentformat, "power");
+});

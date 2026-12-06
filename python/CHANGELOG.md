@@ -4,6 +4,14 @@
 
 Needs a server on the same release.
 
+- **A 401 says where it went**: "Reliafy returned 401" now names the server and where the token came from
+  (`--token`, `RELIAFY_TOKEN` or the config file's path), and says when a saved token was saved for another
+  server. The token itself is never printed.
+- **`looks` described as analyses** (server change): `analyse plan_comparison`'s `looks` is the number of
+  analyses, including the final one (two looks part-way and the final one is 3), not "interim looks".
+- **Download as Python for correlated lives** (server change): a copula model's script fits each life and the
+  copula with SurPyval; the joint answers also give `all_fail` (every life failed by its time) with
+  `all_fail_upper` (90% one-sided) and `all_fail_independent`.
 - **`reliafy fit` names bad rows**: a local CSV with blank or text ("n/a") cells in the time, status or count
   column is refused naming every such row, as the server does, instead of crashing; a wholly blank row is
   skipped, and a time column with a few bad cells is still found.

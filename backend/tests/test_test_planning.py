@@ -361,7 +361,7 @@ def test_rate_ratio_says_when_no_exposure_is_enough():
      "solve_for 'sample_size'"),
     (dict(hazard_ratio=0.6, event_probability=0.5, looks=3, futility=True), "futility stop is for a one-sided"),
     (dict(hazard_ratio=0.6, event_probability=0.5, looks=3, boundary="nope"), "boundary must be"),
-    (dict(hazard_ratio=0.6, event_probability=0.5, boundary="pocock"), "needs interim looks"),
+    (dict(hazard_ratio=0.6, event_probability=0.5, boundary="pocock"), "needs more than one analysis"),
     (dict(hazard_ratio=0.6, event_probability=0.5, looks=11), "Looks"),
 ])
 def test_comparison_refusals(kwargs, message):

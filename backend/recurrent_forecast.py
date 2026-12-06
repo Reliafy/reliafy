@@ -114,7 +114,9 @@ def constant_rate(model) -> dict | None:
         ids = list(d.ids)
     except Exception:  # noqa: BLE001 - built from parameters
         return None
-    failures = float(n[c == 0].sum())
+    # c = 2 is a count found at an inspection (the failures since the one
+    # before): failures too, as in backend.recurrent.failure_count.
+    failures = float(n[(c == 0) | (c == 2)].sum())
     starts = np.where(np.isfinite(tl), np.maximum(tl, 0.0), 0.0)
     exposure = float(sum(x[item == s].max() - starts[item == s].min() for s in ids))
     if not (exposure > 0):

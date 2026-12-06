@@ -79,6 +79,18 @@ class Client:
 
             saved = _config.load()
         self.token = token if token is not None else (os.environ.get("RELIAFY_TOKEN") or saved.get("token"))
+        # Where the token came from, for a 401's message (never the token itself).
+        if token is not None:
+            self.token_source = "the token passed to Client"
+        elif os.environ.get("RELIAFY_TOKEN"):
+            self.token_source = "the RELIAFY_TOKEN environment variable"
+        elif saved.get("token"):
+            from reliafy import config as _config
+
+            self.token_source = f"the config file {_config.config_path()}"
+        else:
+            self.token_source = None
+        self._saved_base = (saved.get("base_url") or "").rstrip("/") or None if saved.get("token") else None
         self.base_url = (base_url or os.environ.get("RELIAFY_BASE_URL") or saved.get("base_url")
                          or DEFAULT_BASE).rstrip("/")
         self.timeout = timeout
@@ -116,7 +128,8 @@ class Client:
                 detail = json.loads(body).get("detail", exc.reason)
             except Exception:  # noqa: BLE001
                 detail = exc.reason
-            raise ReliafyError(f"Reliafy returned {exc.code}: {detail}", exc.code, detail) from None
+            where = self._auth_context() if exc.code == 401 and auth else ""
+            raise ReliafyError(f"Reliafy returned {exc.code}: {detail}{where}", exc.code, detail) from None
         except urllib.error.URLError as exc:
             raise ReliafyError(f"Couldn't reach Reliafy at {target}: {exc.reason}") from None
         if not raw:
@@ -125,6 +138,17 @@ class Client:
             return json.loads(raw)
         except ValueError:
             raise ReliafyError(f"Reliafy at {target} didn't answer with JSON (is the base URL right?).") from None
+
+    def _auth_context(self) -> str:
+        """For a 401: the server asked and where the token came from (never the token)."""
+        if not self.token:
+            return f" Server: {self.base_url}. No token was sent: run reliafy login, or set RELIAFY_TOKEN."
+        source = getattr(self, "token_source", None) or "an unknown source"
+        text = f" Server: {self.base_url}. Token from {source}."
+        saved = getattr(self, "_saved_base", None)
+        if source.startswith("the config file") and saved and saved != self.base_url:
+            text += f" That token was saved for {saved}: run reliafy login for this server, or pass --token."
+        return text
 
     def _tools_api(self, exc: ReliafyError) -> ReliafyError:
         """A 404/405 from a tools route: a server without the tools API, or a

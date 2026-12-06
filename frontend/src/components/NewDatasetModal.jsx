@@ -13,6 +13,8 @@ import {
 } from "../api.js";
 import NotationEntry, { useNotationReading } from "./NotationEntry.jsx";
 import WarrantyTableEntry, { useWarrantyReading } from "./WarrantyTableEntry.jsx";
+import Callout from "./ui/Callout.jsx";
+import { looksLikeWarrantyTable } from "../warrantyTable.js";
 import { unitSettled } from "../lifeData.js";
 import { useDatasetSplit } from "./DatasetSplit.jsx";
 import { sourceStem, withoutBlankRows, withoutValueRows } from "../datasetSplit.js";
@@ -199,6 +201,13 @@ export default function NewDatasetModal({
     [picked, noHeader]
   );
   const preview = useMemo(() => parsePreview(text, { noHeader }), [text, noHeader]);
+  // A picked CSV that looks like a warranty table (WQA-J03): offer its reader rather than leave the
+  // return columns to be read as covariates.
+  const warrantyLike = useMemo(() => {
+    if (readings || picked?.text == null) return false;
+    const all = parsePreview(picked.text, { rows: 500 });
+    return Boolean(all) && looksLikeWarrantyTable(all.columns, all.preview);
+  }, [picked, readings]);
 
   // "Group by": an uploaded file only (DatasetSplit.jsx).
   const split = useDatasetSplit({
@@ -569,6 +578,17 @@ export default function NewDatasetModal({
                   <TextInput value={name} placeholder="e.g. Pump bearing lives"
                              onChange={(e) => setName(e.target.value)} />
                 </Field>
+              )}
+              {warrantyLike && !split.active && (
+                <Callout tone="info" role={null} actions={
+                  <button disabled={busy} onClick={() => {
+                    setWarranty(picked.text);
+                    setEnterMode("warranty");
+                    go("enter");
+                  }}>Read as a warranty table</button>
+                }>
+                  This file has a shipment column, then counts in each period: the layout of a warranty table.
+                </Callout>
               )}
               {serverPreview(up) || (filePreview ? <PreviewTable columns={filePreview.columns} rows={filePreview.preview} /> : null)}
               {picked.text != null && noHeaderBox(false)}
