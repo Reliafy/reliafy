@@ -47,7 +47,13 @@ bearings' characteristic life of 1,440 hours and due to fail almost at once;
 after that the fleet settles to about 3 a month as replacements cycle through.
 
 **Items** lists each truck's expected failures over the horizon with its
-current use. Truck 01, the oldest, expects 5.28 failures; Truck 08, at 350
+current use. Run to failure from today, each item's figure is exact, given the
+model: the expected failures of the item and its replacements over its use in the
+horizon. With planned replacement, a later start, or more distinct ages than can
+be worked out one by one, they're simulated, and a line under the table says so
+with the number of runs; an item's expected failures are never shown below its
+**P(failure)**. The fleet's total and its range stay the simulation's, so the
+items can add up to a slightly different figure. Truck 01, the oldest, expects 5.28 failures; Truck 08, at 350
 hours, 4.57. With 500 hours a month and a 1,440-hour characteristic life every
 item is nearly certain to fail at least once, and the page says so instead of
 showing a column of 100%s.
@@ -122,7 +128,9 @@ plain numbers, ready for a spreadsheet.
 
 **Export CSV** downloads the forecast for a purchasing system or a budget sheet:
 each item's expected failures and chance of failing, the fleet's expectation and
-its range, and each month's expectation and range.
+its range, and each month's expectation and range with its first and last day.
+The end of the file says what it is: the forecast's name, its model, its start
+date, horizon and period, how failures were counted, and when it was exported.
 
 ## Build your own forecast
 
@@ -133,7 +141,10 @@ its range, and each month's expectation and range.
    or ALT model each item is forecast at its own conditions or stress.
 2. Add the units in service, each with its **Current use** (its age in the
    model's time unit). An item can have its **Own rate** if it runs harder or
-   lighter than the rest. Three ways save typing them one by one:
+   lighter than the rest, and **Units**: how many identical units the row stands
+   for (a batch of 830 drives all 12 months old is one row with 830 units). A
+   forecast holds 500 rows and 20,000 units. Three ways save typing them one by
+   one:
    - **Use the … still-running units from this model's data** — the units the
      model's data records as still running, each at the age it had reached (for a
      repairable model, each system at the end of its record). One click. Every
@@ -144,8 +155,11 @@ its range, and each month's expectation and range.
    - **Paste from Excel** — copy the rows (a name and an age; a header row is
      optional) and paste them in. Columns are matched by their headers, and you
      can change each one: name, current use, the date it was last replaced
-     (turned into an age at the usage rate), its own rate, and for a regression
-     model its covariates. Ages in hours, days, weeks or years are converted
+     (turned into an age at the usage rate), its own rate, **Units (count)** for a
+     batch (a column headed Units, Qty or Count is matched to it), and for a
+     regression model its covariates. Paste more than 500 rows and only the first
+     500 are read, with a note saying so straight away: give each batch one row
+     and its units instead of a row per unit. Ages in hours, days, weeks or years are converted
      to the model's unit when that is a time too. A preview says how many items
      were read and why any row was skipped, before you **Add** them or
      **Replace** the list.
@@ -154,7 +168,8 @@ its range, and each month's expectation and range.
    To change many items at once, tick them (or tick the header to select all)
    and set their current use or own rate, or remove them.
 3. Set the **Usage per month** for the fleet, the **Horizon** (12) and the
-   **Period** (months, weeks, years…). Changing the period converts what you
+   **Period** (months, weeks, years…, or a unit of use such as shifts; a date or a
+   number isn't taken). Changing the period converts what you
    typed: 730 hours a month becomes 2,190 hours a quarter, a 12-month horizon
    becomes 4 quarters, and the items' own rates, the lead time and the review
    interval follow, so the forecast covers the same time at the same use.
@@ -162,7 +177,10 @@ its range, and each month's expectation and range.
    day. For a calendar-year budget, set it to 1 January and the horizon to 12
    months. The items keep running, failing and being replaced from today until
    then; only failures from the start day are counted, and the answer says
-   "Expected failures, 12 months from 1 Jan 2027".
+   "Expected failures, 12 months from 1 Jan 2027". The chart's months, the
+   strategy card's years ("Jan 2027 – Dec 2027") and its first-quarter parts are
+   named by their dates from the start. The spares answer (**Hold**) is the stock
+   to hold now, counted from today, and says so when the start is later.
 4. Press **Save & forecast**.
 
 ![A new forecast: name, equipment type and the model it runs on](/guides/img/fleet-02-new.png)
@@ -172,8 +190,12 @@ Under **Advanced**:
 - **Counting method** — **Failures with replacement** (the default) for
   spares demand; **First failures only** to ask *which items are at risk*. With
   first failures only, a **Most at risk** list ranks the items by their chance
-  of failing within the horizon, and you can set **warranty** limits so failures
-  after an item's warranty aren't counted.
+  of failing within the horizon.
+- **Warranty: use** and **Warranty: time in service** — failures after an
+  item's warranty ends (whichever limit comes first) aren't counted. With
+  failures with replacement, a replacement is covered for the rest of the
+  original item's term. The limits are greyed, with the reason beside them, under
+  planned replacement or a later **Starts** date.
 - **Usage rate** — **Manual** (the usage typed here) or **Estimated from API
   readings**: each item's rate learned from meter readings sent through the API,
   so the forecast follows how the fleet is actually being used.

@@ -7,6 +7,7 @@ import { CONVERTIBLE_UNITS, guessUnit, timeUnitOf } from "./datasetGuess.js";
 import { formatDecimals, roundSig } from "./format.js";
 
 export const MAX_ITEMS = 500; // a fleet's limit on rows (backend/services/fleet.py)
+export const MAX_UNITS = 20000; // and on units across every row (an item's count)
 
 // Hours in one of each calendar unit, to convert ages typed in another.
 const HOURS = { Minutes: 1 / 60, Hours: 1, Days: 24, Weeks: 168, Months: 730.5, Years: 8766 };
@@ -107,6 +108,8 @@ const RATE_RE = /\b(rate|per (day|week|month|quarter|year)|a (day|week|month|qua
 const DATE_RE = /\b(date|replaced|installed|fitted|changed|in service|commissioned|since)\b/;
 const NEXT_SERVICE_RE = /\b(next service|service due|due at|next overhaul|next pm)\b/;
 const IN_SERVICE_RE = /\b(in service|time in service|service (months?|periods?))\b/;
+// How many identical units a row stands for ("Units", "Qty", "Count", "Drives").
+const COUNT_RE = /^(n|count|counts|qty|quantity|units|no of units|number of units|number|how many|population|units in service|in field|shipped)$/;
 
 // A converted figure without floating-point noise (2.24 years is 26.88 months, not 26.880000000000003).
 const clean = (v) => roundSig(Number(v), 12);
@@ -123,6 +126,7 @@ export function targets({ fields = [], repairable = false, warranty = false } = 
     { key: "current_use", label: "Current use (age)" },
     { key: "last_replaced", label: "Last replaced (date)" },
     { key: "rate", label: "Own usage rate" },
+    { key: "count", label: "Units (count)" },
     ...(warranty ? [{ key: "service_periods", label: "Time in service" }] : []),
     ...(repairable ? [{ key: "next_service_at", label: "Next service at" }] : []),
     ...fields.map((f) => ({ key: `cov:${f.name}`, label: f.label || f.name, field: f })),
@@ -165,6 +169,9 @@ export function guessMapping(headers, rows, opts = {}) {
   named.forEach((h, j) => { if (opts.repairable && NEXT_SERVICE_RE.test(h) && numeric[j]) claim(j, "next_service_at"); });
   named.forEach((h, j) => { if (opts.warranty && IN_SERVICE_RE.test(h) && numeric[j]) claim(j, "service_periods"); });
   named.forEach((h, j) => { if (RATE_RE.test(h) && numeric[j]) claim(j, "rate"); });
+  named.forEach((h, j) => {
+    if (COUNT_RE.test(h) && numeric[j] && share(columns[j], (v) => Number.isInteger(readNumber(v)?.value)) === 1) claim(j, "count");
+  });
   named.forEach((h, j) => { if (NAME_RE.test(h) && !datey[j]) claim(j, "name"); });
   named.forEach((h, j) => { if (AGE_RE.test(h) && numeric[j] && !DATE_RE.test(h)) claim(j, "current_use"); });
   // Still unclaimed: the first text column is the name, the first number column the age.
@@ -268,6 +275,12 @@ export function readItems(rows, mapping, {
       if (perDays) item.service_periods = clean(days / perDays);
     }
     if (item.current_use === null) return skip("no current use or replacement date");
+    const count = at(r, "count");
+    if (count) {
+      const n = readNumber(count);
+      if (!n || !Number.isInteger(n.value) || n.value < 1) return skip(`the units “${count.slice(0, 20)}” isn't a whole number of at least 1`);
+      if (n.value > 1) item.count = n.value;
+    }
     const inService = at(r, "service_periods");
     if (inService) {
       const n = readNumber(inService);
@@ -300,6 +313,31 @@ export function readItems(rows, mapping, {
     items.push(item);
   });
   return { items, skipped, notes: [...notes] };
+}
+
+// A block longer than the forecast can hold, cut before it is read: reading
+// and previewing 8,000 pasted rows froze the page for over a minute before the
+// limit was mentioned. Counts the lines (cheaply, no parsing) and keeps the
+// first ``limit`` after an optional header. { text, rows, cut } with ``rows``
+// the non-blank lines in the whole block (header included) and ``cut`` true
+// when lines were dropped.
+export function capBlock(text, limit = MAX_ITEMS) {
+  const s = String(text || "");
+  let rows = 0;
+  let keepEnd = s.length;
+  let start = 0;
+  // limit + 1 lines: the header, if there is one, plus the rows that fit.
+  while (start <= s.length) {
+    let end = s.indexOf("\n", start);
+    if (end < 0) end = s.length;
+    if (s.slice(start, end).trim()) {
+      rows += 1;
+      if (rows === limit + 1) keepEnd = end;
+    }
+    start = end + 1;
+  }
+  const cut = rows > limit + 1;
+  return { text: cut ? s.slice(0, keepEnd) : s, rows, cut };
 }
 
 // Everything from a pasted block or a file's text: { headers, rows, header,
@@ -335,6 +373,7 @@ export function summary({ items = [], skipped = [] }, existing = 0) {
   let text = parts.join("; ");
   const room = MAX_ITEMS - existing;
   if (n > room) text += ` (a forecast holds ${MAX_ITEMS} items: only the first ${Math.max(room, 0)} fit)`;
+  if (units > MAX_UNITS) text += ` (a forecast holds ${thousands(MAX_UNITS)} units in all)`;
   return text;
 }
 

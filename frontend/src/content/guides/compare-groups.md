@@ -77,9 +77,18 @@ table says which group set it, because the other groups' longer lives past it
 don't count towards their averages. Type a **Window** to ask about a period that matters to you, such as a warranty
 or an overhaul interval.
 
-The table lists each group's units, failures, median life and average life with
-its interval. With three or more groups, the last column's **vs** chooser picks
-the group every other group is measured against.
+**What fraction failed by then?** The tile **Failed by 1,560 hours, 0.9 − 0.5**
+gives the difference in the fraction failed by the end of the window, in
+percentage points, with its 90% two-sided interval. The table shows each group's
+fraction failed by the window (Kaplan–Meier, 1 − R at the window) with its 90%
+one-sided upper bound, and its difference from the reference. For a warranty
+question, set the **Window** to the warranty term: the fraction failed by 24
+months is the share of units returned inside a 24-month warranty.
+
+The table lists each group's units, failures, median life, average life with
+its interval and the fraction failed by the window. With three or more groups,
+the last column's **vs** chooser picks the group every other group is measured
+against.
 
 ### When the curves cross
 

@@ -15,6 +15,8 @@ import { costLabel, formatCost, workspaceCurrency } from "../money.js";
 import { unitInText } from "./unitText.js";
 import { rangeLevelText } from "../levels.js";
 import { firstPeriodsParts, rangeText } from "../fleetStrategy.js";
+import { horizonWords, periodRange, yearDetail } from "../fleetPeriods.js";
+import { workspaceToday } from "../workspaceDate.js";
 
 const blank = (v) => v === null || v === undefined || v === "";
 
@@ -81,8 +83,6 @@ function CountsByYear({ forecast, st }) {
   const currency = workspaceCurrency();
   const priced = !!st.total.cost;
   const years = (st.yearly || []).filter((y) => y);
-  const word = String(forecast.period_label || "periods").replace(/s$/, "");
-  const horizon = `${forecast.periods} ${Number(forecast.periods) === 1 ? word : forecast.period_label}`;
   const level = rangeLevelText(forecast.interval_level);
   const count = (b) => formatExpected(b?.expected);
   const countRange = (b) => rangeText(b, formatExpected);
@@ -98,7 +98,7 @@ function CountsByYear({ forecast, st }) {
       />
       {priced && (
         <ResultSummary
-          stats={[{ label: `Failure cost, next ${horizon}`, value: `≈ ${cost(st.total.cost)}`,
+          stats={[{ label: `Failure cost, ${horizonWords(forecast, workspaceToday())}`, value: `≈ ${cost(st.total.cost)}`,
                     hint: `${level}: ${costRange(st.total.cost)}` }]}
         />
       )}
@@ -119,7 +119,7 @@ function CountsByYear({ forecast, st }) {
                 <tr key={y.year}>
                   <td>
                     Year {y.year}
-                    <span className="text-muted"> ({word}s {y.from_period}–{y.to_period}{y.complete ? "" : ", part year"})</span>
+                    <span className="text-muted"> ({yearDetail(forecast, y)})</span>
                   </td>
                   <td className="num">{count(y.failures)}</td>
                   <td className="num">{countRange(y.failures)}</td>
@@ -150,12 +150,15 @@ export default function FleetStrategyCard({ forecast }) {
   const age = st.kind === "age";
   const unit = unitInText(forecast.unit || "");
   const word = String(forecast.period_label || "periods").replace(/s$/, "");
-  const horizon = `${forecast.periods} ${Number(forecast.periods) === 1 ? word : forecast.period_label}`;
   const priced = !!st.total.cost;
   const cost = (b) => (b ? formatCost(b.expected, currency, { sig: 3 }) : "—");
   const costRange = (b) => (b ? rangeText(b, (v) => formatCost(v, currency, { sig: 3 })) : null);
   const count = (b) => formatExpected(b?.expected);
   const q = firstPeriodsParts(st, forecast.period_label);
+  const when = horizonWords(forecast, workspaceToday());
+  // The first quarter's parts, named by its dates (from the forecast's start).
+  const qDates = q ? periodRange(forecast.start_date, forecast.period_label, 1, q.periods) : null;
+  const partsLabel = q ? `Parts, first ${q.periods} ${q.periods === 1 ? word : forecast.period_label}${qDates ? ` (${qDates})` : ""}` : null;
   const level = rangeLevelText(forecast.interval_level);
   const years = (st.yearly || []).filter((y) => y);
 
@@ -169,18 +172,18 @@ export default function FleetStrategyCard({ forecast }) {
       />
       <ResultSummary
         stats={[
-          age && { label: `Planned replacements, next ${horizon}`, value: formatExpected(st.total.planned?.expected, { approx: true }), title: expectedTitle(st.total.planned?.expected) },
-          { label: `Failures, next ${horizon}`, value: formatExpected(st.total.failures?.expected, { approx: true }), title: expectedTitle(st.total.failures?.expected) },
+          age && { label: `Planned replacements, ${when}`, value: formatExpected(st.total.planned?.expected, { approx: true }), title: expectedTitle(st.total.planned?.expected) },
+          { label: `Failures, ${when}`, value: formatExpected(st.total.failures?.expected, { approx: true }), title: expectedTitle(st.total.failures?.expected) },
           age && { label: "Parts", value: formatExpected(st.total.parts?.expected, { approx: true }), title: expectedTitle(st.total.parts?.expected) },
           priced && { label: "Cost", value: `≈ ${cost(st.total.cost)}`, hint: `${level}: ${costRange(st.total.cost)}` },
-          !age && q && { label: `Parts, first ${q.periods} ${q.periods === 1 ? word : forecast.period_label}`,
+          !age && q && { label: partsLabel,
                          value: `≈ ${formatNumber(q.parts, { sig: 3 })}` },
         ]}
       />
       {age && (st.catch_up > 0 || q) && (
         <ResultDetails rows={[
           st.catch_up > 0 && { label: `Already past the age (replaced in ${word} 1)`, value: `${st.catch_up}` },
-          q && { label: `Parts, first ${q.periods} ${q.periods === 1 ? word : forecast.period_label}`,
+          q && { label: partsLabel,
                  value: `≈ ${formatNumber(q.parts, { sig: 3 })}` },
         ]} />
       )}
@@ -202,7 +205,7 @@ export default function FleetStrategyCard({ forecast }) {
                 <tr key={y.year}>
                   <td>
                     Year {y.year}
-                    <span className="text-muted"> ({word}s {y.from_period}–{y.to_period}{y.complete ? "" : ", part year"})</span>
+                    <span className="text-muted"> ({yearDetail(forecast, y)})</span>
                   </td>
                   <td className="num">{count(y.failures)}</td>
                   {age && <td className="num">{count(y.planned)}</td>}

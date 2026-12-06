@@ -1,0 +1,112 @@
+"""Each item's expected failures in a renewals forecast: exact where
+it can be (run to failure from today), never below the item's own chance of
+failing, and labelled simulated with its run count otherwise."""
+
+import numpy as np
+import pytest
+import surpyval as surv
+
+from backend.services import fleet as fs
+
+# 12 monthly batches of drives, 1 to 12 months old, a month of use a month,
+# over the next 12 months; Weibull η 60 months, β 1.4.
+RESULTS = {"params": [{"name": "alpha", "value": 60.0}, {"name": "beta", "value": 1.4}],
+           "distribution_id": "weibull", "extras": None, "unit": "months"}
+ITEMS = [{"id": f"b{a}", "name": f"Batch {a}", "current_use": float(a), "rate": None} for a in range(1, 13)]
+SETTINGS = {"periods": 12, "period_label": "months", "default_rate": 1.0, "method": "renewals"}
+
+
+def _run(settings=SETTINGS, items=ITEMS):
+    fs._LIFE_MEMO.clear()
+    return fs._compute_life(fs._LifeInputs("m", "Drives", RESULTS, settings, items, False, None))
+
+
+def _cond(a, u=12.0):
+    d = surv.Weibull.from_params([60.0, 1.4])
+    return float((d.ff(a + u) - d.ff(a)) / d.sf(a))
+
+
+def test_run_to_failure_items_are_exact_and_never_below_their_chance():
+    out = _run()
+    assert out["per_item_method"] == "exact"
+    rows = {r["id"]: r for r in out["per_item"]}
+    # The reported item: a drive a month old read 0.095 (simulated) under its
+    # own chance of failing, 0.108. The exact renewal expectation is 0.112.
+    one = rows["b1"]
+    assert one["prob_any"] == pytest.approx(_cond(1.0), abs=1e-9)
+    assert one["prob_any"] == pytest.approx(0.1080, abs=5e-4)
+    assert one["expected"] == pytest.approx(0.1120, abs=5e-4)
+    for r in out["per_item"]:
+        assert r["expected"] >= r["prob_any"]
+    # The fleet's total stays the simulation's, within its noise of the items' sum.
+    assert out["expected"] == pytest.approx(sum(r["expected"] for r in out["per_item"]), rel=0.03)
+
+
+def test_exact_matches_a_long_simulation():
+    out = _run()
+    d = surv.Weibull.from_params([60.0, 1.4])
+    rng = np.random.default_rng(7)
+    a, u, n = 6.0, 12.0, 200_000
+    first = d.qf(d.ff(a) + rng.uniform(size=n) * d.sf(a)) - a
+    count = (first < u).astype(float)
+    t = np.where(first < u, first, np.inf)
+    while np.isfinite(t).any():
+        t = t + d.qf(rng.uniform(size=n))
+        hit = t < u
+        count += hit
+        t = np.where(hit, t, np.inf)
+    exact = next(r["expected"] for r in out["per_item"] if r["id"] == "b6")
+    assert exact == pytest.approx(count.mean(), abs=4 * count.std() / np.sqrt(n))
+
+
+def test_age_replacement_stays_simulated_labelled_and_floored():
+    out = _run({**SETTINGS, "strategy": "age", "replace_at": 30.0})
+    assert out["per_item_method"] == "simulated"
+    for r in out["per_item"]:
+        assert r["expected"] >= r["prob_any"]
+
+
+def test_simulated_items_floor_at_their_chance(monkeypatch):
+    monkeypatch.setattr(fs, "_EXACT_ITEM_GROUPS", 0)  # force the simulated path
+    out = _run()
+    assert out["per_item_method"] == "simulated"
+    assert out["per_item_sims"] == out["sims"] > 0
+    for r in out["per_item"]:
+        assert r["expected"] >= r["prob_any"]
+
+
+def test_warranty_limit_with_replacements_counts_up_to_each_items_end():
+    # A 24-month warranty: a batch 18 months old is covered for 6 more months,
+    # replacements included; one 30 months old is out of warranty.
+    items = [{"id": "a", "name": "A", "current_use": 18.0, "rate": None},
+             {"id": "b", "name": "B", "current_use": 30.0, "rate": None},
+             {"id": "c", "name": "C", "current_use": 2.0, "rate": None}]
+    out = _run({**SETTINGS, "warranty_periods": 24.0}, items)
+    rows = {r["id"]: r for r in out["per_item"]}
+    assert out["out_of_warranty"] == 1
+    assert rows["b"]["expected"] == 0.0 and rows["b"]["prob_any"] == 0.0
+    assert rows["a"]["prob_any"] == pytest.approx(_cond(18.0, 6.0), abs=1e-9)
+    assert rows["c"]["prob_any"] == pytest.approx(_cond(2.0, 12.0), abs=1e-9)
+    d = surv.Weibull.from_params([60.0, 1.4])
+    from repyability import NonRepairable
+    part = NonRepairable(d, unplanned_cost=1.0, planned_cost=0.0)
+    assert rows["a"]["expected"] == pytest.approx(part.cost_distribution(6.0, age=18.0).expected_failures, rel=1e-6)
+    # The months after an item's warranty ends count nothing for it.
+    unlimited = _run(SETTINGS, items)
+    assert out["expected"] < unlimited["expected"]
+
+
+def test_warranty_with_planned_replacement_is_not_applied_and_says_so():
+    out = _run({**SETTINGS, "warranty_periods": 24.0, "strategy": "age", "replace_at": 30.0})
+    assert any("warranty limit isn't applied" in w for w in out.get("warnings") or [])
+
+
+@pytest.mark.parametrize("label", ["6 Dec 2026", "2026-12-06", "12", "months!"])
+def test_a_period_label_is_a_word_never_a_date(label):
+    with pytest.raises(fs.FleetValidationError, match="isn't a period"):
+        fs._clean_settings({**SETTINGS, "period_label": label})
+
+
+@pytest.mark.parametrize("label", ["months", "quarters", "shifts", "operating hours"])
+def test_period_words_are_kept(label):
+    assert fs._clean_settings({**SETTINGS, "period_label": label})["period_label"] == label

@@ -13,7 +13,7 @@ import {
 import { nextSheet } from "../sheetChoice.js";
 import { CONVERTIBLE_UNITS } from "../datasetGuess.js";
 import {
-  MAX_ITEMS, calendarUnit, guessAgeUnit, mergeItems, readBlock, readItems, summary, targets,
+  MAX_ITEMS, calendarUnit, capBlock, guessAgeUnit, mergeItems, readBlock, readItems, summary, targets,
 } from "../fleetItemsImport.js";
 import { formatCount, formatNumber } from "../format.js";
 import Card, { CardHeader } from "./ui/Card.jsx";
@@ -58,10 +58,13 @@ export default function FleetItemsImport({
   const opts = { fields, repairable, warranty };
   const modelCal = calendarUnit(unit);
 
-  const block = useMemo(() => (mode === "model" ? null : readBlock(text, opts)),
+  // Only as many rows as a forecast holds are read: the rest are counted, not parsed.
+  const capped = useMemo(() => (mode === "model" ? null : capBlock(text, MAX_ITEMS)), [text, mode]);
+  const block = useMemo(() => (capped ? readBlock(capped.text, opts) : null),
     // opts is rebuilt each render from these
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [text, mode, fields, repairable, warranty]);
+    [capped, fields, repairable, warranty]);
+  const pastedRows = capped?.cut && block ? capped.rows - (block.header ? 1 : 0) : 0;
   const map = mapping && block && mapping.length === block.headers.length ? mapping : block?.mapping || [];
   const ageCol = map.indexOf("current_use");
   const guessedUnit = block && ageCol >= 0
@@ -150,9 +153,9 @@ export default function FleetItemsImport({
 
       {mode === "paste" && (
         <Field className="fleet-import-paste"
-               label={`Paste rows from Excel or a CSV: a name and the current use${u} for each item, a header row optional`}>
+               label={`Paste rows from Excel or a CSV: a name and the current use${u} for each item, and its units when a row is a batch of identical units; a header row optional`}>
           <TextArea rows={6} value={text} spellCheck={false} autoFocus
-                    placeholder={"Pump\tHours\nPU-01\t12500\nPU-02\t8300"}
+                    placeholder={"Batch\tAge\tUnits\nJan\t12\t830\nFeb\t11\t760"}
                     onChange={(e) => { setText(e.target.value); setMapping(null); }} />
         </Field>
       )}
@@ -193,6 +196,11 @@ export default function FleetItemsImport({
         </p>
       )}
       {error && <Callout tone="danger">{error}</Callout>}
+      {pastedRows > 0 && (
+        <Callout tone="warning" data-testid="fleet-import-cap">
+          {`${formatCount(pastedRows)} rows: a forecast holds ${formatCount(MAX_ITEMS)} items, so only the first ${formatCount(MAX_ITEMS)} are read. For a batch of identical units (same age and use), give one row with a Units column instead of a row per unit.`}
+        </Callout>
+      )}
 
       {block && block.rows.length > 0 && mode !== "model" && (
         <div className="fleet-import-map">
