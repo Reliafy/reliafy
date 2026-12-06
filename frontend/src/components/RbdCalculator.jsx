@@ -43,7 +43,7 @@ import { AT_TIME_NOTE, atTimeLabel, peakPfdText, pfdAtLabel } from "../rbdAtTime
 import { formatDate } from "../dates.js";
 import { hoursPerUnit } from "./rbdModelText.js";
 import { RBD_CALCULATED_EVENT, RBD_EVALUATE_AT_EVENT } from "../rbdBuilderOps.js";
-import { bandDefault, blockCounts, boundsStatement, importanceHeading, importanceOutOfDate, rbdKeyFigures, reliabilityBoundOf, reliabilityPct, timeInWords, upDownSplit } from "../rbdCalcText.js";
+import { bandDefault, blockCounts, boundsStatement, importanceHeading, importanceOutOfDate, rbdKeyFigures, reliabilityBoundOf, reliabilityMethod, reliabilityPct, timeInWords, upDownSplit } from "../rbdCalcText.js";
 import { VoteFix } from "./RbdValidation.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { importanceRows } from "../rbdImportance.js";
@@ -289,6 +289,8 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   // One statement on bounds, on every result: what they are, or why there are none.
   const bounds = bandAsked == null ? null : boundsStatement({ band, asked: bandAsked, reason: bandReason });
   const counts = blockCounts(result.nodes, graphNodes);
+  // Exact or simulated, and free or Pro, on the card itself (EDU-J05).
+  const figureMethod = reliabilityMethod(result);
   // The key figures (StatTile): the answer at the time asked about, common cause with and without,
   // the lives; the rest under Details below the chart.
   const tAsked = t == null || t === "" ? null : Number(t);
@@ -320,6 +322,9 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
         <CovariateMethod as="p" schedules={result.covariate_schedules} className="rbd-covariate-method text-muted sm" />
       )}
       {bounds && <p className={"rbd-bounds-note text-muted sm" + (bounds.bounds ? "" : " is-none")} role="note">{bounds.text}</p>}
+      {figureMethod && (
+        <p className="rbd-bounds-note text-muted sm" role="note"><MethodTag method={figureMethod.method} /> {figureMethod.text}</p>
+      )}
       <FirstFailureMethod result={result} />
 
       <div className="calc-controls">

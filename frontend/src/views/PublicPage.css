@@ -133,3 +133,6 @@ html.print-layout .public-page .card { box-shadow: none; }
   }
   .public-page .report-text p { orphans: 3; widows: 3; }
 }
+
+/* A shared dataset carries its rows (up to 1,000): taller than the 8-row preview, scrolling inside the card. */
+.preview-wrap.pub-rows { max-height: 480px; }

@@ -100,3 +100,23 @@ def test_get_model_returns_the_contour_on_asking(env):  # noqa: F811
     assert c["available"] is True and c["params"] == ["alpha", "beta"] and "z" not in c
     want = Weibull.fit(X, c=C).likelihood_contour(alpha_ci=0.1, n_points=lc.RAYS).bounds
     assert np.allclose(np.array(c["bounds"], dtype=float), want, rtol=1e-4)
+
+
+def test_a_saved_fit_rehydrated_without_its_data_is_refitted_for_the_contour(export_client):  # noqa: F811
+    """DSC-J05: a model fitted (through the API, say) and then opened on another worker comes back from its
+    saved ``to_dict``, which has no data; the contour and the goodness-of-fit test refit it from its dataset
+    rather than saying "refit it"."""
+    from backend.services import models as models_service
+    from backend.tests.test_model_export import PUMPS, _save
+
+    model = _save(export_client, PUMPS, distribution="weibull", x="months", c="censored", unit="months")
+    first = export_client.post(f"/api/models/{model['id']}/likelihood-contour").json()
+    assert first["available"] is True
+    # Another worker: nothing live, so the model is rehydrated from its saved fit (no data).
+    models_service._forget_live(model["id"])
+    got = export_client.post(f"/api/models/{model['id']}/likelihood-contour")
+    assert got.status_code == 200 and got.json()["available"] is True, got.text
+    assert got.json()["bounds"] == first["bounds"]
+    models_service._forget_live(model["id"])
+    gof = export_client.post(f"/api/models/{model['id']}/gof-test")
+    assert gof.status_code == 200, gof.text

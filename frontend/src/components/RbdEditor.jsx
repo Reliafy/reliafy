@@ -85,6 +85,7 @@ import RbdNetworkPanel, { NetworkOnlyNote } from "./RbdNetworkPanel.jsx";
 import { MISSION_KEYS, countedUnits, missionFields, undirectedEdges } from "../rbdMission.js";
 import { graphWithModel, plainName } from "../modelNext.js";
 import Tabs from "./ui/Tabs.jsx";
+import { TipButton, TipText, useTip } from "./ui/Tip.jsx";
 import useFullScreen from "./useFullScreen.js";
 import FullScreenButton from "./FullScreenButton.jsx";
 import { hasOpenLayer, isFullScreenKey, isTyping } from "../fullScreen.js";
@@ -250,6 +251,9 @@ function fitOptionsFor(width, whole = false) {
 // The sized canvas (see sizeCanvas): its least height (the unsized canvas's
 // own) and the frame below it (the page's bottom padding).
 const CANVAS_MIN = 440;
+// The Common-cause group button's "?": what it does, and that nothing changes until a group is made.
+export const CCF_TIP = "Optional. Couples the selected redundant blocks by a shared cause, so they can fail together "
+  + "(the β-factor model). Nothing changes until you make a group. The Common-cause groups guide has the detail.";
 const FRAME_BOTTOM = 20;
 
 // A repairable diagram's crews, groups and safety settings (#156, #157): the
@@ -1714,7 +1718,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     setNodes(out.nodes);
     setEdges(out.edges);
     fitWhenMeasured(out.nodes.filter((x) => out.units.includes(x.id)));
-    setConnectHint(`Split ${blockName(node)} into ${count} blocks, selected: use Common-cause group to couple them.`);
+    setConnectHint(`Split ${blockName(node)} into ${count} blocks, selected. Optional: Common-cause group couples them by a shared cause; nothing changes unless you make one.`);
   };
   const splitItem = (id, node) => {
     const count = Math.floor(Number(node?.data?.n ?? 2));
@@ -2183,6 +2187,8 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     () => selectedComponentIds.length >= 2 && onParallelPaths(nodes, edges, selectedComponentIds),
     [selectedComponentIds, nodes, edges]
   );
+  // What the Common-cause group button is, on press (EDU-J03: it appeared after a split and said nothing).
+  const ccfTip = useTip();
   const labelFor = (id) => nodes.find((n) => n.id === id)?.data?.label || id;
   // The Maintenance plan: open it (on one block, from its dialog), edit a block's data in it, and
   // fit the diagram again once the canvas has given the plan its room.
@@ -2581,11 +2587,15 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
       >
         <Panel position="top-center" className="rbd-float-panel">
         {ccfOffered && (
-          <div className="rbd-toolbar-float">
-            <button className="secondary sm ccf" onClick={openCcfForSelection}
-                    title="Couple these redundant components by a shared failure cause">
-              ⚭ Common-cause group ({selectedComponentIds.length})
-            </button>
+          <div className="rbd-toolbar-float rbd-ccf-float">
+            <div className="cluster">
+              <button className="secondary sm ccf" onClick={openCcfForSelection}
+                      title="Couple these redundant components by a shared failure cause">
+                ⚭ Common-cause group ({selectedComponentIds.length})
+              </button>
+              <TipButton tip={CCF_TIP} about="Common-cause groups" state={ccfTip} />
+            </div>
+            {ccfTip.open && <div className="rbd-ccf-tip"><TipText tip={CCF_TIP} state={ccfTip} className="m-0" /></div>}
           </div>
         )}
         </Panel>

@@ -8287,3 +8287,7 @@ main.content:focus { outline: none; }
 }
 .tt-actions .fc-links { flex-wrap: nowrap; margin-right: var(--space-2); }
 .fc-links-pane { margin-bottom: var(--space-3); }
+/* The Common-cause group button with its "?", and the tip's words under it on the canvas. */
+.rbd-ccf-float { flex-direction: column; align-items: center; gap: var(--space-1); }
+.rbd-ccf-tip { max-width: 320px; padding: var(--space-2) var(--space-3); background: var(--bg-surface);
+  border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); }

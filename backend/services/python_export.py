@@ -104,6 +104,36 @@ def version_check(*, needs_repyability: bool = False, versions: Optional[dict] =
     if needs_repyability:
         needed["repyability"] = v["repyability"]
     pairs = ", ".join(f"{name!r}: {str(least)!r}" for name, least in needed.items())
+    if needs_repyability:
+        # The same commands as the header's "Install and run" (DSC-J02): RePyability from git, pinned by
+        # its tag, as the app runs it, since PyPI's release lags behind.
+        from backend.services import rbd_export
+
+        cmds = rbd_export.install_commands(v)
+        pieces = [f"    {c}" + ("\n" if k < len(cmds) - 1 else "") for k, c in enumerate(cmds)]
+        chunks = []
+        for piece in pieces:  # one literal per command; a long one split after a "/" (79 columns)
+            while len(piece) > 54 and "/" in piece[:54]:
+                cut = piece.rindex("/", 0, 54) + 1
+                chunks.append(repr(piece[:cut]))
+                piece = piece[cut:]
+            chunks.append(repr(piece))
+        install = [
+            "        sys.exit(\"This script needs \" + wanted",
+            "                 + \" (\" + \"; \".join(problems) + \").\\n\"",
+            "                 + \"Install with:\\n\"",
+            "                 + (" + chunks[0] + ("))" if len(chunks) == 1 else ""),
+            *(f"                    {c}" for c in chunks[1:-1]),
+            *([f"                    {chunks[-1]}))"] if len(chunks) > 1 else []),
+        ]
+    else:
+        install = [
+            "        command = \" \".join(",
+            "            '\"' + n + \">=\" + v + '\"' for n, v in needed.items())",
+            "        sys.exit(\"This script needs \" + wanted",
+            "                 + \" (\" + \"; \".join(problems) + \").\\n\"",
+            "                 + \"Install with:\\n    pip install \" + command)",
+        ]
     # Short lines: the scripts keep to 79 columns.
     return [
         "",
@@ -133,11 +163,7 @@ def version_check(*, needs_repyability: bool = False, versions: Optional[dict] =
         "    if problems:",
         "        wanted = \" and \".join(",
         "            n + \" \" + v + \" or later\" for n, v in needed.items())",
-        "        command = \" \".join(",
-        "            '\"' + n + \">=\" + v + '\"' for n, v in needed.items())",
-        "        sys.exit(\"This script needs \" + wanted",
-        "                 + \" (\" + \"; \".join(problems) + \").\\n\"",
-        "                 + \"Install with:\\n    pip install \" + command)",
+        *install,
         "",
         "",
         "_check_versions()",
