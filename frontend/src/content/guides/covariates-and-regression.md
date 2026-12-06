@@ -260,7 +260,11 @@ gives the B-lives and the mean life along the Calculator's schedule.
 
 Save the model and it can drive a block in a
 [reliability block diagram](/guides/build-an-rbd). The block takes the covariate
-values to run at, or a schedule of them over time instead. In a non-repairable
+values to run at, or a schedule of them over time instead: set them with **Set
+covariates** on the diagram's Calculator. Until you do, a number runs at the
+data's mean and a category at its most common level. The result names the value
+each block used under **Covariates used**, and marks any you didn't set as
+"not set". In a non-repairable
 diagram the schedule is worked out exactly. In a repairable diagram it follows
 the plant's clock: a repaired or replaced unit carries on under the load in
 force at that time. Each unit's life then depends on when it starts, so those

@@ -213,6 +213,9 @@ def test_cli_fit_upload_import_push_ingest(server, capsys):
     dft.write_text('toplevel "Sys";\n"Sys" and "A" "B";\n"A" lambda=0.001;\n"B" lambda=0.002;\n')
     code, out, _ = run(capsys, "import", "rbd", str(dft), "--name", "From DFT", "--json")
     assert code == 0 and json.loads(out)["diagrams"][0]["name"] == "From DFT"
+    # ANA-API-02: the same file as a fault tree, straight from `reliafy import`.
+    code, out, _ = run(capsys, "import", "rbd", str(dft), "--name", "DFT tree", "--as-fault-tree", "--json")
+    assert code == 0 and json.loads(out)["fault_trees"][0]["name"] == "DFT tree", out
 
     model = tmp / "model.json"
     model.write_text(json.dumps({"distribution": "weibull", "params": [{"value": 1200}, {"value": 2.5}]}))

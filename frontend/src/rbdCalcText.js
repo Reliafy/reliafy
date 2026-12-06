@@ -412,3 +412,23 @@ export function reliabilityMethod(result) {
   return { method: "exact", text: "R(t) from each block's exact reliability; MTTF and B-lives worked out from that "
     + "curve. No simulation. Free." };
 }
+
+// "106 h", "17.3 min": a downtime per year (or a gain in it) to three
+// significant figures, small values in minutes (ANA-RBD-33: "≈ 110 h" hid
+// 106.4 h; the house rule is 3–4 significant figures).
+export function downtimeText(h) {
+  if (h == null || !Number.isFinite(h)) return null;
+  if (h > 0 && h < 1) return `${formatNumber(h * 60, { sig: 3 })} min`;
+  return `${formatNumber(h, { sig: 3 })} h`;
+}
+
+// "0.001501 /hour (13.15 a year)": the long-run failure (stop) frequency to
+// four significant figures, with the stops a year beside it when the time
+// unit converts to hours (``hoursPerUnit``: hours in one unit).
+export function failureFrequencyText(freq, unit = "", hoursPerUnit = null) {
+  if (freq == null || !Number.isFinite(Number(freq))) return MISSING;
+  const per = unit ? ` /${unitInText(unit).replace(/s$/, "")}` : "";
+  const text = `${formatNumber(freq, { sig: 4 })}${per}`;
+  if (!hoursPerUnit) return text;
+  return `${text} (${formatNumber((Number(freq) * 8760) / hoursPerUnit, { sig: 4 })} a year)`;
+}

@@ -447,7 +447,9 @@ def cmd_upload(client: Client, ns) -> int:
 
 def cmd_import(client: Client, ns) -> int:
     if ns.what == "rbd":
-        result = client.import_rbd(ns.file, name=ns.name, format=ns.format)
+        # Sent only when asked for, so a server without the option still takes the plain import.
+        extra = {"as_fault_tree": True} if getattr(ns, "as_fault_tree", False) else {}
+        result = client.import_rbd(ns.file, name=ns.name, format=ns.format, **extra)
     elif ns.what == "rcm":
         if not ns.position:
             raise ReliafyError("import rcm needs --position POSITION_ID.")
@@ -800,6 +802,9 @@ def builtin_parser() -> argparse.ArgumentParser:
     sp.add_argument("file")
     sp.add_argument("--name")
     sp.add_argument("--format", help="rbd: blocksim, openpsa, galileo, excel or repyability (default: detected).")
+    sp.add_argument("--as-fault-tree", dest="as_fault_tree", action="store_true",
+                    help="rbd, Open-PSA or Galileo only: save each top event as a fault tree instead of an RBD "
+                         "(keeps NOT gates and dynamic gates).")
     sp.add_argument("--target", help="excel: dataset, rcm or rbd.")
     sp.add_argument("--sheet")
     sp.add_argument("--position", help="rcm, or excel --target rcm: add the worksheet (.xlsx or .csv) to this "

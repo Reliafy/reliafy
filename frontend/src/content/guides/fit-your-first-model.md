@@ -674,7 +674,11 @@ public link.
 
 Name the model in the "This fit isn't saved yet" bar above the result and
 press **Save this model** (**Save this model and its data** for a file you
-uploaded). It then becomes available everywhere else: as a block in a
+uploaded). A fit marked **No finite maximum** can't be saved: one of its
+parameters (often the offset, on a 3-parameter fit) runs to the edge of its
+allowed range, so there is no finite estimate and the answer line shows no
+figures. Fit it by maximum product of spacings (MPS) or without the offset,
+then save that. A saved model then becomes available everywhere else: as a block in a
 [reliability block diagram](/guides/build-an-rbd), as the input to an
 [optimal replacement interval](/guides/optimal-replacement-interval), as the
 basis of a [fleet failure forecast](/guides/forecast-fleet-failures-and-spares),

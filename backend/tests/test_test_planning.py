@@ -281,6 +281,12 @@ def test_group_sequential_logrank_matches_surpyval():
     # Stopping chances add to 1 under either hypothesis.
     assert sum(r["stop_with_change"] for r in gs["rows"]) == pytest.approx(1, abs=1e-3)
     assert sum(r["stop_no_change"] for r in gs["rows"]) == pytest.approx(1, abs=1e-3)
+    # ANA-TPL-05: crossing the boundary is kept apart from ending there. The chances of
+    # crossing add to the power with the change and to the 2.5% false-finding rate without it,
+    # so the last look's ~97% "ends here" isn't read as a finding.
+    assert sum(r["efficacy_with_change"] for r in gs["rows"]) == pytest.approx(0.9, abs=2e-3)
+    assert sum(r["efficacy_no_change"] for r in gs["rows"]) == pytest.approx(0.025, abs=1e-4)
+    assert gs["rows"][-1]["stop_no_change"] > 0.9 > 0.03 > gs["rows"][-1]["efficacy_no_change"]
     # The power curve at the plan's own units is the design's power.
     c = out["curve"]
     assert c["power"][c["x"].index(c["selected"])] == pytest.approx(0.9, abs=2e-3)

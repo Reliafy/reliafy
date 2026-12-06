@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  addChild, addRepeat, emptyTree, eventSummary, gateSummary, indentRow, moveRow, newId, outdentRow, outlineRows,
+  addChild, addRepeat, emptyTree, eventSummary, gateSummary, perMillionRates, indentRow, moveRow, newId, outdentRow, outlineRows,
   plainUnit, removeRow, rename, setEventData, setGate, shareText, treeIssues,
 } from "./faultTree.js";
 
@@ -164,4 +164,19 @@ test("NOT and dynamic gates: summaries, dormancy and what stops analysis", async
   const one = removeRow(setGate(done, g, "seq"), outlineRows(setGate(done, g, "seq")).find((x) => x.id === b));
   assert.match(treeIssues(one).find((i) => i.id === g).text, /SEQ gate needs at least two inputs/);
   void a;
+});
+
+test("every failure rate in a tree reads in one unit (ANA-RBD-35)", () => {
+  const ev = (id, rate) => ({ id, type: "event", model: { distribution_id: "exponential", params: [{ name: "failure_rate", value: rate }] } });
+  // A duty unit at 1/2000 an hour and spares at 1/1000 and 1/500: before, "500 per million hours"
+  // sat beside "0.001 per hour" and "0.002 per hour".
+  const tree = { unit: "Hours", nodes: [{ id: "g", type: "gate", gate: "spare" }, ev("a", 5e-4), ev("b", 1e-3), ev("c", 2e-3)] };
+  const per = perMillionRates(tree);
+  assert.equal(per, true);
+  assert.deepEqual(tree.nodes.slice(1).map((n) => eventSummary(n, tree.unit, per)), [
+    "Failure rate 500 per million hours", "Failure rate 1000 per million hours", "Failure rate 2000 per million hours"]);
+  // Every rate 1e-3 an hour or more: per hour throughout; another unit: its own.
+  assert.equal(perMillionRates({ ...tree, nodes: [ev("b", 1e-3), ev("c", 2e-3)] }), false);
+  assert.equal(perMillionRates({ ...tree, unit: "Cycles" }), false);
+  assert.equal(eventSummary(ev("a", 5e-4), "Hours", false), "Failure rate 5e-4 per hour");
 });

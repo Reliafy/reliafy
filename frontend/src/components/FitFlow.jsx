@@ -623,8 +623,10 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, result, name]);
 
+  // No finite maximum (ANA-DAT-01): the numbers aren't estimates, so the fit can't be saved or used.
+  const noEstimate = !priorResult && !!result?.no_finite_maximum;
   const onSave = async () => {
-    if (!name.trim()) return;
+    if (!name.trim() || noEstimate) return;
     // Not named yet: ask, starting from the default, so a model never ends up
     // called "pasted-values" by accident (it's what goes in a report).
     let as = name.trim();
@@ -1097,10 +1099,12 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                 onChange={(e) => typeName(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && onSave()}
               />
-              <button type="button" onClick={onSave} disabled={!name.trim() || saving}>
+              <button type="button" onClick={onSave} disabled={!name.trim() || saving || noEstimate}>
                 {saving ? "Saving…" : file ? "Save this model and its data" : "Save this model"}
               </button>
-              {!name.trim() && <Reason>Name the model beside Save first</Reason>}
+              {noEstimate
+                ? <Reason>No finite estimate to save: fit by MPS, or without the offset, first</Reason>
+                : !name.trim() && <Reason>Name the model beside Save first</Reason>}
             </div>
           </div>
           {priorResult ? (
@@ -1123,7 +1127,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
             notice={(
               <div className="mf-wizard-head">
                 <AnswerLine parts={answerParts(result, { split })} />
-                <ModelNextSteps result={result} onUse={saveForUse} />
+                {!noEstimate && <ModelNextSteps result={result} onUse={saveForUse} />}
               </div>
             )}
           >

@@ -25,7 +25,7 @@ import { fitLine } from "../plotTheme.js";
 import { itemName } from "../components/LibRows.jsx";
 import { FAULT_TREES_PATH, FAULT_TREES_TITLE, RBDS_PATH, SYSTEM_MODELS_LABEL } from "../navigation.js";
 import {
-  DYNAMIC_GATES, GATE_LABELS, GATE_WORDS, STATIC_GATES, addChild, emptyTree, eventSummary, gateSummary, indentRow,
+  DYNAMIC_GATES, GATE_LABELS, GATE_WORDS, STATIC_GATES, addChild, emptyTree, eventSummary, gateSummary, indentRow, perMillionRates,
   moveRow, nodeOf, outdentRow, outlineRows, plainUnit, removeRow, rename, setDormancy, setEventData, setGate,
   treeIssues, voteWarnings,
 } from "../faultTree.js";
@@ -111,7 +111,7 @@ function OutlineRow({ row, selected, issue, menuAt, onSelect, onMenu, onCloseMen
         <span className="ft-row-text">
           <span className="ft-row-label">{node.label}{row.depth === 0 && <span className="text-muted xs"> · top event</span>}</span>
           <span className="ft-row-sub text-muted xs">
-            {gate ? gateSummary(node) : eventSummary(node, actions.unit)}
+            {gate ? gateSummary(node) : eventSummary(node, actions.unit, actions.perMillion)}
             {row.repeated && !gate && " · repeated"}
           </span>
         </span>
@@ -247,7 +247,7 @@ function NodePanel({ tree, node, unit, onChange, onAdd, readOnly, isTop = false,
   return (
     <Panel mode="side" className={className} ariaLabel="Selected" legacyClass=""
            kind="Basic event" kindIcon={<span className="ft-mark ft-mark-event" aria-hidden="true" />}
-           title={node.label || "(no name yet)"} answer={eventSummary(node, unit)}
+           title={node.label || "(no name yet)"} answer={eventSummary(node, unit, perMillionRates(tree))}
            status={node.placeholder ? <Chip title="Guessed data: replace before relying on the results">Placeholder</Chip> : null}>
       <Panel.Section className="ft-panel">
       <Field label="Name" size="compact">
@@ -399,6 +399,7 @@ export default function FaultTreeEditor() {
 
   const actions = {
     unit: tree.unit,
+    perMillion: perMillionRates(tree),
     readOnlyRows: false,
     add: (row, type) => {
       const { tree: next, id } = addChild(tree, row.id, type);

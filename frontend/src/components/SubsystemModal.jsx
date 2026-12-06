@@ -10,6 +10,7 @@ import { subsystemRows } from "../rbdList.js";
 import { moveHighlight } from "../libraryPicker.js";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import Reason from "./ui/Reason.jsx";
 
 const SORTS = [
   { value: "updated", label: "Last changed" },
@@ -19,8 +20,9 @@ const SORTS = [
 // Pick a saved RBD to embed as a sub-system block: type to filter, sort by name or by when it
 // last changed, and pick with the keyboard (the arrow keys move the highlight from the search
 // box, Enter takes it; each row also takes Tab, then Enter or Space). ``exclude``: the diagram
-// being edited, which can't be its own sub-system.
-export default function SubsystemModal({ onClose, onPick, exclude = null }) {
+// being edited, which can't be its own sub-system. ``repairable``: the diagram being edited is
+// repairable, so a non-repairable one is listed greyed, with the reason, and can't be picked.
+export default function SubsystemModal({ onClose, onPick, exclude = null, repairable = false }) {
   const [rbds, setRbds] = useState(null);
   const [error, setError] = useState(null);
   const [query, setQuery] = useState("");
@@ -34,9 +36,9 @@ export default function SubsystemModal({ onClose, onPick, exclude = null }) {
       .catch((e) => setError(e.message));
   }, []);
 
-  const rows = rbds ? subsystemRows(rbds, { query, sort, exclude }) : [];
+  const rows = rbds ? subsystemRows(rbds, { query, sort, exclude, repairable }) : [];
   const at = Math.min(hi, Math.max(rows.length - 1, 0));
-  const pick = (r) => onPick({ id: r.id, name: r.name });
+  const pick = (r) => { if (!r.reason) onPick({ id: r.id, name: r.name }); };
 
   // Keep the highlighted row in view as the arrows move it.
   useEffect(() => {
@@ -79,6 +81,7 @@ export default function SubsystemModal({ onClose, onPick, exclude = null }) {
                 <thead>
                   <tr>
                     <th>Name</th>
+                    <th>Kind</th>
                     <th>Nodes</th>
                     <th>Last changed</th>
                   </tr>
@@ -88,9 +91,10 @@ export default function SubsystemModal({ onClose, onPick, exclude = null }) {
                     <tr
                       key={r.id}
                       data-row={i}
-                      className={"is-clickable" + (i === at ? " is-highlighted" : "")}
+                      className={(r.reason ? "is-disabled" : "is-clickable") + (i === at ? " is-highlighted" : "")}
                       tabIndex={0}
                       aria-selected={i === at}
+                      aria-disabled={r.reason ? true : undefined}
                       onMouseEnter={() => setHi(i)}
                       onClick={() => pick(r)}
                       onKeyDown={(e) => {
@@ -101,8 +105,12 @@ export default function SubsystemModal({ onClose, onPick, exclude = null }) {
                         }
                       }}
                     >
-                      <td className="lib-name">{r.name}</td>
-                      <td>{r.n_nodes}</td>
+                      <td className={"lib-name" + (r.reason ? " text-muted" : "")}>
+                        {r.name}
+                        {r.reason && <Reason under>{r.reason}</Reason>}
+                      </td>
+                      <td className="text-muted sm">{r.kind}</td>
+                      <td className={r.reason ? "text-muted" : undefined}>{r.n_nodes}</td>
                       <td className="text-muted sm">
                         {formatDate(parseTimestamp(r.updated_at || r.created_at))}
                       </td>
