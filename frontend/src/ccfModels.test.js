@@ -65,3 +65,22 @@ test("shocks: once every N as a rate, checked, and a group with no beta", async 
   // Back to a beta factor: the shocks go.
   assert.deepEqual(groupWith(shock, { beta: 0.1, basis: "rate" }), { id: "g", members: ["a", "b"], beta: 0.1 });
 });
+
+test("blocks already in a group edit that group instead of overlapping it", async () => {
+  const { ccfOverlap, ccfOverlapNotice } = await import("./ccfModels.js");
+  const groups = [{ id: "g1", members: ["a", "b"], beta: 0.1 }, { id: "g2", members: ["c", "d"], beta: 0.05 }];
+  assert.equal(ccfOverlap(groups, ["e", "f"]), null);
+  const same = ccfOverlap(groups, ["a", "b"]);
+  assert.deepEqual(same.existing.map((g) => g.id), ["g1"]);
+  assert.deepEqual(same.members, ["a", "b"]);
+  assert.deepEqual(same.added, []);
+  const label = (x) => x.toUpperCase();
+  assert.equal(ccfOverlapNotice(same, label),
+    "A, B are already a common-cause group, and a block can be in only one group. Saving updates that group.");
+  const more = ccfOverlap(groups, ["a", "b", "e"]);
+  assert.deepEqual(more.members, ["a", "b", "e"]);
+  assert.match(ccfOverlapNotice(more, label), /Saving updates that group, adding E\.$/);
+  const two = ccfOverlap(groups, ["b", "c"]);
+  assert.deepEqual(two.members, ["a", "b", "c", "d"]);
+  assert.match(ccfOverlapNotice(two, label), /already in 2 common-cause groups.*joins them into one group\.$/);
+});

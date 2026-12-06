@@ -118,3 +118,28 @@ export function groupSummary(g, unitText = "", formatPercent = (v) => `${v}`) {
 
 // What a grouped block's chip carries: the group's β, or "shocks".
 export const chipValue = (g) => (methodOf(g) === "shocks" ? "shocks" : g.beta);
+
+// A block can be in only one common-cause group (RePyability refuses one in two). When the blocks
+// selected for a new group already belong to groups, the builder edits that group instead (FSE-J01):
+// ``existing`` the groups they're in, ``members`` the selection joined with those groups' members,
+// ``added`` the selected blocks not yet in any of them. Null when none of them is in a group.
+export function ccfOverlap(groups, selection) {
+  const picked = new Set(selection || []);
+  const existing = (groups || []).filter((g) => (g.members || []).some((m) => picked.has(m)));
+  if (!existing.length) return null;
+  const members = [...new Set([...existing.flatMap((g) => g.members || []), ...(selection || [])])];
+  const inGroups = new Set(existing.flatMap((g) => g.members || []));
+  return { existing, members, added: (selection || []).filter((m) => !inGroups.has(m)) };
+}
+
+// What the dialog says when it edits an existing group rather than adding one: plain words, the
+// blocks named. ``label`` turns a block's id into its name.
+export function ccfOverlapNotice(overlap, label = (x) => x) {
+  if (!overlap) return null;
+  const names = (ids) => ids.map(label).join(", ");
+  const first = overlap.existing.length === 1
+    ? `${names(overlap.existing[0].members || [])} are already a common-cause group, and a block can be in only one group. Saving updates that group`
+    : `These blocks are already in ${overlap.existing.length} common-cause groups, and a block can be in only one group. Saving joins them into one group`;
+  const added = overlap.added.length ? `, adding ${names(overlap.added)}` : "";
+  return `${first}${added}.`;
+}

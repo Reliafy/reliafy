@@ -13,3 +13,6 @@
 /* The fieldset it sits in on a package's form ("How often" as its legend). */
 .mt-how { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); margin: 0; min-width: 0; }
 .mt-how legend { font-size: var(--fs-13); line-height: var(--lh-13); padding: 0 var(--space-1); }
+/* "All dates in a window" (TaskSchedule): the list scrolls inside its box, the button sits on the field's line. */
+.how-often .ho-window { align-items: flex-end; }
+.how-often .ho-all-dates { max-height: calc(var(--control-md) * 8); overflow-y: auto; margin-top: var(--space-2); }

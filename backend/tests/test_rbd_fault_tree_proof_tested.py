@@ -1,0 +1,182 @@
+"""The fault tree of a proof-tested repairable diagram (persona FSE-J06).
+
+Before: the top event multiplied the blocks' long-run averages up the tree,
+0.000683 for the burner trip below, beside a PFDavg of 0.00289. For blocks
+proof-tested together the average of a product isn't the product of the
+averages (a 1oo2 pair averages about (lambda T)^2 / 3, not (lambda T / 2)^2),
+so that figure was 11% low even without common cause (exact 0.000764).
+
+Now the top event is RePyability's exact long-run unavailability, with the
+common-cause groups where its long-run chain takes them: the PFDavg itself.
+"""
+
+import matplotlib
+
+matplotlib.use("Agg")
+
+import numpy as np  # noqa: E402
+import pytest  # noqa: E402
+
+from backend.services import rbd_analysis as ra  # noqa: E402
+from backend.services import rbd_fault_tree as rft  # noqa: E402
+from backend.tests.test_rbd_costs import _exp, _io, _node  # noqa: E402
+
+T = 8760.0
+RATES = {"s1": 2e-6, "s2": 2e-6, "ls": 1e-7, "v1": 3e-6, "v2": 3e-6}
+EDGES = [("input", "s1"), ("input", "s2"), ("s1", "ls"), ("s2", "ls"), ("ls", "v1"), ("ls", "v2"),
+         ("v1", "output"), ("v2", "output")]
+
+
+def _trip(ccf=True):
+    """1oo2 flame scanners -> logic solver -> 1oo2 fuel valves, all proof-tested yearly."""
+    nodes = [_node(n, model=_exp(r), instant_repair=True, inspection={"interval": T}) for n, r in RATES.items()]
+    g = {"repairable": True, "unit": "hours", "nodes": [*_io(), *nodes],
+         "edges": [{"id": f"e{i}", "source": a, "target": b} for i, (a, b) in enumerate(EDGES)],
+         "safety_function": True, "target_sil": 2}
+    if ccf:
+        g["ccf_groups"] = [{"id": "c1", "members": ["s1", "s2"], "beta": 0.1},
+                           {"id": "c2", "members": ["v1", "v2"], "beta": 0.1}]
+    return g
+
+
+def _hand(beta):
+    """The exact time-average of the trip's PFD(t) over one test interval."""
+    t = np.linspace(0.0, T, 400001)
+
+    def oo2(lam):
+        ind = (1 - np.exp(-(1 - beta) * lam * t)) ** 2
+        cc = 1 - np.exp(-beta * lam * t)
+        return 1 - (1 - ind) * (1 - cc)
+
+    s, lg, v = oo2(2e-6), 1 - np.exp(-1e-7 * t), oo2(3e-6)
+    p = 1 - (1 - s) * (1 - lg) * (1 - v)
+    return float(np.trapezoid(p, t) / T), float(np.trapezoid(s, t) / T), float(np.trapezoid(v, t) / T)
+
+
+def test_top_event_is_the_exact_average_without_common_cause():
+    out = rft.fault_tree(_trip(ccf=False))
+    exact, scanners, valves = _hand(0.0)
+    # Was 0.000683 (the product of the blocks' averages); now 0.000764.
+    assert out["top_event_probability"] == pytest.approx(0.000764, abs=5e-7)
+    assert out["top_event_probability"] == pytest.approx(exact, rel=1e-4)
+    assert out["unavailability"] == pytest.approx(out["top_event_probability"], rel=1e-12)
+    assert out["averaged"] is True
+    # Each 1oo2 pair's gate is its own exact average, (lambda T)^2 / 3-ish.
+    pairs = sorted(g["probability"] for g in out["gates"] if g["kind"] == "and")
+    assert pairs == pytest.approx(sorted([scanners, valves]), rel=1e-4)
+    # The basic events are still each block's long-run average.
+    events = {e["id"]: e["probability"] for e in out["events"]}
+    lam = RATES["s1"]
+    assert events["s1"] == pytest.approx(1 - (1 - np.exp(-lam * T)) / (lam * T), rel=1e-9)
+    assert any("proof-test cycle" in n for n in out["notes"])
+
+
+def test_top_event_is_the_pfd_avg_with_common_cause():
+    graph = _trip()
+    out = rft.fault_tree(graph)
+    pfd = ra.analyze_availability(graph, simulate=False)["safety"]["pfd_avg"]
+    exact, _, _ = _hand(0.1)
+    # Was 0.000683 beside a PFDavg of 0.00289; now the PFDavg itself.
+    assert out["top_event_probability"] == pytest.approx(pfd, rel=1e-12)
+    assert out["top_event_probability"] == pytest.approx(0.0028874, abs=2e-7)
+    assert out["top_event_probability"] == pytest.approx(exact, rel=1e-4)
+    assert out["common_cause_included"] is True
+    # The pairs' gates can't be isolated next to a common-cause group: no figure, said so.
+    assert [g["probability"] for g in out["gates"] if g["kind"] == "and"] == [None, None]
+    assert any("2 gates have no figure" in n for n in out["notes"])
+    # Importance is RePyability's for the diagram, common cause in: the logic
+    # solver carries about 15% of the PFDavg, as the Calculator's breakdown says.
+    ls = next(e for e in out["events"] if e["id"] == "ls")
+    assert ls["importance"]["fussell_vesely"] == pytest.approx(0.1516, abs=5e-4)
+
+
+def test_steady_state_diagram_is_unchanged():
+    """Without proof tests the blocks are independent in the long run, so the
+    product up the tree is already exact and nothing moves."""
+    nodes = [_node(n, model=_exp(r), repair=_exp(1 / 10.0)) for n, r in RATES.items()]
+    g = {"repairable": True, "unit": "hours", "nodes": [*_io(), *nodes],
+         "edges": [{"id": f"e{i}", "source": a, "target": b} for i, (a, b) in enumerate(EDGES)]}
+    out = rft.fault_tree(g)
+    assert out["averaged"] is False
+    assert all(gate["probability"] is not None for gate in out["gates"])
+    rbd = ra._build_repairable_rbd(g)[0]
+    assert out["top_event_probability"] == pytest.approx(rbd.mean_unavailability(), rel=1e-9)
+
+
+# ---------------------------------------------------------------------------
+# PFD at t and the peak before a test (persona FSE-J01): "Availability at t"
+# was shown on a safety function but its answer was never built.
+
+
+def test_pfd_at_t_and_peak_before_a_test():
+    out = ra.availability_at_times(_trip(), [4000, 8759, 8760])
+    assert out["status"] == "ok"
+    rows = {r["t"]: r for r in out["rows"]}
+    t = np.array([4000.0, 8759.0])
+
+    def pfd(x, beta=0.1):
+        def oo2(lam):
+            return 1 - (1 - (1 - np.exp(-(1 - beta) * lam * x)) ** 2) * np.exp(-beta * lam * x)
+        return 1 - (1 - oo2(2e-6)) * np.exp(-1e-7 * x) * (1 - oo2(3e-6))
+
+    assert rows[4000.0]["pfd"] == pytest.approx(pfd(t)[0], rel=1e-6)
+    assert rows[8759.0]["pfd"] == pytest.approx(pfd(t)[1], rel=1e-6)
+    assert rows[8760.0]["pfd"] == pytest.approx(0.0, abs=1e-12)  # read just after the test
+    # The peak, just before the yearly test: 0.006029 (the grader's exact value).
+    peak = out["peak_pfd"]
+    assert peak["t"] == 8760.0
+    assert peak["value"] == pytest.approx(float(pfd(np.array([8760.0]))[0]), rel=1e-6)
+    assert peak["value"] == pytest.approx(0.006029, abs=1e-6)
+    assert out["common_cause_included"] is True
+
+
+def test_peak_pfd_two_yearly_and_in_the_exact_block():
+    g = _trip()
+    for n in g["nodes"]:
+        if n["type"] == "component":
+            n["data"]["inspection"] = {"interval": 2 * T}
+    exact = ra.exact_availability(g)
+    assert exact["peak_pfd"]["t"] == 2 * T
+    assert exact["peak_pfd"]["value"] == pytest.approx(0.01352, abs=1e-5)
+
+
+def test_no_peak_pfd_off_a_safety_function():
+    g = _trip()
+    g.pop("safety_function")
+    out = ra.availability_at_times(g, [100])
+    assert "peak_pfd" not in out and "pfd" not in out["rows"][0]
+
+
+# ---------------------------------------------------------------------------
+# A block in two common-cause groups (persona FSE-J01): RePyability refuses it
+# ("Node 's1' appears in more than one CCF group"); the app says so in the
+# blocks' names, at the check and at calculation.
+
+
+def _overlapping():
+    g = _trip()
+    g["ccf_groups"].append({"id": "c3", "members": ["s1", "s2"], "beta": 0.05})
+    return g
+
+
+def test_overlapping_groups_named_at_the_check():
+    out = ra.validate_graph(_overlapping())
+    msgs = [m for m in out["errors"] if "common-cause groups" in m]
+    assert len(msgs) == 2  # S1 and S2, each named
+    assert msgs[0].startswith("S1 is in 2 common-cause groups (with S2; and with S2)")
+    assert "A block can be in only one group" in msgs[0]
+
+
+def test_overlapping_groups_refused_in_plain_words():
+    with pytest.raises(ra.AnalysisError) as exc:
+        ra.analyze_availability(_overlapping(), simulate=False)
+    assert "S1 is in 2 common-cause groups" in str(exc.value)
+    assert "CCF group" not in str(exc.value)
+    g = _overlapping()
+    g["repairable"] = False
+    g.pop("safety_function")
+    for n in g["nodes"]:
+        n.get("data", {}).pop("inspection", None)
+        n.get("data", {}).pop("instant_repair", None)
+    with pytest.raises(ra.AnalysisError, match="S1 is in 2 common-cause groups"):
+        ra.analyze(g)

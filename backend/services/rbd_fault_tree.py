@@ -35,7 +35,17 @@ unreliability ``1 - R(t)``. On top of ``from_rbd``:
   the top event carried by the cut sets holding it;
 * blocks **pinned** working/failed become events that never / always occur;
 * a **repairable** diagram gets the same tree over the blocks' steady-state
-  unavailabilities, so its top event is the long-run unavailability.
+  unavailabilities. Its top event is the diagram's exact long-run
+  unavailability from RePyability (``mean_unavailability``), with its
+  common-cause groups where the long-run chain takes them: for a safety
+  function, the PFDavg the Calculator shows. Multiplying the blocks' long-run
+  averages up the tree isn't that: blocks proof-tested together are down
+  together more often than independent ones (a 1oo2 pair averages about
+  ``(lambda T) ** 2 / 3``, not ``(lambda T / 2) ** 2``), so each gate is the
+  exact long-run average of its part where RePyability can hold the rest of
+  the diagram working or failed around it, and has no figure where it can't
+  (next to a common-cause group's members). The importance measures are then
+  RePyability's own for the diagram, as the Calculator lists them.
 """
 
 from __future__ import annotations
@@ -310,9 +320,106 @@ def _develop(
     return top
 
 
-def _repairable_tree(graph: dict, resolve_model) -> tuple[FaultTree, dict, float]:
+def _holding(tree: FaultTree, g) -> Optional[tuple[set, set]]:
+    """The events to hold working and failed so that the top event occurs
+    exactly when gate ``g`` does: along the path down to ``g``, an OR gate's
+    other inputs never occur (working), an AND gate's always do (failed), and
+    a VOTE gate needing ``k`` has ``k - 1`` of them occur. None when ``g``
+    can't be isolated that way (it sits under more than one gate, or shares
+    an event with what is held)."""
+    gates = tree.gates
+    parent: dict[Any, list] = {}
+    for a, spec in gates.items():
+        for x in spec[-1]:
+            parent.setdefault(x, []).append(a)
+
+    def events_under(x) -> set:
+        out, stack, seen = set(), [x], set()
+        while stack:
+            y = stack.pop()
+            if y in seen:
+                continue
+            seen.add(y)
+            if y in gates:
+                stack.extend(gates[y][-1])
+            else:
+                out.add(y)
+        return out
+
+    working: set = set()
+    failed: set = set()
+    child = g
+    while child != tree.top:
+        up = parent.get(child) or []
+        if len(up) != 1:
+            return None
+        a = up[0]
+        kind, others = gates[a][0], [x for x in gates[a][-1] if x != child]
+        if kind == "or":
+            hold_failed: list = []
+        elif kind == "and":
+            hold_failed = others
+        else:
+            hold_failed = others[: max(int(gates[a][1]) - 1, 0)]
+        for x in others:
+            (failed if x in hold_failed else working).update(events_under(x))
+        child = a
+    if working & failed or (working | failed) & events_under(g):
+        return None
+    return working, failed
+
+
+def _long_run_figures(tree: FaultTree, rbd, working: set, broken: set) -> dict:
+    """The exact long-run figures for a repairable diagram's tree from the
+    built ``rbd`` (common-cause groups in it where RePyability takes them):
+    the top event, each gate where it can be isolated (else None), and the
+    importance measures RePyability gives the diagram."""
+    with np.errstate(all="ignore"):
+        top = float(rbd.mean_unavailability(working_nodes=working, broken_nodes=broken))
+    gates: dict[Any, Optional[float]] = {tree.top: top}
+    for g in tree.gates:
+        if g == tree.top:
+            continue
+        held = _holding(tree, g)
+        if held is None:
+            gates[g] = None
+            continue
+        w, b = held
+        if (w | b) & (working | broken):
+            gates[g] = None
+            continue
+        try:
+            with np.errstate(all="ignore"):
+                gates[g] = float(rbd.mean_unavailability(working_nodes=w | working, broken_nodes=b | broken))
+        except (NotImplementedError, ValueError):
+            # A common-cause group's members can't be held working or failed.
+            gates[g] = None
+    importance: dict[Any, dict] = {}
+    try:
+        with np.errstate(all="ignore"):
+            measures = {
+                "birnbaum": rbd.birnbaum_importance(),
+                "criticality": rbd.criticality_importance(),
+                "fussell_vesely": rbd.fussell_vesely(),
+                "risk_achievement_worth": rbd.risk_achievement_worth(),
+                "risk_reduction_worth": rbd.risk_reduction_worth(),
+            }
+        for e in tree.events:
+            importance[e] = {k: ra._f(v[e]) if e in v else None for k, v in measures.items()}
+    except Exception:  # noqa: BLE001 - the top event and gates still stand
+        logger.exception("Repairable fault-tree importance measures failed")
+        importance = {}
+    return {"top": top, "gates": gates, "importance": importance}
+
+
+def _repairable_tree(graph: dict, resolve_model) -> tuple[FaultTree, dict, float, dict]:
     """The fault tree of a repairable diagram over its blocks' steady-state
-    unavailabilities: ``(tree, event_info, long-run unavailability)``."""
+    unavailabilities: ``(tree, event_info, long-run unavailability, exact)``,
+    ``exact`` the figures :func:`_long_run_figures` gives (top event, gates,
+    importance) plus ``averaged`` (they differ from multiplying the blocks'
+    averages up the tree) and ``common_cause`` (whether the groups are in).
+    The long-run unavailability is RePyability's, with the diagram's
+    common-cause groups where its long-run chain takes them."""
     from backend.services import rbd_repairable_expand
     graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks
     rbd, labels, gate_ids, working, broken = ra._build_repairable_rbd(graph, resolve_model, with_ccf=False)
@@ -336,10 +443,21 @@ def _repairable_tree(graph: dict, resolve_model) -> tuple[FaultTree, dict, float
             info[e]["pinned"] = "working" if e in working else "failed"
         else:
             events[e] = min(max(1.0 - float(availability[e]), 0.0), 1.0)
-    unavailability = 1.0 - float(
-        rbd.mean_availability(working_nodes=working, broken_nodes=broken)
+    out_tree = FaultTree(tree.gates, events, top=tree.top)
+    # The exact figures come from the diagram with its common-cause groups
+    # (the PFDavg's route, rbd_policies.safety_summary), where RePyability's
+    # long-run chain takes them; otherwise from the blocks alone.
+    full, status = rbd, None
+    if graph.get("ccf_groups"):
+        full, _, _, working, broken = ra._build_repairable_rbd(graph, resolve_model, with_ccf="long_run")
+        status = ra.common_cause_status(full)
+    exact = _long_run_figures(out_tree, full, set(working), set(broken))
+    product = _gate_probabilities(out_tree, events, 1.0)
+    exact["averaged"] = any(
+        p is not None and abs(p - product[g]) > 1e-9 * max(abs(p), 1e-300) for g, p in exact["gates"].items()
     )
-    return FaultTree(tree.gates, events, top=tree.top), info, unavailability
+    exact["common_cause"] = status
+    return out_tree, info, exact["top"], exact
 
 
 def _default_time(graph: dict, resolve_subsystem, resolve_model, covariates, t_max) -> tuple[float, str]:
@@ -622,11 +740,17 @@ def _payload(
     event_info: dict,
     t: float,
     kind: str,
+    exact: Optional[dict] = None,
 ) -> dict:
     """The JSON result for a built tree evaluated at ``t`` (``kind`` is
-    ``"reliability"``, or ``"availability"`` for steady-state events)."""
+    ``"reliability"``, or ``"availability"`` for steady-state events).
+    ``exact`` (a repairable diagram's, see :func:`_repairable_tree`) replaces
+    the gates' figures and the importance measures when ``averaged``."""
     q = _event_probabilities(tree, t)
-    gate_p = _gate_probabilities(tree, q, t)
+    gate_p: dict[Any, Optional[float]] = dict(_gate_probabilities(tree, q, t))
+    averaged = bool(exact and exact.get("averaged"))
+    if averaged:
+        gate_p.update(exact["gates"])
     top_p = gate_p[tree.top]
     codes = _display_names(tree)
     gates = tree.gates
@@ -662,9 +786,9 @@ def _payload(
     # lowest-order ones when there are too many to list).
     try:
         with np.errstate(all="ignore"):
-            exact = tree.fussell_vesely(t)
+            fv_exact = tree.fussell_vesely(t)
         for e in tree.events:
-            importance[e]["fussell_vesely"] = ra._f(float(np.atleast_1d(exact[e])[0])) if top_p > 0 else None
+            importance[e]["fussell_vesely"] = ra._f(float(np.atleast_1d(fv_exact[e])[0])) if top_p > 0 else None
     except Exception:  # noqa: BLE001
         fv: dict[str, float] = {}
         if cuts["basis"] == "most_likely":  # no repeats: closed form without the list
@@ -675,6 +799,10 @@ def _payload(
                     fv[e] = fv.get(e, 0.0) + p
         for e in tree.events:
             importance[e]["fussell_vesely"] = ra._f(fv.get(e, 0.0) / top_p) if top_p > 0 else None
+    if averaged and exact.get("importance"):
+        # RePyability's own measures for the diagram, as the Calculator lists them.
+        for e in tree.events:
+            importance[e] = exact["importance"].get(e) or {}
 
     order = list(codes)  # gates top-down; events in first-seen order under them
     seen_events: list[str] = []
@@ -795,7 +923,7 @@ def fault_tree(
     unit = (graph.get("unit") or "").strip()
     if graph.get("repairable"):
         try:
-            tree, event_info, unavailability = _repairable_tree(graph, resolve_model)
+            tree, event_info, unavailability, exact = _repairable_tree(graph, resolve_model)
         except NotImplementedError:
             # No exact long-run values (one repair crew for wear-out lives,
             # say). Proof tests whose tests or repairs take time have them
@@ -805,14 +933,30 @@ def fault_tree(
                 "RePyability doesn't have for this diagram (limited repair crews for "
                 "wear-out lives, say) — the Calculator tab simulates it."
             ) from None
-        out = _payload(tree, {tree.top: {"label": None, "role": "top"}}, event_info, 1.0, "availability")
+        out = _payload(tree, {tree.top: {"label": None, "role": "top"}}, event_info, 1.0, "availability",
+                       exact=exact)
         out["unavailability"] = ra._f(unavailability)
         out["unit"] = unit
-        out["notes"] = (
-            ["This tree is over the blocks alone: its common-cause groups aren't in it (the Calculator "
-             "tab's availability takes them in)."]
-            if graph.get("ccf_groups") else []
-        )
+        out["averaged"] = bool(exact.get("averaged"))
+        notes = []
+        status = exact.get("common_cause")
+        if status is not None:
+            out["common_cause_included"] = bool(status.get("included"))
+            if status.get("included"):
+                notes.append("The top event takes in the diagram's common-cause groups, as the Calculator's "
+                             "long-run unavailability does; the basic events are the blocks alone.")
+            else:
+                notes.append("The common-cause groups aren't in this tree's figures: "
+                             f"{status.get('reason') or 'RePyability refuses them here'}")
+        if out["averaged"]:
+            missing = sum(1 for g in out["gates"] if g.get("probability") is None)
+            notes.append(
+                "The top event is the exact long-run average over the proof-test cycle, not the product of "
+                "the blocks' averages: blocks tested together are down together more often than independent "
+                "ones. Cut-set figures multiply their blocks' averages, so use them to rank the cut sets."
+                + (f" {missing} gate{'s have' if missing != 1 else ' has'} no figure: RePyability can't hold "
+                   "the members of a common-cause group working or failed to isolate it." if missing else ""))
+        out["notes"] = notes
         return out
 
     if t is not None:

@@ -122,3 +122,37 @@ test("a saved task's season and excluded dates round-trip through the form", () 
   assert.equal(seasonProblem({ excluding: [{ from: "2027-01-02", to: "2026-12-24" }] }), "An excluded range's last day comes after its first.");
   assert.equal(moreScheduleSummary(form), "October to March only · 2 excluded dates");
 });
+
+test("a season can start and end on a day (SUP-SCH-01: 12 June to 4 October)", async () => {
+  const { daysInMonth, seasonFrom, seasonSpan, seasonWords } = await import("./howOften.js");
+  assert.deepEqual(seasonFrom({ from: "6", fromDay: "12", to: "10", toDay: "4" }), { start: "06-12", end: "10-04" });
+  // A day left blank is the month's first or last.
+  assert.deepEqual(seasonFrom({ from: "6", fromDay: "12", to: "10", toDay: "" }), { start: "06-12", end: "10-31" });
+  assert.deepEqual(seasonFrom({ from: "12", fromDay: "", to: "2", toDay: "10" }), { start: "12-01", end: "02-10" });
+  // Whole months stay months; a day past the month's end is its last.
+  assert.deepEqual(seasonFrom({ from: "10", fromDay: "", to: "3", toDay: "" }), { months: [10, 11, 12, 1, 2, 3] });
+  assert.deepEqual(seasonFrom({ from: "4", fromDay: "31", to: "4", toDay: "" }), { start: "04-30", end: "04-30" });
+  assert.equal(seasonFrom({ from: "" }), null);
+  assert.equal(daysInMonth(2), 29);
+  // Back into the boxes, and in words.
+  assert.deepEqual(seasonSpan({ start: "06-12", end: "10-04" }), { from: "6", fromDay: "12", to: "10", toDay: "4" });
+  assert.deepEqual(seasonSpan({ start: "06-01", end: "10-31" }), { from: "6", fromDay: "", to: "10", toDay: "" });
+  assert.deepEqual(seasonSpan({ months: [6, 7, 8] }), { from: "6", to: "8", fromDay: "", toDay: "" });
+  assert.equal(seasonWords({ start: "06-12", end: "10-04" }), "12 June to 4 October");
+  assert.equal(moreScheduleSummary({ type: "interval", unit: "weeks", season: { start: "06-12", end: "10-04" } }),
+    "12 June to 4 October only");
+});
+
+test("every date in a window: the preview's request until the window's last day, and a CSV", async () => {
+  const { WINDOW_MONTHS, datesCsv, windowEnd, windowRequest } = await import("./howOften.js");
+  assert.ok(WINDOW_MONTHS.includes(12));
+  assert.equal(windowEnd("2027-01-01", 12), "2027-12-31");
+  assert.equal(windowEnd("2027-06-12", 3), "2027-09-11");
+  assert.equal(windowEnd("2028-02-29", 12), "2029-02-28");
+  const req = { rule: { kind: "weekly", weekdays: ["Monday"] }, start: "2027-01-01", after: false, count: 5,
+    season: { start: "06-12", end: "10-04" }, excluding: ["2027-06-14"] };
+  assert.deepEqual(windowRequest(req, 12), { rule: req.rule, start: "2027-01-01", after: false,
+    season: req.season, excluding: req.excluding, until: "2027-12-31" });
+  assert.equal(windowRequest(null, 12), null);
+  assert.equal(datesCsv(["2027-06-21", "2027-10-04"]), "date,weekday\n2027-06-21,Monday\n2027-10-04,Monday\n");
+});

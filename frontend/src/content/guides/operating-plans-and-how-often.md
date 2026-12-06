@@ -198,9 +198,12 @@ anything set, it says what in one line (*Also every 6 months, whichever first*):
     line gives way and the task waits for the event.
 - **When the item is replaced**: *Restart* or *Keep* its schedule, the default
   named.
-- **Only in** (a saved task on the calendar): the months it's done in, *October*
-  *to* *March*. Its dates outside them are skipped: monthly from 15 March,
-  October to March only, is next due on 15 October. *Any time of year* clears it.
+- **Only in** (a saved task on the calendar): when in the year it's done,
+  *October* *to* *March*. Each month has a **Day** box beside it for a season
+  that starts or ends inside a month (*12 June to 4 October*); left blank, the
+  season starts on the month's first and ends on its last. Its dates outside it
+  are skipped: monthly from 15 March, October to March only, is next due on
+  15 October. *Any time of year* clears it.
 - **Except** (a saved task on the calendar): dates it isn't done on, one day or
   a range (**Add a date or range**, *24 Dec 2026 to 2 Jan 2027*). A date on one
   is skipped and the next on its rhythm counts; an interval counts whole
@@ -211,7 +214,11 @@ A work package's **How often** picks its type first (days, weeks or months, a
 calendar rule, or running hours), then the same sentences.
 
 Under the line it always shows the rule in words and its next dates, worked
-out as you choose, so a wrong rule shows before you save it. Where work
+out as you choose, so a wrong rule shows before you save it. **All dates in a
+window**, under the task's options, lists every date the rule gives over a
+**Window** (12 months unless you pick another), by the same rule, season and
+excluded dates, with the count and the window's first and last day. **Copy as
+CSV** copies them (a date and its weekday a line) for a spreadsheet. Where work
 management is off, a task has an optional **Last done**, so the next date
 counts from then.
 

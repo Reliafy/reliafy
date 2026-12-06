@@ -39,7 +39,7 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import Chip from "./ui/Chip.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { expectedTitle, formatBound, formatChanceSig, formatCount, formatExpected, formatNumber, formatPercent, formatPercentDecimals, roundSig } from "../format.js";
-import { AT_TIME_NOTE, atTimeLabel } from "../rbdAtTime.js";
+import { AT_TIME_NOTE, atTimeLabel, peakPfdText, pfdAtLabel } from "../rbdAtTime.js";
 import { formatDate } from "../dates.js";
 import { hoursPerUnit } from "./rbdModelText.js";
 import { RBD_CALCULATED_EVENT, RBD_EVALUATE_AT_EVENT } from "../rbdBuilderOps.js";
@@ -563,7 +563,7 @@ const silLimit = (n) => 10 ** -n;
 // A safety function's answer (#298, #311): PFDavg with its SIL, the target,
 // the margin to the band limit and the risk reduction factor. Amber when the
 // PFDavg leaves something out (#305); red when the target isn't met.
-function SifAnswer({ safety }) {
+function SifAnswer({ safety, peak = null }) {
   const met = safety.meets_target;
   const noTests = safety.proof_tests === "none";
   const ccfLeftOut = safety.common_cause_included === false || (safety.common_cause && !safety.common_cause.included);
@@ -600,6 +600,11 @@ function SifAnswer({ safety }) {
     },
     margin && { label: "Margin", value: margin },
     pfd > 0 && { label: "Risk reduction", value: <>RRF <b>{formatNumber(1 / pfd)}</b></> },
+    // The highest PFD(t) in a test cycle, just before a test (FSE-J01).
+    peak && {
+      label: "Peak PFD",
+      value: <><b>{peak.value}</b><span className="text-muted sm"> {peak.where}</span></>,
+    },
     hft && { label: "Fault tolerance (HFT)", value: <HftValue hft={hft} /> },
   ];
   const note = (noTests || ccfLeftOut) && (
@@ -876,10 +881,37 @@ function windowWords(window, unit, label = null) {
 // availability A(t) is the chance the system is up at that moment; the average over 0 to t and
 // the failures and downtime by t come with it. Exact (RePyability, no simulation), so there is no
 // sampling range; the models are taken as given.
-function AtTimeAnswer({ at, unit, fromNow }) {
+function AtTimeAnswer({ at, unit, fromNow, safety = false }) {
   const u = unit ? ` ${unitInText(unit)}` : "";
   if (at.status !== "ok") {
     return <AnswerCard tone="caveat" note={at.message} />;
+  }
+  if (safety) {
+    // A safety function: PFD(t) at each time asked about, and the highest PFD(t), just before a test.
+    const peak = peakPfdText(at.peak_pfd, unit ? unitInText(unit) : "");
+    return (
+      <>
+        {at.rows.map((r) => (
+          <AnswerCard
+            key={r.t}
+            className="rbd-at-time"
+            rows={[
+              { label: pfdAtLabel(r, unit ? unitInText(unit) : "", fromNow), value: <b>{formatNumber(r.pfd, { sig: 4 })}</b> },
+              peak && {
+                label: `Peak PFD, 0 to ${formatNumber(at.peak_pfd.until, { sig: 6 })}${u}`,
+                value: <><b>{peak.value}</b><span className="text-muted sm"> {peak.where}</span></>,
+              },
+            ]}
+            note={
+              <p>
+                {AT_TIME_NOTE} At a proof test&rsquo;s time, PFD(t) is read just after the test.
+                {at.common_cause_included === false ? " The common-cause groups aren\u2019t in these figures." : ""}
+              </p>
+            }
+          />
+        ))}
+      </>
+    );
   }
   return (
     <>
@@ -1030,7 +1062,12 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
   ].filter(Boolean);
 
   const answer = safety ? (
-    <SifAnswer safety={safety} />
+    <SifAnswer
+      safety={safety}
+      // The peak comes from the same figures as the PFD(t) chart: shown where the chart is.
+      peak={exactOk && (exact.common_cause_included !== false || safety.common_cause_included === false)
+        ? peakPfdText(exact.peak_pfd, unit ? unitInText(unit) : "") : null}
+    />
   ) : needsSim ? (
     <AnswerCard
       tone="caveat"
@@ -1145,8 +1182,8 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
   const routes = Object.entries(exact?.routes || {});
 
   const tasksChanged = result.simulation_status?.tasks_changed || null;
-  const atAnswer = !safety && !needsSim && exact?.at_times ? (
-    <AtTimeAnswer at={exact.at_times} unit={unit} fromNow={fromNow} />
+  const atAnswer = !needsSim && exact?.at_times ? (
+    <AtTimeAnswer at={exact.at_times} unit={unit} fromNow={fromNow} safety={!!safety} />
   ) : null;
   return (
     <div className="rbd-avail stack gap-4">
@@ -2318,12 +2355,12 @@ export default function RbdCalculator({
               "Availability at" a time. "As of now" beside them; then the action. */}
           <div className="calc-controls rbd-calc-inputs rbd-window">
             {windowControl}
-            <Field label="Availability at t">
+            <Field label={graph.safety_function ? "PFD at t" : "Availability at t"}>
               <QuantityInput
                 unit={unitWords} chars={8}
                 min="0"
                 placeholder="a time"
-                label={`Availability at t${unitLabel}`}
+                label={`${graph.safety_function ? "PFD" : "Availability"} at t${unitLabel}`}
                 value={atT}
                 onChange={setAtT}
               />

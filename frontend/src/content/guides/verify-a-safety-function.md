@@ -99,7 +99,16 @@ results lead with:
   the spurious trip rate need each block's safe and detected failure rates,
   which blocks don't take yet, so they aren't shown;
 - **PFD(t)**, which climbs between proof tests as hidden failures build up and
-  drops at each test. Its average is the PFDavg.
+  drops at each test. Its average is the PFDavg;
+- the **Peak PFD**: the highest PFD(t), reached just before a proof test, and
+  the test it comes before.
+
+Type a time into **PFD at t** (beside **Out to**) to read PFD(t) at that moment,
+with the peak beside it. At a test's own time it reads just after the test.
+
+The **Fault tree** tab's top event on a safety function is the same PFDavg:
+the exact average over the test cycle, with the common-cause groups. It isn't
+the product of the blocks' averages, which understates blocks tested together.
 
 For the starter that's a **PFDavg of 0.00448: SIL 2, met**, at 45% of the SIL 2
 limit of 0.01, a risk reduction factor of 223. The chart draws PFD(t) on a log
