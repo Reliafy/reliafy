@@ -1,0 +1,67 @@
+// Strategy results: the 90% interval on the optimum in words (gap 1.5) and what their CSV downloads hold
+// (gap 3.4). The replacement's CSV is the cost-rate curve the chart draws; the failure-finding answer has no
+// chart, so its CSV is its labelled figures.
+import { formatBound, formatNumber, formatRange } from "./format.js";
+import { LEVEL_TEXT } from "./levels.js";
+
+const RTF = "run to failure";
+
+// The optimum's 90% two-sided interval as a tile hint (the row form): "317–439 h · 90% two-sided", or with an
+// end where the minimum-cost policy is run to failure, "317 h – run to failure · 90% two-sided". "" without one.
+export function optimumInterval(ci, unit = "") {
+  if (!ci) return "";
+  const lowRtf = !!ci.lower_run_to_failure || ci.lower == null;
+  const highRtf = !!ci.upper_run_to_failure || ci.upper == null;
+  const u = (s) => (unit ? `${s} ${unit}` : s);
+  if (lowRtf && highRtf) return `${RTF} at both ends · ${LEVEL_TEXT} two-sided`;
+  if (highRtf) return `${u(formatNumber(ci.lower))} – ${RTF} · ${LEVEL_TEXT} two-sided`;
+  return formatBound(null, { lower: ci.lower, upper: ci.upper }, { unit });
+}
+
+// The one-at-a-time check, named for what it is (never as a confidence interval): "1,760–2,270 h".
+export function sensitivityRange(span, unit = "") {
+  if (!span || span.lower == null || span.upper == null) return "";
+  const text = formatRange(span.lower, span.upper, (v) => formatNumber(v));
+  return unit ? `${text} ${unit}` : text;
+}
+
+const n = (v) => (v == null || !Number.isFinite(Number(v)) ? "" : Number(v));
+
+// Optimal replacement: the curve drawn, age by age, with run to failure beside it.
+export function replacementCsvRows(result) {
+  const unit = result?.unit ? ` (${result.unit})` : "";
+  const t = result?.curve?.t || [];
+  const rate = result?.curve?.cost_rate || [];
+  return [[`replacement_age${unit}`, "age_replacement_cost_rate", "run_to_failure_cost_rate"],
+    ...t.map((x, i) => [n(x), n(rate[i]), n(result.run_to_failure_cost_rate)])];
+}
+
+// Failure finding: its figures as quantity, value, unit (an interval's ends on rows of their own).
+export function ffiCsvRows(result) {
+  const unit = result?.unit || "";
+  const ci = result?.interval_ci;
+  const rows = [["quantity", "value", "unit"],
+    ["target_availability", n(result.target_availability), ""],
+    ["test_interval", n(result.interval), unit]];
+  if (ci) {
+    rows.push(["test_interval_lower_90_two_sided", n(ci.lower), unit], ["test_interval_upper_90_two_sided", n(ci.upper), unit]);
+  }
+  rows.push(["mttf", n(result.mttf), unit], ["renewed_at_test", result.renewed_at_test ? "yes" : "no", ""]);
+  if (result.test_duration) rows.push(["test_duration", n(result.test_duration), unit]);
+  if (result.other_interval != null) rows.push(["other_interval", n(result.other_interval), unit]);
+  rows.push(["constant_rate_shortcut", n(result.shortcut_interval), unit]);
+  if (result.tests_cost_per_year != null) rows.push(["tests_cost_per_year", n(result.tests_cost_per_year), ""]);
+  return rows;
+}
+
+// The calculator's inputs as the Python download takes them: the fields its export route knows.
+const PY_FIELDS = {
+  "optimal-replacement": ["distribution_id", "params", "planned_cost", "unplanned_cost", "unit", "extras", "use_per_year", "units", "model_id", "model_name"],
+  "failure-finding": ["distribution_id", "params", "target_availability", "unit", "extras", "test_duration", "test_cost", "renewed_at_test", "model_id", "model_name"],
+};
+
+export function pythonBody(kind, inputs) {
+  const out = {};
+  for (const k of PY_FIELDS[kind] || []) if (inputs?.[k] !== undefined && inputs[k] !== null) out[k] = inputs[k];
+  return out;
+}

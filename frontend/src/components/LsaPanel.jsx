@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import PackageLayers from "./PackageLayers.jsx";
 import Section from "./ui/Section.jsx";
 import { CardHeader } from "./ui/Card.jsx";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -612,6 +613,7 @@ export function PackageView({ id, today, onBack = null, onOpen, onChanged, onTas
           </ul>
         </Section>
       )}
+      <PackageLayers pkg={pkg} />
       <Rollup rollup={pkg.rollup} title="Each visit needs"
               empty={pkg.tasks.length ? <EmptyState inline>No labour, tools or spares set on its tasks yet: open a task on the table to add them.</EmptyState> : null} />
       {live && pkg.tasks.length > 0 && <PackageParts packageId={pkg.id} />}

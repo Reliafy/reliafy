@@ -445,9 +445,11 @@ def _worked_out(part: dict, ages, counts, rate: float, hz: dict, replace_at, wor
     cf, cp = part["cost_if_fails"], (work or {}).get("cost_each") if planned else None
     if cf is not None or sc or cp is not None:
         a, b = (cf or 0.0) + sc, ((cp or 0.0) + sc) if planned else 0.0
+        cost_joint = (got["total"], a, b)
         views["costs"] = {"total": blk(got["total"], a, b),
                           "per_period": [{"period": k + 1, "cost": blk(j, a, b)} for k, j in enumerate(got["windows"])]}
-    return {"status": "ok", "interval_method": "exact", "strategy": st, "views": views,
+    joint = {"cost_joint": cost_joint} if "costs" in views else {}
+    return {"status": "ok", "interval_method": "exact", "strategy": st, "views": views, **joint,
             "per_item": [{"prob_any": worked_part.chance_any(got["total"]), "count": 1}],
             "period_label": hz["period_label"], "periods": n, "model_name": part["name"], "unit": part["unit"],
             "settings": {"period_label": hz["period_label"], "periods": n}, "items": []}
@@ -525,6 +527,35 @@ def _quick_worth(base: dict, dropped: dict) -> dict:
     else:
         out["words"] = f"Worth: avoids about {n1 - n0:.2g} failures (no cost if it fails, so not in money)"
     return out
+
+
+def _budget(body: dict, certain_cost: float, engine: dict | None, total: dict | None) -> dict | None:
+    """The chance the window's cost passes ``budget``: exact from the part's worked-out joint distribution of
+    failures and planned replacements (worked_part.py), plus the certain work's cost; None without a budget."""
+    from backend.services import worked_part
+
+    amount = _num((body or {}).get("budget"), "The budget", positive=True)
+    if amount is None or total is None:
+        return None
+    out = {"amount": _sig(amount)}
+    if total.get("leaves_out"):
+        return {**out, "chance_above": None, "note": "No chance of passing the budget: the total leaves costs out."}
+    if engine is None:
+        return {**out, "chance_above": 1.0 if certain_cost > amount else 0.0, "method": "certain"}
+    joint = engine.get("cost_joint")
+    if joint is None:
+        return {**out, "chance_above": None,
+                "note": "No chance of passing the budget: worked out only for up to "
+                        f"{_worked_groups()} different ages (simulated here)."}
+    j, a, b = joint
+    return {**out, "chance_above": _sig(worked_part.chance_above(j, a, b, amount - certain_cost), 4),
+            "method": "worked out"}
+
+
+def _worked_groups() -> int:
+    from backend.services import worked_part
+
+    return worked_part.MAX_GROUPS
 
 
 def _one(body: dict) -> dict:
@@ -721,6 +752,11 @@ def _one(body: dict) -> dict:
               "spares": {"items": spares, "known": not gaps["spares"], "leaves_out": gaps["spares"]}}
     rows = [{**r, "hours": _sig(r["hours"]), "cost": _sig(r["cost"]), "failures": _sig(r["failures"]),
              "planned": _sig(r["planned"]), "work": _sig(r["work"])} for r in per_period]
+    budget = _budget(body, certain["cost"], engine, totals["cost"])
+    if budget is not None and totals["cost"] is not None:
+        totals["cost"]["budget"] = budget
+    if engine:
+        engine.pop("cost_joint", None)
     by_period = engine.get("views") if engine else None
     return {
         "status": "ok", "saved": False, "units": units,

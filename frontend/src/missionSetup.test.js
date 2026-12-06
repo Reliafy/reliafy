@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_SETUP, boundText, lengthLine, rangeShort, clockOf, withClock, phaseShown, phaseStored, chanceOf, missionLength, calendarText, runsOnBody, runsOnOptions, sameSetup, setupBody,
-  setupErrors, setupForm,
+  setupErrors, setupForm, pastBody, startBlocks, withPast,
 } from "./missionSetup.js";
 
 test("a setup is checked field by field and sent with numbers as numbers", () => {
@@ -24,6 +24,26 @@ test("a setup is checked field by field and sent with numbers as numbers", () =>
   assert.ok(sameSetup(back, own));
   assert.ok(!sameSetup(back, DEFAULT_SETUP));
   assert.deepEqual(setupForm(null), DEFAULT_SETUP);
+});
+
+test("the starting state's what-ifs: parts renewed and each block's stress so far (#906, #909)", () => {
+  const v = { ...DEFAULT_SETUP, from: "today", renew: ["b", "a", "b"], stress_so_far: { a: { temp_C: "75", load: "" }, b: { temp_C: "60 °C" }, c: { x: " " } } };
+  assert.deepEqual(setupBody(v), { clock: "operating", start: "now", calendar: { linked: true }, from: "today", renew: ["a", "b"],
+    stress_so_far: { a: { temp_C: 75 }, b: { temp_C: "60 °C" } } });
+  assert.equal(pastBody({ a: { t: "" } }), null);
+  const back = setupForm({ from: "today", calendar: { linked: true }, renew: ["a", "b"], stress_so_far: { a: { temp_C: 75 }, b: { temp_C: "60 °C" } } });
+  assert.ok(sameSetup(back, v));
+  assert.ok(!sameSetup(back, { ...v, renew: [] }));
+  // Only aged blocks are offered, each with the covariates its phases set.
+  const ages = [{ block: "a", label: "Coil", age: 3000, unit: "hours" }, { block: "b", label: "Pump", age: null }, { block: "c", label: "Leg", age: 0 }];
+  const covs = [{ name: "Temperature", unit: "K", entered_unit: "°C", blocks: [{ id: "a", key: "temp_C" }] },
+    { name: "Load", unit: "", blocks: [{ id: "a", key: "load" }, { id: "z", key: "load" }] }];
+  assert.deepEqual(startBlocks(ages, covs), [{ block: "a", label: "Coil", age: 3000, unit: "hours",
+    keys: [{ key: "temp_C", name: "Temperature", unit: "°C" }, { key: "load", name: "Load", unit: "" }] }]);
+  // The builder's As of now: only aged blocks take it.
+  assert.deepEqual(withPast({ a: { age: 3000 }, b: { failed: true } }, { a: { temp_C: "75 °C" }, b: { temp_C: "60" } }),
+    { a: { age: 3000, stress_so_far: { temp_C: "75 °C" } }, b: { failed: true } });
+  assert.equal(withPast(null, { a: { t: 1 } }), null);
 });
 
 test("a mission's clock: saved before the choice, switched, and its phases on it", () => {

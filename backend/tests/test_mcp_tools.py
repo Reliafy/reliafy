@@ -277,7 +277,8 @@ def test_the_listed_tools_are_small(env):
     lines to "model_id|params"); 7,996 with analyse zero_failure, after shortening three one-of lines; 7,990
     with analyse model_gof_test, after writing every one-of line's "or" as "|"; 7,994 with analyse stress_strength,
     after shortening the get and guide intros; 7,961 with change fleet_create and fleet_update, after five
-    analyse actions that take a model and more share one "model_id ..." line) and
+    analyse actions that take a model and more share one "model_id ..." line; 7,958 with next_replacement's
+    plan on fixed times, after shortening its one-of line) and
     about 1,000 for the instructions (3,663 before)."""
     from backend import mcp_server
 

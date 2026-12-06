@@ -341,6 +341,8 @@ export function optimalReplacement(distributionId, params, plannedCost, unplanne
       units: more.units ?? null,
       // From a position (the Explorer's Strategy pane): running hours on the calendar at its duty.
       ...(more.position_id ? { position_id: more.position_id } : {}),
+      // A saved model: its fit's covariance gives the best age a 90% interval (strategy_uncertainty.py).
+      ...(more.model_id ? { model_id: more.model_id } : {}),
     }),
   });
 }
@@ -1946,6 +1948,7 @@ export function failureFinding(distributionId, params, targetAvailability, unit,
       test_cost: more.test_cost ?? null,
       renewed_at_test: more.renewed_at_test ?? true,
       ...(more.position_id ? { position_id: more.position_id } : {}),
+      ...(more.model_id ? { model_id: more.model_id } : {}),
     }),
   });
 }
@@ -3329,6 +3332,18 @@ export function getSupportFit(taskId) {
 export function optimiseTask(taskId, body = {}) {
   return postJson(`/api/maintenance/tasks/${encodeURIComponent(taskId)}/optimise`, body);
 }
+// What the task is worth against not doing it, over months from today (task_value.py; reads only).
+export function taskValue(taskId, body = {}) {
+  return postJson(`/api/maintenance/tasks/${encodeURIComponent(taskId)}/value`, body);
+}
+// A package's layered visits: a task every visit, one every k-th; the pattern now and the best (reads only).
+export function packageLayered(packageId, { light = null, deep = null } = {}) {
+  const q = new URLSearchParams();
+  if (light) q.set("light_task_id", light);
+  if (deep) q.set("deep_task_id", deep);
+  const tail = q.toString() ? `?${q}` : "";
+  return request(`/api/maintenance/packages/${encodeURIComponent(packageId)}/layered${tail}`);
+}
 // Its "Use every N": the task's interval, the analysis saved as the mode's evidence, a line in its notes.
 export function useTaskOptimise(taskId, body = {}) {
   return postJson(`/api/maintenance/tasks/${encodeURIComponent(taskId)}/optimise/use`, body);
@@ -3994,6 +4009,22 @@ export function downloadModelPython(kind, id) {
   return withEvent(downloadFile(path(encodeURIComponent(id)), "model.py"), "model_export_python");
 }
 
+// An optimal replacement or failure-finding answer as Python (kind: "optimal-replacement" or
+// "failure-finding"): the calculator's inputs, as a SurPyval and RePyability script that works it out
+// and prints the page's numbers. Free, like the calculators.
+export function downloadStrategyPython(kind, body) {
+  return withEvent(downloadFile(`/api/strategy/${encodeURIComponent(kind)}/export.py`, `${kind}.py`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }), "strategy_export_python");
+}
+
+// One unit and its next planned replacement: as planned, now, deferred or skipped (exact, free).
+export function replacementOptions(body) {
+  return postJson("/api/strategy/replacement-options", body);
+}
+
 // A test plan as Python: the same inputs the calculator was given, as a
 // SurPyval script that works the plan out and prints it.
 export function downloadTestPlanPython(kind, body) {
@@ -4343,6 +4374,12 @@ export function refreshPositionMission(positionId, rbdId) {
 // `body` (optional): {from: "new" | "today"}, a starting state to work it out from, unsaved.
 export function missionAnswers(rbdId, missionId, body = null) {
   return request(`${missionPath(rbdId, missionId)}/answers`, body ? asJson("POST", body) : { method: "POST" });
+}
+// A product design's mission flown on each item built from it, each from its own ages (#909):
+// {design: {chance}, items: [{rbd_id, position_id, top_position_id, serial, name, chance, start, renewed, message}],
+// all_together: {chance, note} | null, notes}. Operators only.
+export function missionBuiltItems(rbdId, missionId) {
+  return request(`${missionPath(rbdId, missionId)}/built`, { method: "POST" });
 }
 // {name?, phases?, setup?, expected_updated_at?}
 export function updateMission(rbdId, missionId, body) {

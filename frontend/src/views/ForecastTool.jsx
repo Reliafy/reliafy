@@ -813,6 +813,11 @@ function SentenceTool({ view }) {
                       <TextInput inputMode="decimal" value={form.costIfFails} onChange={(e) => set({ costIfFails: e.target.value })} />
                     </Field>
                   )}
+                  {view.value === "costs" && (
+                    <Field label={`Budget for the window (${currency})`} optional help="Adds the chance the cost passes it.">
+                      <TextInput inputMode="decimal" value={form.budget || ""} onChange={(e) => set({ budget: e.target.value })} />
+                    </Field>
+                  )}
                   {otherUnit && (
                     <Field label={`${partNow[0].toUpperCase()}${partNow.slice(1)} a unit adds a day`} id="ft-usePerDay" error={errorOf("usePerDay")}>
                       <TextInput inputMode="decimal" value={form.usePerDay} onChange={(e) => set({ usePerDay: e.target.value })} />

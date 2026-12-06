@@ -291,3 +291,25 @@ def test_how_a_window_is_split():
     assert any(n.startswith("Split into 9 equal periods of 6.94444 days") for n in odd["notes"])
     # The four month presets are unchanged.
     assert quick_forecast({"start": START, "months": 12, "part": part})["window"] is None
+
+
+def test_the_chance_of_passing_a_budget_is_worked_out():
+    """Gap 2.6 (decision 005 Q6): the oil changes and the engine against a budget. The oil is certain ($16,312.50),
+    so a budget of $100,000 is passed only with an engine failure: its chance is the chance of one or more."""
+    body = {"start": START, "running": {"hours": 20, "per": "day"},
+            "work": {"name": "Change engine oil", "every": 250, "hours_each": 1.5, "cost_each": 562.5},
+            "part": {**ENGINE, "age": 9000, "cost_if_fails": 180000, "hours_if_fails": 60}}
+    out = quick_forecast({**body, "budget": 100000})
+    b = out["totals"]["cost"]["budget"]
+    assert b["amount"] == 100000 and b["method"] == "worked out"
+    assert b["chance_above"] == pytest.approx(_line(out, "failure")["times"]["probability"], abs=1e-3)
+    # Two failures ($376,312.50) pass $300,000; a budget under the oil alone is always passed.
+    two = quick_forecast({**body, "budget": 300000})["totals"]["cost"]["budget"]["chance_above"]
+    assert 0 < two < b["chance_above"]
+    assert quick_forecast({**body, "budget": 10000})["totals"]["cost"]["budget"]["chance_above"] == 1.0
+    # No budget, nothing said; a total with a gap gives no chance.
+    assert "budget" not in quick_forecast(body)["totals"]["cost"]
+    gap = quick_forecast({**body, "part": {**ENGINE, "age": 9000}, "budget": 100000})["totals"]["cost"]["budget"]
+    assert gap["chance_above"] is None and "leaves costs out" in gap["note"]
+    with pytest.raises(FleetValidationError, match="budget"):
+        quick_forecast({**body, "budget": -5})

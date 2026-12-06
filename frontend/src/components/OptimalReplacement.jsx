@@ -76,7 +76,7 @@ export default function OptimalReplacement({ modelId = null, planned = null, unp
       };
       const res = await optimalReplacement(
         body.distribution_id, body.params, body.planned_cost, body.unplanned_cost, body.unit, body.extras,
-        { use_per_year: body.use_per_year, units: body.units, position_id: extraInputs?.position_id },
+        { use_per_year: body.use_per_year, units: body.units, position_id: extraInputs?.position_id, model_id: body.model_id },
       );
       setResult(res);
       setInputs(body);
@@ -135,6 +135,7 @@ export default function OptimalReplacement({ modelId = null, planned = null, unp
         <ReplacementResult
           result={result}
           wt="repl-result"
+          inputs={inputs}
           actions={inputs && (
             <SaveAnalysisButton
               kind="optimal_replacement"

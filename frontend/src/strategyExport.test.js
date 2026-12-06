@@ -1,0 +1,37 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ffiCsvRows, optimumInterval, pythonBody, replacementCsvRows, sensitivityRange } from "./strategyExport.js";
+
+test("the optimum's interval reads as a 90% two-sided range, with run to failure at an end", () => {
+  assert.equal(optimumInterval({ lower: 317.2, upper: 438.9 }, "hours"), "317–439 hours · 90% two-sided");
+  assert.equal(optimumInterval({ lower: 3000, upper: null, upper_run_to_failure: true }, "h"),
+    "3,000 h – run to failure · 90% two-sided");
+  assert.equal(optimumInterval({ lower: null, upper: null, lower_run_to_failure: true, upper_run_to_failure: true }),
+    "run to failure at both ends · 90% two-sided");
+  assert.equal(optimumInterval(null), "");
+});
+
+test("the sensitivity check is a bare range, never labelled as an interval", () => {
+  assert.equal(sensitivityRange({ lower: 1764, upper: 2266 }, "h"), "1,760–2,270 h");
+  assert.equal(sensitivityRange({ lower: null, upper: 3 }), "");
+});
+
+test("the replacement CSV is the curve drawn", () => {
+  const rows = replacementCsvRows({ unit: "hours", run_to_failure_cost_rate: 3.5, curve: { t: [10, 20], cost_rate: [5, null] } });
+  assert.deepEqual(rows, [["replacement_age (hours)", "age_replacement_cost_rate", "run_to_failure_cost_rate"],
+    [10, 5, 3.5], [20, "", 3.5]]);
+});
+
+test("the failure-finding CSV lists its figures with the interval's ends", () => {
+  const rows = ffiCsvRows({ unit: "months", target_availability: 0.99, interval: 8.08, interval_ci: { lower: 5.6, upper: 11.6 },
+    mttf: 401, renewed_at_test: true, shortcut_interval: 8.03, other_interval: null });
+  assert.deepEqual(rows.slice(0, 5), [["quantity", "value", "unit"], ["target_availability", 0.99, ""],
+    ["test_interval", 8.08, "months"], ["test_interval_lower_90_two_sided", 5.6, "months"],
+    ["test_interval_upper_90_two_sided", 11.6, "months"]]);
+});
+
+test("the Python download takes only the fields its route knows", () => {
+  assert.deepEqual(pythonBody("optimal-replacement", { distribution_id: "weibull", params: [], planned_cost: 1,
+    unplanned_cost: 2, position_id: "p", model_id: "m", extras: null }),
+  { distribution_id: "weibull", params: [], planned_cost: 1, unplanned_cost: 2, model_id: "m" });
+});

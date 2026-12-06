@@ -198,6 +198,14 @@ anything set, it says what in one line (*Also every 6 months, whichever first*):
     line gives way and the task waits for the event.
 - **When the item is replaced**: *Restart* or *Keep* its schedule, the default
   named.
+- **Only in** (a saved task on the calendar): the months it's done in, *October*
+  *to* *March*. Its dates outside them are skipped: monthly from 15 March,
+  October to March only, is next due on 15 October. *Any time of year* clears it.
+- **Except** (a saved task on the calendar): dates it isn't done on, one day or
+  a range (**Add a date or range**, *24 Dec 2026 to 2 Jan 2027*). A date on one
+  is skipped and the next on its rhythm counts; an interval counts whole
+  intervals from when it was last done. **Remove** takes one off. The next
+  dates under the line, next due and the forecasts all skip them.
 
 A work package's **How often** picks its type first (days, weeks or months, a
 calendar rule, or running hours), then the same sentences.
@@ -220,6 +228,26 @@ runs from today, not its yearly average: 1,390 h on weekday shifts with a
 fortnight's campaign first is 111.5 days (to 12:00 on 22 Mar 2027), and the
 answer says what the average would have given. Optimal replacement opened
 from a position (**Open in › Optimise**) does the same.
+
+Under a replace task's answer, **Value at its interval now** shows what the
+task is worth against not doing it over a window from today (**Value over**: 12
+or 36 months, or **Custom**, up to 120): **Value against not doing it**,
+**Failures avoided** (with it and without), the **Task's own cost** and the
+**Cost of failures without it**. Without the task the part runs to failure; with
+it, a new part goes in on each of the task's dates (block replacement), and a
+failure in between is replaced too. Costs are expected costs over the window,
+not discounted. Where the model's parameters carry 90% confidence bounds, the
+value's range is worked out with each parameter at each end of its bounds, one
+at a time. **Details** has the costs used, the part's age and the clock.
+
+A work package with a task done every visit and one done every few visits (a
+task on every Nth visit, or a layer's task) shows **Layered visits** in its
+pane: pick the task for **Every visit** and the one for **Every few visits**.
+The tiles give the cost a year **Now**, at the **Lowest long-run cost** (the
+visit interval and how often the deep task goes with it), and if both **Run
+both to failure**, with the **Visit's own cost**. **Each depth, and what was
+assumed** lists the best interval and cost for the deep task every 1 to 12
+visits. Each task needs a life model and both costs, as **Optimise…** does.
 
 "The last working day of each quarter" can't be said yet: use the last day,
 or the last Friday, of every 3 months.

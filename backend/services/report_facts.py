@@ -147,8 +147,19 @@ def _strategy(payload: dict) -> list[str]:
     _add(lines, "Planned cost", num(r.get("planned_cost")))
     _add(lines, "Unplanned cost", num(r.get("unplanned_cost")))
     _add(lines, "Check interval", _with_unit(r.get("interval"), unit))
-    _add(lines, "Check interval, cautious (90% one-sided)", _with_unit((r.get("interval_bound") or {}).get("interval"),
-                                                                       unit))
+    oi = r.get("optimal_time_interval") or {}
+    if oi:
+        lo = "run to failure" if oi.get("lower_run_to_failure") else _with_unit(oi.get("lower"), unit)
+        hi = "run to failure" if oi.get("upper_run_to_failure") else _with_unit(oi.get("upper"), unit)
+        _add(lines, "Replace at, 90% two-sided", f"{lo} to {hi}" if lo and hi else None)
+    ci = r.get("interval_ci") or {}
+    if ci:
+        _add(lines, "Check interval, 90% two-sided",
+             f"{_with_unit(ci.get('lower'), unit)} to {_with_unit(ci.get('upper'), unit)}")
+    elif not (r.get("interval_bound") or {}).get("sensitivity"):
+        # A one-parameter model's bound is the interval at the rate's bound (no sensitivity check).
+        _add(lines, "Check interval, cautious (90% one-sided)",
+             _with_unit((r.get("interval_bound") or {}).get("interval"), unit))
     # A target as typed: 99.5% never reads as 100%.
     _add(lines, "Target availability", pct(r.get("target_availability"), 10))
     return lines

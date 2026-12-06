@@ -21,9 +21,9 @@ phase by phase.
 ## Where missions live
 
 Each mission is flown on an RBD of its own, so it belongs to the **position**
-it was added on. Open **Assets → Explorer** (or a product's page) and choose
-the **Missions** tab: every mission here and below, each under its position,
-with its start, calendar and two answers (the Missions guide).
+it was added on. Open the Explorer (from **Assets**) or a product's page and
+choose the **Missions** tab: every mission here and below, each under its
+position, with its start, calendar and two answers (the Missions guide).
 The **Models** tab shows them too, under the model each is flown on, then
 each mission's phases, then each phase's covariates and node status rules:
 
@@ -235,8 +235,8 @@ see which blocks it feeds.
   night, `100 if t % 24 < 16 else 40`), or a table of values from set times.
   The mission follows every change, and each block carries its wear from one
   step to the next, exactly as if you had split the phase into shorter phases.
-- **Set its own** gives one block its own value for this phase; the row then
-  shows the block's value as its own.
+- **Set a block's own…** gives one block its own value for this phase; the row
+  then shows the block's value as its own.
 - A block with no value says **needs a value**. That phase's result waits until
   it has one: the mission is worked out up to the phase before, and no further.
   Reliafy never guesses a missing value.
@@ -284,7 +284,9 @@ hot climb stays with a motor for the rest of the flight (except while a spare
 is idle on standby). The result's notes say what **Standby** and **Not needed** mean. When a block's
 covariates change between phases, its life carries on from where the last phase
 left it (for an accelerated life model, by cumulative exposure: the wear done
-at one stress counts at the next).
+at one stress counts at the next). A block that starts the mission at an age
+(**As today**) takes its past at the first phase's values, unless the
+mission's **Before the mission** gives its **Stress so far** (the Missions guide).
 
 ## In the tools
 
@@ -292,7 +294,9 @@ The same is in the API, the CLI and the Claude connector: `analyse
 rbd_mission` works a mission out (or every mission on an RBD) and lists the
 covariates its phases can set; `change rbd_mission` adds, changes and deletes
 one (a mission on a plain life model starts at its saved starting age;
-`current_state` overrides it), with a phase's `standby`, `guaranteed` and `not_needed` blocks (and a
+`current_state` overrides it, and a block's `stress_so_far` beside its `age`
+gives its past), with a phase's `standby`, `guaranteed` and `not_needed` blocks (and a
 standby block's `dormancy` and `start_probability`), and `models`: a block's
-life model for one phase, its age carried in and out. See also [Model a mission in phases](/guides/phased-missions) for the RBD
+life model for one phase, its age carried in and out (set only through the
+tools: the mission editor has no control for it). See also [Model a mission in phases](/guides/phased-missions) for the RBD
 builder's own phased mission.

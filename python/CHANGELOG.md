@@ -8,6 +8,30 @@ Needs a server on the same release.
   repairable diagram takes `current_state {node: {joint: {saved_model_id, joint_unit}}}`, the unit in service now
   as one unit of a condition and life model; the block's own model is the life of the units that replace it.
   Repairable diagrams also take series / parallel (n identical) and subsystem blocks (`change rbd_edit`).
+- **A 90% interval on a Strategy optimum** (server change): `analyse optimal_replacement` with a saved `model_id`
+  adds `optimal_time_interval` (the best age's 90% two-sided interval from the fit's parameter uncertainty, an end
+  possibly run to failure) and `optimal_time_interval_note`; `analyse failure_finding_interval` adds `interval_ci`
+  and `interval_ci_note`. `optimal_time_range` and `interval_bound` stay, as the one-at-a-time sensitivity check.
+- **One planned replacement**: `analyse next_replacement` takes `every`, `due_in` and `planned_cost` (a plan on
+  fixed times) in place of `shuts`, with an optional `delay`: as planned, now, deferred or skipped, each option's
+  expected cost, with `delay_effect` and `slack_effect`.
+- **A budget on the forecast**: `analyse forecast` takes `budget`: `totals.cost.budget.chance_above`.
+
+- **The value of a maintenance task** (operators): `maintenance rcm.optimise` takes `value` (and `months`,
+  default 12): what a replace task is worth against not doing it, per failure mode (expected failures with
+  and without it, their cost, the task's own cost and the difference, not discounted), with a range across
+  the model's 90% parameter bounds.
+- **Layered visits** (operators): `maintenance get.package` takes `layers` (and `light_task_id`,
+  `deep_task_id`): a task every visit and one every k-th, the cost a year now, the best interval and k, and
+  running both to failure.
+- **Seasons and excluded dates on a task** (operators): `maintenance tasks.update` takes `season` and
+  `excluding`; next due and the forecasts skip the dates out of them.
+- **An aged block's stress so far in a mission**: `analyse rbd_mission`'s `current_state` takes
+  `stress_so_far` beside a block's `age` (`{temp_C: 75}`, keyed as a phase's `block_values`): the values it ran at
+  before the mission, in place of the first phase's. `change rbd_mission`'s `setup` takes `stress_so_far` and
+  `renew` (block ids that start new, a what-if) for a mission started as today. On a product design's mission,
+  `analyse rbd_mission` with `answers` adds `built_items` (each built item's chance from its own ages, and all of
+  them together). `analyse rbd` refuses `stress_so_far` over time (a phased mission only).
 - **NOT and dynamic fault-tree gates**: `change fault_tree_save` takes gates `not`, `pand`, `spare` (with
   `dormancy`, 0 cold to 1 hot) and `seq`. `analyse fault_tree` adds `logic` (`coherent`, `non_coherent`,
   `dynamic`) and `method` (`exact`, `exact_bdd`, `integration`); with NOT gates the cut sets are prime implicants

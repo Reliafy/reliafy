@@ -83,6 +83,7 @@ from backend.maintenance import supporting as _supporting
 from backend.maintenance import failure_costs as _failure_costs
 from backend.maintenance import responses as _responses
 from backend.maintenance import restart as _restart
+from backend.maintenance import task_season as _task_season
 from backend.maintenance import support_fit as _support_fit
 from backend.maintenance import visit_costs as _visit_costs
 from backend.maintenance import shutdowns as _shutdowns
@@ -1790,9 +1791,14 @@ def _rule_due(task: dict, m=None) -> str | None:
         until = (date.fromisoformat(ready) + timedelta(days=SHUTDOWN_LOOKAHEAD_DAYS)).isoformat()
         shuts = shutdown_dates(m, subject["id"], ready, until)
         return shuts[0]["on"] if shuts else None
-    cad = how_often.cadence(rule, task["start"])
     if first:
         return first
+    if task.get("season") or task.get("excluding"):
+        # Out of season or on an excluded date: the next of its dates that's in (task_season.py).
+        rec = _task_season.with_limits(how_often.recurrence(rule, task["start"]), task)
+        found = rec.after(done) if done else rec.on_or_after(task["start"])
+        return found.isoformat() if found else None
+    cad = how_often.cadence(rule, task["start"])
     found = cad.after(done) if done else cad.on_or_after(task["start"])
     return found.isoformat() if found else None
 
@@ -3365,7 +3371,7 @@ def _walk_down(top: str, kids: dict) -> set[str]:
 class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDeleteOps, PositionModelOps,
                   CaptureOps, AssetSearchOps, _restoration.RestorationOps, _supporting.SupportOps, _shutdowns.ShutdownOps, _operations.OperationsOps,
                   _failure_costs.FailureCostOps, _visit_costs.VisitCostOps, _responses.ResponseOps,
-                  _restart.RestartOps, _support_fit.SupportFitOps, BulkSetupOps):
+                  _restart.RestartOps, _support_fit.SupportFitOps, BulkSetupOps, _task_season.TaskSeasonOps):
     """One organisation's maintenance graph, acted on by one person."""
 
     def __init__(self, store: GraphStore, org: str, actor: str | None = None, limited: bool = True,
@@ -7005,7 +7011,10 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
             if due is None and rule["kind"] == "shutdowns":
                 return {"limit": how_often.describe(rule), "next_due": None,
                         "note": "no planned shutdown here once it's due: add a shutdown on this position or above it"}
-            return {"limit": how_often.describe(rule), "next_due": due}
+            words = how_often.describe(rule)
+            if task.get("season") or task.get("excluding"):
+                words = f"{words}, {_task_season.describe(task)}"
+            return {"limit": words, "next_due": due}
         if _is_calendar(unit):
             first = _first_due(task)
             if first:
@@ -7013,6 +7022,8 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
                 return {"limit": limit, "next_due": first, "first_due": first}
             if subject.get("label") == "Item" and task.get("while_stored") == "pause":
                 return {"limit": limit, **self._paused_due(subject, base, interval, unit)}
+            if task.get("season") or task.get("excluding"):
+                return {"limit": f"{limit}, {_task_season.describe(task)}", "next_due": self.seasonal_due(task, interval, unit)}
             return {"limit": limit, "next_due": add_interval(base, interval, unit)}
         meter = _task_point(self.s, self.org, task)
         if meter is None and subject.get("label") == "Item":
@@ -7246,6 +7257,9 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
             "interval": task["interval"], "unit": task["unit"],
             # A pattern its dates follow (how_often.py), with it in words; null: the interval alone.
             "rule": task.get("rule"), "rule_text": task.get("rule") and how_often.describe(task["rule"]),
+            # Months it's done in and dates it isn't (task_season.py), with them in words.
+            "season": task.get("season"), "excluding": task.get("excluding"),
+            "season_text": _task_season.describe(task),
             "also_interval": task.get("also_interval"), "also_unit": task.get("also_unit"),
             "instructions": task.get("instructions", ""), "checklist": task.get("checklist") or [],
             "trade": task.get("trade", ""), "last_done": task.get("last_done"), "last_done_reading": task.get("last_done_reading"),
@@ -15980,6 +15994,9 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         for k, (interval, unit) in enumerate(limits):
             if k == 0 and task.get("rule") and _is_calendar(unit):
                 due = _rule_due(task, self)
+            elif k == 0 and _is_calendar(unit) and (task.get("season") or task.get("excluding")) \
+                    and not (subject_label == "Item" and task.get("while_stored") == "pause"):
+                due = self.seasonal_due(task, interval, unit)
             elif _is_calendar(unit) and not (subject_label == "Item" and task.get("while_stored") == "pause"):
                 due = _first_due(task) or add_interval(task.get("last_done") or task["start"], interval, unit)
             else:
@@ -17546,6 +17563,8 @@ PROJECTORS.update(_restoration.PROJECTORS)
 PROJECTORS.update(_supporting.PROJECTORS)
 PROJECTORS.update(_failure_costs.PROJECTORS)
 PROJECTORS.update(_restart.PROJECTORS)
+# A task's season and excluded dates (Dec 2026, task_season.py).
+PROJECTORS.update(_task_season.PROJECTORS)
 PROJECTORS.update(_visit_costs.PROJECTORS)
 PROJECTORS.update(_shutdowns.PROJECTORS)
 

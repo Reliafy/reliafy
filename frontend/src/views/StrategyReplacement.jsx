@@ -9,9 +9,12 @@ import Card from "../components/ui/Card.jsx";
 import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import OptimalReplacement from "../components/OptimalReplacement.jsx";
 import CalendarReplacement from "../components/CalendarReplacement.jsx";
+import NextReplacement from "../components/NextReplacement.jsx";
+import { nextReplacementPrefill } from "../strategyTools.js";
 
-// Strategy › Optimal replacement: by age (one planned price on any day), or
-// over a shutdown calendar (?mode=calendar: replacing costs less at the shuts).
+// Strategy › Optimal replacement: by age (one planned price on any day), over a shutdown calendar
+// (?mode=calendar: replacing costs less at the shuts), or one unit's next planned replacement (?mode=next:
+// as planned, now, later or skipped).
 export default function StrategyReplacement() {
   const [params, setParams] = useSearchParams();
   // Opened from the Explorer (Open in › Optimise, ?from=task:<id>): the task's model in use, its cost
@@ -31,6 +34,8 @@ export default function StrategyReplacement() {
         if (data.model?.id && !next.get("model")) next.set("model", data.model.id);
         if (data.planned_cost != null && !next.get("planned")) next.set("planned", String(data.planned_cost));
         if (data.failure_cost != null && !next.get("unplanned")) next.set("unplanned", String(data.failure_cost));
+        // One planned replacement: the one unit's age, the task's interval as the plan's, when it's next due.
+        for (const [k, v] of Object.entries(nextReplacementPrefill(data))) if (!next.get(k)) next.set(k, v);
         setParams(next, { replace: true });
       })
       .catch((e) => live && setStart({ key: fromKey, data: null, error: e.message }));
@@ -45,22 +50,25 @@ export default function StrategyReplacement() {
             {" "}A scratch version: to change the task&apos;s interval, use Optimise… on the task.</>}
     </p>
   );
-  const mode = params.get("mode") === "calendar" ? "calendar" : "age";
+  const mode = ["calendar", "next"].includes(params.get("mode")) ? params.get("mode") : "age";
   const pick = (m) => {
     const next = new URLSearchParams(params);
-    if (m === "calendar") next.set("mode", "calendar");
-    else next.delete("mode");
+    if (m === "age") next.delete("mode");
+    else next.set("mode", m);
     setParams(next, { replace: true });
   };
   const tool = STRATEGY_TOOLS[mode === "calendar" ? "calendar" : "replacement"];
+  const PURPOSE = {
+    calendar: "The best replacement rule when replacing at a shutdown costs less than between shuts, against running to failure and plain age replacement.",
+    next: "One unit's next planned replacement on a fixed plan: as planned, now, later or skipped, each option's expected cost.",
+    age: "The age-based preventive-replacement interval that minimises the long-run cost rate, versus running to failure.",
+  };
   return (
     <ToolPage
       section="strategy"
       title="Optimal replacement"
       help={tool.help}
-      purpose={mode === "calendar"
-        ? "The best replacement rule when replacing at a shutdown costs less than between shuts, against running to failure and plain age replacement."
-        : "The age-based preventive-replacement interval that minimises the long-run cost rate, versus running to failure."}
+      purpose={PURPOSE[mode]}
     >
       {fromLine}
       <SegmentedControl
@@ -70,15 +78,17 @@ export default function StrategyReplacement() {
         options={[
           { value: "age", label: "Age replacement" },
           { value: "calendar", label: "Shutdown calendar" },
+          { value: "next", label: "One planned replacement" },
         ]}
       />
       <Card>
         {/* "Take the tour" started here sets ?model=&planned=&unplanned= on this
             page: a new key starts the tool again from them, so the tour's costs fill in. */}
         {mode === "calendar" ? <CalendarReplacement />
-          : <OptimalReplacement key={["model", "planned", "unplanned"].map((k) => params.get(k) || "").join("|")} />}
+          : mode === "next" ? <NextReplacement key={["model", "planned", "unplanned", "age", "every", "due"].map((k) => params.get(k) || "").join("|")} />
+            : <OptimalReplacement key={["model", "planned", "unplanned"].map((k) => params.get(k) || "").join("|")} />}
       </Card>
-      <SavedOfKind kind={tool.kind} noun={tool.noun} />
+      {mode !== "next" && <SavedOfKind kind={tool.kind} noun={tool.noun} />}
     </ToolPage>
   );
 }

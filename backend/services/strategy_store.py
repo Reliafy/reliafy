@@ -94,6 +94,7 @@ def compute(kind: str, inputs: dict) -> dict:
             extras=inputs.get("extras"),
             use_per_year=inputs.get("use_per_year"),
             units=inputs.get("units"),
+            covariance=inputs.get("covariance"),
         )
     if kind == "compare_two":
         return strategy_service.compare_two(
@@ -109,6 +110,7 @@ def compute(kind: str, inputs: dict) -> dict:
             test_duration=inputs.get("test_duration"),
             test_cost=inputs.get("test_cost"),
             renewed_at_test=inputs.get("renewed_at_test", True),
+            covariance=inputs.get("covariance"),
         )
     if kind == "on_condition_interval":
         from backend.services import rcm_intervals

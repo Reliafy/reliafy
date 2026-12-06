@@ -96,3 +96,29 @@ test("a new task's How often: hours where there's an hours counter, else months"
   assert.equal(newTaskHow(["km"]).unit, "months");
   assert.equal(newTaskHow(["hours"]).every, "");
 });
+
+// ---- a season and excluded dates (gap 2.7) ----
+import { excludedRows, monthsBetween, moreScheduleSummary, seasonBody, seasonEnds, seasonProblem, takesSeason } from "./howOften.js";
+
+test("a season runs from one month to another, across the new year", () => {
+  assert.deepEqual(monthsBetween(10, 3), [10, 11, 12, 1, 2, 3]);
+  assert.deepEqual(monthsBetween(4, 4), [4]);
+  assert.equal(monthsBetween(5, 4), null); // all twelve: no season
+  assert.deepEqual(seasonEnds({ months: [1, 2, 3, 10, 11, 12] }), { from: "10", to: "3" });
+  assert.equal(seasonEnds({ months: [1, 3] }), null);
+  assert.equal(seasonEnds({ start: "10-01", end: "03-31" }), null);
+});
+
+test("a saved task's season and excluded dates round-trip through the form", () => {
+  const form = formFromTask({ interval: 1, unit: "months", season: { months: [10, 11, 12, 1, 2, 3] },
+    excluding: ["2026-12-25", ["2026-12-24", "2027-01-02"]] });
+  assert.ok(takesSeason(form));
+  assert.deepEqual(excludedRows(["2026-12-25"]), [{ from: "2026-12-25", to: "" }]);
+  assert.deepEqual(seasonBody(form), { season: { months: [10, 11, 12, 1, 2, 3] }, excluding: ["2026-12-25", ["2026-12-24", "2027-01-02"]] });
+  const body = taskBody(form);
+  assert.deepEqual([body.season, body.excluding.length], [{ months: [10, 11, 12, 1, 2, 3] }, 2]);
+  // By hours: nothing to send but clears.
+  assert.deepEqual([taskBody({ ...form, type: "hours", unit: "hours" }).season], [null]);
+  assert.equal(seasonProblem({ excluding: [{ from: "2027-01-02", to: "2026-12-24" }] }), "An excluded range's last day comes after its first.");
+  assert.equal(moreScheduleSummary(form), "October to March only · 2 excluded dates");
+});

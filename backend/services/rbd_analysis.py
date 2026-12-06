@@ -3039,6 +3039,9 @@ def parse_nonrepairable_state(graph: dict, raw) -> Optional[dict]:
                 f"{label} is a condition-based block: it is already as of now, at its unit's age from its "
                 "readings, and another age would condition it again. Leave it out of the state (or mark it "
                 "failed); to move it on, give the unit's newer age and readings on the block.")
+        if "stress_so_far" in spec:
+            raise AnalysisError(f"{label}: its stress so far (the covariate values before now) is read in a phased "
+                                "mission only. Over time, give its age alone.")
         unknown = sorted(set(spec) - _NOW_FIELDS)
         if unknown:
             hint = (" (a non-repairable block isn't repaired: give failed: true)"

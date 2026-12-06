@@ -80,7 +80,7 @@ export default function FailureFinding({ modelId = null, target = null, extraInp
       const res = await failureFinding(
         body.distribution_id, body.params, body.target_availability, body.unit, body.extras,
         { test_duration: body.test_duration, test_cost: body.test_cost, renewed_at_test: body.renewed_at_test,
-          position_id: extraInputs?.position_id },
+          position_id: extraInputs?.position_id, model_id: body.model_id },
       );
       setResult(res);
       setInputs(body);
@@ -138,6 +138,8 @@ export default function FailureFinding({ modelId = null, target = null, extraInp
         <FfiResult
           result={result}
           stale={stale}
+          inputs={inputs}
+          name={ranWith?.name}
           actions={inputs && (
             <SaveAnalysisButton
               kind="failure_finding"

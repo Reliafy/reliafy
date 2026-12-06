@@ -254,7 +254,9 @@ phase, and the blocks driving each phase's failures (drivers, weakest first); a 
 (needs). Worked out by RePyability's PhasedMission: exact (free) without standby, or with standby when every \
 block has a constant failure rate; otherwise simulated, seeded (Pro; code pro_required without it). With \
 current_state ({node: {failed: true} | {age}}, as analyse rbd) it flies from now: each aged block starts at \
-its age, a failed block stays failed, and the notes say "As of now". A mission on a position's life model \
+its age, a failed block stays failed, and the notes say "As of now". An aged block's past is taken at the first \
+phase's values unless its state gives stress_so_far ({age: 3000, stress_so_far: {temp_C: 75}}, keyed as \
+block_values): it matters to accelerated life blocks, not to proportional hazards ones. A mission on a position's life model \
 with no covariates (one block) is a length from a starting age saved on it (new, an age, or "now": the fitted \
 item's age): analyse rbd_mission gives R(age + length) / R(age) with start and lower_bound (90% one-sided, \
 for a fitted model).
@@ -462,12 +464,15 @@ export_openpsa=true adds the tree as Open-PSA XML.
 Maintenance strategy (analyse actions).
 - analyse optimal_replacement: the cost-optimal age-replacement interval from a non-repairable model (model_id, or \
 distribution_id + params) and the planned and unplanned costs. beneficial=false: run to failure is cheaper. \
-optimal_time_range: how far the best age moves across the fit's 90% bounds. block: block (group) replacement at fixed \
+optimal_time_interval: the best age's 90% two-sided interval from the fit's parameter uncertainty (a saved \
+model_id; an end can be run to failure); quote it with its method. optimal_time_range is only a sensitivity check \
+(each parameter at its bounds, one at a time): never call it a confidence interval. block: block (group) replacement at fixed \
 times, the usual alternative. use_per_year (+ units) adds yearly: the saving a year per unit and for the fleet.
 - analyse failure_finding_interval: the proof-test interval keeping a hidden protective function (relief valve, trip, \
 standby unit) at a target availability, from the model's curve (not 2(1-A)MTTF, which holds only for a constant \
 rate). renewed_at_test (default true: each test overhauls or replaces it); test_duration and test_cost optional. \
-interval_bound: the cautious end from the fit's 90% one-sided bounds; quote it with the interval.
+interval_ci: the interval's 90% two-sided interval from the fit's parameter uncertainty; quote it with the \
+interval. interval_bound: each parameter at its 90% one-sided bound, one at a time (sensitivity), when no interval_ci.
 - analyse optimal_overhaul: the overhaul interval of a repairable system from a minimal-repair recurrent model.
 - analyse optimal_overhaul_replace: "overhaul every X, replace after N overhauls", the cheapest such rule for a \
 repairable unit, from a saved minimal-repair recurrent model (model_id) or form + params. Give cost_repair (per \
@@ -489,7 +494,10 @@ shuts with each one's threshold and chance of a replacement. method dp (default)
 are exact and free; sampling (Pro) is for calendars whose cycle is very long, with cost_rate_se. Quote the unit.
 - analyse next_replacement: the same calendar plus the age of the unit in service today: replace it now, at the \
 coming shuts (the next, the one after, and on), between shuts, or run it to failure, each choice's cost, the best, and replace_from_age \
-(from that age replacing now beats waiting).
+(from that age replacing now beats waiting). With every, due_in and planned_cost in place of shuts (a plan on fixed \
+times): its next planned replacement as planned, now, deferred by delay, or skipped, each option's expected cost to \
+the following planned replacement (exact, undiscounted); with delay, delay_effect (the slip's added chance of failing \
+first and cost, this time) and slack_effect (if every replacement may slip that much).
 - To keep a replacement answer (as the app's Save analysis does, e.g. as evidence for an RCM decision): change \
 optimal_replacement_save with a name and the same inputs; the server works the results out again. Saved \
 analyses show under Strategy in the app.

@@ -197,7 +197,12 @@ position's task): at the first planned shutdown (its or above it) 12 months afte
 shutdown package only. analyse schedule doesn't take shutdowns: read the task's next_due. The task's interval and \
 unit follow it, and it falls due on the rule's dates (the first after it was last done). update rule {} clears \
 it; a new interval also clears it. A work package takes the same with month (packages.create / update: unit \
-years, month, weekday + nth or day). Show the user the next dates before saving."""),
+years, month, weekday + nth or day). Show the user the next dates before saving.
+- Seasons and excluded dates on a calendar task: maintenance tasks.update season {months: [10, 11, 12, 1, 2, 3]} \
+(or {start: 'MM-DD', end: 'MM-DD'}) and excluding ['2026-12-25', ['2026-12-24', '2027-01-02']]: a date out of \
+season or excluded is skipped and the next on its rhythm that's in counts (an interval: the next whole interval \
+from when it was last done), for next due and the forecasts. {} / [] clears; not on a task by use or at \
+shutdowns."""),
     "forecast": ("A position's forecast: tasks on dates, work, failures and cost per month, and what each rests on.", """\
 The forecast for a position and everything inside it.
 - maintenance get.forecast (id: a position; root: the asset opened, nothing above it is used; period: month | \
@@ -319,7 +324,7 @@ for the fixed interval, set the task's interval (maintenance tasks.update) and a
 user. Both calculators also work in a unit of use (cycles, flight hours) when the P-F interval or the model is in \
 one, without costs. recommended is rounded down \
 to a unit people schedule in; quote the cost a year and the unavailability with it.
-- Optimising a task from its model in one call (the app's Optimise… on a task): maintenance rcm.optimise (task_id) works out each mode's interval from its life model (an earlier Optimise's, the decision's evidence, or the position's model for the mode; a degradation model by its time to the limit), with the cost-optimal range across the model's 90% parameter bounds, in the task's own unit (running hours meet the calendar at the position's duty). Missing inputs come back as problem: ask the user for them (planned_cost, unplanned_cost, pf_interval). use true sets the interval, saves the analysis as the mode's evidence (replacing what it had) and adds a line to the notes; tell the user the interval and the evidence status. A model refitted since shows as moved: offer to re-optimise, never change the interval unasked.
+- Optimising a task from its model in one call (the app's Optimise… on a task): maintenance rcm.optimise (task_id) works out each mode's interval from its life model (an earlier Optimise's, the decision's evidence, or the position's model for the mode; a degradation model by its time to the limit), with the cost-optimal range across the model's 90% parameter bounds, in the task's own unit (running hours meet the calendar at the position's duty). Missing inputs come back as problem: ask the user for them (planned_cost, unplanned_cost, pf_interval). use true sets the interval, saves the analysis as the mode's evidence (replacing what it had) and adds a line to the notes; tell the user the interval and the evidence status. A model refitted since shows as moved: offer to re-optimise, never change the interval unasked. With value true (months, default 12) it reads what a replace task is worth against not doing it instead: expected failures with and without it and their cost, the task's own cost and the difference, not discounted, with a range across the model's 90% parameter bounds (one at a time); give the user those labelled numbers, no verdict.
 - Scoring the same modes as an FME(C)A (the Explorer's FME(C)A tab; the RCM tab shows the same records): \
 maintenance failure_modes.score (failure_mode_id; severity, occurrence, detection, whole numbers 1-10; cause, \
 effect_local, effect_next, effects (the end effect: the RCM's effects, one field), detection_method; \
@@ -479,6 +484,10 @@ first month). A layer's dates must fall on its parent's, and it takes the top pa
 used again if it leaves the package or the package is paused): visit_rule every (default) or nth with every_nth \
 (the first visit and every Nth after). suppresses: tasks this one covers (the quarterly service covers the \
 monthly clean): on a visit with both, the covered one is left off, not done, and not overdue for it.
+  - Layered visits: maintenance get.package with layers true values a cheap task at every visit against a \
+deep one every k-th (a member on every Nth visit, or a layer's task; light_task_id, deep_task_id to choose): \
+the cost a year now, the lowest-cost interval and k, running both to failure and each k's best (RePyability, \
+exact; each task needs Optimise's life model and costs).
   - add_task / remove_task (a removed task is raised on its own again), update (cadence, tolerance, members' visit \
 rules with tasks: [{task_id, visit_rule, every_nth, suppresses}]), retire (with its layers; not while its work \
 order is open) / restore.

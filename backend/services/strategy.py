@@ -306,8 +306,8 @@ def _replacement_range(
     # policy, with each parameter at the ends of its bounds.
     if point["beneficial"]:
         note = (
-            f"Best age with each fitted parameter at the ends of its {pct} confidence bounds, one at a "
-            f"time: {fmt_num(lower)} to {fmt_num(upper)}{unit_s}."
+            f"Optimum with each parameter at its {pct} bounds, one at a time: "
+            f"{fmt_num(lower)} to {fmt_num(upper)}{unit_s}."
         )
         if fails:
             note += (
@@ -318,20 +318,18 @@ def _replacement_range(
             f"with {named(c)}, best age {fmt_num(c['optimal_time'])}{unit_s}, cost rate "
             f"−{c['savings']:.0%} vs run to failure" for c in pays
         )
-        note = f"Within each parameter's {pct} confidence bounds, one at a time: {best}."
+        note = f"Optimum with each parameter at its {pct} bounds, one at a time: {best}."
     else:
         note = (
-            f"Minimum cost rate at both ends of each parameter's {pct} confidence bounds: run to failure."
+            f"Optimum with each parameter at its {pct} bounds, one at a time: run to failure at every end."
         )
-    note += (
-        " This shows how much the answer leans on the fit; it is not a confidence interval "
-        "for the age itself."
-    )
+    note += " A sensitivity check, not a confidence interval for the age."
     return {
         "lower": lower,
         "upper": upper,
         "level": _PARAM_BOUNDS_LEVEL,
-        "method": "each parameter at its lower and upper confidence bound, one at a time",
+        "label": f"Optimum with each parameter at its {pct} bounds",
+        "method": "each parameter at its lower and upper confidence bound, one at a time (sensitivity)",
         "always_beneficial": bool(point["beneficial"] and not fails),
         "cases": cases,
     }, note
@@ -346,6 +344,7 @@ def optimal_replacement(
     extras: Optional[dict] = None,
     use_per_year: Optional[float] = None,
     units: Optional[float] = None,
+    covariance: Optional[list] = None,
 ) -> dict:
     """Age-based preventive-replacement interval that minimises the cost rate.
 
@@ -358,7 +357,12 @@ def optimal_replacement(
     ``optimal_time_range`` says how far the best age moves across them; where
     they carry none it is None and ``optimal_time_range_note`` says so. When
     no age pays, ``reason`` says why in a word and ``recommendation`` in a
-    sentence.
+    sentence. ``optimal_time_interval`` is the 90% two-sided interval on the
+    best age from the fit's parameter uncertainty (``covariance``, the fit's,
+    in SurPyval's parameter order; a one-parameter model needs only its
+    bounds), with its method (strategy_uncertainty.py); None without one,
+    when ``optimal_time_range`` (each parameter at its bounds, one at a time)
+    is the sensitivity check left.
 
     ``block`` is the other policy engineers compare: every unit replaced at
     fixed times (block or group replacement), failures replaced as they
@@ -435,6 +439,11 @@ def optimal_replacement(
     time_range, range_note = _replacement_range(
         distribution_id, params, extras, cp, cu, lfp, point, unit_s
     )
+    from backend.services import strategy_uncertainty
+
+    interval = None if lfp else strategy_uncertainty.replacement_interval(
+        distribution_id, params, extras, covariance, lambda m: _replacement_point(m, cp, cu, False))
+    interval_note = _interval_note(interval, unit_s)
     a_year = _positive_or_none(use_per_year, "The use a year")
     fleet = _positive_or_none(units, "The number of units")
     yearly = None
@@ -467,9 +476,32 @@ def optimal_replacement(
         "recommendation": recommendation,
         "optimal_time_range": time_range,
         "optimal_time_range_note": range_note,
+        "optimal_time_interval": interval,
+        "optimal_time_interval_note": interval_note,
         "yearly": yearly,
         "curve": {"t": grid.tolist(), "cost_rate": _clean(cost)},
     }
+
+
+def _interval_note(interval: Optional[dict], unit_s: str) -> str:
+    """The interval on the best age in labelled values, with its method; or why there is none."""
+    if interval is None:
+        return ("No 90% interval on the best age: it needs the fit's parameter uncertainty (a maximum-likelihood "
+                "fit of a plain distribution to data, opened as a saved model).")
+
+    def end(key: str) -> str:
+        return "run to failure" if interval[f"{key}_run_to_failure"] else f"{fmt_num(interval[key])}{unit_s}"
+
+    text = f"Best age, 90% two-sided: {end('lower')} to {end('upper')}."
+    if interval.get("draws"):
+        text += (f" Method: {interval['draws']} parameter sets drawn from the fit's covariance (normal on the log "
+                 "scale), the best age found for each, 5th to 95th percentile; a set whose minimum-cost policy is "
+                 "run to failure counts as longer than any age")
+        share = interval.get("share_run_to_failure") or 0
+        text += f" ({share:.0%} of sets)." if share else "."
+    else:
+        text += " Method: the parameter's 90% two-sided interval, carried through."
+    return text
 
 
 def _positive_or_none(value, label: str) -> Optional[float]:
@@ -482,6 +514,119 @@ def _positive_or_none(value, label: str) -> Optional[float]:
     if not (math.isfinite(v) and v > 0):
         raise StrategyError(f"{label} must be more than 0.")
     return v
+
+
+# ---------------------------------------------------------------------------
+# One planned replacement of one unit: as planned, now, later or skipped (gap 2.6, decision 005 Q8)
+# ---------------------------------------------------------------------------
+
+_OPTION_LABELS = {"replace": "As planned", "now": "Now", "defer": "Deferred", "skip": "Skipped"}
+
+
+def _num_in(value, label: str, *, positive: bool = False, minimum: Optional[float] = None) -> Optional[float]:
+    if value in (None, ""):
+        return None
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        raise StrategyError(f"{label} must be a number.") from None
+    if not math.isfinite(v) or (positive and v <= 0) or (minimum is not None and v < minimum):
+        raise StrategyError(f"{label} must be {'more than 0' if positive else f'at least {minimum:g}'}.")
+    return v
+
+
+def replacement_options(
+    distribution_id: str,
+    params: list,
+    planned_cost,
+    unplanned_cost,
+    age,
+    due_in,
+    every,
+    delay=None,
+    unit: Optional[str] = None,
+    extras: Optional[dict] = None,
+) -> dict:
+    """One unit and its next planned replacement: do it as planned, now, ``delay`` later, or skip it.
+
+    The plan replaces the unit on fixed times, the next ``due_in`` from now and the following one ``every``
+    after that; a failure is replaced at once at the unplanned cost. Each option's expected cost runs to the
+    following planned replacement, where every option has a new unit in, so they compare like for like
+    (RePyability's ``compare_replacement_options``, exact, undiscounted). With ``delay``, what the slip adds
+    this time (the chance of failing first and the expected cost, ``delay_effect``) and, if every replacement
+    may slip that much, to the long-run age-replacement plan at ``every`` (``slack_effect``). Labelled
+    numbers only; nothing is saved."""
+    from repyability.non_repairable import NonRepairable
+
+    from backend.services import repy_compat
+
+    cp = _num_in(planned_cost, "The planned cost", positive=True)
+    cu = _num_in(unplanned_cost, "The unplanned (failure) cost", positive=True)
+    if cp is None or cu is None:
+        raise StrategyError("Enter both the planned and unplanned costs.")
+    a = _num_in(age, "The unit's age now", minimum=0.0)
+    d = _num_in(due_in, "The time to the planned replacement", positive=True)
+    e = _num_in(every, "The plan's interval", positive=True)
+    late = _num_in(delay, "The delay", positive=True)
+    if a is None:
+        raise StrategyError("Enter the unit's age now.")
+    if e is None or d is None:
+        raise StrategyError("Enter the plan's interval and the time to the planned replacement.")
+    if d > e:
+        raise StrategyError("The planned replacement must be due within one interval: the time to it can't be longer "
+                            "than the plan's interval.")
+    model, name = _model_from_params(distribution_id, params, extras)
+    part = NonRepairable(model)
+    part.set_costs_planned_and_unplanned(cp, cu)
+    try:
+        got = repy_compat.next_replacement_options(part, age=a, due_in=d, every=e, delay=late)
+    except (ValueError, NotImplementedError) as exc:
+        raise StrategyError(f"This model can't be worked out here: {exc}") from None
+    comp = got["comparison"]
+    options = []
+    for o in comp.options:
+        options.append({
+            "kind": o.kind,
+            "label": _OPTION_LABELS.get(o.kind, str(o.name)) + (f" by {fmt_num(late)}" if o.kind == "defer" and late else ""),
+            "time": None if o.time is None else float(o.time),
+            "price": None if o.price is None else float(o.price),
+            "cost": float(o.cost),
+            "saving": float(o.saving),
+        })
+    out = {
+        "kind": "replacement_options",
+        "distribution": name,
+        "unit": (unit or "").strip(),
+        "planned_cost": cp, "unplanned_cost": cu, "age": a, "due_in": d, "every": e, "delay": late,
+        "horizon": float(comp.horizon),
+        "options": options,
+        "lowest": options[[o.kind for o in comp.options].index(comp.best.kind)]["label"],
+        "method": "Exact (RePyability), not simulated; undiscounted.",
+        "assumptions": [
+            "The plan replaces the unit on fixed times; a failure is replaced at once at the unplanned cost.",
+            "Each option's expected cost runs to the following planned replacement, where every option has a new unit.",
+            "Replacing takes no time and makes the unit as good as new.",
+        ],
+    }
+    if late:
+        out["assumptions"].append("Every replacement late: the plan read as age replacement at its interval, each one "
+                                  "done that much late (long-run cost rate and chance of failing first).")
+        de, sl = got["delay"], got["slack"]
+        out["delay_effect"] = {
+            "delay": late,
+            "failure_probability_planned": float(de.failure_probability_planned),
+            "failure_probability_delayed": float(de.failure_probability_done),
+            "added_failure_probability": float(de.added_failure_probability),
+            "added_cost": float(de.added_cost),
+        }
+        out["slack_effect"] = {
+            "interval": e, "slack": late,
+            "risk_on_time": float(sl.risk_on_time), "risk_at_limit": float(sl.risk_at_limit),
+            "added_risk": float(sl.added_risk),
+            "cost_rate_on_time": float(sl.cost_rate_on_time), "cost_rate_at_limit": float(sl.cost_rate_at_limit),
+            "added_cost_rate": float(sl.added_cost_rate),
+        }
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -951,13 +1096,25 @@ def _ffi_bound(distribution_id, params, extras, target_u, renewed, duration, sca
     said = str(worst["param"] or "the parameter").replace("_", " ")
     note = (f"At the 90% one-sided bound of the {said} ({fmt_num(worst['value'])}): the cautious end."
             if one else
-            f"The shortest interval with any one fitted parameter at its 90% one-sided bound (here {said} at "
-            f"{fmt_num(worst['value'])}), the others at their estimates: a check of how far the answer leans on "
-            "the fit, not a confidence interval for the interval itself.")
+            f"Shortest interval with each parameter at its 90% one-sided bound, one at a time (here {said} at "
+            f"{fmt_num(worst['value'])}, the others at their estimates). A sensitivity check, not a confidence "
+            "interval for the test interval.")
     return {"interval": worst["interval"], "level": 0.90, "side": "one-sided", "param": worst["param"],
-            "value": worst["value"], "cases": cases,
+            "value": worst["value"], "cases": cases, "sensitivity": not one,
+            "label": ("Test interval at the rate's 90% one-sided bound" if one else
+                      "Shortest with each parameter at its 90% one-sided bound"),
             "method": ("the rate at its 90% one-sided bound" if one else
                        "each parameter at its 90% one-sided bound, one at a time; the shortest")}, note
+
+
+def _ffi_ci_note(ci: Optional[dict], unit: Optional[str]) -> str:
+    unit_s = f" {unit_in_text(unit)}" if unit and unit.strip() else ""
+    if ci is None:
+        return ("No 90% interval on the test interval: it needs the fit's parameter uncertainty (a maximum-likelihood "
+                "fit of a plain distribution to data, opened as a saved model).")
+    how = ("the parameter's 90% two-sided interval, carried through" if ci["method"].startswith("the parameter")
+           else "Fisher matrix (delta method) on the log of the interval, through the fit's covariance")
+    return f"Test interval, 90% two-sided: {_plain(ci['lower'])} to {_plain(ci['upper'])}{unit_s}. Method: {how}."
 
 
 def _per_year(unit: Optional[str]) -> Optional[float]:
@@ -978,6 +1135,7 @@ def failure_finding(
     test_duration: Optional[float] = None,
     test_cost: Optional[float] = None,
     renewed_at_test: Optional[bool] = True,
+    covariance: Optional[list] = None,
 ) -> dict:
     """The failure-finding (proof-test) interval for a hidden failure: the
     longest interval that keeps the protective function's mean availability at
@@ -1020,6 +1178,11 @@ def failure_finding(
         other = None  # the other reading has no interval for this target: nothing to say beside it
     shortcut = 2.0 * target_u * mttf
     bound, bound_note = _ffi_bound(distribution_id, params, extras, target_u, renewed, duration, mttf)
+    from backend.services import strategy_uncertainty
+
+    ci = strategy_uncertainty.ffi_interval(
+        distribution_id, params, extras, covariance,
+        lambda m: _solve_interval(m, target_u, renewed, duration, float(np.ravel(m.mean())[0])))
 
     unit_s = f" {unit_in_text(unit)}" if unit and unit.strip() else ""
     a_year = _per_year(unit)
@@ -1063,6 +1226,8 @@ def failure_finding(
         "interval": float(interval),
         "interval_bound": bound,
         "bound_note": bound_note,
+        "interval_ci": ci,
+        "interval_ci_note": _ffi_ci_note(ci, unit),
         "renewed_at_test": renewed,
         "other_interval": None if other is None else float(other),
         "shortcut_interval": float(shortcut),

@@ -64,9 +64,15 @@ Press **Calculate**.
 
 The first tile is the **test interval** for your availability target, here
 ≈ 176 hours for 99%. Beside it is the device's mean life, the **MTTF**, here
-8,760 hours. For a model fitted to data, a second tile is the interval's
-**lower bound**: the interval at the fit's 90% one-sided bound, the shorter
-one. When the answer depends on whether a test renews the device, a tile gives
+8,760 hours. For a saved model fitted to data, the test interval's tile also
+shows its **90% two-sided interval**, from the fit's parameter uncertainty (the
+Fisher-matrix method on the interval, or for a one-parameter model such as an
+exponential, the interval at each end of its rate's 90% interval). **Details**
+says which. A model typed in has no interval; if several of its parameters carry
+bounds, **Details** shows the **Shortest with each parameter at its 90% one-sided
+bound, one at a time**, a sensitivity check rather than a confidence interval.
+**Download CSV** saves the figures and **Download as Python** a script that works
+them out with SurPyval and RePyability. When the answer depends on whether a test renews the device, a tile gives
 the other interval too, and the MTTF moves under **Details**.
 
 In plain words: if the device fails at a random moment between tests, it sits
