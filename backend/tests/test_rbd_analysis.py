@@ -262,12 +262,13 @@ def test_validate_repairable_requires_repair_times():
 def test_validate_repairable_rejects_unsupported_blocks():
     graph = {
         "unit": "hours", "repairable": True,
-        "nodes": _io_nodes() + [{"id": "sb", "type": "parallel", "data": {"label": "Bank"}}],
+        "nodes": _io_nodes() + [{"id": "sb", "type": "loadshare", "data": {"label": "Bank"}}],
         "edges": [_edge("input", "sb"), _edge("sb", "output")],
     }
     v = validate_graph(graph)
     assert not v["valid"]
-    assert any("isn't supported in a repairable" in e for e in v["errors"])
+    # Series, parallel (n identical) and sub-system blocks are taken; load-sharing isn't yet.
+    assert any("load-sharing block, which a repairable diagram can't take yet" in e for e in v["errors"])
 
 
 def test_validate_warns_on_asymmetric_common_cause():

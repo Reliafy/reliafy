@@ -229,8 +229,16 @@ A unit's risk can drive a block in a reliability block diagram, so the system's
 reliability reflects the condition of the actual units in it. In a
 non-repairable diagram, open a block, choose **Condition and life** as its life
 model, pick the model, and then **A running unit** (or **Enter a unit**). It
-works in a phased mission on the diagram too. A repairable diagram can't take
-one: a replacement unit has none of its readings.
+works in a phased mission on the diagram too.
+
+In a repairable diagram the block keeps an ordinary life model, because a
+replacement unit has none of the old unit's readings. Judge the unit in service
+now by its condition instead: in the Calculator tick **As of now**, set the
+block's **State now** to **By condition**, then pick the model and the unit
+below it. The unit in service now then runs on from its readings, and each unit
+that replaces it follows the block's own life model. For example, a gearbox
+replaced at once on failure: today's unit judged on its oil readings, the next
+ones by the gearboxes' age alone. The result lists the readings it was judged on.
 
 ![A block that is one unit of a condition and life model](/guides/img/cbr-04-rbd.png)
 
@@ -251,8 +259,10 @@ readings, while the other blocks are aged, and the result says so. See
 
 - **Fitting a model is part of Pro.** Opening a saved one, reading its risk
   table and the unit view are free.
-- **RBD blocks need a non-repairable diagram.** A repairable diagram replaces a
-  failed unit with a new one, which has none of the old unit's readings.
+- **In a repairable diagram, only the unit in service now** is judged by its
+  condition (As of now › By condition): the units that replace it have none of its
+  readings, so they follow the block's own life model. A block that runs part of
+  the time, or follows a load schedule, can't take it yet.
 - **One reading per model.** Vibration or oil debris, not both at once.
 - A fit takes up to 2,000 units and 20,000 readings (600 units for the
   quadratic path).

@@ -4,6 +4,10 @@
 
 Needs a server on the same release.
 
+- **A repairable block's unit now by its condition** (server change): `analyse rbd` (and `rbd_simulate`) on a
+  repairable diagram takes `current_state {node: {joint: {saved_model_id, joint_unit}}}`, the unit in service now
+  as one unit of a condition and life model; the block's own model is the life of the units that replace it.
+  Repairable diagrams also take series / parallel (n identical) and subsystem blocks (`change rbd_edit`).
 - **A 90% interval on a Strategy optimum** (server change): `analyse optimal_replacement` with a saved `model_id`
   adds `optimal_time_interval` (the best age's 90% two-sided interval from the fit's parameter uncertainty, an end
   possibly run to failure) and `optimal_time_interval_note`; `analyse failure_finding_interval` adds `interval_ci`
@@ -17,6 +21,10 @@ Needs a server on the same release.
   `read_as` and `shipments` say what was read. `reliafy upload FILE --layout warranty --unit months`.
 - **A likelihood contour on asking**: `get model` takes `contour`: a two-parameter distribution adds its 90% joint
   likelihood-ratio region (the boundary's points, each parameter's least and greatest value in it, the method).
+- **Group-sequential comparison plans** (server change): `analyse plan_comparison` (kind `logrank`, solve_for
+  `sample_size`) takes `looks` (2-10 equally spaced interim looks), `boundary` (`obrien_fleming` or `pocock`
+  spending) and `futility` (one-sided, non-binding): `group_sequential` gives each look's failures, z and
+  hazard-ratio boundaries, nominal p and stopping chances, plus the most and the expected failures.
 - **A budget on the forecast**: `analyse forecast` takes `budget`: `totals.cost.budget.chance_above`.
 
 - **The value of a maintenance task** (operators): `maintenance rcm.optimise` takes `value` (and `months`,

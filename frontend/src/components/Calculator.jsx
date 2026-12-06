@@ -254,12 +254,13 @@ function CovariateRow({ series, covariates, onUpdate, onAdd, canAdd, onEdit, lab
 // chosen t. For regression models you can add several covariate combinations,
 // each re-evaluated by the backend and overlaid on the chart. ``fill``: the
 // chart fills the tab's height (the model page's frame).
+// `stressStrengthParams`: the open model's fitted parameters, for the Stress-strength card's own row by age.
 // `paramLabel(p)`: a parameter's on-screen label; without it, the shared label for `distribution`
 // (paramLabels.js: "Scale η (hours)", "Shape β"), never SurPyval's raw name.
 export default function Calculator({ functions, unit, params, state, setState, nextIdRef, name = null,
                                      paramLabel = null, distribution = null, fill = false, ciLabel = "90%", ciNote = null,
                                      credible = false, spread = null, bases = {}, dataRange = null,
-                                     stressStrengthId = null }) {
+                                     stressStrengthId = null, stressStrengthParams = [] }) {
   const { meta, evaluate_path: evaluatePath } = functions;
   const labelOfParam = (p) => (paramLabel ? paramLabel(p) : sharedParamLabel(distribution, p.name, unit));
   const tLabel = unit ? `t (${unitInText(unit)})` : "t";
@@ -1103,7 +1104,8 @@ export default function Calculator({ functions, unit, params, state, setState, n
               </Panel>
             )}
             {/* A saved single-distribution model: its stress-strength interference with another. */}
-            {stressStrengthId && <StressStrength modelId={stressStrengthId} unit={unit} />}
+            {stressStrengthId && <StressStrength modelId={stressStrengthId} unit={unit} distribution={distribution}
+                                                  params={stressStrengthParams} />}
           </div>
       </div>
 

@@ -1,6 +1,7 @@
 import { needsUsageRate } from "../unitConvert.js";
 import Fold from "./ui/Fold.jsx";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import JointBlockSource from "./JointBlockSource.jsx";
 import { urlAsk } from "../urlAsks.js";
 import { Link } from "react-router-dom";
 import Plot from "./Plot.jsx";
@@ -1431,8 +1432,10 @@ function AsOfPanel({ blocks, states, onChange, unitLabel, repairable, sources = 
               // A state set before the diagram changed kind reads as this kind's.
               const mode = st.mode === "down" || st.mode === "failed" ? outMode : st.mode;
               const timed = mode === "age" || mode === "level" || (repairable && mode === "down");
+              const byCondition = repairable && mode === "joint" && b.jointNow;
               return (
-                <tr key={b.id} className={mode === outMode ? "is-down" : ""}>
+                <Fragment key={b.id}>
+                <tr className={mode === outMode ? "is-down" : ""}>
                   <td>
                     {b.label}
                     {sources[b.id] && (
@@ -1450,6 +1453,7 @@ function AsOfPanel({ blocks, states, onChange, unitLabel, repairable, sources = 
                       <option value="new">New</option>
                       <option value="age">Running</option>
                       {b.wear && !repairable && <option value="level">Measured wear</option>}
+                      {repairable && b.jointNow && <option value="joint">By condition</option>}
                       <option value={outMode}>{repairable ? "Down" : "Failed"}</option>
                     </Select>
                   </td>
@@ -1473,8 +1477,20 @@ function AsOfPanel({ blocks, states, onChange, unitLabel, repairable, sources = 
                     {timed && mode !== "level" && b.own && (
                       <small className="text-muted xs"> {String(b.own).toLowerCase()}</small>
                     )}
+                    {byCondition && <span className="text-muted sm">{st.joint ? "from its readings" : "pick below"}</span>}
                   </td>
                 </tr>
+                {byCondition && (
+                  <tr className="rbd-asof-joint">
+                    <td colSpan={3}>
+                      {/* The unit in service now, from a condition and life model; the block's own model
+                          stays the life of the units that replace it. */}
+                      <JointBlockSource value={st.joint} onChange={(m) => onChange(b.id, { joint: m })} />
+                      <p className="text-muted xs m-0">Replacements: the block's own life model.</p>
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               );
             })}
           </tbody>
@@ -1692,8 +1708,13 @@ export default function RbdCalculator({
         .map((n) => ({ id: n.id, label: n.data?.label || n.id,
                        own: needsUsageRate(n.data?.model, graph.unit) ? n.data.model.unit : null,
                        // A wear block can be given its wear measured today instead of an age.
-                       wear: n.data?.model?.kind === "wear" ? { unit: n.data.model.level_unit || "", limit: n.data.model.threshold } : null })),
-    [graph.nodes, graph.unit]
+                       wear: n.data?.model?.kind === "wear" ? { unit: n.data.model.level_unit || "", limit: n.data.model.threshold } : null,
+                       // A repairable block on a plain life model (its replacements' life) can have its
+                       // unit now judged by a condition and life model.
+                       jointNow: !!graph.repairable && !!n.data?.model && !n.data?.duty
+                         && !["repairable", "regression", "wear", "degrading"].includes(n.data.model.kind)
+                         && !n.data?.covariate_schedules && !n.data?.repair_quality })),
+    [graph.nodes, graph.unit, graph.repairable]
   );
 
   // "As of now" on a diagram saved from (or linked to) the tree: read each block's age from the
@@ -1740,6 +1761,7 @@ export default function RbdCalculator({
       const isOut = st.mode === "down" || st.mode === "failed"; // down (repairable) or failed
       if (isOut && graph.repairable) out[b.id] = { down: true, since: v };
       else if (isOut) out[b.id] = { failed: true };
+      else if (st.mode === "joint" && b.jointNow && st.joint) out[b.id] = { joint: st.joint };
       else if (st.mode === "age" && v > 0) out[b.id] = { age: v };
       else if (st.mode === "level" && b.wear && st.value !== "" && st.value != null) out[b.id] = { level: v };
     }

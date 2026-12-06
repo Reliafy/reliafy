@@ -20,3 +20,5 @@
 
 /* Stress-strength (StressStrength.jsx). */
 .ss-panel .calc-eval-body > .secondary { align-self: flex-start; }
+/* Strength by age: the table's boxes sized to the numbers they take, the table scrolling inside the card. */
+.ss-panel .ss-ages .ctl { width: 6ch; min-width: 0; }

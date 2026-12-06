@@ -224,7 +224,7 @@ def headline(doc: StrategyAnalysis) -> str:
             return f"Optimal replacement age: {_about(t)}{unit}" if t is not None else "Optimal replacement age"
         return "Minimum cost rate: Run to failure"
     if doc.kind == "compare_two":
-        return strategy_service.compare_headline(r) or (r.get("verdict") or {}).get("text") or "Comparison"
+        return strategy_service.compare_headline(r) or "Comparison"
     if doc.kind == "failure_finding":
         unit = f" {unit_in_text(r['unit'])}" if r.get("unit") else ""
         i = r.get("interval")

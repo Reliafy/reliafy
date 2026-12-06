@@ -173,7 +173,9 @@ part's change model_fit_alt gives them) and shape: stresses, units at each and e
 (levels 2 = optimum, 3 = compromise, which can show the model is wrong), or the precision of your own stresses \
 and units_at. Relay warnings: stresses with under 3 expected failures make the precision optimistic.
 - Did the change work? plan_comparison. kind logrank: old and new units side by side (hazard_ratio new/old, \
-event_probability = chance a unit fails during the study): sample_size or power. kind rate_ratio: one fleet \
+event_probability = chance a unit fails during the study): sample_size or power; sample_size with looks 2-10 \
+is group-sequential (boundary obrien_fleming|pocock, futility one-sided only): group_sequential.rows give each \
+look's failures and z / hazard-ratio boundaries, plus the most and the expected failures. kind rate_ratio: one fleet \
 before and after (failures_before in exposure_before): exposure after needed for a rate_ratio, the smallest \
 detectable drop for exposure_after, or power. A null exposure_after means no exposure is enough: say so.
 - Checking a plan by simulation is in the app (Pro), not here."""),
@@ -216,7 +218,9 @@ standbyModel for every spare, runningModels / spareModels (lists, null = the def
 or k <= 2, warm or hot with k = 1, hot when spares always start. Otherwise (e.g. warm Weibull spares with k = \
 2) the block is refused in plain words; set simulate=true and analyse rbd simulates it (200,000 lifetimes, \
 Pro; result.simulated says so). Repairable diagrams: a standby group's units are identical.
-- Repairable diagrams (repairable=true, analysed for availability): every block needs a repair model. Blocks \
+- Repairable diagrams (repairable=true, analysed for availability): every block needs a repair model. Series/\
+parallel (n identical) blocks are n units each repaired on its own; a subsystem block is a saved repairable \
+diagram whose blocks are drawn in its place ("Sub › Block"); load-sharing is non-repairable only. Blocks \
 may carry costs, preventive (age / block / condition replacement), inspection (hidden failures found by proof \
 tests: offset staggers, coverage + full_test for partial tests), maintenance_group, crew_priority, \
 repair_quality (Kijima: simulated figures), duty (0-1, the share of the time it runs, shown as 'Runs X% of \
@@ -284,7 +288,9 @@ production availability counts each stage's capacity, so give the block no capac
 {saved_model_id: <joint model id>, joint_unit: {id: <running unit id>}} or joint_unit {age, readings: [[age, \
 value], ...], covariates}. The block runs from its unit's age now: at mission time t its reliability is the \
 unit's survival to age + t given its readings. Don't give it an age in current_state (it is already as of \
-now). Repairable diagrams, exports to RePyability JSON and Download as Python refuse it (it lives in Reliafy).
+now). Exports to RePyability JSON and Download as Python refuse it (it lives in Reliafy). Repairable diagrams: \
+the block keeps a life model for its replacements, and current_state {node: {joint: {modelId, joint_unit}}} \
+judges the unit in service now by its readings (no age with it).
 - Edit, don't rebuild: change rbd_edit with one batch of ops (add_node / remove_node / update_node / add_edge / \
 remove_edge / set / add_ccf / remove_ccf), all or nothing; dry_run checks first; if_updated_at refuses if the \
 diagram changed. Samples are read-only: change rbd_clone first. get kind rbd reads a diagram's full graph.
@@ -391,7 +397,7 @@ A mission is exact and free unless blocks on standby lack a constant failure rat
 down time, failure frequency, and in `exact` A(t), the mission availability and the window's expected \
 failures, outages, downtime and cost, plus no_stoppage: the chance of no system failure over the window \
 (exact for a series of any lives, or exponential lives and repairs; otherwise status simulation_only with the \
-reason) — from new, or from now with current_state ({node: {down: true, since} | {age}}) over t_max. Safety functions add PFDavg and SIL; priced diagrams costs (a present value with \
+reason) — from new, or from now with current_state ({node: {down: true, since} | {age} | {joint}}) over t_max. Safety functions add PFDavg and SIL; priced diagrams costs (a present value with \
 discount_rate); capacities the production availability. The Monte-Carlo simulation adds only the spread \
 (percentiles, P(no outage) where no_stoppage isn't exact, criticality; from current_state the time to the next \
 failure) and is Pro; it runs \
@@ -436,8 +442,9 @@ AND/OR/NOT). NOT and dynamic gates can't share a tree.
 - Results: with NOT gates the cut sets are prime implicants (not_occurred lists events that must not occur) \
 and importance is Birnbaum plus the top event given each event; exact. With dynamic gates: numerical \
 integration, no cut sets or importance, and a dynamic gate sharing events with the rest is refused. Open as \
-RBD takes AND/OR/vote only; Open-PSA export refuses dynamic gates. Galileo import (as_fault_tree) keeps \
-csp/wsp/hsp, pand and seq gates.
+RBD takes AND/OR/vote, and a spare as a standby block (same dormancy) where exact: primary and spares basic \
+events with models, used nowhere else. Open-PSA export refuses dynamic gates; its import keeps not. Galileo \
+import (as_fault_tree) keeps csp/wsp/hsp, pand and seq gates.
 - change fault_tree_save: name, top (the top event's gate id) and nodes. A gate: {id, type: gate, label, gate, \
 k (vote), dormancy (spare), inputs: [ids]}. A basic event: {id, type: event, label} plus model (as an RBD block's: \
 saved_model_id, or distribution_id + params, or mean) OR probability (a fixed unavailability q, 0 to 1). A \
@@ -498,8 +505,7 @@ first and cost, this time) and slack_effect (if every replacement may slip that 
 optimal_replacement_save with a name and the same inputs; the server works the results out again. Saved \
 analyses show under Strategy in the app.
 - With a saved Weibull (or Crow-AMSAA) model fitted to data, shape_uncertainty gives the answer at each end of \
-the shape's 90% interval: relay uncertainty_note when present — the recommendation is less firm than it reads \
-(for a protective function, the shorter interval is the safe side).
+the shape's 90% interval.
 - A whole diagram's intervals together: analyse rbd_optimise_intervals. A demonstration test or a B-life \
 check: analyse plan_demonstration_test / check_life_requirement. Fleets: guide topic fleets."""),
 

@@ -308,6 +308,8 @@ def with_discount(costs: Optional[dict], graph: dict, annual, resolve_model=None
     diagram is built again (``resolve_model`` resolves its saved models) for
     RePyability to price it: its exact long-run rate where the result has one;
     a simulated one stays undiscounted."""
+    from backend.services import rbd_repairable_expand
+    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks
     if not costs or annual is None:
         return costs
     disc = rm.discount(graph, annual)
@@ -444,6 +446,8 @@ def cheapest_design(graph: dict, resolve_model=None, horizon=None, min_availabil
     one when discounted — each the cheapest design for that horizon
     (``allocate_redundancy`` again) against the design as drawn
     (``total_cost`` over them all in one call)."""
+    from backend.services import rbd_repairable_expand
+    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks
     ra.require_blocks(graph)
     if not (graph or {}).get("repairable"):
         raise AnalysisError("The cheapest design is for repairable (availability) diagrams.")

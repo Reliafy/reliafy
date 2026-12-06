@@ -11,7 +11,7 @@ the groups non-parametrically, with SurPyval:
   its confidence interval — the plain-words "how much longer";
 * Gray's test, per failure mode, when a failure-mode column gives competing
   risks;
-* a one-sentence verdict.
+* the log-rank p-value and restricted mean lives as one labelled line.
 
 Nothing here is fitted: every figure is a non-parametric estimate or a test.
 """
@@ -529,8 +529,9 @@ def _named(column: Optional[str]):
 
 
 def _verdict(out: dict, us: str) -> dict:
-    """One plain-words sentence, from the log-rank p-value and the RMSTs.
-    ``better`` / ``worse`` are group labels, set only when the groups differ."""
+    """The log-rank p-value and the restricted mean lives as labelled numbers,
+    no verdict. ``better`` / ``worse`` are the groups with the highest and
+    lowest restricted mean life, set only when the log-rank test rejects."""
     name = _named(out.get("group_column"))
     p = out["logrank"]["p_value"]
     significant = p < ALPHA
@@ -540,9 +541,8 @@ def _verdict(out: dict, us: str) -> dict:
         who = (f"{name(groups[0]['group'])} and {name(groups[1]['group'])}" if len(groups) == 2
                else f"The {len(groups)} groups")
         return {"significant": False, "better": None, "worse": None,
-                "text": (f"{who} can't be compared over a common window: no failure happens while "
-                         f"{'both' if len(groups) == 2 else 'they all'} still have units under observation. "
-                         "Collect data that overlaps in time.")}
+                "text": (f"{who}: no common window (no failure while "
+                         f"{'both' if len(groups) == 2 else 'they all'} still have units under observation).")}
     if len(groups) == 2:
         d = out["rmst_differences"][0]
         ref, other = d["reference"], d["group"]
@@ -554,39 +554,19 @@ def _verdict(out: dict, us: str) -> dict:
             best, worst, lo_b, hi_b = other, ref, lo, hi
         else:
             best, worst, lo_b, hi_b = ref, other, -hi, -lo
-        gain = abs(diff)
-        ci = f"(90% CI {fmt_num(lo_b)} to {fmt_num(hi_b)}{us})"
-        # The two halves are judged separately (#211): the curves by the
-        # log-rank p, the average life by whether its CI excludes 0.
-        clear_gain = lo_b > 0
-        if significant:
-            # Starts with the group's name as written (a column name keeps its case).
-            text = (f"{name(best)} lasts longer: log-rank {_p_text(p)}; on average {fmt_num(gain)}{us} more "
-                    f"over the first {tau_s} {ci}.")
-            if not clear_gain:
-                text += (" The average gain over that window isn't clear-cut, though: the curves may cross. "
-                         "Check the plot.")
-        elif clear_gain:
-            text = (f"Over the first {tau_s}, {name(best)} averages {fmt_num(gain)}{us} more {ci}, a clear "
-                    f"difference in average life — but the curves as a whole don't differ clearly (log-rank "
-                    f"{_p_text(p)}), which usually means they cross. Check the plot.")
-        else:
-            text = (f"No clear difference between {name(ref)} and {name(other)}: log-rank {_p_text(p)}. "
-                    f"Over the first {tau_s}, {name(best)} averages {fmt_num(gain)}{us} more {ci}, which could "
-                    "be chance.")
+        text = (f"Log-rank {_p_text(p)}. Restricted mean life over the first {tau_s}, {name(best)} minus "
+                f"{name(worst)}: {fmt_num(abs(diff))}{us} (90% CI {fmt_num(lo_b)} to {fmt_num(hi_b)}{us}).")
         return {"significant": significant, "better": best if significant else None,
                 "worse": worst if significant else None, "text": text}
 
     ranked = sorted((g for g in groups if g["rmst"] is not None), key=lambda g: g["rmst"], reverse=True)
-    k = len(groups)
-    if significant and ranked:
-        best, worst = ranked[0], ranked[-1]
-        text = (f"The {k} groups differ: log-rank {_p_text(p)}. Over the first {tau_s}, {name(best['group'])} "
-                f"lasts longest ({fmt_num(best['rmst'])}{us} on average) and {name(worst['group'])} shortest "
-                f"({fmt_num(worst['rmst'])}{us}).")
-        return {"significant": True, "better": best["group"], "worse": worst["group"], "text": text}
-    return {"significant": False, "better": None, "worse": None,
-            "text": f"No clear difference between the {k} groups: log-rank {_p_text(p)}."}
+    if not ranked:
+        return {"significant": significant, "better": None, "worse": None, "text": f"Log-rank {_p_text(p)}."}
+    best, worst = ranked[0], ranked[-1]
+    text = (f"Log-rank {_p_text(p)}. Restricted mean life over the first {tau_s}: highest {name(best['group'])} "
+            f"{fmt_num(best['rmst'])}{us}, lowest {name(worst['group'])} {fmt_num(worst['rmst'])}{us}.")
+    return {"significant": significant, "better": best["group"] if significant else None,
+            "worse": worst["group"] if significant else None, "text": text}
 
 
 def lean(result: dict, include_curves: bool = False) -> dict:
