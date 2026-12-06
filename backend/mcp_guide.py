@@ -216,7 +216,9 @@ standbyModel for every spare, runningModels / spareModels (lists, null = the def
 or k <= 2, warm or hot with k = 1, hot when spares always start. Otherwise (e.g. warm Weibull spares with k = \
 2) the block is refused in plain words; set simulate=true and analyse rbd simulates it (200,000 lifetimes, \
 Pro; result.simulated says so). Repairable diagrams: a standby group's units are identical.
-- Repairable diagrams (repairable=true, analysed for availability): every block needs a repair model. Blocks \
+- Repairable diagrams (repairable=true, analysed for availability): every block needs a repair model. Series/\
+parallel (n identical) blocks are n units each repaired on its own; a subsystem block is a saved repairable \
+diagram whose blocks are drawn in its place ("Sub › Block"); load-sharing is non-repairable only. Blocks \
 may carry costs, preventive (age / block / condition replacement), inspection (hidden failures found by proof \
 tests: offset staggers, coverage + full_test for partial tests), maintenance_group, crew_priority, \
 repair_quality (Kijima: simulated figures), duty (0-1, the share of the time it runs, shown as 'Runs X% of \

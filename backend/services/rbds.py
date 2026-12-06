@@ -642,8 +642,11 @@ def model_fingerprints(db, graph: dict, owner_id) -> dict:
         _resolved_refs(data, refs)
         if n.get("type") == "loadshare" and _ref_id(data.get("model")):
             refs.add(_ref_id(data["model"]))
+    # A repairable diagram's sub-system blocks (#737) are drawn out from their saved diagrams, so
+    # an edit there changes the parent's figures: their contents (and their own models) are keyed.
+    subs = _subsystem_fingerprints(db, graph, owner_id) if (graph or {}).get("repairable") and db is not None else {}
     if not refs or db is None:
-        return {}
+        return subs
     owners = list(owner_id) if isinstance(owner_id, (tuple, set, frozenset)) else owner_id
     docs = {
         d["_id"]: d
@@ -655,7 +658,34 @@ def model_fingerprints(db, graph: dict, owner_id) -> dict:
         for d in db.recurrent_models.find({"_id": {"$in": sorted(refs - set(docs))},
                                            "owner_id": {"$in": access.owner_in(owners)}})
     })
-    return {mid: (_fit_fingerprint(docs[mid]) if mid in docs else None) for mid in sorted(refs)}
+    return {**subs, **{mid: (_fit_fingerprint(docs[mid]) if mid in docs else None) for mid in sorted(refs)}}
+
+
+def _subsystem_fingerprints(db, graph: dict, owner_id, depth: int = 0, seen: frozenset = frozenset()) -> dict:
+    """``{"rbd:<id>": hash}`` for each sub-system a repairable graph draws out (nested ones too):
+    its saved graph's analysis part and the fits of the models it resolves; None for one that
+    doesn't resolve."""
+    out: dict = {}
+    if depth > 6:
+        return out
+    owners = list(owner_id) if isinstance(owner_id, (tuple, set, frozenset)) else owner_id
+    for n in (graph or {}).get("nodes") or []:
+        if not isinstance(n, dict) or n.get("type") != "subsystem":
+            continue
+        sub_id = ((n.get("data") or {}).get("rbd") or {}).get("id")
+        if not sub_id or sub_id in seen:
+            continue
+        doc = get_rbd(db, sub_id, owners)
+        if doc is None:
+            out[f"rbd:{sub_id}"] = None
+            continue
+        sub = doc.graph or {}
+        blob = json.dumps({"graph": canonical_analysis_graph(sub),
+                           "models": model_fingerprints(db, {**sub, "repairable": False}, owner_id)},
+                          sort_keys=True, separators=(",", ":"), default=str)
+        out[f"rbd:{sub_id}"] = hashlib.sha256(blob.encode("utf-8")).hexdigest()
+        out.update(_subsystem_fingerprints(db, {**sub, "repairable": True}, owner_id, depth + 1, seen | {sub_id}))
+    return out
 
 
 def availability_cache_key(graph: dict, t_simulation: float | None = None,

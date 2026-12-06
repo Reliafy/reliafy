@@ -35,7 +35,7 @@ import numpy as np
 import pandas as pd
 
 from backend.fitting import DISTRIBUTIONS, FitError, param_values, surpyval_extras
-from backend.services import model_units, rbd_one_shot, rbd_repeats, rbd_unavailability, rbd_wear
+from backend.services import model_units, rbd_one_shot, rbd_repairable_expand, rbd_repeats, rbd_unavailability, rbd_wear
 from backend.services.method_labels import generic_engine_fields, hide_engine_names, route_reason
 from backend.units import normalize_unit, singular_unit, unit_in_text
 from repyability.rbd.helper_classes import PerfectReliability
@@ -1825,19 +1825,31 @@ def _validate_graph_in_unit(
         # Calculate will actually accept.
         if repeats:
             errors.append(rbd_repeats.repairable_message(nodes, repeats))
-        for node in nodes:
+        # Sub-system blocks (#737): their own blocks are checked as this diagram's, by their names
+        # "Sub-system › Block"; a sub-system that can't be used says why.
+        inner: list = []
+        if any(n.get("type") == "subsystem" for n in nodes):
+            try:
+                drawn = rbd_repairable_expand.expand(
+                    {**graph, "nodes": [n for n in nodes if n.get("type") != "loadshare"]},
+                    resolve_subsystem=resolve_subsystem)
+                canvas = {n.get("id") for n in nodes}
+                inner = [n for n in drawn.get("nodes") or [] if n.get("id") not in canvas
+                         and "/" in str(n.get("id")) and n.get("type") != "knode"]
+            except AnalysisError as exc:
+                errors.append(client_message(exc))
+        for node in nodes + inner:
             ntype = node.get("type")
             if ntype in ("input", "output") or node.get("id") in repeats:
                 continue
-            lbl = labels.get(node.get("id"), node.get("id"))
+            lbl = labels.get(node.get("id")) or (node.get("data") or {}).get("label") or node.get("id")
             data = node.get("data") or {}
-            if ntype == "knode":
+            if ntype in ("knode", "subsystem"):
                 continue
-            if ntype == "subsystem":
-                errors.append(
-                    f"“{lbl}” is a sub-system, which a repairable diagram can't take as one block. Expand it "
-                    "into its own blocks (Maintenance plan › Expand sub-systems), wired as inside it, or "
-                    "switch to a non-repairable diagram.")
+            if ntype in ("series", "parallel"):
+                ntype = "component"  # n identical units, each repaired on its own: checked as one of them
+            if ntype == "loadshare":
+                errors.append(rbd_repairable_expand.LOADSHARE_REPAIRABLE.format(where=f"“{lbl}”"))
             elif ntype not in ("component", "standby"):
                 errors.append(
                     f"“{lbl}” isn't supported in a repairable diagram — availability "
@@ -1871,7 +1883,8 @@ def _validate_graph_in_unit(
         # ``analytic`` describes the reliability curve and stays False here;
         # how each availability figure is computed (#154: exact, numerical or
         # only by simulation) comes from RePyability's analysis_routes().
-        routes, ccf_status, refusal = _availability_routes(graph, with_status=True) if valid else (None, None, None)
+        routes, ccf_status, refusal = _availability_routes(
+            graph, with_status=True, resolve_subsystem=resolve_subsystem) if valid else (None, None, None)
         if refusal:
             # RePyability refuses the diagram as drawn (a common-cause group
             # whose members aren't identical): Calculate would fail, so the
@@ -3774,6 +3787,8 @@ def _build_repairable_rbd(graph: dict, resolve_model=None, with_ccf=True, state:
     from backend.services import rbd_maintenance, rbd_policies
 
     current_state = state  # the blocks' states now (the loop below reads each block's pin as ``state``)
+    # Sub-system and n-identical blocks drawn out (#737); a no-op when the caller already did.
+    graph = rbd_repairable_expand.expand(graph, resolve_model)
     rbd_one_shot.refuse_in_repairable(graph)  # a chance per demand has no place in an availability diagram
     from backend.services import rbd_start_chance
 
@@ -4618,7 +4633,9 @@ def analyze_availability(
     :data:`_AVAIL_SEED`."""
     from backend.services import rbd_costs, rbd_maintenance, rbd_policies
 
-    # Blocks fitted in another unit of the same kind: converted to the diagram's unit, and listed.
+    # Sub-system and n-identical blocks drawn out (#737), then blocks fitted in another unit of the
+    # same kind converted to the diagram's unit, and listed.
+    graph = rbd_repairable_expand.expand(graph, resolve_model)
     graph, conversions = model_units.convert_graph(graph)
     fixed_n = bool(n_simulations)
     n_sims = int(n_simulations) + int(n_simulations) % 2 if n_simulations else _AVAIL_SIMS
@@ -5195,7 +5212,7 @@ def _routes_summary(routes: dict, labels: dict, priced: bool = True) -> dict:
     return out
 
 
-def _availability_routes(graph: dict, with_status: bool = False):
+def _availability_routes(graph: dict, with_status: bool = False, resolve_subsystem=None):
     """For the Validate panel: how a repairable diagram's long-run figures,
     figures over time and simulation are computed (route + reason), or None
     when the diagram can't be built from the graph alone (a saved model
@@ -5204,6 +5221,7 @@ def _availability_routes(graph: dict, with_status: bool = False):
     RePyability's refusal of a common-cause group whose members aren't
     identical, in the user's words, else None."""
     try:
+        graph = rbd_repairable_expand.expand(graph, resolve_subsystem=resolve_subsystem)
         rbd, labels, *_ = _build_repairable_rbd(graph)
         summary = _routes_summary(rbd.analysis_routes(), labels, _priced(rbd))
     except AnalysisError as exc:
@@ -5348,6 +5366,7 @@ def availability_at_times(graph: dict, times, resolve_model=None, state: Optiona
     RePyability (``point_availability``, ``mission_availability``, ``expected_events``) for the
     diagram as the exact figures build it. ``status`` is ``simulation_only`` when RePyability has
     no exact or numerical route for one of them, and nothing is computed then."""
+    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks (#737)
     graph, _ = model_units.convert_graph(graph)
     rbd, labels, _gates, working_nodes, broken_nodes = _build_repairable_rbd(graph, resolve_model, state=state)
     overrides = {"working_nodes": working_nodes, "broken_nodes": broken_nodes}
@@ -5416,6 +5435,7 @@ def exact_availability(graph: dict, resolve_model=None, horizon: Optional[float]
     This is the one function the compute service (#149) will run: it takes
     the graph and returns plain JSON."""
     started = time.perf_counter()
+    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks (#737)
     graph, _ = model_units.convert_graph(graph)  # blocks fitted in another unit of the same kind
     rbd, labels, gate_ids, working_nodes, broken_nodes = _build_repairable_rbd(graph, resolve_model, state=state)
     overrides = {"working_nodes": working_nodes, "broken_nodes": broken_nodes}

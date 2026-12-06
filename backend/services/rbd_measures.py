@@ -176,6 +176,8 @@ def heavy(opts: dict) -> bool:
 # Building
 # ---------------------------------------------------------------------------
 def _build(graph: dict, resolve_model):
+    from backend.services import rbd_repairable_expand
+    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks (#737)
     ra.require_blocks(graph)
     if not (graph or {}).get("repairable"):
         raise AnalysisError("These measures are for repairable (availability) diagrams.")
@@ -265,6 +267,8 @@ def analyze_measure(graph: dict, resolve_model=None, *, measure: str, window: Op
     the saved models' fits for ``uncertainty`` and ``fixed`` the blocks that
     stay fixed (see :func:`fits_for`, which a compute request carries them
     from); without them they're looked up with ``resolve_model``."""
+    from backend.services import rbd_repairable_expand
+    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks (#737)
     started = time.perf_counter()
     opts = options(measure=measure, window=window, group_by=group_by, method=method, times=times, level=level)
     rbd, labels, gates, working, broken, n_blocks = _build(graph, resolve_model)

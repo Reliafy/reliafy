@@ -155,6 +155,8 @@ def first_failure(graph: dict, *, resolve_subsystem=None, resolve_model=None, co
     ``current_state`` is the repairable form (``{id: {"down": true, "since": …} | {"age": …}}``).
     ``simulation`` (``{"budget": seconds, "max_n": histories, "quick": bool}``) lets a diagram with
     no exact route be simulated; None raises :class:`NeedsSimulation` for it instead."""
+    from backend.services import rbd_repairable_expand
+    graph = rbd_repairable_expand.expand(graph, resolve_model, resolve_subsystem)  # sub-system and n-identical blocks (#737)
     if not graph.get("repairable"):
         raise ra.AnalysisError("The time to the first system failure is for repairable diagrams; a non-repairable "
                                "diagram's reliability already is it.")

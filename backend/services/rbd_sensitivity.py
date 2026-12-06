@@ -541,6 +541,8 @@ def plan(graph: dict, resolve_model=None, window: Optional[float] = None) -> dic
     ``inline`` (in the request) or as a compute job, ``n_blocks`` and, for a
     refusal, ``too_large``. Raises :class:`AnalysisError` for a diagram the
     availability analysis can't build."""
+    from backend.services import rbd_repairable_expand
+    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks (#737)
     n_blocks = ra.count_blocks(graph)
     rbd, labels, *_ = ra._build_repairable_rbd(graph, resolve_model)
     value = "mission_availability" if window is not None else "mean_availability"
@@ -675,6 +677,8 @@ def analyze_sensitivity(
     ``limits`` ({lever id: {"min", "max"}}, in what a user reads) stops a
     lever's step at the user's limit, as RePyability's bounds stop it at the
     lever's range (#324)."""
+    from backend.services import rbd_repairable_expand
+    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks (#737)
     started = time.perf_counter()
     ra.require_blocks(graph)
     if not (graph or {}).get("repairable"):

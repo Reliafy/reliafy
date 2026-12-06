@@ -313,6 +313,8 @@ def _develop(
 def _repairable_tree(graph: dict, resolve_model) -> tuple[FaultTree, dict, float]:
     """The fault tree of a repairable diagram over its blocks' steady-state
     unavailabilities: ``(tree, event_info, long-run unavailability)``."""
+    from backend.services import rbd_repairable_expand
+    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks (#737)
     rbd, labels, gate_ids, working, broken = ra._build_repairable_rbd(graph, resolve_model, with_ccf=False)
     availability = rbd.node_availability()
     args = rbd._init_args
