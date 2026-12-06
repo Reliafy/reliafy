@@ -4,6 +4,12 @@
 
 Needs a server on the same release.
 
+- **Create and edit fleets**: `change fleet_create` (name, model_id, model_kind, settings, items) and
+  `change fleet_update` (rename, merge settings, replace `items` or add `add_items`), also on REST
+  (`POST /api/v1/change/fleet_create`, `/fleet_update`) and in the CLI. Pro, like every fleet action.
+- **A fleet forecast's start date**: a fleet's `settings.start_date` (ISO; unset = today) starts the horizon on
+  that day, for a calendar-year budget; `analyse fleet_forecast` takes `start_date` to try one without saving, and
+  the forecast says its `start_date`.
 - **A chance of surviving is quoted with a one-sided lower bound** (server change; the 90% rule):
   `analyse reliability_at` with `confidence` adds `reliability_lower` and `failure_upper` at each time (the
   one-sided bounds to quote) beside the two-sided `reliability_bounds` / `failure_bounds`; `analyse rbd`
