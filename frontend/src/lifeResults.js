@@ -28,7 +28,8 @@ export const criterionLabel = (key) => LABELS[key] || "AIC";
 // the criterion are left out.
 export function compareRows(candidates, criterion = "aic", currentId = null) {
   const rows = (candidates || [])
-    .filter((c) => Number.isFinite(Number(c?.[criterion])))
+    // A missing score (null: a shape that couldn't be fitted) is no score, never 0 (CMA-J03).
+    .filter((c) => c?.[criterion] != null && c[criterion] !== "" && Number.isFinite(Number(c[criterion])))
     .map((c) => ({ id: c.id, name: c.name, value: Number(c[criterion]), k: c.k ?? null, source: c }))
     .sort((a, b) => a.value - b.value);
   if (!rows.length) return [];
@@ -42,10 +43,12 @@ export function compareRows(candidates, criterion = "aic", currentId = null) {
 // The comparison as a label: "Lowest AIC: Rayleigh (a Weibull with β = 2)". No grading of the
 // others (their Δ is in the table). A fixed-shape special case that ranks first gets the
 // assumption it makes said beside it.
-export function bestFitSentence(rows, criterion = "AIC") {
+// ``glossed`` false for shapes that aren't life distributions (a degradation path called "Exponential"
+// is no constant failure rate).
+export function bestFitSentence(rows, criterion = "AIC", { glossed = true } = {}) {
   if (!rows?.length) return "";
   const [best, ...rest] = rows;
-  const gloss = GLOSS[best.id] ? ` (${GLOSS[best.id]})` : "";
+  const gloss = glossed && GLOSS[best.id] ? ` (${GLOSS[best.id]})` : "";
   const note = best.id === "rayleigh" && rest.some((r) => r.id === "weibull")
     ? " Rayleigh assumes the Weibull shape is exactly 2; the Weibull estimates it, so its bounds also carry "
       + "that uncertainty." : "";

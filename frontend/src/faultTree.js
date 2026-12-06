@@ -359,3 +359,12 @@ export function gateSummary(node) {
   if (node.gate === "and") return `AND · all of ${n}`;
   return `OR · any of ${n}`;
 }
+
+// The time the tree is evaluated at, saved with it (SYS-FTA-01): a positive number typed in
+// "Evaluate at t" is kept on the tree; blank (or not a positive number) leaves it to the default,
+// where the top event reaches about 10%.
+export function withEvaluateAt(tree, text) {
+  const v = Number(String(text ?? "").trim());
+  const { evaluate_at: _old, ...rest } = tree;
+  return String(text ?? "").trim() !== "" && Number.isFinite(v) && v > 0 ? { ...rest, evaluate_at: v } : rest;
+}

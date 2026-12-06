@@ -173,7 +173,12 @@ above its chart: reliability at a time, or a time at a reliability, each with
 its bound. It starts with each number at its data mean and each text covariate
 at its base level, the one the Effects tab compares against, and says so under
 the row. With **Age now** set, the answer is the model's value with no bound,
-and the Calculator says why: clear it for the value from new with its bound. **+ Compare another** draws another set of values on the same chart,
+and the Calculator says why: clear it for the value from new with its bound.
+The answer card lists the covariate values it used ("At hours_aged 1,635"),
+and a number typed outside the range the data covered gets an extrapolation
+note naming that range ("past the data's range (0 to 1,000)"). The age is
+counted at the values typed for the whole time: a unit that ran at other
+conditions before is not the same age at these. **+ Compare another** draws another set of values on the same chart,
 such as the same seal at 60 °C and at 100 °C. With a text covariate, the new set
 starts at the next value not yet shown (design B beside design A), so comparing
 groups takes one click. The **Model characteristics** tab

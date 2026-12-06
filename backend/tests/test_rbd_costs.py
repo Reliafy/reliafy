@@ -622,3 +622,27 @@ def test_costs_and_repeats_work_together_in_the_graph_format_and_refusals():
     assert back["psu"]["costs"]["repair"] == 500 and back["psu"]["preventive"]["interval"] == 800
     with pytest.raises(AnalysisError, match="(?i)repeat|more than one place|drawn"):
         analyze_availability(norm)
+
+
+def test_one_pump_with_planned_changes_its_split_in_time_a_year_and_plain_words():
+    """ANA-RBD-31: Weibull (2,000 h, 2.5) pump, MTTR 20 h, replaced at age 1,000 h taking 4 h. By hand
+    (renewal reward): mean cycle 958.58 h, so 3.352 / 958.58 = 0.350% planned and 3.241 / 958.58 = 0.338%
+    unplanned: 30.6 and 29.6 h a year. The split carries 8,760 h a year to say so; the chance of no
+    stoppage names its own figure, not "the exact values"; the fixed task time is no internal name."""
+    from backend.services import rbd_sensitivity as rs
+
+    g = _series(_node("pump", model=_w(2000, 2.5), repair=_exp(1 / 20),
+                      preventive={"policy": "age", "interval": 1000, "duration": 4}))
+    r = ra.analyze_availability(g, n_simulations=N)
+    d = r["downtime"]
+    assert d["basis"] == "exact" and d["units_per_year"] == 8760.0
+    assert d["failures"] * 8760 == pytest.approx(29.6, abs=0.1)
+    assert d["maintenance"] * 8760 == pytest.approx(30.6, abs=0.1)
+    ns = ra.exact_availability(g, horizon=8760)["no_stoppage"]
+    assert ns["status"] == "simulation_only"
+    assert ns["reason"].startswith("The exact chance of no stoppage doesn't cover scheduled maintenance")
+    out = rs.analyze_sensitivity(g)
+    names = {row["name"] for row in out["levers"]}
+    assert "Scheduled-replacement time (fixed)" in names
+    assert "ExactEventTime" not in " ".join(names) + out["top"]
+    assert "a 10% shorter fixed scheduled-replacement time for Pump" in out["top"]

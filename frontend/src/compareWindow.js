@@ -47,3 +47,14 @@ export function pointsRange(lo, hi) {
   const one = (v) => `${v < 0 ? "−" : ""}${sig3(Number(v) * 100)}`;
   return `${one(lo)} to ${one(hi)} points`;
 }
+
+// Three groups or more (ANA-NRP-31): the differences from the reference are each pair's own
+// interval, not adjusted for the number of comparisons; said under the table.
+export const UNADJUSTED_NOTE = "Differences: each pair on its own, not adjusted for multiple comparisons.";
+
+// Each pair's log-rank test with Holm's adjustment, as table rows: [{key, pair, chi2, p, adjusted}].
+export function pairwiseRows(result, fmtP, fmtN) {
+  return (result?.pairwise?.pairs || []).map((x) => ({
+    key: `${x.a}|${x.b}`, pair: `${x.a} vs ${x.b}`, chi2: fmtN(x.statistic), p: fmtP(x.p_value), adjusted: fmtP(x.p_adjusted),
+  }));
+}

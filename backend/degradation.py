@@ -152,24 +152,101 @@ def fit(
 
     x, y, i = build_inputs(df, mapping)
 
-    try:
-        model = note_fit(DegradationAnalysis.fit(
-            x,
-            y,
-            i,
-            threshold=threshold,
-            path=path,
-            distribution=DISTRIBUTIONS[distribution_id]["dist"],
-            population_method=population_method,
-            unit=surpyval_unit(unit),  # the time unit; the measurement's is the payload's own
-        ))
-    except FitError:
-        raise
-    except Exception as exc:  # noqa: BLE001 - surface SurPyval's message
-        raise FitError(str(exc)) from exc
+    def run(shape):
+        try:
+            return note_fit(DegradationAnalysis.fit(
+                x,
+                y,
+                i,
+                threshold=threshold,
+                path=shape,
+                distribution=DISTRIBUTIONS[distribution_id]["dist"],
+                population_method=population_method,
+                unit=surpyval_unit(unit),  # the time unit; the measurement's is the payload's own
+            ))
+        except FitError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - surface SurPyval's message
+            raise FitError(str(exc)) from exc
+
+    model = run(path)
+    choice = None
+    if path == "best":
+        model, choice = _heading_choice(model, run)
 
     payload = _build_payload(model, distribution_id, unit, measurement_unit)
+    if path == "best":
+        payload["path_choice"] = choice
     return payload, store_live(model)
+
+
+#: How far past the data a path is followed to see whether it turns back (times the latest reading).
+_TURN_WINDOW = 2.0
+
+
+def _turns_back(model) -> list[str]:
+    """The items whose fitted path turns back before it reaches the threshold (CMA-J01): a quadratic
+    wall-loss path that curves up again, so the item would "never" reach the limit. Followed from the
+    item's first reading to twice the latest reading of any item; an item that crosses first is fine.
+    The heading is from the readings: towards the threshold from where the items start."""
+    x = np.asarray(model.x, dtype=float)
+    y = np.asarray(model.y, dtype=float)
+    thr = float(model.threshold)
+    t_end = _TURN_WINDOW * float(np.max(x)) if x.size else 0.0
+    out = []
+    for u in model.units:
+        mask = model.i == u
+        ux, uy = x[mask], y[mask]
+        if not ux.size:
+            continue
+        down = float(uy[np.argmin(ux)]) > thr  # falling to the threshold
+        grid = np.linspace(float(ux.min()), max(t_end, float(ux.max())), 400)
+        try:
+            path = np.asarray(model.path(grid, u), dtype=float)
+        except Exception:  # noqa: BLE001 - no path to judge
+            continue
+        if not np.isfinite(path).all():
+            continue
+        gap = (path - thr) if down else (thr - path)  # > 0 while short of the threshold
+        crossed = np.nonzero(gap <= 0)[0]
+        stop = int(crossed[0]) if crossed.size else grid.size
+        if stop < 3:
+            continue
+        g = gap[:stop]
+        k = int(np.argmin(g))
+        # It turns back when the closest approach is inside the stretch and it then moves away again.
+        if not crossed.size and 0 < k < stop - 1 and g[-1] - g[k] > 1e-9 * max(1.0, abs(thr)):
+            out.append(str(u))
+    return out
+
+
+def _heading_choice(model, run):
+    """The best path by AICc whose paths keep heading to the threshold: a shape with a lower AICc whose
+    path turns back for some item before it reaches the threshold is left out, and named, and the next
+    is fitted. When every scored shape turns back, the lowest AICc stays and the items are flagged.
+    Returns (model, {rule, left_out: [{id, name, items}], flagged: [items]})."""
+    choice = {"rule": "lowest AICc of the shapes whose paths keep heading to the threshold",
+              "left_out": [], "flagged": []}
+    scores = getattr(model, "path_selection", None) or {}
+    ranked = sorted((n for n, v in scores.items() if v is not None and np.isfinite(v)), key=lambda n: scores[n])
+    by_name = {pm.name: key for key, pm in _SURPYVAL_PATHS.items()}
+    current = model
+    for idx, name in enumerate(ranked):
+        if idx:
+            try:
+                current = run(by_name.get(name, name))
+            except FitError:
+                continue
+            current.path_selection = scores  # the ranking stays the whole comparison
+        back = _turns_back(current)
+        if not back:
+            return current, choice
+        choice["left_out"].append({"id": by_name.get(name, name.lower()), "name": name, "items": back[:6]})
+    # Every shape turns back somewhere: the lowest AICc, flagged.
+    first = choice["left_out"][0] if choice["left_out"] else None
+    choice["left_out"] = []
+    choice["flagged"] = first["items"] if first else []
+    return model, choice
 
 
 _DEFAULT_ALPHA = 0.10  # 90% two-stage confidence band by default
@@ -269,9 +346,23 @@ def _build_payload(model, distribution_id: str, unit: str, measurement_unit: str
                 display_name.lower(),
             )
 
+        early = bool(np.any(np.asarray(model.x, dtype=float) <= 0))
+
+        def _why(name: str):
+            """Why a shape has no AICc: not defined at t <= 0 where there are readings there, or not
+            fitted to every item."""
+            pm = _SURPYVAL_PATHS.get(_path_id(name))
+            if early and pm is not None:
+                try:
+                    pm.check_data(np.asarray(model.x, dtype=float), np.ones(len(model.x)))
+                except ValueError:
+                    return "not defined at time 0, and there are readings there"
+            return "couldn't be fitted to every item's readings"
+
         selection = sorted(
             (
-                {"id": _path_id(name), "name": name, "aicc": float(score)}
+                {"id": _path_id(name), "name": name, "aicc": float(score),
+                 **({} if np.isfinite(score) else {"not_fitted": _why(name)})}
                 for name, score in model.path_selection.items()
             ),
             key=lambda r: (not np.isfinite(r["aicc"]), r["aicc"]),

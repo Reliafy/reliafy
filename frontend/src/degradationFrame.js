@@ -271,10 +271,30 @@ export function routesCheck(induced, unit = "") {
 // shared comparison rows (lowest first) and the lowest one named.
 export function pathRanking(r) {
   if (!hasPathRanking(r)) return null;
-  const candidates = r.path_selection.map((c) => ({ id: c.id, name: c.name, aic_c: c.aicc }));
+  const candidates = r.path_selection.map((c) => ({ id: c.id, name: c.name, aic_c: c.aicc, not_fitted: c.not_fitted || null }));
   const rows = compareRows(candidates, "aic_c", r.path_model?.id);
   if (!rows.length) return null;
-  return { rows, words: bestFitSentence(rows, "AICc") };
+  // Shapes with no score (not defined at t ≤ 0, or not fitted to every item) are listed as not compared,
+  // never ranked as 0 (CMA-J03, CMA-J06).
+  const scored = new Set(rows.map((x) => x.id));
+  const notCompared = candidates.filter((c) => !scored.has(c.id))
+    .map((c) => ({ id: c.id, name: c.name, value: null, delta: null, current: c.id === r.path_model?.id,
+                   notFitted: c.not_fitted || "no score" }));
+  // Shapes left out of Best because a path turns back before the threshold (CMA-J01): said on their row,
+  // and the line names the one used and the rule it was picked by.
+  const leftOut = Object.fromEntries((r.path_choice?.left_out || []).map((x) => [x.id, x.items || []]));
+  const all = [...rows, ...notCompared].map((row) => (leftOut[row.id] ? { ...row, turnsBack: leftOut[row.id] } : row));
+  let words = bestFitSentence(rows, "AICc", { glossed: false });
+  const used = rows.find((x) => x.current);
+  if (used && rows[0] && !rows[0].current) {
+    words += r.path_choice?.left_out?.length
+      ? ` Used: ${used.name}, the lowest whose paths keep heading to the threshold.`
+      : ` Used: ${used.name} (chosen when fitting).`;
+  }
+  if (r.path_choice?.flagged?.length) {
+    words += ` Every shape's path turns back before the threshold for ${r.path_choice.flagged.join(", ")}.`;
+  }
+  return { rows: all, words };
 }
 
 // Do the readings scatter evenly about each path? Each reading's residual
@@ -299,3 +319,21 @@ export function scatterCheck(r) {
     words: `Readings beyond ${SCATTER_LIMIT} σ of their item's path: ${odd} of ${all.length} (${s}).`,
   };
 }
+
+// How the path shape was chosen, for "How it was fitted" (CMA-J03): by the rule the AICc ranking
+// shows. Best by AICc, unless a lower-scoring shape's path turned back before the threshold.
+export function pathChosenText(r) {
+  const many = (r?.path_selection || []).filter((c) => c.aicc != null && Number.isFinite(Number(c.aicc))).length > 1;
+  if (!many) return "chosen when fitting";
+  const left = r?.path_choice?.left_out || [];
+  if (left.length) {
+    return `the lowest AICc of the path shapes whose paths keep heading to the threshold (${left.map((x) => x.name).join(", ")}`
+      + ` left out: ${left.length === 1 ? "its path turns" : "their paths turn"} back before the threshold for ${[...new Set(left.flatMap((x) => x.items || []))].join(", ")})`;
+  }
+  const lowest = (r.path_selection || []).find((c) => c.aicc != null && Number.isFinite(Number(c.aicc)));
+  return lowest && lowest.id === r.path_model?.id ? "the lowest AICc of the path shapes" : "chosen when fitting";
+}
+
+// A B-life's two-sided band's lower end (CMA-J03): never the 90% one-sided bound, which the answer line
+// and the design life give, so one number never carries two labels.
+export const bandLowerOf = (b) => (b ? (b.bandLower !== undefined ? b.bandLower : b.lower) : null);

@@ -25,7 +25,7 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import Chip from "./ui/Chip.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import ExtrapolationNote from "./ui/ExtrapolationNote.jsx";
-import { timeExtrapolation } from "../extrapolation.js";
+import { covariateExtrapolation, covariateInputsText, timeExtrapolation } from "../extrapolation.js";
 import { unitInText } from "./unitText.js";
 import { applyAnswer, autoRangeEnd, curveIsCurrent, markPending, nextCombinationValues, requestKey, startNote, startValues } from "../calcSeries.js";
 import { answerFor, exactBound, exactKey, exactTimes, exactValues, timeAnswerFor } from "../calcExact.js";
@@ -636,7 +636,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
   // The answer before the first failure or past the oldest age in the data
   // (dataRange from the fit): said with the shared extrapolation note. A time
   // found counts with its bound; a time typed counts as the age reached.
-  const extrapolation = (() => {
+  const timeWords = (() => {
     if (!dataRange) return null;
     let lo = null;
     let hi = null;
@@ -655,6 +655,12 @@ export default function Calculator({ functions, unit, params, state, setState, n
     }
     return timeExtrapolation(dataRange, lo, hi, unit ? unitInText(unit) : "");
   })();
+  // A covariate typed past the data's range is the bigger extrapolation often (ANA-DEG-04): said too.
+  const covWords = hasCov ? covariateExtrapolation(covariates, series.map((s) => s.values)) : null;
+  const extrapolation = [timeWords, covWords].filter(Boolean).join(" ") || null;
+  // The covariate values the answer used, labelled beside it (ANA-CVR-14); one combination only.
+  const inputsText = hasCov && !multi ? covariateInputsText(covariates, series[0]?.values) : "";
+  const inputsLine = inputsText ? <span className="calc-answer-inputs text-muted sm">At {inputsText}</span> : null;
 
   // Confidence band of each series for the active function (raw scale only —
   // it isn't conditionalised, so it's hidden when a survived-age is set).
@@ -805,6 +811,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
               })()}
             </span>
           )}
+          {inputsLine}
         </Card>
       ) : remainMode ? (
         <Card size="inner" pad="sm" className="calc-answer">
@@ -818,6 +825,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
               return words ? <span className="calc-answer-ci text-muted"> — {words}</span> : null;
             })()}
           </span>
+          {inputsLine}
         </Card>
       ) : (
       <Card size="inner" pad="sm" className="calc-answer">
@@ -851,6 +859,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
             })()}
           </span>
         )}
+        {inputsLine}
       </Card>
       )}
       {spread && <p className="text-muted calc-spread-words">{spreadWords(spread)}</p>}

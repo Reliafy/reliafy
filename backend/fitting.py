@@ -4479,7 +4479,7 @@ def regression_group_test(df: pd.DataFrame, mapping: dict, fields: list, unit: O
     try:
         data = cg.prepare(df, time_column=mapping.get("x"), group_column=column,
                           censor_column=mapping.get("c"), count_column=mapping.get("n"))
-        groups = cg._natural_order(set(data["group"].tolist()))
+        groups = cg._natural_order(data["group"].tolist())
         if not 2 <= len(groups) <= cg.MAX_GROUPS:
             return None
         out = cg.compare_groups(data, unit=unit, group_column=column)

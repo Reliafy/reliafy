@@ -20,3 +20,16 @@ test("stressExtrapolation: the phrases, the factor, and nothing without a phrase
     /^20 kV is well below the tested 30–36 kV \(an acceleration factor of 612\.3×\)\. The life here rests on/);
   assert.equal(stressExtrapolation([]), null);
 });
+
+test("a covariate past the data's range is said, with the range named (ANA-DEG-04)", async () => {
+  const { covariateExtrapolation, covariateInputsText } = await import("./extrapolation.js");
+  const cov = [{ name: "hours_aged", type: "number", min: 0, max: 1000 }, { name: "site", type: "category", options: ["E", "W"] }];
+  assert.match(covariateExtrapolation(cov, [{ hours_aged: 1635, site: "E" }]),
+    /^hours_aged 1,635 is past the data's range \(0 to 1,000\)\. /);
+  assert.equal(covariateExtrapolation(cov, [{ hours_aged: 500 }]), null);
+  assert.match(covariateExtrapolation([{ name: "T", type: "number", min: 40, max: 80, unit: "°C" }], [{ T: 25 }]),
+    /^T 25 °C is below the data's range \(40 to 80 °C\)/);
+  // ANA-CVR-14: the inputs an answer used, labelled beside it.
+  assert.equal(covariateInputsText(cov, { hours_aged: 1635, site: "E" }), "hours_aged 1,635 · site E");
+  assert.equal(covariateInputsText([], {}), "");
+});
