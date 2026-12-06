@@ -442,8 +442,9 @@ AND/OR/NOT). NOT and dynamic gates can't share a tree.
 - Results: with NOT gates the cut sets are prime implicants (not_occurred lists events that must not occur) \
 and importance is Birnbaum plus the top event given each event; exact. With dynamic gates: numerical \
 integration, no cut sets or importance, and a dynamic gate sharing events with the rest is refused. Open as \
-RBD takes AND/OR/vote only; Open-PSA export refuses dynamic gates. Galileo import (as_fault_tree) keeps \
-csp/wsp/hsp, pand and seq gates.
+RBD takes AND/OR/vote, and a spare as a standby block (same dormancy) where exact: primary and spares basic \
+events with models, used nowhere else. Open-PSA export refuses dynamic gates; its import keeps not. Galileo \
+import (as_fault_tree) keeps csp/wsp/hsp, pand and seq gates.
 - change fault_tree_save: name, top (the top event's gate id) and nodes. A gate: {id, type: gate, label, gate, \
 k (vote), dormancy (spare), inputs: [ids]}. A basic event: {id, type: event, label} plus model (as an RBD block's: \
 saved_model_id, or distribution_id + params, or mean) OR probability (a fixed unavailability q, 0 to 1). A \

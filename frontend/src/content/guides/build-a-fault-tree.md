@@ -130,10 +130,15 @@ rest is refused with a note saying so.
 
 ## Turn it into an RBD, or export it
 
-- **Open as RBD** (OR, AND and vote gates only) saves the tree as a new block
-  diagram: an OR gate becomes
+- **Open as RBD** (OR, AND, vote and SPARE gates) saves the tree as a new
+  block diagram: an OR gate becomes
   blocks in series, an AND gate blocks in parallel, and a vote gate a *k*-of-*n*
-  block. Its numbers match the tree's. A fixed-probability event becomes a
+  block. A SPARE gate becomes one standby block with the gate's dormancy (0
+  cold, 1 hot, between them warm) and its units in the gate's order, but only
+  where that is exact: its primary and spares must be basic events with a
+  failure model, used nowhere else in the tree. Otherwise Open as RBD says why
+  and you analyse the tree here. NOT, PAND and SEQ gates have no block-diagram
+  form. Its numbers match the tree's. A fixed-probability event becomes a
   block with no model (a block needs a life), and a note says so: set its model
   in the builder before you calculate. The RBD doesn't follow later edits to
   the tree.
@@ -143,7 +148,8 @@ rest is refused with a note saying so.
   the file says which. NOT gates are written as Open-PSA `not`; Open-PSA has no
   dynamic gates, so a tree with them can't be exported.
 - **Import** on the Fault trees page reads Open-PSA XML and Galileo `.dft`
-  files as fault trees. A Galileo file's spare gates (`csp`, `wsp`, `hsp`) come
+  files as fault trees. An Open-PSA `not` comes in as a NOT gate (an RBD
+  import still refuses it). A Galileo file's spare gates (`csp`, `wsp`, `hsp`) come
   in as SPARE gates, and `pand` and `seq` as PAND and SEQ. See
   [Import a diagram](/guides/import-a-diagram).
 
