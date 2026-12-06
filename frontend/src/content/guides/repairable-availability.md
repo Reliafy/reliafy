@@ -40,11 +40,24 @@ junction, where either one keeps the system up and each is repaired on its own.
 On an empty diagram the pair is wired from input to output; with a block
 selected, it goes in series after it.
 
-Load-sharing, *n*-identical series and parallel blocks and sub-systems are shown
-greyed, because a repairable diagram can't solve them yet, so you can't build
-something Reliafy can't solve. The note under the menu says what to use instead:
-for more units side by side, select a block and use **New block beside it**; for *k*
-of *n*, a voting node; for a spare that starts when needed, a standby group.
+**Series (n identical)** and **Parallel (n identical)** work here too: *n* units of
+one model, each with the repair time you set in the block's dialog and each repaired on
+its own. Reliafy works the block out as the *n* units drawn side by side (parallel: any
+one keeps it up) or in a row (series: all must work), so the answer is the same as
+drawing them, and each unit has its own row in the results ("Pumps 1", "Pumps 2").
+
+A **Sub-system** block uses another saved repairable diagram as one block, for
+example a pump set used on two lines. Its blocks keep their own repair times, costs and
+maintenance; in the results each is named for where it is ("Line 1 › Pump A"), and the
+same saved pump set on two lines counts as two sets of units. The sub-system must
+itself be repairable, and its diagram can't set its own repair crews, maintenance
+groups or downtime cost: the diagram it's used in sets those. Edit the saved sub-system
+and the diagrams that use it calculate with the change. To edit its blocks in place
+instead, use **Maintenance plan › Expand sub-systems**.
+
+**Load-sharing** is shown greyed, with why: its units would have to be repaired one
+by one while the others carry more load, which can't be worked out yet. Draw each unit
+as a component, or use a non-repairable diagram.
 
 ![The + Add block menu in repairable mode](/guides/img/availability-03-add.png)
 
@@ -202,7 +215,9 @@ runs a chosen time without a stoppage. It's laid out like a non-repairable diagr
 month, a year, five years, **Auto** or **Custom**) sets the horizon and the time the answer is read at, then the
 **chance of no stoppage** over it, the **mean time to first failure**, the **B10** and **B50** lives, the **design
 life** at the reliability you set, and the curve. **As of now** starts it from today's ages, with any block down
-now counted as in repair for as long as you say.
+now counted as in repair for as long as you say. A block's **State now** can also be **By condition**: the
+unit in service now judged by a condition and life model from its readings, its replacements by the block's own
+life model ([how](/guides/condition-based-risk)).
 
 Repairs count: one pump can fail and be repaired while its partner keeps the system up, so a redundant system
 lasts longer than the same diagram without repairs. In series no repair can come before the first stoppage, so

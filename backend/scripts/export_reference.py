@@ -55,7 +55,7 @@ def _support(dist) -> dict | None:
 
 
 def build() -> dict:
-    from backend import alt, fitting, recurrent
+    from backend import alt, fitting, recurrent, recurrent_software
 
     families = []
 
@@ -157,6 +157,8 @@ def build() -> dict:
         "blurb": "Repairable systems — how often a fleet fails, and whether it's improving.",
         "entries": [
             {"id": eid, "name": e["name"]} for eid, e in recurrent.MODELS.items()
+        ] + [
+            {"id": eid, "name": e["name"]} for eid, e in recurrent_software.FAULT_COUNT.items()
         ],
     })
 

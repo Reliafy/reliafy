@@ -35,7 +35,7 @@ import numpy as np
 import pandas as pd
 
 from backend.fitting import DISTRIBUTIONS, FitError, param_values, surpyval_extras
-from backend.services import model_units, rbd_one_shot, rbd_repeats, rbd_unavailability, rbd_wear
+from backend.services import model_units, rbd_one_shot, rbd_repairable_expand, rbd_repeats, rbd_unavailability, rbd_wear
 from backend.services.method_labels import generic_engine_fields, hide_engine_names, route_reason
 from backend.units import normalize_unit, singular_unit, unit_in_text
 from repyability.rbd.helper_classes import PerfectReliability
@@ -504,9 +504,9 @@ def _alt_stress_reliability(model: dict, where: str, resolve_model):
 #: condition-based block, for the user.
 JOINT_REPAIRABLE = (
     "{where} is a condition-based block: one unit in service now, given its readings. A repairable diagram "
-    "replaces a failed unit with a new one, which has none of those readings, so it can't take this block. "
-    "Use a non-repairable diagram for the mission from now, or give this block a life distribution fitted "
-    "to the population's lives.")
+    "replaces a failed unit with a new one, which has none of those readings, so the block needs the life of "
+    "the units that replace it: give it a life distribution fitted to the population's lives, then judge the "
+    "unit in service now by its readings under Calculator › As of now (Condition and life).")
 JOINT_ONE_UNIT = (
     "{where} is a condition-based block: one unit given its own readings. Use it as a single component "
     "block (one per unit, each with its own readings), not as a block of several units or a standby group.")
@@ -1825,19 +1825,31 @@ def _validate_graph_in_unit(
         # Calculate will actually accept.
         if repeats:
             errors.append(rbd_repeats.repairable_message(nodes, repeats))
-        for node in nodes:
+        # Sub-system blocks: their own blocks are checked as this diagram's, by their names
+        # "Sub-system › Block"; a sub-system that can't be used says why.
+        inner: list = []
+        if any(n.get("type") == "subsystem" for n in nodes):
+            try:
+                drawn = rbd_repairable_expand.expand(
+                    {**graph, "nodes": [n for n in nodes if n.get("type") != "loadshare"]},
+                    resolve_subsystem=resolve_subsystem)
+                canvas = {n.get("id") for n in nodes}
+                inner = [n for n in drawn.get("nodes") or [] if n.get("id") not in canvas
+                         and "/" in str(n.get("id")) and n.get("type") != "knode"]
+            except AnalysisError as exc:
+                errors.append(client_message(exc))
+        for node in nodes + inner:
             ntype = node.get("type")
             if ntype in ("input", "output") or node.get("id") in repeats:
                 continue
-            lbl = labels.get(node.get("id"), node.get("id"))
+            lbl = labels.get(node.get("id")) or (node.get("data") or {}).get("label") or node.get("id")
             data = node.get("data") or {}
-            if ntype == "knode":
+            if ntype in ("knode", "subsystem"):
                 continue
-            if ntype == "subsystem":
-                errors.append(
-                    f"“{lbl}” is a sub-system, which a repairable diagram can't take as one block. Expand it "
-                    "into its own blocks (Maintenance plan › Expand sub-systems), wired as inside it, or "
-                    "switch to a non-repairable diagram.")
+            if ntype in ("series", "parallel"):
+                ntype = "component"  # n identical units, each repaired on its own: checked as one of them
+            if ntype == "loadshare":
+                errors.append(rbd_repairable_expand.LOADSHARE_REPAIRABLE.format(where=f"“{lbl}”"))
             elif ntype not in ("component", "standby"):
                 errors.append(
                     f"“{lbl}” isn't supported in a repairable diagram — availability "
@@ -1871,7 +1883,8 @@ def _validate_graph_in_unit(
         # ``analytic`` describes the reliability curve and stays False here;
         # how each availability figure is computed (#154: exact, numerical or
         # only by simulation) comes from RePyability's analysis_routes().
-        routes, ccf_status, refusal = _availability_routes(graph, with_status=True) if valid else (None, None, None)
+        routes, ccf_status, refusal = _availability_routes(
+            graph, with_status=True, resolve_subsystem=resolve_subsystem) if valid else (None, None, None)
         if refusal:
             # RePyability refuses the diagram as drawn (a common-cause group
             # whose members aren't identical): Calculate would fail, so the
@@ -3777,6 +3790,8 @@ def _build_repairable_rbd(graph: dict, resolve_model=None, with_ccf=True, state:
     from backend.services import rbd_maintenance, rbd_policies
 
     current_state = state  # the blocks' states now (the loop below reads each block's pin as ``state``)
+    # Sub-system and n-identical blocks drawn out; a no-op when the caller already did.
+    graph = rbd_repairable_expand.expand(graph, resolve_model)
     rbd_one_shot.refuse_in_repairable(graph)  # a chance per demand has no place in an availability diagram
     from backend.services import rbd_start_chance
 
@@ -3955,7 +3970,7 @@ def _build_repairable_rbd(graph: dict, resolve_model=None, with_ccf=True, state:
             reason = rbd_ccf.long_run_refusal(rbd, working_nodes, broken_nodes)
         else:
             reason = rbd_ccf.common_cause_refusal(rbd, working_nodes, broken_nodes,
-                                                  _node_states(current_state, labels))
+                                                  _node_states(current_state, labels, resolve_model))
         if reason is not None and with_ccf:
             rbd = build(None)
             reason = _with_labels(reason, labels)
@@ -4621,7 +4636,9 @@ def analyze_availability(
     :data:`_AVAIL_SEED`."""
     from backend.services import rbd_costs, rbd_maintenance, rbd_policies
 
-    # Blocks fitted in another unit of the same kind: converted to the diagram's unit, and listed.
+    # Sub-system and n-identical blocks drawn out, then blocks fitted in another unit of the
+    # same kind converted to the diagram's unit, and listed.
+    graph = rbd_repairable_expand.expand(graph, resolve_model)
     graph, conversions = model_units.convert_graph(graph)
     fixed_n = bool(n_simulations)
     n_sims = int(n_simulations) + int(n_simulations) % 2 if n_simulations else _AVAIL_SIMS
@@ -4638,12 +4655,12 @@ def analyze_availability(
     common_cause = common_cause_summary(rbd, overrides, graph)
     # The simulation alone takes the current state (the long-run figures and
     # importance are the same whatever the blocks' states now).
-    node_states = _node_states(state, labels)
+    node_states = _node_states(state, labels, resolve_model)
     sim_overrides = {**overrides, "state": node_states} if node_states else overrides
     sets = _structure_sets(rbd)
     # Blocks that may not start at the window's start: the simulation and the window's figures are
     # mixed over the start states (the long-run figures don't depend on the start).
-    mixed = _start_mixed(rbd, graph, state, labels)
+    mixed = _start_mixed(rbd, graph, state, labels, resolve_model)
 
     try:
         steady = float(rbd.mean_availability(**overrides))
@@ -4789,6 +4806,31 @@ def analyze_availability(
         import logging
 
         logging.getLogger(__name__).exception("Cost/maintenance summary failed")
+    if res is not None:
+        # Downtime risk and an availability contract (gap 4.6), set under Costs…: the spread of
+        # the window's downtime from the run's own per-simulation up times, and the contract
+        # priced per simulated period.
+        try:
+            from backend.services import rbd_downtime_risk
+
+            terms = rbd_downtime_risk.parse(graph)
+            rate = rbd_maintenance.diagram_costs(graph)["downtime_rate"]
+            if terms["threshold"] is not None or rate:
+                risk = rbd_downtime_risk.downtime_risk(res, float(t_simulation), rate, terms["threshold"],
+                                                       bool(antithetic))
+                if risk is not None:
+                    extras["downtime_risk"] = risk
+            if terms["contract"] is not None:
+                contract = rbd_downtime_risk.contract_risk(mixed, terms["contract"], res, float(t_simulation),
+                                                           bool(antithetic), sim_overrides, seed=seed)
+                if contract is not None:
+                    extras["contract"] = contract
+        except AnalysisError as exc:
+            extras["downtime_risk_error"] = str(exc)
+        except Exception:  # noqa: BLE001 - never lose the availability result
+            import logging
+
+            logging.getLogger(__name__).exception("Downtime risk / contract failed")
     try:
         # How the long-run values were found, the repair crews and a safety
         # function's PFDavg / SIL (#156, #157).
@@ -4854,8 +4896,10 @@ def analyze_availability(
         **_start_summary(graph, state),
         "repyability_version": _repyability_version(),
         **({"unit_conversions": conversions} if conversions else {}),
-        # A vote node that needs all of its inputs adds no redundancy.
-        **({"warnings": series} if (series := all_must_work_notes(graph)) else {}),
+        # A vote node that needs all of its inputs adds no redundancy; a unit now judged by its
+        # condition says what readings it's judged on.
+        **({"warnings": series} if (series := all_must_work_notes(graph)
+                                    + joint_now_notes(graph, state, resolve_model)) else {}),
     }
 
 
@@ -5122,10 +5166,13 @@ def parse_current_state(graph: dict, raw) -> Optional[dict]:
             raise AnalysisError(f"{label} is pinned {data['state']}, so it takes no current state.")
         if not isinstance(spec, dict):
             raise AnalysisError(f'{label}: give {{"down": true, "since": …}} or {{"age": …}}; got {spec!r}.')
-        unknown = sorted(set(spec) - {"down", "since", "age"})
+        unknown = sorted(set(spec) - {"down", "since", "age", "joint"})
         if unknown:
             raise AnalysisError(f"{label}: unknown current-state field(s) {', '.join(unknown)} "
-                                "(use down + since, or age).")
+                                "(use down + since, age, or joint).")
+        if spec.get("joint") is not None:
+            out[str(nid)] = {"joint": _joint_now_spec(spec, data, label)}
+            continue
         down = spec.get("down", False)
         if not isinstance(down, bool):
             raise AnalysisError(f"{label}: down must be true or false; got {down!r}.")
@@ -5145,14 +5192,105 @@ def parse_current_state(graph: dict, raw) -> Optional[dict]:
     return dict(sorted(out.items())) or None
 
 
-def _node_states(state: Optional[dict], labels: Optional[dict] = None) -> Optional[dict]:
-    """A canonical current state as RePyability ``NodeState``s, by node id."""
+#: Why a repairable block's unit in service now can't be a condition and life unit.
+JOINT_NOW_REFUSED = (
+    "{where}: the unit in service now can be judged by a condition and life model only on a component "
+    "block with a life distribution of its own (the life of the units that replace it){why}.")
+
+
+def _joint_now_spec(spec: dict, data: dict, label: str) -> dict:
+    """A repairable block's unit in service now as one unit of a condition and life (joint) model:
+    ``{"joint": {"kind": "joint", "modelId", "joint_unit", "unit"?}}``, checked and
+    canonical. The block's own life model is the replacements' life."""
+    joint = spec.get("joint")
+    if spec.get("down") or spec.get("since") is not None or spec.get("age") not in (None, 0):
+        raise AnalysisError(f"{label}: a unit judged by its condition takes its age from its readings: give "
+                            "joint alone (no down, since or age).")
+    model_id = joint.get("modelId") or joint.get("model_id") or joint.get("saved_model_id") if isinstance(joint, dict) else None
+    if not model_id:
+        raise AnalysisError(f"{label}: joint must name a condition and life model (modelId) and its unit "
+                            "(joint_unit: a running unit's id, or age, markers and covariates).")
+    model = data.get("model")
+    why = None
+    if not isinstance(model, dict) or not model:
+        why = ": give the block one first"
+    elif is_joint(model):
+        why = ", not a condition and life model"
+    elif model.get("kind") in ("repairable", "regression", "wear", "degrading"):
+        why = ", not a fitted repairable, covariate or wear model"
+    elif data.get("covariate_schedules") or data.get("standby") or data.get("repair_quality"):
+        why = ", with no load schedule or imperfect repair"
+    elif _runs_part_time(data):
+        why = ", running all the time (not part of it)"
+    if why:
+        raise AnalysisError(JOINT_NOW_REFUSED.format(where=label, why=why))
+    unit = joint.get("joint_unit")
+    if not isinstance(unit, dict) or not unit:
+        raise AnalysisError(f"{label}: pick the unit in service now: a running unit of the model, or enter its "
+                            "age, readings and covariates.")
+    if "readings" in unit and "markers" not in unit:  # the tools' word for them
+        unit = {**{k: v for k, v in unit.items() if k != "readings"}, "markers": unit["readings"]}
+    out = {"kind": "joint", "modelId": str(model_id), "joint_unit": unit}
+    if joint.get("unit"):
+        out["unit"] = joint["unit"]
+    return out
+
+
+def _joint_now_state(spec: dict, label: str, resolve_model):
+    """The ``NodeState`` of a unit in service now judged by a condition and life model: its age from
+    its readings, its life the model's prediction from them (RePyability's ``JointNode``, taken by a
+    ``RepairableRBD`` for the unit now; the units that replace it have the block's own life)."""
+    from repyability import JointNode, NodeState
+
+    from backend import joint as joint_fit
+
+    model = spec["joint"]
+    where = f"{label} (its unit now)"
+    if resolve_model is None:
+        raise AnalysisError(f"{where} is judged by a condition and life model, which this calculation can't open.")
+    entry = resolve_model(model["modelId"])
+    if not entry:
+        raise AnalysisError(f"{where}: saved condition and life model not found — re-fit it or pick another.")
+    if entry.get("kind") != "joint":
+        raise AnalysisError(f"{where}: the saved model isn't a condition and life (joint) model.")
+    inp = joint_unit_inputs(model, entry, where)
+    try:
+        pred = joint_fit.predict(entry["model"], inp.get("covariates"), inp.get("markers"), inp.get("age"))
+        return NodeState(age=float(inp.get("age") or 0.0), model=JointNode(pred))
+    except (FitError, TypeError, ValueError) as exc:
+        raise AnalysisError(f"{where}: {exc}") from None
+
+
+def joint_now_notes(graph: dict, state: Optional[dict], resolve_model) -> list:
+    """What each repairable block's condition-judged unit now is conditioned on (its readings, and
+    whether they're out of date), as a non-repairable condition block says it."""
+    out = []
+    labels = {n.get("id"): (n.get("data") or {}).get("label") or n.get("id") for n in (graph or {}).get("nodes") or []}
+    for nid, spec in (state or {}).items():
+        if not isinstance(spec, dict) or "joint" not in spec or resolve_model is None:
+            continue
+        entry = resolve_model(spec["joint"]["modelId"]) or {}
+        try:
+            inp = joint_unit_inputs(spec["joint"], entry, labels.get(nid, nid))
+        except AnalysisError:
+            continue
+        out.append(joint_reading_note(f"{labels.get(nid, nid)} (its unit now)", inp,
+                                      spec["joint"].get("unit") or entry.get("unit")))
+    return out
+
+
+def _node_states(state: Optional[dict], labels: Optional[dict] = None, resolve_model=None) -> Optional[dict]:
+    """A canonical current state as RePyability ``NodeState``s, by node id (a unit judged by a
+    condition and life model resolves through ``resolve_model``)."""
     if not state:
         return None
     from repyability import NodeState
 
     out = {}
     for nid, spec in state.items():
+        if "joint" in spec:
+            out[nid] = _joint_now_state(spec, (labels or {}).get(nid, nid), resolve_model)
+            continue
         try:
             if spec.get("down"):
                 out[nid] = NodeState(alive=False, down_for=float(spec.get("since") or 0.0))
@@ -5198,7 +5336,7 @@ def _routes_summary(routes: dict, labels: dict, priced: bool = True) -> dict:
     return out
 
 
-def _availability_routes(graph: dict, with_status: bool = False):
+def _availability_routes(graph: dict, with_status: bool = False, resolve_subsystem=None):
     """For the Validate panel: how a repairable diagram's long-run figures,
     figures over time and simulation are computed (route + reason), or None
     when the diagram can't be built from the graph alone (a saved model
@@ -5207,6 +5345,7 @@ def _availability_routes(graph: dict, with_status: bool = False):
     RePyability's refusal of a common-cause group whose members aren't
     identical, in the user's words, else None."""
     try:
+        graph = rbd_repairable_expand.expand(graph, resolve_subsystem=resolve_subsystem)
         rbd, labels, *_ = _build_repairable_rbd(graph)
         summary = _routes_summary(rbd.analysis_routes(), labels, _priced(rbd))
     except AnalysisError as exc:
@@ -5311,14 +5450,14 @@ def no_stoppage(rbd, window: float, labels: dict, node_states: Optional[dict] = 
     return out
 
 
-def _start_mixed(rbd, graph: dict, state: Optional[dict], labels: dict):
+def _start_mixed(rbd, graph: dict, state: Optional[dict], labels: dict, resolve_model=None):
     """``rbd`` with its blocks' start chances (a block's chance of starting on demand,
     :mod:`.rbd_start_chance`): its window figures and simulation mixed over the start states, or
     ``rbd`` itself when no block has a start chance that counts."""
     from backend.services import rbd_start_chance
 
     try:
-        mix = rbd_start_chance.mixture(graph, state, lambda s: _node_states(s, labels))
+        mix = rbd_start_chance.mixture(graph, state, lambda s: _node_states(s, labels, resolve_model))
     except rbd_start_chance.StartChanceError as exc:
         raise AnalysisError(str(exc)) from exc
     return rbd if mix is None else rbd_start_chance.StartChanceMix(rbd, mix)
@@ -5351,13 +5490,14 @@ def availability_at_times(graph: dict, times, resolve_model=None, state: Optiona
     RePyability (``point_availability``, ``mission_availability``, ``expected_events``) for the
     diagram as the exact figures build it. ``status`` is ``simulation_only`` when RePyability has
     no exact or numerical route for one of them, and nothing is computed then."""
+    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks
     graph, _ = model_units.convert_graph(graph)
     rbd, labels, _gates, working_nodes, broken_nodes = _build_repairable_rbd(graph, resolve_model, state=state)
     overrides = {"working_nodes": working_nodes, "broken_nodes": broken_nodes}
-    node_states = _node_states(state, labels)
+    node_states = _node_states(state, labels, resolve_model)
     state_kw = {"state": node_states} if node_states else {}
     summary = _routes_summary(rbd.analysis_routes(), labels, _priced(rbd))
-    rbd = _start_mixed(rbd, graph, state, labels)  # blocks that may not start at the window's start
+    rbd = _start_mixed(rbd, graph, state, labels, resolve_model)  # blocks that may not start at the window's start
     ts = [float(t) for t in times]
     base: dict[str, Any] = {"from": "now" if node_states else "new", "unit": (graph.get("unit") or "").strip(),
                             "times": ts, **_start_summary(graph, state)}
@@ -5419,12 +5559,13 @@ def exact_availability(graph: dict, resolve_model=None, horizon: Optional[float]
     This is the one function the compute service (#149) will run: it takes
     the graph and returns plain JSON."""
     started = time.perf_counter()
+    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks
     graph, _ = model_units.convert_graph(graph)  # blocks fitted in another unit of the same kind
     rbd, labels, gate_ids, working_nodes, broken_nodes = _build_repairable_rbd(graph, resolve_model, state=state)
     overrides = {"working_nodes": working_nodes, "broken_nodes": broken_nodes}
-    node_states = _node_states(state, labels)
+    node_states = _node_states(state, labels, resolve_model)
     ccf_status = common_cause_status(rbd)
-    rbd = _start_mixed(rbd, graph, state, labels)  # blocks that may not start at the window's start
+    rbd = _start_mixed(rbd, graph, state, labels, resolve_model)  # blocks that may not start at the window's start
     chosen, _ = chosen_horizon(horizon, graph)
     window = chosen if chosen is not None else float(_availability_horizon(graph, state))
     routes = rbd.analysis_routes()

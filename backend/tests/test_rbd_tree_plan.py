@@ -487,7 +487,9 @@ def test_expanded_into_a_repairable_diagram_the_tasks_inside_reach_the_plan(api)
     graph = {**rbd["graph"], "repairable": True}
     assert {n["type"] for n in graph["nodes"]} >= {"subsystem"}
     check = api.post("/api/rbds/validate", json={"graph": graph}).json()
-    assert any("Expand it into its own blocks" in e for e in check.get("errors") or [])
+    # Its sub-systems are non-repairable diagrams: a repairable diagram says so, and offers the expansion.
+    assert any("non-repairable diagram as its sub-system" in e and "Expand sub-systems" in e
+               for e in check.get("errors") or [])
     got = api.post("/api/rbds/expand-subsystems", json={"graph": graph})
     assert got.status_code == 200, got.text
     flat = got.json()["graph"]

@@ -111,6 +111,18 @@ def _poisson_kind(model) -> Optional[str]:
             "Homogeneous Poisson Process": "hpp"}.get(name)
 
 
+def _software_growth(process) -> bool:
+    """A software reliability growth model (Goel-Okumoto, the S-shaped ones,
+    Musa-Okumoto) or a fault-count model: RePyability 0.20 takes none of them
+    as a block's life (their cumulative failures level off), so a block
+    refuses them, saying why."""
+    from backend import recurrent_forecast as rf
+
+    name = getattr(getattr(process, "dist", None), "name", None)
+    return rf.nhpp_id(process) in ("goel_okumoto", "yamada_delayed_s", "inflection_s", "musa_okumoto") or name in (
+        "Jelinski-Moranda", "Littlewood-Verrall")
+
+
 def form_of(process) -> Optional[str]:
     """The form of a live surpyval repairable model, or None for one a block
     can't take (a regression on covariates, say)."""
@@ -135,6 +147,10 @@ def describe_process(process) -> dict:
     """``{form, params, options}`` of a live repairable model: what the block
     stores, the export writes and the pane shows."""
     form = form_of(process)
+    if form is None and _software_growth(process):
+        raise AnalysisError("This software growth model can't be a block: it expects a limited number of failures in "
+                            "all (or, Musa-Okumoto, ever fewer), so it isn't a life a repair can return a unit to. "
+                            "Fit Crow-AMSAA, Cox-Lewis or HPP to the same failures for a block.")
     if form is None:
         raise AnalysisError("This repairable model can't be a block: its failure rate depends on covariates or "
                             "a cause. Fit Crow-AMSAA, Duane, Cox-Lewis, HPP, ARA, ARI, G1 or a generalised renewal "

@@ -906,6 +906,13 @@ def get_live_model(db, model_id: str, owner_id: str | list[str]) -> dict | None:
         except Exception:  # noqa: BLE001 - a fit that can't be rebuilt reads as not found
             return None
         return {"model": live, "name": doc.name, "results": doc.results or {}, "spec": doc.spec or {}}
+    if isinstance(model_id, str) and model_id.startswith("rbd:"):
+        # A sub-system block on a repairable diagram (rbd_repairable_expand): the saved diagram's
+        # graph, in the same owner scope as every other block's model.
+        from backend.services import rbds as rbds_service
+
+        doc = rbds_service.get_rbd(db, model_id[len("rbd:"):], owner_id)
+        return {"graph": doc.graph or {}, "name": doc.name} if doc is not None else None
     model = get_model(db, model_id, owner_id)
     if model is None:
         return None

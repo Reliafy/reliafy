@@ -49,10 +49,9 @@ def test_compare_two_dominance_and_metrics():
     assert res["verdict"]["more_reliable"] == "b"
     assert len(res["a"]["sf"]) == len(res["time"])
     assert res["b"]["metrics"]["median"] > res["a"]["metrics"]["median"]
-    # Each side named once; the medians in the order the sentence names them.
+    # Labelled numbers only: each side named once with its median, no verdict.
     text = res["verdict"]["text"]
-    assert text.count("Conveyor B") == 1 and text.count("Conveyor A") == 1, text
-    assert text.startswith("Conveyor B is more reliable than Conveyor A across the range. Median life 133 vs 66.6 hours")
+    assert text == "Median life: Conveyor A 66.6 vs Conveyor B 133 hours.", text
     # A comparison saved with the older, longer wording reads the new way in lists.
     old = {**res, "verdict": {**res["verdict"], "text": "long old text"}}
     assert st.compare_headline(old) == text
@@ -267,7 +266,7 @@ def test_optimal_replacement_range_says_when_a_bound_stops_paying():
 
 
 @pytest.mark.parametrize("dist, params, reason, words", [
-    ("exponential", [{"name": "failure_rate", "value": 0.001}], "constant_failure_rate", "failure rate is constant"),
+    ("exponential", [{"name": "failure_rate", "value": 0.001}], "constant_failure_rate", "Failure rate: constant"),
     ("weibull", [{"name": "alpha", "value": 30}, {"name": "beta", "value": 0.8}], "no_wear_out", "falls with age"),
     ("weibull", [{"name": "alpha", "value": 30}, {"name": "beta", "value": 1.0}], "no_wear_out", "failure rate is constant"),
 ])
@@ -275,7 +274,7 @@ def test_optimal_replacement_says_why_no_age_pays(dist, params, reason, words):
     res = st.optimal_replacement(dist, params, 1000, 8000)
     assert res["beneficial"] is False and res["optimal_time"] is None
     assert res["reason"] == reason
-    assert res["recommendation"].startswith("Replacing on age doesn't pay for this model")
+    assert res["recommendation"].startswith("Optimal replacement age: none")
     assert words in res["recommendation"]
 
 

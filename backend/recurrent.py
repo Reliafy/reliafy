@@ -319,7 +319,11 @@ def all_models() -> list[dict]:
     repair Poisson processes, intensity regression and imperfect repair."""
     from backend import recurrent_models as extra
 
+    from backend import recurrent_software as software
+
     out = [{"id": k, "name": v["name"], "family": "nhpp"} for k, v in MODELS.items()]
+    out += [{"id": k, "name": v["name"], "short": v["short"], "family": "nhpp", "fault_count": True}
+            for k, v in software.FAULT_COUNT.items()]
     out += [{"id": k, "name": v["name"], "short": v["short"], "family": v["family"], "desc": v["desc"]}
             for k, v in extra.EXTRA_MODELS.items()]
     return out
@@ -347,6 +351,140 @@ def one_stream(df: pd.DataFrame, mapping: dict) -> tuple[pd.DataFrame, dict]:
     if not mapping.get("one_stream") or mapping.get("i"):
         return df, mapping
     return df.assign(**{ONE_STREAM_COLUMN: ONE_STREAM_NAME}), {**mapping, "i": ONE_STREAM_COLUMN}
+
+
+# ---------------------------------------------------------------------------
+# Counts at inspections (panel counts)
+# ---------------------------------------------------------------------------
+#: The bootstrap behind the panel-count MCF's band: resamples of systems, seeded;
+#: fewer for more inspections (each resample refits the estimate), none past the last.
+PANEL_BOOTS = ((100, 400), (500, 200))
+PANEL_SEED = 0
+
+
+def panel_boots(rows: int) -> int:
+    """The resamples behind the panel-count band for ``rows`` inspections (0: no band)."""
+    return next((b for most, b in PANEL_BOOTS if rows <= most), 0)
+
+
+def is_panel(mapping: dict | None) -> bool:
+    """Whether the rows are counts found at inspections (``panel``): each row
+    an inspection of a system at time x, n the failures found since the one
+    before (0 counts too). The failure times themselves are never seen."""
+    return bool((mapping or {}).get("panel"))
+
+
+def panel_inputs(df: pd.DataFrame, mapping: dict) -> dict:
+    """The fitters' inputs from counts at inspections: each row the interval
+    from the system's previous inspection (0 at its first) to this one
+    (``x`` as ``[start, end]`` pairs), interval-censored (``c = 2``) with its
+    count (``n``, 0 allowed). Each system is watched to its last inspection.
+    ``times`` keeps each row's inspection time for the panel-count MCF."""
+    for key, what in (("x", "x: the time of each inspection"),
+                      ("n", "n: how many failures each inspection found since the one before")):
+        col = mapping.get(key)
+        if not col:
+            raise FitError(f"Counts at inspections need {what}. Change the reading to pick it.")
+        if col not in df.columns:
+            raise FitError(f"Column '{col}' is not in the dataset.")
+    if not mapping.get("i") or mapping["i"] not in df.columns:
+        raise FitError("Column mapping is missing 'i'.")
+    for key in ("c", "tl", "tr", "t"):
+        if mapping.get(key):
+            raise FitError("Counts at inspections take no status, start or end of record: each system is watched "
+                           "from 0 to its last inspection. Change the reading to leave them out, or choose Each "
+                           "failure's time.")
+    x = pd.to_numeric(df[mapping["x"]], errors="coerce")
+    n = pd.to_numeric(df[mapping["n"]], errors="coerce")
+    keep = x.notna() & n.notna() & ~_blank_ids(df[mapping["i"]])
+    if not keep.any():
+        raise FitError("No usable rows: each inspection needs a system, a numeric time and a count.")
+    frame = pd.DataFrame({"i": df[mapping["i"]][keep].astype(str).to_numpy(), "x": x[keep].to_numpy(dtype=float),
+                          "n": n[keep].to_numpy(dtype=float)})
+    if (frame.x <= 0).any():
+        raise FitError("Every inspection time must be above 0: the time since the system was new (or its records "
+                       "started).")
+    if (frame.n < 0).any() or (frame.n != np.round(frame.n)).any():
+        raise FitError("Each count must be a whole number of failures, 0 or more.")
+    dup = frame.duplicated(["i", "x"])
+    if dup.any():
+        row = frame[dup].iloc[0]
+        raise FitError(f"{row.i} has two inspections at {row.x:g}. Give each inspection one row, with the "
+                       "failures found since the one before.")
+    if frame.n.sum() <= 0:
+        raise FitError("No failures were counted at any inspection, so there's nothing to fit.")
+    frame = frame.sort_values(["i", "x"], kind="stable")
+    start = frame.groupby("i")["x"].shift(1).fillna(0.0).to_numpy(dtype=float)
+    return {"x": np.column_stack([start, frame.x.to_numpy(dtype=float)]), "i": frame.i.to_numpy(),
+            "c": np.full(len(frame), 2, dtype=int), "n": frame.n.to_numpy(dtype=int),
+            "times": frame.x.to_numpy(dtype=float)}
+
+
+def panel_observed(inputs: dict, band: bool = True) -> dict:
+    """The observed MCF from counts at inspections: SurPyval's panel-count
+    MCF (maximum likelihood, Wellner and Zhang 2000) at the inspection times,
+    with its 90% two-sided band from resampling systems (seeded)."""
+    from surpyval.recurrent import PanelCountMCF
+
+    with ignore_warnings(), np.errstate(all="ignore"):
+        pm = PanelCountMCF.fit(inputs["times"], inputs["n"], i=inputs["i"], how="MLE")
+        xs = np.asarray(pm.x, dtype=float)
+        est = np.asarray(pm.mcf_hat, dtype=float)
+        lower = upper = None
+        boots = panel_boots(len(inputs["times"]))
+        if band and boots and len(set(np.asarray(inputs["i"]).tolist())) > 1:
+            try:
+                cb = np.asarray(pm.mcf_cb(xs, alpha_ci=1 - CI_LEVEL, n_boot=boots, random_state=PANEL_SEED),
+                                dtype=float)
+                lower, upper = cb[:, 0].tolist(), cb[:, 1].tolist()
+            except Exception:  # noqa: BLE001 - the band is optional
+                lower = upper = None
+    return {"x": xs.tolist(), "mcf": est.tolist(), "lower": lower, "upper": upper}
+
+
+def _fit_panel(df: pd.DataFrame, mapping: dict, model_id: str, unit: str, gof_test: bool, windows,
+               chosen) -> tuple[dict, str]:
+    """A minimal-repair model fitted to counts at inspections: the Poisson
+    process's likelihood of each count over its interval."""
+    from backend import recurrent_models as extra
+    from backend import recurrent_software as software
+
+    if model_id not in MODELS:
+        name = (software.FAULT_COUNT.get(model_id) or extra.EXTRA_MODELS.get(model_id) or {}).get("name")
+        if name:
+            raise FitError(f"{name} needs each failure's time; counts at inspections don't say when each failure "
+                           "happened. Fit a minimal-repair model (Crow-AMSAA, HPP, Cox-Lewis or a software growth "
+                           "model) to counts.")
+        raise FitError(f"Unknown model '{model_id}'.")
+    if windows or mapping.get("ws") or mapping.get("we"):
+        raise FitError("Counts at inspections take no gaps in the records: each count covers the time since the "
+                       "inspection before. Clear the gaps.")
+    inputs = panel_inputs(df, mapping)
+    fit_in = {k: v for k, v in inputs.items() if k != "times"}
+    try:
+        with np.errstate(all="ignore"):
+            para = note_fit(_fit_nhpp(model_id, fit_in, unit))
+    except FitError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - surface SurPyval's message
+        raise FitError(extra.plain_error(exc)) from exc
+    payload = _build_payload(None, para, fit_in, model_id, unit, gof_test=False, obs=panel_observed(inputs, band=gof_test))
+    payload["data_layout"] = "panel"
+    payload["panel"] = {
+        "inspections": int(len(inputs["times"])),
+        "method": ("Counts at inspections: each count is the failures in the interval since the system's previous "
+                   "inspection, and the model is fitted to the counts by maximum likelihood (a Poisson count for "
+                   "each interval). The observed MCF is the panel-count maximum likelihood estimate (Wellner and "
+                   "Zhang 2000)" + (f", its 90% two-sided band from {panel_boots(len(inputs['times']))} resamples of "
+                                    "the systems." if panel_boots(len(inputs["times"])) else
+                                    "; no band past 500 inspections (each resample refits the estimate).")),
+    }
+    # Cramér-von Mises and the residuals need each failure's time.
+    payload["gof_test"] = None
+    payload["termination"] = {"kind": "time", "end": payload.get("end_of_observation"), "source": "inspections"}
+    if chosen:
+        payload["subset"] = chosen
+    return _json_safe(payload), store_live(para)
 
 
 def parse_record_end(value) -> float | None:
@@ -438,10 +576,25 @@ def fit(df: pd.DataFrame, mapping: dict, model_id: str = "crow_amsaa", unit: str
     if model_id == BEST:
         return fit_best(df, mapping, unit, gof_test=gof_test, windows=windows, record_end=record_end,
                         systems=systems)
+    from backend import recurrent_software as software
+
     df, mapping = one_stream(df, mapping)
     given = mapping
     df, chosen = per.only_systems(df, mapping, systems)
+    if is_panel(mapping):
+        return _fit_panel(df, mapping, model_id, unit, gof_test=gof_test, windows=windows, chosen=chosen)
     df, mapping = with_record_end(df, mapping, record_end)
+
+    if model_id in software.FAULT_COUNT:
+        if windows or mapping.get("ws"):
+            raise FitError(f"{software.FAULT_COUNT[model_id]['short']} takes one unbroken test: clear the gaps "
+                           "in the records, or fit Goel-Okumoto.")
+        payload, live = software.fit_fault_count(df, mapping, model_id, unit)
+        _record_end_note(payload, df, mapping, windows)
+        _add_data_notes(payload, df, mapping)
+        _termination(payload, given, record_end)
+        _per_system(payload, df, mapping, windows, chosen)
+        return payload, store_live(live)
 
     if model_id in extra.EXTRA_MODELS:
         windows = extra.windows_from(df, mapping, windows) if (windows or mapping.get("ws")) else None
@@ -454,7 +607,7 @@ def fit(df: pd.DataFrame, mapping: dict, model_id: str = "crow_amsaa", unit: str
         _per_system(payload, df, mapping, windows, chosen)
         return payload, store_live(live)
     if model_id not in MODELS:
-        choices = MODEL_CHOICES + list(extra.EXTRA_MODELS)
+        choices = MODEL_CHOICES + list(software.FAULT_COUNT) + list(extra.EXTRA_MODELS)
         raise FitError(f"Unknown model '{model_id}'. Choose one of: {', '.join(choices)}.")
     inputs = build_inputs(df, mapping)
     gaps = None
@@ -513,6 +666,18 @@ BEST_LEFT_OUT = (
     {"id": "pi_nhpp", "name": "Proportional intensity (covariates)",
      "reason": "needs covariates: fit it by itself under Covariates"},
 )
+# Jelinski-Moranda and Littlewood-Verrall take one test campaign, not a fleet: compared by their predictions.
+BEST_LEFT_OUT += (
+    {"id": "jelinski_moranda", "name": "Jelinski-Moranda",
+     "reason": "takes one test campaign's failures: compare it under Diagnostics › Prediction check"},
+    {"id": "littlewood_verrall", "name": "Littlewood-Verrall",
+     "reason": "takes one test campaign's failures: compare it under Diagnostics › Prediction check"},
+)
+#: Counts at inspections: the models that need each failure's time are left out.
+PANEL_LEFT_OUT = (
+    {"id": "imperfect_repair", "name": "Imperfect repair and renewal",
+     "reason": "need each failure's time; counts at inspections don't say when each failure happened"},
+)
 BEST_CRITERION = "aic"
 
 
@@ -540,7 +705,9 @@ def fit_best(df: pd.DataFrame, mapping: dict, unit: str = "", gof_test: bool = T
     likelihood and its distance from the best; the ones that couldn't be
     fitted, each with why; and the ones left out, each with why."""
     ranking, failed = [], []
-    for model_id, opts in BEST_CANDIDATES:
+    panel = is_panel(mapping)
+    candidates = [(m, o) for m, o in BEST_CANDIDATES if not panel or m in MODELS]
+    for model_id, opts in candidates:
         cid, name = _candidate_id(model_id, opts), _candidate_name(model_id, opts)
         try:
             with ignore_warnings(), np.errstate(all="ignore"):
@@ -576,7 +743,8 @@ def fit_best(df: pd.DataFrame, mapping: dict, unit: str = "", gof_test: bool = T
                             windows=windows, record_end=record_end, systems=systems)
     payload["selection"] = _json_safe({
         "criterion": BEST_CRITERION, "criterion_label": "AIC",
-        "candidates": ranking, "failed": failed, "left_out": list(BEST_LEFT_OUT),
+        "candidates": ranking, "failed": failed,
+        "left_out": list(BEST_LEFT_OUT) + (list(PANEL_LEFT_OUT) if panel else []),
         "winner": {"id": win["id"], "model_id": win["model_id"], "options": win["options"]},
         "note": ("Every repairable model fitted to the same data and ranked by AIC (2k − 2 × log-likelihood, k "
                  "the number of parameters): lower is better, and under 2 apart the data can't tell two models "
@@ -856,14 +1024,17 @@ def fit_method(model_id: str) -> dict:
     return {"id": "mle", "text": text}
 
 
-def _build_payload(np_model, para, inputs: dict, model_id: str, unit: str, gof_test: bool = True) -> dict:
+def _build_payload(np_model, para, inputs: dict, model_id: str, unit: str, gof_test: bool = True,
+                   obs: dict | None = None) -> dict:
     x, i = inputs["x"], inputs["i"]
     n_systems = int(len(set(i.tolist())))
     n_events = failure_count(inputs)
 
-    # Nonparametric MCF step (observed) with a 90% confidence band.
+    # Nonparametric MCF step (observed) with a 90% confidence band (``obs``:
+    # counts at inspections bring their own, the panel-count MCF).
     from backend.recurrent_models import _observed
-    obs = _observed(np_model, x if inputs.get("tr") is not None else None)
+    if obs is None:
+        obs = _observed(np_model, x if inputs.get("tr") is not None else None)
     nx, mcf_obs, lower, upper = obs["x"], obs["mcf"], obs["lower"], obs["upper"]
 
     # Parametric fit + fitted MCF over a smooth grid to the last observation.
@@ -1064,9 +1235,10 @@ def failure_count(inputs: dict) -> int:
     counting its ``n``. An end-of-record row (``c = 1``) says where a system's
     record ends; it isn't a failure, so it isn't counted."""
     x = np.asarray(inputs["x"])
-    c = np.asarray(inputs.get("c", np.zeros(x.size, dtype=int)), dtype=int)
-    n = np.asarray(inputs.get("n", np.ones(x.size, dtype=int)), dtype=int)
-    return int(n[c == 0].sum())
+    c = np.asarray(inputs.get("c", np.zeros(len(x), dtype=int)), dtype=int)
+    n = np.asarray(inputs.get("n", np.ones(len(x), dtype=int)), dtype=int)
+    # (c = 2: a count found at an inspection, the failures between it and the one before)
+    return int(n[(c == 0) | (c == 2)].sum())
 
 
 def _first(values) -> float | None:
@@ -1881,6 +2053,22 @@ def _as_cif_model(model_or_params):
     raise FitError("Model must be a fitted recurrence model or a parameter spec.")
 
 
+FALLING_ONLY = ("{name}'s failure rate doesn't rise with age (it falls as faults are found and fixed), so an "
+                "overhaul never pays: there's nothing to time. Overhauls need a model whose rate rises, such as "
+                "Crow-AMSAA with β above 1.")
+
+
+def refuse_falling(model) -> None:
+    """A software growth or fault-count model can't be overhauled (planning #1068: their rate falls, or
+    rises only briefly at the start of testing); said in words rather than an empty optimum."""
+    from backend import recurrent_forecast as rf
+
+    kind = rf.nhpp_id(model)
+    name = getattr(getattr(model, "dist", None), "name", None)
+    if kind in SOFTWARE_GROWTH or name in ("Jelinski-Moranda", "Littlewood-Verrall"):
+        raise FitError(FALLING_ONLY.format(name=MODELS[kind]["name"] if kind in MODELS else name))
+
+
 def _positive(value, label: str) -> float:
     try:
         v = float(value)
@@ -1954,6 +2142,7 @@ def optimal_overhaul(model_or_params, cost_repair, cost_overhaul, t_max=None, ho
     horizon = _positive(horizon, "Horizon") if horizon is not None else None
 
     model = _as_cif_model(model_or_params)
+    refuse_falling(model)
     shape, t_ref = _growth_exponent(model)
     base = {"cost_repair": cr, "cost_overhaul": co, "shape": shape}
 

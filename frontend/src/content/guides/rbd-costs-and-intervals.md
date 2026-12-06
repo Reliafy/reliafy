@@ -84,6 +84,15 @@ days, weeks, months or years).
 
 ![Diagram costs: 2,000 an hour of downtime, owned for 87,600 hours, at 7% a year](/guides/img/costs-02-diagram.png)
 
+Two more settings in **Costs…** price the bad year, not just the average:
+
+- **Downtime threshold**: a limit on the system's downtime per window, in the
+  diagram's unit (24 hours, say).
+- **Availability contract**: a **Target availability** (%) over each
+  **Contract period** (blank uses the Calculator's window), a **Penalty per
+  point short** for every percentage point under it, and optionally a **Bonus
+  per point over** and a **Cap per period**.
+
 **Crews and groups…** in the same menu sets how many **Repair crews** work at
 once (blank is unlimited) and each maintenance group's **Set-up cost per
 stop**. With fewer crews than jobs, a failed block waits for a crew. That is
@@ -126,6 +135,32 @@ failures drop from 0.73 to 0.69 a year, and the running cost from 8.22 to
 7.99 an hour. These are exact long-run figures. Where a diagram has none
 (limited crews with planned work, imperfect repair), it says so instead.
 
+**Downtime risk** comes with a simulation, once a system downtime cost or a
+downtime threshold is set. It reads each simulated window's downtime, planned
+and unplanned:
+
+- **Downtime per window, median**, with its 90% band (the 5th to 95th
+  percentile of the simulated windows), and the **mean**.
+- **Downtime cost per window, mean**, at the system downtime cost, with its
+  band.
+- **Chance of more than** the threshold **down**, with its 90% one-sided upper
+  bound.
+
+For one pump that fails on average every 1,000 hours and isn't repaired within a
+100-hour window, a threshold of 10 hours gives a chance of about 8.6% (the
+pump failing in the first 90 hours: 1 − e^−0.09), and the band runs from 0 to
+about 49 hours.
+
+**Availability contract** prices the contract on each simulated period, from
+the same start as the window: the **Chance a period meets** the target (with
+its 90% one-sided lower bound), the **Expected penalty per period** (and its
+95th percentile), the **Expected bonus per period** when there is one, and the
+**Availability per period** with its 90% band. A point is one percentage point
+of availability; part points pay in proportion, and the cap limits each period.
+For the same pump with a 95% target over 100 hours at 1,000 a point short, the
+chance of meeting it is about 91% (e^−0.095) and the expected penalty about
+4,370 a period. Nothing here is discounted.
+
 ## 4. Choose the intervals
 
 The **Design** tab's **Maintenance and proof-test intervals** chooses every
@@ -147,8 +182,8 @@ gets that right.
 
 For the pumps, the cheapest age is **1,823 hours** rather than 1,500. The
 running cost falls from 7.99 to 7.92 an hour, and the availability barely
-moves. A small saving: the 1,500-hour plan was already close. If the
-intervals as drawn are already the best, it says so.
+moves. When the chosen intervals match the ones drawn, the result reads
+"Chosen intervals: as drawn" with the running cost.
 
 Each interval comes back in its task's own unit: a proof test counted in
 running hours gets its best interval in running hours ("every 2,000 running

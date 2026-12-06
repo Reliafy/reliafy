@@ -423,6 +423,12 @@ export function gofTestModel(id) {
   return request(`/api/models/${id}/gof-test`, { method: "POST" });
 }
 
+// The Diagnostics tab's likelihood contour of a saved two-parameter model (worked out on asking), or of an
+// unsaved fit at its ``functions.contour_path``.
+export function likelihoodContour(id, path = null) {
+  return request(path || `/api/models/${encodeURIComponent(id)}/likelihood-contour`, { method: "POST" });
+}
+
 // The same for an unsaved fit, at its ``functions.gof_test_path``.
 export function gofTestLive(path) {
   return request(path, { method: "POST" });
@@ -765,6 +771,31 @@ export function createNotationDataset(name, text, unit, libraryId = null) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: name || "", text: text || "", unit: unit || "",
+                             ...(libraryId ? { library_id: libraryId } : {}) }),
+    }),
+    "dataset_upload"
+  );
+}
+
+// New dataset's "Warranty table": what a pasted shipment-by-return-period table (a Nevada chart) reads as,
+// and the life data it would be saved as. Saves nothing; a table that can't be read answers { error }.
+// ``layout``: "warranty" (the columns calendar periods, the staircase) or "warranty_age" (periods in service).
+export function readWarrantyTable(text, unit = null, layout = "warranty", { signal } = {}) {
+  return request("/api/datasets/warranty/read", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: text || "", layout, ...(unit ? { unit } : {}) }),
+    signal,
+  });
+}
+
+// Save a warranty table as a Non-repairable dataset (its life data, with its reading).
+export function createWarrantyDataset(name, text, unit, layout = "warranty", libraryId = null) {
+  return withEvent(
+    request("/api/datasets/warranty", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: name || "", text: text || "", unit: unit || "", layout,
                              ...(libraryId ? { library_id: libraryId } : {}) }),
     }),
     "dataset_upload"
@@ -1695,12 +1726,33 @@ export function overhaulReplace(body) {
   return postJson("/api/strategy/overhaul-replace", body);
 }
 
+// Repair again or replace, for a fleet, from a joint frailty model typed as parameters (gap 4.6).
+export function repairOrReplace(body) {
+  return postJson("/api/strategy/repair-or-replace", body);
+}
+
 export function recurrentOverhaul(id, costRepair, costOverhaul) {
   return request(`/api/recurrent/models/${id}/overhaul`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ cost_repair: costRepair, cost_overhaul: costOverhaul }),
   });
+}
+
+// The best release time (Okumoto-Goel) of a saved software growth model:
+// { test_cost, fix_cost, field_cost, life?, reliability?, mission? }.
+export function recurrentReleaseTime(id, body) {
+  return request(`/api/recurrent/models/${id}/release-time`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+// The prediction check of a saved repairable model (one stream of failures),
+// kept with the model: { result }.
+export function recurrentPredictionCheck(id) {
+  return request(`/api/recurrent/models/${id}/prediction-check`, { method: "POST" });
 }
 
 // Reliability growth projection (AMSAA-Crow, #232): the panel's inputs (the

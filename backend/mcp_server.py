@@ -1288,7 +1288,7 @@ _UNITS_LISTED = 10
 def _recurrent_extras(r: dict) -> dict:
     """#65: what a covariate, imperfect-repair, gapped or cause-marked fit
     adds — each covariate's rate ratio in words, the repair effectiveness
-    and the repair test's verdict, each system's next failure, the
+    and the repair tests, each system's next failure, the
     observation gaps and the growth of each cause."""
     out: dict[str, Any] = {}
     if r.get("fit_warning"):
@@ -1313,7 +1313,7 @@ def _recurrent_extras(r: dict) -> dict:
             "reading": rest.get("sentence"), "scale": rest.get("scale")}
     rt = r.get("repair_test")
     if rt:
-        out["repair_test"] = {"verdict": rt["verdict"], "reading": rt["sentence"],
+        out["repair_test"] = {"level": rt.get("level"),
                               **{k: {"p_value": _sig(rt[k]["p_value"]), "rejected": rt[k]["rejected"]}
                                  for k in ("perfect", "minimal") if rt.get(k)}}
     nf = r.get("next_failure")
@@ -1605,6 +1605,10 @@ def list_models(
 def get_model(
     ctx: Context,
     model_id: Annotated[str, Field(description="A model id from list kind models.")],
+    contour: Annotated[Optional[bool], Field(description=(
+        "True: a two-parameter distribution adds `contour`, its 90% joint likelihood-ratio region: the "
+        "boundary's points over the two parameters, each one's least and greatest value in it, and the method "
+        "(available false, with the reason, for other models)."))] = None,
 ) -> dict[str, Any]:
     """A saved model in full, life or recurrent. Life: parameters with 90% CIs, goodness of fit, metrics and
     `life` (B1–B50 and MTTF with one-sided 90% lower bounds); regression models add `validation` (Harrell's C,
@@ -1671,6 +1675,8 @@ def get_model(
         elif r.get("fit_ok") is False or r.get("fit_warning"):
             # Lead with it, as the fit tools do.
             out = {"fit_ok": False, "warning": _fit_failure_warning(r.get("fit_warning")), **out}
+        if contour:
+            out["contour"] = _model_contour(db, m, owners)
         return out
     doc = recurrent_service.get_model(db, model_id, owners)
     if doc is not None:
@@ -1691,6 +1697,20 @@ def get_model(
         return {**_degradation_brief(deg),
                 **_degradation_report(degradation_service.current_results(db, deg, owners) or {})}
     raise ToolError("Model not found.")
+
+
+def _model_contour(db, m, owners) -> dict[str, Any]:
+    """get model's ``contour``: the 90% joint region of a saved two-parameter distribution (its boundary, not
+    the Diagnostics chart's grid), or why there's none."""
+    from backend import likelihood_contour
+
+    if m.kind != "distribution" or (m.results or {}).get("no_finite_maximum"):
+        return likelihood_contour._refusal(likelihood_contour.NOT_TWO)
+    try:
+        entry = models_service.get_live_model(db, m.id, owners) or {}
+    except (models_service.ModelNotFound, FitError):
+        entry = {}
+    return likelihood_contour.brief(likelihood_contour.contour(entry.get("model")))
 
 
 _FitDistribution = Annotated[str, Field(
@@ -4067,6 +4087,12 @@ def upload_dataset(
     library_id: Annotated[Optional[str], Field(max_length=64, description=(
         "Also add every dataset made (each part of a split too) to this library of the user's, as snapshots: "
         "all or nothing."))] = None,
+    layout: Annotated[Optional[Literal["warranty", "warranty_age"]], Field(description=(
+        "With csv or upload_id: the table is a warranty table (Nevada chart), one row per shipment: its label, "
+        "units shipped, then its returns in each period. warranty: the columns are calendar periods (the "
+        "staircase, each shipment one column further right); warranty_age: the columns are periods in "
+        "service. Saved as Non-repairable life data (returns interval censored in their period, survivors "
+        "right censored at their age); needs unit (one period: months…); no column arguments."))] = None,
 ) -> dict[str, Any]:
     """Save a dataset from CSV text (csv) or a file sent with change upload_create (upload_id; an .xlsx
     needs sheet), with its reading (which column is x, c, n, …, Z); returns its id, columns, a preview and
@@ -4078,6 +4104,11 @@ def upload_dataset(
     if (csv is None) == (upload_id is None):
         raise ToolError("Give either csv (text), upload_id (a file sent through change upload_create) or notation "
                         "(typed lives) — exactly one.")
+    if layout is not None:
+        return _upload_warranty(user, db, name, csv, upload_id, sheet, layout, unit, library_id,
+                                [k for k, v in (("dataset_col", dataset_col), ("no_header", no_header), ("x_col", x_col),
+                                                ("xl_col", xl_col), ("xr_col", xr_col), ("c_col", c_col),
+                                                ("n_col", n_col), ("z_cols", z_cols)) if v is not None])
     if library_id and user.get("mcp_plan", "pro") != "pro":
         raise Refusal(_pro_only_message("change.library_add"), "pro_only")
     lib = _own_library(db, user["uid"], library_id) if library_id else None
@@ -4155,6 +4186,46 @@ def _upload_notation(ctx, user, db, name: str, text: str, unit: Optional[str], l
     result = {"id": ds.id, "name": ds.name, "n_rows": ds.n_rows, "columns": [c["name"] for c in ds.columns],
               "preview": datasets_service.preview_rows(ds, 5), "url": _url(f"/data/{ds.id}"),
               "read_as": out["summary"], "reading": _reading_out(*dataset_reading.for_dataset(ds))}
+    if added:
+        result["library"] = added
+    return result
+
+
+def _upload_warranty(user, db, name: str, csv: Optional[str], upload_id: Optional[str], sheet: Optional[str],
+                     layout: str, unit: Optional[str], library_id: Optional[str], extra: list) -> dict[str, Any]:
+    """upload_dataset with layout: a warranty table (services/warranty_table.py) saved as its life data, as
+    the app's New dataset › Warranty table does."""
+    from backend.services import warranty_table
+
+    if extra:
+        raise ToolError(f"A warranty table names its own columns: leave out {', '.join(extra)}.")
+    if not (unit or "").strip():
+        raise ToolError("A warranty table needs unit: the length of one period (months, weeks…).")
+    if library_id and user.get("mcp_plan", "pro") != "pro":
+        raise Refusal(_pro_only_message("change.library_add"), "pro_only")
+    lib = _own_library(db, user["uid"], library_id) if library_id else None
+    upload = None
+    if upload_id is not None:
+        upload, text, _ = _upload_table(db, user["uid"], upload_id, sheet)
+    else:
+        text = csv
+    try:
+        out = warranty_table.read(text or "", unit, layout)
+    except warranty_table.WarrantyTableError as exc:
+        raise ToolError(f"Couldn't read the warranty table: {exc}") from None
+    _cap(db, user, "datasets", "datasets")
+    try:
+        ds, reused = datasets_service.create_or_reuse(db, name.strip(), out["csv"].encode(), user["uid"],
+                                                      reading=out["reading"])
+    except (dataset_reading.ReadingError, FitError) as exc:
+        raise ToolError(str(exc)) from None
+    added = _upload_into_library(db, user["uid"], lib, [(ds, reused)])
+    if upload is not None:
+        uploads_service.delete(db, upload["_id"])
+    result = {"id": ds.id, "name": ds.name, "n_rows": ds.n_rows, "columns": [c["name"] for c in ds.columns],
+              "preview": datasets_service.preview_rows(ds, 5), "url": _url(f"/data/{ds.id}"),
+              "read_as": out["summary"], "shipments": out["shipments"],
+              "reading": _reading_out(*dataset_reading.for_dataset(ds))}
     if added:
         result["library"] = added
     return result
@@ -4668,6 +4739,19 @@ class MaintenanceGroup(BaseModel):
     system_down: Optional[bool] = Field(None, description="Every system outage is also a stop of the group.")
 
 
+class AvailabilityContractTerms(BaseModel):
+    """An availability contract (gap 4.6): analyse rbd prices it on each simulated period."""
+    model_config = ConfigDict(extra="forbid")
+    target: Optional[float] = Field(None, ge=0, le=100, description="Contracted availability in % (e.g. 95); 0 "
+                                    "clears the contract.")
+    penalty_per_point: Optional[float] = Field(None, ge=0, description="Charged per percentage point short in a "
+                                               "period.")
+    bonus_per_point: Optional[float] = Field(None, ge=0, description="Paid per point over (optional).")
+    cap: Optional[float] = Field(None, ge=0, description="Most one period can charge or pay (optional).")
+    period: Optional[float] = Field(None, ge=0, description="Period length (diagram unit); default the simulated "
+                                    "window.")
+
+
 class DiagramCosts(BaseModel):
     """A repairable diagram's own costs (#99, #219); 0 clears a field."""
     model_config = ConfigDict(extra="forbid")
@@ -4680,6 +4764,12 @@ class DiagramCosts(BaseModel):
     discount_rate: Optional[float] = Field(None, ge=0, le=100, description=(
         "Percent a year, e.g. 7 for 7% (not 0.07): the total cost of ownership is then a present value. Needs a "
         "calendar time unit (hours … years)."))
+    downtime_threshold: Optional[float] = Field(None, ge=0, description=(
+        "Downtime (diagram unit) per simulated window: analyse rbd's downtime_risk gives the chance it is "
+        "exceeded."))
+    contract: Optional[AvailabilityContractTerms] = Field(None, description=(
+        "Availability contract terms; analyse rbd's contract gives the chance a period meets the target and the "
+        "expected penalty."))
 
 
 class RepairQuality(BaseModel):
@@ -5736,6 +5826,10 @@ class BlockState(BaseModel):
     count: Optional[float] = Field(None, ge=0, description=(
         "A two-clock block in a phased mission: its second clock's count now (starts, landings), beside age in "
         "hours; it starts the mission at age + k x count."))
+    joint: Optional[dict] = Field(None, description=(
+        "Repairable: the unit in service now as one unit of a condition and life model, {saved_model_id, "
+        "joint_unit: {id} | {age, readings, covariates}}, no age with it; the block's own model is the "
+        "replacements' life."))
     stress_so_far: Optional[dict[str, Union[float, str]]] = Field(None, description=(
         "A phased mission, with age: the covariate values the block ran at before it, keyed as a phase's "
         "block_values (e.g. {temp_C: 75}); default the first phase's."))
@@ -7751,9 +7845,8 @@ def _weibull_beta_ci(db, uid: str, model_id: Optional[str], inputs: dict) -> Opt
 def _shape_uncertainty(db, uid: str, model_id: Optional[str], inputs: dict, costs: dict, point: dict) -> dict:
     """How far the replacement answer moves across a fitted Weibull's shape
     interval (#189): the optimum at each end of β's 90% CI, α held at its
-    estimate. A point estimate can read as firm wear-out when the data only
-    weakly show it — at β ≈ 1 preventive replacement doesn't pay. Only for a
-    saved Weibull model whose fit gave β an interval; {} otherwise."""
+    estimate, as numbers only. Only for a saved Weibull model whose fit gave
+    β an interval; {} otherwise."""
     found = _weibull_beta_ci(db, uid, model_id, inputs)
     if found is None:
         return {}
@@ -7773,21 +7866,7 @@ def _shape_uncertainty(db, uid: str, model_id: Optional[str], inputs: dict, cost
     low, high = at(lo), at(hi)
     block = {"beta": _sig(beta_hat), "beta_ci": [_sig(lo), _sig(hi)],
              "held_fixed": "alpha at its estimate", "at_beta_lower": low, "at_beta_upper": high}
-    out: dict[str, Any] = {"shape_uncertainty": block}
-    if not point.get("beneficial"):
-        return out
-    if lo <= 1:
-        out["uncertainty_note"] = (
-            f"The shape's 90% interval [{lo:.3g}, {hi:.3g}] includes 1: the data don't clearly show wear-out. "
-            "If failures are close to random, preventive replacement saves little or nothing — treat this "
-            "recommendation as tentative and say so.")
-    elif low is not None and (not low["beneficial"] or (low["savings"] or 0) < 0.5 * point["savings"]):
-        saving = f"saves {low['savings']:.0%}" if low["beneficial"] else "doesn't pay"
-        out["uncertainty_note"] = (
-            f"The shape's 90% interval reaches down to {lo:.3g}: the data only weakly show wear-out. At that "
-            f"end preventive replacement {saving} (vs {point['savings']:.0%} at the estimate), so the "
-            "recommendation is less firm than the point estimate suggests — say so.")
-    return out
+    return {"shape_uncertainty": block}
 
 
 def optimal_replacement(
@@ -7806,8 +7885,7 @@ def optimal_replacement(
 ) -> dict[str, Any]:
     """The cost-optimal age-replacement interval for a component with a known life
     model; beneficial=false means run to failure is cheaper. For a saved
-    Weibull fitted to data, shape_uncertainty answers at each end of β's 90% interval: relay uncertainty_note when
-    present."""
+    Weibull fitted to data, shape_uncertainty answers at each end of β's 90% interval."""
     user, db = _caller(ctx), _db()
     inputs = _dist_inputs(db, user["uid"], model_id, distribution_id, params, unit)
     converted = inputs.pop("unit_conversion", None)
@@ -8062,7 +8140,7 @@ def failure_finding_interval(
     """The proof-test interval keeping a hidden protective function (relief valve,
     trip, standby unit) at a target availability, from the model's curve; interval_ci is its 90% two-sided
     interval from a saved fit. For a saved Weibull fitted to data, shape_uncertainty answers at
-    each end of β's interval: relay uncertainty_note (the shorter interval is the safe side)."""
+    each end of β's interval."""
     user, db = _caller(ctx), _db()
     inputs = _dist_inputs(db, user["uid"], model_id, distribution_id, params, unit)
     converted = inputs.pop("unit_conversion", None)
@@ -8072,11 +8150,6 @@ def failure_finding_interval(
                                                      **_position_clock(user, position_id, inputs["unit"])})
     out.update(_ffi_shape_uncertainty(db, user["uid"], model_id, inputs, target, out))
     return _with_conversion(out, converted)
-
-
-#: The failure-finding note: an end of the shape's interval asks for an
-#: interval this much shorter than the estimate's (or more).
-_FFI_SHORTER = 0.8
 
 
 def _ffi_shape_uncertainty(db, uid: str, model_id: Optional[str], inputs: dict, target: dict,
@@ -8105,17 +8178,7 @@ def _ffi_shape_uncertainty(db, uid: str, model_id: Optional[str], inputs: dict, 
     low, high = at(lo), at(hi)
     block = {"beta": _sig(beta_hat), "beta_ci": [_sig(lo), _sig(hi)],
              "held_fixed": "alpha at its estimate", "at_beta_lower": low, "at_beta_upper": high}
-    out: dict[str, Any] = {"shape_uncertainty": block}
-    ends = [e for e in (low, high) if e is not None and e["interval"] is not None]
-    shortest = min(ends, key=lambda e: e["interval"], default=None)
-    if shortest is not None and point.get("interval") and shortest["interval"] < _FFI_SHORTER * point["interval"]:
-        u = f" {unit_in_text(point['unit'])}" if point.get("unit") else ""
-        out["uncertainty_note"] = (
-            f"Across the shape's 90% interval [{lo:.3g}, {hi:.3g}] the interval could need to be as short as "
-            f"{shortest['interval']:.3g}{u} (β = {shortest['beta']:.3g}) vs {point['interval']:.3g}{u} at the "
-            "estimate. For a protective function, testing too rarely is the unsafe side: say the interval is "
-            "uncertain and consider the shorter one.")
-    return out
+    return {"shape_uncertainty": block}
 
 
 def _lean_demonstration(out: dict) -> dict:
@@ -8366,16 +8429,23 @@ def plan_comparison(
     confidence: _DEMO_ARG["confidence"] = 0.90,
     one_sided: Optional[bool] = False,
     unit: _UNIT = None,
+    looks: Annotated[Optional[int], Field(ge=1, le=10, description=(
+        "logrank sample_size: 2-10 equally spaced interim looks make it group-sequential."))] = None,
+    boundary: Annotated[Optional[Literal["obrien_fleming", "pocock"]], Field(description=(
+        "With looks: the stopping boundary's spending function."))] = None,
+    futility: Annotated[Optional[bool], Field(description="With looks and one_sided: also stop for futility "
+                                                           "(non-binding).")] = False,
     python: _PYTHON = False,
 ) -> dict[str, Any]:
-    """Did the change work? A log-rank test's failures, units and power, or a before/after failure-rate
-    test's exposure, smallest detectable change and power."""
+    """Did the change work? A log-rank test's failures, units and power (or, with looks, a group-sequential
+    one's boundaries, most and expected failures), or a before/after failure-rate test's exposure, smallest
+    detectable change and power."""
     _caller(ctx)
     out = _run_plan("comparison", python,
         kind=kind, solve_for=solve_for, hazard_ratio=hazard_ratio, event_probability=event_probability,
         units_per_group=units_per_group, power=power, confidence=confidence, one_sided=bool(one_sided),
         failures_before=failures_before, exposure_before=exposure_before, exposure_after=exposure_after,
-        rate_ratio=rate_ratio, unit=unit)
+        rate_ratio=rate_ratio, unit=unit, looks=looks, boundary=boundary, futility=bool(futility))
     return _lean_plan(out)
 
 
@@ -8436,7 +8506,7 @@ def optimal_overhaul(
 ) -> dict[str, Any]:
     """The optimal overhaul interval of a repairable system (minimal repair between
     overhauls) from a saved minimal-repair recurrent model; only a deteriorating system (β > 1) has one. For a
-    Crow-AMSAA fit, shape_uncertainty answers at each end of β's interval: relay uncertainty_note, and
+    Crow-AMSAA fit, shape_uncertainty answers at each end of β's interval; relay
     beyond_data.note when the interval is past the longest record."""
     user, db = _caller(ctx), _db()
     owners = _owners(user["uid"])
@@ -8511,6 +8581,48 @@ def optimal_overhaul_replace(
     return _maybe_curve(out, include_curve)
 
 
+def repair_or_replace(
+    ctx: Context,
+    recurrent_scale: Annotated[Optional[float], Field(gt=0, description="Repeat failures (power law): a typical "
+                                                      "unit expects (t/scale)^shape by age t. Required.")] = None,
+    recurrent_shape: Annotated[Optional[float], Field(gt=0, description="Repeat failures' shape. Required.")] = None,
+    write_off_scale: Annotated[Optional[float], Field(gt=0, description="Write-offs' Weibull scale. Required.")] = None,
+    write_off_shape: Annotated[Optional[float], Field(gt=0, description="Write-offs' Weibull shape. Required.")] = None,
+    frailty_variance: Annotated[Optional[float], Field(ge=0, description="Variance of the gamma frailty (mean 1): "
+                                                       "how much units differ. Required.")] = None,
+    frailty_power: Annotated[Optional[float], Field(description="Power of the frailty on the write-off hazard "
+                                                    "(default 1).")] = None,
+    cost_repair: Annotated[Optional[float], Field(ge=0, description="Cost of each repair. Required.")] = None,
+    cost_replace: Annotated[Optional[float], Field(gt=0, description="Cost of a planned replacement. "
+                                                   "Required.")] = None,
+    cost_failure: Annotated[Optional[float], Field(ge=0, description="Cost of each failure besides its repair "
+                                                   "(downtime); default 0.")] = None,
+    cost_write_off: Annotated[Optional[float], Field(ge=0, description="Cost of a write-off; default replacement "
+                                                     "+ failure cost.")] = None,
+    max_failures: Annotated[Optional[int], Field(ge=1, le=100, description="Most failures searched (default "
+                                                                           "30).")] = None,
+    unit: _UNIT = None,
+) -> dict[str, Any]:
+    """Repair again or replace, for a fleet: long-run cost rate of keeping on repairing a new unit until
+    written off, replacing at the best age and at the best failure count, from a joint frailty model (typed
+    parameters). Numerical; times in the model's unit."""
+    from backend.services import repair_or_replace as ror
+
+    args = {"recurrent_scale": recurrent_scale, "recurrent_shape": recurrent_shape,
+            "write_off_scale": write_off_scale, "write_off_shape": write_off_shape,
+            "frailty_variance": frailty_variance, "frailty_power": frailty_power, "cost_repair": cost_repair,
+            "cost_replace": cost_replace, "cost_failure": cost_failure, "cost_write_off": cost_write_off,
+            "max_failures": max_failures, "unit": unit}
+    missing = [k for k in ("recurrent_scale", "recurrent_shape", "write_off_scale", "write_off_shape",
+                           "frailty_variance", "cost_repair", "cost_replace") if args[k] is None]
+    if missing:
+        raise ToolError(f"analyse repair_or_replace needs {', '.join(missing)}: see "
+                        "guide(action='analyse.repair_or_replace').")
+    try:
+        return ror.from_inputs(args)
+    except fitting.FitError as exc:
+        raise ToolError(str(exc)) from exc
+
 def _overhaul_shape_uncertainty(db, doc, cost_repair: float, cost_overhaul: float, t_max: Optional[float],
                                 point: dict) -> dict:
     """``analyse optimal_replacement``'s shape treatment (#189) for the overhaul
@@ -8545,22 +8657,7 @@ def _overhaul_shape_uncertainty(db, doc, cost_repair: float, cost_overhaul: floa
     low, high = at(lo), at(hi)
     block = {"beta": _sig(found["beta"]), "beta_ci": [_sig(lo), _sig(hi)],
              "held_fixed": "alpha at its estimate", "at_beta_lower": low, "at_beta_upper": high}
-    out: dict[str, Any] = {"shape_uncertainty": block}
-    saving = point.get("saving_pct")
-    if not point.get("optimal"):
-        return out
-    if lo <= 1:
-        out["uncertainty_note"] = (
-            f"The growth shape's 90% interval [{lo:.3g}, {hi:.3g}] includes 1: a constant failure rate "
-            "is within it. An overhaul pays only when the failure rate rises — give the interval and let the "
-            "analyst decide.")
-    elif low is not None and saving and (not low["pays"] or (low["saving_pct"] or 0) < 0.5 * saving):
-        what = f"saves {low['saving_pct']:.3g}%" if low["pays"] else "doesn't pay"
-        out["uncertainty_note"] = (
-            f"The growth shape's 90% interval reaches down to {lo:.3g}. "
-            f"At that end overhauling {what} (vs {saving:.3g}% at the estimate), so the answer depends on where in "
-            "the interval β lies — give both ends.")
-    return out
+    return {"shape_uncertainty": block}
 
 
 # ---------------------------------------------------------------------------
@@ -8687,7 +8784,7 @@ def growth_projection(
     return _projection_out(payload)
 
 
-_RECURRENT_MODEL_IDS = tuple(recurrent_fit.MODELS) + ("pi_nhpp", "grp_i", "grp_ii", "ara", "ari", "g1", "renewal",
+_RECURRENT_MODEL_IDS = tuple(recurrent_fit.MODELS) + ("jelinski_moranda", "littlewood_verrall", "pi_nhpp", "grp_i", "grp_ii", "ara", "ari", "g1", "renewal",
                                                      "best")
 
 
@@ -8697,7 +8794,8 @@ def fit_recurrent_model(
         "Minimal repair (each repair leaves the system as bad as old): crow_amsaa (power law, the "
         "reliability-growth model), duane, hpp (constant rate), cox_lewis (log-linear). Software growth (faults "
         "found in testing; adds faults left): goel_okumoto, yamada_delayed_s, inflection_s, musa_okumoto (no "
-        "faults-left total). Covariates on the repair "
+        "faults-left total); fault-count models of one campaign: jelinski_moranda, littlewood_verrall (no total). "
+        "Covariates on the repair "
         "rate: pi_nhpp (proportional intensity; needs covariates). Imperfect repair (each repair restores part "
         "of the age; Weibull time to failure): grp_i / grp_ii (generalized renewal, Kijima I / II), ara, ari, "
         "g1. renewal: every repair as good as new, the times between failures from one distribution (dist). "
@@ -8748,6 +8846,18 @@ def fit_recurrent_model(
         "ara and ari: how many past repairs each repair acts on (default 2 for ara, 1 for ari), or 'all'."))] = None,
     dist: Annotated[Optional[Literal["weibull", "lognormal", "gamma", "exponential"]], Field(description=(
         "renewal: the distribution of the time between failures (default weibull)."))] = None,
+    counts: Annotated[Optional[list[int]], Field(max_length=20000, description=(
+        "Inline counts at inspections (panel counts): the failures found at each inspection since the one before "
+        "(0 counts); times are then the inspection times. Minimal-repair models only."))] = None,
+    count_column: Annotated[Optional[str], Field(description=(
+        "With dataset_id: counts at inspections, as counts (time_column holds the inspection times)."))] = None,
+    release_costs: Annotated[Optional[dict[str, float]], Field(description=(
+        "Software growth models: adds the best release time (Okumoto-Goel) with its 90% interval. {test: cost "
+        "per unit of testing time, fix: per fault fixed in testing, field: per fault found in use; optional "
+        "life (needed for musa_okumoto), reliability with mission}."))] = None,
+    prediction_check: Annotated[bool, Field(description=(
+        "One stream of failures: adds how well each software model and Crow-AMSAA would have predicted each "
+        "next failure (prequential likelihood, u-plot, y-plot). Up to a minute."))] = False,
     unit: _FitUnit = None,
 ) -> dict[str, Any]:
     """Fit a recurrent-event (repairable-system) model to failure histories, many
@@ -8770,7 +8880,9 @@ def fit_recurrent_model(
                             f"Columns: {', '.join(names)}.")
         mapping = {k: v for k, v in {"i": system_column, "x": time_column, "c": censor_column,
                                      "tr": observed_to_column, "mode": cause_column, "ws": window_start_column,
-                                     "we": window_end_column}.items() if v}
+                                     "we": window_end_column, "n": count_column}.items() if v}
+        if count_column:
+            mapping["panel"] = True
         for col in [*mapping.values(), *(covariate_columns or [])]:
             if col not in names:
                 raise ToolError(f"Column '{col}' isn't in the dataset. Columns: {', '.join(names)}.")
@@ -8799,6 +8911,9 @@ def fit_recurrent_model(
         if causes is not None:
             cols["cause"] = _per_row(causes, n, "causes")
             mapping["mode"] = "cause"
+        if counts is not None:
+            cols["count"] = _per_row(counts, n, "counts")
+            mapping.update(n="count", panel=True)
         for cov, values in (covariates or {}).items():
             if cov in cols:
                 raise ToolError(f"Covariate name '{cov}' clashes with a data column; rename it.")
@@ -8813,12 +8928,19 @@ def fit_recurrent_model(
             **({"record_end": float(observed_to)} if dataset is not None and observed_to is not None
                else {"record_end": recurrent_fit.dataset_record_end(dataset)}
                if dataset is not None and recurrent_fit.dataset_record_end(dataset) is not None else {})}
+    if mapping.get("panel"):
+        if mapping.get("tr") or mapping.get("c") or (observed_to is not None):
+            raise ToolError("Counts at inspections take no censored, observed_to or end of record: each system "
+                            "is watched to its last inspection.")
+        spec.pop("record_end", None)
     if not save:
-        payload, _ = recurrent_fit.fit_spec(df, spec)
+        payload, cache_id = recurrent_fit.fit_spec(df, spec)
         out = {"saved": False, "model": payload.get("model"), "family": payload.get("family"),
                "unit": payload.get("unit"), "n_systems": payload.get("n_systems"),
                "n_events": payload.get("n_events"), "params": payload.get("params"),
                **_recurrent_evidence(payload)}
+        out.update(_software_extras(recurrent_fit.get_live(cache_id), df, spec, payload, release_costs,
+                                    prediction_check))
         return out
     _cap(db, user, "models", "models")
     created = None
@@ -8837,8 +8959,52 @@ def fit_recurrent_model(
             datasets_service.delete_dataset(db, created.id, uid)
         raise
     r = doc.results or {}
+    extras = {}
+    if release_costs:
+        live = recurrent_service.get_live_model(db, doc.id, [uid])
+        extras = _software_extras(live, df, spec, r, release_costs, False)
+    if prediction_check:
+        try:
+            extras["prediction_check"] = _prediction_brief(recurrent_service.prediction_check(db, doc))
+        except FitError as exc:
+            extras["prediction_check"] = {"reason": str(exc)}
     return {"saved": True, "model_id": doc.id, "dataset_id": dataset.id, **_recurrent_brief(doc),
-            "params": r.get("params"), **_recurrent_evidence(r)}
+            "params": r.get("params"), **_recurrent_evidence(r), **extras}
+
+
+def _prediction_brief(p: dict) -> dict:
+    """The prediction check's table, rounded: per model the steps predicted, its prequential log-likelihood
+    and its distance below the highest, and the u- and y-plot distances with their 5% critical values."""
+    keys = ("predicted", "failed", "log_likelihood", "delta", "u_distance", "u_critical", "u_side", "y_distance",
+            "y_critical")
+    return {"failures": p.get("failures"), "start": p.get("start"), "common_steps": p.get("common"),
+            "models": [{"id": r["id"], **{k: (_sig(r[k]) if isinstance(r.get(k), float) else r.get(k)) for k in keys}}
+                       for r in p.get("rows") or []]}
+
+
+def _software_extras(live, df, spec: dict, payload: dict, release_costs, check: bool) -> dict:
+    """The best release time and the prediction check, when asked for."""
+    from backend import recurrent_software as software
+
+    out: dict = {}
+    if release_costs:
+        rc = {str(k).lower(): v for k, v in release_costs.items()}
+        try:
+            plan = software.release_plan(live, rc.get("test"), rc.get("fix"), rc.get("field"), life=rc.get("life"),
+                                         reliability=rc.get("reliability"), mission=rc.get("mission"),
+                                         data_end=payload.get("end_of_observation"))
+            out["release"] = {"time": _sig(plan["time"]), "ci": [_sig(v) for v in plan["ci"]] if plan["ci"] else None,
+                              "more_testing": _sig(plan["more"]), "expected_cost": _sig(plan["cost"]),
+                              "binding": plan["binding"], "near_best_band": [_sig(v) for v in plan["band"]],
+                              "reliability_time": _sig(plan["reliability_time"])}
+        except FitError as exc:
+            out["release"] = {"reason": str(exc)}
+    if check:
+        try:
+            out["prediction_check"] = _prediction_brief(software.prediction_check(software.spec_inputs(df, spec)))
+        except FitError as exc:
+            out["prediction_check"] = {"reason": str(exc)}
+    return out
 
 
 def next_failure(
@@ -8911,7 +9077,7 @@ def compare_groups(
 ) -> dict[str, Any]:
     """Is A better than B? Split life data by a column (or a group per time) and compare
     without fitting: the log-rank test (and Gehan-Wilcoxon, Tarone-Ware), each group's restricted mean life to
-    tau with 90% CIs and the difference from the reference, Gray's test per failure mode, and a verdict to relay.
+    tau with 90% CIs and the difference from the reference, Gray's test per failure mode, and a one-line numeric summary.
     Right-censored only (0 = failed, 1 = still running; c_invert flips)."""
     user, db = _caller(ctx), _db()
     if (data is None) == (dataset_id is None):
@@ -11590,6 +11756,7 @@ _A = {  # new tool -> {action: the function it runs}
         "failure_finding_interval": _act(failure_finding_interval),
         "optimal_overhaul": _act(optimal_overhaul),
         "optimal_overhaul_replace": _act(optimal_overhaul_replace),
+        "repair_or_replace": _act(repair_or_replace),
         "fleet_forecast": _act(fleet_forecast),
         "rbd": _act(analyze_rbd),
         "rbd_quote_simulation": _act(quote_rbd_simulation),

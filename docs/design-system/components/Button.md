@@ -7,7 +7,7 @@ The app's buttons: a bare `<button>` is the primary style; the other variants ar
 ## Variants
 
 - **primary** (no class) — the ONE next-step action in a view: `accent` fill, `text-on-fill` text, `fs-14` at 600, `radius-md`, `shadow-sm`; hover `accent-hover`.
-- **secondary** — every other action: `bg-surface`, a `border-control` outline, 500. Hovered, it takes an `accent` outline on `accent-wash` with `accent-text`: that accent-outlined look (the RBD Calculator's "Recalculate" under the pointer) is secondary's hover, not a variant of its own, and there is no other accent-outlined button.
+- **secondary** — every other action: `bg-surface`, a `border-control` outline, 500. Hovered, it takes an `accent` outline on `accent-wash` with `accent-text`: that accent-outlined look (a "Calculate again" button under the pointer) is secondary's hover, not a variant of its own, and there is no other accent-outlined button.
 - **ghost** — low-emphasis actions in toolbars and rows: a transparent outline, `text-secondary`, 500.
 - **danger** (`secondary danger`) — destructive actions: `danger` text and outline. Never a red fill.
 - **link** — an inline text link that runs an action. With `size="sm"` (`.link.sm`) it's the small text button in a table row or a sentence ("Edit", "remove", "Record the first addition"); never borrow a breadcrumb's `crumb-link` for it. Underlined like every link in text; standing alone add `className="quiet"` (see `Link.md`).

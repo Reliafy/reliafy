@@ -100,6 +100,12 @@ export function recurrentIssues(map, windows = "", recordEnd = "", datasetEnd = 
   if (!map.i && !map.one_stream) out.push({ row: "i", text: "Pick i: the column saying which item each row belongs to." });
   if (!map.x) out.push({ row: "x", text: "Pick x: the column with the value at each failure." });
   if (map.i && map.x && map.i === map.x) out.push({ row: "x", text: "x and i are the same column: pick a different one for each." });
+  // Counts at inspections: x is each inspection's time, n the failures it found; no status or record ends.
+  if (map.panel) {
+    if (!map.n) out.push({ row: "n", text: "Pick n: the failures each inspection found since the one before." });
+    if (map.c || map.tr || map.tl) out.push({ row: map.c ? "c" : map.tr ? "tr" : "tl", text: "Counts at inspections take no status, start or end of record: each system is watched to its last inspection. Leave them out of the reading." });
+    return out;
+  }
   if (out.length === 0 && !map.tr && !map.c && !(map.ws && map.we) && !String(windows || "").trim()
       && !String(recordEnd ?? "").trim() && !(datasetEnd > 0)) {
     out.push({ row: "tr", text: NO_RECORD_END, note: true });
@@ -120,6 +126,7 @@ export function recordEndIssue(value) {
 export function recurrentFields(mapping) {
   const out = [["i", mapping.i], ["x", mapping.x]];
   if (!mapping.i && mapping.one_stream) out.push(["one_stream", "true"]);
+  if (mapping.panel) out.push(["panel", "true"]);
   ["c", "n", "tl", "tr", "t", "mode", "ws", "we", "downtime", "cost"].forEach((k) => { if (mapping[k]) out.push([k, mapping[k]]); });
   (mapping.z || []).forEach((col) => out.push(["z", col]));
   return out;

@@ -5,13 +5,16 @@ import { costLabel, workspaceCurrency } from "../money.js";
 import { InlineError } from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
+import { contractFieldsMissing, costsFromForm, isBlank, nonNegative } from "../rbdCostsForm.js";
 
 // Diagram-level costs of a repairable RBD (#99): what an hour (unit) of system
 // downtime costs — lost production — and how long the system is owned, for the
 // total cost of ownership, and the discount rate (% a year) that makes that
 // total a present value (#219). Stored as graph.costs = {downtime_rate,
-// horizon, discount_rate}; all optional. Block costs are set on each block.
-const isBlank = (v) => v == null || String(v).trim() === "";
+// horizon, discount_rate, downtime_threshold, contract}; all optional. Block costs are set on each
+// block. The downtime threshold and the availability contract (gap 4.6) are priced on the
+// Calculator's simulation: the chance a window has more downtime than the threshold, and the chance
+// a contract period meets its target with the expected penalty (rbdCostsForm.js checks them).
 // A discount rate is % a year, so the diagram's unit must be a calendar one.
 const CALENDAR = /^(s|secs?|seconds?|mins?|minutes?|h|hrs?|hours?|d|days?|wks?|weeks?|mo|mths?|months?|y|yrs?|years?)$/i;
 
@@ -19,22 +22,20 @@ export default function RbdCostsModal({ initial, unit, onClose, onSubmit }) {
   const [rate, setRate] = useState(initial?.downtime_rate ?? "");
   const [horizon, setHorizon] = useState(initial?.horizon ?? "");
   const [discount, setDiscount] = useState(initial?.discount_rate ?? "");
+  const [threshold, setThreshold] = useState(initial?.downtime_threshold ?? "");
+  const [contract, setContract] = useState(() => ({ ...(initial?.contract || {}) }));
+  const setTerm = (k) => (e) => setContract((c) => ({ ...c, [k]: e.target.value }));
   const u = unit ? unit.replace(/s$/, "") : "time unit";
   const rateOk = isBlank(rate) || (Number.isFinite(Number(rate)) && Number(rate) >= 0);
   const horizonOk = isBlank(horizon) || (Number.isFinite(Number(horizon)) && Number(horizon) > 0);
   const discountOk = isBlank(discount) || (Number.isFinite(Number(discount)) && Number(discount) >= 0 && Number(discount) <= 100);
   const discounted = !isBlank(discount) && Number(discount) > 0;
   const calendarOk = !discounted || CALENDAR.test(String(unit || "").trim());
-  const valid = rateOk && horizonOk && discountOk && calendarOk;
+  const thresholdOk = nonNegative(threshold);
+  const contractMissing = contractFieldsMissing(contract);
+  const valid = rateOk && horizonOk && discountOk && calendarOk && thresholdOk && !contractMissing;
 
-  const submit = () => {
-    const costs = {
-      ...(isBlank(rate) ? {} : { downtime_rate: Number(rate) }),
-      ...(isBlank(horizon) ? {} : { horizon: Number(horizon) }),
-      ...(isBlank(discount) || Number(discount) === 0 ? {} : { discount_rate: Number(discount) }),
-    };
-    onSubmit(Object.keys(costs).length ? costs : null);
-  };
+  const submit = () => onSubmit(costsFromForm({ rate, horizon, discount, threshold, contract }));
 
   return (
     <FormModal title="Diagram costs" submitLabel="Set costs" canSubmit={valid}
@@ -55,12 +56,39 @@ export default function RbdCostsModal({ initial, unit, onClose, onSubmit }) {
         <Field label="Discount rate" title="Makes the total cost of ownership a present value: purchases at the start, running costs discounted continuously over the horizon. Converted to the diagram's time unit. Blank or 0: undiscounted." help="% a year · e.g. 7" size="compact">
           <TextInput type="number" inputMode="decimal" step="any" min="0" max="100" value={discount} placeholder="—" onChange={(e) => setDiscount(e.target.value)} />
         </Field>
+        <Field label="Downtime threshold" title="The Calculator's simulation gives the chance a window has more system downtime than this." help={`${unit || "time"} per window · e.g. 24`} size="compact">
+          <TextInput type="number" inputMode="decimal" step="any" min="0" value={threshold} placeholder="—" onChange={(e) => setThreshold(e.target.value)} />
+        </Field>
+      </div>
+      <div className="ds-section-h mt-3">Availability contract</div>
+      <p className="text-muted sm mt-0">
+        A target availability over each period, with a penalty for every percentage point short. The Calculator's
+        simulation gives the chance a period meets it and the expected penalty. All optional.
+      </p>
+      <div className="param-fields">
+        <Field label="Target availability" help="% · e.g. 95" size="compact">
+          <TextInput type="number" inputMode="decimal" step="any" min="0" max="100" value={contract.target ?? ""} placeholder="—" onChange={setTerm("target")} />
+        </Field>
+        <Field label={costLabel("Penalty per point short", workspaceCurrency())} help="per percentage point, per period" size="compact">
+          <TextInput type="number" inputMode="decimal" step="any" min="0" value={contract.penalty_per_point ?? ""} placeholder="—" onChange={setTerm("penalty_per_point")} />
+        </Field>
+        <Field label={costLabel("Bonus per point over", workspaceCurrency())} help="optional" size="compact">
+          <TextInput type="number" inputMode="decimal" step="any" min="0" value={contract.bonus_per_point ?? ""} placeholder="—" onChange={setTerm("bonus_per_point")} />
+        </Field>
+        <Field label={costLabel("Cap per period", workspaceCurrency())} help="optional: the most one period can charge or pay" size="compact">
+          <TextInput type="number" inputMode="decimal" step="any" min="0" value={contract.cap ?? ""} placeholder="—" onChange={setTerm("cap")} />
+        </Field>
+        <Field label="Contract period" help={`${unit || "time"} · blank: the Calculator's window`} size="compact">
+          <TextInput type="number" inputMode="decimal" step="any" min="0" value={contract.period ?? ""} placeholder="—" onChange={setTerm("period")} />
+        </Field>
       </div>
       {!valid && (
         <InlineError as="ul">
           {!rateOk && <li>The downtime cost must be a non-negative number.</li>}
           {!horizonOk && <li>The horizon must be a positive number.</li>}
           {!discountOk && <li>The discount rate must be a percentage a year, from 0 to 100.</li>}
+          {!thresholdOk && <li>The downtime threshold must be a non-negative number.</li>}
+          {contractMissing && <li>{contractMissing}</li>}
           {discountOk && !calendarOk && (
             <li>A discount rate is a percentage a year, so it needs the diagram in a calendar time unit
               (hours, days, weeks, months or years){unit ? `, not ${unitInText(unit)}` : ""}.</li>

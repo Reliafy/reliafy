@@ -34,10 +34,10 @@ test("faultsReading: numbers only; a reason only when the model has no total (#1
   assert.equal(faultsReading({ model: { id: "crow_amsaa" } }), null);
 });
 
-test("software growth: no overhaul interval, the answer line names the faults left", () => {
+test("software growth: the release time, no overhaul interval, the answer line names the faults left", () => {
   assert.ok(isSoftwareGrowth(GO));
   assert.ok(!isSoftwareGrowth({ family: "nhpp", model: { id: "crow_amsaa" } }));
-  assert.deepEqual(planViews(GO, { modelId: "m1" }).map((p) => p.value), ["projection"]);
+  assert.deepEqual(planViews(GO, { modelId: "m1" }).map((p) => p.value), ["release", "projection"]);
   assert.deepEqual(planViews({ ...GO, model: { id: "crow_amsaa" } }, { modelId: "m1" }).map((p) => p.value),
     ["projection", "overhaul", "replace"]);
   assert.match(recurrentAnswer(GO).join(" · "), /about 3\.02 faults left \(1 to 9\.1, 90% two-sided\)/);

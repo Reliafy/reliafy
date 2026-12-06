@@ -201,6 +201,7 @@ export function restoresRange(rest) {
 // use the same words.
 export function boundMethodName(method) {
   return method === "crow" ? "Crow's exact method (MIL-HDBK-189C)"
+    : method === "lr" ? "the likelihood-ratio method"
     : method === "chi_square" ? "the exact (chi-square) method" : "the Wald (delta) method";
 }
 
@@ -212,7 +213,9 @@ export function boundsWords(r) {
   const out = [];
   const params = r?.params || [];
   if (params.some((p) => p.ci)) {
-    out.push(`Parameter intervals are ${lv} two-sided, from the fit's information (Wald; a positive parameter's on the log scale).`);
+    out.push(r.bounds_method === "lr"
+      ? `Parameter, failure rate and faults intervals are ${lv} two-sided, by the likelihood ratio; the number of faults is a whole number, and an interval with no upper limit says the data don't rule out any number.`
+      : `Parameter intervals are ${lv} two-sided, from the fit's information (Wald; a positive parameter's on the log scale).`);
     const q = params.find((p) => p.ci && p.ci_method === "lr");
     if (q) {
       out.push(`${paramLabel(r, q.name).split(" (")[0]}'s interval is a profile-likelihood one, so it can run past 0 or 1; `
@@ -294,6 +297,9 @@ export function terminationText(r) {
   if (!term) return null;
   const at = term.end != null && Number.isFinite(term.end) ? endWords(term.end, r) : null;
   const one = r.n_systems === 1;
+  if (term.source === "inspections") {
+    return `counts at inspections: each system to its last inspection${at ? ` (the latest ${at})` : ""}`;
+  }
   if (term.kind === "time") {
     const ends = recordEndsText(term.ends, r);
     if (ends) return `time-terminated: ${ends}`;
@@ -310,7 +316,7 @@ export function terminationText(r) {
 //   failures  Failures over time: the MCF with the fitted curve [All | By cause]
 //   effects   Effects: what changes the failure rate (covariate models only)
 //   calc      Calculator: expected failures, failure rate and MTBF
-//   plan      Plan ahead [Next failure | Growth projection | Overhaul interval | Overhaul and replace]
+//   plan      Plan ahead [Next failure | Release time | Growth projection | Overhaul interval | Overhaul and replace]
 //   diag      Diagnostics: the trend, growth and fit checks (a fit to data)
 //   data      Data: what it was fitted to, and every parameter
 
@@ -323,7 +329,7 @@ export const REC_TAB_LABELS = {
   data: "Data",
 };
 
-export const PLAN_LABELS = { next: "Next failure", projection: "Growth projection", overhaul: "Overhaul interval",
+export const PLAN_LABELS = { next: "Next failure", release: "Release time", projection: "Growth projection", overhaul: "Overhaul interval",
   replace: "Overhaul and replace" };
 
 // Whether the model was fitted to event data (not built from parameters).
@@ -340,8 +346,11 @@ export function planViews(r, { modelId = null, paramsOnly = false } = {}) {
   const overhaul = modelId && familyOf(r) === "nhpp" && !isSoftwareGrowth(r) && "overhaul";
   // Overhaul every X, replace after N (Strategy › Overhaul and replace, the same tool): beside the overhaul interval.
   const replace = overhaul && "replace";
+  // A software growth Poisson process (not a fault-count model): the cheapest time to stop testing.
+  const release = modelId && isSoftwareGrowth(r) && !r?.fault_count && "release";
   const ids = [
     familyOf(r) === "renewal" && (r?.next_failure?.units || []).length > 0 && "next",
+    release,
     ...(r?.growth === "deteriorating" ? [overhaul, replace, projection] : [projection, overhaul, replace]),
   ].filter(Boolean);
   return ids.map((value) => ({ value, label: PLAN_LABELS[value] }));
@@ -352,7 +361,8 @@ export function recurrentTabs(r, ctx = {}) {
   const ids = [
     "failures",
     familyOf(r) === "regression" && (r?.coefficients || []).length > 0 && "effects",
-    "calc",
+    // A fault-count model's answers are on its Faults card; the Calculator reads a Poisson process.
+    !r?.fault_count && "calc",
     planViews(r, ctx).length > 0 && "plan",
     fittedToData(r) && "diag",
     "data",
@@ -572,7 +582,8 @@ export function systemsCheck(r) {
 // The software reliability growth models (faults found in testing): their
 // result carries ``faults``. Goel-Okumoto and the S-shaped ones have a
 // finite number of faults; Musa-Okumoto's failures go on, only slower.
-export const SOFTWARE_GROWTH = ["goel_okumoto", "yamada_delayed_s", "inflection_s", "musa_okumoto"];
+export const SOFTWARE_GROWTH = ["goel_okumoto", "yamada_delayed_s", "inflection_s", "musa_okumoto",
+  "jelinski_moranda", "littlewood_verrall"];
 export const isSoftwareGrowth = (r) => familyOf(r) === "nhpp" && SOFTWARE_GROWTH.includes(r?.model?.id);
 
 // A count or a time with its sentence-form interval: "3.02 (1 to 9.1, 90% two-sided)".
@@ -593,7 +604,8 @@ export function faultsReading(r) {
 // closed form, from its parameters (SurPyval's forms), so the Calculator
 // reads them past the end of the test too. null for any other model.
 export function growthCurve(r) {
-  if (!isSoftwareGrowth(r)) return null;
+  // (Jelinski-Moranda and Littlewood-Verrall aren't Poisson processes: no Calculator curve.)
+  if (!isSoftwareGrowth(r) || r.fault_count) return null;
   const p = Object.fromEntries((r.params || []).map((q) => [q.name, Number(q.value)]));
   const id = r.model.id;
   if (id === "goel_okumoto" && p.a > 0 && p.b > 0) {
@@ -612,4 +624,26 @@ export function growthCurve(r) {
     return { mcf: (t) => Math.log1p(p.lambda0 * p.theta * t) / p.theta, rocof: (t) => p.lambda0 / (1 + p.lambda0 * p.theta * t) };
   }
   return null;
+}
+
+// The prediction check's rows, as the table shows them: [{ id, name,
+// predicted, steps, delta, u, y }] (each distance with its 5% critical value
+// and whether it is past it), highest prequential likelihood first. null
+// without a result.
+export function predictionRows(p) {
+  if (!p?.rows?.length) return null;
+  return p.rows.map((row) => ({
+    id: row.id, name: row.name, predicted: row.predicted, steps: p.steps, failedReason: row.failed_reason,
+    delta: row.delta,
+    u: row.u_distance == null ? null : { d: row.u_distance, crit: row.u_critical, beyond: row.u_beyond, side: row.u_side },
+    y: row.y_distance == null ? null : { d: row.y_distance, crit: row.y_critical, beyond: row.y_beyond },
+  }));
+}
+
+// Whether the prediction check applies: a saved fit to one stream of failure
+// times (not counts at inspections) with a software growth model or Crow-AMSAA.
+export function predictionCheckApplies(r) {
+  if (!r || r.from_params || r.data_layout === "panel" || r.n_systems !== 1) return false;
+  return familyOf(r) === "nhpp" && (SOFTWARE_GROWTH.includes(r.model?.id) || r.model?.id === "crow_amsaa")
+    && (r.n_events ?? 0) >= 13;
 }

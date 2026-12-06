@@ -286,6 +286,7 @@ function LifeResult({ result, modelId = null, name = null, split = null, compare
           bases={baseLevels(result)}
           dataRange={result.data_range || null}
           stressStrengthId={modelId && SINGLE_DISTRIBUTION(result) ? modelId : null}
+          stressStrengthParams={result.params || []}
         />
       );
       break;

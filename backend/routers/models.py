@@ -569,6 +569,70 @@ def create_from_notation(
                                  **({"library": added} if added else {})})
 
 
+@router.post("/datasets/warranty/read")
+def read_warranty_table(
+    text: str = Body(default=""),
+    unit: str | None = Body(default=None),
+    layout: str = Body(default="warranty"),
+    ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """New dataset's "Warranty table": what a pasted shipment-by-return-period table (a Nevada chart) reads
+    as, and the life data it would be saved as. Saves nothing. ``layout``: ``warranty`` (the staircase, the
+    columns calendar periods) or ``warranty_age`` (the columns periods in service). A table that can't be
+    read is an answer here (``{"error"}`` with 200), as it's being pasted."""
+    from backend.services import warranty_table
+
+    try:
+        return JSONResponse(content=warranty_table.read(text, unit, layout))
+    except warranty_table.WarrantyTableError as exc:
+        return JSONResponse(content={"error": str(exc)})
+
+
+@router.post("/datasets/warranty")
+def create_from_warranty_table(
+    name: str = Body(default=""),
+    text: str = Body(default=""),
+    unit: str | None = Body(default=None),
+    layout: str = Body(default="warranty"),
+    library_id: str | None = Body(default=None),
+    session=Depends(get_session),
+    ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """Save a warranty table as a Non-repairable dataset: stored as its life data (returns interval censored
+    in their period of service, survivors right censored at their age; columns xl, xr, c, n) with its
+    reading. ``name`` and ``unit`` (the length of one period: months, weeks…) are needed."""
+    from backend.services import warranty_table
+
+    if not (name or "").strip():
+        return JSONResponse(status_code=422, content={"detail": "Give the dataset a name."})
+    if not (unit or "").strip():
+        return JSONResponse(status_code=422, content={"detail": "Give the unit of one period (months, weeks…)."})
+    try:
+        out = warranty_table.read(text, unit, layout)
+    except warranty_table.WarrantyTableError as exc:
+        return JSONResponse(status_code=422, content={"detail": str(exc)})
+    lib = _upload_library(session, ctx, library_id)
+    if isinstance(lib, JSONResponse):
+        return lib
+    csv_bytes, reading, name = out["csv"].encode(), out["reading"], name.strip()
+    denied = _creation_denied(session, ctx, "datasets")
+    if denied is not None and datasets_service.find_reusable(
+            session, ctx.write_owner, storage.checksum(csv_bytes), name, reading) is None:
+        return denied
+    try:
+        dataset, reused = datasets_service.create_or_reuse(session, name, csv_bytes, ctx.write_owner, reading=reading)
+    except (FitError, dataset_reading.ReadingError) as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+    except Exception:  # pragma: no cover - defensive
+        logger.exception("Failed to store a warranty table")
+        return JSONResponse(status_code=500, content={"detail": "Failed to store the dataset. The error has been logged."})
+    added = _into_library(session, ctx, lib, [(dataset, reused)])
+    if isinstance(added, JSONResponse):
+        return added
+    return JSONResponse(content={**_created(dataset, reused, session, ctx, 1, None),
+                                 **({"library": added} if added else {})})
+
+
 def _reading_form(raw: str | None):
     """The ``reading`` form field (JSON) as a dict, None when left out, or the 422."""
     import json
@@ -1662,6 +1726,28 @@ def gof_test_model(
     return JSONResponse(content=out)
 
 
+@router.post("/models/{model_id}/likelihood-contour")
+def likelihood_contour_model(
+    model_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)
+) -> JSONResponse:
+    """The Diagnostics tab's likelihood contour of a saved two-parameter distribution
+    (backend.likelihood_contour): the log-likelihood over a grid of its two parameters with the 90% joint
+    region's boundary. Worked out on asking; saves nothing. ``{"available": False, "reason"}`` when the model
+    has none (one parameter or more than two, no data, an open region)."""
+    from backend import likelihood_contour
+
+    model, _ = access_service.fetch_readable(session, "models", Model, model_id, ctx)
+    if model is None or model.id in ctx.hidden:
+        return JSONResponse(status_code=404, content={"detail": "Model not found."})
+    if model.kind != "distribution" or (model.results or {}).get("no_finite_maximum"):
+        return JSONResponse(content=likelihood_contour._refusal(likelihood_contour.NOT_TWO))
+    try:
+        entry = models_service.get_live_model(session, model_id, [*ctx.read_owners, model.owner_id]) or {}
+    except (models_service.ModelNotFound, FitError):
+        entry = {}
+    return JSONResponse(content=likelihood_contour.contour(entry.get("model")))
+
+
 @router.post("/models/{model_id}/compare")
 def compare_model(
     model_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)
@@ -1686,6 +1772,21 @@ def compare_model(
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
 
 
+def _stress_strength_saved(session, ctx: AccessCtx, mid: str, label: str):
+    """A saved model the caller can read, as one side of the Calculator's Stress-strength
+    (ModelNotFound(label) when it isn't there or isn't theirs)."""
+    from backend.services import stress_strength as ss
+
+    model, _ = access_service.fetch_readable(session, "models", Model, mid, ctx)
+    if model is None or model.id in ctx.hidden:
+        raise models_service.ModelNotFound(label)
+    try:
+        entry = models_service.get_live_model(session, model.id, [*ctx.read_owners, model.owner_id])
+    except FitError:
+        entry = None
+    return ss.saved_side(model, entry)
+
+
 def _stress_strength_sides(session, ctx: AccessCtx, model_id: str, body: dict):
     """The (strength, stress) sides for the Calculator's Stress-strength: the open model in ``role``
     ("strength", the default, or "stress") and the other side as ``other_model_id`` (a saved
@@ -1699,14 +1800,7 @@ def _stress_strength_sides(session, ctx: AccessCtx, model_id: str, body: dict):
         return JSONResponse(status_code=422, content={"detail": "role must be strength or stress."})
 
     def side_of(mid: str, label: str):
-        model, _ = access_service.fetch_readable(session, "models", Model, mid, ctx)
-        if model is None or model.id in ctx.hidden:
-            raise models_service.ModelNotFound(label)
-        try:
-            entry = models_service.get_live_model(session, model.id, [*ctx.read_owners, model.owner_id])
-        except FitError:
-            entry = None
-        return ss.saved_side(model, entry)
+        return _stress_strength_saved(session, ctx, mid, label)
 
     try:
         mine = side_of(model_id, "open")
@@ -1727,6 +1821,70 @@ def _stress_strength_sides(session, ctx: AccessCtx, model_id: str, body: dict):
     return (mine, other) if role == "strength" else (other, mine)
 
 
+def _stress_strength_over_age(session, ctx: AccessCtx, model_id: str, body: dict):
+    """``(rows, stress)`` for a strength that changes with age: ``strength_by_age`` lists
+    ``{age, this_model: true}`` (the open model, when it is the strength), ``{age, model_id}`` (a
+    saved model) or ``{age, distribution_id, params}`` (typed in, in the open model's unit). The
+    stress is the open model (``role`` "stress") or ``other_model_id`` / ``other``. Answers a
+    JSONResponse instead when something is missing or not allowed."""
+    from backend.services import stress_strength as ss
+
+    role = body.get("role") or "strength"
+    if role not in ss.ROLES:
+        return JSONResponse(status_code=422, content={"detail": "role must be strength or stress."})
+    listed = body.get("strength_by_age")
+    if not isinstance(listed, list):
+        return JSONResponse(status_code=422, content={"detail": "strength_by_age must be a list of ages."})
+
+    def side_of(mid: str, label: str):
+        return _stress_strength_saved(session, ctx, mid, label)
+
+    try:
+        mine = side_of(model_id, "open")
+        if role == "stress":
+            stress = mine
+        else:
+            other_id, typed = body.get("other_model_id"), body.get("other")
+            if other_id:
+                stress = side_of(str(other_id), "other")
+            elif isinstance(typed, dict) and typed.get("distribution_id"):
+                stress = ss.typed_side(str(typed["distribution_id"]), typed.get("params") or [], mine.unit)
+            else:
+                return JSONResponse(status_code=422, content={
+                    "detail": "Pick the stress model, or type its parameters."})
+        rows = []
+        for row in listed[:ss.MAX_AGES + 1]:
+            if not isinstance(row, dict):
+                raise ss.StressStrengthError("Each age needs its age and its strength model.")
+            try:
+                age = float(row.get("age"))
+            except (TypeError, ValueError):
+                raise ss.StressStrengthError("Each age must be a number, 0 or more.") from None
+            if row.get("this_model"):
+                if role == "stress":
+                    raise ss.StressStrengthError(
+                        "This model is the stress, so it can't also be a strength: type each age's strength.")
+                side = mine
+            elif row.get("model_id"):
+                side = side_of(str(row["model_id"]), "other")
+            elif row.get("distribution_id"):
+                side = ss.typed_side(str(row["distribution_id"]), row.get("params") or [], mine.unit)
+            else:
+                raise ss.StressStrengthError(f"Give the strength's model at age {age:g}.")
+            rows.append(ss.AgedSide(age=age, side=side))
+    except models_service.ModelNotFound as exc:
+        which = "This model" if str(exc).strip("'") == "open" else "The other model"
+        return JSONResponse(status_code=404, content={"detail": f"{which} wasn't found."})
+    except ss.StressStrengthError as exc:
+        return JSONResponse(status_code=422, content={"detail": str(exc)})
+    return rows, stress
+
+
+def _over_age_args(body: dict) -> dict:
+    return {"n_loads": body.get("n_loads", 1), "target_failure": body.get("target_failure", 0.01),
+            "age_unit": str(body.get("age_unit") or "")}
+
+
 @router.post("/models/{model_id}/stress-strength")
 def stress_strength_model(
     model_id: str,
@@ -1736,15 +1894,26 @@ def stress_strength_model(
 ) -> JSONResponse:
     """The Calculator's Stress-strength: the chance a part's strength beats the stress it sees
     (over ``n_loads`` loads, default 1), with its 90% one-sided lower bound where both models have
-    a fitted covariance. The two models must share a unit. Exact or numerical, so Free; saves
-    nothing."""
+    a fitted covariance. The two models must share a unit. With ``strength_by_age`` (the strength
+    at two ages or more, ``_stress_strength_over_age``), the chance at each age and the age at
+    which the chance of failing reaches ``target_failure`` (default 0.01). Exact or numerical, so
+    Free; saves nothing."""
     from backend.services import stress_strength as ss
 
+    body = body or {}
+    if "strength_by_age" in body:
+        aged = _stress_strength_over_age(session, ctx, model_id, body)
+        if isinstance(aged, JSONResponse):
+            return aged
+        try:
+            return JSONResponse(content=ss.answer_over_age(*aged, **_over_age_args(body)))
+        except ss.StressStrengthError as exc:
+            return JSONResponse(status_code=422, content={"detail": str(exc)})
     sides = _stress_strength_sides(session, ctx, model_id, body)
     if isinstance(sides, JSONResponse):
         return sides
     try:
-        return JSONResponse(content=ss.answer(*sides, (body or {}).get("n_loads", 1)))
+        return JSONResponse(content=ss.answer(*sides, body.get("n_loads", 1)))
     except ss.StressStrengthError as exc:
         return JSONResponse(status_code=422, content={"detail": str(exc)})
 
@@ -1761,11 +1930,18 @@ def stress_strength_python(
     from backend.routers.rbds import python_download
     from backend.services import stress_strength as ss
 
-    sides = _stress_strength_sides(session, ctx, model_id, body)
-    if isinstance(sides, JSONResponse):
-        return sides
+    body = body or {}
     try:
-        filename, source = ss.export_python(*sides, (body or {}).get("n_loads", 1))
+        if "strength_by_age" in body:
+            aged = _stress_strength_over_age(session, ctx, model_id, body)
+            if isinstance(aged, JSONResponse):
+                return aged
+            filename, source = ss.export_python_over_age(*aged, **_over_age_args(body))
+        else:
+            sides = _stress_strength_sides(session, ctx, model_id, body)
+            if isinstance(sides, JSONResponse):
+                return sides
+            filename, source = ss.export_python(*sides, body.get("n_loads", 1))
     except ss.StressStrengthError as exc:
         return JSONResponse(status_code=422, content={"detail": str(exc)})
     return python_download(filename, source)

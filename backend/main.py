@@ -768,6 +768,9 @@ def fit_endpoint(
         if (result.get("gof_test") or {}).get("p_available"):
             # The Anderson-Darling p-value, on asking (never inside the fit: it refits the model).
             functions["gof_test_path"] = f"/api/gof-test/{functions['model_id']}"
+        if result.get("kind") == "distribution" and not result.get("no_finite_maximum"):
+            # The Diagnostics tab's likelihood contour, on asking (two-parameter fits; others say why not).
+            functions["contour_path"] = f"/api/likelihood-contour/{functions['model_id']}"
         if result.get("kind") == two_clocks.KIND:  # the life at a usage rate (two clocks)
             functions["at_rate_path"] = f"/api/at-rate/{functions['model_id']}"
         if result.get("kind") == correlated_lives.KIND:  # the joint reliability at one time per life
@@ -820,6 +823,19 @@ def gof_test_endpoint(model_id: str, user: dict = Depends(get_current_user)) -> 
         return JSONResponse(status_code=422, content={
             "detail": "This model can't be tested: it needs its data, and a single fitted distribution."})
     return JSONResponse(content=out)
+
+
+@app.post("/api/likelihood-contour/{model_id}")
+def likelihood_contour_endpoint(model_id: str, user: dict = Depends(get_current_user)) -> JSONResponse:
+    """The likelihood contour of an unsaved fit (backend.likelihood_contour.contour); a saved model's twin is
+    ``POST /api/models/{id}/likelihood-contour``. Same access rule as :func:`evaluate_endpoint`."""
+    from backend import likelihood_contour
+
+    try:
+        entry = _entry_for(model_id, user["uid"])
+    except ModelNotFound:
+        return JSONResponse(status_code=404, content={"detail": "Model not found: fit again to see the contour."})
+    return JSONResponse(content=likelihood_contour.contour(entry.get("model")))
 
 
 @app.post("/api/confidence/{model_id}")

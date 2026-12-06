@@ -175,7 +175,9 @@ part's change model_fit_alt gives them) and shape: stresses, units at each and e
 (levels 2 = optimum, 3 = compromise, which can show the model is wrong), or the precision of your own stresses \
 and units_at. Relay warnings: stresses with under 3 expected failures make the precision optimistic.
 - Did the change work? plan_comparison. kind logrank: old and new units side by side (hazard_ratio new/old, \
-event_probability = chance a unit fails during the study): sample_size or power. kind rate_ratio: one fleet \
+event_probability = chance a unit fails during the study): sample_size or power; sample_size with looks 2-10 \
+is group-sequential (boundary obrien_fleming|pocock, futility one-sided only): group_sequential.rows give each \
+look's failures and z / hazard-ratio boundaries, plus the most and the expected failures. kind rate_ratio: one fleet \
 before and after (failures_before in exposure_before): exposure after needed for a rate_ratio, the smallest \
 detectable drop for exposure_after, or power. A null exposure_after means no exposure is enough: say so.
 - Checking a plan by simulation is in the app (Pro), not here."""),
@@ -186,7 +188,10 @@ Repairable systems: many failures per system.
 inline times + systems (censored: 0 failure, 1 end of observation; or observed_to) or a dataset. Minimal \
 repair: crow_amsaa (default), duane, hpp, cox_lewis; software growth (faults found in testing, one stream: \
 faults left with bounds and the testing to find 95%): goel_okumoto, yamada_delayed_s, inflection_s, musa_okumoto \
-(no total); covariates on the repair rate: pi_nhpp; imperfect repair: grp_i / grp_ii, ara, ari, g1. windows give observation gaps; causes add each cause's growth. Fitting is Pro.
+(no total); one campaign's fault counts: jelinski_moranda, littlewood_verrall (no total); covariates on the repair rate: pi_nhpp; imperfect repair: grp_i / grp_ii, ara, ari, g1. windows give observation gaps; causes add each cause's growth. \
+counts (or count_column) make times the inspection times and fit counts at inspections (minimal repair only). \
+release_costs adds the best release time (software growth); prediction_check=true scores each software model's \
+one-step predictions (one stream; up to a minute). Fitting is Pro.
 - get kind model on one: the growth shape β with its 90% interval and what it means (no verdict), ROCOF and MTBF with bounds, the \
 demonstrated MTBF's lower bound, trend and goodness-of-fit tests, and (imperfect repair) the repair \
 effectiveness and each system's next failure.
@@ -195,7 +200,8 @@ time to the next one; on a fitted model (minimal or imperfect repair), each chan
 (prob_failure_upper) and each quantile its 90% one-sided lower bound (time_ahead_lower). analyse growth_projection: the MTBF a growth test reaches once its fixes \
 are in (BD modes with fix-effectiveness factors).
 - analyse optimal_overhaul: the overhaul interval for a system whose failure rate rises (minimal-repair model, β > 1).
-- analyse optimal_overhaul_replace: overhaul every X, replace after N overhauls (guide strategy)."""),
+- analyse optimal_overhaul_replace: overhaul every X, replace after N overhauls (guide strategy).
+- analyse repair_or_replace: a fleet's repair-again-or-replace rule from a joint frailty model (guide strategy)."""),
 
     "rbds": ("Building and editing reliability block diagrams: the structure rules.", """\
 Building RBDs (change rbd_create / clone / edit).
@@ -218,7 +224,9 @@ standbyModel for every spare, runningModels / spareModels (lists, null = the def
 or k <= 2, warm or hot with k = 1, hot when spares always start. Otherwise (e.g. warm Weibull spares with k = \
 2) the block is refused in plain words; set simulate=true and analyse rbd simulates it (200,000 lifetimes, \
 Pro; result.simulated says so). Repairable diagrams: a standby group's units are identical.
-- Repairable diagrams (repairable=true, analysed for availability): every block needs a repair model. Blocks \
+- Repairable diagrams (repairable=true, analysed for availability): every block needs a repair model. Series/\
+parallel (n identical) blocks are n units each repaired on its own; a subsystem block is a saved repairable \
+diagram whose blocks are drawn in its place ("Sub › Block"); load-sharing is non-repairable only. Blocks \
 may carry costs, preventive (age / block / condition replacement), inspection (hidden failures found by proof \
 tests: offset staggers, coverage + full_test for partial tests), maintenance_group, crew_priority, \
 repair_quality (Kijima: simulated figures), duty (0-1, the share of the time it runs, shown as 'Runs X% of \
@@ -229,7 +237,7 @@ straight into repair, after any repair it is taken to start; window figures, no_
 the start states, long-run figures unchanged; result.exact.start_chance says so; up to 6 blocks; for spares that \
 may not start use a standby group's startProb); the diagram repair_crews, \
 safety_function + target_sil (needs proof \
-tests), costs (downtime_rate, horizon, discount_rate) and production (capacity demand). Common cause: \
+tests), costs (downtime_rate, horizon, discount_rate, downtime_threshold, contract) and production (capacity demand). Common cause: \
 common_cause_beta on a stage, or edit add_ccf (mgl for 3+ members, or alpha: published alpha factors, one per member; or shocks {rate, p}: outside events at a rate, non-repairable only).
 - Repairable models as blocks (repairable diagrams, component blocks): model = {repairable_model_id: <id from list kind recurrent>} (Crow-AMSAA, Duane, Cox-Lewis, HPP, ARA, ARI, G1, generalised renewal; not proportional intensity), or repairable_form + params. The model is how the unit fails between replacements, and brings its own repairs (no repair_quality); it still needs a repair-time model. Add replacement {rule: age, age} (replaced at that age), {rule: repairs, repairs: N} (replaced at the next failure after N repairs) or {rule: none}. A rule is REQUIRED unless the model never wears out as entered: HPP always; Crow-AMSAA/Duane shape <= 1; Cox-Lewis trend <= 0; ARA/ARI/generalised renewal with an exponential or Weibull shape <= 1 life (ARI: baseline as for its form); G1 also needs q >= 0. Otherwise calculation refuses and says so. HPP takes no rule. How the long-run availability is worked out follows RePyability (exact/numerical is free; simulated is Pro): Crow-AMSAA/Duane/Cox-Lewis with a rule are exact (Cox-Lewis numerical); ARA/ARI/G1/generalised renewal are simulated. A block with no rule whose fit's 90% interval reaches into wear-out gets no long-run uncertainty band.
 - Non-repairable extras: phases (a phased mission), network (an undirected two-terminal network).
@@ -286,7 +294,9 @@ production availability counts each stage's capacity, so give the block no capac
 {saved_model_id: <joint model id>, joint_unit: {id: <running unit id>}} or joint_unit {age, readings: [[age, \
 value], ...], covariates}. The block runs from its unit's age now: at mission time t its reliability is the \
 unit's survival to age + t given its readings. Don't give it an age in current_state (it is already as of \
-now). Repairable diagrams, exports to RePyability JSON and Download as Python refuse it (it lives in Reliafy).
+now). Exports to RePyability JSON and Download as Python refuse it (it lives in Reliafy). Repairable diagrams: \
+the block keeps a life model for its replacements, and current_state {node: {joint: {modelId, joint_unit}}} \
+judges the unit in service now by its readings (no age with it).
 - Edit, don't rebuild: change rbd_edit with one batch of ops (add_node / remove_node / update_node / add_edge / \
 remove_edge / set / add_ccf / remove_ccf), all or nothing; dry_run checks first; if_updated_at refuses if the \
 diagram changed. Samples are read-only: change rbd_clone first. get kind rbd reads a diagram's full graph.
@@ -393,10 +403,11 @@ A mission is exact and free unless blocks on standby lack a constant failure rat
 down time, failure frequency, and in `exact` A(t), the mission availability and the window's expected \
 failures, outages, downtime and cost, plus no_stoppage: the chance of no system failure over the window \
 (exact for a series of any lives, or exponential lives and repairs; otherwise status simulation_only with the \
-reason) — from new, or from now with current_state ({node: {down: true, since} | {age}}) over t_max. Safety functions add PFDavg and SIL; priced diagrams costs (a present value with \
+reason) — from new, or from now with current_state ({node: {down: true, since} | {age} | {joint}}) over t_max. Safety functions add PFDavg and SIL; priced diagrams costs (a present value with \
 discount_rate); capacities the production availability. The Monte-Carlo simulation adds only the spread \
 (percentiles, P(no outage) where no_stoppage isn't exact, criticality; from current_state the time to the next \
-failure) and is Pro; it runs \
+failure; downtime_risk: the window's downtime and its cost, mean and 90% band, and P(above costs.downtime_threshold); \
+contract: P(a period meets costs.contract's target) and the expected penalty per period) and is Pro; it runs \
 only where a figure needs it unless simulate=true. A saved result is served when one matches. When a response \
 says figures are simulation-only (e.g. one crew for wear-out lives), say so; offer rbd_export_python to run it \
 locally. summary_only gives the headline figures.
@@ -438,8 +449,9 @@ AND/OR/NOT). NOT and dynamic gates can't share a tree.
 - Results: with NOT gates the cut sets are prime implicants (not_occurred lists events that must not occur) \
 and importance is Birnbaum plus the top event given each event; exact. With dynamic gates: numerical \
 integration, no cut sets or importance, and a dynamic gate sharing events with the rest is refused. Open as \
-RBD takes AND/OR/vote only; Open-PSA export refuses dynamic gates. Galileo import (as_fault_tree) keeps \
-csp/wsp/hsp, pand and seq gates.
+RBD takes AND/OR/vote, and a spare as a standby block (same dormancy) where exact: primary and spares basic \
+events with models, used nowhere else. Open-PSA export refuses dynamic gates; its import keeps not. Galileo \
+import (as_fault_tree) keeps csp/wsp/hsp, pand and seq gates.
 - change fault_tree_save: name, top (the top event's gate id) and nodes. A gate: {id, type: gate, label, gate, \
 k (vote), dormancy (spare), inputs: [ids]}. A basic event: {id, type: event, label} plus model (as an RBD block's: \
 saved_model_id, or distribution_id + params, or mean) OR probability (a fixed unavailability q, 0 to 1). A \
@@ -481,6 +493,14 @@ overhauls N, replace_every, cost_rate per model unit, repairs_per_cycle), compar
 replace at the best n-th failure; overhaul only; replace only) with saving_pct, by_overhauls (the best X and cost \
 rate for each N) and warnings: a plan of another kind can be cheaper; say so. Exact, free. Imperfect-repair \
 models are refused (failures from any age need a minimal-repair model).
+- analyse repair_or_replace: repair again or replace, for a fleet whose units differ (some fail far more often and \
+are written off sooner). A joint frailty model typed as parameters: recurrent_scale and recurrent_shape (a typical \
+unit expects (t/scale)^shape failures by age t), write_off_scale and write_off_shape (Weibull), frailty_variance \
+(gamma, mean 1; 0 = units alike) and frailty_power (default 1). Give cost_repair, cost_replace; optional \
+cost_failure (downtime per failure), cost_write_off, max_failures (default 30). Back: rules (keep repairing until \
+written off; replace at the best age; replace at the best failure count) each with cost_rate per model unit and \
+vs_lowest_pct, lowest, notes and warnings. Numerical, undiscounted, free; no bands (typed parameters carry no \
+covariance). Quote the numbers; don't call a rule right or wrong.
 - analyse calendar_replacement: when replacing costs less at shuts (annual, quarterly, weekly stops) than between \
 them, the long-run best rule: at each shut, replace the part if it is older than a threshold age (the threshold \
 depends on when the next cheaper shut comes). Give the model in a time unit, the shuts (name, cost, every N \
@@ -500,8 +520,7 @@ first and cost, this time) and slack_effect (if every replacement may slip that 
 optimal_replacement_save with a name and the same inputs; the server works the results out again. Saved \
 analyses show under Strategy in the app.
 - With a saved Weibull (or Crow-AMSAA) model fitted to data, shape_uncertainty gives the answer at each end of \
-the shape's 90% interval: relay uncertainty_note when present — the recommendation is less firm than it reads \
-(for a protective function, the shorter interval is the safe side).
+the shape's 90% interval.
 - A whole diagram's intervals together: analyse rbd_optimise_intervals. A demonstration test or a B-life \
 check: analyse plan_demonstration_test / check_life_requirement. Fleets: guide topic fleets."""),
 
@@ -552,6 +571,7 @@ fallback says where).
 picks diagrams by name; time_unit when the file states none), change import_excel (target dataset or \
 rbd_template), change import_rcm (an RCM worksheet or task plan, CSV or .xlsx, onto a position), change dataset_upload, or change rbd_upload_outage_log.
 A handful of lives the user tells you (no file): change dataset_upload notation="120, 310, [400, 450], 1000+" with unit and name (1000+ still running, [a, b] failed in a window, <50 failed before, 3*200 three alike, | (tl, tr] observed window; one "P1: 120, 310, 1000+" history per line for repairable data); read_as says what it read.
+A warranty table (Nevada chart: one row per shipment, its label, units shipped, then returns per period): change dataset_upload csv|upload_id with layout="warranty" (columns are calendar periods, the staircase) or "warranty_age" (columns are periods in service), unit (one period) and name; saved as Non-repairable life data, fitted as usual.
 Relay the import notes: they say what was approximated. Blocks imported without a non-repairable model (needs_model) \
 need one before analysis: ask the user, don't invent values."""),
 

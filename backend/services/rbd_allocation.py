@@ -277,6 +277,8 @@ def _nonrepairable(graph, target, method, t, options, resolve_model, resolve_sub
 # Repairable
 # ---------------------------------------------------------------------------
 def _repairable(graph, target, method, options, resolve_model) -> dict:
+    from backend.services import rbd_repairable_expand
+    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks
     if method not in REPAIRABLE_METHODS:
         raise AllocationError("For a repairable diagram, the method must be availability or mttf_mttr.")
     try:

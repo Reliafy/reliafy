@@ -543,7 +543,7 @@ export default function FaultTreeEditor() {
         actions={doc && (
           <>
             <button className="secondary" onClick={onOpenRbd} disabled={!!issues.length}
-                    title={issues.length ? undefined : "Make an RBD from this tree (OR = series, AND = parallel)"}>
+                    title={issues.length ? undefined : "Make an RBD from this tree (OR = series, AND = parallel, SPARE = standby)"}>
               Open as RBD
             </button>
             {issues.length > 0 && <Reason>Finish the tree first</Reason>}

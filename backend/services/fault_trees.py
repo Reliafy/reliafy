@@ -652,20 +652,89 @@ def analyse_for_owner(db, tree: dict, owner_id, t: Optional[float] = None, t_max
 # ---------------------------------------------------------------------------
 
 
+def _spare_standby(n: dict, by_id: dict, parents: dict) -> dict:
+    """A SPARE gate as an RBD standby block's data, where the conversion is
+    exact: its primary and spares are basic events with life models, used
+    nowhere else in the tree. Otherwise a :class:`FaultTreeError` saying why.
+
+    The gate's ``dormancy`` is the block's (0 cold, 1 hot, between warm: an
+    idle spare fails at that fraction of its running rate), both being
+    RePyability's; spares are switched in in the gate's order and always
+    start, as the gate assumes."""
+    from backend.services.rbd_import import fault_tree as ftmod
+    from backend.services.rbd_standby import MAX_OWN_UNITS
+
+    where = f"SPARE gate “{n['label']}”"
+    units = [by_id[x] for x in n["inputs"]]
+    if units[0]["type"] != "event":
+        raise FaultTreeError(
+            f"{where} has a gate (“{units[0]['label']}”) as its primary. An RBD standby block's units are single "
+            "blocks, so this tree can't be drawn as an RBD exactly. Analyse the tree here instead.")
+    shared = [u["label"] for u in units if parents.get(u["id"], 0) > 1]
+    if shared:
+        raise FaultTreeError(
+            f"{where}: {_names(shared)} {'are' if len(shared) > 1 else 'is'} also used under another gate. A "
+            "standby block's units can't be shared with the rest of the diagram, so this tree can't be drawn as "
+            "an RBD exactly. Analyse the tree here instead.")
+    fixed = [u["label"] for u in units if u.get("probability") is not None]
+    if fixed:
+        raise FaultTreeError(
+            f"{where}: {_names(fixed)} {'have' if len(fixed) > 1 else 'has'} a fixed probability. A standby block "
+            "needs each unit's failure distribution (e.g. a failure rate), so this tree can't be drawn as an RBD "
+            "exactly.")
+    models = []
+    for u in units:
+        model = dict(u["model"])
+        if u.get("placeholder"):
+            model["placeholder"] = True
+        models.append(model)
+    primary, spares = models[0], models[1:]
+    pkey = ftmod.model_key(primary)
+    spare_keys = {ftmod.model_key(m) for m in spares}
+    if len(spare_keys) > 1 and len(units) > MAX_OWN_UNITS:
+        raise FaultTreeError(
+            f"{where} has spares with different models and {len(units)} units. A standby block gives units "
+            f"their own models only up to {MAX_OWN_UNITS}, so this tree can't be drawn as an RBD exactly.")
+    dormancy = float(n.get("dormancy") or 0.0)
+    data: dict[str, Any] = {"type": "standby", "model": primary, "spares": len(spares),
+                            "cold": dormancy == 0.0, "dormancy": dormancy}
+    if len(spare_keys) > 1:
+        data["spareModels"] = [None if ftmod.model_key(m) == pkey else m for m in spares]
+    elif ftmod.model_key(spares[0]) != pkey:
+        data["standbyModel"] = spares[0]
+    return data
+
+
 def to_import_tree(tree: dict) -> tuple[ft.FaultTree, list[str]]:
     """The importers' ``FaultTree`` (Leaf / Gate) for a stored tree, and the
     labels of fixed-probability events (an RBD block has no fixed-probability
-    model, so they become blocks without one, as an import makes them)."""
+    model, so they become blocks without one, as an import makes them).
+
+    A SPARE gate becomes one standby block (:func:`_spare_standby`) where
+    that is exact, and is refused otherwise; NOT, PAND and SEQ gates have no
+    block-diagram form."""
     check_complete(tree)
     other = sorted({GATE_NAMES[n["gate"]] for n in tree["nodes"]
-                    if n["type"] == "gate" and n["gate"] not in STATIC_KINDS})
+                    if n["type"] == "gate" and n["gate"] not in STATIC_KINDS + ("spare",)})
     if other:
         raise FaultTreeError(
-            f"An RBD is made from OR, AND and vote gates only; this tree has {' and '.join(other)} gates, which "
-            "a block diagram can't draw. Analyse the tree here instead.")
+            f"An RBD is made from OR, AND and vote gates, and SPARE gates as standby blocks; this tree has "
+            f"{' and '.join(other)} gates, which a block diagram can't draw. Analyse the tree here instead.")
+    by_id = {n["id"]: n for n in tree["nodes"]}
+    parents: dict[str, int] = {}
+    for n in tree["nodes"]:
+        for x in n.get("inputs") or []:
+            parents[x] = parents.get(x, 0) + 1
+    in_standby: set[str] = set()
     nodes: dict[str, ft.Node] = {}
+    for n in tree["nodes"]:
+        if n["type"] == "gate" and n["gate"] == "spare":
+            nodes[n["id"]] = ft.Leaf(n["id"], _spare_standby(n, by_id, parents), label=n["label"])
+            in_standby.update(n["inputs"])
     fixed: list[str] = []
     for n in tree["nodes"]:
+        if n["id"] in nodes or n["id"] in in_standby:
+            continue
         if n["type"] == "gate":
             op = {"or": "or", "and": "and", "vote": "atleast"}[n["gate"]]
             nodes[n["id"]] = ft.Gate(n["id"], op, list(n["inputs"]), k=n.get("k"), label=n["label"])

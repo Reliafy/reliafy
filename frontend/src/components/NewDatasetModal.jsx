@@ -8,10 +8,11 @@ import { ErrorNotice } from "./StorageCap.jsx";
 import PreviewTable from "./PreviewTable.jsx";
 import { useSpreadsheet } from "./ExcelSheetPicker.jsx";
 import {
-  SPREADSHEET_ACCEPT, createNotationDataset, excelToCsvFile, isSpreadsheetFile, pasteDataset, uploadDataset,
+  SPREADSHEET_ACCEPT, createNotationDataset, createWarrantyDataset, excelToCsvFile, isSpreadsheetFile, pasteDataset, uploadDataset,
   uploadSplitDatasets,
 } from "../api.js";
 import NotationEntry, { useNotationReading } from "./NotationEntry.jsx";
+import WarrantyTableEntry, { useWarrantyReading } from "./WarrantyTableEntry.jsx";
 import { unitSettled } from "../lifeData.js";
 import { useDatasetSplit } from "./DatasetSplit.jsx";
 import { sourceStem, withoutBlankRows, withoutValueRows } from "../datasetSplit.js";
@@ -115,7 +116,8 @@ export default function NewDatasetModal({
 }) {
   // Opens on the dropzone; "paste or type" switches to entering data.
   const [step, setStep] = useState("upload"); // upload | enter
-  const [enterMode, setEnterMode] = useState("paste"); // paste | notation (typed text) | form (by column)
+  // paste | notation (typed text) | warranty (a warranty table, a Nevada chart) | form (by column)
+  const [enterMode, setEnterMode] = useState("paste");
   const [name, setName] = useState(initialName);
   // No header row: the user's choice, or null to guess from the data (#434:
   // a first row of only numbers is data).
@@ -178,6 +180,12 @@ export default function NewDatasetModal({
   const [typed, setTyped] = useState("");
   const [typedUnit, setTypedUnit] = useState("");
   const typedView = useNotationReading(step === "enter" && enterMode === "notation" ? typed : "");
+  // a warranty table: pasted (or read from a file), its layout and the unit of one period
+  const [warranty, setWarranty] = useState("");
+  const [warrantyLayout, setWarrantyLayout] = useState("warranty");
+  const [warrantyUnit, setWarrantyUnit] = useState("Months");
+  const warrantyView = useWarrantyReading(step === "enter" && enterMode === "warranty" ? warranty : "",
+                                          warrantyLayout, warrantyUnit);
 
   // The data on show (the picked CSV, or the paste) and whether its first row
   // looks like data; the guess holds until the user says otherwise.
@@ -334,6 +342,14 @@ export default function NewDatasetModal({
     await addMeasurements(await createNotationDataset(name.trim(), typed, typedUnit, libId), name.trim());
   };
 
+  // --- a warranty table ---
+  const warrantyValid = name.trim() && unitSettled(warrantyUnit) && warrantyView.state === "ok";
+  const onWarranty = async () => {
+    const libId = await libraryTarget();
+    await addMeasurements(await createWarrantyDataset(name.trim(), warranty, warrantyUnit, warrantyLayout, libId),
+                          name.trim());
+  };
+
   // --- form ---
   const usingX = listLen(vals.x) > 0;
   const usingInterval = listLen(vals.xl) > 0 || listLen(vals.xr) > 0;
@@ -391,16 +407,19 @@ export default function NewDatasetModal({
   const enter = step === "enter";
   // The reading must be settled (x and c at least) before a file or paste is saved.
   // (Typed text and the form name their own columns.)
-  const needsReading = !(enter && (enterMode === "form" || enterMode === "notation"));
-  const enterValid = { paste: pasteValid, notation: typedValid, form: formValid }[enterMode];
+  const needsReading = !(enter && (enterMode === "form" || enterMode === "notation" || enterMode === "warranty"));
+  const enterValid = { paste: pasteValid, notation: typedValid, warranty: warrantyValid, form: formValid }[enterMode];
   const libraryReady = !libraryChoice || libraryChoiceReady(library);
   const valid = (enter ? enterValid : !!picked) && (!needsReading || !readingWait) && libraryReady;
-  const run = enter ? { paste: onPaste, notation: onTyped, form: onForm }[enterMode] : onUpload;
+  const run = enter ? { paste: onPaste, notation: onTyped, warranty: onWarranty, form: onForm }[enterMode] : onUpload;
   const libraryWait = libraryReady ? null : "Name the new library.";
   // Why Create is greyed: the reading, then what the chosen way of entering still needs.
   const createWait = !enter ? (!picked ? "Choose a file first." : readingWait || libraryWait)
     : enterMode === "notation" ? (!typed.trim() ? "Type the lives first." : typedView.state === "error" ? "Correct the text above."
       : !unitSettled(typedUnit) ? "Say the unit of the times." : !name.trim() ? "Give the dataset a name." : libraryWait)
+    : enterMode === "warranty" ? (!warranty.trim() ? "Paste the warranty table first." : warrantyView.state === "error" ? "Correct the table above."
+      : warrantyView.state !== "ok" ? "Reading the table…"
+      : !unitSettled(warrantyUnit) ? "Say the unit of one period." : !name.trim() ? "Give the dataset a name." : libraryWait)
       : enterMode === "paste" ? (!name.trim() ? "Give the dataset a name." : !(preview && preview.nCols > 1) ? "Paste a header row and at least one row of data, in two or more columns." : readingWait || libraryWait)
         : (!name.trim() ? "Give the dataset a name." : !hasValue || rowCount === 0 ? "Fill in the times." : !lengthsMatch ? `Give each list one value per unit: ${rowCount} here.` : libraryWait);
   const submit = split.active ? {
@@ -476,6 +495,10 @@ export default function NewDatasetModal({
                 No file? <button className="link" onClick={() => { setEnterMode("paste"); go("enter"); }}>Paste the data</button>
                 {" · "}
                 <button className="link" onClick={() => { setEnterMode("notation"); go("enter"); }}>Type it in</button>
+                {!readings && (<>
+                  {" · "}
+                  <button className="link" onClick={() => { setEnterMode("warranty"); go("enter"); }}>Warranty table</button>
+                </>)}
               </p>
               {noHeaderBox(true)}
             </>
@@ -537,6 +560,8 @@ export default function NewDatasetModal({
             options={[
               { value: "paste", label: "Paste" },
               { value: "notation", label: "Type it in", title: "Type the lives as text: 120, 310, [400, 450], 1000+" },
+              ...(readings ? [] : [{ value: "warranty", label: "Warranty table",
+                                     title: "Shipments by return period (a Nevada chart): units shipped and returns each period" }]),
               { value: "form", label: "By column", title: "One list of values per column: times, status, counts…" },
             ]}
           />
@@ -545,7 +570,13 @@ export default function NewDatasetModal({
                        onChange={(e) => setName(e.target.value)} />
           </Field>
 
-          {enterMode === "notation" ? (
+          {enterMode === "warranty" ? (
+            <>
+              <WarrantyTableEntry text={warranty} onText={setWarranty} layout={warrantyLayout} onLayout={setWarrantyLayout}
+                                  unit={warrantyUnit} onUnit={setWarrantyUnit} view={warrantyView} disabled={busy} />
+              {libraryBox(busy)}
+            </>
+          ) : enterMode === "notation" ? (
             <>
               <NotationEntry text={typed} onText={setTyped} unit={typedUnit} onUnit={setTypedUnit} view={typedView}
                              disabled={busy} />

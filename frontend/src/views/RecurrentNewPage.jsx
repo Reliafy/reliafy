@@ -73,6 +73,17 @@ const MODEL_DESC = {
   yamada_delayed_s: "Yamada delayed S-shaped software growth — faults are found slowly at first, then faster, then tail off. Gives the faults left.",
   inflection_s: "Inflection S-shaped software growth — between Goel-Okumoto and an S-shaped curve, with one more parameter. Gives the faults left; needs more failures found.",
   musa_okumoto: "Musa-Okumoto software growth — each failure fixed lowers the rate by the same proportion, and failures never quite stop. Gives the failure rate now, but no faults-left total.",
+  jelinski_moranda: "Jelinski-Moranda fault count — a whole number of faults, each found at the same rate; the rate steps down at each fix. One test campaign. Gives the faults left, with likelihood-ratio bounds.",
+  littlewood_verrall: "Littlewood-Verrall — each time between failures has its own uncertain rate, falling on average; a fix can leave the software better or worse. One test campaign. Gives the failure rate and the mean time to the next failure, no faults-left total.",
+};
+// How the failures are recorded: each failure's time, or counts found at inspections (panel counts).
+const RECORDED = [
+  { value: "times", label: "Each failure's time" },
+  { value: "inspections", label: "Counts at inspections" },
+];
+const RECORDED_DESC = {
+  times: "One row per failure (or end of record): the system and its age or test time at the failure.",
+  inspections: "One row per inspection: the system, the time of the inspection (x) and how many failures it found since the one before (n, 0 counts too). Only minimal-repair models fit counts: the failure times themselves aren't known.",
 };
 
 const STEPS = ["Source", "Model", "Result"];
@@ -113,6 +124,9 @@ export default function RecurrentNewPage() {
   const [allSystems, setAllSystems] = useState(null); // the dataset's system ids, once read
   // Each failure's downtime (hours) and cost columns, for the per-system totals.
   const [costs, setCosts] = useState({ downtime: "", cost: "" });
+  // Each failure's time, or counts found at inspections (panel counts).
+  const [recorded, setRecorded] = useState("times");
+  const panel = recorded === "inspections";
 
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -153,6 +167,16 @@ export default function RecurrentNewPage() {
   const modelEntry = modelOpts.find((m) => m.id === model);
   const modelName = model === "best" ? "best model" : modelEntry?.name || "model";
   const family = model === "best" ? "best" : modelEntry?.family || "nhpp";
+  // Counts at inspections fit the minimal-repair models only, and not the one-campaign fault-count ones.
+  const families = panel ? FAMILIES.filter((f) => f.value === "nhpp" || f.value === "best") : FAMILIES;
+  const familyModels = modelOpts.filter((m) => (m.family || "nhpp") === family && !(panel && m.fault_count));
+  const pickRecorded = (v) => {
+    setRecorded(v);
+    if (v !== "inspections") return;
+    const entry = modelOpts.find((m) => m.id === model);
+    if (model !== "best" && ((entry?.family || "nhpp") !== "nhpp" || entry?.fault_count)) setModel("crow_amsaa");
+    setOptions({});
+  };
   const pickFamily = (fam) => {
     if (fam === "best") { setModel("best"); setOptions({}); return; }
     const first = modelOpts.find((m) => (m.family || "nhpp") === fam);
@@ -164,11 +188,12 @@ export default function RecurrentNewPage() {
   const map = useMemo(() => {
     if (!derived) return { i: "", x: "" };
     const m = family === "regression" ? recurrentWithCovariates(derived.mapping, reading) : derived.mapping;
+    if (panel) return { ...m, panel: true };
     return {
       ...m, ...(gaps.ws ? { ws: gaps.ws } : {}), ...(gaps.we ? { we: gaps.we } : {}),
       ...(costs.downtime ? { downtime: costs.downtime } : {}), ...(costs.cost ? { cost: costs.cost } : {}),
     };
-  }, [derived, family, reading, gaps, costs]);
+  }, [derived, family, reading, gaps, costs, panel]);
   const chosen = someOnly ? systems : [];
   // Proportional intensity needs covariates; gaps only the Poisson processes.
   const hasWindows = !!(map.ws && map.we) || !!windows.trim();
@@ -209,6 +234,7 @@ export default function RecurrentNewPage() {
       setSystems([]);
       setAllSystems(null);
       setCosts({ downtime: "", cost: "" });
+      setRecorded("times");
       setStep(2);
       return full;
     } catch (err) {
@@ -248,6 +274,7 @@ export default function RecurrentNewPage() {
       }
       const m = spec.mapping || {};
       setCosts({ downtime: m.downtime || "", cost: m.cost || "" });
+      setRecorded(m.panel ? "inspections" : "times");
       setSomeOnly(true);
       setSystems(wanted.length ? wanted : spec.systems || []);
     }).catch((err) => setError(err));
@@ -295,12 +322,12 @@ export default function RecurrentNewPage() {
   const missing = derived?.missing || null;
   // A typed end of test stands in for an end-of-record column, so it's
   // offered only when none is mapped.
-  const askEnd = !map.tr;
+  const askEnd = !map.tr && !panel;
   const endTyped = askEnd ? recordEnd : "";
   const endIssue = recordEndIssue(endTyped);
   // The dataset's own end of record (its reading) is the fit's end of test when none is typed here.
   const datasetEnd = askEnd && reading?.record_end > 0 ? reading.record_end : null;
-  const mapIssues = missing ? [] : recurrentIssues(map, windows, endTyped, datasetEnd);
+  const mapIssues = missing ? [] : recurrentIssues(map, panel ? "" : windows, endTyped, datasetEnd);
   const blocking = mapIssues.filter((i) => !i.note);
   const readingValid = !!derived && !missing && blocking.length === 0;
   const fitBlock = !readingValid
@@ -315,7 +342,7 @@ export default function RecurrentNewPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fitRecurrent(null, { datasetId, mapping: map, model, unit, options, windows, recordEnd: endTyped, systems: chosen });
+      const res = await fitRecurrent(null, { datasetId, mapping: map, model, unit, options, windows: panel ? "" : windows, recordEnd: endTyped, systems: chosen });
       setResult(res);
       const src = (sourceName || "dataset").replace(/\.csv$/i, "");
       const only = chosen.length ? ` (${chosen.length === 1 ? chosen[0] : `${chosen.length} systems`})` : "";
@@ -334,7 +361,8 @@ export default function RecurrentNewPage() {
     setError(null);
     try {
       const saved = await saveRecurrentModel(name.trim(), null, {
-        datasetId: result.dataset_id || datasetId, mapping: map, model, unit, options, windows, recordEnd: endTyped,
+        datasetId: result.dataset_id || datasetId, mapping: map, model, unit, options, windows: panel ? "" : windows,
+        recordEnd: endTyped,
         systems: chosen,
       });
       navigate(`/models/recurrent/${saved.id}`);
@@ -463,7 +491,7 @@ export default function RecurrentNewPage() {
               ) : (
                 <span className="dz-big">Drop a CSV or Excel file here or <strong>click to browse</strong></span>
               )}
-              <span className="dz-hint">one row per failure (or fault found): system · its age or test time at the failure · optional end of record</span>
+              <span className="dz-hint">one row per failure (or fault found): system · its age or test time at the failure · optional end of record; or one row per inspection: system · inspection time · failures found</span>
               <input ref={inputRef} type="file" accept={`.csv,text/csv,${SPREADSHEET_ACCEPT}`} hidden
                      onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
             </div>
@@ -546,16 +574,19 @@ export default function RecurrentNewPage() {
                 </p>
               )}
             </Field>
+            <Field label="How the failures are recorded" as="fieldset" help={RECORDED_DESC[recorded]}>
+              <SegmentedControl label="How the failures are recorded" value={recorded} onChange={pickRecorded}
+                                options={RECORDED} style={{ alignSelf: "flex-start", maxWidth: "100%" }} />
+            </Field>
             <p className="text-muted">Choose how repairs work, then the model to fit to the fleet's event history.</p>
-            <SegmentedControl options={FAMILIES} value={family} onChange={pickFamily} label="Kind of model"
+            <SegmentedControl options={families} value={family} onChange={pickFamily} label="Kind of model"
                               style={{ alignSelf: "flex-start", maxWidth: "100%" }} />
             <p className="text-muted m-0">{FAMILY_DESC[family]}</p>
             {family !== "best" && (
             <div style={{ width: 320, maxWidth: "100%" }}>
               <Field label="Model">
                 <Select value={model} onChange={(v) => { setModel(v); setOptions({}); }}
-                        options={modelOpts.filter((m) => (m.family || "nhpp") === family)
-                          .map((m) => ({ value: m.id, label: m.name }))} />
+                        options={familyModels.map((m) => ({ value: m.id, label: m.name }))} />
               </Field>
             </div>
             )}
@@ -604,6 +635,8 @@ export default function RecurrentNewPage() {
                 </div>
               </ResultDetails>
             )}
+            {!panel && (
+            <>
             <ResultDetails summary="Downtime and cost (optional)" open={!!(costs.downtime || costs.cost)}>
               <p className="text-muted m-0">
                 Columns with each failure's hours stopped and its cost: the Data tab then totals them for each system.
@@ -630,6 +663,8 @@ export default function RecurrentNewPage() {
                              onChange={(m) => setGaps({ ws: m.ws || "", we: m.we || "" })}
                              windows={windows} onWindowsChange={setWindows} />
             </ResultDetails>
+            </>
+            )}
             {modelBlock && <p className="text-muted m-0">{modelBlock}</p>}
               </>
             )}

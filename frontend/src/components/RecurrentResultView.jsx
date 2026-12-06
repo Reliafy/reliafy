@@ -1,6 +1,7 @@
 import { useState } from "react";
 import RecurrentCalculator from "./RecurrentCalculator.jsx";
 import RecurrentAside, { CausesSide } from "./RecurrentAside.jsx";
+import RecurrentRelease from "./RecurrentRelease.jsx";
 import RecurrentOverhaul from "./RecurrentOverhaul.jsx";
 import OverhaulReplace from "./OverhaulReplace.jsx";
 import RecurrentProjection from "./RecurrentProjection.jsx";
@@ -18,7 +19,7 @@ import { planViews, recurrentTabs, resolveRecurrentTab } from "../recurrentResul
 //                       beside the failure rate and MTBF now and the model in words
 //   Effects             what changes the failure rate (covariate models)
 //   Calculator          expected failures, failure rate and MTBF, at a time or over a window
-//   Plan ahead          [Next failure | Growth projection | Overhaul interval | Overhaul and replace]
+//   Plan ahead          [Next failure | Release time | Growth projection | Overhaul interval | Overhaul and replace]
 //   Diagnostics         the trend, growth and fit checks (a fit to data)
 //   Data                what it was fitted to, and every parameter
 // ``modelId`` (a saved model) adds the tools that ask the server (the growth
@@ -95,6 +96,11 @@ export default function RecurrentResultView({
   // view or tab.
   const tools = modelId && (
     <>
+      {plans.some((p) => p.value === "release") && (
+        <div className="rec-plan-tool rec-plan-scroll" hidden={!(tab === "plan" && planView === "release")}>
+          <RecurrentRelease modelId={modelId} unit={r.unit} name={label} needsLife={r.model?.id === "musa_okumoto"} />
+        </div>
+      )}
       {plans.some((p) => p.value === "projection") && (
         <div className="rec-plan-tool" hidden={!(tab === "plan" && planView === "projection")}>
           <RecurrentProjection modelId={modelId} unit={r.unit} />

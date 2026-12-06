@@ -221,3 +221,37 @@ more slowly, and when you want the failure rate now rather than a count of
 faults left. **Watch out:** it expects failures without limit, so it has no
 total and no "faults left": Reliafy shows its failure rate now, and the
 Calculator gives the failures to expect over more testing.
+
+## jelinski_moranda
+
+**A fault-count model** — Jelinski and Moranda's: the software starts testing
+with `N` faults, a whole number, and each causes failures at the same rate `φ`
+until it is found and fixed, so the rate steps down by `φ` at each fix.
+
+```
+time to failure i ~ exponential with rate φ · (N − i + 1)
+faults left = N − n,   failure rate now = φ · (N − n)
+```
+
+**Use it for** one test campaign, when you want the faults left as a whole
+number. **Watch out:** its likelihood says little about how large `N` may be:
+Reliafy's ranges are likelihood-ratio ones, and an upper end with no limit
+means the data don't rule out any number of faults. Data that show no growth
+can't be fitted.
+
+## littlewood_verrall
+
+**A rate-uncertainty model** — Littlewood and Verrall's: each time between
+failures is exponential with a rate that is itself uncertain (gamma with shape
+`α` and rate `ψ(i) = β₀ + β₁ · i`), falling on average as failures are fixed,
+but a fix may leave the software better or worse.
+
+```
+time between failures i ~ Pareto:  S(t) = (ψ(i) / (ψ(i) + t))^α
+```
+
+**Use it for** one test campaign where fixes don't always help. **Watch
+out:** it has no fixed number of faults, so no faults left; and when the gaps
+are no more scattered than a steadily changing rate gives, `α` has no
+estimate and the fit is refused: use Musa-Okumoto, Goel-Okumoto or
+Jelinski-Moranda then.

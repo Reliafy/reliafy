@@ -5,7 +5,6 @@ import { pythonBody } from "../strategyExport.js";
 import Button from "./ui/Button.jsx";
 import Callout from "./ui/Callout.jsx";
 
-const TIP = "A script that works this answer out with SurPyval and RePyability from the inputs above, and prints the numbers on this page";
 
 // "Download as Python" for an optimal replacement or failure-finding answer (kind: "optimal-replacement" or
 // "failure-finding"): a script for the inputs it was worked out from (strategy_export.py). Free, like the
@@ -26,7 +25,7 @@ export function StrategyPythonButton({ kind, inputs }) {
   };
   return (
     <>
-      <Button variant="secondary" onClick={onClick} disabled={busy || !inputs} title={TIP}>
+      <Button variant="secondary" onClick={onClick} disabled={busy || !inputs} reason={!inputs ? "Calculate an answer first" : undefined}>
         {busy ? "Preparing…" : "Download as Python"}
       </Button>
       {error && <Callout tone="danger">{error}</Callout>}

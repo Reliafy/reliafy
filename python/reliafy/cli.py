@@ -437,7 +437,10 @@ def cmd_upload(client: Client, ns) -> int:
                                      ("record_end", getattr(ns, "record_end", None)),
                                      ("z_cols", [c.strip() for c in ns.z_cols.split(",") if c.strip()]
                                       if ns.z_cols is not None else None),
+                                     ("layout", getattr(ns, "layout", None)),
                                      ("library_id", getattr(ns, "library_id", None))) if v is not None}
+        if reading.get("layout") and not ns.unit:
+            raise ReliafyError("upload --layout warranty needs --unit: the length of one period (months, weeks…).")
         render(client.upload_dataset(ns.file, name=ns.name, sheet=ns.sheet, **reading), ns.json)
     return 0
 
@@ -785,6 +788,10 @@ def builtin_parser() -> argparse.ArgumentParser:
     sp.add_argument("--record-end", dest="record_end", type=float, metavar="X",
                     help="Repairable data: where observation stopped, in x's unit (216000); later fits use it.")
     sp.add_argument("--unit", help="x's unit (hours, cycles, km…).")
+    sp.add_argument("--layout", choices=["warranty", "warranty_age"],
+                    help="The file is a warranty table (Nevada chart): one row per shipment, its label, units "
+                         "shipped, then its returns in each period. warranty: the columns are calendar periods "
+                         "(the staircase); warranty_age: periods in service. Needs --unit (one period).")
     sp.add_argument("--library-id", dest="library_id", metavar="LIBRARY_ID",
                     help="Also add the dataset to this library of yours, as a snapshot.")
     sp = add("import", cmd_import, "Import a diagram file (rbd), an .xlsx workbook (excel), or an RCM worksheet "

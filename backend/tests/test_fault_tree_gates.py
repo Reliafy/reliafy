@@ -10,8 +10,8 @@ from backend.services import fault_trees as F
 from backend.tests.test_fault_trees import _ev, _gate, _tree, client  # noqa: F401 - the API fixture
 
 
-def _spare(nid, inputs, dormancy=None):
-    g = _gate(nid, "spare", inputs)
+def _spare(nid, inputs, dormancy=None, label=None):
+    g = _gate(nid, "spare", inputs, label=label)
     if dormancy is not None:
         g["dormancy"] = dormancy
     return g
@@ -173,8 +173,118 @@ def test_dynamic_gates_refuse_openpsa_and_rbd():
     tree = _tree(_spare("top", ["p", "s"]), _ev("p", rate=L1), _ev("s", rate=L2))
     with pytest.raises(F.FaultTreeError, match="Open-PSA has no dynamic gates"):
         F.to_openpsa("x", tree)
-    with pytest.raises(F.FaultTreeError, match="SPARE gates"):
-        F.to_rbd_graph(tree)
+    for kind, name in (("pand", "PAND"), ("seq", "SEQ")):
+        with pytest.raises(F.FaultTreeError, match=f"{name} gates, which a block diagram can't draw"):
+            F.to_rbd_graph(_tree(_gate("top", kind, ["p", "s"]), _ev("p", rate=L1), _ev("s", rate=L2)))
+
+
+# ---- Open as RBD: a SPARE gate as a standby block ------------------------------------
+
+
+def _via_rbd(tree, t=T):
+    from backend.services import rbd_fault_tree
+
+    graph, notes = F.to_rbd_graph(tree)
+    return graph, notes, rbd_fault_tree.fault_tree(graph, t=t)["top_event_probability"]
+
+
+def _blocks(graph):
+    return [n for n in graph["nodes"] if n["type"] not in ("input", "output", "knode")]
+
+
+def test_cold_spare_opens_as_a_cold_standby_block():
+    tree = _tree(_spare("top", ["p", "s"]), _ev("p", rate=L1), _ev("s", rate=L2))
+    graph, notes, q = _via_rbd(tree)
+    (block,) = _blocks(graph)
+    d = block["data"]
+    assert block["type"] == "standby" and d["spares"] == 1 and d["cold"] is True and d["dormancy"] == 0.0
+    assert d["model"]["params"][0]["value"] == L1 and d["standbyModel"]["params"][0]["value"] == L2
+    # The sum of the two lives: P(X1 + X2 <= 1000) = 1 - (λ2 e^{-λ1 t} - λ1 e^{-λ2 t}) / (λ2 - λ1) = 0.399576...
+    assert q == pytest.approx(_hypo(L1, L2, T), abs=1e-8)
+    assert q == pytest.approx(0.3995764, abs=1e-6)
+    assert notes == []
+
+
+def test_warm_spare_opens_as_a_warm_standby_block():
+    # Equal rates λ, dormancy 1/2: F(t) = 1 - e^{-λt}(1 + (1 - e^{-λt/2}) / (1/2)); at λt = 1, 0.342622...
+    tree = _tree(_spare("top", ["p", "s"], 0.5), _ev("p", rate=L1), _ev("s", rate=L1))
+    graph, _, q = _via_rbd(tree)
+    (block,) = _blocks(graph)
+    assert block["data"]["cold"] is False and block["data"]["dormancy"] == 0.5
+    assert "standbyModel" not in block["data"]  # the spare fails as the primary does
+    want = 1 - math.exp(-1) * (1 + 2 * (1 - math.exp(-0.5)))
+    assert q == pytest.approx(want, abs=1e-8)
+    assert want == pytest.approx(0.342622, abs=1e-6)
+
+
+def test_hot_spare_opens_as_a_hot_standby_block():
+    graph, _, q = _via_rbd(_tree(_spare("top", ["p", "s"], 1.0), _ev("p", rate=L1), _ev("s", rate=L2)))
+    assert _blocks(graph)[0]["data"]["dormancy"] == 1.0
+    # Hot: both age from the start, a parallel pair: (1 - e^{-1})(1 - e^{-2}) = 0.546572...
+    assert q == pytest.approx((1 - math.exp(-1)) * (1 - math.exp(-2)), abs=1e-8)
+
+
+def test_spare_in_a_tree_opens_as_a_standby_block_in_series():
+    tree = _tree(_gate("top", "or", ["g", "x"]), _spare("g", ["p", "s"], label="Pump train fails"),
+                 _ev("p", rate=L1), _ev("s", rate=L2), _ev("x", rate=1e-4))
+    graph, notes, q = _via_rbd(tree)
+    labels = sorted((b["type"], b["data"]["label"]) for b in _blocks(graph))
+    # The block is named for the part that works; the spare's events are inside it, not blocks of their own.
+    assert labels == [("component", "X"), ("standby", "Pump train")]
+    # In series: 1 - (1 - P(X1 + X2 <= t)) e^{-0.1} = 0.456714...
+    want = 1 - (1 - _hypo(L1, L2, T)) * math.exp(-0.1)
+    assert q == pytest.approx(want, abs=1e-8) and want == pytest.approx(0.456714, abs=1e-6)
+    assert F.analyse(tree, t=T)["top_event_probability"] == pytest.approx(want, abs=1e-8)
+
+
+def test_spare_of_weibull_units_matches_the_tree():
+    from scipy.integrate import quad
+
+    # Cold: Weibull(α 1000, β 2) primary, exponential spare: ∫0^t f1(s)(1 - e^{-λ2 (t - s)}) ds = 0.315182...
+    tree = _tree(_spare("top", ["p", "s"]), _ev("p", weibull=(1000.0, 2.0)), _ev("s", rate=L2))
+
+    def f1(s):
+        return 2 / 1000 * (s / 1000) * math.exp(-(s / 1000) ** 2)
+
+    want = quad(lambda s: f1(s) * (1 - math.exp(-L2 * (T - s))), 0, T, epsabs=1e-13)[0]
+    _, _, q = _via_rbd(tree)
+    assert q == pytest.approx(want, abs=1e-7)
+    assert F.analyse(tree, t=T)["top_event_probability"] == pytest.approx(want, abs=1e-7)
+
+
+def test_spare_with_spares_that_differ_keeps_each_model():
+    tree = _tree(_spare("top", ["p", "s1", "s2"]), _ev("p", rate=L1), _ev("s1", rate=L1), _ev("s2", rate=L2))
+    graph, _, q = _via_rbd(tree)
+    d = _blocks(graph)[0]["data"]
+    assert d["spares"] == 2 and d["spareModels"][0] is None and d["spareModels"][1]["params"][0]["value"] == L2
+    assert q == pytest.approx(F.analyse(tree, t=T)["top_event_probability"], abs=1e-7)
+
+
+def test_spare_open_as_rbd_refused_where_not_exact():
+    with pytest.raises(F.FaultTreeError, match="has a gate .* as its primary"):
+        F.to_rbd_graph(_tree(_spare("top", ["g", "c"]), _gate("g", "or", ["a", "b"]), _ev("a", rate=L1),
+                             _ev("b", rate=L2), _ev("c", rate=L1)))
+    with pytest.raises(F.FaultTreeError, match="also used under another gate"):
+        F.to_rbd_graph(_tree(_gate("top", "or", ["g", "s"]), _spare("g", ["p", "s"]), _ev("p", rate=L1),
+                             _ev("s", rate=L2)))
+    with pytest.raises(F.FaultTreeError, match="has a fixed probability. A standby block"):
+        F.to_rbd_graph(_tree(_spare("top", ["p", "s"]), _ev("p", rate=L1), _ev("s", 0.1)))
+
+
+def test_open_as_rbd_endpoint_makes_a_standby_block(client):  # noqa: F811 - the fixture
+    tree = {"unit": "hours", "top": "top", "nodes": [_spare("top", ["p", "s"]), _ev("p", rate=L1), _ev("s", rate=L1)]}
+    saved = client.post("/api/fault-trees", json={"name": "Duty and standby", "tree": tree})
+    assert saved.status_code == 200, saved.text
+    tid = saved.json()["id"]
+    r = client.post(f"/api/fault-trees/{tid}/rbd")
+    assert r.status_code == 200, r.text
+    rbd = client.get(f"/api/rbds/{r.json()['rbd_id']}").json()
+    (block,) = [n for n in rbd["graph"]["nodes"] if n["type"] not in ("input", "output", "knode")]
+    assert block["type"] == "standby" and block["data"]["spares"] == 1 and block["data"]["cold"] is True
+    pand = {**tree, "nodes": [_gate("top", "pand", ["p", "s"]), _ev("p", rate=L1), _ev("s", rate=L1)]}
+    tid2 = client.post("/api/fault-trees", json={"name": "Order", "tree": pand}).json()["id"]
+    refused = client.post(f"/api/fault-trees/{tid2}/rbd")
+    assert refused.status_code == 422 and "PAND" in refused.text
 
 
 # ---- Galileo import, read for a fault tree ------------------------------------------
@@ -258,3 +368,83 @@ def test_import_endpoint_keeps_spare_gates(client):  # noqa: F811 - the fixture
     assert a.status_code == 200, a.text
     # Cold spare, equal rates: Erlang-2, 1 - e^{-x}(1 + x) at x = 1.
     assert a.json()["top_event_probability"] == pytest.approx(1 - math.exp(-1) * 2, abs=1e-8)
+
+
+# ---- Open-PSA import of NOT gates, read for a fault tree --------------------------------
+
+
+def _opsa(xml: str):
+    from backend.services.rbd_import import import_file
+
+    d = import_file(xml.encode(), "x.xml", format="openpsa", as_fault_tree=True)[0]
+    gate_tree, fixed, notes = d.fault_tree
+    raw, more = F.from_imported(gate_tree, fixed, str(d.graph.get("unit") or ""))
+    return F.normalize_tree(raw), list(notes) + more
+
+
+_NOT_XML = """<opsa-mef><define-fault-tree name="FT">
+  <define-gate name="top"><or><gate name="ab"/><gate name="nac"/></or></define-gate>
+  <define-gate name="ab"><and><basic-event name="a"/><basic-event name="b"/></and></define-gate>
+  <define-gate name="nac"><and><not><basic-event name="a"/></not><basic-event name="c"/></and></define-gate>
+  <define-basic-event name="a"><float value="0.1"/></define-basic-event>
+  <define-basic-event name="b"><float value="0.2"/></define-basic-event>
+  <define-basic-event name="c"><float value="0.3"/></define-basic-event>
+</define-fault-tree></opsa-mef>"""
+
+
+def test_openpsa_not_imports_as_a_not_gate():
+    tree, _ = _opsa(_NOT_XML)
+    nots = [n for n in tree["nodes"] if n["type"] == "gate" and n["gate"] == "not"]
+    assert len(nots) == 1 and len(nots[0]["inputs"]) == 1
+    assert next(n for n in tree["nodes"] if n["id"] == nots[0]["inputs"][0])["label"] == "a"
+    # As built by hand: P(a b) + P(not a, c) = 0.1 * 0.2 + 0.9 * 0.3 = 0.29.
+    r = F.analyse(tree)
+    assert r["top_event_probability"] == pytest.approx(0.29, abs=1e-12)
+    assert r["logic"] == "non_coherent"
+
+
+def test_openpsa_not_over_time():
+    # a AND NOT b, exponential over the mission time: (1 - e^{-λa t}) e^{-λb t} at t = 500 = 0.144749...
+    xml = """<opsa-mef><define-fault-tree name="FT">
+      <define-gate name="top"><and><basic-event name="a"/><not><basic-event name="b"/></not></and></define-gate>
+      <define-basic-event name="a"><exponential><float value="0.001"/><system-mission-time/></exponential>
+      </define-basic-event>
+      <define-basic-event name="b"><exponential><float value="0.002"/><system-mission-time/></exponential>
+      </define-basic-event></define-fault-tree></opsa-mef>"""
+    tree, _ = _opsa(xml)
+    want = (1 - math.exp(-0.5)) * math.exp(-1.0)
+    assert F.analyse(tree, t=500.0)["top_event_probability"] == pytest.approx(want, rel=1e-9)
+    assert want == pytest.approx(0.144749, abs=1e-6)
+
+
+def test_openpsa_not_round_trip():
+    xml, _ = F.to_openpsa("x", _not_tree())
+    tree, _ = _opsa(xml)
+    assert sorted(n["gate"] for n in tree["nodes"] if n["type"] == "gate") == ["and", "and", "not", "or"]
+    assert F.analyse(tree)["top_event_probability"] == pytest.approx(0.29, abs=1e-12)
+
+
+def test_openpsa_not_still_refused_as_an_rbd_and_other_operators_as_a_tree():
+    from backend.services.rbd_import import import_file
+    from backend.services.rbd_import.types import RbdImportError
+
+    with pytest.raises(RbdImportError, match="Import it on the Fault trees page"):
+        import_file(_NOT_XML.encode(), "x.xml", format="openpsa")
+    xor = _NOT_XML.replace("<or><gate", "<xor><gate").replace("</or></define-gate>", "</xor></define-gate>", 1)
+    with pytest.raises(RbdImportError, match="XOR logic, which a fault tree here doesn't take"):
+        _opsa(xor)
+    two = _NOT_XML.replace('<not><basic-event name="a"/></not>',
+                           '<not><basic-event name="a"/><basic-event name="b"/></not>')
+    with pytest.raises(RbdImportError, match="takes exactly one argument"):
+        _opsa(two)
+
+
+def test_import_endpoint_keeps_not_gates(client):  # noqa: F811 - the fixture
+    r = client.post("/api/fault-trees/import",
+                    files={"file": ("plant.xml", _NOT_XML.encode(), "application/xml")})
+    assert r.status_code == 200, r.text
+    out = r.json()["trees"][0]
+    assert "error" not in out, out
+    a = client.post("/api/fault-trees/analyse", json={"tree": out["tree"]})
+    assert a.status_code == 200, a.text
+    assert a.json()["top_event_probability"] == pytest.approx(0.29, abs=1e-12)

@@ -4465,29 +4465,14 @@ def regression_group_test(df: pd.DataFrame, mapping: dict, fields: list, unit: O
     rows = [{"group": g["group"], "units": g["units"], "failures": g["failures"], "median": g["median"]}
             for g in out["groups"]]
     significant = p < cg.ALPHA
-    if len(rows) == 2:
-        a, b = rows
-        if significant and a["median"] is not None and b["median"] is not None and a["median"] != b["median"]:
-            longer, shorter = (b, a) if b["median"] > a["median"] else (a, b)
-            text = (f"{name(longer['group'])} lasts longer than {name(shorter['group'])}, and the difference is "
-                    f"unlikely to be chance: log-rank test {p_text}.")
-        elif significant:
-            text = f"{name(a['group'])} and {name(b['group'])} differ, and that is unlikely to be chance: log-rank test {p_text}."
-        else:
-            text = (f"No clear difference between {name(a['group'])} and {name(b['group'])}: the difference "
-                    f"could be chance (log-rank test {p_text}).")
-    elif significant:
-        text = f"The {len(rows)} groups differ, and that is unlikely to be chance: log-rank test {p_text}."
-    else:
-        text = f"No clear difference between the {len(rows)} groups: it could be chance (log-rank test {p_text})."
-    text = text[0].upper() + text[1:]
+    text = f"Log-rank test {p_text}."
     medians = [f"{name(r['group'])} {fmt_median(r['median'])}{us if r['median'] is not None else ''}" for r in rows]
     text += " Median life, from each group's own data: " + ", ".join(medians) + "."
     return {
         "column": column, "test": test["label"], "statistic": test["statistic"], "dof": test["dof"],
         "p_value": p, "alpha": cg.ALPHA, "significant": significant, "groups": rows, "text": text,
         "method": ("Log-rank test on the data (no model assumed); medians from each group's Kaplan-Meier "
-                   "curve. Below 0.05 the difference is unlikely to be chance."),
+                   "curve. Test level 0.05."),
     }
 
 
