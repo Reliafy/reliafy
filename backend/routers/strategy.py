@@ -377,6 +377,40 @@ def demonstration_test_endpoint(
         )
 
 
+@router.post("/{kind}/export.py")
+def export_python(kind: str, body: dict = Body(default={}), session=Depends(get_session),
+                  ctx: AccessCtx = Depends(get_access)):
+    """Download as Python for an optimal replacement or failure-finding answer: a SurPyval and RePyability
+    script that works it out from the calculator's inputs (its body) and prints the page's numbers; with
+    ``model_id``, the 90% interval on the answer from that fit's covariance too. Free, like the calculators.
+    ``kind``: optimal-replacement or failure-finding."""
+    from backend.routers.rbds import python_download
+    from backend.services import strategy_export
+
+    fields = strategy_export.FIELDS.get(kind)
+    if fields is None:
+        return JSONResponse(status_code=404, content={
+            "detail": f"No such Strategy download: choose one of {', '.join(strategy_export.KINDS)}."})
+    if not isinstance(body, dict):
+        return JSONResponse(status_code=422, content={"detail": "The body must be a JSON object."})
+    unknown = sorted(set(body) - fields)
+    if unknown:
+        return JSONResponse(status_code=422, content={
+            "detail": f"Unknown field{'s' if len(unknown) > 1 else ''}: {', '.join(unknown)}."})
+    body = {k: v for k, v in body.items() if k != "covariance"}  # only ever from the saved fit itself
+    body.update(_covariance(session, ctx, body.get("model_id"), body.get("distribution_id"), body.get("params")))
+    try:
+        filename, source = strategy_export.export_python(kind, body)
+    except StrategyError as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+    except (TypeError, ValueError) as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc, "Invalid inputs.")})
+    except Exception:  # pragma: no cover - defensive
+        logger.exception("Strategy export (%s) failed", kind)
+        return JSONResponse(status_code=500, content={"detail": "Export failed. The error has been logged."})
+    return python_download(filename, source)
+
+
 # ---- Saved analyses ----------------------------------------------------------
 
 def _analysis_summary(doc, ctx: AccessCtx) -> dict:

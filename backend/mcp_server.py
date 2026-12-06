@@ -7725,6 +7725,8 @@ def quick_forecast(
         "In place of months: {value, unit}: days, weeks, months, years, hours (operating hours, by running) "
         "or the part's own unit (landings, by part.use_per_day). With no rate it's refused, never assumed."))]
     = None,
+    budget: Annotated[Optional[float], Field(gt=0, description="A budget for the window's cost: "
+                                                               "totals.cost.budget.chance_above.")] = None,
 ) -> dict[str, Any]:
     """The quick forecast as a sentence (the app's Decisions > Forecasts): work on a schedule, a part that
     fails, or both. Lines with one owner each (the work, the part's failures): times, hours, cost and spares,
@@ -7734,7 +7736,7 @@ def quick_forecast(
 
     user, db = _caller(ctx), _db()
     body: dict[str, Any] = {"work": work, "units": units, "running": running, "months": months, "start": start,
-                            "window": window}
+                            "window": window, "budget": budget}
     if part is not None or model_id or distribution_id:
         inputs = _dist_inputs(db, user["uid"], model_id, distribution_id, params, unit)
         inputs.pop("unit_conversion", None)

@@ -128,3 +128,13 @@ def test_first_failure_is_series_tells_a_series_from_a_redundant_pair():
     assert repy_compat.first_failure_is_series(pair) is False
     # Wear-out lives in a redundant pair: no exact route, so not "series" either.
     assert repy_compat.first_failure_is_series(_pumps()) is False
+
+
+def test_next_replacement_options_reach_the_part_calculators():
+    from repyability.non_repairable import NonRepairable
+
+    part = NonRepairable(sv.Weibull.from_params([365.0, 2.0]), planned_cost=150.0, unplanned_cost=400.0)
+    got = repy_compat.next_replacement_options(part, age=200.0, due_in=30.0, every=180.0, delay=30.0)
+    assert [o.kind for o in got["comparison"].options] == ["replace", "now", "defer", "skip"]
+    assert got["delay"].added_failure_probability > 0 and got["slack"].added_risk > 0
+    assert set(repy_compat.next_replacement_options(part, age=0.0, due_in=180.0, every=180.0)) == {"comparison"}
