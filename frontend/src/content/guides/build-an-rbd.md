@@ -211,7 +211,8 @@ a degrading block: its stages only go one way.
 
 Some parts don't wear out with time: they work or fail each time they're called
 on. An igniter, a squib, a parachute, a relay. Choose **One-shot** in the block's
-model and give its **Chance it works per demand** (99.95%), or pick a per-demand
+model and give its **Chance it works per demand** as a percentage (99.95 for 99.95%;
+a value of 1 or less asks "Did you mean 99.95%?" and waits for your answer), or pick a per-demand
 model fitted from test counts (see [one-shot devices](/guides/one-shot-devices)).
 Then say how often it's **Called on**:
 

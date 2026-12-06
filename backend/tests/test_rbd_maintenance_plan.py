@@ -13,7 +13,7 @@ import pytest  # noqa: E402
 from backend.services import rbd_analysis as ra  # noqa: E402
 from backend.services import rbd_edit, rbd_export, rbd_graph, rbd_intervals, rbd_maintenance  # noqa: E402
 from backend.services.rbd_analysis import AnalysisError  # noqa: E402
-from backend.tests.test_rbd_costs import N, _ln, _node, _series, _w  # noqa: E402
+from backend.tests.test_rbd_costs import N, _exp, _ln, _node, _series, _w  # noqa: E402
 
 
 def _pump(**extra):
@@ -191,3 +191,32 @@ def test_a_simulated_split_takes_repyabilitys_shares_of_the_runs_unavailability(
     assert d["basis"] == "simulation" and d["split_simulations"] == rbd_maintenance.SPLIT_SIMS
     assert d["failures"] + d["maintenance"] == pytest.approx(d["total"], rel=1e-9)
     assert 0 < d["failures"] < d["maintenance"]
+
+
+def test_analyse_rbd_returns_the_downtime_split_the_page_shows():
+    """DSC-J10: analyse rbd (and /api/v1/analyse/rbd) gives the planned vs unplanned split the
+    page's Details show, with hours a year: a compressor (Weibull 4,000 h, β 3; replaced at
+    2,000 h, taking 4 h; repair 16 h) in series with a cooler (Weibull 2,500 h, β 1.5; repair
+    10 h). The page and a hand calculation: unplanned 47.1 h a year (0.537%), planned 15.8 h
+    (0.181%), 75% / 25%."""
+    from backend.mcp_server import _availability_summary, _summary_only
+
+    comp = _node("comp", model=_w(4000, 3.0), repair=_exp(1 / 16),
+                 preventive={"policy": "age", "interval": 2000, "duration": 4})
+    cool = _node("cool", model=_w(2500, 1.5), repair=_exp(1 / 10))
+    r = ra.analyze_availability(_series(comp, cool), simulate=False)
+    out = _availability_summary(r)
+    d = out["downtime_split"]
+    assert d["basis"] == "exact"
+    assert d["unplanned"]["hours_a_year"] == pytest.approx(47.1, abs=0.05)
+    assert d["planned"]["hours_a_year"] == pytest.approx(15.85, abs=0.06)
+    assert d["unplanned"]["unavailability"] == pytest.approx(0.00537, abs=5e-6)
+    assert d["planned"]["unavailability"] == pytest.approx(0.00181, abs=5e-6)
+    assert d["unplanned"]["share"] + d["planned"]["share"] == pytest.approx(1.0, rel=1e-9)
+    assert d["total_unavailability"] == pytest.approx(r["unavailability"], rel=1e-9)
+    assert "method" in d
+    # summary_only keeps it: it's a headline figure for a maintained diagram.
+    assert _summary_only({"kind": "repairable", **out})["downtime_split"] == d
+    # No scheduled work: no split.
+    plain = ra.analyze_availability(_series(_node("cool", model=_w(2500, 1.5), repair=_exp(1 / 10))), simulate=False)
+    assert "downtime_split" not in _availability_summary(plain)

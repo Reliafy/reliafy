@@ -83,3 +83,15 @@ export function percentApiMessage(message) {
   if (/between 0 and 1\b/i.test(m) || /\(e\.g\. 0\.\d+\)/.test(m)) return RANGE_MESSAGE;
   return m;
 }
+
+// What a value under 1 in a percentage box was read as (NET-J06): shown under the box, so a 0–1
+// number pasted from a spreadsheet is never taken silently: 0.5 is 0.5%, not 50%. For a box with its
+// own checks (a CCF shock chance, a target unavailability); PercentField asks instead. 1 is plainly
+// 1% (a common target), so it says nothing; nor for a blank, above 1, or a value typed with its %.
+export function percentReadAs(text) {
+  const raw = String(text ?? "").trim();
+  if (raw === "" || raw.endsWith("%")) return null;
+  const v = Number(ungroup(raw));
+  if (!Number.isFinite(v) || v <= 0 || v >= 1) return null;
+  return `Read as ${trimNum(v)}%, not ${trimNum(v * 100)}%.`;
+}

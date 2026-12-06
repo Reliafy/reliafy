@@ -21,6 +21,7 @@ Inside a `Field`, the number takes the field's id, help and error (the box turns
 ## Rules
 
 - A percentage is `PercentField` (built on this, `unit="%"`, `type="text"`): it keeps percent.js's parsing (95 means 95%) and asks "Did you mean 99%?" for a value of 1 or less.
+- A percentage box that keeps its own checks (a CCF shock chance, a mixture's share, a target unavailability) is this with `suffix="%"`, and its `Field`'s help shows `percentReadAs(text)` when a value under 1 is typed ("Read as 0.5%, not 50%."), so a 0–1 number is never read silently (NET-J06).
 - Never a hand-made unit span (`cov-unit`, `xcn-unit`, `rbd-plan-with-suffix` are retired; `fieldGuard.test.js` checks).
 
 - Use it for every number that has a unit: a mission's length, a phase's duration, a duty's hours a day and days a week, an age, a percentage, a task's How often ("Every [50 | operating hours ▾]") and its second limit, a response's labour hours. Never a bare number box with the unit as loose text beside it, and never a number box and a separate drop-down side by side.

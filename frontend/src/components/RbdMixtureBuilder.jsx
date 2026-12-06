@@ -6,6 +6,8 @@ import { formatNumber } from "../format.js";
 import { PARAMS, paramLabel } from "../paramLabels.js";
 import "./RbdBlockOptions.css";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import { percentReadAs } from "../percent.js";
 import Field from "./ui/Field.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 
@@ -134,9 +136,9 @@ export default function RbdMixtureBuilder({ on, onToggle, initial, onChange, uni
                   );
                 })}
                 {j === 1 ? (
-                  <Field label="Share of units (%)" title="The share of units that fail by this mode." size="compact">
-                    <TextInput type="number" inputMode="decimal" step="any" min="0" max="100" value={share} aria-label="Mode 1 share of units"
-                               onChange={(e) => setShare(e.target.value)} />
+                  <Field label="Share of units (%)" title="The share of units that fail by this mode." size="compact" help={percentReadAs(share)}>
+                    <QuantityInput label="Mode 1 share of units" suffix="%" chars={5} min="0" max="100" value={share}
+                                   onChange={setShare} />
                   </Field>
                 ) : (
                   <div className="rbd-mix-rest">

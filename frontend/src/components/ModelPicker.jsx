@@ -13,7 +13,7 @@ import { blockConversion } from "../unitConvert.js";
 import { formatNumber, formatPlain, roundSig } from "../format.js";
 import Button from "./ui/Button.jsx";
 import { rateLooksLikeMean } from "../rateCheck.js";
-import { pickerStartSource } from "../modelPickerSource.js";
+import { exponentialMean, pickerStartSource } from "../modelPickerSource.js";
 import ExponentialLifeField from "./ExponentialLifeField.jsx";
 import { exponentialRate } from "../explorerModels.js";
 import { DEG, degradationLifeRef, latestOnly, savedModelRef, twoClockAt } from "../modelNext.js";
@@ -118,7 +118,16 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
   const [degradations, setDegradations] = useState([]);
   // Mean entry: the mean, the given shape/spread, the parameters it made
   // (shown under the inputs) and the server's reason when it can't.
-  const [meanVal, setMeanVal] = useState("");
+  // A typed exponential reopens on Mean with its mean filled in (NET-J07).
+  const [meanVal, setMeanVal] = useState(() => {
+    const m = meanEntry ? exponentialMean(value) : null;
+    return m != null ? String(roundSig(m, 6)) : "";
+  });
+  // A rate that reads like a mean (72 typed into the λ box) is held back from the model until the
+  // user picks the rate, enters it as the mean, or keeps it as typed: never saved silently (NET-J07).
+  const [keptRates, setKeptRates] = useState({});
+  const repairEntry = /repair/i.test(meanEntry || "");
+  const meanWord = repairEntry ? "MTTR" : "MTBF";
   const [given, setGiven] = useState({});
   const [meanOut, setMeanOut] = useState(null); // {params} | {error}
   const reqRef = useRef(0);
@@ -168,7 +177,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
     };
   };
 
-  const emitParams = (id, values) => {
+  const emitParams = (id, values, kept = keptRates) => {
     const d = dists.find((x) => x.id === id);
     const names = d?.params || [];
     const ok =
@@ -176,7 +185,9 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
       names.every(
         (p) => values[p] !== "" && values[p] !== undefined && !Number.isNaN(Number(values[p]))
       );
-    onChange(ok ? modelOf(id, names.map((p) => ({ name: p, value: Number(values[p]) }))) : null);
+    const held = meanEntry && names.some((p) => rateLooksLikeMean(id, p, values[p], unit)
+      && kept[p] !== String(values[p]));
+    onChange(ok && !held ? modelOf(id, names.map((p) => ({ name: p, value: Number(values[p]) }))) : null);
   };
 
   // A mean (and its shape/spread) to parameters, on the server: SurPyval's
@@ -315,6 +326,11 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
 
   const u = unit ? unitInText(unit) : "";
   const grid = layout === "grid";
+  // A repair time's exponential rate is a repair rate, not a failure rate (NET-J07).
+  const paramFieldLabel = (p) => {
+    const l = paramLabel(distId, p, unit);
+    return repairEntry ? l.replace(/^Failure rate/, "Repair rate") : l;
+  };
   const distSelect = (options, valueId, onPick) => (grid ? (
     <Field label="Distribution">
       <Select value={valueId} onChange={onPick} options={options.map((d) => ({ value: d.id, label: d.name }))} />
@@ -431,7 +447,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
               emitParams("exponential", next);
             }} />
           ) : grid ? (dist?.params || []).map((p) => (
-            <Field key={p} label={paramLabel(distId, p, unit)}>
+            <Field key={p} label={paramFieldLabel(p)}>
               <TextInput inputMode="decimal" value={pvals[p] ?? ""} onChange={(e) => {
                 const next = { ...pvals, [p]: e.target.value };
                 setPvals(next);
@@ -440,7 +456,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
             </Field>
           )) : <div className="param-fields">
             {(dist?.params || []).map((p) => (
-              <Field label={paramLabel(distId, p, unit)} key={p} size="compact">
+              <Field label={paramFieldLabel(p)} key={p} size="compact">
                 <TextInput
                   type="number"
                   step="any"
@@ -456,9 +472,10 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
           </div>}
           {!(distId === "exponential" && !meanEntry) && (dist?.params || []).map((p) => {
             // An MTBF typed into the rate box (4,000 for 0.00025 per hour): asked, never changed for the user.
-            const looks = rateLooksLikeMean(distId, p, pvals[p], unit);
+            const looks = rateLooksLikeMean(distId, p, pvals[p], unit, meanWord);
             if (!looks) return null;
             const typed = String(pvals[p]);
+            const kept = keptRates[p] === typed;
             return (
               <InlineError warning key={`looks-${p}`} className="rbd-dlg-echo" data-testid="rate-looks-like-mean">
                 {looks.text}{" "}
@@ -474,7 +491,18 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
                       setSource("mean");
                       setMeanVal(typed);
                       emitMean(meanDistId, typed, given);
-                    }}>Enter {typed} as the mean life</Button>
+                    }}>Enter {typed} as the {meanWord}</Button>
+                    {!kept && (
+                      <>
+                        {" "}
+                        <Button variant="link" size="sm" onClick={() => {
+                          const next = { ...keptRates, [p]: typed };
+                          setKeptRates(next);
+                          emitParams(distId, pvals, next);
+                        }}>Keep {typed} as the rate</Button>
+                      </>
+                    )}
+                    {!kept && <span className="text-muted"> Save waits until you choose.</span>}
                   </>
                 )}
               </InlineError>

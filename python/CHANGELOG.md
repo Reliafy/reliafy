@@ -4,6 +4,17 @@
 
 Needs a server on the same release.
 
+- **Bad rows named** (server change): `change dataset_upload` returns `problem_rows` (every row of the time
+  column a fit can't take: row, column, value, and blank / not a number / below 0) and `problem_note`, and a fit
+  of that dataset is refused naming them all instead of "Variable 'x' cannot contain NaN values".
+- **Planned vs unplanned downtime** (server change): `analyse rbd` on a diagram with scheduled replacements or
+  proof tests returns `downtime_split` (each part's unavailability, share and hours a year, and the method), as
+  the page's Details show.
+- **Unequal groups in a comparison plan** (server change): `analyse plan_comparison` takes `allocation_ratio`
+  (new units per old, default 1) for a log-rank plan, fixed or group-sequential.
+- **Count blocks in repairable diagrams export** (server change): `rbd_export_python` draws a repairable
+  diagram's n-identical blocks out as the analysis does, so the script runs; `structure_summary` no longer calls
+  a series-parallel diagram whose ends are named `in` / `out` "Not series-parallel".
 - **`reliafy import rbd --as-fault-tree`**: saves each top event of an Open-PSA or Galileo file as a fault tree
   (keeping NOT and dynamic gates) instead of an RBD; the server's "uses NOT logic" refusal now names it.
 - **Status words read at fit time** (server change): a status column of words with no `c_meanings` ("failed",

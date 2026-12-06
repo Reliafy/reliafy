@@ -22,6 +22,10 @@ import SaveAnalysisButton from "./SaveAnalysisButton.jsx";
 
 const pct = (p) => (p == null ? "—" : `${Math.round(p * 100)}%`);
 
+// Unequal groups (DSC-J08): the plan's new units per old unit, shown when it isn't 1.
+const ratioStat = (result) => (result?.allocation_ratio != null && result.allocation_ratio !== 1
+  ? [{ label: "New units per old unit", value: formatNumber(result.allocation_ratio, { sig: 4 }) }] : []);
+
 // A saved plan's starting name: what it compares and its size ("Comparison: 35% drop, 4 looks").
 export function comparisonName(inputs) {
   const i = inputs || {};
@@ -131,6 +135,7 @@ export function ComparisonResult({ result, inputs = null, futilityLeftOut = fals
       { label: "Units (new / old)", value: `${formatNumber(result.units_new, { sig: 7 })} / ${formatNumber(result.units_old, { sig: 7 })}` },
       { label: "Expected failures with the change", value: formatNumber(gs.expected_events_with_change, { sig: 3 }) },
       { label: "Expected failures without it", value: formatNumber(gs.expected_events_no_change, { sig: 3 }) },
+      ...ratioStat(result),
     ];
   } else if (result?.kind === "logrank") {
     stats = [
@@ -138,6 +143,7 @@ export function ComparisonResult({ result, inputs = null, futilityLeftOut = fals
       { label: "New units", value: formatNumber(result.units_new, { sig: 7 }) },
       { label: "Old units", value: formatNumber(result.units_old, { sig: 7 }) },
       { label: "Power", value: pct(result.power) },
+      ...ratioStat(result),
     ];
   } else if (result) {
     stats = [
@@ -177,6 +183,8 @@ export default function ComparisonPlan() {
   const [hrDrop, setHrDrop] = useState("40");
   const [eventPct, setEventPct] = useState("50");
   const [perGroup, setPerGroup] = useState("100");
+  // New units per old unit (2 for a 2:1 study); 1 is equal groups.
+  const [ratio, setRatio] = useState("1");
   const [power, setPower] = useState("80");
   // 90%, as every other test plan and interval in the app (backend/levels.py); editable.
   const [confidence, setConfidence] = useState("90");
@@ -211,6 +219,7 @@ export default function ComparisonPlan() {
       Object.assign(body, { hazard_ratio: f.drop == null ? null : 1 - f.drop,
         event_probability: f.eventPct });
       if (solve === "power") body.units_per_group = num(perGroup);
+      if (given(ratio) && Number(ratio) !== 1) body.allocation_ratio = num(ratio);
       // Anything but 1 goes to the server, which says what's wrong with it (2.5, 11).
       if (canLook && given(looks) && Number(looks) !== 1) body.looks = num(looks);
       if (sequential) Object.assign(body, { boundary, futility: oneSided && futility });
@@ -281,8 +290,10 @@ export default function ComparisonPlan() {
             <>
               <PercentField label="Drop in failure rate to detect" value={hrDrop} onChange={setHrDrop} check={pcts.checks.drop} />
               <PercentField label="Share of units failing during the study" value={eventPct} onChange={setEventPct} check={pcts.checks.eventPct} />
+              <Field label="New units per old unit" value={ratio} onChange={setRatio} min="0" />
               {solve === "power" && (
-                <Field label="Units in each group" value={perGroup} onChange={setPerGroup} min="2" step="1" />
+                <Field label={Number(ratio) === 1 || !given(ratio) ? "Units in each group" : "Old units"}
+                       value={perGroup} onChange={setPerGroup} min="2" step="1" />
               )}
               {canLook && (
                 <Field label="Looks at the failures" value={looks} onChange={setLooks} min="1" max="10" step="1" />
@@ -320,6 +331,7 @@ export default function ComparisonPlan() {
         <p className="text-muted">
           Power is the chance the test detects the change if it is real; 80% is usual. Operating time is the
           fleet&apos;s total: ten units for 100 hours is 1,000 hours.
+          {!rate && " New units per old unit: 1 is equal groups; 2 puts two new units in the study for each old one."}
           {canLook && " Looks at the failures: 1 is a single analysis at the end; 2 to 10 look as the failures come in, at equal shares of them, and can stop early."}
         </p>
         <RunButton onClick={compute} busy={loading} disabled={!pcts.ready} />

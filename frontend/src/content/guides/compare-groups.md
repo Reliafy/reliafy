@@ -183,6 +183,12 @@ detect** and the **Share of units failing during the study**, both as percentage
 failure rate 40% lower with 80% power at 90% confidence, you need about **95
 failures**: 95 new and 95 old units if half of them fail during the study.
 
+When new units are cheaper to add, set **New units per old unit** (1, equal
+groups, is the default): at 2 the study has two new units for each old one.
+Unequal groups need more failures for the same power, but fewer old units. With
+**Chance of detecting**, the units you give are then the **Old units**. Over the
+API and the CLI it's `allocation_ratio` on `analyse plan_comparison`.
+
 ![Planning a side-by-side comparison: failures and units needed, and power against test size](/guides/img/cmp-02-plan.png)
 
 ### Look at the failures as they come in

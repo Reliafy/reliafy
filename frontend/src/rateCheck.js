@@ -11,7 +11,8 @@ const RATE_PARAMS = { exponential: ["failure_rate"] };
 // {text, rate} when ``value`` for distId's ``name`` looks like a mean life, else null:
 // ("exponential", "failure_rate", 4000, "hours") → "This looks like an MTBF of 4,000 hours; did you
 // mean a rate of 0.00025 per hour?", rate 0.00025.
-export function rateLooksLikeMean(distId, name, value, unit = "") {
+// ``mean`` names the mean in the text: "MTBF" (the default) or "MTTR" for a repair time (an acronym read "em").
+export function rateLooksLikeMean(distId, name, value, unit = "", mean = "MTBF") {
   if (!RATE_PARAMS[distId]?.includes(name)) return null;
   const n = Number(value);
   if (String(value ?? "").trim() === "" || !Number.isFinite(n) || n <= 1) return null;
@@ -21,6 +22,6 @@ export function rateLooksLikeMean(distId, name, value, unit = "") {
   const per = u ? `per ${singular(unit)}` : "per unit of time";
   return {
     rate,
-    text: `This looks like an MTBF of ${life}; did you mean a rate of ${formatPlain(rate)} ${per}?`,
+    text: `This looks like an ${mean} of ${life}; did you mean a rate of ${formatPlain(rate)} ${per}?`,
   };
 }

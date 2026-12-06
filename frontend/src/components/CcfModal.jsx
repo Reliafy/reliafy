@@ -10,6 +10,7 @@ import { formatChanceSig, roundSig } from "../format.js";
 import Field from "./ui/Field.jsx";
 import Callout, { InlineError } from "./ui/Callout.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
+import { percentReadAs } from "../percent.js";
 
 // The letters after β of the multiple Greek letter model (#84): γ for a group
 // of three, γ and δ for four, …; each the chance a shared failure that takes
@@ -129,9 +130,10 @@ export default function CcfModal({ initial, memberLabels, repairable, unit = "",
               <TextInput type="number" inputMode="decimal" step="any" min="0" value={every} placeholder="e.g. 20000"
                          onChange={(e) => setEvery(e.target.value)} />
             </Field>
-            <Field label="Chance a shock fails each one (%)" title="100%: every shock fails every member. Less: each member a shock reaches fails with this chance, on its own." size="compact">
-              <TextInput type="number" inputMode="decimal" step="any" min="0" max="100" value={shockPct}
-                         onChange={(e) => setShockPct(e.target.value)} />
+            <Field label="Chance a shock fails each one (%)" title="100%: every shock fails every member. Less: each member a shock reaches fails with this chance, on its own." size="compact"
+                   help={percentReadAs(shockPct)}>
+              <QuantityInput label="Chance a shock fails each one" suffix="%" chars={5} min="0" max="100" value={shockPct}
+                             onChange={setShockPct} />
             </Field>
           </div>
           {!shocksOk.ok && <InlineError>{shocksOk.message}</InlineError>}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkPercent, FULL_MESSAGE, FULL_TEST_MESSAGE, keepAsTyped, percentApiMessage, percentFraction, percentsReady, RANGE_MESSAGE } from "./percent.js";
+import { checkPercent, FULL_MESSAGE, FULL_TEST_MESSAGE, keepAsTyped, percentApiMessage, percentFraction, percentReadAs, percentsReady, RANGE_MESSAGE } from "./percent.js";
 
 test("a percentage converts to a fraction", () => {
   assert.deepEqual(checkPercent("95"), { state: "ok", fraction: 0.95, percent: 95 });
@@ -65,4 +65,25 @@ test("backend fraction messages are reworded in percent", () => {
   assert.equal(percentApiMessage("reliability must be strictly between 0 and 1 (e.g. 0.95); got 1.5"), RANGE_MESSAGE);
   assert.equal(percentApiMessage("target_availability must be strictly between 0 and 1 (e.g. 0.99)"), RANGE_MESSAGE);
   assert.equal(percentApiMessage("Units must be at least 2"), "Units must be at least 2");
+});
+
+test("a value under 1 in a % box says what it was read as (NET-J06)", () => {
+  assert.equal(percentReadAs("0.5"), "Read as 0.5%, not 50%.");
+  assert.equal(percentReadAs("0.995"), "Read as 0.995%, not 99.5%.");
+  // Nothing to say: 1 and above (the % unit is beside the box), typed with %, blank, not a number.
+  assert.equal(percentReadAs("1"), null);
+  assert.equal(percentReadAs("1.2"), null);
+  assert.equal(percentReadAs("0.5%"), null);
+  assert.equal(percentReadAs(""), null);
+  assert.equal(percentReadAs("abc"), null);
+});
+
+test("a one-shot chance typed as a fraction is asked about, not read silently (NET-J06)", () => {
+  // OneShotFields holds the block until checkPercent (allowMax) is ok.
+  assert.equal(checkPercent("0.995", { allowMax: true }).state, "confirm");
+  assert.equal(checkPercent("0.995", { allowMax: true }).message, "Did you mean 99.5%?");
+  assert.equal(checkPercent("1.2", { allowMax: true }).state, "ok");
+  assert.equal(checkPercent("100", { allowMax: true }).state, "ok");
+  assert.equal(checkPercent("120", { allowMax: true }).state, "error");
+  assert.equal(checkPercent("0.5%", { allowMax: true }).state, "ok");
 });

@@ -77,8 +77,10 @@ def normalize_pasted(content: str, no_header: bool = False) -> bytes:
             "and include a header row."
         )
     try:
+        # Every cell kept as typed: "n/a" or "NA" in a time column stays in the file, so a fit's
+        # refusal can name what the cell holds (DSC-J06), not a blank.
         df = read_csv_capped(io.StringIO(text), sep=delim, width_text=header,
-                             engine="python", skipinitialspace=True,
+                             engine="python", skipinitialspace=True, dtype=str, keep_default_na=False,
                              **({"header": None} if no_header else {}))
     except FitError:
         raise
