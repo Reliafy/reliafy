@@ -180,6 +180,12 @@ def _children(el):
     return [c for c in el if _tag(c) not in ("label", "attributes")]
 
 
+def _shown(name: str) -> str:
+    """A gate's name as the file gives it: an inline formula's internal name (``"G #1"``) is shown as the
+    named gate it sits in."""
+    return re.sub(r"(\s#\d+)+$", "", name)
+
+
 def _label(el) -> Optional[str]:
     for c in el:
         if _tag(c) == "label" and (c.text or "").strip():
@@ -265,16 +271,16 @@ class _Converter:
             return ft.Gate(name, "not", [self.operand(kids[0], name, depth + 1)], label=label)
         if t == "not":
             raise RbdImportError(
-                f"Gate “{name}” uses NOT logic. A reliability block diagram can only express coherent logic "
+                f"Gate “{_shown(name)}” uses NOT logic. A reliability block diagram can only express coherent logic "
                 "(AND / OR / at-least), so this tree can't be imported as an RBD. Import it on the Fault trees "
                 "page instead: a fault tree keeps NOT gates.")
         if t in _NON_COHERENT and self.as_fault_tree:
             raise RbdImportError(
-                f"Gate “{name}” uses {_NON_COHERENT[t]} logic, which a fault tree here doesn't take: it takes AND, "
+                f"Gate “{_shown(name)}” uses {_NON_COHERENT[t]} logic, which a fault tree here doesn't take: it takes AND, "
                 "OR, at-least and NOT. Rewrite the gate with those (e.g. XOR as (a AND NOT b) OR (NOT a AND b)).")
         if t in _NON_COHERENT:
             raise RbdImportError(
-                f"Gate “{name}” uses {_NON_COHERENT[t]} logic. A reliability block diagram can only "
+                f"Gate “{_shown(name)}” uses {_NON_COHERENT[t]} logic. A reliability block diagram can only "
                 "express coherent logic (AND / OR / at-least), so this tree can't be imported.")
         if t in ("and", "or", "atleast", "cardinality"):
             kids = _children(el)
@@ -324,7 +330,14 @@ class _Converter:
             self.nodes[aname] = self.formula(el, aname, None, depth)
         finally:
             self.depth -= 1
-        self.nodes[aname].label = parent
+        node = self.nodes[aname]
+        if isinstance(node, ft.Gate) and node.op == "not" and len(node.children) == 1:
+            # An inline <not> has no name of its own: call it after what it negates, never after the gate
+            # around it (which keeps its own name, so the two can't be mistaken for each other).
+            child = self.nodes.get(node.children[0])
+            node.label = f"NOT {getattr(child, 'label', None) or node.children[0]}"
+        else:
+            node.label = parent
         return aname
 
     def reference(self, kind: str, ref: str, parent: str) -> str:

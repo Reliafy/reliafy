@@ -294,8 +294,8 @@ function Parameters({ result }) {
             return <tr key={p.name}><td>{v.label}</td><td className="mf-num">{formatNumber(p.value, { sig: 4 })}</td>{se(p)}<td className="mf-num">{v.ci || "—"}</td>{pCell(null)}</tr>;
           })}
           {extra.map((p) => {
-            const v = extraParamView(p.name, p.value, result.unit, (x) => formatNumber(x, { sig: 4 }));
-            return <tr key={p.name}><td>{v.label}</td><td className="mf-num">{v.value}</td>{se({})}<td className="mf-num">—</td>{pCell(null)}</tr>;
+            const v = extraParamView(p.name, p.value, result.unit, (x) => formatNumber(x, { sig: 4 }), p.ci);
+            return <tr key={p.name}><td>{v.label}</td><td className="mf-num">{v.value}</td>{se(p)}<td className="mf-num">{v.ci || "—"}</td>{pCell(null)}</tr>;
           })}
           {coefs.map((c) => (
             <tr key={`c-${c.name}`}>

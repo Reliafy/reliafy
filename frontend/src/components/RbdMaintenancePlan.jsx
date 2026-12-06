@@ -18,6 +18,7 @@ import "../views/Maintenance.css";
 import "./RbdMaintenancePlan.css";
 import { Select, TextInput } from "./ui/Controls.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
 import IconButton from "./ui/IconButton.jsx";
 
@@ -491,13 +492,14 @@ const PERCENT_KEYS = new Set(["threshold", "coverage"]);
 // The RBD's own settings for a tree-linked block: what its task can't say.
 function TreeFields({ data, task, name, u, settings, onChange }) {
   const field = (key, label, hint, parse) => (
-    <label className="rbd-plan-field">
-      <span>{label}</span>
-      <DraftInput value={key === "cost" ? costText(settings[key]) : PERCENT_KEYS.has(key) ? percentText(settings[key]) : String(settings[key] ?? "")} parse={parse}
-                  placeholder="—" label={`${name}: ${label.toLowerCase()}`} className="rbd-plan-num"
-                  onCommit={(v) => onChange(setTreeSetting(data, key, v))} />
-      {hint && <small className="text-muted xs">{hint}</small>}
-    </label>
+    <PlanField key={key} label={label} hint={hint}>
+      {(onError) => (
+        <DraftInput value={key === "cost" ? costText(settings[key]) : PERCENT_KEYS.has(key) ? percentText(settings[key]) : String(settings[key] ?? "")} parse={parse}
+                    placeholder="—" label={`${name}: ${label.toLowerCase()}`} className="rbd-plan-num"
+                    keepInvalid={PERCENT_KEYS.has(key)} onError={onError}
+                    onCommit={(v) => onChange(setTreeSetting(data, key, v))} />
+      )}
+    </PlanField>
   );
   return (
     <div className="rbd-plan-fields">
@@ -518,13 +520,14 @@ function TreeFields({ data, task, name, u, settings, onChange }) {
 function ExtraFields({ data, task, name, u, onChange }) {
   const s = schedule(data) || {};
   const field = (key, label, hint, parse, extra = {}) => (
-    <label className="rbd-plan-field">
-      <span>{label}</span>
-      <DraftInput value={key === "inspection_cost" ? costText(s[key]) : PERCENT_KEYS.has(key) ? percentText(s[key]) : String(s[key] ?? "")} parse={parse}
-                  placeholder="—" label={`${name}: ${label.toLowerCase()}`} className="rbd-plan-num" {...extra}
-                  onCommit={(v) => onChange(setScheduleField(data, key, v))} />
-      {hint && <small className="text-muted xs">{hint}</small>}
-    </label>
+    <PlanField key={key} label={label} hint={hint}>
+      {(onError) => (
+        <DraftInput value={key === "inspection_cost" ? costText(s[key]) : PERCENT_KEYS.has(key) ? percentText(s[key]) : String(s[key] ?? "")} parse={parse}
+                    placeholder="—" label={`${name}: ${label.toLowerCase()}`} className="rbd-plan-num" {...extra}
+                    keepInvalid={PERCENT_KEYS.has(key)} onError={onError}
+                    onCommit={(v) => onChange(setScheduleField(data, key, v))} />
+      )}
+    </PlanField>
   );
   return (
     <div className="rbd-plan-fields">
@@ -540,18 +543,36 @@ function ExtraFields({ data, task, name, u, onChange }) {
   );
 }
 
-// An input that keeps what's being typed and commits only what parses ("300–" isn't a cost yet).
-// It follows the value from outside unless it has the focus.
-function DraftInput({ value, parse, onCommit, label, placeholder, className = "", type = "text", list, inputMode, unit, chars }) {
-  const [text, setText] = useState(value);
+// A task setting: its label, the input, then one line under it: why the value isn't allowed (an
+// InlineError, never only a hover title) or else the hint.
+function PlanField({ label, hint, children }) {
   const [error, setError] = useState(null);
+  return (
+    <label className="rbd-plan-field">
+      <span>{label}</span>
+      {children(setError)}
+      {error ? <InlineError as="small" className="xs">{error}</InlineError>
+        : hint && <small className="text-muted xs">{hint}</small>}
+    </label>
+  );
+}
+
+// An input that keeps what's being typed and commits only what parses ("300–" isn't a cost yet).
+// It follows the value from outside unless it has the focus. With `keepInvalid`, a number out of its
+// range (a coverage of 120%) is committed as typed (the parse's `invalid`), so the diagram's check
+// refuses it and stops the calculation, and the reason stays shown (`onError`) while it's there.
+function DraftInput({ value, parse, onCommit, label, placeholder, className = "", type = "text", list, inputMode, unit, chars,
+                      keepInvalid = false, onError }) {
+  const [text, setText] = useState(value);
+  const [error, setError] = useState(() => (keepInvalid ? parse(value).error || null : null));
   const focused = useRef(false);
   useEffect(() => {
     if (!focused.current) {
       setText(value);
-      setError(null);
+      setError(keepInvalid ? parse(value).error || null : null);
     }
   }, [value]);
+  useEffect(() => { onError?.(error); }, [error]);
   const onFocus = () => { focused.current = true; };
   const onBlur = () => { focused.current = false; if (!error) setText(value); };
   const change = (t) => {
@@ -559,6 +580,7 @@ function DraftInput({ value, parse, onCommit, label, placeholder, className = ""
     const p = parse(t);
     setError(p.error);
     if (!p.error) onCommit(p.value);
+    else if (keepInvalid && p.invalid !== undefined) onCommit(p.invalid);
   };
   // With a unit ("%", "h"): the number and its unit as one control (QuantityInput); "" shows no unit.
   if (unit !== undefined) {

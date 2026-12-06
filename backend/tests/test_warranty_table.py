@@ -144,3 +144,43 @@ def test_mcp_dataset_upload_takes_a_warranty_table(env):  # noqa: F811
     msg = _err(_call(env.token[A], "change", {"action": "dataset_upload", "name": "Cols", "csv": SMALL,
                                               "layout": "warranty", "unit": "months", "x_col": "Jun"}))
     assert "leave out x_col" in msg
+
+
+# ---- a column of row totals (c1207 WQA-J07) ------------------------------------------
+
+SUPPLIER = ("ship_month,shipped,MIS 1,MIS 2,MIS 3,MIS 4,MIS 5,MIS 6,MIS 7,MIS 8,MIS 9,MIS 10,MIS 11,MIS 12,total\n"
+            "2025-01,400,2,3,1,3,4,3,7,4,7,11,1,1,47\n"
+            "2025-03,420,2,4,2,3,8,5,6,1,6,6,,,43\n"
+            "2025-05,380,6,7,2,2,5,3,5,5,,,,,35\n"
+            ",,,,,,,,,,,,,,\n"
+            "2025-07,450,4,7,3,5,5,6,,,,,,,30\n"
+            "2025-09,500,6,4,3,9,,,,,,,,,22\n"
+            "2025-11,470,6,7,,,,,,,,,,,13\n")
+
+
+def test_a_column_headed_total_is_skipped_and_said_so():
+    out = wt.read(SUPPLIER, "months", "warranty_age")
+    assert out["counts"] == {"shipments": 6, "units": 2620, "returned": 190, "survivors": 2430, "periods": 12}
+    assert [s["returned"] for s in out["shipments"]] == [47, 43, 35, 30, 22, 13]
+    assert [s["in_service"] for s in out["shipments"]] == [12, 10, 8, 6, 4, 2]
+    assert "Column “total” skipped" in out["summary"]
+    # The same as reading the table with the total column deleted by hand.
+    by_hand = "\n".join(ln.rsplit(",", 1)[0] for ln in SUPPLIER.splitlines()) + "\n"
+    assert wt.read(by_hand, "months", "warranty_age")["csv"] == out["csv"]
+
+
+def test_an_unheaded_totals_column_is_named_never_filled_with_zero():
+    no_header = "\n".join(SUPPLIER.splitlines()[1:]) + "\n"
+    with pytest.raises(wt.WarrantyTableError) as err:
+        wt.read(no_header, "months", "warranty_age")
+    msg = str(err.value)
+    assert "looks like each row's total" in msg and "Delete that column" in msg and "Fill the gap" not in msg
+    # In the staircase too, where it would otherwise be read silently as one more period.
+    with pytest.raises(wt.WarrantyTableError, match="looks like each row's total"):
+        wt.read("A,100,3,3,5,11\nB,140,,2,4,6\nC,150,,,4,4\n", "months", "warranty")
+
+
+def test_a_gap_mid_row_offers_both_readings_not_just_zero():
+    with pytest.raises(wt.WarrantyTableError) as err:
+        wt.read("A,50,2,,1\n", "months", "warranty_age")
+    assert "delete that column" in str(err.value) and "put 0 in it" in str(err.value)

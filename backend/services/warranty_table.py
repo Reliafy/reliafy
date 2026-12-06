@@ -39,6 +39,7 @@ from __future__ import annotations
 import csv
 import io
 import math
+import re
 from typing import Any
 
 LAYOUTS = ("warranty", "warranty_age")
@@ -51,6 +52,12 @@ MAX_COLS = 600
 #: The format, for refusals and the guide.
 FORMAT = ("one row per shipment: its label, the number shipped, then its returns in each period "
           "(blank where there are none yet)")
+
+
+#: A header that names a column of row totals rather than a period.
+_TOTAL_HEADER = re.compile(r"^\s*(grand\s+)?(totals?|sum|cum(ulative|\.)?|all|ytd|to\s+date|"
+                           r"(total|cumulative)\s+(returns?|claims?|failures?)|(returns?|claims?|failures?)\s+"
+                           r"(total|to\s+date))\s*$", re.IGNORECASE)
 
 
 class WarrantyTableError(ValueError):
@@ -136,8 +143,37 @@ def parse(text: str) -> dict[str, Any]:
     if width > MAX_COLS:
         raise WarrantyTableError(f"The table has {width:,} return periods; at most {MAX_COLS} are read.")
     cells = [(r + [None] * width)[:width] for r in cells]
-    return {"labels": labels, "shipped": shipped, "cells": cells,
-            "periods": (periods + [""] * width)[:width] if periods is not None else None}
+    periods = (periods + [""] * width)[:width] if periods is not None else None
+    notes: list[str] = []
+    # A last column of row totals (most supplier tables have one) is no period: read as one it would add
+    # each row's returns again at a later age, and claim periods in service the shipment hasn't had.
+    if width >= 2:
+        name = periods[-1] if periods is not None else ""
+        if name and _TOTAL_HEADER.match(name):
+            notes.append(f"Column “{name}” skipped: it holds each row's total, not a period's returns.")
+            cells = [r[:-1] for r in cells]
+            periods = periods[:-1]
+            width -= 1
+        elif _looks_like_totals(cells):
+            where = f"The last column (“{name}”)" if name else "The last column"
+            raise WarrantyTableError(
+                f"{where} looks like each row's total, not a period: in every row it equals the sum of the "
+                "returns before it. Delete that column (or the totals) and read again; read as a period it "
+                "would count each row's returns twice.")
+    return {"labels": labels, "shipped": shipped, "cells": cells, "periods": periods, "notes": notes}
+
+
+def _looks_like_totals(cells: list[list[float | None]]) -> bool:
+    """True when every row's last cell is the sum of its cells before it, and in at least one row that sum
+    is of two or more returns (so a row with a single count doesn't decide it)."""
+    telling = False
+    for row in cells:
+        last, before = row[-1], [v for v in row[:-1] if v is not None]
+        if last is None or not before or last != sum(before):
+            return False
+        if sum(1 for v in before if v > 0) >= 2:
+            telling = True
+    return telling
 
 
 def _by_age(table: dict[str, Any], layout: str) -> tuple[list[list[float]], list[int]]:
@@ -171,7 +207,9 @@ def _by_age(table: dict[str, Any], layout: str) -> tuple[list[list[float]], list
             if late:
                 raise WarrantyTableError(
                     f"Row {i + 1} (“{labels[i]}”) has returns after a blank cell (period {m + 1}): by periods in "
-                    "service a row ends at its first blank. Fill the gap with 0.")
+                    "service a row ends at its first blank. If a later column isn't a period (a total, or another "
+                    "count), delete that column. If the blank is a period in service with no returns, put 0 in "
+                    "it.")
             if m == 0:
                 raise WarrantyTableError(f"Row {i + 1} (“{labels[i]}”) has no periods in service: give 0 for "
                                          "each period it has been in service with no returns.")
@@ -241,6 +279,8 @@ def read(text: str, unit: str | None = None, layout: str = "warranty") -> dict[s
     span = f"{_fmt(lo)}" if lo == hi else f"{_fmt(lo)} to {_fmt(hi)}"
     summary = (f"{len(shipments)} shipment{'' if len(shipments) == 1 else 's'}, {total:,} units: {returned:,} "
                f"returned in service, {total - returned:,} still in service ({span} {word})")
+    if table["notes"]:
+        summary += ". " + " ".join(table["notes"])
     header = ["xl", "xr", "c", "n"]
     rows = [[_cell(lo_), _cell(hi_), str(ci), str(ni)] for (lo_, hi_), ci, ni in zip(x, c, n)]
     buf = io.StringIO()

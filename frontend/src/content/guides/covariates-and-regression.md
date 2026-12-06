@@ -104,10 +104,14 @@ on two parts at once:
 The **Effects** tab draws one chart per part, each with its 90% two-sided
 intervals, and the side panel gives the baseline (every covariate at 0, with
 **Chance of ever failing p**) and the **Share that never fails** at the
-calculator's covariate values. The **Calculator** gives the reliability at any
+calculator's covariate values, with the **Share that can ever fail** there and
+its 90% two-sided interval (the delta method on its logit, from the fit's
+covariance). The **Calculator** gives the reliability at any
 covariates; it settles at the share that never fails. Without covariates, the
 same model is a plain distribution with **Limited failure population** ticked
-under **Advanced fit options**. The model reference has the formula.
+under **Advanced fit options**; its **Share that can ever fail, p** has a 90%
+two-sided interval too (on the logit scale), and so do its other parameters.
+The model reference has the formula.
 
 For **Cox PH**, **Advanced Cox options** set how **Tied failure times** are
 handled (Efron by default), a column to **Stratify by** (each level gets its

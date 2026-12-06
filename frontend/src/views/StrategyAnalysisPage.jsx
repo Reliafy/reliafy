@@ -6,6 +6,7 @@ import CompareResult from "../components/CompareResult.jsx";
 import FfiResult from "../components/FfiResult.jsx";
 import DemoTestResult from "../components/DemoTestResult.jsx";
 import { SequentialResult } from "../components/SequentialTestPlan.jsx";
+import { ComparisonResult } from "../components/ComparisonPlan.jsx";
 import { ShareButton } from "../components/ShareDialog.jsx";
 import { getStrategyAnalysis } from "../api.js";
 import Chip from "../components/ui/Chip.jsx";
@@ -27,6 +28,7 @@ const KIND_LABEL = {
   failure_finding: "Failure finding",
   demonstration_test: "Demonstration test",
   sequential_test: "Sequential test",
+  comparison_test: "Comparison test plan",
   on_condition_interval: "Check interval (P-F)",
   failure_finding_interval: "Test interval",
   calendar_replacement: "Shutdown calendar",
@@ -91,6 +93,7 @@ export default function StrategyAnalysisPage() {
         {doc.kind === "failure_finding" && <FfiResult result={doc.results} name={doc.name} inputs={doc.inputs} />}
         {doc.kind === "demonstration_test" && <DemoTestResult result={doc.results} />}
         {doc.kind === "sequential_test" && <SequentialResult result={doc.results} />}
+        {doc.kind === "comparison_test" && <ComparisonResult result={doc.results} />}
         {(doc.kind === "on_condition_interval" || doc.kind === "failure_finding_interval") && (
           <IntervalAnalysisResult kind={doc.kind} result={doc.results} />
         )}

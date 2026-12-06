@@ -306,8 +306,9 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
                  };
                }),
                ...(result.extra_params || []).map((p) => {
-                 const v = extraParamView(p.name, p.value, result.unit, formatNumber);
-                 return { key: p.name, label: v.label, value: v.value };
+                 const v = extraParamView(p.name, p.value, result.unit, formatNumber, p.ci);
+                 return { key: p.name, label: v.label, value: v.value,
+                   bound: v.ci ? `${v.ci} · ${boundWords(result)}` : null, title: v.ci ? result.ci_note || HOW_CI : undefined };
                }),
                // One labelled figure the parameters don't show; its detail opens on click.
                reading && { key: "reading", label: reading.label, value: reading.short, onClick: () => setReadingOpen(true),

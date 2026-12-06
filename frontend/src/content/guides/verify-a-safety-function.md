@@ -59,7 +59,10 @@ or right-click it and choose **Rename**.
   labelled λDU.
 - **Proof test** — how often the element is tested, when its first test is (to
   stagger redundant channels' tests) and the test's coverage (below 100% when
-  a test can't find every dangerous failure).
+  a test can't find every dangerous failure). A coverage outside 0 to 100%
+  shows its reason under the field, and the check refuses the diagram, so it
+  won't calculate until it's fixed. A rate of 0 or below is refused the same
+  way, naming the block ("Failure rate must be above 0").
 
 Redundant channels that belong to one common-cause group must be identical:
 give them the same λDU, as a **Mean** or as **Type parameters** (a mean of

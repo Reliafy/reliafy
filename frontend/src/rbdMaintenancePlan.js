@@ -161,7 +161,10 @@ export function parsePercent(text) {
   const t = String(text ?? "").trim().replace(/%$/, "").trim();
   if (!t) return { value: null, error: null };
   const x = Number(t);
-  if (!Number.isFinite(x) || x < 0 || x > 100) return { value: null, error: "Enter a percentage from 0 to 100." };
+  if (!Number.isFinite(x)) return { value: null, error: "Enter a percentage from 0 to 100." };
+  // Out of range: refused, but kept on the diagram (as `invalid`) so its check fails and stops the
+  // calculation, instead of the last good value quietly standing in for what was typed.
+  if (x < 0 || x > 100) return { value: null, invalid: roundSig(x / 100, 12), error: "Enter a percentage from 0 to 100." };
   return { value: roundSig(x / 100, 12), error: null };
 }
 export const percentText = (v) => (finite(v) ? String(roundSig(Number(v) * 100, 6)) : "");

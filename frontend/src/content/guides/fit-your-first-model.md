@@ -136,6 +136,9 @@ month, and each shipment starts one column further right, so the table is a
 staircase. If your columns are months in service instead (every row starts in
 the first column, and a row ends at its first blank), choose **Periods in
 service**. Give the **Unit of one period** (Months by default, or Weeks…).
+A last column headed *Total* (or *Sum*, *Cumulative*) is each row's total, not
+a period: it's skipped, and the summary says so. A last column without such a
+header that equals each row's sum is named, and you're asked to delete it.
 
 As you paste, Reliafy says what it read (*3 shipments, 390 units: 21 returned
 in service, 369 still in service (1 to 3 months)*), each shipment with its time

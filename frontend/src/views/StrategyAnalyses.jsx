@@ -18,6 +18,7 @@ const KIND_LABEL = {
   failure_finding: "Failure finding",
   demonstration_test: "Demonstration test",
   sequential_test: "Sequential test",
+  comparison_test: "Comparison test plan",
   on_condition_interval: "Check interval (P-F)",
   failure_finding_interval: "Test interval",
   calendar_replacement: "Shutdown calendar",

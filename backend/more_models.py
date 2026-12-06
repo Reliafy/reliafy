@@ -426,18 +426,69 @@ def cure_coefficients(distribution: str, model) -> list[dict]:
     return rows
 
 
+def _susceptible_interval(model, Z, level: float = 0.90) -> Optional[list]:
+    """A two-sided interval on the share that can ever fail at ``Z`` (SurPyval's
+    ``susceptible_probability``): the delta method on its logit, with SurPyval's covariance of
+    the parameters and the gradient by central differences (so it holds whatever the incidence
+    link or the covariates' coding), mapped back through the inverse logit so it stays in (0, 1).
+    None when the covariance or a finite gradient isn't available."""
+    from scipy.stats import norm
+
+    cov = getattr(model, "covariance", None)
+    try:
+        C = np.asarray(cov() if callable(cov) else cov, dtype=float)
+        theta = np.array(model.params, dtype=float)
+    except Exception:  # noqa: BLE001 - no interval rather than a wrong one
+        return None
+    if C.shape != (theta.size, theta.size) or not np.all(np.isfinite(C)):
+        return None
+
+    def logit_pi(params) -> float:
+        model.params = params
+        with ignore_warnings():
+            p = float(np.asarray(model.susceptible_probability(Z), dtype=float).ravel()[0])
+        return math.log(p / (1.0 - p)) if 0.0 < p < 1.0 else float("nan")
+
+    try:
+        centre = logit_pi(theta.copy())
+        grad = np.zeros(theta.size)
+        for i in range(theta.size):
+            h = 1e-5 * max(1.0, abs(theta[i]))
+            up, down = theta.copy(), theta.copy()
+            up[i] += h
+            down[i] -= h
+            grad[i] = (logit_pi(up) - logit_pi(down)) / (2.0 * h)
+    except Exception:  # noqa: BLE001
+        return None
+    finally:
+        model.params = theta
+    var = float(grad @ C @ grad)
+    if not (math.isfinite(centre) and np.all(np.isfinite(grad)) and math.isfinite(var) and var >= 0.0):
+        return None
+    half = float(norm.ppf(0.5 + level / 2.0)) * math.sqrt(var)
+    expit = lambda v: 1.0 / (1.0 + math.exp(-v))  # noqa: E731
+    return [_f(expit(centre - half)), _f(expit(centre + half))]
+
+
 def cure_block(model, fields: list) -> Optional[dict]:
     """The share that never fails with every covariate at the calculator's defaults (each
     number at its mean, a category at its most common level): SurPyval's
-    ``cure_probability``, a point value."""
+    ``cure_probability``; and the share that can ever fail (its complement) with a 90%
+    two-sided interval (:func:`_susceptible_interval`)."""
+    susceptible_ci = None
     try:
         Z = pd.DataFrame({f["name"]: [f["default"]] for f in fields}) if fields else None
         with ignore_warnings():
             cured = _f(np.asarray(model.cure_probability(Z), dtype=float).ravel()[0]) if Z is not None else None
+        if cured is not None:
+            susceptible_ci = _susceptible_interval(model, Z)
     except Exception:  # noqa: BLE001
         cured = None
     return {"incidence_link": getattr(model, "incidence_link", "logit"),
             "cured_at_defaults": cured,
+            "susceptible_at_defaults": None if cured is None else _f(1.0 - cured),
+            "susceptible_ci": susceptible_ci,
+            "susceptible_ci_level": 0.90 if susceptible_ci else None,
             "covariates": [{"name": f["name"], "value": f["default"]} for f in fields or []]}
 
 

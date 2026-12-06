@@ -24,7 +24,7 @@ from backend.units import unit_in_text, with_unit
 
 KINDS = ("optimal_replacement", "compare_two", "failure_finding", "demonstration_test",
          "on_condition_interval", "failure_finding_interval", "calendar_replacement", "overhaul_replace",
-         "sequential_test")
+         "sequential_test", "comparison_test")
 
 # The shutdown-calendar calculator's inputs (the endpoint body shape), as saved.
 CALENDAR_INPUTS = (
@@ -55,6 +55,14 @@ DEMO_INPUTS = (
 SEQUENTIAL_INPUTS = (
     "method", "mtbf", "good_mtbf", "reliability", "good_reliability", "confidence", "producer_risk", "unit",
     "failures_seen", "time_seen", "units_seen",
+)
+
+# The comparison planner's inputs (Test planning › Comparison, the endpoint body shape): saved so the
+# agreed plan and its stopping boundaries are on record before the first look.
+COMPARISON_INPUTS = (
+    "kind", "solve_for", "hazard_ratio", "event_probability", "units_per_group", "allocation_ratio", "power",
+    "confidence", "one_sided", "failures_before", "exposure_before", "exposure_after", "rate_ratio", "unit",
+    "looks", "boundary", "futility",
 )
 
 
@@ -149,6 +157,10 @@ def compute(kind: str, inputs: dict) -> dict:
         from backend.services import test_planning
 
         return test_planning.sequential_test(**{k: inputs[k] for k in SEQUENTIAL_INPUTS if k in inputs})
+    if kind == "comparison_test":
+        from backend.services import test_planning
+
+        return test_planning.comparison(**{k: inputs[k] for k in COMPARISON_INPUTS if k in inputs})
     raise StrategyError(f"Unknown analysis kind '{kind}'.")
 
 
@@ -233,6 +245,8 @@ def headline(doc: StrategyAnalysis) -> str:
         return demonstration_headline(r)
     if doc.kind == "sequential_test":
         return sequential_headline(r)
+    if doc.kind == "comparison_test":
+        return comparison_headline(r)
     if doc.kind == "calendar_replacement":
         text = str(r.get("recommendation") or "Shutdown calendar")
         return text.split(". ")[0].rstrip(".") + "."
@@ -247,6 +261,27 @@ def headline(doc: StrategyAnalysis) -> str:
             return f"{what}: none found"
         return f"{what}: {strategy_service.fmt_num(rec['value'])} {unit_in_text(rec['unit'])}"
     return doc.kind
+
+
+def comparison_headline(r: dict) -> str:
+    """The plan in a few words: 'Comparison: at most 230 failures, 144 / 144 units, 4 looks' (a
+    side-by-side plan), or the operating time after a change for a before-and-after one."""
+    fmt = strategy_service.fmt_num
+    gs = r.get("group_sequential") or {}
+    if gs.get("max_events") is not None:
+        units = (f", {fmt(r['units_new'])} / {fmt(r['units_old'])} units"
+                 if r.get("units_new") is not None and r.get("units_old") is not None else "")
+        looks = f", {gs['looks']} looks" if gs.get("looks") else ""
+        return f"Comparison: at most {fmt(gs['max_events'])} failures{units}{looks}"
+    if r.get("kind") == "logrank":
+        if r.get("solve_for") == "power" and r.get("power") is not None:
+            return f"Comparison: power {fmt(100 * float(r['power']))}%"
+        if r.get("events") is not None:
+            return f"Comparison: {fmt(r['events'])} failures, {fmt(r['units_new'])} / {fmt(r['units_old'])} units"
+    if r.get("exposure_after") is not None:
+        unit = unit_in_text(r["unit"]) if r.get("unit") else ""
+        return f"Comparison: operating time after {with_unit(fmt(r['exposure_after']), unit)}"
+    return "Comparison"
 
 
 def sequential_headline(r: dict) -> str:

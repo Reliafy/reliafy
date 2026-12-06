@@ -41,6 +41,31 @@ def test_lfp_recovers_max_failing_fraction():
     assert r["extras"]["p"] == pytest.approx(0.6, abs=0.05)
 
 
+def test_lfp_fit_keeps_its_parameter_intervals_and_bounds_the_share():
+    # c1207 WQA-J06: SurPyval's covariance of an LFP fit is 3 × 3 (alpha, beta, lfp_p), which didn't
+    # match the two parameters, so alpha and beta lost their intervals and p never had one.
+    import surpyval as sp
+    from scipy.stats import norm
+
+    from backend.tests.test_cure_and_correlated_lives import cure_data
+
+    df = cure_data()
+    r = fitting.fit("weibull", df, {"x": "x", "c": "c"}, None, None, None, options={"lfp": True})
+    direct = sp.Weibull.fit(df["x"].values, df["c"].values, lfp=True)
+    cov = np.asarray(direct.covariance(), dtype=float)
+    se = np.sqrt(np.diag(cov))
+    for i, p in enumerate(r["params"]):  # alpha and beta: SurPyval's standard errors, with intervals
+        assert p["se"] == pytest.approx(se[i], rel=1e-6) and p["ci"][0] < p["value"] < p["ci"][1]
+    share = next(p for p in r["extra_params"] if p["name"].startswith("p "))
+    assert share["value"] == pytest.approx(direct.lfp_p, rel=1e-9)
+    assert share["se"] == pytest.approx(se[2], rel=1e-6)
+    # 90% two-sided on the logit: logit(p) ± 1.645 se / (p (1 − p)).
+    p = direct.lfp_p
+    half = norm.ppf(0.95) * se[2] / (p * (1 - p))
+    want = [1 / (1 + np.exp(-(np.log(p / (1 - p)) + s * half))) for s in (-1, 1)]
+    assert share["ci"] == pytest.approx(want, rel=1e-4)
+
+
 def test_zero_inflation_recovers_doa_fraction():
     rng = np.random.default_rng(3)
     df = pd.DataFrame({"t": np.concatenate([np.zeros(80), rng.weibull(2, 720) * 1000])})

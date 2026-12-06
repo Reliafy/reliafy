@@ -221,7 +221,8 @@ def _probability(value, what: str, label: str) -> Optional[float]:
     """A probability in [0, 1], None when left blank."""
     x = _number(value, what, label)
     if x is not None and x > 1.0:
-        raise AnalysisError(f"“{label}”: the {what} must be a probability, from 0 to 1.")
+        raise AnalysisError(f"“{label}”: the {what} must be a probability, from 0 to 1 (0% to 100%); "
+                            f"it's {x * 100:g}%.")
     return x
 
 

@@ -61,3 +61,13 @@ test("a saved sequential test lists its rule and the counts so far", () => {
   ]);
   assert.equal(reopenLink("sequential_test", {}), null);
 });
+
+test("a saved comparison plan lists its inputs, with the confidence's side", () => {
+  const rows = inputRows("comparison_test", { kind: "logrank", hazard_ratio: 0.6, event_probability: 0.5, power: 0.9,
+    confidence: 0.95, one_sided: false, looks: 3, boundary: "obrien_fleming", futility: false });
+  const by = Object.fromEntries(rows.map((r) => [r.label, r.value]));
+  assert.equal(by["Drop in failure rate to detect"], "40%");
+  assert.equal(by.Confidence, "95% two-sided");
+  assert.equal(by["Stopping boundary"], "O'Brien-Fleming type");
+  assert.equal(by["Also stop early for futility"], "No");
+});

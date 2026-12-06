@@ -18,8 +18,18 @@ import { Checkbox } from "./ui/Controls.jsx";
 import Callout from "./ui/Callout.jsx";
 import { CardHeader } from "./ui/Card.jsx";
 import Reason from "./ui/Reason.jsx";
+import SaveAnalysisButton from "./SaveAnalysisButton.jsx";
 
 const pct = (p) => (p == null ? "—" : `${Math.round(p * 100)}%`);
+
+// A saved plan's starting name: what it compares and its size ("Comparison: 35% drop, 4 looks").
+export function comparisonName(inputs) {
+  const i = inputs || {};
+  const ratio = i.kind === "rate_ratio" ? i.rate_ratio : i.hazard_ratio;
+  const drop = Number.isFinite(Number(ratio)) && ratio != null ? `${formatNumber((1 - Number(ratio)) * 100, { sig: 3 })}% drop` : null;
+  const looks = Number(i.looks) > 1 ? `${i.looks} looks` : null;
+  return ["Comparison", [drop, looks].filter(Boolean).join(", ")].filter(Boolean).join(": ");
+}
 
 function Curve({ result }) {
   const c = result.curve;
@@ -55,7 +65,7 @@ function Curve({ result }) {
 }
 
 // The group-sequential plan's boundaries, one row per look.
-function Boundaries({ result }) {
+function Boundaries({ result, futilityLeftOut = false }) {
   const gs = result.group_sequential;
   if (!gs) return null;
   const cmp = result.hazard_ratio < 1 ? "≤" : "≥";
@@ -66,6 +76,7 @@ function Boundaries({ result }) {
       <p className="text-muted sm mt-1 mb-0">
         {gs.boundary_name}{gs.futility ? ", with a non-binding futility boundary" : ""}. Hazard ratio is new over old;
         z is the log-rank statistic, signed so that large values favour the change.
+        {!gs.futility && futilityLeftOut && " No futility boundary: it needs a one-sided test."}
       </p>
       <div className="table-scroll mt-2">
         <table className="table table-numbers">
@@ -103,56 +114,9 @@ function Boundaries({ result }) {
   );
 }
 
-export default function ComparisonPlan() {
-  const [kind, setKind] = useState("rate_ratio");
-  const [rrSolve, setRrSolve] = useState("exposure");
-  const [lrSolve, setLrSolve] = useState("sample_size");
-  const [failuresBefore, setFailuresBefore] = useState("40");
-  const [exposureBefore, setExposureBefore] = useState("100000");
-  const [exposureAfter, setExposureAfter] = useState("50000");
-  const [drop, setDrop] = useState("50");
-  const [hrDrop, setHrDrop] = useState("40");
-  const [eventPct, setEventPct] = useState("50");
-  const [perGroup, setPerGroup] = useState("100");
-  const [power, setPower] = useState("80");
-  // 90%, as every other test plan and interval in the app (backend/levels.py); editable.
-  const [confidence, setConfidence] = useState("90");
-  const [oneSided, setOneSided] = useState(false);
-  const [unit, setUnit] = useState("hours");
-  // Group-sequential (side by side, units needed): looks at the failures as they come in.
-  const [looks, setLooks] = useState("1");
-  const [boundary, setBoundary] = useState("obrien_fleming");
-  const [futility, setFutility] = useState(false);
-  const { result, inputs, error, loading, run } = usePlan("comparison");
-  const rate = kind === "rate_ratio";
-  const solve = rate ? rrSolve : lrSolve;
-  const canLook = !rate && solve === "sample_size";
-  const nLooks = canLook ? Number(looks) : 1;
-  const sequential = Number.isInteger(nLooks) && nLooks > 1;
-
-  const pcts = readPercents("comparison", { power, confidence, drop: rate ? drop : hrDrop, eventPct }, [
-    "confidence", ...(solve !== "power" ? ["power"] : []),
-    ...(rate ? (solve !== "detectable" ? ["drop"] : []) : ["drop", "eventPct"]),
-  ]);
-  const f = pcts.fractions;
-  const compute = () => {
-    const body = { kind, solve_for: solve, power: solve !== "power" ? f.power : null, confidence: f.confidence, one_sided: oneSided };
-    if (rate) {
-      Object.assign(body, { failures_before: num(failuresBefore), exposure_before: num(exposureBefore),
-        unit: unit.trim() || null });
-      if (solve !== "exposure") body.exposure_after = num(exposureAfter);
-      if (solve !== "detectable") body.rate_ratio = f.drop == null ? null : 1 - f.drop;
-    } else {
-      Object.assign(body, { hazard_ratio: f.drop == null ? null : 1 - f.drop,
-        event_probability: f.eventPct });
-      if (solve === "power") body.units_per_group = num(perGroup);
-      // Anything but 1 goes to the server, which says what's wrong with it (2.5, 11).
-      if (canLook && given(looks) && Number(looks) !== 1) body.looks = num(looks);
-      if (sequential) Object.assign(body, { boundary, futility: oneSided && futility });
-    }
-    run(body);
-  };
-
+// A comparison plan's answer: its figures, the stopping boundaries, the curve and the assumptions. Also
+// what a saved Comparison analysis shows (StrategyAnalysisPage, a shared link).
+export function ComparisonResult({ result, inputs = null, futilityLeftOut = false, actions = null }) {
   const u = result?.unit ? unitInText(result.unit) : "";
   let stats = null;
   if (result?.group_sequential) {
@@ -185,6 +149,70 @@ export default function ComparisonPlan() {
   const tone = result && ((result.solve_for === "exposure" && result.exposure_after == null)
     || (result.power != null && result.solve_for === "power" && result.power < (result.power_target ?? 0.8)))
     ? "caveat" : "neutral";
+
+  return (
+    <>
+      <PlanAnswer kind={inputs ? "comparison" : null} inputs={inputs} result={result} stats={stats} tone={tone} note={result.note || null} />
+      {actions}
+      <Boundaries result={result} futilityLeftOut={futilityLeftOut} />
+      <Curve result={result} />
+      <Assumptions items={result.assumptions} />
+    </>
+  );
+}
+
+export default function ComparisonPlan() {
+  const [kind, setKind] = useState("rate_ratio");
+  const [rrSolve, setRrSolve] = useState("exposure");
+  const [lrSolve, setLrSolve] = useState("sample_size");
+  const [failuresBefore, setFailuresBefore] = useState("40");
+  const [exposureBefore, setExposureBefore] = useState("100000");
+  const [exposureAfter, setExposureAfter] = useState("50000");
+  const [drop, setDrop] = useState("50");
+  const [hrDrop, setHrDrop] = useState("40");
+  const [eventPct, setEventPct] = useState("50");
+  const [perGroup, setPerGroup] = useState("100");
+  const [power, setPower] = useState("80");
+  // 90%, as every other test plan and interval in the app (backend/levels.py); editable.
+  const [confidence, setConfidence] = useState("90");
+  const [oneSided, setOneSided] = useState(false);
+  const [unit, setUnit] = useState("hours");
+  // Group-sequential (side by side, units needed): looks at the failures as they come in.
+  const [looks, setLooks] = useState("1");
+  const [boundary, setBoundary] = useState("obrien_fleming");
+  const [futility, setFutility] = useState(false);
+  // Futility ticked but the test two-sided: the plan has no futility boundary, and its result says so.
+  const [futilityLeftOut, setFutilityLeftOut] = useState(false);
+  const { result, inputs, error, loading, run } = usePlan("comparison");
+  const rate = kind === "rate_ratio";
+  const solve = rate ? rrSolve : lrSolve;
+  const canLook = !rate && solve === "sample_size";
+  const nLooks = canLook ? Number(looks) : 1;
+  const sequential = Number.isInteger(nLooks) && nLooks > 1;
+
+  const pcts = readPercents("comparison", { power, confidence, drop: rate ? drop : hrDrop, eventPct }, [
+    "confidence", ...(solve !== "power" ? ["power"] : []),
+    ...(rate ? (solve !== "detectable" ? ["drop"] : []) : ["drop", "eventPct"]),
+  ]);
+  const f = pcts.fractions;
+  const compute = () => {
+    const body = { kind, solve_for: solve, power: solve !== "power" ? f.power : null, confidence: f.confidence, one_sided: oneSided };
+    if (rate) {
+      Object.assign(body, { failures_before: num(failuresBefore), exposure_before: num(exposureBefore),
+        unit: unit.trim() || null });
+      if (solve !== "exposure") body.exposure_after = num(exposureAfter);
+      if (solve !== "detectable") body.rate_ratio = f.drop == null ? null : 1 - f.drop;
+    } else {
+      Object.assign(body, { hazard_ratio: f.drop == null ? null : 1 - f.drop,
+        event_probability: f.eventPct });
+      if (solve === "power") body.units_per_group = num(perGroup);
+      // Anything but 1 goes to the server, which says what's wrong with it (2.5, 11).
+      if (canLook && given(looks) && Number(looks) !== 1) body.looks = num(looks);
+      if (sequential) Object.assign(body, { boundary, futility: oneSided && futility });
+    }
+    setFutilityLeftOut(!rate && sequential && futility && !oneSided);
+    run(body);
+  };
 
   return (
     <div className="strategy-tool">
@@ -257,7 +285,9 @@ export default function ComparisonPlan() {
             </>
           )}
           {solve !== "power" && <PercentField label="Power" value={power} onChange={setPower} check={pcts.checks.power} />}
-          <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence} />
+          <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence}
+                        hint={oneSided ? "One-sided: a false finding of an improvement is 100% − this"
+                          : "Two-sided: 100% − this, split between a false rise and a false drop"} />
           <Checkbox className="tp-check" checked={oneSided} onChange={(e) => setOneSided(e.target.checked)}
                     label="Only looking for an improvement" />
         </div>
@@ -274,10 +304,11 @@ export default function ComparisonPlan() {
               ]}
             />
             <div>
-              <Checkbox className="tp-check" checked={oneSided && futility} disabled={!oneSided}
+              {/* Kept as ticked when the test turns two-sided: greyed, with why, and back when it's one-sided. */}
+              <Checkbox className="tp-check" checked={futility} disabled={!oneSided}
                         onChange={(e) => setFutility(e.target.checked)}
                         label="Also stop early for futility" />
-              {!oneSided && <Reason under>Tick Only looking for an improvement first</Reason>}
+              {!oneSided && <Reason under>Needs a one-sided test: tick Only looking for an improvement</Reason>}
             </div>
           </div>
         )}
@@ -291,12 +322,13 @@ export default function ComparisonPlan() {
 
       {error && <Callout tone="danger">{error}</Callout>}
       {result && (
-        <>
-          <PlanAnswer kind="comparison" inputs={inputs} result={result} stats={stats} tone={tone} note={result.note || null} />
-          <Boundaries result={result} />
-          <Curve result={result} />
-          <Assumptions items={result.assumptions} />
-        </>
+        <ComparisonResult result={result} inputs={inputs} futilityLeftOut={futilityLeftOut}
+                          actions={(
+                            <div className="row tp-actions">
+                              <SaveAnalysisButton key={JSON.stringify(inputs)} kind="comparison_test" inputs={inputs}
+                                                  defaultName={comparisonName(inputs)} />
+                            </div>
+                          )} />
       )}
     </div>
   );

@@ -468,3 +468,17 @@ def test_timed_tests_keep_the_group_in_every_figure(tmp_path):
     res, proc = _run(rbd_export.to_python(g, "SIF"), tmp_path, n_sims="20")
     assert res["steady_state_availability"] == pytest.approx(out["steady_state_availability"], rel=1e-12)
     assert "Failure frequency: nan" not in proc.stdout
+
+
+# ---- c1207 FSE-J09: a parameter out of range, refused in words and naming the block -------------
+
+@pytest.mark.parametrize("model, words", [
+    (E(-1e-6), "“A”: Failure rate must be above 0 (it's -1e-06)."),
+    (W(1000, 0), "Shape β must be above 0 (it's 0)."),
+    (W(-5, 2), "Scale α must be above 0 (it's -5)."),
+])
+def test_an_out_of_range_parameter_is_a_check_error_in_words(model, words):
+    v = ra.validate_graph(_series(_block("a", model), _block("b", E(1e-3))))
+    assert not v["valid"]
+    assert any(words.split("“A”: ")[-1] in e and "A" in e for e in v["errors"]), v["errors"]
+    assert not any("in bounds" in e for e in v["errors"]), v["errors"]

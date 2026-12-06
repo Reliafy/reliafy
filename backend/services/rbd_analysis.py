@@ -763,12 +763,35 @@ def _build_distribution(
     # Extra fitted quantities (offset gamma, LFP p, ZI f0) rebuild the model
     # exactly as fitted; sf/ff are well-defined for all of them. LFP p is
     # SurPyval's lfp_p (0.23, #608).
+    _check_param_bounds(dist, values, where)
     try:
         built = dist.from_params(values, **surpyval_extras(model.get("extras")))
     except Exception as exc:  # surpyval validates the parameters
         raise AnalysisError(f"{where}: {exc}") from exc
     # A family with no parameter rule for a change of unit (the 0-to-1 beta) is wrapped instead.
     return model_units.wrap(built, model) if model_units.needs_wrap(model) else built
+
+
+_PARAM_SHOWN = {"failure_rate": "Failure rate", "alpha": "Scale α", "beta": "Shape β", "mu": "μ",
+                "sigma": "σ", "gamma": "Location γ", "mean": "Mean", "lambda": "Rate λ"}
+
+
+def _check_param_bounds(dist, values, where: str) -> None:
+    """Refuse a parameter outside its distribution's range in words (“Failure rate must be above 0”),
+    before SurPyval does in its own (“Params failure_rate must be in bounds ((0, None),)”)."""
+    names = list(getattr(dist, "parameter_names", None) or [])
+    bounds = list(getattr(dist, "bounds", None) or [])
+    for name, value, bound in zip(names, values, bounds):
+        try:
+            x = float(value)
+        except (TypeError, ValueError):
+            continue
+        lo, hi = (tuple(bound) + (None, None))[:2] if bound is not None else (None, None)
+        shown = _PARAM_SHOWN.get(name, name.replace("_", " ").capitalize())
+        if lo is not None and x <= lo:
+            raise AnalysisError(f"{where}: {shown} must be above {lo:g} (it's {x:g}).")
+        if hi is not None and x >= hi:
+            raise AnalysisError(f"{where}: {shown} must be below {hi:g} (it's {x:g}).")
 
 
 def _wear_reliability(model: dict, where: str):

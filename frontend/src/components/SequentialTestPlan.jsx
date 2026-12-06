@@ -217,7 +217,8 @@ export default function SequentialTestPlan() {
               <PercentField label="A good design's reliability" value={rGood} onChange={setRGood} check={pcts.checks.rGood} />
             </>
           )}
-          <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence} />
+          <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence}
+                        hint="One-sided: 100% − the consumer's risk" />
           <PercentField label="Producer's risk" value={producerRisk} onChange={setProducerRisk} check={pcts.checks.producerRisk} />
         </div>
         <div className="strategy-costs">

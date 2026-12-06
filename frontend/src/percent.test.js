@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkPercent, keepAsTyped, percentApiMessage, percentFraction, percentsReady, RANGE_MESSAGE } from "./percent.js";
+import { checkPercent, FULL_MESSAGE, FULL_TEST_MESSAGE, keepAsTyped, percentApiMessage, percentFraction, percentsReady, RANGE_MESSAGE } from "./percent.js";
 
 test("a percentage converts to a fraction", () => {
   assert.deepEqual(checkPercent("95"), { state: "ok", fraction: 0.95, percent: 95 });
@@ -9,12 +9,17 @@ test("a percentage converts to a fraction", () => {
 });
 
 test("outside 0–100 is an error in percent, never in fractions", () => {
-  for (const v of ["150", "100", "0", "-5"]) {
+  for (const v of ["150", "0", "-5"]) {
     const c = checkPercent(v);
     assert.equal(c.state, "error", v);
     assert.equal(c.message, RANGE_MESSAGE);
     assert.doesNotMatch(c.message, /0 and 1\b/);
   }
+  // c1207 TQE-J07: 100 says that 100% itself can't be used, and the range is "below 100".
+  assert.equal(checkPercent("100").message, FULL_MESSAGE);
+  assert.match(RANGE_MESSAGE, /below 100/);
+  assert.equal(checkPercent("100", { fullMessage: FULL_TEST_MESSAGE }).message, FULL_TEST_MESSAGE);
+  assert.match(checkPercent("150", { allowMax: true }).message, /up to 100/);
   assert.equal(checkPercent("100", { allowMax: true }).state, "ok");
   assert.equal(checkPercent("abc").state, "error");
 });
