@@ -12,7 +12,8 @@ import SegmentedControl from "../ui/SegmentedControl.jsx";
 import RegressionChecks from "../RegressionChecks.jsx";
 import { CheckCard, ChecksGrid } from "./ModelLayouts.jsx";
 import Panel from "../Panel.jsx";
-import { getModelValidation, getResiduals } from "../../api.js";
+import { getModelValidation, getResiduals, likelihoodContour } from "../../api.js";
+import { contourFigure } from "../../likelihoodContour.js";
 import { FitTest, PValueButton, formatAd, useGofPValue } from "../GoodnessOfFit.jsx";
 import { formatDecimals, formatNumber } from "../../format.js";
 import { compareRows, criterionLabel, fitStatsCounts } from "../../lifeResults.js";
@@ -254,6 +255,34 @@ function GofTestCheck({ result, modelId }) {
   );
 }
 
+// "Which pairs of parameter values fit the data?": the log-likelihood over the two parameters, with the 90%
+// joint region's edge (likelihood ratio), for a two-parameter distribution. Worked out on asking (the model's
+// own endpoint, or an unsaved fit's contour_path), never stored with the fit.
+function ContourCheck({ result, name, modelId }) {
+  const path = result.functions?.contour_path || null;
+  const key = modelId || path;
+  const two = result.kind === "distribution" && result.distribution_id !== "mixture" && !result.no_finite_maximum
+    && (result.params || []).length === 2;
+  const { value: c, loading, error } = useFetched(null, () => likelihoodContour(modelId, modelId ? null : path),
+                                                  two ? key : null);
+  if (!two || !key) return null;
+  const fig = contourFigure(c, result.distribution_id, result.unit);
+  const term = "likelihood contour, likelihood-ratio region";
+  if (loading) return <CheckCard question="Which pairs of parameter values fit the data?" term={term} finding="Working out the contour…" />;
+  if (error || !fig) {
+    return <CheckCard question="Which pairs of parameter values fit the data?" term={term}
+                      finding={`Not available. ${error || c?.reason || ""}`.trim()} />;
+  }
+  return (
+    <CheckCard chart question="Which pairs of parameter values fit the data?" term={term} finding={fig.finding}
+               footer={c.method}>
+      <Plot fill data={fig.traces} download={`${name || result.distribution} — likelihood contour`}
+            layout={{ ...SMALL, xaxis: { title: { text: fig.xTitle } }, yaxis: { title: { text: fig.yTitle } },
+                      showlegend: true, legend: { x: 1, xanchor: "right", y: 1, yanchor: "top", bgcolor: legendBg() } }} />
+    </CheckCard>
+  );
+}
+
 function DistributionDiagnostics({ result, name, compare, onPick, modelId }) {
   return (
     <ChecksGrid
@@ -269,6 +298,7 @@ function DistributionDiagnostics({ result, name, compare, onPick, modelId }) {
     >
       <CurveOverData result={result} name={name} />
       <PPCheck result={result} name={name} />
+      <ContourCheck result={result} name={name} modelId={modelId} />
     </ChecksGrid>
   );
 }

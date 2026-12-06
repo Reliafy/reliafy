@@ -586,7 +586,7 @@ def _fitted_weibull(env, name, seed, beta, n=30, cutoff=7000.0):
     return out["model_id"], b
 
 
-def test_optimal_replacement_flags_weak_wear_out_evidence(env):
+def test_optimal_replacement_shape_interval_ends(env):
     costs = {"planned_cost": 4000, "unplanned_cost": 25000}
     # β ≈ 1.97, 90% CI ≈ [1.35, 2.88] — on the log scale since #265, at 90% since Nov 2026.
     weak, b = _fitted_weibull(env, "Weak", seed=1, beta=1.77)
@@ -596,14 +596,14 @@ def test_optimal_replacement_flags_weak_wear_out_evidence(env):
     su = out["shape_uncertainty"]
     assert su["beta_ci"] == [float(f"{v:.4g}") for v in b["ci"]] and su["held_fixed"] == "alpha at its estimate"
     assert su["at_beta_lower"]["savings"] < 0.5 * out["savings"] < su["at_beta_upper"]["savings"]
-    assert "reaches down to 1.35" in out["uncertainty_note"] and "weakly" in out["uncertainty_note"]
+    assert "uncertainty_note" not in out  # numbers at each end, no advice sentence
 
     # β ≈ 1.43, 90% log-scale CI ≈ [0.95, 2.15] (#265: seed 3's interval no longer reaches 1;
     # seed 13's 90% interval no longer does either).
     random_ish, b = _fitted_weibull(env, "Random-ish", seed=53, beta=1.77)
     assert b["ci"][0] < 1 < b["ci"][1]
     out = _ok(_call(env.token[A], "analyse", {"action": "optimal_replacement", "model_id": random_ish, **costs}))
-    assert "includes 1" in out["uncertainty_note"]
+    assert "uncertainty_note" not in out
     assert out["shape_uncertainty"]["at_beta_lower"]["beneficial"] is False
 
     clear, b = _fitted_weibull(env, "Clear", seed=7, beta=4.0, n=60, cutoff=1e9)
@@ -619,8 +619,7 @@ def test_optimal_replacement_flags_weak_wear_out_evidence(env):
 
 def test_failure_finding_interval_gets_the_shape_treatment(env):
     """#189 follow-up: the failure-finding interval at each end of a fitted
-    Weibull's β interval (α held), and a note when an end asks for a test
-    interval 20%+ shorter than the estimate's — the unsafe side."""
+    Weibull's β interval (α held), as numbers only."""
     target = {"target_availability": 0.99}
     early, b = _fitted_weibull(env, "Early", seed=3, beta=0.6, n=20, cutoff=1e9)  # β ≈ 0.62, CI ≈ [0.41, 0.83]
     out = _ok(_call(env.token[A], "analyse", {"action": "failure_finding_interval", "model_id": early, **target}))
@@ -637,7 +636,7 @@ def test_failure_finding_interval_gets_the_shape_treatment(env):
         assert su[end]["interval"] == pytest.approx(expected, rel=1e-3)
     # Early failures (β < 1): the low end of β, more of them, asks for the shorter interval.
     assert su["at_beta_lower"]["interval"] < 0.8 * out["interval"]
-    assert "as short as" in out["uncertainty_note"] and "shorter one" in out["uncertainty_note"]
+    assert "uncertainty_note" not in out  # numbers at each end, no advice sentence
     # The fit's bounds ride along from the saved model: the cautious end is in the answer too.
     assert out["interval_bound"]["interval"] < out["interval"]
 
@@ -669,8 +668,7 @@ def _nhpp_model(env, name, seed, beta, systems, window):
 
 def test_optimal_overhaul_gets_the_shape_treatment(env):
     """#189 follow-up: the overhaul optimum at each end of the Crow-AMSAA
-    β interval (α held, savings over the estimate's horizon), and the same
-    notes as analyse optimal_replacement."""
+    β interval (α held, savings over the estimate's horizon), as numbers only."""
     from backend import recurrent as recurrent_fit
     from backend.services import recurrent as recurrent_service
 
@@ -692,9 +690,7 @@ def test_optimal_overhaul_gets_the_shape_treatment(env):
     out = _ok(_call(env.token[A], "analyse", {"action": "optimal_overhaul", "model_id": weak.id, **costs}))
     assert out["optimal"] and out["shape_uncertainty"]["beta_ci"][0] < 1
     assert out["shape_uncertainty"]["at_beta_lower"]["pays"] is False
-    # States the fact (the interval includes 1, so a constant rate fits) and leaves the call to the analyst.
-    note = out["uncertainty_note"]
-    assert "includes 1" in note and "constant failure rate" in note and "analyst decide" in note
+    assert "uncertainty_note" not in out  # the numbers at each end; the call is the analyst's
 
     # A model saved before intervals were stored gets one from a refit, kept on the model.
     params = [{k: v for k, v in p.items() if k != "ci"} for p in clear.results["params"]]

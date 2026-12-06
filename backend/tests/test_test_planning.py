@@ -231,6 +231,68 @@ def test_logrank_matches_surpyval():
     _strict(out)
 
 
+def test_group_sequential_logrank_matches_surpyval():
+    """SurPyval's documented design (logrank_group_sequential): a 30% lower
+    hazard, 90% power, one-sided 2.5%, three looks, O'Brien-Fleming-type
+    spending: at most 335 failures (331 for one analysis), looks at 112, 224
+    and 335, about 269 expected if the difference is there; the boundaries are
+    the published 3.710, 2.511, 1.993 (gsDesign, rpact)."""
+    out = T.comparison(hazard_ratio=0.7, power=0.9, confidence=0.975, one_sided=True, event_probability=0.5, looks=3)
+    _strict(out)
+    gs = out["group_sequential"]
+    ref = tp.logrank_group_sequential(0.7, 3, 0.9, alternative="one-sided", alpha_ci=0.025, event_probability=0.5)
+    assert out["events"] == gs["max_events"] == ref.max_events == 335
+    assert gs["fixed_events"] == 331 == tp.logrank_design(0.7, power=0.9, alpha_ci=0.025,
+                                                          alternative="one-sided").events
+    assert [r["events"] for r in gs["rows"]] == [112, 224, 335]
+    assert [r["efficacy_z"] for r in gs["rows"]] == pytest.approx([3.710, 2.511, 1.993], abs=1e-3)
+    assert round(gs["expected_events_with_change"]) == 269
+    assert gs["expected_events_no_change"] == pytest.approx(ref.expected_events["null"], rel=1e-3)
+    assert (out["units_new"], out["units_old"]) == tuple(ref.n) == (335, 335)
+    assert gs["inflation_factor"] == pytest.approx(1.0119, abs=1e-4)
+    assert out["power"] == pytest.approx(0.9, abs=1e-4)
+    assert gs["rows"][-1]["alpha_spent"] == pytest.approx(0.025, abs=1e-6)
+    # Stopping chances add to 1 under either hypothesis.
+    assert sum(r["stop_with_change"] for r in gs["rows"]) == pytest.approx(1, abs=1e-3)
+    assert sum(r["stop_no_change"] for r in gs["rows"]) == pytest.approx(1, abs=1e-3)
+    # The power curve at the plan's own units is the design's power.
+    c = out["curve"]
+    assert c["power"][c["x"].index(c["selected"])] == pytest.approx(0.9, abs=2e-3)
+
+
+def test_group_sequential_pocock_and_futility_match_surpyval():
+    """Pocock-type spending with a non-binding futility stop (one-sided, the
+    app's 90% confidence): every boundary is SurPyval's."""
+    out = T.comparison(hazard_ratio=0.6, event_probability=0.5, looks=4, boundary="pocock", futility=True,
+                       one_sided=True)
+    _strict(out)
+    ref = tp.logrank_group_sequential(0.6, 4, 0.8, alpha_ci=0.1, alternative="one-sided",
+                                      efficacy="lan-demets-pocock", futility="lan-demets-pocock",
+                                      event_probability=0.5)
+    gs = out["group_sequential"]
+    assert gs["max_events"] == ref.max_events
+    assert [r["efficacy_z"] for r in gs["rows"]] == pytest.approx(ref.efficacy_z, rel=1e-3)
+    assert [r["futility_z"] for r in gs["rows"]] == pytest.approx(ref.futility_z, rel=1e-3, abs=1e-4)
+    assert [r["futility_hazard_ratio"] for r in gs["rows"]] == pytest.approx(
+        ref.hazard_ratio_bounds["futility"], rel=1e-3)
+    assert "futility" in out["assumptions"][3]
+    # Two-sided Pocock, 5 looks at the two-sided 5% level: Jennison and
+    # Turnbull (2000) table 2.1's classical constant is 2.413; the spending
+    # version is SurPyval's.
+    out = T.comparison(hazard_ratio=0.7, event_probability=0.4, looks=5, boundary="pocock", confidence=0.95)
+    ref = tp.logrank_group_sequential(0.7, 5, 0.8, alpha_ci=0.05, efficacy="lan-demets-pocock",
+                                      event_probability=0.4)
+    assert [r["efficacy_z"] for r in out["group_sequential"]["rows"]] == pytest.approx(ref.efficacy_z, rel=1e-3)
+    assert out["group_sequential"]["futility"] is False
+    assert all(r["futility_z"] is None for r in out["group_sequential"]["rows"])
+
+
+def test_one_look_is_the_single_analysis():
+    single = T.comparison(hazard_ratio=0.6, event_probability=0.5)
+    assert T.comparison(hazard_ratio=0.6, event_probability=0.5, looks=1) == single
+    assert "group_sequential" not in single
+
+
 def test_rate_ratio_matches_surpyval():
     rate = 40 / 100_000
     out = T.comparison(kind="rate_ratio", solve_for="exposure", failures_before=40, exposure_before=100_000,
@@ -261,6 +323,14 @@ def test_rate_ratio_says_when_no_exposure_is_enough():
     (dict(hazard_ratio=0.6), "chance a unit fails"),
     (dict(kind="rate_ratio", solve_for="exposure", failures_before=4, exposure_before=100), "change to detect"),
     (dict(kind="rate_ratio", solve_for="detectable", failures_before=4, exposure_before=100), "after the change"),
+    (dict(kind="rate_ratio", solve_for="exposure", failures_before=4, exposure_before=100, rate_ratio=0.5,
+          looks=3), "Interim looks are for the side-by-side"),
+    (dict(hazard_ratio=0.6, event_probability=0.5, solve_for="power", units_per_group=50, looks=3),
+     "solve_for 'sample_size'"),
+    (dict(hazard_ratio=0.6, event_probability=0.5, looks=3, futility=True), "futility stop is for a one-sided"),
+    (dict(hazard_ratio=0.6, event_probability=0.5, looks=3, boundary="nope"), "boundary must be"),
+    (dict(hazard_ratio=0.6, event_probability=0.5, boundary="pocock"), "needs interim looks"),
+    (dict(hazard_ratio=0.6, event_probability=0.5, looks=11), "Looks"),
 ])
 def test_comparison_refusals(kwargs, message):
     with pytest.raises(StrategyError, match=message):
@@ -373,6 +443,10 @@ def test_mcp_actions(env):  # noqa: F811
                                                  "solve_for": "sample_size", "hazard_ratio": 0.6,
                                                  "event_probability": 0.5}))
     assert cmp_["events"] == tp.logrank_design(0.6, power=0.8, alpha_ci=0.1).events == 95
+    gsd = _ok(_call(tok, "analyse", {"action": "plan_comparison", "kind": "logrank", "solve_for": "sample_size",
+                                     "hazard_ratio": 0.6, "event_probability": 0.5, "looks": 3}))
+    assert gsd["events"] == tp.logrank_group_sequential(0.6, 3, 0.8, alpha_ci=0.1).max_events
+    assert len(gsd["group_sequential"]["rows"]) == 3 and "curve" not in gsd
     assert "must be above" in _err(_call(tok, "analyse", {"action": "plan_sequential_test",
                                                                      "mtbf": 1000, "design_mtbf": 500}))
     guide = _ok(_call(tok, "guide", {"topic": "test_planning"}))

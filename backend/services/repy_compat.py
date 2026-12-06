@@ -283,3 +283,13 @@ def repair_or_replace_policy(model, *, repair_cost: float, replacement_cost: flo
                             failure_cost=float(failure_cost),
                             write_off_cost=None if write_off_cost is None else float(write_off_cost))
     return fleet.fleet_policy(max_failures=int(max_failures), uncertainty=uncertainty, seed=seed)
+
+
+def stress_strength_over_time(strength_at, stress, times, n_loads: int = 1):
+    """RePyability's interference of a strength that changes with age
+    (``strength_at``, a function of an age giving that age's model) against
+    a stress that doesn't, at each of ``times``: a ``StressStrengthCurve``
+    with ``reliability`` and ``failure_probability`` per age."""
+    import repyability
+
+    return repyability.stress_strength_over_time(strength_at, stress, times, n_loads=n_loads)

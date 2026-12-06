@@ -66,7 +66,7 @@ def test_uc13_matches_repyability():
     assert comp[("age", None)]["age"] == pytest.approx(493.0, abs=0.1)
     assert comp[("run_to_failure", None)]["cost_rate"] * 3640 == pytest.approx(82.05, abs=0.005)
     assert out["savings_vs_age_rule"] == pytest.approx(1 - 25.27 / 50.41, abs=1e-3)
-    assert "69% less than running to failure" in out["recommendation"]
+    assert "run to failure about" in out["recommendation"] and "% less" not in out["recommendation"]
 
 
 def test_uc13_schedule_has_dates_thresholds_and_chances():
@@ -117,11 +117,11 @@ def test_one_unit_now_matches_uc12_with_the_shuts_policy():
     assert choices["planned"]["cost"] == pytest.approx(142.8, abs=0.05)
     assert choices["failure"]["cost"] == pytest.approx(210.4, abs=0.05)
     assert out["replace_from_age"] == pytest.approx(263.9, abs=0.1)
-    assert out["now"] is False and out["recommendation"].startswith("Keep it: replace it at the shut on 17 Mar 2027.")
+    assert out["now"] is False and out["recommendation"].startswith("Minimum-cost choice: replace at the shut on 17 Mar 2027.")
     assert out["policy_next"]["date"] == "2027-03-17" and out["policy_next"]["kind"] == "shut"
     old = sc.calendar_next("weibull", BEARING, age=300, unit="Days", today=TODAY, opportunities=SHUT_180,
                            failure_cost=400, anytime_cost=150)
-    assert old["now"] is True and old["recommendation"].startswith("Replace it now")
+    assert old["now"] is True and old["recommendation"].startswith("Minimum-cost choice: replace now")
 
 
 def test_one_unit_now_without_any_day_replacement():
@@ -375,6 +375,6 @@ def test_unit_now_says_when_replacing_now_would_win_in_the_headline_s_words():
         today="2026-11-12", failure_cost=160000, anytime_cost=95000,
         opportunities=[{"name": "Crusher shut", "cost": 45000, "every": 4, "every_unit": "weeks",
                         "start": "2026-11-25"}])
-    assert out["recommendation"].startswith("Keep it: replace it at the Crusher shut")
+    assert out["recommendation"].startswith("Minimum-cost choice: replace at the Crusher shut")
     if out["replace_from_age"] is not None:
-        assert "Replacing it now would be best only once it is older than" in out["recommendation"]
+        assert "Age from which replacing now is the minimum-cost choice:" in out["recommendation"]

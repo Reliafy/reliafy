@@ -2311,7 +2311,6 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           const greyed = repairable && kind === "loadshare";
           return (
             <button key={kind} className="ovm-item" disabled={greyed}
-                    title={!greyed && repairable && kind !== "subsystem" ? "Identical units, each repaired on its own" : undefined}
                     onClick={() => (BLOCK_TYPES[kind]?.count ? askCount(kind)
                       : placeNew(makeBlock(kind), `a ${text.toLowerCase().replace(/ \(.*\)$/, "")} block`))}>
               {BLOCK_TYPES[kind]?.count ? `${text}…` : text}

@@ -421,6 +421,12 @@ export function gofTestModel(id) {
   return request(`/api/models/${id}/gof-test`, { method: "POST" });
 }
 
+// The Diagnostics tab's likelihood contour of a saved two-parameter model (worked out on asking), or of an
+// unsaved fit at its ``functions.contour_path``.
+export function likelihoodContour(id, path = null) {
+  return request(path || `/api/models/${encodeURIComponent(id)}/likelihood-contour`, { method: "POST" });
+}
+
 // The same for an unsaved fit, at its ``functions.gof_test_path``.
 export function gofTestLive(path) {
   return request(path, { method: "POST" });
@@ -762,6 +768,31 @@ export function createNotationDataset(name, text, unit, libraryId = null) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: name || "", text: text || "", unit: unit || "",
+                             ...(libraryId ? { library_id: libraryId } : {}) }),
+    }),
+    "dataset_upload"
+  );
+}
+
+// New dataset's "Warranty table": what a pasted shipment-by-return-period table (a Nevada chart) reads as,
+// and the life data it would be saved as. Saves nothing; a table that can't be read answers { error }.
+// ``layout``: "warranty" (the columns calendar periods, the staircase) or "warranty_age" (periods in service).
+export function readWarrantyTable(text, unit = null, layout = "warranty", { signal } = {}) {
+  return request("/api/datasets/warranty/read", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: text || "", layout, ...(unit ? { unit } : {}) }),
+    signal,
+  });
+}
+
+// Save a warranty table as a Non-repairable dataset (its life data, with its reading).
+export function createWarrantyDataset(name, text, unit, layout = "warranty", libraryId = null) {
+  return withEvent(
+    request("/api/datasets/warranty", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: name || "", text: text || "", unit: unit || "", layout,
                              ...(libraryId ? { library_id: libraryId } : {}) }),
     }),
     "dataset_upload"

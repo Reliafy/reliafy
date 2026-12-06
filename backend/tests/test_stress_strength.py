@@ -126,11 +126,111 @@ def test_download_as_python_prints_the_same_numbers(pair, tmp_path):
     close(printed["Chance of failing, 1000 loads"]["value"], shown["failure_probability"])
 
 
+def test_download_as_python_with_a_typed_stress(pair, tmp_path):
+    # A typed side is rebuilt as surpyval.<Name>.from_params (the distributions are instances, with no __name__).
+    from backend.tests.python_scripts import close, run
+
+    client, strength, _ = pair
+    body = {"other": {"distribution_id": "lognormal", "params": [{"name": "mu", "value": 3.33352},
+                                                                 {"name": "sigma", "value": 0.14888}]}}
+    shown = client.post(f"/api/models/{strength}/stress-strength", json=body).json()
+    res = client.post(f"/api/models/{strength}/stress-strength/export.py", json=body)
+    assert res.status_code == 200, res.text
+    assert "surpyval.LogNormal.from_params([3.33352, 0.14888])" in res.text
+    close(run(res.text, tmp_path)["Reliability, one load"]["value"], shown["reliability"])
+
+
 def test_chances_keep_three_figures_of_the_smaller_side():
     assert ss._chance(0.9997249) == "99.9725%"
     assert ss._chance(0.81446) == "81.4%"
     assert ss._chance(0.00027509) == "0.0275%"
     assert ss._chance(1.0) == "100%"
+
+
+# ---- A strength that changes with age (SYS-SSI-02) ------------------------------------------
+# Coupons at 0, 5 and 10 years: Normal 48.0 / 3.5, 44.5 / 3.8, 40.0 / 4.2 kN, straight lines between.
+COUPONS = [(0.0, 48.0, 3.5), (5.0, 44.5, 3.8), (10.0, 40.0, 4.2)]
+
+
+def _typed(mu, sigma):
+    return {"distribution_id": "normal", "params": [{"name": "mu", "value": mu}, {"name": "sigma", "value": sigma}]}
+
+
+def _aged_body(**extra):
+    return {"role": "stress", "age_unit": "years",
+            "strength_by_age": [{"age": a, **_typed(m, s)} for a, m, s in COUPONS], **extra}
+
+
+def test_over_age_gives_the_scenario_by_age_and_the_1_in_100_age(pair):
+    client, _, stress = pair
+    res = client.post(f"/api/models/{stress}/stress-strength", json=_aged_body())
+    assert res.status_code == 200, res.text
+    out = res.json()
+    q = [row["failure_probability"] for row in out["by_age"]]
+    # The scenario's values (quadrature of the interference integral at each age, pkg-values.json).
+    assert q == pytest.approx([0.0007125, 0.004297, 0.02983], rel=2e-3)
+    assert out["target_failure"] == 0.01 and out["target_where"] == "between"
+    assert out["target_age"] == pytest.approx(7.03, abs=0.05)
+    assert out["age_unit"] == "years" and out["unit"] == "kN" and out["bound"] is None and out["bound_note"]
+    assert [r["age"] for r in out["strength_by_age"]] == [0.0, 5.0, 10.0]
+
+
+def test_over_age_matches_a_hand_worked_normal_pair():
+    # Strength Normal(100, 8) new and Normal(80, 8) at 10 (so mu = 100 - 2t between), stress
+    # Normal(60, 6): failure chance Φ(-(40 - 2t) / 10), by hand. 1% at 40 - 2t = 23.2635 → t = 8.3683.
+    from scipy.stats import norm
+
+    rows = [ss.AgedSide(0.0, ss.typed_side("normal", [100.0, 8.0])),
+            ss.AgedSide(10.0, ss.typed_side("normal", [80.0, 8.0]))]
+    out = ss.answer_over_age(rows, ss.typed_side("normal", [60.0, 6.0]), target_failure=0.01)
+    assert [r["failure_probability"] for r in out["by_age"]] == pytest.approx([norm.cdf(-4.0), norm.cdf(-2.0)],
+                                                                             rel=1e-9)
+    assert out["target_age"] == pytest.approx((40 - 10 * norm.ppf(0.99)) / 2, abs=1e-5)
+    assert out["method"] == "exact"
+    # Two loads in a row: the strength stays, so R = P(strength > both stresses).
+    two = ss.answer_over_age(rows, ss.typed_side("normal", [60.0, 6.0]), n_loads=2, target_failure=0.5)
+    assert two["n_loads"] == 2 and two["target_where"] == "not_reached"
+    first = ss.answer_over_age(rows, ss.typed_side("normal", [60.0, 6.0]), target_failure=1e-6)
+    assert first["target_where"] == "by_first" and first["target_age"] == 0.0
+
+
+def test_over_age_with_this_model_as_the_strength_new(pair):
+    client, strength, stress = pair
+    body = {"other_model_id": stress, "strength_by_age": [{"age": 0, "this_model": True},
+                                                          {"age": 10, **_typed(40.0, 4.2)}]}
+    out = client.post(f"/api/models/{strength}/stress-strength", json=body).json()
+    assert out["strength_by_age"][0]["name"] == "Bracket strength"
+    assert out["by_age"][0]["failure_probability"] == pytest.approx(_package(1).failure_probability, rel=1e-6)
+
+
+def test_over_age_refuses_what_it_cant_draw_lines_through(pair):
+    client, _, stress = pair
+
+    def detail(rows, **extra):
+        res = client.post(f"/api/models/{stress}/stress-strength",
+                          json={"role": "stress", "strength_by_age": rows, **extra})
+        assert res.status_code == 422, res.text
+        return res.json()["detail"]
+
+    assert "two ages or more" in detail([{"age": 0, **_typed(48, 3.5)}])
+    assert "same age" in detail([{"age": 0, **_typed(48, 3.5)}, {"age": 0, **_typed(44, 3.8)}])
+    weibull = {"distribution_id": "weibull", "params": [{"name": "alpha", "value": 50}, {"name": "beta", "value": 12}]}
+    assert "same distribution" in detail([{"age": 0, **_typed(48, 3.5)}, {"age": 5, **weibull}])
+    assert "can't also be a strength" in detail([{"age": 0, "this_model": True}, {"age": 5, **_typed(44, 3.8)}])
+    assert "percentage" in detail(_aged_body()["strength_by_age"], target_failure=1.5)
+
+
+def test_over_age_download_as_python_prints_the_same_numbers(pair, tmp_path):
+    from backend.tests.python_scripts import close, run
+
+    client, _, stress = pair
+    shown = client.post(f"/api/models/{stress}/stress-strength", json=_aged_body()).json()
+    res = client.post(f"/api/models/{stress}/stress-strength/export.py", json=_aged_body())
+    assert res.status_code == 200, res.text
+    printed = run(res.text, tmp_path)
+    for row in shown["by_age"]:
+        close(printed[f"Chance of failing one load, age {row['age']:g}"]["value"], row["failure_probability"])
+    close(printed["Age at the target"]["value"], shown["target_age"], rel=1e-5)
 
 
 @pytest.mark.usefixtures("mcp_on")

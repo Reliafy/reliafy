@@ -233,7 +233,7 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
                 {rOk && !hasGiven && Number.isInteger(Math.round((100 - rCheck.percent) * 1e6) / 1e6) ? ` (the B${100 - rCheck.percent} life)` : ""} on this schedule:
               </span>
               <span className="calc-answer-value">
-                <b aria-live="polite">{life?.time != null ? fmtTime(life.time) : res && data.key === key ? "it doesn't fall that far on this schedule" : "—"}</b>
+                <b aria-live="polite">{life?.time != null ? fmtTime(life.time) : res && data.key === key ? "not reached on this schedule" : "—"}</b>
                 {life?.further != null && <span className="calc-answer-ci text-muted"> (a further {fmtTime(life.further)})</span>}
                 {lifeWords && <span className="calc-answer-ci text-muted"> — {lifeWords}</span>}
               </span>

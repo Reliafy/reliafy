@@ -211,39 +211,18 @@ def _no_optimum_reason(distribution_id: str, params: list, extras: Optional[dict
 
 
 def _no_optimum_text(reason: str, distribution_id: str, params: list, point: dict, unit_s: str) -> str:
-    lead = "Replacing on age doesn't pay for this model"
-    close = "Replace on failure (run to failure)."
+    """The no-optimum answer as labelled numbers and the reason code's fact, no advice."""
+    lead = "Optimal replacement age: none; minimum cost rate: run to failure"
     if reason == "constant_failure_rate":
-        return (
-            f"{lead}. Its failure rate is constant: an old item is no more likely to fail "
-            "than a new one, so swapping it early only adds the cost of the replacement. "
-            f"{close}"
-        )
+        return f"{lead}. Failure rate: constant (exponential)."
     if reason == "no_wear_out":
         beta = param_values(distribution_id, params)[1]
-        if beta < 1:
-            why = (
-                f"Its shape (beta = {fmt_num(beta)}) is below 1, so the failure rate falls with "
-                "age: an item that has survived is less likely to fail than a new one."
-            )
-        else:
-            why = (
-                "Its shape (beta) is 1, so the failure rate is constant: an old item is no "
-                "more likely to fail than a new one."
-            )
-        return f"{lead}. {why} Swapping it early only adds the cost of the replacement. {close}"
+        trend = "falls with age" if beta < 1 else "failure rate is constant"
+        return f"{lead}. Shape β = {fmt_num(beta)} ({trend})."
     if reason == "small_saving":
-        return (
-            f"{lead} at these costs. The best age (about {fmt_num(point['candidate'])}{unit_s}) "
-            f"would save less than {_MIN_SAVING:.1%} against running to failure, too little to "
-            "act on: the item wears out slowly, or a planned replacement costs nearly as much "
-            f"as a failure. {close}"
-        )
-    return (
-        f"{lead} at these costs. The long-run cost keeps falling the longer the item is left in "
-        f"service and never drops below the cost of running to failure, so there is no best age. "
-        f"{close}"
-    )
+        return (f"{lead}. Best age about {fmt_num(point['candidate'])}{unit_s}: cost-rate saving vs run to failure "
+                f"below the {_MIN_SAVING:.1%} threshold.")
+    return f"{lead}. Cost rate: no minimum below run to failure."
 
 
 def _replacement_range(
@@ -421,16 +400,13 @@ def optimal_replacement(
     if lfp and not beneficial:
         reason = "some_never_fail"
         recommendation = (
-            f"No replacement age pays off: {1 - p_fail:.0%} of units never fail (a limited "
-            "failure population), so the longer a unit runs, the likelier it's one of them. "
-            "Over the long run, replacing on failure costs next to nothing per unit time — "
-            "replace on failure (run-to-failure)."
+            "Optimal replacement age: none; minimum cost rate: run to failure. "
+            f"Limited failure population: {1 - p_fail:.0%} of units never fail."
         )
     elif beneficial:
         recommendation = (
-            f"Replace preventively at about {fmt_num(t_opt)}{unit_s}. "
-            f"This lowers the long-run cost rate by {savings:.0%} versus "
-            f"run-to-failure."
+            f"Optimal replacement age: about {fmt_num(t_opt)}{unit_s}. "
+            f"Cost-rate saving vs run to failure: {savings:.0%}."
         )
     else:
         reason = _no_optimum_reason(distribution_id, params, extras, point)
@@ -909,49 +885,26 @@ def _few_failures_caveat(failures: dict, la: str, lb: str, significant: bool) ->
 
 
 def verdict_words(more, cross, la, lb, da, db, unit, early_a: bool = True) -> str:
-    """The comparison's verdict in words, each side named once: "B is more reliable than A
-    across the range. Median life 6,484 vs 4,310 hours." (the medians in the order the
-    sentence names the sides)."""
+    """The comparison as labelled numbers, no verdict: "Median life: A 4,310 vs
+    B 6,484 hours; reliability curves cross at 1,200 hours." (the crossing only
+    when the curves cross). ``early_a`` is kept for older callers."""
     us = f" {unit_in_text(unit)}" if unit else ""
-    first, second, d1, d2 = la, lb, da, db
-    if more == "tie":
-        text = f"{la} and {lb} are effectively the same."
-    elif more in ("a", "b"):
-        if more == "b":
-            first, second, d1, d2 = lb, la, db, da
-        text = f"{first} is more reliable than {second} across the range."
-    else:
-        if not early_a:
-            first, second, d1, d2 = lb, la, db, da
-        text = (
-            f"The reliability curves cross at about {fmt_num(cross)}{us}: "
-            f"{first} is more reliable before it, {second} after."
-            if cross is not None
-            else f"{la} and {lb} cross over the range."
-        )
-        if cross is None:
-            first, second, d1, d2 = la, lb, da, db
-    if d1 and d2:
-        text += f" Median life {fmt_num(d1)} vs {fmt_num(d2)}{us}."
-    return text
+    text = f"Median life: {la} {fmt_num(da)} vs {lb} {fmt_num(db)}{us}" if da and db else f"{la} vs {lb}"
+    if more == "mixed" and cross is not None:
+        text += f"; reliability curves cross at {fmt_num(cross)}{us}"
+    return text + "."
 
 
 def compare_headline(results: dict) -> Optional[str]:
-    """A saved comparison's verdict in words from its parts (so a comparison saved before
+    """A saved comparison's headline from its parts (so a comparison saved before
     the wording changed reads the same); None when the parts are missing."""
     v = (results or {}).get("verdict") or {}
     a, b = (results or {}).get("a") or {}, (results or {}).get("b") or {}
     if v.get("more_reliable") not in ("a", "b", "tie", "mixed") or not a.get("label") or not b.get("label"):
         return None
-    early_a = True
-    if v.get("more_reliable") == "mixed" and v.get("crossover_time") is not None:
-        # Which side leads before the crossing: the stored text names it first.
-        text = str(v.get("text") or "")
-        ia, ib = text.find(f": {a['label']} is more"), text.find(f": {b['label']} is more")
-        early_a = not (ib >= 0 and (ia < 0 or ib < ia))
     return verdict_words(v["more_reliable"], v.get("crossover_time"), a["label"], b["label"],
                          (a.get("metrics") or {}).get("median"), (b.get("metrics") or {}).get("median"),
-                         results.get("unit"), early_a=early_a)
+                         results.get("unit"))
 
 
 def _reliability_verdict(grid: np.ndarray, a: dict, b: dict, unit) -> dict:

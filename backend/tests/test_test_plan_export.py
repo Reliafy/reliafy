@@ -185,6 +185,24 @@ def test_logrank(client, tmp_path, body):
     close(out["Power"]["value"], api["power"])
 
 
+@pytest.mark.parametrize("body", [
+    {"kind": "logrank", "solve_for": "sample_size", "hazard_ratio": 0.7, "event_probability": 0.5, "power": 0.9,
+     "confidence": 0.975, "one_sided": True, "looks": 3},
+    {"kind": "logrank", "solve_for": "sample_size", "hazard_ratio": 0.6, "event_probability": 0.4,
+     "allocation_ratio": 2, "one_sided": True, "looks": 4, "boundary": "pocock", "futility": True},
+])
+def test_group_sequential_logrank(client, tmp_path, body):
+    api, out = _both(client, tmp_path, "comparison", body)
+    gs = api["group_sequential"]
+    close(out["Most failures"]["value"], gs["max_events"])
+    close(out["Failures for a single analysis"]["value"], gs["fixed_events"])
+    close(out["New units"]["value"], api["units_new"])
+    close(out["Old units"]["value"], api["units_old"])
+    close(out["Power"]["value"], api["power"], rel=1e-3)
+    close(out["Expected failures at the stop, with the change"]["value"], gs["expected_events_with_change"], rel=1e-3)
+    close(out["Expected failures at the stop, without it"]["value"], gs["expected_events_no_change"], rel=1e-3)
+
+
 @pytest.mark.parametrize("body, key, label", [
     ({"kind": "rate_ratio", "solve_for": "exposure", "failures_before": 12, "exposure_before": 10000,
       "rate_ratio": 0.5, "power": 0.8, "confidence": 0.9, "unit": "hours"},
