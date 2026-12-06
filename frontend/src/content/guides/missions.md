@@ -160,9 +160,14 @@ Open a mission (double-click it, or **Open** in its menu) to see two cards:
   model's data").
 - **Failures to expect:** the part failures during the mission when each failed
   part is replaced at once with a like new one, with a **90% two-sided range**
-  of outcomes ("0–2 · 90% two-sided": in 90 of 100 missions like this, between
-  0 and 2 parts fail). The range
-  comes from simulated missions, which is Pro. When phases switch blocks off,
+  of outcomes ("0–2 part failures · 90% two-sided": in 90 of 100 missions like
+  this, between 0 and 2 parts fail). The range
+  comes from simulated missions, which is Pro. When the range is 0 part
+  failures, the card adds the share of missions with a failure. Where every
+  part failure ends the mission (nothing redundant), that share is exactly 100%
+  minus the chance of completing. Where a part can fail and the mission still
+  complete, it reads **simulated missions with a part failure**, with the
+  number of simulated missions, and can be larger than 100% minus the chance. When phases switch blocks off,
   stand them by or change a vote, each block is counted over the share of the
   mission it runs: a block not needed in a phase still runs, and a spare on
   standby runs only at its dormancy while idle. The card lists each share. A

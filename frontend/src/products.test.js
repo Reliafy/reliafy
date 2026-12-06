@@ -78,6 +78,10 @@ test("words: hours with their unit, a serial needed", () => {
   assert.equal(hoursText(null), "—");
   assert.equal(buildProblem("  "), "Give the item's serial number.");
   assert.equal(buildProblem("0010"), null);
+  // FLT-J02: Check is greyed until a date is set or Date unknown ticked, and now says so beside it.
+  assert.equal(buildProblem("0010", { dated: false }), "Say when it was built, or tick Date unknown.");
+  assert.equal(buildProblem("", { dated: false }), "Give the item's serial number, and say when it was built or tick Date unknown.");
+  assert.equal(buildProblem("0010", { dated: true }), null);
 });
 
 test("a product's RBDs: made from its structure, or named after it", () => {
@@ -141,4 +145,11 @@ test("Items built says how many of the part weren't built from the design", () =
   assert.equal(itemsBuiltText(3, 3), "3 items");
   assert.equal(itemsBuiltText(0, 4), "0 built from this design · 4 more items of its part");
   assert.equal(itemsBuiltText(1, 3), "1 built from this design · 2 more items of its part");
+});
+
+test("FLT-J02: Build an item's greyed Check names its reason in the footer", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("./components/ProductPanels.jsx", import.meta.url), "utf8");
+  assert.match(src, /const problem = buildProblem\(serial, \{ dated: unknown \|\| !!onText \}\);/);
+  assert.match(src, /canSubmit=\{!problem\} missing=\{problem\}/);
 });

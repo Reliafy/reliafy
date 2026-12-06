@@ -63,6 +63,41 @@ def test_series_by_hand_one_phase(db):
     assert ma.PLAN_NOTE in got["assumed"]
 
 
+def test_share_with_a_failure_agrees_with_the_chance_in_series(db):
+    """FLT-J08: every part failure ends a series mission, so the share of missions with a failure is
+    exactly 1 minus the chance (it read 1.7% beside a 97.79% chance, from 2,000 simulated runs)."""
+    g, mission = _mission(_series(), [{"name": "Whole mission", "duration": 1}])
+    got = ma.answers(db, [OWNER], g, mission, simulate=True, today="2026-11-23")
+    chance = got["chance"]["value"]
+    rng = got["failures"]["range"]
+    assert (rng["lower"], rng["upper"]) == (0.0, 0.0)
+    assert rng["p_any_simulated"] is False
+    assert rng["p_any"] == pytest.approx(1 - chance, rel=1e-12)
+    assert rng["p_any"] == pytest.approx(1 - math.exp(-2 * RATE * 1), rel=1e-9)
+
+
+def test_share_with_a_part_failure_stays_simulated_with_redundancy(db):
+    """In parallel a part can fail and the mission still complete: the share is of part failures,
+    simulated, and marked so it's never shown as the chance's complement."""
+    g, mission = _mission(_parallel(), [{"name": "Whole mission", "duration": 1}])
+    got = ma.answers(db, [OWNER], g, mission, simulate=True, today="2026-11-23")
+    rng = got["failures"]["range"]
+    assert rng["p_any_simulated"] is True
+    assert 1 - got["chance"]["value"] < 0.001 < rng["p_any"]
+
+
+def test_share_from_chance_rules():
+    f = {"expected": 0.0221, "system": 0.0221, "method": "exact", "range": {"p_any": 0.017, "runs": 2000}}
+    ma._share_from_chance(f, 0.9779)
+    assert f["range"]["p_any"] == pytest.approx(0.0221) and f["range"]["p_any_simulated"] is False
+    f = {"expected": 0.03, "system": None, "method": "exact", "range": {"p_any": 0.017, "runs": 2000}}
+    ma._share_from_chance(f, 0.9779)
+    assert f["range"]["p_any"] == 0.017 and f["range"]["p_any_simulated"] is True
+    f = {"expected": 0.02, "system": 0.02, "method": "simulated", "range": {"p_any": 0.017, "runs": 2000}}
+    ma._share_from_chance(f, 0.98)
+    assert f["range"]["p_any_simulated"] is True
+
+
 def test_parallel_two_phases_counts_part_failures_and_says_no_bound(db):
     g, mission = _mission(_parallel(), [{"name": "Out", "duration": 10}, {"name": "Back", "duration": 20}])
     got = ma.answers(db, [OWNER], g, mission, simulate=False, today="2026-11-23")

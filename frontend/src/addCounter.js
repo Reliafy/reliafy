@@ -7,6 +7,7 @@
 // Hours of running are one clock however they're named (the server's rule too: a flight hours
 // counter ages a life in hours, and the other way round).
 import { formatCount } from "./format.js";
+import { typedNumber } from "./typedNumber.js";
 const ALIASES = { hour: "hours", h: "hours", hr: "hours", hrs: "hours", cycle: "cycles", start: "starts",
   landing: "landings", kilometre: "km", kilometres: "km", kilometer: "km", kilometers: "km",
   "flight hours": "hours", "flight hour": "hours", "running hours": "hours", "running hour": "hours",
@@ -102,4 +103,20 @@ export function agesLine({ ages, own }, unit, where) {
     : `Nothing at or below ${where} has a life in ${u} yet. Any life model in ${u} added here or below will be aged on it.`;
   const kept = own.length ? ` ${listNames(own)} ${own.length === 1 ? "has" : "have"} a nearer ${u} counter and keep${own.length === 1 ? "s" : ""} reading it.` : "";
   return lead + kept;
+}
+
+// The add-counter dialog's First reading (FLT-J02: it had none, so a counter took a second dialog to
+// get a value): optional, a value and the day it was read. Blank: no reading (a feed's counter, or one
+// read later). → {reading: {value, on} | null, error: text | null, field: "value" | "on" | null}. Saved as the counter's first
+// reading event, the same record Record makes.
+export function firstReading(typed, on, today = "") {
+  const text = String(typed ?? "").trim();
+  if (!text) return { reading: null, error: null, field: null };
+  const v = typedNumber(text);
+  if (v === null || !Number.isFinite(v) || v < 0) {
+    return { reading: null, error: "Type a number, 0 or more: 2,900 or 2900 (a decimal takes a point), or leave it blank.", field: "value" };
+  }
+  if (!on) return { reading: null, error: "Pick the day it was read.", field: "on" };
+  if (today && on > today) return { reading: null, error: "The day it was read can't be after today.", field: "on" };
+  return { reading: { value: v, on }, error: null, field: null };
 }

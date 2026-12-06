@@ -225,6 +225,9 @@ export function productRbds(product, rbds = []) {
 
 // A serial already used: the build's refusal in plain words is the server's own;
 // an empty serial is caught before asking.
-export function buildProblem(serial) {
-  return String(serial || "").trim() ? null : "Give the item's serial number.";
+// Why Build an item's Check is greyed (said beside it): the serial, then the day it was built
+// (`dated`: a date given or Date unknown ticked; left out, only the serial is asked about).
+export function buildProblem(serial, { dated = true } = {}) {
+  if (!String(serial || "").trim()) return dated ? "Give the item's serial number." : "Give the item's serial number, and say when it was built or tick Date unknown.";
+  return dated ? null : "Say when it was built, or tick Date unknown.";
 }

@@ -142,6 +142,13 @@ it's one setting for all your diagrams). The toolbar then shows **Save** and
 **Unsaved changes**, and Reliafy asks before you leave with changes not saved. A
 sample or shared diagram never saves itself: **Save a copy…** makes it yours.
 
+To delete a diagram, use **Delete…** in the **⋯** menu at the top right of its
+page (beside **Rename…** and **Share**), or the same entry on its row in the RBDs
+list. It asks first, in the page. A mission's own RBD, kept after its position
+was deleted (so an undo can bring it back) and no longer on the RBDs list, can be
+deleted this way too. A shared diagram or a sample reads **Remove from my
+view…** instead.
+
 For a big diagram, press the **Full screen** arrows near the toolbar's right end
 (or press `F`). The toolbar and canvas then fill the screen, and everything
 works as it does on the page, block dialogs included. The diagram's name and

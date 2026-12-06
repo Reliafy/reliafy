@@ -141,7 +141,8 @@ hours, an aircraft's flight hours) ages every part on it, so you don't need one
 per part: on the asset's **Summary**, under **Counters**, press **Add a
 counter…**. A position's **Summary** has the same under **Measurements**, for a
 counter of its own (a position's own page has **Add a counter** under
-**Measurements** too). It asks what it counts (running hours, flight hours,
+**Measurements** too, and its dialog takes an optional **First reading** and the
+day it was **Read on**, saved as the counter's first reading). It asks what it counts (running hours, flight hours,
 landings, starts, cycles, km and so on; running hours and flight hours are the
 same clock) and its first reading: the value on a day, 0 on
 the day a new unit went in. Type numbers as 2,900 or 2900. It says which parts

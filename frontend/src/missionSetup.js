@@ -216,15 +216,21 @@ export function boundText(chance) {
   return chance?.bound_note || "";
 }
 
-// The range beside the card's figure: "1–4 · 90% two-sided"; a range of 0 (both ends 0: most
-// simulated missions have no failure) is written once and adds the share of simulated missions
-// with a failure, so the range never reads "0–0" beside a figure above 0.
+// The range beside the card's figure: "1–4 part failures · 90% two-sided", always with its unit
+// and level (never a bare "0", FLT-J08). A range of 0 (both ends 0: most simulated missions have no
+// failure) is written once and adds the share of missions with a failure: exact (1 minus the chance)
+// when every part failure ends the mission, otherwise the simulated share of missions with a part
+// failure, said as simulated so it's never read as the chance's complement.
 export function rangeShort(range) {
   if (!range) return "";
-  const r = formatBound(null, { lower: range.lower, upper: range.upper }, { level: range.level, fmt: formatExpected });
+  const r = formatBound(null, { lower: range.lower, upper: range.upper }, { level: range.level, fmt: formatExpected, unit: "part failures" });
   if (Number(range.upper) !== 0) return r;
   const p = Number(range.p_any);
-  return `${r} · missions with a failure: ${p > 0 ? pct(p) : `0 of ${formatCount(range.runs || 0)}`}`;
+  const runs = formatCount(range.runs || 0);
+  if (range.p_any_simulated) {
+    return `${r} · simulated missions with a part failure: ${p > 0 ? `${pct(p)} of ${runs}` : `0 of ${runs}`}`;
+  }
+  return `${r} · missions with a failure: ${p > 0 ? pct(p) : `0 of ${runs}`}`;
 }
 
 // "1 Dec 2026 to about 1 Dec 2027 · at 8 h a day" (or the start alone when it can't be put on the calendar).

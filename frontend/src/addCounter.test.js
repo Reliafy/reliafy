@@ -67,3 +67,20 @@ test("pickers read hours as running hours, saving hours", async () => {
   const { unitChoices } = await import("./lifeUnits.js");
   assert.deepEqual(unitChoices(["hours", "landings"]), [{ value: "hours", label: "running hours" }, { value: "landings", label: "landings" }]);
 });
+
+test("FLT-J02: the add-counter dialog's optional First reading (a value and its day)", async () => {
+  const { firstReading } = await import("./addCounter.js");
+  assert.deepEqual(firstReading("", "2026-11-30", "2026-12-06"), { reading: null, error: null, field: null });
+  assert.deepEqual(firstReading("6,100", "2026-11-30", "2026-12-06"), { reading: { value: 6100, on: "2026-11-30" }, error: null, field: null });
+  assert.deepEqual(firstReading("0", "2026-12-06", "2026-12-06").reading, { value: 0, on: "2026-12-06" });
+  assert.equal(firstReading("-3", "2026-11-30").field, "value");
+  assert.equal(firstReading("abc", "2026-11-30").field, "value");
+  assert.equal(firstReading("6100", "").field, "on");
+  assert.equal(firstReading("6100", "2026-12-07", "2026-12-06").field, "on");
+  // The dialog saves it as the counter's first reading (the reading event Record makes), after the point.
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("./views/MaintenancePosition.jsx", import.meta.url), "utf8");
+  assert.match(src, /const takesFirst = counter && f\.source === "manual";/);
+  assert.match(src, /if \(firstGot\.reading\) await recordMeasurementReading\(point\.id, firstGot\.reading\.value, firstGot\.reading\.on\);/);
+  assert.match(src, /<Field label="First reading" optional/);
+});

@@ -50,7 +50,8 @@ under **⋯** at the end of the row):
   (revision, part, positions, items built, open failure reports), then:
   - **Built items**: the items built from it, with **Build an item…**: give
     the serial, the revision and the day it was built (or tick **Date
-    unknown**), check the positions it will make, then build. The item is
+    unknown**; until you do, **Check** stays greyed and says so beside it),
+    check the positions it will make, then build. The item is
     fitted new on that day, so its age and its tasks count from it.
     To fit its parts, open the built item and use **Fit every empty
     position…** on its Summary: a new item in every empty position, on the
