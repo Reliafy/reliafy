@@ -47,7 +47,7 @@ export function mappingFields(mapping) {
 // isn't one, for a message.
 export function columnFacts(csv) {
   const { columns = [], dtypes, blanks, values, n_unique: nUnique, whole, nonpositive, low_rows: lowRows, bad_numbers: badNumbers,
-    preview = [] } = csv || {};
+    value_totals: valueTotals, preview = [] } = csv || {};
   return Object.fromEntries(
     columns.map((name, i) => {
       const sample = preview.map((r) => r[i]).filter((v) => v !== null && v !== "");
@@ -55,6 +55,8 @@ export function columnFacts(csv) {
       const decimal = sample.find((v) => typeof v === "number" && !Number.isInteger(v));
       return [name, {
         dtype, blanks: blanks?.[i] ?? 0, values: values?.[i] ?? null, nUnique: nUnique?.[i] ?? null, sample: sample[0],
+        // A status column's total of each count column per value: { countColumn: { value: units } }.
+        totals: valueTotals?.[i] ?? null,
         whole: whole?.[i] ?? (decimal !== undefined ? false : undefined), decimal,
         nonpositive: nonpositive?.[i] ?? null,
         lowRows: lowRows?.[i] ?? null,
@@ -403,12 +405,17 @@ export function isSimplePaste(columns) {
   return key === "time" || key === "time,censored";
 }
 
-// Failures and units still running, from the status column's value counts.
-// Null when it can't be told from them: interval data, a count column (each
-// row is several units), a status column with many values, or values not
-// given a meaning yet.
+// Failures and units still running, from the status column's value counts,
+// in units: with a count column (n), each value's total of it (the preview's
+// per-value totals), so 6 rows of 5,621 units still running count as 5,621.
+// Interval data (xl / xr) is counted from its status column too.
+// Null when it can't be told from them: no status column beside a count column
+// or a range, a count column without its totals, blank statuses beside counts,
+// a status column with many values, or values not given a meaning yet.
 export function statusSummary(mapping, facts, nRows) {
-  if (!mapping.x || mapping.xl || mapping.xr || mapping.n) return null;
+  const ranged = !!(mapping.xl || mapping.xr);
+  if (!mapping.x && !ranged) return null;
+  if (!mapping.c && (mapping.n || ranged)) return null;
   const rows = nRows - (facts[mapping.x]?.blanks || 0);
   if (!mapping.c && mapping.e) {
     // No status column beside a failure-mode one: a blank mode is still running.
@@ -416,13 +423,16 @@ export function statusSummary(mapping, facts, nRows) {
     return { failed: rows - running, running, left: 0, interval: 0 };
   }
   if (!mapping.c) return { failed: rows, running: 0, left: 0, interval: 0 };
-  const values = statusValues(statusValuesWithBlank(facts[mapping.c]?.values, facts[mapping.c]?.blanks));
   if (!facts[mapping.c]?.values) return null;
+  const totals = mapping.n ? facts[mapping.c]?.totals?.[mapping.n] : null;
+  if (mapping.n && (!totals || facts[mapping.c]?.blanks)) return null;
+  const values = statusValues(statusValuesWithBlank(facts[mapping.c]?.values, facts[mapping.c]?.blanks));
   const out = { failed: 0, running: 0, left: 0, interval: 0 };
   for (const v of values) {
     const m = statusMeaning(v.label, mapping);
     if (m === null) return null;
-    out[{ 0: "failed", 1: "running", "-1": "left", 2: "interval" }[m]] += v.rows;
+    const units = totals ? Number(totals[v.label] ?? 0) : v.rows;
+    out[{ 0: "failed", 1: "running", "-1": "left", 2: "interval" }[m]] += units;
   }
   return out;
 }
@@ -698,12 +708,16 @@ export function readCounts(rows, mapping) {
     open ? `${n(open)} not yet read` : null].filter(Boolean).join(" · ");
 }
 
-export function codeReading(values, invert) {
+// ``totals``: with a count column, each code's total of it ({ "0": 329, "1": 5621 }), so the line counts
+// units, not rows: "0 = failed (329 units in 21 rows) · 1 = still running (5,621 units in 6 rows)".
+export function codeReading(values, invert, totals = null) {
   const rows = Object.fromEntries(statusValues(values).map((v) => [statusKey(v.label), v.rows]));
   if (!Object.keys(rows).length) return null;
+  const units = totals ? Object.fromEntries(statusValues(values).map((v) => [statusKey(v.label), Number(totals[v.label] ?? 0)])) : null;
   const failed = invert ? "1" : "0";
   const running = invert ? "0" : "1";
-  const n = (k) => `${formatCount(rows[k] || 0)} ${rows[k] === 1 ? "row" : "rows"}`;
+  const r = (k) => `${formatCount(rows[k] || 0)} ${rows[k] === 1 ? "row" : "rows"}`;
+  const n = (k) => (units ? `${formatCount(units[k] || 0)} ${units[k] === 1 ? "unit" : "units"} in ${r(k)}` : r(k));
   return `${failed} = failed (${n(failed)}) · ${running} = still running (${n(running)})`;
 }
 

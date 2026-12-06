@@ -43,9 +43,14 @@ Open **Modelling → System models → RBDs → New diagram** and set the menu b
   instead.
 
 Add blocks with **+ Add block** or a right-click on the canvas, and set each
-block's non-repairable model by double-clicking it, as in any diagram. Junctions and
-voting nodes aren't offered: in a network, a point where lines meet is just a
-connection.
+block's non-repairable model by double-clicking it, as in any diagram.
+
+Where several lines meet (a switching point, a busbar, a pipe tee), add a
+**Junction** from **+ Add block** and connect each line to it. A junction never
+fails and joins every line connected to it, so four lines meeting at a point
+take four connections, not one between every pair. **Voting node** isn't
+offered in a network: any working path joins the terminals, so a vote has no
+meaning there.
 
 ![A water main as a network: a plant and a town joined by four lines, with a tie line across the middle](/guides/img/network-01-builder.png)
 

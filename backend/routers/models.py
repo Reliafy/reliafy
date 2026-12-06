@@ -361,7 +361,7 @@ def upload_dataset(
     fit confirms it.
 
     ``dataset_col``: split the sheet by this column, one dataset per value,
-    each named by the value (see ``_split_upload``). Datasets are stored as
+    each named "<name> – <value>" (see ``_split_upload``). Datasets are stored as
     their rows; the columns are read when fitting, so nothing else is kept.
 
     ``no_header``: true keeps the first row as data (columns ``col 1``,

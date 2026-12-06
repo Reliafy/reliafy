@@ -206,6 +206,32 @@ def test_accelerated_temperatures_in_celsius_are_worked_in_kelvin():
         T.accelerated_test(**CAPACITOR, use_stress=-300, stresses=[373.15, 418.15], units_at=[20, 20], stress_unit="K")
 
 
+def test_accelerated_one_stress_names_the_model_picked():
+    # SurPyval calls Arrhenius "Exponential"; the planner says the model the user picked, and what to do.
+    with pytest.raises(StrategyError) as err:
+        T.accelerated_test(mode="check", life_params={"a": 8123, "b": 1e-5}, shape=2, use_stress=313.15,
+                           stresses=[358.15], units_at=[22], censor_time=1000)
+    assert "Arrhenius model has 2 parameters" in str(err.value) and "Exponential" not in str(err.value)
+    assert "add another test stress" in str(err.value)
+
+
+def test_accelerated_gives_the_acceleration_factor_at_each_stress():
+    # Ea 0.7 eV (a = Ea/k = 0.7 / 8.617333e-5 = 8,123 K), use 40 °C, test 85 °C: AF = exp(a·(1/313.15 −
+    # 1/358.15)) = 26.0, so 87,600 hours at use is about 3,364 hours in the oven.
+    a = 0.7 / 8.617333262e-5
+    out = T.accelerated_test(mode="check", life_params={"a": a, "b": 1e-5}, shape=2, use_stress=40,
+                             stresses=[85, 100], units_at=[11, 11], censor_time=1000, stress_unit="°C")
+    factors = [r["acceleration_factor"] for r in out["rows"]]
+    assert factors[0] == pytest.approx(np.exp(a * (1 / 313.15 - 1 / 358.15)), rel=1e-9)
+    assert factors[0] == pytest.approx(26.0, abs=0.05)
+    assert 87_600 / factors[0] == pytest.approx(3364, abs=2)
+    assert factors[1] > factors[0]
+    # Inverse power law: (V/V_use)^n.
+    ipl = T.accelerated_test(mode="check", life_model="inverse_power", life_params={"a": 1e-9, "n": 3}, shape=2,
+                             use_stress=10, stresses=[20, 30], units_at=[10, 10], censor_time=1000)
+    assert [r["acceleration_factor"] for r in ipl["rows"]] == pytest.approx([8.0, 27.0])
+
+
 @pytest.mark.parametrize("kwargs, message", [
     (dict(life_model="dual_power"), "life_model"),
     (dict(life_params=[{"name": "a", "value": 1}]), "planning values"),

@@ -14,13 +14,16 @@ canvas: a diagram with a ``"network"`` setting is read as a network::
 * each **connection** is a link that works both ways and never fails itself
   (its direction on the canvas is ignored);
 * the **terminals** are two of the diagram's nodes: Input and Output by
-  default (they never fail), or any two blocks.
+  default (they never fail), or any two blocks;
+* a **junction** (a 1-of-n gate) is a point where lines meet: it never fails,
+  so every line joined to it is connected to every other, one link each
+  instead of a link between every pair of lines.
 
 RePyability's ``Network`` works the connection's reliability out exactly from
 a decision diagram built link by link (it grows with the network's width, not
 its number of paths), with each element's Birnbaum importance; where that
 diagram would be too large it is simulated, and the result says so. Vote
-nodes, repeated blocks and common-cause groups have no meaning in such a
+nodes needing more than one input, repeated blocks and common-cause groups have no meaning in such a
 network and are refused in plain words, as is a repairable diagram.
 """
 
@@ -137,6 +140,27 @@ def summary(graph: dict) -> str:
             f"{links} link{'s' if links != 1 else ''}.")
 
 
+def is_junction(node: dict) -> bool:
+    """A junction (a gate needing one working input): in a network, a point where lines meet, which never
+    fails. A vote needing two or more has no meaning in a network."""
+    if not isinstance(node, dict) or node.get("type") != "knode":
+        return False
+    data = node.get("data") or {}
+    raw = data.get("n") if data.get("n") is not None else node.get("n")
+    try:
+        return int(raw if raw is not None else 1) <= 1
+    except (TypeError, ValueError):
+        return False
+
+
+def _vote_label(node: dict) -> str:
+    """A vote node as the user sees it: its name, or "a voting node (2 of N)", never its internal id."""
+    data = node.get("data") or {}
+    if data.get("label"):
+        return f"“{data['label']}”"
+    return f"A voting node ({data.get('n') or node.get('n') or '?'} of N)"
+
+
 def _links(graph: dict) -> list[tuple[str, str]]:
     """The connections as undirected links, each pair once (a connection
     drawn both ways is one link)."""
@@ -196,13 +220,15 @@ def build_network(
         nid = str(node.get("id"))
         ntype = node.get("type")
         data = node.get("data") or {}
-        label = data.get("label") or ("Input" if ntype == "input" else "Output" if ntype == "output" else nid)
+        label = data.get("label") or ("Input" if ntype == "input" else "Output" if ntype == "output"
+                                      else "Junction" if is_junction(node) else nid)
         labels[nid] = label
-        if ntype in ("input", "output"):
-            continue
+        if ntype in ("input", "output") or is_junction(node):
+            continue  # points that never fail: a junction joins every line wired to it
         if ntype == "knode":
-            raise AnalysisError(f"“{label}” is a vote node, which has no meaning in a network (any working path "
-                                "joins the terminals). Remove it and connect its branches directly.")
+            raise AnalysisError(f"{_vote_label(node)} needs more than one working input, which has no meaning in "
+                                "a network (any working path joins the terminals). Remove it and wire its lines "
+                                "to a junction instead.")
         if rbd_repeats.repeat_of(node) is not None:
             raise AnalysisError(f"“{label}” is a repeated block, which a network can't hold: each block is one "
                                 "place in the network. Remove the copy and connect the block itself.")
@@ -565,11 +591,12 @@ def python_body(script, graph: dict, resolve_model, resolve_subsystem) -> str:
     for node in nodes:
         nid = str(node.get("id"))
         ntype = node.get("type")
-        if ntype in ("input", "output") or nid not in linked:
+        if ntype in ("input", "output") or nid not in linked or is_junction(node):
             continue
         label = labels[nid]
         if ntype == "knode":
-            problems.append(f"'{label}' is a vote node, which has no meaning in a network.")
+            problems.append(f"{_vote_label(node)} needs more than one working input, which has no meaning in a "
+                            "network.")
             continue
         if rbd_repeats.repeat_of(node) is not None:
             problems.append(f"'{label}' is a repeated block, which a network can't hold.")
@@ -612,7 +639,8 @@ def python_body(script, graph: dict, resolve_model, resolve_subsystem) -> str:
     out.append("")
     out.append("# The connections, as undirected links that never fail themselves (the")
     out.append("# direction they were drawn in is ignored). Input and Output, when they're")
-    out.append("# in the network, are points that never fail.")
+    out.append("# in the network, are points that never fail, as are junctions (points where")
+    out.append("# lines meet).")
     out.append("LINKS = {")
     out += [f"    {_lit(_LINK + str(i + 1))}: ({_lit(a)}, {_lit(b)}, PerfectReliability),"
             for i, (a, b) in enumerate(links)]
@@ -670,7 +698,7 @@ def json_core(exporter, graph: dict) -> dict:
     for node in graph.get("nodes") or []:
         nid = str(node.get("id"))
         ntype = node.get("type")
-        if ntype in ("input", "output") or nid not in linked:
+        if ntype in ("input", "output") or nid not in linked or is_junction(node):
             continue
         label = (node.get("data") or {}).get("label") or nid
         if ntype == "knode" or rbd_repeats.repeat_of(node) is not None:

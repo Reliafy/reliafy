@@ -44,7 +44,12 @@ hours,censored
 When you upload the data under [Data](/data) → **New dataset**, choose that
 column for **c** (*failed or still running*): the dataset keeps it, and every
 model built from it reads it the same way. Reliafy reads `0` as failed and `1` as still running; if your file
-uses `1` for a failure, tick **my column uses 1 = failed**. A column of words
+uses `1` for a failure, tick **my column uses 1 = failed**. A header that says
+which way round it is (*failed*, *event*, *Failed (1=yes)*, *censored*) is read
+that way; a bare *status* doesn't say, so it's read Reliafy's way and the line
+under **c** shows each code's count to check: units when there's a count column
+(*0 = failed (329 units in 21 rows) · 1 = still running (5,621 units in 6
+rows)*), rows otherwise. A column of words
 such as `Failed` and `Running` is read for you, and the line under **c** shows
 how (*Failed → 0, Running → 1*), with a switch to flip any one. So a file works
 as it is. That's the whole change,

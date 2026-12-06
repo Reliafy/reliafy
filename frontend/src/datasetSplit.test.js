@@ -44,11 +44,11 @@ test("each value its own dataset, in first-seen order; blank values left out and
 });
 
 test("the plan: each dataset's name and row count, before anything is saved", () => {
-  const plan = splitPlan(parseCsv(SHEET), "Equipment class", ["transformer"], "plant");
+  const plan = splitPlan(parseCsv(SHEET), "Equipment class", ["plant – transformer"], "plant");
   assert.deepEqual(plan, { blank: 2, parts: [
-    { value: "Transformer", name: "Transformer – plant", rows: 2 },
-    { value: "Coal mill", name: "Coal mill", rows: 3 },
-    { value: "Boiler feed pump", name: "Boiler feed pump", rows: 2 },
+    { value: "Transformer", name: "plant – Transformer (2)", rows: 2 },
+    { value: "Coal mill", name: "plant – Coal mill", rows: 3 },
+    { value: "Boiler feed pump", name: "plant – Boiler feed pump", rows: 2 },
   ] });
 });
 
@@ -56,15 +56,16 @@ test("a file with no header row: columns named col 1, col 2, … as the server n
   const s = readSheet("A,1,0\nB,2,1\nA,3,0\n", true);
   assert.deepEqual(s.header, ["col 1", "col 2", "col 3"]);
   assert.equal(s.rows.length, 3);
-  assert.deepEqual(splitPlan(s, "col 1", [], "f").parts.map((p) => [p.name, p.rows]), [["A", 2], ["B", 1]]);
+  assert.deepEqual(splitPlan(s, "col 1", [], "f").parts.map((p) => [p.name, p.rows]), [["f – A", 2], ["f – B", 1]]);
   assert.deepEqual(readSheet("a,b\n1,2\n").header, ["a", "b"]);
 });
 
-test("names: the value, or the value with the file when a dataset of that name exists", () => {
-  assert.deepEqual(splitNames(["Transformer", "Coal mill"], [], "plant"), ["Transformer", "Coal mill"]);
-  assert.deepEqual(splitNames(["Transformer", "Coal mill"], ["transformer"], "plant"),
-    ["Transformer – plant", "Coal mill"]);
-  assert.deepEqual(splitNames(["Pump"], ["Pump", "Pump – plant"], "plant"), ["Pump – plant (2)"]);
+test("names: the typed dataset name, then the value (never the value alone)", () => {
+  assert.deepEqual(splitNames(["A", "B"], [], "Controller warranty records"),
+    ["Controller warranty records – A", "Controller warranty records – B"]);
+  assert.deepEqual(splitNames(["Transformer", "Coal mill"], ["plant – transformer"], "plant"),
+    ["plant – Transformer (2)", "plant – Coal mill"]);
+  assert.deepEqual(splitNames(["Pump"], [], ""), ["Pump"]);
   assert.equal(sourceStem("JIP data.xlsx"), "JIP data");
   assert.equal(sourceStem("plant.csv"), "plant");
 });

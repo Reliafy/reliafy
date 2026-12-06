@@ -226,8 +226,8 @@ def test_too_large_networks_are_simulated_and_say_so(monkeypatch):
 
 
 @pytest.mark.parametrize("change, words", [
-    ({"nodes": _io() + [_node("a", model=_wb(100, 2)), _node("k", "knode", n=1, k=2)],
-      "edges": [_e("input", "a"), _e("a", "k"), _e("k", "output")]}, "vote node"),
+    ({"nodes": _io() + [_node("a", model=_wb(100, 2)), _node("k", "knode", "Vote", n=2, k=2)],
+      "edges": [_e("input", "a"), _e("a", "k"), _e("k", "output")]}, "more than one working input"),
     ({"nodes": _io() + [_node("a", model=_wb(100, 2)), _node("a2", repeat_of="a")],
       "edges": [_e("input", "a"), _e("a", "a2"), _e("a2", "output")]}, "repeated block"),
     ({"ccf_groups": [{"id": "g", "members": ["a", "b"], "beta": 0.1}]}, "common-cause"),
@@ -238,6 +238,61 @@ def test_too_large_networks_are_simulated_and_say_so(monkeypatch):
 def test_what_a_network_cant_take_is_refused_in_plain_words(change, words):
     with pytest.raises(AnalysisError, match=words):
         rbd_network.analyze_network(_bridge(**change))
+
+
+def _feed(junctions=True):
+    """A feeder: seven lines (blocks, exponential, MTBF in years) between switching points A, B
+    and C. With ``junctions`` each point is a junction the lines wire to; without, every pair of lines meeting
+    at a point is joined directly (the clique the network needed before)."""
+    mtbf = {"sa": 25, "sb": 20, "ab": 50, "ac": 16.6667, "bc": 33.3333, "ah": 14.2857, "ch": 20}
+    at = {"A": ["sa", "ab", "ac", "ah"], "B": ["sb", "ab", "bc"], "C": ["ac", "bc", "ch"]}
+    nodes = _io() + [_node(k, model=_exp(1 / v)) for k, v in mtbf.items()]
+    edges = [_e("input", "sa"), _e("input", "sb"), _e("ah", "output"), _e("ch", "output")]
+    for point, lines in at.items():
+        if junctions:
+            junction = _node(point, "knode", n=1, k=len(lines))
+            junction["data"].pop("label")
+            nodes.append(junction)
+            edges += [_e(line, point) for line in lines]
+        else:
+            seen = {frozenset((e["source"], e["target"])) for e in edges}
+            for a, b in ((a, b) for i, a in enumerate(lines) for b in lines[i + 1:]):
+                if frozenset((a, b)) not in seen:
+                    edges.append(_e(a, b))
+    return {"nodes": nodes, "edges": edges, "unit": "Years", "network": {"source": "input", "target": "output"}}
+
+
+def test_a_junction_is_a_point_where_lines_meet_in_a_network():
+    """A junction joins every line wired to it and never fails, so the feed takes one link per line
+    end, not one per pair of lines, and gives the same figure (the persona's own enumeration: 0.99466)."""
+    with_junctions = rbd_network.analyze_network(_feed(), t=1.0)
+    clique = rbd_network.analyze_network(_feed(junctions=False), t=1.0)
+    assert with_junctions["reliability"] == pytest.approx(clique["reliability"], abs=1e-12)
+    assert with_junctions["reliability"] == pytest.approx(0.99466, abs=5e-6)
+    # Junctions never fail, so they have no importance; the lines rank as before (C-H first).
+    assert [r["id"] for r in with_junctions["importance"]] == [r["id"] for r in clique["importance"]]
+    assert with_junctions["importance"][0]["id"] == "ch"
+    assert len(_feed()["edges"]) < len(_feed(junctions=False)["edges"])
+    check = rbds.validate_graph(mongomock.MongoClient()["t"], _feed(), "u")
+    assert check["valid"] and not check["errors"]
+
+
+def test_a_vote_node_in_a_network_is_named_as_the_user_sees_it():
+    graph = _bridge(nodes=_bridge()["nodes"] + [_node("k3", "knode", n=2, k=2)],
+                    edges=_bridge()["edges"] + [_e("a", "k3"), _e("k3", "output")])
+    graph["nodes"][-1]["data"].pop("label")
+    with pytest.raises(AnalysisError) as err:
+        rbd_network.analyze_network(graph)
+    assert "k3" not in str(err.value) and "voting node (2 of n)" in str(err.value).lower()
+
+
+def test_python_export_of_a_network_with_junctions_runs_and_matches(tmp_path):
+    from backend.services import rbd_export
+
+    graph = _feed()
+    results, _ = _run(rbd_export.to_python(graph, "Feed"), tmp_path)
+    app = rbd_network.analyze_network(graph)
+    assert results["reliability"] == pytest.approx(app["reliability"], abs=1e-10)
 
 
 def test_block_diagram_analyses_refuse_a_network_and_validation_checks_it():
@@ -343,7 +398,10 @@ def test_api_endpoints(client):
     r = client.post("/api/rbds/network", json={"graph": _bridge(), "t": 40})
     assert r.status_code == 200, r.text
     assert r.json()["reliability"] == pytest.approx(float(_direct_bridge().sf(40.0)), abs=1e-12)
-    assert client.post("/api/rbds/network", json={"graph": _aircraft()}).status_code == 422
+    # A 2-of-2 vote has no meaning in a network (a junction, 1 of n, is a point where lines meet).
+    voting = _aircraft()
+    next(n for n in voting["nodes"] if n["id"] == "k1")["data"]["n"] = 2
+    assert client.post("/api/rbds/network", json={"graph": voting}).status_code == 422
     assert client.post("/api/rbds/analyze", json={"graph": _bridge()}).status_code == 422
 
 

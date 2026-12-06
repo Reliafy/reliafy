@@ -10,7 +10,7 @@ import { Assumptions, Choice, Field, PlanAnswer, SimulationCheck, usePlan } from
 import { getAltModel } from "../api.js";
 import { formatNumber, formatPercent, formatWithUnit, roundSig } from "../format.js";
 import { ACCENT, COLORWAY } from "../plotTheme.js";
-import { PLAN_DISTRIBUTIONS, PLAN_LIFE_MODELS, altPrefill, num } from "../testPlanning.js";
+import { PLAN_DISTRIBUTIONS, PLAN_LIFE_MODELS, activationEnergy, altPrefill, arrheniusA, num } from "../testPlanning.js";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { unitInText } from "./unitText.js";
@@ -19,7 +19,7 @@ import Callout from "./ui/Callout.jsx";
 
 const MODEL_OPTIONS = Object.fromEntries(Object.entries(PLAN_LIFE_MODELS).map(([k, v]) => [k, v.label]));
 const MODEL_HINT = {
-  arrhenius: "Life = b·exp(a / T), T in kelvin (type temperatures in °C if you prefer: they're converted).",
+  arrhenius: "Life = b·exp(a / T) with a = Ea / k (k = 8.617×10⁻⁵ eV/K), T in kelvin (type temperatures in °C if you prefer: they're converted).",
   eyring: "A thermal model from reaction-rate theory, an alternative to Arrhenius. T in kelvin (or type °C).",
   inverse_power: "Life = 1 / (a·Vⁿ).",
 };
@@ -82,6 +82,12 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
   const [distribution, setDistribution] = useState(EXAMPLE.distribution);
   const [lifeModel, setLifeModel] = useState(EXAMPLE.lifeModel);
   const [params, setParams] = useState(EXAMPLE.params);
+  // Arrhenius's activation energy as typed; a (= Ea / k) is what's sent. Follows a when a is set from elsewhere
+  // (the example, or an ALT model's fit).
+  const [eaText, setEaText] = useState(() => activationEnergy(EXAMPLE.params.a));
+  useEffect(() => {
+    if (activationEnergy(arrheniusA(eaText)) !== activationEnergy(params.a)) setEaText(activationEnergy(params.a));
+  }, [params.a]); // eslint-disable-line react-hooks/exhaustive-deps
   const [shape, setShape] = useState(EXAMPLE.shape);
   const [useStress, setUseStress] = useState(EXAMPLE.useStress);
   const [highStress, setHighStress] = useState(EXAMPLE.highStress);
@@ -195,7 +201,16 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
         </div>
         <div className="strategy-costs">
           <Choice label="Life-stress model" value={lifeModel} onChange={setLifeModel} options={MODEL_OPTIONS} />
-          {names.map((name) => (
+          {/* Arrhenius takes the activation energy in eV, as engineers quote it; a = Ea / k is worked from it. */}
+          {lifeModel === "arrhenius" && (
+            <Field
+              label="Activation energy Ea (eV)"
+              value={eaText}
+              onChange={(v) => { setEaText(v); setParams((prev) => ({ ...prev, a: arrheniusA(v) || v })); }}
+              min="0"
+            />
+          )}
+          {names.filter((name) => !(lifeModel === "arrhenius" && name === "a")).map((name) => (
             <Field
               key={name}
               label={`Planning value of ${name}`}
@@ -257,7 +272,7 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
           <div className="demo-table-wrap mt-4">
             <table className="table table-numbers">
               <thead>
-                <tr><th>Stress</th><th>Units</th><th>Share</th><th>Expected failures</th></tr>
+                <tr><th>Stress</th><th>Units</th><th>Share</th><th>Expected failures</th><th>Acceleration factor (vs use)</th></tr>
               </thead>
               <tbody>
                 {result.rows.map((r) => (
@@ -266,6 +281,7 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
                     <td>{formatNumber(Math.round(r.units), { sig: 7 })}</td>
                     <td>{formatPercent(r.share)}</td>
                     <td>{formatNumber(r.expected_failures)}</td>
+                    <td>{r.acceleration_factor == null ? "—" : `${formatNumber(r.acceleration_factor, { sig: 4 })}×`}</td>
                   </tr>
                 ))}
               </tbody>

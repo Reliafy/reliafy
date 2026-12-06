@@ -942,6 +942,9 @@ def preview(file_bytes: bytes, rows: int = 5, distinct: bool = False) -> dict:
         out["values"] = [_few_values(df[c]) for c in df.columns]
         # Whole numbers only (null for text): what a count column needs (#434).
         out["whole"] = [_whole_column(df[c]) for c in df.columns]
+        # For a column of few values (a status), each whole-number column's total per value: the units
+        # each status stands for when a count column is mapped, not just its rows.
+        out["value_totals"] = _value_totals(df, out["values"], out["whole"])
         # Values at or below 0 in each numeric column (null for text): a time
         # of 0 or less can't be fitted by most distributions, so the Data step
         # says so on the time column before the fit refuses it.
@@ -969,6 +972,33 @@ def _low_rows(series: pd.Series, limit: int = 6) -> Optional[dict]:
         "negative_values": [float(v[i]) for i in neg[:limit]],
         "zero": int(zero.size), "zero_rows": [int(i) + 1 for i in zero[:limit]],
     }
+
+
+def _value_totals(df: pd.DataFrame, values: list, whole: list, limit: int = 8, few: int = 4) -> list:
+    """Per column: ``{count column: {value: total}}`` for a column of a status's few values (at most ``few``),
+    over the whole-number columns of no negatives (at most ``limit`` of them, which a count column is),
+    labelled as :func:`_few_values` labels them; None for any other column."""
+    counts = []
+    for c, w in zip(df.columns, whole):
+        if w and len(counts) < limit:
+            col = pd.to_numeric(df[c], errors="coerce")
+            if not (col < 0).any():
+                counts.append((str(c), col.fillna(0)))
+    out: list = []
+    for c, seen in zip(df.columns, values):
+        if seen is None or len(seen) > few or not counts:
+            out.append(None)
+            continue
+        present = df[c].notna()
+        labels = df[c][present].map(_status_label).astype(str)
+        totals = {}
+        for name, col in counts:
+            if name == str(c):
+                continue
+            sums = col[present].groupby(labels.to_numpy()).sum()
+            totals[name] = {str(k): (int(v) if float(v) == int(v) else float(v)) for k, v in sums.items()}
+        out.append(totals or None)
+    return out
 
 
 def _few_values(series: pd.Series, limit: int = 12) -> Optional[dict]:

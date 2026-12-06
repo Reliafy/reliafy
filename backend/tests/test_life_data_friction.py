@@ -50,7 +50,9 @@ def test_flag_header_says_what_one_means():
     assert ds.flag_header_meaning("Running (1=yes)") == "running"
     assert ds.flag_header_meaning("Failed (1=no)") == "running"
     assert ds.flag_header_meaning("status (1 = failed)") == "failed"
-    assert ds.one_means_failed("Failed (1=yes)") and ds.one_means_failed("status")
+    assert ds.one_means_failed("Failed (1=yes)") and ds.one_means_failed("event")
+    # A bare "status" doesn't say which way round: read Reliafy's way, 0 = failed.
+    assert not ds.one_means_failed("status") and ds.one_means_failed("status (1 = failed)")
     assert not ds.one_means_failed("censored") and not ds.one_means_failed("Running (1=yes)")
 
 
@@ -110,3 +112,26 @@ def test_excel_upload_saved_with_a_model_has_no_csv_in_its_name(client):
     assert res.status_code == 200, res.text
     dataset = client.get(f"/api/datasets/{res.json()['dataset_id']}").json()
     assert dataset["name"] == "pump-seal-history - Seal history"
+
+
+def test_preview_totals_a_count_column_per_status_value():
+    """with a count column, the Data step counts units per status, not rows (6 rows of survivors
+    stand for 5,621 units)."""
+    from backend import fitting
+
+    csv = "age_from,age_to,status,count\n0,1,0,93\n1,2,0,200\n2,3,0,36\n6,,1,5000\n5,,1,621\n"
+    out = fitting.preview(csv.encode(), distinct=True)
+    at = out["columns"].index("status")
+    assert out["value_totals"][at]["count"] == {"0": 329, "1": 5621}
+    # Columns of many values (the times) get none.
+    assert out["value_totals"][out["columns"].index("count")] is None
+
+
+def test_a_trial_number_column_isnt_guessed_as_x():
+    """the server's guess skips a row counter for x, as the Data step's does."""
+    from backend.services import dataset_reading
+
+    cols = [{"name": "trial", "dtype": "int64", "values": None, "whole": True},
+            {"name": "height_cm", "dtype": "float64", "values": None, "whole": True},
+            {"name": "latch_released", "dtype": "int64", "values": {"0": 16, "1": 14}, "whole": True}]
+    assert dataset_reading._life_columns(cols)["x"] == "height_cm"

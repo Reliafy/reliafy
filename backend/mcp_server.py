@@ -4076,8 +4076,8 @@ def upload_dataset(
     no_header: Annotated[Optional[bool], Field(description=(
         "True if the first row is data, not column names; omit to guess."))] = None,
     dataset_col: Annotated[Optional[str], Field(description=(
-        "Split the sheet by this column: one dataset per value, named by the value (\"<value> – <name>\" if "
-        "taken), the column itself left out; rows with no value are left out. Returns datasets, a list."))] = None,
+        "Split the sheet by this column: one dataset per value, named \"<name> – <value>\", the column "
+        "itself left out; rows with no value are left out. Returns datasets, a list."))] = None,
     x_col: _RX = None, xl_col: _RXL = None, xr_col: _RXR = None, c_col: _RC = None, n_col: _RN = None,
     tl_col: _RTL = None, tr_col: _RTR = None, i_col: _RI = None, m_col: _RM = None, e_col: _RE = None,
     s_col: _RS = None, x2_col: _RX2 = None, x2_unit: _RX2Unit = None,

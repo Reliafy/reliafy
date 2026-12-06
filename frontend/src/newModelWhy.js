@@ -12,3 +12,11 @@ export function whyCantCreate({ name, missing = [], unit }) {
   if (!unitSettled(unit)) return UNIT_MISSING;
   return null;
 }
+
+// The models "Enter parameters" can build: a plain distribution with parameters to type. The mixture, the
+// flexible models, two-clock, counts, covariate and non-parametric models have no fields there (a mixture
+// is fitted to data), and the server refuses them from parameters, so they aren't offered.
+export function enterableDistributions(dists) {
+  return (dists || []).filter((d) => d && d.id !== "best" && !d.covariates && !d.nonparametric && !d.discrete
+    && !d.mixture && !d.flexible && !d.two_clock && Array.isArray(d.params) && d.params.length > 0);
+}

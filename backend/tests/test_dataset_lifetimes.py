@@ -151,3 +151,16 @@ def test_a_blank_failure_mode_is_still_running_as_the_count_reads_it():
     words = pd.DataFrame({"hours": [10, 20], "state": ["Failed", "Still running"]})
     s = L.for_frame(words, {"x": "hours", "c": "state"})["summary"]
     assert (s["failed"], s["running"]) == (1, 1)
+
+
+def test_an_item_column_with_no_status_reads_every_row_failed_as_the_fit_does():
+    """One row per pump, a time and no status column: the fit takes every row as a failure, so the page
+    says so too (it said "3 units: 3 still running")."""
+    df = pd.DataFrame({"pump": ["P1", "P2", "P3"], "seal_hours": [4100.0, 6200.0, 8800.0],
+                       "bearing_hours": [7000.0, 9100.0, 11000.0]})
+    out = L.for_frame(df, {"x": "seal_hours", "i": "pump", "z": ["bearing_hours"]})
+    assert out["mode"] == "items"
+    assert out["summary"]["units"] == 3 and out["summary"]["failed"] == 3 and out["summary"]["running"] == 0
+    # With a status column, a blank still carries on to the next row (an item's last row: still running).
+    df2 = pd.DataFrame({"pump": ["P1", "P1"], "t": [10.0, 20.0], "c": [None, None]})
+    assert L.for_frame(df2, {"x": "t", "i": "pump", "c": "c"})["summary"]["running"] == 1

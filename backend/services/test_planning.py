@@ -609,6 +609,31 @@ _CELSIUS = {"°c", "c", "degc", "deg c", "celsius"}
 WIDE_FACTOR = 10.0
 
 
+def _alt_error(exc: ValueError, model, lm_name: str, n_params: int) -> StrategyError:
+    """A refusal from the library in the planner's words: the life-stress model by the name the user picked
+    (SurPyval calls Arrhenius "Exponential"), and what to do when there are too few stresses."""
+    text = str(exc)
+    if "as many stresses" in text:
+        return StrategyError(f"The {lm_name} model has {n_params} parameters, so the test needs at least "
+                             f"{n_params} different stresses: add another test stress.")
+    library_name = getattr(model, "name", None)
+    if library_name and library_name != lm_name:
+        text = text.replace(f"The {library_name} model", f"The {lm_name} model")
+    return StrategyError(text)
+
+
+def _acceleration_factor(model, values: list, use: float, stress: float) -> Optional[float]:
+    """How many times faster life is used up at ``stress`` than at ``use``: the life at use over the life at
+    the stress, on the planning values (Arrhenius: exp(a·(1/T_use − 1/T)), a = Ea/k)."""
+    try:
+        at_use = float(np.ravel(model.phi(np.array([use]), *values))[0])
+        at_stress = float(np.ravel(model.phi(np.array([stress]), *values))[0])
+    except Exception:  # noqa: BLE001 - a stress the model can't take: no factor shown
+        return None
+    factor = at_use / at_stress if at_stress else float("nan")
+    return factor if np.isfinite(factor) and factor > 0 else None
+
+
 def accelerated_test(
     mode: str = "plan",
     distribution: str = "weibull",
@@ -698,15 +723,17 @@ def accelerated_test(
             counts = [_demo_count(u, "Units at a stress", 0, 100_000) for u in units_at]
             plan = tp.accelerated_test_precision(dist, model, lp, sh, stresses=levels_, units=counts, **common)
     except ValueError as exc:
-        raise _library_error(exc) from None
+        raise _alt_error(exc, model, lm_name, len(lp)) from None
 
     out = plan.to_dict()
     out.pop("result", None)
     out.pop("non_finite", None)
     s_txt = (lambda v: f"{fmt_num(v)} {su}".strip())
     # Stresses come back in the units they were typed in (°C for a temperature given in °C).
+    life_values = [lp[n] for n in sorted(model.phi_param_map, key=model.phi_param_map.get)]
     rows = [{"stress": float(s) - off, "units": int(u), "share": float(u) / max(1, sum(plan.units)),
-             "expected_failures": float(f)}
+             "expected_failures": float(f),
+             "acceleration_factor": _acceleration_factor(model, life_values, use, float(s))}
             for s, u, f in zip(plan.stresses, plan.units, plan.expected_failures)]
     expected = sum(plan.expected_failures)
     lower, upper = plan.estimate / plan.precision, plan.estimate * plan.precision

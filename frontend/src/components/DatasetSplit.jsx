@@ -10,8 +10,8 @@ import { formatCount } from "../format.js";
 import ProPrompt from "./ui/ProPrompt.jsx";
 
 // The Data section's upload (New dataset): "Group by [column]",
-// one sheet saved as several datasets, each value its own dataset named by the
-// value. Off by default; with it off, the upload is exactly as before.
+// one sheet saved as several datasets, each value its own dataset named
+// "<dataset name> – <value>". Off by default; with it off, the upload is exactly as before.
 // Every part keeps the one reading set on the upload screen (less the split
 // column), so the split itself only counts rows.
 //
@@ -21,8 +21,8 @@ import ProPrompt from "./ui/ProPrompt.jsx";
 //   after saving: split.savedList (links to each dataset), in place of the form.
 //
 // ``text``: the file as CSV text (an Excel sheet already converted); null
-// while it is being read. ``source``: the file's name without its extension,
-// added to a value's name when a dataset of that name exists.
+// while it is being read. ``source``: the dataset name typed (or the file's name
+// without its extension), each part's name's prefix.
 // ``save(upload)``: ``upload(column)`` sends the file with ``dataset_col``
 // (api.uploadSplitDatasets) and answers { datasets, left_out }.
 export function useDatasetSplit({ text, noHeader = false, source = "", enabled = true }) {

@@ -4,6 +4,16 @@
 
 Needs a server on the same release.
 
+- **Split datasets keep their name** (server change): `change dataset_upload` with `dataset_col` names each part
+  "<name> – <value>" (was the value alone, "A", "B"), so the name given isn't lost.
+- **A bare `status` column reads 0 = failed** (server change): a 0/1 column named just "status" doesn't say which
+  way round it is, so it's read Reliafy's way (0 = failed, 1 = still running) unless `c_invert` says otherwise;
+  "failed", "event" and headers such as "status (1 = failed)" still read 1 = failed.
+- **Networks take junctions** (server change): in a network diagram a junction (a 1-of-n gate) is a point where
+  lines meet, which never fails; a vote needing two or more is still refused, named as the user sees it.
+- **Acceleration factors in an accelerated test plan** (server change): `analyse plan_accelerated_test` gives each
+  row's `acceleration_factor` (life at the use stress over life at that stress), and a test with too few stresses
+  is refused naming the model picked ("The Arrhenius model has 2 parameters…").
 - **Correlated lives and cure regression** (server change): `analyse fit` and `change model_fit` take
   `distribution` `correlated_lives` with `lives` (`[{column, censor_column?, distribution?}]`, two to six
   columns of one dataset) and `copula` (`best` by default): each life's distribution, the copula's parameters
