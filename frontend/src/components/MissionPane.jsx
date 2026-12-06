@@ -4,7 +4,7 @@ import RedundancyAsk from "./RedundancyAsk.jsx";
 import { arrangementsFrom, askProblem, groupBodiesFrom } from "../redundancyAsk.js";
 import MissionSetup from "./MissionSetup.jsx";
 import MissionAnswers, { OutOfDate } from "./MissionAnswers.jsx";
-import { DEFAULT_SETUP, NEW_LENGTH, phaseShown, phaseStored, runsOnBody, sameButStartingState, sameSetup, missionStale, setupBody, setupErrors, setupForm, startBlocks, whatIfBody, whatIfToSend } from "../missionSetup.js";
+import { builtStartLabel, DEFAULT_SETUP, NEW_LENGTH, phaseShown, phaseStored, runsOnBody, sameButStartingState, sameSetup, missionStale, setupBody, setupErrors, setupForm, startBlocks, whatIfBody, whatIfToSend } from "../missionSetup.js";
 import Field from "./ui/Field.jsx";
 import PhaseCovValue from "./PhaseCovValue.jsx";
 import TablePane from "./TablePane.jsx";
@@ -116,7 +116,7 @@ function BuiltItems({ detail }) {
                     <td><Link to={missionHref({ top: r.top_position_id, position: r.position_id, rbdId: r.rbd_id })}>{r.serial || r.name}</Link></td>
                     <td>{r.chance != null ? pct(r.chance) : "—"}</td>
                     <td className="lbl wrap-anywhere">
-                      {r.message ? r.message : r.start === "today" ? "As today" : "New"}
+                      {builtStartLabel(r)}
                       {r.renewed?.length ? `, renewed: ${r.renewed.join(", ")}` : ""}
                     </td>
                   </tr>

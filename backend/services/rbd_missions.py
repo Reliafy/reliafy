@@ -360,10 +360,17 @@ def setup_of(graph: dict) -> Optional[dict]:
 
 
 def start_of(graph: dict) -> Optional[dict]:
+    """A plain mission's starting age (:func:`parse_start`). One with no starting age stored whose
+    setup says "As today" starts at its item's age now (FLT-J08: such a mission, built from a tree of one
+    part, was saved "As today" and flown from new)."""
     try:
-        return parse_start((graph or {}).get(START_KEY))
+        got = parse_start((graph or {}).get(START_KEY))
     except MissionError:
         return None
+    if got is None and (graph or {}).get(SETUP_KEY) and mission_of(graph) and simple_block(graph) is not None \
+            and (setup_of(graph) or {}).get("from") == "today":
+        return {"now": True}
+    return got
 
 
 def simple_block(graph: dict) -> Optional[dict]:
@@ -507,11 +514,19 @@ def all_in_series(graph: dict) -> bool:
     return all(outs.get(n.get("id"), 0) <= 1 and ins.get(n.get("id"), 0) <= 1 for n in nodes)
 
 
+def said_all_needed(graph: dict) -> bool:
+    """Whether the tree answered the redundancy question with an all-needed set (k = n, "No, both
+    needed"; rbd_derive marks its blocks ``data.all_needed``): in series is then what the tree says, not
+    a guess (FLT-J01)."""
+    return any(isinstance(n, dict) and (n.get("data") or {}).get("all_needed")
+               for n in (graph or {}).get("nodes") or [])
+
+
 def series_warning(graph: dict) -> Optional[str]:
     """What a mission's RBD built from the tree with every block in series has to say until it's
     rewired: the tree doesn't say which positions are redundant, so the figure may be too low."""
     owner = mission_of(graph)
-    if not owner or not owner.get("built_in_series") or not all_in_series(graph):
+    if not owner or not owner.get("built_in_series") or not all_in_series(graph) or said_all_needed(graph):
         return None
     return ("Its blocks were placed in series when the mission was added: the tree doesn't say which positions "
             "are redundant (duty and standby sets, parallel trains). This figure counts every block as needed. "
@@ -619,6 +634,11 @@ def save(graph: dict, mission_id: Optional[str] = None, name: Optional[str] = No
             graph[START_KEY] = clean_start
         else:
             graph.pop(START_KEY, None)
+        if graph.get(SETUP_KEY):
+            # The setup's starting state follows the plain mission's own (New, An age, Its age now), so
+            # the two never disagree.
+            kept = setup_of(graph) or {}
+            graph[SETUP_KEY] = {**kept, "from": "today" if (clean_start or {}).get("now") else "new"}
     if graph.get("network"):
         raise MissionError("A network has no missions: missions are flown on a block diagram.")
     named = parse_missions(graph.get("missions"))

@@ -70,7 +70,13 @@ or product. The form asks for its name, then, under **Clock and length** and **W
   it has no counter and no duty. A block with no age to read starts new, and
   says why. A counter with no reading at the fitting date counts from 0 at
   the fitting when it's on the position itself and the item went in new;
-  otherwise record its reading at fitting. A life in landings reads a
+  otherwise record its reading at fitting. An item fitted with **Date
+  unknown** counts from the counter's 0: its latest reading is its age, and
+  Starting ages says so. A counter read once, some days ago, gives its age
+  at that reading, not carried on to today until a second reading gives a
+  usage rate. A mission flown on one part (a position with one part inside,
+  or its own model) shows the same choice as **New**, **An age** or **Its age
+  now**: As today saves Its age now. A life in landings reads a
   landings counter, never a cycles one. A life on hours and starts reads
   both: its run-hour counter and its start counter (with no start counter
   and no usage rate on the block, the answer asks for one). A
@@ -177,7 +183,9 @@ tab), a mission that has items built from the design shows **Built items**
 under its answers: one table with the design's own figure (from new), then each
 built item's chance of completing, each flown on its own copy of the mission
 from its own starting state (as today, with that copy's renewals and stress so
-far), and **All N together**: the product of the items' chances, taking the
+far). An item with no age to read anywhere (no counter readings, nothing
+fitted) says **From new (no ages recorded)** rather than As today, since its
+figure is the from-new one. Then **All N together**: the product of the items' chances, taking the
 items to fail independently of each other. Each item's name opens its copy of
 the mission.
 

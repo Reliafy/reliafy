@@ -85,7 +85,10 @@ under **⋯** at the end of the row):
   (labour, tools, spares, consumables, method), added up. Its tasks are
   packaged into visits on the items built from it, not on the design, so a
   design has no **Packages** or **Forecast**. An item built later carries
-  copies of the tasks with what they need.
+  copies of the tasks with what they need. Changing a design task's interval
+  doesn't change the copies by itself: the page offers the new interval to
+  them, naming each built item ("Apply to Plate heat exchanger on HX-0451"),
+  or **Not now**.
 - **RCM** and **FME(C)A**: the design's maintenance programme and its failure
   modes, with everything the RCM on **Assets** has: functions, functional
   failures, failure modes, decisions and their tasks. The items built from it

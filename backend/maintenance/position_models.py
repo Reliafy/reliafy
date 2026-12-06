@@ -2851,8 +2851,10 @@ def build_mission_rbd(m, db, owners, hidden, position_id: str, owner_id: str, na
     elif kids:
         graph, built, _, _, _ = _tree_graph(m, db, owners, hidden, position_id, inline=True)
         notes, placeholders = built["notes"], built["placeholders"]
-        if rbd_missions.all_in_series(graph) and not built.get("redundancy"):
+        if rbd_missions.all_in_series(graph) and not built.get("redundancy") \
+                and not (rbd_missions.said_all_needed(graph) and not built.get("ask")):
             # The tree doesn't say which positions are redundant: said on the mission until it's rewired.
+            # An all-needed set (k = n) is an answer, so with one and no look-alikes left unasked, it isn't.
             owner["built_in_series"] = True
     else:
         source = "model"
@@ -2892,10 +2894,13 @@ def build_mission_rbd(m, db, owners, hidden, position_id: str, owner_id: str, na
             raise sv.Invalid(str(exc)) from None
         if usage:
             graph["phases"][0]["usage"] = usage
-    if source == "model" and rbd_missions.simple_block(graph) is not None:
-        # A plain life model's mission is a length from a starting age: the item's age now when one is
-        # fitted (read each time it's worked out, as the Calculator's "As of now"), else new.
-        if m.current_fitment(position_id) is not None:
+    if rbd_missions.simple_block(graph) is not None:
+        # A plain life model's mission (its own model, or a tree of one part) is a length from a starting
+        # age: its age now (read each time it's worked out, as the Calculator's "As of now") when it's
+        # flown "As today", or on its own model with an item fitted; else new. FLT-J08: a truck of one
+        # part flown "As today" kept no starting age, so it flew from new under an "ages today" footnote.
+        wants_today = (clean_setup or {}).get("from") == "today"
+        if wants_today or (source == "model" and m.current_fitment(position_id) is not None):
             graph[rbd_missions.START_KEY] = {"now": True}
     try:
         graph = normalize_graph(graph, resolve_saved_model=lambda mid: fetcher(db, owners, hidden)("model", mid))

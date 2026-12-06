@@ -528,6 +528,10 @@ def block_age(m: Maintenance, position: dict, unit: str, unfitted_counter: bool 
         note = use.get("note") or since
         if unknown and "unknown" not in note:
             note += f"; {since}"
+    if use.get("as_of"):
+        # One reading some days ago and no rate: the age at that reading, said (FLT-J08).
+        note += f"; its age on {use['as_of']}, not carried on to today: add a second reading for a usage rate"
+        base["as_of"] = use["as_of"]
     return {**base, "age": float(use["age"]), "basis": use.get("basis") or "counter", "note": note,
             **({"counter": counter} if counter else {}), **({"projected": use["projected"]} if use.get("projected") else {})}
 

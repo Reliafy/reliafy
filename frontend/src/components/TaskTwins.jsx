@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { getTaskTwins, updateMaintenanceTask } from "../api.js";
 import { saveErrorText } from "../confirm.js";
-import { twinOfferText, twinWrites, twinsToOffer } from "../taskTwins.js";
+import { twinApplyLabel, twinLabel, twinOfferText, twinWrites, twinsToOffer } from "../taskTwins.js";
 
 import Card from "./ui/Card.jsx";
 // After a task's interval changes: the same task on identical positions (same class, or the same
@@ -36,14 +36,14 @@ export default function TaskTwins({ taskId, name, interval, unit, onDone }) {
       setFailed(saveErrorText(e, { offline: navigator.onLine === false }));
       return;
     }
-    onDone(`Gave ${twins.length === 1 ? twins[0].position.name : `${twins.length} identical positions`} the same interval.`);
+    onDone(`Gave ${twins.length === 1 ? twinLabel(twins[0]) : `${twins.length} identical positions`} the same interval.`);
   };
   return (
     <Card className="task-twins" role="group" aria-label="The same task on identical positions">
       <p>{twinOfferText(name, twins, interval, unit)}</p>
       <div className="maint-row">
         <button type="button" className="sm" onClick={apply} disabled={busy} aria-busy={busy || undefined}>
-          {busy ? "Applying…" : twins.length === 1 ? `Apply to ${twins[0].position.name}` : `Apply to all ${twins.length}`}
+          {busy ? "Applying…" : twinApplyLabel(twins)}
         </button>
         <button type="button" className="secondary sm" onClick={() => onDone(null)} disabled={busy}>Not now</button>
       </div>

@@ -6978,15 +6978,26 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
             for t in self._tasks_on(p["id"]):
                 if " ".join(str(t["name"] or "").lower().split()) != want:
                     continue
-                path = [x["name"] for x in self._position_path(p["id"])]
+                way = self._position_path(p["id"])
+                path = [x["name"] for x in way]
                 out["twins"].append({
                     "id": t["id"], "name": t["name"], "interval": t.get("interval"), "unit": t.get("unit"),
                     "outcome": t.get("outcome"),
                     "position": {"id": p["id"], "name": p["name"], "path": " › ".join(path + [p["name"]])},
+                    **self._twin_built(way, p),
                     "same": t.get("interval") == task.get("interval") and t.get("unit") == task.get("unit")})
         out["twins"].sort(key=lambda x: x["position"]["path"].lower())
         out["twins"] = out["twins"][:MAX_LIST]
         return out
+
+    def _twin_built(self, way: list[dict], p: dict) -> dict:
+        """{"built": {id, name, serial}} for a twin on an item built from a product design (its tree's
+        top is a built item's), so the offer names which item it changes (PLN-HND-01: "Plate heat
+        exchanger" was also the design's own position); {} otherwise."""
+        top = self.s.node(self.org, way[0]["id"]) if way and way[0].get("kind") == "Position" else p
+        if not top or not top.get("design_position_id"):
+            return {}
+        return {"built": {"id": top["id"], "name": top["name"], "serial": self._built_serial(top)}}
 
     def _tasks_on(self, position_id: str) -> list[dict]:
         return [t for t in self.s.inn(self.org, position_id, "ON") if t["label"] == "Task" and not t.get("retired")]
