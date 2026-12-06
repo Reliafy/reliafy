@@ -87,7 +87,9 @@ or product. The form asks for its name, then, under **Clock and length** and **W
     matters to a block on an accelerated life model, where the wear done at one
     stress counts at the next: two seals of the same age, one run hot, get
     different answers. On a proportional-hazards block the past cancels out
-    and the answer doesn't change. **Save** keeps them. On a built item's copy
+    and the answer doesn't change. Ticking **Renew** works the answers out
+    again at once; after typing a stress so far, press **Calculate**. Neither
+    saves anything: **Save** keeps them. On a built item's copy
     of its design's mission they're the item's own: the copy still follows the
     design.
 - **Runs on:** a saved RBD on this position or one below it (the RBD made

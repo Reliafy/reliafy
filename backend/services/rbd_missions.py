@@ -337,6 +337,21 @@ def starting_state(state: Optional[dict], setup: Optional[dict], graph: dict,
     return (out or None), notes
 
 
+def with_what_ifs(graph: dict, what_if) -> dict:
+    """The graph with its setup's starting-state what-ifs (``renew``, ``stress_so_far``) replaced by
+    ``what_if``'s, unsaved: Calculate and the answers work a mission out with the Starting state on
+    screen before it's saved (persona SUP-MIS-04). A new dict; ``None`` leaves the graph as it is.
+    Raises :class:`MissionError` for a what-if :func:`parse_setup` refuses."""
+    if what_if is None:
+        return graph
+    if not isinstance(what_if, dict) or set(what_if) - {"renew", PAST_KEY}:
+        raise MissionError("what_if is {renew: [block ids], stress_so_far: {block id: values}}.")
+    base = {k: v for k, v in (setup_of(graph) or {"start": "now", "calendar": {"linked": True}, "from": "new"}).items()
+            if k not in ("renew", PAST_KEY)}
+    clean = parse_setup({**base, **{k: v for k, v in what_if.items() if v not in (None, [], {})}})
+    return {**(graph or {}), SETUP_KEY: clean}
+
+
 def setup_of(graph: dict) -> Optional[dict]:
     try:
         return parse_setup((graph or {}).get(SETUP_KEY))

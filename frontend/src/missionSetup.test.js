@@ -121,3 +121,17 @@ test("a blank duration is shown blank, not as 0", () => {
   assert.equal(phaseShown(null).value, null);
   assert.equal(phaseShown("0").value, 0);
 });
+
+test("the Starting state's what-ifs are worked out unsaved (SUP-MIS-04)", async () => {
+  const { sameButStartingState, whatIfBody, whatIfToSend } = await import("./missionSetup.js");
+  const saved = { ...DEFAULT_SETUP, from: "today" };
+  const renewed = { ...saved, renew: ["pump"] };
+  assert.ok(sameButStartingState(renewed, saved));
+  assert.ok(sameButStartingState({ ...saved, from: "new", stress_so_far: { g1: { load: "1.2" } } }, saved));
+  assert.ok(!sameButStartingState({ ...saved, label: "flight hours" }, saved));
+  assert.deepEqual(whatIfBody(renewed), { renew: ["pump"], stress_so_far: {} });
+  assert.deepEqual(whatIfToSend(renewed, saved), { renew: ["pump"], stress_so_far: {} });
+  assert.equal(whatIfToSend(saved, saved), null);
+  assert.deepEqual(whatIfToSend({ ...saved, stress_so_far: { g1: { load: "1.2" } } }, saved),
+                   { renew: [], stress_so_far: { g1: { load: 1.2 } } });
+});

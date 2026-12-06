@@ -115,3 +115,26 @@ def test_997_from_must_be_new_or_today(env):
     rid, mid = _drone(m, db)
     bad = client.post(f"/api/rbds/{rid}/missions/{mid}/calculate", json={"from": "yesterday"})
     assert bad.status_code == 422 and "from is new or today" in bad.json()["detail"]
+
+
+def test_calculate_and_the_answers_take_the_unsaved_renew(env):
+    """Persona SUP-MIS-04: ticking Renew and pressing Calculate showed nothing new until Save. Calculate
+    and the answers now take the Starting state's what-ifs on screen (what_if, unsaved): the gimbal
+    renewed starts new, the controller (exponential) is unchanged, so R = exp(-(10/400)^1.6 - 10/5000).
+    Nothing is saved: the stored setup has no renew afterwards, and the as-today figure comes back."""
+    client, m, db = env
+    rid, mid = _drone(m, db)
+    graph = db.rbds.find_one({"_id": rid})["graph"]
+    gimbal = next(n["id"] for n in graph["nodes"] if (n.get("data") or {}).get("label") == "Camera gimbal")
+    what_if = {"renew": [gimbal]}
+    calc = _ok(client.post(f"/api/rbds/{rid}/missions/{mid}/calculate", json={"from": "today", "what_if": what_if}))
+    head = _ok(client.post(f"/api/rbds/{rid}/missions/{mid}/answers", json={"from": "today", "what_if": what_if}))
+    renewed = math.exp(-_hg(10) - FC)
+    assert calc["reliability"] == pytest.approx(renewed, rel=1e-6)
+    assert head["chance"]["value"] == pytest.approx(renewed, rel=1e-6)
+    assert any("Renewed before the mission" in n for n in calc["notes"])
+    assert rm.setup_of(db.rbds.find_one({"_id": rid})["graph"]).get("renew") is None
+    again = _ok(client.post(f"/api/rbds/{rid}/missions/{mid}/answers", json={"from": "today"}))
+    assert again["chance"]["value"] == pytest.approx(math.exp(-(_hg(530) - _hg(520)) - FC), rel=1e-6)
+    bad = client.post(f"/api/rbds/{rid}/missions/{mid}/calculate", json={"from": "today", "what_if": {"oops": 1}})
+    assert bad.status_code == 422

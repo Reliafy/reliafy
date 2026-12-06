@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { calculateMission, getMission, getMissionMeasures, getRbd, missionAnswers, missionBuiltItems, refreshPositionMission, updateMission } from "../api.js";
 import MissionSetup from "./MissionSetup.jsx";
 import MissionAnswers from "./MissionAnswers.jsx";
-import { DEFAULT_SETUP, NEW_LENGTH, phaseShown, phaseStored, runsOnBody, sameSetup, setupBody, setupErrors, setupForm, startBlocks } from "../missionSetup.js";
+import { DEFAULT_SETUP, NEW_LENGTH, phaseShown, phaseStored, runsOnBody, sameButStartingState, sameSetup, setupBody, setupErrors, setupForm, startBlocks, whatIfBody, whatIfToSend } from "../missionSetup.js";
 import Field from "./ui/Field.jsx";
 import PhaseCovValue from "./PhaseCovValue.jsx";
 import TablePane from "./TablePane.jsx";
@@ -190,6 +190,8 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
   const [setup, setSetup] = useState(() => setupForm(null));
   const [savedSetup, setSavedSetup] = useState(() => setupForm(null));
   const [ans, setAns] = useState({ data: null, busy: false, error: null });
+  // A Stress so far typed and not yet worked out: the answers wait for Calculate (nothing is saved).
+  const [whatIfWaiting, setWhatIfWaiting] = useState(false);
 
   const load = () => getMission(rbdId, missionId).then((d) => {
     setDetail(d);
@@ -204,13 +206,15 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
     setStartDirty(false);
     setSetup(setupForm(d.summary?.setup));
     setSavedSetup(setupForm(d.summary?.setup));
+    setWhatIfWaiting(false);
     setError(null);
   }, (e) => setError(e));
   // The two answers, for the mission as saved (the Missions tab).
-  const loadAnswers = (from = null) => {
+  const loadAnswers = (from = null, whatIf = null) => {
     if (!answersMode) return Promise.resolve();
     setAns((a) => ({ ...a, busy: true, error: null }));
-    return missionAnswers(rbdId, missionId, from ? { from } : null).then((data) => setAns({ data, busy: false, error: null }),
+    const body = { ...(from ? { from } : {}), ...(whatIf ? { what_if: whatIf } : {}) };
+    return missionAnswers(rbdId, missionId, Object.keys(body).length ? body : null).then((data) => setAns({ data, busy: false, error: null }),
       (e) => setAns({ data: null, busy: false, error: e.message }));
   };
   useEffect(() => { load(); }, [rbdId, missionId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -253,12 +257,20 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
   // as the headline is, saved or not.
   const fromShown = setupOn && !simple && setup.from === "today" ? "today" : null;
   const editSetup = (next) => {
-    // Only the starting state changed (New / As today): the answers are worked out from it at once,
-    // nothing saved, as Calculate works out unsaved phases (#990). Anything else waits for Save.
-    if (!dirty && sameSetup({ ...next, from: savedSetup.from }, savedSetup)) {
+    // Only the starting state changed (New / As today, Renew, Stress so far): it's worked out without
+    // saving it, as Calculate works out unsaved phases (#990). New / As today and Renew at once; a
+    // Stress so far being typed waits for Calculate. Anything else waits for Save.
+    if (!dirty && sameButStartingState(next, savedSetup)) {
       setSetup(next);
-      loadAnswers(next.from === savedSetup.from ? null : next.from);
-      if (phases.length && !errors.length) calculate(next.from === "today" ? "today" : null);
+      const typed = next.from === setup.from && JSON.stringify(whatIfBody(next).renew) === JSON.stringify(whatIfBody(setup).renew);
+      if (typed) {
+        setWhatIfWaiting(true);
+        setCalc((c) => ({ ...c, stale: true }));
+        return;
+      }
+      setWhatIfWaiting(false);
+      loadAnswers(next.from === savedSetup.from ? null : next.from, whatIfToSend(next, savedSetup));
+      if (phases.length && !errors.length) calculate(next.from === "today" ? "today" : null, next);
       return;
     }
     setSetup(next);
@@ -281,14 +293,20 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
   });
 
   // Worked out with what's on screen (saved or not); a saved mission's result is kept for the table.
-  const calculate = async (from = fromShown) => {
+  // The Starting state's what-ifs on screen (Renew, Stress so far) are used unsaved.
+  const calculate = async (from = fromShown, shownSetup = setup) => {
     setTried(true);
     if (errors.length || !phases.length) return;
     setCalc({ busy: true, error: null, stale: false });
+    const whatIf = setupOn && !simple ? whatIfToSend(shownSetup, savedSetup) : null;
     try {
-      const got = await calculateMission(rbdId, missionId, dirty ? phases : null, { ...(startDirty ? { start: startBody } : {}), from });
+      const got = await calculateMission(rbdId, missionId, dirty ? phases : null, { ...(startDirty ? { start: startBody } : {}), from, whatIf });
       setResult(got);
       setCalc({ busy: false, error: null, stale: false });
+      if (whatIfWaiting && !dirty) {
+        setWhatIfWaiting(false);
+        loadAnswers(shownSetup.from === savedSetup.from ? null : shownSetup.from, whatIf);
+      }
       if (!dirty) onSaved?.(null);
     } catch (e) {
       setCalc({ busy: false, error: e.message, pro: e.code === "pro_required", needs: e.data?.needs_model || null, stale: false });
@@ -312,6 +330,7 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
       await updateMission(rbdId, missionId, { name: name.trim() || detail.mission.name, phases, expected_updated_at: detail.rbd.updated_at,
         ...(simple ? { start: startBody } : {}), ...(setupChanged ? { setup: setupBody(setup) } : {}) });
       setSavedSetup(setup);
+      setWhatIfWaiting(false);
       setDirty(false);
       setStartDirty(false);
       onDirty?.(false);
@@ -449,7 +468,8 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
           <MissionNeedsModels blocks={calc.needs} readOnly={readOnly} onOpenRbd={onOpenRbd}
                               onLeaveOut={(ids) => change((rs) => leaveOut(rs, ids))} />
         ) : (
-          <MissionAnswers answers={dirty ? null : ans.data} busy={ans.busy} error={dirty ? null : ans.error} onOpenRbd={onOpenRbd}
+          <MissionAnswers answers={dirty || whatIfWaiting ? null : ans.data} busy={ans.busy} error={dirty ? null : ans.error} onOpenRbd={onOpenRbd}
+                          waiting={whatIfWaiting && !dirty ? "starting" : "phases"}
                           onRefresh={readOnly ? null : refresh} refreshing={refreshing} builtCopies={detail.built_copies} />
         )}
       </Section>

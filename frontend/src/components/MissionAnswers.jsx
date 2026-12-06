@@ -59,14 +59,16 @@ export function StartingAges({ answers }) {
   );
 }
 
-export default function MissionAnswers({ answers, busy = false, error = null, onOpenRbd = null, onRefresh = null, refreshing = false, builtCopies = null }) {
+export default function MissionAnswers({ answers, busy = false, error = null, onOpenRbd = null, onRefresh = null, refreshing = false, builtCopies = null, waiting = "phases" }) {
   if (error) return <p className="field-error" role="alert">{error}</p>;
   // Changed and not saved: the answers worked out before the change aren't shown, and it says so
   // plainly, so an old one-phase figure is never read as final.
   if (!answers) {
     return busy ? <p className="text-muted sm mission-wait wrap-anywhere" role="status">Working out the answers…</p> : (
       <p className="text-muted sm mission-wait wrap-anywhere" role="status">
-        <Chip tone="warning">Not yet worked out with your phases</Chip> Save to work its answers out with your changes.
+        {waiting === "starting"
+          ? <><Chip tone="warning">Not yet worked out with your Starting state</Chip> Calculate to work it out (nothing is saved).</>
+          : <><Chip tone="warning">Not yet worked out with your phases</Chip> Save to work its answers out with your changes.</>}
       </p>
     );
   }

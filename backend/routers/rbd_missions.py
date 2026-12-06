@@ -380,13 +380,16 @@ def calculate_mission(rbd_id: str, mission_id: str, phases: list | None = Body(d
                       current_state: dict | None = Body(default=None, embed=True),
                       start: Any = Body(default="unset", embed=True),
                       from_state: str | None = Body(default=None, embed=True, alias="from"),
+                      what_if: dict | None = Body(default=None, embed=True),
                       session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
     """The chance of completing the mission, each phase's failure probability and reliability at
     its end, and each phase's weakest block. ``phases``: work out these (unsaved edits) instead of
     the saved ones; ``start``: a plain mission's starting age, unsaved (as PUT takes it: {"age": t}, "now" or "new").
     ``from``: "today" flies it from each block's item's age now, as ``…/answers`` does (the Missions
     tab's starting state, saved or not), so the phases and curve agree with the headline; "new" or
-    omitted: from new (or ``current_state``).
+    omitted: from new (or ``current_state``). ``what_if``: the Starting state's what-ifs on screen,
+    unsaved ({renew: [block ids], stress_so_far: {block id: values}}, as the setup takes them), used
+    with ``from`` "today" in place of the saved ones.
     ``current_state``: the blocks' states now (``{node_id: {"failed": true} |
     {"age": t}}``, as ``POST /api/rbds/phases`` takes them), so the mission flies from their ages
     ("As of now" in the notes). A phase still missing a value waits; the result says which blocks
@@ -413,6 +416,11 @@ def calculate_mission(rbd_id: str, mission_id: str, phases: list | None = Body(d
             return JSONResponse(status_code=422, content={"detail": client_message(exc)})
     if from_state not in (None, "new", "today"):
         return JSONResponse(status_code=422, content={"detail": "from is new or today (the starting state to work it out from)."})
+    saved_setup = rbd_missions.setup_of(graph)
+    try:
+        graph = rbd_missions.with_what_ifs(graph, what_if)
+    except rbd_missions.MissionError as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
     today_notes, start_ages = [], None
     if from_state == "today" and not current_state and not rbd_missions.is_simple(graph, mission):
         current_state, today_notes, start_ages = as_today_state(ctx.user, ctx.write_owner, ctx.uid,
@@ -440,7 +448,8 @@ def calculate_mission(rbd_id: str, mission_id: str, phases: list | None = Body(d
         same = rbd_phases.parse_phases(use) == saved_phases
     except rbd_phases.PhaseError:
         same = False
-    same = same and rbd_missions.start_of(graph) == saved_start and from_state != "today"
+    same = same and rbd_missions.start_of(graph) == saved_start and from_state != "today" \
+        and rbd_missions.setup_of(graph) == saved_setup
     if same and not current_state and access_service.can_write(ctx, rbd.owner_id):
         # A plain mission's result is kept with the age it flew from (its stored start, now included).
         record = rbd_missions.result_record(graph, saved_phases, result)
@@ -491,8 +500,10 @@ def maintenance_for(user, org: str, actor: str, time_zone):
         return None
 
 
-def mission_answers_for(session, ctx: AccessCtx, rbd, mission_id: str, from_state: str | None = None) -> tuple[int, dict]:
-    """(status, payload) of a mission's two answers: the REST route's and the MCP action's."""
+def mission_answers_for(session, ctx: AccessCtx, rbd, mission_id: str, from_state: str | None = None,
+                        what_if: dict | None = None) -> tuple[int, dict]:
+    """(status, payload) of a mission's two answers: the REST route's and the MCP action's. ``what_if``:
+    the Starting state's what-ifs, unsaved (rbd_missions.with_what_ifs)."""
     from backend.services import billing as billing_service
     from backend.services import mission_answers, rbd_missions, rbd_standby
 
@@ -501,6 +512,10 @@ def mission_answers_for(session, ctx: AccessCtx, rbd, mission_id: str, from_stat
     mission = rbd_missions.find(graph, mission_id)
     if mission is None:
         return 404, {"detail": "That mission isn't on this RBD (deleted?)."}
+    try:
+        graph = rbd_missions.with_what_ifs(graph, what_if)
+    except rbd_missions.MissionError as exc:
+        return 422, {"detail": client_message(exc)}
     owner = rbd_missions.mission_of(graph) or {}
     m = maintenance_for(ctx.user, ctx.write_owner, ctx.uid, getattr(ctx, "time_zone", None)) if owner else None
     simulate = billing_service.premium_compute_allowed(session, ctx.user)
@@ -546,14 +561,16 @@ def mission_answers(rbd_id: str, mission_id: str, body: dict | None = Body(defau
     Pro). With them: its calendar (start, end through its duty), its starting state, the current
     maintenance plan on its blocks (read only, not counted yet) and what it assumed. Blocks with no
     model, or a placeholder, stop both answers and are listed (``blocked``). Body (optional):
-    {from: "new" | "today"}, a starting state to work it out from without saving it."""
+    {from: "new" | "today", what_if: {renew, stress_so_far}}, a starting state and its what-ifs to work
+    it out from without saving them."""
     rbd, err = _rbd_or_404(session, rbd_id, ctx)
     if err:
         return err
     want = (body or {}).get("from") if isinstance(body, dict) else None
     if want not in (None, "new", "today"):
         return JSONResponse(status_code=422, content={"detail": "from is new or today (the starting state to work it out from)."})
-    status, out = mission_answers_for(session, ctx, rbd, mission_id, from_state=want)
+    what_if = (body or {}).get("what_if") if isinstance(body, dict) else None
+    status, out = mission_answers_for(session, ctx, rbd, mission_id, from_state=want, what_if=what_if)
     return JSONResponse(status_code=status, content=out)
 
 
