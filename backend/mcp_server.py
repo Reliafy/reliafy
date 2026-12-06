@@ -6688,6 +6688,14 @@ _CUT_SET_NOTE = (
     "Cut sets overlap (they share events and can occur together), so the shares don't add up to 1 and "
     "probability_sum, the rare-event approximation over the cut sets, can exceed top_event_probability. "
     "`share` is the same number under its old name.")
+#: With NOT gates the cut sets are prime implicants; with dynamic gates there are none.
+_PRIME_NOTE = (
+    "The tree has NOT gates, so these are prime implicants, not minimal cut sets: each is the events that occur "
+    "(events) with those that must NOT occur (not_occurred). Importance is Birnbaum (negative when an event "
+    "occurring makes the top event less likely) and the top event given each event occurred or not.")
+_DYNAMIC_NOTE = (
+    "The tree has dynamic gates (PAND, SPARE, SEQ): the order of failures matters, so there are no cut sets or "
+    "importance measures. The top event probability is by numerical integration over the events' distributions.")
 
 
 def rbd_fault_tree(
@@ -6853,20 +6861,26 @@ def analyse_fault_tree(
         return str((events.get(eid) or {}).get("label") or eid)
 
     cuts = res["cut_sets"]
-    ranked = sorted(res["events"], key=lambda e: -((e.get("importance") or {}).get("criticality") or 0.0))
+    logic = res.get("logic", "coherent")
+    if logic == "non_coherent":
+        ranked = sorted(res["events"], key=lambda e: -abs((e.get("importance") or {}).get("birnbaum") or 0.0))
+    else:
+        ranked = sorted(res["events"], key=lambda e: -((e.get("importance") or {}).get("criticality") or 0.0))
     out: dict[str, Any] = {
         "fault_tree_id": doc.id, "name": doc.name, "url": _url(f"/systems/fault-trees/{doc.id}"),
         "kind": res["kind"], "unit": res.get("unit") or None, "t": res["t"], "t_default": res["t_default"],
         "top_event_probability": res["top_event_probability"],
+        "logic": logic, "method": res.get("method", "exact"),
         "n_gates": res["n_gates"], "n_events": res["n_events"],
         "cut_sets": {
             "count": cuts["count"], "complete": cuts["complete"], "basis": cuts["basis"],
             **({"max_order": cuts["max_order"]} if cuts.get("max_order") else {}),
             "probability_sum": cuts["probability_sum"],
-            "listed": [{"events": [name(e) for e in c["events"]], "order": c["order"],
-                        "probability": c["probability"], "share_alone": c["share"]}
+            "listed": [{"events": [name(e) for e in c["events"]],
+                        **({"not_occurred": [name(e) for e in c["not_occurred"]]} if "not_occurred" in c else {}),
+                        "order": c["order"], "probability": c["probability"], "share_alone": c["share"]}
                        for c in cuts["listed"][:max_cut_sets]],
-            "note": _CUT_SET_NOTE,
+            "note": {"non_coherent": _PRIME_NOTE, "dynamic": _DYNAMIC_NOTE}.get(logic, _CUT_SET_NOTE),
         },
         "events": [
             {"name": e["label"], "probability": e["probability"], "data": e.get("source"),
@@ -6881,6 +6895,7 @@ def analyse_fault_tree(
         out["warning"] = "Some basic events use placeholder (guessed) data — results are illustrative until replaced."
     if include_gates:
         out["gates"] = [{"name": g.get("label") or g["id"], "kind": g["kind"], "k": g["k"],
+                         **({"dormancy": g["dormancy"]} if "dormancy" in g else {}),
                          "probability": g["probability"]} for g in res["gates"]]
     if export_openpsa:
         from backend.services import models as models_service
@@ -6898,9 +6913,10 @@ class FtNode(BaseModel):
     type: Literal["gate", "event"]
     label: Optional[str] = Field(None, max_length=120, description="What it means, e.g. 'Pump A fails'.")
     gate: Optional[str] = Field(None, description=(
-        "type gate: or (any input), and (all inputs) or vote (at least k of the inputs). NOT, XOR, INHIBIT and "
-        "dynamic gates are refused."))
+        "type gate: or (any input), and (all), vote (at least k), not (its one input hasn't occurred), pand (all, "
+        "left to right), spare (primary then spares, basic events) or seq (basic events, in order)."))
     k: Optional[int] = Field(None, ge=1, description="gate vote: how many inputs must occur.")
+    dormancy: Optional[float] = Field(None, ge=0, le=1, description="gate spare: 0 cold (default) to 1 hot.")
     inputs: Optional[list[str]] = Field(None, description=(
         "type gate: the ids of its inputs. A basic event may be under several gates (a repeated event, counted "
         "once)."))
@@ -6925,7 +6941,7 @@ def save_fault_tree(
         "Also save the tree as a new RBD (OR = series, AND = parallel, k of n failed = n-k+1 of n working) and "
         "link it; fixed-probability events become blocks without a model."))] = False,
 ) -> dict[str, Any]:
-    """Create or replace a fault tree: a top event, AND / OR / k-of-n vote gates and basic events, each with
+    """Create or replace a fault tree: a top event, gates (AND, OR, vote, NOT, PAND, SPARE, SEQ) and basic events, each with
     a life model or a fixed probability (guesses marked placeholder). A tree may be saved unfinished; analyse
     fault_tree says what it still needs. guide topic fault_trees has the rules."""
     from backend.services import fault_trees as ft_service
@@ -9735,7 +9751,8 @@ def import_rbd(
         filename = upload["filename"]
     with _untrusted_file(user["uid"]):
         try:
-            diagrams = rbd_import.import_file(data, filename, format=format, time_unit=time_unit)
+            diagrams = rbd_import.import_file(data, filename, format=format, time_unit=time_unit,
+                                              as_fault_tree=as_fault_tree)
         except rbd_import.RbdImportError as exc:
             if getattr(exc, "code", None) == "excel_mapping":
                 raise _excel_mapping_error(exc, data, filename) from None

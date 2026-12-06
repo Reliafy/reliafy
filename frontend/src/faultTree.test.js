@@ -132,3 +132,36 @@ test("shareText: a share of the top event in one form, a percentage to 3 signifi
   assert.equal(shareText(1e-9), "<0.001%");
   assert.equal(shareText(null), "—");
 });
+
+test("NOT and dynamic gates: summaries, dormancy and what stops analysis", async () => {
+  const { setDormancy, dormancyWord } = await import("./faultTree.js");
+  const { t, g, a, b } = build();
+  const prob = (tree) => tree.nodes.reduce((x, n) => (n.type === "event" ? setEventData(x, n.id, { probability: 0.1 }) : x), tree);
+  const done = prob(t);
+  // NOT over two inputs: saved, but flagged.
+  const not2 = setGate(done, g, "not");
+  assert.match(treeIssues(not2).find((i) => i.id === g).text, /NOT gate takes one input, it has 2/);
+  assert.equal(gateSummary(not2.nodes.find((n) => n.id === g)), "NOT · its input hasn't occurred");
+  // A spare starts cold, takes a dormancy from 0 to 1 and drops it when switched away.
+  const sp = setGate(done, g, "spare");
+  assert.equal(sp.nodes.find((n) => n.id === g).dormancy, 0);
+  assert.equal(gateSummary(sp.nodes.find((n) => n.id === g)), "SPARE · cold, 1 primary + 1 spare");
+  const warm = setDormancy(sp, g, 0.5);
+  assert.equal(warm.nodes.find((n) => n.id === g).dormancy, 0.5);
+  assert.equal(setDormancy(warm, g, 2), warm); // out of range: unchanged
+  assert.equal(dormancyWord(1), "hot");
+  assert.equal(setGate(warm, g, "pand").nodes.find((n) => n.id === g).dormancy, undefined);
+  assert.deepEqual(treeIssues(warm), []);
+  assert.equal(gateSummary(setGate(done, g, "pand").nodes.find((n) => n.id === g)), "PAND · all of 2, in order");
+  // A spare's spares are basic events; a gate there is flagged.
+  let r = addChild(sp, g, "gate");
+  assert.match(treeIssues(r.tree).find((i) => i.id === g).text, /must be a basic event/);
+  // NOT and dynamic gates can't share a tree.
+  r = addChild(warm, "top", "gate", "not");
+  const mixed = prob(addChild(r.tree, r.id, "event").tree);
+  assert.ok(treeIssues(mixed).some((i) => /both NOT gates and dynamic gates/.test(i.text)));
+  // A dynamic gate with one input.
+  const one = removeRow(setGate(done, g, "seq"), outlineRows(setGate(done, g, "seq")).find((x) => x.id === b));
+  assert.match(treeIssues(one).find((i) => i.id === g).text, /SEQ gate needs at least two inputs/);
+  void a;
+});

@@ -32,7 +32,20 @@ turn a tree into a diagram at any time.
     three sensors failing, say). Switching a gate to vote starts k at a
     majority of its inputs (2 of 3), or at what its name says ("2 of 3 pumps
     down"); a vote of 1 is an OR, and the editor says so. A name that states
-    the vote follows k when you change it.
+    the vote follows k when you change it;
+  - a **NOT** gate occurs while its one input has **not** occurred ("the
+    relief valve works"). A tree with a NOT gate is *non-coherent*: a failure
+    can make the top event less likely.
+- **Dynamic gates** care about the **order** failures happen in:
+  - a **PAND** (priority AND) gate occurs when all its inputs occur **in order**,
+    first to last (the controller fails before the motor it protects);
+  - a **SPARE** gate is a primary (its first input, an event or a gate) and its
+    spares (basic events), each switched in when the one working fails. It
+    occurs when all have failed. Its **Dormancy** says how a spare ages while it
+    waits: 0 is a **cold** spare (it can't fail in reserve), 1 a **hot** one
+    (it ages as if working), anything between a **warm** one;
+  - a **SEQ** gate's inputs (basic events) can only occur in order: each starts
+    to age when the one before it occurs.
 - The **top event** is the gate at the very top.
 
 A basic event can sit under more than one gate: a shared power supply that
@@ -46,10 +59,12 @@ Open [Fault trees](/systems/fault-trees) under System models and press
 gate's inputs indented beneath it.
 
 1. Select the top event and give it a name that says what must not happen
-   ("No water to the tank"). Choose its gate: OR, AND or vote.
+   ("No water to the tank"). Choose its gate in **Gate type**: OR, AND, vote or
+   NOT, or a dynamic gate (PAND, SPARE, SEQ) from the list's second part.
 2. Use **Add gate** and **Add basic event** to build the tree downwards. Every
    row has a **⋯** menu (or right-click the row) to add, rename, change the
-   gate, move a row up or down, move it into the gate above or out of its
+   gate (to OR, AND, vote or NOT; dynamic gates are chosen in **Gate type**),
+   move a row up or down, move it into the gate above or out of its
    gate, or delete it. Deleting a gate deletes its whole branch.
 3. Select a basic event to give it its **failure data**:
    - **Life model**: a model you've saved under Models, a failure rate or a
@@ -85,11 +100,38 @@ the reliability, the number of minimal cut sets and the largest cut set's share)
   on each column's heading.
 
 Every figure is exact, worked out by the same engine as an RBD's fault tree
-view. It's free on every plan.
+view. It's free on every plan. The line under the tiles says how the numbers
+were found.
+
+### With a NOT gate
+
+The top event probability is still exact, from the tree's decision diagram.
+Minimal cut sets don't exist when an event *not* happening can cause the top
+event, so the table lists **prime implicants** instead: the smallest groups of
+events happening **and of events not happening** ("not Relief valve fails")
+that cause the top event. The tile counts them.
+
+Importance shows **Birnbaum** (negative when an event happening makes the top
+event *less* likely) with **P(top | occurred)** and **P(top | not occurred)**.
+Criticality, Fussell–Vesely, RAW and RRW assume no NOT gates, so they aren't
+shown.
+
+### With dynamic gates
+
+The top event probability is worked out by **numerical integration** of each
+dynamic gate over its inputs' distributions (to about one part in a billion),
+with the rest of the tree exact. Because the order of failures matters, there
+are **no cut sets and no importance measures**; the curve, the drawn tree and
+each gate's probability are shown.
+
+Each dynamic gate must be an independent part of the tree: nothing under it is
+used anywhere else. A tree where a dynamic gate shares a basic event with the
+rest is refused with a note saying so.
 
 ## Turn it into an RBD, or export it
 
-- **Open as RBD** saves the tree as a new block diagram: an OR gate becomes
+- **Open as RBD** (OR, AND and vote gates only) saves the tree as a new block
+  diagram: an OR gate becomes
   blocks in series, an AND gate blocks in parallel, and a vote gate a *k*-of-*n*
   block. Its numbers match the tree's. A fixed-probability event becomes a
   block with no model (a block needs a life), and a note says so: set its model
@@ -98,16 +140,22 @@ view. It's free on every plan.
 - **Export Open-PSA XML** (in the **⋯** menu) writes the tree in the Open-PSA
   format other fault-tree tools read. Exponential and Weibull events keep their
   models; any other model is written as its probability at the time shown, and
-  the file says which.
+  the file says which. NOT gates are written as Open-PSA `not`; Open-PSA has no
+  dynamic gates, so a tree with them can't be exported.
 - **Import** on the Fault trees page reads Open-PSA XML and Galileo `.dft`
-  files as fault trees. See [Import a diagram](/guides/import-a-diagram).
+  files as fault trees. A Galileo file's spare gates (`csp`, `wsp`, `hsp`) come
+  in as SPARE gates, and `pand` and `seq` as PAND and SEQ. See
+  [Import a diagram](/guides/import-a-diagram).
 
 ## Limits
 
-- Gates are AND, OR and vote. **NOT, XOR and INHIBIT gates aren't supported**,
-  and neither are **dynamic gates** (priority-AND, spare, functional
-  dependency, sequence): a file that uses them is refused with a note. A spare
-  (standby) arrangement can be modelled in an [RBD](/systems/rbds).
+- **XOR, NAND, NOR and INHIBIT gates aren't gates here**: build XOR, NAND and
+  NOR from AND, OR and NOT, and INHIBIT as an AND with its condition as a basic
+  event. **Priority-OR and functional dependency (FDEP) gates aren't
+  supported** yet: a file that uses them is refused with a note.
+- A tree can't hold both NOT gates and dynamic gates.
+- A SPARE gate's spares and a SEQ gate's inputs are basic events, each held by
+  one such gate only.
 - A tree holds up to **500 gates and basic events**. For a bigger system,
   build an RBD with sub-systems.
 - Basic events are independent apart from repeated events. Common-cause groups

@@ -426,11 +426,18 @@ back)."""),
 
     "fault_trees": ("Fault trees built by hand: gates, basic events, analysis, RBD and Open-PSA.", """\
 Fault trees: a top event, gates and basic events, saved as their own items (list kind fault_trees).
-- Gates: or (occurs when any input occurs), and (when all do), vote with k (when at least k of its inputs do). \
-NOT, XOR, INHIBIT and dynamic gates (priority-AND, spare, functional dependency, sequence) are refused: say \
-so, and suggest an RBD (standby there) for spares.
+- Gates: or (occurs when any input occurs), and (when all do), vote with k (when at least k of its inputs do), \
+not (while its one input hasn't occurred). Dynamic gates: pand (all inputs occur, left to right), spare (a \
+primary, event or gate, then spares, basic events, switched in in turn; dormancy 0 cold to 1 hot) and seq \
+(basic events that occur in order). XOR, INHIBIT, priority-OR, FDEP and PDEP are refused (build XOR from \
+AND/OR/NOT). NOT and dynamic gates can't share a tree.
+- Results: with NOT gates the cut sets are prime implicants (not_occurred lists events that must not occur) \
+and importance is Birnbaum plus the top event given each event; exact. With dynamic gates: numerical \
+integration, no cut sets or importance, and a dynamic gate sharing events with the rest is refused. Open as \
+RBD takes AND/OR/vote only; Open-PSA export refuses dynamic gates. Galileo import (as_fault_tree) keeps \
+csp/wsp/hsp, pand and seq gates.
 - change fault_tree_save: name, top (the top event's gate id) and nodes. A gate: {id, type: gate, label, gate, \
-k (vote), inputs: [ids]}. A basic event: {id, type: event, label} plus model (as an RBD block's: \
+k (vote), dormancy (spare), inputs: [ids]}. A basic event: {id, type: event, label} plus model (as an RBD block's: \
 saved_model_id, or distribution_id + params, or mean) OR probability (a fixed unavailability q, 0 to 1). A \
 basic event may sit under several gates (a repeated event, counted once); a gate under one. unit: the models' \
 time unit. Up to 500 gates and events.

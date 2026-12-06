@@ -85,6 +85,9 @@
 }
 .ft-mark-and { border-color: var(--accent); color: var(--accent-text); }
 .ft-mark-vote { border-style: dashed; }
+/* Dynamic gates (the order of failures matters): a double outline; a NOT gate: the text-secondary ring. */
+.ft-mark-pand, .ft-mark-spare, .ft-mark-seq { border: 3px double var(--text-secondary); }
+.ft-mark-not { border-color: var(--text-secondary); }
 .ft-mark-event { min-width: 14px; width: 14px; height: 14px; padding: 0; border-radius: var(--radius-full); border: 2px solid var(--text-secondary); background: transparent; margin: 0 var(--space-3); }
 .ft-issue {
   flex: none;

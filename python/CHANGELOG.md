@@ -4,6 +4,11 @@
 
 Needs a server on the same release.
 
+- **NOT and dynamic fault-tree gates**: `change fault_tree_save` takes gates `not`, `pand`, `spare` (with
+  `dormancy`, 0 cold to 1 hot) and `seq`. `analyse fault_tree` adds `logic` (`coherent`, `non_coherent`,
+  `dynamic`) and `method` (`exact`, `exact_bdd`, `integration`); with NOT gates the cut sets are prime implicants
+  (`basis` `prime_implicants`, each row's `not_occurred`), with dynamic gates there are none (`basis` `none`).
+  `change import_rbd` with `as_fault_tree` keeps a Galileo file's spare, PAND and SEQ gates.
 - **A chance of surviving is quoted with a one-sided lower bound** (server change; the 90% rule):
   `analyse reliability_at` with `confidence` adds `reliability_lower` and `failure_upper` at each time (the
   one-sided bounds to quote) beside the two-sided `reliability_bounds` / `failure_bounds`; `analyse rbd`
