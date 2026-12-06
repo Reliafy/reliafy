@@ -212,8 +212,10 @@ same 40% drop, three looks and O'Brien-Fleming type boundaries, the plan needs
 at most **97 failures** (95 for a single analysis), looking at 33, 65 and 97,
 and about **81** on average if the change is real. The **Stopping boundaries**
 table gives, for each look, the failures, the hazard ratio and z it takes to
-stop, the nominal p-value each look is held to, and the chance of stopping
-there with the change and without it.
+stop, the nominal p-value each look is held to, then, with the change and
+without it, the **Chance of crossing the boundary** there (a finding for the
+change) and the **Chance the test ends here**. At the last look the test ends
+either way, so its "ends here" chance includes ending without a finding.
 
 **Power** is the chance the test detects the change if it is real; 80% is the
 usual choice. Tick **Only looking for an improvement** when a change for the

@@ -285,8 +285,9 @@ has block types for the common cases:
 - **Sub-system** — embeds another saved RBD as a single block, so you can build
   a diagram of pumping stations where each station is its own diagram. On a repairable
   diagram the sub-system must be repairable too ([how it's worked out](/guides/repairable-availability)). **Select a saved RBD**
-  lists your diagrams newest first (or by name); type to filter, then pick with the mouse, or
-  with ↑ ↓ and Enter.
+  lists your diagrams newest first (or by name), each with its **Kind** (Repairable or
+  Non-repairable); type to filter, then pick with the mouse, or with ↑ ↓ and Enter. On a
+  repairable diagram the non-repairable ones are greyed out, with the reason under the name.
 - **Load-sharing** — units that split a common load, where survivors get
   stressed as others fail. Covered in its own [guide](/guides/load-sharing).
 

@@ -257,7 +257,8 @@ controller's. That's the asymmetry worth knowing before you spend money:
 redundancy and faster repairs pay where the downtime is, and do almost nothing
 elsewhere, however satisfying they feel.
 
-The figures behind the headline (mean up and down time, failure frequency,
+The figures behind the headline (mean up and down time, failure frequency
+per hour with the stops a year beside it,
 expected failures and downtime over the window, and each block's importance) are
 under **Details**. There, **Run simulation** (Pro) adds the spread of outcomes:
 percentiles, a confidence band, and the chance of no outage where it isn't exact. On the Free plan,

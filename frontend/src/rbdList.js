@@ -30,10 +30,16 @@ export const rbdNames = (r) => [r.name, ...(r.children || []).flatMap(rbdNames)]
 // The sub-system picker's rows: the diagrams whose name holds every word typed, sorted by
 // name (A to Z) or by when they were last changed (newest first). ``exclude`` is the diagram
 // being edited (a diagram can't be its own sub-system).
-export function subsystemRows(rows, { query = "", sort = "updated", exclude = null } = {}) {
+// ``repairable``: the diagram being edited is repairable, so a non-repairable
+// one can't be its sub-system (ANA-RBD-34): each row says its kind, and one
+// that can't be used here carries ``reason`` (shown greyed, not pickable).
+export const SUBSYSTEM_NOT_REPAIRABLE = "Non-repairable: a repairable diagram needs a repairable sub-system";
+export function subsystemRows(rows, { query = "", sort = "updated", exclude = null, repairable = false } = {}) {
   const words = String(query || "").toLowerCase().split(/\s+/).filter(Boolean);
   const out = (rows || []).filter((r) => r && r.id !== exclude
-    && words.every((w) => String(r.name || "").toLowerCase().includes(w)));
+    && words.every((w) => String(r.name || "").toLowerCase().includes(w)))
+    .map((r) => ({ ...r, kind: r.repairable ? "Repairable" : "Non-repairable",
+                   reason: repairable && !r.repairable ? SUBSYSTEM_NOT_REPAIRABLE : null }));
   const when = (r) => Date.parse(r.updated_at || r.created_at || "") || 0;
   return out.sort(sort === "name"
     ? (a, b) => String(a.name || "").localeCompare(String(b.name || ""), "en", { sensitivity: "base" })

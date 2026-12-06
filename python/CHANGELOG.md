@@ -4,6 +4,11 @@
 
 Needs a server on the same release.
 
+- **`reliafy import rbd --as-fault-tree`**: saves each top event of an Open-PSA or Galileo file as a fault tree
+  (keeping NOT and dynamic gates) instead of an RBD; the server's "uses NOT logic" refusal now names it.
+- **Status words read at fit time** (server change): a status column of words with no `c_meanings` ("failed",
+  "in service", "running", "suspended", "removed") is read the way the dataset page reads it; a word it can't
+  read is refused by name, with how to map it, instead of "Variable 'c' cannot contain NaN values".
 - **Delete a fleet** (server change): `change fleet_delete` (`fleet_id`) deletes one of your own fleets and its
   alert rules, as the app's Delete does. `fleet_create` and `fleet_update` now also return `fleet_id` at the top
   level (as `model_save` returns `model_id`); the nested `fleet` object is unchanged.

@@ -1043,6 +1043,7 @@ reliafy push model.json                        # {distribution, params | data, n
 reliafy upload bearings.xlsx --name Bearings   # CSV or .xlsx as a dataset
 reliafy upload replacements.csv --x-col fleet_hours --one-stream --record-end 216000   # one stream of events
 reliafy import rbd plant.xml                   # BlockSim, Open-PSA, Galileo, RePyability, Excel
+reliafy import rbd tree.xml --as-fault-tree    # Open-PSA or Galileo top events as fault trees
 reliafy import excel fmea.xlsx --target rcm --position POSITION_ID
 reliafy import rcm fmea.csv --position POSITION_ID --dry-run    # CSV or .xlsx, previewed
 reliafy ingest usage meters.csv --fleet FLEET_ID

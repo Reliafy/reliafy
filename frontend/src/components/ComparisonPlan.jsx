@@ -65,7 +65,8 @@ function Boundaries({ result }) {
       <CardHeader level={3} spaced title="Stopping boundaries" />
       <p className="text-muted sm mt-1 mb-0">
         {gs.boundary_name}{gs.futility ? ", with a non-binding futility boundary" : ""}. Hazard ratio is new over old;
-        z is the log-rank statistic, signed so that large values favour the change.
+        z is the log-rank statistic, signed so that large values favour the change. Crossing the boundary is a
+        finding for the change; the test also ends at the last look without one.
       </p>
       <div className="table-scroll mt-2">
         <table className="table table-numbers">
@@ -78,8 +79,10 @@ function Boundaries({ result }) {
               <th className="num">Nominal p</th>
               {gs.futility && <th className="num">Stop for futility<span className="th-unit">hazard ratio {fut}</span></th>}
               {gs.futility && <th className="num">Futility z<span className="th-unit">z ≤</span></th>}
-              <th className="num">Chance of stopping<span className="th-unit">with the change</span></th>
-              <th className="num">Chance of stopping<span className="th-unit">without it</span></th>
+              <th className="num">Chance of crossing the boundary<span className="th-unit">with the change</span></th>
+              <th className="num">Chance of crossing the boundary<span className="th-unit">without it</span></th>
+              <th className="num">Chance the test ends here<span className="th-unit">with the change</span></th>
+              <th className="num">Chance the test ends here<span className="th-unit">without it</span></th>
             </tr>
           </thead>
           <tbody>
@@ -88,10 +91,12 @@ function Boundaries({ result }) {
                 <td>{r.look}</td>
                 <td className="num">{formatNumber(r.events, { sig: 7 })}</td>
                 <td className="num">{formatNumber(r.efficacy_hazard_ratio, { sig: 3 })}</td>
-                <td className="num">{formatNumber(r.efficacy_z, { sig: 4 })}</td>
+                <td className="num">{formatNumber(r.efficacy_z, { sig: 4, keepZeros: true })}</td>
                 <td className="num">{formatProbability(r.efficacy_p)}</td>
                 {gs.futility && <td className="num">{formatNumber(r.futility_hazard_ratio, { sig: 3 })}</td>}
                 {gs.futility && <td className="num">{formatNumber(r.futility_z, { sig: 3 })}</td>}
+                <td className="num">{formatPercent(r.efficacy_with_change)}</td>
+                <td className="num">{formatPercent(r.efficacy_no_change)}</td>
                 <td className="num">{formatPercent(r.stop_with_change)}</td>
                 <td className="num">{formatPercent(r.stop_no_change)}</td>
               </tr>

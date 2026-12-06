@@ -15,7 +15,7 @@ import { graphSignature, resultIsStale } from "../rbdSignature.js";
 import RbdEmptyState from "./RbdEmptyState.jsx";
 import { diagramGap } from "../rbdReadiness.js";
 import CovariatesModal from "./CovariatesModal.jsx";
-import { covariateWords } from "../rbdTvc.js";
+import { covariatesInUse } from "../rbdTvc.js";
 import BoundCovariatesModal from "./BoundCovariatesModal.jsx";
 import { boundNodes } from "../covariate.js";
 import { getBoundBlocks, getRbdAgesNow } from "../api.js";
@@ -43,7 +43,7 @@ import { AT_TIME_NOTE, atTimeLabel, peakPfdText, pfdAtLabel } from "../rbdAtTime
 import { formatDate } from "../dates.js";
 import { hoursPerUnit } from "./rbdModelText.js";
 import { RBD_CALCULATED_EVENT, RBD_EVALUATE_AT_EVENT } from "../rbdBuilderOps.js";
-import { bandDefault, blockCounts, boundsStatement, importanceHeading, importanceOutOfDate, rbdKeyFigures, reliabilityBoundOf, reliabilityMethod, reliabilityPct, timeInWords, upDownSplit } from "../rbdCalcText.js";
+import { bandDefault, blockCounts, boundsStatement, downtimeText, failureFrequencyText, importanceHeading, importanceOutOfDate, rbdKeyFigures, reliabilityBoundOf, reliabilityMethod, reliabilityPct, timeInWords, upDownSplit } from "../rbdCalcText.js";
 import { VoteFix } from "./RbdValidation.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { importanceRows } from "../rbdImportance.js";
@@ -186,6 +186,14 @@ function JointAgesNote({ result }) {
 
 // A repairable diagram's Reliability view: how the time to the first failure was worked out (exact,
 // free; or simulated, Pro, with the free quick run's note), in words, beside the answer.
+// The covariate values the answer was worked out with, block by block, and
+// which of them nobody set (ANA-UNC-03): beside the answer, not only on the bar.
+function CovariatesUsed({ used }) {
+  return (
+    <p className="rbd-bounds-note rbd-covariates-used text-muted sm" role="note">{used.text}</p>
+  );
+}
+
 function FirstFailureMethod({ result }) {
   const ff = result.first_failure;
   if (!ff) return null;
@@ -212,7 +220,8 @@ function FirstFailureMethod({ result }) {
 // the diagram's blocks, for the Blocks card's units. ``voteNodes`` / ``onFixVote``: the check's
 // vote nodes and the builder's fix, for "Make it 1 of 2" beside a 2-of-2 warning.
 export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBandTargets = null, onRankAt = null, ranking = false,
-                          bandAsked = null, bandReason = null, graphNodes = null, voteNodes = null, onFixVote = null }) {
+                          bandAsked = null, bandReason = null, graphNodes = null, voteNodes = null, onFixVote = null,
+                          covUsed = null }) {
   const x = result.time;
   const [active, setActive] = useState("sf");
   const unit = result.unit;
@@ -321,6 +330,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
       {figures.tiles.some((f) => f.key === "answer") && (
         <CovariateMethod as="p" schedules={result.covariate_schedules} className="rbd-covariate-method text-muted sm" />
       )}
+      {covUsed && <CovariatesUsed used={covUsed} />}
       {bounds && <p className={"rbd-bounds-note text-muted sm" + (bounds.bounds ? "" : " is-none")} role="note">{bounds.text}</p>}
       {figureMethod && (
         <p className="rbd-bounds-note text-muted sm" role="note"><MethodTag method={figureMethod.method} /> {figureMethod.text}</p>
@@ -507,12 +517,8 @@ const pctOf = (v, spread = null) => {
   return v > HIGH_AVAILABILITY ? `${availabilityPct(v)} (down ${downPct(v)})` : availabilityPct(v);
 };
 
-// "2.8 h", "17 min": downtime in hours, small values in minutes.
-function hoursText(h) {
-  if (h == null || !Number.isFinite(h)) return null;
-  if (h > 0 && h < 1) return `${formatNumber(h * 60, { sig: 2 })} min`;
-  return `${formatNumber(h, { sig: 2 })} h`;
-}
+// "106 h", "17.3 min": downtime in hours, small values in minutes (rbdCalcText).
+const hoursText = downtimeText;
 
 // The block with the largest share of system downtime (the failure-oriented
 // criticality, exact at the long-run availabilities) — the one "weakest link"
@@ -1167,7 +1173,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
     { label: "Unavailability", value: pct3(simulatedOnly ? (a == null ? null : 1 - a) : result.unavailability), raw: simulatedOnly ? a : result.unavailability },
     { label: "Mean up time", value: `${formatNumber(result.mean_up_time)}${u}`, raw: result.mean_up_time, title: basisNote("mean_up_time") },
     { label: "Mean down time", value: `${formatNumber(result.mean_down_time)}${u}`, raw: result.mean_down_time, title: basisNote("mean_down_time") },
-    { label: "Failure frequency", value: `${formatNumber(result.failure_frequency)}${unit ? ` /${unitInText(unit).replace(/s$/, "")}` : ""}`, raw: result.failure_frequency },
+    { label: "Failure frequency", value: failureFrequencyText(result.failure_frequency, unit, hoursPerUnit(unit)), raw: result.failure_frequency },
     hasSim && result.next_failure && { label: "Mean residual life", value: `${meanResidualLife(result.next_failure)}${u}` },
   ].filter((r) => r && (r.raw === undefined || r.raw != null));
   const span = exactOk ? `${formatNumber(exact.window)}${u}` : "";
@@ -1625,6 +1631,8 @@ export default function RbdCalculator({
   }, [evalT]); // eslint-disable-line react-hooks/exhaustive-deps
   const [condAge, setCondAge] = useState(""); // conditional survival age s
   const [covValues, setCovValues] = useState({}); // {nodeId: {covName: value}}
+  // The covariate values the shown result was calculated with (ANA-UNC-03).
+  const [covUsed, setCovUsed] = useState(null);
   const [calcSig, setCalcSig] = useState(null); // inputs used for the last calc
   const [showCov, setShowCov] = useState(false);
   // Confidence band (#103), with intervals at several B-lives and times (#325).
@@ -1958,6 +1966,7 @@ export default function RbdCalculator({
           setEvalTAuto(true);
         }
       }
+      setCovUsed(covariatesInUse(covNodes, covValues));
       setCalcSig(JSON.stringify({ t: tSent, ts: atTimeSent, s: sInput, cov, band: relView ? bandSig : null, now, target, at: atUsed, ff: firstFailure }));
       if (!res.job) {
         setPhase("idle");
@@ -2290,15 +2299,7 @@ export default function RbdCalculator({
           <span className="text-muted">
             {covNodes.length} proportional-hazards node
             {covNodes.length === 1 ? "" : "s"} —{" "}
-            {covNodes
-              .map(
-                (node) =>
-                  `${node.label}: ` +
-                  node.covariates
-                    .map((c) => covariateWords(c.name, covValue(node, c), node.schedules?.[c.name]))
-                    .join(", ")
-              )
-              .join(" · ")}
+            {covariatesInUse(covNodes, covValues).text.replace(/^Covariates used: /, "")}
           </span>
         </div>
       )}
@@ -2449,6 +2450,7 @@ export default function RbdCalculator({
         </div>
       )}
 
+      {result && !stale && result.kind === "repairable" && covUsed && <CovariatesUsed used={covUsed} />}
       {result && !stale && result.kind === "repairable" && (
         <AvailabilityView
           result={result}
@@ -2494,6 +2496,7 @@ export default function RbdCalculator({
           name={name}
           bandAsked={result.band ? true : runBand ? runBand.asked : false}
           bandReason={runBand?.reason ?? null}
+          covUsed={covUsed}
           graphNodes={graph.nodes}
           voteNodes={validation?.vote_nodes}
           onFixVote={onFixVote}

@@ -2726,6 +2726,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
       {modal === "subsystem" && (
         <SubsystemModal
           exclude={savedRbdId}
+          repairable={!!repairable}
           onClose={() => {
             setModal(null);
             setSubsystemNodeId(null);

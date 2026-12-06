@@ -263,3 +263,16 @@ test("the result card says exact and free, or which blocks were simulated and fr
   assert.equal(reliabilityMethod({ first_failure: { exact: true } }), null);
   assert.equal(reliabilityMethod(null), null);
 });
+
+test("hours down a year and stops a year keep 3–4 significant figures (ANA-RBD-33)", async () => {
+  const { downtimeText, failureFrequencyText } = await import("./rbdCalcText.js");
+  // Three filters (MTBF 2,000 h, MTTR 8 h) in series with a duty pair of pumps (1,500 h, 24 h):
+  // unavailability 0.012150 → 106.4 h a year, not "110 h".
+  const u = 1 - (2000 / 2008) ** 3 * (1 - (24 / 1524) ** 2);
+  assert.equal(downtimeText(u * 8760), "106 h");
+  assert.equal(downtimeText(0.0496), "2.98 min");
+  // Stops: 1 / (mean up 658.0 h + mean down 8.09 h) = 0.001501 /hour = 13.15 a year.
+  const freq = 1 / (658.0 + 8.09);
+  assert.equal(failureFrequencyText(freq, "hours", 1), "0.001501 /hour (13.15 a year)");
+  assert.equal(failureFrequencyText(freq, "cycles", null), "0.001501 /cycle");
+});
