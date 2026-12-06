@@ -313,3 +313,23 @@ def test_the_chance_of_passing_a_budget_is_worked_out():
     assert gap["chance_above"] is None and "leaves costs out" in gap["note"]
     with pytest.raises(FleetValidationError, match="budget"):
         quick_forecast({**body, "budget": -5})
+
+
+def test_a_lead_time_keeps_its_period_when_the_window_changes():
+    """SPC-J02: three gearboxes (MTBF 15 years), a 26-week lead time. With a 26-week window it's hold 1
+    and a 9.5% chance of running out with none (1 − e^(−3 × 0.5 / 15)). A 10-year window is counted in
+    quarters: the 26 weeks typed are converted (1.993 quarters), not read as 26 quarters, which gave
+    hold 3 and 73%."""
+    gearbox = {"distribution_id": "exponential", "params": [{"name": "failure_rate", "value": 1 / 15}],
+               "unit": "years", "name": "Gearbox", "ages": [0, 0, 0]}
+    hand = 1 - math.exp(-3 * 0.5 / 15)
+    weeks = quick_forecast({"start": "2026-12-06", "window": {"value": 26, "unit": "weeks"}, "part": gearbox,
+                            "spares": {"service_level": 0.95, "lead_time": 26, "time_unit": "weeks"}})
+    years = quick_forecast({"start": "2026-12-06", "window": {"value": 10, "unit": "years"}, "part": gearbox,
+                            "spares": {"service_level": 0.95, "lead_time": 26, "time_unit": "weeks"}})
+    assert weeks["period_label"] == "weeks" and years["period_label"] == "quarters"
+    for out in (weeks, years):
+        sp = out["part"]["spares"]
+        assert sp["hold"] == 1
+        assert sp["risk_curve"][0][1] == pytest.approx(hand, abs=0.01)
+    assert years["part"]["spares"]["lead_time"] == pytest.approx(26 * 7 / 91.3125)

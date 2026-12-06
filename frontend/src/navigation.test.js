@@ -160,8 +160,13 @@ test("without Reliafy Maintenance: no Assets, and Maintenance opens on RCM studi
   assert.equal(m.children, undefined);
   // With Reliafy Maintenance it opens on Orders, with Packages and RCM studies under it.
   assert.equal(liveEntries(ALL).find((e) => e.id === "maintenance").to, "/maintenance/work-orders");
-  // With only the preview, Requests is its one child.
-  assert.deepEqual(kids(liveEntries({ preview: true }), "maintenance"), ["Requests"]);
+  // With only the preview it opens on RCM studies and lists it first, then Requests: an entry that only
+  // opens its list never hides the page it opens on (PLN-RET-01).
+  assert.deepEqual(kids(liveEntries({ preview: true }), "maintenance"), ["RCM studies", "Requests"]);
+  // Reliafy Maintenance with work management off: it opens on Packages, listed first.
+  const noOrders = liveEntries({ maintenance: true }).find((e) => e.id === "maintenance");
+  assert.equal(noOrders.to, "/maintenance/packages");
+  assert.deepEqual(noOrders.children.map((c) => c.label), ["Packages", "RCM studies"]);
 });
 
 test("work management turned off: no Orders, and Maintenance opens on Packages", () => {
@@ -169,8 +174,9 @@ test("work management turned off: no Orders, and Maintenance opens on Packages",
   const live = liveEntries(off);
   const m = live.find((e) => e.id === "maintenance");
   assert.equal(m.to, "/maintenance/packages");
-  // Packages is the landing page itself, not repeated as a child; no Orders anywhere.
-  assert.deepEqual(kids(live, "maintenance"), ["RCM studies"]);
+  // Packages is where it opens and stays listed first: the full menu's entry only opens its list, so
+  // without the line Packages could be reached only by its address (PLN-RET-01). No Orders anywhere.
+  assert.deepEqual(kids(live, "maintenance"), ["Packages", "RCM studies"]);
   assert.ok(!everyLink(live).includes("/maintenance/work-orders"));
   // A technician's menu opens Maintenance on Packages too.
   assert.equal(buildMenu({ roles: ["technician"], has: off }).main[2].to, "/maintenance/packages");

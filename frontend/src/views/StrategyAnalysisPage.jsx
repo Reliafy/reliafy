@@ -20,6 +20,8 @@ import OverhaulReplaceResult from "../components/OverhaulReplaceResult.jsx";
 import { inputRows, reopenLink } from "../analysisInputs.js";
 import { useCurrency } from "../WorkspaceProvider.jsx";
 import Loading from "../components/ui/Loading.jsx";
+import Callout from "../components/ui/Callout.jsx";
+import { modelChangedText } from "../modelChanged.js";
 
 import Card from "../components/ui/Card.jsx";
 const KIND_LABEL = {
@@ -82,6 +84,13 @@ export default function StrategyAnalysisPage() {
           />
         }
       />
+
+      {/* Its results are as saved: the model they were worked out on has changed since (NEW-J16). */}
+      {doc.model_changed && (
+        <Callout tone="warning" role={null}>
+          {modelChangedText(doc.model_changed)} These results are from the model as it was when saved.
+        </Callout>
+      )}
 
       <AnalysisInputs doc={doc} currency={currency} />
 

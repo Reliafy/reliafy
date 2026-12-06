@@ -116,7 +116,8 @@ The chart shows each period with its likely range as whiskers, and **By
 month** gives the same numbers in a table. **Export CSV** saves them. On
 **Spares**, **When next** gives the period by which each of the first spares is
 likely used, and **Spares: how many to hold** takes the part's lead time and
-your service level.
+your service level. The lead time keeps the time you typed: 26 weeks stays 26
+weeks when a longer window counts in quarters (it shows as 1.993 quarters).
 
 ## Supporting work: what if it isn't done?
 

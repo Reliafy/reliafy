@@ -4617,3 +4617,7 @@ export function countMaintenanceStock(partId, body) {
 export function downloadDiagnostics() {
   return downloadFile("/api/org/diagnostics", "reliafy-diagnostics.zip");
 }
+// Where a saved non-repairable model is used, by its id ({rbds, fleets, analyses, positions|null}).
+export function getModelUsedIn(id) {
+  return request(`/api/models/${encodeURIComponent(id)}/used-in`);
+}

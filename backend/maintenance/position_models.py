@@ -1513,6 +1513,26 @@ def model_uses(m, position_id: str) -> dict:
     return {"top": {"id": top["id"], "name": top.get("name") or ""}, "uses": uses}
 
 
+def positions_using(m, model_id: str) -> list[dict]:
+    """The positions a saved model is assigned to (the model page's "Used in"): [{model_id,
+    position_id, position_name, top_id, top_name}], retired positions and removed links left out."""
+    out = []
+    for link in m.s.nodes(m.org, "ModelLink"):
+        if link.get("removed") or link.get("model_id") != model_id:
+            continue
+        pid = link.get("position_id")
+        pos = m.s.node(m.org, pid, "Position")
+        if pos is None or pos.get("retired"):
+            continue
+        try:
+            top = m._top_of(pid) or {}
+        except Exception:  # noqa: BLE001 - a position whose tree can't be read is named alone
+            top = {}
+        out.append({"model_id": model_id, "position_id": pid, "position_name": pos.get("name") or "",
+                    "top_id": top.get("id"), "top_name": top.get("name") or ""})
+    return out
+
+
 def link_saved(m, db, owners, hidden, position_id: str, model_type: str, model_id: str, failure_mode_ids=None,
                note: str = "", replace_link_id: str | None = None) -> dict:
     """Attach a saved model the reader can open (theirs or a sample) to a position."""

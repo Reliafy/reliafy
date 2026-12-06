@@ -185,7 +185,11 @@ export function featureList({ live = [], has = {}, billing = false, team = false
       const arrange = t.kinds.includes("pos") ? "positions" : "classes";
       out.push({
         kind: "feature", id: `tab:${t.id}`, label: t.label, tab: t.id, path: explorerPath(arrange, { tab: t.id }),
-        context: "Tab in the Explorer, on an asset", words: [...(SYNONYMS[`tab:${t.id}`] || [])], about: t.title,
+        // A tab only an item class has (Forecast, Spares) says so: on an asset's positions there's no such tab
+        // (SPC-J07 looked for Spares there).
+        context: t.kinds.includes("pos") ? "Tab in the Explorer, on an asset"
+          : "Tab in the Explorer, on an item class (an asset arranged by Classes)",
+        words: [...(SYNONYMS[`tab:${t.id}`] || [])], about: t.title,
       });
     }
   }

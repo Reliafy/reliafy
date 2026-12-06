@@ -12,6 +12,10 @@ Needs a server on the same release.
 - **Download as Python for correlated lives** (server change): a copula model's script fits each life and the
   copula with SurPyval; the joint answers also give `all_fail` (every life failed by its time) with
   `all_fail_upper` (90% one-sided) and `all_fail_independent`.
+- **A changed model, said** (server change): `analyse fleet_forecast` (as saved) gives `forecast.model_changed`
+  ({since, was, now, last}) when the fleet's model changed since the app last worked the forecast out; a saved
+  start date that has passed carries the items' use to today (`forecast.use_as_at`, each item's `use_now`).
+- **Packages in search** (server change): `list search` takes kind `package` (Reliafy Maintenance users).
 - **`reliafy fit` names bad rows**: a local CSV with blank or text ("n/a") cells in the time, status or count
   column is refused naming every such row, as the server does, instead of crashing; a wholly blank row is
   skipped, and a time column with a few bad cells is still found.

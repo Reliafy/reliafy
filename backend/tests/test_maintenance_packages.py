@@ -885,3 +885,20 @@ def test_packaged_tasks_first_visit_is_never_a_whole_cycle_late(m, today):
     assert Cadence(12, "months", "2027-11-01", weekday="Monday", nth=1).on_or_after("2027-11-01").isoformat() \
         == "2027-11-01"
     _same_after_rebuild(m)
+
+
+def test_a_paused_package_says_its_first_visit_once_back(m, today):
+    """PLN-RET-01: "None while it's paused" beside its task's next planned date. A package paused until a
+    day says the first visit from that day: visits inside the pause are skipped."""
+    plant = _plant(m)
+    pkg = m.create_package("Fence walk", position_id=plant["pids"]["Fence"], every=2, unit="weeks",
+                           weekday="Saturday", tasks=plant["weekly"][12:14])
+    before = m.package(pkg["id"])["next_visit"]
+    paused = m.pause_package(pkg["id"], "fence contractor on site", until="2026-12-01")
+    assert paused["status"] == "paused" and paused["next_visit"] is None
+    after = paused["after_pause"]
+    assert after >= "2026-12-01" and after >= before
+    assert date.fromisoformat(after).strftime("%A") == "Saturday"
+    # No return date: nothing to say.
+    m.resume_package(pkg["id"])
+    assert m.pause_package(pkg["id"], "open-ended").get("after_pause") is None

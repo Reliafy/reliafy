@@ -128,3 +128,12 @@ test("the answer for the whole forecast reads plainly and goes in the CSV", () =
   assert.ok(first.endsWith(",2.402,4,1,0,1,2"), first);
   assert.ok(second.endsWith(",,,,,,"), second);
 });
+
+// SPC-J02: read without the field's value, "If we hold , the chance…" had no number.
+import { whatIfText as whatIfWords } from "./sparesPlan.js";
+
+test("the what-if says the number held in its words", () => {
+  assert.equal(whatIfWords("1", 0.095, "the lead time"), ": with 1 held, the chance of running out over the lead time is ");
+  assert.equal(whatIfWords("2", 0.01, "the lead time", "kits"), ": with 2 kits held, the chance of running out over the lead time is ");
+  assert.equal(whatIfWords("", 0.5, "the lead time"), "");
+});

@@ -500,6 +500,10 @@ def get_analysis(
     if doc is None or doc.id in ctx.hidden:
         return JSONResponse(status_code=404, content={"detail": "Analysis not found."})
     payload = {**_analysis_summary(doc, ctx), "inputs": doc.inputs, "results": doc.results}
+    # Its results are as saved: say when the model they were worked out on has changed since.
+    change = strategy_store.model_change(session, doc, [*ctx.read_owners, doc.owner_id])
+    if change:
+        payload["model_changed"] = change
     if via_share:
         payload["shared_by"] = shares_service.shared_by_for(session, ctx.uid, doc.id)
     return JSONResponse(content=payload)

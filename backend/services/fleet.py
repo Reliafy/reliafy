@@ -231,8 +231,12 @@ def _with_start(db, fleet: Fleet, today: date | None = None):
     if start <= today:
         info = {"start_date": today.isoformat()}
         if start < today:
+            # The items' use was entered for that start (or on the day it was last changed, when
+            # later): carried to today at each item's rate, so the window and the ages agree.
+            fleet, carried = _carry_use(fleet, start, today)
             info["warning"] = (f"The start date ({start.isoformat()}) has passed, so the forecast starts "
-                               f"today ({today.isoformat()}).")
+                               f"today ({today.isoformat()}). {carried['text']}")
+            info["carried"] = carried
         return fleet, info
     days = (start - today).days
     if days > MAX_START_YEARS * 366:
@@ -245,6 +249,59 @@ def _with_start(db, fleet: Fleet, today: date | None = None):
                                 "months, quarters or years)."}
     lead = days / per
     return fleet.model_copy(update={"settings": {**settings, "_lead": lead}}), {"start_date": start.isoformat()}
+
+
+def item_use_as_at(item: dict) -> date | None:
+    """The day an item's current use was entered (``use_as_at``, set when it's saved) or last read
+    through the API (``latest_read_at``), the later of the two; None when neither is stored."""
+    days = []
+    for key in ("use_as_at", "latest_read_at"):
+        raw = item.get(key)
+        if not raw:
+            continue
+        try:
+            days.append(date.fromisoformat(str(raw)[:10]))
+        except ValueError:
+            continue
+    return max(days) if days else None
+
+
+def _carry_use(fleet: Fleet, start: date, today: date):
+    """(fleet, carried) when a saved start date has passed: each item's current use as at the day
+    it was entered (``item_use_as_at``; the start date when none is stored) carried forward to
+    today at the item's usage rate (and its time in service by the same periods). ``carried``:
+    ``{"as_at"`` (the one day, or None when the items' days differ), ``"items"`` ({id: {as_at,
+    use_now}}), ``"text"``}; nothing is carried with periods that aren't a length of time."""
+    settings = fleet.settings or {}
+    per = period_days(settings.get("period_label", "months"))
+    default_rate = float(settings.get("default_rate", 0) or 0)
+    rate_source = settings.get("rate_source") or "manual"
+    items, rows, days = [], {}, set()
+    for it in fleet.items or []:
+        as_at = item_use_as_at(it) or start
+        days.add(as_at)
+        elapsed = max(0, (today - as_at).days)
+        if per is None or elapsed == 0:
+            items.append(it)
+            continue
+        periods = elapsed / per
+        rate, _basis = item_rate(it, default_rate, rate_source)
+        moved = {**it, "current_use": float(it.get("current_use") or 0.0) + rate * periods}
+        if it.get("service_periods") is not None:
+            moved["service_periods"] = float(it["service_periods"]) + periods
+        items.append(moved)
+        rows[it.get("id")] = {"as_at": as_at.isoformat(), "use_now": moved["current_use"]}
+    one = next(iter(days)) if len(days) == 1 else None
+    since = one.isoformat() if one else "the day each was entered"
+    if per is None:
+        text = (f"The items' current use is as at {since}, not carried forward: the periods aren't a "
+                "length of time.")
+    elif not rows:
+        text = "The items' current use is as at today."
+    else:
+        text = f"Each item's current use is as at {since}, carried forward to today at its usage rate."
+    carried = {"as_at": one.isoformat() if one else None, "items": rows, "text": text}
+    return fleet.model_copy(update={"items": items}), carried
 
 
 def _lead(settings: dict) -> float:
@@ -505,12 +562,20 @@ def replace_items(db, fleet_id: str, settings, items, owner_id: str,
     fleet.settings = _clean_settings(settings)
     previous = {it.get("id"): it for it in (fleet.items or [])}
     fleet.items = _clean_items(items)
+    today = time_zones.today(time_zones.of_owner(db, fleet.owner_id)).isoformat()
     for it in fleet.items:
         # Rate-estimator state belongs to the server; keep it across UI saves.
         old = previous.get(it["id"]) or {}
         for key in ESTIMATE_KEYS:
             if key in old:
                 it[key] = old[key]
+        # The day its current use was entered: kept while the use is unchanged, today when it's new
+        # or changed (a passed start date carries the use forward from it, _carry_use).
+        same = old and abs(float(old.get("current_use") or 0.0) - it["current_use"]) <= 1e-12
+        if same and old.get("use_as_at"):
+            it["use_as_at"] = old["use_as_at"]
+        elif not same:
+            it["use_as_at"] = today
     fleet.updated_at = access.next_updated_at(fleet.updated_at)
     result = db.fleets.update_one(
         query,
@@ -555,6 +620,14 @@ def compute(db, fleet: Fleet, owners, *, item_periods: bool = False, spares_opts
         out = {**out, "start_date": start["start_date"]}
         if start.get("warning"):
             out["warnings"] = [start["warning"], *(out.get("warnings") or [])]
+        carried = start.get("carried")
+        if carried:
+            # Each row says the day its use was entered and its use today, as the forecast took it.
+            out["use_as_at"] = carried["as_at"]
+            for row in out.get("per_item") or []:
+                moved = carried["items"].get(row.get("id"))
+                if moved:
+                    row.update({"use_as_at": moved["as_at"], "use_now": moved["use_now"]})
     return out
 
 
@@ -1800,6 +1873,55 @@ def forecast_repairable(model, ages, rates, periods: int, items, services=None, 
         "units": core["units"],
         **({"yearly_interval": core["yearly_interval"]} if core.get("yearly_interval") is not None else {}),
     }
+
+
+# ---- The model a forecast was worked out from ---------------------------------------
+
+# The saved results a forecast reads from any kind of model: a change in any of them is a change of
+# model (a refit, new parameters), a rename isn't.
+_STAMP_KEYS = ("kind", "family", "distribution_id", "distribution", "params", "extras", "coefficients", "unit")
+
+
+def model_stamp(db, fleet: Fleet, owners=None) -> dict | None:
+    """The fleet's model as it is now, to tell later whether it changed: ``{"key"`` (a fingerprint
+    of what the forecast reads), ``"model"`` ({name, distribution, distribution_id, unit, params:
+    [{name, value}]}, a short summary to show)}``; None when the model is gone."""
+    kind = fleet.model_kind
+    if kind == "recurrent":
+        doc = recurrent_service.get_model(db, fleet.model_id, owners)
+    elif kind == "alt":
+        doc = alt_service.get_model(db, fleet.model_id, owners)
+    else:
+        doc = models_service.get_model(db, fleet.model_id, owners)
+    if doc is None:
+        return None
+    results = doc.results or {}
+    raw = json.dumps({k: results.get(k) for k in _STAMP_KEYS}, sort_keys=True, default=str)
+    params = [{"name": str(p.get("name") or ""), "value": float(p["value"])}
+              for p in results.get("params") or []
+              if isinstance(p, dict) and isinstance(p.get("value"), (int, float)) and math.isfinite(p["value"])]
+    return {
+        "key": hashlib.sha256(raw.encode()).hexdigest()[:24],
+        "model": {"name": doc.name, "distribution": results.get("distribution"),
+                  "distribution_id": results.get("distribution_id"), "unit": results.get("unit") or "",
+                  "params": params[:6]},
+    }
+
+
+def models_changed_at(db, fleets) -> dict:
+    """{model id: when it last changed (aware UTC; None when unknown)} for the fleets' models that
+    still exist, one read per kind of model."""
+    from backend.services.workspace_changes import aware
+
+    by_collection: dict = {}
+    for f in fleets or []:
+        by_collection.setdefault(MODEL_COLLECTIONS.get(f.model_kind, "models"), set()).add(f.model_id)
+    out = {}
+    for collection, ids in by_collection.items():
+        for doc in db[collection].find({"_id": {"$in": sorted(i for i in ids if isinstance(i, str))}},
+                                       {"updated_at": 1}):
+            out[doc["_id"]] = aware(doc.get("updated_at"))
+    return out
 
 
 # ---- API shaping ------------------------------------------------------------------

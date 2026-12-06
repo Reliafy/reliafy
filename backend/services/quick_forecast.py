@@ -455,6 +455,32 @@ def _worked_out(part: dict, ages, counts, rate: float, hz: dict, replace_at, wor
             "settings": {"period_label": hz["period_label"], "periods": n}, "items": []}
 
 
+_SPARES_DURATIONS = ("lead_time", "review", "turnaround")
+
+
+def spares_in_periods(spares, period_label):
+    """The stock question's durations in the forecast's periods. ``time_unit`` is the period they
+    were typed in (the periods the answer was shown in then): when the horizon's period has changed
+    since (26 weeks, then a horizon in years counted in quarters), they're converted, never read as
+    the new period (SPC-J02: 26 weeks became 26 quarters, "Hold 3 … 73%"). Without ``time_unit``,
+    or a period that isn't a length of time, they're as given."""
+    if not isinstance(spares, dict) or not spares.get("time_unit"):
+        return spares
+    out = {k: v for k, v in spares.items() if k != "time_unit"}
+    was, now = fleet_service.period_days(spares["time_unit"]), fleet_service.period_days(period_label)
+    if not was or not now or was == now:
+        return out
+    for key in _SPARES_DURATIONS:
+        value = out.get(key)
+        if value is None or value == "":
+            continue
+        try:
+            out[key] = float(value) * was / now
+        except (TypeError, ValueError):
+            continue  # left for the spares check to refuse
+    return out
+
+
 def quick_forecast(body: dict) -> dict:
     """See ``_one``. Work that keeps the part on its life (effect supports) with an impact also gets its
     worth (the part's failures with the work dropped, against as planned) and, with a what-if (dropped
@@ -642,7 +668,7 @@ def _one(body: dict) -> dict:
                    "failure_cost": part["cost_if_fails"], "corrective_hours": part["hours_if_fails"],
                    "planned_cost": work["cost_each"] if replace_at is not None else None,
                    "planned_hours": work["hours_each"] if replace_at is not None else None,
-                   "spare_cost": part["spare_cost"], "spares": body.get("spares")}
+                   "spare_cost": part["spare_cost"], "spares": spares_in_periods(body.get("spares"), hz["period_label"])}
         engine = _worked_out(part, ages, counts, rate, hz, replace_at, work, body)
         if engine is None:
             # Too many different ages to work out one by one: the saved-fleet engine's seeded runs.

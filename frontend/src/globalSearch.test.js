@@ -140,3 +140,15 @@ test("highlighting and the context line", () => {
     "Data · updated 3 Nov 2026 · Sample");
   assert.equal(contextLine({ context: "Part · 3 on hand" }), "Part · 3 on hand");
 });
+
+// SPC-J07: "Spares — Tab in the Explorer, on an asset" led to no such tab: it's an item class's.
+import { featureList as featuresFor } from "./globalSearch.js";
+
+test("a tab only an item class has says so in its context line", () => {
+  const tabs = featuresFor({ has: { maintenance: true } }).filter((f) => f.tab);
+  const spares = tabs.find((f) => f.tab === "spares");
+  assert.equal(spares.context, "Tab in the Explorer, on an item class (an asset arranged by Classes)");
+  assert.equal(tabs.find((f) => f.tab === "rcm").context, "Tab in the Explorer, on an asset");
+  // Tabs switched off (Parts and stock, Classes) aren't offered at all.
+  assert.ok(!tabs.some((f) => f.tab === "parts" || f.tab === "classes"));
+});

@@ -183,9 +183,22 @@ def record_refit(db, model_id: str, owner_id: str, before_results, after_results
         logger.warning("refit log failed model=%s", model_id, exc_info=True)
 
 
-def note_forecast(db, fleet, forecast: dict | None, now=None) -> None:
+def _model_stamp(db, fleet, owners=None):
+    from backend.services import fleet as fleet_service
+
+    try:
+        return fleet_service.model_stamp(db, fleet, owners if owners is not None else [fleet.owner_id, SAMPLE_OWNER])
+    except Exception:  # noqa: BLE001 - no fingerprint: the figure is still logged
+        logger.warning("model stamp failed fleet=%s", getattr(fleet, "id", None), exc_info=True)
+        return None
+
+
+def note_forecast(db, fleet, forecast: dict | None, now=None, stamp=None) -> None:
     """Log a fleet's expected failures from a forecast just computed, at most
-    once a day while it holds (best-effort)."""
+    once a day while it and the model it was worked out from hold (best-effort).
+    Each row keeps the model's fingerprint and summary (``stamp``, from
+    ``fleet.model_stamp``; looked up when not given), so a later view can say the
+    model changed since (:func:`seen_forecast`)."""
     try:
         if fleet is None or fleet.owner_id == SAMPLE_OWNER or not forecast:
             return
@@ -193,13 +206,16 @@ def note_forecast(db, fleet, forecast: dict | None, now=None) -> None:
             return
         expected = float(forecast["expected"])
         now = now or _now()
+        if stamp is None:
+            stamp = _model_stamp(db, fleet)
         last = db.fleet_forecasts.find_one({"fleet_id": fleet.id}, sort=[("at", -1)])
         if last is not None:
             same = abs(float(last.get("expected") or 0.0) - expected) <= 1e-9 * max(1.0, abs(expected))
-            if same and now - _aware(last["at"]) < FORECAST_LOG_EVERY:
+            same_model = not stamp or last.get("model_key") == stamp["key"]
+            if same and same_model and now - _aware(last["at"]) < FORECAST_LOG_EVERY:
                 return
         settings = fleet.settings or {}
-        db.fleet_forecasts.insert_one({
+        row = {
             "_id": uuid.uuid4().hex,
             "fleet_id": fleet.id,
             "owner_id": fleet.owner_id,
@@ -207,9 +223,82 @@ def note_forecast(db, fleet, forecast: dict | None, now=None) -> None:
             "expected": expected,
             "periods": forecast.get("periods", settings.get("periods")),
             "period_label": forecast.get("period_label", settings.get("period_label")),
-        })
+        }
+        if stamp:
+            row.update({"model_key": stamp["key"], "model": stamp["model"]})
+        db.fleet_forecasts.insert_one(row)
     except Exception:  # noqa: BLE001
         logger.warning("forecast log failed fleet=%s", getattr(fleet, "id", None), exc_info=True)
+
+
+def aware(value):
+    """A stored time as an aware UTC datetime (None when it isn't one)."""
+    return _aware(value)
+
+
+def last_forecasts(db, fleet_ids) -> dict:
+    """{fleet id: its newest ``fleet_forecasts`` row} for these fleets, in one read."""
+    ids = [i for i in fleet_ids or [] if i]
+    if not ids:
+        return {}
+    try:
+        rows = db.fleet_forecasts.aggregate([
+            {"$match": {"fleet_id": {"$in": ids}}},
+            {"$sort": {"at": -1}},
+            {"$group": {"_id": "$fleet_id", "row": {"$first": "$$ROOT"}}},
+        ])
+        return {r["_id"]: r["row"] for r in rows}
+    except Exception:  # noqa: BLE001 - the list shows no figures rather than failing
+        logger.warning("last forecasts read failed", exc_info=True)
+        return {}
+
+
+def model_change(db, fleet, last: dict | None, stamp: dict | None) -> dict | None:
+    """Whether the fleet's model changed since its forecast was last worked out (``last``, its
+    newest ``fleet_forecasts`` row): ``{"since", "was", "now", "last"}`` (``was`` None when the row
+    is from before models were fingerprinted: then a refit logged since tells the change, not what
+    it was), else None."""
+    if last is None or not stamp:
+        return None
+    at = _aware(last.get("at"))
+    if at is None:
+        return None
+    if last.get("model_key"):
+        if last["model_key"] == stamp["key"]:
+            return None
+        was = last.get("model")
+    else:
+        if fleet.model_kind not in ("life", "regression"):
+            return None
+        if db.model_refits.find_one({"model_id": fleet.model_id, "at": {"$gt": at}}) is None:
+            return None
+        was = None
+    return {
+        "since": _iso(at), "was": was, "now": stamp["model"],
+        "last": {"expected": last.get("expected"), "at": _iso(at),
+                 "periods": last.get("periods"), "period_label": last.get("period_label")},
+    }
+
+
+def seen_forecast(db, fleet, forecast: dict | None, owners=None, now=None, record: bool = True) -> dict | None:
+    """A forecast as it's viewed or saved: with ``model_changed`` (:func:`model_change`) when the
+    model it's worked out from changed since it was last worked out, then logged
+    (:func:`note_forecast`), so the next view compares with this one. ``record`` False only
+    looks (an agent's or a script's read leaves the notice for the next view in the app)."""
+    if fleet is None or not forecast:
+        return forecast
+    change = None
+    stamp = None
+    try:
+        if forecast.get("status") == "ok" and fleet.owner_id != SAMPLE_OWNER:
+            stamp = _model_stamp(db, fleet, owners)
+            last = db.fleet_forecasts.find_one({"fleet_id": fleet.id}, sort=[("at", -1)])
+            change = model_change(db, fleet, last, stamp)
+    except Exception:  # noqa: BLE001 - the notice is best-effort; the forecast stands without it
+        logger.warning("model change check failed fleet=%s", getattr(fleet, "id", None), exc_info=True)
+    if record:
+        note_forecast(db, fleet, forecast, now=now, stamp=stamp)
+    return {**forecast, "model_changed": change} if change else forecast
 
 
 def note_visit(db, uid: str, now=None) -> None:

@@ -13,3 +13,12 @@ test("the parts catalogue is linked only where Parts and stock is shown", () => 
   const src = readFileSync(new URL("./views/MaintenancePosition.jsx", import.meta.url), "utf8");
   assert.match(src, /partsCatalogueLinked\(\)\s*\? <>, from the <Link to=\{partsPath\(\)\}>parts catalogue<\/Link>/);
 });
+
+// SPC-J07: the part page's "Parts and stock" breadcrumb and Home's "critical spares short" figure led to
+// the Assets list with Parts and stock off. Both show only where it's on.
+test("the part page's breadcrumb and Home's spares figure link Parts and stock only where it's shown", () => {
+  const part = readFileSync(new URL("./views/MaintenancePart.jsx", import.meta.url), "utf8");
+  assert.match(part, /partsShown\(\) && \{ label: "Parts and stock", to: partsPath\(\) \}/);
+  const home = readFileSync(new URL("./views/HomePage.jsx", import.meta.url), "utf8");
+  assert.match(home, /critical spares short", n: [^\n]*to: partsShown\(\) \? partsPath\(\) : null/);
+});

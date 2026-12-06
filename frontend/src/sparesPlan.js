@@ -20,6 +20,14 @@ export function riskText(p) {
   return p < 0.005 ? "under 1%" : formatPercent(p);
 }
 
+// The what-if's answer after its field: the number held said again in the words (SPC-J02: read
+// without the field's value, "If we hold , the chance…" had no number). "" before a number is typed.
+export function whatIfText(stock, p, over, unit = null) {
+  if (p == null || stock === "" || stock == null) return "";
+  const held = `${formatNumber(Number(stock), { sig: 6 })}${unit && unit !== "each" ? ` ${unit}` : ""}`;
+  return `: with ${held} held, the chance of running out over ${over} is `;
+}
+
 // Expected use over the window, as the card shows it: "≈ 1.3", "≈ 0.25", or
 // "< 0.01" for a tiny value (never "2.5e-4"), "0" for none.
 export function useText(v) {

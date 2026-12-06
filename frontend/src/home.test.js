@@ -290,3 +290,14 @@ test("Needs attention lists critical spares short and readings past their alarm"
   assert.deepEqual(attentionRest(many, 6, false), []);
   assert.equal(attentionRest(many, 6, true)[0].label, "Parts and stock");
 });
+
+// SPC-J07: "6 of 7" with no way to the 7th (a critical spare with Parts and stock off has no page):
+// Home's "Needs attention" shows all its rows in place.
+import { readFileSync as readSource } from "node:fs";
+
+test("Needs attention opens in full in place: Show all N, then Show fewer", () => {
+  const src = readSource(new URL("./views/HomePage.jsx", import.meta.url), "utf8");
+  assert.match(src, /rows=\{allAttention \? needs : needs\.slice\(0, ATTENTION_ROWS\)\}/);
+  assert.match(src, />Show all \{rows\.length\}<\/button>/);
+  assert.match(src, />Show fewer<\/button>/);
+});

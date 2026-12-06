@@ -22,7 +22,7 @@ import { ACCENT, INK } from "../plotTheme.js";
 import { formatCost, workspaceCurrency } from "../money.js";
 import { downloadCsv } from "../csv.js";
 import { unitInText } from "../components/unitText.js";
-import { VIEWS, fromParam, parseAges, viewOf, whenNext, whenText } from "../sparesForecast.js";
+import { VIEWS, fromParam, parseAges, sparesShown, sparesTyped, viewOf, whenNext, whenText } from "../sparesForecast.js";
 import {
   BLANK, BLANK_WORK, CALENDAR_WINDOW, EFFECTS, HOURS_WINDOW, ON_REPLACE, PART_UNITS, RUNNING, WHATIFS, WORK_UNITS, answerOf, noFailureTile,
   changeText, formWindowWords, isCalendar, isHours, kindWords, lineCells, problems, requestOf, seriesOf, viewKey, windowUnits, windowWords,
@@ -895,8 +895,9 @@ function SentenceTool({ view }) {
         </Card>
       )}
       {out?.part && view.value === "spares" && (
-        <FleetSparesCard fleet={{ name: "Spares forecast" }} settings={{ ...out.part.settings, spares: form.spares }} forecast={out.part}
-                         dirty={stale} runWord="Calculate" onChange={(v) => set({ spares: v || {} })} />
+        <FleetSparesCard fleet={{ name: "Spares forecast" }} forecast={out.part}
+                         settings={{ ...out.part.settings, spares: sparesShown(form.spares, out.part.period_label) }}
+                         dirty={stale} runWord="Calculate" onChange={(v) => set({ spares: sparesTyped(v, out.part.period_label) })} />
       )}
     </ToolFrame>
   );

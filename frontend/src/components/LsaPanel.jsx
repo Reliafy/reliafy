@@ -114,16 +114,19 @@ export function Rollup({ rollup, title, empty = null, labourLabel = "Labour", ex
 
 const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
-export function StatusChips({ pkg, today }) {
+// `why`: the pause reason as text beside its chip (the package page says it in its Timing instead).
+export function StatusChips({ pkg, today, why = true }) {
   const late = daysLate(pkg, today);
   return (
     <>
       {late > 0 && <Chip tone="danger" className="pk-late">{lateText(late)}</Chip>}
       {pkg.status === "paused" && (
-        <Chip tone="warning" title={pkg.pause?.reason || undefined}>
+        <Chip tone="warning">
           {pkg.pause?.until ? `Paused until ${fmtDate(pkg.pause.until)}` : "Paused, no return date"}
         </Chip>
       )}
+      {/* Why, as text (PLN-RET-01: a hover tooltip can't be read on a phone). */}
+      {why && pkg.status === "paused" && pkg.pause?.reason && <span className="text-muted sm pk-pause-why">{pkg.pause.reason}</span>}
       {pkg.status === "retired" && <Chip>Retired</Chip>}
       {pkg.flags?.includes("past_return_date") && <Chip tone="warning" title="Back by itself on its return date: Resume to acknowledge it">Back from pause</Chip>}
       {pkg.season && !pkg.in_season && <Chip title={pkg.season.text}>Out of season</Chip>}
@@ -144,6 +147,8 @@ function WhenCell({ pkg }) {
         </Link>
       ) : pkg.next_visit ? (
         <span title="The next visit">Next {fmtDate(pkg.next_visit)}</span>
+      ) : pkg.after_pause ? (
+        <span title="The first visit once it's back from its pause">Next {fmtDate(pkg.after_pause)}, after the pause</span>
       ) : <span className="text-muted sm">No visit due</span>}
     </span>
   );

@@ -329,3 +329,48 @@ def demonstration_headline(r: dict) -> str:
         else f"{fmt(k)} mission{'s' if k != 1 else ''}"
     )
     return f"{n:,} units × {length}, {allowed}"
+
+
+def _param_map(params) -> dict:
+    """{name: value} of a parameter list ({name, value} or bare numbers in order)."""
+    out = {}
+    for i, p in enumerate(params or []):
+        if isinstance(p, dict):
+            name, value = str(p.get("name") or i), p.get("value")
+        else:
+            name, value = str(i), p
+        try:
+            out[name] = float(value)
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def model_change(db, doc: StrategyAnalysis, owners) -> dict | None:
+    """Whether the saved model an analysis was worked out on (``inputs.model_id``) has changed
+    since it was saved (NEW-J16): ``{"since"`` (when it was saved), ``"was"`` ({distribution_id,
+    params} it used), ``"now"`` (the model's summary, as ``fleet.model_stamp`` gives it)}``, else
+    None (no linked model, the model gone, or the same numbers)."""
+    from backend.services import models as models_service
+
+    inputs = doc.inputs or {}
+    model_id = inputs.get("model_id")
+    if not isinstance(model_id, str) or not model_id or not inputs.get("params"):
+        return None
+    model = models_service.get_model(db, model_id, owners)
+    if model is None:
+        return None
+    results = model.results or {}
+    was, now = _param_map(inputs.get("params")), _param_map(results.get("params"))
+    same_dist = not inputs.get("distribution_id") or inputs.get("distribution_id") == results.get("distribution_id")
+    if not now or (same_dist and set(was) == set(now)
+                   and all(abs(was[k] - now[k]) <= 1e-9 * max(1.0, abs(now[k])) for k in now)):
+        return None
+    return {
+        "since": doc.created_at.isoformat(),
+        "was": {"distribution_id": inputs.get("distribution_id"), "unit": inputs.get("model_unit") or "",
+                "params": [{"name": k, "value": v} for k, v in was.items()]},
+        "now": {"name": model.name, "distribution": results.get("distribution"),
+                "distribution_id": results.get("distribution_id"), "unit": results.get("unit") or "",
+                "params": [{"name": k, "value": v} for k, v in now.items()]},
+    }

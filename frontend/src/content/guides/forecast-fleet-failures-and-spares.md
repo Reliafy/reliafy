@@ -183,9 +183,20 @@ date, horizon and period, how failures were counted, and when it was exported.
    strategy card's years ("Jan 2027 – Dec 2027") and its first-quarter parts are
    named by their dates from the start. The spares answer (**Hold**) is the stock
    to hold now, counted from today, and says so when the start is later.
+   Once a saved **Starts** day has passed, the forecast starts today and says
+   so. The items' current use is taken as at that day (or the day it was last
+   changed, when later), so it's carried forward to today at each item's usage
+   rate: **Current use** says "as at 1 Nov 2026" and each row its use today.
 4. Press **Save & forecast**.
 
 ![A new forecast: name, equipment type and the model it runs on](/guides/img/fleet-02-new.png)
+
+When the model a saved forecast runs on has changed since the forecast was
+last opened or saved (refitted, or its parameters edited), the forecast says
+"Model changed since 29 Nov 2026", with the model's parameters then and now
+and the last figure beside today's. **Fleet forecasts** lists each forecast
+with the figure it was last worked out to and when; one changed since (its
+items, settings or model) reads **Open it to work it out**.
 
 Under **Advanced**:
 

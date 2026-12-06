@@ -11361,6 +11361,19 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
                                       "visit_on": w["visit_on"], **{k: state[k] for k in (
                                           "late", "days_late", "visits_missed", "on_time_until", "paused",
                                           "out_of_season")}}
+        if status == "paused" and pause and pause.get("until") and not state["open"]:
+            # The first visit once it's back (PLN-RET-01: "None while it's paused" beside its task's
+            # "Next planned 21 Dec"): the next visit as planned when that's on or after the return
+            # date, else the cadence's first on or after it. Visits inside the pause are skipped.
+            planned = state["next_visit"] if root["id"] == pkg["id"] else None
+            if planned and planned >= pause["until"]:
+                out["after_pause"] = planned
+            else:
+                try:
+                    found = self._cadence(pkg).on_or_after(pause["until"])
+                except Exception:  # noqa: BLE001 - a cadence that can't be dated leaves it unsaid
+                    found = None
+                out["after_pause"] = found and found.isoformat()
         if status != "active":
             return out
         if root["id"] == pkg["id"]:
