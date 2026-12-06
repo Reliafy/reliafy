@@ -154,4 +154,6 @@ def test_regression_draws_give_regressions_from_the_fits_covariance():
     values = np.array([float(m.sf(np.array([5.0]), Z)[0]) for m in drawn])
     assert np.all((values > 0) & (values < 1)) and values.std() > 0.005
     params = np.array([m.params for m in drawn])
-    assert np.allclose(params.mean(axis=0), fit.params, rtol=0.1)
+    # Centred on the fit: each parameter's draws' mean within 4 standard errors of its estimate.
+    spread = params.std(axis=0) / np.sqrt(len(drawn))
+    assert np.all(np.abs(params.mean(axis=0) - np.asarray(fit.params)) < 4 * spread)
