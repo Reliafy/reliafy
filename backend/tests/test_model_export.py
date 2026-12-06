@@ -41,6 +41,7 @@ def client(monkeypatch):
 
 PUMPS = "months,censored\n" + "".join(f"{v},0\n" for v in (4, 7, 9, 11, 13, 15, 16, 18, 19, 21, 23, 24, 26)) \
     + "36,1\n36,1\n36,1\n"
+PUMPS_WITH_ZEROS = PUMPS + "0,0\n0,0\n"
 # Status words, one row in weeks among days.
 STATUS = "hours,status\n" + "".join(
     f"{h},{s}\n" for h, s in [(1200, "F"), (1850, "F"), (2100, "S"), (2400, "F"), (3000, "F"), (3300, "S"),
@@ -94,16 +95,24 @@ def _check_life(printed, results):
     {"distribution": "weibull", "x": "months", "c": "censored", "unit": "months", "how": "MPP"},
     {"distribution": "weibull", "x": "months", "c": "censored", "unit": "months", "fixed": json.dumps({"beta": 2})},
     {"distribution": "weibull", "x": "months", "c": "censored", "unit": "months", "lfp": "true"},
+    {"distribution": "weibull", "x": "months", "c": "censored", "unit": "months", "zi": "true"},
     {"distribution": "best", "x": "months", "c": "censored", "unit": "months"},
-], ids=["weibull", "lognormal", "offset", "mpp", "fixed", "lfp", "best"])
+], ids=["weibull", "lognormal", "offset", "mpp", "fixed", "lfp", "zi", "best"])
 def test_a_fitted_distribution_prints_the_pages_numbers(client, tmp_path, form):
-    model = _save(client, PUMPS, **form)
+    model = _save(client, PUMPS_WITH_ZEROS if form.get("zi") else PUMPS, **form)
     printed = run(_script(client, model["id"]), tmp_path)
     results = model["results"]
     _check_params(printed, results)
     _check_life(printed, results)
     for extra in results.get("extra_params") or []:
-        close(printed[extra["name"]]["value"], extra["value"])
+        got = printed[extra["name"]]
+        close(got["value"], extra["value"])
+        if extra.get("ci"):  # a limited-failure fit's p, with its interval
+            close(got["low"], extra["ci"][0])
+            close(got["high"], extra["ci"][1])
+    if form.get("lfp") or form.get("zi"):
+        assert all(p.get("ci") for p in results["params"])
+        assert any(e.get("ci") for e in results["extra_params"])
 
 
 def test_status_words_and_a_1_is_failed_column_are_read_as_the_app_read_them(client, tmp_path):

@@ -194,15 +194,51 @@ def fill_covariance(model):
         pass
 
 
-def standard_errors(model, n_params):
-    """Each parameter's standard error from the fit's covariance (None without one)."""
+def covariance_and_names(model):
+    """The fit's covariance and the name of each of its rows (names None when the
+    model doesn't give them; both None without a covariance)."""
     try:
         cov = np.atleast_2d(np.asarray(model.covariance(), dtype=float))
     except Exception:
+        return None, None
+    try:
+        names = model.covariance_names
+        names = [str(n) for n in (names() if callable(names) else names)]
+    except Exception:
+        names = None
+    if names is not None and cov.shape != (len(names), len(names)):
+        names = None
+    return cov, names
+
+
+def standard_errors(model, n_params):
+    """Each parameter's standard error from the fit's covariance (None without one).
+    A limited-failure (lfp_p) or zero-inflated (f0) fit's covariance carries that
+    share too, after the distribution's own parameters: their block is the leading one."""
+    cov, names = covariance_and_names(model)
+    if cov is None:
         return [None] * n_params
-    if cov.shape != (n_params, n_params) or not np.all(np.isfinite(cov)):
+    if cov.shape != (n_params, n_params):
+        if names is None or len(names) < n_params or any(n not in ("lfp_p", "f0") for n in names[n_params:]):
+            return [None] * n_params
+        cov = cov[:n_params, :n_params]
+    if not np.all(np.isfinite(cov)):
         return [None] * n_params
     return [float(np.sqrt(d)) if d > 0 else None for d in np.diag(cov)]
+
+
+def share_interval(model, name):
+    """A limited-failure fit's share that can ever fail (lfp_p) or a zero-inflated
+    fit's share failed at the start (f0), with its 90% two-sided interval: Wald,
+    on the logit scale so it stays between 0 and 1."""
+    value = float(getattr(model, name))
+    cov, names = covariance_and_names(model)
+    if cov is None or names is None or name not in names or not np.all(np.isfinite(cov)):
+        return value, None, None
+    var = float(cov[names.index(name), names.index(name)])
+    if not (np.isfinite(value) and 0.0 < value < 1.0 and var > 0.0):
+        return value, None, None
+    return (value, *interval(value, np.sqrt(var), 0.0, 1.0))
 '''.strip("\n").splitlines()
 
 B_LIVES = "B_LIVES = [(0.01, \"B1\"), (0.05, \"B5\"), (0.10, \"B10\"), (0.50, \"B50\")]"
@@ -455,10 +491,11 @@ def _distribution_script(model: Model, df: pd.DataFrame) -> str:
     extras = []
     if options.get("offset"):
         extras.append('print_value("gamma (offset)", model.gamma, UNIT)')
-    if options.get("lfp"):
-        extras.append('print_value("p (max fraction failing)", model.lfp_p)')
-    if options.get("zi"):
-        extras.append('print_value("f0 (failed at t=0)", model.f0)')
+    # The shares with their intervals, as on the page (none when the fit has no finite maximum).
+    for key, attr, label in (("lfp", "lfp_p", "p (max fraction failing)"), ("zi", "f0", "f0 (failed at t=0)")):
+        if options.get(key):
+            extras.append(f'print_value("{label}", model.{attr})' if no_max
+                          else f'print_interval("{label}", *share_interval(model, "{attr}"))')
     body = [
         *px.comment(" ".join(_DATA_WORDS[:1])),
         *[f"# {w}" for w in _DATA_WORDS[1:]],
