@@ -622,9 +622,7 @@ def worth(base: dict, dropped: dict, task: dict) -> dict:
            "reference": ((task.get("support") or {}).get("reference") or {}).get("value")}
     if known and own is not None:
         out["net"] = _r((c1 - c0) - own)
-        out["words"] = (f"Worth: avoids about ${c1 - c0:,.0f} of failures for ${own:,.0f}" if c1 - c0 >= own else
-                        f"Worth: avoids about ${c1 - c0:,.0f} of failures for ${own:,.0f}: it costs more than it saves "
-                        "here")
+        out["words"] = f"Worth: avoids about ${c1 - c0:,.0f} of failures for ${own:,.0f}"
     else:
         out["words"] = (f"Worth: avoids about {count_words(n1 - n0)} failures; their cost is unknown, so not in money"
                         if not known else f"Worth: avoids about ${c1 - c0:,.0f} of failures; its own cost isn't known")

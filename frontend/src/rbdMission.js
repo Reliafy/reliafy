@@ -285,10 +285,11 @@ export function reliabilityPercent(v) {
   const r = Number(v);
   if (v == null || !Number.isFinite(r)) return "—";
   const q = 1 - r;
-  if (r < 0.99 || q <= 0) {
-    if (q <= 0) return "100%";
-    return `${formatNumber(r * 100)}%`;
-  }
+  if (q <= 0) return "100%";
+  // From 90% up, four significant figures, so a week-on-week change shows (FLT-J08: 97.85% and
+  // 97.79% both read "97.8%"); trailing zeros dropped ("98%").
+  if (r < 0.9) return `${formatNumber(r * 100)}%`;
+  if (r < 0.99) return formatPercentDecimals(r, { decimals: 2, trim: true });
   const decimals = Math.min(8, Math.max(1, Math.ceil(-Math.log10(q * 100)) + 1));
   return formatPercentDecimals(r, { decimals });
 }

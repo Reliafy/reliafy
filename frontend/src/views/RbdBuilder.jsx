@@ -9,8 +9,11 @@ import { safetyStarter } from "../rbdSafetyStarter.js";
 import { clearDraft, draftKey, readDraft, writeDraft } from "../rbdDraft.js";
 import { RBDS_LABEL, RBDS_PATH } from "../navigation.js";
 import { plainLoadError } from "../components/loadFailed.js";
+import { useAskText } from "../components/ConfirmProvider.jsx";
+import { changedText, renamePrompt } from "../confirm.js";
 
 import Card from "../components/ui/Card.jsx";
+import Callout from "../components/ui/Callout.jsx";
 // Design › Systems › an RBD (/systems/b/:id, /systems/b for a new one): the page around the RBD
 // editor. The editor itself (components/RbdEditor.jsx) is the one the Explorer's table area shows
 // for a position's RBD, so a change to the builder is a change to both. This page adds what only
@@ -49,6 +52,20 @@ export default function RbdBuilder() {
   const [fromTree] = useState(() => (id ? location.state?.fromFaultTree || null : null));
   const [fromTreeHidden, setFromTreeHidden] = useState(false);
   const [meta, setMeta] = useState({});
+  const askText = useAskText();
+  const [renameError, setRenameError] = useState(null);
+  // Rename… (DES-J10): the same prompt as the RBDs list row's, on the page's own ⋯ menu.
+  const onRename = async () => {
+    const shown = (meta.name || "").replace(SAMPLE_SUFFIX, "");
+    const name = changedText(await askText(renamePrompt({ kind: "diagram", name: shown })), shown);
+    if (!name || !meta.rename) return;
+    setRenameError(null);
+    try {
+      await meta.rename(name);
+    } catch (err) {
+      setRenameError(err.message);
+    }
+  };
   const [tab, setTab] = useState("builder");
   const [loadError, setLoadError] = useState(null); // { id, missing, message }
   const onLoadError = useCallback((err) => setLoadError({
@@ -98,15 +115,19 @@ export default function RbdBuilder() {
         badges={SAMPLE_SUFFIX.test(meta.name || "") && <Chip>Sample</Chip>}
         id={meta.id || id}
         menu={meta.id && (
-          <ShareButton
-            collection="rbds"
-            artifactId={meta.id}
-            name={meta.name || "Untitled RBD"}
-            readOnly={meta.readOnly}
-            className="ovm-item"
-          />
+          <>
+            {!meta.readOnly && <button type="button" className="ovm-item" onClick={onRename}>Rename…</button>}
+            <ShareButton
+              collection="rbds"
+              artifactId={meta.id}
+              name={meta.name || "Untitled RBD"}
+              readOnly={meta.readOnly}
+              className="ovm-item"
+            />
+          </>
         )}
       />
+      {renameError && <Callout tone="danger">{renameError}</Callout>}
       {imported && !notesHidden && (
         <Card className="note rbd-import-note">
           {imported.starter ? (

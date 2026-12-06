@@ -27,7 +27,7 @@ import { FAULT_TREES_PATH, FAULT_TREES_TITLE, RBDS_PATH, SYSTEM_MODELS_LABEL } f
 import {
   DYNAMIC_GATES, GATE_LABELS, GATE_WORDS, STATIC_GATES, addChild, emptyTree, eventSummary, gateSummary, indentRow, perMillionRates,
   moveRow, nodeOf, outdentRow, outlineRows, plainUnit, removeRow, rename, setDormancy, setEventData, setGate,
-  treeIssues, voteWarnings, withEvaluateAt,
+  rbdBlocker, treeIssues, voteWarnings, withEvaluateAt,
 } from "../faultTree.js";
 import { ErrorNotice } from "../components/StorageCap.jsx";
 import "../components/RbdFaultTree.css";
@@ -365,6 +365,8 @@ export default function FaultTreeEditor() {
   const readOnly = !!doc?.read_only; // a sample: edits are kept by "Save a copy"
   const rows = useMemo(() => outlineRows(tree), [tree]);
   const issues = useMemo(() => treeIssues(tree), [tree]);
+  // Open as RBD greyed with its reason when the tree has gates a block diagram can't draw (DES-J11).
+  const noRbd = useMemo(() => rbdBlocker(tree), [tree]);
   // Vote gates that are likely set wrong (1 of n is an OR; a name stating
   // another vote): flagged, but they don't stop the analysis.
   const warnings = useMemo(() => voteWarnings(tree), [tree]);
@@ -544,11 +546,11 @@ export default function FaultTreeEditor() {
         }
         actions={doc && (
           <>
-            <button className="secondary" onClick={onOpenRbd} disabled={!!issues.length}
-                    title={issues.length ? undefined : "Make an RBD from this tree (OR = series, AND = parallel, SPARE = standby)"}>
+            <button className="secondary" onClick={onOpenRbd} disabled={!!issues.length || !!noRbd}
+                    title={issues.length || noRbd ? undefined : "Make an RBD from this tree (OR = series, AND = parallel, SPARE = standby)"}>
               Open as RBD
             </button>
-            {issues.length > 0 && <Reason>Finish the tree first</Reason>}
+            {issues.length > 0 ? <Reason>Finish the tree first</Reason> : noRbd && <Reason>{noRbd}</Reason>}
           </>
         )}
         menu={<>

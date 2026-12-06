@@ -36,6 +36,10 @@
 .rbd-plan-scroll :is(th, td) { vertical-align: top; white-space: nowrap; }
 .rbd-plan-scroll .rbd-plan-name { display: table-cell; max-width: 14rem; overflow: hidden; text-overflow: ellipsis;
   font-weight: 600; padding-top: var(--space-3); }
+/* The block's name stays in view when the table scrolls sideways (a focused field scrolled the box
+   and cut "Block" to "lock": DES-J11). */
+.rbd-plan-scroll thead th:first-child, .rbd-plan-scroll .rbd-plan-name { position: sticky; left: 0; z-index: var(--z-sticky);
+  background: var(--bg-surface); }
 .rbd-plan-scroll input, .rbd-plan-scroll select, .rbd-plan-scroll .sel-trigger { font-size: var(--fs-13); line-height: var(--lh-13); padding: var(--space-1) var(--space-1-5); min-height: var(--control-md); margin: 0; }
 .rbd-plan-scroll select, .rbd-plan-scroll .sel-trigger { max-width: 12rem; }
 .rbd-plan-num { width: 5.5rem; }

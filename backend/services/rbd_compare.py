@@ -85,6 +85,7 @@ def _design(graph: dict, resolve_model) -> dict:
             cost_rate = None
     acquisition = float(rbd.acquisition_cost)
     return {
+        "downtime": _long_run_split(graph, rbd, overrides, steady),
         "rbd": rbd,
         "graph": graph,
         "overrides": overrides,
@@ -99,6 +100,33 @@ def _design(graph: dict, resolve_model) -> dict:
         # Common-cause groups (#226): in the design's figures, or not and why.
         "common_cause": ra.common_cause_status(rbd),
     }
+
+
+def _long_run_split(graph: dict, rbd, overrides: dict, steady) -> Optional[dict]:
+    """The design's long-run downtime split into unplanned (failures) and
+    planned (maintenance and test time), exact, as the Calculator's Planned vs
+    unplanned works it out (:func:`rbd_maintenance.downtime_split`); each a
+    share of the time, with ``units_per_year`` to say it in time a year. None
+    where there's no exact long-run value."""
+    if steady is None:
+        return None
+    from backend.services import rbd_maintenance as rm
+    from backend.units import normalize_unit
+
+    try:
+        split = rm.downtime_split(graph, rbd, overrides, steady, None, 0.0)
+    except Exception:  # noqa: BLE001 - the comparison stands without it
+        split = None
+    per_year = rm.UNITS_PER_YEAR.get(normalize_unit(graph.get("unit")) or "")
+    outages = any(rm._has_outage(d.get("preventive")) or rm._has_outage(d.get("inspection"))
+                  for d in ((n.get("data") or {}) for n in rm.maintained_blocks(graph)))
+    if split is None and not outages:  # no planned outages: all its downtime is failures
+        total = max(1.0 - steady, 0.0)
+        return {"total": total, "unplanned": total, "planned": 0.0, "units_per_year": per_year}
+    if split is None or split.get("basis") != "exact":
+        return None
+    return {"total": split["total"], "unplanned": split["failures"], "planned": split["maintenance"],
+            "units_per_year": per_year}
 
 
 def _key(entropy) -> int:
@@ -423,6 +451,7 @@ def _result(a: dict, b: dict, graph_a: dict, t_sim: float, capped: bool, exact: 
         row = {
             "steady_state_availability": exact_value,
             "unavailability": (1.0 - exact_value) if exact_value is not None else None,
+            "downtime": design.get("downtime"),
             "window_availability": ra._f(windows["availability"][i]),
             "window_availability_basis": differences["availability"].get("route", "simulation")
             if differences["availability"]["method"] == "exact" else "simulation",

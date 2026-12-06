@@ -14,7 +14,6 @@ export function contractFieldsMissing(c = {}) {
   if (isBlank(c.target)) return "Enter the contract's target availability (%), or clear its other fields.";
   const t = Number(c.target);
   if (!(t > 0 && t <= 100)) return "The target availability is a percentage, more than 0 and up to 100.";
-  if (isBlank(c.penalty_per_point)) return "Enter the contract's penalty per point short (0 for none).";
   if (!isBlank(c.cap) && !(Number(c.cap) > 0)) return "A cap per period must be more than 0, or blank for none.";
   if (!isBlank(c.period) && !(Number(c.period) > 0)) return "The contract period must be more than 0, or blank for the window.";
   return null;

@@ -400,8 +400,7 @@ def _on_condition_interval(pf_interval=None, pf_unit=None, onset_rate=None, insp
             worth = False
         out["worth_it"] = here["cost_rate"] * DAYS_A_YEAR < rtf
         out["summary"] += (f" At these prices it costs about ${fmt_num(out['at_recommended']['cost_rate'])} a year, "
-                           f"against ${fmt_num(rtf)} a year letting it fail: "
-                           + ("the check pays for itself." if out["worth_it"] else "the check costs more than the failures it prevents."))
+                           f"against ${fmt_num(rtf)} a year letting it fail.")
         if out["cost_optimal"] and worth:
             c = out["cost_optimal"]
             out["summary"] += (f" The cheapest interval is {_with_unit(c['recommended']['value'], c['unit'])} "

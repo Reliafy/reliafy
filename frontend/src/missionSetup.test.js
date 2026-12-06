@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_SETUP, boundText, lengthLine, rangeShort, clockOf, withClock, phaseShown, phaseStored, chanceOf, missionLength, calendarText, runsOnBody, runsOnOptions, sameSetup, setupBody,
-  setupErrors, setupForm, pastBody, startBlocks, withPast, missionStale,
+  setupErrors, setupForm, pastBody, startBlocks, startLine, withPast, missionStale,
 } from "./missionSetup.js";
 
 test("a setup is checked field by field and sent with numbers as numbers", () => {
@@ -155,4 +155,13 @@ test("a mission's out-of-date flag is read from Calculate, the answers or its de
   assert.equal(missionStale({ answers: { out_of_date: stale } }), stale);
   assert.equal(missionStale({ detail: { summary: { out_of_date: stale } } }), stale);
   assert.equal(missionStale({ result: { out_of_date: { blocks: [] } } }), null);
+});
+
+test("as today never claims items' ages for a block taken as new; it names them (FLT-J08)", () => {
+  const today = { setup: { from: "today" } };
+  assert.equal(startLine({ setup: { from: "new" } }), "Every block starts new.");
+  assert.equal(startLine({ ...today, start_ages: [{ label: "Final drive", age: 6240 }] }), "Blocks start at their items' ages today.");
+  assert.equal(startLine({ ...today, start_ages: [{ label: "Final drive", age: 6240 }, { label: "Brake", age: null }] }),
+    "Blocks start at their items' ages today, except Brake: taken as new, with no age to read.");
+  assert.match(startLine({ setup: { from: "today", no_ages: true } }), /every block starts new/);
 });

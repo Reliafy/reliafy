@@ -51,11 +51,24 @@ export const taskLabel = (id) => TASKS.find((t) => t.id === id)?.label || id;
 export const schedule = (data = {}) => data.inspection || data.preventive || null;
 
 // The blocks the plan lists: component blocks with their own model (a repeated block is the same
-// physical unit drawn again, so its plan is its original's). Standby groups take no planned work.
+// physical unit drawn again, so its plan is its original's), and Series / Parallel (n identical)
+// blocks, whose task is every unit's (the analysis draws them out as n components, each with the
+// block's task: rbd_repairable_expand.py; DES-J11). ``units`` is n for those. Standby groups take no
+// planned work.
+const N_IDENTICAL = new Set(["series", "parallel"]);
 export function planRows(nodes = []) {
   return nodes
-    .filter((n) => n.type === "component" && !n.data?.repeat_of)
-    .map((n) => ({ id: n.id, label: n.data?.label || n.id, data: n.data || {}, task: taskOf(n.data) }));
+    .filter((n) => (n.type === "component" || N_IDENTICAL.has(n.type)) && !n.data?.repeat_of)
+    .map((n) => ({
+      id: n.id, label: n.data?.label || n.id, data: n.data || {}, task: taskOf(n.data),
+      ...(N_IDENTICAL.has(n.type) ? { units: unitsOf(n.data) } : {}),
+    }));
+}
+
+// An n-identical block's number of units (2 when it isn't set, as the analysis reads it).
+function unitsOf(data = {}) {
+  const n = Number(data?.n ?? 2);
+  return Number.isInteger(n) && n > 0 ? n : 2;
 }
 
 // The table's columns: the crew priority only when crews are limited, restoration always (it

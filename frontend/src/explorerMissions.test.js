@@ -60,7 +60,7 @@ test("a mission row's cells in words", () => {
   assert.equal(phasesText(m2), "No phases yet");
   assert.equal(lengthText(1.5, "Hours"), "1.5 hours");
   assert.equal(lengthText(1, "Hours"), "1 hour");
-  assert.equal(completesText(m1), "98.2%");
+  assert.equal(completesText(m1), "98.21%"); // four significant figures from 90% up (FLT-J08)
   assert.equal(completesText(m2), "—");
   assert.equal(completesText({ result: { reliability: null, through: { phase: "Take-off", reliability: 0.999 } } }),
     "Waiting · 99.90% to Take-off");

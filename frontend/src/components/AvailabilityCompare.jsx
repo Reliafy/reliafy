@@ -13,6 +13,7 @@ import Callout from "./ui/Callout.jsx";
 import ProPrompt from "./ui/ProPrompt.jsx";
 import Reason from "./ui/Reason.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
+import { downtimeSplitRows } from "../rbdCompareSplit.js";
 
 // "Compare with…" on a repairable diagram's availability results (#104): pick
 // another saved repairable diagram — typically a copy of this one with one
@@ -189,6 +190,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
       {error && <Callout tone="danger">{error}</Callout>}
       {c?.cost_note && <p className="text-muted m-0">{c.cost_note}</p>}
 
+      {c && <DowntimeSplitTable comparison={c} nameA={nameA} nameB={nameB} unit={graph.unit} />}
       {c && QUANTITIES.filter((q) => c.differences?.[q.key]).map((q) => {
         const diff = c.differences[q.key];
         const d = q.digits(diff.half_width || diff.tolerance);
@@ -281,3 +283,46 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
 const longRunWords = (some) => (some
   ? " A design with no exact long-run value (a cold standby with limited crews, say) shows “—” there; its figures are the simulated ones over the window."
   : " There are no long-run values: neither design has an exact route to them (a cold standby with limited crews, say), so every figure here is simulated over the window.");
+
+// Each design's long-run downtime split (MNE-AVL-01): unplanned (failures) and planned
+// (maintenance and test time), each a share of the time with its hours a year, exact.
+function DowntimeSplitTable({ comparison, nameA, nameB, unit }) {
+  const rows = downtimeSplitRows(comparison, unit);
+  if (!rows) return null;
+  return (
+    <div className="stack">
+      <ScrollCue className="rbd-avail-imp-scroll">
+        <table className="table table-numbers">
+          <thead>
+            <tr>
+              <th>Design</th>
+              <th>Unplanned downtime <ColumnTip about="Unplanned downtime">Long-run share of the time the system is down from failures{rows.yearly ? ", and its time a year" : ""}</ColumnTip></th>
+              <th>Planned downtime <ColumnTip about="Planned downtime">Long-run share of the time the system is down for maintenance and test work{rows.yearly ? ", and its time a year" : ""}</ColumnTip></th>
+              <th>Total downtime</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[["A", nameA, rows.a], ["B", nameB, rows.b]].map(([tag, name, r]) => (
+              <tr key={tag}>
+                <td className="rbd-compare-name"><span className="rbd-compare-tag">{tag}</span>{name}</td>
+                <td>{r.unplanned}</td>
+                <td>{r.planned}</td>
+                <td>{r.total}</td>
+              </tr>
+            ))}
+            <tr className="rbd-compare-diff">
+              <td className="rbd-compare-name">{rows.diffLabel}</td>
+              <td>{rows.diff.unplanned}</td>
+              <td>{rows.diff.planned}</td>
+              <td>{rows.diff.total}</td>
+            </tr>
+          </tbody>
+        </table>
+      </ScrollCue>
+      <p className="text-muted m-0">
+        Planned vs unplanned, exact in the long run: downtime is unplanned when the system would still be down with every
+        block in planned work counted as up, planned otherwise.
+      </p>
+    </div>
+  );
+}

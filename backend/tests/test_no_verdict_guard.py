@@ -35,6 +35,9 @@ BANNED = [
     r"Replace preventively",
     r"extrapolation means nothing",
     r"pays off:",
+    r"costs more downtime than it saves",
+    r"costs more than it saves",
+    r"costs more than the failures it prevents",
 ]
 _RE = re.compile("|".join(f"(?:{p})" for p in BANNED))
 

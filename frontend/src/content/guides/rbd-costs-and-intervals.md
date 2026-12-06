@@ -160,13 +160,21 @@ about 49 hours.
 
 **Availability contract** prices the contract on each simulated period, from
 the same start as the window: the **Chance a period meets** the target (with
-its 90% one-sided lower bound), the **Expected penalty per period** (and its
-95th percentile), the **Expected bonus per period** when there is one, and the
+its 90% one-sided lower bound), the **Chance a period falls below** it (with
+its 90% one-sided upper bound), the **Expected penalty per period** (and its
+95th percentile) when a penalty is set, the **Expected bonus per period** when there is one, and the
 **Availability per period** with its 90% band. A point is one percentage point
 of availability; part points pay in proportion, and the cap limits each period.
 For the same pump with a 95% target over 100 hours at 1,000 a point short, the
 chance of meeting it is about 91% (e^−0.095) and the expected penalty about
 4,370 a period. Nothing here is discounted.
+
+The penalty is optional: a **Target availability** alone checks a guarantee.
+Set the **Contract period** to the contract's month (720 hours, say; the
+Calculator's **1 month (730 h)** chip is 730 hours) and run the simulation: for
+one truck that fails on average every 120 hours and takes 8 hours to repair, a
+92% target against a long-run availability of 93.75%: about 27% of 720-hour months
+fall below it.
 
 ## 4. Choose the intervals
 

@@ -13,7 +13,8 @@ test("the contract says what it still needs", () => {
   assert.equal(contractFieldsMissing({}), null);
   assert.match(contractFieldsMissing({ penalty_per_point: "10" }), /target availability/);
   assert.match(contractFieldsMissing({ target: "120", penalty_per_point: "10" }), /up to 100/);
-  assert.match(contractFieldsMissing({ target: "95" }), /penalty per point/);
+  // A target alone is a guarantee to check (FLT-J07): no penalty needed.
+  assert.equal(contractFieldsMissing({ target: "92" }), null);
   assert.match(contractFieldsMissing({ target: "95", penalty_per_point: "1", cap: "0" }), /cap/);
   assert.equal(contractFieldsMissing({ target: "95", penalty_per_point: "0" }), null);
 });

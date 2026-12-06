@@ -892,7 +892,10 @@ def from_now(model, horizon: float, service_level=None) -> dict:
     out = {"horizon": h, "expected": fc["expected"], "interval": _count_range(fc["demand"]),
            "mean_interval": fc["mean_interval"], "range_kind": "count", "range_note": COUNT_NOTE,
            "stock": stock(fc["demand"], level), "level": levels.LEVEL,
-           "systems": systems[:50], "n_systems": len(ids), "note": fc["units"]["text"]}
+           "systems": systems[:50], "n_systems": len(ids),
+           # One system is no fleet (FLT-J06: one truck's final drive read "fleet rate").
+           "note": (f"One system ({ids[0]}), from where its record ends at {ends[0]:,.0f}." if len(ids) == 1
+                    else fc["units"]["text"])}
     cr = constant_rate(model)
     if cr is not None:
         out["constant_rate"] = {**cr, "expected": cr["rate"] * h * len(ids)}

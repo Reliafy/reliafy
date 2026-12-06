@@ -309,6 +309,19 @@ export function treeIssues(tree) {
   return out;
 }
 
+// Why "Open as RBD" can't make a block diagram of this tree, known before the click (DES-J11), or
+// null: an RBD is made from OR, AND and vote gates, and SPARE gates as standby blocks; NOT, PAND
+// and SEQ gates have none (the server's own check: fault_trees.to_import_tree).
+const RBD_GATES = new Set(["or", "and", "vote", "spare"]);
+export function rbdBlocker(tree) {
+  const other = [...new Set((tree?.nodes || [])
+    .filter((n) => n.type === "gate" && !RBD_GATES.has(n.gate))
+    .map((n) => GATE_LABELS[n.gate] || n.gate))].sort();
+  if (!other.length) return null;
+  const list = other.length > 1 ? `${other.slice(0, -1).join(", ")} and ${other[other.length - 1]}` : other[0];
+  return `It has ${list} gates, which a block diagram can't draw`;
+}
+
 // A number in at most 4 significant figures, scientific when small ("8e-5").
 const short = (v) => {
   const n = Number(v);

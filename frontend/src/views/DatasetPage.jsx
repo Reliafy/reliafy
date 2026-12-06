@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { AddedToLibrary } from "../components/DatasetSplit.jsx";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import LoadFailed from "../components/LoadFailed.jsx";
-import { getDataset, deleteDataset, downloadDatasetCsv, removeMeasurements, renameDataset, splitDataset } from "../api.js";
+import { getDataset, getDatasetRows, deleteDataset, downloadDatasetCsv, pasteDataset, removeMeasurements, renameDataset, splitDataset } from "../api.js";
+import { csvWithoutRepeats } from "../readingChecks.js";
+import { datasetPath } from "../navigation.js";
 import PreviewTable from "../components/PreviewTable.jsx";
 import DatasetAllRows from "../components/DatasetAllRows.jsx";
 import DatasetAsText, { AS_TEXT_MAX_ROWS } from "../components/DatasetAsText.jsx";
@@ -87,6 +89,27 @@ export default function DatasetPage() {
 
   // How the columns are read, with Change: kept with the dataset for later fits.
   const rd = useDatasetReading(ds);
+  // Rows that repeat an earlier row exactly (NEW-J14): a copy of the dataset without them, saved
+  // under a new name with the same reading, and opened. The dataset itself stays as it is.
+  const [copyError, setCopyError] = useState(null);
+  const leaveOutRepeats = async () => {
+    setCopyError(null);
+    try {
+      let columns = [];
+      const rows = [];
+      for (let offset = 0; ; offset += 1000) {
+        const page = await getDatasetRows(ds.id, { offset, limit: 1000 });
+        columns = page.columns;
+        rows.push(...page.rows);
+        if (!page.rows.length || rows.length >= page.n_rows) break;
+      }
+      const { text } = csvWithoutRepeats(columns, rows);
+      const made = await pasteDataset(`${itemName(ds)} (without repeated rows)`, text, false, ds.reading || null);
+      navigate(datasetPath(made.id));
+    } catch (e) {
+      setCopyError(e.message);
+    }
+  };
   const reload = () => getDataset(id).then(setDs).catch((e) => setError(e.message));
 
   const [attempt, setAttempt] = useState(0);
@@ -293,11 +316,13 @@ export default function DatasetPage() {
                      reading is being changed, drawn with the change. */
                   <LifetimesView datasetId={ds.id} name={itemName(ds)} draft={rd.editing ? rd.draft : null}
                                  version={JSON.stringify(ds.reading || null)}
+                                 onLeaveOutRepeats={leaveOutRepeats}
                                  onChange={writable && !ds.is_sample ? () => {
                                    rd.startChange();
                                    document.querySelector(".ds-reading")?.scrollIntoView?.({ block: "start", behavior: "smooth" });
                                  } : undefined} />
                 )}
+                {copyError && <Callout tone="danger">{copyError}</Callout>}
                 {shown ? (
                   <>
                     <div className="ds-section-h">

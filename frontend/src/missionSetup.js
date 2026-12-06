@@ -273,6 +273,18 @@ export function takenAsNewText(answers) {
   return `Taken as new, with no age to read: ${names}. Starting ages says why for each.`;
 }
 
+// The "What it assumed" line on where the blocks start (FLT-J08): never "at their items' ages" for a
+// block taken as new; those are named.
+export function startLine(answers) {
+  const setup = answers?.setup || {};
+  if (setup.from !== "today") return "Every block starts new.";
+  if (setup.no_ages) return "As today, but no block has an age to read, so every block starts new.";
+  const rows = (answers.start_ages || []).filter((r) => r.age == null && !r.renewed);
+  if (!rows.length) return "Blocks start at their items' ages today.";
+  const names = rows.slice(0, 6).map((r) => r.label).join(", ") + (rows.length > 6 ? ` and ${rows.length - 6} more` : "");
+  return `Blocks start at their items' ages today, except ${names}: taken as new, with no age to read.`;
+}
+
 // Whether a mission is out of date (a position's model in use changed since it was built), from
 // whichever read says so: the last Calculate, its answers or its own detail. The editor shows the
 // same Out of date card and Refresh the answers do, so the figure is never read as current

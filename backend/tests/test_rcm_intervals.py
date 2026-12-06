@@ -72,7 +72,8 @@ def test_on_condition_with_costs_adds_the_cost_optimal_interval():
     assert r["run_to_failure_cost_rate"] == pytest.approx(ONSET_400_DAYS * 5000)
     assert r["at_recommended"]["cost_rate"] == pytest.approx(20 / 14 * 365.25 + ONSET_400_DAYS * 300, rel=1e-6)
     assert "half P-F interval, 15 days" in r["rule_of_thumb"]["text"]
-    assert "the check pays for itself" in r["summary"] and "The cheapest interval is 4 weeks" in r["summary"]
+    assert "a year letting it fail." in r["summary"] and "The cheapest interval is 4 weeks" in r["summary"]
+    assert "pays for itself" not in r["summary"]
 
 
 def test_on_condition_matches_repyability_called_directly():
@@ -105,7 +106,7 @@ def test_on_condition_current_interval_and_an_unworthy_check():
     # Checks dearer than the failures they prevent: the interval still stands, it just doesn't pay.
     never = ri.on_condition_interval(1, "days", 0.01, 500, 10, 20)
     assert never["recommended"] and never["worth_it"] is False and never["cost_optimal"] is None
-    assert "costs more than the failures it prevents" in never["summary"]
+    assert "a year letting it fail." in never["summary"] and "costs more than" not in never["summary"]
 
 
 @pytest.mark.parametrize("kwargs, words", [

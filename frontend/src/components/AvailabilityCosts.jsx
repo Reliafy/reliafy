@@ -4,6 +4,7 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import { prefixCurrency } from "../money.js";
 import { formatBound, formatChanceSig, formatCount, formatNumber, formatPercent, formatRange } from "../format.js";
 import { levelPct } from "../levels.js";
+import { pointsAt } from "./availabilityPrecision.js";
 import ColumnTip from "./ui/ColumnTip.jsx";
 import ResultSummary from "./ui/ResultSummary.jsx";
 import { contractNote, contractStats, downtimeRiskNote, downtimeRiskStats, shareWithYearly } from "../rbdDowntimeRisk.js";
@@ -162,6 +163,10 @@ export function PlanEffect({ result, unit }) {
           <span className="k">Unavailability</span>
           <span className="v">{formatPercent(una.with_plan, { sig: 3 })} <small className="text-muted xs">vs {formatPercent(una.run_to_failure, { sig: 3 })}</small></span>
         </div>
+        <div className="alt-metric" title="Long-run unavailability with the plan minus running to failure, in percentage points (planned work's time included)">
+          <span className="k">Unavailability change, points</span>
+          <span className="v">{pointsAt(una.with_plan - una.run_to_failure, 3)}</span>
+        </div>
         {c && (
           <div className="alt-metric" title="Long-run running cost with the plan, and running to failure">
             <span className="k">Running cost{per(unit)}</span>
@@ -195,7 +200,6 @@ export function PlanEffect({ result, unit }) {
       )}
       <p className="text-muted m-0">
         Against the same diagram with no scheduled replacements (proof tests kept), in the long run.
-        {una.with_plan > una.run_to_failure ? " Here the plan costs more downtime than it saves: its work takes longer than the failures it avoids." : ""}
       </p>
     </div>
   );

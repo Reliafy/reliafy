@@ -39,7 +39,7 @@ import RbdMaintenancePlan from "./RbdMaintenancePlan.jsx";
 import { applyBlockExtras } from "./RbdBlockCosts.jsx";
 import ValidationPanel, { emptyStatus, graphSignature } from "./RbdValidation.jsx";
 import {
-  saveRbd, getRbd, validateRbd, expandRbdSubsystems, downloadRbdPython, PYTHON_EXPORT_TIP, downloadRbdJson, JSON_EXPORT_TIP,
+  saveRbd, renameRbd, getRbd, validateRbd, expandRbdSubsystems, downloadRbdPython, PYTHON_EXPORT_TIP, downloadRbdJson, JSON_EXPORT_TIP,
 } from "../api.js";
 import { registerRbdCanvas } from "../rbdBridge.js";
 import { normalizeRbdGraph } from "../rbdGraph.js";
@@ -522,10 +522,6 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   const [savedRbdName, setSavedRbdName] = useState("");
   const [savedRbdUpdatedAt, setSavedRbdUpdatedAt] = useState(null);
   const [savedRbdReadOnly, setSavedRbdReadOnly] = useState(false);
-  // The page header shows the diagram's name and holds Share / Copy ID.
-  useEffect(() => {
-    onMeta?.({ id: savedRbdId, name: savedRbdName, readOnly: savedRbdReadOnly });
-  }, [onMeta, savedRbdId, savedRbdName, savedRbdReadOnly]);
   // A new diagram's times are in hours unless the user says otherwise; it asks
   // once, above the canvas (askUnit), and Diagram settings changes it any time.
   const startsNew = !rbdId && !imported?.graph && !addModel;
@@ -1369,6 +1365,20 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     },
     [savedRbdId, onSaved]
   );
+
+  // Rename… in the page's ⋯ menu (DES-J10): the name alone, as the RBDs list's Rename… does; the
+  // new saved time is kept so the next save isn't taken for a conflict.
+  const renameSaved = useCallback(async (name) => {
+    if (!savedRbdId) return;
+    const saved = await renameRbd(savedRbdId, name);
+    updatedAtRef.current = saved.updated_at || updatedAtRef.current;
+    setSavedRbdUpdatedAt(updatedAtRef.current);
+    setSavedRbdName(saved.name || name);
+  }, [savedRbdId]);
+  // The page header shows the diagram's name and holds Rename…, Share and Copy ID.
+  useEffect(() => {
+    onMeta?.({ id: savedRbdId, name: savedRbdName, readOnly: savedRbdReadOnly, rename: renameSaved });
+  }, [onMeta, savedRbdId, savedRbdName, savedRbdReadOnly, renameSaved]);
 
   // Save (#303): a diagram the user has named and can write saves straight
   // away; an unsaved one, or a shared sample (saved as a copy), asks for a

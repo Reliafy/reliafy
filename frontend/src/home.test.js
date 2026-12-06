@@ -103,7 +103,7 @@ test("recent: own items only, newest save first, each linked to its page", () =>
     models: [{ id: "m1", type: "life", kind: "Non-repairable model", name: "Bearings", to: "/models/m/m1", created_at: "2026-10-03" },
       { id: "m2", type: "life", name: "Sample", is_sample: true, to: "/models/m/m2", created_at: "2026-10-09" }],
     datasets: [{ id: "d1", name: "Lives", n_rows: 1, created_at: "2026-10-05" }],
-    rbds: [{ id: "r1", name: "Pump train", n_nodes: 5, created_at: "2026-09-01", updated_at: "2026-10-07" }],
+    rbds: [{ id: "r1", name: "Pump train", n_nodes: 3, n_blocks: 1, created_at: "2026-09-01", updated_at: "2026-10-07" }],
     analyses: [{ id: "a1", name: "Bearing replacement", headline: "Every 580 h", updated_at: "2026-10-01" }],
   });
   assert.deepEqual(rows.map((r) => r.url), ["/systems/b/r1", "/data/d1", "/models/m/m1", "/strategy/analyses/a1"]);
@@ -111,6 +111,8 @@ test("recent: own items only, newest save first, each linked to its page", () =>
   assert.equal(rows[2].kind, "Non-repairable model");
   // A diagram is named as the menu names them (RBDs), not "Block diagram".
   assert.equal(rows[0].kind, "RBD");
+  // One component between Input and Output is one block, not three (DES-J10).
+  assert.equal(rows[0].detail, "1 block");
 });
 
 test("a workspace date reads as that calendar day", () => {

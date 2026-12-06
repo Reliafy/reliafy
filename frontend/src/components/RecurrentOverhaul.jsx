@@ -66,7 +66,7 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
       optimumMarker({ x: [opt.interval], y: [opt.cost_rate], name: "Optimum T*", text: [`T* ${formatNumber(opt.interval)}`] }),
     ];
     const layout = {
-      xaxis: { title: { text: `Overhaul interval${u}` } },
+      xaxis: { title: { text: `Overhaul or replacement interval${u}` } },
       yaxis: { title: { text: `Long-run cost (${workspaceCurrency()}) per ${ut ? ut.replace(/s$/, "") : "unit of time"}` }, rangemode: "tozero", range: [0, opt.cost_rate * 2.5] },
       shapes: [referenceShape({ x: opt.interval, line: { dash: "dot" } })],
     };
@@ -81,19 +81,19 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
         <PlotCard title="Long-run cost rate against the overhaul interval">
           {plot || (
             <EmptyState card={false} className="rec-plan-before"
-                        body={result && !opt ? (none?.limit_cost_rate != null ? "No finite optimal overhaul interval to plot." : result.reason) : "Enter the cost of a repair and of an overhaul to see the cost rate at each interval and the cheapest one."} />
+                        body={result && !opt ? (none?.limit_cost_rate != null ? "No finite optimal overhaul or replacement interval to plot." : result.reason) : "Enter the cost of a repair and of an overhaul or replacement to see the cost rate at each interval and the cheapest one."} />
           )}
         </PlotCard>
       }
       side={
         <>
-          <Panel mode="inline" compact className="mf-flex-none rec-plan-form" title="Optimal overhaul interval">
-            <p className="text-muted sm mf-pad">Minimal repair between overhauls; an overhaul makes the system as good as new.</p>
+          <Panel mode="inline" compact className="mf-flex-none rec-plan-form" title="Optimal overhaul or replacement interval">
+            <p className="text-muted sm mf-pad">Minimal repair between renewals; an overhaul or a replacement makes the system as good as new.</p>
             <div className="rec-oh-inputs">
               <Field size="compact" label={costLabel("Repair cost per failure", workspaceCurrency())}>
                 <TextInput type="number" inputMode="decimal" min="0" step="any" value={cr} onChange={(e) => setCr(e.target.value)} />
               </Field>
-              <Field size="compact" label={costLabel("Overhaul cost", workspaceCurrency())}>
+              <Field size="compact" label={costLabel("Overhaul or replacement cost", workspaceCurrency())}>
                 <TextInput type="number" inputMode="decimal" min="0" step="any" value={co} onChange={(e) => setCo(e.target.value)} />
               </Field>
               <p className="text-muted sm">Same currency for both.</p>
@@ -119,11 +119,12 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
               <ResultSummary
                 tone={beyond ? "caveat" : "neutral"}
                 stats={[
-                  { label: "Optimal overhaul interval", value: formatWithUnit(opt.interval, ut) },
+                  { label: "Optimal overhaul or replacement interval", value: formatWithUnit(opt.interval, ut) },
+                  // A labelled number (FLT-J06: "−26% repairs only over 97,400 hours" read as a broken sentence).
                   result.saving_pct != null && {
-                    label: "Cost rate vs repairs only",
+                    label: "Cost rate change against repairs only",
                     value: `${result.saving_pct > 0 ? "−" : result.saving_pct < 0 ? "+" : ""}${formatDecimals(Math.abs(result.saving_pct), { min: 0, max: 0 })}%`,
-                    hint: `repairs only over ${formatWithUnit(none?.horizon, ut)}`,
+                    hint: `repairs only, costed over ${formatWithUnit(none?.horizon, ut)}`,
                   },
                   {
                     label: `Interval, ${LEVEL_TEXT} two-sided range`,
@@ -133,7 +134,7 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
                       : "—",
                     hint: result.interval_range?.reason || "From the fit's uncertainty",
                   },
-                  { label: "Repairs between overhauls", value: `≈ ${formatNumber(opt.expected_failures_per_cycle)}` },
+                  { label: "Repairs between renewals", value: `≈ ${formatNumber(opt.expected_failures_per_cycle)}` },
                 ]}
               >
                 {beyond ? beyondDataWords(beyond, ut) : null}

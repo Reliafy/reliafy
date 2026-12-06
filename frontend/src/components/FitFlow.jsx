@@ -18,7 +18,7 @@ import CoxOptions from "./CoxOptions.jsx";
 import DistributionStep from "./DistributionStep.jsx";
 import CompetingRisksStep, { CR_OPTIONS } from "./CompetingRisksStep.jsx";
 import { frailtyFitOptions, groupProblem, withGroup } from "../moreModels.js";
-import { correlatedOption, correlatedProblem } from "../correlatedLives.js";
+import { CORRELATED_ID, correlatedOption, correlatedProblem } from "../correlatedLives.js";
 import DatasetPicker, { DatasetGlance } from "./DatasetPicker.jsx";
 import ResultView from "./ResultView.jsx";
 import ModelFrame, { AnswerLine } from "./model/ModelFrame.jsx";
@@ -47,7 +47,7 @@ import { rowFromDetail } from "../libraryPicker.js";
 import NewDatasetModal from "./NewDatasetModal.jsx";
 import ReadingSummary, { ReadingChange } from "./ReadingSummary.jsx";
 import { useDatasetReading } from "../useDatasetReading.js";
-import { datasetReading, detailColumns, fitFromReading, pastedReading, readingIssues } from "../datasetReading.js";
+import { datasetReading, detailColumns, fitFromReading, otherLives, pastedReading, readingIssues } from "../datasetReading.js";
 
 import { formatDecimals } from "../format.js";
 import { InlineError } from "./ui/Callout.jsx";
@@ -259,6 +259,12 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
     setCovariates([]);
     setUseZ(false);
     setGroup("");
+    // Two lives on one unit (MNE-COP-01): Correlated lives is the suggested fit, its second life filled in.
+    const lives = otherLives(rd.reading);
+    if (lives.length && distributions.some((d) => d.id === CORRELATED_ID)) {
+      setDistribution(CORRELATED_ID);
+      setFitOpts({ correlated: { lives: lives.slice(0, 1).map((x) => ({ x })) } });
+    }
     setStep((s) => (s < 3 ? 3 : s));
   }, [fromReading]); // eslint-disable-line react-hooks/exhaustive-deps
   // Covariates: a plain life model uses none; a regression starts with all of
@@ -773,6 +779,12 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                           })}
                         </p>
                       ) : null}
+                      {otherLives(pickedGuess.reading).length > 0 && pickedGuess.problems.length === 0 && (
+                        <p className="text-muted m-0" role="status">
+                          Another life of each unit ({otherLives(pickedGuess.reading).join(", ")}) beside {pickedGuess.reading.x}:
+                          the next step starts on <b>Correlated lives</b>, which fits them together.
+                        </p>
+                      )}
                       {pickedGuess.reading.z?.length > 0 && pickedGuess.problems.length === 0 && (
                         <p className="text-muted m-0" role="status">
                           {zWords(pickedGuess.reading.z)}: choose <b>Regression on Z</b> on the next step to

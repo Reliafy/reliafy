@@ -3,7 +3,7 @@ import Fold from "./ui/Fold.jsx";
 import Card, { CardHeader } from "./ui/Card.jsx";
 import Chip from "./ui/Chip.jsx";
 import { fmt, lengthText, missionHref, pct } from "../explorerMissions.js";
-import { boundText, calendarText, chanceOf, lengthLine, missionLength, rangeShort, takenAsNewText } from "../missionSetup.js";
+import { boundText, calendarText, chanceOf, lengthLine, missionLength, rangeShort, startLine, takenAsNewText } from "../missionSetup.js";
 import CovariateMethod from "./CovariateMethod.jsx";
 import { heldSaidBeside } from "../covariateMethod.js";
 import { expectedTitle, formatCount, formatExpected } from "../format.js";
@@ -144,9 +144,7 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
           {answers.clock?.kind === "calendar" ? `Calendar time: ${answers.clock.words}` : `Operating time: ${answers.clock ? missionLength(answers.clock) : lengthText(length, unit)}, no calendar needed`}
           {` in ${answers.phases} phase${answers.phases === 1 ? "" : "s"}`}{answers.calendar ? ` · ${calendarText(answers.calendar)}` : ""}.
         </li>
-        <li>{answers.setup?.from !== "today" ? "Every block starts new."
-          : answers.setup?.no_ages ? "As today, but no block has an age to read, so every block starts new."
-            : "Blocks start at their items' ages today."}</li>
+        <li>{startLine(answers)}</li>
         {(answers.assumed || []).filter((a) => !heldSaidBeside(a, answers.covariate_schedules)).map((a) => <li key={a}>{a}</li>)}
       </ul>
       <StartingAges answers={answers} />

@@ -319,7 +319,8 @@ the average rate and MTBF across it. Each figure on a saved model has its 90%
 range (the MTBF also its 90% lower bound). An imperfect-repair model is simulated,
 beyond the data too; a covariate model is read at the values you choose (a site,
 a duty). **From now on** gives the fleet's failures over the next stretch from
-where each system is now. Both give the 90% range of **how many** failures
+where each system is now (**Failures** for a model of one system, **Fleet
+failures** for several). Both give the 90% range of **how many** failures
 there will be (chance and the fit's own uncertainty: the range to plan spares
 from), and beside it the narrower range of the expected number (the fit's
 uncertainty alone). **Stock to hold** is the smallest stock with at least the
@@ -365,8 +366,11 @@ same as the `analyse next_failure` tool's, and Download as Python prints them.
   release time with its 90% two-sided range, the testing still to do past the
   data, the expected total cost, and the times within 1% of the least cost.
 - **Overhaul interval** (minimal repair): if you're deciding whether to keep
-  repairing or overhaul, the cost-optimal overhaul interval from the cost of a
-  repair and of an overhaul, with its 90% range. A software growth model's rate
+  repairing or overhaul or replace, the cost-optimal interval from the
+  **Repair cost per failure** and the **Overhaul or replacement cost** (either
+  leaves the system as good as new), with its 90% range. **Cost rate change
+  against repairs only** is the percentage the optimum's cost rate differs from
+  repairing alone, with repairs only costed over the horizon shown under it. A software growth model's rate
   falls, so overhauls never pay: it has no Overhaul interval or Overhaul and
   replace, and it can't be a block in a repairable RBD.
 

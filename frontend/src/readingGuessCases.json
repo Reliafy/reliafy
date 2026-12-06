@@ -117,13 +117,13 @@
   "m_unit": "",
   "x2_unit": "",
   "z": [
-   "Conveyor",
-   "Time in service"
+   "Conveyor"
   ],
   "z_units": {},
   "not_used": [
    "Units",
-   "Comment"
+   "Comment",
+   "Time in service"
   ]
  },
  "w11": {

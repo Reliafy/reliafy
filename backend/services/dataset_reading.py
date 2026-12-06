@@ -541,6 +541,21 @@ def default_z(columns: list[str], facts: dict, used, n_rows: int) -> tuple[list[
     return z, off
 
 
+#: A column named like a life of its own ("nde_hours" beside "de_hours"): two lives on one unit, for
+#: Correlated lives, not a covariate (MNE-COP-01). Frontend datasetReading.js secondLives says the same.
+_LIFE_NAMES = re.compile(r"\b(hours?|hrs?|hr|time|times|life|lives|lifetime|ttf|cycles?|km|kms|miles?|days?)\b",
+                         re.IGNORECASE)
+
+
+def second_lives(cols: list[dict], x: str, used) -> list[str]:
+    """The numeric columns left over that look like another life of the
+    unit whose first life is ``x`` (named like one, and x is too)."""
+    if not x or not _LIFE_NAMES.search(_words(x)):
+        return []
+    return [c["name"] for c in cols if c["name"] not in used and c["name"] != x and _numeric(c.get("dtype"))
+            and _LIFE_NAMES.search(_words(c["name"]))]
+
+
 def guess(preview: dict) -> dict:
     """The app's first reading of a sheet (``fitting.preview(distinct=True)``):
     the life roles as frontend lifeData ``guessMapping`` makes them, an item
@@ -604,7 +619,9 @@ def guess(preview: dict) -> dict:
         if m:
             out["m"] = m
             used.add(m)
-    out["z"], out["not_used"] = default_z(columns, facts, used, n_rows)
+    lives = [] if tvc else second_lives(cols, out["x"], used)
+    out["z"], out["not_used"] = default_z(columns, facts, used | set(lives), n_rows)
+    out["not_used"] += lives
     return out
 
 
