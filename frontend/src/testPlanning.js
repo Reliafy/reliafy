@@ -112,4 +112,4 @@ const finiteText = (v) => String(v ?? "").trim() !== "" && Number.isFinite(Numbe
 // a (K) from Ea (eV), as the field holds it ("" when Ea isn't a number).
 export const arrheniusA = (ea) => (finiteText(ea) ? String(Number(ea) / BOLTZMANN_EV) : "");
 // Ea (eV) from a (K), to 4 significant figures for the field ("" when a isn't a number).
-export const activationEnergy = (a) => (finiteText(a) ? String(Number((Number(a) * BOLTZMANN_EV).toPrecision(4))) : "");
+export const activationEnergy = (a) => (finiteText(a) ? String(roundSig(Number(a) * BOLTZMANN_EV, 4)) : "");
