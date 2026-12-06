@@ -56,8 +56,7 @@ rate, every phase needs its count (type 0 for a phase with no starts), and the
 mission asks for any that's missing. From today, give such a block its
 hours and its starts so far: **As of now** on the Calculator takes one age per
 block, so the starts go in through `analyse rbd_mission` (`current_state`
-`{age, count}`), or the Explorer's mission reads them from the position's
-counters.
+`{age, count}`).
 
 ## Fly it from today, and what one renewal would do
 
@@ -73,9 +72,9 @@ An aged block's past is taken at the first phase's values. Where the phases
 set a block's covariates (a temperature, a load), the **Phased mission**
 section has **Stress so far** under its heading: for each aged block, what it
 ran at over its age (a temperature typed with its unit, "75 °C"; blank keeps
-the first phase's). It matters to a block on an accelerated life model, whose
-wear at one stress counts at the next: a seal of 3,000 hours run at 75 °C is
-more worn than one run at 60 °C. A proportional-hazards block's answer doesn't
+the first phase's). It matters to a block whose covariates count as wear (an
+accelerated failure time model), whose wear at one stress counts at the next: a
+seal of 3,000 hours run at 75 °C is more worn than one run at 60 °C. A proportional-hazards block's answer doesn't
 change, because its past cancels out. The notes under **Each phase** say what
 was used.
 
@@ -85,18 +84,20 @@ was used.
 **In this phase** line to say what it needs:
 
 - **Each block in this phase**: **Working** (the default), **Standby** (idle
-  until the phase needs it, then running; beside it, its **chance it starts**
-  when called on, blank for always, and its **ageing idle**, 0% for a cold
+  until the phase needs it, then running; under it, its **Chance it starts**
+  when called on, blank for always, and **Ages while idle**, 0% for a cold
   spare to 100% for a hot one), **Guaranteed working** (it runs and ages but
   can't fail in the phase) or **Not needed** (struck through).
 - **Covariate values in this phase**: one for each covariate the diagram's life
-  models take (a proportional-hazards, accelerated life or covariate model).
+  models take: a block whose **Saved model** is a non-repairable model with
+  covariates (proportional hazards, accelerated failure time or another
+  regression, see [covariates and regression](/guides/covariates-and-regression)).
   Leave one blank to use the diagram's value or the model's default, or choose
   **Schedule** for a value that changes during the phase (t counts from the
-  phase's start). These are the same values the Explorer's **Missions** tab
-  shows under each phase, for a mission with an RBD of its own.
-- **Working inputs needed** for each voting node: how many of its inputs
-  must work in this phase. Leave it blank to use the node's own setting.
+  phase's start).
+- **Working inputs needed** for each voting node (*Hydraulics: working inputs
+  needed*): how many of its inputs must work in this phase. Leave it blank to
+  use the node's own setting.
 - **One-shot blocks: times called on in this phase** (for blocks with a chance
   per demand, see [build an RBD](/guides/build-an-rbd)):
   how many times each is called on in the phase. A phase of no duration, a
@@ -168,8 +169,14 @@ simulation is seeded, so the same mission gives the same figures every time.
   covariate values in the phase (a hotter or harder phase, from **Covariate
   values in this phase**), its starts in the phase (a two-clock block), or a
   life model of the phase's own (set through `change rbd_mission`; this pane
-  has no control for it). A higher stress in one phase is modelled that way,
-  and its wear stays with the block for the rest of the mission.
+  has no control for it). The note under **Each phase** says the same.
+- A higher stress in one phase is a covariate value in that phase, on a block
+  whose saved model is a regression with the stress as a covariate. Fitted as
+  an accelerated failure time model, its wear stays with the block for the rest
+  of the mission. An accelerated life model (from **Modelling → Models → Accelerated life**)
+  isn't offered as a block's saved model, so for a stress by phase, fit the
+  same test data as a non-repairable model with covariates, the stress a
+  covariate column.
 - A condition-and-life block (one unit given its readings) can be in the
   diagram and its phases; it is already as of now, so **As of now** gives it
   no age. See [condition-based risk](/guides/condition-based-risk).

@@ -432,7 +432,8 @@ it through standby phases, a failed block stays failed, and the notes open with
 what. Over MCP: `analyse rbd_mission` and `change rbd_mission`.
 
 Blocks marked Working, as the builder marks them: a phase's `guaranteed` (block ids that run and age but
-can't fail in that phase), and a block's own `state: "working"` (it never fails at all: structure such as a
+can't fail in that phase: **Guaranteed working** in the phase pane), a phase's `standby` with each standby
+block's `start_probability` (0–1, **Chance it starts**) and `dormancy` (0–1, **Ages while idle**), and a block's own `state: "working"` (it never fails at all: structure such as a
 frame or base, which then needs no model; `"failed"` pins it failed) on `change rbd_create`'s nodes or
 `change rbd_edit` `update_node` (`clear: ["state"]` unpins it). Usage counts are phase behaviour: a
 phase's `usage` (`{"starts": 84}`, `{"landings": 50}`) counts a two-clock block's second clock, or a life

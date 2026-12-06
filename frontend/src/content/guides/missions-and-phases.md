@@ -226,8 +226,10 @@ blocks take is listed here, grouped **Use** and **Environment**, each with its
 unit. These come from blocks on covariate models (an NSWC-11 record, an
 accelerated life model or a proportional-hazards model) whose design covariates
 were fixed at the position, and from blocks on a saved regression model put
-straight in the RBD. Under each covariate you
-see which blocks it feeds.
+straight in the RBD. An accelerated life model reaches a mission only through
+a position: assign it on the **Models** tab (**Assign a saved model…**), since
+the RBD builder's block **Saved model** doesn't offer accelerated life models.
+Under each covariate you see which blocks it feeds.
 
 - Type a value once for the phase: every block using that covariate takes it.
 - Or choose **Schedule** to have it change during the phase: an expression in
