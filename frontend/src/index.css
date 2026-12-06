@@ -6877,6 +6877,8 @@ button.tree-placeholder { font-size: inherit; padding: 0; }
 .rbd-avail-bar-track { height: 9px; border-radius: var(--radius-md); background: var(--bg-subtle); overflow: hidden; }
 .rbd-avail-bar-fill { display: block; height: 100%; background: var(--accent); border-radius: var(--radius-md); }
 .rbd-avail-bar-pct { text-align: right; font-variant-numeric: tabular-nums; }
+/* Planned vs unplanned: each share with its time a year beside it, so the last column takes its text. */
+.rbd-downtime-split .rbd-avail-bar { grid-template-columns: minmax(90px, 160px) 1fr auto; }
 .rbd-avail-imp { display: flex; flex-direction: column; gap: var(--space-1-5); min-width: 0; }
 /* The calculator's table of functions at t for several combinations (Calculator.jsx). */
 .calc-multi-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }

@@ -451,3 +451,63 @@ def test_fraction_failed_by_the_window_and_its_difference():
     assert d["difference"] == pytest.approx(diff, abs=1e-12)
     assert d["lower"] == pytest.approx(diff - half, abs=1e-12)
     assert d["upper"] == pytest.approx(diff + half, abs=1e-12)
+
+
+# ---- ANA-NRP-31: order, pairwise tests with Holm's adjustment, trend ----------------------------
+
+def _seals():
+    """Three duties in the data's own order Low, Medium, High (text): failures come sooner at higher duty."""
+    rng = np.random.default_rng(31)
+    rows = []
+    for duty, scale in (("Low duty", 9000.0), ("Medium duty", 6500.0), ("High duty", 3500.0)):
+        t = scale * rng.weibull(1.8, 40)
+        cens = (t > 8500).astype(int)
+        rows += [{"hours": min(v, 8500.0), "still_running": k, "duty": duty} for v, k in zip(t, cens)]
+    return pd.DataFrame(rows)
+
+
+def test_text_groups_keep_the_data_s_order_and_numbers_sort_numerically():
+    res = _run(_seals(), time_column="hours", group_column="duty", censor_column="still_running")
+    assert [g["group"] for g in res["groups"]] == ["Low duty", "Medium duty", "High duty"]
+    assert cg._natural_order(["10", "2", "33", "2"]) == ["2", "10", "33"]
+    assert cg._natural_order(["b", "10", "a"]) == ["b", "10", "a"]
+
+
+def test_each_pair_s_log_rank_with_holm_s_adjustment():
+    df = _seals()
+    res = _run(df, time_column="hours", group_column="duty", censor_column="still_running")
+    assert res["differences_adjusted"] is False
+    pw = res["pairwise"]
+    assert pw["method"] == "Holm" and pw["count"] == 3
+    raw = []
+    for pair in pw["pairs"]:
+        m = df["duty"].isin([pair["a"], pair["b"]]).to_numpy()
+        r = sp.logrank(df["hours"].to_numpy()[m], df["duty"].to_numpy()[m], c=df["still_running"].to_numpy()[m])
+        assert pair["statistic"] == pytest.approx(r.statistic, rel=1e-12)
+        raw.append(pair["p_value"])
+    # Holm by hand: sorted p's times 3, 2, 1, kept non-decreasing, capped at 1.
+    p = sorted(raw)
+    holm = [min(1, 3 * p[0])]
+    holm.append(max(holm[0], min(1, 2 * p[1])))
+    holm.append(max(holm[1], min(1, p[2])))
+    assert sorted(x["p_adjusted"] for x in pw["pairs"]) == pytest.approx(holm, rel=1e-12)
+    # Two groups: no pairwise table (the k-sample test is the pair's own), and no trend for text groups.
+    two = _run(_aml(), time_column="weeks", group_column="arm", censor_column="censored")
+    assert two["pairwise"] is None and two["trend"] is None and res["trend"] is None
+
+
+def test_the_trend_test_over_number_groups():
+    from backend.services import samples
+
+    # With two groups the trend test is the log-rank test itself (AML: chi2 3.4 on 1 dof, as survdiff).
+    x, c = np.array(AML_X, float), np.array(AML_C)
+    lab = np.array(AML_G, dtype=object)
+    two = cg._trend_test(x, c, np.ones_like(x), lab, {"Maintained": 0.0, "Nonmaintained": 1.0})
+    assert two["statistic"] == pytest.approx(sp.logrank(x, lab, c=c).statistic, rel=1e-10)
+    # Any scores a + b·s give the same test.
+    same = cg._trend_test(x, c, np.ones_like(x), lab, {"Maintained": 5.0, "Nonmaintained": 25.0})
+    assert same["statistic"] == pytest.approx(two["statistic"], rel=1e-10)
+    df = pd.read_csv(io.BytesIO(samples._INSULATING_FLUID_CSV))
+    res = _run(df, time_column="minutes", group_column="kV", unit="minutes")
+    t = res["trend"]
+    assert t["dof"] == 1 and t["scores"] == "the group values" and t["p_value"] < 0.001
