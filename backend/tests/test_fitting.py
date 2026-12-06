@@ -80,9 +80,26 @@ def test_fit_surfaces_negative_value_error():
         fit("weibull", df, {"x": "x"})
 
 
+def test_failures_at_zero_point_to_zero_inflated_and_a_range():
+    """EDU-J07: lives of 0 on a lognormal were refused, naming the rows, but pointed nowhere; units dead on
+    arrival have two ways in (Zero-inflated, or a range from 0 to the first check), so the refusal names them,
+    and the zero-inflated fit then takes the same rows."""
+    df = _df("x\n0\n0\n500\n900\n1200\n1500\n2000\n")
+    with pytest.raises(FitError) as err:
+        fit("lognormal", df, {"x": "x"})
+    text = str(err.value)
+    assert "rows 1 and 2" in text.lower() and "Zero-inflated under Advanced fit options" in text
+    assert "xl to xr" in text
+    assert fit("lognormal", df, {"x": "x"}, options={"zi": True})["extra_params"]
+    # A time below 0 isn't a unit dead on arrival: no pointer.
+    with pytest.raises(FitError) as err:
+        fit("weibull", _df("x\n-1\n2\n3\n4\n"), {"x": "x"})
+    assert "Zero-inflated" not in str(err.value)
+
+
 def test_fit_surfaces_non_numeric_error():
     df = _df("x\n10\nabc\n30\n40\n")
-    with pytest.raises(FitError, match="isn't a number: row 2"):
+    with pytest.raises(FitError, match="no number in “x”: row 2"):
         fit("weibull", df, {"x": "x"})
 
 

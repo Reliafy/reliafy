@@ -174,6 +174,20 @@ def test_reliability_at_given_an_age_adds_the_bound_and_mean_residual_life(sampl
     assert 0 < mrl["lower"] < mrl["value"] and mrl["bound"] == "90% one-sided lower"
 
 
+def test_reliability_at_gives_the_90pct_lower_bound_without_being_asked(samples):  # noqa: F811
+    """The page always shows R(t) with its 90% one-sided lower bound; the API gave none unless `confidence`
+    was passed. Now it defaults to the app's rule, and the bound is the one the confidence 0.9 call gives."""
+    plain = _ok(_call(samples.token[MCP_A], "analyse", {"action": "reliability_at", "model_id": BEARINGS,
+                                                        "times": [300]}))
+    asked = _ok(_call(samples.token[MCP_A], "analyse", {"action": "reliability_at", "model_id": BEARINGS,
+                                                        "times": [300], "confidence": 0.9}))
+    p, q = plain["points"][0], asked["points"][0]
+    assert plain["confidence"] == 0.9
+    assert 0 < p["reliability_lower"] < p["reliability"] and p["failure_upper"] > p["failure"]
+    assert p["reliability_lower"] == pytest.approx(q["reliability_lower"], rel=1e-12)
+    assert p["failure_upper"] == pytest.approx(q["failure_upper"], rel=1e-12)
+
+
 # ---- Download as Python ---------------------------------------------------------
 
 from backend.tests.test_model_export import client as export_client  # noqa: E402,F401 - a fixture

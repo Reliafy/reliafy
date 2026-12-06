@@ -314,9 +314,11 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
                reading && { key: "reading", label: reading.label, value: reading.short, onClick: () => setReadingOpen(true),
                             ariaHaspopup: "dialog", ariaLabel: `${reading.label}: ${reading.short}. Details` },
                data && { key: "data", label: "Data", value: data },
-               aic && { key: "aic", label: "Fit statistics", value: `AIC ${formatNumber(aic.value, { sig: 5 })}`,
+               // "AIC (MPS)" on a fit by another method than maximum likelihood: not comparable with an MLE fit's.
+               aic && { key: "aic", label: "Fit statistics", value: `${aic.label || "AIC"} ${formatNumber(aic.value, { sig: 5 })}`,
+                        title: result.gof_note || undefined,
                         onClick: () => (onStats ? onStats() : setStatsOpen(true)),
-                        ariaLabel: onStats ? `Fit statistics: AIC ${formatNumber(aic.value, { sig: 5 })}. Open Diagnostics` : undefined },
+                        ariaLabel: onStats ? `Fit statistics: ${aic.label || "AIC"} ${formatNumber(aic.value, { sig: 5 })}. Open Diagnostics` : undefined },
              ]}>
       </Panel>
       {caveat && <div className="life-reading caveat">{result.fit_warning}</div>}

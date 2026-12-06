@@ -1375,7 +1375,7 @@ def _rows_phrase(rows: np.ndarray, times: np.ndarray, limit: int = 6) -> str:
 
 def outside_support_message(
     exc: Exception, times, c, distribution_name: str, support=(0.0, np.inf),
-    offset: bool = False,
+    offset: bool = False, zero_inflated: Optional[bool] = None,
 ) -> Optional[str]:
     """A plain sentence naming the rows SurPyval's ``OutsideSupportError``
     refused, or ``None`` for any other error (or when no row can be named).
@@ -1409,9 +1409,17 @@ def outside_support_message(
     else:
         why = (f"it has no probability at or below {lower:g}, so a unit can't "
                "fail, or be censored, there")
-    return (f"{rows[0].upper()}{rows[1:]} {'is' if one else 'are'} out of range "
+    text = (f"{rows[0].upper()}{rows[1:]} {'is' if one else 'are'} out of range "
             f"for {which}: {why}. Correct or remove "
             f"{'that row' if one else 'those rows'} in the data and fit again.")
+    # Failures at exactly 0 on a distribution that starts there (EDU-J07): units dead on arrival have
+    # two ways in that say so, so name them. ``zero_inflated``: None when not known (no pointer).
+    at_zero = not offset and lower == 0 and bool(np.all((x[bad] == 0) & (flags[bad] != 1)))
+    if at_zero and zero_inflated is False:
+        text += (" If those units really failed at 0 (dead on arrival), choose Zero-inflated under Advanced "
+                 "fit options, which fits the share failed at 0, or give each a range from 0 to its first "
+                 "check (xl to xr).")
+    return text
 
 
 def nonparametric_range_message(kwargs: dict, estimator_name: str, what: Optional[str] = None,
@@ -1615,7 +1623,8 @@ def _fit_failure_hint(exc: Exception, kwargs: dict, distribution_name: str,
                       support=(0.0, np.inf), offset: bool = False) -> str:
     """Turn a fitter blow-up into something a user can act on."""
     support_msg = outside_support_message(
-        exc, kwargs.get("x"), kwargs.get("c"), distribution_name, support, offset)
+        exc, kwargs.get("x"), kwargs.get("c"), distribution_name, support, offset,
+        zero_inflated=bool(kwargs.get("zi")) if float(support[0]) == 0 else None)
     if support_msg:
         return support_msg
     failures, total = failure_count(kwargs)
@@ -3375,6 +3384,14 @@ def _fit_best(df: pd.DataFrame, mapping: dict, options: Optional[dict] = None, *
                 kwargs[key] = True
         if options.get("offset") and entry.get("offsetable"):
             kwargs["offset"] = True
+        if options.get("how"):
+            # Every candidate by the one method chosen: an AIC ranks fits by the same method only, so
+            # an MPS winner is never chosen from maximum-likelihood scores (or the other way round).
+            if options["how"] == "MPP" and not getattr(entry["dist"], "supports_mpp", True):
+                failed.append({"id": dist_id, "name": entry["name"],
+                               "reason": f"can't be fitted by {options['how']}"})
+                continue
+            kwargs["how"] = options["how"]
         try:
             with collect_warnings() as caught:
                 model = note_fit(entry["dist"].fit(**kwargs), kwargs.get("how"))
@@ -3385,7 +3402,12 @@ def _fit_best(df: pd.DataFrame, mapping: dict, options: Optional[dict] = None, *
             refused = outside_support_message(
                 exc, kwargs.get("x"), kwargs.get("c"), entry["name"],
                 getattr(entry["dist"], "support", (0.0, np.inf)), bool(kwargs.get("offset")))
-            support_msg = support_msg or refused
+            if refused and not support_msg:
+                # The refusal shown when every candidate refuses: with the pointer to zero-inflation.
+                support = getattr(entry["dist"], "support", (0.0, np.inf))
+                support_msg = outside_support_message(
+                    exc, kwargs.get("x"), kwargs.get("c"), entry["name"], support, bool(kwargs.get("offset")),
+                    zero_inflated=bool(kwargs.get("zi")) if float(support[0]) == 0 else None)
             failed.append({"id": dist_id, "name": entry["name"],
                            "reason": refused or _short_reason(
                                client_message(exc).splitlines() or [type(exc).__name__])})
@@ -3949,6 +3971,16 @@ def _fit_distribution(
         "functions": {"meta": FUNCTIONS, "curves": curves, "model_id": cache_id},
         "gof": gof,
     }
+    how = (options or {}).get("how")
+    if how and how != DEFAULT_FIT_METHOD and gof:
+        # Not a maximum-likelihood fit (MPS, MPP, MSE, MOM): its log-likelihood and the criteria on it
+        # are taken at estimates the likelihood didn't choose, so they rank fits by the same method on
+        # the same data only (ANA-DAT-01: an MPS fit's AIC 445.9 sat beside a Lognormal MLE's 451.8).
+        gof = [{**g, "label": f"{g['label']} ({how})", "method": how} for g in gof]
+        result["gof"] = gof
+        result["gof_note"] = (f"Fitted by {how}, not maximum likelihood: these figures are not comparable with "
+                              "maximum-likelihood fits' (compare them only with other "
+                              f"{how} fits on the same data).")
     if options:
         # Extra fitted quantities ride separately from ``params`` so every
         # downstream ``from_params(values)`` reconstruction stays valid; the

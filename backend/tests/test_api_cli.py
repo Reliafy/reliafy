@@ -588,3 +588,20 @@ def test_cli_and_client_make_a_sortie_once(server, capsys):
     assert rf.mission_answers(rbd_id)["phases"][2]["name"] == "Survey"
     code, _, err = run(capsys, "mission", "create", "--position", pos, "--phase", "Take-off")
     assert code == 1 and "NAME:DURATION" in err
+
+
+def test_cli_fit_names_blank_and_text_cells_instead_of_crashing(tmp_path):
+    """DSC: `reliafy fit` on a local CSV with blank or "n/a" cells crashed with a ValueError; it now names
+    the rows, as the server does (#1453). A wholly blank row is still no unit."""
+    data = tmp_path / "lives.csv"
+    data.write_text("hours,c\n120,0\n,0\nn/a,1\n510,1\n,\n700,x\n")
+    with pytest.raises(cli.ReliafyError) as err:
+        cli._read_lives(str(data), None, None, None)
+    text = str(err.value)
+    assert "2 rows have no number in 'hours': row 2 (blank), row 3 ('n/a')." in text
+    assert "One row has no usable value in 'c': row 6 ('x')." in text
+    assert "row 5" not in text  # the wholly blank row
+    # The time column is still found with a bad cell in it, and clean rows read as before.
+    clean = tmp_path / "clean.csv"
+    clean.write_text("unit,hours,c,n\nA,120,0,2\nB,340,1,\n")
+    assert cli._read_lives(str(clean), None, None, "n")[:3] == ([120.0, 340.0], [0, 1], [2, 1])

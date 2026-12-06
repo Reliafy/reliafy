@@ -2890,7 +2890,7 @@ def reliability_at(
         description="Proportional-hazards models only: covariate values by name (see get kind model). Any not "
                     "given use the fit's default (the training-data mean); the response says which.")] = None,
     confidence: Annotated[Optional[float], Field(
-        gt=0, lt=1, description="Optional confidence level, e.g. 0.9. Adds at each time reliability_lower (one-sided "
+        gt=0, lt=1, description="Confidence level (default 0.9). Each time gets reliability_lower (one-sided "
                                 "lower: quote this) and failure_upper (one-sided upper), plus the two-sided "
                                 "reliability_bounds and failure_bounds [lower, upper] (the app's Fisher-matrix "
                                 "bounds); null, with bounds_note saying why, where the model has none.")] = None,
@@ -2908,8 +2908,8 @@ def reliability_at(
 ) -> dict[str, Any]:
     """A saved non-repairable model at given times: R(t), F(t), hazard, cumulative hazard and density;
     conditional_age adds the chance a unit that age survives a further t. Parametric models are exact,
-    non-parametric and mixtures interpolated (method says which). confidence adds R(t)'s one-sided lower bound
-    and F(t)'s upper one, with the two-sided intervals (null with bounds_note where a model has none). Regression models take covariates (or a
+    non-parametric and mixtures interpolated (method says which). Gives R(t)'s one-sided lower bound
+    and F(t)'s upper one (90% unless confidence says), with the two-sided intervals (null with bounds_note where a model has none). Regression models take covariates (or a
     covariate_schedule that changes over time) and add `life` at them: B-lives with lower bounds and the MTTF."""
     user, db = _caller(ctx), _db()
     owners = _owners(user["uid"])
@@ -3003,17 +3003,18 @@ def reliability_at(
                          "covariate not given (the training-data mean; the most common level for a "
                          "categorical one). Pass `covariates` to evaluate other conditions.")
     out["note"] = " ".join(notes)
-    if confidence is not None:
-        r_bounds, f_bounds, one_sided, bounds_note = _reliability_bounds(
-            db, m, ts, owners, ev, float(confidence))
-        r_low, f_up = one_sided or (None, None)
-        for i, p in enumerate(points):
-            p["reliability_lower"] = r_low[i] if r_low else None
-            p["failure_upper"] = f_up[i] if f_up else None
-            p["reliability_bounds"] = r_bounds[i] if r_bounds else None
-            p["failure_bounds"] = f_bounds[i] if f_bounds else None
-        out["confidence"] = float(confidence)
-        out["bounds_note"] = bounds_note
+    # Always bounded, as the page is: at `confidence`, else the app's rule, a 90%
+    # one-sided lower bound on reliability (and upper on failure probability).
+    level = float(confidence) if confidence is not None else life_bounds.DEFAULT_CONFIDENCE
+    r_bounds, f_bounds, one_sided, bounds_note = _reliability_bounds(db, m, ts, owners, ev, level)
+    r_low, f_up = one_sided or (None, None)
+    for i, p in enumerate(points):
+        p["reliability_lower"] = r_low[i] if r_low else None
+        p["failure_upper"] = f_up[i] if f_up else None
+        p["reliability_bounds"] = r_bounds[i] if r_bounds else None
+        p["failure_bounds"] = f_bounds[i] if f_bounds else None
+    out["confidence"] = level
+    out["bounds_note"] = bounds_note
     if conditional_age is not None:
         _conditional_extras(db, m, owners, out, ts, float(conditional_age), confidence, covariates)
     if m.kind == "regression" and not (m.results or {}).get("no_finite_maximum"):
