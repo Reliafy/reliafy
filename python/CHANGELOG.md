@@ -15,6 +15,12 @@ Needs a server on the same release.
 - **One planned replacement**: `analyse next_replacement` takes `every`, `due_in` and `planned_cost` (a plan on
   fixed times) in place of `shuts`, with an optional `delay`: as planned, now, deferred or skipped, each option's
   expected cost, with `delay_effect` and `slack_effect`.
+- **A warranty table as a dataset**: `change dataset_upload` takes `layout` (`warranty`: shipments by calendar
+  return period, the staircase; `warranty_age`: by period in service) with `csv` or `upload_id` and `unit`: saved as
+  Non-repairable life data (returns interval censored in their period, survivors right censored at their age);
+  `read_as` and `shipments` say what was read. `reliafy upload FILE --layout warranty --unit months`.
+- **A likelihood contour on asking**: `get model` takes `contour`: a two-parameter distribution adds its 90% joint
+  likelihood-ratio region (the boundary's points, each parameter's least and greatest value in it, the method).
 - **Group-sequential comparison plans** (server change): `analyse plan_comparison` (kind `logrank`, solve_for
   `sample_size`) takes `looks` (2-10 equally spaced interim looks), `boundary` (`obrien_fleming` or `pocock`
   spending) and `futility` (one-sided, non-binding): `group_sequential` gives each look's failures, z and

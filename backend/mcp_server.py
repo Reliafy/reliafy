@@ -1572,6 +1572,10 @@ def list_models(
 def get_model(
     ctx: Context,
     model_id: Annotated[str, Field(description="A model id from list kind models.")],
+    contour: Annotated[Optional[bool], Field(description=(
+        "True: a two-parameter distribution adds `contour`, its 90% joint likelihood-ratio region: the "
+        "boundary's points over the two parameters, each one's least and greatest value in it, and the method "
+        "(available false, with the reason, for other models)."))] = None,
 ) -> dict[str, Any]:
     """A saved model in full, life or recurrent. Life: parameters with 90% CIs, goodness of fit, metrics and
     `life` (B1–B50 and MTTF with one-sided 90% lower bounds); regression models add `validation` (Harrell's C,
@@ -1636,6 +1640,8 @@ def get_model(
         elif r.get("fit_ok") is False or r.get("fit_warning"):
             # Lead with it, as the fit tools do.
             out = {"fit_ok": False, "warning": _fit_failure_warning(r.get("fit_warning")), **out}
+        if contour:
+            out["contour"] = _model_contour(db, m, owners)
         return out
     doc = recurrent_service.get_model(db, model_id, owners)
     if doc is not None:
@@ -1656,6 +1662,20 @@ def get_model(
         return {**_degradation_brief(deg),
                 **_degradation_report(degradation_service.current_results(db, deg, owners) or {})}
     raise ToolError("Model not found.")
+
+
+def _model_contour(db, m, owners) -> dict[str, Any]:
+    """get model's ``contour``: the 90% joint region of a saved two-parameter distribution (its boundary, not
+    the Diagnostics chart's grid), or why there's none."""
+    from backend import likelihood_contour
+
+    if m.kind != "distribution" or (m.results or {}).get("no_finite_maximum"):
+        return likelihood_contour._refusal(likelihood_contour.NOT_TWO)
+    try:
+        entry = models_service.get_live_model(db, m.id, owners) or {}
+    except (models_service.ModelNotFound, FitError):
+        entry = {}
+    return likelihood_contour.brief(likelihood_contour.contour(entry.get("model")))
 
 
 _FitDistribution = Annotated[str, Field(
@@ -3980,6 +4000,12 @@ def upload_dataset(
     library_id: Annotated[Optional[str], Field(max_length=64, description=(
         "Also add every dataset made (each part of a split too) to this library of the user's, as snapshots: "
         "all or nothing."))] = None,
+    layout: Annotated[Optional[Literal["warranty", "warranty_age"]], Field(description=(
+        "With csv or upload_id: the table is a warranty table (Nevada chart), one row per shipment: its label, "
+        "units shipped, then its returns in each period. warranty: the columns are calendar periods (the "
+        "staircase, each shipment one column further right); warranty_age: the columns are periods in "
+        "service. Saved as Non-repairable life data (returns interval censored in their period, survivors "
+        "right censored at their age); needs unit (one period: months…); no column arguments."))] = None,
 ) -> dict[str, Any]:
     """Save a dataset from CSV text (csv) or a file sent with change upload_create (upload_id; an .xlsx
     needs sheet), with its reading (which column is x, c, n, …, Z); returns its id, columns, a preview and
@@ -3991,6 +4017,11 @@ def upload_dataset(
     if (csv is None) == (upload_id is None):
         raise ToolError("Give either csv (text), upload_id (a file sent through change upload_create) or notation "
                         "(typed lives) — exactly one.")
+    if layout is not None:
+        return _upload_warranty(user, db, name, csv, upload_id, sheet, layout, unit, library_id,
+                                [k for k, v in (("dataset_col", dataset_col), ("no_header", no_header), ("x_col", x_col),
+                                                ("xl_col", xl_col), ("xr_col", xr_col), ("c_col", c_col),
+                                                ("n_col", n_col), ("z_cols", z_cols)) if v is not None])
     if library_id and user.get("mcp_plan", "pro") != "pro":
         raise Refusal(_pro_only_message("change.library_add"), "pro_only")
     lib = _own_library(db, user["uid"], library_id) if library_id else None
@@ -4068,6 +4099,46 @@ def _upload_notation(ctx, user, db, name: str, text: str, unit: Optional[str], l
     result = {"id": ds.id, "name": ds.name, "n_rows": ds.n_rows, "columns": [c["name"] for c in ds.columns],
               "preview": datasets_service.preview_rows(ds, 5), "url": _url(f"/data/{ds.id}"),
               "read_as": out["summary"], "reading": _reading_out(*dataset_reading.for_dataset(ds))}
+    if added:
+        result["library"] = added
+    return result
+
+
+def _upload_warranty(user, db, name: str, csv: Optional[str], upload_id: Optional[str], sheet: Optional[str],
+                     layout: str, unit: Optional[str], library_id: Optional[str], extra: list) -> dict[str, Any]:
+    """upload_dataset with layout: a warranty table (services/warranty_table.py) saved as its life data, as
+    the app's New dataset › Warranty table does."""
+    from backend.services import warranty_table
+
+    if extra:
+        raise ToolError(f"A warranty table names its own columns: leave out {', '.join(extra)}.")
+    if not (unit or "").strip():
+        raise ToolError("A warranty table needs unit: the length of one period (months, weeks…).")
+    if library_id and user.get("mcp_plan", "pro") != "pro":
+        raise Refusal(_pro_only_message("change.library_add"), "pro_only")
+    lib = _own_library(db, user["uid"], library_id) if library_id else None
+    upload = None
+    if upload_id is not None:
+        upload, text, _ = _upload_table(db, user["uid"], upload_id, sheet)
+    else:
+        text = csv
+    try:
+        out = warranty_table.read(text or "", unit, layout)
+    except warranty_table.WarrantyTableError as exc:
+        raise ToolError(f"Couldn't read the warranty table: {exc}") from None
+    _cap(db, user, "datasets", "datasets")
+    try:
+        ds, reused = datasets_service.create_or_reuse(db, name.strip(), out["csv"].encode(), user["uid"],
+                                                      reading=out["reading"])
+    except (dataset_reading.ReadingError, FitError) as exc:
+        raise ToolError(str(exc)) from None
+    added = _upload_into_library(db, user["uid"], lib, [(ds, reused)])
+    if upload is not None:
+        uploads_service.delete(db, upload["_id"])
+    result = {"id": ds.id, "name": ds.name, "n_rows": ds.n_rows, "columns": [c["name"] for c in ds.columns],
+              "preview": datasets_service.preview_rows(ds, 5), "url": _url(f"/data/{ds.id}"),
+              "read_as": out["summary"], "shipments": out["shipments"],
+              "reading": _reading_out(*dataset_reading.for_dataset(ds))}
     if added:
         result["library"] = added
     return result
