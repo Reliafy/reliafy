@@ -588,12 +588,18 @@ def replacement_options(
         out["assumptions"].append("Every replacement late: the plan read as age replacement at its interval, each one "
                                   "done that much late (long-run cost rate and chance of failing first).")
         de, sl = got["delay"], got["slack"]
+        # The added expected cost of the slip is the deferred option's cost against as planned, the same
+        # figure as the table's row (both run to the following planned replacement). RePyability's
+        # ``delay_effect.added_cost`` is the added chance of failing first times (failure − planned cost):
+        # it leaves out the planned cost moving later, repeat failures and the shorter following interval,
+        # so it isn't the cost of the delay on the table's basis (persona MNE-OPT-01: +$835.8 vs +$310.3).
+        deferred = next(o for o in options if o["kind"] == "defer")
         out["delay_effect"] = {
             "delay": late,
             "failure_probability_planned": float(de.failure_probability_planned),
             "failure_probability_delayed": float(de.failure_probability_done),
             "added_failure_probability": float(de.added_failure_probability),
-            "added_cost": float(de.added_cost),
+            "added_cost": -deferred["saving"],
         }
         out["slack_effect"] = {
             "interval": e, "slack": late,

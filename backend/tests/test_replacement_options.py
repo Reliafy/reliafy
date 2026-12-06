@@ -34,6 +34,33 @@ def test_options_are_costed_to_the_following_planned_replacement():
     assert sl["risk_at_limit"] == pytest.approx(1 - r(210), rel=1e-6)
 
 
+def _renewals(t: float, eta: float, beta: float, steps: int = 4000) -> float:
+    """Expected failures in (0, t] for a new Weibull unit replaced at once on failure: the renewal equation
+    M(t) = F(t) + ∫ M(t − x) dF(x), solved on a grid (a hand check independent of RePyability)."""
+    h = t / steps
+    F = [1 - math.exp(-((i * h / eta) ** beta)) for i in range(steps + 1)]
+    dF = [F[i] - F[i - 1] for i in range(1, steps + 1)]
+    M = [0.0] * (steps + 1)
+    for i in range(1, steps + 1):
+        M[i] = F[i] + sum(dF[j] * 0.5 * (M[i - j - 1] + M[i - j]) for j in range(i - 1))
+    return M[steps]
+
+
+def test_added_cost_of_the_slip_is_the_tables_figure():
+    """Persona MNE-OPT-01: the tile "Added expected cost, 60 days late" showed +$835.8 while the table's
+    "Deferred by 60" row showed +$310.3 for the same slip. The table is right: on fixed times from new, as
+    planned costs Cu·M(200) + Cp + Cu·M(200) to the following planned change at 400; deferred by 60 costs
+    Cu·M(260) + Cp + Cu·M(140). Their difference, Cu·(M(260) + M(140) − 2·M(200)), is about $310."""
+    out = st.replacement_options("weibull", [420, 2.4], 1800, 9000, age=0, due_in=200, every=200, delay=60)
+    by = {o["kind"]: o for o in out["options"]}
+    by_hand = 9000 * (_renewals(260, 420, 2.4) + _renewals(140, 420, 2.4) - 2 * _renewals(200, 420, 2.4))
+    assert by_hand == pytest.approx(310.3, abs=1.5)
+    assert -by["defer"]["saving"] == pytest.approx(by_hand, rel=5e-3)
+    # The headline tile reads delay_effect.added_cost: it must be the table's figure, not ΔP × (Cu − Cp) (≈ $836).
+    assert out["delay_effect"]["added_cost"] == pytest.approx(-by["defer"]["saving"], rel=1e-12)
+    assert out["delay_effect"]["added_cost"] == pytest.approx(310.32, abs=0.05)
+
+
 def test_no_delay_gives_three_options_and_no_slip():
     out = st.replacement_options("weibull", BEARING, 150, 400, age=0, due_in=180, every=180)
     assert [o["kind"] for o in out["options"]] == ["replace", "now", "skip"]
