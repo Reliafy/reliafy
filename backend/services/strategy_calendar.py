@@ -630,16 +630,16 @@ def _headline(inp: _Inputs, policy, comparisons: list[dict], lines: list[dict]) 
     per_year = inp.per_year(policy.cost_rate)
     used = [ln for ln in lines if ln["used"]]
     if not used:
-        how = "Run the part to failure: no planned replacement pays at these prices."
+        how = "Minimum-cost rule: run to failure."
     else:
         how = " ".join(ln["text"] for ln in used)
     rtf = next((c for c in comparisons if c["policy"] == "run_to_failure"), None)
     age = next((c for c in comparisons if c["policy"] == "age"), None)
     bits = [f"Long-run cost about {fmt_num(per_year)} a year"]
     if rtf and rtf["cost_rate"] and policy.cost_rate < rtf["cost_rate"] * 0.995:
-        bits.append(f"{1 - policy.cost_rate / rtf['cost_rate']:.0%} less than running to failure")
+        bits.append(f"run to failure about {fmt_num(inp.per_year(rtf['cost_rate']))} a year")
     if age and age["cost_rate"] and policy.cost_rate < age["cost_rate"] * 0.995:
-        bits.append(f"{1 - policy.cost_rate / age['cost_rate']:.0%} less than plain age replacement")
+        bits.append(f"plain age replacement about {fmt_num(inp.per_year(age['cost_rate']))} a year")
     return f"{how} {', '.join(bits)}."
 
 
@@ -857,15 +857,15 @@ def calendar_next(distribution_id: str, params: list, *, age, now_cost=None, **k
                          f"on {say_date(d)}, if it hasn't failed by then.")}
     u = unit_in_text(inp.unit)
     if best["kind"] == "now":
-        sentence = f"Replace it now ({fmt_num(now)})."
+        sentence = f"Minimum-cost choice: replace now ({fmt_num(now)})."
     elif best["kind"] == "outage":
-        sentence = f"Keep it: replace it at the {best.get('shut', 'next shut')} on {say_date(best['date'])}."
+        sentence = f"Minimum-cost choice: replace at the {best.get('shut', 'next shut')} on {say_date(best['date'])}."
     elif best["kind"] == "planned":
-        sentence = f"Keep it for now: replace it between shuts in about {fmt_num(best['time'])} {u}."
+        sentence = f"Minimum-cost choice: replace between shuts in about {fmt_num(best['time'])} {u}."
     else:
-        sentence = "Keep it running: no planned replacement beats running it to failure."
+        sentence = "Minimum-cost choice: run to failure."
     if replace_from is not None:
-        sentence += f" Replacing it now would be best only once it is older than {fmt_num(replace_from)} {u}."
+        sentence += f" Age from which replacing now is the minimum-cost choice: {fmt_num(replace_from)} {u}."
     return {
         "kind": "calendar_next",
         "unit": inp.unit,

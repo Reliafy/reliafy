@@ -147,8 +147,8 @@ gets that right.
 
 For the pumps, the cheapest age is **1,823 hours** rather than 1,500. The
 running cost falls from 7.99 to 7.92 an hour, and the availability barely
-moves. A small saving: the 1,500-hour plan was already close. If the
-intervals as drawn are already the best, it says so.
+moves. When the chosen intervals match the ones drawn, the result reads
+"Chosen intervals: as drawn" with the running cost.
 
 Each interval comes back in its task's own unit: a proof test counted in
 running hours gets its best interval in running hours ("every 2,000 running

@@ -96,11 +96,6 @@ def _model(payload: dict) -> list[str]:
     for c in r.get("coefficients") or []:
         ratio = c.get("hazard_ratio") or c.get("ratio")
         _add(lines, f"Effect of {c.get('name')} ({r.get('ratio_label') or 'ratio'} per unit)", num(ratio))
-    verdict = (r.get("randomness") or payload.get("randomness") or {}).get("verdict")
-    if verdict:
-        _add(lines, "Failure pattern", {"wear_out": "wear-out (failure rate rises with age)",
-                                        "infant": "early-life failures (failure rate falls with age)",
-                                        "random": "random (no clear trend with age)"}.get(verdict, verdict))
     return lines
 
 
@@ -117,7 +112,6 @@ def _recurrent(payload: dict) -> list[str]:
     demo = r.get("demonstrated_mtbf") or {}
     _add(lines, "Demonstrated MTBF (lower bound)", _with_unit(demo.get("lower"), unit))
     _add(lines, "Repair effectiveness", (r.get("restoration") or {}).get("short"))
-    _add(lines, "Repair quality", (r.get("repair_test") or {}).get("sentence"))
     return lines
 
 

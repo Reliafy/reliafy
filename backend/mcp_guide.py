@@ -505,8 +505,7 @@ first and cost, this time) and slack_effect (if every replacement may slip that 
 optimal_replacement_save with a name and the same inputs; the server works the results out again. Saved \
 analyses show under Strategy in the app.
 - With a saved Weibull (or Crow-AMSAA) model fitted to data, shape_uncertainty gives the answer at each end of \
-the shape's 90% interval: relay uncertainty_note when present — the recommendation is less firm than it reads \
-(for a protective function, the shorter interval is the safe side).
+the shape's 90% interval.
 - A whole diagram's intervals together: analyse rbd_optimise_intervals. A demonstration test or a B-life \
 check: analyse plan_demonstration_test / check_life_requirement. Fleets: guide topic fleets."""),
 

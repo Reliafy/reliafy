@@ -1287,7 +1287,7 @@ _UNITS_LISTED = 10
 def _recurrent_extras(r: dict) -> dict:
     """#65: what a covariate, imperfect-repair, gapped or cause-marked fit
     adds — each covariate's rate ratio in words, the repair effectiveness
-    and the repair test's verdict, each system's next failure, the
+    and the repair tests, each system's next failure, the
     observation gaps and the growth of each cause."""
     out: dict[str, Any] = {}
     if r.get("fit_warning"):
@@ -1312,7 +1312,7 @@ def _recurrent_extras(r: dict) -> dict:
             "reading": rest.get("sentence"), "scale": rest.get("scale")}
     rt = r.get("repair_test")
     if rt:
-        out["repair_test"] = {"verdict": rt["verdict"], "reading": rt["sentence"],
+        out["repair_test"] = {"level": rt.get("level"),
                               **{k: {"p_value": _sig(rt[k]["p_value"]), "rejected": rt[k]["rejected"]}
                                  for k in ("perfect", "minimal") if rt.get(k)}}
     nf = r.get("next_failure")
@@ -7668,9 +7668,8 @@ def _weibull_beta_ci(db, uid: str, model_id: Optional[str], inputs: dict) -> Opt
 def _shape_uncertainty(db, uid: str, model_id: Optional[str], inputs: dict, costs: dict, point: dict) -> dict:
     """How far the replacement answer moves across a fitted Weibull's shape
     interval (#189): the optimum at each end of β's 90% CI, α held at its
-    estimate. A point estimate can read as firm wear-out when the data only
-    weakly show it — at β ≈ 1 preventive replacement doesn't pay. Only for a
-    saved Weibull model whose fit gave β an interval; {} otherwise."""
+    estimate, as numbers only. Only for a saved Weibull model whose fit gave
+    β an interval; {} otherwise."""
     found = _weibull_beta_ci(db, uid, model_id, inputs)
     if found is None:
         return {}
@@ -7690,21 +7689,7 @@ def _shape_uncertainty(db, uid: str, model_id: Optional[str], inputs: dict, cost
     low, high = at(lo), at(hi)
     block = {"beta": _sig(beta_hat), "beta_ci": [_sig(lo), _sig(hi)],
              "held_fixed": "alpha at its estimate", "at_beta_lower": low, "at_beta_upper": high}
-    out: dict[str, Any] = {"shape_uncertainty": block}
-    if not point.get("beneficial"):
-        return out
-    if lo <= 1:
-        out["uncertainty_note"] = (
-            f"The shape's 90% interval [{lo:.3g}, {hi:.3g}] includes 1: the data don't clearly show wear-out. "
-            "If failures are close to random, preventive replacement saves little or nothing — treat this "
-            "recommendation as tentative and say so.")
-    elif low is not None and (not low["beneficial"] or (low["savings"] or 0) < 0.5 * point["savings"]):
-        saving = f"saves {low['savings']:.0%}" if low["beneficial"] else "doesn't pay"
-        out["uncertainty_note"] = (
-            f"The shape's 90% interval reaches down to {lo:.3g}: the data only weakly show wear-out. At that "
-            f"end preventive replacement {saving} (vs {point['savings']:.0%} at the estimate), so the "
-            "recommendation is less firm than the point estimate suggests — say so.")
-    return out
+    return {"shape_uncertainty": block}
 
 
 def optimal_replacement(
@@ -7723,8 +7708,7 @@ def optimal_replacement(
 ) -> dict[str, Any]:
     """The cost-optimal age-replacement interval for a component with a known life
     model; beneficial=false means run to failure is cheaper. For a saved
-    Weibull fitted to data, shape_uncertainty answers at each end of β's 90% interval: relay uncertainty_note when
-    present."""
+    Weibull fitted to data, shape_uncertainty answers at each end of β's 90% interval."""
     user, db = _caller(ctx), _db()
     inputs = _dist_inputs(db, user["uid"], model_id, distribution_id, params, unit)
     converted = inputs.pop("unit_conversion", None)
@@ -7979,7 +7963,7 @@ def failure_finding_interval(
     """The proof-test interval keeping a hidden protective function (relief valve,
     trip, standby unit) at a target availability, from the model's curve; interval_ci is its 90% two-sided
     interval from a saved fit. For a saved Weibull fitted to data, shape_uncertainty answers at
-    each end of β's interval: relay uncertainty_note (the shorter interval is the safe side)."""
+    each end of β's interval."""
     user, db = _caller(ctx), _db()
     inputs = _dist_inputs(db, user["uid"], model_id, distribution_id, params, unit)
     converted = inputs.pop("unit_conversion", None)
@@ -7989,11 +7973,6 @@ def failure_finding_interval(
                                                      **_position_clock(user, position_id, inputs["unit"])})
     out.update(_ffi_shape_uncertainty(db, user["uid"], model_id, inputs, target, out))
     return _with_conversion(out, converted)
-
-
-#: The failure-finding note: an end of the shape's interval asks for an
-#: interval this much shorter than the estimate's (or more).
-_FFI_SHORTER = 0.8
 
 
 def _ffi_shape_uncertainty(db, uid: str, model_id: Optional[str], inputs: dict, target: dict,
@@ -8022,17 +8001,7 @@ def _ffi_shape_uncertainty(db, uid: str, model_id: Optional[str], inputs: dict, 
     low, high = at(lo), at(hi)
     block = {"beta": _sig(beta_hat), "beta_ci": [_sig(lo), _sig(hi)],
              "held_fixed": "alpha at its estimate", "at_beta_lower": low, "at_beta_upper": high}
-    out: dict[str, Any] = {"shape_uncertainty": block}
-    ends = [e for e in (low, high) if e is not None and e["interval"] is not None]
-    shortest = min(ends, key=lambda e: e["interval"], default=None)
-    if shortest is not None and point.get("interval") and shortest["interval"] < _FFI_SHORTER * point["interval"]:
-        u = f" {unit_in_text(point['unit'])}" if point.get("unit") else ""
-        out["uncertainty_note"] = (
-            f"Across the shape's 90% interval [{lo:.3g}, {hi:.3g}] the interval could need to be as short as "
-            f"{shortest['interval']:.3g}{u} (β = {shortest['beta']:.3g}) vs {point['interval']:.3g}{u} at the "
-            "estimate. For a protective function, testing too rarely is the unsafe side: say the interval is "
-            "uncertain and consider the shorter one.")
-    return out
+    return {"shape_uncertainty": block}
 
 
 def _lean_demonstration(out: dict) -> dict:
@@ -8360,7 +8329,7 @@ def optimal_overhaul(
 ) -> dict[str, Any]:
     """The optimal overhaul interval of a repairable system (minimal repair between
     overhauls) from a saved minimal-repair recurrent model; only a deteriorating system (β > 1) has one. For a
-    Crow-AMSAA fit, shape_uncertainty answers at each end of β's interval: relay uncertainty_note, and
+    Crow-AMSAA fit, shape_uncertainty answers at each end of β's interval; relay
     beyond_data.note when the interval is past the longest record."""
     user, db = _caller(ctx), _db()
     owners = _owners(user["uid"])
@@ -8469,22 +8438,7 @@ def _overhaul_shape_uncertainty(db, doc, cost_repair: float, cost_overhaul: floa
     low, high = at(lo), at(hi)
     block = {"beta": _sig(found["beta"]), "beta_ci": [_sig(lo), _sig(hi)],
              "held_fixed": "alpha at its estimate", "at_beta_lower": low, "at_beta_upper": high}
-    out: dict[str, Any] = {"shape_uncertainty": block}
-    saving = point.get("saving_pct")
-    if not point.get("optimal"):
-        return out
-    if lo <= 1:
-        out["uncertainty_note"] = (
-            f"The growth shape's 90% interval [{lo:.3g}, {hi:.3g}] includes 1: a constant failure rate "
-            "is within it. An overhaul pays only when the failure rate rises — give the interval and let the "
-            "analyst decide.")
-    elif low is not None and saving and (not low["pays"] or (low["saving_pct"] or 0) < 0.5 * saving):
-        what = f"saves {low['saving_pct']:.3g}%" if low["pays"] else "doesn't pay"
-        out["uncertainty_note"] = (
-            f"The growth shape's 90% interval reaches down to {lo:.3g}. "
-            f"At that end overhauling {what} (vs {saving:.3g}% at the estimate), so the answer depends on where in "
-            "the interval β lies — give both ends.")
-    return out
+    return {"shape_uncertainty": block}
 
 
 # ---------------------------------------------------------------------------
@@ -8835,7 +8789,7 @@ def compare_groups(
 ) -> dict[str, Any]:
     """Is A better than B? Split life data by a column (or a group per time) and compare
     without fitting: the log-rank test (and Gehan-Wilcoxon, Tarone-Ware), each group's restricted mean life to
-    tau with 90% CIs and the difference from the reference, Gray's test per failure mode, and a verdict to relay.
+    tau with 90% CIs and the difference from the reference, Gray's test per failure mode, and a one-line numeric summary.
     Right-censored only (0 = failed, 1 = still running; c_invert flips)."""
     user, db = _caller(ctx), _db()
     if (data is None) == (dataset_id is None):

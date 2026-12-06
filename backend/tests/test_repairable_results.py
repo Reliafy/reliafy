@@ -3,7 +3,7 @@ sets made here from a known truth (a fleet with three bad actors, compressors
 under Kijima I repair, a field trial at two sites with staggered ends).
 
 - Duane intervals equal Crow-AMSAA's (the same process and likelihood);
-- the imperfect-repair verdict follows the restoration interval;
+- the imperfect-repair test is labelled numbers, no verdict;
 - fleet forecasts give a bad actor its own rate, carry the fit's uncertainty
   in their range, and take imperfect-repair models (simulation);
 - the Calculator's bounds, beyond the data too, and per covariate level;
@@ -110,30 +110,23 @@ def test_duane_workaround_is_gated_on_the_library_version(monkeypatch):
     assert rec.duane_needs_twin() is True
 
 
-# ---- Imperfect repair: the verdict follows the interval -----------------------------------
+# ---- Imperfect repair: labelled numbers, no verdict ----------------------------------------
 
 @pytest.mark.parametrize("model_id", ["grp_i", "grp_ii", "ara", "ari"])
-def test_verdict_never_names_an_end_the_interval_rules_out(model_id):
+def test_repair_test_is_numbers_only(model_id):
     r, _ = _fit(CMP, CMP_MAP, model_id)
     rest, rt = r["restoration"], r["repair_test"]
-    lo, hi = rest["effectiveness_ci"]
     assert rest["ci_method"] == "lr"
-    if rt["verdict"] == "minimal":
-        assert lo <= 0
-    if rt["verdict"] in ("perfect", "maximal"):
-        assert hi >= 1
-    if rt["verdict"] == "partial":
-        assert lo > 0 and hi < 1
-    assert f"{round(max(rest['effectiveness'], 0) * 100)}%" in rt["sentence"]
+    assert "verdict" not in rt and "sentence" not in rt and "conclusion" not in rt
+    assert rt["effectiveness"] == rest["effectiveness"] and rt["effectiveness_ci"] == rest["effectiveness_ci"]
+    assert rt["level"] == 0.1 and rt["perfect"]["p_value"] >= 0
 
 
 def test_kijima_i_says_what_it_restores_not_as_bad_as_old():
     r, _ = _fit(CMP, CMP_MAP, "grp_i")
-    rest, rt = r["restoration"], r["repair_test"]
+    rest = r["restoration"]
     # Truth: each repair restores 40% of the age gained; the estimate is about half.
     assert 0.3 < rest["effectiveness"] < 0.7
-    assert rt["verdict"] != "minimal"
-    assert "Crow-AMSAA" not in rt["sentence"]
     assert "restores about" in rest["sentence"] and "q = " in rest["sentence"]
 
 
