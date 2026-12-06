@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  TASK_COLUMNS, lsaColumns, cadenceFor, cadenceWords, cantJoin, cellText, daysLate, freeTasks, kindText, lateText, nextSort, nextVisit, ordinal, packageScope, parseSort, searchTasks, sortParam, sortTasks, tickAll, tickState, proposalBatch, proposalProblem, proposalRows, renameRow, toggleRow, visitRuleText, annualLsa, annualText, cleanSection, labourYear, labourYearText, countTitle, lsaCsv, lsaRollup, rollupLines, sectionDraft,
+  TASK_COLUMNS, lsaColumns, cadenceFor, cadenceWords, cantJoin, cellText, daysLate, freeTasks, kindText, lateText, nextSort, nextVisit, ordinal, packageScope, parseSort, searchTasks, sortParam, sortTasks, tickAll, tickState, proposalBatch, proposalProblem, proposalRows, renameRow, toggleRow, visitRuleText, nthVisitsText, annualLsa, annualText, cleanSection, labourYear, labourYearText, countTitle, lsaCsv, lsaRollup, rollupLines, sectionDraft,
 } from "./lsaTab.js";
 
 const pkg = (over) => ({ id: "x", name: "X", status: "active", parent: null, task_count: 0, cadence: { text: "every Saturday" }, ...over });
@@ -14,7 +14,10 @@ test("scope, cadence and visit rules in words", () => {
   assert.equal(ordinal(1), "1st");
   assert.equal(ordinal(12), "12th");
   assert.equal(ordinal(22), "22nd");
-  assert.equal(visitRuleText({ visit_rule: "nth", every_nth: 4 }), "every 4th visit");
+  // PLN-SCH-02: it says which visits count (from the first: every 4th is 1, 5, 9).
+  assert.equal(visitRuleText({ visit_rule: "nth", every_nth: 4 }), "every 4th visit (1, 5, 9…)");
+  assert.equal(nthVisitsText(3), "Visits 1, 4, 7 and so on: the first visit, then every 3rd.");
+  assert.equal(nthVisitsText(""), "");
   assert.equal(visitRuleText({ visit_rule: "every" }), "every visit");
 });
 

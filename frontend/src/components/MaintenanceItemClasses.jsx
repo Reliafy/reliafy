@@ -25,7 +25,9 @@ import Panel from "./Panel.jsx";
 import NestedList from "./ui/NestedList.jsx";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
-import { RowActions } from "./LibRows.jsx";
+import { RowActions, RowMore } from "./LibRows.jsx";
+import { useConfirm } from "./ConfirmProvider.jsx";
+import { retireBlocked, retireConfirm } from "../itemClassRetire.js";
 import { rowOpenProps } from "../rowLinks.js";
 
 import Card from "./ui/Card.jsx";
@@ -256,7 +258,9 @@ export function PartKindModal({ part, kinds, onClose, onDone }) {
 // ---- the Classes page: item classes ----------------------------------------------------------
 
 // A class's line in the tree: its name (picks it), code, level and counts.
-const classRow = (onSelect) => (node, { primary }) => (
+// A class's row: its name (opens it), code, level and counts, and its ⋯ (Open, then Retire…, greyed
+// with the reason while anything uses it; the server checks again).
+const classRow = (onSelect, onRetire) => (node, { primary }) => (
   <>
     <button {...primary} type="button" className="link quiet nl-name" onClick={() => onSelect(node.id)}>{node.name}</button>
     {node.code && <span className="maint-badge">{node.code}</span>}
@@ -264,6 +268,8 @@ const classRow = (onSelect) => (node, { primary }) => (
     <span className="text-muted">
       {node.all_items} item{node.all_items === 1 ? "" : "s"} · {node.all_parts} part{node.all_parts === 1 ? "" : "s"}
     </span>
+    <RowMore name={node.name} actions={[{ id: "open", label: "Open", onSelect: () => onSelect(node.id) }]}
+             onDelete={() => onRetire(node)} deleteLabel="Retire…" deleteReason={retireBlocked(node)} />
   </>
 );
 
@@ -272,10 +278,17 @@ export function ItemClassesSection() {
   const [selected, setSelected] = useState(null);
   const [modal, setModal] = useState(null);
   const [error, setError] = useState(null);
+  const confirm = useConfirm();
   const load = useCallback(() => {
     getItemClasses().then(setData).catch((e) => setError(e.message));
   }, []);
   useEffect(() => load(), [load]);
+  const retire = async (node) => {
+    const ok = await confirm(retireConfirm(node.name, () => retireItemClass(node.id).then(() => true)));
+    if (!ok) return;
+    if (selected === node.id) setSelected(null);
+    load();
+  };
   const download = (format) => downloadItemClasses(format).catch((e) => setError(e.message));
   const empty = data && data.tree.length === 0;
   return (
@@ -301,7 +314,7 @@ export function ItemClassesSection() {
               {data.counts.parts} parts have a class. Counts include the classes inside each.
             </p>
             <NestedList nodes={data.tree} label="Item classes" selected={selected} onSelect={(n) => setSelected(n.id)}
-                        renderRow={classRow(setSelected)} />
+                        renderRow={classRow(setSelected, retire)} />
           </>
         )}
       </Panel.Section>
@@ -330,9 +343,10 @@ function ItemClassPanel({ id, data, onChanged, onRetired, onAddChild }) {
   }, [id]);
   useEffect(() => load(), [load]);
   const changed = (d) => { setC(d); setModal(null); onChanged(); };
+  const confirm = useConfirm();
   const retire = async () => {
     setError(null);
-    try { await retireItemClass(id); onRetired(); } catch (e) { setError(e.message); }
+    if (await confirm(retireConfirm(c.name, () => retireItemClass(id).then(() => true)))) onRetired();
   };
   if (!c) return error ? <LoadFailed what="Couldn't load the item class." error={error} onRetry={load} /> : <Card as="section"><Loading /></Card>;
   return (
@@ -341,7 +355,7 @@ function ItemClassPanel({ id, data, onChanged, onRetired, onAddChild }) {
           <button className="secondary" onClick={() => setModal("attributes")}>Attributes</button>
           <button className="secondary" onClick={() => setModal("move")}>Move</button>
           <button className="secondary" onClick={onAddChild}>Add a class inside</button>
-          <button className="secondary" onClick={retire}>Retire</button>
+          <button className="secondary" onClick={retire}>Retire…</button>
         </div></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       <dl className="maint-plate">

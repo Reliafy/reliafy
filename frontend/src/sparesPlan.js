@@ -3,6 +3,7 @@
 // stocking plan as CSV, for a position class's spares and a fleet's part.
 import { formatNumber, formatPercent, formatPercentDecimals } from "./format.js";
 import { csvNumber, toCsv } from "./csv.js";
+import { levelPct } from "./levels.js";
 
 export const SERVICE_LEVELS = [0.8, 0.9, 0.95, 0.98, 0.99, 0.995, 0.999];
 
@@ -137,26 +138,26 @@ export function fleetSparesCsv(sp, { fleet = "", periodLabel = "periods" } = {})
   const y = sp.year || {};
   const rows = [["fleet", "period", "hold", "reorder_at", "expected_demand", "service_level",
     `lead_time_${periodLabel}`, `review_${periodLabel}`, "per_failure", "repairable", `turnaround_${periodLabel}`,
-    "unit_cost", "hold_cost", "horizon_demand_mean", "horizon_demand_p90", "horizon_planned", "order_now",
+    "unit_cost", "hold_cost", "horizon_demand_mean", "horizon_demand_p95", "horizon_planned", "order_now",
     "buy_for_horizon", "buy_high_case"]];
   (sp.per_period || []).forEach((p, i) => {
     const first = i === 0;
     rows.push([fleet, p.period, p.hold, p.reorder_at ?? "", csvNumber(p.expected_demand), sp.service_level,
       sp.lead_time ?? "", sp.review ?? "", sp.per_failure, sp.repairable ? "yes" : "no", sp.turnaround ?? "",
       sp.unit_cost ?? "", sp.unit_cost != null ? csvNumber(p.hold * sp.unit_cost) : "",
-      first ? csvNumber(y.mean) ?? "" : "", first ? y.p90 ?? "" : "", first ? csvNumber(y.planned) ?? "" : "",
+      first ? csvNumber(y.mean) ?? "" : "", first ? y.high ?? y.p90 ?? "" : "", first ? csvNumber(y.planned) ?? "" : "",
       first ? y.order_now ?? "" : "", first ? y.buy ?? "" : "", first ? y.buy_high_case ?? "" : ""]);
   });
   return toCsv(rows);
 }
 
 // The demand over the whole forecast in words: "about 2.4 over 12 months
-// (1–4 · 80% two-sided): 1.4 failures + 1 planned". The range is the 10th to the 90th
+// (1–4 · 90% two-sided): 1.4 failures + 1 planned". The range is the 5th to the 95th
 // percentile, its level said beside it like every other range.
 export function yearText(y) {
   if (!y || y.mean == null) return "";
   const span = `${y.periods} ${String(y.period_label || "periods").replace(/s$/i, "")}${y.periods === 1 ? "" : "s"}`;
-  let text = `${useText(y.mean).replace("≈", "about")} over ${span} (${formatNumber(y.p10)}–${formatNumber(y.p90)} · 80% two-sided)`;
+  let text = `${useText(y.mean).replace("≈", "about")} over ${span} (${formatNumber(y.low ?? y.p10)}–${formatNumber(y.high ?? y.p90)} · ${y.low != null ? levelPct(y.level) : "80%"} two-sided)`;
   if (y.planned > 0) text += `: ${formatNumber(y.failures, { sig: 3 })} failures + ${formatNumber(y.planned, { sig: 3 })} planned`;
   return text;
 }

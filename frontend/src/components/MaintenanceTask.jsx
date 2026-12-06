@@ -21,7 +21,7 @@ import TaskSchedule from "./TaskSchedule.jsx";
 import { useRoles } from "../RolesProvider.jsx";
 import TaskExtras from "./TaskExtras.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
-import { formFromTask, howOftenProblem, newTaskHow, previewFor, seasonProblem, taskAnchor, taskBody, taskUnitChoices } from "../howOften.js";
+import { formFromTask, howOftenProblem, newTaskHow, previewFor, seasonProblem, taskAnchor, taskBody, taskUnitChoices, takesFirstDue } from "../howOften.js";
 import { costFields, figureText, placeholderFor, RESPONSE_KIND, responseKindOf, responseTrigger, usedText } from "../failureCosts.js";
 import { costWords, labourWords, partWords } from "../taskExtras.js";
 import { basisLine } from "../intervalBasis.js";
@@ -258,7 +258,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
       return;
     }
     const ids = [...f.modes];
-    const how = resp ? {} : taskBody(f.how, taskAnchor(task, workspaceToday()));
+    const how = resp ? {} : taskBody(f.how, taskAnchor(task, workspaceToday(), f.how));
     // Its trigger, when changed (a response's is its failure mode's, never changed here).
     const trigNow = resp ? null : triggerBody(f.trig);
     const trigChanged = !resp && JSON.stringify(trigNow) !== JSON.stringify(triggerBody(triggerState(task)));
@@ -370,8 +370,10 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   const modes = loaded.modes;
   // The next dates it gives: from when it was last done, else from today.
   const today = workspaceToday();
-  const preview = resp ? null : previewFor(f.how, { from: task?.last_done || today, after: !!task?.last_done, anchor: taskAnchor(task, today),
-    positionId: onPosition ? subject.id : null, count: 3 });
+  // A first due date set (and not done since): the dates start from it.
+  const firstDue = !task?.last_done && takesFirstDue(f.how) && f.how.firstDue ? f.how.firstDue : null;
+  const preview = resp ? null : previewFor(f.how, { from: firstDue || task?.last_done || today, after: !!task?.last_done && !firstDue,
+    anchor: taskAnchor(task, today, f.how), fixed: !!firstDue, positionId: onPosition ? subject.id : null, count: 3 });
   const firstMode = rcm ? (task.failure_modes || [])[0] : null;
   const rcmPath = task ? explorerHere(location.pathname, location.search, {
     sel: task.subject?.id, tab: "rcm", ...(firstMode ? { fm: rcmTaskKey(firstMode.id, task.id) } : {}),

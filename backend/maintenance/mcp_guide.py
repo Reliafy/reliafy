@@ -124,7 +124,8 @@ items: maintenance fitments.add_past. A spare that isn't fitted anywhere: mainte
 location_id to place it in a store). A whole history from a spreadsheet: maintenance workspace.import_history \
 (dry run first). A whole tree from a spreadsheet (one row per position: Path 'Plant > Unit 2 > Pump A', Name, \
 Tag, Position class, Description, Location path, Fitted item, Item serial / part number / manufacturer / model, \
-Item class path, Installed on): maintenance workspace.import_history with sheet 'tree'; maintenance list.tree \
+Item class path, Installed on, optional Counter unit + Reading + Read on: a hand-read counter and its reading): \
+maintenance workspace.import_history with sheet 'tree'; maintenance list.tree \
 gives the same columns for the tree or a branch (position_id). Rows match by ID, else Path, so it can run again; \
 a changed Path moves a position; blank cells change nothing; nothing is deleted; an item already fitted is never \
 replaced (a work order does that); locations and item classes named are made. Dry run first: problems come by \
@@ -692,7 +693,7 @@ answer "what if we hold 4?". Read off the simulated demand; one site. Set a part
 (or repairable with turnaround_days: the pool covers the repair turnaround) with maintenance parts.update; without \
 a lead time 30 days is assumed and said.
 - Spares for the year: maintenance get.spares_year (id: a position and what's inside it, a location, a position \
-class, a product; none: the workspace) gives one row per part a failure or a task uses: demand (mean, p10, p90, \
+class, a product; none: the workspace) gives one row per part a failure or a task uses: demand (mean, low, high: 90% two-sided, \
 failures + planned: tasks falling due, a shutdown's "only if older" counted at its chance), hold over the lead \
 time, usable_now and counted_on, order_now, order_by ([{qty, by, for}] for planned jobs past the lead time), \
 buy_for_year and buy_high_case. Quote rule with the numbers. Costing and orders are the user's own systems: give \

@@ -18,7 +18,7 @@ import ResultSummary, { ResultDetails } from "../components/ui/ResultSummary.jsx
 import { formatCount, formatNumber, formatPercent } from "../format.js";
 import { PlusIcon, itemName } from "../components/LibRows.jsx";
 import { unitInText } from "../components/unitText.js";
-import { convertPeriod, itemsWithoutUsage, periodDays, periodsText, periodWord as periodName, usageInputValue } from "../fleetUsage.js";
+import { convertPeriod, horizonCheck, itemsWithoutUsage, periodDays, periodsText, periodWord as periodName, usageInputValue } from "../fleetUsage.js";
 import ScrollCue from "../components/ui/ScrollCue.jsx";
 import FleetSparesCard from "../components/FleetSparesCard.jsx";
 import FleetStrategyCard, { FailureCostField, FleetStrategyFields } from "../components/FleetStrategy.jsx";
@@ -504,8 +504,8 @@ export default function FleetForecastPage() {
                              onChange={(text) => setSetting("default_rate", text)} />
             </Field>
             <Field label="Horizon">
-              <QuantityInput label="Horizon" suffix={settings.period_label || "months"} chars={4} min="1" max="120"
-                             value={settings.periods ?? 12}
+              <QuantityInput label="Horizon" suffix={settings.period_label || "months"} chars={4} min="1" max="120" step="1"
+                             value={settings.periods ?? 12} validate={horizonCheck}
                              onChange={(text) => setSetting("periods", text)} />
             </Field>
             <Field label="Starts" title="The day the horizon starts: 1 Jan for a calendar-year budget. Items keep running, failing and being replaced from today until then.">

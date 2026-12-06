@@ -46,7 +46,7 @@ The WAI-ARIA tree view pattern: `role="tree"` with `treeitem` rows (`aria-expand
 
 ## Not yet
 
-- `rowActions(node)` (the row's ⋯ menu by the menu standard), `onAdd(parentId)` (an add row at the end of a level) and `openToLevel` (the one "open to level" control): add them when the first tree that needs them moves on (see `consolidation.md`, role 9). Until then the product structure keeps its quiet edit and remove buttons on the line.
+- `rowActions(node)` (the row's ⋯ menu by the menu standard), `onAdd(parentId)` (an add row at the end of a level) and `openToLevel` (the one "open to level" control): add them when the first tree that needs them moves on (see `consolidation.md`, role 9). Until then the product structure keeps its quiet edit and remove buttons on the line, and the item classes put a `RowMore` (`LibRows.jsx`: Open, then Retire…, greyed with the reason while the class is in use, asking first) last in `renderRow`; the tree's CSS pushes a row's `.row-more` to the line's end.
 
 ## Replaces
 

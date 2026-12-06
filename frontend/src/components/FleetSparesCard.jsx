@@ -5,6 +5,7 @@ import Fold from "./ui/Fold.jsx";
 // forecast's own distribution.
 import { Link } from "react-router-dom";
 import { formatNumber } from "../format.js";
+import { LEVEL_TEXT } from "../levels.js";
 import { money } from "../maintenanceForecast.js";
 import { costLabel, prefixCurrency, workspaceCurrency } from "../money.js";
 import Card, { CardHeader } from "./ui/Card.jsx";
@@ -50,8 +51,9 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
                   subtitle="For the replacement part: the stock that covers the lead time at your service level, from this forecast's own distribution." />
       <p className="text-muted fleet-spares-use" data-testid="fleet-spares-when-to-use" style={{ margin: "0 0 0.6rem" }}>
         Use this for a fleet of individual items with known ages and a life model, with a lead time. For a stream of
-        replacements counted as one process, such as a fleet's replacements against fleet hours, use the Calculator's
-        stock to hold on a <Link to="/models/recurrent">repairable model</Link>.
+        replacements counted as one process, such as a fleet's replacements against fleet hours, open
+        a <Link to="/models/recurrent">repairable model</Link>&apos;s Calculator and enter a start under
+        Over a window: it gives the stock to hold for that window.
       </p>
       <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap", marginTop: 0 }}>
         {field("lead_time", `Lead time (${label})`, { placeholder: "required", chars: 9 }, label)}
@@ -144,7 +146,7 @@ function YearAnswer({ year }) {
         </tbody>
       </table>
       {year.buy == null && year.order_now == null && <p className="text-muted">Enter what’s in stock now to see what to order and buy.</p>}
-      <p className="text-muted">{year.rule} The high case uses the 90th percentile of the demand.</p>
+      <p className="text-muted">{year.rule} The high case uses the top of the demand’s {LEVEL_TEXT} two-sided range, and never less than the expected.</p>
     </div>
   );
 }

@@ -112,16 +112,17 @@ With **In stock now** filled in, the card also answers for the whole forecast,
 which is what a budget needs:
 
 - **Needed over the forecast**: about how many parts the items will use, with
-  the likely range (10th to 90th percentile). With a replacement age set (see
+  the likely range (90% two-sided: the 5th to the 95th percentile). With a replacement age set (see
   *Run to failure, or replace at an age?* below), it splits them into failures
   and planned replacements.
 - **Order now**: the stock to hold less what's in stock now.
 - **Buy over the forecast**: the expected use rounded up, plus the stock to
-  hold, less what's in stock now. The high case puts the 90th percentile in
-  place of the expected use.
+  hold, less what's in stock now. The high case puts the top of the range
+  (the 95th percentile) in place of the expected use, and is never less than
+  the base case.
 
 For example, four bearings 844 days old (Weibull 1,173 days, shape 1.96), a
-5-day lead time and 2 in stock: about 1.7 needed over 12 months (0–3 · 80% two-sided),
+5-day lead time and 2 in stock: about 1.7 needed over 12 months (0–3 · 90% two-sided),
 hold 0, order none now and buy none over the year (high case 1). Reliafy gives
 the quantities. Turn them into money with your own prices: the CSV columns are
 plain numbers, ready for a spreadsheet.
@@ -167,7 +168,8 @@ date, horizon and period, how failures were counted, and when it was exported.
 
    To change many items at once, tick them (or tick the header to select all)
    and set their current use or own rate, or remove them.
-3. Set the **Usage per month** for the fleet, the **Horizon** (12) and the
+3. Set the **Usage per month** for the fleet, the **Horizon** (12, a whole
+   number of periods: for 10 weeks, set the Period to weeks) and the
    **Period** (months, weeks, years…, or a unit of use such as shifts; a date or a
    number isn't taken). Changing the period converts what you
    typed: 730 hours a month becomes 2,190 hours a quarter, a 12-month horizon

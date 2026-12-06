@@ -21,7 +21,7 @@ import {
   DEFAULT_TASK_COLUMNS, DEFAULT_TOLERANCE_DAYS, DEFAULT_VISIT_DAY, TASK_COLUMNS, WEEKDAYS, cadenceFor, cadenceWords, hoursCadenceFor, cellText, countTitle, dayName, daysLate, freeTasks,
   intervalsText, packageMembers, packageNameFor, visitPlanText,
   kindText, lateText, lsaColumns, taskOnText, lsaCsv, lsaRollup, modeLine, nextSort, packageScope, parseSort, proposalBatch, proposalProblem, proposalRows,
-  renameRow, rollupLines, labourYear, labourYearText, searchTasks, sortParam, sortTasks, tickAll, tickState, toggleRow, visitRuleText,
+  renameRow, rollupLines, labourYear, labourYearText, searchTasks, sortParam, sortTasks, tickAll, tickState, toggleRow, visitRuleText, nthVisitsText,
   MAINTENANCE_COLUMNS, costFoot, costWhere, maintenanceOrder, money, tasksHere,
 } from "../lsaTab.js";
 import { saveText } from "../sparesPlan.js";
@@ -416,7 +416,7 @@ function AddTasksDialog({ pkg, onClose, onDone }) {
             <option value="nth">Every Nth visit</option>
           </Select>
         </Field>
-        {rule === "nth" && <Field label="N"><QuantityInput label="N" min="2" max="100" step="1" inputMode="numeric" value={nth} onChange={setNth} suffix="visits" chars={4} /></Field>}
+        {rule === "nth" && <Field label="N" help={nthVisitsText(nth) || undefined}><QuantityInput label="N" min="2" max="100" step="1" inputMode="numeric" value={nth} onChange={setNth} suffix="visits" chars={4} /></Field>}
       </div>
     </FormModal>
   );
@@ -465,7 +465,7 @@ function AddToPackageDialog({ scope, tasks, onClose, onDone }) {
             <option value="nth">Every Nth visit</option>
           </Select>
         </Field>
-        {rule === "nth" && <Field label="N"><QuantityInput label="N" min="2" max="100" step="1" inputMode="numeric" value={nth} onChange={setNth} suffix="visits" chars={4} /></Field>}
+        {rule === "nth" && <Field label="N" help={nthVisitsText(nth) || undefined}><QuantityInput label="N" min="2" max="100" step="1" inputMode="numeric" value={nth} onChange={setNth} suffix="visits" chars={4} /></Field>}
       </div>
     </FormModal>
   );
