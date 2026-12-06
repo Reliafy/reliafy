@@ -63,6 +63,9 @@ and it flags any figure it can't find in the saved results.
 readers will, with **Print**, or switch to **Edit** to change it; **New report**
 starts one there), your saved analyses, and every live
 share link with what it shows, so you can see at a glance what's out there.
+Reading a report here, each section has **Open ›** beside its kind: it opens
+the model (or diagram, analysis, dataset) the section came from, to check a
+figure or work from it. The shared page and the printout leave it out.
 Reports belong to the workspace they're made in: in a team workspace you see
 that team's reports, which every member can read. Public links are for items
 in your Personal workspace for now.

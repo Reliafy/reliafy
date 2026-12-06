@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { viewReport } from "../api.js";
 import ReportView from "../views/PublicReport.jsx";
+import { itemPath } from "../navigation.js";
 import { Body } from "../views/PublicArtifact.jsx";
 import "./ReportComposer.css";
 import Loading from "./ui/Loading.jsx";
@@ -10,6 +11,10 @@ import Callout from "./ui/Callout.jsx";
 // page its share link shows, section by section, read in this workspace, so a
 // team's report (which has no public link yet) can be read and printed here.
 // Print prints the report alone: the app's menu and bars are left off paper.
+// Where a section's item opens: its own page in this workspace (the model behind a
+// figure), or nothing for an item that's gone or has no page.
+export const sectionPath = (s) => (s?.item_id ? itemPath(s.collection, s.item_id) : null);
+
 export default function ReportPreview({ id }) {
   const [report, setReport] = useState(null);
   const [error, setError] = useState(null);
@@ -31,7 +36,7 @@ export default function ReportPreview({ id }) {
   if (!report) return <Loading card label="Loading the report…" />;
   return (
     <div className="rc-view">
-      <ReportView report={report} sharedBy={null} Item={Body} />
+      <ReportView report={report} sharedBy={null} Item={Body} openPath={sectionPath} />
     </div>
   );
 }
