@@ -387,6 +387,26 @@ def rbds_holding(m: Maintenance, db, owners, hidden, position_id: str) -> list[d
     return out
 
 
+def missions_holding(m: Maintenance, db, owners, hidden, position_id: str) -> list[dict]:
+    """The missions on ``position_id`` or a position inside it: [{id, name}] (each mission's own RBD).
+    Deleting the position takes them out of the RBD list with it (undo brings them back), so the
+    delete names them."""
+    from backend.services import rbd_missions
+    from backend.services.access import owner_in
+
+    if db is None or m.s.node(m.org, position_id, "Position") is None:
+        return []
+    gone = [position_id] + [c["id"] for c in _children(m, position_id)] + [c["id"] for c in _below(m, position_id, 12)]
+    out = []
+    for doc in db.rbds.find({"graph.mission_of.position_id": {"$in": gone}, "owner_id": {"$in": owner_in(owners)}}):
+        if doc["_id"] in (hidden or ()):
+            continue
+        graph = doc.get("graph") or {}
+        out.append({"id": doc["_id"], "name": graph.get("mission_name") or doc.get("name") or rbd_missions.LEGACY_NAME})
+    out.sort(key=lambda r: str(r["name"]).lower())
+    return out
+
+
 def gone_blocks(m: Maintenance, top_id: str, graph: dict, built_ids) -> list[dict]:
     """The diagram's blocks built from a position that has since been deleted, or moved out of
     ``top_id``: [{id, label, position: {id, name}, why: "deleted" | "moved"}]. A rebuild keeps them

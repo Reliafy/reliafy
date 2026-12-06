@@ -621,3 +621,36 @@ def test_moment_words():
     assert moment_words("2026-12-21T02:00") == "21 Dec 2026, 02:00"
     assert moment_words("2027-01-21T00:00") == "21 Jan 2027"
     assert moment_words("not a date") == "not a date"
+
+
+def test_a_what_if_on_a_truck_compares_the_truck_s_hours_on_both_sides(setting):
+    """FLT-J04: a truck with no plan or counter of its own, its two parts each on their own hour meter
+    (about 4 h a day from their readings). The what-if runs the truck 24 h a day for 30 days. The hours
+    row set the parts' hours added up (about 242 h) against the truck's 720 h; now the truck's own hours
+    are on both sides (none recorded as it is), and each part's failures follow the what-if."""
+    m, db, fetch = setting
+    _life(db, "engine", 4000, 1.1)
+    truck = m.create_position("Haul truck HT-9")["id"]
+    parts = {}
+    for name in ("Engine", "Pump"):
+        pos = m.create_position(name, parent_id=truck)["id"]
+        m.fit(pos, new_item={"name": f"{name} SN1"}, on="2025-01-01")
+        meter = m.add_point(pos, f"{name} hours", kind="counter", unit="hours")["id"]
+        m.record_reading(meter, 0, on="2025-01-01")
+        m.record_reading(meter, 2000, on=TODAY)
+        mode = m.add_failure_mode(pos, f"{name} fails")["id"]
+        pm.link_saved(m, db, [ORG], set(), pos, "model", "engine", [mode])
+        parts[name] = pos
+    out = fl.node_forecast(m, fetch, "position", truck, truck, window={"value": 30, "unit": "days"},
+                           plan_whatif={"plan": {"background": {"kind": "continuous"}}})
+    side = out["plan_whatif"]
+    now, alt = side["as_is"], side["whatif"]
+    assert sum(x["total"] for x in now["hours_by_position"]) > 100  # the parts' own hours, as before
+    assert now["target_hours"] is None
+    assert alt["target_hours"] == pytest.approx(720, abs=1)
+    # Each part's failures follow the what-if: more running, more failures, per part.
+    by_now = {x["position"]["id"]: x["failures"] for x in now["parts"]}
+    by_alt = {x["position"]["id"]: x["failures"] for x in alt["parts"]}
+    for pos in parts.values():
+        assert by_alt[pos] > by_now[pos] > 0
+    assert sum(by_alt.values()) == pytest.approx(alt["failures"], rel=1e-3)
