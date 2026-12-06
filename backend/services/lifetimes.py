@@ -209,7 +209,10 @@ def item_data(df: pd.DataFrame, reading: dict):
         raise LifetimesError("Say which column holds each row's time (x), or the end of its stretch (xr).")
     frame = pd.DataFrame({"i": df[i], "end": _numbers(df, end_col)})
     frame["start"] = _numbers(df, start_col) if start_col else np.nan
-    frame["c"] = _numbers(df, c) if c else (np.nan if not reading.get("all_failed") else 0.0)
+    # No status column: every row is a failure, as the fits read such a table (a blank in a status column
+    # carries on to the next row instead). It was read as still running, so the dataset page said
+    # "150 units: 150 still running" for data the fit took as 150 failures.
+    frame["c"] = _numbers(df, c) if c else 0.0
     frame["n"] = _numbers(df, reading.get("n")) if reading.get("n") else 1.0
     keep = frame["i"].notna() & np.isfinite(frame["end"])
     left_out = int((~keep).sum())
