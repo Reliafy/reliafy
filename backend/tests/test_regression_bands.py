@@ -83,7 +83,7 @@ def test_every_parametric_family_has_a_band(dist):
     assert lo is not None and hi is not None and lo <= hi
 
 
-@pytest.mark.parametrize("dist", list(more_models.REGRESSION))
+@pytest.mark.parametrize("dist", [d for d, e in more_models.REGRESSION.items() if not e.get("cure")])
 def test_more_regressions_have_no_band_and_say_why(dist):
     """SurPyval bounds neither the curves nor the quantiles of the
     semi-parametric and shared-frailty regressions: no band or life path,
@@ -100,6 +100,60 @@ def test_more_regressions_have_no_band_and_say_why(dist):
     entry = fitting._MODEL_STORE[r["functions"]["model_id"]]
     with pytest.raises(ValueError, match="No B-lives"):
         regression_bands.life_answer(entry["model"], entry["fields"], {})
+
+
+def _cure_data(n: int = 300, seed: int = 1) -> pd.DataFrame:
+    """Two kinds of unit (z = 0, 1): z makes a unit likelier to be able to fail
+    at all (logit -0.5 + 1.5 z) and shortens the life of those that can."""
+    rng = np.random.default_rng(seed)
+    z = rng.integers(0, 2, n).astype(float)
+    susceptible = rng.random(n) < 1 / (1 + np.exp(-(-0.5 + 1.5 * z)))
+    t = 100 * rng.weibull(2, n) * np.exp(-0.3 * z)
+    failed = susceptible & (t < 250)
+    return pd.DataFrame({"x": np.where(failed, t, 250.0), "c": np.where(failed, 0, 1), "z": z})
+
+
+@pytest.mark.parametrize("dist", [d for d, e in more_models.REGRESSION.items() if e.get("cure")])
+def test_cure_regressions_have_surpyvals_band_and_b_lives(dist):
+    """A cure regression is parametric: SurPyval's MixtureCureModel bounds the
+    population's reliability (cb) and quantiles (quantile_cb), so the app shows
+    its band and B-lives like any parametric regression, not the #179 note."""
+    df = _cure_data()
+    r = fit(dist, df, {"x": "x", "c": "c"}, covariates=["z"])
+    assert regression_bands.result_has_bands(r)
+    assert regression_bands.notes(r) == {} and regression_bands.no_bands_note(r) is None
+    mid = r["functions"]["model_id"]
+    model = fitting._MODEL_STORE[mid]["model"]
+    direct = REGRESSION_MODELS[dist]["fitter"].fit_from_df(df, x_col="x", c_col="c", Z_cols=["z"])
+    for z in (0.0, 1.0):
+        Zr = pd.DataFrame({"z": [z]})
+        out = fitting.confidence_bounds(mid, on="sf", alpha_ci=0.1, bound="two-sided", values={"z": z})
+        x = np.asarray(out["x"])
+        inner = x > 0
+        want = np.asarray(direct.cb(x[inner], Zr, on="sf", alpha_ci=0.1, bound="two-sided"), dtype=float)
+        lo, hi = np.asarray(out["lower"], dtype=float)[inner], np.asarray(out["upper"], dtype=float)[inner]
+        assert np.allclose(lo, want[:, 0], rtol=1e-6) and np.allclose(hi, want[:, 1], rtol=1e-6)
+        sf = np.ravel(model.sf(x[inner], Zr))
+        assert np.all(lo <= sf + 1e-12) and np.all(sf <= hi + 1e-12)
+        # The reliability levels off at the share that never fails, and so does the band.
+        cured = float(np.ravel(model.cure_probability(Zr))[0])
+        assert lo[-1] < cured + 0.02 and hi[-1] > cured - 0.02
+    entry = fitting._MODEL_STORE[mid]
+    for z in (0.0, 1.0):
+        Zr = pd.DataFrame({"z": [z]})
+        life = regression_bands.life_answer(entry["model"], entry["fields"], {"covariates": {"z": z}, "confidence": 0.9})
+        susceptible = float(np.ravel(model.susceptible_probability(Zr))[0])
+        for b in life["b_lives"]:
+            if b["p"] >= susceptible:  # past the share that can ever fail: that share never fails
+                assert b["value"] is None and b["lower"] is None
+                continue
+            assert b["value"] == pytest.approx(float(np.ravel(direct.qf(np.array([b["p"]]), Zr))[0]), rel=1e-6)
+            lower = float(np.ravel(direct.quantile_cb(np.array([b["p"]]), Zr, alpha_ci=0.1, bound="lower"))[0])
+            assert b["lower"] == pytest.approx(lower, rel=1e-6) and b["lower"] < b["value"]
+        # Some units never fail, so the reliability never falls to 0: no MTTF, and it says so.
+        assert life["mttf"]["value"] is None and life["mttf_note"] == regression_bands.NO_MTTF_NOTE
+    # z = 0: fewer than half can ever fail, so there's no B50.
+    assert life["b_lives"][-1]["label"] == "B50"
 
 
 def test_cox_has_no_band_and_says_why():

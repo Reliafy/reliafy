@@ -302,7 +302,10 @@ to 0: `R(t | z) = 1 − p(z) + p(z)·R_W(t | z)`. The baseline row `p` is the
 chance of ever failing with every covariate at 0, and the result also gives the
 share that never fails at the covariate means. Both parts are fitted together
 by maximum likelihood (SurPyval's `MixtureCure`), with every censoring and
-truncation the other parametric regressions take, and 90% Wald intervals. Use
+truncation the other parametric regressions take, and 90% Wald intervals. The
+reliability's confidence band and the B-lives' bounds are SurPyval's
+Fisher-matrix ones for the whole population (`cb`, `quantile_cb`); a B-life
+past the share that can ever fail has no value, and there's no MTTF. Use
 it when many units are still running long after the others failed and a
 plain Weibull would predict they all fail eventually. Without covariates, the
 same model is a plain distribution with **Limited failure population** ticked.

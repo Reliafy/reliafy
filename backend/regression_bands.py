@@ -64,10 +64,15 @@ def _is_cox(result: dict) -> bool:
 
 
 def _unbounded(result: dict) -> bool:
-    """One of the regressions of #179, which have no band either."""
+    """One of the regressions of #179 (semi-parametric, shared frailty), which
+    have no band either. The cure regressions are parametric: SurPyval's
+    ``MixtureCureModel`` bounds the population's curves (``cb``) and quantiles
+    (``quantile_cb``) like any other parametric regression, so they have a
+    band and B-lives (a B-life past the share that can ever fail is none)."""
     from backend import more_models
 
-    return (result.get("distribution_id") or "") in more_models.REGRESSION
+    entry = more_models.REGRESSION.get(result.get("distribution_id") or "")
+    return entry is not None and not entry.get("cure")
 
 
 def _is_cox_model(model) -> bool:

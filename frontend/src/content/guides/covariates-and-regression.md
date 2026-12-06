@@ -107,7 +107,10 @@ intervals, and the side panel gives the baseline (every covariate at 0, with
 calculator's covariate values, with the **Share that can ever fail** there and
 its 90% two-sided interval (the delta method on its logit, from the fit's
 covariance). The **Calculator** gives the reliability at any
-covariates; it settles at the share that never fails. Without covariates, the
+covariates, with its bound as for the other parametric regressions; both
+settle at the share that never fails. The **Model characteristics** tab gives the B-lives with
+their 90% one-sided lower bounds; a B-life past the share that can ever fail
+shows none, and so does the MTTF. Without covariates, the
 same model is a plain distribution with **Limited failure population** ticked
 under **Advanced fit options**; its **Share that can ever fail, p** has a 90%
 two-sided interval too (on the logit scale), and so do its other parameters.
