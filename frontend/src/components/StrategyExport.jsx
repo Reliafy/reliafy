@@ -25,7 +25,7 @@ export function StrategyPythonButton({ kind, inputs }) {
   };
   return (
     <>
-      <Button variant="secondary" onClick={onClick} disabled={busy || !inputs} reason={!inputs ? "Work out an answer first" : undefined}>
+      <Button variant="secondary" onClick={onClick} disabled={busy || !inputs} reason={!inputs ? "Calculate an answer first" : undefined}>
         {busy ? "Preparing…" : "Download as Python"}
       </Button>
       {error && <Callout tone="danger">{error}</Callout>}
