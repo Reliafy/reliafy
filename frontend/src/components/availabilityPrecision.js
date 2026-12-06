@@ -59,7 +59,8 @@ export function precisionNote(result) {
   // Exact (RePyability's mission availability) where it can be; the interval
   // is the simulation's own, which sets its precision.
   const exact = p.window_availability_basis === "exact" || p.window_availability_basis === "numerical";
-  const ci = p.lower != null && p.upper != null ? `${fmt(p.lower)} to ${fmt(p.upper)}, ${level} two-sided` : "";
+  // The interval is the precision of the average, not the spread of windows (that is under Downtime risk, MGR-J14).
+  const ci = p.lower != null && p.upper != null ? `${fmt(p.lower)} to ${fmt(p.upper)} for the average, ${level} two-sided` : "";
   // With an exact headline the interval is centred on the simulation's own
   // mean, not on the exact value: show that mean beside it (#262).
   const simMean = p.simulated_window_availability;

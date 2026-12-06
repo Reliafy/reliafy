@@ -451,3 +451,13 @@ export function datesCsv(dates) {
   const rows = (dates || []).map((d) => `${d},${days[new Date(`${d}T00:00:00Z`).getUTCDay()]}`);
   return ["date,weekday", ...rows].join("\n") + "\n";
 }
+
+// A saved task's Last done box (PLN-HND-01): what to send when it changed: the date typed, "none"
+// when it was cleared, or null when it's as saved (nothing to send). Last done is a plan input the
+// next due date and the forecasts count from (PATCH last_done; task.last_done_set).
+export function lastDoneChange(task, typed) {
+  const was = task?.last_done || "";
+  const now = String(typed || "").slice(0, 10);
+  if (now === was) return null;
+  return now || "none";
+}

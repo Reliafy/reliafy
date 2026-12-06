@@ -272,3 +272,14 @@ export function takenAsNewText(answers) {
   const names = rows.slice(0, 6).map((r) => r.label).join(", ") + (rows.length > 6 ? ` and ${rows.length - 6} more` : "");
   return `Taken as new, with no age to read: ${names}. Starting ages says why for each.`;
 }
+
+// Whether a mission is out of date (a position's model in use changed since it was built), from
+// whichever read says so: the last Calculate, its answers or its own detail. The editor shows the
+// same Out of date card and Refresh the answers do, so the figure is never read as current
+// (SYS-HND-01). null when up to date.
+export function missionStale({ result = null, answers = null, detail = null } = {}) {
+  for (const s of [result?.out_of_date, answers?.out_of_date, detail?.summary?.out_of_date]) {
+    if (s?.blocks?.length) return s;
+  }
+  return null;
+}

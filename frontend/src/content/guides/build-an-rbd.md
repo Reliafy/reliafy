@@ -69,6 +69,13 @@ menu starts with four choices, next to that block:
   **They're separate units** buttons. Names that differ by a unit letter or
   number ("Pump A", "Pump B") are taken as two units and never asked about.
 
+**Like blocks in series:** when blocks named as units of one item ("Pump 1",
+"Pump 2") or one labelled duty, standby or spare sit one after another, the
+check asks whether all of them are needed. If either one can do the job, put
+them in parallel (or use a standby or voting node). If both must work, press
+**Both needed** (**All needed** for three or more) beside the warning: they
+stay in series and the check doesn't ask about them again.
+
 Select a line of blocks joined one after another and **New block beside them**
 bypasses the whole line. Select a connection and **Insert on this line** splits
 it. A connection never fails, so there's nothing to put beside one.

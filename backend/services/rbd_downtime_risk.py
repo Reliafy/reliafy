@@ -100,8 +100,11 @@ def wilson(k: float, n: float, one_sided: bool = False) -> tuple[float, float]:
 
 
 def _spread(values: np.ndarray) -> dict:
+    """Mean, median, the 5th to 95th percentile band and the 90th percentile (``p90``: the worst 1
+    window in 10, MGR-J14)."""
     return {"mean": float(np.mean(values)), "median": float(np.percentile(values, 50)),
-            "lower": float(np.percentile(values, 5)), "upper": float(np.percentile(values, 95))}
+            "lower": float(np.percentile(values, 5)), "upper": float(np.percentile(values, 95)),
+            "p90": float(np.percentile(values, 90))}
 
 
 def _share(hit: np.ndarray, antithetic: bool, side: str) -> dict:

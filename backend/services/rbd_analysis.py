@@ -2225,10 +2225,10 @@ def series_redundancy_runs(graph: dict, labels: Optional[dict] = None) -> list:
         auto = bool(_AUTO_LABEL.match(la) or _AUTO_LABEL.match(lb))
         (stem_a, tok_a), (stem_b, tok_b) = _label_stem(la), _label_stem(lb)
         if not auto and stem_a and stem_a == stem_b and tok_a != tok_b:
-            flagged[s] = (t, "the same item with a different unit suffix", ("stem", stem_a))
+            flagged[s] = (t, "named as units of one item, with a different unit suffix", ("stem", stem_a))
         elif any(_REDUNDANCY_WORDS.search(lab) and nodes[nid].get("type") not in _REDUNDANT_TYPES
                  for nid, lab in ((s, la), (t, lb))):
-            flagged[s] = (t, "one is labelled duty/standby/spare/backup/redundant", ("word",))
+            flagged[s] = (t, "one is labelled duty, standby, spare, backup or redundant", ("word",))
 
     out = []
     follows = {(t, kind) for t, _, kind in flagged.values()}
@@ -2241,14 +2241,14 @@ def series_redundancy_runs(graph: dict, labels: Optional[dict] = None) -> list:
         names = [f"“{label(nid)}”" for nid in run]
         if len(run) == 2:
             out.append((run, (
-                f"{names[0]} and {names[1]} are wired in series but look like a redundant pair ({why}). If either "
-                "one can do the job, put them in parallel (or use a standby or k-of-n node); keep them in series "
-                "only if both must work.")))
+                f"{names[0]} and {names[1]} are wired in series ({why}): are both needed? If either one can do "
+                "the job, put them in parallel (or use a standby or k-of-n node); if both must work, mark them "
+                "both needed and this isn't asked again.")))
         else:
             out.append((run, (
-                f"{', '.join(names[:-1])} and {names[-1]} are wired in series but look like redundant units ({why}). "
+                f"{', '.join(names[:-1])} and {names[-1]} are wired in series ({why}): are all of them needed? "
                 "If fewer than all of them can do the job, put them in parallel (or use a standby or k-of-n node); "
-                "keep them in series only if every one must work.")))
+                "if every one must work, mark them all needed and this isn't asked again.")))
     return out
 
 
@@ -4826,11 +4826,12 @@ def analyze_availability(
 
             terms = rbd_downtime_risk.parse(graph)
             rate = rbd_maintenance.diagram_costs(graph)["downtime_rate"]
-            if terms["threshold"] is not None or rate:
-                risk = rbd_downtime_risk.downtime_risk(res, float(t_simulation), rate, terms["threshold"],
-                                                       bool(antithetic))
-                if risk is not None:
-                    extras["downtime_risk"] = risk
+            # Always with a simulation: the spread of a window's downtime is what "Run simulation"
+            # promises (percentiles, MGR-J14); a threshold or a downtime price adds to it.
+            risk = rbd_downtime_risk.downtime_risk(res, float(t_simulation), rate, terms["threshold"],
+                                                   bool(antithetic))
+            if risk is not None:
+                extras["downtime_risk"] = risk
             if terms["contract"] is not None:
                 contract = rbd_downtime_risk.contract_risk(mixed, terms["contract"], res, float(t_simulation),
                                                            bool(antithetic), sim_overrides, seed=seed)

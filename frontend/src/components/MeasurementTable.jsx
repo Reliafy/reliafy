@@ -14,9 +14,8 @@ import { PointModal, PointReadingModal } from "../views/MaintenancePosition.jsx"
 import { measurementAsk } from "../explorerMeasurements.js";
 import { MEAS_COLUMNS, checkValue, rowMenu, savedText, whenText } from "../measurementsTable.js";
 import { recentValues, withUnit } from "../measurementsTab.js";
-import { numberText } from "../measuringPoint.js";
+import { readingValueText as numberText } from "../measuringPoint.js";
 import "./MeasurementTable.css";
-import { roundSig } from "../format.js";
 
 // The Explorer's Measurements tab is the tree with each position's measurement
 // rows in it (explorerMeasurements.js), like the RCM tab. This file has what
@@ -62,7 +61,7 @@ export function useTreeMeasurements({ on, display }) {
 // The last few values as a line at a fixed 120 × 28 px, alarm limits dashed;
 // a setting's as steps.
 const TREND_W = 120, TREND_H = 28;
-const fmtValue = (v) => (typeof v === "number" ? roundSig(v, 4) : v);
+const fmtValue = (v) => (typeof v === "number" ? numberText(v) : v);
 export function Trend({ point, values = null }) {
   const rs = values || recentValues(point, 12);
   if (rs.length < 2) {

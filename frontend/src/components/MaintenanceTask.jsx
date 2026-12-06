@@ -5,7 +5,7 @@ import { noDutyBasis, dutyHref } from "../explorerOperations.js";
 import { dueCell, nextOf, readingWords } from "../explorerTasks.js";
 import {
   createSubjectTask, getFailureModeCosts, getFailureModeIntervalInputs, getStrategyAnalysis, getMaintenancePosition, getSupportFit, getTaskIntervalBasis, getTaskLsa, linkTaskFailureMode, listTradeRates,
-  retireMaintenanceTask, setModeResponse, setTradeRate, unlinkTaskFailureMode, updateFailureMode, updateMaintenanceTask,
+  retireMaintenanceTask, setModeResponse, setTaskLastDone, setTradeRate, unlinkTaskFailureMode, updateFailureMode, updateMaintenanceTask,
 } from "../api.js";
 import { today as workspaceToday } from "./MaintenanceParts.jsx";
 import { useSendOnce } from "./ui/useSendOnce.js";
@@ -21,14 +21,15 @@ import TaskSchedule from "./TaskSchedule.jsx";
 import { useRoles } from "../RolesProvider.jsx";
 import TaskExtras from "./TaskExtras.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
-import { formFromTask, howOftenProblem, newTaskHow, previewFor, seasonProblem, taskAnchor, taskBody, taskUnitChoices, takesFirstDue } from "../howOften.js";
+import { formFromTask, howOftenProblem, newTaskHow, previewFor, seasonProblem, taskAnchor, taskBody, taskUnitChoices, takesFirstDue, lastDoneChange } from "../howOften.js";
+import { DateInput } from "./ui/DateTimeInput.jsx";
 import { costFields, figureText, placeholderFor, RESPONSE_KIND, responseKindOf, responseTrigger, usedText } from "../failureCosts.js";
 import { costWords, labourWords, partWords } from "../taskExtras.js";
 import { basisLine } from "../intervalBasis.js";
 import { triggerBody, triggerState, triggerWhy } from "../taskTrigger.js";
 import { taskKey as rcmTaskKey } from "../explorerRcm.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
-import { costWhere, fromRcm, fromText, money, SOURCE_WORDS } from "../lsaTab.js";
+import { costWhere, fromRcm, fromText, money, SOURCE_WORDS, typedLabour } from "../lsaTab.js";
 import { taskUnits } from "../maintenanceSubjects.js";
 import { AGE_NOTE, lengthNote, tooLong } from "../maintenanceText.js";
 import { explorerHere } from "../products.js";
@@ -89,6 +90,8 @@ function startFrom(task) {
     ...restorationForm(task),
     ...supportForm(task),
     onReplace: task?.on_replace?.set || "",
+    // When it was last done (a plan input the next due date and the forecasts count from).
+    lastDone: task?.last_done || "",
     // What raises it besides (or instead of) its interval: a reading past a limit, an event logged
     // (taskTrigger.js). A response's trigger is its failure mode's, never changed here.
     trig: triggerState(task && !responseKindOf(task) ? task : null),
@@ -226,7 +229,8 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   const howProblem = resp || eventOnly ? null : howOftenProblem(f.how) || seasonProblem(f.how);
   const trigProblem = resp ? "" : triggerWhy(f.trig);
   const failProblem = Object.values(f.fail).every(validMoney) ? null : "Enter the failure's figures as numbers, 0 or more.";
-  const respProblem = resp && adding ? (!f.respMode ? "Pick the failure mode it answers." : !validMoney(f.hours) ? "Enter the hours, 0 or more." : null) : null;
+  const respProblem = resp && adding ? (!f.respMode ? "Pick the failure mode it answers." : !validMoney(f.hours) ? "Enter the hours, 0 or more." : null)
+    : adding && !validMoney(f.hours) ? "Enter the labour hours, 0 or more." : null;
   const can = ready && !!f.name.trim() && !tooLong(f.name) && !howProblem && validMoney(f.cost) && validMoney(f.visitCost)
     && Object.values(rates).every(validMoney) && !restoreProblem && !supportIssue && !failProblem && !respProblem && !trigProblem;
   const subject = { kind: row.type === "loc" ? "location" : "position", id: row.key, name: row.ref?.name };
@@ -249,7 +253,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
       // A failure mode's response (responses.py): made with what's done, its labour, cost and part.
       const made = await setModeResponse(f.respMode, resp, {
         name: f.name.trim(),
-        labour: Number(f.hours) > 0 ? [{ trade: f.trade.trim(), people: 1, hours: Number(f.hours) }] : [],
+        labour: typedLabour(f.hours, f.trade) || [],
         cost: num(f.cost),
         spares: f.spare.trim() ? [{ name: f.spare.trim(), qty: Number(f.spareQty) || 1 }] : [],
       });
@@ -271,6 +275,9 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
         ...(ids.length && subject.kind === "position" ? { failure_mode_ids: ids } : {}),
       });
       if (f.cost !== "") await updateMaintenanceTask(made.id, { cost: Number(f.cost) });
+      // The labour typed in its Labour boxes: kept as its LSA labour (PLN-HND-01: it used to be dropped).
+      const labour = typedLabour(f.hours, f.trade);
+      if (labour) await updateMaintenanceTask(made.id, { resources: { labour } });
       if (how.season || how.excluding) await updateMaintenanceTask(made.id, { season: how.season, excluding: how.excluding });
       const extra = restorationBody(null, f);
       if (Object.keys(extra).length) await updateMaintenanceTask(made.id, extra);
@@ -287,6 +294,9 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
       ...(!task.package && (task.visit_cost ?? null) !== num(f.visitCost) ? { visit_cost: num(f.visitCost) } : {}),
     });
     if (resp === "failure") await saveFailCost(task.trigger.failure_mode_id);
+    // Last done, when changed (PLN-HND-01): the next due date and the forecasts count from it.
+    const lastDone = resp ? null : lastDoneChange(task, f.lastDone);
+    if (lastDone) await setTaskLastDone(task.id, lastDone);
     if (resp) {
       onDone(`Saved ${f.name.trim()}.`, task.id);
       return;
@@ -371,8 +381,9 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   // The next dates it gives: from when it was last done, else from today.
   const today = workspaceToday();
   // A first due date set (and not done since): the dates start from it.
-  const firstDue = !task?.last_done && takesFirstDue(f.how) && f.how.firstDue ? f.how.firstDue : null;
-  const preview = resp ? null : previewFor(f.how, { from: firstDue || task?.last_done || today, after: !!task?.last_done && !firstDue,
+  const lastDone = f.lastDone || null;
+  const firstDue = !lastDone && takesFirstDue(f.how) && f.how.firstDue ? f.how.firstDue : null;
+  const preview = resp ? null : previewFor(f.how, { from: firstDue || lastDone || today, after: !!lastDone && !firstDue,
     anchor: taskAnchor(task, today, f.how), fixed: !!firstDue, positionId: onPosition ? subject.id : null, count: 3 });
   const firstMode = rcm ? (task.failure_modes || [])[0] : null;
   const rcmPath = task ? explorerHere(location.pathname, location.search, {
@@ -444,10 +455,16 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
           <Section title="How often" className="ruled mt-sec"
                    action={onOptimise ? { label: "Optimise…", quiet: true, onClick: onOptimise, ariaLabel: `Optimise how often to do ${task.name}`, disabled: send.busy } : null}>
             <TaskSchedule value={f.how} onChange={setHow} units={units} shutdowns={onPosition} disabled={send.busy}
-                          problem={howShown} preview={preview} replace={replaceField} fromToday={!!task && !task.last_done} seasons
+                          problem={howShown} preview={preview} replace={replaceField} fromToday={!!task && !f.lastDone} seasons
                           allDates={operator}
                           trigger={task ? { task, state: f.trig, set: (trig) => setF((x) => ({ ...x, trig })) } : null} />
             {trigProblem && f.trig.mode === "event" && <p className="field-error" role="alert">{trigProblem}</p>}
+            {task && !eventOnly && (
+              <Field label="Last done" optional help="The next due date and the forecasts count from it." className="mt-last-done">
+                <DateInput value={f.lastDone} max={today} disabled={send.busy} aria-label="Last done"
+                           onChange={(e) => setF((x) => ({ ...x, lastDone: e.target.value }))} />
+              </Field>
+            )}
             {task && <DueBasis task={task} positionId={task.subject?.kind === "position" ? task.subject.id : null}
                                root={new URLSearchParams(location.search).get("root")} />}
             {task && rcm && firstMode && !eventOnly && <RcmBasis modeId={firstMode.id} task={task} to={rcmPath} />}
@@ -522,7 +539,6 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
                   </Field>
                 </div>
               )}
-              {adding && !resp && <p className="field-help">Add its labour once it&apos;s saved.</p>}
             </>
           ) },
           { key: "parts", title: "Parts", summary: partSum, ref: foldRefs.parts, id: "task-parts", body: (

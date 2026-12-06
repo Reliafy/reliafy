@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_SETUP, boundText, lengthLine, rangeShort, clockOf, withClock, phaseShown, phaseStored, chanceOf, missionLength, calendarText, runsOnBody, runsOnOptions, sameSetup, setupBody,
-  setupErrors, setupForm, pastBody, startBlocks, withPast,
+  setupErrors, setupForm, pastBody, startBlocks, withPast, missionStale,
 } from "./missionSetup.js";
 
 test("a setup is checked field by field and sent with numbers as numbers", () => {
@@ -144,4 +144,15 @@ test("blocks taken as new as today are named (MNE-RED-01)", async () => {
   assert.equal(takenAsNewText(answers), "Taken as new, with no age to read: Dosing pump A. Starting ages says why for each.");
   assert.equal(takenAsNewText({ ...answers, setup: { from: "new" } }), "");
   assert.equal(takenAsNewText({ setup: { from: "today" }, start_ages: [{ label: "x", age: 3 }] }), "");
+});
+
+// SYS-HND-01: the editor (Calculate) says a mission is out of date as the answers do, from any read.
+test("a mission's out-of-date flag is read from Calculate, the answers or its detail", () => {
+  const stale = { position_id: "p1", blocks: [{ id: "a", label: "Pump A", was: "Pump A design", now: "Pump field fit" }] };
+  assert.equal(missionStale({}), null);
+  assert.equal(missionStale({ result: { method: "exact" }, detail: { summary: {} } }), null);
+  assert.equal(missionStale({ result: { out_of_date: stale } }), stale);
+  assert.equal(missionStale({ answers: { out_of_date: stale } }), stale);
+  assert.equal(missionStale({ detail: { summary: { out_of_date: stale } } }), stale);
+  assert.equal(missionStale({ result: { out_of_date: { blocks: [] } } }), null);
 });

@@ -7,7 +7,7 @@
 // marked; a feed's oldest first, values only).
 
 import { dayOf, formatDateTime, formatDay, formatMonth } from "./dates.js";
-import { formatNumber } from "./format.js";
+import { formatDecimals, formatNumber } from "./format.js";
 import { isStruck, liveReadings, readingStatusText } from "./maintenanceReadings.js";
 import { isSetting, needsAttention, nextReadingFact, pointChip, pointState, rangeText, STATES, withUnit } from "./measurementsTab.js";
 
@@ -53,6 +53,18 @@ export function numberText(v) {
   return formatNumber(n, { sig: 4 });
 }
 
+// A recorded value (a reading, a setting, a quantity used) as it was entered:
+// in full with thousands separators, never rounded to significant figures
+// (an hour meter's 100,243.5 stays "100,243.5", not "100,200"). Recorded data
+// isn't a computed result, so every digit typed is kept (up to 6 decimals, so a
+// feed's float noise doesn't run on).
+export function readingValueText(v) {
+  if (v == null || v === "") return "—";
+  const n = Number(v);
+  if (!Number.isFinite(n)) return String(v);
+  return formatDecimals(n, { max: 6 });
+}
+
 // The readings table's header for the value column: the unit lives here only.
 export const valueHeading = (point) => (point?.unit ? `Value (${point.unit})` : "Value");
 
@@ -78,7 +90,7 @@ export function readingRows(point) {
     id: r.id || `r${i}`,
     reading: r,
     date: readingDate(r),
-    value: numberText(r.value),
+    value: readingValueText(r.value),
     note: (r.note || "").trim(),
     detail: readingStatusText(r, dayText),
     struck: isStruck(r),
@@ -191,7 +203,7 @@ export function settingChangeRows(point, today = null) {
     const days = until && day(c) ? Math.round((Date.parse(`${until}T00:00:00Z`) - Date.parse(`${day(c)}T00:00:00Z`)) / 86400000) : null;
     return {
       key: c.reading_id || `c${i}`,
-      text: `Set to ${withUnit(numberText(c.value), u)} on ${readingDate(c)}${c.from != null ? ` (from ${withUnit(numberText(c.from), u)})` : ""}`,
+      text: `Set to ${withUnit(readingValueText(c.value), u)} on ${readingDate(c)}${c.from != null ? ` (from ${withUnit(readingValueText(c.from), u)})` : ""}`,
       workOrder: c.work_order || null,
       task: c.task || null,
       byHand: !c.work_order,
@@ -217,9 +229,9 @@ export function settingSummary(point) {
   const values = changes.map((c) => Number(c.value)).filter(Number.isFinite);
   const lo = Math.min(...values), hi = Math.max(...values);
   const first = changes[changes.length - 1], last = changes[0];
-  const span = lo === hi ? `always ${withUnit(numberText(lo), u)}` : `between ${withUnit(numberText(lo), u)} and ${withUnit(numberText(hi), u)}`;
+  const span = lo === hi ? `always ${withUnit(readingValueText(lo), u)}` : `between ${withUnit(readingValueText(lo), u)} and ${withUnit(readingValueText(hi), u)}`;
   const times = changes.length === 1 ? "Set once" : `Set ${changes.length} times`;
-  return `${times} since ${readingDate(first)}, ${span}. ${withUnit(numberText(last.value), u)} now, since ${readingDate(last)}.`;
+  return `${times} since ${readingDate(first)}, ${span}. ${withUnit(readingValueText(last.value), u)} now, since ${readingDate(last)}.`;
 }
 
 // The setting's allowed range as the page's fact: {text, detail}.

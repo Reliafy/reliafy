@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { setWorkspaceTimeZone } from "./workspaceDate.js";
 import {
   READINGS_INTRO, canEditReadings, chartData, chartTime, dayText, numberText, pageState, pointDates, pointMeta, readingChip,
-  readingDate, readingMenu, readingRows, trendText, valueHeading, pointMoveChoices, rangeFact, settingChangeRows, settingSummary, spanText } from "./measuringPoint.js";
+  readingDate, readingMenu, readingRows, readingValueText, trendText, valueHeading, pointMoveChoices, rangeFact, settingChangeRows, settingSummary, spanText } from "./measuringPoint.js";
 
 const TODAY = "2026-11-07";
 const point = (over = {}) => ({
@@ -188,4 +188,16 @@ test("a setting: steps carried on to today, its range, its changes in words", ()
   assert.equal(pageState(point, "2026-11-08").label, "Setting");
   assert.equal(trendText(point), null);
   assert.equal(pointMeta({ ...point, source: "manual" }), "Setting · read by hand · %");
+});
+
+// PLN-DAT-01: a meter reading is recorded data, shown as entered with thousands
+// separators, never rounded to 4 significant figures (100,243.5 once showed as "100,200").
+test("readings are shown as entered, not rounded", () => {
+  assert.equal(readingValueText(100243.5), "100,243.5");
+  assert.equal(readingValueText(99985.5), "99,985.5");
+  assert.equal(readingValueText(7), "7");
+  assert.equal(readingValueText(0.0042), "0.0042");
+  assert.equal(readingValueText(null), "—");
+  const rows = readingRows({ readings: [{ id: "a", on: "2026-11-30", value: 100243.5 }, { id: "b", on: "2026-11-18", value: 99985.5 }] });
+  assert.deepEqual(rows.map((r) => r.value), ["100,243.5", "99,985.5"]);
 });

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { contractNote, contractStats, downtimeRiskNote, downtimeRiskStats } from "./rbdDowntimeRisk.js";
+import { contractNote, contractStats, downtimeRiskNote, downtimeRiskStats, windowWord } from "./rbdDowntimeRisk.js";
 
 const RISK = {
   window: 100, n_simulations: 8000, level: 0.9, basis: "simulation",
@@ -61,4 +61,21 @@ test("the planned vs unplanned split says each share in hours a year too (ANA-RB
   assert.equal(shareWithYearly(0.003381, 8760, "hours"), "0.338% · 29.6 hours a year");
   assert.equal(shareWithYearly(0.003497, 8760, "hours"), "0.35% · 30.6 hours a year");
   assert.equal(shareWithYearly(0.003381, null, "cycles"), "0.338%");
+});
+
+// MGR-J14: the spread a simulation promises: the worst 1 year (or window) in 10, its 90th percentile.
+test("the worst 1 year in 10: the 90th percentile of the simulated windows", () => {
+  const year = { window: 8760, n_simulations: 500, downtime: { mean: 200, median: 190, lower: 120, upper: 302, p90: 277 } };
+  const s = downtimeRiskStats(year, "Hours");
+  const worst = s.find((t) => t.label.startsWith("Downtime in the worst"));
+  assert.equal(worst.label, "Downtime in the worst 1 year in 10");
+  assert.equal(worst.value, "277 hours");
+  assert.equal(worst.hint, "90th percentile of the simulated windows");
+  assert.equal(downtimeRiskStats({ ...year, window: 1000 }, "Hours").find((t) => t.label.startsWith("Downtime in the worst")).label,
+    "Downtime in the worst 1 window in 10");
+  assert.equal(windowWord(365, "days"), "year");
+  assert.equal(windowWord(1, "Years"), "year");
+  assert.equal(windowWord(8760, "cycles"), "window");
+  // A run saved before p90 existed: no tile.
+  assert.equal(downtimeRiskStats(RISK, "Hours").length, 4);
 });

@@ -330,3 +330,13 @@ test("formatProbability: decimals, powers of ten below 0.0001, never a near-1 ch
   assert.equal(formatProbability(null), "—");
   assert.equal(formatProbability(Number.NaN), "—");
 });
+
+// SYS-AVL-04: a share of downtime near all of it is never rounded up to "100%"
+// (the inlet valve's 99.7% once showed as "100% of the system's downtime").
+test("a share of downtime never rounds up to 100%", () => {
+  assert.equal(formatPercent(0.997), "100%"); // the old form
+  assert.equal(formatChanceSig(0.997, { sig: 2 }), "99.7%");
+  assert.equal(formatChanceSig(0.99999, { sig: 2 }), "99.999%");
+  assert.equal(formatChanceSig(0.579, { sig: 2 }), "58%");
+  assert.equal(formatChanceSig(1, { sig: 2 }), "100%");
+});

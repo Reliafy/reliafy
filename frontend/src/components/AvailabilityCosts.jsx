@@ -2,7 +2,7 @@ import { unitInText } from "./unitText.js";
 import { horizonWords } from "../rbdOwnership.js";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { prefixCurrency } from "../money.js";
-import { formatBound, formatCount, formatNumber, formatPercent, formatRange } from "../format.js";
+import { formatBound, formatChanceSig, formatCount, formatNumber, formatPercent, formatRange } from "../format.js";
 import { levelPct } from "../levels.js";
 import ColumnTip from "./ui/ColumnTip.jsx";
 import ResultSummary from "./ui/ResultSummary.jsx";
@@ -201,8 +201,9 @@ export function PlanEffect({ result, unit }) {
   );
 }
 
-// Downtime risk and an availability contract (gap 4.6), set under ⋯ › Costs…: the spread of the
-// window's downtime and its cost, and the contract priced per simulated period. Labelled numbers
+// Downtime risk and an availability contract (gap 4.6): the spread of the window's downtime with
+// every simulation (its cost and threshold once set under ⋯ › Costs…), and the contract priced per
+// simulated period. Labelled numbers
 // (rbdDowntimeRisk.js); only with a simulation.
 export function DowntimeRisk({ result, unit }) {
   const risk = result.downtime_risk;
@@ -316,8 +317,8 @@ export default function AvailabilityCosts({ result, unit }) {
                 <tr key={b.id}>
                   <td>{b.label}</td>
                   <td>{fmtMoney(b.rate)}</td>
-                  <td>{formatPercent(b.cost_share)}</td>
-                  <td>{formatPercent(b.downtime_share)}</td>
+                  <td>{b.cost_share == null ? "—" : formatChanceSig(b.cost_share, { sig: 2 })}</td>
+                  <td>{b.downtime_share == null ? "—" : formatChanceSig(b.downtime_share, { sig: 2 })}</td>
                   {hasAcq && <td>{b.acquisition ? fmtMoney(b.acquisition) : "—"}</td>}
                 </tr>
               ))}

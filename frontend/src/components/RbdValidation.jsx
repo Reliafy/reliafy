@@ -2,7 +2,7 @@
 import { NO_BLOCKS } from "../rbdReadiness.js";
 import Fold from "./ui/Fold.jsx";
 import "./RbdValidation.css";
-import { foldWarnings } from "../rbdWarnings.js";
+import { allNeededFor, foldWarnings } from "../rbdWarnings.js";
 import { voteFixFor } from "../rbdVotes.js";
 import { repeatFixFor } from "../rbdRepeats.js";
 import Button from "./ui/Button.jsx";
@@ -59,17 +59,32 @@ export function RepeatFix({ message, copies, onFix, onSeparate = null }) {
   );
 }
 
+// "Both needed" ("All needed" for a run) beside a like-blocks-in-series hint: the blocks really are
+// all needed, so the check stops asking. ``onAllNeeded(ids)`` is the builder's; without it, or for
+// any other warning, nothing.
+export function AllNeededFix({ message, runs, onAllNeeded }) {
+  const run = onAllNeeded ? allNeededFor(message, runs) : null;
+  if (!run) return null;
+  return (
+    <Button variant="ghost" size="sm" className="rbd-vote-fix" onClick={() => onAllNeeded(run.ids)}
+            title="They stay in series, each needed for the system to work, and this isn't asked again">
+      {run.ids.length === 2 ? "Both needed" : "All needed"}
+    </Button>
+  );
+}
+
 // A result's warnings: each on its own line, the "like blocks in series" hints
 // folded into one line that opens to the list when there are several
 // (rbdWarnings.js), so they never bury the answer.
-function Warnings({ validation, onFixVote = null, onMakeRepeat = null, onSeparate = null }) {
+function Warnings({ validation, onFixVote = null, onMakeRepeat = null, onSeparate = null, onAllNeeded = null }) {
   const { plain, hints, summary } = foldWarnings(validation);
   if (!plain.length && !hints.length) return null;
   const list = (items) => (
     <ul className="rbd-check-list rbd-check-warn">
       {items.map((w, i) => (
         <li key={i}>⚠ {w} <VoteFix message={w} voteNodes={validation.vote_nodes} onFix={onFixVote} />
-          <RepeatFix message={w} copies={validation.parallel_copies} onFix={onMakeRepeat} onSeparate={onSeparate} /></li>
+          <RepeatFix message={w} copies={validation.parallel_copies} onFix={onMakeRepeat} onSeparate={onSeparate} />
+          <AllNeededFix message={w} runs={validation.series_runs} onAllNeeded={onAllNeeded} /></li>
       ))}
     </ul>
   );
@@ -148,7 +163,7 @@ export function NeedsRates({ blocks, onOpenBlock = null }) {
 // makes the RBD invalid, and notes which nodes are simulated.
 // ``stale`` means the diagram has changed since this result was produced.
 export default function ValidationPanel({ validation, stale, onOpenBlock = null, onFixVote = null, onMakeRepeat = null,
-                                          onSeparate = null }) {
+                                          onSeparate = null, onAllNeeded = null }) {
   if (!validation) return null;
 
   if (stale) {
@@ -224,7 +239,7 @@ function routesSentence(routes) {
               ? "The simulation adds the spread of outcomes (distributions, criticality)."
               : routes.over_time?.reason || ""}
           </p>
-          <Warnings validation={validation} onFixVote={onFixVote} onMakeRepeat={onMakeRepeat} onSeparate={onSeparate} />
+          <Warnings validation={validation} onFixVote={onFixVote} onMakeRepeat={onMakeRepeat} onSeparate={onSeparate} onAllNeeded={onAllNeeded} />
         </div>
       </div>
     );
@@ -248,7 +263,7 @@ function routesSentence(routes) {
               {nonAnalyticList.map(([label, type]) => `${label} (${type})`).join(", ")}.
             </p>
           )}
-          <Warnings validation={validation} onFixVote={onFixVote} onMakeRepeat={onMakeRepeat} onSeparate={onSeparate} />
+          <Warnings validation={validation} onFixVote={onFixVote} onMakeRepeat={onMakeRepeat} onSeparate={onSeparate} onAllNeeded={onAllNeeded} />
         </div>
       </div>
     );
@@ -283,7 +298,7 @@ function routesSentence(routes) {
             )}
           </>
         )}
-        <Warnings validation={validation} onFixVote={onFixVote} onMakeRepeat={onMakeRepeat} onSeparate={onSeparate} />
+        <Warnings validation={validation} onFixVote={onFixVote} onMakeRepeat={onMakeRepeat} onSeparate={onSeparate} onAllNeeded={onAllNeeded} />
       </div>
     </div>
   );

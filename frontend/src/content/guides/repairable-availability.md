@@ -260,7 +260,11 @@ elsewhere, however satisfying they feel.
 The figures behind the headline (mean up and down time, failure frequency,
 expected failures and downtime over the window, and each block's importance) are
 under **Details**. There, **Run simulation** (Pro) adds the spread of outcomes:
-percentiles, a confidence band, and the chance of no outage where it isn't exact. On the Free plan,
+**Downtime risk** (the median downtime per window with its 5th to 95th
+percentile band, and the downtime in the worst 1 year in 10), a confidence band,
+and the chance of no outage where it isn't exact. The range given beside the
+simulated availability is the precision of the average, not the spread from one
+year to the next. On the Free plan,
 **Run quick simulation** gives a shorter, time-capped estimate a few times a
 day. Each run on a saved diagram is kept under **Run history** (7 days on Free,
 90 on Pro), where you can compare two runs side by side.

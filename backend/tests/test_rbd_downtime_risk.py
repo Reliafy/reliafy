@@ -63,8 +63,22 @@ def test_a_contract_over_the_window_matches_a_hand_calculation():
     assert c["expected_penalty"] == pytest.approx(hand, rel=0.08)
     assert c["expected_payment"] == pytest.approx(-c["expected_penalty"])
     assert "expected_bonus" not in c
-    # No downtime cost or threshold: no downtime risk.
-    assert "downtime_risk" not in r
+    # No downtime cost or threshold: the downtime spread still comes with the simulation (MGR-J14),
+    # without a cost or a chance above a threshold.
+    assert "cost" not in r["downtime_risk"] and "above" not in r["downtime_risk"]
+
+
+def test_the_worst_window_in_ten_comes_with_every_simulation():
+    """MGR-J14: Run simulation promises percentiles, so a simulated run carries the spread of a
+    window's downtime even with no costs set, with its 90th percentile (the worst 1 window in 10).
+    Window 300 h: downtime is (300 - T)+, so P90 d has P(T < 300 - d) = 0.10:
+    d = 300 + ln(0.9) / 0.001 = 194.6 h."""
+    g = _series(_slow_pump())
+    r = ra.analyze_availability(g, t_simulation=300, n_simulations=N)
+    d = r["downtime_risk"]["downtime"]
+    assert d["p90"] == pytest.approx(300 + math.log(0.9) / LAM, abs=6)
+    assert d["median"] <= d["p90"] <= d["upper"]
+    assert "cost" not in r["downtime_risk"] and "above" not in r["downtime_risk"]
 
 
 def test_a_contract_period_shorter_than_the_window_is_its_own_run():
