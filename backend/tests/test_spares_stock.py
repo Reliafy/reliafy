@@ -294,9 +294,11 @@ def test_a_renewals_fleet_matches_poisson():
                                       ages, rates, 12, "months")
     mu = 2.4
     assert out["status"] == "ok" and out["hold"] == poisson.ppf(0.95, mu) and out["reorder_at"] == out["hold"]
-    assert out["risk_at_stock"] == pytest.approx(poisson.sf(2, mu), abs=0.03)
+    # Exact now (SPC-J02): a constant rate's count is Poisson, not read off simulated runs.
+    assert out["risk_at_stock"] == pytest.approx(poisson.sf(2, mu), rel=1e-9)
+    assert out["expected_demand"] == pytest.approx(mu, rel=1e-9)
     assert out["hold_cost"] == 100 * out["hold"] and len(out["per_period"]) == 12
-    assert "lead time (2 months)" in out["summary"] and "simulated" in out["basis"]
+    assert "lead time (2 months)" in out["summary"] and out["basis"].startswith("Exact")
     one = fleet_service.spares_answer({"lead_time": 1, "per_failure": 2}, "renewals", _exponential(), ages, rates,
                                       3, "months")
     assert one["hold"] == 2 * poisson.ppf(0.95, 1.2) and "lead time (1 month)" in one["summary"]
@@ -419,21 +421,21 @@ def test_the_years_buy_counts_planned_replacements_once():
     year = out["year"]
     assert out["hold"] == 71 and year["order_now"] == 67
     assert year["planned"] == pytest.approx(110.5, abs=1) and year["mean"] == pytest.approx(115.6, abs=1)
-    assert year["buy"] == 113 and year["buy_high_case"] == 115
+    assert year["buy"] == 113 and year["buy_high_case"] == 116  # the 95th percentile (was the 90th: 115)
     assert year["buy"] < year["mean"]  # well short of mean + hold - stock
 
 
 def test_a_fleet_answer_for_the_year():
     # Four drive-end bearings 844 days old (Weibull 1,173 days, shape 1.955), 30.4375 days of use a
     # month, 12 months; a 5-day lead time and 2 in stock. Hand check: about 1.72 failures in the year
-    # (P10-P90 0-3); over 5 days each bearing's chance of failing is 0.006, so hold 0; buy
+    # (90% two-sided 0-3); over 5 days each bearing's chance of failing is 0.006, so hold 0; buy
     # ceil(1.72) + 0 - 2 = 0.
     dist = surpyval.Weibull.from_params([1172.9, 1.955])
     ages, rates = np.full(4, 844.0), np.full(4, 30.4375)
     lead = 5 / 30.4375
     out = fleet_service.spares_answer({"lead_time": lead, "stock": 2}, "renewals", dist, ages, rates, 12, "months")
     year = out["year"]
-    assert year["mean"] == pytest.approx(1.72, abs=0.15) and (year["p10"], year["p90"]) == (0, 3)
+    assert year["mean"] == pytest.approx(1.72, abs=0.15) and (year["low"], year["high"], year["level"]) == (0, 3, 0.9)
     assert out["hold"] == 0 and (year["order_now"], year["buy"]) == (0, 0) and year["buy_high_case"] == 1
     assert year["rule"].startswith("Demand = planned replacements") and year["periods"] == 12
     # A constant hazard: the year's demand is Poisson with the fleet's whole use.
@@ -449,3 +451,26 @@ def test_a_fleet_answer_for_the_year():
     pool = fleet_service.spares_answer({"repairable": True, "turnaround": 1, "stock": 1}, "renewals", dist, ages,
                                        rates, 12, "months")
     assert "buy" not in pool["year"]
+
+
+def test_the_years_range_is_90_percent_and_the_high_case_never_below_the_base():
+    # SPC-J02: three gearboxes, constant rate, MTBF 15 years, 5 years old, 6 months ahead, 6-month
+    # lead time, none in stock. Expected use 3 x 0.5 / 15 = 0.1 (Poisson); the hold at 95% is 1.
+    # The range was the 10th-90th percentile (0-0, labelled 80%) and the high case bought on the
+    # 90th percentile (0): "buy 2 (high case 1)". Now the range is the 5th-95th (0-1, 90% two-sided)
+    # and the high case is 2, never below the base case.
+    dist = surpyval.Exponential.from_params([1 / 15])
+    out = fleet_service.spares_answer({"lead_time": 6, "stock": 0}, "renewals", dist, np.full(3, 5.0),
+                                      np.full(3, 1 / 12), 6, "months")
+    year = out["year"]
+    assert out["hold"] == 1 and year["mean"] == pytest.approx(0.1, rel=1e-9)
+    # The run-out chance with none in stock is exact: 1 - e^-0.1 = 9.52% (it was simulated: 9.2%).
+    assert out["risk_at_stock"] == pytest.approx(1 - math.exp(-0.1), rel=1e-9)
+    assert (year["low"], year["high"], year["level"]) == (0, 1, 0.9)
+    assert (year["buy"], year["buy_high_case"]) == (2, 2)
+    # A rarer part: the 95th percentile is 0, under the mean, so the high case takes the base case.
+    rare = fleet_service.spares_answer({"lead_time": 6, "stock": 0}, "renewals",
+                                       surpyval.Exponential.from_params([1 / 500]), np.full(3, 5.0),
+                                       np.full(3, 1 / 12), 6, "months")["year"]
+    assert rare["high"] == 0 < rare["mean"]
+    assert rare["buy_high_case"] == rare["buy"] >= 1

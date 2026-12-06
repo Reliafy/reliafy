@@ -110,3 +110,13 @@ def test_a_period_label_is_a_word_never_a_date(label):
 @pytest.mark.parametrize("label", ["months", "quarters", "shifts", "operating hours"])
 def test_period_words_are_kept(label):
     assert fs._clean_settings({**SETTINGS, "period_label": label})["period_label"] == label
+
+
+def test_a_part_period_horizon_says_whole_periods_only():
+    # SPC-J01: a 2.3-month horizon read "Horizon and usage rate must be numbers".
+    with pytest.raises(fs.FleetValidationError, match="whole number of periods.*weeks or days"):
+        fs._clean_settings({**SETTINGS, "periods": "2.3"})
+    assert fs._clean_settings({**SETTINGS, "periods": "10"})["periods"] == 10
+    assert fs._clean_settings({**SETTINGS, "periods": 10.0})["periods"] == 10
+    with pytest.raises(fs.FleetValidationError, match="usage rate must be a number"):
+        fs._clean_settings({**SETTINGS, "default_rate": "fast"})

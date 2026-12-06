@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { formatDate } from "../dates.js";
-import { MONTH_NAMES, changeType, isCalendar, monthsBetween, moreScheduleSummary, seasonEnds, takesAlso, takesSeason, unitWord, withUnit } from "../howOften.js";
+import { MONTH_NAMES, changeType, isCalendar, monthsBetween, moreScheduleSummary, seasonEnds, takesAlso, takesFirstDue, takesSeason, unitWord, withUnit } from "../howOften.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import { Select as FormSelect } from "./ui/Controls.jsx";
 import { RuleLine, usePreview } from "./HowOften.jsx";
@@ -27,6 +27,8 @@ import "./HowOften.css";
 //   trigger            { task, state, set }: what raises it besides (or instead of) its interval
 //                      (taskTrigger.js: a reading past a limit, an event someone logs); a saved
 //                      task's only. Raised only by its event, the Every line gives way to a word.
+//   First due          a calendar task's first date (howOften.js takesFirstDue; saved as its start):
+//                      a rule's dates count from it.
 //   seasons            offer "Only in" (the months it's done in) and "Except" (dates it isn't done on) on
 //                      a saved calendar task (task_season.py): its dates out of them are skipped.
 const WHEN = [
@@ -106,6 +108,13 @@ export default function TaskSchedule({ value, onChange, units, shutdowns = false
             <QuantityInput label="Second limit" value={value.also} placeholder="—" onChange={(v) => onChange({ ...value, also: v })}
                            units={units.map((u) => ({ value: u, label: unitWord(u, Number(value.also) || 2) }))} unit={value.alsoUnit}
                            onUnitChange={(u) => onChange({ ...value, alsoUnit: u })} unitLabel="Second limit's unit" chars={6} disabled={disabled} />
+          </Field>
+        )}
+        {takesFirstDue(value) && !eventOnly && (
+          <Field label="First due" optional
+                 help={value.type === "rule" ? "The first of its dates; the weeks, months or years count from it." : "Later dates count from when it was last done."}>
+            <DateInput value={value.firstDue || ""} onChange={(e) => onChange({ ...value, firstDue: e.target.value })}
+                       disabled={disabled} aria-label="First due" />
           </Field>
         )}
         {seasons && takesSeason(value) && !eventOnly && <SeasonFields value={value} onChange={onChange} disabled={disabled} />}

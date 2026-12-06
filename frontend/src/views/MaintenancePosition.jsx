@@ -60,7 +60,7 @@ import { fitInsideNote } from "../fittingRequest.js";
 import { useDeleteTree } from "../components/DeleteTree.jsx";
 import { explorerPath } from "../assetTree.js";
 import { ASSETS_LIST_PATH } from "../maintenanceAssets.js";
-import { partsPath } from "../redirects.js";
+import { NO_PARTS_TEXT, partsCatalogueLinked, partsPath } from "../redirects.js";
 import { classLabel, isDesignClass } from "../positionClass.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { DateInput, TimeInput } from "../components/ui/DateTimeInput.jsx";
@@ -546,8 +546,8 @@ function PartsListCard({ p, onChanged }) {
         <button className="secondary" onClick={() => setModal({})}><PlusIcon /> Add part</button></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {list.length === 0 ? (
-        <EmptyState inline>No parts listed. Add the part that replaces what's fitted, and the kits and
-          consumables its maintenance uses, from the <Link to={partsPath()}>parts catalogue</Link>.</EmptyState>
+        <EmptyState inline>{NO_PARTS_TEXT}{partsCatalogueLinked()
+          ? <>, from the <Link to={partsPath()}>parts catalogue</Link>.</> : "."}</EmptyState>
       ) : (
         <div className="maint-scroll"><table className="table">
           <thead><tr><th>Part</th><th>Role</th><th>Per job</th><th>Stock</th><th>Compatibility notes</th><th><span className="sr-only">Actions</span></th></tr></thead>

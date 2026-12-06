@@ -20,6 +20,8 @@ export function previewLines(r) {
     ["classes_created", made("item class", "item classes")],
     ["items_created", (c) => `${n(c, dry ? "new item" : "item")} fitted`],
     ["items_updated", (c) => `${n(c, "item")} updated`],
+    ["counters_created", made("counter")],
+    ["readings_added", (c) => `${n(c, "reading")} ${dry ? "to record" : "recorded"}`],
   ];
   const out = [];
   for (const [key, text] of lines) {
@@ -65,7 +67,7 @@ export function importBlocker(r, { viewOnly = null } = {}) {
   if (!r) return "Check the file first.";
   if (r.problem_count || (r.problems || []).length) return "Fix the problems in the file, then check it again.";
   const changes = ["positions_created", "positions_updated", "positions_moved", "locations_created", "classes_created",
-    "items_created", "items_updated", "locations_updated", "classes_updated"].some((k) => r[k]);
+    "items_created", "items_updated", "locations_updated", "classes_updated", "counters_created", "readings_added"].some((k) => r[k]);
   if (!changes) return "Nothing to import: the tree already matches the file.";
   return null;
 }

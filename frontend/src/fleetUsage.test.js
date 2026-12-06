@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { convertPeriod, itemsOnFleetRate, itemsWithoutUsage, periodDays, periodsText, usageInputValue } from "./fleetUsage.js";
+import { convertPeriod, horizonCheck, itemsOnFleetRate, itemsWithoutUsage, periodDays, periodsText, usageInputValue } from "./fleetUsage.js";
 
 const items = [
   { name: "Pump 1", current_use: 300, rate: null },
@@ -111,4 +111,12 @@ test("a start date counts only when it's after today", async () => {
   assert.equal(laterStart("2026-01-01", "2026-12-06"), null);
   assert.equal(laterStart(null, "2026-12-06"), null);
   assert.equal(laterStart("1 Jan", "2026-12-06"), null);
+});
+
+test("the horizon box says whole periods only, as you type (SPC-J01)", () => {
+  assert.equal(horizonCheck("12"), null);
+  assert.equal(horizonCheck(""), null);
+  assert.match(horizonCheck("2.3"), /whole number of periods.*shorter Period, such as weeks/);
+  assert.match(horizonCheck("0"), /Between 1 and 120/);
+  assert.match(horizonCheck("abc"), /number of periods/);
 });

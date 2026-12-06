@@ -33,10 +33,15 @@ How a row finds its place and its match (the same rules the Read me sheet gives)
   work order or on the position's page).
 * Locations and item classes named in the Hierarchy sheet are made when they
   don't exist yet, with the levels above them. Position classes are free text.
+* Counters (optional, Dec 2026): Counter (its unit: hours, cycles, km…), Reading and Read on
+  (blank: the day of the import). A position with no live counter in that unit gets one read by
+  hand (a point.added event), and the reading goes on it (reading.added), as adding them on the
+  position's Measurements does. One already there takes the reading when it's later than its
+  last; the same reading again changes nothing, and an earlier one is left alone with a note.
 
 Every row is checked before anything is written; with any problem nothing is
 written. ``dry_run`` reports what would happen. Redundancy sets, RCM, tasks and
-measurements aren't in the file (export leaves them where they are; import
+measurements other than a counter's reading aren't in the file (export leaves them where they are; import
 never touches them).
 """
 
@@ -47,7 +52,8 @@ import io
 import re
 
 from backend.maintenance.service import (
-    MAX_ITEM_CLASSES, MAX_ITEMS, MAX_POSITIONS, Invalid, Maintenance, NotFound, _text, dated,
+    MAX_ITEM_CLASSES, MAX_ITEMS, MAX_POSITIONS, USAGE_UNITS, Invalid, Maintenance, NotFound, _is_calendar,
+    _norm_unit, _readings, _text, dated,
 )
 
 HIERARCHY, LOCATIONS, CLASSES, README = "Hierarchy", "Locations", "Classes", "Read me"
@@ -86,6 +92,12 @@ COLUMNS = [
                                      "(2024) when that's all that's known, or unknown when nobody knows (its age is then counted "
                                      "from the import, the least it can be, and results say so). Required "
                                      "for a newly fitted item."),
+    ("counter", "Counter", "Optional: what the position's counter counts, its unit (hours, cycles, km, starts). "
+                           "With a Reading, a counter read by hand is added where the position has none in "
+                           "that unit."),
+    ("reading", "Reading", "The counter's reading, a number (3000). Counters only go up: one earlier than the "
+                           "counter's last reading is left alone."),
+    ("read_on", "Read on", "When it was read: a date (2026-12-06). Blank: the day of the import."),
 ]
 HEADINGS = [h for _, h, _ in COLUMNS]
 LOCATION_COLUMNS = [("id", "ID", "Reliafy's id for the location."),
@@ -114,6 +126,9 @@ ALIASES = {
     "model": ("item model", "model", "model number"),
     "item_class": ("item class",),
     "installed_on": ("installed on", "installed", "install date", "fitted", "fitted on", "in service"),
+    "counter": ("counter", "counter unit", "meter", "meter unit"),
+    "reading": ("reading", "counter reading", "meter reading"),
+    "read_on": ("read on", "reading date", "read date", "reading on"),
 }
 SIDE_ALIASES = {"id": ("id",), "path": ("path", "location", "class", "name"), "code": ("code",),
                 "description": ("description", "notes")}
@@ -358,6 +373,7 @@ def export(m: Maintenance, position_id: str | None = None) -> dict:
                     "part_number": item.get("part_number", ""), "manufacturer": item.get("manufacturer", ""),
                     "model": item.get("model", ""), "item_class": SEP.join(reg.class_path(cid)) if cid else "",
                     "installed_on": _installed(f)}
+        row |= _counter_export(m, pid)
         rows.append({field: row.get(field, "") for field, _, _ in COLUMNS})
 
     def tree(parent_of, ids, path_of, wanted=None):
@@ -397,8 +413,11 @@ def _readme_rows() -> list[list[str]]:
                      "for an item already fitted is left alone: replace items through a work order, and correct "
                      "dates on the position's page."],
            ["Dates", "Year-month-day (2024-03-15), or 2024-03 or 2024 when that's all that's known."],
-           ["Not in this file", "Redundancy sets, RCM, tasks, measurements and history. An import leaves them as "
-                                "they are."],
+           ["Counters", "Optional: a Counter (hours, cycles, km…) with its Reading adds a counter read by hand "
+                        "where the position has none in that unit, with that reading; a later reading goes on the "
+                        "counter it has, and an earlier one is left alone."],
+           ["Not in this file", "Redundancy sets, RCM, tasks, other measurements and history. An import leaves them "
+                                "as they are."],
            ["", ""],
            ["Hierarchy sheet", "One row per position (the functional tree), with the item fitted there now."]]
     out += [[h, what] for _, h, what in COLUMNS]
@@ -582,7 +601,7 @@ def rows_from_csv(text: str) -> list[tuple[int, dict]]:
 
 class _Row:
     __slots__ = ("n", "raw", "id", "parent_ref", "path", "path_given", "name", "match", "parent", "new_id",
-                 "fields", "item", "parts", "bad")
+                 "fields", "item", "parts", "bad", "counter")
 
     def __init__(self, n, raw):
         self.n, self.raw = n, raw
@@ -591,6 +610,7 @@ class _Row:
         self.new_id = None
         self.parts = None
         self.bad = False
+        self.counter = None  # {unit, value, on, point (an existing counter's id), action}
 
 
 class _Plan:
@@ -732,6 +752,7 @@ class _Plan:
             r.item = {f: get(f) for f in ("item_id", "item", "serial", "part_number", "manufacturer", "model",
                                          "installed_on")}
             r.item["class"] = split_path(get("item_class"))
+            r.counter = {f: get(f) for f in ("counter", "reading", "read_on")}
             try:
                 if not r.name:
                     raise Invalid("The position's name is blank: give a Path or a Name.")
@@ -757,6 +778,7 @@ class _Plan:
                     day, _ = dated(r.item["installed_on"], None, "Installed on date", today=m.today())
                     if day > m.latest_day():
                         raise Invalid(f"Installed on ({day}) is in the future.")
+                r.counter = _counter_cell(r.counter, m)
             except Invalid as err:
                 self.problem(HIERARCHY, n, str(err).rstrip(".") + ".")
                 r.bad = True
@@ -1016,6 +1038,40 @@ class _Plan:
                 it["defaulted"] = True
             it["action"] = ("fit", it["item_id"] or None, None)
 
+    def counters(self) -> None:
+        """Each row's counter and reading against what the position has: a new counter, a reading on
+        one already there, nothing (the same reading again), or a note (an earlier reading)."""
+        m = self.m
+        for r in self.rows:
+            c = r.counter
+            if r.bad or not c:
+                continue
+            point = None
+            if r.match:
+                point = next((p for p in m.s.inn(m.org, r.match, "ON") if p["label"] == "MeasurementPoint"
+                              and not p.get("retired") and p.get("kind") == "counter"
+                              and _norm_unit(p.get("unit")) == c["unit"]), None)
+            if point is None:
+                c["action"] = "add"
+                continue
+            c["point"] = point["id"]
+            if point.get("source") == "automated":
+                self.note(HIERARCHY, r.n, f"{point['name']} is read by a feed: its reading is left alone.")
+                continue
+            readings = _readings(m.s, m.org, point, m.tz)
+            last = readings[-1] if readings else None
+            if last is None or last["on"] < c["on"]:
+                if last is not None and c["value"] < float(last["value"]):
+                    self.problem(HIERARCHY, r.n, f"Reading {c['value']:g} is below {point['name']}'s last "
+                                                 f"({float(last['value']):g} on {last['on']}): a counter only "
+                                                 "goes up.")
+                    r.bad = True
+                    continue
+                c["action"] = "read"
+            elif not any(x["on"] == c["on"] and float(x["value"]) == c["value"] for x in readings):
+                self.note(HIERARCHY, r.n, f"{point['name']} already has a reading on or after {c['on']} "
+                                          f"({float(last['value']):g} on {last['on']}): this one is left alone.")
+
     def tag_notes(self) -> None:
         """A tag on two rows, or on a position the file doesn't name: noted, not stopped (a tag
         needn't be unique, but two usually means a typing slip)."""
@@ -1084,6 +1140,8 @@ class _Plan:
         items_updated = sum(1 for r in good if r.item.get("action") and r.item["action"][0] == "update"
                             and (r.item["action"][2] or self._class_change(r)))
         defaulted = sum(1 for r in good if r.item.get("defaulted") and r.item.get("action"))
+        counters_new = sum(1 for r in good if r.counter and r.counter.get("action") == "add")
+        readings_new = sum(1 for r in good if r.counter and r.counter.get("action") in ("add", "read"))
         m = self.m
         limits = {
             "positions": {"now": m.s.count(m.org, "Position"), "adding": len(created),
@@ -1112,6 +1170,7 @@ class _Plan:
             "locations_created": len(self.loc_new), "locations_updated": len(self.loc_update),
             "classes_created": len(self.class_new), "classes_updated": len(self.class_update),
             "items_created": items_new, "items_fitted": items_fitted, "items_updated": items_updated,
+            "counters_created": counters_new, "readings_added": readings_new,
         }
         out = {"dry_run": dry_run, "ok": self.n_problems == 0, **counts,
                "problems": self.problems, "problem_count": self.n_problems, "notes": self.notes,
@@ -1242,6 +1301,53 @@ class _Plan:
             if cid:
                 m.assign_item_class(item_id, cid)
 
+        for r in self.rows:
+            c = r.counter
+            if not c or c.get("action") not in ("add", "read"):
+                continue
+            point = c.get("point")
+            if c["action"] == "add":
+                point = m.add_point(r.match or r.new_id, "", kind="counter", unit=c["unit"])["id"]
+            m.record_reading(point, c["value"], on=c["on"])
+
+
+def _counter_cell(cells: dict, m: Maintenance) -> dict | None:
+    """A row's Counter, Reading and Read on checked: {unit, value, on}, or None when all are blank."""
+    unit_text, value_text, on_text = (str(cells.get(k) or "").strip() for k in ("counter", "reading", "read_on"))
+    if not (unit_text or value_text or on_text):
+        return None
+    if not unit_text or not value_text:
+        raise Invalid("A counter needs both its Counter (the unit, such as hours) and a Reading: give both, or "
+                      "clear them.")
+    unit = _norm_unit(unit_text)
+    if not unit or _is_calendar(unit):
+        raise Invalid(f"Counter '{unit_text}' isn't a unit of use: a counter counts use, such as "
+                      f"{', '.join(USAGE_UNITS[:4])}.")
+    try:
+        value = float(value_text.replace(",", ""))
+    except ValueError:
+        raise Invalid(f"Reading '{value_text}' isn't a number.") from None
+    if not (value >= 0 and value < float("inf")):
+        raise Invalid(f"Reading '{value_text}' must be 0 or more.")
+    day = m.today()
+    if on_text:
+        day, _ = dated(on_text, None, "Read on date", today=m.today())
+        if day > m.latest_day():
+            raise Invalid(f"Read on ({day}) is in the future.")
+    return {"unit": unit, "value": value, "on": day}
+
+
+def _counter_export(m: Maintenance, pid: str) -> dict:
+    """A position's first live counter read by hand, with its last reading, as the sheet's cells."""
+    for p in sorted((x for x in m.s.inn(m.org, pid, "ON") if x["label"] == "MeasurementPoint"
+                     and not x.get("retired") and x.get("kind") == "counter" and x.get("source") != "automated"),
+                    key=lambda x: (x["name"].lower(), x["id"])):
+        readings = _readings(m.s, m.org, p, m.tz)
+        if readings:
+            return {"counter": p.get("unit", ""), "reading": f"{float(readings[-1]['value']):g}",
+                    "read_on": readings[-1]["on"]}
+    return {}
+
 
 def _installed_text(text: str) -> str:
     """Installed on as fit takes it: a year or a month kept rough, any other date to its day."""
@@ -1270,12 +1376,15 @@ def summary_text(c: dict, problems: int, dry_run: bool) -> str:
     """One line: 'Will create 312 positions, 40 locations, 18 classes and 290 items; 3 problems.'"""
     made = [_n(c[k], one, many) for k, one, many in (
         ("positions_created", "position", None), ("locations_created", "location", None),
-        ("classes_created", "class", "classes"), ("items_created", "item", None)) if c.get(k)]
+        ("classes_created", "class", "classes"), ("items_created", "item", None),
+        ("counters_created", "counter", None)) if c.get(k)]
     changed = [verb + " " + _n(c[k], one) for k, verb, one in (
         ("positions_updated", "update", "position"), ("positions_moved", "move", "position"),
         ("items_updated", "update", "item")) if c.get(k)]
     if not dry_run:
         changed = [x.replace("update ", "updated ").replace("move ", "moved ") for x in changed]
+    if c.get("readings_added"):
+        changed.append(("record " if dry_run else "recorded ") + _n(c["readings_added"], "reading"))
     words = (["create " + _join(made)] if made and dry_run else ["created " + _join(made)] if made else []) + changed
     if not words:
         line = "Nothing to change: everything in the file is already in Reliafy" if not problems else "Nothing to import"
@@ -1297,6 +1406,7 @@ def run(m: Maintenance, sheets: dict, dry_run: bool = True) -> dict:
     plan = _Plan(m)
     plan.side_sheets(sheets)
     plan.hierarchy(sheets.get("hierarchy") or [])
+    plan.counters()
     out = plan.report(dry_run)
     if dry_run:
         return out

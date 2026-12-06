@@ -628,7 +628,7 @@ def _unit_brief(u: dict) -> dict:
                         for p in u["planned"][:20]]}
 
 
-CSV_COLUMNS = ("part_number", "name", "critical", "demand_mean", "demand_p10", "demand_p90", "failures_mean",
+CSV_COLUMNS = ("part_number", "name", "critical", "demand_mean", "demand_p5", "demand_p95", "failures_mean",
                "planned_mean", "service_level", "lead_time_days", "hold", "reorder_at", "usable_now", "counted_on",
                "order_now", "next_order_qty", "next_order_by", "buy_for_year", "buy_high_case")
 
@@ -645,7 +645,7 @@ def csv_text(out: dict) -> str:
         nxt = r["order_by"][0] if r["order_by"] else {}
         d = r["demand"]
         w.writerow([r["part"]["part_number"], r["part"]["name"], int(bool(r["critical"])), _r(d["mean"]),
-                    _r(d["p10"]), _r(d["p90"]), _r(d["failures"]), _r(d["planned"]), r["service_level"],
+                    _r(d["low"]), _r(d["high"]), _r(d["failures"]), _r(d["planned"]), r["service_level"],
                     _r(r["lead_time_days"]), _r(r["hold"]), "" if r["reorder_at"] is None else _r(r["reorder_at"]),
                     _r(r["usable_now"]), r["counted_on"] or "", _r(r["order_now"]), _r(nxt.get("qty", "")),
                     nxt.get("by", ""), _r(r["buy_for_year"]), _r(r["buy_high_case"])])

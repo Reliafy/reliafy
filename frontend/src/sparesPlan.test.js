@@ -60,7 +60,7 @@ test("a fleet's spares plan exports one row per period", () => {
   };
   const lines = fleetSparesCsv(sp, { fleet: "Trucks", periodLabel: "months" }).split("\n");
   assert.equal(lines[0], "fleet,period,hold,reorder_at,expected_demand,service_level,lead_time_months,review_months,"
-    + "per_failure,repairable,turnaround_months,unit_cost,hold_cost,horizon_demand_mean,horizon_demand_p90,"
+    + "per_failure,repairable,turnaround_months,unit_cost,hold_cost,horizon_demand_mean,horizon_demand_p95,"
     + "horizon_planned,order_now,buy_for_horizon,buy_high_case");
   assert.equal(lines[1], "Trucks,1,5,5,2.4,0.9,2,0,1,no,,100,500,,,,,,");
   assert.equal(fleetSparesCsv({ status: "needs_lead_time" }), "");
@@ -109,19 +109,22 @@ test("the fleet spares CSV rounds expected use", () => {
 });
 
 test("the answer for the whole forecast reads plainly and goes in the CSV", () => {
-  const year = { periods: 12, period_label: "months", mean: 2.402, p10: 1, p90: 4, planned: 1, failures: 1.402,
-    order_now: 0, buy: 1, buy_high_case: 2 };
-  assert.equal(yearText(year), "about 2.4 over 12 months (1–4 · 80% two-sided): 1.4 failures + 1 planned");
+  const year = { periods: 12, period_label: "months", mean: 2.402, low: 1, high: 4, level: 0.9, planned: 1,
+    failures: 1.402, order_now: 0, buy: 1, buy_high_case: 2 };
+  // SPC-J02: the range is 90% two-sided, like every other range (it was the 10th–90th, "80%").
+  assert.equal(yearText(year), "about 2.4 over 12 months (1–4 · 90% two-sided): 1.4 failures + 1 planned");
   assert.equal(yearText({ ...year, planned: undefined, periods: 1, period_label: "years" }),
-    "about 2.4 over 1 year (1–4 · 80% two-sided)");
+    "about 2.4 over 1 year (1–4 · 90% two-sided)");
+  // A forecast worked out before the change still says its own level.
+  assert.match(yearText({ periods: 1, period_label: "years", mean: 2.4, p10: 1, p90: 4 }), /80% two-sided/);
   assert.equal(yearText(null), "");
   // The planned count reads to 3 figures, as the strategy beside it does (109, not 110).
-  assert.ok(yearText({ ...year, mean: 120.4, p10: 114, p90: 123, planned: 109.4, failures: 11 })
+  assert.ok(yearText({ ...year, mean: 120.4, low: 114, high: 123, planned: 109.4, failures: 11 })
     .endsWith(": 11 failures + 109 planned"));
   const sp = { status: "ok", service_level: 0.95, lead_time: 0.164, review: 0, per_failure: 1, year,
     per_period: [{ period: 1, hold: 0, reorder_at: 0, expected_demand: 0.02 }, { period: 2, hold: 0, reorder_at: 0, expected_demand: 0.02 }] };
   const [head, first, second] = fleetSparesCsv(sp, { fleet: "DE bearings", periodLabel: "months" }).trim().split(/\r?\n/);
-  assert.ok(head.endsWith("horizon_demand_mean,horizon_demand_p90,horizon_planned,order_now,buy_for_horizon,buy_high_case"));
+  assert.ok(head.endsWith("horizon_demand_mean,horizon_demand_p95,horizon_planned,order_now,buy_for_horizon,buy_high_case"));
   assert.ok(first.endsWith(",2.402,4,1,0,1,2"), first);
   assert.ok(second.endsWith(",,,,,,"), second);
 });

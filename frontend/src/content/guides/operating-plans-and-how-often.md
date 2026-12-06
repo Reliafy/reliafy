@@ -186,6 +186,11 @@ anything set, it says what in one line (*Also every 6 months, whichever first*):
 
     A fifth Saturday exists in only some months, and the rest are skipped. A day
     past a short month's end (the 31st) falls on its last day.
+- **First due** (a task by the calendar): the date it first falls due, so you
+  never have to record a made-up "last done". On set calendar dates, the weeks,
+  months or years count from it: *every 4 weeks on Monday*, first due Monday 4
+  January, falls on 4 January, 1 February and so on (left blank, they count
+  from the week the task was made in, which can be the other 4-week cycle).
   - **At planned shutdowns** (a position's task): *At the first planned shutdown
     12 months after it was last done*. The task waits for the next planned
     shutdown of its position, or of a position above it, once the time has
@@ -239,6 +244,9 @@ failure in between is replaced too. Costs are expected costs over the window,
 not discounted. Where the model's parameters carry 90% confidence bounds, the
 value's range is worked out with each parameter at each end of its bounds, one
 at a time. **Details** has the costs used, the part's age and the clock.
+
+A task on **Every Nth visit** counts from the package's first visit: every 3rd
+is visits 1, 4, 7 and so on, and the form says which under **N**.
 
 A work package with a task done every visit and one done every few visits (a
 task on every Nth visit, or a layer's task) shows **Layered visits** in its

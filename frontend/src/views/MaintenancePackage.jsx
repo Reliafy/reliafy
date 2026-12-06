@@ -12,7 +12,7 @@ import { DueChip, Field, fmtDate, today as workspaceToday } from "../components/
 import { PauseDialog, RetireDialog, StatusChips } from "../components/LsaPanel.jsx";
 import { SubjectCell } from "./MaintenanceHome.jsx";
 import usePhone from "../usePhone.js";
-import { rollupLines, visitRuleText } from "../lsaTab.js";
+import { nthVisitsText, rollupLines, visitRuleText } from "../lsaTab.js";
 import HowOften from "../components/HowOften.jsx";
 import { HOURS_PACKAGE_NOTE, previewFor } from "../howOften.js";
 import { PACKAGES_PATH, linesText, packagePath, workOrderPath } from "../maintenanceOrders.js";
@@ -420,6 +420,7 @@ function EditPane({ pkg, phone, onClose, onSaved }) {
                     <QuantityInput label={`${taskLabel(t, pkg.tasks)}: every how many visits`} min="2" max="100" step="1" chars={4}
                                    inputMode="numeric" value={r.nth} suffix="visits" onChange={(v) => setRule(t.task_id, { nth: v })} />
                   )}
+                  {r.rule === "nth" && nthVisitsText(r.nth) && <span className="text-muted sm">{nthVisitsText(r.nth)}</span>}
                 </div>
               );
             })}
