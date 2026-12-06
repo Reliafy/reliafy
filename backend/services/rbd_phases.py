@@ -1631,6 +1631,13 @@ def _phase_lines(graph: dict, phases: list[dict], unit: str) -> tuple[list[str],
     return model_lines, lines
 
 
+#: Said in "Download as Python" where a mission's phases count starts, landings or demands.
+COUNTED_EXPORT_NOTE = ("# The diagram's phased mission isn't exported: its phases count starts, landings\n"
+                       "# or demands, which Reliafy works out on the mission's own clock (each block on\n"
+                       "# its share of its own measure in each phase). Its figures are in the app and\n"
+                       "# from analyse rbd_mission.")
+
+
 def python_section(body: str, graph: dict, script) -> str:
     """Add the phased mission to a non-repairable "Download as Python" body:
     ``PhasedMission.from_diagram`` over the diagram, a ``MissionPhase`` per
@@ -1655,6 +1662,12 @@ def python_section(body: str, graph: dict, script) -> str:
         note = ("# The diagram's phased mission isn't exported: a phased mission doesn't model\n"
                 "# common-cause groups (Reliafy doesn't analyse it either).")
         return f"{head}\n\n\n{note}\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    if rbd_mission_clock.wanted(phases):
+        # Phases that count starts, landings or demands: Reliafy puts each block on the mission's own
+        # clock (rbd_mission_clock). The plain MissionPhase literals would leave the counts out, and a
+        # life at a usage rate switched by phase (BlockSetting(model=...at_usage(rate))) keeps its age in
+        # hours inside RePyability (planning #903), so the section isn't written rather than mislead.
+        return f"{head}\n\n\n{COUNTED_EXPORT_NOTE}\n\n\nif __name__ == \"__main__\":\n    main()\n"
     ids = {n.get("id") for n in graph.get("nodes") or []}
     model_lines, lines = _phase_lines(graph, phases, getattr(script, "unit", "") or "")
     io = ""

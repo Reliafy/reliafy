@@ -54,7 +54,10 @@ for the whole mission gives a different, wrong answer. The block needs no usage
 rate: a rate on the block only fills in a phase that counts none. With no
 rate, every phase needs its count (type 0 for a phase with no starts), and the
 mission asks for any that's missing. From today, give such a block its
-hours and its starts so far.
+hours and its starts so far: **As of now** on the Calculator takes one age per
+block, so the starts go in through `analyse rbd_mission` (`current_state`
+`{age, count}`), or the Explorer's mission reads them from the position's
+counters.
 
 ## Fly it from today, and what one renewal would do
 
@@ -65,20 +68,33 @@ each aged or failed part renewed on its own and the rest as they are, best
 first. It answers "which one replacement gets us back above the target?": on a
 survey aircraft at 61.4%, a new brake lining brings it to 80.4%, a new engine
 to only 63.8%.
+
+An aged block's past is taken at the first phase's values. Where the phases
+set a block's covariates (a temperature, a load), the **Phased mission**
+section has **Stress so far** under its heading: for each aged block, what it
+ran at over its age (a temperature typed with its unit, "75 °C"; blank keeps
+the first phase's). It matters to a block on an accelerated life model, whose
+wear at one stress counts at the next: a seal of 3,000 hours run at 75 °C is
+more worn than one run at 60 °C. A proportional-hazards block's answer doesn't
+change, because its past cancels out. The notes under **Each phase** say what
+was used.
+
+## The phases, one by one
+
 **Add phase** adds the next one, and the arrows reorder them. Open a phase's
-summary line to say what it needs:
+**In this phase** line to say what it needs:
 
 - **Each block in this phase**: **Working** (the default), **Standby** (idle
-  until the phase needs it, then running; set how fast it ages while idle and
-  its chance of starting on a mission's phase on the Explorer's **Models** tab), **Guaranteed
-  working** (it runs and ages but can't fail in the phase) or **Not needed**
-  (struck through).
+  until the phase needs it, then running; beside it, its **chance it starts**
+  when called on, blank for always, and its **ageing idle**, 0% for a cold
+  spare to 100% for a hot one), **Guaranteed working** (it runs and ages but
+  can't fail in the phase) or **Not needed** (struck through).
 - **Covariate values in this phase**: one for each covariate the diagram's life
   models take (a proportional-hazards, accelerated life or covariate model).
   Leave one blank to use the diagram's value or the model's default, or choose
   **Schedule** for a value that changes during the phase (t counts from the
-  phase's start). These are the same values the Explorer's **Models** tab shows
-  under each phase.
+  phase's start). These are the same values the Explorer's **Missions** tab
+  shows under each phase, for a mission with an RBD of its own.
 - **Working inputs needed** for each voting node: how many of its inputs
   must work in this phase. Leave it blank to use the node's own setting.
 - **One-shot blocks: times called on in this phase** (for blocks with a chance
@@ -137,7 +153,12 @@ show up, which is not always where they happen.
 it**: of the missions that get that far, the share that fail there.
 
 When the mission can't be worked out exactly, it is simulated, and the
-answer says so and gives a 90% interval. **Edit phases** reopens the editor.
+answer says so and gives a 90% two-sided range: the simulation's own
+precision, not the uncertainty in the blocks' models. A mission with blocks on
+standby whose lives aren't constant rates can only be simulated, which needs
+Pro; one too large to work out exactly is simulated for everyone. The
+simulation is seeded, so the same mission gives the same figures every time.
+**Edit phases** reopens the editor.
 
 ## Limits
 
@@ -145,10 +166,15 @@ answer says so and gives a 90% interval. **Edit phases** reopens the editor.
   during it.
 - A block keeps its model through the mission unless a phase changes it: its
   covariate values in the phase (a hotter or harder phase, from **Covariate
-  values in this phase**), its rate in the phase (a two-clock block), or a life
-  model of the phase's own (set on the Explorer's **Missions** tab). A higher
-  stress in one phase is modelled that way, and its wear stays with the block
-  for the rest of the mission.
+  values in this phase**), its starts in the phase (a two-clock block), or a
+  life model of the phase's own (set through `change rbd_mission`; this pane
+  has no control for it). A higher stress in one phase is modelled that way,
+  and its wear stays with the block for the rest of the mission.
+- A condition-and-life block (one unit given its readings) can be in the
+  diagram and its phases; it is already as of now, so **As of now** gives it
+  no age. See [condition-based risk](/guides/condition-based-risk).
+- **Download as Python** leaves out a mission whose phases count starts,
+  landings or demands, and says so in the script.
 - A network diagram ignores its phases.
 
 ## How it works

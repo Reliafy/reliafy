@@ -4,6 +4,12 @@
 
 Needs a server on the same release.
 
+- **An aged block's stress so far in a mission**: `analyse rbd_mission`'s `current_state` takes
+  `stress_so_far` beside a block's `age` (`{temp_C: 75}`, keyed as a phase's `block_values`): the values it ran at
+  before the mission, in place of the first phase's. `change rbd_mission`'s `setup` takes `stress_so_far` and
+  `renew` (block ids that start new, a what-if) for a mission started as today. On a product design's mission,
+  `analyse rbd_mission` with `answers` adds `built_items` (each built item's chance from its own ages, and all of
+  them together). `analyse rbd` refuses `stress_so_far` over time (a phased mission only).
 - **NOT and dynamic fault-tree gates**: `change fault_tree_save` takes gates `not`, `pand`, `spare` (with
   `dormancy`, 0 cold to 1 hot) and `seq`. `analyse fault_tree` adds `logic` (`coherent`, `non_coherent`,
   `dynamic`) and `method` (`exact`, `exact_bdd`, `integration`); with NOT gates the cut sets are prime implicants

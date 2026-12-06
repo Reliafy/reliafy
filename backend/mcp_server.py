@@ -5649,6 +5649,9 @@ class BlockState(BaseModel):
     count: Optional[float] = Field(None, ge=0, description=(
         "A two-clock block in a phased mission: its second clock's count now (starts, landings), beside age in "
         "hours; it starts the mission at age + k x count."))
+    stress_so_far: Optional[dict[str, Union[float, str]]] = Field(None, description=(
+        "A phased mission, with age: the covariate values the block ran at before it, keyed as a phase's "
+        "block_values (e.g. {temp_C: 75}); default the first phase's."))
 
 
 def _await_job(db, job_id: str, wait_s: float) -> Optional[dict]:
@@ -6196,7 +6199,8 @@ def analyse_rbd_mission(
     answers: Annotated[bool, Field(description=(
         "With mission_id: add the Missions tab's two answers and summary {chance, clock, length} (chance of completing with its 90% one-sided "
         "lower bound; part failures to expect, failed blocks replaced like new, with a 90% two-sided range: "
-        "simulated, Pro), its calendar, starting state and plan, from its saved setup."))] = False,
+        "simulated, Pro), its calendar, starting state and plan, from its saved setup; on a product design's mission, "
+        "built_items: each built item's chance."))] = False,
     from_state: Annotated[Optional[Literal["new", "today"]], Field(description=(
         "With mission_id: 'today' flies it from each block's item's age now (the Missions tab's As today), "
         "with start_ages saying where each age came from."))] = None,
@@ -6286,6 +6290,13 @@ def analyse_rbd_mission(
                          time_zone=time_zones.of_owner(db, user["uid"]))
         status, got = mission_answers_for(db, actx, rbd, mission["id"], from_state=from_state)
         out["answers"] = got if status == 200 else {"available": False, "message": got.get("detail")}
+        if isinstance(graph.get("mission_of"), dict) and not graph["mission_of"].get("from_design"):
+            # A product design's mission: each built item's chance from its own ages (operators only).
+            from backend.routers.rbd_missions import built_rollup
+
+            status, rolled = built_rollup(db, actx, rbd, mission["id"])
+            if status == 200 and rolled.get("items"):
+                out["built_items"] = rolled
     return out
 
 
@@ -6300,7 +6311,8 @@ def save_rbd_mission(
     setup: Annotated[Optional[dict[str, Any]], Field(description=(
         "A mission with an RBD of its own: {clock: 'operating' (phases in operating units, no calendar needed) | "
         "'calendar', label?: e.g. 'flight hours', start: 'now' | 'YYYY-MM-DD', calendar: {linked: true} (its "
-        "position's duty) | {hours_per_day, days_per_week}, from: 'new' | 'today' (blocks at today's ages)}."))] = None,
+        "position's duty) | {hours_per_day, days_per_week}, from: 'new' | 'today' (blocks at today's ages), renew?: [block ids "
+        "that start new, a what-if], stress_so_far?: {block id: {covariate: value}}}."))] = None,
 ) -> dict[str, Any]:
     """Add, change or delete a named phased mission (on a repairable diagram: its next one): phases, blocks
     not needed, vote counts and Use / Environment values per phase (values once per phase, block_values per

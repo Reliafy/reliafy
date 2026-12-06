@@ -153,6 +153,7 @@ const SIGNED_IN = [
   ["POST", "/api/rbds/x/missions/mission/answers"],
   ["GET", "/api/rbds/x/missions/m"],
   ["POST", "/api/rbds/x/missions/m/calculate"],
+  ["POST", "/api/rbds/x/missions/m/built"],
   ["GET", "/api/maintenance/rcm/options"], // the decision dialog's vocabulary
   ["GET", "/api/fleet/fleets"],
   ["POST", "/api/fleet/scratch-forecast"], // the quick forecast tool (Decisions › Forecasts)

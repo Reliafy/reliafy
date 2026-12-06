@@ -4344,6 +4344,12 @@ export function refreshPositionMission(positionId, rbdId) {
 export function missionAnswers(rbdId, missionId, body = null) {
   return request(`${missionPath(rbdId, missionId)}/answers`, body ? asJson("POST", body) : { method: "POST" });
 }
+// A product design's mission flown on each item built from it, each from its own ages (#909):
+// {design: {chance}, items: [{rbd_id, position_id, top_position_id, serial, name, chance, start, renewed, message}],
+// all_together: {chance, note} | null, notes}. Operators only.
+export function missionBuiltItems(rbdId, missionId) {
+  return request(`${missionPath(rbdId, missionId)}/built`, { method: "POST" });
+}
 // {name?, phases?, setup?, expected_updated_at?}
 export function updateMission(rbdId, missionId, body) {
   return request(missionPath(rbdId, missionId), asJson("PUT", body));

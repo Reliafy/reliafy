@@ -78,6 +78,18 @@ or product. The form asks for its name, then, under **Clock and length** and **W
   design (no items) starts New. Switching between them works the answers
   out again at once, without saving; **Save** keeps the choice. As today on
   a design has no age to read, and the answers say it's the from-new figure.
+  - **Before the mission** (As today, once the answers have read the ages): a
+    row for each block with an age. **Renew** is a what-if: that part starts
+    the mission new (nothing is recorded against the item), and **Starting
+    ages** says so. **Stress so far** is what a block ran at over its age, one
+    box for each covariate its phases set (a temperature typed with its unit,
+    "75 °C"). Left blank, its past is taken at the first phase's values. It
+    matters to a block on an accelerated life model, where the wear done at one
+    stress counts at the next: two seals of the same age, one run hot, get
+    different answers. On a proportional-hazards block the past cancels out
+    and the answer doesn't change. **Save** keeps them. On a built item's copy
+    of its design's mission they're the item's own: the copy still follows the
+    design.
 - **Runs on:** a saved RBD on this position or one below it (the RBD made
   from a product's structure included), or **Built from its positions**.
   Built from its positions keeps the redundancy sets marked in the tree
@@ -151,6 +163,17 @@ maintenance plan on its positions is listed, read only.
 
 A block with no model, or only a placeholder for one, stops both answers. They
 name it: give it a model in its RBD, then open the mission again.
+
+## Each built item on a product's design
+
+On a product's design (**Products**, then the product, then its **Missions**
+tab), a mission that has items built from the design shows **Built items**
+under its answers: one table with the design's own figure (from new), then each
+built item's chance of completing, each flown on its own copy of the mission
+from its own starting state (as today, with that copy's renewals and stress so
+far), and **All N together**: the product of the items' chances, taking the
+items to fail independently of each other. Each item's name opens its copy of
+the mission.
 
 ## Rename or delete
 
