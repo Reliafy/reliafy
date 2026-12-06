@@ -93,3 +93,27 @@ def test_the_whole_set_forecast_is_0_3723(m, db):
     top, _ = _g3(m, db)
     got = pf.position_forecast(m, top, root=top, fetch=pm.fetcher(db, OWNERS, set()))
     assert got["totals"]["failures"] == pytest.approx(0.3723, abs=1e-3)
+
+
+def test_the_forecast_reads_one_reading_as_the_mission_does(m, db):
+    """FLT-J04: an engine fitted new on 1 Jan 2020 with its own hour meter read once, 11,800 h today. A mission
+    flown as today counts it from 0 at fitting (11,800 h); the spares forecast said its age "isn't known"
+    (it wanted a reading at the fitting date). Both now read 11,800 h. The window runs 24 h a day (no duty,
+    no counter rate), so the engine (Weibull 30,000 h, shape 2) fails in the year with chance, by hand,
+    1 − exp(−[(20,560/30,000)² − (11,800/30,000)²]) ≈ 0.2702; a failed engine is replaced new, so the
+    failures expected are that plus the small chance its replacement fails too (well under 0.01)."""
+    top = m.create_position("HT-02")["id"]
+    eng = m.create_position("Engine", parent_id=top)["id"]
+    pm.link_saved(m, db, OWNERS, set(), eng, "model",
+                  _model(db, "Engine", "weibull", [{"name": "alpha", "value": 30000}, {"name": "beta", "value": 2}], "Hours"))
+    m.fit(eng, new_item={"name": "Engine item"}, on="2020-01-01")
+    hrs = m.add_point(eng, "Hour meter", kind="counter", unit="hours")["id"]
+    m.record_reading(hrs, 11800, at="2026-12-01T00:00")
+    got = pf.position_forecast(m, top, root=top, fetch=pm.fetcher(db, OWNERS, set()))
+    assert not any("isn't known" in str(x) for x in got.get("not_counted") or [])
+    import math
+
+    [row] = got["models"]
+    assert row["age"] == pytest.approx(11800)
+    first = 1 - math.exp(-((20560 / 30000) ** 2 - (11800 / 30000) ** 2))
+    assert first <= got["totals"]["failures"] <= first + 0.01

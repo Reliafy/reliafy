@@ -96,6 +96,27 @@ export function setupForm(saved) {
 
 export const sameSetup = (a, b) => JSON.stringify(setupBody(a)) === JSON.stringify(setupBody(b));
 
+// The Starting state's what-ifs as Calculate and the answers take them unsaved ({renew, stress_so_far}).
+export function whatIfBody(v) {
+  const b = setupBody(v);
+  return { renew: b.renew || [], stress_so_far: b.stress_so_far || {} };
+}
+// The same apart from the starting state (New / As today) and its what-ifs (Renew, Stress so far):
+// such a change is worked out without saving it.
+export function sameButStartingState(a, b) {
+  const strip = (v) => {
+    const rest = { ...setupBody(v) };
+    for (const k of ["from", "renew", "stress_so_far"]) delete rest[k];
+    return JSON.stringify(rest);
+  };
+  return strip(a) === strip(b);
+}
+// The what-ifs to send: null when they're the saved ones (so a saved result is still kept for the lists).
+export function whatIfToSend(shown, saved) {
+  const a = whatIfBody(shown);
+  return JSON.stringify(a) === JSON.stringify(whatIfBody(saved)) ? null : a;
+}
+
 // What the tree option builds: the redundancy sets marked in the tree are kept (k of n, standby);
 // only the positions in no set go in series.
 export const TREE_HINT = "Redundancy sets marked in the tree are kept (k of n, standby); positions in no set go in series. Rewire its RBD where others back each other up";
@@ -240,4 +261,14 @@ export function withPast(state, past) {
   const out = {};
   for (const [id, s] of Object.entries(state)) out[id] = body[id] && Number(s?.age) > 0 ? { ...s, stress_so_far: body[id] } : s;
   return out;
+}
+
+// As today, beside the figure: the blocks taken as new because no age could be read (MNE-RED-01),
+// "" for none. Renewed blocks are a what-if, not a missing age, so they aren't listed.
+export function takenAsNewText(answers) {
+  if (answers?.setup?.from !== "today") return "";
+  const rows = (answers.start_ages || []).filter((r) => r.age == null && !r.renewed);
+  if (!rows.length) return "";
+  const names = rows.slice(0, 6).map((r) => r.label).join(", ") + (rows.length > 6 ? ` and ${rows.length - 6} more` : "");
+  return `Taken as new, with no age to read: ${names}. Starting ages says why for each.`;
 }

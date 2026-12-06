@@ -26,7 +26,9 @@ def _fleet(m, db, monkeypatch):
     top, ids, group, rid = _design(m, db)
     o44, _ = _build(m, db, top, "0044")
     o07, by = _build(m, db, top, "0007")
-    hrs = m.add_point(o07["top_position_id"], "0007 flight hours", kind="counter", unit="hours")["id"]
+    # The pump's own hour meter: since empty positions read the counter above them as today (MNE-MIS-01),
+    # one on the top would age 0007's empty motors and leg too.
+    hrs = m.add_point(by["Spray pump"], "0007 pump hours", kind="counter", unit="hours")["id"]
     m.fit(by["Spray pump"], new_item={"name": "0007-SP"}, on="2025-06-02")
     m.record_reading(hrs, 0, at="2025-06-02T00:00")
     m.record_reading(hrs, 520, at=f"{m.today()}T00:00")
@@ -105,3 +107,38 @@ def test_the_roll_up_is_for_a_design_mission_only(m, db, monkeypatch):
     assert router.built_rollup(db, _ctx(), rbd, rm.LEGACY_ID)[0] == 404
     monkeypatch.setattr(router, "maintenance_for", lambda *a, **k: None)
     assert _rollup(db, rid)[0] == 404
+
+
+def test_items_built_before_the_mission_and_with_no_date_are_in_the_table(m, db, monkeypatch):
+    """FLT-J02: trucks built with "Date unknown" before the design's mission was added never appeared in
+    its Built items table (they had no copy of the mission yet), while one built afterwards did. Every
+    built item is flown: the table makes the missing copies first."""
+    monkeypatch.setattr(router, "maintenance_for", lambda *a, **k: m)
+    from backend.tests.test_built_item_inherits_design import _model
+    from backend.maintenance import position_models as pm
+
+    top = m.create_product("TR-90", part_number="TR-90")["id"]
+    eng = m.create_position("Engine", parent_id=top)["id"]
+    pm.link_saved(m, db, OWNERS, set(), eng, "model",
+                  _model(db, "Engine", "weibull", [{"name": "alpha", "value": 30000}, {"name": "beta", "value": 2}]))
+    for serial in ("HT-01", "HT-02"):
+        built_missions.build_item(m, db, OWNERS, set(), top, serial, dry_run=False, date_unknown=True)
+    made = pm.build_mission_rbd(m, db, OWNERS, set(), top, ORG, "Week", tree=True,
+                                setup={"clock": "operating", "from": "today"})
+    rid = made["rbd"]["id"]
+    g, _ = rm.save(db.rbds.find_one({"_id": rid})["graph"], rm.LEGACY_ID, phases=[{"name": "Run", "duration": 140}])
+    db.rbds.update_one({"_id": rid}, {"$set": {"graph": g}})
+    status, out = _rollup(db, rid)
+    assert status == 200
+    assert {r["serial"] for r in out["items"]} == {"HT-01", "HT-02"}
+    assert all(r["chance"] is not None for r in out["items"])
+    assert out["all_together"] is not None
+
+
+def test_deleting_a_design_mission_takes_its_unedited_copies(m, db, monkeypatch):
+    """FLT-J01: deleting a design's mission left each built item's copy RBD in the list."""
+    top, ids, group, rid, o44, o07, by = _fleet(m, db, monkeypatch)
+    assert _copy(db, o07["top_position_id"]) and _copy(db, o44["top_position_id"])
+    got = built_missions.delete_copies(db, rid, ORG)
+    assert got == {"removed": 2, "kept": []}
+    assert _copy(db, o07["top_position_id"]) is None and _copy(db, o44["top_position_id"]) is None

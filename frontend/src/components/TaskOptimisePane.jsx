@@ -16,7 +16,7 @@ import { saveErrorText } from "../confirm.js";
 import { explorerHere } from "../products.js";
 import { workspaceCurrency } from "../money.js";
 import { pct } from "../rcmIntervals.js";
-import { bodyFor, breakEvenTiles, every, modelSource, modelWords, startText, useLabel, usedText } from "../taskOptimise.js";
+import { bodyFor, breakEvenTiles, every, modelSource, modelWords, scratchOptimise, startText, useLabel, usedText } from "../taskOptimise.js";
 import Chip from "./ui/Chip.jsx";
 import "./TaskOptimisePane.css";
 import { roundSig } from "../format.js";
@@ -43,6 +43,7 @@ export default function TaskOptimisePane({ task, position, phone = false, headin
       (error) => live && setState({ data: null, error }));
     return () => { live = false; };
   }, [task.id, attempt]);
+  const location = useLocation();
   const modes = state.data?.modes || [];
   const t = state.data?.task;
   return (
@@ -57,8 +58,13 @@ export default function TaskOptimisePane({ task, position, phone = false, headin
         {!state.data && !state.error && <Loading shape="fields" rows={4} label="Working out the interval…" />}
         {state.data?.support && <SupportBreakEven b={state.data.support} />}
         {state.data && !modes.length && !state.data.support && (
+          // No failure mode linked: say what's needed, and offer the age-replacement route on the
+          // position's own life model (the row menu's Open in › Optimise), never a dead end (MNE-OPT-02).
           <EmptyState inline>This task prevents no failure mode yet, so there&apos;s no failure model to work its interval
-            out from. Link the failure modes it prevents on its panel, or decide them on the RCM tab.</EmptyState>
+            out from here. Link the failure modes it prevents on its panel, or decide them on the RCM tab.{" "}
+            <Link to={scratchOptimise(task.id, location.search)}>Open Optimal replacement from this task</Link> to work
+            an age-replacement interval out from {position?.name ? `${position.name}'s` : "the position's"} own life model
+            (a scratch version: the task doesn&apos;t change).</EmptyState>
         )}
         {modes.map((row) => (
           <ModeOptimise key={row.id} task={t} start={row} many={modes.length > 1} position={position}

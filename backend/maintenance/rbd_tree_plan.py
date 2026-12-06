@@ -455,12 +455,15 @@ def plans_for_graph(m: Maintenance, rbd_id: str, graph: dict) -> dict:
             "shutdowns": shuts, "supports": can, "gone": gone}
 
 
-def block_age(m: Maintenance, position: dict, unit: str) -> dict:
+def block_age(m: Maintenance, position: dict, unit: str, unfitted_counter: bool = False) -> dict:
     """How long the item fitted at ``position`` has run, in the diagram's ``unit``, for the
     Calculator's "As of now": {age, basis, note, item, fitted_on, counter?} or {reason} in plain
     words. Calendar units count the days since it was fitted; any other unit reads the position's
     counter in it (or, for hours with no counter, the position's duty, else all the time), as the
-    position's forecast does. ``basis`` says which, so the Calculator can show what it assumed."""
+    position's forecast does. ``basis`` says which, so the Calculator can show what it assumed.
+    ``unfitted_counter`` (a mission flown "as today"): with nothing fitted, the counter on the position
+    (or the nearest above it) in the unit is read from its 0, the part taken as in since the counter
+    started, and said (``no_item``); without one, the reason says there's no counter either."""
     from backend.maintenance import forecast as class_fc
     from backend.maintenance import service as svc
 
@@ -469,6 +472,8 @@ def block_age(m: Maintenance, position: dict, unit: str) -> dict:
         return {"reason": "the diagram has no time unit, so an age can't be put in it"}
     fitment = m.current_fitment(position["id"])
     if fitment is None:
+        if unfitted_counter:
+            return _unfitted_age(m, position, u)
         return {"reason": f"nothing is fitted at {position['name']}"}
     held = m.s.inn(m.org, fitment["id"], "IN")
     item = m._item_brief(held[0] if held else None)
@@ -505,6 +510,28 @@ def block_age(m: Maintenance, position: dict, unit: str) -> dict:
             note += f"; {since}"
     return {**base, "age": float(use["age"]), "basis": use.get("basis") or "counter", "note": note,
             **({"counter": counter} if counter else {}), **({"projected": use["projected"]} if use.get("projected") else {})}
+
+
+def _unfitted_age(m: Maintenance, position: dict, u: str) -> dict:
+    """An empty position's age in ``u`` for a mission flown as today (MNE-MIS-01, MNE-RED-01): the
+    latest reading of its counter in that unit (its own, else the nearest above), counted from the
+    counter's 0, with nothing fitted to say when the part went in. Calendar units and positions with no
+    such counter (or no reading) give a reason, so the block starts new and says why."""
+    from backend.maintenance import service as svc
+
+    name = position["name"]
+    if u in svc.CALENDAR_UNITS:
+        return {"reason": f"nothing is fitted at {name}, so there's no fitting date to count {u} from"}
+    counter = m._use_counter(position["id"], u)
+    readings = svc._readings(m.s, m.org, counter, m.tz) if counter is not None else []
+    if not readings:
+        return {"reason": f"nothing is fitted at {name} and it has no {u} counter with a reading"}
+    last = readings[-1]
+    counter_row = {"id": counter["id"], "name": counter["name"], "reading": last["value"], "read_on": last["on"]}
+    return {"position": name, "item": None, "fitted_on": None, "no_item": True,
+            "age": max(0.0, float(last["value"])), "basis": "counter", "counter": counter_row,
+            "note": f"from its {counter['name']} (read {last['on']}), counted from the counter's 0: nothing is fitted "
+                    f"at {name}, so the part is taken as in since the counter started"}
 
 
 COUNT_MEASURES = ("landings", "cycles", "starts")

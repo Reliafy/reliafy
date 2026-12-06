@@ -178,7 +178,8 @@ it as planned, bring it forward, let it slip, or skip it this time. Switch the
 
 Press **Calculate**. The tiles give the **Lowest expected cost** option, the
 **Expected cost, as planned**, and, with a delay, the **Added chance of failing
-first** and the **Added expected cost** of that slip. The table lists each
+first** and the **Added expected cost** of that slip (the same figure as the
+**Deferred by** row's **Against as planned**). The table lists each
 option (**As planned**, **Now**, **Deferred by** the delay, **Skipped**) with
 when it's done, its expected cost and the difference against as planned. Each
 cost runs to the following planned replacement, where every option has a new

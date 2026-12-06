@@ -50,3 +50,15 @@ export function askProblem(sets, answers) {
 }
 
 export const setKey = key;
+
+// The answers as redundancy sets to save on the tree (POST /groups), the same as a build's
+// arrangements record them (rbd_derive.apply_arrangements): "Every one needed" as a set where all
+// are needed (k = n), "Fewer will do" any k running, "Duty and standby" k running, the rest cold.
+// For a new mission built from the tree (MNE-RED-01), which saves them before it's built.
+export function groupBodiesFrom(arrangements) {
+  return (arrangements || []).map((a) => ({
+    name: "", member_ids: a.position_ids,
+    k: a.how === "series" ? a.position_ids.length : a.k || 1,
+    mode: a.how === "standby" ? "standby" : "active", standby: "cold",
+  }));
+}

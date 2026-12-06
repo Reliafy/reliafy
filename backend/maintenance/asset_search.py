@@ -11,8 +11,10 @@ product, so they're reachable from Assets as well as from Products.
 retired (``item.retired``), so its fitments, work orders and readings stay in the
 history, and Restore brings it back. An item built from a product, still at the
 top of its own tree, takes that tree with it (the same delete as the Explorer's,
-so the tree comes back with the item). Refused, with what to do, while it's fitted
-to any other position, has positions inside it in use, or has open work orders.
+so the tree comes back with the item). One left fitted to a deleted position is
+taken out of it first (``item.removed``). Refused, with what to do, while it's
+fitted to any other position, has positions inside it in use, or has open work
+orders.
 """
 
 from __future__ import annotations
@@ -308,10 +310,14 @@ class AssetSearchOps:
         if item.get("retired"):
             raise sv.Invalid(f"{item['name']} is already deleted. Restore it from its page to use it again.")
         f = self._current_fitment_of_item(item_id)
-        tree = None
+        tree = stranded = None
         if f:
             pos = self.s.out(self.org, f["id"], "AT")[0]
-            if self._built_top(pos) and not pos.get("retired"):
+            if pos.get("retired"):
+                # Left fitted to a deleted position (a log from before deletes unfitted, or a delete
+                # cut short): nothing to take it out of, so the delete ends that fitment first.
+                stranded = {"fitment": f, "position": pos}
+            elif self._built_top(pos):
                 tree = self.delete_preview("position", pos["id"])
             else:
                 raise sv.Invalid(f"{item['name']} is fitted to {pos['name']}. Take it out first (Remove on "
@@ -328,7 +334,7 @@ class AssetSearchOps:
             raise sv.Invalid(f"{item['name']} has {n} open work order{'' if n == 1 else 's'}. Close or cancel "
                              f"{'it' if n == 1 else 'them'} first, then delete the item.")
         tasks = [t["id"] for t in self._tasks_on(item_id)]
-        return {"item": item, "tree": tree, "tasks": tasks}
+        return {"item": item, "tree": tree, "tasks": tasks, "stranded": stranded}
 
     def delete_item(self, item_id: str, dry_run: bool = True, reason="") -> dict:
         """Delete an item (see the module docstring): dry_run (the default) only says
@@ -342,6 +348,8 @@ class AssetSearchOps:
                                  "positions": tree.get("positions_inside", 0), "tasks": tree.get("tasks", 0),
                                  "open_work_orders": tree.get("open_work_orders", 0)},
                "tasks": len(plan["tasks"]),
+               "unfitted_from": plan["stranded"] and {"id": plan["stranded"]["position"]["id"],
+                                                      "name": plan["stranded"]["position"]["name"]},
                "history": {"fitments": len(self._fitments_of(item["id"])),
                            "work_orders": sum(1 for w in self.s.inn(self.org, item["id"], "ON")
                                               if w["label"] == "WorkOrder")}}
@@ -349,6 +357,11 @@ class AssetSearchOps:
             return out
         if tree:
             self.delete_tree("position", tree["id"], reason or f"Deleted with {item['name']}.")
+        if plan["stranded"]:
+            f = plan["stranded"]["fitment"]
+            today = self.today()
+            self._emit("item.removed", {"fitment_id": f["id"], "on": max(today, f.get("from") or today),
+                                        "reason": "other", "failure_mode_id": None})
         self.retire_item(item["id"], reason or "Deleted.")
         return out | {"deleted": item["id"]}
 

@@ -121,3 +121,27 @@ test("a blank duration is shown blank, not as 0", () => {
   assert.equal(phaseShown(null).value, null);
   assert.equal(phaseShown("0").value, 0);
 });
+
+test("the Starting state's what-ifs are worked out unsaved (SUP-MIS-04)", async () => {
+  const { sameButStartingState, whatIfBody, whatIfToSend } = await import("./missionSetup.js");
+  const saved = { ...DEFAULT_SETUP, from: "today" };
+  const renewed = { ...saved, renew: ["pump"] };
+  assert.ok(sameButStartingState(renewed, saved));
+  assert.ok(sameButStartingState({ ...saved, from: "new", stress_so_far: { g1: { load: "1.2" } } }, saved));
+  assert.ok(!sameButStartingState({ ...saved, label: "flight hours" }, saved));
+  assert.deepEqual(whatIfBody(renewed), { renew: ["pump"], stress_so_far: {} });
+  assert.deepEqual(whatIfToSend(renewed, saved), { renew: ["pump"], stress_so_far: {} });
+  assert.equal(whatIfToSend(saved, saved), null);
+  assert.deepEqual(whatIfToSend({ ...saved, stress_so_far: { g1: { load: "1.2" } } }, saved),
+                   { renew: [], stress_so_far: { g1: { load: 1.2 } } });
+});
+
+test("blocks taken as new as today are named (MNE-RED-01)", async () => {
+  const { takenAsNewText } = await import("./missionSetup.js");
+  const answers = { setup: { from: "today" }, start_ages: [
+    { block: "a", label: "Fan 1", age: 9000 }, { block: "b", label: "Dosing pump A", age: null, reason: "nothing is fitted" },
+    { block: "c", label: "Heater", age: 0, renewed: true }] };
+  assert.equal(takenAsNewText(answers), "Taken as new, with no age to read: Dosing pump A. Starting ages says why for each.");
+  assert.equal(takenAsNewText({ ...answers, setup: { from: "new" } }), "");
+  assert.equal(takenAsNewText({ setup: { from: "today" }, start_ages: [{ label: "x", age: 3 }] }), "");
+});

@@ -260,7 +260,8 @@ def today_state(m, position_id: str, graph: dict, phases: Optional[list] = None,
         pos = mapped.get(b["id"])
         measure, rate = _age_measure((b.get("data") or {}).get("model"), unit, counted)
         word = str(measure or "").lower()
-        got = rbd_tree_plan.block_age(m, pos, measure) if pos else {"reason": "it stands for no position"}
+        got = rbd_tree_plan.block_age(m, pos, measure, unfitted_counter=True) if pos \
+            else {"reason": "it stands for no position"}
         age = got.get("age")
         row = {"block": b["id"], "label": label, "unit": word}
         if age is None:
@@ -276,7 +277,8 @@ def today_state(m, position_id: str, graph: dict, phases: Optional[list] = None,
         if two:
             # A life on two clocks (hours and starts): its starts now from the counter in its second
             # clock's unit, beside its hours; none to read is said in the assumed list.
-            more = rbd_tree_plan.block_age(m, pos, two) if pos else {"reason": "it stands for no position"}
+            more = rbd_tree_plan.block_age(m, pos, two, unfitted_counter=True) if pos \
+                else {"reason": "it stands for no position"}
             if more.get("age") is not None:
                 state[b["id"]] = {**state.get(b["id"], {"age": age}), "count": float(more["age"])}
                 row["count"] = {"value": float(more["age"]), "unit": two, "note": more.get("note") or ""}

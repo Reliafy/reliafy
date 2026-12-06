@@ -209,3 +209,71 @@ def env_client(monkeypatch):
     motor = client.post("/api/maintenance/positions", json={"name": "Motor", "parent_id": prop}).json()["id"]
     yield client, prop, motor
     app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_deleting_a_position_unfits_its_items_over_rest(env_client):
+    """Persona MNE-MIS-01: a location with a motor position (two bearings inside), every empty position
+    fitted at once, a counter with readings; then the motor position deleted. Its items must be unfitted
+    (item.removed, through the log), each item's page must say "Not fitted", and each item must delete;
+    the location must have no positions left. A rebuilt graph matches the live one."""
+    from backend.routers import maintenance as router
+
+    client = env_client[0]
+    loc = client.post("/api/maintenance/locations", json={"name": "Mill"}).json()["id"]
+    motor = client.post("/api/maintenance/positions", json={"name": "Mill motor", "location_id": loc}).json()["id"]
+    for name in ("DE bearing", "NDE bearing"):
+        assert client.post("/api/maintenance/positions", json={"name": name, "parent_id": motor}).status_code == 200
+    fitted = client.post("/api/maintenance/setup/fit-every-empty",
+                         json={"root_id": motor, "on": "2025-12-06", "dry_run": False})
+    assert fitted.status_code == 200, fitted.text
+    items = [f["item_id"] for f in fitted.json()["fitments"]]
+    assert len(items) == 3  # the motor and both bearings
+    point = client.post(f"/api/maintenance/positions/{motor}/points",
+                        json={"name": "Hour meter", "kind": "counter", "unit": "hours"}).json()["id"]
+    for body in ({"value": 6000}, {"value": 0, "on": "2025-12-06"}):
+        assert client.post(f"/api/maintenance/points/{point}/readings", json=body).status_code == 200
+
+    preview = client.post(f"/api/maintenance/positions/{motor}/retire", json={"cascade": True, "dry_run": True})
+    assert preview.json()["items_unfitted"] == 3
+    done = client.post(f"/api/maintenance/positions/{motor}/retire", json={"cascade": True})
+    assert done.status_code == 200, done.text
+    assert sorted(done.json()["items_unfitted"]) == sorted(items)
+    for item in items:
+        page = client.get(f"/api/maintenance/items/{item}").json()
+        assert page["fitted_to"] is None
+        gone = client.post(f"/api/maintenance/items/{item}/delete", json={"dry_run": False})
+        assert gone.status_code == 200, gone.text
+    loc_preview = client.post(f"/api/maintenance/locations/{loc}/retire", json={"cascade": True, "dry_run": True})
+    assert loc_preview.status_code == 200 and loc_preview.json()["positions"] == 0
+    store = router._store
+    before = store.snapshot()
+    store.rebuild()
+    assert store.snapshot() == before
+
+
+def test_an_item_left_fitted_to_a_deleted_position_can_be_deleted(m):
+    """Persona MNE-MIS-01: items still showed as fitted to a deleted position and refused deletion ("Take it
+    out first"). Such leftovers (a log written before deletes unfitted, here a position.retired straight
+    into the log) must delete: the delete ends the fitment through the log (item.removed), then retires
+    the item. A rebuilt graph matches the live one."""
+    pos = m.create_position("Mill motor")["id"]
+    m.fit(pos, new_item={"name": "Motor SN1"}, on="2025-12-06")
+    fit = m.current_fitment(pos)
+    item = m.s.inn(m.org, fit["id"], "IN")[0]["id"]
+    m._emit("position.retired", {"id": pos, "on": m.today(), "reason": ""})  # the leftover state
+    assert m.item(item)["fitted_to"]["id"] == pos
+    plan = m.delete_item(item)
+    assert plan["unfitted_from"] == {"id": pos, "name": "Mill motor"}
+    m.delete_item(item, dry_run=False)
+    page = m.item(item)
+    assert page["retired"] and page["fitted_to"] is None
+    assert m.s.node(m.org, fit["id"])["to"] == m.today()
+    _same_after_rebuild(m)
+
+
+def test_an_item_fitted_to_a_live_position_still_refuses(m):
+    pos = m.create_position("Mill motor")["id"]
+    m.fit(pos, new_item={"name": "Motor SN1"}, on="2025-12-06")
+    item = m.s.inn(m.org, m.current_fitment(pos)["id"], "IN")[0]["id"]
+    with pytest.raises(Invalid, match="Take it out first"):
+        m.delete_item(item)
