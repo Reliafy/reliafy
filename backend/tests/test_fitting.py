@@ -82,7 +82,7 @@ def test_fit_surfaces_negative_value_error():
 
 def test_fit_surfaces_non_numeric_error():
     df = _df("x\n10\nabc\n30\n40\n")
-    with pytest.raises(FitError, match="NaN"):
+    with pytest.raises(FitError, match="isn't a number: row 2"):
         fit("weibull", df, {"x": "x"})
 
 
