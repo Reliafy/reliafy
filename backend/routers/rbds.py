@@ -414,7 +414,7 @@ def exact_payload(session, graph: dict, t_max, state, doc, writable: bool, resol
         return {**rbds_service.long_run_only(session, graph, resolve_owners, t_max, state), "exact": deferral}
     # The referenced saved models' fits are in the key, so a refit makes a
     # saved result stale (#92).
-    models = rbds_service.model_fingerprints(session, graph, resolve_owners)
+    models = rbds_service.model_fingerprints(session, graph, resolve_owners, state)
     keys = rbds_service.exact_cache_keys(doc, graph, t_max, state, models)
     key = keys[0]
     hit = rbds_service.cached_exact(doc, keys, resolve_owners)
@@ -549,7 +549,7 @@ def availability_payload(
             simulate, quick = True, True
 
     # The simulation: the saved one (from new only), or a run.
-    models = rbds_service.model_fingerprints(session, graph, resolve_owners)
+    models = rbds_service.model_fingerprints(session, graph, resolve_owners, state)
     keys = rbds_service.availability_cache_keys(doc, graph, t_max, models)
     key = keys[0]
     cached = rbds_service.cached_availability(doc, keys) if state is None else None

@@ -1736,14 +1736,15 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
             { id: "add-junction", label: "Add junction", onSelect: () => addKNode(flow, 1, 2) },
             { id: "add-vote", label: "Add voting node (MooN)", onSelect: () => { setKnodeCtx({ mode: "add", flowPos: flow, n: 1 }); setModal("knode"); } },
           ]),
-          // A standby group works in both: repairable, its units are each repaired (#156).
+          // A standby group works in both: repairable, its units are each repaired (#156). So do
+          // n-identical and sub-system blocks: their units are each repaired on their own.
           { id: "add-standby", label: "Add standby node", onSelect: () => addBlock("standby", flow) },
-          ...(repairable ? [] : [
-            { id: "add-loadshare", label: "Add load-sharing node", onSelect: () => addBlock("loadshare", flow) },
-            { id: "add-series", label: "Add series node…", onSelect: () => askCount("series", flow) },
-            { id: "add-parallel", label: "Add parallel node…", onSelect: () => askCount("parallel", flow) },
-            { id: "add-subsystem", label: "Add sub-system", onSelect: () => addBlock("subsystem", flow) },
-          ]),
+          repairable
+            ? { id: "add-loadshare", label: "Add load-sharing node", disabled: true, reason: REPAIRABLE_GREYED }
+            : { id: "add-loadshare", label: "Add load-sharing node", onSelect: () => addBlock("loadshare", flow) },
+          { id: "add-series", label: "Add series node…", onSelect: () => askCount("series", flow) },
+          { id: "add-parallel", label: "Add parallel node…", onSelect: () => askCount("parallel", flow) },
+          { id: "add-subsystem", label: "Add sub-system", onSelect: () => addBlock("subsystem", flow) },
         ],
         actions: [{ id: "auto-arrange", label: "Auto-arrange", onSelect: () => autoLayout() }],
       });
@@ -2304,22 +2305,20 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
             Parallel (two units, 1 of 2)
           </button>
         )}
-        {/* On a repairable diagram these are shown greyed, with why, rather than vanishing. */}
-        {repairable && <p className="rbd-menu-note text-muted xs">{REPAIRABLE_GREYED}</p>}
+        {/* On a repairable diagram load-sharing is shown greyed, with why, rather than vanishing. */}
         {[["loadshare", "Load-sharing"], ["series", "Series (n identical)"], ["parallel", "Parallel (n identical)"],
-          ["subsystem", "Sub-system"]].filter(([kind]) => !(repairable && kind === "parallel")).map(([kind, text]) => (
-          <button key={kind} className="ovm-item" disabled={repairable}
-                  onClick={() => (BLOCK_TYPES[kind]?.count ? askCount(kind)
-                    : placeNew(makeBlock(kind), `a ${text.toLowerCase().replace(/ \(.*\)$/, "")} block`))}>
-            {BLOCK_TYPES[kind]?.count ? `${text}…` : text}
-          </button>
-        ))}
-        {repairable && (
-          <p className="rbd-menu-note text-muted xs">
-            Greyed: not on repairable diagrams yet. For more units side by side, select a block and use New block beside it;
-            for k of n, a voting node; for a spare that starts when needed, a standby group.
-          </p>
-        )}
+          ["subsystem", "Sub-system"]].map(([kind, text]) => {
+          const greyed = repairable && kind === "loadshare";
+          return (
+            <button key={kind} className="ovm-item" disabled={greyed}
+                    title={!greyed && repairable && kind !== "subsystem" ? "Identical units, each repaired on its own" : undefined}
+                    onClick={() => (BLOCK_TYPES[kind]?.count ? askCount(kind)
+                      : placeNew(makeBlock(kind), `a ${text.toLowerCase().replace(/ \(.*\)$/, "")} block`))}>
+              {BLOCK_TYPES[kind]?.count ? `${text}…` : text}
+              {greyed && <span className="ovm-why">{REPAIRABLE_GREYED}</span>}
+            </button>
+          );
+        })}
       </ToolbarMenu>
       <div className="rbd-tb-history rbd-tb-history-bar" role="group" aria-label="Undo and redo" data-steps={`${history.past.length}/${history.future.length}`}>
         <button type="button" className="ghost sm rbd-icon-btn" onClick={undo} disabled={!canUndo(history) && !dirtySinceStep}
@@ -2925,8 +2924,9 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
 //   onLoadError(err) the diagram couldn't be opened (not there, not yours, offline)
 //   addModel, onModelAdded   a model's "Add to an RBD" (#294), on the page
 // Why a block is greyed on a repairable diagram, and what to use instead.
-const REPAIRABLE_GREYED = "Not on repairable diagrams yet: each unit is repaired on its own, so draw each as a component "
-  + "(Parallel, or select a block and New block beside it), use a voting node for k of n, or a standby group for a spare";
+// Load-sharing alone: the calculation package repairs a load-sharing group only as one unit.
+const REPAIRABLE_GREYED = "Not on repairable diagrams yet: its units can't yet be repaired one by one while the others "
+  + "carry the load. Draw each unit as a component, or use a non-repairable diagram";
 
 // Connect to › Another block… (more blocks than fit in the menu): the block
 // to draw a line to, picked from a searchable list.

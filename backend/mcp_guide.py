@@ -216,7 +216,9 @@ standbyModel for every spare, runningModels / spareModels (lists, null = the def
 or k <= 2, warm or hot with k = 1, hot when spares always start. Otherwise (e.g. warm Weibull spares with k = \
 2) the block is refused in plain words; set simulate=true and analyse rbd simulates it (200,000 lifetimes, \
 Pro; result.simulated says so). Repairable diagrams: a standby group's units are identical.
-- Repairable diagrams (repairable=true, analysed for availability): every block needs a repair model. Blocks \
+- Repairable diagrams (repairable=true, analysed for availability): every block needs a repair model. Series/\
+parallel (n identical) blocks are n units each repaired on its own; a subsystem block is a saved repairable \
+diagram whose blocks are drawn in its place ("Sub › Block"); load-sharing is non-repairable only. Blocks \
 may carry costs, preventive (age / block / condition replacement), inspection (hidden failures found by proof \
 tests: offset staggers, coverage + full_test for partial tests), maintenance_group, crew_priority, \
 repair_quality (Kijima: simulated figures), duty (0-1, the share of the time it runs, shown as 'Runs X% of \
@@ -284,7 +286,9 @@ production availability counts each stage's capacity, so give the block no capac
 {saved_model_id: <joint model id>, joint_unit: {id: <running unit id>}} or joint_unit {age, readings: [[age, \
 value], ...], covariates}. The block runs from its unit's age now: at mission time t its reliability is the \
 unit's survival to age + t given its readings. Don't give it an age in current_state (it is already as of \
-now). Repairable diagrams, exports to RePyability JSON and Download as Python refuse it (it lives in Reliafy).
+now). Exports to RePyability JSON and Download as Python refuse it (it lives in Reliafy). Repairable diagrams: \
+the block keeps a life model for its replacements, and current_state {node: {joint: {modelId, joint_unit}}} \
+judges the unit in service now by its readings (no age with it).
 - Edit, don't rebuild: change rbd_edit with one batch of ops (add_node / remove_node / update_node / add_edge / \
 remove_edge / set / add_ccf / remove_ccf), all or nothing; dry_run checks first; if_updated_at refuses if the \
 diagram changed. Samples are read-only: change rbd_clone first. get kind rbd reads a diagram's full graph.
@@ -391,7 +395,7 @@ A mission is exact and free unless blocks on standby lack a constant failure rat
 down time, failure frequency, and in `exact` A(t), the mission availability and the window's expected \
 failures, outages, downtime and cost, plus no_stoppage: the chance of no system failure over the window \
 (exact for a series of any lives, or exponential lives and repairs; otherwise status simulation_only with the \
-reason) — from new, or from now with current_state ({node: {down: true, since} | {age}}) over t_max. Safety functions add PFDavg and SIL; priced diagrams costs (a present value with \
+reason) — from new, or from now with current_state ({node: {down: true, since} | {age} | {joint}}) over t_max. Safety functions add PFDavg and SIL; priced diagrams costs (a present value with \
 discount_rate); capacities the production availability. The Monte-Carlo simulation adds only the spread \
 (percentiles, P(no outage) where no_stoppage isn't exact, criticality; from current_state the time to the next \
 failure) and is Pro; it runs \

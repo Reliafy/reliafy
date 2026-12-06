@@ -4,6 +4,10 @@
 
 Needs a server on the same release.
 
+- **A repairable block's unit now by its condition** (server change): `analyse rbd` (and `rbd_simulate`) on a
+  repairable diagram takes `current_state {node: {joint: {saved_model_id, joint_unit}}}`, the unit in service now
+  as one unit of a condition and life model; the block's own model is the life of the units that replace it.
+  Repairable diagrams also take series / parallel (n identical) and subsystem blocks (`change rbd_edit`).
 - **A 90% interval on a Strategy optimum** (server change): `analyse optimal_replacement` with a saved `model_id`
   adds `optimal_time_interval` (the best age's 90% two-sided interval from the fit's parameter uncertainty, an end
   possibly run to failure) and `optimal_time_interval_note`; `analyse failure_finding_interval` adds `interval_ci`

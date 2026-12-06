@@ -5649,6 +5649,10 @@ class BlockState(BaseModel):
     count: Optional[float] = Field(None, ge=0, description=(
         "A two-clock block in a phased mission: its second clock's count now (starts, landings), beside age in "
         "hours; it starts the mission at age + k x count."))
+    joint: Optional[dict] = Field(None, description=(
+        "Repairable: the unit in service now as one unit of a condition and life model, {saved_model_id, "
+        "joint_unit: {id} | {age, readings, covariates}}, no age with it; the block's own model is the "
+        "replacements' life."))
     stress_so_far: Optional[dict[str, Union[float, str]]] = Field(None, description=(
         "A phased mission, with age: the covariate values the block ran at before it, keyed as a phase's "
         "block_values (e.g. {temp_C: 75}); default the first phase's."))
