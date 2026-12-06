@@ -3339,6 +3339,11 @@ h1 .chip,
 .calc-answer-ci {
   font-variant-numeric: tabular-nums;
 }
+/* The covariate values the answer used (ANA-CVR-14), on their own line in the card. */
+.calc-answer-inputs {
+  flex-basis: 100%;
+  font-variant-numeric: tabular-nums;
+}
 /* The ages a further time covers, "ages 2,610 → 3,050 hours". */
 .calc-answer-window {
   font-variant-numeric: tabular-nums;
