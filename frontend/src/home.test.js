@@ -265,3 +265,26 @@ test("critical spares short links where they can be seen, never the Assets list"
   assert.equal(shortSparesPath(two, false), null);
   assert.ok(shortSparesPath(two, true)); // Parts and stock shown: its list
 });
+
+test("Needs attention lists critical spares short and readings past their alarm", () => {
+  const maintenance = {
+    today: "2026-12-06",
+    critical_spares: [{ id: "l1", min_on_hand: 2, usable_on_hand: 0, part: { id: "p1", part_number: "AVR-B", name: "Regulator" },
+      position: { name: "Alternator" } }],
+    alarms: [{ id: "mp1", name: "Bearing vibration", unit: "mm/s", reading: 7.4, read_on: "2026-12-04", status: "high",
+      limit: 7.1, on: { kind: "position", id: "pos1", name: "Pump 3" } }],
+  };
+  const rows = attentionRows({ maintenance });
+  const spare = rows.find((r) => r.key === "spare-l1");
+  assert.equal(spare.kind, "None left");
+  assert.equal(spare.detail, "keep 2 · usable 0 · short 2 · Alternator");
+  const alarm = rows.find((r) => r.key === "alarm-mp1");
+  assert.equal(alarm.name, "Pump 3 · Bearing vibration");
+  assert.equal(alarm.url, "/asset-register/points/mp1");
+  assert.equal(alarm.detail, "7.4 mm/s on 4 Dec 2026 · high alarm 7.1 mm/s");
+  assert.equal(alarm.tone, "danger");
+  // The rows beyond the first few: spares have no list page while Parts and stock is hidden.
+  const many = Array.from({ length: 8 }, (_, i) => ({ key: `spare-${i}` }));
+  assert.deepEqual(attentionRest(many, 6, false), []);
+  assert.equal(attentionRest(many, 6, true)[0].label, "Parts and stock");
+});

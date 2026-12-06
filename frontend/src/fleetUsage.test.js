@@ -103,3 +103,12 @@ test("a count of periods reads in the right number", () => {
   assert.equal(periodsText(1, "cycles"), "1 cycle");
   assert.equal(periodsText(3, "shifts"), "3 shifts");
 });
+
+test("a start date counts only when it's after today", async () => {
+  const { laterStart } = await import("./fleetUsage.js");
+  assert.equal(laterStart("2027-01-01", "2026-12-06"), "2027-01-01");
+  assert.equal(laterStart("2026-12-06", "2026-12-06"), null);
+  assert.equal(laterStart("2026-01-01", "2026-12-06"), null);
+  assert.equal(laterStart(null, "2026-12-06"), null);
+  assert.equal(laterStart("1 Jan", "2026-12-06"), null);
+});

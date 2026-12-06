@@ -490,8 +490,13 @@ check: analyse plan_demonstration_test / check_life_requirement. Fleets: guide t
 
     "fleets": ("Fleet failure forecasts and their email alerts (Pro).", """\
 Fleets (Reliafy Pro).
-- A fleet is in-service items run against one saved model; the app creates them and usage arrives through \
-the ingest API. list kind fleets lists them (model_kind life, regression, alt or recurrent).
+- A fleet is in-service items run against one saved model; usage arrives through the ingest API. list kind fleets \
+lists them (model_kind life, regression, alt or recurrent). change fleet_create saves one (name, model_id, \
+model_kind, settings, items, e.g. from a spreadsheet); change fleet_update renames it, merges settings, and \
+replaces (items) or adds (add_items) items.
+- Start date: settings.start_date (ISO; unset = today) starts the horizon on that day, e.g. 2027-01-01 for a \
+calendar-year budget. Items run, fail and are replaced (or repaired) from today until then; only failures from the \
+start are counted. fleet_forecast's start_date tries one without saving. Needs periods that are a length of time.
 - analyse fleet_forecast: expected failures over the horizon with a 90% range (P5–P95), per period and per item (the \
 top 20 unless include_items; item_probabilities adds each item's chance by period). Recurrent fleets count every \
 repeat failure: an item named as a system in the model's data uses its own history (rate_factor; imperfect repair \
