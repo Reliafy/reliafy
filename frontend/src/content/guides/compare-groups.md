@@ -128,9 +128,8 @@ is either a **Model** (a saved non-repairable model, or one you enter) or **Data
 (non-parametric)**, a CSV of times with an optional censor column. Name each
 side, set the **Unit**, and press **Calculate**.
 
-The answer says which item is more reliable across the range, or where the
-curves cross and which leads on each side of the crossing. It shows both
-medians, both reliability curves, and under **Details** the B10 life, median and
+The answer gives each item's median life and, when the curves cross, the time
+they cross at; which item to prefer is your call. It shows both medians, both reliability curves, and under **Details** the B10 life, median and
 MTTF of each. When both sides are data, the log-rank test says whether the
 difference is significant. Press **Save** to keep the comparison under
 **Strategy**.

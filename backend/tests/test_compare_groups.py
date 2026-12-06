@@ -66,22 +66,22 @@ def test_two_groups_match_surpyval_logrank_and_rmst():
     assert curve["R"][1:] == pytest.approx(list(km["Maintained"].R))
 
 
-def test_verdict_reads_in_plain_words():
+def test_summary_is_labelled_numbers():
     res = _run(_aml(), time_column="weeks", group_column="arm", censor_column="censored", unit="weeks")
     v = res["verdict"]
     assert v["significant"] is False and v["better"] is None  # p = 0.065
-    assert v["text"].startswith("No clear difference between Maintained and Nonmaintained: log-rank p = 0.07.")
-    assert "Maintained averages" in v["text"] and "weeks more (90% CI" in v["text"]
+    assert v["text"].startswith("Log-rank p = 0.07. Restricted mean life over the first ")
+    assert "Maintained minus Nonmaintained: " in v["text"] and "weeks (90% CI" in v["text"]
 
-    # A clear difference names the longer-lived group, the gain and the window.
+    # A clear difference: the same labelled line; better/worse name the higher and lower RMST.
     rng = np.random.default_rng(3)
     df = pd.DataFrame({"hours": np.r_[rng.weibull(2, 40) * 1000, rng.weibull(2, 40) * 2000],
                        "supplier": ["A"] * 40 + ["B"] * 40})
     res = _run(df, time_column="hours", group_column="supplier", unit="h")
     v = res["verdict"]
     assert v["significant"] and v["better"] == "B" and v["worse"] == "A"
-    assert v["text"].startswith("supplier B lasts longer: log-rank p < 0.001; on average ")
-    assert "h more over the first " in v["text"]
+    assert v["text"].startswith("Log-rank p < 0.001. Restricted mean life over the first ")
+    assert "supplier B minus supplier A: " in v["text"]
 
 
 def test_more_than_two_groups_and_numeric_labels():
@@ -93,7 +93,7 @@ def test_more_than_two_groups_and_numeric_labels():
     assert res["logrank"]["dof"] == 3 and res["logrank"]["p_value"] < 0.001
     assert [d["group"] for d in res["rmst_differences"]] == ["32", "34", "36"]
     assert res["verdict"]["better"] == "30" and res["verdict"]["worse"] == "36"
-    assert "kV 30 lasts longest" in res["verdict"]["text"]
+    assert "highest kV 30" in res["verdict"]["text"] and "lasts" not in res["verdict"]["text"]
 
     # Pick, order and reference.
     res = _run(df, time_column="minutes", group_column="kV", groups=[36, 30], reference="30", tau=20)
@@ -271,27 +271,26 @@ def test_rmst_bounds_are_clipped_to_the_window():
         assert 0.0 <= s["rmst_lower"] and s["rmst_upper"] <= res["tau"]
 
 
-def test_verdict_judges_the_rmst_by_its_ci_not_the_logrank_p():
-    """Log-rank not significant, but the RMST CI excludes 0: the verdict no
-    longer calls that difference chance."""
+def test_summary_gives_the_rmst_difference_and_logrank_p_without_a_verdict():
+    """Log-rank not significant, but the RMST CI excludes 0: the line gives
+    both numbers and judges neither."""
     res = _run(_inline([303, 363, 374, 57, 137, 573], [0] * 6, ["A"] * 3 + ["B"] * 3),
                time_column="x", group_column="g", censor_column="c", unit="hours")
     d = res["rmst_differences"][0]
     assert res["logrank"]["p_value"] > 0.05 and (d["lower"] > 0 or d["upper"] < 0)
     text = res["verdict"]["text"]
-    assert "could be chance" not in text and "clear difference in average life" in text
+    assert "could be chance" not in text and "Restricted mean life over the first" in text and "90% CI" in text
     assert res["verdict"]["significant"] is False and res["verdict"]["better"] is None
-    # Both unclear: still "could be chance".
     res = _run(_aml(), time_column="weeks", group_column="arm", censor_column="censored", unit="weeks")
     d = res["rmst_differences"][0]
-    assert d["lower"] < 0 < d["upper"] and "could be chance" in res["verdict"]["text"]
+    assert d["lower"] < 0 < d["upper"] and "could be chance" not in res["verdict"]["text"]
 
 
 def test_groups_with_no_common_window_cant_be_compared():
     res = _run(_inline([100, 200, 300, 400], [1, 1, 0, 0], ["A", "A", "B", "B"]),
                time_column="x", group_column="g", censor_column="c")
     assert res["logrank"]["dof"] == 0 and res["comparable"] is False
-    assert "can't be compared over a common window" in res["verdict"]["text"]
+    assert "no common window" in res["verdict"]["text"]
     assert "No clear difference" not in res["verdict"]["text"]
     assert res["verdict"]["significant"] is False and res["verdict"]["better"] is None
     assert any("0 degrees of freedom" in n for n in res["notes"])
@@ -358,7 +357,7 @@ def test_endpoint_compares_a_saved_dataset_for_its_readers_only(client):
     assert r.status_code == 200, r.text
     out = r.json()
     assert out["logrank"]["statistic"] == pytest.approx(3.396, abs=1e-3)
-    assert out["verdict"]["text"].startswith("No clear difference")
+    assert out["verdict"]["text"].startswith("Log-rank p = ")
 
     bad = client.post(url, json={**body, "group_column": "nope"})
     assert bad.status_code == 422 and "Column 'nope'" in bad.json()["detail"]
@@ -396,7 +395,7 @@ def test_mcp_compare_groups_inline_and_from_a_dataset(mcp_env):
     tok = mcp_env.token["user-a"]
     out = _ok(_call(tok, "analyse", {"action": "compare_groups", "data": AML_X, "group": AML_G,
                                                 "censored": AML_C, "unit": "weeks"}))
-    assert out["verdict"].startswith("No clear difference") and out["significant"] is False
+    assert out["verdict"].startswith("Log-rank p = ") and out["significant"] is False
     assert out["logrank"]["statistic"] == pytest.approx(3.396, abs=1e-3)
     assert "curve" not in out["groups"][0] and "curves_omitted" in out and "url" not in out
 

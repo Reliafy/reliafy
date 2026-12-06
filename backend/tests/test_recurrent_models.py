@@ -143,7 +143,7 @@ def test_generalized_renewal_matches_surpyval(model_id, kijima):
     verdict = payload["repair_test"]
     assert verdict["perfect"]["p_value"] == pytest.approx(rt.perfect.p_value, rel=1e-6)
     assert verdict["minimal"]["p_value"] == pytest.approx(rt.minimal.p_value, rel=1e-6)
-    assert verdict["verdict"] == "partial"  # the interval excludes both ends on the compressors
+    assert "verdict" not in verdict and "sentence" not in verdict  # labelled numbers only
     assert verdict["level"] == 0.1  # not 0.09999999999999998 ("ruled out when p < 0.1")
     assert 1 - hi > 0 and 1 - lo < 1
 
@@ -372,7 +372,7 @@ def test_samples_seed_the_new_models(monkeypatch):
     assert site["effect"] == "higher" and pump["growth"] == "deteriorating"
     assert [c["label"] for c in pump["by_cause"]["causes"]][0] == "seal"
     grp = db.recurrent_models.find_one({"_id": "sample-rec-compressors-grp"})["results"]
-    assert grp["repair_test"]["verdict"] == "partial" and 0.7 < grp["restoration"]["effectiveness"] < 0.9
+    assert "verdict" not in grp["repair_test"] and 0.7 < grp["restoration"]["effectiveness"] < 0.9
     assert grp["gof_test"]["adequate"] is True
 
 

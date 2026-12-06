@@ -653,8 +653,8 @@ Keep to the project's rules (`CLAUDE.md`):
   now = calendar_next("weibull", bearing, age=200, unit="Days", today="2026-10-18",
                       opportunities=shuts, failure_cost=400, anytime_cost=150)
   now["recommendation"]
-  # "Keep it: replace it at the shut on 17 Mar 2027. Replacing now becomes the
-  #  best choice from an age of 264 days."
+  # "Minimum-cost choice: replace at the shut on 17 Mar 2027. Age from which
+  #  replacing now is the minimum-cost choice: 264 days."
   ```
 
   - **Dates to model time:** today is 0, at the start of the day; a model in
