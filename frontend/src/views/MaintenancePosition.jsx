@@ -319,7 +319,7 @@ function FitModal({ positionId, position = null, onClose, onDone }) {
       {!unknown && <RoughDateField label="Fitted on" value={on} onChange={setOn} max={today()} />}
       <Checkbox label="Date unknown" checked={unknown} onChange={(e) => setUnknown(e.target.checked)} />
       <p className="text-muted">{unknown
-        ? "Its age is counted from today, the least it can be, and every forecast says the fitted date is unknown. Correct the date when you find it."
+        ? "Its age is counted from today, the least it can be, and every forecast says the fitted date is unknown. A fitted date can't be edited afterwards, so find it first if you can."
         : "A new item counts as a renewal: this position's tasks count from the day it went in. Known only to the year or month? Say so: its life data becomes a range rather than a guessed day."}</p>
     </FormModal>
   );

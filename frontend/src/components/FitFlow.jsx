@@ -11,7 +11,9 @@ import {
   SPREADSHEET_ACCEPT,
 } from "../api.js";
 import { useUnsavedFitScope } from "./UnsavedFitReminder.jsx";
-import { useAskText } from "./ConfirmProvider.jsx";
+import { useAskText, useConfirm } from "./ConfirmProvider.jsx";
+import { useLeaveGuard } from "../useLeaveGuard.js";
+import { fitLeaveDirty, FIT_LEAVE_CONFIRM } from "../fitLeave.js";
 import { PASTED_FILE, dataName, defaultFitName } from "../fitName.js";
 import { forgetUnsavedFit, rememberUnsavedFit, unsavedFitRecord } from "../unsavedFit.js";
 import CoxOptions from "./CoxOptions.jsx";
@@ -607,8 +609,16 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
       ...saveOpts, datasetId: datasetId || undefined,
     });
     forgetUnsavedFit(fitScope);
+    leave.current.kept = result;
     return model;
   };
+
+  // Leaving for another page (the menu, a link, closing the tab) with a fit not saved, or fit options
+  // chosen before fitting, asks first (persona runs, Dec 2026: typed input was lost with no warning).
+  const confirmLeave = useConfirm();
+  const leave = useRef({ kept: null });
+  leave.current = { ...leave.current, step, result: priorResult || result, fitOpts };
+  useLeaveGuard(() => fitLeaveDirty(leave.current), () => confirmLeave(FIT_LEAVE_CONFIRM));
 
   useEffect(() => {
     if (step !== 4 || !result || priorResult || !name.trim()) return;
@@ -650,6 +660,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
         // Saved as a Bayesian model: its prior (what it was, how far it was trusted) kept with it.
         const saved = await askPrior({ save: true, name: as });
         if (saved.refused) throw new Error(refusalWords(saved.refused));
+        leave.current.kept = priorResult;
         onSaved?.(saved);
         return;
       }

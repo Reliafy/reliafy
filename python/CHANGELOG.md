@@ -4,6 +4,19 @@
 
 Needs a server on the same release.
 
+- **`reliafy fit` names bad rows**: a local CSV with blank or text ("n/a") cells in the time, status or count
+  column is refused naming every such row, as the server does, instead of crashing; a wholly blank row is
+  skipped, and a time column with a few bad cells is still found.
+- **`analyse reliability_at` always gives bounds** (server change): with no `confidence`, the app's rule, a 90%
+  one-sided lower bound on reliability (`reliability_lower`) and upper on failure probability, with the 90%
+  two-sided intervals, as the page shows.
+- **Survival copulas** (server change): correlated lives take `copula` `gumbel_survival`, `clayton_survival`
+  and `joe_survival` (the families turned 180 degrees: early failures together for Gumbel and Joe), and `best`
+  fits them too.
+- **Fit statistics by method** (server change): a fit by MPS, MPP, MSE or MOM labels its log-likelihood, AIC
+  and BIC with the method and says in `gof_note` they don't compare with maximum-likelihood fits; Best fit with
+  a method ranks every candidate by that method.
+
 - **Bad rows named** (server change): `change dataset_upload` returns `problem_rows` (every row of the time
   column a fit can't take: row, column, value, and blank / not a number / below 0) and `problem_note`, and a fit
   of that dataset is refused naming them all instead of "Variable 'x' cannot contain NaN values".

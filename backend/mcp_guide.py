@@ -70,7 +70,7 @@ with each bound; a result's ci_level or confidence field gives it (95% on some f
 one-sided 90% lower bounds; regression models: validation and the proportional-hazards checks).
 - Evaluate: analyse reliability_at (R(t), F(t), hazard; conditional_age for a unit still working, \
 which adds the conditional reliability's 90% one-sided lower bound and mean_residual_life with its lower bound; \
-confidence for bounds, quoted with the point values; covariates or a covariate_schedule for regression \
+bounds always (90% unless confidence), quoted with the point values; covariates or a covariate_schedule for regression \
 models). Bounds are null, with bounds_note saying why, where a model has none: never invent them.
 - Requirements: analyse check_life_requirement ("B10 >= 50,000 at 90% confidence": meets only on \
 the B-life's lower bound) and analyse plan_demonstration_test (units, test time and failures \

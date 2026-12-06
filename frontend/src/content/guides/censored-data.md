@@ -161,7 +161,10 @@ one line per unit, a dot where it failed, an open ▷ where it was still running
 a thick bar for a failure between inspections, an open ◁ for one found already
 failed, and a short bar where a unit entered late. Every line ending in a dot
 when you know some units are still running is the codes read backwards: press
-**Change how it's read** and watch the lines change before you save. See
+**Change how it's read** and watch the lines change before you save. An item
+column names each row's unit: every row is still one life, counted as the fit
+counts it. Only start and stop rows (each starting where the unit's last row
+stopped) share a line, as stretches of one life. See
 [Fit your first model](/guides/fit-your-first-model).
 
 Fit the same data with and without the censoring column chosen and compare. The
