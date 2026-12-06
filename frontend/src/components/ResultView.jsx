@@ -8,6 +8,7 @@ import Calculator, { initCalcState } from "./Calculator.jsx";
 import NoMaximumNotice from "./NoMaximumNotice.jsx";
 import CompetingRisksResult from "./CompetingRisksResult.jsx";
 import TwoClockResult from "./TwoClockResult.jsx";
+import CorrelatedLivesResult from "./CorrelatedLivesResult.jsx";
 import LifeAside, { paramView } from "./LifeSummary.jsx";
 import ModelCharacteristics from "./ModelCharacteristics.jsx";
 import { distColor } from "../instrument.js";
@@ -28,7 +29,7 @@ import { formatBound, formatChanceSig } from "../format.js";
 // A saved model that is one distribution of a value (a plain fit, one from parameters, a spline): the
 // Calculator offers its stress-strength interference with another such model.
 const NOT_ONE_DISTRIBUTION = ["per_demand", "competing_risks", "joint", "two_clock", "regression", "nonparametric",
-  "discrete"];
+  "discrete", "correlated_lives"];
 const SINGLE_DISTRIBUTION = (r) => !NOT_ONE_DISTRIBUTION.includes(r.kind) && !r.tvc && r.distribution_id !== "mixture";
 
 // A per-demand chance keeps three significant figures of its smaller side (0.9995 → "99.95%", never
@@ -184,6 +185,11 @@ export default function ResultView(props) {
   if (props.result.kind === "two_clock") {
     return <TwoClockResult result={props.result} modelId={props.modelId || null} split={props.split || null}
                            datasetId={props.datasetId || null} tab={props.tab} onTab={props.onTab || null} />;
+  }
+  // Correlated lives (a copula over two or more lives): the joint reliability, in tabs of its own.
+  if (props.result.kind === "correlated_lives") {
+    return <CorrelatedLivesResult result={props.result} split={props.split || null}
+                                  datasetId={props.datasetId || null} tab={props.tab} onTab={props.onTab || null} />;
   }
   return <LifeResult {...props} />;
 }

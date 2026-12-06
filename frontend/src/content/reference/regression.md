@@ -282,3 +282,49 @@ column — see `weibull_frailty` for how to read `θ` and each group's frailty.
 shape assumed. `θ`'s 90% interval here is a Wald interval. As for `cox_ph`, it
 gives covariate effects and the spread between groups rather than absolute
 lives.
+
+## weibull_cure
+
+**Weibull cure regression** (a mixture-cure model, or a limited failure
+population with covariates): some units never fail — they don't have the
+defect, or the failure mode doesn't apply to them — and the covariates act on
+two things at once:
+
+- **the chance a unit can ever fail**, `p`, through a logistic link. Each
+  covariate's `exp(β)` is an **odds ratio of ever failing**: above 1, units
+  with more of it are likelier to be able to fail at all.
+- **the life of the units that can fail**, a Weibull with the covariates on
+  its scale `α`. Each covariate's ratio is a **time ratio**, what that life is
+  multiplied by.
+
+The reliability levels off at the share that never fails rather than falling
+to 0: `R(t | z) = 1 − p(z) + p(z)·R_W(t | z)`. The baseline row `p` is the
+chance of ever failing with every covariate at 0, and the result also gives the
+share that never fails at the covariate means. Both parts are fitted together
+by maximum likelihood (SurPyval's `MixtureCure`), with every censoring and
+truncation the other parametric regressions take, and 90% Wald intervals. Use
+it when many units are still running long after the others failed and a
+plain Weibull would predict they all fail eventually. Without covariates, the
+same model is a plain distribution with **Limited failure population** ticked.
+
+## lognormal_cure
+
+A cure regression with a lognormal life for the units that can fail, the
+covariates on its log-mean `μ` — see `weibull_cure` for the two parts and
+their ratios.
+
+## loglogistic_cure
+
+A cure regression with a log-logistic life, the covariates on its scale `α` —
+see `weibull_cure`.
+
+## exponential_cure
+
+A cure regression with a constant failure rate for the units that can fail,
+the covariates on the rate; the time ratio is the inverse of the rate's ratio
+— see `weibull_cure`.
+
+## gamma_cure
+
+A cure regression with a gamma life, the covariates on its rate `β` — see
+`weibull_cure`.

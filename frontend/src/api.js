@@ -239,7 +239,7 @@ export function getDataReading(file, mapping, datasetId = null) {
 // the fit method, Best fit's "consider two-mode mixtures" (#236) and Cox PH's
 // tie method, strata and cluster columns (#61).
 function appendFitOptions(form, { offset, zi, lfp, fixed, mixture, mixture_distribution, how,
-                                  include_mixtures, criterion, frailty_family, cox, heuristic, rr } = {}) {
+                                  include_mixtures, criterion, frailty_family, cox, heuristic, rr, correlated } = {}) {
   if (offset) form.append("offset", "true");
   if (zi) form.append("zi", "true");
   if (lfp) form.append("lfp", "true");
@@ -253,6 +253,8 @@ function appendFitOptions(form, { offset, zi, lfp, fixed, mixture, mixture_distr
   if (include_mixtures) form.append("include_mixtures", "true");
   if (criterion) form.append("criterion", criterion);
   if (frailty_family) form.append("frailty_family", frailty_family);
+  // Correlated lives: the other lives' columns, each life's distribution and the copula.
+  if (correlated) form.append("correlated", JSON.stringify(correlated));
   const coxSet = cox && Object.fromEntries(Object.entries(cox).filter(([, v]) => v));
   if (coxSet && Object.keys(coxSet).length) form.append("cox", JSON.stringify(coxSet));
 }
@@ -445,8 +447,9 @@ export function downloadStressStrengthPython(id, body) {
   }), "stress_strength_export_python");
 }
 
-export function listModels() {
-  return request("/api/models");
+// ``withCorrelated``: correlated-lives models too (the Models page lists them; no picker of one life does).
+export function listModels({ withCorrelated = false } = {}) {
+  return request(withCorrelated ? "/api/models?with_correlated=true" : "/api/models");
 }
 
 export function getModel(id) {
@@ -4499,6 +4502,13 @@ export function endOperatingPlan(positionId, until = null) {
 // bounds, the curve with its band, the sentence.
 export function modelAtRate(modelId, body) {
   return request(`/api/models/${modelId}/at-rate`, { method: "POST", body: JSON.stringify(body || {}),
+    headers: { "Content-Type": "application/json" } });
+}
+
+// Correlated lives: the joint reliability at one time per life, from the fit's (or the saved
+// model's) ``functions.joint_path``.
+export function jointReliability(path, at) {
+  return request(path, { method: "POST", body: JSON.stringify({ at }),
     headers: { "Content-Type": "application/json" } });
 }
 

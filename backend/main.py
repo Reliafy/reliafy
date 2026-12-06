@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 
 from backend.db import get_session, init_db
 from backend import fitting as fitting_module
-from backend import life_bounds, more_models, regression_bands, regression_diagnostics, two_clocks
+from backend import correlated_lives, life_bounds, more_models, regression_bands, regression_diagnostics, two_clocks
 from backend.fitting import (
     DISCRETE,
     DISTRIBUTIONS,
@@ -517,8 +517,17 @@ def distributions_endpoint() -> dict:
         {"id": key, "name": entry["name"], "covariates": True, "params": [],
          "effect": entry.get("effect"), **more_models.picker_flags(entry),
          # Covariates that change over time (#60): SurPyval's fit_tvc_from_df.
-         "tvc": hasattr(entry["fitter"], "fit_tvc_from_df")}
+         "tvc": hasattr(entry["fitter"], "fit_tvc_from_df") and not entry.get("cure")}
         for key, entry in REGRESSION_MODELS.items()
+    ]
+    # Correlated lives: two or more life columns of one dataset, joined by a copula.
+    correlated = [
+        {"id": correlated_lives.ID, "name": correlated_lives.NAME, "covariates": False, "correlated": True,
+         "more": True, "params": [], "methods": ["MLE"],
+         "families": [{"id": correlated_lives.BEST, "name": "Best (lowest AIC)"},
+                      *({"id": k, "name": e["name"], "max_lives": e["max_lives"]}
+                        for k, e in correlated_lives.FAMILIES.items())],
+         "margins": [{"id": k, "name": e["name"]} for k, e in correlated_lives.MARGINS.items()]},
     ]
     # Two clocks (hours and starts, cycles, landings...): offered only when a second clock is given.
     two_clock = [
@@ -527,7 +536,7 @@ def distributions_endpoint() -> dict:
         for key, entry in two_clocks.MODELS.items()
     ]
     return {"distributions": plain + discrete + nonparametric + more_models.flexible_listing() + regression
-            + two_clock,
+            + two_clock + correlated,
             "fit_methods": FIT_METHODS,
             # A probability-plot fit's choices: the plotting position and the regression direction.
             "mpp_positions": MPP_POSITIONS, "mpp_directions": MPP_DIRECTIONS}
@@ -644,6 +653,8 @@ def fit_endpoint(
     tr: str | None = Form(default=None),
     x2: str | None = Form(default=None),
     x2_unit: str | None = Form(default=None),
+    # Correlated lives: the other lives, their distributions and the copula, as JSON.
+    correlated: str | None = Form(default=None),
     i: str | None = Form(default=None),
     e: str | None = Form(default=None),
     g: str | None = Form(default=None),
@@ -712,7 +723,7 @@ def fit_endpoint(
             offset, zi, lfp, fixed, mixture, mixture_distribution, how, c_invert=c_invert,
             include_mixtures=include_mixtures, c_map=c_map, criterion=criterion,
             frailty_family=frailty_family, u_col=u_col, item_lives=item_lives, x2_unit=x2_unit,
-            heuristic=heuristic, rr=rr,
+            heuristic=heuristic, rr=rr, correlated=correlated,
         )
         options = regression_diagnostics.with_cox_form(options, cox)  # Cox ties / strata / cluster (#61)
         result = fit(
@@ -759,6 +770,8 @@ def fit_endpoint(
             functions["gof_test_path"] = f"/api/gof-test/{functions['model_id']}"
         if result.get("kind") == two_clocks.KIND:  # the life at a usage rate (two clocks)
             functions["at_rate_path"] = f"/api/at-rate/{functions['model_id']}"
+        if result.get("kind") == correlated_lives.KIND:  # the joint reliability at one time per life
+            functions["joint_path"] = f"/api/joint-reliability/{functions['model_id']}"
         if result.get("kind") == "regression":  # the residual plots (#61)
             functions["residuals_path"] = f"/api/residuals/{functions['model_id']}"
     return JSONResponse(content=result)
@@ -887,6 +900,24 @@ def at_rate_endpoint(
         return JSONResponse(status_code=404, content={"detail": "Model not found — re-fit it."})
     except (ValueError, TypeError) as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc, "Invalid usage rate.")})
+
+
+@app.post("/api/joint-reliability/{model_id}")
+def joint_reliability_endpoint(
+    model_id: str,
+    body: dict = Body(default={}),
+    user: dict = Depends(get_current_user),
+) -> JSONResponse:
+    """A fresh (unsaved) correlated-lives fit's joint reliability at ``{"at": [t1, t2, ...]}``
+    (one time per life): as ``/api/models/{id}/joint-reliability``. Same access rule as
+    :func:`evaluate_endpoint`."""
+    try:
+        entry = _entry_for(model_id, user["uid"])
+        return JSONResponse(content=correlated_lives.joint_for(entry["model"], body))
+    except ModelNotFound:
+        return JSONResponse(status_code=404, content={"detail": "Model not found — re-fit it."})
+    except (ValueError, TypeError) as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc, "Invalid times.")})
 
 
 # ---------------------------------------------------------------------------

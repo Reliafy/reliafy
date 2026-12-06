@@ -18,6 +18,7 @@ import CoxOptions from "./CoxOptions.jsx";
 import DistributionStep from "./DistributionStep.jsx";
 import CompetingRisksStep, { CR_OPTIONS } from "./CompetingRisksStep.jsx";
 import { frailtyFitOptions, groupProblem, withGroup } from "../moreModels.js";
+import { correlatedOption, correlatedProblem } from "../correlatedLives.js";
 import DatasetPicker, { DatasetGlance } from "./DatasetPicker.jsx";
 import ResultView from "./ResultView.jsx";
 import ModelFrame, { AnswerLine } from "./model/ModelFrame.jsx";
@@ -217,7 +218,9 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
     () => (byMode ? CR_OPTIONS : distributions)
       .filter((d) => !!d.two_clock === twoClocks
         && (twoClocks || (!!d.covariates === hasCovariates && (!tvc || d.tvc !== false)
-          && !(intervalTimes && EXACT_TIMES_ONLY.includes(d.id))))),
+          && !(intervalTimes && EXACT_TIMES_ONLY.includes(d.id))
+          // Correlated lives take a time per life, not inspection ranges.
+          && !(intervalTimes && d.correlated)))),
     [distributions, hasCovariates, byMode, tvc, intervalTimes, twoClocks]
   );
 
@@ -230,6 +233,10 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
 
   const selectedOpt = distributions.find((d) => d.id === distribution);
   const fitMapping = withGroup(mapping, selectedOpt, group);
+  // Correlated lives: the other lives, their distributions and the copula, in the server's shape.
+  const plainFitOpts = selectedOpt?.correlated ? { correlated: correlatedOption(fitOpts.correlated) } : fitOpts;
+  const modelProblem = selectedOpt?.correlated ? correlatedProblem(fitOpts.correlated, mapping)
+    : groupProblem(selectedOpt, group);
   const distName =
     distribution === "best" || distribution === "best_discrete"
       ? "best model"
@@ -537,7 +544,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
         unit,
         ...(datasetId ? { datasetId } : {}),
         ...(hasCovariates ? (advanced ? { formula } : { covariates, covariateUnits: covUnits }) : {}),
-        ...(hasCovariates ? coxFit : byMode ? {} : { fitOptions: fitOpts }),
+        ...(hasCovariates ? coxFit : byMode ? {} : { fitOptions: plainFitOpts }),
         ...(itemLives ? { itemLives: true } : {}),
       };
       const res = await fitModel(distribution, file, fitMapping, opts);
@@ -589,7 +596,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
     ...(itemLives ? { itemLives: true } : {}),
     ...(hasCovariates
       ? { ...(advanced ? { formula } : { covariates, covariateUnits: covUnits }), ...coxFit }
-      : byMode ? {} : { fitOptions: fitOpts }),
+      : byMode ? {} : { fitOptions: plainFitOpts }),
   };
   const persist = async (as = name) => {
     // Pasted values are saved as a dataset named for them and the day, not "pasted-values".
@@ -715,7 +722,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
     );
   } else if (step === 3) {
     // Every reason Fit is unavailable is said beside it, not only in a tooltip.
-    const fitWhy = waitingFor || (bayes ? priorWanting : groupProblem(selectedOpt, group))
+    const fitWhy = waitingFor || (bayes ? priorWanting : modelProblem)
       || (!bayes && !distribution ? "Choose a model to fit first." : null);
     nav = (
       <>
@@ -726,7 +733,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
             {loading ? "Fitting: about 10 seconds…" : "Fit with the prior"}
           </button>
         ) : (
-          <button data-wt="fit-run" onClick={onFit} disabled={!distribution || loading || !mappingValid || !!groupProblem(selectedOpt, group)}>
+          <button data-wt="fit-run" onClick={onFit} disabled={!distribution || loading || !mappingValid || !!modelProblem}>
             {loading ? "Fitting…" : `Fit ${distName}`}
           </button>
         )}

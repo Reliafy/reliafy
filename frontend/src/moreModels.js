@@ -19,6 +19,12 @@ export const MORE_DESCRIPTIONS = {
   lognormal_frailty: "Lognormal PH where units of one site or batch share a hidden risk.",
   gamma_frailty: "Gamma PH where units of one site or batch share a hidden risk.",
   cox_frailty: "Cox PH where units of one site or batch share a hidden risk.",
+  weibull_cure: "Some units never fail: covariates on the share that can ever fail and on the Weibull life of the rest.",
+  lognormal_cure: "Some units never fail: covariates on the share that can ever fail and on the lognormal life of the rest.",
+  loglogistic_cure: "Some units never fail: covariates on the share that can ever fail and on the log-logistic life of the rest.",
+  exponential_cure: "Some units never fail: covariates on the share that can ever fail and on the failure rate of the rest.",
+  gamma_cure: "Some units never fail: covariates on the share that can ever fail and on the gamma life of the rest.",
+  correlated_lives: "Two or more lives of one unit (left and right brake) from one dataset's columns, each with its own distribution, joined by a copula.",
 };
 
 // Plain names for the parameters (as LifeSummary's PARAMS: [label, "time"
@@ -29,7 +35,15 @@ const RP = {
   gamma_2: ["Spline term γ₂"],
   gamma_3: ["Spline term γ₃"],
 };
+// A cure regression's baseline: its latency's parameters and the chance of ever failing at
+// every covariate 0 (SurPyval's lfp_p).
+const CURE_P = { lfp_p: ["Chance of ever failing p (covariates at 0)"] };
 export const MORE_PARAMS = {
+  weibull_cure: { alpha: ["Scale η", "time"], beta: ["Shape β"], ...CURE_P },
+  lognormal_cure: { mu: ["Log-mean μ"], sigma: ["Log-std σ"], ...CURE_P },
+  loglogistic_cure: { alpha: ["Scale α", "time"], beta: ["Shape β"], ...CURE_P },
+  exponential_cure: { failure_rate: ["Failure rate λ", "rate"], ...CURE_P },
+  gamma_cure: { alpha: ["Shape α"], beta: ["Rate β", "rate"], ...CURE_P },
   beta: { alpha: ["Shape α"], beta: ["Shape β"] },
   beta4: { alpha: ["Shape α"], beta: ["Shape β"], a: ["Lower end a", "time"], b: ["Upper end b", "time"] },
   uniform: { a: ["Lower end a", "time"], b: ["Upper end b", "time"] },

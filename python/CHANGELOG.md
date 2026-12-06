@@ -4,6 +4,14 @@
 
 Needs a server on the same release.
 
+- **Correlated lives and cure regression** (server change): `analyse fit` and `change model_fit` take
+  `distribution` `correlated_lives` with `lives` (`[{column, censor_column?, distribution?}]`, two to six
+  columns of one dataset) and `copula` (`best` by default): each life's distribution, the copula's parameters
+  with 90% two-sided intervals, Kendall's tau and `joint_reliability` with 90% one-sided lower bounds; `list
+  models` adds `correlated_lives_models`. The cure regressions `weibull_cure`, `lognormal_cure`,
+  `loglogistic_cure`, `exponential_cure` and `gamma_cure` give a coefficient per covariate per `part`
+  (`incidence`: odds ratio of ever failing; `life`: time ratio) and `cure.cured_at_defaults`.
+
 - **A 90% interval on a Strategy optimum** (server change): `analyse optimal_replacement` with a saved `model_id`
   adds `optimal_time_interval` (the best age's 90% two-sided interval from the fit's parameter uncertainty, an end
   possibly run to failure) and `optimal_time_interval_note`; `analyse failure_finding_interval` adds `interval_ci`

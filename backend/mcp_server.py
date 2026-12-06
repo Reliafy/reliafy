@@ -100,6 +100,7 @@ from starlette.responses import JSONResponse
 from backend import alt as alt_fit
 from backend import joint as joint_fit
 from backend import competing_risks
+from backend import correlated_lives
 from backend import degradation as degradation_fit
 from backend import config
 from backend import fitting
@@ -1449,7 +1450,7 @@ def _cr_summary(result: dict) -> dict:
 # What the models of #179 / #63 add (more_models): the full coefficient
 # table, the coefficient intervals' method where it isn't Wald, the shared
 # frailty and the Royston-Parmar spline.
-_MORE_MODEL_KEYS = ("coef_table", "ci_method", "frailty", "semi_parametric", "spline")
+_MORE_MODEL_KEYS = ("coef_table", "ci_method", "frailty", "semi_parametric", "spline", "cure", "ratio_labels")
 
 
 def _two_clock_summary(result: dict) -> dict:
@@ -1473,6 +1474,31 @@ def _two_clock_summary(result: dict) -> dict:
     }
 
 
+def _correlated_summary(result: dict) -> dict:
+    """A correlated-lives fit for an agent: each life's distribution with 90% two-sided parameter
+    intervals and B-lives (90% one-sided lower bounds), the copula's parameters with 90% two-sided
+    intervals and Kendall's tau, and the joint reliability rows (90% one-sided lower bound) with
+    each life's own reliability and their product."""
+    ok = result.get("fit_ok") is not False
+    out: dict[str, Any] = {} if ok else {"fit_ok": False, "warning": result.get("fit_warning")}
+    out.update({
+        "distribution": result.get("distribution"), "distribution_id": result.get("distribution_id"),
+        "kind": result.get("kind"), "n": result.get("n"), "unit": result.get("unit", ""),
+        "lives": [{k: life.get(k) for k in ("column", "status_column", "failures", "running", "distribution_id",
+                                            "params")}
+                  | ({"b_lives": life["life"]["b_lives"]} if life.get("life") else {})
+                  for life in result.get("lives") or []],
+        "copula": {k: v for k, v in (result.get("copula") or {}).items() if k != "method"},
+        "joint_reliability": result.get("joint"),
+        "gof": {g["id"]: g["value"] for g in result.get("gof") or []},
+        "method": (result.get("copula") or {}).get("method"),
+    })
+    for key in ("comparison", "warnings", "options"):
+        if result.get(key):
+            out[key] = result[key]
+    return out
+
+
 def _fit_summary(result: dict) -> dict:
     """The parts of a fit payload worth handing to a model (no plot arrays).
 
@@ -1482,6 +1508,8 @@ def _fit_summary(result: dict) -> dict:
         return _cr_summary(result)
     if result.get("kind") == two_clocks.KIND:
         return _two_clock_summary(result)
+    if result.get("kind") == correlated_lives.KIND:
+        return _correlated_summary(result)
     no_max = result.get("no_finite_maximum")  # #230: SurPyval 0.23 says so
     failed = bool(no_max) or result.get("fit_ok") is False or bool(result.get("fit_warning"))
     metrics = None if failed else (
@@ -1558,6 +1586,11 @@ def list_models(
     out: dict[str, Any] = {}
     if kind in ("all", "life"):
         out["life_models"] = [_life_brief(m) for m in models_service.list_models(db, owners)]
+    if kind == "all":
+        # Several lives of one unit joined by a copula: not one life, so never a block or a calculator's model.
+        corr = models_service.list_models(db, owners, kinds=(correlated_lives.KIND,))
+        if corr:
+            out["correlated_lives_models"] = [_life_brief(m) for m in corr]
     if kind in ("all", "recurrent"):
         out["recurrent_models"] = [_recurrent_brief(d) for d in recurrent_service.list_models(db, owners)]
     if kind in ("all", "joint"):
@@ -1592,6 +1625,8 @@ def get_model(
         if (m.spec or {}).get("notes"):
             out["notes"] = m.spec["notes"]
         return out
+    if m is not None and m.kind == correlated_lives.KIND:
+        return {**_life_brief(m), **_correlated_summary(models_service.public_results(m))}
     if m is not None:
         r = models_service.public_results(m)
         metrics = r.get("metrics")
@@ -1668,7 +1703,10 @@ _FitDistribution = Annotated[str, Field(
                 "(Lin-Ying), proportional_odds and buckley_james; shared frailty (weibull_frailty, "
                 "exponential_frailty, lognormal_frailty, gamma_frailty, cox_frailty) also needs group_column. "
                 "competing_risks fits life data by failure mode (with causes / cause_column); "
-                "competing_risks_cox and competing_risks_fine_gray add covariates per mode.")]
+                "competing_risks_cox and competing_risks_fine_gray add covariates per mode. Cure regression "
+                "(weibull_cure, lognormal_cure, loglogistic_cure, exponential_cure, gamma_cure): covariates on "
+                "the share that ever fails and on the life. correlated_lives: two or more lives of one unit "
+                "joined by a copula, with lives and a dataset.")]
 # Inline data: at most this many rows (larger data goes in a dataset).
 _INLINE_MAX_ROWS = 20_000
 
@@ -1777,6 +1815,24 @@ _FitCriterion = Annotated[Optional[Literal["aic", "aic_c", "bic", "neg_ll"]], Fi
                 "favours simpler distributions); neg_ll (negative log-likelihood, no penalty at all: favours "
                 "the most flexible). The result's selection lists each candidate's parameter count, score and "
                 "delta to the best (under 2 is a tie), any it skipped and why, and guidance in words.")]
+class LifeColumn(BaseModel):
+    column: str = Field(description="The dataset column of this life's times (failed, or still running).")
+    censor_column: Optional[str] = Field(
+        default=None, description="Its status column: 0 = failed, 1 = still running (as censor_column). Blank: "
+                                  "every row failed.")
+    distribution: Optional[Literal["weibull", "lognormal", "exponential", "gamma", "loglogistic", "normal"]] = \
+        Field(default=None, description="This life's distribution (default weibull).")
+
+
+_FitLives = Annotated[Optional[list[LifeColumn]], Field(
+    min_length=2, max_length=6,
+    description="distribution='correlated_lives' with dataset_id: every life of the unit, one column each (the "
+                "left and right brake, say), one row per unit; in place of time_column / censor_column.")]
+_FitCopula = Annotated[Optional[Literal["best", "gaussian", "student_t", "frank", "clayton", "gumbel", "joe"]],
+                       Field(description="correlated_lives: the copula (default best, the lowest AIC). Frank, "
+                                         "Clayton, Gumbel and Joe join two lives only.")]
+
+
 _FitFrailtyFamily = Annotated[Optional[Literal["gamma", "lognormal"]], Field(
     description="Shared-frailty models (…_frailty) except cox_frailty: the distribution of the shared frailty "
                 "itself. gamma (default) or lognormal (heavier tail: a few very frail groups weigh less).")]
@@ -1936,7 +1992,8 @@ def _fit_body(ctx: Context, *, distribution, data, censored, counts, c_invert, d
               covariate_units: dict | None = None, cox_options: CoxOptions | None = None,
               id_column: str | None = None, causes=None, groups=None, cause_column=None,
               group_column: str | None = None, second_clock=None,
-              second_clock_column: str | None = None, second_clock_unit: str | None = None) -> dict[str, Any]:
+              second_clock_column: str | None = None, second_clock_unit: str | None = None,
+              lives: list | None = None, copula: str | None = None) -> dict[str, Any]:
     user, db = _caller(ctx), _db()
     uid = user["uid"]
     if covariate_units:
@@ -1948,10 +2005,26 @@ def _fit_body(ctx: Context, *, distribution, data, censored, counts, c_invert, d
                             f"({', '.join(covariates or []) or 'none given'}).")
     known = {fitting.BEST_ID, fitting.DISCRETE_BEST_ID, fitting.MIXTURE_ID, *fitting.DISTRIBUTIONS, *fitting.DISCRETE,
              *fitting.NONPARAMETRIC, *fitting.REGRESSION_MODELS, *fitting.FLEXIBLE, *competing_risks.CR_MODELS,
-             *two_clocks.MODELS}
+             *two_clocks.MODELS, correlated_lives.ID}
     dist = (distribution or "weibull").strip()
     if dist not in known:
         dist = fitting.resolve_distribution_id(dist)  # FitError -> tool error listing the options
+    correlated = None
+    if dist == correlated_lives.ID or lives is not None or copula is not None:
+        # Correlated lives: every life a column of one dataset (datasets are atomic: never two linked).
+        if dist != correlated_lives.ID:
+            raise ToolError("lives and copula apply to distribution='correlated_lives' only.")
+        if dataset_id is None or not lives:
+            raise ToolError("correlated_lives needs dataset_id and lives: one column per life of the unit, one row "
+                            "per unit (upload one with change dataset_upload).")
+        if time_column or censor_column:
+            raise ToolError("With lives, name each life's columns there, not in time_column / censor_column.")
+        time_column = lives[0].column
+        censor_column = lives[0].censor_column
+        correlated = {"lives": [{"x": life.column, **({"c": life.censor_column} if life.censor_column else {})}
+                                for life in lives[1:]],
+                      "margins": [life.distribution or correlated_lives.DEFAULT_MARGIN for life in lives],
+                      "copula": copula or correlated_lives.DEFAULT_FAMILY}
 
     if (data is None) == (dataset_id is None):
         raise ToolError("Give either inline `data` (a list of times) or a `dataset_id` — exactly one.")
@@ -2058,6 +2131,14 @@ def _fit_body(ctx: Context, *, distribution, data, censored, counts, c_invert, d
         reading_options = {**reading_options, two_clocks.UNIT_KEY: two_clocks.clean_unit(second_clock_unit)}
     # Flags sent as codes are read as they are: an interval row is flagged 2.
     options: dict[str, Any] = {fitting.STRICT_INTERVALS_KEY: True, **reading_options}
+    if correlated is not None:
+        if dataset is not None:
+            names = [c["name"] for c in dataset.columns]
+            for life in correlated["lives"]:
+                for col in (life["x"], life.get("c")):
+                    if col and col not in names:
+                        raise ToolError(f"Column '{col}' isn't in the dataset. Columns: {', '.join(names)}.")
+        options[correlated_lives.KEY] = correlated
     if c_invert:
         if "c" not in mapping:
             raise ToolError("c_invert flips censoring flags — pass `censored` (or censor_column) too.")
@@ -2188,6 +2269,8 @@ def fit_distribution(
     second_clock: _FitSecondClock = None,
     second_clock_column: _FitSecondClockCol = None,
     second_clock_unit: _FitSecondClockUnit = None,
+    lives: _FitLives = None,
+    copula: _FitCopula = None,
 ) -> dict[str, Any]:
     """Fit a life distribution (SurPyval) to inline times or a saved dataset and report it:
     parameters with 90% CIs, goodness of fit, metrics, and `censoring`, the failures and censored units the fit
@@ -2202,7 +2285,8 @@ def fit_distribution(
                 include_mixtures=include_mixtures, criterion=criterion, frailty_family=frailty_family, save=False, name=None, covariate_units=covariate_units,
                 cox_options=cox_options, id_column=id_column, causes=causes, groups=groups,
                 cause_column=cause_column, group_column=group_column, second_clock=second_clock,
-                second_clock_column=second_clock_column, second_clock_unit=second_clock_unit)
+                second_clock_column=second_clock_column, second_clock_unit=second_clock_unit, lives=lives,
+                copula=copula)
 
 
 def fit_and_save_model(
@@ -2240,6 +2324,8 @@ def fit_and_save_model(
     second_clock: _FitSecondClock = None,
     second_clock_column: _FitSecondClockCol = None,
     second_clock_unit: _FitSecondClockUnit = None,
+    lives: _FitLives = None,
+    copula: _FitCopula = None,
     demand_batches: Annotated[Optional[list[DemandBatch]], Field(
         min_length=1, description=(
             "Save a per-demand (one-shot) model instead of a life distribution: one {demands, failures, "
@@ -2272,7 +2358,8 @@ def fit_and_save_model(
                 include_mixtures=include_mixtures, criterion=criterion, frailty_family=frailty_family, save=True, name=name, covariate_units=covariate_units,
                 cox_options=cox_options, id_column=id_column, causes=causes, groups=groups,
                 cause_column=cause_column, group_column=group_column, second_clock=second_clock,
-                second_clock_column=second_clock_column, second_clock_unit=second_clock_unit)
+                second_clock_column=second_clock_column, second_clock_unit=second_clock_unit, lives=lives,
+                copula=copula)
 
 
 def _per_demand_summary(result: dict) -> dict:

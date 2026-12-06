@@ -8,6 +8,8 @@ import Field from "./ui/Field.jsx";
 import { paramLabel } from "../paramLabels.js";
 import Reason from "./ui/Reason.jsx";
 import Card from "./ui/Card.jsx";
+import Button from "./ui/Button.jsx";
+import { DEFAULT_MARGIN, MAX_LIVES, correlatedProblem, familiesFor } from "../correlatedLives.js";
 // Short blurbs shown under the dropdown for context (keyed by distribution id).
 const DESCRIPTIONS = {
   best: "Fits every distribution and keeps the winner on the score you choose (AIC unless changed) — let the data decide.",
@@ -104,7 +106,8 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
   // Advanced options carry the mixture's own settings, so the section is shown
   // for a mixture too — with the adjustments that can't apply disabled.
   const isPlain =
-    selected && !selected.covariates && !selected.nonparametric && !selected.discrete && !selected.flexible;
+    selected && !selected.covariates && !selected.nonparametric && !selected.discrete && !selected.flexible
+    && !selected.correlated;
   const blurb = DESCRIPTIONS[value] || MORE_DESCRIPTIONS[value];
   const opts = fitOpts || {};
 
@@ -213,6 +216,11 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
             options={columns.filter((c) => !usedColumns?.has(c) || c === group).map((c) => ({ value: c, label: c }))}
           />
         </Field>
+      )}
+      {selected?.correlated && (
+        <CorrelatedLivesFields selected={selected} value={opts.correlated || {}} mapping={mapping}
+                               columns={columns} usedColumns={usedColumns}
+                               onChange={(v) => setOpt("correlated", v)} />
       )}
       {familyApplies(selected) && (
         <Field label="Frailty distribution"
@@ -380,6 +388,84 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+// Correlated lives: the first life is the reading's time (and status) column; the
+// other lives are chosen here, each a column of the same dataset (one row per unit),
+// with an optional status column, a distribution per life and the copula.
+function CorrelatedLivesFields({ selected, value, mapping, columns, usedColumns, onChange }) {
+  const lives = value.lives?.length ? value.lives : [{ x: "", c: "" }];
+  const margins = value.margins || [];
+  const nLives = 1 + lives.filter((l) => l.x).length;
+  const families = familiesFor(selected.families, Math.max(nLives, 2));
+  const copula = families.some((f) => f.id === value.copula) ? value.copula : "best";
+  const marginOpts = (selected.margins || []).map((m) => ({ value: m.id, label: m.name }));
+  const taken = new Set([mapping.x, mapping.c, mapping.n, ...lives.flatMap((l) => [l.x, l.c])].filter(Boolean));
+  const free = (own) => columns.filter((c) => c === own || (!taken.has(c) && !usedColumns?.has(c)))
+    .map((c) => ({ value: c, label: c }));
+  const set = (patch) => onChange({ ...value, lives, margins, copula, ...patch });
+  const setLife = (k, key, v) => set({ lives: lives.map((l, i) => (i === k ? { ...l, [key]: v } : l)) });
+  const setMargin = (k, v) => {
+    const next = Array.from({ length: lives.length + 1 }, (_, i) => margins[i] || DEFAULT_MARGIN);
+    next[k] = v;
+    set({ margins: next });
+  };
+  const problem = correlatedProblem({ ...value, lives }, mapping);
+  return (
+    <div className="stack" role="group" aria-label="Lives">
+      <p className="text-muted sm">
+        One row per unit, one column per life (left and right brake, pump and seal). Status: 0 failed, 1 still
+        running, read the way the first life&rsquo;s status is read.
+      </p>
+      <div className="cluster items-end gap-3">
+        <Field label="Life 1 (from the reading)">
+          <TextInput value={mapping.x || ""} readOnly disabled aria-label="Life 1 column" />
+        </Field>
+        <Field label="Status column">
+          <TextInput value={mapping.c || "Every row failed"} readOnly disabled aria-label="Life 1 status column" />
+        </Field>
+        <Field label="Distribution">
+          <Select value={margins[0] || DEFAULT_MARGIN} onChange={(v) => setMargin(0, v)} options={marginOpts} ariaLabel="Life 1 distribution" />
+        </Field>
+      </div>
+      {lives.map((life, k) => (
+        <div key={k} className="cluster items-end gap-3">
+          <Field label={`Life ${k + 2}`}>
+            <Select value={life.x || ""} onChange={(v) => setLife(k, "x", v)} placeholder="Choose a column"
+                    options={free(life.x)} ariaLabel={`Life ${k + 2} column`} />
+          </Field>
+          <Field label="Status column (optional)">
+            <Select value={life.c || ""} onChange={(v) => setLife(k, "c", v)} placeholder="Every row failed"
+                    options={[{ value: "", label: "Every row failed" }, ...free(life.c)]} ariaLabel={`Life ${k + 2} status column`} />
+          </Field>
+          <Field label="Distribution">
+            <Select value={margins[k + 1] || DEFAULT_MARGIN} onChange={(v) => setMargin(k + 1, v)} options={marginOpts}
+                    ariaLabel={`Life ${k + 2} distribution`} />
+          </Field>
+          {lives.length > 1 && (
+            <Button variant="ghost" onClick={() => set({ lives: lives.filter((_, i) => i !== k),
+                                                        margins: margins.filter((_, i) => i !== k + 1) })}>
+              Remove
+            </Button>
+          )}
+        </div>
+      ))}
+      {lives.length + 1 < MAX_LIVES && (
+        <Button variant="ghost" onClick={() => set({ lives: [...lives, { x: "", c: "" }] })}>Add a life</Button>
+      )}
+      <div className="cluster items-end gap-3">
+        <Field label="Copula">
+          <Select value={copula} onChange={(v) => set({ copula: v })} ariaLabel="Copula"
+                  options={families.map((f) => ({ value: f.id, label: f.name }))} />
+        </Field>
+      </div>
+      <p className="text-muted xs">
+        Best fits every copula that takes this many lives and keeps the lowest AIC. Frank, Clayton, Gumbel and Joe
+        join two lives only.
+      </p>
+      <Reason under>{problem}</Reason>
     </div>
   );
 }
