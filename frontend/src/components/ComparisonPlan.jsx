@@ -8,7 +8,7 @@ import { useState } from "react";
 import Plot from "./Plot.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { Assumptions, Field, PlanAnswer, usePlan } from "./TestPlanShared.jsx";
-import { formatNumber, formatPercent, formatProbability, formatWithUnit } from "../format.js";
+import { formatNumber, formatWithUnit } from "../format.js";
 import { REFERENCE, fitLine, optimumMarker } from "../plotTheme.js";
 import { given, num } from "../testPlanning.js";
 import PercentField from "./PercentField.jsx";
@@ -19,6 +19,7 @@ import Callout from "./ui/Callout.jsx";
 import { CardHeader } from "./ui/Card.jsx";
 import Reason from "./ui/Reason.jsx";
 import SaveAnalysisButton from "./SaveAnalysisButton.jsx";
+import { boundaryCells } from "../comparisonBoundaries.js";
 
 const pct = (p) => (p == null ? "—" : `${Math.round(p * 100)}%`);
 
@@ -90,10 +91,10 @@ function Boundaries({ result, futilityLeftOut = false }) {
               <th>Look</th>
               <th className="num">Failures</th>
               <th className="num">Stop for the change<span className="th-unit">hazard ratio {cmp}</span></th>
-              <th className="num">Efficacy z<span className="th-unit">z ≥</span></th>
+              <th className="num">Efficacy boundary<span className="th-unit">z ≥</span></th>
               <th className="num">Nominal p</th>
               {gs.futility && <th className="num">Stop for futility<span className="th-unit">hazard ratio {fut}</span></th>}
-              {gs.futility && <th className="num">Futility z<span className="th-unit">z ≤</span></th>}
+              {gs.futility && <th className="num">Futility boundary<span className="th-unit">z ≤</span></th>}
               <th className="num">Chance of crossing the boundary<span className="th-unit">with the change</span></th>
               <th className="num">Chance of crossing the boundary<span className="th-unit">without it</span></th>
               <th className="num">Chance the test ends here<span className="th-unit">with the change</span></th>
@@ -101,21 +102,25 @@ function Boundaries({ result, futilityLeftOut = false }) {
             </tr>
           </thead>
           <tbody>
-            {gs.rows.map((r) => (
-              <tr key={r.look}>
-                <td>{r.look}</td>
-                <td className="num">{formatNumber(r.events, { sig: 7 })}</td>
-                <td className="num">{formatNumber(r.efficacy_hazard_ratio, { sig: 3 })}</td>
-                <td className="num">{formatNumber(r.efficacy_z, { sig: 4, keepZeros: true })}</td>
-                <td className="num">{formatProbability(r.efficacy_p)}</td>
-                {gs.futility && <td className="num">{formatNumber(r.futility_hazard_ratio, { sig: 3 })}</td>}
-                {gs.futility && <td className="num">{formatNumber(r.futility_z, { sig: 3 })}</td>}
-                <td className="num">{formatPercent(r.efficacy_with_change)}</td>
-                <td className="num">{formatPercent(r.efficacy_no_change)}</td>
-                <td className="num">{formatPercent(r.stop_with_change)}</td>
-                <td className="num">{formatPercent(r.stop_no_change)}</td>
-              </tr>
-            ))}
+            {/* Each column at one set of decimals, with a true minus (comparisonBoundaries.js, DES-J11). */}
+            {gs.rows.map((row) => {
+              const c = boundaryCells(row);
+              return (
+                <tr key={row.look}>
+                  <td>{c.look}</td>
+                  <td className="num">{c.events}</td>
+                  <td className="num">{c.efficacyHr}</td>
+                  <td className="num">{c.efficacyZ}</td>
+                  <td className="num">{c.p}</td>
+                  {gs.futility && <td className="num">{c.futilityHr}</td>}
+                  {gs.futility && <td className="num">{c.futilityZ}</td>}
+                  <td className="num">{c.crossWith}</td>
+                  <td className="num">{c.crossWithout}</td>
+                  <td className="num">{c.endWith}</td>
+                  <td className="num">{c.endWithout}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -133,8 +138,10 @@ export function ComparisonResult({ result, inputs = null, futilityLeftOut = fals
     stats = [
       { label: "Most failures", value: formatNumber(gs.max_events, { sig: 7 }) },
       { label: "Units (new / old)", value: `${formatNumber(result.units_new, { sig: 7 })} / ${formatNumber(result.units_old, { sig: 7 })}` },
-      { label: "Expected failures with the change", value: formatNumber(gs.expected_events_with_change, { sig: 3 }) },
-      { label: "Expected failures without it", value: formatNumber(gs.expected_events_no_change, { sig: 3 }) },
+      // At the stop under each case (DES-J11): without the change a futility stop can end the test sooner,
+      // so its figure can be the lower of the two.
+      { label: "Expected failures when the test stops, with the change", value: formatNumber(gs.expected_events_with_change, { sig: 3 }) },
+      { label: "Expected failures when the test stops, without it", value: formatNumber(gs.expected_events_no_change, { sig: 3 }) },
       ...ratioStat(result),
     ];
   } else if (result?.kind === "logrank") {

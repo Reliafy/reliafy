@@ -43,6 +43,19 @@ export function roundSig(v, sig = 3) {
   return Number(v.toPrecision(sig));
 }
 
+// A value at a set number of decimals, written with a true minus (U+2212), never a hyphen, for a
+// column lined up to the same decimals (a boundary table's z values): (-1.16, { decimals: 2 }) →
+// "−1.16", (2.06, { decimals: 2 }) → "2.06", (-0.001, { decimals: 2 }) → "0.00" (no "−0.00").
+// ``signed`` writes "+" before a positive value too.
+export function formatFixed(v, { decimals = 2, signed = false } = {}) {
+  if (v == null || v === "") return MISSING;
+  const n = Number(v);
+  if (!Number.isFinite(n)) return MISSING;
+  const text = formatDecimals(Math.abs(n), { min: decimals, max: decimals });
+  const zero = text.replace(/[0.,]/g, "") === "";
+  return `${zero ? "" : n < 0 ? "−" : signed ? "+" : ""}${text}`;
+}
+
 // A value as it was entered or read, in full: every whole digit, up to `max`
 // decimals (at least `min`), with thousands separators: (12345.678) → "12,345.678",
 // (1234.56, { max: 1 }) → "1,234.6", (12.5, { min: 2, max: 2 }) → "12.50". For a

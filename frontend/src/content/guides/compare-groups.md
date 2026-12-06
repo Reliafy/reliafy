@@ -213,12 +213,15 @@ coming. The futility boundary is non-binding: carrying on past it keeps the
 stated confidence.
 
 The tiles give the **Most failures** (and the units for them), and the
-**Expected failures** at the stop with the change and without it. With the
+**Expected failures when the test stops**, with the change and without it.
+With a futility stop the test without the change often ends early, so that
+figure can be the lower of the two. With the
 same 40% drop, three looks and O'Brien-Fleming type boundaries, the plan needs
 at most **97 failures** (95 for a single analysis), looking at 33, 65 and 97,
 and about **81** on average if the change is real. The **Stopping boundaries**
-table gives, for each look, the failures, the hazard ratio and z it takes to
-stop, the nominal p-value each look is held to, then, with the change and
+table gives, for each look, the failures, the hazard ratio (3 decimals) and
+z (the **Efficacy boundary** and **Futility boundary**, 2 decimals) it takes to
+stop, the nominal p-value each look is held to (4 decimals), then, with the change and
 without it, the **Chance of crossing the boundary** there (a finding for the
 change) and the **Chance the test ends here**. At the last look the test ends
 either way, so its "ends here" chance includes ending without a finding.
