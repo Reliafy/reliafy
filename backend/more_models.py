@@ -34,6 +34,7 @@ from surpyval import (
     BuckleyJames,
     CoxFrailty,
     Discretize,
+    Exponential,
     ExponentialFrailty,
     Frailty,
     Gamma,
@@ -41,9 +42,11 @@ from surpyval import (
     LogLogistic,
     LogNormal,
     LogNormalFrailty,
+    MixtureCure,
     ProportionalOdds,
     RoystonParmar,
     Uniform,
+    Weibull,
     WeibullFrailty,
 )
 from backend.warn_capture import collect_warnings, ignore_warnings
@@ -92,7 +95,29 @@ FRAILTY = {
                     "frailty": True, "semi": True, "more": True},
 }
 
-REGRESSION = {**SEMI_PARAMETRIC, **FRAILTY}
+# Cure regression (a mixture-cure model, a limited failure population with
+# covariates): a share of the units never fails, and covariates act both on
+# the chance of ever failing (``lfp_p``, logit link: exp(coefficient) is an
+# odds ratio of ever failing) and on the life of the units that can fail
+# (the latency's life parameter: exp(±coefficient) is a time ratio).
+# ``life_param``: the latency parameter the covariates act on; ``rate``: it is
+# a rate (a larger value, a shorter life), so the time ratio is its inverse.
+CURE = {
+    "weibull_cure": {"name": "Weibull cure regression", "fitter": MixtureCure(Weibull), "effect": "aft",
+                     "cure": True, "more": True, "life_param": "alpha", "rate": False},
+    "lognormal_cure": {"name": "Lognormal cure regression", "fitter": MixtureCure(LogNormal), "effect": "aft",
+                       "cure": True, "more": True, "life_param": "mu", "rate": False},
+    "loglogistic_cure": {"name": "LogLogistic cure regression", "fitter": MixtureCure(LogLogistic),
+                         "effect": "aft", "cure": True, "more": True, "life_param": "alpha", "rate": False},
+    "exponential_cure": {"name": "Exponential cure regression", "fitter": MixtureCure(Exponential),
+                         "effect": "aft", "cure": True, "more": True, "life_param": "failure_rate", "rate": True},
+    "gamma_cure": {"name": "Gamma cure regression", "fitter": MixtureCure(Gamma), "effect": "aft",
+                   "cure": True, "more": True, "life_param": "beta", "rate": True},
+}
+#: The incidence part's parameter: the chance a unit can ever fail.
+CURE_INCIDENCE = "lfp_p"
+
+REGRESSION = {**SEMI_PARAMETRIC, **FRAILTY, **CURE}
 
 # The distribution of the shared frailty itself. Gamma (mean 1, variance θ) is
 # the default; log-normal (the log of the frailty is normal with variance θ,
@@ -191,7 +216,8 @@ def regression_fit_kwargs(distribution: str, mapping: dict, fit_kwargs: dict) ->
     from backend.fitting import FitError
 
     entry = REGRESSION.get(distribution)
-    if entry is None:
+    if entry is None or entry.get("cure"):
+        # A cure regression takes every data form a parametric regression takes.
         return fit_kwargs
     name = entry["name"]
     if "xl_col" in fit_kwargs:
@@ -341,6 +367,80 @@ def frailty_reading(theta: Optional[float], ci) -> str:
             "explain (θ is above zero at 90% confidence).")
 
 
+CURE_PARTS = {"incidence": "Chance of ever failing", "life": "Life of the units that can fail",
+              "shape": "Shape"}
+
+
+def cure_coefficients(distribution: str, model) -> list[dict]:
+    """A cure regression's coefficients, one per covariate per part: the chance of ever
+    failing (its ratio an odds ratio of ever failing, exp(coefficient)) and the life of
+    the units that can fail (a time ratio, what that life is multiplied by). SurPyval's
+    ``feature_names`` lists each covariate once, so the rows come from its
+    ``parameter_names`` (``alpha_z``, ``lfp_p_z``), split at the parameter's name. Each
+    row's interval is the 90% Wald interval from SurPyval's standard error; its p-value
+    the two-sided Wald test of no effect."""
+    from backend.fitting import wald_p
+    from backend.param_intervals import wald_interval
+
+    entry = CURE[distribution]
+    names = list(getattr(model, "parameter_names", None) or [])
+    params = np.asarray(getattr(model, "params", []), dtype=float).ravel()
+    k_dist = int(getattr(model, "k_dist", 0) or 0)
+    if len(names) != params.size:
+        return []
+    try:
+        ses = np.asarray(model.standard_errors(), dtype=float).ravel()
+        if ses.size != params.size:
+            ses = None
+    except Exception:  # noqa: BLE001 - no intervals rather than wrong ones
+        ses = None
+    signs = getattr(model, "coefficient_signs", None) or {}
+    if callable(signs):
+        signs = signs()
+    dist_names = sorted(names[:k_dist], key=len, reverse=True)
+    rows = []
+    for i in range(k_dist, len(names)):
+        param = next((p for p in dist_names if names[i].startswith(p + "_")), None)
+        if param is None:
+            continue
+        covariate = names[i][len(param) + 1:]
+        value = _f(params[i])
+        se = _f(ses[i]) if ses is not None else None
+        ci = wald_interval(value, se) if value is not None and se is not None else None
+        ci = [_f(ci[0]), _f(ci[1])] if ci else None
+        if param == CURE_INCIDENCE:
+            part, ratio_label, k = "incidence", "odds ratio of ever failing", 1.0
+        elif param == entry["life_param"]:
+            # The sign SurPyval writes the covariate with, and a rate's inverse: life × exp(k β).
+            part, ratio_label = "life", "time ratio"
+            k = float(signs.get(param, 1.0)) * (-1.0 if entry["rate"] else 1.0)
+        else:
+            part, ratio_label, k = "shape", None, None
+        row = {"name": covariate, "param": param, "part": part, "label": f"{covariate} · {CURE_PARTS[part].lower()}",
+               "value": value, "se": se, "ci": ci, "p": wald_p(value, se)}
+        if k is not None and value is not None and abs(value) < 700:
+            row["ratio"] = _f(math.exp(k * value))
+            row["ratio_ci"] = sorted([_f(math.exp(k * ci[0])), _f(math.exp(k * ci[1]))]) if ci else None
+            row["ratio_label"] = ratio_label
+        rows.append(row)
+    return rows
+
+
+def cure_block(model, fields: list) -> Optional[dict]:
+    """The share that never fails with every covariate at the calculator's defaults (each
+    number at its mean, a category at its most common level): SurPyval's
+    ``cure_probability``, a point value."""
+    try:
+        Z = pd.DataFrame({f["name"]: [f["default"]] for f in fields}) if fields else None
+        with ignore_warnings():
+            cured = _f(np.asarray(model.cure_probability(Z), dtype=float).ravel()[0]) if Z is not None else None
+    except Exception:  # noqa: BLE001
+        cured = None
+    return {"incidence_link": getattr(model, "incidence_link", "logit"),
+            "cured_at_defaults": cured,
+            "covariates": [{"name": f["name"], "value": f["default"]} for f in fields or []]}
+
+
 def enrich_regression(distribution: str, model, result: dict, mapping: dict) -> dict:
     """What these regressions report beyond the generic fields: the full
     coefficient table, bootstrap intervals for Buckley-James (which has no
@@ -377,6 +477,14 @@ def enrich_regression(distribution: str, model, result: dict, mapping: dict) -> 
             out["params"] = [{"name": r["name"], "value": r["value"], "ci": r["ci"]} for r in baseline]
     if entry.get("semi"):
         out["semi_parametric"] = True
+    if entry.get("cure"):
+        cure_rows = cure_coefficients(distribution, model)
+        if cure_rows:
+            out["coefficients"] = cure_rows
+        out["cure"] = cure_block(model, ((out.get("functions") or {}).get("covariates")) or [])
+        # Two kinds of ratio, one per part: each coefficient carries its own label.
+        out["ratio_label"] = None
+        out["ratio_labels"] = {"incidence": "odds ratio of ever failing", "life": "time ratio"}
     note = NO_LIKELIHOOD_NOTE.get(distribution)
     if note and not out.get("gof"):
         out["gof_note"] = note

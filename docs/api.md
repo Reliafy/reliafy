@@ -978,6 +978,29 @@ DATASET_ID`; in Python, `rf.add_measurements(dataset_id, "readings.csv")`.
 
 `list/models` with `model_type: "degradation"` lists degradation models and `get/model` reads one.
 
+### Correlated lives and cure regression
+
+`analyse fit` and `change model_fit` take two more non-repairable models:
+
+- `distribution: "correlated_lives"`: two to six lives of one unit (left and right brake) as columns of one
+  dataset, one row per unit, joined by a copula. Give `dataset_id`, `lives`
+  (`[{"column": "left", "censor_column": "left_status", "distribution": "weibull"}, …]`, life 1 first; no
+  `time_column`) and optionally `copula` (`best`, the lowest AIC, by default; `gaussian`, `student_t`, `frank`,
+  `clayton`, `gumbel`, `joe`; the last four join two lives only). The answer gives each life's parameters (90%
+  two-sided intervals) and B-lives (90% one-sided lower bounds), the copula's parameters with 90% two-sided
+  intervals, Kendall's tau (two lives) and `joint_reliability` (every life at its B10 and at its median: the
+  chance every life survives with its 90% one-sided lower bound, each life's own reliability and their
+  product). Saved ones are listed by `list/models` as `correlated_lives_models`, never as a life model.
+- `weibull_cure`, `lognormal_cure`, `loglogistic_cure`, `exponential_cure`, `gamma_cure`: a cure regression
+  (some units never fail), with `covariates`. `coefficients` has one row per covariate per `part`:
+  `incidence` (`ratio` an odds ratio of ever failing) and `life` (a time ratio); `cure.cured_at_defaults` is
+  the share that never fails at the covariate means.
+
+```bash
+reliafy analyse fit --distribution correlated_lives --dataset-id DATASET_ID --copula best \
+  --lives '[{"column": "left_hours", "censor_column": "left_status"}, {"column": "right_hours", "censor_column": "right_status"}]'
+```
+
 ### Models typed in from parameters
 
 `POST /api/v1/change/model_save` saves a model from its parameters (no data), wherever they came from: a

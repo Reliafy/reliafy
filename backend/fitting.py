@@ -86,7 +86,8 @@ from surpyval import GumbelPH, LogisticPH
 from surpyval import AFT, AH, PH, PO
 from surpyval.univariate.regression import CoxPH
 
-from backend import exact_exponential, gof_test, levels, life_bounds, np_life, param_intervals, two_clocks
+from backend import correlated_lives, exact_exponential, gof_test, levels, life_bounds, np_life, param_intervals
+from backend import two_clocks
 from backend.units import canonical_unit, unit_in_text
 from backend.formula_check import FormulaRejected, check_formula
 from backend.model_validation import validate_regression
@@ -2113,10 +2114,13 @@ def options_from_form(
     x2_unit: Optional[str] = None,
     heuristic: Optional[str] = None,
     rr: Optional[str] = None,
+    correlated: Optional[str] = None,
 ) -> Optional[dict]:
     """Build an options dict from HTML-form string fields (both fit routers).
     ``c_map`` is a JSON object of status words to censor codes; ``x2_unit`` the
-    second clock's unit of a fit on two clocks ("cycles")."""
+    second clock's unit of a fit on two clocks ("cycles"); ``correlated`` a JSON
+    object of a correlated-lives fit's other lives, their distributions and the
+    copula (``correlated_lives.clean_options``)."""
 
     def truthy(v):
         return str(v or "").strip().lower() in {"1", "true", "yes", "on"}
@@ -2162,6 +2166,15 @@ def options_from_form(
         opts[ITEM_LIVES_KEY] = True
     if x2_unit and str(x2_unit).strip():
         opts[two_clocks.UNIT_KEY] = two_clocks.clean_unit(x2_unit)
+    if correlated and str(correlated).strip():
+        try:
+            value = json.loads(correlated)
+        except json.JSONDecodeError:
+            raise FitError('correlated must be a JSON object, e.g. {"lives": [{"x": "right_hours"}], '
+                           '"copula": "best"}.')
+        if not isinstance(value, dict):
+            raise FitError("correlated must be a JSON object: lives, margins and copula.")
+        opts[correlated_lives.KEY] = value
     return opts if any(opts.values()) else None
 
 
@@ -2589,6 +2602,25 @@ def fit(
         # Two clocks (hours and starts, cycles, landings...): its own fit, and none of the options below.
         return _json_safe(_fit_two_clock(distribution, df, mapping, unit, options, covariates, formula,
                                          c_invert, c_map, second_unit))
+    # Correlated lives (a copula): its own options (the other lives, their distributions, the copula).
+    correlated = options.pop(correlated_lives.KEY, None)
+    if correlated is not None and not correlated_lives.is_correlated(distribution):
+        raise FitError("The other lives, their distributions and the copula apply to correlated_lives only.")
+    if correlated_lives.is_correlated(distribution):
+        leftover = [k for k, v in options.items() if v]
+        if leftover or covariates or formula or cox_opts:
+            raise FitError("Correlated lives take the lives' columns, their distributions and the copula only: "
+                           "no covariates or other fit options.")
+        try:
+            result = correlated_lives.fit(df, mapping, correlated, unit, c_invert=c_invert, c_map=c_map)
+        except correlated_lives.CorrelatedLivesError as exc:
+            raise FitError(str(exc)) from exc
+        result["unit"] = canonical_unit(unit)
+        if c_invert:
+            result["options"] = {**result["options"], CENSOR_INVERT_KEY: True}
+        if c_map:
+            result["options"] = {**result["options"], CENSOR_MAP_KEY: c_map}
+        return _json_safe(result)
     options = normalize_options(distribution, options)
     if mapping.get("i"):
         # #60: an item column means covariates that change over time.
@@ -2630,7 +2662,7 @@ def fit(
         result = more_models.fit_flexible(distribution, df, mapping)
     else:
         available = ", ".join([BEST_ID, *DISTRIBUTIONS, MIXTURE_ID, *DISCRETE, *NONPARAMETRIC, *REGRESSION_MODELS,
-                               *FLEXIBLE, *competing_risks.CR_MODELS])
+                               *FLEXIBLE, *competing_risks.CR_MODELS, correlated_lives.ID])
         raise FitError(f"Unknown model '{distribution}'. Available: {available}.")
     # The unit is the model's own (SurPyval's ``model.unit``), in the app's
     # spelling (#265: "hours", "hrs" → "Hours"). A path that made its model

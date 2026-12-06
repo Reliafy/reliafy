@@ -20,6 +20,7 @@ export const TAB_LABELS = {
   chance: "Chance by count",
   modes: "Failure modes",
   rate: "Life at a rate",
+  together: "Joint reliability",
   effects: "Effects",
   risk: "Risk now",
   calc: "Calculator",
@@ -97,6 +98,10 @@ export function modelTabs(result) {
     case "two_clock":
       // Two clocks: the life at a usage rate (its own calculator), what one unit of the second clock costs.
       ids = ["rate", "chars", "data"];
+      break;
+    case "correlated_lives":
+      // Correlated lives: the joint reliability (its own calculator), each life and the copula, the data.
+      ids = ["together", "chars", "data"];
       break;
     case "regression":
       ids = ["effects", fns && "calc", fns && regressionChars(r) && "chars", "diag", "data"];
@@ -209,7 +214,7 @@ function strongestEffect(result) {
   const top = rows.reduce((a, b) => (Math.abs(Math.log(b.ratio)) > Math.abs(Math.log(a.ratio)) ? b : a));
   const per = top.unit ? ` per ${top.unit}` : "";
   const value = formatBound(`${formatNumber(top.ratio)}${per}`, { lower: top.lo, upper: top.hi }, { level: ciLevelOf(result), form: "sentence" });
-  return `${top.label || top.name}: ${result.ratio_label || "ratio"} ${value}`;
+  return `${top.label || top.name}: ${top.ratioLabel || result.ratio_label || "ratio"} ${value}`;
 }
 
 // A regression on one grouping column also carries the log-rank test of
@@ -244,6 +249,16 @@ export function answerParts(result, { split = null, saved = null } = {}) {
       const b10 = (at?.life?.b_lives || []).find((b) => b.label === "B10");
       add(b10?.value != null && `B10 ${formatNumber(b10.value)} ${unitInText(r.unit) || "hours"} at ${at.rate_words}`);
       add(r.split && `${r.split.failed} failed, ${r.split.running} running`);
+      break;
+    }
+    case "correlated_lives": {
+      const cop = r.copula || {};
+      add(r.distribution);
+      const dep = (cop.params || [])[0];
+      add(dep && dep.value != null && `${dep.name} ${formatBound(formatNumber(dep.value), { lower: dep.ci?.[0], upper: dep.ci?.[1] }, { level: ciLevelOf(r), form: "sentence" })}`);
+      add(cop.kendall_tau != null && `Kendall's τ ${formatNumber(cop.kendall_tau, { sig: 2 })}`);
+      add((r.lives || []).length && `${r.lives.length} lives of ${formatCount(Number(r.n || 0))} units`);
+      add(r.fit_ok === false && "fit not verified");
       break;
     }
     case "joint": {
@@ -372,6 +387,13 @@ export function forestRows(result) {
     const term = termName(c.name);
     const base = term.categorical ? bases[term.variable] ?? null : null;
     const label = term.categorical ? `${term.label}${base != null ? ` vs ${base}` : ""}` : c.name;
+    if (c.ratio_label) {
+      // A coefficient with a ratio of its own (a cure regression: an odds ratio of ever failing, or a
+      // time ratio on the life of the units that can fail), computed by the server.
+      const ends = c.ratio_ci || [null, null];
+      return { name: c.name, label, ratio: c.ratio, lo: ends[0] ?? null, hi: ends[1] ?? null, unit, p: c.p ?? p,
+               level, base, part: c.part, ratioLabel: c.ratio_label };
+    }
     if (!r.ratio_label) {
       return { name: c.name, label, value: c.value, lo: ci?.[0] ?? null, hi: ci?.[1] ?? null, unit, p, additive: true, level, base };
     }

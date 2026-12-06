@@ -86,6 +86,29 @@ groups differ. **Frailty distribution** sets how that hidden risk varies:
 frail sites stand out without dragging the rest (Cox PH with frailty takes the
 gamma only).
 
+### When some units never fail: cure regression
+
+Sometimes a share of the units will never fail by the mode you're modelling:
+they don't have the defect, or the failure mode doesn't apply to them. Their
+reliability levels off instead of falling to zero, and many units are still
+running long after the others failed. Under **More models**, the **cure
+regression** models (**Weibull cure regression**, and the lognormal,
+log-logistic, exponential and gamma ones) fit that, with the covariates acting
+on two parts at once:
+
+- **Chance of ever failing**: each covariate's **odds ratio of ever failing**.
+  Above 1, units with more of it are likelier to be able to fail at all.
+- **Life of the units that can fail**: each covariate's **time ratio**, what
+  that life is multiplied by.
+
+The **Effects** tab draws one chart per part, each with its 90% two-sided
+intervals, and the side panel gives the baseline (every covariate at 0, with
+**Chance of ever failing p**) and the **Share that never fails** at the
+calculator's covariate values. The **Calculator** gives the reliability at any
+covariates; it settles at the share that never fails. Without covariates, the
+same model is a plain distribution with **Limited failure population** ticked
+under **Advanced fit options**. The model reference has the formula.
+
 For **Cox PH**, **Advanced Cox options** set how **Tied failure times** are
 handled (Efron by default), a column to **Stratify by** (each level gets its
 own baseline, with shared covariate effects), and a column to **Cluster robust
