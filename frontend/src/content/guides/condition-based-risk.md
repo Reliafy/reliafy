@@ -86,7 +86,8 @@ check it*:
 - **Life data**: **i** (which item each row is), **x** (the value when it
   failed, or now if still running) with its unit, or a range **xl to xr**, **c**
   (0 = failed, 1 = still running; tick **my column uses 1 = failed** if yours is
-  the other way round) and **tl**.
+  the other way round; a status in words, such as failed and running, is read
+  the way the dataset's reading maps it) and **tl**.
 - **Measurements**: **i** (which item each reading belongs to), **x** (when the
   reading was taken, in the same unit) and **m** (the measured value) with its
   unit. These are readings, not covariates.
@@ -170,8 +171,8 @@ to.
 
 On **Risk now**, **Running units' risk** lists every unit still in service, highest risk first,
 with its chance of failing in the next **30, 90 and 365 days** (for a model in
-hours, days, weeks, months or years; other units get horizons in their own
-terms) and its **Median life left**: the time by which it has an even chance of
+hours, days, weeks, months or years; a model in hours says them in hours first,
+such as *720 hours (30 days)*; other units get horizons in their own terms) and its **Median life left**: the time by which it has an even chance of
 having failed. The table ranks by the horizon that tells the units apart best
 (the line above it names it), and **Rank by** lets you pick another.
 

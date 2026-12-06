@@ -116,3 +116,26 @@ def test_the_mcp_tool_ranks_the_same(env, best):  # noqa: F811
     assert fb["criterion"] == "aic" and fb["ranking"][0]["model"] == "Crow-AMSAA (NHPP)"
     assert [r["k"] for r in fb["ranking"]] == [c["k"] for c in best["selection"]["candidates"]]
     assert json.dumps(fb["left_out"])
+
+
+def test_fit_best_says_why_in_plain_words_with_ties():
+    """SWR-J01: tied defect times made the imperfect-repair and renewal candidates fail with library
+    wording ("fit with `zi=True`", "GeneralizedOneRenewal has tied event times"); each now names the tie."""
+    import re as _re
+
+    df = pd.DataFrame({"t": [1.0, 5, 5, 10, 22, 40, 41, 60, 85, 120, 160, 210, 300, 420, 560]})
+    payload, _ = rec.fit(df, {"x": "t", "one_stream": True}, "best", "hours", gof_test=False, record_end=800)
+    failed = {f["id"]: f["reason"] for f in payload["selection"]["failed"]}
+    assert {"g1", "grp_i", "renewal:weibull"} <= set(failed)
+    for why in failed.values():
+        assert "`" not in why and "zi=True" not in why and not why.endswith(".")
+        assert not _re.search(r"[A-Z][a-z]+[A-Z][a-z]+[A-Z][a-z]+", why)
+    assert failed["g1"] == "two failures at the same time (at 5 hours): this model needs a time above 0 between failures"
+
+
+def test_plain_fit_reason_keeps_plain_text_and_hides_library_words():
+    df = pd.DataFrame({"t": [1.0, 2.0]})
+    m = {"x": "t", "one_stream": True}
+    assert rec.plain_fit_reason("needs covariates.", df, m) == "needs covariates"
+    assert rec.plain_fit_reason("Optimiser in SomeClassName failed", df, m) == \
+        "the fit's search found no best fit on this data"

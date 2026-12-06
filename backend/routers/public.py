@@ -413,4 +413,6 @@ def _shared(session, link: dict, payload: dict) -> JSONResponse:
         "artifact": payload,
         "shared_by": grantor.get("name") or "a Reliafy user",
         "protected": links_service.is_protected(link),
+        # When the link stops opening (CMA-J07: the page now says so), or None for a link that doesn't expire.
+        "expires_at": links_service.expires_iso(link),
     }, headers=headers)

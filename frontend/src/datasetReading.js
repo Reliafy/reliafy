@@ -17,7 +17,7 @@
 //     not_used: [col],                      // columns read as nothing
 //   }
 import {
-  EMPTY_MAPPING, dataStepIssues, guessMapping, issueRow, savedMapping, startingMapping,
+  EMPTY_MAPPING, dataStepIssues, guessMapping, guessStatus, issueRow, savedMapping, startingMapping,
 } from "./lifeData.js";
 import { isNumeric } from "./datasetGuess.js";
 import { guessTvc, tvcUnit } from "./tvcData.js";
@@ -71,6 +71,12 @@ function isDateColumn(name, fact = {}) {
   const text = !isNumeric(dtype);
   return /date|time/.test(dtype) || (DATE_NAMES.test(words(name)) && text)
     || (text && fact?.sample != null && DATE_VALUE.test(String(fact.sample).trim()));
+}
+
+// A column of 0/1 codes only (a flag), by its few values.
+function isCodeColumn(fact = {}) {
+  const vals = fact?.values ? Object.keys(fact.values).filter((v) => String(v).trim() !== "") : [];
+  return vals.length > 0 && vals.every((v) => v === "0" || v === "1");
 }
 
 // Why a column left over isn't a covariate by default, or null: it is one.
@@ -135,7 +141,16 @@ function complete(mapping, unit, columns, facts, nRows, timeVarying = false) {
   const reps = facts[r.i]?.nUnique;
   const repeated = r.i && reps != null && reps < nRows;
   if (!r.tr && !timeVarying) {
-    r.tr = columns.find((c) => !used.has(c) && isNumeric(facts[c]?.dtype) && END_NAMES.test(words(c))) || "";
+    // A 0/1 column is never a time: one named like an end of record
+    // ("end_of_record": 1 on each system's last row) is the status (SWR-J05).
+    const ends = columns.filter((c) => !used.has(c) && isNumeric(facts[c]?.dtype) && END_NAMES.test(words(c)));
+    const flag = ends.find((c) => isCodeColumn(facts[c]));
+    if (flag && !r.c) {
+      r.c = flag;
+      Object.assign(r, guessStatus(flag, facts));
+      used.add(flag);
+    }
+    r.tr = ends.find((c) => !isCodeColumn(facts[c]) && c !== flag) || "";
     if (r.tr) used.add(r.tr);
   }
   if (!r.e && repeated) {

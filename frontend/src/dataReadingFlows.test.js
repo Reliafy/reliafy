@@ -126,8 +126,13 @@ test("condition and life: status words become c_invert when they are 0/1 codes, 
   assert.equal(jointMappingsFromReading({ ...base, c_invert: true }).invert, true);
   assert.equal(jointMappingsFromReading({ ...base, c_map: { 1: 0, 0: 1 } }).invert, true);
   assert.equal(jointMappingsFromReading({ ...base, c_map: { 0: 0, 1: 1 } }).invert, false);
+  // CMA-J05: words the reading already maps are sent as that mapping, not refused.
   const words = jointMappingsFromReading({ ...base, c: "Status", c_map: { Failed: 0, Running: 1 } });
-  assert.match(words.statusIssue, /“Status”.*in words \(Failed, Running\).*0\/1 codes/);
+  assert.equal(words.statusIssue, null);
+  assert.deepEqual(words.cMap, { Failed: 0, Running: 1 });
+  assert.deepEqual(jointRequest(words.map, words.rmap, words.invert, [], words.cMap).c_map, { Failed: 0, Running: 1 });
+  const odd = jointMappingsFromReading({ ...base, c: "Status", c_map: { Failed: 0, Lost: 2 } });
+  assert.match(odd.statusIssue, /“Status”.*neither failed nor still running/);
   // The range in place of x; never both sent.
   const range = jointMappingsFromReading({ ...base, x: "", xl: "a", xr: "b" });
   assert.deepEqual(jointRequest(range.map, range.rmap, false, []).mapping, { id: "u", xl: "a", xr: "b", c: "flag" });

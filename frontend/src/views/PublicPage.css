@@ -5,6 +5,8 @@
   margin: 0 auto;
   max-width: 1080px;
 }
+/* The link's expiry, one line above the content (CMA-J07). */
+.public-artifact > .share-expiry { margin-bottom: var(--space-3); }
 
 /* ---- Report ------------------------------------------------------------- */
 

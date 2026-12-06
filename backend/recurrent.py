@@ -304,6 +304,9 @@ def data_notes(df: pd.DataFrame, mapping: dict) -> list[dict]:
                                  f"record at {end[idx]:,.6g}. A record can't end before a failure in it, so the fit "
                                  f"takes {ids[idx]}'s record to end at {x[idx]:,.6g}, which changes the numbers. Check "
                                  "the end of record or the time, and fix the data if either is wrong.")})
+    gap = gap_column_note(df, xcol, ids, x, fails)
+    if gap:
+        out.append(gap)
     dup = fails & pd.DataFrame({"i": ids, "x": x}).duplicated(keep=False)
     if dup.any():
         pairs = pd.DataFrame({"i": ids[dup], "x": x[dup]}).drop_duplicates().head(_LISTED_ROWS)
@@ -312,6 +315,30 @@ def data_notes(df: pd.DataFrame, mapping: dict) -> list[dict]:
                     "text": (f"Two or more failures of one system at the same time ({named}). The fit counts each; "
                              "if one is a duplicate row, remove it.")})
     return out
+
+
+#: A column name that says it holds the times between failures, not each failure's time.
+GAP_WORDS = re.compile(r"gap|interval|between|tbf|inter.?arrival|since.?(last|prev)", re.I)
+
+
+def gap_column_note(df: pd.DataFrame, xcol: str, ids: pd.Series, x: pd.Series, fails) -> dict | None:
+    """SWR-J04: an x column named like gaps (gap, interval, between, TBF)
+    whose values fall within a system, in row order, most likely holds the
+    times between failures. Read as failure times they give a confident,
+    wrong answer ("0 faults left"), so it's said: the fit reads x as each
+    failure's time from the start, and the gaps can be summed."""
+    if not GAP_WORDS.search(str(xcol)):
+        return None
+    keep = fails & x.notna()
+    frame = pd.DataFrame({"i": ids[keep], "x": x[keep]})
+    falls = frame.groupby("i", sort=False)["x"].apply(lambda v: bool((np.diff(v.to_numpy(dtype=float)) < 0).any()))
+    if not falls.any():
+        return None
+    return {"id": "gaps_as_times",
+            "text": (f"x ('{xcol}') isn't increasing within a system, and its name says it may hold the times "
+                     "between failures. This fit reads x as each failure's time, counted from the start. If the "
+                     "column holds gaps, sum them within each system into failure times (Sum the gaps, on the "
+                     "Model step) and fit again.")}
 
 
 def all_models() -> list[dict]:
@@ -714,10 +741,11 @@ def fit_best(df: pd.DataFrame, mapping: dict, unit: str = "", gof_test: bool = T
                 payload, _ = fit(df, mapping, model_id, unit, gof_test=False, options=opts or None,
                                  windows=windows, record_end=record_end, systems=systems)
         except FitError as exc:
-            failed.append({"id": cid, "name": name, "reason": client_message(exc)})
+            failed.append({"id": cid, "name": name, "reason": plain_fit_reason(client_message(exc), df, mapping, unit)})
             continue
         except Exception as exc:  # noqa: BLE001 - one model failing never stops the rest
-            failed.append({"id": cid, "name": name, "reason": client_message(exc) or type(exc).__name__})
+            failed.append({"id": cid, "name": name,
+                           "reason": plain_fit_reason(client_message(exc) or "", df, mapping, unit)})
             continue
         gof = {g["id"]: g["value"] for g in payload.get("gof") or []}
         if payload.get("fit_warning"):
@@ -751,6 +779,53 @@ def fit_best(df: pd.DataFrame, mapping: dict, unit: str = "", gof_test: bool = T
                  "apart. BIC counts n as the number of failures."),
     })
     return payload, cache_id
+
+
+#: Library wording that isn't for a results table: code (``zi=True``), class
+#: names (GeneralizedOneRenewal) or a distribution's support.
+_LIBRARY_WORDS = re.compile(r"`|\b[A-Z][a-z]+(?:[A-Z][a-z]+){2,}\b|outside the support|zi=True")
+_TIE_WORDS = re.compile(r"tied event times|two failures at|time between failures above 0|outside the support")
+
+
+def _first_tie(df: pd.DataFrame, mapping: dict) -> tuple | None:
+    """The first system with two failures at the same time, and that time."""
+    try:
+        d, m = one_stream(df, mapping)
+        ins = build_inputs(d, m)
+        x, i = np.asarray(ins["x"], dtype=float), np.asarray(ins["i"])
+        c = np.asarray(ins.get("c") if ins.get("c") is not None else np.zeros(x.size))
+        n = np.asarray(ins.get("n") if ins.get("n") is not None else np.ones(x.size))
+    except Exception:  # noqa: BLE001 - no tie to name
+        return None
+    seen: set = set()
+    for xv, iv, cv, nv in zip(x, i, c, n):
+        if cv != 0 or not np.isfinite(xv):
+            continue
+        if (iv, xv) in seen or nv > 1:
+            return iv, xv
+        seen.add((iv, xv))
+    return None
+
+
+def plain_fit_reason(reason: str, df: pd.DataFrame, mapping: dict, unit: str = "") -> str:
+    """Why a Fit best candidate couldn't be fitted, in plain words with no
+    closing full stop (the table adds it): a tie between two failures of
+    one system (a renewal or imperfect-repair model needs a gap above 0) is
+    named with its time; other library wording (code, class names) becomes
+    one plain sentence (SWR-J01)."""
+    text = (reason or "").strip().rstrip(".")
+    if _TIE_WORDS.search(text):
+        tie = _first_tie(df, mapping)
+        if tie is not None:
+            system, at = tie
+            who = "" if mapping.get("one_stream") or not mapping.get("i") else f" of system {system}"
+            u = f" {canonical_unit(unit).lower()}" if canonical_unit(unit) else ""
+            return (f"two failures{who} at the same time (at {at:.6g}{u}): this model needs a time above 0 "
+                    "between failures")
+        return "this model needs a time above 0 between failures, and some are 0"
+    if not text or _LIBRARY_WORDS.search(text):
+        return "the fit's search found no best fit on this data"
+    return text
 
 
 def _per_system(payload: dict, df: pd.DataFrame, mapping: dict, windows, chosen: dict | None) -> None:
@@ -1092,7 +1167,46 @@ def _build_payload(np_model, para, inputs: dict, model_id: str, unit: str, gof_t
         _exact_hpp(payload, inputs, params_arr, n_events, n_systems, t_end)
     if model_id in SOFTWARE_GROWTH:
         payload["faults"] = growth_faults(model_id, para, n_events, n_systems, t_end, cis)
+        note = no_slowing_note(model_id, para, unit)
+        if note:
+            payload.setdefault("warnings", []).append(note)
     return _json_safe(payload)
+
+
+#: The finite-faults models that fit data whose failures aren't yet slowing:
+#: an S-shaped curve rises before it levels off, so SurPyval fits it where
+#: Goel-Okumoto (whose limit is a constant rate) refuses the same data.
+S_SHAPED = ("yamada_delayed_s", "inflection_s")
+
+
+def no_slowing_note(model_id: str, para, unit: str = "") -> dict | None:
+    """A warning on an S-shaped fit to failures that don't come slower as
+    time goes on: the same mean-time rule Goel-Okumoto's refusal uses (the
+    failures' mean time is not earlier than a constant rate would put it over
+    the same observation). The total and the faults left then come only
+    from where the S-shape is assumed to level off. None when the failures
+    do slow, or the rule can't be worked out (gaps in the records)."""
+    if model_id not in S_SHAPED:
+        return None
+    try:
+        from surpyval.recurrent.parametric.software_growth import limit_centroids
+
+        split = para.data.split_for_nhpp_likelihood()
+        if np.size(split.get("sel_to", [])) or np.size(split.get("gap_to", [])):
+            return None
+        seen, limit = (float(v) for v in limit_centroids(split, 1))
+    except Exception:  # noqa: BLE001 - no data on the model (restored), or a shape the rule doesn't cover
+        return None
+    if not (np.isfinite(seen) and np.isfinite(limit)) or seen < limit:
+        return None
+    u = f" {canonical_unit(unit).lower()}" if canonical_unit(unit) else ""
+    name = MODELS[model_id]["name"]
+    return {"id": "no_slowing", "text": (
+        f"The failures don't come slower as time goes on: their mean time, {seen:.4g}{u}, is not earlier than "
+        f"the {limit:.4g}{u} a constant rate would give over the same test (Goel-Okumoto refuses this data). "
+        f"{name}'s expected total and faults left come from where its curve is assumed to level off, beyond "
+        "the data. Compare it with Crow-AMSAA and a constant rate (HPP), or test for longer, until the "
+        "failures slow.")}
 
 
 def _cb_pair(values) -> list | None:
@@ -1137,8 +1251,16 @@ def growth_faults(model_id: str, para, n_events: int, n_systems: int, t_end: flo
         except Exception:  # noqa: BLE001 - no likelihood (restored without data): no interval
             remaining_ci = None
         target_t = float(np.asarray(para.inv_cif(np.array([FAULT_SHARE * total])), dtype=float).ravel()[0])
+    # The expected total can't be fewer than the faults already found: a Wald
+    # interval on ``a`` (symmetric on the log) can reach below them, so its
+    # lower end is raised to the number found (SWR-J08: 39.8 with 40 found).
+    total_ci = cis.get("a")
+    if total_ci is not None:
+        found = out["found"]
+        total_ci = [max(float(total_ci[0]), found), max(float(total_ci[1]), found)]
+        out["total_floor"] = found
     out.update({
-        "total": total, "total_ci": cis.get("a"),
+        "total": total, "total_ci": total_ci,
         "remaining": remaining, "remaining_ci": remaining_ci,
         "expected_found": expected_found,
         "share_found": expected_found / total if total > 0 else None,

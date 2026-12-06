@@ -1,0 +1,39 @@
+import Callout from "./ui/Callout.jsx";
+import { formatNumber } from "../format.js";
+
+// Readings that look wrong on upload (readingChecks.suspectReadings, CMA-J06): exact repeated rows and
+// readings far out of scale for their item, each named, with the fixes offered (``onFix``: "duplicates",
+// "scale" or "inches"). Nothing changes until one is pressed.
+export default function SuspectReadingsNotice({ suspects, m, busy = false, onFix }) {
+  if (!suspects || (!suspects.duplicates.length && !suspects.scale.length)) return null;
+  const dup = suspects.duplicates;
+  return (
+    <Callout tone="warning" role={null} title="Some rows look wrong"
+             actions={<span className="chip-row">
+               {dup.length > 0 && (
+                 <button type="button" className="secondary" disabled={busy} onClick={() => onFix("duplicates")}>
+                   Leave out the repeated rows</button>
+               )}
+               {suspects.scale.length > 0 && suspects.scale.every((x) => x.inches) && (
+                 <button type="button" className="secondary" disabled={busy} onClick={() => onFix("inches")}>
+                   Convert from inches (× 25.4)</button>
+               )}
+               {suspects.scale.length > 0 && (
+                 <button type="button" className="secondary" disabled={busy} onClick={() => onFix("scale")}>
+                   Leave out the out-of-scale readings</button>
+               )}
+             </span>}>
+      <ul className="m-0">
+        {dup.length > 0 && (
+          <li>{dup.length === 1 ? `Row ${dup[0]} repeats` : `Rows ${dup.slice(0, 6).join(", ")}${dup.length > 6 ? ", …" : ""} repeat`} an earlier row exactly.</li>
+        )}
+        {suspects.scale.slice(0, 6).map((x) => (
+          <li key={x.row}>
+            Row {x.row}{x.item ? ` (${x.item})` : ""}: {formatNumber(x.value)} in “{m}”, about {formatNumber(x.factor, { sig: 2 })}× off
+            its other readings (typically {formatNumber(x.typical)}){x.inches ? "; × 25.4 puts it in line, as if it were in inches" : ""}.
+          </li>
+        ))}
+      </ul>
+    </Callout>
+  );
+}

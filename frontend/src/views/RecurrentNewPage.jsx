@@ -18,9 +18,10 @@ import RecurrentResultView from "../components/RecurrentResultView.jsx";
 import ModelFrame, { AnswerLine } from "../components/model/ModelFrame.jsx";
 import { recurrentAnswer } from "../recurrentResults.js";
 import {
-  readingWithRecurrentMapping, recordEndIssue, recurrentIssues, recurrentMappingFromReading, recurrentWithCovariates,
-  savedRecurrentMapping,
+  looksLikeCounts, looksLikeGaps, readingWithRecurrentMapping, recordEndIssue, recurrentIssues,
+  recurrentMappingFromReading, recurrentWithCovariates, savedRecurrentMapping, summedGapsFile,
 } from "../recurrentMapping.js";
+import { readingPayload } from "../datasetReading.js";
 import { codedStatusNote } from "../readingCodes.js";
 import { fileStem } from "../datasetGuess.js";
 import {
@@ -31,6 +32,7 @@ import {
   getRecurrentModel,
   fitRecurrent,
   saveRecurrentModel,
+  uploadDataset,
   SPREADSHEET_ACCEPT,
 } from "../api.js";
 import { ErrorNotice } from "../components/StorageCap.jsx";
@@ -38,7 +40,7 @@ import Chip from "../components/ui/Chip.jsx";
 import { guessCostColumns, systemIds, toggleSystem } from "../recurrentSystems.js";
 import { formatDecimals } from "../format.js";
 import Loading from "../components/ui/Loading.jsx";
-import { InlineError } from "../components/ui/Callout.jsx";
+import Callout, { InlineError } from "../components/ui/Callout.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 
 import Card from "../components/ui/Card.jsx";
@@ -311,6 +313,48 @@ export default function RecurrentNewPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [datasetId, rd.cols]);
 
+  // Counts at inspections by default when the mapped data is counts (a count
+  // column with 0 counts, or named like counts found per period, and no
+  // status or end of record), once per dataset (SWR-J06, SWR-J07).
+  const recordedFor = useRef(null);
+  useEffect(() => {
+    if (!datasetId || !derived || recordedFor.current === datasetId) return;
+    recordedFor.current = datasetId;
+    if (startFrom) return; // the model's own setting
+    if (looksLikeCounts(derived.mapping, rd.facts)) pickRecorded("inspections");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [datasetId, derived]);
+
+  // x named like gaps and falling within a system: probably the times between
+  // failures (SWR-J04). Asked, never changed silently: "Sum the gaps" saves a
+  // new dataset with the gaps summed within each system, and fits from it.
+  const gapsLikely = !panel && !!detail && looksLikeGaps(map.x, map.i, detail.preview_columns, detail.preview);
+  const [summing, setSumming] = useState(false);
+  const [sumError, setSumError] = useState(null);
+  const sumGaps = async () => {
+    setSumming(true);
+    setSumError(null);
+    try {
+      const all = [];
+      let columns = [];
+      for (let offset = 0, pages = 0; pages < 50; pages += 1) {
+        const w = await getDatasetRows(datasetId, { offset, limit: 1000 });
+        columns = w.columns || columns;
+        all.push(...(w.rows || []));
+        offset += (w.rows || []).length;
+        if (!(w.rows || []).length || offset >= (w.n_rows || 0)) break;
+      }
+      const { file: summed, column } = summedGapsFile(columns, all, map.x, map.i, `${sourceName || "dataset"} gaps summed.csv`);
+      const next = { ...readingPayload(reading), x: column };
+      const ds = await uploadDataset(summed, `${sourceName || "Dataset"} (gaps summed)`, false, null, next);
+      onCreated(ds);
+    } catch (err) {
+      setSumError(err);
+    } finally {
+      setSumming(false);
+    }
+  };
+
   const onDrop = (e) => {
     e.preventDefault();
     setDragging(false);
@@ -531,6 +575,16 @@ export default function RecurrentNewPage() {
                   </p>
                 ))}
               </div>
+            )}
+            {!missing && !rd.editing && gapsLikely && (
+              <Callout tone="warning" role={null} title={`Does x (“${map.x}”) hold the times between failures?`}
+                       actions={<button type="button" className="secondary" onClick={sumGaps} disabled={summing}>
+                         {summing ? "Summing…" : "Sum the gaps"}</button>}>
+                Its values aren&rsquo;t increasing within a system, and its name says gaps. A repairable fit reads x as
+                each failure&rsquo;s time, counted from the start. If the column holds gaps, Sum the gaps saves a new
+                dataset with them added up within each system, and fits from it; this dataset stays as it is.
+                {sumError && <ErrorNotice error={sumError} inline />}
+              </Callout>
             )}
             {!missing && !rd.editing && (
               <>

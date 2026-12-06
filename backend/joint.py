@@ -250,6 +250,7 @@ def build_items(
     readings_mapping: dict,
     covariates: Optional[list] = None,
     c_invert: bool = False,
+    c_map: Optional[dict] = None,
 ) -> tuple[list[dict], dict]:
     """Each unit as a plain record, with its readings grouped, and a summary.
 
@@ -260,7 +261,8 @@ def build_items(
     observation). ``readings_mapping`` names the readings table's ``id``,
     ``age`` and ``value``. Ages are since new. ``covariates`` are numeric
     columns of the lifetimes table. ``c_invert`` flips 0 and 1 (a sheet
-    with 1 = failed).
+    with 1 = failed). ``c_map`` reads a status in words as the dataset's
+    reading does (``{"failed": 0, "running": 1}``), before any flip.
 
     A record: ``{"id", "x" | "xl"+"xr", "c", "tl", "z", "markers": [[age,
     value], ...]}``. Raises :class:`FitError` with what to fix."""
@@ -299,7 +301,13 @@ def build_items(
         xr = _numbers(_column(life, mapping["xr"], "upper age"), "upper age")
     else:
         x = _numbers(_column(life, mapping["x"], "age"), "age")
-    raw_c = _numbers(_column(life, mapping["c"], "censoring"), "censoring")
+    status = _column(life, mapping["c"], "censoring")
+    if c_map:
+        # The dataset's reading of the words (CMA-J05: "failed" / "running"), as every other fit reads them.
+        from backend.fitting import map_censor_column
+
+        status = map_censor_column(pd.DataFrame({"c": status}), "c", c_map)["c"]
+    raw_c = _numbers(status, "censoring")
     if np.isnan(raw_c).any():
         raise FitError("Every unit needs a censoring flag (0 = failed, 1 = still running).")
     c = raw_c.astype(int)
@@ -517,8 +525,15 @@ def horizons(unit: Optional[str], alpha: Optional[float] = None) -> dict:
     key = normalize_unit(unit)
     if key in _DAYS_PER:
         per = _DAYS_PER[key]
-        return {"values": [d / per for d in HORIZON_DAYS], "labels": [f"{d} days" for d in HORIZON_DAYS],
-                "basis": "days"}
+        values = [d / per for d in HORIZON_DAYS]
+        if per < 1:
+            # A unit shorter than a day (hours): said in the model's own unit first, so "30 days" on an
+            # hours model isn't read as 30 days of running (CMA-J05): "720 hours (30 days)".
+            shown = unit_in_text(unit) or key + "s"
+            labels = [f"{v:,.6g} {shown} ({d} days)" for v, d in zip(values, HORIZON_DAYS)]
+        else:
+            labels = [f"{d} days" for d in HORIZON_DAYS]
+        return {"values": values, "labels": labels, "basis": "days"}
     base = float(alpha) if alpha and math.isfinite(alpha) and alpha > 0 else 100.0
     vals = [_nice(base * f) for f in (0.1, 0.25, 0.5)]
     shown = unit_in_text(unit) or "time units"

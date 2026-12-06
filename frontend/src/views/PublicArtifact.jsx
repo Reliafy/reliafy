@@ -26,7 +26,7 @@ import { SequentialResult } from "../components/SequentialTestPlan.jsx";
 import { ComparisonResult } from "../components/ComparisonPlan.jsx";
 import IntervalAnalysisResult from "../components/IntervalAnalysisResult.jsx";
 import PreviewTable from "../components/PreviewTable.jsx";
-import { sharedRowsHeading } from "../sharedRows.js";
+import { shareExpiryText, sharedRowsHeading } from "../sharedRows.js";
 import PublicRbd from "../components/PublicRbd.jsx";
 import ReportView from "./PublicReport.jsx";
 import { downloadPublicModelPython, getPublicArtifact, unlockPublicLink } from "../api.js";
@@ -372,6 +372,9 @@ export default function PublicArtifact() {
         {locked && !error && <PasswordGate token={token} onUnlocked={onUnlocked} />}
         {!error && !locked && !data && (
           <div style={{ margin: "3rem auto", maxWidth: 520 }}><Loading card /></div>
+        )}
+        {data && shareExpiryText(data.expires_at) && (
+          <p className="text-muted sm public-app share-expiry">{shareExpiryText(data.expires_at)}</p>
         )}
         {data?.collection === "reports" && (
           <div className="app public-app">

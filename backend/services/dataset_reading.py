@@ -352,6 +352,12 @@ def _status_key(value) -> str:
     return v.lower()
 
 
+def _code_column(fact: dict) -> bool:
+    """frontend ``isCodeColumn``: a column of 0/1 codes only (a flag), by its few values."""
+    vals = [str(v).strip() for v in (fact.get("values") or {}) if str(v).strip()]
+    return bool(vals) and all(v in ("0", "1") for v in vals)
+
+
 def guess_status(column: str, facts: dict) -> dict:
     """frontend ``guessStatus`` + ``encodeStatus``: ``{c_invert, c_map}``."""
     if not column:
@@ -574,8 +580,16 @@ def guess(preview: dict) -> dict:
     reps = facts.get(out["i"], {}).get("n_unique")
     repeated = bool(out["i"]) and reps is not None and reps < n_rows
     if not tvc and not out["tr"]:
-        out["tr"] = next((c["name"] for c in cols if c["name"] not in used and _numeric(c.get("dtype"))
-                          and _END_NAMES.search(_words(c["name"]))), "")
+        # A 0/1 column is never a time: one named like an end of record
+        # ("end_of_record": 1 on each system's last row) is the status (SWR-J05).
+        ends = [c["name"] for c in cols if c["name"] not in used and _numeric(c.get("dtype"))
+                and _END_NAMES.search(_words(c["name"]))]
+        flag = next((c for c in ends if _code_column(facts.get(c, {}))), "")
+        if flag and not out["c"]:
+            out["c"] = flag
+            out.update(guess_status(flag, facts))
+            used.add(flag)
+        out["tr"] = next((c for c in ends if c != flag and not _code_column(facts.get(c, {}))), "")
         if out["tr"]:
             used.add(out["tr"])
     if not out["e"] and repeated:

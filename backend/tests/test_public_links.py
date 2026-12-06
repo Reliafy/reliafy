@@ -91,6 +91,18 @@ def test_owner_creates_link_and_public_read_works(client):
     assert data["shared_by"] == "Alice"
     assert data["artifact"]["name"] == "Pump bearings"
     assert data["artifact"]["results"]["distribution"].lower().startswith("weibull")
+    assert data["expires_at"] is None
+
+
+def test_the_public_page_says_when_its_link_expires(client):
+    """CMA-J07: the share page didn't say when the link stops opening; its payload now carries the expiry."""
+    client.act_as(A)
+    model_id = _save_model(client)
+    made = client.post("/api/public-links", json={"collection": "models", "artifact_id": model_id,
+                                                  "expires_in_days": 7}).json()
+    client.act_as(None)
+    data = client.get(f"/api/public/{made['token']}").json()
+    assert made["expires_at"] and data["expires_at"][:10] == str(made["expires_at"])[:10]
 
 
 def test_public_payload_has_no_identities(client):

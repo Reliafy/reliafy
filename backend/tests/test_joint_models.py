@@ -168,6 +168,12 @@ def test_the_data_checks_say_what_to_fix():
     flipped = L.assign(running=1 - L.running)
     items, _ = joint.build_items(flipped, R, LIFE_MAP, READ_MAP, c_invert=True)
     assert [it["c"] for it in items] == L.running.tolist()
+    # CMA-J05: a status in words, read as the dataset's reading reads it (c_map), not refused.
+    worded = L.assign(running=L.running.map({0: "failed", 1: "running"}))
+    items, _ = joint.build_items(worded, R, LIFE_MAP, READ_MAP, c_map={"failed": 0, "running": 1})
+    assert [it["c"] for it in items] == L.running.tolist()
+    with pytest.raises(joint.FitError):
+        joint.build_items(worded, R, LIFE_MAP, READ_MAP)
 
 
 def test_a_saved_fit_round_trips(fitted):
@@ -776,3 +782,24 @@ def test_a_joint_model_saved_before_the_unit_loads_with_its_saved_unit(fitted):
                 serialized={"format": "surpyval_joint", "model": old})
     assert joint_service.live(doc).unit == "Days"
     assert "unit" not in doc.serialized["model"]  # nothing rewritten
+
+
+def test_the_fit_request_keeps_a_status_read_by_words():
+    from backend.services import joint as joint_service
+
+    spec = joint_service.spec_from({"dataset_id": "d1", "mapping": LIFE_MAP, "readings_mapping": READ_MAP,
+                                    "c_map": {"failed": 0, "running": "1"}})
+    assert spec["c_map"] == {"failed": 0, "running": 1}
+    assert "c_map" not in joint_service.spec_from({"dataset_id": "d1", "mapping": LIFE_MAP,
+                                                   "readings_mapping": READ_MAP})
+    with pytest.raises(joint.FitError, match="failed \\(0\\) or still running \\(1\\)"):
+        joint_service.spec_from({"dataset_id": "d1", "mapping": LIFE_MAP, "readings_mapping": READ_MAP,
+                                 "c_map": {"lost": 2}})
+
+
+def test_an_hours_model_says_its_horizons_in_hours():
+    """CMA-J05: "30 days" on a model whose ages are hours read as unclear; the hours come first."""
+    h = joint.horizons("Hours")
+    assert h["values"] == [720.0, 2160.0, 8760.0]
+    assert h["labels"] == ["720 hours (30 days)", "2,160 hours (90 days)", "8,760 hours (365 days)"]
+    assert joint.horizons("Days")["labels"] == ["30 days", "90 days", "365 days"]
