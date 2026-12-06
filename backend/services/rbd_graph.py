@@ -78,17 +78,27 @@ PRODUCTION_KEYS = ("production",)
 #: "Never fails" and Status > Working) or failed, on the block types that take a model.
 STATES = ("working", "failed")
 STATE_TYPES = ("component", "series", "parallel", "standby")
+#: A junction (knode) never fails, so "working" says nothing there; it can be pinned failed, a gate
+#: that cuts off every path through it (BlockSim's "set as failed" node or subdiagram). The analysis
+#: holds it broken: non-repairable through RePyability's broken nodes, repairable as a stand-in held down.
+FAILED_ONLY_TYPES = ("knode",)
 
 
 def check_state(ntype: str, data: dict, where: str) -> None:
-    """A block's pinned ``state``: working or failed, on a block that takes a model; blank drops it."""
+    """A block's pinned ``state``: working or failed, on a block that takes a model, or failed on a
+    junction (a cut-off gate); blank drops it."""
     if data.get("state") in (None, ""):
         data.pop("state", None)
         return
     if data["state"] not in STATES:
         raise GraphError(f"{where}: state is working (never fails) or failed.")
+    if ntype in FAILED_ONLY_TYPES:
+        if data["state"] != "failed":
+            raise GraphError(f"{where}: a junction never fails already; its state can only be failed.")
+        return
     if ntype not in STATE_TYPES:
-        raise GraphError(f"{where}: only {', '.join(STATE_TYPES)} blocks take a state.")
+        raise GraphError(f"{where}: only {', '.join(STATE_TYPES)} blocks take a state "
+                         "(a junction takes failed only).")
 
 
 class GraphError(ValueError):
