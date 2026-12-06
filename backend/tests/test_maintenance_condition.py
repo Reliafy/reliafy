@@ -37,3 +37,23 @@ def test_trend_projects_the_alarm_and_a_breach_raises_one_work_order():
     before = m.s.snapshot()
     m.s.rebuild()
     assert m.s.snapshot() == before
+
+
+def test_readings_past_alarm_list_every_point_at_or_past_a_limit():
+    """Home's "Needs attention" list: a condition point whose latest reading is at or past
+    a limit, high or low; a point back within its limits, or with no limits, isn't listed."""
+    m = Maintenance(GraphStore(":memory:", PROJECTORS), "user-c")
+    pid = m.create_position("Pool pump")["id"]
+    hot = m.add_point(pid, "Vibration", unit="mm/s", alarm_above=7.1)
+    low = m.add_point(pid, "Oil pressure", unit="bar", alarm_below=2.0)
+    back = m.add_point(pid, "Temperature", unit="°C", alarm_above=80)
+    m.add_point(pid, "Run hours", unit="h")
+    m.record_reading(hot["id"], 7.4, _ago(1))
+    m.record_reading(low["id"], 2.0, _ago(1))
+    m.record_reading(back["id"], 85, _ago(3))
+    m.record_reading(back["id"], 70, _ago(1))
+    rows = m.readings_past_alarm()
+    assert [(r["name"], r["status"], r["reading"], r["limit"]) for r in rows] == [
+        ("Oil pressure", "low", 2.0, 2.0), ("Vibration", "high", 7.4, 7.1)]
+    assert rows[0]["on"] == {"kind": "position", "id": pid, "name": "Pool pump"}
+    assert rows[1]["read_on"] == _ago(1) and rows[1]["unit"] == "mm/s"

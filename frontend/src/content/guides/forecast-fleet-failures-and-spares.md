@@ -158,6 +158,11 @@ its range, and each month's expectation and range.
    typed: 730 hours a month becomes 2,190 hours a quarter, a 12-month horizon
    becomes 4 quarters, and the items' own rates, the lead time and the review
    interval follow, so the forecast covers the same time at the same use.
+   **Starts** is the day the horizon begins: today unless you pick a later
+   day. For a calendar-year budget, set it to 1 January and the horizon to 12
+   months. The items keep running, failing and being replaced from today until
+   then; only failures from the start day are counted, and the answer says
+   "Expected failures, 12 months from 1 Jan 2027".
 4. Press **Save & forecast**.
 
 ![A new forecast: name, equipment type and the model it runs on](/guides/img/fleet-02-new.png)

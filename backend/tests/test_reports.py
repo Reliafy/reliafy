@@ -509,3 +509,20 @@ def test_facts_round_to_three_significant_figures():
     assert num(None) is None and num(float("nan")) is None and num(True) is None
     assert pct(0.50453, 2) == "50%" and pct(0.99) == "99%"
     assert unverified_numbers("MTTF is 1,270 hours, about 2 years, 99.5% up", ["MTTF: 1,270 hours"]) == ["99.5"]
+
+
+def test_a_section_read_in_the_app_names_its_item_the_share_page_doesn_t(client):
+    """Reports › a report › View links each section to the model it came from (its
+    item_id); the share page carries no ids, so it links nowhere."""
+    client.act_as(A)
+    model_id = _fit_model(client)
+    rep = _report(client, [{"collection": "models", "artifact_id": model_id}]).json()
+    inside = client.get(f"/api/reports/{rep['id']}/view")
+    assert inside.status_code == 200, inside.text
+    assert inside.json()["sections"][0]["item_id"] == model_id
+    shared = _view(client, _link(client, rep["id"])["token"]).json()["artifact"]
+    assert "item_id" not in shared["sections"][0]
+    # An item that's gone has nothing to open.
+    client.act_as(A)
+    assert client.delete(f"/api/models/{model_id}").status_code == 200
+    assert "item_id" not in client.get(f"/api/reports/{rep['id']}/view").json()["sections"][0]

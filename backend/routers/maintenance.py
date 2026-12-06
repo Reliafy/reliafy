@@ -357,7 +357,7 @@ def _overview(m: Maintenance, tree: bool, on: bool, days: int = 30) -> dict:
         out["tree"] = m.tree()
     return {**out, "due": due, "open_work_orders": wos, "late": m.late_counts(wos, due),
             "proposals": m.proposals("pending"), "critical_spares": m.critical_spares_short(),
-            "work_management": on}
+            "alarms": m.readings_past_alarm(), "work_management": on}
 
 
 @router.get("/tree")

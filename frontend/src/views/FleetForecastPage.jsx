@@ -33,6 +33,9 @@ import Callout, { InlineError } from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import Reason from "../components/ui/Reason.jsx";
 import ColumnTip from "../components/ui/ColumnTip.jsx";
+import { formatDate } from "../dates.js";
+import { workspaceToday } from "../workspaceDate.js";
+import { laterStart } from "../fleetUsage.js";
 
 const METHOD_OPTIONS = [
   { value: "renewals", label: "Failures with replacement", hint: "Failed items are replaced and can fail again — spares demand." },
@@ -326,6 +329,11 @@ export default function FleetForecastPage() {
   const settingsPeriod = String(settings.period_label || "periods");
   const settingsWord = settingsPeriod.replace(/s$/i, "");
   const horizon = `${forecast.periods} ${Number(forecast.periods) === 1 ? periodWord : forecast.period_label}`;
+  // The day the horizon starts: today unless one is set (a calendar-year budget from 1 Jan).
+  const today = workspaceToday();
+  const startsLater = laterStart(forecast.start_date, today);
+  const settingsStart = laterStart(settings.start_date, today);
+  const windowText = startsLater ? `${horizon} from ${formatDate(forecast.start_date)}` : `next ${horizon}`;
 
   // Settings, items, then the answer (#311). The answer, Export CSV and the
   // alerts wait for the first computed save: until then the page asks for
@@ -360,6 +368,7 @@ export default function FleetForecastPage() {
       ? `${formatNumber(settings.default_rate, { sig: 6 })}${unit ? ` ${unitInText(unit)}` : ""} of use a ${settingsWord} per item`
       : items.length > 0 && noUsage === 0 ? "each item at its own rate" : `no usage per ${settingsWord} yet`,
     periodsText(settings.periods ?? 12, settingsPeriod),
+    settingsStart ? `starting ${formatDate(settings.start_date)}` : null,
     methodText,
     settings.rate_source === "estimated" ? "rates from API readings" : null,
     single && !repairable && (!blank(settings.warranty_use) || !blank(settings.warranty_periods)) ? "warranty limits" : null,
@@ -465,6 +474,10 @@ export default function FleetForecastPage() {
               <QuantityInput label="Horizon" suffix={settings.period_label || "months"} chars={4} min="1" max="120"
                              value={settings.periods ?? 12}
                              onChange={(text) => setSetting("periods", text)} />
+            </Field>
+            <Field label="Starts" title="The day the horizon starts: 1 Jan for a calendar-year budget. Items keep running, failing and being replaced from today until then.">
+              <TextInput type="date" value={settings.start_date || today} min={today}
+                         onChange={(e) => setSetting("start_date", e.target.value && e.target.value !== today ? e.target.value : null)} />
             </Field>
             <Field label="Period" className="fleet-fld-period">
               <TextInput value={periodDraft ?? settings.period_label ?? "months"} list="fleet-period-options"
@@ -584,7 +597,7 @@ export default function FleetForecastPage() {
           <ResultSummary
             wt="fleet-answer"
             stats={[
-              { label: single && !repairable ? `Expected items failing, next ${horizon}` : `Expected failures, next ${horizon}`,
+              { label: single && !repairable ? `Expected items failing, ${windowText}` : `Expected failures, ${windowText}`,
                 value: `≈ ${formatNumber(forecast.expected)}`, hint: counted ? sentence(counted.replace(/^, /, "")) : undefined },
               range && { label: `Likely range (${rangeLevelText(forecast.interval_level)} two-sided)`, value: range, hint: rangeHint },
               forecast.periods > 1 && {

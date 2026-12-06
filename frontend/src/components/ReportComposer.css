@@ -124,7 +124,8 @@
   body.printing-report .rc-bar,
   body.printing-report .section-header,
   body.printing-report .plot-dl,
-  body.printing-report .modebar-container { display: none !important; }
+  body.printing-report .modebar-container,
+  body.printing-report .report-open { display: none !important; }
   body.printing-report .layout,
   body.printing-report .content { display: block; margin: 0; padding: 0; }
   @page { margin: 14mm 12mm; }
