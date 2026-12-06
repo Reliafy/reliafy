@@ -172,10 +172,21 @@ def _use_age(m: Maintenance, position_id: str, fitment: dict, unit: str, horizon
     if planned is not None:
         per_day, basis = planned[0], "plan"
     read_today = bool(readings) and readings[-1]["on"] >= m.today()
-    if per_day is None and not (age_only and read_today):
+    # An age alone (an "as today" start) from a counter with no rate: its latest reading is the age at
+    # that reading, not carried on to today (FLT-J08: one reading on 30 Nov is 6,100 h, never "no age").
+    held_at_reading = age_only and per_day is None and bool(readings) and not read_today
+    if per_day is None and not (age_only and readings):
         return {"reason": f"its {unit} counter needs two readings at least a day apart for a usage rate"}
-    start = svc._reading_at(readings, fitment["from"])
     zero = None
+    if fitment.get("from_precision") == svc.UNKNOWN and readings:
+        # Fitted on an unknown date: never "new on the day it was recorded" (that read the counter's own
+        # reading as its zero, age 0). The counter is the only information, so its latest reading is the
+        # age, counted from the counter's 0, and said.
+        start = 0.0
+        zero = {"how": "counter_zero", "note": "counted from the counter's 0: the date it was fitted is unknown, "
+                                               "so it's taken as in since the counter started"}
+    else:
+        start = svc._reading_at(readings, fitment["from"])
     if start is None:
         since = [r for r in readings if r["on"] >= fitment["from"]]
         if not since:
@@ -187,7 +198,7 @@ def _use_age(m: Maintenance, position_id: str, fitment: dict, unit: str, horizon
     last = readings[-1]
     # Read some days ago: what it has added since, through its operating plan where it has one (from the
     # reading's moment to the start of today, the hours the plan runs in between), else at its rate.
-    ahead = _since_reading(m, position_id, counter, readings)
+    ahead = None if held_at_reading else _since_reading(m, position_id, counter, readings)
     by = "plan"
     if ahead is None:
         ahead = max(0, (date.fromisoformat(m.today()) - date.fromisoformat(last["on"])).days) * (per_day or 0.0)
@@ -196,7 +207,8 @@ def _use_age(m: Maintenance, position_id: str, fitment: dict, unit: str, horizon
     projected = {"added": ahead, "by": by} if ahead > 0 else None
     return {"age": max(0.0, float(last["value"]) - float(start) + ahead), "per_day": per_day, "basis": basis,
             "counter": {"id": counter["id"], "name": counter["name"], "reading": last["value"], "read_on": last["on"]},
-            **({"zero": zero} if zero else {}), **({"projected": projected} if projected else {})}
+            **({"zero": zero} if zero else {}), **({"projected": projected} if projected else {}),
+            **({"as_of": last["on"]} if held_at_reading else {})}
 
 
 def _since_reading(m: Maintenance, position_id: str, counter: dict, readings: list[dict]) -> float | None:

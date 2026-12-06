@@ -376,7 +376,14 @@ def age_now_for(user, org: str, actor: str, time_zone, graph: dict, any_start: b
         p = m.s.node(m.org, owner["position_id"])
         if p is None:
             return {"reason": "its position isn't there any more"}
-        return rbd_tree_plan.block_age(m, p, graph.get("unit") or "")
+        if owner.get("built_from") != "model":
+            # Its one block stands for a position inside (a truck of one part, FLT-J08): that part's age,
+            # not the truck's.
+            node = rbd_missions.simple_block(graph)
+            p = rbd_tree_plan.block_positions(m, p["id"], [node]).get(node["id"]) or p
+        # As a mission flown as today reads it: with nothing fitted, the position's counter (or the
+        # nearest above) from its 0, said (mission_answers.today_state does the same per block).
+        return rbd_tree_plan.block_age(m, p, graph.get("unit") or "", unfitted_counter=True)
     except Exception:  # noqa: BLE001 - said in words, worked out from new
         logger.exception("Couldn't read a mission's age now")
         return {"reason": "the item's age couldn't be read"}
@@ -610,7 +617,8 @@ def sync_built_copies(m, session, ctx: AccessCtx, owner: dict) -> None:
 def built_rollup(session, ctx: AccessCtx, rbd, mission_id: str) -> tuple[int, dict]:
     """(status, payload) of one design mission flown on each item built from the design, each from its
     own starting state (as today, with its own what-ifs): {mission, design: {chance, method}, items:
-    [{rbd_id, position_id, top_position_id, serial, name, chance, method, start, renewed, message}],
+    [{rbd_id, position_id, top_position_id, serial, name, chance, method, start, no_ages, renewed, message}]
+    (no_ages: as today, but no block had an age to read, so the figure is from new),
     all_together: {chance, note} | None, notes}. 404 where it isn't a design's mission or Maintenance
     isn't on for the caller."""
     from backend.maintenance import built_missions
@@ -661,12 +669,20 @@ def built_rollup(session, ctx: AccessCtx, rbd, mission_id: str) -> tuple[int, di
             items.append({**row, "chance": None, "message": "Its copy of the mission has no phases."})
             continue
         setup = rbd_missions.setup_of(g) or {}
-        state, renewed = None, []
-        if setup.get("from") == "today" and not rbd_missions.is_simple(g, mis):
+        state, renewed, no_ages = None, [], False
+        simple = rbd_missions.is_simple(g, mis)
+        if setup.get("from") == "today" and not simple:
             state, _, ages = as_today_state(ctx.user, ctx.write_owner, ctx.uid, tz, g, mis["phases"])
             renewed = [a["label"] for a in ages if a.get("renewed")]
+            # As today with no block's age to read (no counter readings, nothing fitted): a from-new
+            # figure, labelled as one rather than "As today" (FLT-J02).
+            no_ages = not any(a.get("age") is not None for a in ages if not a.get("renewed"))
         age_now = None if state else age_now_for(ctx.user, ctx.write_owner, ctx.uid, tz, g)
-        items.append({**row, "mission_id": mis["id"], "start": setup.get("from") or "new",
+        start = setup.get("from") or "new"
+        if simple:
+            start = "today" if (rbd_missions.start_of(g) or {}).get("now") else "new"
+            no_ages = start == "today" and (age_now or {}).get("age") is None
+        items.append({**row, "mission_id": mis["id"], "start": start, **({"no_ages": True} if no_ages else {}),
                       "renewed": renewed, **fly(g, mis, state, age_now)})
     chances = [r.get("chance") for r in items]
     together = None

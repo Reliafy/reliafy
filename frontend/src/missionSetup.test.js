@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  builtStartLabel,
   DEFAULT_SETUP, boundText, lengthLine, rangeShort, clockOf, withClock, phaseShown, phaseStored, chanceOf, missionLength, calendarText, runsOnBody, runsOnOptions, sameSetup, setupBody,
   setupErrors, setupForm, pastBody, startBlocks, startLine, withPast, missionStale,
 } from "./missionSetup.js";
@@ -164,4 +165,11 @@ test("as today never claims items' ages for a block taken as new; it names them 
   assert.equal(startLine({ ...today, start_ages: [{ label: "Final drive", age: 6240 }, { label: "Brake", age: null }] }),
     "Blocks start at their items' ages today, except Brake: taken as new, with no age to read.");
   assert.match(startLine({ setup: { from: "today", no_ages: true } }), /every block starts new/);
+});
+
+test("a built item with no ages says its figure is from new, not As today (FLT-J02)", () => {
+  assert.equal(builtStartLabel({ start: "today" }), "As today");
+  assert.equal(builtStartLabel({ start: "today", no_ages: true }), "From new (no ages recorded)");
+  assert.equal(builtStartLabel({ start: "new" }), "New");
+  assert.equal(builtStartLabel({ start: "today", message: "Its mission can't be opened." }), "Its mission can't be opened.");
 });

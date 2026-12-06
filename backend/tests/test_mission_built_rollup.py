@@ -54,6 +54,9 @@ def test_each_built_items_figure_in_one_table(m, db, monkeypatch):
     assert rows["0007"]["chance"] == pytest.approx(a07, rel=1e-12)
     assert rows["0007"]["chance"] < design - 1e-4
     assert rows["0007"]["start"] == "today" and rows["0007"]["renewed"] == []
+    # FLT-J02: 0044 has no age to read anywhere (nothing fitted, no counter readings), so its figure is
+    # the from-new one and the row says so ("From new (no ages recorded)"), never "As today".
+    assert rows["0044"]["no_ages"] is True and not rows["0007"].get("no_ages")
     assert out["all_together"]["chance"] == pytest.approx(a07 * a44, rel=1e-12)
     assert out["all_together"]["note"] == router.ALL_TOGETHER_NOTE
 

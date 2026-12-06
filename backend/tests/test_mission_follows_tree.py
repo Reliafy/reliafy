@@ -199,3 +199,49 @@ def test_a_saved_model_edited_after_the_mission_was_worked_out_is_said_not_hidde
     # A phase changed as well: the old figure no longer stands for this mission at all.
     longer = [{**p, "duration": p["duration"] * 2} for p in mission["phases"]]
     assert "result" not in rm.summary(graph, {**mission, "phases": longer}, results)
+
+
+def _truck(m, db):
+    """FLT-J01's TR-90 truck: engine, transmission, hydraulic pump and two wheel motors marked on the tree
+    "No, both needed" (an all-needed set, k = n, as #1416 stores it)."""
+    top = m.create_position("HT-02 haul truck")["id"]
+    ids = {n: m.create_position(n, parent_id=top)["id"]
+           for n in ("Engine", "Transmission", "Hydraulic pump", "Wheel motor 1", "Wheel motor 2")}
+    for n, mtbf in (("Engine", 14000), ("Transmission", 12000), ("Hydraulic pump", 9000),
+                    ("Wheel motor 1", 20000), ("Wheel motor 2", 20000)):
+        pm.link_saved(m, db, OWNERS, set(), ids[n], "model", _exp_model(db, n, mtbf))
+    return top, ids
+
+
+def test_an_all_needed_set_on_the_tree_is_a_redundancy_answer(m, db):
+    """FLT-J01: the mission warned "the tree doesn't say which positions are redundant" though the
+    tree marked the wheel motors All needed. That set is the answer: no warning, and the figure is
+    every block needed (the series figure is right here)."""
+    top, ids = _truck(m, db)
+    m.create_group("Wheel motors", [ids["Wheel motor 1"], ids["Wheel motor 2"]], k=2)
+    made = pm.build_mission_rbd(m, db, OWNERS, set(), top, ORG, "Week", tree=True,
+                                setup={"from": "new", "clock": "operating"}, length={"value": 140, "unit": "hours"})
+    graph = db.rbds.find_one({"_id": made["rbd"]["id"]})["graph"]
+    assert made["series_warning"] is None
+    assert rm.series_warning(graph) is None
+    rate = 1 / 14000 + 1 / 12000 + 1 / 9000 + 2 / 20000
+    assert _chance(db, graph) == pytest.approx(math.exp(-140 * rate), rel=1e-9)
+
+
+def test_a_mission_saved_before_with_the_flag_stops_warning_once_the_set_is_on_its_blocks(m, db):
+    """One already saved with the old flag (tst's FLT-J01 truck): its blocks carry the all-needed mark,
+    so the warning reads that and stays quiet."""
+    top, ids = _truck(m, db)
+    m.create_group("Wheel motors", [ids["Wheel motor 1"], ids["Wheel motor 2"]], k=2)
+    made = pm.build_mission_rbd(m, db, OWNERS, set(), top, ORG, "Week", tree=True,
+                                setup={"from": "new", "clock": "operating"}, length={"value": 140, "unit": "hours"})
+    graph = db.rbds.find_one({"_id": made["rbd"]["id"]})["graph"]
+    old = {**graph, "mission_of": {**graph["mission_of"], "built_in_series": True}}
+    assert rm.series_warning(old) is None
+
+
+def test_with_no_set_at_all_it_still_warns(m, db):
+    top, ids = _truck(m, db)
+    made = pm.build_mission_rbd(m, db, OWNERS, set(), top, ORG, "Week", tree=True,
+                                setup={"from": "new", "clock": "operating"}, length={"value": 140, "unit": "hours"})
+    assert "placed in series" in made["series_warning"]

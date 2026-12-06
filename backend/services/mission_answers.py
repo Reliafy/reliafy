@@ -641,6 +641,27 @@ def _chance_notes(chance: dict) -> list[str]:
     return kept
 
 
+def _simple_start(graph: dict, setup: dict, start: dict, age_now: Optional[dict]) -> tuple[dict, list[dict]]:
+    """(setup, start_ages) for a plain mission: the setup's starting state is the mission's own ("today"
+    for Its age now, else "new"), and its one block's row says the age it flew from, or why it was taken
+    as new."""
+    wanted = (rbd_missions.start_of(graph) or {}).get("now") or start.get("wanted") == "now"
+    setup = {**setup, "from": "today" if wanted else "new"}
+    if not wanted:
+        return setup, []
+    node = rbd_missions.simple_block(graph) or {}
+    row = {"block": node.get("id"), "label": (node.get("data") or {}).get("label") or node.get("id"),
+           "unit": str(graph.get("unit") or "").lower()}
+    got = age_now or {}
+    if start.get("basis") == "now":
+        age = float(start.get("age") or 0.0)
+        return setup, [{**row, "age": age, "starts_new": age <= 0, "source": got.get("basis") or "",
+                        "note": got.get("note") or start.get("note") or "",
+                        **({"zero": got["zero"]} if got.get("zero") else {})}]
+    reason = got.get("reason") or "its age now couldn't be read here"
+    return setup, [{**row, "age": None, "starts_new": True, "reason": reason}]
+
+
 def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Optional[str] = None,
             today: Optional[str] = None, simulate: bool = False, age_now: Optional[dict] = None,
             from_state: Optional[str] = None) -> dict:
@@ -680,6 +701,11 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
         state, more = rbd_missions.starting_state(state, setup, graph, start_ages)
         notes += more
     chance = rbd_missions.analyze(db, owner_id, graph, phases, current_state=state, age_now=age_now, weakest=False)
+    if simple:
+        # A plain mission flies from its own starting age (New, An age, Its age now): the setup and the
+        # Starting ages say that one, so "As today" is never shown over a from-new figure (FLT-J08).
+        setup, start_ages = _simple_start(graph, setup, chance.get("start") or {}, age_now)
+        no_ages = bool(start_ages) and start_ages[0]["age"] is None
     # The failures and the bound take each block's age; a stress so far is used in the chance only (said).
     state, past = rbd_missions.split_past(state)
     total = float(chance.get("duration") or rbd_missions.duration(phases))

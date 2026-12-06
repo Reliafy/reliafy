@@ -285,6 +285,14 @@ export function startLine(answers) {
   return `Blocks start at their items' ages today, except ${names}: taken as new, with no age to read.`;
 }
 
+// A built item's Starting state in a design mission's Built items table (FLT-J02): "As today" only
+// where some block had an age to read; with none, its figure is the from-new one, said.
+export function builtStartLabel(row) {
+  if (row?.message) return row.message;
+  if (row?.start !== "today") return "New";
+  return row.no_ages ? "From new (no ages recorded)" : "As today";
+}
+
 // Whether a mission is out of date (a position's model in use changed since it was built), from
 // whichever read says so: the last Calculate, its answers or its own detail. The editor shows the
 // same Out of date card and Refresh the answers do, so the figure is never read as current
