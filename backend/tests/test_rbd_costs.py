@@ -162,8 +162,11 @@ def test_age_replacement_raises_availability_and_lowers_cost():
     split = timed["downtime"]
     assert split["basis"] == "exact" and split["preventive_blocks"] == 1
     assert split["failures"] + split["maintenance"] == pytest.approx(1 - timed["steady_state_availability"])
-    # ... all of it planned: the failures' share is the instant-PM downtime.
-    assert split["failures"] == pytest.approx(1 - instant["steady_state_availability"], rel=1e-9)
+    # ... as planned downtime. The time the pump is failed is a slightly smaller share than with
+    # instant replacements, as the replacements' own time stretches each cycle (RePyability's split,
+    # not the instant-replacement copy's downtime that Reliafy used before December 2026).
+    assert split["failures"] < 1 - instant["steady_state_availability"]
+    assert split["failures"] == pytest.approx(0.00933399, rel=1e-5)
     assert split["maintenance"] > 0 and split["planned_outages_per_window"] > 0
     assert instant["downtime"]["maintenance"] == 0.0
 

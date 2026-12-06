@@ -364,3 +364,131 @@ def test_offset_fit_band_uses_each_draws_own_offset(client):
     lo, hi = np.percentile(sf, [5, 95])
     assert at["lower"] == pytest.approx(lo, abs=0.03)
     assert at["upper"] == pytest.approx(hi, abs=0.03)
+
+
+# --- Regression and load-sharing blocks are redrawn (RePyability 0.17+) ------------------------
+def _ph_entry(n=40, seed=0):
+    """A Weibull PH model on (time, age) from ``n`` units: the fewer, the wider its covariance."""
+    from surpyval import Weibull, WeibullPH
+
+    rng = np.random.default_rng(seed)
+    age = rng.normal(50, 10, n)
+    x = Weibull.random(n, 10, 2.0, random_state=seed) * np.exp(-(0.05 * (age - 50)) / 2)
+    model = WeibullPH.fit_from_df(pd.DataFrame({"t": x, "age": age}), x_col="t", Z_cols=["age"])
+    return {"model": model, "fields": [{"name": "age", "type": "number", "default": 50.0}],
+            "grid": np.linspace(0, 30, 50)}
+
+
+def _ph(model_id="R", name="Engine life v age"):
+    return {"source": "saved", "kind": "regression", "modelId": model_id, "name": name,
+            "distribution": "Weibull PH", "distribution_id": "weibull_ph",
+            "covariates": [{"name": "age", "type": "number", "default": 50.0}]}
+
+
+def _width(band):
+    return np.nanmax(np.array(band["sf_upper"], dtype=float) - np.array(band["sf_lower"], dtype=float))
+
+
+def test_a_regression_block_carries_its_fits_uncertainty():
+    """It was held at its fitted curve (no band at all for a diagram of regression blocks); now its
+    coefficients and baseline are drawn from the fit's covariance and the band brackets the point
+    curve."""
+    entry = _ph_entry()
+    graph = _graph([_node("e", _ph())], _edges(("input", "e"), ("e", "output")))
+    res = analyze(graph, t_max=30, resolve_model=lambda mid: entry if mid == "R" else None,
+                  covariates={"e": {"age": 60}}, band={})
+    band = res["band"]
+    assert band["fixed"] == []
+    assert band["uncertain"] == [{"id": "e", "label": "E", "models": ["Engine life v age"],
+                                  "model_ids": ["R"], "kind": "confidence"}]
+    sf, lo, hi = (np.array(v, dtype=float) for v in (res["system"]["sf"], band["sf_lower"], band["sf_upper"]))
+    mid = (sf > 0.05) & (sf < 0.95)
+    assert mid.any() and np.all((lo[mid] <= sf[mid] + 1e-9) & (sf[mid] <= hi[mid] + 1e-9))
+    assert _width(band) > 0.05
+    assert band["mttf"]["lower"] < res["mttf"] < band["mttf"]["upper"]
+
+
+def test_a_regression_block_widens_the_band_against_holding_it_fixed():
+    """A fitted pump in series with a regression block: with the regression drawn the band is wider
+    than with the pump's uncertainty alone (the regression held fixed, as before)."""
+    entry = _ph_entry()
+    resolve = _resolver({"m1": FIT})
+    graph = _graph([_node("a", _saved("m1", FIT)), _node("e", _ph())],
+                   _edges(("input", "a"), ("a", "e"), ("e", "output")))
+    both = analyze(graph, t_max=60, resolve_model=lambda mid: entry if mid == "R" else resolve(mid),
+                   band={})["band"]
+    held = analyze(graph, t_max=60, resolve_model=lambda mid: (
+        {**entry, "model": _no_covariance(entry["model"])} if mid == "R" else resolve(mid)), band={})["band"]
+    assert {b["id"] for b in both["uncertain"]} == {"a", "e"}
+    assert [b["id"] for b in held["fixed"]] == ["e"] and "regression" in held["fixed"][0]["reason"]
+    assert _width(both) > _width(held) + 0.01
+    assert both["mttf"]["upper"] - both["mttf"]["lower"] > held["mttf"]["upper"] - held["mttf"]["lower"]
+
+
+def _no_covariance(model):
+    """The model as one with no covariance to draw from (a Cox model, say)."""
+    class _Frozen:
+        def __init__(self, inner):
+            self._inner = inner
+
+        def __getattr__(self, name):
+            if name in ("covariance", "covariance_names", "with_params"):
+                raise AttributeError(name)
+            return getattr(self._inner, name)
+
+    return _Frozen(model)
+
+
+def test_blocks_on_one_regression_share_its_draw_at_their_own_covariates():
+    entry = _ph_entry()
+    graph = _graph([_node("a", _ph()), _node("b", _ph())],
+                   _edges(("input", "a"), ("input", "b"), ("a", "output"), ("b", "output")))
+    res = analyze(graph, t_max=30, resolve_model=lambda mid: entry if mid == "R" else None,
+                  covariates={"a": {"age": 40}, "b": {"age": 65}}, band={})
+    assert [b["model_ids"] for b in res["band"]["uncertain"]] == [["R"], ["R"]]
+    assert res["band"]["fixed"] == []
+
+
+def _aft_entry():
+    from backend.fitting import _covariance_of  # noqa: F401 - the app's loader, as saved
+
+    rng = np.random.default_rng(2)
+    rows = [(abs(float(v)), L) for L in (1.0, 2.0, 4.0)
+            for v in surv.Weibull.random(15, max(1000.0 * L ** -1.5, 1.0), 2.0, random_state=int(L))]
+    df = pd.DataFrame(rows, columns=["life", "load"])
+    model = surv.WeibullAFT.fit_from_df(df, x_col="life", Z_cols=["load"])
+    del rng
+    return {"model": model, "fields": [{"name": "load", "type": "number", "default": 1.0}]}
+
+
+def test_a_load_sharing_group_is_redrawn_and_widens_the_band():
+    """Its units' load-life (AFT) model is drawn from its covariance and the group rebuilt per draw
+    (fewer draws: each rebuild sets up its numerical reliability). It was held fixed."""
+    entry = _aft_entry()
+    ls = {"id": "ls", "type": "loadshare", "data": {
+        "label": "Pump bank", "model": {"source": "saved", "modelId": "L", "name": "Pump load-life"},
+        "load": 3.0, "units": 3, "k": 2}}
+    graph = _graph([ls], _edges(("input", "ls"), ("ls", "output")))
+    assert rbd_uncertainty.n_draws_for(graph) == rbd_uncertainty._MIN_DRAWS
+    res = analyze(graph, resolve_model=lambda mid: entry if mid == "L" else None, band={})
+    band = res["band"]
+    assert band["fixed"] == [] and band["n_draws"] == rbd_uncertainty._MIN_DRAWS
+    assert band["uncertain"] == [{"id": "ls", "label": "Pump bank", "models": ["Pump load-life"],
+                                  "model_ids": ["L"], "kind": "confidence"}]
+    assert _width(band) > 0.05
+    assert band["mttf"]["lower"] < res["mttf"] < band["mttf"]["upper"]
+
+
+def test_a_condition_and_life_block_stays_fixed_and_is_named():
+    """A joint model can't be redrawn (SurPyval can't rebuild one at other parameters), so it stays
+    at its unit's prediction, and the note names the block and says why."""
+    reason = rbd_uncertainty._JOINT
+    graph = _graph([_node("a", _saved("m1", FIT)),
+                    _node("j", {"source": "saved", "kind": "joint", "modelId": "J"})],
+                   _edges(("input", "a"), ("a", "j"), ("j", "output")))
+    collector = rbd_uncertainty._Collector(_resolver({"m1": FIT}), 10, 1)
+    # The built diagram as far as the band reads it: the joint block's prediction stands in.
+    rbd = type("Built", (), {"reliabilities": {"j": object()}})()
+    rbd_uncertainty._draw_graph(graph, rbd, collector, 10, None, _resolver({"m1": FIT}), None)
+    assert collector.fixed == [{"id": "j", "label": "J", "reason": reason}]
+    assert "condition-and-life" in reason and "can't be redrawn" in reason

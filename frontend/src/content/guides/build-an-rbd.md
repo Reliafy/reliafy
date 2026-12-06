@@ -375,7 +375,17 @@ two-sided 90%, and its legend says so. Say a drive train is a bearing and a moto
 its own lives, and a coupling from a supplier's MTBF: its B10 life is 2,657
 hours, and the B10 tile adds "≥ 1,880 hours · 90% one-sided", because the
 bearing and motor fits are uncertain. The coupling, typed in by hand, is held
-fixed, and the note under the chart says so. **B-lives and reliability with
+fixed, and the note under the chart says so.
+
+Blocks on a saved regression model (proportional hazards, accelerated failure
+time) and **load-sharing** groups carry their fit's uncertainty too: each draw
+takes the regression's coefficients and baseline from its fit, evaluated at the
+block's own covariates or the group's load. Blocks on one regression share each
+draw. A diagram with a load-sharing group uses 200 draws, as each draw rebuilds
+the group. A **condition and life** block is held at its unit's prediction (a
+joint model can't be redrawn), and so is a regression with no parameter
+covariance (a Cox model); the note under the chart names each block held fixed
+and why. **B-lives and reliability with
 intervals** under the chart gives the same bounds for any B-lives you type (B1,
 B10, B50 by default) and for the reliability at chosen times, which gets a
 one-sided lower bound too (at least this likely to survive).
