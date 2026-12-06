@@ -260,6 +260,11 @@ def export_python(db, model, owners) -> tuple[str, str]:
     if spec.get("params_only"):
         return px.filename(model.name, "degradation_model"), params_script(model.name, spec)
     frame = readings(db, model)
+    results = getattr(model, "results", None) or {}
+    left = ((results.get("path_choice") or {}).get("left_out")) or []
+    if spec.get("path", "best") in (None, "", "best") and left and (results.get("path_model") or {}).get("id"):
+        # Best left out a shape whose path turned back before the threshold: the script fits the shape used.
+        spec = {**spec, "path": results["path_model"]["id"]}
     return px.filename(model.name, "degradation_model"), python_script(model.name, spec, frame)
 
 

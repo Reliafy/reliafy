@@ -476,3 +476,43 @@ def test_induced_life_axis_stops_near_the_lives_not_at_the_slowest_path():
     assert end > out["median"]
     if "beyond" in out["curve"]:
         assert 0 < out["curve"]["beyond"] < 0.2
+
+
+def _curving_walls() -> pd.DataFrame:
+    """Walls thinning ever more slowly (12 − a·t + 0.09·t², readings from t = 0): a quadratic fits best
+    by AICc, but for the two slowest items its path turns back up before reaching 8 mm (CMA-J01)."""
+    rng = np.random.default_rng(3)
+    rows = []
+    for u in range(6):
+        a = 0.9 + 0.25 * u
+        for t in np.arange(0, 5.5, 0.5):
+            rows.append({"t": t, "y": 12 - a * t + 0.09 * t * t + rng.normal(0, 0.04), "i": f"S{u}"})
+    return pd.DataFrame(rows)
+
+
+def test_best_leaves_out_a_path_that_turns_back_and_names_unfitted_shapes():
+    """CMA-J01/J03/J06: Best picked a quadratic that turns back, so items "never" reach the limit; and the
+    shapes SurPyval couldn't fit (not defined at t = 0) came through as null and were ranked as 0."""
+    import warnings
+
+    from backend import degradation as d
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        p, _ = d.fit(_curving_walls(), {"x": "t", "y": "y", "i": "i"}, 8.0, path="best", unit="years")
+    sel = {r["id"]: r for r in p["path_selection"]}
+    assert sel["quadratic"]["aicc"] < sel["offset-exponential"]["aicc"]  # the quadratic is lowest by AICc …
+    choice = p["path_choice"]
+    assert [x["id"] for x in choice["left_out"]] == ["quadratic"]  # … but turns back, so it's left out
+    assert "S0" in choice["left_out"][0]["items"]
+    assert p["path_model"]["id"] == "offset-exponential"  # the next lowest that keeps heading to 8 mm
+    assert sel["power"]["aicc"] is None
+    assert sel["power"]["not_fitted"] == "not defined at time 0, and there are readings there"
+    # The check itself: the quadratic's slow items turn back; the shape used has none that do.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        from surpyval.degradation import DegradationAnalysis
+        df = _curving_walls()
+        q = DegradationAnalysis.fit(df["t"].to_numpy(float), df["y"].to_numpy(float), df["i"].to_numpy(),
+                                    threshold=8.0, path="quadratic")
+    assert "S0" in d._turns_back(q)

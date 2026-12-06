@@ -16,7 +16,7 @@ import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { InducedLifeCard, InducedLifeCheck, useInducedLife } from "./DegradationInducedLife.jsx";
 import {
-  PATH_FORMULAS, POPULATION_METHODS, bLives, bandLevel, degradationTabs, lifeBoundLevel, meanAnswer, pathParams, pathRanking,
+  PATH_FORMULAS, POPULATION_METHODS, bLives, bandLowerOf, pathChosenText, bandLevel, degradationTabs, lifeBoundLevel, meanAnswer, pathParams, pathRanking,
   reliabilityAt, resolveDegradationTab, scatterCheck, thresholdText, timeAtReliability,
 } from "../degradationFrame.js";
 import WearProcessView from "./WearProcessView.jsx";
@@ -333,7 +333,7 @@ function CharsTab({ r, curves, band, onCalc }) {
                },
                median?.value != null && {
                  key: "median", label: "Median (B50)", value: `${formatNumber(median.value)}${u}`,
-                 bound: median.lower != null ? bandBound(median.lower, median.upper, "", level) : null,
+                 bound: bandLowerOf(median) != null ? bandBound(bandLowerOf(median), median.upper, "", level) : null,
                },
              ]}>
         <div className="model-chars-what text-muted sm">
@@ -348,7 +348,7 @@ function CharsTab({ r, curves, band, onCalc }) {
              facts={rows.map((b) => ({
                key: b.label, label: b.label === "B50" ? "B50 (median)" : b.label,
                value: b.value != null ? `${formatNumber(b.value)}${u}` : "—",
-               bound: bandBound(b.lower, b.upper, "", level),
+               bound: bandBound(bandLowerOf(b), b.upper, "", level),
                title: `${b.label}: the time by which ${Math.round(b.p * 100)}% have reached the threshold`,
              }))}>
         {!rows.length && <p className="text-muted sm mf-pad">This model gives no reliability curve.</p>}
@@ -401,14 +401,16 @@ function PathRankingCheck({ r }) {
   return (
     <CheckCard question="Which path shape fits the readings best?" term="AICc ranking"
                finding={ranking.words}
-               footer={<p className="text-muted">Every shape fitted to every item's readings; lower AICc is better, and the best is used.</p>}>
+               footer={<p className="text-muted">Every shape fitted to every item's readings; lower AICc is better, and the lowest whose paths keep heading to the threshold is used. A shape with no score wasn't fitted, for the reason given.</p>}>
       <table className="table table-compact table-numbers">
         <thead><tr><th>Path</th><th>ΔAICc</th></tr></thead>
         <tbody>
           {ranking.rows.map((row) => (
             <tr key={row.id} className={row.current ? "is-selected" : undefined}>
-              <td>{row.name}{row.current && <span className="text-muted xs"> · used</span>}</td>
-              <td>{row.delta === 0 ? "0 (lowest)" : `+${formatDecimals(row.delta, { min: 1, max: 1 })}`}</td>
+              <td>{row.name}{row.current && <span className="text-muted xs"> · used</span>}
+                {row.turnsBack && <span className="text-muted xs"> · turns back before the threshold ({row.turnsBack.join(", ")})</span>}</td>
+              <td>{row.delta == null ? <span className="text-muted">not fitted: {row.notFitted}</span>
+                : row.delta === 0 ? "0 (lowest)" : `+${formatDecimals(row.delta, { min: 1, max: 1 })}`}</td>
             </tr>
           ))}
         </tbody>
@@ -477,7 +479,7 @@ function DataTab({ r, datasetId }) {
   const sigma = Number.isFinite(v) && v >= 0 ? Math.sqrt(v) : null;
   const mUnit = r.measurement_unit ? ` ${r.measurement_unit}` : "";
   const formula = PATH_FORMULAS[r.path_model?.id];
-  const chosen = (r.path_selection || []).length > 1 ? "the best of the path shapes by AICc" : "chosen when fitting";
+  const chosen = pathChosenText(r);
   return (
     <TablePanel
       main={

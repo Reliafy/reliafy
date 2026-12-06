@@ -229,3 +229,12 @@ test("precisePercent: never rounds up to a round threshold (98.97% is not 99%)",
   assert.equal(precisePercent(0.09996), "10.00%");
   assert.equal(precisePercent(0.1), "10%");
 });
+
+test("a missing score is no score, never 0: the rows LifeSummary, Diagnostics and the path ranking share (CMA-J03)", async () => {
+  const { compareRows } = await import("./lifeResults.js");
+  const rows = compareRows([{ id: "a", name: "A", aic: 58.6 }, { id: "b", name: "B", aic: null }, { id: "c", name: "C", aic: "" },
+    { id: "d", name: "D", aic: 60 }], "aic", "a");
+  assert.deepEqual(rows.map((r) => r.id), ["a", "d"]);
+  assert.equal(rows[0].delta, 0);
+  assert.ok(rows[0].current);
+});
