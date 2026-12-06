@@ -510,6 +510,27 @@ in has none, and the card says so. Both models must be in the **same unit**:
 the card shows each model's unit and refuses two different ones. **Download as
 Python** gives a RePyability script that prints the same numbers.
 
+#### A strength that changes with age
+
+When coupons pulled over the years show the strength falling (corrosion, wear),
+set **Strength** to **Changes with age**. A table takes the strength's model at
+each age: with the open model as the **Stress**, pick the **Strength
+distribution** and type each age's parameters (Normal 48.0 / 3.5 kN new,
+44.5 / 3.8 at 5 years, 40.0 / 4.2 at 10); with the open model as the
+**Strength**, its own row is the first age and you type the later ones and pick
+the stress. **Add an age** adds a row; set the **Age unit** (years by default).
+Between two ages each parameter runs on a straight line; nothing is assumed
+before the first age or after the last.
+
+The card gives **Fails at age** each age (0.0713% new, 0.430% at 5 years,
+2.98% at 10 against the peak loads above) and **Age at a 1% chance of
+failing**, 7.03 years: set **Find the age at a chance of failing of** to the
+chance you want. If the chance isn't reached by the last age, the card says
+**Not reached by** that age. Each figure is the chance that a part of that age
+fails at one load (or the loads in a row), not the chance it lasts from new to
+that age. There is no bound here: each age's parameter uncertainty isn't
+carried between ages. **Download as Python** repeats the figures.
+
 ## No data yet: a model from the data library
 
 The reliability data library's handbooks are under **Libraries**
