@@ -26,6 +26,16 @@ Needs a server on the same release.
   spending) and `futility` (one-sided, non-binding): `group_sequential` gives each look's failures, z and
   hazard-ratio boundaries, nominal p and stopping chances, plus the most and the expected failures.
 - **A budget on the forecast**: `analyse forecast` takes `budget`: `totals.cost.budget.chance_above`.
+- **Repair again or replace, for a fleet**: `analyse repair_or_replace` (CLI `reliafy analyse repair_or_replace`)
+  takes a joint frailty model as parameters (`recurrent_scale`, `recurrent_shape`, `write_off_scale`,
+  `write_off_shape`, `frailty_variance`, `frailty_power`) and costs (`cost_repair`, `cost_replace`, `cost_failure`,
+  `cost_write_off`): each rule's long-run cost rate (keep repairing, replace at the best age, replace at the best
+  failure count) and the lowest. Numerical, free.
+- **Downtime risk and availability contracts on a repairable diagram** (server change): `change rbd_edit`'s
+  `set costs` takes `downtime_threshold` and `contract` (`target` %, `penalty_per_point`, `bonus_per_point`, `cap`,
+  `period`); a simulated `analyse rbd` adds `downtime_risk` (the window's downtime and its cost: mean, median, 90%
+  band, and the chance above the threshold with its 90% one-sided upper bound) and `contract` (the chance a period
+  meets the target with its 90% one-sided lower bound, and the expected penalty and bonus per period).
 
 - **The value of a maintenance task** (operators): `maintenance rcm.optimise` takes `value` (and `months`,
   default 12): what a replace task is worth against not doing it, per failure mode (expected failures with

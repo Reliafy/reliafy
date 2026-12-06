@@ -63,6 +63,8 @@ LEGACY: dict = {
 # them that are heavy (a compute slot) or whose results carry people's text (the
 # data notice). A PR that adds core actions adds them here, under its own comment.
 NEW_ACTIONS = {
+    # Repair again or replace, for a fleet, from a joint frailty model (Dec 2026).
+    ("analyse", "repair_or_replace"),
     # n units ran their times with no failure: the zero-failure lower bound (Dec 2026).
     ("analyse", "zero_failure"),
     # One search for everything the user can open, by name (Nov 2026).
@@ -278,7 +280,8 @@ def test_the_listed_tools_are_small(env):
     with analyse model_gof_test, after writing every one-of line's "or" as "|"; 7,994 with analyse stress_strength,
     after shortening the get and guide intros; 7,961 with change fleet_create and fleet_update, after five
     analyse actions that take a model and more share one "model_id ..." line; 7,958 with next_replacement's
-    plan on fixed times, after shortening its one-of line) and
+    plan on fixed times, after shortening its one-of line; 7,979 with analyse repair_or_replace, its arguments
+    all optional in the schema and checked in the call) and
     about 1,000 for the instructions (3,663 before)."""
     from backend import mcp_server
 
