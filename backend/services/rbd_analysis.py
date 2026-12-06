@@ -4769,8 +4769,8 @@ def analyze_availability(
                                        state=node_states)
         if costs is not None:
             extras["costs"] = costs
-        split = rbd_maintenance.downtime_split(graph, resolve_model, overrides, steady, res,
-                                               float(t_simulation))
+        split = rbd_maintenance.downtime_split(graph, rbd, overrides, steady, res,
+                                               float(t_simulation), state=node_states)
         if split is not None:
             extras["downtime"] = split
         # The Maintenance plan's results: planned vs unplanned (from the split
