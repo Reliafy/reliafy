@@ -11,7 +11,7 @@ import { guessStatus, statusMeaning, statusValues, statusValuesWithBlank } from 
 import StatusMeanings from "./StatusMeanings.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { ciPct } from "../levels.js";
-import { windowText } from "../compareWindow.js";
+import { failedPct, pointsRange, pointsText, windowText } from "../compareWindow.js";
 import "./Datasets.css";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
@@ -277,6 +277,11 @@ function CompareGroupsResult({ result, reference, onReference }) {
   const diffs = Object.fromEntries(result.rmst_differences.map((d) => [d.group, d]));
   const v = result.verdict || {};
   const d0 = result.rmst_differences[0];
+  // The fraction failed by the end of the window (Kaplan–Meier) and each group's difference from the reference.
+  const failedDiffs = Object.fromEntries((result.failed_by_tau_differences || []).map((d) => [d.group, d]));
+  const f0 = (result.failed_by_tau_differences || [])[0];
+  const hasFailed = result.groups.some((g) => g.failed_by_tau != null);
+  const tauText = `${formatNumber(result.tau)}${u}`;
 
   const traces = result.groups.map((g) => ({
     x: g.curve.x, y: g.curve.R, type: "scatter", mode: "lines", name: g.group,
@@ -317,6 +322,11 @@ function CompareGroupsResult({ result, reference, onReference }) {
             value: `${d0.difference > 0 ? "+" : ""}${formatNumber(d0.difference)}${u}`,
             hint: d0.lower != null && d0.upper != null ? `${ciPct(result)} CI ${formatRange(d0.lower, d0.upper)}` : undefined,
           },
+          result.groups.length === 2 && f0 && f0.difference != null && {
+            label: `Failed by ${tauText}, ${f0.group} − ${f0.reference}`,
+            value: pointsText(f0.difference),
+            hint: `${ciPct(result)} CI ${pointsRange(f0.lower, f0.upper)}`,
+          },
           result.logrank?.p_value != null && { label: "Log-rank p-value", value: fmtP(result.logrank.p_value) },
         ]}
       >
@@ -345,6 +355,8 @@ function CompareGroupsResult({ result, reference, onReference }) {
               <th>Failed</th>
               <th>Median{u && ` (${result.unit})`}</th>
               <th>Average life ({ciPct(result)} CI)</th>
+              {hasFailed && <th>Failed by {tauText} (90% upper, one-sided)</th>}
+              {hasFailed && <th>Failed by {tauText}, vs {result.reference} ({ciPct(result)} CI)</th>}
               <th>
                 {result.groups.length > 2 ? (
                   <span className="cg-ref cluster inline-flex flex-nowrap gap-1">
@@ -374,6 +386,24 @@ function CompareGroupsResult({ result, reference, onReference }) {
                   <td>{formatCount(g.failures)}</td>
                   <td>{g.median == null ? "not reached" : formatNumber(g.median)}</td>
                   <td>{formatNumber(g.rmst)} <span className="text-muted sm">({formatRange(g.rmst_lower, g.rmst_upper)})</span></td>
+                  {hasFailed && (
+                    <td>
+                      {failedPct(g.failed_by_tau)}
+                      {g.failed_by_tau_upper != null && <span className="text-muted sm"> (≤ {failedPct(g.failed_by_tau_upper)})</span>}
+                    </td>
+                  )}
+                  {hasFailed && (
+                    <td>
+                      {failedDiffs[g.group] ? (
+                        <>
+                          {pointsText(failedDiffs[g.group].difference)}{" "}
+                          <span className="text-muted sm">({pointsRange(failedDiffs[g.group].lower, failedDiffs[g.group].upper)})</span>
+                        </>
+                      ) : (
+                        <span className="text-muted sm">reference</span>
+                      )}
+                    </td>
+                  )}
                   <td>
                     {d ? (
                       <>
@@ -390,6 +420,13 @@ function CompareGroupsResult({ result, reference, onReference }) {
           </tbody>
         </table>
       </div>
+
+      {hasFailed && (
+        <p className="text-muted sm" data-testid="cg-failed-method">
+          Failed by {tauText}: Kaplan–Meier, 1 − R({formatNumber(result.tau)}), with its 90% one-sided upper bound;
+          the difference from {result.reference} in percentage points, {ciPct(result)} two-sided interval from Greenwood's variances.
+        </p>
+      )}
 
       <ResultDetails summary="Tests of the difference">
         <div className="ds-section-h cg-h">Tests</div>

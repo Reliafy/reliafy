@@ -32,6 +32,7 @@ from backend.warn_capture import ignore_warnings
 
 ALPHA = 0.05  # the tests' significance level (a test, not a bound)
 CI_ALPHA = 0.10  # the average lives' and their differences' intervals: 90% two-sided (backend.levels)
+_Z_TWO_SIDED = 1.6448536269514722  # the normal quantile for a 90% two-sided interval
 MAX_GROUPS = 12
 MAX_CAUSES = 8
 _CURVE_POINTS = 600  # per group; longer curves are thinned for the plot
@@ -320,6 +321,30 @@ def _bounded(v, tau: float) -> Optional[float]:
     return None if v is None else min(max(v, 0.0), float(tau))
 
 
+def _failed_by(km, t: float) -> tuple[float, float]:
+    """The Kaplan–Meier fraction failed by ``t``, F(t) = 1 − S(t), and its
+    Greenwood variance, S(t)² · Σ d / (r (r − d)) over the failures up to t."""
+    xs = np.asarray(km.x, dtype=float)
+    k = int(np.searchsorted(xs, float(t), side="right")) - 1
+    if k < 0:
+        return 0.0, 0.0
+    s = float(np.asarray(km.R, dtype=float)[k])
+    g = float(np.asarray(km.greenwood, dtype=float)[k])
+    var = 0.0 if s <= 0.0 or not np.isfinite(g) else s * s * g
+    return 1.0 - s, var
+
+
+def _failed_by_upper(km, t: float) -> Optional[float]:
+    """F(t)'s 90% one-sided upper bound (the app's rule for a failure
+    probability), from SurPyval's Kaplan–Meier bounds."""
+    try:
+        with ignore_warnings():
+            v = float(np.ravel(km.cb(float(t), on="ff", alpha_ci=CI_ALPHA, bound="upper"))[0])
+    except Exception:  # noqa: BLE001 - no bound beats a wrong one
+        return None
+    return min(max(v, 0.0), 1.0) if np.isfinite(v) else None
+
+
 def compare_groups(
     data: dict,
     *,
@@ -419,6 +444,10 @@ def compare_groups(
             # interval's bounds are clipped to it (#211).
             "rmst_lower": _bounded(r["lower"], tau),
             "rmst_upper": _bounded(r["upper"], tau),
+            # The fraction failed by the end of the window (Kaplan–Meier), with its
+            # 90% one-sided upper bound.
+            "failed_by_tau": _failed_by(kms[g], tau)[0],
+            "failed_by_tau_upper": _failed_by_upper(kms[g], tau),
             "curve": _curve(kms[g]),
         })
         if failures == 0:
@@ -447,6 +476,21 @@ def compare_groups(
             "p_value": None if not np.isfinite(d["p_value"]) else float(d["p_value"]),
         })
 
+    # The fraction failed by the end of the window, each group minus the reference,
+    # with a 90% two-sided interval from the Greenwood variances (the groups are
+    # independent): F_g − F_ref ± z · √(Var_g + Var_ref).
+    z = float(_Z_TWO_SIDED)
+    f_ref, v_ref = _failed_by(kms[reference], tau)
+    failed_differences = []
+    for g in order:
+        if g == reference:
+            continue
+        f_g, v_g = _failed_by(kms[g], tau)
+        half = z * float(np.sqrt(v_g + v_ref))
+        diff = f_g - f_ref
+        failed_differences.append({"group": g, "reference": reference, "difference": diff,
+                                   "lower": max(diff - half, -1.0), "upper": min(diff + half, 1.0)})
+
     out = {
         "unit": (unit or "").strip(),
         "group_column": group_column,
@@ -462,6 +506,7 @@ def compare_groups(
         "logrank": primary,
         "tests": tests,
         "rmst_differences": differences,
+        "failed_by_tau_differences": failed_differences,
         "rows_used": int(len(x)),
         "rows_dropped": int(data.get("dropped") or 0),
     }

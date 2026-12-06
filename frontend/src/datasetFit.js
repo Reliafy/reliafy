@@ -48,7 +48,11 @@ export function datasetActions(ds, parts = datasetParts(ds)) {
     return { primary: life(`Fit a non-repairable model ${CHANGING}`), secondary: t.includes("Measurements") ? degradation : null };
   }
   if (kind === "recurrent") return { primary: { label: "Fit a repairable model", to: `/models/recurrent/new?dataset=${id}` }, secondary: null };
-  if (kind === "degradation" || parts.readingsOnly) return { primary: degradation, secondary: null };
+  // Readings on a grid can also hold life data (a status column, a
+  // Non-repairable tag): the non-repairable fit is always offered then.
+  if (kind === "degradation" || parts.readingsOnly) {
+    return { primary: degradation, secondary: t.includes("Non-repairable") ? life("Fit a non-repairable model") : null };
+  }
   return { primary: life("Fit a model"), secondary: null };
 }
 

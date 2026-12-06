@@ -429,3 +429,25 @@ def test_compare_groups_is_not_pro_only():
     from backend import mcp_server
 
     assert "compare_groups" not in mcp_server.PRO_ONLY_TOOLS
+
+
+def test_fraction_failed_by_the_window_and_its_difference():
+    """WQA-J01: the fraction failed by the end of the window per group (Kaplan–Meier)
+    and the difference from the reference with a 90% two-sided Greenwood interval.
+    By hand on AML at 20 weeks: Maintained S = 10/11 · 9/10 · 7/8, Nonmaintained
+    S = 10/12 · 8/10 · 7/8."""
+    out = _run(_aml(), time_column="weeks", group_column="arm", censor_column="censored", tau=20.0)
+    by = {g["group"]: g for g in out["groups"]}
+    s_m, s_n = 10 / 11 * 9 / 10 * 7 / 8, 10 / 12 * 8 / 10 * 7 / 8
+    assert by["Maintained"]["failed_by_tau"] == pytest.approx(1 - s_m, abs=1e-12)
+    assert by["Nonmaintained"]["failed_by_tau"] == pytest.approx(1 - s_n, abs=1e-12)
+    for g in by.values():
+        assert g["failed_by_tau"] < g["failed_by_tau_upper"] <= 1.0
+    var_m = s_m ** 2 * (1 / (11 * 10) + 1 / (10 * 9) + 1 / (8 * 7))
+    var_n = s_n ** 2 * (2 / (12 * 10) + 2 / (10 * 8) + 1 / (8 * 7))
+    (d,) = out["failed_by_tau_differences"]
+    assert (d["group"], d["reference"]) == ("Nonmaintained", "Maintained")
+    diff, half = s_m - s_n, 1.6448536269514722 * np.sqrt(var_m + var_n)
+    assert d["difference"] == pytest.approx(diff, abs=1e-12)
+    assert d["lower"] == pytest.approx(diff - half, abs=1e-12)
+    assert d["upper"] == pytest.approx(diff + half, abs=1e-12)

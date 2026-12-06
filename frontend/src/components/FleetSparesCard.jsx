@@ -14,6 +14,9 @@ import { SERVICE_LEVELS, fleetSparesCsv, holdText, leadTimeHint, levelText, over
 import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
+import { laterStart } from "../fleetUsage.js";
+import { workspaceToday } from "../workspaceDate.js";
+import { formatDate } from "../dates.js";
 
 const blank = (v) => v === null || v === undefined || v === "";
 const fileName = (name) => `${String(name).replace(/[^\w\- ]+/g, "").trim() || "fleet"} — spares plan.csv`;
@@ -95,6 +98,11 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
               },
             ]}
           />
+          {laterStart(forecast.start_date, workspaceToday()) && (
+            <p className="text-muted sm" data-testid="fleet-spares-from-today">
+              Counted from today, not from the start date ({formatDate(forecast.start_date)}): the stock to hold now.
+            </p>
+          )}
           {answer.year && <YearAnswer year={answer.year} />}
           <SparesWhatIf curve={answer.risk_curve} over={over} initial={answer.hold} idPrefix="fleet" />
           <Fold className="spares-by-period-fold" title={`Stock to hold by ${label.replace(/s$/i, "")}`}>

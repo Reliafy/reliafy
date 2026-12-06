@@ -1,0 +1,46 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { periodLabels, periodRange, periodStart, periodStep } from "./fleetPeriods.js";
+
+test("a forecast from 1 Jul 2027 names its months, quarters and years (CAP-J04)", () => {
+  assert.deepEqual(periodStep("months"), { months: 1 });
+  assert.equal(periodStep("cycles"), null);
+  assert.equal(periodRange("2027-07-01", "months", 1, 12), "Jul 2027 – Jun 2028");
+  assert.equal(periodRange("2027-07-01", "months", 1, 3), "Jul 2027 – Sep 2027");
+  assert.equal(periodRange("2027-07-01", "months", 2), "Aug 2027");
+  assert.equal(periodRange("2027-07-01", "years", 1), "Jul 2027 – Jun 2028");
+  assert.deepEqual(periodLabels("2027-07-01", "months", 3), ["Jul 2027", "Aug 2027", "Sep 2027"]);
+  assert.deepEqual(periodLabels("2027-07-01", "quarters", 2), ["Jul 2027 – Sep 2027", "Oct 2027 – Dec 2027"]);
+});
+
+test("a start mid-month counts from that day", () => {
+  assert.equal(periodRange("2026-12-06", "months", 1, 12), "6 Dec 2026 – 5 Dec 2027");
+  assert.equal(periodRange("2026-12-06", "weeks", 1), "6 Dec – 12 Dec 2026");
+  assert.deepEqual(periodLabels("2026-12-06", "months", 2), ["6 Dec 2026", "6 Jan 2027"]);
+  // 31 Jan steps to the last day of a shorter month.
+  assert.equal(periodStart("2027-01-31", "months", 1).toISOString().slice(0, 10), "2027-02-28");
+});
+
+test("no dates for a period with no calendar length or no start", () => {
+  assert.equal(periodRange("2027-07-01", "cycles", 1, 3), null);
+  assert.equal(periodLabels(null, "months", 3), null);
+});
+
+test("the horizon and the years say when they are", async () => {
+  const { horizonWords, yearDetail } = await import("./fleetPeriods.js");
+  const f = { periods: 12, period_label: "months", start_date: "2027-07-01" };
+  assert.equal(horizonWords(f, "2026-12-06"), "12 months from 1 Jul 2027");
+  assert.equal(horizonWords({ ...f, start_date: "2026-12-06" }, "2026-12-06"), "next 12 months");
+  assert.equal(yearDetail(f, { from_period: 1, to_period: 12, complete: true }), "Jul 2027 – Jun 2028");
+  assert.equal(yearDetail({ ...f, period_label: "cycles" }, { from_period: 1, to_period: 12, complete: false }), "cycles 1–12, part year");
+});
+
+test("the Period box takes a word, never a date (CAP-J05)", async () => {
+  const { periodLabelError } = await import("./fleetPeriods.js");
+  assert.equal(periodLabelError("quarters"), null);
+  assert.equal(periodLabelError("quar"), null); // typing passes through
+  assert.equal(periodLabelError("operating hours"), null);
+  assert.match(periodLabelError("6 Dec 2026"), /not a date/);
+  assert.match(periodLabelError("2026-12-06"), /not a date/);
+  assert.match(periodLabelError(""), /Type a period/);
+});
