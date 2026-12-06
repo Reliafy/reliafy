@@ -149,3 +149,17 @@ test("a window that can't be read, or in a unit the part doesn't have, is said b
   // A window in landings still needs the landings a unit adds a day.
   assert.ok(problems({ ...f, usePerDay: "", horizon: "300", horizonUnit: "landings" }, model, "landings").some((p) => p.field === "usePerDay"));
 });
+
+test("a budget goes with the request, and its chance of being passed is a tile on the cost view", () => {
+  const body = requestOf({ ...BLANK, part: true, ages: "9000", budget: "100,000" }, WEIBULL, "hours");
+  assert.equal(body.budget, 100000);
+  assert.equal(requestOf({ ...BLANK, part: true, ages: "9000" }, WEIBULL, "hours").budget, undefined);
+  const withBudget = { ...OUT, totals: { ...OUT.totals, cost: { ...OUT.totals.cost, budget: { amount: 100000, chance_above: 0.64, method: "worked out" } } } };
+  const tiles = answerOf(withBudget, "costs", money).tiles;
+  assert.deepEqual(tiles[2], { label: "Chance above $100,000", value: "64%", hint: "Worked out exactly" });
+  // No chance (a simulated forecast): the reason is the note, no tile.
+  const none = { ...OUT, totals: { ...OUT.totals, cost: { ...OUT.totals.cost, budget: { amount: 100000, chance_above: null, note: "No chance of passing the budget." } } } };
+  const a = answerOf(none, "costs", money);
+  assert.equal(a.note, "No chance of passing the budget.");
+  assert.ok(!a.tiles.some((t) => t.label.startsWith("Chance above")));
+});

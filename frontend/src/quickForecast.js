@@ -9,7 +9,7 @@
 
 import { parseAges } from "./sparesForecast.js";
 import { typedNumber } from "./typedNumber.js";
-import { expectedTitle, formatBound, formatCount, formatDecimals, formatExpected, formatNumber } from "./format.js";
+import { expectedTitle, formatBound, formatCount, formatDecimals, formatExpected, formatNumber, formatPercent } from "./format.js";
 import { LEVEL_TEXT } from "./levels.js";
 
 export const RUNNING = [
@@ -53,6 +53,7 @@ export const ON_REPLACE = [
 export const BLANK = {
   units: "1", runPer: "all", runHours: "", horizon: "12", horizonUnit: "months",
   work: null, part: false, ages: "", partUnit: "hours", hoursIfFails: "", costIfFails: "", spareCost: "", usePerDay: "", spares: {},
+  budget: "",
 };
 // The units a typed life (and its age) can be in; hours by default. A saved model brings its own.
 export const PART_UNITS = ["hours", "days", "weeks", "months", "years", "cycles", "starts", "km", "miles", "operations"];
@@ -124,6 +125,8 @@ export function requestOf(f, model, unit, start = null) {
     running: f.runPer === "all" ? { all_the_time: true } : { hours: num(f.runHours), per: f.runPer },
   };
   if (start) body.start = start;
+  // A budget for the window's cost: the chance it's passed (the cost view; totals.cost.budget).
+  if (num(f.budget) != null) body.budget = num(f.budget);
   if (f.work) {
     const w = f.work;
     body.work = {
@@ -223,12 +226,17 @@ export function answerOf(out, view, money = (v) => `$${sig(v, 4)}`) {
   if (fail) {
     const r = rangeOf(t, fmt);
     if (r) tiles.push({ label: "Likely range", value: r });
+    const b = key === "cost" ? t.budget : null;
+    if (b && b.chance_above != null) {
+      tiles.push({ label: `Chance above ${fmt(b.amount)}`, value: formatPercent(b.chance_above), hint: b.method === "worked out" ? "Worked out exactly" : undefined });
+    }
     tiles.push({ label: "Failures expected", value: formatExpected(fail.times.expected), title: expectedTitle(fail.times.expected) });
     if (fail.times.probability != null && out.units === 1) {
       tiles.push({ label: "Chance of one or more", value: `${Math.round(fail.times.probability * 100)}%` });
     }
   }
-  return { tiles: tiles.slice(0, 4), note: null, known: t.known, leavesOut: t.leaves_out || [] };
+  const budgetNote = key === "cost" && t.budget && t.budget.chance_above == null ? t.budget.note || null : null;
+  return { tiles: tiles.slice(0, 4), note: budgetNote, known: t.known, leavesOut: t.leaves_out || [] };
 }
 
 // The time with a 90% chance of no failure, from the part's life bound, as a tile:

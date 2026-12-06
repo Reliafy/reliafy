@@ -609,6 +609,8 @@ def replacement_options(
         ],
     }
     if late:
+        out["assumptions"].append("Every replacement late: the plan read as age replacement at its interval, each one "
+                                  "done that much late (long-run cost rate and chance of failing first).")
         de, sl = got["delay"], got["slack"]
         out["delay_effect"] = {
             "delay": late,

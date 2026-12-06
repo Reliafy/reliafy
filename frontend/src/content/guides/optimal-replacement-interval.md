@@ -60,12 +60,20 @@ rate at every replacement age, with the run-to-failure cost rate as a line.
 
 Three more things sit with the answer:
 
-- **How sure the age is.** For a model fitted to data, the **Optimal replacement age** tile
-  shows how far the best age moves when each fitted parameter is set to the ends
-  of its 90% bounds. A wide span means the data only loosely pin the age down;
-  a cost curve with a flat bottom means it matters little.
+- **How sure the age is.** For a saved model fitted to data by maximum likelihood,
+  the **Optimal replacement age** tile shows the best age's **90% two-sided
+  interval**. It comes from the fit's parameter uncertainty: 200 sets of
+  parameters drawn from the fit, the best age found for each, and the middle 90%
+  of those ages kept. Where some sets have no age that beats running to failure,
+  an end of the interval reads **run to failure**. **Details** says how it was
+  worked out. A wide interval means the data only loosely pin the age down; a
+  cost curve with a flat bottom means it matters little.
+- **No interval?** A model typed in, or a fit with an offset, a limited failure
+  population, zero inflation or a hazard ratio, has no interval. If its
+  parameters carry bounds, **Details** shows the **Optimum with each parameter at
+  its 90% bounds, one at a time**: a sensitivity check, not a confidence interval.
 - **A friendlier unit.** When the model's unit is calendar time (hours to
-  years), the best age, and its range also show in another
+  years), the best age and its interval also show in another
   unit ("580 hours, ≈ 3.45 weeks"). Pick it under **Also in**; the app
   remembers your choice in this browser.
 - **The saving a year.** Fill in **Use a year, per unit** (the hours, cycles or
@@ -75,6 +83,11 @@ Three more things sit with the answer:
 
 A saved analysis lists its inputs (the model and the costs) above the answer,
 with **Open in Optimal replacement** to rerun it with a new price.
+
+To take the answer elsewhere, the chart's **CSV** button (beside **PNG** and
+**SVG**) downloads the cost-rate curve, and **Download as Python** downloads a
+script that works the answer out with SurPyval and RePyability from the same
+inputs, interval included, and prints the numbers on the page.
 
 Sometimes the cost rate has no minimum below running to failure: the result then
 shows **Minimum cost rate: Run to failure**, with the run-to-failure cost rate.
@@ -148,6 +161,33 @@ costs and every shut in the plan by date.
 
 The exact methods are free. For calendars whose pattern takes a very long time
 to repeat, **Method and limits** offers a sampled method (Pro).
+
+## One planned replacement: as planned, now, later or skipped
+
+When a unit is on a plan that replaces it on fixed times and its next
+replacement is coming up, the question is often about that one replacement: do
+it as planned, bring it forward, let it slip, or skip it this time. Switch the
+**Replacement mode** to
+[One planned replacement](/strategy/replacement?mode=next) and give it:
+
+- the **Life model**, the **Planned replacement cost** and the **Unplanned
+  (failure) cost**, as for age replacement;
+- **The unit's age now**, how often **The plan replaces it every**, and when its
+  **Next planned replacement in** falls (within one interval);
+- optionally a **Delay to compare**: a slip or a missed visit.
+
+Press **Calculate**. The tiles give the **Lowest expected cost** option, the
+**Expected cost, as planned**, and, with a delay, the **Added chance of failing
+first** and the **Added expected cost** of that slip. The table lists each
+option (**As planned**, **Now**, **Deferred by** the delay, **Skipped**) with
+when it's done, its expected cost and the difference against as planned. Each
+cost runs to the following planned replacement, where every option has a new
+unit in, so they compare like for like. It's worked out exactly (RePyability),
+not simulated, and undiscounted. **Details** adds what it costs if every
+replacement may slip by the delay. Nothing is saved.
+
+From the Explorer, **Open in › Optimise** on a task fills this in too: the
+unit's age, the task's interval as the plan's, and when it's next due.
 
 ## Where to go next
 

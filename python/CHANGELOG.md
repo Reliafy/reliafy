@@ -4,6 +4,15 @@
 
 Needs a server on the same release.
 
+- **A 90% interval on a Strategy optimum** (server change): `analyse optimal_replacement` with a saved `model_id`
+  adds `optimal_time_interval` (the best age's 90% two-sided interval from the fit's parameter uncertainty, an end
+  possibly run to failure) and `optimal_time_interval_note`; `analyse failure_finding_interval` adds `interval_ci`
+  and `interval_ci_note`. `optimal_time_range` and `interval_bound` stay, as the one-at-a-time sensitivity check.
+- **One planned replacement**: `analyse next_replacement` takes `every`, `due_in` and `planned_cost` (a plan on
+  fixed times) in place of `shuts`, with an optional `delay`: as planned, now, deferred or skipped, each option's
+  expected cost, with `delay_effect` and `slack_effect`.
+- **A budget on the forecast**: `analyse forecast` takes `budget`: `totals.cost.budget.chance_above`.
+
 - **A chance of surviving is quoted with a one-sided lower bound** (server change; the 90% rule):
   `analyse reliability_at` with `confidence` adds `reliability_lower` and `failure_upper` at each time (the
   one-sided bounds to quote) beside the two-sided `reliability_bounds` / `failure_bounds`; `analyse rbd`
