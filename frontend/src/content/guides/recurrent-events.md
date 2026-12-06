@@ -66,6 +66,30 @@ saved before it kept a reading starts from the columns and unit its last
 repairable model used. With no **i** in the reading, the Model step says so and
 offers **Change the reading** instead of fitting.
 
+### Counts at inspections
+
+Sometimes you never see when each failure happened, only how many were found
+at each inspection: a pump checked every few hundred hours, a fleet surveyed
+each quarter. That's **panel-count data**. Lay it out one row per inspection:
+the system (**i**), the time of the inspection (**x**) and how many failures it
+found since the one before (**n**, with 0 when it found none: those rows count).
+
+```
+pump,hours,found
+P01,250,0
+P01,610,2
+P02,180,1
+```
+
+On the Model step, set **How the failures are recorded** to **Counts at
+inspections**. Each count then covers the time since that system's previous
+inspection (from 0 at its first), and each system is watched to its last
+inspection, so there's no end of record, status or gaps to give. Only the
+**Minimal repair** models fit counts (and **Fit best** ranks only them): the
+others need each failure's time. The chart's observed curve is the panel-count
+MCF (maximum likelihood, Wellner and Zhang) with its 90% two-sided band from
+resampling the systems.
+
 Three optional columns add more:
 
 - **failure mode** (*each failure's cause*, such as seal or bearing): the MCF of
@@ -106,6 +130,15 @@ any new dataset, where you say how its columns are read. Then choose a model. Th
   S-shaped ones suit a campaign where finds start slowly, then pick up.
   Musa-Okumoto expects failures to go on, only ever slower, so it gives the
   failure rate now but no faults-left total.
+- **Fault-count models: Jelinski-Moranda and Littlewood-Verrall** — for one
+  test campaign (one stream of failures; pick one system under **Which
+  systems** if the data has several). **Jelinski-Moranda** takes a whole
+  number of faults, each found at the same rate, and gives the faults left
+  with likelihood-ratio ranges; a range with no upper limit means the data
+  don't rule out any number. **Littlewood-Verrall** lets each fix leave the
+  software better or worse, so it gives the failure rate and the mean time to
+  the next failure but no faults-left total. Neither has a Calculator: their
+  answers are on the Faults and Now cards.
 
 Two more kinds sit beside **Minimal repair**:
 
@@ -141,7 +174,8 @@ another way, and the renewal with exponential gaps, which is the constant
 rate (HPP). The software growth models are in the ranking too; on data with
 a falling rate, Cox-Lewis and Goel-Okumoto are the same curve written two
 ways, so they tie, and the tie goes to Goel-Okumoto, which also gives the
-faults left.
+faults left. Jelinski-Moranda and Littlewood-Verrall are left out (they take
+one campaign); compare them with the **prediction check** below.
 
 You can also build one **from parameters** if you already know α and β and just
 want the calculator — handy for growth planning before you have data.
@@ -238,6 +272,15 @@ The **Diagnostics** tab holds the checks, each titled with its question:
   divided by the number of systems (Bonferroni), since the largest excess is
   picked from all of them. It doesn't say whether any system stands out;
   that's your call.
+- **Which software model predicts best?** (one stream of failures, on a saved
+  model) Press **Run the prediction check**: each software model and
+  Crow-AMSAA is fitted to the first 10 failures, then 11, and so on, and scored
+  on how well it predicted the next failure. It takes up to a minute and is
+  kept with the model. The table gives each model's steps predicted, its
+  prequential log-likelihood below the highest (Δ; a difference of 0.69 is a
+  likelihood ratio of 2), the **u-plot** distance (whether the failures came
+  sooner or later than predicted, against its 5% limit) and the **y-plot**
+  distance (a bias that changes over the test).
 - **Is repair as good as new, or as bad as old?** (imperfect repair) The repair
   test: a likelihood-ratio test of the fit against each, with its p-value and
   whether it is ruled out at the 10% level.
@@ -293,9 +336,19 @@ same as the `analyse next_failure` tool's, and Download as Python prints them.
   fixed after the test (BD) or fixed during it (BC). A field trial whose units
   ended at different times is cut to a common end of test (the earliest, or the
   one you type), and it says what was left out.
+- **Release time** (Goel-Okumoto, the S-shaped models, Musa-Okumoto): the
+  cheapest time to stop testing and release (Okumoto and Goel). Enter the
+  cost of a unit of testing time, of a fault fixed in testing and of a fault
+  found in use; under **Reliability target and end of use (optional)**, how
+  long the software stays in use (Musa-Okumoto needs it: its failures never
+  stop) and a reliability target with its mission. The answer gives the
+  release time with its 90% two-sided range, the testing still to do past the
+  data, the expected total cost, and the times within 1% of the least cost.
 - **Overhaul interval** (minimal repair): if you're deciding whether to keep
   repairing or overhaul, the cost-optimal overhaul interval from the cost of a
-  repair and of an overhaul, with its 90% range.
+  repair and of an overhaul, with its 90% range. A software growth model's rate
+  falls, so overhauls never pay: it has no Overhaul interval or Overhaul and
+  replace, and it can't be a block in a repairable RBD.
 
 ## Run it yourself in Python
 

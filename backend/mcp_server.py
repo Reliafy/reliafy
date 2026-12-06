@@ -8604,7 +8604,7 @@ def growth_projection(
     return _projection_out(payload)
 
 
-_RECURRENT_MODEL_IDS = tuple(recurrent_fit.MODELS) + ("pi_nhpp", "grp_i", "grp_ii", "ara", "ari", "g1", "renewal",
+_RECURRENT_MODEL_IDS = tuple(recurrent_fit.MODELS) + ("jelinski_moranda", "littlewood_verrall", "pi_nhpp", "grp_i", "grp_ii", "ara", "ari", "g1", "renewal",
                                                      "best")
 
 
@@ -8614,7 +8614,8 @@ def fit_recurrent_model(
         "Minimal repair (each repair leaves the system as bad as old): crow_amsaa (power law, the "
         "reliability-growth model), duane, hpp (constant rate), cox_lewis (log-linear). Software growth (faults "
         "found in testing; adds faults left): goel_okumoto, yamada_delayed_s, inflection_s, musa_okumoto (no "
-        "faults-left total). Covariates on the repair "
+        "faults-left total); fault-count models of one campaign: jelinski_moranda, littlewood_verrall (no total). "
+        "Covariates on the repair "
         "rate: pi_nhpp (proportional intensity; needs covariates). Imperfect repair (each repair restores part "
         "of the age; Weibull time to failure): grp_i / grp_ii (generalized renewal, Kijima I / II), ara, ari, "
         "g1. renewal: every repair as good as new, the times between failures from one distribution (dist). "
@@ -8665,6 +8666,18 @@ def fit_recurrent_model(
         "ara and ari: how many past repairs each repair acts on (default 2 for ara, 1 for ari), or 'all'."))] = None,
     dist: Annotated[Optional[Literal["weibull", "lognormal", "gamma", "exponential"]], Field(description=(
         "renewal: the distribution of the time between failures (default weibull)."))] = None,
+    counts: Annotated[Optional[list[int]], Field(max_length=20000, description=(
+        "Inline counts at inspections (panel counts): the failures found at each inspection since the one before "
+        "(0 counts); times are then the inspection times. Minimal-repair models only."))] = None,
+    count_column: Annotated[Optional[str], Field(description=(
+        "With dataset_id: counts at inspections, as counts (time_column holds the inspection times)."))] = None,
+    release_costs: Annotated[Optional[dict[str, float]], Field(description=(
+        "Software growth models: adds the best release time (Okumoto-Goel) with its 90% interval. {test: cost "
+        "per unit of testing time, fix: per fault fixed in testing, field: per fault found in use; optional "
+        "life (needed for musa_okumoto), reliability with mission}."))] = None,
+    prediction_check: Annotated[bool, Field(description=(
+        "One stream of failures: adds how well each software model and Crow-AMSAA would have predicted each "
+        "next failure (prequential likelihood, u-plot, y-plot). Up to a minute."))] = False,
     unit: _FitUnit = None,
 ) -> dict[str, Any]:
     """Fit a recurrent-event (repairable-system) model to failure histories, many
@@ -8687,7 +8700,9 @@ def fit_recurrent_model(
                             f"Columns: {', '.join(names)}.")
         mapping = {k: v for k, v in {"i": system_column, "x": time_column, "c": censor_column,
                                      "tr": observed_to_column, "mode": cause_column, "ws": window_start_column,
-                                     "we": window_end_column}.items() if v}
+                                     "we": window_end_column, "n": count_column}.items() if v}
+        if count_column:
+            mapping["panel"] = True
         for col in [*mapping.values(), *(covariate_columns or [])]:
             if col not in names:
                 raise ToolError(f"Column '{col}' isn't in the dataset. Columns: {', '.join(names)}.")
@@ -8716,6 +8731,9 @@ def fit_recurrent_model(
         if causes is not None:
             cols["cause"] = _per_row(causes, n, "causes")
             mapping["mode"] = "cause"
+        if counts is not None:
+            cols["count"] = _per_row(counts, n, "counts")
+            mapping.update(n="count", panel=True)
         for cov, values in (covariates or {}).items():
             if cov in cols:
                 raise ToolError(f"Covariate name '{cov}' clashes with a data column; rename it.")
@@ -8730,12 +8748,19 @@ def fit_recurrent_model(
             **({"record_end": float(observed_to)} if dataset is not None and observed_to is not None
                else {"record_end": recurrent_fit.dataset_record_end(dataset)}
                if dataset is not None and recurrent_fit.dataset_record_end(dataset) is not None else {})}
+    if mapping.get("panel"):
+        if mapping.get("tr") or mapping.get("c") or (observed_to is not None):
+            raise ToolError("Counts at inspections take no censored, observed_to or end of record: each system "
+                            "is watched to its last inspection.")
+        spec.pop("record_end", None)
     if not save:
-        payload, _ = recurrent_fit.fit_spec(df, spec)
+        payload, cache_id = recurrent_fit.fit_spec(df, spec)
         out = {"saved": False, "model": payload.get("model"), "family": payload.get("family"),
                "unit": payload.get("unit"), "n_systems": payload.get("n_systems"),
                "n_events": payload.get("n_events"), "params": payload.get("params"),
                **_recurrent_evidence(payload)}
+        out.update(_software_extras(recurrent_fit.get_live(cache_id), df, spec, payload, release_costs,
+                                    prediction_check))
         return out
     _cap(db, user, "models", "models")
     created = None
@@ -8754,8 +8779,52 @@ def fit_recurrent_model(
             datasets_service.delete_dataset(db, created.id, uid)
         raise
     r = doc.results or {}
+    extras = {}
+    if release_costs:
+        live = recurrent_service.get_live_model(db, doc.id, [uid])
+        extras = _software_extras(live, df, spec, r, release_costs, False)
+    if prediction_check:
+        try:
+            extras["prediction_check"] = _prediction_brief(recurrent_service.prediction_check(db, doc))
+        except FitError as exc:
+            extras["prediction_check"] = {"reason": str(exc)}
     return {"saved": True, "model_id": doc.id, "dataset_id": dataset.id, **_recurrent_brief(doc),
-            "params": r.get("params"), **_recurrent_evidence(r)}
+            "params": r.get("params"), **_recurrent_evidence(r), **extras}
+
+
+def _prediction_brief(p: dict) -> dict:
+    """The prediction check's table, rounded: per model the steps predicted, its prequential log-likelihood
+    and its distance below the highest, and the u- and y-plot distances with their 5% critical values."""
+    keys = ("predicted", "failed", "log_likelihood", "delta", "u_distance", "u_critical", "u_side", "y_distance",
+            "y_critical")
+    return {"failures": p.get("failures"), "start": p.get("start"), "common_steps": p.get("common"),
+            "models": [{"id": r["id"], **{k: (_sig(r[k]) if isinstance(r.get(k), float) else r.get(k)) for k in keys}}
+                       for r in p.get("rows") or []]}
+
+
+def _software_extras(live, df, spec: dict, payload: dict, release_costs, check: bool) -> dict:
+    """The best release time and the prediction check, when asked for."""
+    from backend import recurrent_software as software
+
+    out: dict = {}
+    if release_costs:
+        rc = {str(k).lower(): v for k, v in release_costs.items()}
+        try:
+            plan = software.release_plan(live, rc.get("test"), rc.get("fix"), rc.get("field"), life=rc.get("life"),
+                                         reliability=rc.get("reliability"), mission=rc.get("mission"),
+                                         data_end=payload.get("end_of_observation"))
+            out["release"] = {"time": _sig(plan["time"]), "ci": [_sig(v) for v in plan["ci"]] if plan["ci"] else None,
+                              "more_testing": _sig(plan["more"]), "expected_cost": _sig(plan["cost"]),
+                              "binding": plan["binding"], "near_best_band": [_sig(v) for v in plan["band"]],
+                              "reliability_time": _sig(plan["reliability_time"])}
+        except FitError as exc:
+            out["release"] = {"reason": str(exc)}
+    if check:
+        try:
+            out["prediction_check"] = _prediction_brief(software.prediction_check(software.spec_inputs(df, spec)))
+        except FitError as exc:
+            out["prediction_check"] = {"reason": str(exc)}
+    return out
 
 
 def next_failure(

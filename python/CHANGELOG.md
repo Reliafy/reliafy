@@ -16,6 +16,11 @@ Needs a server on the same release.
   fixed times) in place of `shuts`, with an optional `delay`: as planned, now, deferred or skipped, each option's
   expected cost, with `delay_effect` and `slack_effect`.
 - **A budget on the forecast**: `analyse forecast` takes `budget`: `totals.cost.budget.chance_above`.
+- **Software reliability and counts at inspections** (server change): `change model_fit_recurrent` takes the models
+  `jelinski_moranda` and `littlewood_verrall` (one test campaign), `counts` (inline) or `count_column` (counts found
+  at inspections, the times being the inspection times; minimal-repair models only), `release_costs` (the best
+  release time with its 90% interval, `release`) and `prediction_check` (each software model's one-step predictions
+  scored, `prediction_check`).
 
 - **The value of a maintenance task** (operators): `maintenance rcm.optimise` takes `value` (and `months`,
   default 12): what a replace task is worth against not doing it, per failure mode (expected failures with

@@ -1055,6 +1055,14 @@
         {
           "id": "musa_okumoto",
           "name": "Musa-Okumoto (NHPP)"
+        },
+        {
+          "id": "jelinski_moranda",
+          "name": "Jelinski-Moranda (fault count)"
+        },
+        {
+          "id": "littlewood_verrall",
+          "name": "Littlewood-Verrall"
         }
       ]
     }

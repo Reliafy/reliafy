@@ -45,7 +45,8 @@ def test_the_ranking_matches_the_independent_aics(best):
     assert {c["id"]: c["k"] for c in sel["candidates"]} == {
         "crow_amsaa": 2, "hpp": 1, "cox_lewis": 2, "grp_i": 3, "grp_ii": 3, "ara": 3, "ari": 3, "g1": 3,
         "renewal:weibull": 2, "renewal:lognormal": 2, "renewal:gamma": 2, "inflection_s": 3}
-    assert {f["id"] for f in sel["left_out"]} == {"duane", "renewal:exponential", "pi_nhpp"}
+    assert {f["id"] for f in sel["left_out"]} == {"duane", "renewal:exponential", "pi_nhpp", "jelinski_moranda",
+                                                 "littlewood_verrall"}
     # Failures coming faster: the software growth models that only fit a
     # falling rate can't be fitted, each saying why in plain words.
     failed = {f["id"]: f["reason"] for f in sel["failed"]}

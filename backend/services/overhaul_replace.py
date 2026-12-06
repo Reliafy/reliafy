@@ -71,7 +71,9 @@ def _model(model_or_params):
     ``{"model_id": form, "params": [...]}`` spec (recurrent._as_cif_model)."""
     from backend import recurrent as recurrent_fit
 
-    return recurrent_fit._as_cif_model(model_or_params)
+    model = recurrent_fit._as_cif_model(model_or_params)
+    recurrent_fit.refuse_falling(model)
+    return model
 
 
 def _unit(model, cr: float, co: float):

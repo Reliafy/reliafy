@@ -1700,6 +1700,22 @@ export function recurrentOverhaul(id, costRepair, costOverhaul) {
   });
 }
 
+// The best release time (Okumoto-Goel) of a saved software growth model:
+// { test_cost, fix_cost, field_cost, life?, reliability?, mission? }.
+export function recurrentReleaseTime(id, body) {
+  return request(`/api/recurrent/models/${id}/release-time`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+// The prediction check of a saved repairable model (one stream of failures),
+// kept with the model: { result }.
+export function recurrentPredictionCheck(id) {
+  return request(`/api/recurrent/models/${id}/prediction-check`, { method: "POST" });
+}
+
 // Reliability growth projection (AMSAA-Crow, #232): the panel's inputs (the
 // dataset's columns and the failure modes in the chosen column, plus the saved
 // settings and result), and a run — saved with the model when you can edit it.

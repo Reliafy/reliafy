@@ -16,8 +16,13 @@ import {
 const sig = (v, n = 3) => formatNumber(v, { sig: n });
 
 // A two-sided interval as a Panel bound: "1.53–2.78 · 90% two-sided".
+// A two-sided interval in the row form; one with no upper end (a likelihood-ratio
+// interval the data leave open: Jelinski-Moranda's faults left) shows its lower end.
 const twoSided = (ci, r, n = 3) => (ciText(ci, n)
-  ? boundText({ lo: sig(ci[0], n), hi: sig(ci[1], n), level: ciLevelOf(r) }) : null);
+  ? boundText({ lo: sig(ci[0], n), hi: sig(ci[1], n), level: ciLevelOf(r) })
+  : ci && Number.isFinite(ci[0]) && ci[1] == null
+    ? `${boundText({ lo: sig(ci[0], n), level: ciLevelOf(r), side: "lower" }).replace("one-sided", "two-sided")}, no upper limit`
+    : null);
 
 // The panel beside a repairable model's mean cumulative function (the
 // Failures over time tab), like a non-repairable model's: the failure rate and
