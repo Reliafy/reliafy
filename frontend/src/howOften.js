@@ -95,6 +95,8 @@ export function formFromTask(task) {
     ...BLANK, every: task?.interval != null ? String(task.interval) : "", unit,
     type: isCalendar(unit) ? "interval" : "hours",
     also: task?.also_interval ? String(task.also_interval) : "", alsoUnit: task?.also_unit || "months",
+    ...(task?.season ? { season: task.season } : {}),
+    ...(task?.excluding?.length ? { excluding: excludedRows(task.excluding) } : {}),
   };
   if (!r || r.kind === "every") return base;
   if (r.kind === "shutdowns") return { ...base, type: "shutdowns", every: String(r.every), unit: r.unit, also: "" };
@@ -170,18 +172,74 @@ export function ruleOf(form, anchor = null) {
   return { kind, every, ...month, ...which, ...anchored };
 }
 
-// A task's update or create body: interval, unit, the second limit and the rule (null clears it).
+// A task's update or create body: interval, unit, the second limit and the rule (null clears it); on the
+// calendar, its season and excluded dates too (null clears them; task_season.py).
 export function taskBody(form, anchor = null) {
   const rule = ruleOf(form, anchor);
+  // Only from a saved task's form (formFromTask carries them): a form without them leaves them as they are.
+  const has = "season" in form || "excluding" in form;
+  const limits = !has ? {} : takesSeason(form) ? seasonBody(form) : { season: null, excluding: null };
   if (form.type === "rule") {
     const { unit, every } = stepOf(form);
-    return { interval: every, unit, also_interval: 0, also_unit: null, rule };
+    return { interval: every, unit, also_interval: 0, also_unit: null, rule, ...limits };
   }
   const also = takesAlso(form) && form.also;
   return {
     interval: Number(form.every), unit: form.unit,
-    also_interval: also ? Number(form.also) : 0, also_unit: also ? form.alsoUnit : null, rule,
+    also_interval: also ? Number(form.also) : 0, also_unit: also ? form.alsoUnit : null, rule, ...limits,
   };
+}
+
+// ---- a season and excluded dates (a calendar task: an interval or set dates) -----------------------
+
+export const takesSeason = (form) => (form.type === "interval" && isCalendar(form.unit)) || form.type === "rule";
+
+// The months from one month to another, across the new year: (10, 3) → [10, 11, 12, 1, 2, 3].
+export function monthsBetween(from, to) {
+  const a = Number(from);
+  const b = Number(to);
+  if (!(a >= 1 && a <= 12 && b >= 1 && b <= 12)) return null;
+  const out = [];
+  for (let m = a; out.length < 12; m = (m % 12) + 1) {
+    out.push(m);
+    if (m === b) break;
+  }
+  return out.length >= 12 ? null : out;
+}
+
+// A season's first and last month, when it's one run of months ({from, to} as strings), else null.
+export function seasonEnds(season) {
+  const months = season?.months;
+  if (!Array.isArray(months) || !months.length) return null;
+  const set = new Set(months.map(Number));
+  const first = months.map(Number).find((m) => !set.has(((m + 10) % 12) + 1));
+  if (first == null) return null;
+  let last = first;
+  while (set.has((last % 12) + 1) && ((last % 12) + 1) !== first) last = (last % 12) + 1;
+  return monthsBetween(first, last)?.length === set.size ? { from: String(first), to: String(last) } : null;
+}
+
+// Saved excluded dates as form rows [{from, to}] (to "" for a single day).
+export function excludedRows(excluding) {
+  return (excluding || []).map((x) => (Array.isArray(x) ? { from: x[0], to: x[1] } : { from: x, to: "" }));
+}
+
+// The season and excluded dates to send: {season, excluding}, each null for none.
+export function seasonBody(form) {
+  const rows = (form.excluding || []).filter((r) => r.from);
+  return {
+    season: form.season || null,
+    excluding: rows.length ? rows.map((r) => (r.to && r.to !== r.from ? [r.from, r.to] : r.from)) : null,
+  };
+}
+
+// What's wrong with the season or excluded dates, in words, or null.
+export function seasonProblem(form) {
+  for (const r of form.excluding || []) {
+    if (!r.from && r.to) return "An excluded range needs its first day.";
+    if (r.from && r.to && r.to < r.from) return "An excluded range's last day comes after its first.";
+  }
+  return null;
 }
 
 // What a task's pattern counts from: its rule's own anchor, else today (a new or newly patterned task).
@@ -242,6 +300,12 @@ export function moreScheduleSummary(form, { replace = "" } = {}) {
   if (takesAlso(form) && Number(form.also) > 0) {
     bits.push(`also every ${formatDecimals(form.also)} ${unitWord(form.alsoUnit, Number(form.also))}, whichever first`);
   }
+  if (takesSeason(form) && form.season?.months) {
+    const ends = seasonEnds(form.season);
+    bits.push(ends ? `${MONTH_NAMES[Number(ends.from) - 1]} to ${MONTH_NAMES[Number(ends.to) - 1]} only` : "in season only");
+  } else if (takesSeason(form) && form.season) bits.push("in season only");
+  const ex = (form.excluding || []).filter((r) => r.from).length;
+  if (takesSeason(form) && ex) bits.push(`${ex} excluded ${ex === 1 ? "date" : "dates"}`);
   if (replace === "restart") bits.push("restarts when the item is replaced");
   if (replace === "keep") bits.push("keeps its schedule when the item is replaced");
   const text = bits.join(" · ");
@@ -295,8 +359,9 @@ export function previewFor(form, { from, after = false, anchor = null, positionI
     if (!positionId) return none("Its dates are the position's planned shutdowns.");
     return { request: { ...base, rule: ruleOf(form), position_id: positionId }, lead: "Next", note: "", after: "" };
   }
-  if (form.type === "rule") return { request: { ...base, rule: ruleOf(form, anchor) }, lead: "Next", note: "", after: "" };
+  const limits = takesSeason(form) ? Object.fromEntries(Object.entries(seasonBody(form)).filter(([, v]) => v)) : {};
+  if (form.type === "rule") return { request: { ...base, rule: ruleOf(form, anchor), ...limits }, lead: "Next", note: "", after: "" };
   const rule = { ...plain(form.every, form.unit), ...(fixed && anchor ? { anchor } : {}) };
   const also = Number(form.also) > 0 && isCalendar(form.alsoUnit) ? plain(form.also, form.alsoUnit) : null;
-  return { request: { ...base, rule, ...(also ? { also: { every: also.every, unit: also.unit } } : {}) }, lead: "Next", note: "", after: "" };
+  return { request: { ...base, rule, ...(also ? { also: { every: also.every, unit: also.unit } } : {}), ...limits }, lead: "Next", note: "", after: "" };
 }

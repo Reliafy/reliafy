@@ -3329,6 +3329,18 @@ export function getSupportFit(taskId) {
 export function optimiseTask(taskId, body = {}) {
   return postJson(`/api/maintenance/tasks/${encodeURIComponent(taskId)}/optimise`, body);
 }
+// What the task is worth against not doing it, over months from today (task_value.py; reads only).
+export function taskValue(taskId, body = {}) {
+  return postJson(`/api/maintenance/tasks/${encodeURIComponent(taskId)}/value`, body);
+}
+// A package's layered visits: a task every visit, one every k-th; the pattern now and the best (reads only).
+export function packageLayered(packageId, { light = null, deep = null } = {}) {
+  const q = new URLSearchParams();
+  if (light) q.set("light_task_id", light);
+  if (deep) q.set("deep_task_id", deep);
+  const tail = q.toString() ? `?${q}` : "";
+  return request(`/api/maintenance/packages/${encodeURIComponent(packageId)}/layered${tail}`);
+}
 // Its "Use every N": the task's interval, the analysis saved as the mode's evidence, a line in its notes.
 export function useTaskOptimise(taskId, body = {}) {
   return postJson(`/api/maintenance/tasks/${encodeURIComponent(taskId)}/optimise/use`, body);

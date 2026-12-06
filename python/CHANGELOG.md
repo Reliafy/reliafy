@@ -4,6 +4,15 @@
 
 Needs a server on the same release.
 
+- **The value of a maintenance task** (operators): `maintenance rcm.optimise` takes `value` (and `months`,
+  default 12): what a replace task is worth against not doing it, per failure mode (expected failures with
+  and without it, their cost, the task's own cost and the difference, not discounted), with a range across
+  the model's 90% parameter bounds.
+- **Layered visits** (operators): `maintenance get.package` takes `layers` (and `light_task_id`,
+  `deep_task_id`): a task every visit and one every k-th, the cost a year now, the best interval and k, and
+  running both to failure.
+- **Seasons and excluded dates on a task** (operators): `maintenance tasks.update` takes `season` and
+  `excluding`; next due and the forecasts skip the dates out of them.
 - **A chance of surviving is quoted with a one-sided lower bound** (server change; the 90% rule):
   `analyse reliability_at` with `confidence` adds `reliability_lower` and `failure_upper` at each time (the
   one-sided bounds to quote) beside the two-sided `reliability_bounds` / `failure_bounds`; `analyse rbd`

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { formatDate } from "../dates.js";
-import { changeType, isCalendar, moreScheduleSummary, takesAlso, unitWord, withUnit } from "../howOften.js";
+import { MONTH_NAMES, changeType, isCalendar, monthsBetween, moreScheduleSummary, seasonEnds, takesAlso, takesSeason, unitWord, withUnit } from "../howOften.js";
+import { DateInput } from "./ui/DateTimeInput.jsx";
+import { Select as FormSelect } from "./ui/Controls.jsx";
 import { RuleLine, usePreview } from "./HowOften.jsx";
 import Field from "./ui/Field.jsx";
 import Fold from "./ui/Fold.jsx";
@@ -25,6 +27,8 @@ import "./HowOften.css";
 //   trigger            { task, state, set }: what raises it besides (or instead of) its interval
 //                      (taskTrigger.js: a reading past a limit, an event someone logs); a saved
 //                      task's only. Raised only by its event, the Every line gives way to a word.
+//   seasons            offer "Only in" (the months it's done in) and "Except" (dates it isn't done on) on
+//                      a saved calendar task (task_season.py): its dates out of them are skipped.
 const WHEN = [
   { value: "count", label: "From when it was last done (default)" },
   { value: "rule", label: "On set calendar dates" },
@@ -33,7 +37,7 @@ const WHEN = [
 ];
 
 export default function TaskSchedule({ value, onChange, units, shutdowns = false, replace = null, preview = null, problem = null,
-  disabled = false, startOpen = false, trigger = null, fromToday = false }) {
+  disabled = false, startOpen = false, trigger = null, fromToday = false, seasons = false }) {
   const trig = trigger?.state || null;
   const onEvent = trig?.mode === "event";
   const eventOnly = onEvent && !trig.withInterval;
@@ -104,10 +108,58 @@ export default function TaskSchedule({ value, onChange, units, shutdowns = false
                            onUnitChange={(u) => onChange({ ...value, alsoUnit: u })} unitLabel="Second limit's unit" chars={6} disabled={disabled} />
           </Field>
         )}
+        {seasons && takesSeason(value) && !eventOnly && <SeasonFields value={value} onChange={onChange} disabled={disabled} />}
         {/* The second limit's dates (by hours, dated by the calendar limit) sit with it. */}
         {byLimit && !problem && dates}
         {replace?.node}
       </Fold>
     </div>
+  );
+}
+
+// "Only in [October] to [March]" and "Except [date] to [date]": a calendar task's season and excluded
+// dates (task_season.py; howOften.js seasonBody). The preview under Every shows the dates with them.
+function SeasonFields({ value, onChange, disabled }) {
+  const ends = seasonEnds(value.season);
+  const custom = value.season && !ends;
+  const setEnds = (from, to) => {
+    if (!from) { onChange({ ...value, season: null }); return; }
+    const months = monthsBetween(from, to || from);
+    onChange({ ...value, season: months ? { months } : null });
+  };
+  const rows = value.excluding || [];
+  const setRows = (next) => onChange({ ...value, excluding: next });
+  return (
+    <>
+      <Field label="Only in" optional help={custom ? "Saved as a span of days; choosing months replaces it." : "The months it's done in; its dates outside them are skipped."}>
+        <div className="ho-line">
+          <FormSelect value={ends?.from || ""} onChange={(e) => setEnds(e.target.value, ends?.to)} disabled={disabled} aria-label="First month it's done in">
+            <option value="">Any time of year</option>
+            {MONTH_NAMES.map((m, i) => <option key={m} value={String(i + 1)}>{m}</option>)}
+          </FormSelect>
+          {ends && (
+            <>
+              <span className="ho-word">to</span>
+              <FormSelect value={ends.to} onChange={(e) => setEnds(ends.from, e.target.value)} disabled={disabled} aria-label="Last month it's done in">
+                {MONTH_NAMES.map((m, i) => <option key={m} value={String(i + 1)}>{m}</option>)}
+              </FormSelect>
+            </>
+          )}
+        </div>
+      </Field>
+      <Field label="Except" optional help="Dates it isn't done on (a holiday, a shut): a date on one is skipped." as="fieldset">
+        {rows.map((r, i) => (
+          <div className="ho-line" key={i}>
+            <DateInput value={r.from} onChange={(e) => setRows(rows.map((x, k) => (k === i ? { ...x, from: e.target.value } : x)))}
+                       disabled={disabled} aria-label={`Excluded from, ${i + 1}`} />
+            <span className="ho-word">to</span>
+            <DateInput value={r.to} onChange={(e) => setRows(rows.map((x, k) => (k === i ? { ...x, to: e.target.value } : x)))}
+                       disabled={disabled} aria-label={`Excluded to (optional), ${i + 1}`} />
+            <button type="button" className="link" onClick={() => setRows(rows.filter((_, k) => k !== i))} disabled={disabled}>Remove</button>
+          </div>
+        ))}
+        <button type="button" className="link" onClick={() => setRows([...rows, { from: "", to: "" }])} disabled={disabled}>Add a date or range</button>
+      </Field>
+    </>
   );
 }

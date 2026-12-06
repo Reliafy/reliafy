@@ -1319,14 +1319,44 @@ def optimise_task_use(task_id: str, body: dict = Body(default={}), session=Depen
                                as_rule=as_rule, **_optimise_args(body)))
 
 
+@router.post("/tasks/{task_id}/value")
+def task_value(task_id: str, body: dict = Body(default={}), session=Depends(get_session),
+               ctx: AccessCtx = Depends(get_access), m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """What this task is worth against not doing it, over months from today (default 12), for each failure
+    mode it replaces the part for: expected failures with and without it, their cost, the task's own cost
+    and the difference (RePyability's task_value, exact; a sensitivity range across the model's 90%
+    parameter bounds). Takes Optimise's inputs (failure_mode_id, model_type + model_id, planned_cost,
+    unplanned_cost) and months. Reads only."""
+    from backend.maintenance import task_value as tv
+
+    body = dict(body or {})
+    months = body.pop("months", None)
+    args = {k: v for k, v in _optimise_args(body).items() if k in tv.VALUE_ARGS}
+    return _run(lambda: tv.value(m, session, ctx.read_owners, ctx.hidden, task_id, months=months, **args))
+
+
+@router.get("/packages/{package_id}/layered")
+def package_layered(package_id: str, light_task_id: str | None = None, deep_task_id: str | None = None,
+                    session=Depends(get_session), ctx: AccessCtx = Depends(get_access),
+                    m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """The package's layered visits: a task done every visit (light_task_id) and one every k-th visit
+    (deep_task_id), the long-run cost a year of the pattern now, the best visit interval and k, and running
+    both to failure (RePyability's optimal_layered_visits, exact). Reads only."""
+    from backend.maintenance import task_value as tv
+
+    return _run(lambda: tv.layered(m, session, ctx.read_owners, ctx.hidden, package_id, light_task_id, deep_task_id))
+
+
 @router.post("/schedule/dates")
 def schedule_dates(body: dict = Body(default={}), m: Maintenance = Depends(maintenance)) -> JSONResponse:
     """The next dates a "how often" gives (the task panel's and a package's preview; nothing saved): rule
     (a how-often rule; {kind: every, every, unit} for a plain interval, {kind: shutdowns, every, unit}
     with position_id), start (default today), after (done that day: only later dates), also ({every,
-    unit}: whichever comes first) and count (default 5). The dates are RePyability's."""
+    unit}: whichever comes first), season and excluding (a task's, task_season.py) and count (default 5). The
+    dates are RePyability's."""
     return _run(m.schedule_dates, body.get("rule"), start=body.get("start"), count=body.get("count") or 5,
-                after=bool(body.get("after")), position_id=body.get("position_id"), also=body.get("also"))
+                after=bool(body.get("after")), position_id=body.get("position_id"), also=body.get("also"),
+                season=body.get("season"), excluding=body.get("excluding"))
 
 
 @router.get("/tasks/{task_id}/interval-basis")
@@ -1376,6 +1406,10 @@ def update_task(task_id: str, body: dict = Body(...), m: Maintenance = Depends(m
         if "rule" in body:
             # How often, as a pattern (the first Saturday of every month; how_often.py); null clears it.
             view = m.set_task_rule(task_id, body["rule"])
+        if "season" in body or "excluding" in body:
+            # The months it's done in and the dates it isn't (task_season.py); null clears either.
+            view = m.set_task_season(task_id, body["season"] if "season" in body else ...,
+                                     body["excluding"] if "excluding" in body else ...)
         if "trigger" in body:
             # What raises it besides (or instead of) its interval; null clears it.
             view = m.set_task_trigger(task_id, body["trigger"])

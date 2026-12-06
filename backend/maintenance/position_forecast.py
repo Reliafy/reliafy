@@ -292,9 +292,21 @@ def _labour_hours(view: dict) -> float | None:
     return total or None
 
 
-def _limit(m: Maintenance, task: dict, interval, unit, rule, hours_map) -> tuple[object | None, str | None]:
+def _limit(m: Maintenance, task: dict, interval, unit, rule, hours_map, main: bool = True) -> tuple[object | None, str | None]:
     """One limit of a task as the library's: a Recurrence on the calendar, or Usage by the
-    position's hours map. (limit, None), or (None, why it can't be put on dates)."""
+    position's hours map. (limit, None), or (None, why it can't be put on dates). The main limit
+    on the calendar carries the task's season and excluded dates (task_season.py)."""
+    from backend.maintenance import task_season
+    from backend.maintenance.schedule import Recurrence
+
+    found, why = _limit_of(m, task, interval, unit, rule, hours_map)
+    if main and isinstance(found, Recurrence) and (task.get("season") or task.get("excluding")) \
+            and (rule or {}).get("kind") != "shutdowns":
+        found = task_season.with_limits(found, task)
+    return found, why
+
+
+def _limit_of(m: Maintenance, task: dict, interval, unit, rule, hours_map) -> tuple[object | None, str | None]:
     from backend.maintenance import how_often, schedule
 
     norm = svc._norm_unit(unit) or "days"
@@ -330,7 +342,7 @@ def _lib_task(m: Maintenance, task: dict, hours_map, end: date, name: str | None
     if hours_only and task.get("also_unit") and svc._is_calendar(task["also_unit"]):
         pass
     elif why is None and task.get("also_interval") and task.get("also_unit"):
-        also, why = _limit(m, task, task["also_interval"], task["also_unit"], None, hours_map)
+        also, why = _limit(m, task, task["also_interval"], task["also_unit"], None, hours_map, main=False)
     if why:
         return None, why
     visits = None
