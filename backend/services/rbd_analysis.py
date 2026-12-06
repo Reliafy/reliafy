@@ -1825,7 +1825,7 @@ def _validate_graph_in_unit(
         # Calculate will actually accept.
         if repeats:
             errors.append(rbd_repeats.repairable_message(nodes, repeats))
-        # Sub-system blocks (#737): their own blocks are checked as this diagram's, by their names
+        # Sub-system blocks: their own blocks are checked as this diagram's, by their names
         # "Sub-system › Block"; a sub-system that can't be used says why.
         inner: list = []
         if any(n.get("type") == "subsystem" for n in nodes):
@@ -3790,7 +3790,7 @@ def _build_repairable_rbd(graph: dict, resolve_model=None, with_ccf=True, state:
     from backend.services import rbd_maintenance, rbd_policies
 
     current_state = state  # the blocks' states now (the loop below reads each block's pin as ``state``)
-    # Sub-system and n-identical blocks drawn out (#737); a no-op when the caller already did.
+    # Sub-system and n-identical blocks drawn out; a no-op when the caller already did.
     graph = rbd_repairable_expand.expand(graph, resolve_model)
     rbd_one_shot.refuse_in_repairable(graph)  # a chance per demand has no place in an availability diagram
     from backend.services import rbd_start_chance
@@ -4636,7 +4636,7 @@ def analyze_availability(
     :data:`_AVAIL_SEED`."""
     from backend.services import rbd_costs, rbd_maintenance, rbd_policies
 
-    # Sub-system and n-identical blocks drawn out (#737), then blocks fitted in another unit of the
+    # Sub-system and n-identical blocks drawn out, then blocks fitted in another unit of the
     # same kind converted to the diagram's unit, and listed.
     graph = rbd_repairable_expand.expand(graph, resolve_model)
     graph, conversions = model_units.convert_graph(graph)
@@ -4872,7 +4872,7 @@ def analyze_availability(
         "repyability_version": _repyability_version(),
         **({"unit_conversions": conversions} if conversions else {}),
         # A vote node that needs all of its inputs adds no redundancy; a unit now judged by its
-        # condition says what readings it's judged on (planning #911).
+        # condition says what readings it's judged on.
         **({"warnings": series} if (series := all_must_work_notes(graph)
                                     + joint_now_notes(graph, state, resolve_model)) else {}),
     }
@@ -5174,8 +5174,8 @@ JOINT_NOW_REFUSED = (
 
 
 def _joint_now_spec(spec: dict, data: dict, label: str) -> dict:
-    """A repairable block's unit in service now as one unit of a condition and life (joint) model
-    (planning #911): ``{"joint": {"kind": "joint", "modelId", "joint_unit", "unit"?}}``, checked and
+    """A repairable block's unit in service now as one unit of a condition and life (joint) model:
+    ``{"joint": {"kind": "joint", "modelId", "joint_unit", "unit"?}}``, checked and
     canonical. The block's own life model is the replacements' life."""
     joint = spec.get("joint")
     if spec.get("down") or spec.get("since") is not None or spec.get("age") not in (None, 0):
@@ -5465,7 +5465,7 @@ def availability_at_times(graph: dict, times, resolve_model=None, state: Optiona
     RePyability (``point_availability``, ``mission_availability``, ``expected_events``) for the
     diagram as the exact figures build it. ``status`` is ``simulation_only`` when RePyability has
     no exact or numerical route for one of them, and nothing is computed then."""
-    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks (#737)
+    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks
     graph, _ = model_units.convert_graph(graph)
     rbd, labels, _gates, working_nodes, broken_nodes = _build_repairable_rbd(graph, resolve_model, state=state)
     overrides = {"working_nodes": working_nodes, "broken_nodes": broken_nodes}
@@ -5534,7 +5534,7 @@ def exact_availability(graph: dict, resolve_model=None, horizon: Optional[float]
     This is the one function the compute service (#149) will run: it takes
     the graph and returns plain JSON."""
     started = time.perf_counter()
-    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks (#737)
+    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks
     graph, _ = model_units.convert_graph(graph)  # blocks fitted in another unit of the same kind
     rbd, labels, gate_ids, working_nodes, broken_nodes = _build_repairable_rbd(graph, resolve_model, state=state)
     overrides = {"working_nodes": working_nodes, "broken_nodes": broken_nodes}

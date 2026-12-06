@@ -1,4 +1,4 @@
-"""Sub-system, n-identical and load-sharing blocks on repairable diagrams (planning #737).
+"""Sub-system, n-identical and load-sharing blocks on repairable diagrams.
 
 Each block kind is checked against a hand-worked figure (a unit failing at rate λ and repaired
 at rate μ is up μ/(λ+μ) of the time, independently of the others) and against the same diagram

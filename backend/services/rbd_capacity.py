@@ -204,7 +204,7 @@ def production(
     :class:`~.rbd_analysis.AnalysisError` for a diagram that can't be built.
     """
     from backend.services import rbd_repairable_expand
-    graph = rbd_repairable_expand.expand(graph, resolve_model, resolve_subsystem)  # sub-system and n-identical blocks (#737)
+    graph = rbd_repairable_expand.expand(graph, resolve_model, resolve_subsystem)  # sub-system and n-identical blocks
     from backend.services import rbd_analysis
 
     graph = graph or {}

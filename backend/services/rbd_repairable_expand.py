@@ -1,4 +1,4 @@
-"""Sub-system and n-identical blocks on repairable diagrams (planning #737).
+"""Sub-system and n-identical blocks on repairable diagrams.
 
 A repairable (availability) diagram takes the same "+ Add block" kinds as a non-repairable one:
 
@@ -15,7 +15,7 @@ A repairable (availability) diagram takes the same "+ Add block" kinds as a non-
 Why expand rather than hand RePyability a nested ``RepairableRBD``: RePyability 0.20 nests one,
 but its cost analyses leave out the costs declared inside it (RePyability#530, on its dev
 branch) and its crews' chain doesn't take a nested diagram's events; and 0.20 has no
-``identical`` / ``load_sharing`` component keys (#519, also on dev). Expanding gives the same
+``identical`` / ``load_sharing`` component keys (RePyability#519, also on dev). Expanding gives the same
 model with every figure the diagram already has. When the app adopts the release with those
 keys, n-identical and load-sharing can map onto them.
 

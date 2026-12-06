@@ -267,7 +267,7 @@ def test_validate_repairable_rejects_unsupported_blocks():
     }
     v = validate_graph(graph)
     assert not v["valid"]
-    # Series, parallel (n identical) and sub-system blocks are taken since #737; load-sharing isn't yet.
+    # Series, parallel (n identical) and sub-system blocks are taken; load-sharing isn't yet.
     assert any("load-sharing block, which a repairable diagram can't take yet" in e for e in v["errors"])
 
 

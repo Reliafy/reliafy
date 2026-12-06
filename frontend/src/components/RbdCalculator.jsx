@@ -1710,7 +1710,7 @@ export default function RbdCalculator({
                        // A wear block can be given its wear measured today instead of an age.
                        wear: n.data?.model?.kind === "wear" ? { unit: n.data.model.level_unit || "", limit: n.data.model.threshold } : null,
                        // A repairable block on a plain life model (its replacements' life) can have its
-                       // unit now judged by a condition and life model (planning #911).
+                       // unit now judged by a condition and life model.
                        jointNow: !!graph.repairable && !!n.data?.model && !n.data?.duty
                          && !["repairable", "regression", "wear", "degrading"].includes(n.data.model.kind)
                          && !n.data?.covariate_schedules && !n.data?.repair_quality })),

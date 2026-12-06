@@ -95,7 +95,7 @@ def _nonrepairable_state(state: Optional[dict]) -> Optional[dict]:
 
 def _as_nonrepairable(graph: dict, state: Optional[dict] = None) -> dict:
     """The diagram as non-repairable; a block whose unit now is judged by a condition and life model
-    (planning #911) is that unit, already as of now (until its first failure, all that counts here)."""
+    is that unit, already as of now (until its first failure, all that counts here)."""
     joint = {nid: spec["joint"] for nid, spec in (state or {}).items() if isinstance(spec, dict) and "joint" in spec}
     if not joint:
         return {**graph, "repairable": False}
@@ -164,7 +164,7 @@ def first_failure(graph: dict, *, resolve_subsystem=None, resolve_model=None, co
     ``simulation`` (``{"budget": seconds, "max_n": histories, "quick": bool}``) lets a diagram with
     no exact route be simulated; None raises :class:`NeedsSimulation` for it instead."""
     from backend.services import rbd_repairable_expand
-    graph = rbd_repairable_expand.expand(graph, resolve_model, resolve_subsystem)  # sub-system and n-identical blocks (#737)
+    graph = rbd_repairable_expand.expand(graph, resolve_model, resolve_subsystem)  # sub-system and n-identical blocks
     if not graph.get("repairable"):
         raise ra.AnalysisError("The time to the first system failure is for repairable diagrams; a non-repairable "
                                "diagram's reliability already is it.")

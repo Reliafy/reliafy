@@ -522,7 +522,7 @@ def optimise(graph: dict, resolve_model=None, **raw) -> dict:
     crews are limited and ``assume_unlimited_crews`` wasn't given. Raises
     :class:`AnalysisError`."""
     from backend.services import rbd_repairable_expand
-    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks (#737)
+    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks
     ra.require_blocks(graph)
     if not (graph or {}).get("repairable"):
         raise AnalysisError("Interval optimisation is for repairable (availability) diagrams.")

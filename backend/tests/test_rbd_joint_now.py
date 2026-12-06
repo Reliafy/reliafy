@@ -1,4 +1,4 @@
-"""A repairable block's unit in service now judged by a condition and life model (planning #911).
+"""A repairable block's unit in service now judged by a condition and life model.
 
 The block keeps its own life model for the units that replace it; Calculator › As of now gives the
 unit in service now as one unit of a saved joint model (a running unit, or one entered), so its

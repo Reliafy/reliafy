@@ -13,7 +13,7 @@ import { TextArea, TextInput } from "./ui/Controls.jsx";
 // running unit of the fit, or one entered (its age now, readings, covariates).
 // Its reliability runs from the unit's age now. ``repairable`` diagrams can't
 // take it as the block's model (a replacement unit has none of its readings): a note
-// points to As of now, where it judges the unit in service now (planning #911).
+// points to As of now, where it judges the unit in service now.
 export default function JointBlockSource({ value, onChange, repairable = false }) {
   const init = value?.kind === "joint" ? value : null;
   const [models, setModels] = useState(null);

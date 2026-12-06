@@ -1737,7 +1737,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
             { id: "add-vote", label: "Add voting node (MooN)", onSelect: () => { setKnodeCtx({ mode: "add", flowPos: flow, n: 1 }); setModal("knode"); } },
           ]),
           // A standby group works in both: repairable, its units are each repaired (#156). So do
-          // n-identical and sub-system blocks (#737): their units are each repaired on their own.
+          // n-identical and sub-system blocks: their units are each repaired on their own.
           { id: "add-standby", label: "Add standby node", onSelect: () => addBlock("standby", flow) },
           repairable
             ? { id: "add-loadshare", label: "Add load-sharing node", disabled: true, reason: REPAIRABLE_GREYED }
@@ -2924,7 +2924,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
 //   onLoadError(err) the diagram couldn't be opened (not there, not yours, offline)
 //   addModel, onModelAdded   a model's "Add to an RBD" (#294), on the page
 // Why a block is greyed on a repairable diagram, and what to use instead.
-// Load-sharing alone (#737): the calculation package repairs a load-sharing group only as one unit.
+// Load-sharing alone: the calculation package repairs a load-sharing group only as one unit.
 const REPAIRABLE_GREYED = "Not on repairable diagrams yet: its units can't yet be repaired one by one while the others "
   + "carry the load. Draw each unit as a component, or use a non-repairable diagram";
 

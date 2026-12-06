@@ -642,9 +642,9 @@ def model_fingerprints(db, graph: dict, owner_id, state: dict | None = None) -> 
         _resolved_refs(data, refs)
         if n.get("type") == "loadshare" and _ref_id(data.get("model")):
             refs.add(_ref_id(data["model"]))
-    # A unit in service now judged by a condition and life model (As of now, planning #911).
+    # A unit in service now judged by a condition and life model (As of now).
     _resolved_refs(state or {}, refs)
-    # A repairable diagram's sub-system blocks (#737) are drawn out from their saved diagrams, so
+    # A repairable diagram's sub-system blocks are drawn out from their saved diagrams, so
     # an edit there changes the parent's figures: their contents (and their own models) are keyed.
     subs = _subsystem_fingerprints(db, graph, owner_id) if (graph or {}).get("repairable") and db is not None else {}
     if not refs or db is None:

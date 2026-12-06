@@ -61,7 +61,7 @@ def _design(graph: dict, resolve_model) -> dict:
     """A repairable RBD built exactly as the availability analysis builds it,
     with its pins/voting gates and exact long-run availability."""
     from backend.services import rbd_repairable_expand
-    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks (#737)
+    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks
     if not (graph or {}).get("repairable"):
         raise AnalysisError(
             "Only repairable (availability) diagrams can be compared — both "
