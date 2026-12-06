@@ -166,6 +166,36 @@ failures**: 95 new and 95 old units if half of them fail during the study.
 
 ![Planning a side-by-side comparison: failures and units needed, and power against test size](/guides/img/cmp-02-plan.png)
 
+### Look at the failures as they come in
+
+With **Units needed** chosen, **Looks at the failures** sets how many times you
+analyse the data: 1 (the default) is a single analysis at the end; 2 to 10 make
+it a group-sequential plan, which looks at equal shares of the failures and can
+stop early. Each look is held to a stricter level than the whole test, so that
+looking more often doesn't raise the chance of a false finding.
+
+Choose the **Stopping boundary**:
+
+- **O'Brien-Fleming type (strict early)**: early looks need a large difference
+  to stop; the last look is close to a single analysis's level. The usual
+  choice.
+- **Pocock type (even)**: the same level at every look, so it stops early more
+  easily but needs more failures at most.
+
+With **Only looking for an improvement** ticked you can also tick **Also stop
+early for futility**: the plan then stops when the change is clearly not
+coming. The futility boundary is non-binding: carrying on past it keeps the
+stated confidence.
+
+The tiles give the **Most failures** (and the units for them), and the
+**Expected failures** at the stop with the change and without it. With the
+same 40% drop, three looks and O'Brien-Fleming type boundaries, the plan needs
+at most **97 failures** (95 for a single analysis), looking at 33, 65 and 97,
+and about **81** on average if the change is real. The **Stopping boundaries**
+table gives, for each look, the failures, the hazard ratio and z it takes to
+stop, the nominal p-value each look is held to, and the chance of stopping
+there with the change and without it.
+
 **Power** is the chance the test detects the change if it is real; 80% is the
 usual choice. Tick **Only looking for an improvement** when a change for the
 worse wouldn't alter what you do. A one-sided test needs a little less data.
