@@ -1,3 +1,4 @@
+import { formatDecimals } from "./format.js";
 // Compare groups: what the average-life window is and why, in words. The
 // window is where every group's curve still has data: by default the last
 // time seen in the group whose data ends first.
@@ -25,7 +26,7 @@ const sig3 = (v) => {
   const a = Math.abs(v);
   if (a === 0) return "0";
   const d = Math.max(0, Math.min(6, 2 - Math.floor(Math.log10(a))));
-  return a.toFixed(d).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+  return formatDecimals(a, { max: d });
 };
 
 export function failedPct(f) {
