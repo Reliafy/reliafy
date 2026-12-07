@@ -2183,7 +2183,7 @@ FALLING_ONLY = ("{name}'s failure rate doesn't rise with age (it falls as faults
 
 
 def refuse_falling(model) -> None:
-    """A software growth or fault-count model can't be overhauled (planning #1068: their rate falls, or
+    """A software growth or fault-count model can't be overhauled (their rate falls, or
     rises only briefly at the start of testing); said in words rather than an empty optimum."""
     from backend import recurrent_forecast as rf
 

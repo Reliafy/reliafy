@@ -1668,7 +1668,7 @@ def python_section(body: str, graph: dict, script) -> str:
         # Phases that count starts, landings or demands: Reliafy puts each block on the mission's own
         # clock (rbd_mission_clock). The plain MissionPhase literals would leave the counts out, and a
         # life at a usage rate switched by phase (BlockSetting(model=...at_usage(rate))) keeps its age in
-        # hours inside RePyability (planning #903), so the section isn't written rather than mislead.
+        # hours inside RePyability, so the section isn't written rather than mislead.
         return f"{head}\n\n\n{COUNTED_EXPORT_NOTE}\n\n\nif __name__ == \"__main__\":\n    main()\n"
     ids = {n.get("id") for n in graph.get("nodes") or []}
     model_lines, lines = _phase_lines(graph, phases, getattr(script, "unit", "") or "")

@@ -172,7 +172,8 @@ class StartChanceMix:
     ``outcomes`` is ``[(weight, {block: NodeState})]``: each start state's blocks that failed to
     start (down from 0, ``NodeState(alive=False, down_for=0.0)``), with its weight. The window
     figures (``point_availability``, ``mission_availability``, ``expected_events``,
-    ``expected_cost``, ``first_failure_sf`` and the unavailabilities) are the weighted sums of
+    ``expected_cost``, ``first_failure_sf``, ``mean_time_to_first_failure`` (the mean of the mixed
+    survival curve) and the unavailabilities) are the weighted sums of
     RePyability's figures from each start state, laid over the ``state`` given (the blocks' states
     now). ``availability`` simulates each start state's share of the runs (drawn multinomially from
     the weights) on disjoint ranges of the run's simulations and merges them; ``simulate_timelines``
@@ -181,7 +182,7 @@ class StartChanceMix:
     than answered without the start."""
 
     _MIXED = ("point_availability", "point_unavailability", "mission_availability", "mission_unavailability",
-              "first_failure_sf", "expected_events", "expected_cost")
+              "first_failure_sf", "mean_time_to_first_failure", "expected_events", "expected_cost")
 
     def __init__(self, rbd, outcomes):
         self.rbd = rbd
@@ -248,6 +249,9 @@ class StartChanceMix:
 
     def first_failure_sf(self, *args, **kwargs):
         return self._mixed("first_failure_sf", args, kwargs)
+
+    def mean_time_to_first_failure(self, *args, **kwargs):
+        return self._mixed("mean_time_to_first_failure", args, kwargs)
 
     def expected_events(self, *args, **kwargs):
         return self._mixed("expected_events", args, kwargs)

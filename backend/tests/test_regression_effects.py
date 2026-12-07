@@ -44,7 +44,11 @@ MAP = {"x": "hours", "c": "running"}
 COVS = ["load_kN", "dusty", "site"]
 
 FAMILIES = sorted(k for k, e in fitting.REGRESSION_MODELS.items()
-                  if e.get("effect") in ("aft", "odds", "hazard") and not e.get("frailty") and k != "cox_ph")
+                  if e.get("effect") in ("aft", "odds", "hazard") and not e.get("frailty") and k != "cox_ph"
+                  and not e.get("cure"))
+# Cure regressions give each covariate two rows (the chance of ever failing and the life of the
+# units that can fail), checked part by part below.
+CURE_FAMILIES = sorted(k for k, e in fitting.REGRESSION_MODELS.items() if e.get("cure"))
 
 
 def _sf(model, z: dict, fields: list, x: float) -> float:
@@ -83,6 +87,47 @@ def test_each_ratio_points_the_way_the_model_does(dist_id):
     # Dust shortens the life, North lengthens it, whatever the family.
     shorter = coefs["dusty"]["ratio"] < 1 if r["effect"] == "aft" else coefs["dusty"]["ratio"] > 1
     assert shorter, dist_id
+    assert r["base_levels"] == {"site": "East"}
+
+
+@pytest.mark.parametrize("dist_id", CURE_FAMILIES)
+def test_each_cure_ratio_is_the_models_own(dist_id):
+    """The odds ratio of ever failing is the fitted model's own odds of being able to fail, changed by
+    the covariate; the time ratio is what the median life of the units that can fail is multiplied
+    by (the latency, from sf = (1 - pi) + pi * S_latency)."""
+    r = fitting.fit(dist_id, DF, MAP, covariates=COVS)
+    entry = fitting._MODEL_STORE[r["functions"]["model_id"]]
+    model, fields = entry["model"], entry["fields"]
+    base = {"load_kN": 9.0, "dusty": 0, "site": "East"}
+
+    def susceptible(z):
+        row = pd.DataFrame({f["name"]: [z.get(f["name"], f["default"])] for f in fields})
+        return float(np.ravel(model.susceptible_probability(row))[0])
+
+    def latency_median(z):
+        p = susceptible(z)
+        return brentq(lambda x: (_sf(model, z, fields, x) - (1 - p)) / p - 0.5, 1e-3, 1e9)
+
+    def odds(p):
+        return p / (1 - p)
+
+    for name, change in (("dusty", {"dusty": 1}), ("site[T.North]", {"site": "North"})):
+        rows = {c["part"]: c for c in r["coefficients"] if c["name"] == name}
+        assert set(rows) == {"incidence", "life"}, (dist_id, name)
+        assert rows["incidence"]["ratio_label"] == "odds ratio of ever failing"
+        assert rows["life"]["ratio_label"] == "time ratio"
+        changed = {**base, **change}
+        assert rows["incidence"]["ratio"] == pytest.approx(odds(susceptible(changed)) / odds(susceptible(base)),
+                                                           rel=1e-6), (dist_id, name)
+        assert rows["life"]["ratio"] == pytest.approx(latency_median(changed) / latency_median(base),
+                                                      rel=1e-6), (dist_id, name)
+        for row in rows.values():
+            if row.get("ratio_ci"):
+                lo, hi = row["ratio_ci"]
+                assert lo < row["ratio"] < hi
+    # Dust shortens the life of the units that can fail; North lengthens it.
+    life = {c["name"]: c["ratio"] for c in r["coefficients"] if c["part"] == "life"}
+    assert life["dusty"] < 1 < life["site[T.North]"], dist_id
     assert r["base_levels"] == {"site": "East"}
 
 

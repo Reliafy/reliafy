@@ -43,6 +43,9 @@ def item_payload(session, collection: str, artifact_id: str, grantor: str) -> di
     payload = json.loads(response.body)
     if collection == "rbds":
         payload = public_router._with_rbd_analysis(session, payload, artifact_id, doc["owner_id"], ctx)
+    if collection == "datasets":
+        # The same rows as the dataset's own share page, not the 8-row preview.
+        payload = public_router._with_dataset_rows(session, payload, artifact_id, doc["owner_id"])
     if collection == "fault_trees":
         payload = _with_fault_tree_analysis(session, payload, doc["owner_id"], ctx)
     return links_service.sanitize(payload)

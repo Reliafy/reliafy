@@ -1,7 +1,9 @@
 """NEW-J14: a seal log with two rows entered twice. The dataset page said "a fit would refuse
-them" in left-truncation words while the fit took them; now the repeats are named, drawn once,
-and the message for an item's two rows at one time is in plain words and doesn't claim a fit
-refuses them."""
+them" in left-truncation words while the fit took them; now the repeats are named, and the message
+for an item's two rows at one time is in plain words and doesn't claim a fit refuses them.
+
+Since SYS-HND-01, an item column on plain lives names each row's unit and every row is a life, as
+the fit reads it; only start-and-stop rows follow one item over time (``item_data``)."""
 
 import pandas as pd
 import pytest
@@ -20,7 +22,9 @@ def _log():
 def test_exact_repeats_are_named_and_drawn_once():
     out = L.for_frame(_log(), READING)
     assert out["repeated_rows"] == [4, 6]
-    assert out["mode"] == "items" and out["summary"]["units"] == 4
+    # Named, and still counted as the fit counts them: one life per row.
+    assert out["mode"] == "rows" and out["summary"]["units"] == 6
+    assert [ln["id"] for ln in out["lines"]] == ["S01", "S02", "S03", "S02", "S04", "S04"]
 
 
 def test_no_item_column_no_repeat_flag():
@@ -31,8 +35,12 @@ def test_no_item_column_no_repeat_flag():
 
 def test_an_items_two_rows_at_one_time_are_said_plainly_and_not_as_a_fit_refusal():
     df = pd.DataFrame([("S08", 3200, "failed"), ("S08", 3200, "still fitted")], columns=["seal", "life", "status"])
+    # As plain lives they are two seals' lives, as the fit reads them: nothing refused.
+    s = L.for_frame(df, READING)["summary"]
+    assert (s["units"], s["failed"], s["running"]) == (2, 1, 1)
+    # Followed over time, the item's line can't be drawn: said in plain words.
     with pytest.raises(L.LifetimesError) as err:
-        L.for_frame(df, READING)
+        L.item_data(df.assign(status=[0, 1]), {"x": "life", "c": "status", "i": "seal"})
     assert err.value.fit is False
     text = str(err.value)
     assert "“S08” has 2 rows at 3200 (rows 1 and 2)" in text and "truncat" not in text

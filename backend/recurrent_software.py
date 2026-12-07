@@ -1,5 +1,5 @@
 """Software reliability on the Repairable page, beyond the Poisson processes
-of :mod:`backend.recurrent` (planning #1068):
+of :mod:`backend.recurrent`:
 
 - **fault-count models**: Jelinski-Moranda (a whole number of faults, each
   found at the same rate) and Littlewood-Verrall (each fix may leave the
