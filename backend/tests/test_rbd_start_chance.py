@@ -203,6 +203,12 @@ def test_download_as_python_reproduces_it(tmp_path):
     app = ra.exact_availability(graph, horizon=T, state=B_IN_REPAIR)
     assert results["no_stoppage"]["value"] == pytest.approx(app["no_stoppage"]["value"], rel=1e-9)
     assert results["no_stoppage"]["value"] == pytest.approx(0.96731, abs=5e-6)
+    # The mean time to the first stoppage mixes the same way (the mean of the mixed survival curve):
+    # 98% from our own chain's mean absorption time with B in repair, 2% stopped at once.
+    lam, mu = LAM, MU
+    q = np.array([[-2 * lam, lam, lam], [mu, -(lam + mu), 0.0], [mu, 0.0, -(lam + mu)]])
+    own_mean = float(np.array([0.0, 1.0, 0.0]) @ np.linalg.solve(-q, np.ones(3)))
+    assert results["no_stoppage"]["mean_time_to_first_failure"] == pytest.approx(0.98 * own_mean, rel=1e-6)
     assert results["exact"]["mission_availability"] == pytest.approx(app["mission_availability"], rel=1e-7)
     assert "counted once at the start of the window" in proc.stdout
 

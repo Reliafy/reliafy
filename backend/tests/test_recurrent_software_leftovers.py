@@ -1,4 +1,4 @@
-"""Software reliability leftovers (planning #1068): Jelinski-Moranda and
+"""Software reliability leftovers: Jelinski-Moranda and
 Littlewood-Verrall on the Repairable page, the best release time given costs
 (Okumoto-Goel) with its bounds, the prediction check, and the refusals of
 software growth models where they can't apply (overhauls, RBD blocks).

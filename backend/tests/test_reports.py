@@ -313,7 +313,9 @@ def test_every_item_kind_renders_in_a_report(client):
     assert by_coll["strategy_analyses"]["artifact"]["results"]["optimal_time"] > 0
     assert by_coll["recurrent_models"]["artifact"]["results"]["mtbf"] > 0
     assert by_coll["degradation_models"]["artifact"]["results"]["threshold"] == 8.0
-    assert by_coll["datasets"]["artifact"]["preview"]
+    # Every row, as on the dataset's own share page, not the 8-row preview.
+    ds = by_coll["datasets"]["artifact"]
+    assert len(ds["preview"]) == ds["n_rows"] > 8
 
 
 def test_report_only_kinds_render_in_a_report(client):

@@ -50,6 +50,7 @@ CLIENT_EVENTS = frozenset({
     "model_export_python",
     "test_plan_export_python",
     "strategy_export_python",
+    "stress_strength_export_python",
     "alt_save",
     "degradation_save",
     "rcm_create",

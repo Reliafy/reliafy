@@ -1,4 +1,4 @@
-"""Two-clock blocks in every route that flies a phased mission (planning #903).
+"""Two-clock blocks in every route that flies a phased mission.
 
 RePyability's own per-phase model switch for a life at a usage rate (BlockSetting(model=
 EquivalenceModel.at_usage(rate)) in a later phase) kept the block's age in hours across the change of
