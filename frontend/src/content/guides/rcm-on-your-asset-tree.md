@@ -106,10 +106,13 @@ To find your way around a big tree:
   position's on the RCM and FME(C)A tabs too; or press **Delete** on the row)
   deletes it. Everything inside it goes too: the
   positions inside, their tasks and their RCM; open work orders are cancelled.
-  Items are never deleted: those fitted there are taken out and kept, not
-  fitted anywhere. The dialog counts what will go before you confirm. Its history
-  stays, and **Undo** in the message that follows (or Ctrl+Z, Cmd+Z on a Mac)
-  brings it all back.
+  Items fitted there are taken out and retired with it; their fitments and age
+  stay in the history. Spares and items fitted elsewhere aren't touched. An item
+  that can't be retired yet (positions on it still in use, or an open work order
+  on it) is taken out and kept instead. The dialog counts what will go and names
+  the items it retires before you confirm. Its history stays, and **Undo** in the
+  message that follows (or Ctrl+Z, Cmd+Z on a Mac) brings it all back, the
+  retired items fitted again where they were.
 - **Columns…**, in the **⋯** menu at the top right of the panel, shows or hides columns, such as **Evidence**, **What the evidence shows** and **Decision notes** (the failure mode's notes and rationale). Drag a
   column's edge to resize it. The Explorer remembers these choices on this
   device.

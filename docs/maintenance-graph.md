@@ -799,9 +799,13 @@ restore while what it needs is still retired (its parent, its subject, its
 failure mode), so the graph is consistent after either. `positions retire`
 and `locations retire` take `cascade`: a delete (`tree_delete.py`), which
 never refuses. The live subtree goes (a location's locations inside and the
-positions located at them, with everything inside those). It never retires an
-item: items fitted there are taken out (`item.removed`, reason `other`) and
-kept as loose items, and items stored at a deleted location lose their place
+positions located at them, with everything inside those). Items fitted to a
+position that goes are taken out (`item.removed`, reason `other`) and then
+retired (`item.retired`; since 7 Dec 2026, listed in the record's
+`items_retired`), unless they can't be retired on their own (positions on them
+in use, an open work order on the item): those are kept as loose items. Undo
+restores the retired items (`item.restored`) before refitting them. Items
+stored at a deleted location lose their place
 (`placement.ended`; `placement.reinstated` on undo). Open work orders are
 cancelled; tasks and work packages are retired.
 It's built from those existing events, plus `tree.deleted` (a `Deletion` node

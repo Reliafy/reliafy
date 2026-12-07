@@ -75,8 +75,11 @@ def test_items_of_products_include_one_whose_tree_was_deleted(m):
     listed = m.product_items_list()["items"]
     assert [i["serial"] for i in listed] == ["Q-7"]
     top = ids["built"]["top_position_id"]
+    item_id = m.current_fitment(top) and m.s.inn(m.org, m.current_fitment(top)["id"], "IN")[0]["id"]
     m.delete_tree("position", top)
-    # The item is still the product's (of its part), so it stays reachable.
+    # Deleting its tree retires the item fitted at the top (7 Dec 2026); undo brings it back, listed.
+    assert m.item(item_id)["retired"] and m.product_items_list()["items"] == []
+    m.restore_deletion(top)
     assert [i["serial"] for i in m.product_items_list()["items"]] == ["Q-7"]
 
 
