@@ -35,7 +35,7 @@ import numpy as np
 import pandas as pd
 
 from backend.fitting import DISTRIBUTIONS, FitError, param_values, surpyval_extras
-from backend.services import model_units, rbd_one_shot, rbd_repairable_expand, rbd_repeats, rbd_unavailability, rbd_wear
+from backend.services import model_units, rbd_one_shot, rbd_repairable_expand, rbd_repeats, rbd_unavailability, rbd_wear, repy_compat
 from backend.services.method_labels import generic_engine_fields, hide_engine_names, route_reason
 from backend.units import normalize_unit, singular_unit, unit_in_text
 from repyability.rbd.helper_classes import PerfectReliability
@@ -5132,6 +5132,12 @@ _EXACT_ROUTE_KEYS = (
 )
 _OVER_TIME_OK = ("exact", "numerical")
 
+#: Why a redundant diagram whose lives or repairs aren't exponential has no exact first failure in the
+#: app: RePyability 0.21 can follow it as phases, which the app doesn't take yet (simulated as before).
+PHASES_HELD = ("The exact time to the first stoppage is worked out for blocks in series, or for a redundant "
+               "structure whose lives and repairs are all exponential. Here some lives or repairs in a redundant "
+               "part aren't exponential, so only the simulation gives it.")
+
 
 def count_blocks(graph: dict) -> int:
     """The blocks of a diagram — components and standby groups; voting gates,
@@ -5467,6 +5473,8 @@ def no_stoppage(rbd, window: float, labels: dict, node_states: Optional[dict] = 
         return {**base, "status": "simulation_only", "value": None, "method": None, "reason": NO_STOPPAGE_PINNED}
     route = rbd.analysis_routes().get("first_failure_sf")
     reason = _stoppage_reason(route_reason(route), labels) if route is not None else None
+    if route is not None and route.route in _OVER_TIME_OK and repy_compat.first_failure_by_phases(rbd):
+        return {**base, "status": "simulation_only", "value": None, "method": None, "reason": PHASES_HELD}
     if route is None or route.route not in _OVER_TIME_OK:
         return {**base, "status": "simulation_only", "value": None, "method": None,
                 "reason": reason or "RePyability has no exact route for it."}

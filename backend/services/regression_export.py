@@ -234,7 +234,7 @@ def _effect_lines(entry: dict, distribution: str, results: dict) -> list[str]:
             "# bootstrap resamples (with a fixed seed, so they repeat exactly).",
             "wald_cis = cis",
             "try:",
-            "    boot = np.asarray(model.bootstrap_ci(alpha_ci=0.10, n_boot=200, random_state=0), dtype=float)",
+            "    boot = np.asarray(model.param_cb(alpha_ci=0.10, n_boot=200, random_state=0), dtype=float)",
             "    if boot.shape == (len(features), 2):",
             "        cis = [list(b) for b in boot]",
             "except Exception:",

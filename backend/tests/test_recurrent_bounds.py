@@ -258,7 +258,7 @@ def test_refit_for_the_live_model_skips_the_bootstrap():
 def test_system_residuals_are_surpyvals_martingale_residuals():
     r, _ = _fit()
     ref = _ref()
-    res = dict(zip(ref.data.ids, ref.residuals("martingale")))
+    res = dict(zip(ref.data.item_ids, ref.residuals("martingale")))  # the units once each (0.31: ids is per row)
     rows = r["system_residuals"]
     assert [row["system"] for row in rows] == sorted(res, key=lambda s: -res[s])
     for row in rows:

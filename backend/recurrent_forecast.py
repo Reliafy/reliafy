@@ -111,7 +111,7 @@ def constant_rate(model) -> dict | None:
         x, c, item = np.asarray(d.x, dtype=float), np.asarray(d.c), np.asarray(d.i)
         n = np.asarray(d.n, dtype=float) if d.n is not None else np.ones(x.size)
         tl = np.asarray(d.tl, dtype=float) if d.tl is not None else np.zeros(x.size)
-        ids = list(d.ids)
+        ids = list(d.item_ids)
     except Exception:  # noqa: BLE001 - built from parameters
         return None
     # c = 2 is a count found at an inspection (the failures since the one
@@ -237,7 +237,7 @@ def unit_effects(model) -> dict | None:
         with ignore_warnings(), np.errstate(all="ignore"):
             res = np.asarray(model.residuals("martingale"), dtype=float)
         data = model.data
-        ids = list(data.ids)
+        ids = list(data.item_ids)
     except Exception:  # noqa: BLE001 - no data
         return None
     c = np.asarray(data.c)
@@ -521,7 +521,7 @@ def renewal_forecast(model, ages, rates, periods: int, names=None, year_groups=N
     k = ages.size
     names = list(names or [None] * k)
     try:
-        ids = [str(s) for s in model.data.ids]
+        ids = [str(s) for s in model.data.item_ids]
     except Exception:  # noqa: BLE001 - no data: every item from new
         ids = []
     by_key = {_key(s): j for j, s in enumerate(ids)}
@@ -878,11 +878,11 @@ def from_now(model, horizon: float, service_level=None) -> dict:
     if _is_regression(model):
         raise FitError("From now on isn't available for a covariate model yet.")
     try:
-        ids = [str(s) for s in model.data.ids]
+        ids = [str(s) for s in model.data.item_ids]
         x, item = np.asarray(model.data.x, dtype=float), np.asarray(model.data.i)
     except Exception:  # noqa: BLE001
         raise FitError("This model has no event data to start from (built from parameters).")
-    ends = np.array([float(x[item == s].max()) for s in model.data.ids])
+    ends = np.array([float(x[item == s].max()) for s in model.data.item_ids])
     level = stock_level(service_level)
     rates = np.ones(len(ids))
     fc = (renewal_forecast if _is_renewal(model) else nhpp_forecast)(model, ends, rates * h, 1, names=ids,

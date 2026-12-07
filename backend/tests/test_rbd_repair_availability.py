@@ -327,14 +327,24 @@ def test_a_diagram_built_from_the_tree_reads_its_positions(monkeypatch):
     assert planned["kind_words"] == "achieved: repairs and planned work"
 
 
-def test_a_diagram_only_a_simulation_can_answer_says_so():
-    """A cold standby group on a wear-out life has no exact long-run value in RePyability: the
-    answer says so and how to get it, with no figure made up."""
+def test_a_cold_standby_pair_on_a_wear_out_life_has_an_exact_long_run_value():
+    """A cold standby pair on a wear-out life: RePyability 0.21 works out its long-run values (it
+    refused them up to 0.20, when only a simulation gave them); over the period only the simulation
+    still gives it, and the answer says so, with no figure made up.
+
+    By hand: the system is down only when the working unit fails while the other is in repair (both
+    repaired at once, exponential, mean 10 h). A unit as new fails within an exponential repair time T
+    with chance about E[(T/1000)^2] = 2e-4, and the system is then down for the shorter of the two
+    repairs, about 5 h, once per unit life (886 h): unavailability about 1.1e-6."""
     w = {"source": "params", "distribution": "Weibull", "distribution_id": "weibull",
          "params": [{"name": "alpha", "value": 1000}, {"name": "beta", "value": 2}]}
     g = _graph([_node("s", "standby", model=w, spares=1, dormancy=0)], [("input", "s"), ("s", "output")])
     out = _answer(g, {"s": 10})
-    assert out["status"] == "simulation_only"
-    assert out["inherent"]["steady_state"] is None and out["inherent"]["period_availability"] is None
-    assert out["answer"].startswith("Only a simulation can work out this diagram's availability")
-    assert "repairable" in out["answer"]
+    assert out["status"] == "ok"
+    inherent = out["inherent"]
+    assert inherent["long_run_method"] == "exact"
+    assert inherent["steady_state"] == pytest.approx(0.99999887, abs=1e-8)
+    assert 1 - inherent["steady_state"] == pytest.approx(2e-4 * 5 / 886.2, rel=0.1)
+    assert inherent["mean_down_time"] == pytest.approx(5.0, rel=1e-6)
+    assert inherent["period_availability"] is None and inherent["exact_status"] == "simulation_only"
+    assert "only the availability simulation gives it" in out["answer"]

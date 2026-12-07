@@ -582,7 +582,7 @@ def _hazard_ratio_lines(results: dict) -> list[str]:
     return [
         "",
         f"# Adjusted for conditions: {px.num(hr)} times the hazard at every age, the same shape. The same fit",
-        "# with a known hazard ratio: its B-life bounds hold hr fixed; SurPyval gives no bound on its mean.",
+        "# with a known hazard ratio: its B-life and mean life bounds hold hr fixed.",
         "fitted = model.to_dict()",
         f"fitted[\"hr\"] = {px.num(hr)}",
         "model = from_dict(fitted)",

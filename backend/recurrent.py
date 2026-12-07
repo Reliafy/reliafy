@@ -1190,8 +1190,10 @@ def no_slowing_note(model_id: str, para, unit: str = "") -> dict | None:
         return None
     try:
         from surpyval.recurrent.parametric.software_growth import limit_centroids
+        from surpyval.utils.model_data import event_data
 
-        split = para.data.split_for_nhpp_likelihood()
+        # The histories the fit kept (a recurrent model's ``data`` is rows from SurPyval 0.31).
+        split = event_data(para).split_for_nhpp_likelihood()
         if np.size(split.get("sel_to", [])) or np.size(split.get("gap_to", [])):
             return None
         seen, limit = (float(v) for v in limit_centroids(split, 1))
@@ -1519,7 +1521,7 @@ def system_residuals(model) -> list | None:
         with ignore_warnings(), np.errstate(all="ignore"):
             res = np.asarray(model.residuals("martingale"), dtype=float)
         data = model.data
-        items = list(data.ids)
+        items = list(data.item_ids)
     except Exception:  # noqa: BLE001 - no data
         return None
     c = np.asarray(data.c)

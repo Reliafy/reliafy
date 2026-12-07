@@ -184,11 +184,26 @@ def first_failure_is_series(rbd) -> bool:
     series structure (every component alone fails the system, so no repair
     comes before the first failure): the case where it equals the
     non-repairable diagram's reliability. False where RePyability has no exact
-    route for it at all (it then refuses ``first_failure_sf``)."""
+    route for it at all (it then refuses ``first_failure_sf``). From RePyability 0.21 the check
+    names its route ("series", "chain" or "phases") rather than saying whether it is a series."""
     from repyability.rbd import _first_failure
 
     try:
-        return bool(_first_failure._require_exact(rbd))
+        return _first_failure._require_exact(rbd) == _first_failure.AS_SERIES
+    except NotImplementedError:
+        return False
+
+
+def first_failure_by_phases(rbd) -> bool:
+    """Whether RePyability (0.21 on) would work out a repairable diagram's first system failure by
+    phases: a redundant part whose lives or repairs aren't exponential, followed as a chain of
+    phases to a tolerance (1e-3 by default), which may still refuse when the values are asked for.
+    The app doesn't take that route yet (its words, band and timing aren't built), so such a
+    diagram is simulated as before."""
+    from repyability.rbd import _first_failure
+
+    try:
+        return _first_failure._require_exact(rbd) == getattr(_first_failure, "AS_PHASES", "phases")
     except NotImplementedError:
         return False
 
