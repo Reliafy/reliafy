@@ -2,8 +2,8 @@
 // its toast, from the counts the server gives (a dry run of retire with
 // cascade). A delete takes everything below the thing and never refuses (a
 // product's design location keeps the positions placed there, unplaced); it
-// never deletes an item (fitted ones are taken out and kept, stored ones lose
-// their place); its history stays in the log, and Undo (restore with cascade)
+// retires the items fitted there (taken out first; one that can't be retired
+// is kept, unfitted), and stored ones lose their place; its history stays in the log, and Undo (restore with cascade)
 // brings the whole branch back. Pure functions, tested in treeDelete.test.js.
 
 // The tree's row types (treeRowMenu.js) to the server's kinds.
@@ -30,6 +30,11 @@ export function deleteLines(c) {
   if (c.locations_inside) out.push(`${n(c.locations_inside, "location")} inside it`);
   const pos = positionsTaken(c);
   if (pos) out.push(c.kind === "location" ? `${n(pos, "position")} there, with everything inside them` : `${n(pos, "position")} inside it`);
+  if (c.items_retired) {
+    const names = (c.retired_items || []).map((x) => x && x.name).filter(Boolean);
+    const shown = names.slice(0, 3).join(", ") + (names.length > 3 ? ` and ${names.length - 3} more` : "");
+    out.push(`Also retires ${n(c.items_retired, "fitted item")}${shown ? `: ${shown}` : ""}`);
+  }
   if (c.items_unfitted) {
     out.push(`${n(c.items_unfitted, "fitted item")} kept, unfitted: ${c.items_unfitted === 1 ? "it stays" : "they stay"} on the Assets list`
       + (c.positions_on_unfitted_items ? ` (with the ${n(c.positions_on_unfitted_items, "position")} on ${c.items_unfitted === 1 ? "it" : "them"})` : ""));

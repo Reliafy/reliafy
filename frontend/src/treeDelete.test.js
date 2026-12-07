@@ -23,6 +23,20 @@ test("a position's dialog counts what goes, in plain words", () => {
   assert.equal(deletedText(propulsion), "Deleted Propulsion and 12 positions inside it.");
 });
 
+test("the dialog names the fitted items a delete retires", () => {
+  const motor = { kind: "position", name: "Mill motor", positions: 3, positions_inside: 2, items_retired: 2,
+    retired_items: [{ id: "a", name: "Pump P-101-A" }, { id: "b", name: "Motor M-7" }], items_unfitted: 1,
+    positions_on_unfitted_items: 1 };
+  assert.deepEqual(deleteLines(motor), [
+    "2 positions inside it",
+    "Also retires 2 fitted items: Pump P-101-A, Motor M-7",
+    "1 fitted item kept, unfitted: it stays on the Assets list (with the 1 position on it)",
+  ]);
+  const many = { kind: "position", name: "Line", positions: 1, items_retired: 5,
+    retired_items: ["A", "B", "C", "D", "E"].map((name) => ({ id: name, name })) };
+  assert.deepEqual(deleteLines(many), ["Also retires 5 fitted items: A, B, C and 2 more"]);
+});
+
 test("a leaf says just itself", () => {
   const leaf = { kind: "position", name: "Bearing", positions: 1, positions_inside: 0 };
   assert.equal(deleteTitle(leaf), "Delete “Bearing”?");

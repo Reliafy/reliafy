@@ -4,9 +4,12 @@
 everything below it, and never refuses: the positions inside go, open work
 orders on them are cancelled, their tasks and work packages are retired; a
 location takes the locations inside it and the positions located there (with
-everything inside those). A delete never retires an item: items fitted there are
-taken out and kept as loose items, and items stored at a deleted location lose
-their place and are kept (items are managed on the Items page). Nothing is
+everything inside those). Items fitted to a deleted position are taken out
+(``item.removed``) and then retired (``item.retired``, Derryn, 7 Dec 2026): the
+item goes with its position, keeping its fitments and age in the history. One
+that can't be retired on its own (positions on it still in use, or an open work
+order on the item) is kept unfitted instead. Items stored at a deleted location
+lose their place and are kept (they're spares, managed on the Items page). Nothing is
 erased: the log keeps every event, so the history stays and the whole branch
 can be brought back as a unit.
 
@@ -19,6 +22,8 @@ make the delete and its undo possible (older logs replay unchanged):
   tasks, packages, fitments, placements, work_orders, links}``: the record of one
   delete (a ``Deletion`` node; ``n`` numbers them, so the latest of a root is
   the one restored);
+* ``items_retired`` (on ``tree.deleted``, from 7 Dec 2026): the items that delete
+  retired; an undo restores them before refitting them;
 * ``tree.restored {id, on}``: that delete was undone;
 * ``fitment.reinstated {id, on}``: a fitment ended by a delete is open again
   (the item back where it was, as if never taken out);
@@ -40,7 +45,7 @@ from __future__ import annotations
 from backend.maintenance.store import GraphStore, new_id
 
 MAX_DELETE_POSITIONS = 5000  # positions one delete takes (a guard against a runaway tree)
-KINDS = ("position", "location")  # never an item: a delete keeps every item
+KINDS = ("position", "location")  # an item is deleted on its own page
 
 
 # ---- projectors ---------------------------------------------------------------------------
@@ -51,7 +56,8 @@ _RECORD = ("root_id", "kind", "name", "on", "reason", "positions", "locations", 
 
 def _tree_deleted(s: GraphStore, org: str, p: dict) -> None:
     s.put_node(org, p["id"], "Deletion", {k: p.get(k) for k in _RECORD} | {"n": p["n"], "restored": False}
-               | ({"unplaced": p["unplaced"]} if p.get("unplaced") else {}))
+               | ({"unplaced": p["unplaced"]} if p.get("unplaced") else {})
+               | ({"items_retired": p["items_retired"]} if p.get("items_retired") else {}))
 
 
 def _tree_restored(s: GraphStore, org: str, p: dict) -> None:
@@ -162,7 +168,13 @@ class TreeDeleteOps:
             f = self.current_fitment(pid)
             if f:
                 item = self.s.inn(self.org, f["id"], "IN")[0]
-                fitments.append({"id": f["id"], "position_id": pid, "item_id": item["id"], "from": f["from"]})
+                # Retired with its position, unless it can't be retired on its own (positions on it in
+                # use, an open work order on the item): then it's kept, unfitted.
+                keep = bool(live_kids(item["id"], "Position")) or any(
+                    w["label"] == "WorkOrder" and w["status"] in sv.OPEN_STATUSES
+                    for w in self.s.inn(self.org, item["id"], "ON"))
+                fitments.append({"id": f["id"], "position_id": pid, "item_id": item["id"], "from": f["from"],
+                                 "name": item.get("name") or "", "retire": not keep})
         work_orders, tasks, packages, seen_wo = [], [], [], set()
         for nid in nodes:
             for w in self.s.inn(self.org, nid, "ON"):
@@ -191,7 +203,8 @@ class TreeDeleteOps:
             if locations else []
         stock = sum(1 for lid in locations for st in self.s.inn(self.org, lid, "AT")
                     if st["label"] == "Stock" and (st.get("quantity") or 0) > 0)
-        carried = sum(len(live_kids(f["item_id"], "Position")) for f in fitments)
+        carried = sum(len(live_kids(f["item_id"], "Position")) for f in fitments if not f["retire"])
+        retired = [f for f in fitments if f["retire"]]
         return {
             "root": root, "kind": kind, "positions": positions, "locations": locations, "fitments": fitments,
             "placements": placements, "unplaced": unplaced,
@@ -201,7 +214,8 @@ class TreeDeleteOps:
                 "positions_inside": len(positions) - (1 if kind == "position" else 0),
                 "locations": len(locations),
                 "locations_inside": max(len(locations) - 1, 0),
-                "items_unfitted": len(fitments),
+                "items_retired": len(retired),
+                "items_unfitted": len(fitments) - len(retired),
                 "positions_on_unfitted_items": carried,
                 "items_placed": len(placements), "stock_lines": stock, "positions_unplaced": len(unplaced),
                 "tasks": len(tasks), "work_packages": len(packages), "open_work_orders": len(work_orders),
@@ -228,18 +242,28 @@ class TreeDeleteOps:
         if c["open_work_orders"]:
             parts.append(f"{_plural(c['open_work_orders'], 'open work order')} (cancelled)")
         what = f"Delete {root.get('name') or 'it'}" + (" and everything inside it" if parts else "") + "?"
-        return what + (" " + ", ".join(parts) + "." if parts else "") + " Its history stays in the log."
+        retires = ""
+        if c["items_retired"]:
+            names = [f["name"] for f in plan["fitments"] if f["retire"]]
+            retires = (f" Also retires {_plural(c['items_retired'], 'fitted item')}: {', '.join(names[:5])}"
+                       + (f" and {len(names) - 5} more" if len(names) > 5 else "") + ".")
+        return what + (" " + ", ".join(parts) + "." if parts else "") + retires + " Its history stays in the log."
 
     def delete_preview(self, kind: str, root_id: str) -> dict:
         """What deleting a position or location would take (nothing written)."""
         plan = self._delete_plan(kind, root_id)
         return {"dry_run": True, "kind": kind, "id": plan["root"]["id"], "name": plan["root"].get("name"),
-                **plan["counts"], "summary": self._delete_summary(plan)}
+                **plan["counts"], "retired_items": self._retired_items(plan), "summary": self._delete_summary(plan)}
+
+    @staticmethod
+    def _retired_items(plan: dict) -> list[dict]:
+        """The items a delete retires, named for its confirm step."""
+        return [{"id": f["item_id"], "name": f["name"]} for f in plan["fitments"] if f["retire"]]
 
     def delete_tree(self, kind: str, root_id: str, reason="") -> dict:
         """Delete a position or location and everything below it (see the module
-        docstring). Never refuses for what's inside and never retires an item; undo
-        with :meth:`restore_deletion`."""
+        docstring). Never refuses for what's inside; items fitted to the positions
+        that go are taken out and retired. Undo with :meth:`restore_deletion`."""
         sv = _sv()
         plan = self._delete_plan(kind, root_id)
         root = plan["root"]
@@ -253,6 +277,9 @@ class TreeDeleteOps:
         for f in plan["fitments"]:
             self._emit("item.removed", {"fitment_id": f["id"], "on": max(today, f["from"] or today),
                                         "reason": "other", "failure_mode_id": None})
+        for f in plan["fitments"]:
+            if f["retire"]:
+                self.retire_item(f["item_id"], why)
         for pl in plan["placements"]:
             self._emit("placement.ended", {"id": pl["id"], "on": today})
         for t in plan["tasks"]:
@@ -274,13 +301,17 @@ class TreeDeleteOps:
             "fitments": [{k: f[k] for k in ("id", "position_id", "item_id")} for f in plan["fitments"]],
             "placements": plan["placements"],
             "work_orders": plan["work_orders"], "links": plan["links"],
-        } | ({"unplaced": plan["unplaced"]} if plan["unplaced"] else {}))
+        } | ({"unplaced": plan["unplaced"]} if plan["unplaced"] else {})
+          | ({"items_retired": [f["item_id"] for f in plan["fitments"] if f["retire"]]}
+             if any(f["retire"] for f in plan["fitments"]) else {}))
         return {"deleted": root["id"], "deletion_id": did, "kind": kind, "name": root.get("name"),
                 **plan["counts"], "summary": self._delete_summary(plan).replace("?", ".", 1).replace(
-                    "Delete ", "Deleted ", 1),
+                    "Delete ", "Deleted ", 1).replace(" Also retires ", " Also retired ", 1),
                 "positions_retired": plan["positions"], "locations_retired": plan["locations"],
                 "tasks_retired": plan["tasks"],
-                "items_unfitted": [f["item_id"] for f in plan["fitments"]],
+                "items_retired": [f["item_id"] for f in plan["fitments"] if f["retire"]],
+                "retired_items": self._retired_items(plan),
+                "items_unfitted": [f["item_id"] for f in plan["fitments"] if not f["retire"]],
                 "items_unplaced": [pl["item_id"] for pl in plan["placements"]],
                 "positions_unplaced": [pid for pid, _ in plan["unplaced"]],
                 "work_orders_cancelled": [w["id"] for w in plan["work_orders"]]}
@@ -315,6 +346,13 @@ class TreeDeleteOps:
 
         locations = back(list(reversed(d.get("locations") or [])), "location.restored")
         positions = back(list(reversed(d.get("positions") or [])), "position.restored")
+        # The items the delete retired come back first (with the tasks retired with them), then refit.
+        items = []
+        for iid in d.get("items_retired") or []:
+            item = self.s.node(self.org, iid) or {}
+            if item.get("retired"):
+                self.restore_item(iid)
+                items.append(iid)
         fitments = []
         for f in d.get("fitments") or []:
             fit = self.s.node(self.org, f["id"])
@@ -370,7 +408,7 @@ class TreeDeleteOps:
         self._emit("tree.restored", {"id": d["id"], "on": today})
         return {"restored": d["root_id"], "deletion_id": d["id"], "kind": d["kind"], "name": d.get("name"),
                 "positions_restored": len(positions), "locations_restored": len(locations),
-                "items_refitted": len(fitments), "items_replaced": len(placements), "tasks_restored": len(tasks),
+                "items_refitted": len(fitments), "items_restored": len(items), "items_replaced": len(placements), "tasks_restored": len(tasks),
                 "positions_placed_back": replaced,
                 "work_packages_restored": len(packages), "work_orders_reopened": len(work_orders),
                 "links_restored": links, "skipped": skipped}

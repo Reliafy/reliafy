@@ -1124,9 +1124,10 @@ def test_a_delete_and_its_undo_through_mcp(env):
         return preview, done, back
 
     preview, done, back = _session(env["token"], flow)
-    assert preview["dry_run"] and preview["positions_inside"] == 1 and preview["items_unfitted"] == 1
-    assert done["positions"] == 2 and len(done["items_unfitted"]) == 1
-    assert back["positions_restored"] == 2 and back["items_refitted"] == 1
+    assert preview["dry_run"] and preview["positions_inside"] == 1 and preview["items_retired"] == 1
+    assert [i["name"] for i in preview["retired_items"]] == ["M1"]
+    assert done["positions"] == 2 and len(done["items_retired"]) == 1
+    assert back["positions_restored"] == 2 and back["items_restored"] == 1 and back["items_refitted"] == 1
 
 
 def test_a_consumable_used_through_the_record_action(env):

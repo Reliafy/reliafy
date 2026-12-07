@@ -13143,8 +13143,9 @@ class Maintenance(SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDelet
         """Take a position out of the plant (it stays in the history). Without
         ``cascade`` nothing may be fitted to it, and no position inside it still in
         use. With ``cascade`` it's a delete (tree_delete.py): everything inside goes
-        and nothing refuses: items fitted there are taken out and kept (never
-        retired), open work orders cancelled, tasks retired. ``dry_run`` (with
+        and nothing refuses: items fitted there are taken out and retired (kept,
+        unfitted, only when they can't be retired), open work orders cancelled,
+        tasks retired. ``dry_run`` (with
         cascade) only counts."""
         p = self._get(position_id, "Position")
         if cascade:

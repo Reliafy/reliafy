@@ -99,10 +99,10 @@ def test_a_position_subtree_retires_with_cascade(m):
     m.fit(motor, new_item={"name": "M1"})
     with pytest.raises(Invalid, match="cascade true"):
         m.retire_position(plant)
-    # A cascade is a delete: it never refuses (what's fitted is taken out and kept;
+    # A cascade is a delete: it never refuses (what's fitted is taken out and retired;
     # test_maintenance_tree_delete.py has the rest).
     out = m.retire_position(plant, "demolished", cascade=True)
-    assert out["items_unfitted"] and m.current_fitment(motor) is None
+    assert out["items_retired"] and m.current_fitment(motor) is None
     assert out["also_retired"] == [motor, pump]
     assert all(m.position(p)["retired"] for p in (plant, pump, motor))
     with pytest.raises(Invalid, match="Plant \\(what it sits inside\\) is retired: restore that first"):

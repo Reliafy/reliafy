@@ -376,7 +376,8 @@ class AssetSearchOps:
             today = self.today()
             self._emit("item.removed", {"fitment_id": f["id"], "on": max(today, f.get("from") or today),
                                         "reason": "other", "failure_mode_id": None})
-        self.retire_item(item["id"], reason or "Deleted.")
+        if not self._get(item["id"], "Item").get("retired"):  # the tree's delete retires what's fitted at its top
+            self.retire_item(item["id"], reason or "Deleted.")
         return out | {"deleted": item["id"]}
 
     def restore_deleted_item(self, item_id: str) -> dict:

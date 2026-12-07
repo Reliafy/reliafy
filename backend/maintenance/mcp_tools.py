@@ -346,7 +346,7 @@ POSITIONS: Table = {
         it's elsewhere."""),
     "retire": ("position_id", "reason cascade dry_run", """Take it out of the plant (kept in the history). Nothing
         fitted, no work order open. cascade true deletes it with everything inside: items fitted there are taken
-        out and kept (never retired), open work orders cancelled, tasks retired; dry_run true only counts."""),
+        out and retired (undo restores them), open work orders cancelled, tasks retired; dry_run true only counts."""),
     "restore": ("position_id", "cascade", """Bring a retired position back (its parent must be in use); cascade
         true undoes its latest delete with everything that took."""),
     "out_of_service": ("position_id reason", "until start", "Out of service (being rebuilt, drained) from start (today) until a date, or open-ended: its tasks aren't due or late meanwhile."),
