@@ -1125,9 +1125,12 @@ def renewal_gaps(inputs: dict) -> tuple[np.ndarray, np.ndarray, object]:
     x, i, c = np.asarray(ins["x"], dtype=float), np.asarray(ins["i"]).astype(str), np.asarray(ins["c"], dtype=int)
     order = np.lexsort((c, x, i))
     x, i, c = x[order], i[order], c[order]
-    data = surpyval.EventHistoryData(x, i, c, np.ones(x.size, dtype=int))
-    gaps = np.asarray(data.interarrival_times, dtype=float)
-    gc = np.asarray(data.c, dtype=int)
+    # One unit's rows together (sorted by unit, then time): each row's gap is its time less the row
+    # before it in the same unit, a unit's first row from new (0).
+    data = surpyval.SurpyvalData(x, c, np.ones(x.size, dtype=int), i=i)
+    first = np.r_[True, i[1:] != i[:-1]]
+    gaps = np.where(first, x, x - np.r_[0.0, x[:-1]])
+    gc = c.copy()
     bad = (gaps <= 0) & (gc == 0)
     if bad.any():
         k = int(np.flatnonzero(bad)[0])

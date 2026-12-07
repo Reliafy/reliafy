@@ -190,7 +190,7 @@ def test_cox_ph_with_ties_and_strata(client, tmp_path):
 def test_buckley_james(client, tmp_path):
     saved = _save(client, FLEET, distribution="buckley_james", x="hours", c="status", z=["load"])
     done = _check(client, saved, tmp_path)
-    assert "bootstrap_ci(" in done["source"]
+    assert "param_cb(alpha_ci=0.10, n_boot=200" in done["source"]
 
 
 def test_shared_frailty(client, tmp_path):

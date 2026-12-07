@@ -99,8 +99,10 @@ def test_wear_out_redundancy_says_why_only_the_simulation_gives_it():
     out = ra.exact_availability(_pair(gear_life=_w(1500, 2.0)), horizon=72)
     ns = out["no_stoppage"]
     assert ns["status"] == "simulation_only" and ns["value"] is None
-    assert "exponential" in ns["reason"] and "“A”" in ns["reason"]
-    assert "method=" not in ns["reason"]  # RePyability's Python call left out
+    # RePyability 0.21 could follow this pair as phases; the app doesn't take that route yet, and says
+    # why in its own words (no Python call).
+    assert "exponential" in ns["reason"] and "simulation" in ns["reason"]
+    assert "method=" not in ns["reason"]
 
 
 def test_pinned_blocks_are_refused():

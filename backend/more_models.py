@@ -510,7 +510,7 @@ def enrich_regression(distribution: str, model, result: dict, mapping: dict) -> 
     if distribution == "buckley_james" and coefficients and not out.get("no_finite_maximum"):
         try:
             with ignore_warnings():
-                boot = np.asarray(model.bootstrap_ci(alpha_ci=0.10, n_boot=200, random_state=0), dtype=float)
+                boot = np.asarray(model.param_cb(alpha_ci=0.10, n_boot=200, random_state=0), dtype=float)
             if boot.shape == (len(coefficients), 2):
                 coefficients = [dict(c, ci=[_f(lo), _f(hi)]) for c, (lo, hi) in zip(coefficients, boot)]
                 out["ci_method"] = "bootstrap (200 resamples)"

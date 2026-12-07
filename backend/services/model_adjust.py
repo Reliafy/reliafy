@@ -13,9 +13,9 @@ Optimise, missions) rebuilds it with ``hr`` through ``fitting.surpyval_extras``.
 
 The numbers are SurPyval's own. A fitted original keeps its fit: the adjusted
 model is the same fit with ``hr`` set (SurPyval's ``to_dict`` / ``from_dict``),
-so its Wald bounds hold ``hr`` fixed as a known constant. SurPyval refuses a
-bound on the mean life of a model with a hazard ratio; that is said in words
-(``life_bounds.HR_MEAN_NOTE``), never worked out here.
+so its Wald bounds hold ``hr`` fixed as a known constant, the mean life's too
+(SurPyval 0.30 on; it refused that bound before). Should SurPyval refuse it,
+that is said in words (``life_bounds.HR_MEAN_NOTE``), never worked out here.
 
 A life scale ("lasts about 2/3 as long") is a hazard ratio only where it is
 exact: a Weibull (``hr = k ** -beta``) or an exponential (``hr = 1 / k``), with

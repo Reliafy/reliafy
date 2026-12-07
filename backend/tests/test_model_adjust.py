@@ -113,9 +113,12 @@ def test_a_fitted_model_keeps_its_fit_and_the_b_life_bounds_hold_the_ratio_fixed
     assert b10["lower"] == pytest.approx(float(np.ravel(hot.quantile_cb(np.array([0.1]), alpha_ci=0.1,
                                                                        bound="lower"))[0]), rel=1e-4)
     assert b10["lower"] < b10["value"]
-    # SurPyval refuses the mean life's bound with a hazard ratio: no number, said in words.
-    assert res["life"]["mttf"]["lower"] is None
-    assert "hazard ratio" in res["life"]["mttf"]["note"]
+    # SurPyval 0.30 on bounds the mean life with a hazard ratio, hr held fixed (0.29 refused it, and the
+    # page said so in words): the app shows SurPyval's own bound.
+    mean_lower = float(np.ravel(hot.mean_cb(alpha_ci=0.1, bound="lower"))[0])
+    assert res["life"]["mttf"]["lower"] == pytest.approx(mean_lower, rel=1e-6)
+    assert res["life"]["mttf"]["lower"] < res["life"]["mttf"]["value"]
+    assert not res["life"]["mttf"].get("note")
     # The calculator's band, from the restored fit.
     cb = client.post(f"/api/models/{child['id']}/confidence", json={"on": "sf", "values": [500]})
     assert cb.status_code == 200, cb.text

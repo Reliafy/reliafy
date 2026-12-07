@@ -178,6 +178,8 @@ def first_failure(graph: dict, *, resolve_subsystem=None, resolve_model=None, co
         # RePyability's reason in the app's words: the blocks' labels, without its own Python call.
         reason = ra._stoppage_reason(ra.route_reason(route), labels) if route is not None else None
         exact = series or (route is not None and route.route in ra._OVER_TIME_OK)
+        if exact and not series and repy_compat.first_failure_by_phases(rbd):
+            exact, reason = False, ra.PHASES_HELD
         if (working or broken) and not series:
             raise ra.AnalysisError(PINNED_MESSAGE)
         if series:

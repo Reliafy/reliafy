@@ -150,7 +150,7 @@ def test_additive_hazards_and_proportional_odds_report_wald_intervals_and_p_valu
 def test_buckley_james_has_bootstrap_intervals_and_no_hazard():
     r = fitting.fit("buckley_james", DF, MAP, covariates=["z", "temp"])
     direct = sp.BuckleyJames.fit_from_df(DF, x_col="t", Z_cols=["z", "temp"], c_col="c")
-    boot = direct.bootstrap_ci(alpha_ci=0.10, n_boot=200, random_state=0)  # 90%
+    boot = direct.param_cb(alpha_ci=0.10, n_boot=200, random_state=0)  # 90%
     for c, expect in zip(r["coefficients"], boot.tolist()):
         assert c["ci"] == pytest.approx(expect, rel=1e-9)
     assert r["ci_method"].startswith("bootstrap")

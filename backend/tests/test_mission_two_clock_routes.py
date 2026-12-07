@@ -1,9 +1,9 @@
 """Two-clock blocks in every route that flies a phased mission (planning #903).
 
 RePyability's own per-phase model switch for a life at a usage rate (BlockSetting(model=
-EquivalenceModel.at_usage(rate)) in a later phase) keeps the block's age in hours across the change of
-rate, and gives 0.6204 for SYS-MIS-06 where the combined-clock answer is 0.5918. The app never takes
-that path: a phase's starts (a count, or a rate) put the block on the mission's own clock, one unit a
+EquivalenceModel.at_usage(rate)) in a later phase) kept the block's age in hours across the change of
+rate up to 0.20, and gave 0.6204 for SYS-MIS-06 where the combined-clock answer is 0.5918; from 0.21 it
+carries the worn age across the switch and agrees (0.59178). The app never takes that path: a phase's starts (a count, or a rate) put the block on the mission's own clock, one unit a
 phase, each phase spending hours + k x starts (rbd_mission_clock); a phase's own life model is a plain
 distribution only; and "Download as Python" doesn't write such a mission. These tests hold every route
 to the recorded case: the builder's phased mission, a saved mission's Calculate and answers, analyse
@@ -28,7 +28,7 @@ from backend.tests.test_rbd_repairable_missions import hand_ps2, ps2, ps2_counte
 
 pytestmark = pytest.mark.usefixtures("mcp_on")
 
-RIGHT, LIBRARY_PATH = 0.59178, 0.6204
+RIGHT, OLD_LIBRARY_PATH = 0.59178, 0.6204
 
 
 def _ok(r):
@@ -52,13 +52,13 @@ def test_no_phase_hands_repyability_a_life_at_a_usage_rate(monkeypatch):
     for g in (ps2(6 / 24, 2 / 24), ps2_counted(6 * 14, 2 * 76)):
         out = rp.analyze_phases(g, resolve_model=resolve)
         assert out["reliability"] == pytest.approx(RIGHT, abs=5e-6)
-        assert out["reliability"] != pytest.approx(LIBRARY_PATH, abs=5e-4)
+        assert out["reliability"] != pytest.approx(OLD_LIBRARY_PATH, abs=5e-4)
     assert not any(type(m).__name__ == "LifeAtUsage" for m in seen)
 
 
-def test_the_library_path_still_gives_the_recorded_wrong_answer():
-    """Kept so the day RePyability carries the worn age across the switch is seen (then this test is
-    changed and the app may use the package's switch)."""
+def test_the_library_path_now_gives_the_combined_clock_answer():
+    """RePyability 0.21 carries the worn age across the change of rate, so its own switch agrees with
+    the app's combined clock (it gave 0.6204 up to 0.20). The app may now use the package's switch."""
     from repyability import BlockSetting, MissionPhase, NonRepairableRBD, PhasedMission
 
     eq = surv.WeibullEquivalence.from_params([9000, 1.5, 20], clocks=("hours", "starts"))
@@ -68,7 +68,8 @@ def test_the_library_path_still_gives_the_recorded_wrong_answer():
     got = PhasedMission.from_diagram(rbd, [
         MissionPhase("Peak", 336, k={"t": 2}),
         MissionPhase("Shoulder", 1824, blocks={"A": BlockSetting(model=l2), "B": BlockSetting(model=l2)})]).reliability()
-    assert got == pytest.approx(LIBRARY_PATH, abs=5e-5)
+    assert got == pytest.approx(RIGHT, abs=5e-6)
+    assert got != pytest.approx(OLD_LIBRARY_PATH, abs=5e-4)
 
 
 def test_a_phases_own_model_cant_be_a_two_clock_life():

@@ -650,10 +650,9 @@ same factor at every age, so the shape stays the same.
 
 The adjusted model is saved as "<name> (×1.5 hazard)", says which model it came from and the
 ratio, and goes anywhere a model goes: an RBD block, a position, a forecast, Optimise, a
-mission. A fitted model keeps its fit, so its B-lives keep their 90% one-sided lower bounds,
-with the hazard ratio held fixed as a known number. SurPyval gives no bound on the mean life of
-a model with a hazard ratio, so the mean life is shown without one, and the page says so. To
-refit an adjusted model, refit the original and adjust it again.
+mission. A fitted model keeps its fit, so its B-lives and its mean life keep their 90% one-sided
+lower bounds, with the hazard ratio held fixed as a known number. To refit an adjusted model,
+refit the original and adjust it again.
 
 ## Build your own library
 

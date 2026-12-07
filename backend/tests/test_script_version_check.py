@@ -13,7 +13,7 @@ from backend.services import rbd_export
 from backend.tests.python_scripts import assert_checks_versions_first
 from backend.tests.test_rbd_export_text import PLAIN, _network, _nonrepairable, _phased, _repairable, _script
 
-V = {"surpyval": "0.29", "repyability": "0.20"}
+V = {"surpyval": "0.31", "repyability": "0.21"}
 
 
 def _px_script(**kw) -> str:
@@ -63,8 +63,8 @@ def test_an_older_surpyval_stops_with_what_to_install(monkeypatch):
     with pytest.raises(SystemExit) as stop:
         _run_check(source, {"surpyval": "0.27.2"}, monkeypatch)
     message = str(stop.value.code)
-    assert "This script needs surpyval 0.29 or later (surpyval 0.27.2 is installed)." in message
-    assert 'pip install "surpyval>=0.29"' in message
+    assert "This script needs surpyval 0.31 or later (surpyval 0.27.2 is installed)." in message
+    assert 'pip install "surpyval>=0.31"' in message
 
 
 def test_a_diagram_names_both_libraries_and_a_missing_one(monkeypatch):
@@ -76,21 +76,21 @@ def test_a_diagram_names_both_libraries_and_a_missing_one(monkeypatch):
     # The same commands as the script's header (DSC-J02): RePyability from git at its tag, as the app runs it.
     commands = rbd_export.install_commands(V)
     assert message.endswith("Install with:\n" + "\n".join("    " + c for c in commands))
-    assert 'git+https://github.com/derrynknife/RePyability.git@v0.20' in message
-    assert '"repyability>=0.20"' not in message
+    assert 'git+https://github.com/derrynknife/RePyability.git@v0.21' in message
+    assert '"repyability>=0.21"' not in message
     header = " ".join(ast.get_docstring(ast.parse(source)).replace("\\\n", " ").split())
     assert all(c in header for c in commands)
     assert max(len(line) for line in source.splitlines()[:80]) <= 79
 
 
-@pytest.mark.parametrize("installed", [{"surpyval": "0.29"}, {"surpyval": "0.29.1"}, {"surpyval": "1.0rc1"},
-                                       {"surpyval": "0.30.dev4"}])
+@pytest.mark.parametrize("installed", [{"surpyval": "0.31"}, {"surpyval": "0.31.1"}, {"surpyval": "1.0rc1"},
+                                       {"surpyval": "0.32.dev4"}])
 def test_the_version_made_with_or_newer_runs_on(installed, monkeypatch):
     _run_check(_px_script(), installed, monkeypatch)
 
 
 def test_a_diagram_with_new_enough_libraries_runs_on(monkeypatch):
     source = rbd_export.to_python(_nonrepairable(PLAIN)[0], PLAIN, resolve_model=None, versions=V)
-    _run_check(source, {"surpyval": "0.29", "repyability": "0.20"}, monkeypatch)
+    _run_check(source, {"surpyval": "0.31", "repyability": "0.21"}, monkeypatch)
     with pytest.raises(SystemExit):
-        _run_check(source, {"surpyval": "0.29", "repyability": "0.19.1"}, monkeypatch)
+        _run_check(source, {"surpyval": "0.31", "repyability": "0.20.1"}, monkeypatch)

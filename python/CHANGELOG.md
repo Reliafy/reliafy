@@ -4,6 +4,15 @@
 
 Needs a server on the same release.
 
+- **SurPyval 0.31 and RePyability 0.21** (server change): the app runs the latest packages; Download as Python
+  scripts ask for `surpyval>=0.31` and RePyability at tag v0.21. Intentional number changes:
+  - a model adjusted by a hazard ratio now has a 90% one-sided lower bound on its mean life (SurPyval's, the
+    ratio held fixed), where it had none and a note said so;
+  - a cold standby pair on a wear-out life gets its exact long-run availability, mean up and down times and
+    failure frequency (RePyability 0.21), where only the simulation gave them; over a period it is still
+    simulated.
+  A phased mission whose two-clock part changes its usage rate by phase (SYS-MIS-06) already gave the
+  combined-clock answer, 0.5918, in the app; RePyability 0.21's own switch now agrees with it (0.20 gave 0.6204).
 - **A 401 says where it went**: "Reliafy returned 401" now names the server and where the token came from
   (`--token`, `RELIAFY_TOKEN` or the config file's path), and says when a saved token was saved for another
   server. The token itself is never printed.

@@ -41,8 +41,8 @@ CURVE_ONLY_NOTE = ("No bounds on the B-lives: this model's confidence bounds are
                    "band), not on its quantiles.")
 # A Bayesian update's bounds are credible intervals (SurPyval's quantile_cri and mean_cri), so the
 # card says so rather than calling them confidence bounds.
-# SurPyval (0.29) refuses a bound on the mean life of a model with a hazard ratio (its B-life bounds
-# hold the ratio fixed); said in words rather than worked out here.
+# SurPyval (0.30 on) bounds the mean life of a model with a hazard ratio, the ratio held fixed (0.29
+# refused it). Where it still refuses, that is said in words rather than worked out here.
 HR_MEAN_NOTE = ("No bound on the mean life: SurPyval doesn't give one for a model adjusted by a hazard ratio. "
                 "The B-lives keep their bounds.")
 EXACT_NOTES = tuple(exact_exponential.NOTE.values())  # a constant rate's exact bounds: notes, not refusals

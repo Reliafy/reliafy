@@ -457,7 +457,7 @@ def prediction_check(inputs: dict) -> dict:
     times = prediction_failures(inputs)
     fitters = [f for _, _, f in PREDICTION_MODELS]
     with ignore_warnings(), np.errstate(all="ignore"):
-        res = compare_predictions(times, fitters, start=PREDICTION_START, alpha=PREDICTION_ALPHA)
+        res = compare_predictions(times, fitters, start=PREDICTION_START, alpha_ci=PREDICTION_ALPHA)
     common = int(res.common.sum())
     rows = []
     for (mid, label, _), name in zip(PREDICTION_MODELS, res.names):
