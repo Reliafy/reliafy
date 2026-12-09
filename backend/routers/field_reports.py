@@ -220,7 +220,10 @@ async def v1_list(request: Request, status: str | None = None, mine: bool = Fals
 
 # POST does the same as PUT here and on the bytes route below: a browser on another
 # origin (the app's web preview) may only send GET and POST (the CORS policy in main.py).
-@v1_router.api_route("/{capture_id}", methods=["PUT", "POST"])
+# Two routes, not one with both methods: FastAPI names an operation from the route and its
+# first method, so one route with two methods gave both the same operation id.
+@v1_router.post("/{capture_id}", operation_id="v1_create_api_v1_maintenance_captures__capture_id__post")
+@v1_router.put("/{capture_id}")
 async def v1_create(capture_id: str, request: Request) -> JSONResponse:
     user, m = await _caller(request, "write")
     body = await _json(request)
