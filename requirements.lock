@@ -1988,9 +1988,9 @@ starlette==1.8.0 \
 stripe==16.0.0 \
     --hash=sha256:5016068d54aebb43e61b3c377ef45bede4e0b4eb1817d7a12af81630c55a23d2 \
     --hash=sha256:6a401baf2fc19c59ccb59005e674f8da8fa256e8db319ad8c50292f4cddf8c26
-surpyval==0.31 \
-    --hash=sha256:16ded616cfcf47d8322addffbc79393000efac0f1aaa9cbbaaccc5207425ce9e \
-    --hash=sha256:31015535e557fc46dffc142195066200b1f5b4e11873c4ab1f8cda750c69e443
+surpyval==0.32 \
+    --hash=sha256:1503f617547aba464d4aa858959db22c3b32482a69b7d54da73362553515be0e \
+    --hash=sha256:ef0d475fcaef0eea34c3ece8a38bbf00425ecc3a8d0e51180727d22c7e72e4fd
 tabulate==0.10.0 \
     --hash=sha256:e2cfde8f79420f6deeffdeda9aaec3b6bc5abce947655d17ac662b126e48a60d \
     --hash=sha256:f0b0622e567335c8fabaaa659f1b33bcb6ddfe2e496071b743aa113f8774f2d3

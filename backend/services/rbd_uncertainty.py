@@ -54,9 +54,11 @@ draw, whatever its covariates. A load-sharing group is rebuilt per draw (each
 diagram with one uses fewer draws, as with standby blocks. A regression with no
 covariance (a Cox model) stays fixed and says so.
 
-A condition-and-life (joint) block stays fixed at its unit's prediction:
-SurPyval can't rebuild a joint model at other parameters, so RePyability has no
-draws of it. The result names each such block.
+A condition-and-life (joint) block stays fixed at its unit's prediction, and
+the result names each such block. SurPyval 0.32 can rebuild a joint model at
+other parameters (so RePyability can draw one), but each drawn unit's
+reliability is a numerical integral per time point, about a second a draw for
+two blocks on this band's grids: far too slow at these draw counts.
 
 Saved models persist their fitted surpyval model (with its covariance), so no
 refit is needed; older saved models without it are refitted once from their
@@ -100,8 +102,8 @@ _HAND_ENTERED = "hand-entered parameters"
 _DEGRADING = "a degrading block: its stages are held at their point values for now"
 _REGRESSION = "regression (covariate) model — kept at its fitted curve"
 _NONPARAMETRIC = "non-parametric model"
-_JOINT = ("condition-and-life block — kept at its unit's prediction (its joint model can't be "
-          "redrawn at other parameters)")
+_JOINT = ("condition-and-life block — kept at its unit's prediction (drawing its joint model "
+          "would take too long here)")
 _LOADSHARE = "load-sharing group — kept at its fitted load-life model"
 _STALE = ("its parameters differ from the saved model's current fit — "
           "re-pick the model to refresh them")

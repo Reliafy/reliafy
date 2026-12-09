@@ -6,11 +6,13 @@ uvicorn[standard]
 python-multipart
 pandas
 numpy
-# SurPyval from PyPI, pinned to the version the RePyability below targets
-# (each tagged release is published to PyPI from its tag).
-surpyval==0.31
+# SurPyval from PyPI (each tagged release is published to PyPI from its tag).
+# SurPyval 0.32, ahead of RePyability's target (0.31), by Derryn's decision
+# 9 Dec 2026: a one-off exception to the pin rule (SurPyval normally sits at
+# the version the RePyability below targets).
+surpyval==0.32
 # RePyability is installed --no-deps in the Dockerfile (and CI), pinned to a
-# git commit (tag v0.21, which requires SurPyval 0.31), so the SurPyval
+# git commit (tag v0.21, which targets SurPyval 0.31), so the SurPyval
 # pin above stays authoritative: it declares surpyval>=0.31 (uncapped), but
 # --no-deps also stops pip re-resolving it to a newer surpyval. backend/tests/test_rbd_analysis.py exercises the pairing,
 # so a real break would fail the suite rather than reach production.
