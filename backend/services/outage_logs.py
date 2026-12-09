@@ -49,6 +49,7 @@ import pandas as pd
 from backend.services import access, time_zones
 from backend.units import unit_in_text
 from backend.numbers import finite_or_none as _f
+from backend.clock import utc_now as _now
 
 # Row cap per log: far beyond any real plant log of one diagram, and keeps a
 # document well inside MongoDB's 16 MB.
@@ -779,10 +780,6 @@ def parse_log(
 # ---------------------------------------------------------------------------
 # Persistence (owner-only; never on a sample)
 # ---------------------------------------------------------------------------
-
-def _now():
-    return datetime.now(timezone.utc)
-
 
 def create_log(db, rbd, parsed: dict, owner_id: str, name: str = "") -> dict:
     """Save a parsed log against ``rbd`` (which ``owner_id`` must own)."""

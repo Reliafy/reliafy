@@ -49,6 +49,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 
 from backend import config
+from backend.clock import utc_now as _now
 
 logger = logging.getLogger(__name__)
 
@@ -75,10 +76,6 @@ _rollup_lock = threading.Lock()
 
 def enabled() -> bool:
     return bool(config.USAGE_LOGGING)
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def _clip(value, n: int = 64) -> str:

@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import uuid
 from collections import OrderedDict
-from datetime import datetime, timezone
 
 import surpyval
 
@@ -22,6 +21,7 @@ from backend.schema import RecurrentModelDoc
 from backend.units import canonical_unit
 from backend.services import datasets as datasets_service
 from backend.services.access import list_query as _list_query
+from backend.clock import utc_now as _now
 
 _LIVE: "OrderedDict[str, str]" = OrderedDict()
 _LIVE_MAX = 64
@@ -29,10 +29,6 @@ _LIVE_MAX = 64
 
 class ModelNotFound(KeyError):
     """Raised when a recurrent model id is unknown / not visible."""
-
-
-def _now():
-    return datetime.now(timezone.utc)
 
 
 def save_model(db, name: str, dataset, spec: dict, owner_id: str) -> RecurrentModelDoc:

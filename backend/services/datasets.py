@@ -14,7 +14,6 @@ import io
 import json
 import re
 import uuid
-from datetime import datetime, timezone
 
 import numpy as np
 import pandas as pd
@@ -27,6 +26,7 @@ from backend.fitting import preview as _preview
 from backend.fitting import csv_error_message, header_guess, read_csv_capped, read_dataframe, with_generic_header
 from backend.schema import Dataset, DatasetPart, Model
 from backend.services.access import list_query as _list_query
+from backend.clock import utc_now as _now
 
 
 def pasted_header_guess(content: str) -> int:
@@ -549,10 +549,6 @@ def preview_measurements(dataset: Dataset, rows: int = 8, distinct: bool = False
 
 
 # ---- The measurements part ---------------------------------------------------------
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
-
 
 def check_dataset_size(primary: bytes, measurements: bytes | None) -> None:
     """Refuse two tables that together don't fit one dataset document

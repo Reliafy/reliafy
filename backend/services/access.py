@@ -25,6 +25,7 @@ from backend.config import SAMPLE_OWNER
 from backend.db import get_session
 from backend.schema import FLEET_MODEL_COLLECTIONS, fleet_model_kind
 from backend.services import time_zones
+from backend.clock import utc_now as _utcnow
 
 TEAM_PREFIX = "team:"
 PERSONAL = "personal"
@@ -60,10 +61,6 @@ def timestamps_match(stored, expected_iso: str) -> bool:
         return _to_ms(stored) == _to_ms(expected_iso)
     except (ValueError, TypeError):
         return False
-
-
-def _utcnow() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def next_updated_at(previous=None) -> datetime:

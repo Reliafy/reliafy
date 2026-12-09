@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import unicodedata
 import uuid
-from datetime import datetime, timezone
 
 from backend import config
 from backend.services import access
@@ -18,6 +17,7 @@ from backend.services import email as email_service
 from backend.services import email_trust
 from backend.services import rate_limit
 from backend.services import currency, time_zones
+from backend.clock import utc_now as _now
 
 # Every collection whose documents a team's workspace owns (``owner_id``),
 # Maintenance aside: deleting the team deletes them.
@@ -66,10 +66,6 @@ def _not_organisation(team: dict) -> None:
     Organisation page: it can't be deleted, left or invited to here."""
     if team.get("organisation"):
         raise TeamError(ORG_MANAGED_MSG, 409)
-
-
-def _now():
-    return datetime.now(timezone.utc)
 
 
 def _norm_email(email: str | None) -> str:

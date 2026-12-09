@@ -13,7 +13,6 @@ Owner-scoping and shared-sample semantics mirror the other stores
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
 
 from backend.services import access
 from backend.db import from_doc, to_doc
@@ -22,6 +21,7 @@ from backend.services import strategy as strategy_service
 from backend.services.strategy import StrategyError
 from backend.units import unit_in_text, with_unit
 from backend.services.access import list_query as _list_query
+from backend.clock import utc_now as _now
 
 KINDS = ("optimal_replacement", "compare_two", "failure_finding", "demonstration_test",
          "on_condition_interval", "failure_finding_interval", "calendar_replacement", "overhaul_replace",
@@ -69,10 +69,6 @@ COMPARISON_INPUTS = (
 
 class AnalysisNotFound(KeyError):
     """Raised when a saved analysis id is unknown / not visible."""
-
-
-def _now():
-    return datetime.now(timezone.utc)
 
 
 def compute(kind: str, inputs: dict) -> dict:

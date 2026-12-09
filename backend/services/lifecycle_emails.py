@@ -42,6 +42,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from backend import config
+from backend.clock import utc_now as _now
 
 logger = logging.getLogger(__name__)
 
@@ -71,10 +72,6 @@ def enabled() -> bool:
     from backend.services import email as email_service
 
     return bool(config.LIFECYCLE_EMAILS) and email_service.enabled()
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def _aware(value) -> datetime | None:

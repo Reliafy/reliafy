@@ -28,7 +28,7 @@ import html as html_lib
 import logging
 import math
 import uuid
-from datetime import datetime, timezone
+from datetime import timezone
 
 from backend.config import SAMPLE_OWNER
 from backend.db import from_doc
@@ -36,6 +36,7 @@ from backend.schema import Fleet
 from backend.services import email as email_service
 from backend.services import email_trust
 from backend.services import fleet as fleet_service
+from backend.clock import utc_now as _now
 
 logger = logging.getLogger(__name__)
 
@@ -55,10 +56,6 @@ class AlertLimitError(ValueError):
 
 class AlertNotFound(KeyError):
     """Unknown rule id for this fleet."""
-
-
-def _now():
-    return datetime.now(timezone.utc)
 
 
 def _iso(value):

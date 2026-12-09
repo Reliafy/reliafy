@@ -16,12 +16,13 @@ from __future__ import annotations
 import logging
 import re
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, getaddresses, make_msgid
 
 from backend import config
 from backend.services import email as email_service
+from backend.clock import utc_now as _now
 
 logger = logging.getLogger(__name__)
 
@@ -40,10 +41,6 @@ class SupportError(ValueError):
     def __init__(self, message: str, status: int = 422):
         super().__init__(message)
         self.status = status
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def configured() -> bool:

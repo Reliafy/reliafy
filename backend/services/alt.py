@@ -12,7 +12,6 @@ import hashlib
 import json
 import uuid
 from collections import OrderedDict
-from datetime import datetime, timezone
 
 import numpy as np
 import surpyval
@@ -26,6 +25,7 @@ from backend.fitting import FitError, stamp_unit
 from backend.schema import AltModelDoc
 from backend.services import datasets as datasets_service
 from backend.services.access import list_query as _list_query
+from backend.clock import utc_now as _now
 
 _LIVE: "OrderedDict[str, str]" = OrderedDict()
 _LIVE_MAX = 64
@@ -33,10 +33,6 @@ _LIVE_MAX = 64
 
 class ModelNotFound(KeyError):
     """Raised when an ALT model id is unknown / not visible."""
-
-
-def _now():
-    return datetime.now(timezone.utc)
 
 
 def _with_evaluate_path(results: dict, model_id: str) -> dict:

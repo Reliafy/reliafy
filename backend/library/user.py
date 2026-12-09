@@ -29,6 +29,7 @@ from typing import Any, Optional
 
 from backend.library import schema
 from backend.units import canonical_unit
+from backend.clock import utc_now as _now
 
 COLLECTION = "libraries"
 RECORDS = "library_records"
@@ -57,10 +58,6 @@ class LibraryError(ValueError):
 
 class LibraryNotFound(KeyError):
     """An unknown, hidden or not-owned library or record id."""
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def _text(value, what: str, limit: int, required: bool = False) -> str:

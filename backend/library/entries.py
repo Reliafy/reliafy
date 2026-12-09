@@ -33,12 +33,12 @@ from __future__ import annotations
 
 import math
 import uuid
-from datetime import datetime, timezone
 from typing import Any, Optional
 
 from backend.db import from_doc, to_doc
 from backend.library import service as published
 from backend.library import user as user_lib
+from backend.clock import utc_now as _now
 
 COLLECTION = user_lib.COLLECTION
 RECORDS = user_lib.RECORDS
@@ -70,10 +70,6 @@ LibraryNotFound = user_lib.LibraryNotFound
 
 class NotAllowed(PermissionError):
     """The caller may read the library but not change it."""
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 _iso = user_lib._iso
