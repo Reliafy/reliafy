@@ -47,11 +47,6 @@ _PARAM_WORDS = {
 }
 B_LIVES = (0.5, 0.1, 0.01)
 _GRID = 200
-# Where the chance of having reached the limit is below this, SurPyval's Wald
-# band (on the logit of F) is rounding noise: at F near 1e-14 it can read 1 at
-# isolated points. There the band is taken as the curve itself; every bound
-# the page reads (B10, B1, the 90% band) lies far above it.
-_F_NOISE = 1e-9
 
 
 def _surpyval(process: str):
@@ -141,9 +136,9 @@ def life_numbers(model) -> dict:
               "level": 1.0 - rule.ALPHA, "side": "two-sided"}
     try:
         cb = np.asarray(model.cb(grid, on="sf", alpha_ci=rule.ALPHA, bound="two-sided"), dtype=float)
-        noise = (1.0 - sf) < _F_NOISE
-        lo = np.where(noise, sf, cb[:, 0])
-        up = np.where(noise, sf, cb[:, 1])
+        # SurPyval 0.32 keeps the band's digits where F is tiny or near 1
+        # (it differences the smaller of sf and ff), so the band is used as is.
+        lo, up = cb[:, 0], cb[:, 1]
         curves["lower"] = [_num(v) for v in np.fmax.accumulate(lo[::-1])[::-1]]
         curves["upper"] = [_num(v) for v in np.fmin.accumulate(up)]
     except Exception:  # noqa: BLE001 - the curve reads without its band
@@ -154,7 +149,7 @@ def life_numbers(model) -> dict:
     try:
         f_up = np.asarray(model.cb(fine, on="ff", alpha_ci=rule.ALPHA, bound="upper"), dtype=float).ravel()
         f_pt = np.asarray(model.ff(fine), dtype=float).ravel()
-        f_up = np.where(np.isfinite(f_up) & (f_pt >= _F_NOISE), f_up, np.nan_to_num(f_pt))
+        f_up = np.where(np.isfinite(f_up), f_up, np.nan_to_num(f_pt))
         f_up = np.fmax.accumulate(f_up)
     except Exception:  # noqa: BLE001
         f_up = None

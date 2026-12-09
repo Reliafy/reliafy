@@ -65,7 +65,7 @@ def go():
 def test_the_package_version_is_the_pinned_one():
     from importlib.metadata import version
 
-    assert version("surpyval") == "0.31"
+    assert version("surpyval") == "0.32"
 
 
 def test_goel_okumoto_matches_the_independent_values(go):
