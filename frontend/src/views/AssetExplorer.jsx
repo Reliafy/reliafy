@@ -931,10 +931,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // (once each time the tab opens, once its measurements are in).
   const openedMeas = useRef(false);
   useLayoutEffect(() => {
-    if (!measOn) {
-      openedMeas.current = false;
-      return;
-    }
+    if (!measOn) { openedMeas.current = false; return; }
     if (!meas.data || openedMeas.current || !display.rows.has(selected.positions)) return;
     openedMeas.current = true;
     const more = openForMeasurements(display, selected.positions);
@@ -943,10 +940,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // Opening the Modelling tab opens the position picked, so its models show.
   const openedModels = useRef(false);
   useLayoutEffect(() => {
-    if (!modelsOn) {
-      openedModels.current = false;
-      return;
-    }
+    if (!modelsOn) { openedModels.current = false; return; }
     if (!pmodels.links || openedModels.current || !display.rows.has(selected.positions)) return;
     openedModels.current = true;
     const more = openForModels(display, selected.positions);
@@ -964,10 +958,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // model rows with missions under them, so its missions show.
   const openedMissions = useRef(false);
   useLayoutEffect(() => {
-    if (!missionsOn) {
-      openedMissions.current = false;
-      return;
-    }
+    if (!missionsOn) { openedMissions.current = false; return; }
     if (!pmissions.links || openedMissions.current || !display.rows.has(selected.positions)) return;
     openedMissions.current = true;
     const hosts = (display.rows.get(selected.positions)?.kids || [])
@@ -978,10 +969,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   // Opening the Maintenance tab opens the position picked, so its tasks show.
   const openedTasks = useRef(false);
   useLayoutEffect(() => {
-    if (!tasksOn) {
-      openedTasks.current = false;
-      return;
-    }
+    if (!tasksOn) { openedTasks.current = false; return; }
     if (!ptasks.tasks || openedTasks.current || !display.rows.has(selected[mode])) return;
     openedTasks.current = true;
     const more = openForTasks(display, selected[mode]);
@@ -2777,7 +2765,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
     if (root) {
       // One tree on show: its own address, the arrangement in it (a product's page
       // says only Locations: Positions is how it opens).
-      const q = scopedArrangeQuery(params, m, { ownPage: !!rootProp });
+      const q = scopedArrangeQuery(params, m, { ownPage: !!rootProp, sel: keep });
       if (nextTab !== tab) q.delete(tabKey);
       navigate(`${location.pathname}?${q}${location.hash}`, { replace: true, state: location.state });
       return;
