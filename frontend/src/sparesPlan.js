@@ -3,6 +3,7 @@
 // stocking plan as CSV, for a position class's spares and a fleet's part.
 import { formatNumber, formatPercent, formatPercentDecimals } from "./format.js";
 import { csvNumber, toCsv } from "./csv.js";
+import { saveBlob as save } from "./download.js";
 import { levelPct } from "./levels.js";
 
 export const SERVICE_LEVELS = [0.8, 0.9, 0.95, 0.98, 0.99, 0.995, 0.999];
@@ -176,10 +177,5 @@ export function saveText(text, filename, type = "text/csv;charset=utf-8") {
 }
 // Save a blob the server sent as a file (an Excel export).
 export function saveBlob(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+  save(blob, filename, { append: false, revokeAfterMs: null });
 }

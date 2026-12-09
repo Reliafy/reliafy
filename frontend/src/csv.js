@@ -1,3 +1,4 @@
+import { saveBlob } from "./download.js";
 import { roundSig } from "./format.js";
 
 // CSV export helpers shared by the pages that download a table.
@@ -42,13 +43,6 @@ export function csvFileName(name, what = "") {
 export function downloadCsv(rows, filename) {
   if (typeof document === "undefined") return filename;
   const blob = new Blob(["﻿" + toCsv(rows) + "\n"], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  saveBlob(blob, filename, { append: true, revokeAfterMs: 1000 });
   return filename;
 }
