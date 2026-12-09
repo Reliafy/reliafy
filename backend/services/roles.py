@@ -15,6 +15,7 @@ the picker).
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from backend.clock import utc_now as _now
 
 # Keep in step with ROLES in frontend/src/navigation.js.
 ROLE_IDS = ("analyst", "design", "planner", "technician", "fleet", "logistics", "manager")
@@ -25,10 +26,6 @@ OFFER_DAYS = 14
 
 class BadRoles(ValueError):
     """Not a list of known roles (HTTP 422)."""
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def clean(value) -> list[str]:

@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import uuid
 from collections import OrderedDict
-from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
 import surpyval
@@ -28,6 +27,7 @@ from backend.schema import DegradationModelDoc, TrackedItem
 from backend.services import datasets as datasets_service
 from backend.errors import client_message
 from backend.services.access import list_query as _list_query
+from backend.clock import utc_now as _now
 
 if TYPE_CHECKING:
     from backend.schema import TrackedFleet
@@ -43,10 +43,6 @@ class ModelNotFound(KeyError):
 
 class ItemNotFound(KeyError):
     """Raised when a tracked item id is unknown / not visible."""
-
-
-def _now():
-    return datetime.now(timezone.utc)
 
 
 # ---- Models ----------------------------------------------------------------

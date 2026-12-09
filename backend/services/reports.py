@@ -36,6 +36,7 @@ from datetime import datetime, timezone
 from backend.config import SAMPLE_OWNER
 from backend.services import access
 from backend.services import samples as samples_service
+from backend.clock import utc_now as _now
 
 COLLECTION = "reports"
 
@@ -66,10 +67,6 @@ class ReportError(ValueError):
     def __init__(self, message: str, status: int = 400):
         super().__init__(message)
         self.status = status
-
-
-def _now():
-    return datetime.now(timezone.utc)
 
 
 def _text(value, limit: int, what: str, *, one_line: bool = False) -> str:

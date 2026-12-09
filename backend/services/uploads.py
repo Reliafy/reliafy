@@ -76,6 +76,7 @@ from typing import Optional
 from pymongo import ReturnDocument
 
 from backend import config
+from backend.clock import utc_now as _now
 
 logger = logging.getLogger(__name__)
 
@@ -108,10 +109,6 @@ _TOKEN_RE = re.compile(r"([?&]t=)[^&\s\"]+")
 
 class UploadError(ValueError):
     """A user-facing problem with an upload (the message says what to do)."""
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def _aware(dt: Optional[datetime]) -> Optional[datetime]:

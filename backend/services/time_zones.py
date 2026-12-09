@@ -21,6 +21,7 @@ from __future__ import annotations
 from datetime import date, datetime, timezone, tzinfo
 from functools import lru_cache
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
+from backend.clock import utc_now as _now
 
 MAX_NAME = 64
 
@@ -60,10 +61,6 @@ def zone(name: str | None) -> tzinfo | None:
         return ZoneInfo(name)
     except (ZoneInfoNotFoundError, ValueError):
         return None
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def now(name: str | None = None) -> datetime:

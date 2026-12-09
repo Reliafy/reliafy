@@ -36,6 +36,7 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 from backend.config import SAMPLE_OWNER
+from backend.clock import utc_now as _now
 
 logger = logging.getLogger(__name__)
 
@@ -111,10 +112,6 @@ NOT_COMPARED = [
 
 class PeriodError(ValueError):
     """A period the summary can't use (HTTP 422)."""
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def _aware(value):

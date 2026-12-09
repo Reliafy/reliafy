@@ -60,6 +60,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from backend import config
 from backend.maintenance.store import GraphStore
+from backend.clock import utc_now as _now
 
 STATUSES = ("new", "parsed", "done")
 MEDIA_KINDS = ("photo", "audio", "file")
@@ -509,10 +510,6 @@ class FileCaptureStore:
 
 _indexed: set = set()
 _index_lock = threading.Lock()
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 class Uploads:

@@ -42,12 +42,12 @@ from __future__ import annotations
 
 import math
 import uuid
-from datetime import datetime, timezone
 
 from backend.db import from_doc, to_doc
 from backend.schema import MaintainabilityPrediction
 from backend.services import access
 from backend.services.access import list_query as _list_query
+from backend.clock import utc_now as _now
 
 COLLECTION = "maintainability_predictions"
 
@@ -717,10 +717,6 @@ def product_lines(m, product_id: str) -> dict:
 
 
 # ---- the store -----------------------------------------------------------------------------
-
-def _now():
-    return datetime.now(timezone.utc)
-
 
 def headline(doc: MaintainabilityPrediction) -> str:
     """One line for the list: 'Mct 2.5 hours · M_max 6.1 hours · A 99.9%'."""

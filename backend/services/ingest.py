@@ -27,6 +27,7 @@ from backend.services import degradation as degradation_service
 from backend.services import fleet as fleet_service
 from backend.services import models as models_service
 from backend.services import workspace_changes
+from backend.clock import utc_now as _now
 
 MAX_ROWS = 5000
 REFIT_CAP = 20
@@ -36,10 +37,6 @@ class IngestError(ValueError):
     def __init__(self, message: str, status: int = 422):
         super().__init__(message)
         self.status = status
-
-
-def _now():
-    return datetime.now(timezone.utc)
 
 
 def _match(items: list[dict], entry: dict, where: str):

@@ -22,10 +22,10 @@ from __future__ import annotations
 
 import secrets
 import uuid
-from datetime import datetime, timezone
 
 from backend.services import email_trust
 from backend.hashing import sha256_hex as _hash
+from backend.clock import utc_now as _now
 
 MAX_TOKENS_PER_USER = 10
 _PREFIX = "rlf_"
@@ -37,10 +37,6 @@ class TokenError(ValueError):
     def __init__(self, message: str, status: int = 400):
         super().__init__(message)
         self.status = status
-
-
-def _now():
-    return datetime.now(timezone.utc)
 
 
 def clean_scopes(scopes) -> list[str]:

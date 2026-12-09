@@ -43,6 +43,7 @@ from backend.config import SAMPLE_OWNER
 from backend.services import access
 from backend.services import passphrase
 from backend.services import samples as samples_service
+from backend.clock import utc_now as _now
 
 # Artifact types with a public renderer at /p/:token.
 PUBLIC_COLLECTIONS = {
@@ -86,10 +87,6 @@ class PublicLinkError(ValueError):
     def __init__(self, message: str, status: int = 400):
         super().__init__(message)
         self.status = status
-
-
-def _now():
-    return datetime.now(timezone.utc)
 
 
 def _aware(dt):

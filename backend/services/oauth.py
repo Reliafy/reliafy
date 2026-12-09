@@ -43,6 +43,7 @@ from urllib.parse import urlencode, urlsplit, urlunsplit
 from backend import config
 from backend.services import email_trust
 from backend.hashing import sha256_hex as _hash
+from backend.clock import utc_now as _now
 
 logger = logging.getLogger(__name__)
 
@@ -126,10 +127,6 @@ class OAuthError(Exception):
         if self.description:
             out["error_description"] = self.description
         return out
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def _aware(dt):

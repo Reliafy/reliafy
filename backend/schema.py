@@ -16,10 +16,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
+from backend.clock import utc_now as _now
 
 
 class DatasetPart(BaseModel):

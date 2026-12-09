@@ -28,10 +28,7 @@ import math
 from datetime import datetime, timedelta, timezone
 
 from backend import config
-
-
-def _now():
-    return datetime.now(timezone.utc)
+from backend.clock import utc_now as _now
 
 
 def _ledger(db, uid: str, kind: str, millicents: int, reason: str, ref: str = "") -> None:

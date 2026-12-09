@@ -50,7 +50,6 @@ from __future__ import annotations
 
 import math
 import uuid
-from datetime import datetime, timezone
 from typing import Any
 
 from backend.db import from_doc, to_doc
@@ -60,6 +59,7 @@ from backend.library import service as library_service
 from backend.schema import ReliabilityPrediction
 from backend.services import access
 from backend.services.access import list_query as _list_query
+from backend.clock import utc_now as _now
 
 COLLECTION = "reliability_predictions"
 #: The library sources a parts count draws on: MIL-HDBK-217F for electronic parts, NSWC-11 (covariate
@@ -119,10 +119,6 @@ class PredictionError(ValueError):
 
 class PredictionNotFound(KeyError):
     """A saved prediction id that's unknown or not visible."""
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 # ---- environments ---------------------------------------------------------------------------

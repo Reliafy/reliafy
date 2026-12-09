@@ -45,6 +45,7 @@ from backend import config
 from backend.services import compute_core, compute_queue, free_sims
 from backend.services import rbds as rbds_service
 from backend.services.method_labels import generic_engine_fields
+from backend.clock import utc_now as _now
 
 logger = logging.getLogger(__name__)
 
@@ -81,10 +82,6 @@ CANCELLED_NOTE = "Cancelled."
 QUEUE_UNAVAILABLE = "Couldn't start the calculation — try again in a moment."
 STALE_ERROR = "The calculation didn't finish. Please run it again."
 FAILED_ERROR = "The calculation failed. Check the diagram and try again."
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def _aware(dt) -> Optional[datetime]:

@@ -33,11 +33,12 @@ import io
 import json
 import logging
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Optional
 
 from backend import config
 from backend.services import runtime_quote
+from backend.clock import utc_now as _now
 
 logger = logging.getLogger(__name__)
 
@@ -46,10 +47,6 @@ MAX_COMPARE = 6
 DEFAULT_LIMIT = 50
 # A queued job of another kind, or from before quotes, counts this long.
 _UNQUOTED_JOB_S = 20.0
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def _aware(dt):

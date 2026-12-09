@@ -29,6 +29,7 @@ from datetime import datetime, timedelta, timezone
 
 from backend import config
 from backend.hashing import sha256_hex as _digest
+from backend.clock import utc_now as _now
 
 logger = logging.getLogger(__name__)
 
@@ -53,10 +54,6 @@ class LocalAuthError(ValueError):
     def __init__(self, message: str, status: int = 400):
         super().__init__(message)
         self.status = status
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def _aware(value: datetime | None) -> datetime | None:
