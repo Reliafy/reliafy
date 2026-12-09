@@ -12,8 +12,11 @@ This file doesn't repeat them: it says what isn't obvious from the code.
     projected from it (`store.py`, `neo4j_store.py`, `service.py`), plus its
     importer, scheduling, forecasts and its own MCP tools (`mcp_tools.py`,
     `mcp_guide.py`).
-  - `mcp_server.py` — the core MCP tools; `mcp_actions.py` — the per-action
-    tables shared by core and maintenance tools; `mcp_guide.py` — guide topics.
+  - `mcp_server.py` — the way in to the core MCP tools: it re-exports every
+    name, and the code is in `mcp/` (the server, auth, plans and limits, the
+    action registry; `actions/` — the actions by family; `tools.py` — the one
+    table of every action). `mcp_actions.py` — the per-action tables shared by
+    core and maintenance tools; `mcp_guide.py` — guide topics.
   - `tests/` — pytest suite (`conftest.py` seeds samples from a snapshot).
 - `frontend/` — React + Vite.
   - `src/views/` — pages; `src/components/` — shared pieces; `src/*.js` — logic
@@ -158,9 +161,14 @@ always be rebuilt. See [docs/maintenance-graph.md](docs/maintenance-graph.md).
   `args` object: `get` / `list` (reads), `analyse` (every calculation, saves
   nothing), `change` (every write), `guide`, `report_problem`; plus one
   operator-only `maintenance` tool (`<area>.<action>`,
-  `backend/maintenance/mcp_tools.py`). A new core action goes in the right
-  tool in `_A` (`mcp_server.py`, "The tools"): a plain function whose
-  signature and docstring are its schema and text.
+  `backend/maintenance/mcp_tools.py`). A new core action is a plain function
+  in its family module under `backend/mcp/actions/` (its signature and
+  docstring are its schema and text), then one line in the right tool in `_A`
+  (`backend/mcp/tools.py`). Add its name to the import list in
+  `backend/mcp_server.py` too: tests and other code reach the MCP layer only
+  through that module. Code in `backend/mcp/` gets `_caller` and `_owners`
+  from `backend/mcp/hooks.py`, and no module there uses
+  `from __future__ import annotations`.
 - `tools/list` carries only the action enum, an open `args` object and a
   one-line description with each action's required arguments (`ONE_OF` for
   "this or that"). Each action's own schema (`ACTION_SCHEMAS`) is what calls

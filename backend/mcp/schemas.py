@@ -13,13 +13,8 @@ from pydantic import Field
 from backend import config
 from backend import mcp_guide
 
-from backend.mcp import registry as _registry
-from backend.mcp.registry import TABLES
+from backend.mcp.registry import ACTION_SCHEMAS, TABLES
 from backend.mcp.server import mcp
-
-# Taken by assignment, not `from ... import`: Python compiles a method call on an imported name
-# another way, and the split keeps every function's compiled code exactly as it was.
-ACTION_SCHEMAS = _registry.ACTION_SCHEMAS
 
 
 # ---- Every action's own arguments: guide(action=…) and the REST spec -------------------------
