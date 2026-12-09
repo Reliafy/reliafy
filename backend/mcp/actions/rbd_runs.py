@@ -165,7 +165,7 @@ def quote_rbd_simulation(
 ) -> dict[str, Any]:
     """How long a repairable diagram's availability simulation should take, before
     anything runs (estimate, median_s, p90_s), and how many jobs are queued ahead. Nothing is run or charged."""
-    from backend.routers.rbd_runs import quote_for
+    from backend.services.rbd_requests import quote_for
 
     user, db = _caller(ctx), _db()
     rbd = _get_rbd(db, user["uid"], rbd_id)
@@ -222,7 +222,7 @@ def analyse_rbd_mission(
     rbd = _get_rbd(db, user["uid"], rbd_id)
     if isinstance((rbd.graph or {}).get("mission_of"), dict):
         # Built in series before its tree said what's redundant: wired as the tree says now, as the app does.
-        from backend.routers.rbd_missions import follow_tree
+        from backend.services.mission_requests import follow_tree
         from backend.services import time_zones
         from backend.services.access import AccessCtx
 
@@ -261,13 +261,13 @@ def analyse_rbd_mission(
         raise ToolError(f"“{rbd.name}” has no mission '{mission_id}': it has "
                         f"{', '.join(repr(m['id']) for m in every) or 'none'}.")
     detail = rbd_missions.detail(db, owners, graph, mission)
-    from backend.routers.rbd_missions import age_now_for
+    from backend.services.mission_requests import age_now_for
     from backend.services import time_zones
 
     # A mission on a life model with no covariates, started "now": the fitted item's age now.
     start_ages = None
     if from_state == "today" and not state and not rbd_missions.is_simple(graph, mission):
-        from backend.routers.rbd_missions import as_today_state
+        from backend.services.mission_requests import as_today_state
 
         state, today_notes, start_ages = as_today_state(user, user["uid"], user["uid"],
                                                         time_zones.of_owner(db, user["uid"]), graph, mission["phases"])
@@ -289,7 +289,7 @@ def analyse_rbd_mission(
     if start_ages is not None:
         out["start_ages"], out["start_notes"] = start_ages, today_notes
     if answers:
-        from backend.routers.rbd_missions import mission_answers_for
+        from backend.services.mission_requests import mission_answers_for
         from backend.services.access import AccessCtx
 
         actx = AccessCtx(user=user, uid=user["uid"], workspace="personal", write_owner=user["uid"],
@@ -299,7 +299,7 @@ def analyse_rbd_mission(
         out["answers"] = got if status == 200 else {"available": False, "message": got.get("detail")}
         if isinstance(graph.get("mission_of"), dict) and not graph["mission_of"].get("from_design"):
             # A product design's mission: each built item's chance from its own ages (operators only).
-            from backend.routers.rbd_missions import built_rollup
+            from backend.services.mission_requests import built_rollup
 
             status, rolled = built_rollup(db, actx, rbd, mission["id"])
             if status == 200 and rolled.get("items"):

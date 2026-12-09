@@ -3,6 +3,7 @@ its notes; notes can be added to and every version is kept; meter readings can
 be struck out or corrected (value or date) with a reason, leaving an audit trail
 that rates, due dates and alarms see past."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from datetime import date, timedelta
 
 import mongomock
@@ -310,11 +311,10 @@ def test_rest_routes(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_integrity"])
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     client = TestClient(app)

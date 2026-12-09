@@ -2,6 +2,7 @@
 alarms from them, and the older meter/condition events replaying as measurement
 points."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from datetime import date, datetime, timedelta, timezone
 
 import mongomock
@@ -101,7 +102,6 @@ def test_the_ingest_api_takes_a_token_and_feeds_points(monkeypatch):
     from backend import config, db
     from backend.main import app
     from backend.routers import ingest as ingest_router
-    from backend.routers import maintenance as router
     from backend.services import tokens
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
@@ -112,7 +112,7 @@ def test_the_ingest_api_takes_a_token_and_feeds_points(monkeypatch):
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
     store = GraphStore(":memory:", PROJECTORS)
-    monkeypatch.setattr(router, "_store", store)
+    monkeypatch.setattr(maintenance_runtime, "_store", store)
     ingest_router._hits.clear()
     test_db.users.insert_one({"_id": ORG, "email": "f@example.org", "name": "F", "email_verified": True})
     token = tokens.create_token(test_db, ORG, "home assistant", scopes=["ingest"])["token"]

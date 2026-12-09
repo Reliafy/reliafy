@@ -220,17 +220,17 @@ def test_optimal_replacement_from_a_position_gives_the_interval_on_its_calendar(
 
 def test_the_strategy_routes_resolve_the_positions_clock(m, monkeypatch):
     from backend.maintenance import rbd_tree_plan
-    from backend.routers import strategy as strategy_router
+    from backend.services.running_clock import position_clock
 
     pump = m.create_position("Pump")
     m.set_operating_plan(pump["id"], EIGHT_A_DAY)
     spare = m.create_position("Spare")
     monkeypatch.setattr(rbd_tree_plan, "maintenance_for", lambda ctx: m)
-    got = strategy_router._position_clock(None, pump["id"], "hours")
+    got = position_clock(None, pump["id"], "hours")
     assert got["hours_per_day"] == pytest.approx(8) and got["clock"]["basis"] == "duty"
-    assert strategy_router._position_clock(None, spare["id"], "flight hours")["hours_per_day"] == 24
-    assert strategy_router._position_clock(None, pump["id"], "days") == {}  # a calendar model: nothing to do
-    assert strategy_router._position_clock(None, None, "hours") == {}  # stand-alone: as before
+    assert position_clock(None, spare["id"], "flight hours")["hours_per_day"] == 24
+    assert position_clock(None, pump["id"], "days") == {}  # a calendar model: nothing to do
+    assert position_clock(None, None, "hours") == {}  # stand-alone: as before
 
 
 def test_shutdown_replacement_from_a_position_meets_the_dates_at_its_duty():

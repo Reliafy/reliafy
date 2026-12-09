@@ -763,14 +763,10 @@ def changed_tasks(used: dict | None, now: dict | None, names: dict | None = None
 def maintenance_for(ctx) -> Maintenance | None:
     """The caller's Maintenance workspace, or None where they can't use it (it's off, or not for
     them): their diagrams are then calculated as drawn."""
-    from fastapi import HTTPException
-
     try:
-        from backend.routers.maintenance import maintenance
+        from backend.maintenance.runtime import maintenance_or_none
 
-        return maintenance(ctx)
-    except HTTPException:
-        return None
+        return maintenance_or_none(ctx)
     except Exception:  # noqa: BLE001 - a diagram is never kept from calculating by the tree
         import logging
 

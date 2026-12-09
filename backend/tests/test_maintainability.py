@@ -3,6 +3,7 @@ availability, the Pareto and the roll-up from a parts list's repair times; the
 app's routes, the MCP actions with their REST twins, the sample, and a product's
 parts list as lines."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import math
 
 import mongomock
@@ -319,7 +320,6 @@ def api(monkeypatch):
     from backend.main import app
     from backend.maintenance.service import PROJECTORS
     from backend.maintenance.store import GraphStore
-    from backend.routers import maintenance as router
     from backend.services import samples
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
@@ -330,7 +330,7 @@ def api(monkeypatch):
     samples.seed_samples(test_db)
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     user = {"uid": A, "email": "a@example.org", "name": "A", "email_verified": True}
     test_db.users.insert_one({"_id": A, **{k: v for k, v in user.items() if k != "uid"}})
     app.dependency_overrides[get_current_user] = lambda: user

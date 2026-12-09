@@ -4,6 +4,7 @@ blocks age across the whole mission (one life through every phase, not a fresh s
 a block whose covariates change by phase carries its age into the next. A phase missing a value
 waits rather than guessing."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import math
 
 import mongomock
@@ -325,14 +326,13 @@ def client(monkeypatch):
     from backend.main import app
     from backend.maintenance.service import PROJECTORS
     from backend.maintenance.store import GraphStore
-    from backend.routers import maintenance as router
     from backend.services import samples
 
     d = mongomock.MongoClient()["rbd_missions_rest"]
     samples.seed_samples(d)
     monkeypatch.setattr(db_mod, "_db", d)
     monkeypatch.setattr(db_mod, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     app.dependency_overrides[get_current_user] = lambda: {

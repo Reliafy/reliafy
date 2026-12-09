@@ -3,6 +3,7 @@ quantity and a ref), indenture levels from the workspace's own list, where a par
 quantities rolled up the tree, positions made from a structure, and a BOM imported from CSV
 or Excel."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import io
 
 import mongomock
@@ -567,7 +568,6 @@ def api(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
     monkeypatch.setattr(config, "BILLING_ENABLED", False)
@@ -576,7 +576,7 @@ def api(monkeypatch):
     test_db = mongomock.MongoClient()["maint_structure_api"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     user = {"uid": "user-s", "email": "s@example.org", "name": "S", "email_verified": True}
     test_db.users.insert_one({"_id": "user-s", "email": "s@example.org", "name": "S", "email_verified": True})
     app.dependency_overrides[get_current_user] = lambda: user

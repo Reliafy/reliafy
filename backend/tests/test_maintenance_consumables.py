@@ -4,6 +4,7 @@ position: each addition is a consumable.used event, taken out of stock where the
 is held (the existing stock.adjusted); a part used on a work order there counts too.
 The Measurements tab lists them beside the points (points_at's consumables)."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import pytest
 
 from backend.maintenance.service import PROJECTORS, Invalid, Maintenance
@@ -90,11 +91,10 @@ def test_record_route_and_the_mcp_record_action_take_a_consumable(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_consumables"])
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     client = TestClient(app)

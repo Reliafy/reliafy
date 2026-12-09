@@ -4,6 +4,7 @@ and totals, and access: the active workspace's records only, samples the viewer 
 out, Reliafy Maintenance's records only for its users, work orders only with work
 management on."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from datetime import datetime, timezone
 
 import mongomock
@@ -182,7 +183,6 @@ def client(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
     monkeypatch.setattr(config, "BILLING_ENABLED", False)
@@ -194,7 +194,7 @@ def client(monkeypatch):
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
     store = GraphStore(":memory:", PROJECTORS)
-    monkeypatch.setattr(router, "_store", store)
+    monkeypatch.setattr(maintenance_runtime, "_store", store)
     for uid, u in USERS.items():
         test_db.users.update_one({"_id": uid}, {"$set": {"email": u["email"], "email_lc": u["email"],
                                                          "email_verified": True, "name": u["name"]}}, upsert=True)

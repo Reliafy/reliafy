@@ -6,6 +6,7 @@
 * a wear process typed in from its parameters (a gamma process: shape per hour, rate per mm,
   a 12 mm limit) is saved over REST, the twin of MCP ``change.model_save``, and attached."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import mongomock
 import pytest
 
@@ -55,12 +56,11 @@ def test_the_assign_list_knows_where_each_model_is_used_this_tree_first(m, db):
 
 def test_a_typed_gamma_wear_process_saves_and_attaches_to_a_position(client, monkeypatch):  # noqa: F811
     from backend import config
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"wp@x.org"})
     monkeypatch.setattr(config, "AUTH_DISABLED", True)  # an operator: Maintenance is operators-only
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     body = {"name": "Liner wear", "process": "gamma", "params": {"alpha": 0.05, "beta": 2.0}, "threshold": 12,
             "unit": "hours", "measurement_unit": "mm", "notes": "Supplier's figure: DS-12"}
     r = client.post("/api/degradation/models/from-params", json=body)

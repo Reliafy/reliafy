@@ -4,6 +4,7 @@ position and everything inside it (or a location, an item, a part), the status
 rules, corrective actions, the verification and the repeat check, the tree
 roll-up, photos, the routes and the MCP area."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import mongomock
 import pytest
 
@@ -614,7 +615,6 @@ def api(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
     monkeypatch.setattr(config, "BILLING_ENABLED", False)
@@ -623,7 +623,7 @@ def api(monkeypatch):
     test_db = mongomock.MongoClient()["maint_failure_reports_api"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     user = {"uid": UID, "email": "fr@example.org", "name": "Frances", "email_verified": True}
     test_db.users.insert_one({"_id": UID, "email": "fr@example.org", "name": "Frances", "email_verified": True})
     app.dependency_overrides[get_current_user] = lambda: user

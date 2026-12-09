@@ -561,7 +561,7 @@ def _rcm_modes(owners: list, user: dict | None, evidence_ids=None, rcm_all=None)
     if not allowed(user):
         return []
     from backend.maintenance.service import Maintenance
-    from backend.routers.maintenance import get_store
+    from backend.maintenance.runtime import get_store
 
     store = get_store()
     out = []

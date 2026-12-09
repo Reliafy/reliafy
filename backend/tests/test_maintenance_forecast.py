@@ -2,6 +2,7 @@
 (#407), on the fleet forecast's renewals engine: expected failures per period
 with P10–P90, positions at risk, spares demand against stock, and a budget."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import math
 from datetime import date, timedelta
 
@@ -258,12 +259,11 @@ def test_the_rest_route(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_forecast"])
     monkeypatch.setattr(db, "_simulated", True)
     store = GraphStore(":memory:", PROJECTORS)
-    monkeypatch.setattr(router, "_store", store)
+    monkeypatch.setattr(maintenance_runtime, "_store", store)
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     app.dependency_overrides[get_current_user] = lambda: {

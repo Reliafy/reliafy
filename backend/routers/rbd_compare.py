@@ -9,7 +9,7 @@ from fastapi import APIRouter, Body, Depends
 from fastapi.responses import JSONResponse
 
 from backend.db import get_session
-from backend.routers.rbds import AVAILABILITY_PRO_PAYLOAD
+from backend.services.rbd_requests import AVAILABILITY_PRO_PAYLOAD
 from backend.schema import Rbd
 from backend.services import access as access_service
 from backend.services import billing as billing_service

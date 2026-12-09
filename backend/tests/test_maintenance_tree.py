@@ -2,6 +2,7 @@
 each row (overdue, open work, alarms) and everything inside it rolled up, read in
 bulk rather than a few reads per position."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import time
 
 import mongomock
@@ -252,7 +253,6 @@ def test_the_tree_through_the_api(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
     monkeypatch.setattr(config, "BILLING_ENABLED", False)
@@ -261,7 +261,7 @@ def test_the_tree_through_the_api(monkeypatch):
     test_db = mongomock.MongoClient()["maint_tree_api"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     user = {"uid": "user-t", "email": "t@example.org", "name": "T", "email_verified": True}
     test_db.users.insert_one({"_id": "user-t", "email": "t@example.org", "name": "T", "email_verified": True})
     app.dependency_overrides[get_current_user] = lambda: user

@@ -16,7 +16,8 @@ import pytest
 
 from backend.maintenance import built_missions
 from backend.maintenance import position_models as pm
-from backend.routers import rbd_missions as router
+from backend.routers import rbd_missions as missions_router
+from backend.services import mission_requests as missions
 from backend.services import models as models_service
 from backend.services import rbd_missions as rm
 from backend.services.access import AccessCtx
@@ -42,7 +43,7 @@ def _by_hand(eta, beta):
 
 
 def test_replacing_both_pumps_models_marks_the_design_mission_out_of_date(m, db, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(router, "maintenance_for", lambda *a, **k: m)
+    monkeypatch.setattr(missions, "maintenance_for", lambda *a, **k: m)
     top = m.create_product("HX-5 skid", part_number="HX5")["id"]
     a = m.create_position("Pump A", parent_id=top)["id"]
     b = m.create_position("Pump B", parent_id=top)["id"]
@@ -61,8 +62,8 @@ def test_replacing_both_pumps_models_marks_the_design_mission_out_of_date(m, db,
         built_missions.build_item(m, db, OWNERS, set(), top, serial, dry_run=False)
 
     def answers():
-        rbd = router._rbd_or_404(db, rid, _ctx())[0]
-        return router.mission_answers_for(db, _ctx(), rbd, rm.LEGACY_ID)[1]
+        rbd = missions.readable_rbd(db, rid, _ctx())
+        return missions.mission_answers_for(db, _ctx(), rbd, rm.LEGACY_ID)[1]
 
     first = answers()
     assert first.get("out_of_date") is None
@@ -76,7 +77,7 @@ def test_replacing_both_pumps_models_marks_the_design_mission_out_of_date(m, db,
     got = answers()
     assert sorted(x["label"] for x in got["out_of_date"]["blocks"]) == ["Pump A", "Pump B"]
     assert got["chance"]["method"] == "out_of_date"
-    detail = json.loads(router.get_mission(rid, rm.LEGACY_ID, session=db, ctx=_ctx()).body)
+    detail = json.loads(missions_router.get_mission(rid, rm.LEGACY_ID, session=db, ctx=_ctx()).body)
     assert detail["summary"]["out_of_date"]["blocks"]
 
     out = pm.refresh_mission_rbd(m, db, OWNERS, set(), top, rid, ORG)

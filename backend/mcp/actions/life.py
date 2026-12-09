@@ -182,7 +182,7 @@ def _bayes_class_prior(user, db, baseline: dict, x, c, trust, age) -> dict[str, 
     from backend.maintenance import fit_life
     from backend.maintenance.access import allowed
     from backend.maintenance.service import Invalid, Maintenance, NotFound
-    from backend.routers.maintenance import get_store
+    from backend.maintenance.runtime import get_store
     from backend.services import bayes_life, time_zones
 
     if not (config.MAINTENANCE_ENABLED and allowed(user)):

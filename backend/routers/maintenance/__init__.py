@@ -40,17 +40,13 @@ from backend.services.access import AccessCtx, get_access
 from backend.errors import client_message
 from backend.services.strategy import StrategyError
 
-# The stores, made when first asked for. They are kept here, on the package, where
-# get_store and the two beside it read and set them (tests put their own in their place).
-_store: GraphStore | None = None
-_photo_store = None
-_document_store = None
+# The stores live in backend/maintenance/runtime.py (tests put their own there).
 
 # The route modules, in the order their routes are declared.
 from backend.routers.maintenance._base import (
     router, public_router, _store_lock, _use_mongo, get_photo_store, photo_links, get_document_store,
     ingest_document, remove_document, remove_function, served_document, document_links, document_link,
-    _read_document_body, ingest_photo, remove_photo, served_photo, _read_body, _make_store, get_store,
+    _read_document_body, ingest_photo, remove_photo, served_photo, _read_body, _make_store, get_store, link_payload, maintenance_or_none,
     maintenance, WriteDenied, write_denied_handler, maintenance_write, _run, _work_management_on,
     WORK_ORDERS,
 )
@@ -172,7 +168,7 @@ from backend.routers.maintenance.restore import (
     update_interface, reconnect, restore_group, update_document, restore_document, update_photo,
 )
 from backend.routers.maintenance.phone_upload import (
-    create_photo_link, link_payload, _link_or_none, _creator_may_write, _open_link, upload_page,
+    create_photo_link, _link_or_none, _creator_may_write, _open_link, upload_page,
     open_document_link, _reserve, _by_link, _store_by_link, upload_by_link, answer_location,
 )
 

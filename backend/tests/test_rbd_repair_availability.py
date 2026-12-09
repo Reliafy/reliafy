@@ -208,7 +208,7 @@ def test_planned_work_gives_the_achieved_figure_beside_the_inherent():
 def test_recorded_repairs_are_the_mean_of_the_finished_unplanned_outages():
     from types import SimpleNamespace
 
-    from backend.routers import rbd_repair_availability as route
+    from backend.services import rbd_requests as route
     from backend.services import outage_logs
 
     db = mongomock.MongoClient()["reliafy_repair_avail"]
@@ -223,7 +223,7 @@ def test_recorded_repairs_are_the_mean_of_the_finished_unplanned_outages():
 
 
 def test_a_positions_maintainability_prediction_gives_its_mct():
-    from backend.routers import rbd_repair_availability as route
+    from backend.services import rbd_requests as route
     from backend.services import maintainability
 
     db = mongomock.MongoClient()["reliafy_repair_avail"]
@@ -278,7 +278,7 @@ def test_a_diagram_built_from_the_tree_reads_its_positions(monkeypatch):
     from backend.maintenance import rbd_tree_plan as tp
     from backend.maintenance.service import PROJECTORS, Maintenance
     from backend.maintenance.store import GraphStore
-    from backend.routers import rbd_repair_availability as route
+    from backend.services import rbd_requests as route
     from backend.services import maintainability, samples
     from backend.services import rbds as rbds_service
 
@@ -299,14 +299,14 @@ def test_a_diagram_built_from_the_tree_reads_its_positions(monkeypatch):
     graph = rbd.graph
     bid = {n["data"]["label"]: n["id"] for n in graph["nodes"] if n.get("type") == "component"}
 
-    first = route.availability_payload(db, object(), graph, rbd, owners)
+    first = route.repair_availability_payload(db, object(), graph, rbd, owners)
     assert first["status"] == "needs_repairs" and first["needs"] == ["Pump B"]
     rows = {r["label"]: r for r in first["repairs"]}
     assert rows["Pump A"]["source"] == "prediction" and rows["Pump A"]["mttr"] == 6.0
     assert rows["Pump A"]["position"]["id"] == a
     assert "Pump A repairs" in rows["Pump A"]["detail"]
 
-    out = route.availability_payload(db, object(), graph, rbd, owners, repairs={bid["Pump B"]: 6})
+    out = route.repair_availability_payload(db, object(), graph, rbd, owners, repairs={bid["Pump B"]: 6})
     assert out["status"] == "ok" and out["achieved"] is None
     inherent = out["inherent"]["steady_state"]
     # The same diagram drawn as repairable by hand, each block repaired in 6 h (exponential).
@@ -321,7 +321,7 @@ def test_a_diagram_built_from_the_tree_reads_its_positions(monkeypatch):
 
     task = m.create_task(a, "Replace the bearing", 6, "months", outcome="fixed_interval")
     m.set_task_resources(task["id"], {"duration_hours": 8})
-    planned = route.availability_payload(db, object(), graph, rbd, owners, repairs={bid["Pump B"]: 6})
+    planned = route.repair_availability_payload(db, object(), graph, rbd, owners, repairs={bid["Pump B"]: 6})
     assert planned["achieved"] is not None
     assert planned["inherent"]["steady_state"] == pytest.approx(inherent, rel=1e-12)
     assert planned["kind_words"] == "achieved: repairs and planned work"

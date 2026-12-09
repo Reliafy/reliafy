@@ -13,6 +13,7 @@ drive belt and $900 a spindle bearing, 4 h out of use a breakdown:
   check's $1,430 adds $33 of oil and air past their limits, which have no life in the forecast).
 """
 
+from backend.maintenance import runtime as maintenance_runtime
 import pytest
 
 from backend.maintenance import position_forecast as pf
@@ -175,11 +176,10 @@ def test_the_forecast_lists_what_to_enter_with_links(setting):  # noqa: F811
 
 
 def test_costs_through_the_rest_routes(api, monkeypatch):  # noqa: F811
-    from backend.routers import maintenance as router
     from backend.tests.test_maintenance_forecast_engine import _m
     from backend.tests.test_maintenance_rcm_api import UID
 
-    m = _m(UID, router._store)
+    m = _m(UID, maintenance_runtime._store)
     pump = m.create_position("Pump")["id"]
     m.update_position(pump, position_class="Pumps")
     seal = m.add_failure_mode(pump, "Seal leaks")["id"]

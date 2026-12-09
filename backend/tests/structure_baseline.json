@@ -18,25 +18,8 @@
   },
   "imports": [
     "backend/maintenance/daily.py -> backend.routers.field_reports",
-    "backend/maintenance/mcp_tools.py -> backend.routers.maintenance",
-    "backend/maintenance/rbd_tree_plan.py -> backend.routers.maintenance",
-    "backend/mcp/actions/imports.py -> backend.routers.maintenance",
-    "backend/mcp/actions/library.py -> backend.routers.maintenance",
-    "backend/mcp/actions/life.py -> backend.routers.maintenance",
-    "backend/mcp/actions/predictions.py -> backend.routers.maintenance",
-    "backend/mcp/actions/rbd_analysis.py -> backend.routers.rbd_repair_availability",
-    "backend/mcp/actions/rbd_analysis.py -> backend.routers.rbds",
-    "backend/mcp/actions/rbd_runs.py -> backend.routers.rbd_missions",
-    "backend/mcp/actions/rbd_runs.py -> backend.routers.rbd_runs",
-    "backend/mcp/actions/rbd_sensitivity.py -> backend.routers.rbd_intervals",
-    "backend/mcp/actions/rbd_sensitivity.py -> backend.routers.rbd_measures",
-    "backend/mcp/actions/rbd_sensitivity.py -> backend.routers.rbd_sensitivity",
-    "backend/mcp/actions/rbd_sensitivity.py -> backend.routers.rbds",
-    "backend/mcp/actions/strategy.py -> backend.routers.strategy",
     "backend/mcp/actions/workspace.py -> backend.routers.billing",
     "backend/mcp/http.py -> backend.routers.ingest",
-    "backend/services/content_jobs.py -> backend.routers.maintenance",
-    "backend/services/report_view.py -> backend.routers.public",
-    "backend/services/workspace_changes.py -> backend.routers.maintenance"
+    "backend/services/report_view.py -> backend.routers.public"
   ]
 }

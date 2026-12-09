@@ -3,6 +3,7 @@ name or serial, each with its site), the items of products, and deleting an item
 (retired, so its history stays; a built item takes its tree; refusals say what to
 do; undo brings both back)."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import mongomock
 import pytest
 
@@ -128,12 +129,11 @@ def test_the_routes(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     store = GraphStore(":memory:", PROJECTORS)
     monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_asset_search"])
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", store)
+    monkeypatch.setattr(maintenance_runtime, "_store", store)
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"s@x.com"})
     app.dependency_overrides[get_current_user] = lambda: {

@@ -5,6 +5,7 @@ photos are cleaned, sound is kept as it came with its length; content is
 deleted at the end of its keep time while the record stays; a rebuilt graph
 equals the live one."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import matplotlib
 
 matplotlib.use("Agg")
@@ -372,11 +373,10 @@ def test_status_keep_and_retention(world, monkeypatch):
 def test_the_daily_run_expires_reports(world, monkeypatch, tmp_path):
     from backend.maintenance import daily
     from backend.routers import field_reports
-    from backend.routers import maintenance as router
 
     m, c = world
     monkeypatch.setattr(field_reports, "_capture_store", c.files)
-    monkeypatch.setattr(router, "_photo_store", c.photos)
+    monkeypatch.setattr(maintenance_runtime, "_photo_store", c.photos)
     cid = c.create(new_id(), notes="old")["id"]
     send(c, cid, new_id(), m4a(), "audio")
     fresh = c.create(new_id(), notes="new")["id"]

@@ -2,6 +2,7 @@
 re-importing without duplicates, moves, problems by row, limits, the REST and MCP
 ways in."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import csv
 import io
 
@@ -326,7 +327,7 @@ def api(monkeypatch):
     test_db = mongomock.MongoClient()["maint_tree_sheet"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     users = {UID: {"uid": UID, "email": "h@example.org", "name": "H", "email_verified": True},
              OTHER: {"uid": OTHER, "email": "o@example.org", "name": "O", "email_verified": True}}
     for u in users.values():

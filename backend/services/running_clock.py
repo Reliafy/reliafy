@@ -490,3 +490,27 @@ def timeline_days(clock: Clock, hours: float, first=None) -> tuple:
              + (f" (its yearly average, {_fmt(clock.hours_per_day)} h a day, would give {_fmt(avg)} days)"
                 if avg is not None and abs(avg - days) > 0.05 * max(days, 1e-9) else ""))
     return days, words
+
+
+def position_clock(ctx, position_id, unit) -> dict:
+    """The app's strategy routes and their MCP twins share this. Run from a position (the Explorer's Strategy pane, or MCP analyse with position_id) with a
+    model in running hours or in use (km, cycles): the position's clock, ``{"clock"}``, and
+    ``"hours_per_day"`` (the model's units a day there: its duty's hours, else 24; its km a day)
+    when the duty gives a rate in that unit (running_clock). Without one, the clock alone: the
+    calculators then say plainly why the model can't meet the calendar. Empty otherwise (no
+    position, a calendar or blank unit, or a position the reader can't read)."""
+    from backend.maintenance.rbd_tree_plan import maintenance_for
+
+    if not position_id or not (is_running_hours(unit) or is_use(unit)):
+        return {}
+    m = maintenance_for(ctx)
+    if m is None:
+        return {}
+    try:
+        m._any(str(position_id))
+    except Exception:  # noqa: BLE001 - not a position the reader has: stand-alone
+        return {}
+    clock = for_position(m, str(position_id))
+    rate = clock.per_day(unit)
+    return {"clock": clock.to_dict(), **({"hours_per_day": rate[0]} if rate else {})}
+

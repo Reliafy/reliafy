@@ -4,6 +4,7 @@ plan, and the forecast on a position (Example A, B and C of the forecasting plan
 and checked against the library called directly), with inheritance, asset isolation, plan
 against actual and the states the screen shows."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import json
 from datetime import date, datetime, timezone
 
@@ -191,10 +192,9 @@ def _library_example_a():
 
 def test_example_a_end_to_end_through_the_api(api, monkeypatch):  # noqa: F811
     from backend import db as db_mod
-    from backend.routers import maintenance as router
 
     _clock(monkeypatch, "2026-11-16")
-    m = _m(UID, router._store)
+    m = _m(UID, maintenance_runtime._store)
     pump, ring, tasks = _example_a(m)
     db_mod.get_db().models.insert_one({**RING, "owner_id": UID, "created_at": datetime(2026, 1, 1),
                                        "updated_at": datetime(2026, 1, 1)})

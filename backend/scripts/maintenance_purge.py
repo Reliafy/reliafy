@@ -34,7 +34,7 @@ def _store():
 
 def _db():
     from backend.db import get_db
-    from backend.routers.maintenance import _use_mongo
+    from backend.maintenance.runtime import _use_mongo
 
     return get_db() if _use_mongo() else None
 

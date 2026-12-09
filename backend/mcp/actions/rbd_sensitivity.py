@@ -101,7 +101,7 @@ def _measure_summary(payload: dict) -> dict:
 def _measure_answer(db, user: dict, actx, graph: dict, rbd, owners: list, **raw) -> dict:
     """analyse rbd_sensitivity's other measures (#225): computed (or queued and
     awaited) as the app's What to improve tabs."""
-    from backend.routers.rbd_measures import measures_payload
+    from backend.services.rbd_requests import measures_payload
 
     try:
         status, payload = measures_payload(db, actx, graph, rbd, owners, **raw)
@@ -261,7 +261,7 @@ def rbd_sensitivity(
     order='benefit_per_cost', by benefit per cost. Quote `top` with its basis (exact or numerical: free;
     simulation: Pro, with an interval). measure gives over_time, shares, joint, rate or uncertainty, each with a
     plain answer first. May return a job_id."""
-    from backend.routers.rbd_sensitivity import sensitivity_payload
+    from backend.services.rbd_requests import sensitivity_payload
     from backend.services.access import PERSONAL, AccessCtx
 
     user, db = _caller(ctx), _db()
@@ -394,7 +394,7 @@ def _plan_with_crews(db, user: dict, actx, graph: dict, owners: list) -> dict:
     """The plan simulated with the diagram's own repair crews (the paid
     availability simulation of the diagram with the plan on it): what the
     waiting costs."""
-    from backend.routers.rbds import availability_payload
+    from backend.services.rbd_requests import availability_payload
 
     plan = user.get("mcp_plan", "pro")
     status, payload = availability_payload(db, actx, graph, None, None, False, owners, simulate=True, quick=True,
@@ -469,7 +469,7 @@ def optimise_maintenance_intervals(
     availability (PFDavg, SIL) beside the diagram as drawn, and edit_rbd_ops to apply it with change rbd_edit. A refusal
     gives the ops that add what's missing. With limited crews: assume_unlimited_crews (and simulate_with_crews,
     Pro). May return a job_id."""
-    from backend.routers.rbd_intervals import intervals_payload
+    from backend.services.rbd_requests import intervals_payload
     from backend.services import rbd_intervals
     from backend.services.access import PERSONAL, AccessCtx
 

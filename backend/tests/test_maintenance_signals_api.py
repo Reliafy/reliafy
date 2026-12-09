@@ -1,5 +1,6 @@
 """Signal channels over the ingest API, the app's routes and the maintenance MCP tool."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from datetime import datetime, timedelta, timezone
 
 import numpy as np
@@ -18,9 +19,8 @@ def _when(h):
 
 def _maintenance(org):
     from backend.maintenance.service import Maintenance
-    from backend.routers import maintenance as router
 
-    return Maintenance(router._store, org)
+    return Maintenance(maintenance_runtime._store, org)
 
 
 def test_the_ingest_api_stores_snapshots_and_reports_repeats(env):

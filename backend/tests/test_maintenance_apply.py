@@ -3,6 +3,7 @@ the typed tools' own actions with refs between them, checked on a throwaway
 copy before anything is written; deletes name what they delete; the answer
 carries per-operation results, counts and the reverse operations."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import json
 
 import pytest
@@ -257,7 +258,7 @@ def test_the_dry_pass_leaves_bytes_outside_the_log_alone(env, monkeypatch, tmp_p
     from backend.routers import maintenance as router
 
     store = photos.FilePhotoStore(str(tmp_path))
-    monkeypatch.setattr(router, "_photo_store", store)
+    monkeypatch.setattr(maintenance_runtime, "_photo_store", store)
     m = Maintenance(router.get_store(), UID, UID)
     pid = m.create_position("Pump")["id"]
     photo = "photo1"

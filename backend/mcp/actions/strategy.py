@@ -114,13 +114,13 @@ _INCLUDE_CURVE = Annotated[bool, Field(description="Also return the ~200-point c
 
 def _position_clock(user: dict, position_id: Optional[str], unit) -> dict:
     """{hours_per_day, clock} for a calculator run for ``position_id`` with a model in running hours (the
-    REST twin's routers.strategy._position_clock): its duty, else 24 h a day; {} otherwise."""
+    REST twin's, services.running_clock.position_clock): its duty, else 24 h a day; {} otherwise."""
     if not position_id:
         return {}
-    from backend.routers.strategy import _position_clock as clock_for
+    from backend.services import running_clock
 
     try:
-        return clock_for(_reader(user), position_id, unit)
+        return running_clock.position_clock(_reader(user), position_id, unit)
     except StrategyError as exc:
         raise ToolError(str(exc)) from None
 

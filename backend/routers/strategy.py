@@ -20,35 +20,12 @@ from backend.services.strategy import StrategyError
 from backend.services import billing as billing_service
 from backend.services import strategy_calendar
 from backend.services import strategy_calendar_api
+from backend.services import running_clock
 from backend.services.rbd_analysis import AnalysisError
 from backend.errors import client_message
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/strategy")
-
-
-def _position_clock(ctx: AccessCtx, position_id, unit) -> dict:
-    """Run from a position (the Explorer's Strategy pane, or MCP analyse with position_id) with a
-    model in running hours or in use (km, cycles): the position's clock, ``{"clock"}``, and
-    ``"hours_per_day"`` (the model's units a day there: its duty's hours, else 24; its km a day)
-    when the duty gives a rate in that unit (running_clock). Without one, the clock alone: the
-    calculators then say plainly why the model can't meet the calendar. Empty otherwise (no
-    position, a calendar or blank unit, or a position the reader can't read)."""
-    from backend.maintenance.rbd_tree_plan import maintenance_for
-    from backend.services import running_clock
-
-    if not position_id or not (running_clock.is_running_hours(unit) or running_clock.is_use(unit)):
-        return {}
-    m = maintenance_for(ctx)
-    if m is None:
-        return {}
-    try:
-        m._any(str(position_id))
-    except Exception:  # noqa: BLE001 - not a position the reader has: stand-alone
-        return {}
-    clock = running_clock.for_position(m, str(position_id))
-    rate = clock.per_day(unit)
-    return {"clock": clock.to_dict(), **({"hours_per_day": rate[0]} if rate else {})}
 
 
 def _covariance(session, ctx: AccessCtx, model_id, distribution_id, params) -> dict:
@@ -88,7 +65,7 @@ def optimal_replacement_endpoint(
                 "distribution_id": distribution_id, "params": params, "planned_cost": planned_cost,
                 "unplanned_cost": unplanned_cost, "unit": unit, "extras": extras, "use_per_year": use_per_year,
                 "units": units, **_covariance(session, ctx, model_id, distribution_id, params),
-                **_position_clock(ctx, position_id, unit)})
+                **running_clock.position_clock(ctx, position_id, unit)})
         )
     except StrategyError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
@@ -192,7 +169,7 @@ def calendar_replacement_endpoint(
     user = ctx.user
     try:
         # Run from a position: its running hours meet the shut dates at its duty (running_clock).
-        inputs.update(_position_clock(ctx, position_id, unit))
+        inputs.update(running_clock.position_clock(ctx, position_id, unit))
         code, payload = strategy_calendar_api.run(
             session, user, inputs, entitled=billing_service.premium_compute_allowed(session, user))
         return JSONResponse(status_code=code, content=payload)
@@ -230,7 +207,7 @@ def calendar_next_endpoint(
         return JSONResponse(content=strategy_calendar.calendar_next(
             distribution_id, params, age=age, now_cost=now_cost, extras=extras, unit=unit, today=today,
             opportunities=opportunities, failure_cost=failure_cost, anytime_cost=anytime_cost,
-            max_age=max_age, **_position_clock(ctx, position_id, unit),
+            max_age=max_age, **running_clock.position_clock(ctx, position_id, unit),
         ))
     except StrategyError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
@@ -343,7 +320,7 @@ def failure_finding_endpoint(
                 "unit": unit, "extras": extras, "test_duration": test_duration, "test_cost": test_cost,
                 "renewed_at_test": renewed_at_test,
                 **_covariance(session, ctx, model_id, distribution_id, params),
-                **_position_clock(ctx, position_id, unit)})
+                **running_clock.position_clock(ctx, position_id, unit)})
         )
     except StrategyError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
@@ -471,7 +448,7 @@ def save_analysis(
         if kind in ("optimal_replacement", "failure_finding", "calendar_replacement") and \
                 (inputs or {}).get("position_id") and "clock" not in (inputs or {}):
             # Saved from a position: the duty it was run at is kept with it, so it recomputes the same.
-            inputs = {**inputs, **_position_clock(ctx, inputs["position_id"], inputs.get("unit"))}
+            inputs = {**inputs, **running_clock.position_clock(ctx, inputs["position_id"], inputs.get("unit"))}
         if kind in ("optimal_replacement", "failure_finding") and "covariance" not in (inputs or {}):
             # A saved model's fit gives the optimum its 90% interval; kept with the inputs, so it recomputes the same.
             inputs = {**(inputs or {}), **_covariance(session, ctx, (inputs or {}).get("model_id"),

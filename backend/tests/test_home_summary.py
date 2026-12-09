@@ -2,6 +2,7 @@
 endpoint answers on the same data; a part that fails is named in ``errors`` and the
 rest still come back; Maintenance's parts only for those who have it."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from datetime import date, timedelta
 
 import pytest
@@ -37,11 +38,10 @@ def client(monkeypatch):
     from backend import db as db_mod
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(db_mod, "_db", mongomock.MongoClient()["home_summary"])
     monkeypatch.setattr(db_mod, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     user = {"uid": ORG, "email": "a@x.com", "name": "A", "email_verified": True}
@@ -140,7 +140,6 @@ def test_what_changed_reads_the_rcm_once_and_says_the_same(client, monkeypatch):
 
     from backend import db as db_mod
     from backend.maintenance.service import Maintenance
-    from backend.routers import maintenance as maintenance_router
     from backend.services import workspace_changes as wc
 
     db = db_mod._db
@@ -152,7 +151,7 @@ def test_what_changed_reads_the_rcm_once_and_says_the_same(client, monkeypatch):
     random_ = {**weibull, "randomness": {"verdict": "random", "beta": 1.1, "beta_ci": [0.7, 1.6]}}
     db.models.insert_one({"_id": "seal-model", "id": "seal-model", "name": "Seal", "owner_id": ORG,
                           "created_at": old, "updated_at": old, "results": wear_out})
-    m = Maintenance(maintenance_router._store, ORG, ORG)
+    m = Maintenance(maintenance_runtime._store, ORG, ORG)
     pid = m.create_position("Pump")["id"]
     ff = m.add_functional_failure(m.add_function(pid, "Pump water")["id"], "No flow")
     mode = m.add_failure_mode(pid, "Seal leak", functional_failure_id=ff["id"])

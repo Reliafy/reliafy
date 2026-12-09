@@ -11,10 +11,12 @@ read it before adding a module or a helper.
 | `backend/*.py` | Statistics modules (`alt.py`, `recurrent.py`, `joint.py`, `degradation.py`...) and small shared helpers (see "One home per job"). They know nothing about routes, MCP or Maintenance. Entry points sit here too: `main.py`, `compute_app.py`. |
 | `backend/fitting/` | Life-data fitting, a package. `from backend.fitting import ...` gives every name. |
 | `backend/services/` | The logic behind the routes: stores, analyses, billing, access. |
+| `backend/services/rbd_requests.py`, `mission_requests.py` | The RBD analyses and a mission's answers as both the app's routes and the MCP actions run them (`availability_payload`, `measures_payload`, `mission_answers_for`...): one function each, returning `(status, payload)`. |
 | `backend/services/rbd_analysis/` | RBD analysis, a package of 18 modules. `from backend.services import rbd_analysis` gives every name. `common._package()` reads the limits that tests replace. |
 | `backend/routers/` | HTTP routes, one module per area. Thin: check access, call a service, shape the answer. |
-| `backend/routers/maintenance/` | The Maintenance routes, a package on one router. `_base.py` has the routers, stores and dependencies. The other modules are slices, imported by `__init__.py` in a fixed order. |
+| `backend/routers/maintenance/` | The Maintenance routes, a package on one router. `_base.py` has the routers and dependencies. The other modules are slices, imported by `__init__.py` in a fixed order. |
 | `backend/maintenance/` | Reliafy Maintenance: the event log, the graph projected from it, and its own MCP tools. |
+| `backend/maintenance/runtime.py` | The process's graph store (`get_store()`), the photo and document stores and their helpers. Routes, MCP tools, jobs and scripts all take the store from here; tests set `runtime._store`. |
 | `backend/maintenance/service.py` | Puts the domain together: builds `Maintenance` from the mixins and re-exports every shared name. |
 | `backend/maintenance/ops/` | The methods of `Maintenance`, one mixin per area (`PositionOps`, `WorkOrderOps`...). |
 | `backend/maintenance/core/` | What the mixins and projectors share: words, errors, limits, helpers. `core/limits.py` has `_sv()`, which reads the limits that tests replace on `service`. |

@@ -180,7 +180,7 @@ def search_everything(
     make, orders = None, False
     if allowed(user):
         from backend.maintenance.service import Maintenance, work_management_on
-        from backend.routers.maintenance import get_store
+        from backend.maintenance.runtime import get_store
 
         def make():
             return Maintenance(get_store(), reader.write_owner, reader.uid)

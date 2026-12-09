@@ -288,7 +288,7 @@ def test_routers_pass_the_owner_only_for_the_saved_graph(client, monkeypatch, pa
 
 
 def test_rerun_passes_the_owner_only_for_the_saved_graph(client, monkeypatch):
-    from backend.routers import rbds as rbds_router
+    from backend.services import rbd_requests
 
     rbd, _ = _shared_diagram_and_private_model(client)
     seen = []
@@ -297,7 +297,7 @@ def test_rerun_passes_the_owner_only_for_the_saved_graph(client, monkeypatch):
         seen.append(list(owners))
         return 422, {"detail": "stop"}
 
-    monkeypatch.setattr(rbds_router, "availability_payload", capture)
+    monkeypatch.setattr(rbd_requests, "availability_payload", capture)
     when = datetime.now(timezone.utc)
     for jid, graph in (("same", rbd.graph), ("other", _series(_node("p", _exp(5e-3), _exp(0.1))))):
         client.db.rbd_jobs.insert_one({"_id": jid, "kind": "availability", "status": "done", "uid": OTHER,
@@ -311,7 +311,7 @@ def test_rerun_passes_the_owner_only_for_the_saved_graph(client, monkeypatch):
 
 def test_payload_scope_drops_the_owner_for_another_graph(client):
     """The shared payload builders narrow the scope themselves, whoever calls."""
-    from backend.routers import rbd_measures as measures_router
+    from backend.services.rbd_requests import measures_payload
     from backend.services import access
 
     rbd, model = _shared_diagram_and_private_model(client)
@@ -321,7 +321,7 @@ def test_payload_scope_drops_the_owner_for_another_graph(client):
                            read_owners=[OTHER], list_owners=OTHER)
     from backend.services.rbd_analysis import AnalysisError
     with pytest.raises(AnalysisError, match="saved model not found"):
-        measures_router.measures_payload(client.db, ctx, _series(_node("x", _exp(1e-3), ph)), rbd,
+        measures_payload(client.db, ctx, _series(_node("x", _exp(1e-3), ph)), rbd,
                                          [OTHER, OWNER], measure="rate")
 
 

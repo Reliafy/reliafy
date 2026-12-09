@@ -1,6 +1,7 @@
 """Reliafy Maintenance: a position's parts list (its bill of materials), the
 spares it calls for, and the work orders that draw on it."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from datetime import date
 
 import mongomock
@@ -253,11 +254,10 @@ def test_rest_routes(monkeypatch, plant, m):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_spares"])
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", m.s)
+    monkeypatch.setattr(maintenance_runtime, "_store", m.s)
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     client = TestClient(app)
