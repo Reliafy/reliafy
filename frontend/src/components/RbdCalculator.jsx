@@ -10,6 +10,7 @@ import { analyzeRbd, cancelRbdJob, getActiveRbdJob, getRbdJob, validateRbd } fro
 import { hasSubsystems, placeholderNote } from "../rbdPlaceholders.js";
 import { missionOnly } from "../rbdMission.js";
 import { CANCELLED_TEXT, createRunGuard } from "../jobCancel.js";
+import { pollJob } from "../jobPolling.js";
 import ValidationPanel from "./RbdValidation.jsx";
 import { graphSignature, resultIsStale } from "../rbdSignature.js";
 import RbdEmptyState from "./RbdEmptyState.jsx";
@@ -804,10 +805,6 @@ function methodLine(result, exactOk, hasSim) {
 // "Queued — 2 ahead of you, starts in about 40 s. Then about 15 s, up to
 // 40 s." / "Running…" while a simulation job is in flight (#286's quote).
 const jobStatusText = jobStatusLine;
-
-// Poll intervals for a queued job: every 1.5 s, easing off to 6 s.
-const POLL_FIRST_MS = 1500;
-const POLL_MAX_MS = 6000;
 
 // "~3 s" from a quick-run offer's seconds.
 const quickSeconds = (offer) => (offer ? roundSig(Number(offer.seconds), 2) : 3);
@@ -2050,61 +2047,42 @@ export default function RbdCalculator({
   const jobId = job?.job_id;
   useEffect(() => {
     if (!jobId) return undefined;
-    let cancelled = false;
-    let timer = null;
-    let delay = POLL_FIRST_MS;
-    let failures = 0;
     setPhase("calculating");
     setBusy("simulate");
     const finish = () => {
       setJob(null);
       setBusy(null);
     };
-    const poll = async () => {
-      try {
-        const view = await getRbdJob(jobId);
-        if (cancelled) return;
-        failures = 0;
-        if (view.status === "done") {
-          finish();
-          // The whole payload: the simulation with the exact figures beside it (kept for the
-          // Availability view when the Reliability view is open).
-          if (viewRef.current === "availability") setResult(view.result);
-          else stash.current.availability = { ...(stash.current.availability || {}), result: view.result };
-          setPhase("idle");
-          return;
-        }
-        if (view.status === "failed") {
-          finish();
-          setError(view.error || "The calculation failed.");
-          setPhase("error");
-          return;
-        }
-        if (view.status === "cancelled") {
-          // Cancelled elsewhere (another tab, the run history).
-          finish();
-          setCancelNote(CANCELLED_TEXT);
-          setPhase("idle");
-          return;
-        }
-        setJob((prev) => (prev && prev.job_id === jobId ? { ...prev, ...view } : prev));
-      } catch (err) {
-        if (cancelled) return;
-        if (err.status === 404 || ++failures >= 6) {
-          finish();
-          setError(err.status === 404 ? "The calculation was lost — run it again." : err.message);
-          setPhase("error");
-          return;
-        }
+    return pollJob(() => getRbdJob(jobId), (view) => {
+      if (view.status === "done") {
+        finish();
+        // The whole payload: the simulation with the exact figures beside it (kept for the
+        // Availability view when the Reliability view is open).
+        if (viewRef.current === "availability") setResult(view.result);
+        else stash.current.availability = { ...(stash.current.availability || {}), result: view.result };
+        setPhase("idle");
+        return true;
       }
-      delay = Math.min(delay * 1.3, POLL_MAX_MS);
-      timer = setTimeout(poll, delay);
-    };
-    timer = setTimeout(poll, POLL_FIRST_MS);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
+      if (view.status === "failed") {
+        finish();
+        setError(view.error || "The calculation failed.");
+        setPhase("error");
+        return true;
+      }
+      if (view.status === "cancelled") {
+        // Cancelled elsewhere (another tab, the run history).
+        finish();
+        setCancelNote(CANCELLED_TEXT);
+        setPhase("idle");
+        return true;
+      }
+      setJob((prev) => (prev && prev.job_id === jobId ? { ...prev, ...view } : prev));
+      return false;
+    }, (err) => {
+      finish();
+      setError(err.status === 404 ? "The calculation was lost — run it again." : err.message);
+      setPhase("error");
+    });
   }, [jobId]);
 
   // After a reload, pick up this diagram's simulation if one is still in flight.

@@ -83,6 +83,7 @@ from backend.services.method_labels import route_reason
 from backend.services.rbd_analysis import AnalysisError
 from backend.units import unit_in_text
 from backend.warn_capture import ignore_warnings
+from backend.numbers import finite_or_none as _fin
 
 #: The default step: each lever moved 10% of its value (a 10% longer mean life).
 DEFAULT_STEP = 0.10
@@ -877,14 +878,6 @@ def _deterministic(rbd, found, overrides, window, step, rank_by, quantities, rou
         "cost_rate": base.get("cost_rate"),
         "rows": rows,
     }
-
-
-def _fin(v) -> Optional[float]:
-    try:
-        v = float(v)
-    except (TypeError, ValueError):
-        return None
-    return v if math.isfinite(v) else None
 
 
 def _row(lv: _Lever, derivative: dict, quantities) -> dict:

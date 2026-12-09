@@ -10,6 +10,7 @@ import { analysisName } from "../modelNext.js";
 import { savedInputs } from "../analysisInputs.js";
 import { calendarNext, calendarReplacement, cancelRbdJob, getRbdJob } from "../api.js";
 import { CANCELLED_TEXT, createRunGuard } from "../jobCancel.js";
+import { pollJob } from "../jobPolling.js";
 import { modelFromSearch } from "../modelNext.js";
 import { formatNumber, formatPercent } from "../format.js";
 import { unitInText } from "./unitText.js";
@@ -28,8 +29,6 @@ import { TextArea, TextInput } from "./ui/Controls.jsx";
 import { QuantityInput } from "./ui/QuantityInput.jsx";
 import ProPrompt from "./ui/ProPrompt.jsx";
 
-const POLL_FIRST_MS = 1500;
-const POLL_MAX_MS = 6000;
 
 // Strategy › Replacement, "Shutdown calendar": when replacing costs less at the
 // shuts than between them, the long-run best rule (replace at a shut if the
@@ -113,35 +112,19 @@ export default function CalendarReplacement({ modelId = null, failure = null, ex
   const jobId = job?.job_id;
   useEffect(() => {
     if (!jobId) return undefined;
-    let cancelled = false;
-    let timer = null;
-    let delay = POLL_FIRST_MS;
-    let failures = 0;
-    const poll = async () => {
-      try {
-        const view = await getRbdJob(jobId);
-        if (cancelled) return;
-        failures = 0;
-        if (view.status === "done") { setJob(null); setResult(view.result); setLoading(false); return; }
-        if (view.status === "failed") {
-          setJob(null); setLoading(false); setError(view.error || "The calculation failed.");
-          return;
-        }
-        if (view.status === "cancelled") { setJob(null); setLoading(false); setCancelNote(CANCELLED_TEXT); return; }
-        setJob((prev) => (prev && prev.job_id === jobId ? { ...prev, ...view } : prev));
-      } catch (err) {
-        if (cancelled) return;
-        if (err.status === 404 || ++failures >= 6) {
-          setJob(null); setLoading(false);
-          setError(err.status === 404 ? "The calculation was lost — run it again." : err.message);
-          return;
-        }
+    return pollJob(() => getRbdJob(jobId), (view) => {
+      if (view.status === "done") { setJob(null); setResult(view.result); setLoading(false); return true; }
+      if (view.status === "failed") {
+        setJob(null); setLoading(false); setError(view.error || "The calculation failed.");
+        return true;
       }
-      delay = Math.min(delay * 1.3, POLL_MAX_MS);
-      timer = setTimeout(poll, delay);
-    };
-    timer = setTimeout(poll, POLL_FIRST_MS);
-    return () => { cancelled = true; clearTimeout(timer); };
+      if (view.status === "cancelled") { setJob(null); setLoading(false); setCancelNote(CANCELLED_TEXT); return true; }
+      setJob((prev) => (prev && prev.job_id === jobId ? { ...prev, ...view } : prev));
+      return false;
+    }, (err) => {
+      setJob(null); setLoading(false);
+      setError(err.status === 404 ? "The calculation was lost — run it again." : err.message);
+    });
   }, [jobId]);
 
   return (

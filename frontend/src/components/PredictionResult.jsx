@@ -1,6 +1,7 @@
 import Plot from "./Plot.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { ACCENT, REFERENCE } from "../plotTheme.js";
+import { saveBlob } from "../download.js";
 import {
   csvFileName, factorsText, fmtHours, fmtPerHour, fmtPerMillion, fmtQuantity, fmtReliability, fmtShare, linesCsv,
   paretoBars,
@@ -203,12 +204,5 @@ export default function PredictionResult({ results, name = "Reliability predicti
 
 function downloadCsv(results, name) {
   const blob = new Blob([linesCsv(results)], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = csvFileName(name);
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+  saveBlob(blob, csvFileName(name), { append: true, revokeAfterMs: null });
 }

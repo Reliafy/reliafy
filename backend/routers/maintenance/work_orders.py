@@ -1,0 +1,87 @@
+"""Work orders."""
+
+from __future__ import annotations
+
+from fastapi import Body, Depends
+from fastapi.responses import JSONResponse
+
+from backend.maintenance.service import Maintenance
+from backend.routers.maintenance._base import maintenance, maintenance_write, router, _run, WORK_ORDERS
+from backend.routers.maintenance.overview_tree import horizon_days_within
+
+
+# ---- work orders -------------------------------------------------------------------------
+
+@router.get("/work-orders", dependencies=WORK_ORDERS)
+def list_work_orders(status: str | None = None, location_id: str | None = None, q: str | None = None,
+                     limit: int | None = None, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """Work orders, newest first; status 'open' for every one not yet done (by due date,
+    the most overdue first), 'done' for the closed and cancelled ones with what was done;
+    location_id for the work in that area: on positions there, items there now, and the
+    location itself (or locations inside it); q to search them; limit for the first so many
+    (total: how many matched)."""
+    def read():
+        found = m.work_orders(status, location_id, q)
+        cap = None if limit is None else max(1, min(limit, 1000))
+        return {"work_orders": found if cap is None else found[:cap], "total": len(found)}
+    return _run(read)
+
+
+@router.get("/due", dependencies=WORK_ORDERS)
+def due_tasks(horizon_days: int = 30, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """The tasks falling due within the horizon (overdue ones too), soonest first: each with
+    its due date (an open work order's own when it has one), its package and open work order."""
+    days = horizon_days_within(horizon_days)
+    return _run(lambda: {"due": m.due_tasks(days), "horizon_days": days, "today": m.today(),
+                         "time_zone": m.time_zone})
+
+
+@router.post("/work-orders", dependencies=WORK_ORDERS)
+def open_work_order(body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """On a position, an item or a location (exactly one of position_id, item_id, location_id;
+    from a task, the task's when none is given). include_positions: a location's work order
+    lists the positions there on its checklist."""
+    return _run(m.open_work_order, body.get("position_id"), body.get("title"), body.get("type", "corrective"),
+                body.get("task_id"), body.get("due"), body.get("notes", ""), body.get("trade"),
+                body.get("item_id"), body.get("location_id"), body.get("include_positions"))
+
+
+@router.post("/work-orders/generate", dependencies=WORK_ORDERS)
+def generate_work_orders(horizon_days: int = Body(30, embed=True), location_id: str | None = Body(None, embed=True),
+                         m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Work orders for what's due in the window; location_id: only the work in that area."""
+    return _run(m.generate, horizon_days_within(horizon_days), location_id)
+
+
+@router.patch("/work-orders/{work_order_id}", dependencies=WORK_ORDERS)
+def update_work_order(work_order_id: str, body: dict = Body(...),
+                      m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    return _run(m.update_work_order, work_order_id, body.get("title"), body.get("due") if "due" in body else None,
+                body.get("notes"), body.get("type"), body.get("assignee"),
+                body.get("planned_for") if "planned_for" in body else None, body.get("append_note"),
+                body.get("trade"), body.get("readings"))
+
+
+@router.post("/work-orders/{work_order_id}/readings", dependencies=WORK_ORDERS)
+def record_work_order_readings(work_order_id: str, body: dict = Body(...),
+                               m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Readings and settings taken at the work order, recorded now (the page's Record):
+    readings [{point_id, value, unit?, on?, task_id?, note?}]. Returns the work order."""
+    return _run(m.record_work_order_readings, work_order_id, body.get("readings") or [])
+
+
+@router.post("/work-orders/{work_order_id}/status", dependencies=WORK_ORDERS)
+def set_work_status(work_order_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    return _run(m.set_work_status, work_order_id, body.get("status"), body.get("note", ""))
+
+
+@router.post("/work-orders/{work_order_id}/labour", dependencies=WORK_ORDERS)
+def log_labour(work_order_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    return _run(m.log_labour, work_order_id, body.get("hours"), body.get("who", ""), body.get("rate"),
+                body.get("on"), body.get("note", ""))
+
+
+@router.post("/work-orders/{work_order_id}/parts", dependencies=WORK_ORDERS)
+def add_part_used(work_order_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    return _run(m.add_part_used, work_order_id, body.get("part"), body.get("quantity", 1), body.get("unit_cost"),
+                body.get("part_number", ""), body.get("note", ""), body.get("part_id"), body.get("from_location_id"))

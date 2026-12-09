@@ -36,6 +36,7 @@ import numpy as np
 from backend import levels as rule
 from backend.fitting import FitError, _json_safe, surpyval_unit
 from backend.units import canonical_unit
+from backend.numbers import finite_or_none as _num
 
 PROCESSES = ("gamma", "wiener")
 PROCESS_NAMES = {"gamma": "Gamma process (wear only grows)", "wiener": "Wiener process (wear can dip)"}
@@ -105,14 +106,6 @@ def fit_model(process: str, x, y, i, threshold: float, y0: Optional[float] = Non
                            "process (wear can dip) instead.") from exc
         raise FitError(text) from exc
     return model, p
-
-
-def _num(v) -> Optional[float]:
-    try:
-        v = float(v)
-    except (TypeError, ValueError):
-        return None
-    return v if math.isfinite(v) else None
 
 
 def _first_crossing(t, f, target: float) -> Optional[float]:

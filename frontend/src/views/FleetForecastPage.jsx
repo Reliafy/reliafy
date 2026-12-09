@@ -10,6 +10,7 @@ import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { afterRename, changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
 import { deleteFleet, duplicateFleet, getFleet, putFleetItems, renameFleet } from "../api.js";
 import { fleetForecastCsv } from "../fleetCsv.js";
+import { saveBlob } from "../download.js";
 import { rangeLevelText } from "../levels.js";
 import Chip from "../components/ui/Chip.jsx";
 import Card, { CardHeader } from "../components/ui/Card.jsx";
@@ -336,12 +337,7 @@ export default function FleetForecastPage() {
     const text = fleetForecastCsv({ items, perItem, fields, defaultRate: settings.default_rate,
                                     covariateDefault: fleetDefault, forecast, repairable, name: fleet.name });
     const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${fleet.name.replace(/[^\w\- ]+/g, "").trim() || "fleet-forecast"}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveBlob(blob, `${fleet.name.replace(/[^\w\- ]+/g, "").trim() || "fleet-forecast"}.csv`, { append: false, revokeAfterMs: null });
   };
 
   // Each period by its dates from the forecast's start ("Jul 2027"), or 1, 2, 3 … when the

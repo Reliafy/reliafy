@@ -19,6 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import createPlotlyComponent from "react-plotly.js/factory";
 import Plotly from "plotly.js-basic-dist-min";
 import { downloadCsv } from "../csv.js";
+import { saveUrl } from "../download.js";
 import {
   DATE_LOCALE, DOWNLOAD_ROW, INK, SURFACE, axisRanges, chartFileName, downloadCorner, minPlotSize, ownHeight, reachesCorner,
   resetZoomUpdate, shorterBy, smallValueAxes, themedConfig, themedLayout, zoomedAxes,
@@ -69,12 +70,7 @@ async function downloadImage(gd, title, format, height = 0) {
   };
   const size = { width: 1000, height: height + 48, scale: format === "png" ? 2 : 1 };
   const url = await Plotly.toImage({ data: gd.data, layout, config: DATE_LOCALE }, { format, ...size });
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = chartFileName(title, format);
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  saveUrl(url, chartFileName(title, format), { append: true });
 }
 
 export function DownloadIcon() {

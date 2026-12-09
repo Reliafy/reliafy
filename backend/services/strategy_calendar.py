@@ -47,6 +47,7 @@ from backend.units import canonical_unit, normalize_unit, unit_in_text
 from backend.fitting import surpyval_extras
 from backend.warn_capture import collect_warnings, ignore_warnings
 from repyability import NonRepairable, Opportunities, Opportunity
+from backend.numbers import finite_or_none as _finite
 
 #: Model units a date converts to, per day.
 UNITS_PER_DAY = {
@@ -436,14 +437,6 @@ class _Inputs:
 # ---------------------------------------------------------------------------
 # The answer
 # ---------------------------------------------------------------------------
-
-
-def _finite(v) -> Optional[float]:
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    return f if math.isfinite(f) else None
 
 
 def _comparisons(inp: _Inputs, policy) -> list[dict]:

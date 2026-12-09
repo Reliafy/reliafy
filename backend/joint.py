@@ -31,6 +31,7 @@ import pandas as pd
 from backend.fitting import FitError
 from backend.units import canonical_unit, normalize_unit, singular_unit, unit_in_text
 from backend.warn_capture import collect_warnings, ignore_warnings
+from backend.numbers import finite_or_none as _f
 
 #: The path models offered, by id: (SurPyval's class name, label, formula,
 #: a plain description). Linear first: the default.
@@ -508,14 +509,6 @@ def fit_model(items: list[dict], covariates: list[str], path_model: str = DEFAUL
 
 
 # ---- What a fit shows ----------------------------------------------------------------
-
-
-def _f(v) -> Optional[float]:
-    try:
-        v = float(v)
-    except (TypeError, ValueError):
-        return None
-    return v if math.isfinite(v) else None
 
 
 def horizons(unit: Optional[str], alpha: Optional[float] = None) -> dict:

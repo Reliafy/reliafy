@@ -1,6 +1,6 @@
 // The Explorer page's module-level pieces (views/AssetExplorer.jsx): its constants, the small
 // functions over the tree's rows, and the two window-width hooks. Nothing here reads the page's state.
-import { useEffect, useState } from "react";
+import useMediaQuery from "../useMediaQuery.js";
 import { NARROW_TABLE } from "../explorerRcm.js";
 import { WIDE_TABLE } from "../fmeaWorksheet.js";
 import { buildDisplay } from "../assetTree.js";
@@ -77,28 +77,14 @@ function rollupOf(rcm, positionId, whole = null) {
 // table)? Follows the window as it changes.
 const NARROW_QUERY = `(max-width: ${NARROW_TABLE - 1}px)`;
 function useNarrowTable() {
-  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW_QUERY).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(NARROW_QUERY);
-    const onChange = () => setNarrow(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  return narrow;
+  return useMediaQuery(NARROW_QUERY);
 }
 
 // Is the window at least WIDE_TABLE (the FME(C)A's whole preset of usual
 // columns fits beside the tree)? Follows the window as it changes.
 const WIDE_QUERY = `(min-width: ${WIDE_TABLE}px)`;
 function useWideTable() {
-  const [wide, setWide] = useState(() => window.matchMedia(WIDE_QUERY).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(WIDE_QUERY);
-    const onChange = () => setWide(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  return wide;
+  return useMediaQuery(WIDE_QUERY);
 }
 
 export {

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { cancelRbdJob, downloadTestPlanPython, getRbdJob, simulateTestPlan, testPlan } from "../api.js";
 import { CANCELLED_TEXT, createRunGuard } from "../jobCancel.js";
+import { pollJob } from "../jobPolling.js";
 import { percentApiMessage } from "../percent.js";
 import ProTag from "./ProTag.jsx";
 import { Select, TextInput } from "./ui/Controls.jsx";
@@ -136,8 +137,6 @@ export function Assumptions({ items, children = null, rows = [] }) {
   );
 }
 
-const POLL_FIRST_MS = 1500;
-const POLL_MAX_MS = 6000;
 
 function jobText(job) {
   if (job.status === "running") return "Simulating the test…";
@@ -221,34 +220,18 @@ export function SimulationCheck({ kind, inputs }) {
   const jobId = job?.job_id;
   useEffect(() => {
     if (!jobId) return undefined;
-    let cancelled = false;
-    let timer = null;
-    let delay = POLL_FIRST_MS;
-    let failures = 0;
-    const poll = async () => {
-      try {
-        const view = await getRbdJob(jobId);
-        if (cancelled) return;
-        failures = 0;
-        if (view.status === "done") { setJob(null); setOut(view.result); setBusy(false); return; }
-        if (view.status === "failed") {
-          setJob(null); setBusy(false); setError(view.error || "The simulation failed."); return;
-        }
-        if (view.status === "cancelled") { setJob(null); setBusy(false); setCancelNote(CANCELLED_TEXT); return; }
-        setJob((prev) => (prev && prev.job_id === jobId ? { ...prev, ...view } : prev));
-      } catch (err) {
-        if (cancelled) return;
-        if (err.status === 404 || ++failures >= 6) {
-          setJob(null); setBusy(false);
-          setError(err.status === 404 ? "The simulation was lost: run it again." : err.message);
-          return;
-        }
+    return pollJob(() => getRbdJob(jobId), (view) => {
+      if (view.status === "done") { setJob(null); setOut(view.result); setBusy(false); return true; }
+      if (view.status === "failed") {
+        setJob(null); setBusy(false); setError(view.error || "The simulation failed."); return true;
       }
-      delay = Math.min(delay * 1.3, POLL_MAX_MS);
-      timer = setTimeout(poll, delay);
-    };
-    timer = setTimeout(poll, POLL_FIRST_MS);
-    return () => { cancelled = true; clearTimeout(timer); };
+      if (view.status === "cancelled") { setJob(null); setBusy(false); setCancelNote(CANCELLED_TEXT); return true; }
+      setJob((prev) => (prev && prev.job_id === jobId ? { ...prev, ...view } : prev));
+      return false;
+    }, (err) => {
+      setJob(null); setBusy(false);
+      setError(err.status === 404 ? "The simulation was lost: run it again." : err.message);
+    });
   }, [jobId]);
 
   return (

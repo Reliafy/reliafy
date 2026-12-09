@@ -92,3 +92,11 @@ export function formatDay(value, how = {}) {
   const day = dayOf(value, how);
   return day ? formatDate(day, how) : "";
 }
+
+// A day for a line of text: "20 Oct 2026" (formatDay). Nothing set (null, "",
+// 0) gives ""; a value that is set but isn't a date is shown as it came,
+// never dropped.
+export function dayText(iso) {
+  if (!iso) return "";
+  return formatDay(iso) || String(iso);
+}

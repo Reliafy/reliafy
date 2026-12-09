@@ -27,6 +27,7 @@ from typing import Any
 import numpy as np
 
 from backend.fitting import FitError, _json_safe
+from backend.numbers import finite_or_none as _finite
 
 DEFAULT_MAX_FAILURES = 30
 MAX_FAILURES = 100
@@ -62,14 +63,6 @@ def _model(scale_r: float, shape_r: float, scale_w: float, shape_w: float, theta
         return JointFrailty.from_params((scale_r, shape_r), (scale_w, shape_w), theta, power)
     except (ValueError, TypeError) as exc:
         raise FitError(f"The joint frailty model can't be built from these parameters: {exc}") from exc
-
-
-def _finite(v) -> float | None:
-    try:
-        v = float(v)
-    except (TypeError, ValueError):
-        return None
-    return v if math.isfinite(v) else None
 
 
 def repair_or_replace(*, recurrent_scale, recurrent_shape, write_off_scale, write_off_shape, frailty_variance,

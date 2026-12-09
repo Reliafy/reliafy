@@ -19,21 +19,13 @@ import Legend from "../components/ui/Legend.jsx";
 import Swatch from "../components/ui/Swatch.jsx";
 
 import Card from "../components/ui/Card.jsx";
+import { saveBlob, saveUrl } from "../download.js";
 // The diagram (and cytoscape.js with it) loads only when it's first shown.
 const DataModelDiagram = lazy(() => import("../components/DataModelDiagram.jsx"));
 
 const INTRO = "These are the kinds of things your maintenance graph holds and how they connect. "
   + "The numbers are how many of each you have.";
 const NARROW = "(max-width: 720px)";
-
-function download(name, href) {
-  const a = document.createElement("a");
-  a.href = href;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-}
 
 // The Data model page (/data-model): the maintenance graph's kinds of thing
 // and the connections between them, as a diagram or a table, for people with
@@ -150,13 +142,11 @@ function DataModel({ header, live, design }) {
   const exportArrows = () => {
     const positions = display === "diagram" && diagram.current?.ready() ? diagram.current.positions() : {};
     const json = JSON.stringify(toArrows(model, positions, { showCounts }), null, 2);
-    const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
-    download(`data-model-${view}.json`, url);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveBlob(new Blob([json], { type: "application/json" }), `data-model-${view}.json`, { append: true, revokeAfterMs: 1000 });
   };
   const exportPng = () => {
     const png = diagram.current?.png();
-    if (png) download(`data-model-${view}.png`, png);
+    if (png) saveUrl(png, `data-model-${view}.png`, { append: true });
   };
 
   const fresh = hasLive ? live.schema?.freshness : null;

@@ -1,11 +1,9 @@
 {
   "oversize": {
     "backend/alt.py": 2350,
-    "backend/fitting.py": 5200,
     "backend/maintenance/mcp_tools.py": 3650,
     "backend/maintenance/position_forecast.py": 1600,
     "backend/recurrent.py": 2350,
-    "backend/routers/maintenance.py": 3900,
     "backend/routers/models.py": 2000,
     "backend/services/datasets.py": 1950,
     "backend/services/fleet.py": 2050,

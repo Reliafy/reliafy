@@ -52,6 +52,7 @@ from backend.services.rbd_analysis import AnalysisError
 from backend.units import unit_in_text
 from backend.errors import client_message
 from backend.warn_capture import ignore_warnings
+from backend.numbers import finite_or_none as _num
 
 MEASURES = ("over_time", "shares", "joint", "rate", "uncertainty")
 #: The plain question each measure answers (its tab's title).
@@ -210,14 +211,6 @@ def _refused(head: dict, name: str, reason: str, labels: dict) -> dict:
     # so the app can point at the ranked steps, which simulate.
     return {**head, "status": "refused", "basis": "refused", "needs_exact": True,
             "message": ra._with_labels(reason or f"RePyability has no {name} for this diagram.", labels)}
-
-
-def _num(v) -> Optional[float]:
-    try:
-        x = float(v)
-    except (TypeError, ValueError):
-        return None
-    return x if math.isfinite(x) else None
 
 
 def _series(values) -> list:

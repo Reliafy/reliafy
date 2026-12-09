@@ -43,6 +43,7 @@ from backend.services.strategy import fmt_num
 from backend.units import unit_in_text
 from backend.warn_capture import collect_warnings, ignore_warnings
 from backend.errors import client_reason
+from backend.numbers import finite_or_none as _num
 
 # The mapping keys this model reads beyond x / c / n.
 CAUSE_KEY = "e"
@@ -84,14 +85,6 @@ def plain_mapping(mapping: dict) -> dict:
     """``mapping`` without the failure-mode and group columns, for every
     other model: a single distribution reads x / c / n / … only."""
     return {k: v for k, v in (mapping or {}).items() if k not in EXTRA_KEYS}
-
-
-def _num(v) -> Optional[float]:
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    return f if math.isfinite(f) else None
 
 
 def _nums(a) -> list:

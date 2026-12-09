@@ -36,6 +36,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import surpyval as sp
+from backend.numbers import finite_or_none as _f
 
 METHOD = "bayesian_update"
 LEVEL = 0.90  # the credible level shown everywhere (alpha 0.10)
@@ -60,14 +61,6 @@ WORDS = {"alpha": "characteristic life", "beta": "shape", "failure_rate": "failu
 
 class BayesError(ValueError):
     """A request the update can't do, said in words."""
-
-
-def _f(v) -> float | None:
-    try:
-        x = float(v)
-    except (TypeError, ValueError):
-        return None
-    return x if math.isfinite(x) else None
 
 
 def num(v, sig: int | None = None) -> str:

@@ -20,16 +20,12 @@ import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
 
 import Card from "../components/ui/Card.jsx";
+import { saveBlob } from "../download.js";
 function exportCsv(study, functions) {
   const rows = worksheetCsvRows(functions);
   const csv = toCsv(rows);
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${study.name.replace(/[^\w\- ]+/g, "").trim() || "rcm-study"}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
+  saveBlob(blob, `${study.name.replace(/[^\w\- ]+/g, "").trim() || "rcm-study"}.csv`, { append: false, revokeAfterMs: null });
 }
 
 // The views of a study: the worksheet (an outline grid, the main view) and

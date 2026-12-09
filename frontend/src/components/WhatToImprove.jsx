@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getRbdJob, rbdSensitivity } from "../api.js";
+import { pollJob } from "../jobPolling.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import RbdMeasure, { TABS } from "./RbdMeasures.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
@@ -26,8 +27,6 @@ import usePhone from "../usePhone.js";
 
 const STEPS = [0.1, 0.25, 0.5];
 const SHOWN = 8; // rows before "Show all"
-const POLL_FIRST_MS = 1500;
-const POLL_MAX_MS = 6000;
 
 const two = (v) => formatNumber(v, { sig: 2 });
 const signed = (v, f) => (v == null || !Number.isFinite(v) ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${f(Math.abs(v))}`);
@@ -152,45 +151,26 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
   const jobId = job?.job_id;
   useEffect(() => {
     if (!jobId) return undefined;
-    let cancelled = false;
-    let timer = null;
-    let delay = POLL_FIRST_MS;
-    let failures = 0;
-    const poll = async () => {
-      try {
-        const view = await getRbdJob(jobId);
-        if (cancelled) return;
-        failures = 0;
-        if (view.status === "done") {
-          setJob(null);
-          setData(view.result);
-          setPhase("idle");
-          return;
-        }
-        if (view.status === "failed") {
-          setJob(null);
-          setError(view.error || "The calculation failed.");
-          setPhase("idle");
-          return;
-        }
-        setJob((prev) => (prev && prev.job_id === jobId ? { ...prev, ...view } : prev));
-      } catch (err) {
-        if (cancelled) return;
-        if (err.status === 404 || ++failures >= 6) {
-          setJob(null);
-          setError(err.status === 404 ? "The calculation was lost — run it again." : err.message);
-          setPhase("idle");
-          return;
-        }
+    return pollJob(() => getRbdJob(jobId), (view) => {
+      if (view.status === "done") {
+        setJob(null);
+        setData(view.result);
+        setPhase("idle");
+        return true;
       }
-      delay = Math.min(delay * 1.3, POLL_MAX_MS);
-      timer = setTimeout(poll, delay);
-    };
-    timer = setTimeout(poll, POLL_FIRST_MS);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
+      if (view.status === "failed") {
+        setJob(null);
+        setError(view.error || "The calculation failed.");
+        setPhase("idle");
+        return true;
+      }
+      setJob((prev) => (prev && prev.job_id === jobId ? { ...prev, ...view } : prev));
+      return false;
+    }, (err) => {
+      setJob(null);
+      setError(err.status === 404 ? "The calculation was lost — run it again." : err.message);
+      setPhase("idle");
+    });
   }, [jobId]);
 
   const rows = data?.status === "ok" ? data.levers || [] : [];
