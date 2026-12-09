@@ -39,7 +39,7 @@ export function AuthProvider({ children }) {
         unsubscribe = mod.onAuthStateChanged(mod.auth, (u) => {
           // A new user (or none): the frame's settings are read afresh, in one request
           // (api.js shellRead) that also upserts the profile on the backend.
-          import("./api/core.js").then(({ getMe, resetBootstrap, shellRead }) => {
+          import("./api.js").then(({ getMe, resetBootstrap, shellRead }) => {
             resetBootstrap();
             setUser(u);
             setLoading(false);
@@ -62,7 +62,7 @@ export function AuthProvider({ children }) {
     if (LOCAL_AUTH) {
       // A new user (or none): the frame's settings are read afresh.
       const adopt = async (view) => {
-        const { getMe, resetBootstrap, shellRead } = await import("./api/core.js");
+        const { getMe, resetBootstrap, shellRead } = await import("./api.js");
         resetBootstrap();
         const u = toUser(view);
         setUser(u);
@@ -121,7 +121,7 @@ export function AuthProvider({ children }) {
           if (!current.emailVerified) return false;
           await current.getIdToken(true);
           setVerifiedTick((n) => n + 1);
-          const { getMe } = await import("./api/core.js");
+          const { getMe } = await import("./api.js");
           await getMe().catch(() => {});
           return true;
         }),

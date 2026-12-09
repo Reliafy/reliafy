@@ -33,6 +33,16 @@ export default defineConfig({
   plugins: [react(), buildIdFile(), noThirdPartyFonts()],
   build: {
     outDir: "dist",
+    rollupOptions: {
+      output: {
+        // src/api.js and the files under src/api/ stay together in one chunk, loaded with the
+        // entry, so a page loaded on demand never fetches its API code file by file. Nothing
+        // else is assigned here: every other module is chunked as Rollup decides.
+        manualChunks(id) {
+          return /\/src\/api(\.js$|\/)/.test(id.split("?")[0]) ? "api" : undefined;
+        },
+      },
+    },
   },
   server: {
     proxy: {
