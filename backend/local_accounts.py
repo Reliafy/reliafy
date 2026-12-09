@@ -22,13 +22,13 @@ Firebase; nothing here runs there.
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 
 from backend import config
+from backend.hashing import sha256_hex as _digest
 
 logger = logging.getLogger(__name__)
 
@@ -64,10 +64,6 @@ def _aware(value: datetime | None) -> datetime | None:
     if value is None:
         return None
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
-
-
-def _digest(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
 
 
 def _norm_email(email) -> str:

@@ -28,6 +28,7 @@ RUFF_PATHS = ["backend", "python"]
 MYPY_MODULES = [
     "backend/build_id.py",
     "backend/errors.py",
+    "backend/hashing.py",
     "backend/http_limits.py",
     "backend/levels.py",
     "backend/log_redaction.py",

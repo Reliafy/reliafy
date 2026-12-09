@@ -42,6 +42,7 @@ from urllib.parse import urlencode, urlsplit, urlunsplit
 
 from backend import config
 from backend.services import email_trust
+from backend.hashing import sha256_hex as _hash
 
 logger = logging.getLogger(__name__)
 
@@ -136,10 +137,6 @@ def _aware(dt):
     if isinstance(dt, datetime) and dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt
-
-
-def _hash(raw: str) -> str:
-    return hashlib.sha256(raw.encode()).hexdigest()
 
 
 # ---- URLs ---------------------------------------------------------------------
