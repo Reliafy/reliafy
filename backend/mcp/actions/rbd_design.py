@@ -21,7 +21,7 @@ from backend.mcp.context import _db, _url
 from backend.mcp.plans import PRO_PRICE, _billing_url, _soft_refusal
 
 from backend.mcp.actions.rbd_shapes import _get_rbd
-from backend.mcp.hooks import _caller, _owners
+from backend.mcp import auth as _auth
 
 
 # What to send to give analyse rbd_cheapest_design what it needs (#262): the app's
@@ -139,7 +139,7 @@ def cheapest_design(
     min_availability; the design as drawn and the cheapest side by side, the copies and the saving, over several
     horizons (by_horizon). Needs block costs.acquisition prices, costs.horizon and costs.downtime_rate (change rbd_edit
     update_node / set; a refusal gives the op). Nothing is saved: add the copies with change rbd_edit. Pro."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     rbd = _get_rbd(db, uid, rbd_id)
     graph = rbd.graph or {}
@@ -153,7 +153,7 @@ def cheapest_design(
                 "message": (f"The cheapest design is part of Reliafy Pro ({PRO_PRICE}), "
                             f"as in the app — upgrade at {_billing_url()} (or call get kind upgrade_link). "
                             "analyse rbd's exact availability and cost figures stay free.")}
-    owners = [*_owners(uid), rbd.owner_id]
+    owners = [*_auth._owners(uid), rbd.owner_id]
     try:
         result = rbd_costs.cheapest_design(
             graph, lambda mid: models_service.get_live_model(db, mid, owners), horizon=horizon,
@@ -195,7 +195,7 @@ def compare_rbds(
     window from new (exact where both have exact values, else paired simulations with an interval), both long-run
     availabilities and, when priced, the difference in what owning each costs. Typically B is A cloned with one
     change. Pro."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     a = _get_rbd(db, uid, rbd_id)
     b = _get_rbd(db, uid, other_rbd_id)
@@ -211,8 +211,8 @@ def compare_rbds(
                             f"as in the app — upgrade at {_billing_url()} (or call get kind upgrade_link). analyse "
                             "rbd on each design stays free.")}
     try:
-        result = rbd_compare_service.compare_graphs(db, a.graph or {}, b.graph or {}, [*_owners(uid), a.owner_id],
-                                                    [*_owners(uid), b.owner_id], t_simulation=t_max)
+        result = rbd_compare_service.compare_graphs(db, a.graph or {}, b.graph or {}, [*_auth._owners(uid), a.owner_id],
+                                                    [*_auth._owners(uid), b.owner_id], t_simulation=t_max)
     except AnalysisError as exc:
         raise ToolError(str(exc)) from None
     result["designs"]["a"]["name"] = a.name
@@ -262,11 +262,11 @@ def rbd_fault_tree(
     common-cause group's shared cause. Exact and free."""
     from backend.services import rbd_fault_tree as fault_tree_service
 
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     rbd = _get_rbd(db, uid, rbd_id)
     graph = rbd.graph or {}
-    owners = [*_owners(uid), rbd.owner_id]
+    owners = [*_auth._owners(uid), rbd.owner_id]
     res = fault_tree_service.fault_tree_for_owner(db, graph, owners, t=None if graph.get("repairable") else t)
     events = {e["id"]: e for e in res["events"]}
 

@@ -485,7 +485,7 @@ def test_the_limits(m, monkeypatch):
         _file(m, ids["pump"], "x" * 201)
     with pytest.raises(Invalid, match="name of who found it"):
         _file(m, ids["pump"], "Leak", found_by="x" * 201)
-    monkeypatch.setattr(service_mod, "MAX_REPORTS", 2)
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_REPORTS", 2)
     _file(m, ids["pump"], "One")
     _file(m, ids["pump"], "Two")
     with pytest.raises(LimitReached, match="at most 2 failure reports"):

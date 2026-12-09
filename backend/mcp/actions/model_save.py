@@ -27,7 +27,7 @@ from backend.mcp.actions._shared import Param, _plain_params
 from backend.mcp.actions.degradation import _degradation_brief, _degradation_report
 from backend.mcp.actions.fitting import _FitUnit
 from backend.mcp.actions.model_summaries import _recurrent_brief
-from backend.mcp.hooks import _caller
+from backend.mcp import auth as _auth
 
 
 _EXTRA_PARAMS = ("gamma", "p", "f0")  # offset, limited failure population, zero-inflation
@@ -157,7 +157,7 @@ def save_model(
     c=censored), then its params), by SurPyval names, in the unit they were fitted in: non-repairable, on two
     clocks, a wear process or a repairable (Crow-AMSAA). It works wherever a fitted model does (missions, RBD
     blocks, positions, forecasts), but without its data it has no confidence bounds."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     params = _param_list(params)
     special = _save_special(user, db, name.strip(), distribution.strip().lower(), params, unit, dataset_id, notes,

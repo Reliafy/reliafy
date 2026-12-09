@@ -174,7 +174,7 @@ export default function AltNewPage() {
   // The stress columns (not the life columns) and a thermal model's unit.
   const stressIssues = altStressIssues(stress, nStress, lifeModel, map);
   const mappingValid = dataValid && stressIssues.length === 0 && !rd.editing;
-  const useFor = (j) => (useStress[j] === "" || useStress[j] == null ? null : useStress[j]);
+  const stressAtUse = (j) => (useStress[j] === "" || useStress[j] == null ? null : useStress[j]);
 
   const setStressAt = (j, patch) =>
     setStress((cur) => cur.map((s, k) => (k === j ? { ...s, ...patch } : s)));
@@ -182,7 +182,7 @@ export default function AltNewPage() {
   // Best fit with every use stress typed: each candidate's B10 there too.
   const typedUse = () => {
     const u = useStress.slice(0, nStress);
-    return u.every((v, j) => useFor(j) != null && Number.isFinite(Number(v))) ? u : null;
+    return u.every((v, j) => stressAtUse(j) != null && Number.isFinite(Number(v))) ? u : null;
   };
 
   // ``pick`` ({ distribution, lifeModel }): a row of Best fit's table, fitted instead.
@@ -433,7 +433,7 @@ export default function AltNewPage() {
             </p>
             {/* The model page's frame, inside the wizard: the answer line over the tabs. */}
             <ModelFrame embedded notice={<div className="mf-wizard-head"><AnswerLine parts={altAnswerParts(result.results)} /></div>}>
-              <AltResultView results={result.results} initialUse={useStress.slice(0, nStress).every((v, j) => useFor(j) != null) ? useStress.slice(0, nStress) : null}
+              <AltResultView results={result.results} initialUse={useStress.slice(0, nStress).every((v, j) => stressAtUse(j) != null) ? useStress.slice(0, nStress) : null}
                              onPick={loading ? null : (d, l) => onFit({ distribution: d, lifeModel: l })} />
             </ModelFrame>
           </div>

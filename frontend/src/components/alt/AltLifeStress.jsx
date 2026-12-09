@@ -15,7 +15,7 @@ import { PlotCard, PlotPanel, ScrollCard } from "../model/ModelLayouts.jsx";
 import { COLORWAY, DATA_INK, INK, SURFACE, WARNING, bandPair, fitLine, legendBg, token, withAlpha } from "../../plotTheme.js";
 import { formatNumber } from "../../format.js";
 import { evaluateAlt } from "../../api.js";
-import { CHART_LIVES, accelerationRows, activationEnergy, enteredUnit, fromKelvin, inputStressName, lifeLineFor, meanAtUse, plotInEnteredUnits, kelvinWords, levelWords, shapeParam, useForModel, useRangeWarning } from "../../altFrame.js";
+import { CHART_LIVES, accelerationRows, activationEnergy, enteredUnit, fromKelvin, inputStressName, lifeLineFor, meanAtUse, plotInEnteredUnits, kelvinWords, levelWords, shapeParam, stressAtUseFor, rangeWarningAtUse } from "../../altFrame.js";
 import ExtrapolationNote from "../ui/ExtrapolationNote.jsx";
 import SegmentedControl from "../ui/SegmentedControl.jsx";
 import { unitInText } from "../unitText.js";
@@ -28,7 +28,7 @@ import { TextInput } from "../ui/Controls.jsx";
 
 const SERIES = COLORWAY;
 // The use point and line: the warning colour (the token, read as the chart draws).
-const useMark = () => token("--warning", WARNING);
+const markColour = () => token("--warning", WARNING);
 
 // One life-stress chart: ``plot`` is a life_stress_plot from the fit (along
 // one stress); ``along`` the line through the use stress from the
@@ -67,7 +67,7 @@ export function LifeStressChart({ plot, unit, along = null, usePoint = null, oth
     }
     traces.push(fitLine({
       x: along.stress, y: along.life,
-      line: two ? { color: useMark(), dash: "dash" } : { color: SERIES[0] },
+      line: two ? { color: markColour(), dash: "dash" } : { color: SERIES[0] },
       name: two ? `${p.secondary_label} = ${formatNumber(otherUse, { sig: 4 })} (use)` : "Fitted line",
       hovertemplate: `${p.x_label}: %{x:.4~g}<br>Life: %{y:.4~g}<extra></extra>`,
     }));
@@ -106,7 +106,7 @@ export function LifeStressChart({ plot, unit, along = null, usePoint = null, oth
   if (usePoint && Number.isFinite(usePoint.x) && Number.isFinite(usePoint.y)) {
     traces.push({
       x: [usePoint.x], y: [usePoint.y], mode: "markers", type: "scatter",
-      marker: { color: useMark(), size: 13, symbol: "star", line: { color: SURFACE, width: 1 } },
+      marker: { color: markColour(), size: 13, symbol: "star", line: { color: SURFACE, width: 1 } },
       name: "Use stress",
       hovertemplate: `Use stress: %{x}<br>Life: %{y:.4~g}<extra></extra>`,
     });
@@ -191,7 +191,7 @@ function Side({ results, modelId, use, onUse, edited, state }) {
             {state?.error && <InlineError>{state.error}</InlineError>}
           </div>
         )}
-        {modelId && <ExtrapolationNote words={useRangeWarning(r, useForModel(r, use), ev?.acceleration_factor)} />}
+        {modelId && <ExtrapolationNote words={rangeWarningAtUse(r, stressAtUseFor(r, use), ev?.acceleration_factor)} />}
         {/* The figures under the use stress they're at: the Panel's ruled rows, flush in the card. */}
         <Panel.Facts className="alt-use-facts" facts={[
           modelId && {
@@ -251,7 +251,7 @@ export default function AltLifeStress({ results, modelId, name, use, onUse, edit
   const [which, setWhich] = useState("b50");
   // In the model's units (kelvin for a temperature given in °C): what the
   // model is asked at and where the chart (in kelvin) marks it.
-  const numeric = useForModel(r, use);
+  const numeric = stressAtUseFor(r, use);
   const state = useLifeAtUse(modelId, numeric);
   // Only an answer for the use stress now in the box (not one still on its way).
   const ev = state?.ev && !state.busy && state.key === JSON.stringify(numeric) ? state.ev : null;

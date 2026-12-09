@@ -15,7 +15,7 @@ from backend.services import billing as billing_service
 from backend.mcp.context import _db
 from backend.mcp.plans import DATA_NOTICE
 
-from backend.mcp.hooks import _caller
+from backend.mcp import auth as _auth
 
 
 # ---------------------------------------------------------------------------
@@ -56,7 +56,7 @@ def report_problem_report(
     """File a report when a tool got in your way; returns its report_id. Tell the user."""
     from backend.services import agent_reports
 
-    user = _caller(ctx)
+    user = _auth._caller(ctx)
     out = _report_call(agent_reports.create, _db(), user["uid"], kind=kind, summary=summary, tool=tool,
                        action=report_action, trying=trying, expected=expected, happened=happened, detail=detail,
                        client=(getattr(ctx, "client_id", None) or None))
@@ -68,11 +68,11 @@ def report_problem_status(ctx: Context, report_id: Optional[str] = None) -> dict
     """A report you filed (or your latest): new, acknowledged, fixed (fixed_in: the release), wont_fix or duplicate."""
     from backend.services import agent_reports
 
-    return _report_call(agent_reports.mine, _db(), _caller(ctx)["uid"], report_id)
+    return _report_call(agent_reports.mine, _db(), _auth._caller(ctx)["uid"], report_id)
 
 
 def _operator(ctx: Context) -> None:
-    if not billing_service.is_admin_user(_caller(ctx)):
+    if not billing_service.is_admin_user(_auth._caller(ctx)):
         raise ToolError("Only Reliafy's operators can do that.")
 
 

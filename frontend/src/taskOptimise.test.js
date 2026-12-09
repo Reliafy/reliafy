@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { basisText, bodyFor, every, modelSource, modelWords, setsCount, setsLine, startText, useLabel, usedText } from "./taskOptimise.js";
+import { basisText, bodyFor, every, modelSource, modelWords, setsCount, setsLine, startText, usageLabel, usedText } from "./taskOptimise.js";
 
 test("an interval reads as the plan shows it", () => {
   assert.equal(every(96, "hours"), "96 h");
   assert.equal(every(3, "months"), "3 months");
   assert.equal(every(1, "weeks"), "1 week");
-  assert.equal(useLabel({ value: 96, unit: "hours" }), "Use every 96 h");
-  assert.equal(useLabel(null), "Use");
+  assert.equal(usageLabel({ value: 96, unit: "hours" }), "Use every 96 h");
+  assert.equal(usageLabel(null), "Use");
 });
 
 test("the body sends only what was changed, the target as a chance", () => {

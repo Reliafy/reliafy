@@ -9,7 +9,6 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from backend import mcp_server
 from backend.services import mcp_switch
 
 MODERN = "2026-07-28"
@@ -18,7 +17,7 @@ META = {"io.modelcontextprotocol/protocolVersion": MODERN, "io.modelcontextproto
 
 @pytest.fixture()
 def client(monkeypatch):
-    monkeypatch.setattr(mcp_server, "_authenticate_request",
+    monkeypatch.setattr("backend.mcp.auth._authenticate_request",
                         lambda _a: (200, {"uid": "u1", "email": "a@example.com", "email_verified": True}, ""))
     monkeypatch.setattr(mcp_switch, "forced", lambda: True)
     from backend.main import app

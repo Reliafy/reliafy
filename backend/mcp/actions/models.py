@@ -27,7 +27,7 @@ from backend.mcp.actions.model_summaries import (
     _recurrent_brief, _recurrent_evidence, _saved_life,
 )
 from backend.mcp.actions.recurrent import _projection_brief
-from backend.mcp.hooks import _caller, _owners
+from backend.mcp import auth as _auth
 
 
 # ---------------------------------------------------------------------------
@@ -43,8 +43,8 @@ def list_models(
 ) -> dict[str, Any]:
     """Saved models: id, name, kind, distribution, fitted params, time unit (model_type: life or recurrent).
     Call before referring to a model by id."""
-    user, db = _caller(ctx), _db()
-    owners = _owners(user["uid"])
+    user, db = _auth._caller(ctx), _db()
+    owners = _auth._owners(user["uid"])
     out: dict[str, Any] = {}
     if kind in ("all", "life"):
         out["life_models"] = [_life_brief(m) for m in models_service.list_models(db, owners)]
@@ -79,8 +79,8 @@ def get_model(
     intervals, Gray's test and the life if each mode were eliminated. Recurrent: the growth shape β with its 90% interval and what it means (no verdict), ROCOF and MTBF with bounds,
     the demonstrated MTBF's lower bound, trend and goodness-of-fit tests, systems_vs_model, and where they
     apply covariate_effects, repair_effectiveness, repair_test, next_failure_by_system and by_cause."""
-    user, db = _caller(ctx), _db()
-    owners = _owners(user["uid"])
+    user, db = _auth._caller(ctx), _db()
+    owners = _auth._owners(user["uid"])
     m = models_service.get_model(db, model_id, owners)
     if m is not None and m.kind == joint_service.KIND:
         return {**_joint_brief(m), **_joint_report(m.results or {})}

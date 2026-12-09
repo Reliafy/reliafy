@@ -23,7 +23,7 @@ from backend.mcp.actions.deletes import _sample_refusal
 from backend.mcp.actions.rbd_build import _resolver
 from backend.mcp.actions.rbd_design import _CUT_SET_NOTE, _DYNAMIC_NOTE, _PRIME_NOTE
 from backend.mcp.actions.rbd_shapes import BlockModel
-from backend.mcp.hooks import _caller, _owners
+from backend.mcp import auth as _auth
 
 
 # ---------------------------------------------------------------------------
@@ -43,7 +43,7 @@ def _ft_brief(doc) -> dict:
 def _get_ft(db, uid: str, tree_id: str):
     from backend.services import fault_trees as ft_service
 
-    doc = ft_service.get_tree(db, tree_id, _owners(uid))
+    doc = ft_service.get_tree(db, tree_id, _auth._owners(uid))
     if doc is None:
         raise ToolError("Fault tree not found (list kind fault_trees).")
     return doc
@@ -67,8 +67,8 @@ def list_fault_trees(ctx: Context) -> dict[str, Any]:
     """Saved fault trees: id, name, gate and basic-event counts, unit."""
     from backend.services import fault_trees as ft_service
 
-    user, db = _caller(ctx), _db()
-    return {"fault_trees": [_ft_brief(d) for d in ft_service.list_trees(db, _owners(user["uid"]))]}
+    user, db = _auth._caller(ctx), _db()
+    return {"fault_trees": [_ft_brief(d) for d in ft_service.list_trees(db, _auth._owners(user["uid"]))]}
 
 
 def get_fault_tree(
@@ -79,7 +79,7 @@ def get_fault_tree(
     placeholder (guessed) data and those with no data yet."""
     from backend.services import fault_trees as ft_service
 
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     doc = _get_ft(db, user["uid"], fault_tree_id)
     return {**_ft_brief(doc), "tree": doc.tree, "placeholders": ft_service.placeholder_labels(doc.tree),
             "no_data": ft_service.missing_data_labels(doc.tree)}
@@ -108,9 +108,9 @@ def analyse_fault_tree(
     (top_event_range) and the seed."""
     from backend.services import fault_trees as ft_service
 
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     doc = _get_ft(db, user["uid"], fault_tree_id)
-    owners = [*_owners(user["uid"]), doc.owner_id]
+    owners = [*_auth._owners(user["uid"]), doc.owner_id]
     entitled = billing_service.premium_compute_allowed(db, user)
     try:
         res = ft_service.analyse_for_owner(db, doc.tree, owners, t=t, simulate=entitled, seed=seed)
@@ -221,7 +221,7 @@ def save_fault_tree(
     fault_tree says what it still needs. guide topic fault_trees has the rules."""
     from backend.services import fault_trees as ft_service
 
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     existing = None
     if fault_tree_id:
@@ -238,7 +238,7 @@ def save_fault_tree(
         raw["top"] = top
     if unit is not None:
         raw["unit"] = unit
-    owners = _owners(uid)
+    owners = _auth._owners(uid)
     try:
         tree = _ft_call(ft_service.normalize_tree, raw, _resolver(db, owners))
     except rbd_graph.GraphError as exc:
@@ -269,7 +269,7 @@ def delete_fault_tree(
     explicit request, confirmed by name."""
     from backend.services import fault_trees as ft_service
 
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     doc = _get_ft(db, user["uid"], fault_tree_id)
     if samples_service.is_sample(doc.owner_id):
         raise _sample_refusal("fault tree", doc.name)

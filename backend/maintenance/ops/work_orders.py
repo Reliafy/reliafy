@@ -9,10 +9,10 @@ from backend.maintenance.store import new_id
 from backend.maintenance.core.dates_costs import _end_reason, _flag_value
 from backend.maintenance.core.errors import Invalid, work_management_on
 from backend.maintenance.core.helpers import _day, _dicts, _list, _text, _with_first, derived_title, shortened
-from backend.maintenance.core.limits import _sv
 from backend.maintenance.core.measurements import _subject
 from backend.maintenance.core.terms import ACTION_KINDS, FINDINGS, OPEN_STATUSES, WORK_ORDER_TYPES
 from backend.maintenance.projectors.records import stock_id
+from backend.maintenance.core import limits as _limits
 
 # The same logger as service.py, where these methods were until Dec 2026: its log lines keep their name.
 logger = logging.getLogger("backend.maintenance.service")
@@ -57,7 +57,7 @@ class WorkOrderOps:
         for position, _, _ in self._positions_at(self._location_ids_in(location_id)):
             path = " › ".join([a["name"] for a in self._position_path(position["id"])] + [position["name"]])
             rows.append({"position_id": position["id"], "text": shortened(path)[0]})
-        return sorted(rows, key=lambda r: r["text"].lower())[:_sv().MAX_LOCATION_POSITIONS]
+        return sorted(rows, key=lambda r: r["text"].lower())[:_limits.MAX_LOCATION_POSITIONS]
 
     def open_work_order(self, position_id: str | None, title, type="corrective", task_id=None, due=None,
                         notes="", trade=None, item_id=None, location_id=None, include_positions=None,

@@ -9,9 +9,10 @@ from backend.services import time_zones
 from backend.maintenance.core.dates_costs import _flag_value, critical_text
 from backend.maintenance.core.errors import Invalid, LimitReached
 from backend.maintenance.core.helpers import _day, _number, _text
-from backend.maintenance.core.limits import MAX_AMOUNT, MAX_PART_LISTINGS, _sv
+from backend.maintenance.core.limits import MAX_AMOUNT, MAX_PART_LISTINGS
 from backend.maintenance.core.measurements import _manual_readings
 from backend.maintenance.projectors.records import PART_STOCKING, _stocking_fields, stock_id
+from backend.maintenance.core import limits as _limits
 
 
 class PartOps:
@@ -445,8 +446,8 @@ class PartOps:
             raise Invalid(f"{pt['part_number']} is already on this position's parts list: change that entry instead.")
         if role == "replacement":
             self._one_replacement(listings)
-        if len(listings) >= _sv().MAX_PARTS_EACH:
-            raise LimitReached(f"A position's parts list holds at most {_sv().MAX_PARTS_EACH} parts.")
+        if len(listings) >= _limits.MAX_PARTS_EACH:
+            raise LimitReached(f"A position's parts list holds at most {_limits.MAX_PARTS_EACH} parts.")
         self._quota("PartListing", MAX_PART_LISTINGS, what="parts-list entries")
         qty = self._per_job(quantity)
         critical = _flag_value(critical, "critical")

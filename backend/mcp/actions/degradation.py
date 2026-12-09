@@ -20,7 +20,7 @@ from backend.mcp.plans import _cap
 
 from backend.mcp.actions._shared import _sig
 from backend.mcp.actions.fitting import _reading_unit
-from backend.mcp.hooks import _caller
+from backend.mcp import auth as _auth
 
 
 # ---- Degradation models: readings that drift to a failure threshold -----------------------
@@ -143,7 +143,7 @@ def fit_degradation_model(
     nothing."""
     from backend.services import degradation as degradation_service
 
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     dataset = datasets_service.get_dataset(db, dataset_id, user["uid"])
     if dataset is None:
         raise ToolError("Dataset not found among the user's own datasets (list kind datasets). A shared sample "

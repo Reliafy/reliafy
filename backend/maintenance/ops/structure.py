@@ -6,11 +6,13 @@ from backend.maintenance.store import new_id
 from backend.maintenance.core.dates_costs import _key
 from backend.maintenance.core.errors import Invalid, LimitReached
 from backend.maintenance.core.helpers import _list, _number, _text
-from backend.maintenance.core.limits import MAX_AMOUNT, MAX_PART_LISTINGS, SHORT_TEXT, _sv
+from backend.maintenance.core.limits import MAX_AMOUNT, MAX_PART_LISTINGS, SHORT_TEXT
 from backend.maintenance.projectors.structure import (
     DEFAULT_PART_LEVELS, MAX_PART_LEVELS, MAX_TREE_NODES, _ref_labels, part_levels_node, structure_heights,
     structure_path,
 )
+from backend.maintenance.core import limits as _limits
+from backend.maintenance.projectors import structure as _structure_limits
 
 
 class StructureOps:
@@ -162,8 +164,8 @@ class StructureOps:
             raise Invalid(f"That would make a loop: {' › '.join(numbers)}. A part can't contain a part it's inside.")
         above = structure_heights([parent["id"]], lambda pid: [p["id"] for p, _ in self._used_in(pid)])[parent["id"]]
         below = structure_heights([child["id"]], self._component_ids)[child["id"]]
-        if above + below + 2 > _sv().MAX_STRUCTURE_LEVELS:
-            raise Invalid(f"A structure goes at most {_sv().MAX_STRUCTURE_LEVELS} levels deep.")
+        if above + below + 2 > _structure_limits.MAX_STRUCTURE_LEVELS:
+            raise Invalid(f"A structure goes at most {_structure_limits.MAX_STRUCTURE_LEVELS} levels deep.")
 
     def add_component(self, part_id: str, child_id: str, quantity=1, ref="") -> dict:
         """Put a part in another's structure: quantity, how many go into one of it; ref, a
@@ -172,8 +174,8 @@ class StructureOps:
         if line is not None:
             raise Invalid(f"{child['part_number']} is already in {parent['part_number']}: change that line instead.")
         self._live_part(part_id), self._live_part(child_id)
-        if len(self._components(part_id)) >= _sv().MAX_COMPONENTS_EACH:
-            raise LimitReached(f"A part's structure holds at most {_sv().MAX_COMPONENTS_EACH} lines.")
+        if len(self._components(part_id)) >= _structure_limits.MAX_COMPONENTS_EACH:
+            raise LimitReached(f"A part's structure holds at most {_structure_limits.MAX_COMPONENTS_EACH} lines.")
         self._check_no_loop(parent, child)
         qty = self._per_one(quantity)
         self._emit("part.component_added", {"parent_id": part_id, "child_id": child_id, "qty": qty,
@@ -247,7 +249,7 @@ class StructureOps:
             out = {**self._structure_part(pt), "qty": line and line.get("qty"), "ref": (line or {}).get("ref", ""),
                    "total": total, "children": []}
             for child, props in self._components(pt["id"]):
-                if shown >= MAX_TREE_NODES or depth >= _sv().MAX_STRUCTURE_LEVELS:
+                if shown >= MAX_TREE_NODES or depth >= _structure_limits.MAX_STRUCTURE_LEVELS:
                     truncated = out["more"] = True
                     break
                 out["children"].append(grow(child, props, round(total * props.get("qty", 1), 6), depth + 1))
@@ -348,7 +350,7 @@ class StructureOps:
             return kids[at]
 
         def visit(pt: dict, count: float, refs: list[str], at: tuple, path: list[str], depth: int) -> None:
-            if depth > _sv().MAX_STRUCTURE_LEVELS:
+            if depth > _structure_limits.MAX_STRUCTURE_LEVELS:
                 return
             if chosen is not None and (pt.get("level") or "") not in chosen:
                 for child, props in self._components(pt["id"]):
@@ -370,8 +372,8 @@ class StructureOps:
                 found = there(at).get(_key(name))
                 plan.append({"name": name, "tag": labels[i] if labels else "", "at": at, "part": pt, "existing": found,
                              "path": path + [name]})
-                if len(plan) > _sv().MAX_COPY_NODES:
-                    raise Invalid(f"That's more than {_sv().MAX_COPY_NODES} positions at once. Choose fewer levels, or "
+                if len(plan) > _limits.MAX_COPY_NODES:
+                    raise Invalid(f"That's more than {_limits.MAX_COPY_NODES} positions at once. Choose fewer levels, or "
                                   "make them from a smaller part of the structure.")
                 here = ("id", found) if found else ("new", len(plan) - 1)
                 for child, props in self._components(pt["id"]):
@@ -389,7 +391,7 @@ class StructureOps:
         made = [e for e in plan if not e["existing"]]
         ids: dict[int, str] = {i: e["existing"] for i, e in enumerate(plan) if e["existing"]}
         if not dry_run:
-            self._quota("Position", _sv().MAX_POSITIONS, adding=len(made))
+            self._quota("Position", _limits.MAX_POSITIONS, adding=len(made))
             self._quota("PartListing", MAX_PART_LISTINGS, adding=len(listed), what="parts-list entries")
             today = self.today()
             for i, e in enumerate(plan):

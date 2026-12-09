@@ -31,7 +31,7 @@ export function whatIfText(stock, p, over, unit = null) {
 
 // Expected use over the window, as the card shows it: "≈ 1.3", "≈ 0.25", or
 // "< 0.01" for a tiny value (never "2.5e-4"), "0" for none.
-export function useText(v) {
+export function demandText(v) {
   if (v == null || v === "" || !Number.isFinite(Number(v))) return "—";
   const n = Number(v);
   if (n === 0) return "0";
@@ -166,7 +166,7 @@ export function fleetSparesCsv(sp, { fleet = "", periodLabel = "periods" } = {})
 export function yearText(y) {
   if (!y || y.mean == null) return "";
   const span = `${y.periods} ${String(y.period_label || "periods").replace(/s$/i, "")}${y.periods === 1 ? "" : "s"}`;
-  let text = `${useText(y.mean).replace("≈", "about")} over ${span} (${formatNumber(y.low ?? y.p10)}–${formatNumber(y.high ?? y.p90)} · ${y.low != null ? levelPct(y.level) : "80%"} two-sided)`;
+  let text = `${demandText(y.mean).replace("≈", "about")} over ${span} (${formatNumber(y.low ?? y.p10)}–${formatNumber(y.high ?? y.p90)} · ${y.low != null ? levelPct(y.level) : "80%"} two-sided)`;
   if (y.planned > 0) text += `: ${formatNumber(y.failures, { sig: 3 })} failures + ${formatNumber(y.planned, { sig: 3 })} planned`;
   return text;
 }

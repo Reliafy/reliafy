@@ -224,7 +224,7 @@ def test_serials_must_be_given_and_new_for_the_product(m):
 
 def test_build_respects_the_copy_limit(m, monkeypatch):
     ids = _uav(m)
-    monkeypatch.setattr(service_mod, "MAX_COPY_NODES", 4)
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_COPY_NODES", 4)
     events = m.s.event_count(ORG)
     with pytest.raises(Invalid, match="more than 4 positions"):
         m.build_item(ids["root"], "0007", dry_run=False)

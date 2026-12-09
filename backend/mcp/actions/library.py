@@ -17,7 +17,7 @@ from backend.services import datasets as datasets_service
 from backend.mcp.context import _db, _reader, _url
 from backend.mcp.plans import _cap
 
-from backend.mcp.hooks import _caller, _owners
+from backend.mcp import auth as _auth
 
 
 # ---- The reliability data library (backend/library) ----------------------------------------
@@ -76,7 +76,7 @@ def library_get(
             return {**out, "evaluation": library_service.evaluate(record_id, given, mine=mine)}
         link = None
         if mine and record_id.split(":", 1)[0] in mine["sources"]:
-            link = user_library.model_link(_db(), library_service.get(record_id, mine), _owners(_caller(ctx)["uid"]))
+            link = user_library.model_link(_db(), library_service.get(record_id, mine), _auth._owners(_auth._caller(ctx)["uid"]))
         return library_service.detail(record_id, environment=environment, mine=mine, model_link=link)
     except library_service.LibraryNotFound as exc:
         raise ToolError(str(exc)) from None
@@ -92,10 +92,10 @@ def library_sources(ctx: Context) -> dict[str, Any]:
 def _my_libraries(ctx: Context) -> Optional[dict]:
     """The caller's own libraries, merged into the library reads (None when signed out)."""
     try:
-        user = _caller(ctx)
+        user = _auth._caller(ctx)
     except ToolError:
         return None
-    return user_library.mine(_db(), _owners(user["uid"]))
+    return user_library.mine(_db(), _auth._owners(user["uid"]))
 
 
 # ---- Libraries: shareable collections of dataset and model snapshots (backend/library/entries.py) ----
@@ -129,13 +129,13 @@ def _with_urls(out: dict) -> dict:
 
 
 def _library_out(db, uid: str, lib: dict) -> dict:
-    principals = _owners(uid)
+    principals = _auth._owners(uid)
     rel = lib_entries.relation(lib, uid, principals)
     return _with_urls(lib_entries.library_out(db, lib, rel, lib.get("owner_id") == uid, principals))
 
 
 def _visible_library(db, uid: str, library_id: str) -> dict:
-    lib = lib_entries.get_visible(db, library_id, _owners(uid))
+    lib = lib_entries.get_visible(db, library_id, _auth._owners(uid))
     if lib is None:
         raise ToolError("Library not found: list kind libraries gives the ones you can see.")
     return lib
@@ -153,8 +153,8 @@ def list_libraries(ctx: Context, scope: Annotated[Optional[Literal["yours", "sha
                    ) -> dict[str, Any]:
     """The libraries the user can see: theirs, those shared with their workspace, and public ones (other people's
     and the built-in handbooks), each with what it holds (datasets, models), visibility and licence."""
-    user, db = _caller(ctx), _db()
-    rows = lib_entries.list_cards(db, _owners(user["uid"]), user["uid"], lambda owner: owner == user["uid"])
+    user, db = _auth._caller(ctx), _db()
+    rows = lib_entries.list_cards(db, _auth._owners(user["uid"]), user["uid"], lambda owner: owner == user["uid"])
     rows = [r for r in rows if scope is None or r["relation"] == scope]
     return {"libraries": [_with_urls(r) for r in rows], "workspace_id": user["uid"]}
 
@@ -175,7 +175,7 @@ def search_everything(
     from backend.maintenance.access import allowed
     from backend.services import global_search
 
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     reader = _reader(user)
     make, orders = None, False
     if allowed(user):
@@ -201,7 +201,7 @@ def get_library(ctx: Context, library_id: _LibraryId, entry_id: Annotated[Option
     """A library with its entries: datasets (rows, reading summary) and models (kind, distribution, headline
     B10 with its 90% lower bound, the dataset it was fitted on when that is in the library, or where it came
     from). A built-in handbook's records: list kind library with its id as source."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     built = lib_entries.builtin_out(library_id)
     if built is not None:
         if entry_id:
@@ -210,7 +210,7 @@ def get_library(ctx: Context, library_id: _LibraryId, entry_id: Annotated[Option
     lib = _visible_library(db, user["uid"], library_id)
     if entry_id:
         return _library_call(lib_entries.entry_detail, db, lib, entry_id, lib.get("owner_id") == user["uid"],
-                             _owners(user["uid"]))
+                             _auth._owners(user["uid"]))
     return _library_out(db, user["uid"], lib)
 
 
@@ -218,7 +218,7 @@ def create_library(ctx: Context, name: _LibraryName, description: _LibraryDescri
                    notes: _LibraryNotes = None, source: _LibrarySource = None,
                    citation: _LibraryCitation = None) -> dict[str, Any]:
     """A new, private, empty library (Pro); change library_add fills it."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     lib = _library_call(lib_entries.create, db, user["uid"], name, description or "", notes or "", source or "",
                         citation or "")
     return {"saved": True, "library_id": lib["_id"], **_library_out(db, user["uid"], lib)}
@@ -239,7 +239,7 @@ def update_library(ctx: Context, library_id: _LibraryId, name: Annotated[Optiona
                        "For public: the user says they have the right to publish it. Ask them; never assume."))] = None,
                    ) -> dict[str, Any]:
     """Rename one of the user's libraries, change its description, notes, source or citation, or who sees it."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     lib = _own_library(db, user["uid"], library_id)
     if any(v is not None for v in (name, description, notes)) or (visibility is None and (source or citation)):
         lib = _library_call(lib_entries.update, db, lib, name=name, description=description, notes=notes,
@@ -256,7 +256,7 @@ def update_library(ctx: Context, library_id: _LibraryId, name: Annotated[Optiona
 def delete_library(ctx: Context, library_id: _LibraryId) -> dict[str, Any]:
     """Permanently delete one of the user's libraries and its entries (the datasets and models they were taken from
     stay). Only on the user's explicit request, confirmed by name."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     lib = _own_library(db, user["uid"], library_id)
     return {"deleted": True, "library_id": library_id, "entries_removed": lib_entries.delete(db, lib)}
 
@@ -280,7 +280,7 @@ def library_add(
 ) -> dict[str, Any]:
     """Add a snapshot of a dataset (its rows and reading) or a saved model to one of the user's libraries. Later
     edits in the workspace don't change it; nothing is ever added unasked."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     lib = _own_library(db, uid, library_id)
     if bool(dataset_id) == bool(model_id):
@@ -289,12 +289,12 @@ def library_add(
         ds = datasets_service.get_dataset(db, dataset_id, uid)
         if ds is None:
             raise ToolError("Dataset not found: list kind datasets gives the user's own.")
-        doc = _library_call(lib_entries.add_dataset, db, lib, ds, _owners(uid), frozenset(), source or "")
+        doc = _library_call(lib_entries.add_dataset, db, lib, ds, _auth._owners(uid), frozenset(), source or "")
     else:
-        mdoc = db[model_collection].find_one({"_id": model_id, "owner_id": {"$in": _owners(uid)}})
+        mdoc = db[model_collection].find_one({"_id": model_id, "owner_id": {"$in": _auth._owners(uid)}})
         if mdoc is None:
             raise ToolError("Model not found: list kind models gives the user's own.")
-        doc = _library_call(lib_entries.add_model, db, lib, model_collection, mdoc, _owners(uid), source or "",
+        doc = _library_call(lib_entries.add_model, db, lib, model_collection, mdoc, _auth._owners(uid), source or "",
                             label=label, equipment_type=equipment_type or "other", failure_mode=failure_mode or "")
     out = _library_out(db, uid, lib)
     entry = next((e for e in out["entries"] if e["id"] == doc["_id"]), None)
@@ -303,7 +303,7 @@ def library_add(
 
 def library_remove(ctx: Context, library_id: _LibraryId, entry_id: _EntryId) -> dict[str, Any]:
     """Take an entry out of one of the user's libraries (what it was taken from stays)."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     lib = _own_library(db, user["uid"], library_id)
     _library_call(lib_entries.remove, db, lib, entry_id)
     return {"removed": True, "library_id": library_id, "entry_id": entry_id}
@@ -317,7 +317,7 @@ def library_use(ctx: Context, library_id: _LibraryId, entry_id: _EntryId,
                 ) -> dict[str, Any]:
     """Copy a library entry into the user's workspace as their own dataset or model (counts as that saved item);
     the copy records the library, entry and version it came from."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     lib = _visible_library(db, uid, library_id)
     doc = _library_call(lib_entries.entry_doc, db, lib, entry_id)

@@ -108,6 +108,9 @@ from backend.maintenance.position_model_links import (
     detail, model_uses, positions_using, link_saved, cm_label, link_from_class, fit_position_model,
     bayes_position,
 )
+from backend.maintenance import store as _store_mod
+from backend.maintenance.core import errors as _errors
+from backend.maintenance.projectors import records as _records
 
 
 # ---- projectors ---------------------------------------------------------------------------
@@ -241,7 +244,7 @@ class PositionModelOps:
     def model_link(self, link_id: str) -> dict:
         link = self._get(link_id, "ModelLink")
         if link.get("removed"):
-            raise _sv().Invalid("That model was taken off its position.")
+            raise _errors.Invalid("That model was taken off its position.")
         return self._model_link_view(link)
 
     def class_model_of(self, position_id: str) -> dict | None:
@@ -298,7 +301,7 @@ class PositionModelOps:
 
     def class_model_out_of_date(self, name: str) -> dict | None:
         """model_basis.change for the class's fitted model against its records now, or None."""
-        node = self.s.node(self.org, _sv().class_id(self.org, name)) or {}
+        node = self.s.node(self.org, _records.class_id(self.org, name)) or {}
         model = node.get("model") or {}
         if not model.get("model_id"):
             return None
@@ -367,7 +370,7 @@ class PositionModelOps:
         """Take a model off its position (the model stays in Models)."""
         link = self._get(link_id, "ModelLink")
         if link.get("removed"):
-            raise _sv().Invalid("That model was already taken off.")
+            raise _errors.Invalid("That model was already taken off.")
         self._emit("position.model_unlinked", {"id": link_id, "on": self.today()})
         self._flow_design_unlink(link_id)
         return {"unlinked": link_id, "position_id": link.get("position_id"), "name": link.get("name") or ""}
@@ -444,7 +447,7 @@ class PositionModelOps:
                     if got and got not in modes:
                         modes.append(got)
                 self._emit("position.model_linked", {
-                    "id": _sv().new_id(), "position_id": dst_id, "model_type": x.get("model_type"),
+                    "id": _store_mod.new_id(), "position_id": dst_id, "model_type": x.get("model_type"),
                     "model_id": x.get("model_id"), "role": "design", "failure_mode_ids": modes,
                     "name": x.get("name") or "", "note": x.get("note") or "",
                     "source": {"design_position_id": src_id, "design_role": x.get("role"), "design_link_id": x["id"]},

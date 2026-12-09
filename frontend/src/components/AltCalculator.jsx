@@ -7,7 +7,7 @@ import { pollJob } from "../jobPolling.js";
 import { unitInText } from "./unitText.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { PlotCard } from "./model/ModelLayouts.jsx";
-import { enteredUnit, fromKelvin, inputStressName, kelvinWords, meanAtUse, toKelvin, useForModel, useRangeWarning } from "../altFrame.js";
+import { enteredUnit, fromKelvin, inputStressName, kelvinWords, meanAtUse, toKelvin, stressAtUseFor, rangeWarningAtUse } from "../altFrame.js";
 import ProTag from "./ProTag.jsx";
 import ExtrapolationNote from "./ui/ExtrapolationNote.jsx";
 import { formatBound, formatChanceSig, formatRange, formatReadable } from "../format.js";
@@ -112,7 +112,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
   const run = async () => {
     setBusy(true); setError(null);
     try {
-      const u = useForModel(results, use);
+      const u = stressAtUseFor(results, use);
       if (!u) throw new Error("Enter a number for each use-level stress.");
       const rf = st.refOn ? st.ref.map((v, j) => toKelvin(Number(v), enteredUnit(stresses[j]))) : undefined;
       if (rf && rf.some((v) => !Number.isFinite(v))) throw new Error("Enter a number for each reference stress.");
@@ -205,13 +205,13 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
   const lower = (b) => (b && b.lower != null
     ? <small className="text-muted xs">{formatBound(null, { lower: b.lower }, { side: "lower", level: conf, unit: unitInText(unit), fmt })}</small> : null);
   // The answer on screen is for another use stress than the one entered now.
-  const stale = res && JSON.stringify(useForModel(results, use)) !== JSON.stringify(res.use_stress);
+  const stale = res && JSON.stringify(stressAtUseFor(results, use)) !== JSON.stringify(res.use_stress);
   const inKelvin = kelvinWords(results, use);
   // The range on the life at the use stress (two-sided), where the bounds give one.
   const lifeCi = Array.isArray(bounds?.characteristic_life?.ci) && bounds.characteristic_life.ci.every(Number.isFinite)
     ? bounds.characteristic_life.ci : null;
   // Far outside the tested stresses: said in words beside the answer.
-  const farWarning = res ? useRangeWarning(results, res.use_stress, af) : null;
+  const farWarning = res ? rangeWarningAtUse(results, res.use_stress, af) : null;
 
   return (
     <div className="alt-calc mf-alt-calc">

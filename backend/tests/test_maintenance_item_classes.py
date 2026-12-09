@@ -96,9 +96,8 @@ def test_retiring_a_class_needs_it_empty(m):
 
 
 def test_item_classes_are_capped(m, monkeypatch):
-    from backend.maintenance import service
 
-    monkeypatch.setattr(service, "MAX_ITEM_CLASSES", 2)
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_ITEM_CLASSES", 2)
     m.create_item_class("A")
     m.create_item_class("B")
     with pytest.raises(LimitReached):

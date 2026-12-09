@@ -25,6 +25,7 @@ from __future__ import annotations
 from datetime import date
 
 from backend.maintenance.store import GraphStore
+from backend.maintenance.core import errors as _errors
 
 MAX_DATES = 100
 MAX_SCOPE = 200
@@ -144,7 +145,7 @@ class ShutdownOps:
         try:
             clean(shutdown)
         except ShutdownError as err:
-            raise _sv().Invalid(str(err)) from None
+            raise _errors.Invalid(str(err)) from None
 
     def set_package_shutdown(self, package_id, shutdown) -> dict:
         """Make the package a shutdown (its visits take its position, or the positions in scope,

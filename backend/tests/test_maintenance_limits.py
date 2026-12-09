@@ -9,7 +9,6 @@ import mongomock
 import pytest
 
 from backend.maintenance import importer, photos
-from backend.maintenance import service as service_mod
 from backend.maintenance.service import PROJECTORS, Invalid, LimitReached, Maintenance, RateLimited, add_interval
 from backend.maintenance.store import GraphStore
 
@@ -78,7 +77,7 @@ def test_a_copy_reads_the_tree_first_and_is_capped(store, monkeypatch):
     copied = m.copy_position(root["id"], "Station copy", parent_id=other["id"])
     [pump_copy] = copied["children"]
     assert m.position(pump_copy["id"])["tasks"][0]["name"] == "Check"
-    monkeypatch.setattr(service_mod, "MAX_COPY_NODES", 2)
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_COPY_NODES", 2)
     before = len(store.log.since(0))
     with pytest.raises(Invalid, match="more than 2"):
         m.copy_position(root["id"], "Too big")
@@ -180,7 +179,7 @@ def test_feed_readings_are_checked(store, monkeypatch):
     assert m.ingest([{"tag": "ENG.HRS", "value": 10, "time": (now - timedelta(days=2)).isoformat()},
                      {"tag": "ENG.HRS", "value": 20, "time": now.timestamp()}])["stored"] == 2
     m.due_tasks(30)
-    monkeypatch.setattr(service_mod, "MAX_READINGS_PER_DAY", 3)
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_READINGS_PER_DAY", 3)
     with pytest.raises(RateLimited, match="a day"):
         m.ingest([{"tag": "ENG.HRS", "value": 30}, {"tag": "ENG.HRS", "value": 31}])
 
@@ -207,7 +206,7 @@ def test_one_organisations_trouble_doesnt_stop_the_daily_run(store, monkeypatch)
 # ---- rates and quotas -------------------------------------------------------------------------
 
 def test_changes_per_minute_are_limited_per_organisation(store, monkeypatch):
-    monkeypatch.setattr(service_mod, "WRITES_PER_MINUTE", 3)
+    monkeypatch.setattr("backend.maintenance.core.limits.WRITES_PER_MINUTE", 3)
     for i in range(3):
         Maintenance(store, UID).create_position(f"P{i}")
     with pytest.raises(RateLimited):
@@ -220,24 +219,24 @@ def test_changes_per_minute_are_limited_per_organisation(store, monkeypatch):
 
 def test_workspace_quotas(store, monkeypatch):
     m = Maintenance(store, UID)
-    monkeypatch.setattr(service_mod, "MAX_POSITIONS", 2)
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_POSITIONS", 2)
     root = m.create_position("A")
     m.create_position("B")
     with pytest.raises(LimitReached, match="at most 2 positions"):
         m.create_position("C")
     with pytest.raises(LimitReached):
         m.copy_position(root["id"], "A copy")
-    monkeypatch.setattr(service_mod, "MAX_ITEMS", 1)
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_ITEMS", 1)
     m.create_item("Pump")
     with pytest.raises(LimitReached, match="items"):
         m.create_item("Another")
     with pytest.raises(LimitReached):
         importer.run(m, [{"position": "A", "item": "Motor", "fitted": "2024-01-01"}])
-    monkeypatch.setattr(service_mod, "MAX_PHOTOS", 1)
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_PHOTOS", 1)
     m.add_photo("ph1", root["id"], {"width": 1, "height": 1})
     with pytest.raises(LimitReached, match="photos"):
         m.add_photo("ph2", root["id"], {"width": 1, "height": 1})
-    monkeypatch.setattr(service_mod, "MAX_EVENTS", store.event_count(UID))
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_EVENTS", store.event_count(UID))
     with pytest.raises(LimitReached, match="recorded changes"):
         Maintenance(store, UID).create_location("Shed")
 
@@ -297,10 +296,10 @@ def test_api_limits_answer_with_their_status(api, monkeypatch):
     client = api["client"]
     pid = client.post("/api/maintenance/positions", json={"name": "P"}).json()["id"]
     assert client.post("/api/maintenance/positions", json={"name": "x" * 201}).status_code == 422
-    monkeypatch.setattr(service_mod, "WRITES_PER_MINUTE", 0)
+    monkeypatch.setattr("backend.maintenance.core.limits.WRITES_PER_MINUTE", 0)
     r = client.post("/api/maintenance/positions", json={"name": "Q"})
     assert r.status_code == 429 and "minute" in r.json()["detail"]
-    monkeypatch.setattr(service_mod, "WRITES_PER_MINUTE", 600)
+    monkeypatch.setattr("backend.maintenance.core.limits.WRITES_PER_MINUTE", 600)
     assert client.post("/api/maintenance/coordinates",
                        json={"node_id": pid, "lat": 1, "lon": 2, "source": "gps"}).status_code == 422
 
@@ -317,6 +316,6 @@ def test_feed_errors_answer_422_not_500(api, monkeypatch):
     for rows in (["x"], [{"tag": "H", "value": 1, "time": 1e20}], [{"tag": "H", "value": 1, "time": "9999-01-01"}]):
         r = client.post("/api/ingest/maintenance/readings", json={"readings": rows})
         assert r.status_code == 422, r.text
-    monkeypatch.setattr(service_mod, "MAX_READINGS_PER_DAY", 0)
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_READINGS_PER_DAY", 0)
     r = client.post("/api/ingest/maintenance/readings", json={"readings": [{"tag": "H", "value": 1}]})
     assert r.status_code == 429

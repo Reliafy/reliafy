@@ -29,7 +29,7 @@ from backend.mcp.actions.fitting import (
     _FitCountCol, _FitCounts, _FitData, _FitDataset, _FitTimeCol, _FitUnit, _per_row, _reading_unit,
 )
 from backend.mcp.actions.model_summaries import _recurrent_brief, _recurrent_evidence
-from backend.mcp.hooks import _caller, _owners
+from backend.mcp import auth as _auth
 
 
 # ---------------------------------------------------------------------------
@@ -111,7 +111,7 @@ def growth_projection(
     reaches once its fixes are in. From a saved recurrent model whose data has a failure-mode column, or inline x +
     modes (Pro). BD modes with fix-effectiveness factors (fef, bd_modes), BC modes fixed during the test. Returns
     the demonstrated, projected and growth-potential MTBF, each mode before and after its fix, and h(T)."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     if (model_id is None) == (x is None):
         raise ToolError("Give either model_id (a saved recurrent model) or inline x + modes, not both.")
     if fef is None and bd_modes is None and bc_modes is None:
@@ -119,7 +119,7 @@ def growth_projection(
     else:
         settings = {**{m: recurrent_fit.DEFAULT_FEF for m in (bd_modes or [])}, **(fef or {})}
     if model_id is not None:
-        owners = _owners(user["uid"])
+        owners = _auth._owners(user["uid"])
         doc = recurrent_service.get_model(db, model_id, owners)
         if doc is None:
             raise ToolError("Recurrent model not found — analyse growth_projection needs a recurrent "
@@ -236,7 +236,7 @@ def fit_recurrent_model(
     failures per system, and save it (save=false: report only). Inline times + systems or a dataset. Reports the
     growth shape β with its 90% interval (no verdict), ROCOF and MTBF with bounds; pi_nhpp each covariate's effect; imperfect
     repair the repair effectiveness, its test and each system's next failure; causes each cause's growth."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     if save and not (name or "").strip():
         raise ToolError("Give the model a name, or pass save=false to fit without saving.")
@@ -394,8 +394,8 @@ def next_failure(
     intensity and MTBF now, the mean and quantiles of the time to the next failure, and the chance of a failure
     within each time ahead. Exact; a fitted model adds 90% one-sided bounds on the safe side.
     An imperfect-repair model answers for a system that has run `age` since new."""
-    user, db = _caller(ctx), _db()
-    owners = _owners(user["uid"])
+    user, db = _auth._caller(ctx), _db()
+    owners = _auth._owners(user["uid"])
     doc = recurrent_service.get_model(db, model_id, owners)
     if doc is None:
         raise ToolError("Recurrent model not found — analyse next_failure needs a recurrent "
@@ -451,7 +451,7 @@ def compare_groups(
     without fitting: the log-rank test (and Gehan-Wilcoxon, Tarone-Ware), each group's restricted mean life to
     tau with 90% CIs and the difference from the reference, Gray's test per failure mode, and a one-line numeric summary.
     Right-censored only (0 = failed, 1 = still running; c_invert flips)."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     if (data is None) == (dataset_id is None):
         raise ToolError("Give either inline `data` (with `group`) or a `dataset_id` — exactly one.")
     url = None
@@ -483,7 +483,7 @@ def compare_groups(
                  if v is not None]
         if stray:
             raise ToolError(f"{', '.join(stray)} only appl{'ies' if len(stray) == 1 else 'y'} with inline data.")
-        dataset = datasets_service.get_dataset(db, dataset_id, _owners(user["uid"]))
+        dataset = datasets_service.get_dataset(db, dataset_id, _auth._owners(user["uid"]))
         if dataset is None:
             raise ToolError("Dataset not found.")
         names = [c["name"] for c in dataset.columns]

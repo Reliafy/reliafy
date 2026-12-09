@@ -4,7 +4,7 @@ they are. See position_models.py.
 
 from __future__ import annotations
 
-from backend.maintenance.core.limits import _sv
+from backend.maintenance.core import errors as _errors
 from backend.maintenance.position_model_store import fetcher, _num, _placeholders, usage_rate_for
 from backend.units import HOURS_PER
 
@@ -464,7 +464,7 @@ def _tree_graph(m, db, owners, hidden, position_id: str, inline: bool = False):
         try:
             built["graph"], _ = rbd_flatten.expand(built["graph"], subs.get)
         except rbd_flatten.FlattenError as err:
-            raise _sv().Invalid(f"The diagram couldn't be made: {err}") from None
+            raise _errors.Invalid(f"The diagram couldn't be made: {err}") from None
         built["notes"] = [*built["notes"], *subs.get("_notes", [])]
         if nested:
             built["placeholders"] = [*built["placeholders"], *nested]
@@ -473,7 +473,7 @@ def _tree_graph(m, db, owners, hidden, position_id: str, inline: bool = False):
     try:
         graph = normalize_graph(built["graph"], resolve_saved_model=lambda mid: fetch("model", mid))
     except GraphError as err:
-        raise _sv().Invalid(f"The diagram couldn't be made: {err}") from None
+        raise _errors.Invalid(f"The diagram couldn't be made: {err}") from None
     graph["nodes"] = wrap_layout(graph["nodes"])
     return graph, built, p, children, fetch
 
@@ -505,7 +505,6 @@ def build_rbd(m, db, owners, hidden, position_id: str, owner_id: str | None = No
     from backend.services import rbds as rbds_service
     from backend.services.rbd_graph import GraphError, normalize_graph, wrap_layout
 
-    sv = _sv()
     if check:
         return {"ask": rbd_derive.ask(m, position_id)}
     said = rbd_derive.apply_arrangements(m, position_id, arrangements) if arrangements else []
@@ -521,7 +520,7 @@ def build_rbd(m, db, owners, hidden, position_id: str, owner_id: str | None = No
     if replace_link_id:
         old_link = next((x for x in m.position_models(position_id) if x["id"] == replace_link_id), None)
         if old_link is None or old_link["model_type"] != "rbd":
-            raise sv.Invalid("Rebuild names this position's RBD row (replace_link_id).")
+            raise _errors.Invalid("Rebuild names this position's RBD row (replace_link_id).")
     built = rbd_derive.build(m, position_id, block_model=block, unit=unit, said_series=said)
     kept_gone: list = []
     resolve = lambda mid: fetch("model", mid)  # noqa: E731
@@ -557,7 +556,7 @@ def build_rbd(m, db, owners, hidden, position_id: str, owner_id: str | None = No
             name = (str(name or "").strip() or f"{p['name']} (from the tree)")[:200]
         rbd = rbds_service.save_rbd(db, name, graph, owner_id or m.org, rbd_id=existing.id if existing else None)
     except GraphError as err:
-        raise sv.Invalid(f"The diagram couldn't be made: {err}") from None
+        raise _errors.Invalid(f"The diagram couldn't be made: {err}") from None
     # Positions gone since but whose blocks the diagram still has stay listed, so the plan keeps naming them.
     source = {"built_from": len(children), "position_ids": [c["id"] for c in children] + kept_gone,
               "notes": built["notes"][:20]}
@@ -583,12 +582,11 @@ def new_rbd(m, db, owners, hidden, position_id: str, owner_id: str, repairable: 
     from backend.services import rbds as rbds_service
     from backend.services.rbd_graph import GraphError, normalize_graph, wrap_layout
 
-    sv = _sv()
     if start not in ("blank", "self"):
-        raise sv.Invalid("start is blank (an empty diagram) or self (one block for the position itself).")
+        raise _errors.Invalid("start is blank (an empty diagram) or self (one block for the position itself).")
     p = m._get(position_id, "Position")
     if p.get("retired"):
-        raise sv.Invalid(f"{p['name']} has been retired: restore it first.")
+        raise _errors.Invalid(f"{p['name']} has been retired: restore it first.")
     fetch = fetcher(db, owners, hidden)
     nodes = [{"id": "in", "type": "input"}, {"id": "out", "type": "output"}]
     edges, notes, placeholders, unit = [], [], [], "Hours"
@@ -611,7 +609,7 @@ def new_rbd(m, db, owners, hidden, position_id: str, owner_id: str, repairable: 
         graph["nodes"] = wrap_layout(graph["nodes"])
         rbd = rbds_service.save_rbd(db, f"{p['name']} RBD"[:200], graph, owner_id or m.org)
     except GraphError as err:
-        raise sv.Invalid(f"The diagram couldn't be made: {err}") from None
+        raise _errors.Invalid(f"The diagram couldn't be made: {err}") from None
     source = {"new": start, "repairable": bool(repairable)}
     link = m.link_position_model(position_id, "rbd", rbd.id, "rbd", None, rbd.name, note, source, None)
     return {**link, "notes": notes, "placeholders": placeholders}
@@ -697,8 +695,7 @@ def _add_new_blocks(old: dict, fresh: dict, resolve) -> dict:
 def link_rbd(m, db, owners, hidden, position_id: str, rbd_id: str, note: str = "",
              replace_link_id: str | None = None) -> dict:
     """Link an existing RBD (the reader's, or a sample) to a position, as it is."""
-    sv = _sv()
     doc = fetcher(db, owners, hidden)("rbd", str(rbd_id or ""))
     if doc is None:
-        raise sv.NotFound(f"RBD {rbd_id}")
+        raise _errors.NotFound(f"RBD {rbd_id}")
     return m.link_position_model(position_id, "rbd", doc.id, "rbd", None, doc.name, note, None, replace_link_id)

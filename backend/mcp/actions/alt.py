@@ -28,7 +28,7 @@ from backend.mcp.actions.fitting import (
     _FitTimeCol, _FitTimeRightCol, _FitTruncLeft, _FitTruncLeftCol, _FitTruncRight, _FitTruncRightCol, _FitUnit,
     _censor_checks, _censoring, _mcp_fit_error, _per_row, _reading_unit,
 )
-from backend.mcp.hooks import _caller, _owners
+from backend.mcp import auth as _auth
 
 
 # ---------------------------------------------------------------------------
@@ -153,7 +153,7 @@ def fit_alt_model(
     usual censoring flags (inspection data: flag 2 with data_right) and delayed entry. Thermal models fit in kelvin.
     Reports the coefficients with 90% CIs, the life at each tested level and which bound methods
     analyse alt_use_level offers for it."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     best = alt_fit.BEST_ID in (life_model, distribution)
     if (criterion or use_stress is not None) and not best:
@@ -325,8 +325,8 @@ def alt_use_level(
     mission reliability, the acceleration factor against ref_stress, with bounds (wald default, lr, or bootstrap:
     Pro, runs as a job). Quote the bounds with the values: it's an extrapolation, and a warning says when there
     are too few failures for any bound to hold."""
-    user, db = _caller(ctx), _db()
-    owners = _owners(user["uid"])
+    user, db = _auth._caller(ctx), _db()
+    owners = _auth._owners(user["uid"])
     try:
         out = alt_service.evaluate(db, model_id, list(use_stress), owners,
                                    ref_stress=list(ref_stress) if ref_stress else None,

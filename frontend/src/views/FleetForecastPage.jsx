@@ -99,6 +99,7 @@ function CovariateInput({ field, value, placeholder, disabled, onChange, classNa
 export default function FleetForecastPage() {
   const { id } = useParams();
   const [fleet, setFleet] = useState(null);
+  const confirm = useConfirm(); // before the early returns below: hooks run in the same order every render
   const [settings, setSettings] = useState(null);
   const [items, setItems] = useState([]);
   const [dirty, setDirty] = useState(false);
@@ -310,7 +311,6 @@ export default function FleetForecastPage() {
     }
   };
 
-  const confirm = useConfirm();
   // Delete (or, for a sample or a shared forecast, remove from the list), then back to Forecasts.
   const onDelete = async () => {
     if (!(await confirm(deleteOrRemoveConfirm(fleet, "forecast", { name: itemName(fleet) })))) return;

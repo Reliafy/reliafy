@@ -18,7 +18,7 @@ from backend.mcp.context import _db, _url
 from backend.mcp.plans import _cap
 
 from backend.mcp.actions.deletes import _sample_refusal
-from backend.mcp.hooks import _caller, _owners
+from backend.mcp import auth as _auth
 
 
 # ---------------------------------------------------------------------------
@@ -28,13 +28,13 @@ from backend.mcp.hooks import _caller, _owners
 def list_fleets(ctx: Context) -> dict[str, Any]:
     """Fleet forecasts: in-service items run against one saved model (model_kind life,
     regression, alt or recurrent). Pro."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     return {"fleets": [
         {"id": f.id, "name": f.name, "model_id": f.model_id, "model_kind": f.model_kind,
          "n_items": len(f.items or []),
          "settings": f.settings, "is_sample": samples_service.is_sample(f.owner_id),
          "url": _url(f"/forecasts/{f.id}")}
-        for f in fleet_service.list_fleets(db, _owners(user["uid"]))
+        for f in fleet_service.list_fleets(db, _auth._owners(user["uid"]))
     ]}
 
 
@@ -70,8 +70,8 @@ def fleet_forecast(
     range, per period and per item (the top 20 unless include_items; item_probabilities adds each item's chance by
     period); regression and ALT fleets at each item's covariates or stress; recurrent fleets count every repeat
     failure. spares adds how many to hold for a lead time and service level. Pro."""
-    user, db = _caller(ctx), _db()
-    owners = _owners(user["uid"])
+    user, db = _auth._caller(ctx), _db()
+    owners = _auth._owners(user["uid"])
     fleet = fleet_service.get_fleet(db, fleet_id, owners)
     if fleet is None:
         raise ToolError("Fleet not found.")
@@ -147,7 +147,7 @@ def create_fleet(
     items: Annotated[Optional[list[dict[str, Any]]], _FLEET_ITEMS] = None,
 ) -> dict[str, Any]:
     """Save a fleet: in-service items run against one saved model. Pro."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     _cap(db, user, "fleets", "failure forecasts")
     try:
         fleet = fleet_service.create_fleet(db, name, model_id, user["uid"], model_kind)
@@ -173,8 +173,8 @@ def update_fleet(
     add_items: Annotated[Optional[list[dict[str, Any]]], Field(description="Items added to the saved ones.")] = None,
 ) -> dict[str, Any]:
     """Rename a fleet, change its settings or replace or add items. Pro."""
-    user, db = _caller(ctx), _db()
-    fleet = fleet_service.get_fleet(db, fleet_id, _owners(user["uid"]))
+    user, db = _auth._caller(ctx), _db()
+    fleet = fleet_service.get_fleet(db, fleet_id, _auth._owners(user["uid"]))
     if fleet is None:
         raise ToolError("Fleet not found.")
     if fleet.owner_id != user["uid"]:
@@ -201,8 +201,8 @@ def delete_fleet(
 ) -> dict[str, Any]:
     """Permanently delete one of the user's own fleets, with its alert rules. Never a sample. Only on the
     user's explicit request, confirmed by name."""
-    user, db = _caller(ctx), _db()
-    fleet = fleet_service.get_fleet(db, fleet_id, _owners(user["uid"]))
+    user, db = _auth._caller(ctx), _db()
+    fleet = fleet_service.get_fleet(db, fleet_id, _auth._owners(user["uid"]))
     if fleet is None:
         raise ToolError("Fleet not found.")
     if samples_service.is_sample(fleet.owner_id):
@@ -219,7 +219,7 @@ def delete_fleet(
 
 def _alertable_fleet(db, uid: str, fleet_id: str):
     """A fleet the caller can read (own or sample), same scope as analyse fleet_forecast."""
-    fleet = fleet_service.get_fleet(db, fleet_id, _owners(uid))
+    fleet = fleet_service.get_fleet(db, fleet_id, _auth._owners(uid))
     if fleet is None:
         raise ToolError("Fleet not found.")
     return fleet
@@ -231,9 +231,9 @@ def list_fleet_alerts(
 ) -> dict[str, Any]:
     """A fleet's email alert rules, each with its current value, checked whenever usage
     arrives through the ingest API. Pro."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     fleet = _alertable_fleet(db, user["uid"], fleet_id)
-    forecast = alerts_service.current_forecast(db, fleet, [*_owners(user["uid"]), fleet.owner_id])
+    forecast = alerts_service.current_forecast(db, fleet, [*_auth._owners(user["uid"]), fleet.owner_id])
     rules = alerts_service.list_alerts(db, fleet.id) if fleet.owner_id == user["uid"] else []
     return {"fleet": {"id": fleet.id, "name": fleet.name, "settings": fleet.settings,
                       "url": _url(f"/forecasts/{fleet.id}")},
@@ -260,7 +260,7 @@ def create_fleet_alert(
     """Save an email alert on one of the user's fleets: kind above (expected failures over
     the horizon cross threshold), change (they move by percent) or within (x failures now expected within
     y_periods). Emails once per crossing; at most 10 per fleet. Pro."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     fleet = _alertable_fleet(db, user["uid"], fleet_id)
     if fleet.owner_id != user["uid"]:
         raise ToolError("Alerts can only be set on your own fleets, not samples.")
@@ -272,7 +272,7 @@ def create_fleet_alert(
                         "would be ignored. Drop it, or pick the kind that uses it.")
     try:
         doc = alerts_service.create_alert(
-            db, fleet, user["uid"], [*_owners(user["uid"]), fleet.owner_id],
+            db, fleet, user["uid"], [*_auth._owners(user["uid"]), fleet.owner_id],
             kind=kind, threshold=threshold, percent=percent, x=x, y_periods=y_periods,
         )
     except (alerts_service.AlertValidationError, alerts_service.AlertLimitError) as exc:

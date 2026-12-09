@@ -13,12 +13,12 @@ import ReplacementResult from "./ReplacementResult.jsx";
 import TaskValue from "./TaskValue.jsx";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
-import { listDegradationModels, listModels, optimiseTask, useTaskOptimise } from "../api.js";
+import { listDegradationModels, listModels, optimiseTask, applyTaskOptimise } from "../api.js";
 import { saveErrorText } from "../confirm.js";
 import { explorerHere } from "../products.js";
 import { workspaceCurrency } from "../money.js";
 import { pct } from "../rcmIntervals.js";
-import { bodyFor, breakEvenTiles, every, modelSource, modelWords, scratchOptimise, startText, useLabel, usedText } from "../taskOptimise.js";
+import { bodyFor, breakEvenTiles, every, modelSource, modelWords, scratchOptimise, startText, usageLabel, usedText } from "../taskOptimise.js";
 import Chip from "./ui/Chip.jsx";
 import "./TaskOptimisePane.css";
 import { roundSig } from "../format.js";
@@ -126,7 +126,7 @@ function ModeOptimise({ task, start, many, onUsed }) {
     setBusy("use");
     setFailed(null);
     try {
-      const out = await useTaskOptimise(task.id, body());
+      const out = await applyTaskOptimise(task.id, body());
       if (!alive.current) return;
       const text = usedText(out);
       setSaid(text);
@@ -250,7 +250,7 @@ function ModeOptimise({ task, start, many, onUsed }) {
         <div className="to-use">
           <button type="button" className={many ? "secondary" : undefined} onClick={use} disabled={!!busy || dirty}
                   aria-busy={busy === "use" || undefined}>
-            {busy === "use" ? "Saving…" : useLabel(row.use)}
+            {busy === "use" ? "Saving…" : usageLabel(row.use)}
           </button>
           {dirty ? <Reason>Calculate again first</Reason>
             : <span className="text-muted sm">Sets the task&apos;s interval and saves this as the failure mode&apos;s evidence.</span>}

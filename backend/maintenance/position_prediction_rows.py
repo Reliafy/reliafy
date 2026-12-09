@@ -4,7 +4,8 @@ See position_models.py.
 
 from __future__ import annotations
 
-from backend.maintenance.core.limits import _sv
+from backend.maintenance.core import errors as _errors
+from backend.maintenance import store as _store_mod
 from backend.maintenance.position_model_store import prediction_doc_of
 
 # ---- reliability prediction rows (the parts-count method) ---------------------------------
@@ -194,16 +195,15 @@ def predict_position(m, db, owners, hidden, position_id: str, environment: str |
     from backend.services import models as models_service
     from backend.services import reliability_prediction as rp
 
-    sv = _sv()
     p = m._get(position_id, "Position")
     if p.get("retired"):
-        raise sv.Invalid(f"{p['name']} has been retired: restore it first.")
+        raise _errors.Invalid(f"{p['name']} has been retired: restore it first.")
     env = environment or default_environment(m, position_id)
     if left_out is not None and not isinstance(left_out, list):
-        raise sv.Invalid("left_out must be a list of parts-list entry ids (or part numbers).")
+        raise _errors.Invalid("left_out must be a list of parts-list entry ids (or part numbers).")
     got = prediction_lines(m, position_id, assign, _previous_types(db, owners, m, position_id), left_out)
     if not got["lines"] and save:
-        raise sv.Invalid(f"{p['name']} has no parts list (nor anything inside it): add the parts it's made of to its "
+        raise _errors.Invalid(f"{p['name']} has no parts list (nor anything inside it): add the parts it's made of to its "
                          "parts list first.")
     plain = ("part_id", "listing_id", "position", "role", "left_out")
     counted = [{k: v for k, v in ln.items() if k not in plain} for ln in got["lines"] if not ln["left_out"]]
@@ -218,7 +218,7 @@ def predict_position(m, db, owners, hidden, position_id: str, environment: str |
             inputs["lines"] = []
             results = _no_lines_result(inputs["environment"], inputs["mission_time"])
     except rp.PredictionError as err:
-        raise sv.Invalid(str(err)) from None
+        raise _errors.Invalid(str(err)) from None
     # What was left out, kept with the prediction (so refreshing it leaves them out again).
     inputs["left_out"] = [{"listing_id": ln.get("listing_id"), "name": ln["name"], "reference": ln.get("reference") or "",
                            "quantity": ln.get("quantity") or 1, "assembly": list(ln.get("assembly") or []),
@@ -231,12 +231,12 @@ def predict_position(m, db, owners, hidden, position_id: str, environment: str |
         return preview
     rate = results.get("failure_rate_per_hour")
     if not rate:
-        raise sv.Invalid("No part on the list has a handbook part type yet: choose one for each part (the "
+        raise _errors.Invalid("No part on the list has a handbook part type yet: choose one for each part (the "
                          "others are left out), then save.")
     owner = owner_id or m.org
     inputs["position"] = {"id": p["id"], "name": p["name"]}
     name = f"{p['name']}: parts count"[:200]
-    pred = ReliabilityPrediction(id=sv.new_id(), name=name, owner_id=owner, inputs=inputs, results=results)
+    pred = ReliabilityPrediction(id=_store_mod.new_id(), name=name, owner_id=owner, inputs=inputs, results=results)
     db[rp.COLLECTION].insert_one(to_doc(pred))
     env_info = results.get("environment") or {}
     model = models_service.import_model(

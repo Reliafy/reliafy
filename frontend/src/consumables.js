@@ -75,7 +75,7 @@ export function stockText(row) {
 }
 
 // A use in words: "20 kg · 18 Oct 2026".
-export const useText = (u, unit) => `${qtyText(u.qty, unit)} · ${dayText(u.on)}`;
+export const consumedText = (u, unit) => `${qtyText(u.qty, unit)} · ${dayText(u.on)}`;
 
 // Who added it: "WO 123" or "by hand".
 export const byText = (u) => (u.work_order ? `WO ${u.work_order.number}` : "by hand");

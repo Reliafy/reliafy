@@ -20,7 +20,7 @@ from backend.services import samples as samples_service
 from backend.mcp.context import _db, _url
 
 from backend.mcp.actions.rbd_shapes import _get_rbd
-from backend.mcp.hooks import _caller, _owners
+from backend.mcp import auth as _auth
 
 
 # ---------------------------------------------------------------------------
@@ -49,9 +49,9 @@ def delete_model(
     """Permanently delete one of the user's own models (life, recurrent, ALT or degradation).
     Never a sample, nor a model a fleet runs on (named in the refusal). Lists the diagrams that used it. Only on
     the user's explicit request, confirmed by name."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
-    m = models_service.get_model(db, model_id, _owners(uid))
+    m = models_service.get_model(db, model_id, _auth._owners(uid))
     if m is not None:
         if samples_service.is_sample(m.owner_id):
             raise _sample_refusal("model", m.name)
@@ -72,7 +72,7 @@ def delete_model(
         models_service.delete_model(db, m.id, uid)
         kind = "life"
     else:
-        doc = recurrent_service.get_model(db, model_id, _owners(uid))
+        doc = recurrent_service.get_model(db, model_id, _auth._owners(uid))
         if doc is None:
             # #265: ALT and degradation models too.
             return _delete_alt_or_degradation_model(db, uid, model_id)
@@ -112,7 +112,7 @@ def _delete_alt_or_degradation_model(db, uid: str, model_id: str) -> dict[str, A
     forecast runs on (#234) is refused with those fleets named."""
     from backend.services import degradation as degradation_service
 
-    doc = alt_service.get_model(db, model_id, _owners(uid))
+    doc = alt_service.get_model(db, model_id, _auth._owners(uid))
     if doc is not None:
         if samples_service.is_sample(doc.owner_id):
             raise _sample_refusal("model", doc.name)
@@ -124,7 +124,7 @@ def _delete_alt_or_degradation_model(db, uid: str, model_id: str) -> dict[str, A
         except alt_service.ModelNotFound:
             raise ToolError("Model not found.") from None
         return {"deleted": True, "model_id": doc.id, "name": doc.name, "kind": "alt"}
-    doc = degradation_service.get_model(db, model_id, _owners(uid))
+    doc = degradation_service.get_model(db, model_id, _auth._owners(uid))
     if doc is None:
         raise ToolError("Model not found.")
     if samples_service.is_sample(doc.owner_id):
@@ -150,16 +150,16 @@ def delete_dataset(
 ) -> dict[str, Any]:
     """Permanently delete one of the user's own datasets. Not a sample, nor one models were
     fitted to (the refusal names them). Only on the user's explicit request, confirmed by name."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
-    ds = datasets_service.get_dataset(db, dataset_id, _owners(uid))
+    ds = datasets_service.get_dataset(db, dataset_id, _auth._owners(uid))
     if ds is None:
         raise ToolError("Dataset not found.")
     if samples_service.is_sample(ds.owner_id):
         raise _sample_refusal("dataset", ds.name)
     # Every model kind that refits from its dataset (#265: ALT, recurrent and
     # degradation models too).
-    models = datasets_service.dependents_for_dataset(db, ds.id, _owners(uid))
+    models = datasets_service.dependents_for_dataset(db, ds.id, _auth._owners(uid))
     if models:
         raise ToolError(f"{datasets_service.dependents_message(models)} Delete those models first "
                         "(change model_delete), or keep the dataset.")
@@ -174,7 +174,7 @@ def delete_rbd(
 ) -> dict[str, Any]:
     """Permanently delete one of the user's own diagrams (with any saved result). Lists diagrams
     that embed it as a sub-system. Only on the user's explicit request, confirmed by name."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     rbd = _get_rbd(db, uid, rbd_id)
     if samples_service.is_sample(rbd.owner_id):

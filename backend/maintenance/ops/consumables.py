@@ -9,10 +9,11 @@ from backend.services import time_zones
 from backend.maintenance.core.dates_costs import _dated_view, warranty_view
 from backend.maintenance.core.errors import Invalid, work_management_on
 from backend.maintenance.core.helpers import _day, _number, _text
-from backend.maintenance.core.limits import MAX_AMOUNT, _sv
+from backend.maintenance.core.limits import MAX_AMOUNT
 from backend.maintenance.core.measurements import _future_reading, _reading_time, _subject
 from backend.maintenance.core.terms import OPEN_STATUSES
 from backend.maintenance.projectors.records import class_id
+from backend.maintenance.core import limits as _limits
 
 
 class ConsumableOps:
@@ -306,7 +307,7 @@ class ConsumableOps:
         for group in systems.values():
             rows = []
             for position, at, source in group["positions"]:
-                if listed >= _sv().MAX_LOCATION_POSITIONS:
+                if listed >= _limits.MAX_LOCATION_POSITIONS:
                     break
                 listed += 1
                 fitted = self.current_fitment(position["id"])

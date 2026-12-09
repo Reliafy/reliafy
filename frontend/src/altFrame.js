@@ -175,7 +175,7 @@ export function inputStressName(s) {
 
 // The use stress as typed (the user's units) → the model's units (kelvin),
 // or null while any is blank or not a number.
-export function useForModel(results, values) {
+export function stressAtUseFor(results, values) {
   const n = parseUse(values);
   if (!n) return null;
   const ss = results?.stresses || [];
@@ -421,7 +421,7 @@ export function distanceWords(r) {
 // the shared ExtrapolationNote). ``useModel``: the use stress in the model's
 // units (kelvin for a temperature); ``af``: the acceleration factor against
 // the reference. null when the use stress is within the tested stresses.
-export function useRangeWarning(results, useModel, af = null) {
+export function rangeWarningAtUse(results, useModel, af = null) {
   const ss = results?.stresses || [];
   const levels = results?.levels || [];
   if (!useModel || !levels.length) return null;

@@ -19,9 +19,9 @@ read it before adding a module or a helper.
 | `backend/maintenance/runtime.py` | The process's graph store (`get_store()`), the photo and document stores and their helpers. Routes, MCP tools, jobs and scripts all take the store from here; tests set `runtime._store`. |
 | `backend/maintenance/service.py` | Puts the domain together: builds `Maintenance` from the mixins and re-exports every shared name. |
 | `backend/maintenance/ops/` | The methods of `Maintenance`, one mixin per area (`PositionOps`, `WorkOrderOps`...). |
-| `backend/maintenance/core/` | What the mixins and projectors share: words, errors, limits, helpers. `core/limits.py` has `_sv()`, which reads the limits that tests replace on `service`. |
+| `backend/maintenance/core/` | What the mixins and projectors share: words, errors, limits, helpers. A limit tests replace is read as `_limits.NAME` where it's used, and replaced on `core/limits.py`. |
 | `backend/maintenance/projectors/` | One module per area, and `registry.py` with `PROJECTORS` (event type → function). |
-| `backend/mcp/` | The core MCP tools: the server (`server.py`, `http.py`), sign-in and plans (`auth.py`, `plans.py`), what actions share (`context.py`, `hooks.py`), the action registry (`registry.py`, `schemas.py`), and `tools.py` with `_A`, the one table of every action. |
+| `backend/mcp/` | The core MCP tools: the server (`server.py`, `http.py`), sign-in and plans (`auth.py`, `plans.py`), what actions share (`context.py`), the action registry (`registry.py`, `schemas.py`), and `tools.py` with `_A`, the one table of every action. |
 | `backend/mcp/actions/` | The actions, one module per family (`fitting.py`, `fleets.py`, `rbd_build.py`...). |
 
 ### Old paths that still work
@@ -147,9 +147,11 @@ break quietly:
   ones too. Other modules, tests and extensions import through it.
 - **Names that tests replace.** A test may replace a name on the old module
   (`monkeypatch.setattr(service, "MAX_ITEMS", 3)`). Moved code looks names up
-  in its new module, so the replacement would stop reaching it. Moved code
-  reads such a name through the old module when it runs (`_sv().MAX_ITEMS` in
-  Maintenance; `_package()` in `rbd_analysis` and in the Maintenance routes).
+  in its new module, so the replacement would stop reaching it. Point the
+  test at the home module instead, and read the name there when it's used
+  (`_limits.MAX_ITEMS` in Maintenance, `_auth._caller(...)` in the MCP layer).
+  Some code still reads through the old module (`_package()` in `rbd_analysis`
+  and the Maintenance routes, a local `_sv()` in some maintenance modules).
   Find them first: search the tests for `setattr(` on the module.
 - **One object.** A registry, cache, lock, router or server is defined once and
   imported everywhere else. Never copy one.

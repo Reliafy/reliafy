@@ -20,7 +20,7 @@ from backend.services import oauth as oauth_service
 from backend.services import usage as usage_service
 
 from backend.mcp.context import _db
-from backend.mcp.hooks import _authenticate_request
+from backend.mcp import auth as _auth
 from backend.mcp.plans import _usage_plan
 from backend.mcp.server import mcp
 
@@ -77,7 +77,7 @@ class McpHttpApp:
                                headers={"Cache-Control": "no-store"})(scope, receive, send)
             return
         status, user, message = await anyio.to_thread.run_sync(
-            _authenticate_request, Headers(scope=scope).get("authorization"))
+            _auth._authenticate_request, Headers(scope=scope).get("authorization"))
         if user is None:
             # 401 carries the RFC 9728 pointer Claude needs to start OAuth
             # sign-in (and to refresh when an access token expires).

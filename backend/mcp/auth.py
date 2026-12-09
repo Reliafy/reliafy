@@ -3,7 +3,7 @@
 Part of the core MCP tools (see backend/mcp_server.py, which re-exports every name here).
 :data:`BEARER_RESOLVERS` is read through ``backend.mcp_server`` at each call, where tests
 replace it. :func:`_caller`, :func:`_owners` and :func:`_authenticate_request` are the real
-ones; the rest of the package calls them through backend/mcp/hooks.py for the same reason.
+ones; the rest of the package calls them as ``auth._caller(...)``, so a test replaces them here.
 """
 from typing import Any, Callable, Optional
 
@@ -17,7 +17,6 @@ from backend.services import tokens as tokens_service
 from backend.services import usage as usage_service
 
 from backend.mcp.context import _db
-from backend.mcp.hooks import _mcp_server
 
 
 MCP_PRO_REQUIRED = (
@@ -127,3 +126,12 @@ def _owners(uid: str) -> list[str]:
 
 def _authenticate_request(authorization: str | None) -> tuple[int, dict | None, str]:
     return authenticate(_db(), authorization)
+
+
+def _mcp_server():
+    """``backend.mcp_server``, read when called: tests replace some of its names
+    (PRO_ONLY_TOOLS, BEARER_RESOLVERS, _JOINT_WAIT_S). It imports this package, so
+    it can't be imported at the top."""
+    from backend import mcp_server
+
+    return mcp_server

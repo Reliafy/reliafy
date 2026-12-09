@@ -23,7 +23,7 @@ export function packageLayered(packageId, { light = null, deep = null } = {}) {
   return request(`/api/maintenance/packages/${encodeURIComponent(packageId)}/layered${tail}`);
 }
 // Its "Use every N": the task's interval, the analysis saved as the mode's evidence, a line in its notes.
-export function useTaskOptimise(taskId, body = {}) {
+export function applyTaskOptimise(taskId, body = {}) {
   return postJson(`/api/maintenance/tasks/${encodeURIComponent(taskId)}/optimise/use`, body);
 }
 // The next dates a "how often" gives, worked out on the server by RePyability (nothing saved): body

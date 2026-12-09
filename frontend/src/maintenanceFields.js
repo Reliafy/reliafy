@@ -120,7 +120,7 @@ export function lifeOutcomeText(row, fmt = (d) => d) {
 
 // What a row's days column means when it's a range.
 // A life counted by use (hours from a counter): a range when the failure fell between readings.
-export function useLifeTitle(row) {
+export function usageLifeTitle(row) {
   if (row?.xl != null && row.xl !== row.xr) return "Failed between two counter readings: the least and most use it can have had";
   if (row?.c === 1) return "The use it surely had, to the counter's last reading";
   return undefined;

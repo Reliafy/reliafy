@@ -20,7 +20,7 @@ export function every(value, unit) {
 }
 
 // The button that uses an answer: "Use every 96 h".
-export const useLabel = (use) => (use ? `Use every ${every(use.value, use.unit)}` : "Use");
+export const usageLabel = (use) => (use ? `Use every ${every(use.value, use.unit)}` : "Use");
 
 // Where the model a mode's interval rests on came from, in words.
 export function modelSource(model) {

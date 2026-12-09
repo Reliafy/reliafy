@@ -1,10 +1,14 @@
 // `npm run lint:js`. Two kinds of rule, and no general style check:
 // - the design system's rules that live in the markup (docs/design-system);
-// - names: one nothing declares (no-undef) and one nothing uses (no-unused-vars).
+// - names: one nothing declares (no-undef) and one nothing uses (no-unused-vars);
+// - React hooks: called only at the top of a component or hook (rules-of-hooks, an
+//   error), and effects listing what they read (exhaustive-deps, a warning: `lint:js`
+//   runs --quiet, so `npx eslint src` lists them; fix them as you touch a file).
 //   A name kept on purpose starts with an underscore. Nothing is suppressed: there is
 //   no eslint-suppressions.json, and none is to be added to make a change pass.
 import globals from "globals";
 import react from "eslint-plugin-react";
+import reactHooks from "eslint-plugin-react-hooks";
 
 const SELECT = "No raw <select>: use the shared Select (components/Select.jsx, or Select from components/ui/Controls.jsx in a form). See docs/design-system/components/Select.md.";
 
@@ -17,9 +21,9 @@ export default [
       parserOptions: { ecmaFeatures: { jsx: true } },
       globals: globals.browser,
     },
-    plugins: { react },
-    // Inline comments are ignored: the code's react-hooks comments name a plugin this
-    // config doesn't load, and a raw <select> can't be waved through one at a time.
+    plugins: { react, "react-hooks": reactHooks },
+    // Inline comments are ignored: a raw <select> can't be waved through one at a time,
+    // nor a hook. (The code's older react-hooks comments do nothing.)
     linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: "off" },
     rules: {
       "no-restricted-syntax": ["error", { selector: "JSXOpeningElement[name.name='select']", message: SELECT }],
@@ -27,6 +31,11 @@ export default [
       "no-undef": "error",
       // ESLint alone doesn't count <Thing /> as a use of Thing; this rule marks it.
       "react/jsx-uses-vars": "error",
+      // A hook called conditionally, in a loop or after an early return runs in a different
+      // order from one render to the next and reads another hook's state.
+      "react-hooks/rules-of-hooks": "error",
+      // An effect that reads a value it doesn't list can show a stale answer.
+      "react-hooks/exhaustive-deps": "warn",
       "no-unused-vars": ["error", {
         vars: "all",
         args: "after-used",

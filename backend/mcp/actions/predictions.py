@@ -18,7 +18,7 @@ from backend.mcp.plans import _cap
 
 from backend.mcp.actions.deletes import _sample_refusal
 from backend.mcp.actions.workspace import _NewName
-from backend.mcp.hooks import _caller, _owners
+from backend.mcp import auth as _auth
 
 
 # ---- Reliability prediction: a parts count (backend/services/reliability_prediction) ---------
@@ -145,7 +145,7 @@ def predict_parts_count(
     library record) × πE for the environment × πQ (per line, 1 unless given) × quantity; the system is the
     sum (every part in series), with MTBF, R(t) at the mission time, the rate per assembly and a Pareto by
     line and by part category. Says which handbook factors aren't applied. Exact and free; saves nothing."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     inputs, product = _prediction_inputs(db, user, lines, product_id, environment, mission_time)
     out = prediction_service.compute(inputs["lines"], inputs.get("environment") or prediction_service.DEFAULT_ENVIRONMENT,
                                      inputs.get("mission_time") or prediction_service.DEFAULT_MISSION_HOURS)
@@ -161,15 +161,15 @@ def predict_parts_count(
 
 def list_reliability_predictions(ctx: Context) -> dict[str, Any]:
     """Saved reliability predictions (parts counts): name, environment, lines, failure rate and MTBF."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     return {"predictions": [
         {**prediction_service.brief(d), "is_sample": samples_service.is_sample(d.owner_id),
          "url": _prediction_url(d.id)}
-        for d in prediction_service.list_predictions(db, _owners(user["uid"]))]}
+        for d in prediction_service.list_predictions(db, _auth._owners(user["uid"]))]}
 
 
 def _get_prediction(db, uid: str, prediction_id: str):
-    doc = prediction_service.get_prediction(db, prediction_id, _owners(uid))
+    doc = prediction_service.get_prediction(db, prediction_id, _auth._owners(uid))
     if doc is None:
         raise ToolError("Prediction not found.")
     return doc
@@ -178,7 +178,7 @@ def _get_prediction(db, uid: str, prediction_id: str):
 def get_reliability_prediction(ctx: Context, prediction_id: _PredictionId) -> dict[str, Any]:
     """A saved reliability prediction in full: its parts list and conditions (inputs) and the results
     computed when it was saved (lines, assemblies, Pareto, the factors applied and not)."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     doc = _get_prediction(db, user["uid"], prediction_id)
     return {**prediction_service.brief(doc), "is_sample": samples_service.is_sample(doc.owner_id),
             "url": _prediction_url(doc.id), "inputs": doc.inputs, "results": doc.results}
@@ -195,7 +195,7 @@ def save_reliability_prediction(
 ) -> dict[str, Any]:
     """Save a reliability prediction (the parts count of analyse prediction) with its parts list,
     environment and mission time; the results are computed on save and kept as they were."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     inputs, _ = _prediction_inputs(db, user, lines, product_id, environment, mission_time, notes)
     _cap(db, user, prediction_service.COLLECTION, "reliability predictions")
     doc = prediction_service.save_prediction(db, name, inputs, user["uid"])
@@ -215,7 +215,7 @@ def update_reliability_prediction(
 ) -> dict[str, Any]:
     """Rename one of the user's own predictions, or change its parts list, environment, mission time or notes
     (the results are computed again). Never a sample."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     doc = _get_prediction(db, uid, prediction_id)
     if samples_service.is_sample(doc.owner_id):
@@ -239,7 +239,7 @@ def update_reliability_prediction(
 def delete_reliability_prediction(ctx: Context, prediction_id: _PredictionId) -> dict[str, Any]:
     """Permanently delete one of the user's own predictions. Only on the user's explicit request, confirmed
     by name."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     doc = _get_prediction(db, user["uid"], prediction_id)
     if samples_service.is_sample(doc.owner_id):
         raise _sample_refusal("prediction", doc.name)

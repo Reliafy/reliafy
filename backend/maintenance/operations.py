@@ -23,6 +23,7 @@ shutdown is a package (``set_package_shutdown``) and an outage is ``take_out_of_
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
+from backend.maintenance.core import errors as _errors
 
 #: How far ahead windows are listed by default (days from today).
 HORIZON_DAYS = 365
@@ -82,7 +83,7 @@ class OperationsOps:
             return [pid for pid in live if pid not in designs]
         node = self.s.node(self.org, str(root))
         if node is None or node.get("retired"):
-            raise _sv().NotFound(root)
+            raise _errors.NotFound(root)
         if node["label"] == "Item":
             # An item's own tree: the positions it carries, and everything inside them.
             kids: dict[str | None, list[str]] = {}
@@ -96,7 +97,7 @@ class OperationsOps:
                 level = [k for pid in level for k in kids.get(pid, ()) if k not in out]
             return out
         if node["label"] not in ("Position", "Location"):
-            raise _sv().NotFound(root)
+            raise _errors.NotFound(root)
         return [pid for pid in self.positions_inside(node["id"]) if pid in live]
 
     # ---- duty: own, or inherited -----------------------------------------------------------------
@@ -279,9 +280,9 @@ class OperationsOps:
         if position_id not in (None, ""):
             node = self.s.node(self.org, str(position_id))
             if node is None or node["label"] != "Position" or node.get("retired"):
-                raise _sv().NotFound(f"Position {position_id}")
+                raise _errors.NotFound(f"Position {position_id}")
             if root not in (None, "") and node["id"] not in set(self._ops_scope(root)):
-                raise _sv().NotFound(f"Position {position_id}")
+                raise _errors.NotFound(f"Position {position_id}")
             ids = [node["id"]]
         else:
             ids = self._ops_scope(root)

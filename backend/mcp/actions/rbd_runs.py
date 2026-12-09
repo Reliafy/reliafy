@@ -34,7 +34,7 @@ from backend.mcp.actions.rbd_analysis import BlockState, _availability_summary
 from backend.mcp.actions.rbd_sensitivity import _intervals_summary, _sensitivity_summary
 from backend.mcp.actions.rbd_shapes import MissionPhase, _get_rbd, _rbd_brief
 from backend.mcp.actions.strategy import _calendar_summary
-from backend.mcp.hooks import _caller, _owners
+from backend.mcp import auth as _auth
 
 
 def get_job(
@@ -46,7 +46,7 @@ def get_job(
     """A queued calculation (an availability simulation, a what-to-improve or interval search, an ALT's
     bootstrap bounds): status queued (queue_position), running, done (the result, as the action that queued it
     returns it) or failed (message). Call every few seconds until done; kept for a week."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     job = rbd_jobs_service.get(db, job_id)
     if job is None or job.get("uid") != user["uid"]:
         raise ToolError("Job not found.")
@@ -115,7 +115,7 @@ def list_rbd_runs(
     """Availability simulations, newest first, from the app or any connector: who ran each and
     from where, status, method, runtime, replications, window and the simulated availability with its interval.
     Kept 7 days on Free, 90 on Pro (kept_days, retention)."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     if rbd_id:
         _get_rbd(db, user["uid"], rbd_id)
     out = rbd_runs_service.list_runs(db, _reader(user), rbd_id, limit)
@@ -134,7 +134,7 @@ def get_rbd_run(
     """One availability simulation in full: its results with intervals, the inputs it ran on
     (and whether the diagram changed since), engine versions, the precision reached and what was quoted before it
     ran. To run it again: analyse rbd with recompute=true."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     reader = _reader(user)
     job = rbd_runs_service.get_visible(db, reader, run_id)
     if job is None:
@@ -167,7 +167,7 @@ def quote_rbd_simulation(
     anything runs (estimate, median_s, p90_s), and how many jobs are queued ahead. Nothing is run or charged."""
     from backend.services.rbd_requests import quote_for
 
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     rbd = _get_rbd(db, user["uid"], rbd_id)
     graph = rbd.graph or {}
     if not graph.get("repairable"):
@@ -217,8 +217,8 @@ def analyse_rbd_mission(
     phase missing a value waits: needs says which blocks need what. current_state flies it from the
     blocks' states now (the notes say "As of now"). Exact answers are free; a mission with blocks on
     standby whose lives have no constant failure rate is simulated (seeded), which needs Pro."""
-    user, db = _caller(ctx), _db()
-    owners = _owners(user["uid"])
+    user, db = _auth._caller(ctx), _db()
+    owners = _auth._owners(user["uid"])
     rbd = _get_rbd(db, user["uid"], rbd_id)
     if isinstance((rbd.graph or {}).get("mission_of"), dict):
         # Built in series before its tree said what's redundant: wired as the tree says now, as the app does.
@@ -324,7 +324,7 @@ def save_rbd_mission(
     """Add, change or delete a named phased mission (on a repairable diagram: its next one): phases, blocks
     not needed, vote counts and Use / Environment values per phase (values once per phase, block_values per
     block). Missions belong to the positions the RBD is linked to."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     rbd = _get_rbd(db, uid, rbd_id)
     if samples_service.is_sample(rbd.owner_id) or rbd.owner_id != uid:
@@ -361,9 +361,9 @@ def export_rbd_python(
 ) -> dict[str, Any]:
     """A standalone Python script (SurPyval + RePyability) that rebuilds and analyses the
     diagram offline, with the command to run it: also how to run its simulation for free."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     rbd = _get_rbd(db, user["uid"], rbd_id)
-    filename, source = rbds_service.export_python(db, rbd.name, rbd.graph or {}, [*_owners(user["uid"]), rbd.owner_id])
+    filename, source = rbds_service.export_python(db, rbd.name, rbd.graph or {}, [*_auth._owners(user["uid"]), rbd.owner_id])
     # The same pinned installs the script's own header lists (git tags, and
     # RePyability with --no-deps) — PyPI's releases lag behind.
     return {"filename": filename, "script": source, "run": rbd_export.run_command(filename)}
@@ -378,11 +378,11 @@ def export_rbd_json(
     proportional-hazards, non-parametric or load-sharing model can't be exported: use export_python."""
     from backend.services import rbd_json
 
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     rbd = _get_rbd(db, user["uid"], rbd_id)
     try:
         filename, text = rbds_service.export_json(db, rbd.name, rbd.graph or {},
-                                                  [*_owners(user["uid"]), rbd.owner_id])
+                                                  [*_auth._owners(user["uid"]), rbd.owner_id])
     except rbd_json.ExportError as exc:
         raise ToolError(str(exc)) from None
     return {"filename": filename, "json": text, "notes": list(rbd_json.EXPORT_NOTES),

@@ -102,7 +102,7 @@ def test_a_parts_list_is_checked_before_anything_is_written(m, plant):
 
 
 def test_a_parts_list_has_a_limit(m, plant, monkeypatch):
-    monkeypatch.setattr(service_mod, "MAX_PARTS_EACH", 1)
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_PARTS_EACH", 1)
     m.add_position_part(plant["pid"], plant["a"])
     with pytest.raises(LimitReached, match="at most 1 parts"):
         m.add_position_part(plant["pid"], plant["kit"])

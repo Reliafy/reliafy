@@ -20,7 +20,7 @@ from backend.mcp.plans import _simulation_message, _soft_refusal
 from backend.mcp.actions._shared import _await_job, _job_pending
 from backend.mcp.actions.rbd_design import _intervals_hint
 from backend.mcp.actions.rbd_shapes import _get_rbd
-from backend.mcp.hooks import _caller, _owners
+from backend.mcp import auth as _auth
 
 
 # What a lever row carries in analyse rbd_sensitivity's answer (the app's row has more).
@@ -172,11 +172,11 @@ def allocate_targets(
     An unreachable target returns reached=false with the reachable range. Exact and free."""
     from backend.services import rbd_allocation
 
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     rbd = _get_rbd(db, uid, rbd_id)
     graph = rbd.graph or {}
-    owners = [*_owners(uid), rbd.owner_id]
+    owners = [*_auth._owners(uid), rbd.owner_id]
     repairable = bool(graph.get("repairable"))
     chosen = method or ("availability" if repairable else "cost_based")
     if repairable and chosen not in rbd_allocation.REPAIRABLE_METHODS:
@@ -264,7 +264,7 @@ def rbd_sensitivity(
     from backend.services.rbd_requests import sensitivity_payload
     from backend.services.access import PERSONAL, AccessCtx
 
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     rbd = _get_rbd(db, uid, rbd_id)
     graph = rbd.graph or {}
@@ -273,8 +273,8 @@ def rbd_sensitivity(
         raise ToolError(f"“{rbd.name}” is non-repairable (analysed for reliability). What to improve ranks a "
                         "repairable diagram's levers; analyse rbd's importance measures rank a non-repairable "
                         "one's blocks.")
-    owners = [*_owners(uid), rbd.owner_id]
-    actx = AccessCtx(user=user, uid=uid, workspace=PERSONAL, write_owner=uid, read_owners=_owners(uid),
+    owners = [*_auth._owners(uid), rbd.owner_id]
+    actx = AccessCtx(user=user, uid=uid, workspace=PERSONAL, write_owner=uid, read_owners=_auth._owners(uid),
                      list_owners=uid, share_fallback=False)
     if measure != "levers":
         return {**head, **_measure_answer(db, user, actx, graph, rbd, owners, measure=measure, window=window,
@@ -473,7 +473,7 @@ def optimise_maintenance_intervals(
     from backend.services import rbd_intervals
     from backend.services.access import PERSONAL, AccessCtx
 
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     rbd = _get_rbd(db, uid, rbd_id)
     graph = rbd.graph or {}
@@ -482,8 +482,8 @@ def optimise_maintenance_intervals(
         raise ToolError(f"“{rbd.name}” is non-repairable (analysed for reliability): maintenance and proof-test "
                         "intervals are chosen on a repairable diagram. For one component's replacement age use "
                         "analyse optimal_replacement; for its test interval, analyse failure_finding_interval.")
-    owners = [*_owners(uid), rbd.owner_id]
-    actx = AccessCtx(user=user, uid=uid, workspace=PERSONAL, write_owner=uid, read_owners=_owners(uid),
+    owners = [*_auth._owners(uid), rbd.owner_id]
+    actx = AccessCtx(user=user, uid=uid, workspace=PERSONAL, write_owner=uid, read_owners=_auth._owners(uid),
                      list_owners=uid, share_fallback=False)
     try:
         status, payload = intervals_payload(

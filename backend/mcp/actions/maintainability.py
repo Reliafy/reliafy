@@ -17,7 +17,7 @@ from backend.mcp.context import _db, _url
 from backend.mcp.plans import _cap
 
 from backend.mcp.actions.deletes import _sample_refusal
-from backend.mcp.hooks import _caller, _owners
+from backend.mcp import auth as _auth
 
 
 # ---- Maintainability prediction (backend/services/maintainability.py) ------------------------
@@ -86,7 +86,7 @@ def _maintainability_inputs(lines, unit, failure_rate_unit, percentile, mtbf, pr
 
 
 def _maintainability_rates(db, uid: str, inputs: dict) -> Optional[dict]:
-    return maintainability_service.prediction_rates(db, inputs.get("product_id"), _owners(uid))
+    return maintainability_service.prediction_rates(db, inputs.get("product_id"), _auth._owners(uid))
 
 
 def _maintainability_call(fn, *args, **kwargs):
@@ -123,7 +123,7 @@ def analyse_maintainability(
     done by, from the lines' lognormal spreads), inherent availability MTBF / (MTBF + Mct), where the time goes by
     element, the Pareto of maintenance-time contributors and the roll-up by assembly. Saves nothing (change
     maintainability_save keeps it)."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     inputs = _maintainability_inputs(lines, unit, failure_rate_unit, percentile, mtbf, product_id, product_name)
     out = _maintainability_call(maintainability_service.compute, inputs,
                                 _maintainability_rates(db, user["uid"], inputs))
@@ -160,7 +160,7 @@ def analyse_schedule(
     zone = time_zone
     if zone in (None, ""):
         try:
-            zone = time_zones.of_owner(_db(), _caller(ctx)["uid"])
+            zone = time_zones.of_owner(_db(), _auth._caller(ctx)["uid"])
         except Exception:  # noqa: BLE001 - no stored zone: the server's
             zone = None
     try:
@@ -182,7 +182,7 @@ def save_maintainability_prediction(
 ) -> dict[str, Any]:
     """Save a maintainability prediction (the arguments of analyse maintainability, plus its name): its results
     are computed here from the lines and kept with them. Returns its id, url and the results."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     inputs = _maintainability_inputs(lines, unit, failure_rate_unit, percentile, mtbf, product_id, product_name)
     _cap(db, user, maintainability_service.COLLECTION, "maintainability predictions")
     doc = _maintainability_call(maintainability_service.save_prediction, db, name, inputs, user["uid"],
@@ -206,9 +206,9 @@ def update_maintainability_prediction(
 ) -> dict[str, Any]:
     """Rename one of the user's own maintainability predictions, or give it new lines (with the other arguments
     of analyse maintainability; the results are recomputed). Never a sample."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
-    doc = maintainability_service.get_prediction(db, prediction_id, _owners(uid))
+    doc = maintainability_service.get_prediction(db, prediction_id, _auth._owners(uid))
     if doc is not None and samples_service.is_sample(doc.owner_id):
         raise ToolError(f"“{doc.name}” is a shared sample prediction, not yours — save your own with change "
                         "maintainability_save.")
@@ -223,9 +223,9 @@ def update_maintainability_prediction(
 def delete_maintainability_prediction(ctx: Context, prediction_id: _MaintainabilityId) -> dict[str, Any]:
     """Permanently delete one of the user's own maintainability predictions. Never a sample. Only on the user's
     explicit request, confirmed by name."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
-    doc = maintainability_service.get_prediction(db, prediction_id, _owners(uid))
+    doc = maintainability_service.get_prediction(db, prediction_id, _auth._owners(uid))
     if doc is not None and samples_service.is_sample(doc.owner_id):
         raise _sample_refusal("maintainability prediction", doc.name)
     _maintainability_call(maintainability_service.delete_prediction, db, prediction_id, uid)
@@ -235,8 +235,8 @@ def delete_maintainability_prediction(ctx: Context, prediction_id: _Maintainabil
 def get_maintainability_prediction(ctx: Context, prediction_id: _MaintainabilityId) -> dict[str, Any]:
     """One saved maintainability prediction in full: its lines and the results (Mct, M_max, availability, the
     Pareto, the roll-up by assembly)."""
-    user, db = _caller(ctx), _db()
-    doc = maintainability_service.get_prediction(db, prediction_id, _owners(user["uid"]))
+    user, db = _auth._caller(ctx), _db()
+    doc = maintainability_service.get_prediction(db, prediction_id, _auth._owners(user["uid"]))
     if doc is None:
         raise ToolError("Prediction not found.")
     return {**_maintainability_brief(doc), "inputs": doc.inputs, "results": doc.results}
@@ -244,6 +244,6 @@ def get_maintainability_prediction(ctx: Context, prediction_id: _Maintainability
 
 def list_maintainability_predictions(ctx: Context) -> dict[str, Any]:
     """Saved maintainability predictions (the samples included): id, name, product, Mct, M_max, availability."""
-    user, db = _caller(ctx), _db()
-    rows = maintainability_service.list_predictions(db, _owners(user["uid"]))
+    user, db = _auth._caller(ctx), _db()
+    rows = maintainability_service.list_predictions(db, _auth._owners(user["uid"]))
     return {"predictions": [_maintainability_brief(d) for d in rows]}

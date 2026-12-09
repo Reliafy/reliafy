@@ -48,7 +48,7 @@ class _Manager:
 @pytest.fixture()
 def endpoint(monkeypatch, caplog):
     caplog.set_level(logging.INFO, logger=mcp_server.logger.name)
-    monkeypatch.setattr(mcp_server, "_authenticate_request", lambda _a: (200, USER, ""))
+    monkeypatch.setattr("backend.mcp.auth._authenticate_request", lambda _a: (200, USER, ""))
     monkeypatch.setattr(usage_service, "enabled", lambda: False)
     monkeypatch.setattr(config, "MCP_REQUEST_TIMEOUT_S", 0.5)
 

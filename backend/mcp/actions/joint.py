@@ -21,7 +21,7 @@ from backend.mcp.plans import _cap
 
 from backend.mcp.actions._shared import _await_job, _job_pending
 from backend.mcp.actions.fitting import _FitCensorCol, _FitInvert, _FitUnit, _reading_unit
-from backend.mcp.hooks import _caller, _mcp_server, _owners
+from backend.mcp import auth as _auth
 
 
 # ---------------------------------------------------------------------------
@@ -106,7 +106,7 @@ def _joint_report(r: dict, top: int = 10) -> dict:
 
 
 def _joint_fit(ctx: Context, body: dict, save: bool) -> dict:
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     if not body.get("unit") and body.get("dataset_id"):
         # No unit named: the dataset's reading gives its ages' unit.
         dataset = datasets_service.get_dataset(db, body["dataset_id"], user["uid"])
@@ -231,8 +231,8 @@ def predict_joint(
 ) -> dict[str, Any]:
     """A unit's updating risk from a saved joint model: survival over the model's horizons (survival_lower: 90% one-sided), and
     median remaining life ('not reached' when it never falls to a half — never a mean)."""
-    user, db = _caller(ctx), _db()
-    m = _joint_model(db, model_id, _owners(user["uid"]))
+    user, db = _auth._caller(ctx), _db()
+    m = _joint_model(db, model_id, _auth._owners(user["uid"]))
     try:
         if unit_id:
             if age_now is not None or readings or unit_covariates:
@@ -281,3 +281,12 @@ def _joint_brief(m) -> dict:
             "marker": r.get("marker"), "unit": r.get("unit"), "covariates": r.get("covariates") or [],
             "n_running": r.get("n_running"), "running_units": list(((m.serialized or {}).get("units") or {}))[:50],
             "url": _url(f"/models/joint/{m.id}")}
+
+
+def _mcp_server():
+    """``backend.mcp_server``, read when called: tests replace some of its names
+    (PRO_ONLY_TOOLS, BEARER_RESOLVERS, _JOINT_WAIT_S). It imports this package, so
+    it can't be imported at the top."""
+    from backend import mcp_server
+
+    return mcp_server

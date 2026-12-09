@@ -9,7 +9,7 @@ import io
 import mongomock
 import pytest
 
-from backend.maintenance import bom, service
+from backend.maintenance import bom
 from backend.maintenance.service import PROJECTORS, Invalid, LimitReached, Maintenance, NotFound
 from backend.maintenance.store import GraphStore
 from backend.tests.neo4j_support import plant
@@ -245,7 +245,7 @@ def test_positions_from_structure_by_the_levels_chosen(m):
 def test_positions_from_structure_has_a_ceiling(m, monkeypatch):
     big = m.create_part("BIG", "Big")["id"]
     m.add_component(big, m.create_part("BOLT", "Bolt")["id"], 40)
-    monkeypatch.setattr(service, "MAX_COPY_NODES", 30)
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_COPY_NODES", 30)
     with pytest.raises(Invalid, match="more than 30 positions"):
         m.positions_from_structure(big)
 
@@ -301,11 +301,11 @@ def test_structure_lines_are_checked(m, monkeypatch):
     events = m.s.event_count(ORG)
     m.update_component(a, b, 2, "R1, R2")
     assert m.s.event_count(ORG) == events  # nothing changed
-    monkeypatch.setattr(service, "MAX_COMPONENTS_EACH", 1)
+    monkeypatch.setattr("backend.maintenance.projectors.structure.MAX_COMPONENTS_EACH", 1)
     with pytest.raises(LimitReached):
         m.add_component(a, c)
-    monkeypatch.setattr(service, "MAX_COMPONENTS_EACH", 500)
-    monkeypatch.setattr(service, "MAX_STRUCTURE_LEVELS", 2)
+    monkeypatch.setattr("backend.maintenance.projectors.structure.MAX_COMPONENTS_EACH", 500)
+    monkeypatch.setattr("backend.maintenance.projectors.structure.MAX_STRUCTURE_LEVELS", 2)
     with pytest.raises(Invalid, match="at most 2 levels"):
         m.add_component(b, c)
     monkeypatch.setattr(bom, "MAX_STRUCTURE_LEVELS", 2)

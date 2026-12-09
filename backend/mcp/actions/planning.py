@@ -20,7 +20,7 @@ from backend.mcp.context import _db
 
 from backend.mcp.actions._shared import Param
 from backend.mcp.actions.strategy import _UNIT, _weibull_beta_ci
-from backend.mcp.hooks import _caller, _owners
+from backend.mcp import auth as _auth
 
 
 def _lean_demonstration(out: dict) -> dict:
@@ -93,7 +93,7 @@ def plan_demonstration_test(
     shape, test longer with fewer units; or an MTBF test). producer_risk with a good design keeps both risks.
     b_life takes a B-life requirement; shape_model_id takes β from a saved Weibull and warns when it's too poorly
     known: relay that warning. Returns the plan, both risks and a trade-off table."""
-    user = _caller(ctx)
+    user = _auth._caller(ctx)
     extra: dict[str, Any] = {}
     if shape_model_id:
         if shape is not None:
@@ -162,7 +162,7 @@ def plan_sequential_test(
     """A truncated sequential test of an MTBF or a reliability against a good design: accept/reject lines,
     both risks as run, average length against the fixed-length test; with failures_seen, accept, reject or
     continue."""
-    _caller(ctx)
+    _auth._caller(ctx)
     out = _run_plan("sequential", python,
         method=method, mtbf=mtbf, good_mtbf=design_mtbf, reliability=reliability,
         good_reliability=design_reliability, confidence=confidence, producer_risk=producer_risk, unit=unit,
@@ -206,7 +206,7 @@ def plan_life_test(
 ) -> dict[str, Any]:
     """How precisely a life test estimates a B-life or the mean from planning values, or the units or test
     length for a precision."""
-    _caller(ctx)
+    _auth._caller(ctx)
     out = _run_plan("life", python,
         solve_for=solve_for, distribution=distribution, params=[p.model_dump() for p in params], units=units,
         precision=within_pct, test_end=test_end, censor_time=censor_time, failure_fraction=failure_fraction,
@@ -240,7 +240,7 @@ def plan_accelerated_test(
 ) -> dict[str, Any]:
     """An accelerated life test plan from planning values: stresses, units at each, expected failures and the
     B-life's precision at the use stress (or the precision of your own test)."""
-    _caller(ctx)
+    _auth._caller(ctx)
     check = stresses is not None or units_at is not None
     out = _run_plan("accelerated", python,
         mode="check" if check else "plan", distribution=distribution, life_model=life_model,
@@ -285,7 +285,7 @@ def plan_comparison(
     """Did the change work? A log-rank test's failures, units and power (or, with looks, a group-sequential
     one's boundaries, most and expected failures), or a before/after failure-rate test's exposure, smallest
     detectable change and power."""
-    _caller(ctx)
+    _auth._caller(ctx)
     out = _run_plan("comparison", python,
         kind=kind, solve_for=solve_for, hazard_ratio=hazard_ratio, event_probability=event_probability,
         units_per_group=units_per_group, allocation_ratio=allocation_ratio, power=power, confidence=confidence,
@@ -298,10 +298,10 @@ def _demo_shape_from_model(db, uid: str, model_id: str, bound: str) -> dict:
     """A saved Weibull model's β for a demonstration plan (#295): ``shape``
     (the estimate or its 90% interval's lower end), ``shape_interval``, ``shape_model``
     (its name) and its ``unit``."""
-    m = models_service.get_model(db, model_id, _owners(uid))
+    m = models_service.get_model(db, model_id, _auth._owners(uid))
     if m is None:
         # An accelerated life fit's Weibull shape is the same at every stress, use included.
-        alt_doc = alt_service.get_model(db, model_id, _owners(uid))
+        alt_doc = alt_service.get_model(db, model_id, _auth._owners(uid))
         if alt_doc is None:
             raise ToolError("Model not found.")
         return _demo_shape_from_alt(alt_doc, bound)

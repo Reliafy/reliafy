@@ -26,7 +26,7 @@ from backend.mcp.actions.fitting import _FitCensorCol
 from backend.mcp.actions.joint import _JointCol
 from backend.mcp.actions.library import _own_library
 from backend.mcp.actions.uploads import _upload_table
-from backend.mcp.hooks import _caller, _owners
+from backend.mcp import auth as _auth
 
 
 # ---------------------------------------------------------------------------
@@ -35,9 +35,9 @@ from backend.mcp.hooks import _caller, _owners
 
 def list_datasets(ctx: Context) -> dict[str, Any]:
     """Saved datasets with their columns and row counts (and their measurements, where added)."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     datasets = datasets_service.list_datasets(db, user["uid"])
-    lasts = datasets_service.last_mappings(db, _owners(user["uid"]), datasets)
+    lasts = datasets_service.last_mappings(db, _auth._owners(user["uid"]), datasets)
     return {"datasets": [
         {"id": d.id, "name": d.name, "n_rows": d.n_rows, "columns": [c["name"] for c in d.columns],
          **datasets_service.dataset_tags(d, lasts.get(d.id)),
@@ -52,7 +52,7 @@ def list_datasets(ctx: Context) -> dict[str, Any]:
 # ---- change dataset_add_measurements / remove_measurements / split -------------------------
 
 def _owned_dataset(db, uid: str, dataset_id: str):
-    ds = datasets_service.get_dataset(db, dataset_id, _owners(uid))
+    ds = datasets_service.get_dataset(db, dataset_id, _auth._owners(uid))
     if ds is None:
         raise ToolError("Dataset not found.")
     if samples_service.is_sample(ds.owner_id):
@@ -91,21 +91,21 @@ def add_measurements(
 ) -> dict[str, Any]:
     """Add or replace a dataset's measurements (readings: unit id, age since new, value) from csv, an upload_id
     or from_dataset_id (its table copied in). Refused while a model reads them."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     given = [k for k, v in (("csv", csv), ("upload_id", upload_id), ("from_dataset_id", from_dataset_id)) if v]
     if len(given) != 1:
         raise ToolError("Give the readings one way: csv (text), upload_id (a file sent through change upload_create) or "
                         "from_dataset_id (a dataset's table).")
     ds = _owned_dataset(db, uid, dataset_id)
-    used = datasets_service.measurements_dependents(db, ds.id, _owners(uid))
+    used = datasets_service.measurements_dependents(db, ds.id, _auth._owners(uid))
     if ds.measurements is not None and used:
         raise ToolError(f"{datasets_service.dependents_message(used)} Those models read these measurements: delete "
                         "them first (change model_delete), or add the new readings to a new dataset.")
     upload = None
     try:
         if from_dataset_id:
-            source = datasets_service.get_dataset(db, from_dataset_id, _owners(uid))
+            source = datasets_service.get_dataset(db, from_dataset_id, _auth._owners(uid))
             if source is None:
                 raise ToolError("from_dataset_id: dataset not found.")
             if source.id == ds.id:
@@ -132,12 +132,12 @@ def remove_measurements(
     dataset_id: Annotated[str, Field(description="One of the user's own dataset ids (list kind datasets).")],
 ) -> dict[str, Any]:
     """Take the measurements off a dataset (its life data stays); refused while a model reads them."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     ds = _owned_dataset(db, uid, dataset_id)
     if ds.measurements is None:
         raise ToolError("This dataset has no measurements.")
-    used = datasets_service.measurements_dependents(db, ds.id, _owners(uid))
+    used = datasets_service.measurements_dependents(db, ds.id, _auth._owners(uid))
     if used:
         raise ToolError(f"{datasets_service.dependents_message(used)} Those models read these measurements: delete "
                         "them first (change model_delete).")
@@ -161,7 +161,7 @@ def split_dataset(
 ) -> dict[str, Any]:
     """Split a dataset whose one table holds life data and readings (the flag filled in once per unit) into
     its two parts, in place; columns guessed."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     ds = _owned_dataset(db, uid, dataset_id)
     plan = {k: v for k, v in (("unit", unit_column), ("age", age_column), ("censor", censor_column),
@@ -267,7 +267,7 @@ def upload_dataset(
     """Save a dataset from CSV text (csv) or a file sent with change upload_create (upload_id; an .xlsx
     needs sheet), with its reading (which column is x, c, n, …, Z); returns its id, columns, a preview and
     the reading. Columns not named are guessed and the reading says so. Censoring: 0 = failed, 1 = running."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     if notation is not None:
         return _upload_notation(ctx, user, db, name, notation, unit, library_id,
                                 bool(csv is not None or upload_id is not None or (dataset_col or "").strip()))
@@ -433,7 +433,7 @@ def _upload_into_library(db, uid: str, lib: Optional[dict], made: list) -> Optio
     if lib is None:
         return None
     try:
-        out = lib_entries.add_uploaded(db, lib, [d for d, _ in made], _owners(uid))
+        out = lib_entries.add_uploaded(db, lib, [d for d, _ in made], _auth._owners(uid))
     except Exception as exc:  # noqa: BLE001 - undo the upload, then say why
         fresh = [d.id for d, reused in made if not reused]
         if fresh:
@@ -533,8 +533,8 @@ def get_dataset(
 ) -> dict[str, Any]:
     """A dataset's name, notes, columns with types, row_count and a page of rows (offset, limit; part for its
     measurements); next_offset pages on. Summarise rather than read every row when you don't need them."""
-    user, db = _caller(ctx), _db()
-    ds = datasets_service.get_dataset(db, dataset_id, _owners(user["uid"]))
+    user, db = _auth._caller(ctx), _db()
+    ds = datasets_service.get_dataset(db, dataset_id, _auth._owners(user["uid"]))
     if ds is None:
         raise ToolError("Dataset not found.")
     if part == "measurements":
@@ -562,7 +562,7 @@ def get_dataset(
     }
     if part != "measurements":
         try:
-            out["reading"] = _reading_out(*dataset_reading.for_dataset_db(db, ds, _owners(user["uid"])))
+            out["reading"] = _reading_out(*dataset_reading.for_dataset_db(db, ds, _auth._owners(user["uid"])))
         except Exception:  # noqa: BLE001 - the rows still answer
             pass
     if ds.measurements is not None and part != "measurements":

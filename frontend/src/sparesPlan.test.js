@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { daysText, fleetSparesCsv, holdText, leadTimeHint, levelText, overText, riskAt, riskText, risingText, stockingCsv, useText, windowText, yearText } from "./sparesPlan.js";
+import { daysText, fleetSparesCsv, holdText, leadTimeHint, levelText, overText, riskAt, riskText, risingText, stockingCsv, demandText, windowText, yearText } from "./sparesPlan.js";
 
 test("service levels and chances read plainly", () => {
   assert.equal(levelText(0.95), "95%");
@@ -67,13 +67,13 @@ test("a fleet's spares plan exports one row per period", () => {
 });
 
 test("expected use never shows scientific notation", () => {
-  assert.equal(useText(2.5e-4), "< 0.01");
-  assert.equal(useText(0.0099), "< 0.01");
-  assert.equal(useText(0.01), "≈ 0.01");
-  assert.equal(useText(0.2512), "≈ 0.25");
-  assert.equal(useText(1.34), "≈ 1.3");
-  assert.equal(useText(0), "0");
-  assert.equal(useText(null), "—");
+  assert.equal(demandText(2.5e-4), "< 0.01");
+  assert.equal(demandText(0.0099), "< 0.01");
+  assert.equal(demandText(0.01), "≈ 0.01");
+  assert.equal(demandText(0.2512), "≈ 0.25");
+  assert.equal(demandText(1.34), "≈ 1.3");
+  assert.equal(demandText(0), "0");
+  assert.equal(demandText(null), "—");
 });
 
 test("a lead time in the forecast's periods reads back in days, weeks or months", () => {
