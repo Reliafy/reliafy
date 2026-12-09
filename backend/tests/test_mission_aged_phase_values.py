@@ -7,7 +7,6 @@ the last change, the last phase's values throughout. Hand-worked checks for a ph
 (exponential) block, a proportional-hazards block and an accelerated life block (cumulative
 exposure)."""
 
-import copy
 import math
 
 import mongomock

@@ -14,7 +14,6 @@ from backend.fitting import FitError
 
 
 def _arrhenius_df(seed=11):
-    rng = np.random.default_rng(seed)
     rows = []
     for T in (320.0, 340.0, 360.0):
         life = np.exp(3600.0 / T)
@@ -24,7 +23,6 @@ def _arrhenius_df(seed=11):
 
 
 def _two_stress_df(seed=12):
-    rng = np.random.default_rng(seed)
     rows = []
     for T in (330.0, 350.0):
         for V in (10.0, 20.0):

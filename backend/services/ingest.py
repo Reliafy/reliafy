@@ -13,7 +13,6 @@ shows the effect of every push.
 
 from __future__ import annotations
 
-import io
 from datetime import datetime, timedelta, timezone
 
 import pandas as pd

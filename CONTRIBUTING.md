@@ -10,6 +10,7 @@ Backend (Python 3.11):
 python3.11 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt pytest pillow-heif
+pip install -r requirements-dev.txt   # ruff and mypy, which the lint tests run
 AUTH_DISABLED=true uvicorn backend.main:app --port 8000 --reload
 ```
 

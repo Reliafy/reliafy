@@ -51,7 +51,7 @@ from __future__ import annotations
 import math
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 
 from backend.db import from_doc, to_doc
 from backend.library import schema as library_schema

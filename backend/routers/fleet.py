@@ -8,7 +8,7 @@ from fastapi import APIRouter, Body, Depends
 from fastapi.responses import JSONResponse
 
 from backend.db import get_session
-from backend.schema import Fleet, TrackedFleet
+from backend.schema import Fleet
 from backend.services import billing as billing_service
 from backend.services import degradation as degradation_service
 from backend.services import fleet as fleet_service

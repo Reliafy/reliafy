@@ -8,7 +8,6 @@ documented examples), the applied diagram against the plan (in the app's
 analysis and in Download as Python), and through the app, the queue and MCP."""
 
 import json
-import math
 
 import matplotlib
 

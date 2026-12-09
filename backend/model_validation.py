@@ -142,7 +142,7 @@ def _survival(model, Z, times) -> np.ndarray:
 
 def _validate(model, df: pd.DataFrame, mapping: dict, covariates: list) -> dict:
     from surpyval import KaplanMeier
-    from surpyval.metrics import auc_td, concordance_index, integrated_brier_score, survival_probability
+    from surpyval.metrics import auc_td, concordance_index, integrated_brier_score
 
     mapping = {k: v for k, v in (mapping or {}).items() if v}
     for key in ("xl", "xr"):

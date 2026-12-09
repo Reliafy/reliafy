@@ -2,7 +2,6 @@
 column, value, problem) and a fit refuses naming them all, not with the library's bare
 "Variable 'x' cannot contain NaN values"."""
 
-import io
 
 import pytest
 

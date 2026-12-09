@@ -2,7 +2,6 @@
 Maintenance's calendar days following it: today, work orders' dates, feed
 readings' days, due and overdue, and the daily run."""
 
-import os
 import time
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo

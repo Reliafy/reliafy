@@ -44,7 +44,6 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
-import numpy as np
 import pandas as pd
 
 from backend.services import access, time_zones

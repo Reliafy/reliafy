@@ -219,7 +219,7 @@ def test_delete_and_undo_over_rest(client):
     back = client.post(f"/api/maintenance/rcm/{fn}/restore")
     assert back.status_code == 200 and back.json()["failure_modes_restored"] == 1
     assert client.post(f"/api/maintenance/rcm/{fn}/restore").status_code == 422
-    for path in (f"/functional-failures/{ff}", f"/failure-modes/x"):
+    for path in (f"/functional-failures/{ff}", "/failure-modes/x"):
         r = client.delete(f"/api/maintenance{path}?dry_run=true")
         assert r.status_code in (200, 404)
 

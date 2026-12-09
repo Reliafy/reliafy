@@ -30,7 +30,7 @@ jobs:
           cache: pip
           cache-dependency-path: requirements.lock
       # pillow-heif encodes the tests' HEIC photos; the app only decodes (pi-heif, in the lock).
-      - run: pip install --require-hashes -r requirements.lock && pip install --no-deps "firebase-admin==7.7.0" && pip install pytest==9.1.1 pytest-xdist==3.8.0 pillow-heif==1.8.1
+      - run: pip install --require-hashes -r requirements.lock && pip install --no-deps "firebase-admin==7.7.0" && pip install pytest==9.1.1 pytest-xdist==3.8.0 pillow-heif==1.8.1 && pip install -r requirements-dev.txt
       # RePyability isn't in requirements.txt: like the Dockerfile, install the
       # pinned commit (v0.21) --no-deps so it can't re-resolve surpyval from PyPI.
       - run: pip install --no-deps "git+https://github.com/derrynknife/RePyability.git@daf420696614ce65193d2f6c4d06c7cf19680299"

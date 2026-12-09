@@ -17,7 +17,7 @@ from backend.services import rbd_analysis as ra
 from backend.services import rbd_measures as rm
 from backend.services.rbd_analysis import AnalysisError
 from backend.tests.test_availability_paid import FREE, PRO, client  # noqa: F401 - fixture
-from backend.tests.test_rbd_costs import _exp, _io, _ln, _node, _w
+from backend.tests.test_rbd_costs import _exp, _io, _ln, _node
 
 # A pump population fitted to a few failures (a wide covariance), and one
 # fitted to many (a narrow one).

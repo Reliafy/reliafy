@@ -7,7 +7,6 @@ import matplotlib
 
 matplotlib.use("Agg")
 
-import numpy as np  # noqa: E402
 import pytest  # noqa: E402
 
 from backend.services import rbd_analysis as ra  # noqa: E402

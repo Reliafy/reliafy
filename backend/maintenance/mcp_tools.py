@@ -36,7 +36,7 @@ from pydantic import Field
 from backend.maintenance import apply as apply_mod
 from backend.maintenance import mcp_guide
 from backend.maintenance.progression import PROGRESSION
-from backend.mcp_actions import Table, check, describe
+from backend.mcp_actions import Table, check
 from backend.mcp_actions import choice as _choice
 
 TOOL_NAMES: list[str] = []
@@ -1196,14 +1196,14 @@ def register() -> None:
     from mcp.server.mcpserver import Context, Image
     from mcp.server.mcpserver.exceptions import ToolError
 
-    from backend import config, mcp_server
+    from backend import config
     from backend.maintenance import bom, forecast, importer, loop, rbd_derive, taxonomy
     from backend.maintenance import conditions as register_io
     from backend.maintenance import graph_cypher
     from backend.maintenance.access import allowed, graph_query_allowed
     from backend.maintenance.service import Invalid, Maintenance, NeedsChoice, NotFound, WorkManagementOff, summary
     from backend.maintenance.service import work_management_on
-    from backend.mcp_server import _READ, _WRITE, _caller, _db, _reader, _tool, mcp
+    from backend.mcp_server import _READ, _WRITE, _caller, _db, _reader, mcp
     from backend.routers.maintenance import (document_link, get_store, ingest_document, link_payload, photo_links,
                                              remove_document, remove_photo, served_photo)
     from backend.routers.maintenance import remove_function as remove_function_and_documents

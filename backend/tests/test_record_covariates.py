@@ -140,9 +140,9 @@ def test_mil_hdbk_217f_environment_and_quality_give_todays_numbers():
     for rec in library._library()["records"]:
         if rec["source"] != MIL or not (rec.get("environment_factors") or rec.get("generic_rates")):
             continue
-        for env in (rec.get("environment_factors") or rec.get("generic_rates"))["values"]:
-            got = rc.evaluate(rec, {"environment": env})
-            assert got["failure_rate"] == pytest.approx(_old_handbook_rate_per_hour(rec, env), rel=1e-12), (rec["id"], env)
+        for code in (rec.get("environment_factors") or rec.get("generic_rates"))["values"]:
+            got = rc.evaluate(rec, {"environment": code})
+            assert got["failure_rate"] == pytest.approx(_old_handbook_rate_per_hour(rec, code), rel=1e-12), (rec["id"], code)
             checked += 1
         with pytest.raises(rc.RecordCovariateError) as err:
             rc.evaluate(rec, {})

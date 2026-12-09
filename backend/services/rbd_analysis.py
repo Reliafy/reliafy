@@ -44,7 +44,6 @@ from repyability.rbd.repairable_rbd import RepairableRBD
 from repyability.rbd.ccf import CCFGroup
 from repyability import LoadSharingModel
 from repyability.non_repairable import NonRepairable
-from repyability.rbd.standby_node import StandbyModel
 from repyability.utils.wrappers import conditional_survival
 from backend.errors import client_message
 from backend.warn_capture import collect_warnings, ignore_warnings

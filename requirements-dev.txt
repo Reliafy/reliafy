@@ -1,0 +1,3 @@
+# The checks backend/tests/test_lint.py runs (not needed to run the app).
+ruff==0.17.6
+mypy==2.4.1

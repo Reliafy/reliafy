@@ -1071,7 +1071,6 @@ def _rcm_sheet(m: Maintenance, ctx: AccessCtx, position_id: str, file: UploadFil
 
     from backend.maintenance import rcm_sheet
     from backend.routers import excel as excel_router
-    from backend.services import excel
 
     try:
         opts = json.loads(options) if options else None

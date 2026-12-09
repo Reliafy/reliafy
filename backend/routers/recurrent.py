@@ -473,7 +473,6 @@ def prediction_check(
     """Run the prediction check on a saved model's data (one stream of
     failures) and keep it with the model. Takes up to a minute; it writes,
     so it needs edit access (a viewer sees the kept result)."""
-    from backend import recurrent_software as software
 
     doc, _ = access_service.fetch_readable(session, "recurrent_models", RecurrentModelDoc, model_id, ctx)
     if doc is None or doc.id in ctx.hidden:

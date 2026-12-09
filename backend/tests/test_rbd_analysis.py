@@ -99,7 +99,6 @@ def test_load_sharing_node_analyses_and_k_lowers_reliability():
     from backend.services import datasets as dsvc, models as msvc, rbds as rbds_service
 
     U = "u1"
-    rng = np.random.default_rng(2)
     rows = []
     for L in (1.0, 2.0, 4.0):
         for xv in np.abs(sp.Weibull.random(60, max(1000.0 * L ** -1.5, 1.0), 2.0)):
