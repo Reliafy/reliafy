@@ -147,7 +147,9 @@ def _within(name: str, *packages: str) -> bool:
 _TOP_LEVEL_NOT_STATISTICS = {"main.py", "compute_app.py", "mcp_server.py", "mcp_actions.py", "mcp_guide.py",
                              "auth.py"}
 #: The only maintenance modules that may reach the MCP server and its tables.
-_MAINTENANCE_MCP = {"backend/maintenance/mcp_tools.py", "backend/maintenance/mcp_guide.py"}
+_MAINTENANCE_MCP = {"backend/maintenance/mcp_tools.py", "backend/maintenance/mcp_guide.py",
+                    # mcp_tools.py's tables and helpers, in their own modules:
+                    "backend/maintenance/mcp_tables.py", "backend/maintenance/mcp_helpers.py"}
 
 
 def _breaks(importer: str, imported: str) -> str | None:
@@ -168,8 +170,8 @@ def _breaks(importer: str, imported: str) -> str | None:
         return "backend/services never imports the MCP layer (mcp_server, the mcp package, mcp_actions, mcp_guide)"
     if importer.startswith("backend/maintenance/") and importer not in _MAINTENANCE_MCP and _within(
             imported, "backend.mcp_server", "backend.mcp", "backend.mcp_actions"):
-        return ("in backend/maintenance only mcp_tools.py and mcp_guide.py import mcp_server, the mcp package "
-                "or mcp_actions")
+        return ("in backend/maintenance only mcp_tools.py (with its mcp_tables.py and mcp_helpers.py) and "
+                "mcp_guide.py import mcp_server, the mcp package or mcp_actions")
     return None
 
 

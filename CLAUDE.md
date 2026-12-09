@@ -11,6 +11,7 @@ This file doesn't repeat them: it says what isn't obvious from the code.
   - `maintenance/` — Reliafy Maintenance (a CMMS): an event log and the graph
     projected from it (`store.py`, `neo4j_store.py`, `service.py`), plus its
     importer, scheduling, forecasts and its own MCP tools (`mcp_tools.py`,
+    with its action tables in `mcp_tables.py` and helpers in `mcp_helpers.py`;
     `mcp_guide.py`).
     - `service.py` is where the domain is put together: it builds the
       `Maintenance` class from the mixins and re-exports every shared name, so
