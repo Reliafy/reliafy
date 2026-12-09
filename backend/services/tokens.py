@@ -20,12 +20,12 @@ scope (:func:`scopes_of`), so existing integrations carry on working.
 
 from __future__ import annotations
 
-import hashlib
 import secrets
 import uuid
 from datetime import datetime, timezone
 
 from backend.services import email_trust
+from backend.hashing import sha256_hex as _hash
 
 MAX_TOKENS_PER_USER = 10
 _PREFIX = "rlf_"
@@ -41,10 +41,6 @@ class TokenError(ValueError):
 
 def _now():
     return datetime.now(timezone.utc)
-
-
-def _hash(raw: str) -> str:
-    return hashlib.sha256(raw.encode()).hexdigest()
 
 
 def clean_scopes(scopes) -> list[str]:
