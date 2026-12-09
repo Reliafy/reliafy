@@ -29,6 +29,7 @@ import logging
 import numpy as np
 import pandas as pd
 from backend.warn_capture import ignore_warnings
+from backend.optional import left_out
 
 logger = logging.getLogger(__name__)
 
@@ -108,6 +109,7 @@ def _risk(model, x_ref: float, Z: pd.DataFrame) -> np.ndarray:
         if risk.size == len(Z):
             return risk
     except Exception:  # noqa: BLE001 - fall back to 1 - sf
+        left_out("model_validation._risk")
         pass
     return 1.0 - np.asarray(model.sf(xs, Z), dtype=float).ravel()
 

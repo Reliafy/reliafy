@@ -49,6 +49,7 @@ from backend.fitting.results import _json_safe
 from backend.fitting.best import _criteria, _failure_count, _param_count, best_fit_guidance
 from backend.fitting.univariate import _fit_discrete, _fit_discrete_best, _fit_distribution, _fit_nonparametric
 from backend.fitting.regression import _fit_regression
+from backend.optional import left_out as part_left_out
 
 
 @hides_solver_names
@@ -394,6 +395,7 @@ def _fit_best(df: pd.DataFrame, mapping: dict, options: Optional[dict] = None, *
             scores = _criteria(_goodness_of_fit(model))
         except Exception as exc:
             # A distribution that won't fit this data is skipped — and listed.
+            part_left_out("fitting.dispatch._fit_best")
             refused = outside_support_message(
                 exc, kwargs.get("x"), kwargs.get("c"), entry["name"],
                 getattr(entry["dist"], "support", (0.0, np.inf)), bool(kwargs.get("offset")))
@@ -435,6 +437,7 @@ def _fit_best(df: pd.DataFrame, mapping: dict, options: Optional[dict] = None, *
             with ignore_warnings():
                 raw = _fit_raw_mixture(entry["dist"], BEST_MIXTURE_COMPONENTS, dict(base_kwargs), unit=unit)
         except Exception as exc:  # noqa: BLE001 - skipped, and listed
+            part_left_out("fitting.dispatch._fit_best#2")
             failed.append({"id": cid, "name": label, "reason": _short_reason(
                 client_message(exc).splitlines() or [type(exc).__name__])})
             continue

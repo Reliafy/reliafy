@@ -35,6 +35,7 @@ from surpyval.recurrent import (
     YamadaDelayedS,
     compare_predictions,
 )
+from backend.optional import left_out
 
 CI_LEVEL = 0.90  # every interval two-sided (backend.levels)
 
@@ -137,6 +138,7 @@ def fit_fault_count(df: pd.DataFrame, mapping: dict, model_id: str, unit: str = 
             with ignore_warnings(), np.errstate(all="ignore"):
                 ci = _pair(live.param_cb(name, alpha_ci=1 - CI_LEVEL))
         except Exception:  # noqa: BLE001 - no interval
+            left_out("recurrent_software.fit_fault_count")
             ci = None
         if ci:
             cis[name] = ci
@@ -181,6 +183,7 @@ def fit_fault_count(df: pd.DataFrame, mapping: dict, model_id: str, unit: str = 
                 payload["rocof_ci"] = _pair(live.current_rate_cb(alpha_ci=1 - CI_LEVEL))
                 payload["mtbf_ci"] = _pair(live.mtbf_cb(alpha_ci=1 - CI_LEVEL))
         except Exception:  # noqa: BLE001 - no interval
+            left_out("recurrent_software.fit_fault_count#2")
             pass
         payload["faults"] = jm_faults(live, n_fail, t_end, cis)
     else:
@@ -216,6 +219,7 @@ def _trend_tests(x: np.ndarray, c: np.ndarray, unit) -> list:
         with ignore_warnings(), np.errstate(all="ignore"):
             hpp = HPP.fit(x, c=c, i=np.ones(x.size), unit=unit)
     except Exception:  # noqa: BLE001 - too few failures
+        left_out("recurrent_software._trend_tests")
         return []
     return rec.trend_tests(hpp)
 
@@ -230,6 +234,7 @@ def jm_faults(live, n_fail: int, t_end: float, cis: dict) -> dict:
         with ignore_warnings(), np.errstate(all="ignore"):
             remaining_ci = _pair(live.remaining_faults_cb(alpha_ci=1 - CI_LEVEL))
     except Exception:  # noqa: BLE001 - restored without the campaign's statistics
+        left_out("recurrent_software.jm_faults")
         remaining_ci = None
     total = float(live.N)
     phi = float(live.phi)
@@ -262,6 +267,7 @@ def _lv_median(live) -> float | None:
         with ignore_warnings(), np.errstate(all="ignore"):
             v = float(np.asarray(live.next_failure_qf([0.5]), dtype=float).ravel()[0])
     except Exception:  # noqa: BLE001
+        left_out("recurrent_software._lv_median")
         return None
     return v if np.isfinite(v) else None
 
@@ -336,6 +342,7 @@ def release_plan(model, test_cost, fix_cost, field_cost, life=None, reliability=
             pair = np.asarray(model.release_time_cb(c3, c1, c2, alpha_ci=1 - CI_LEVEL, **kw), dtype=float).ravel()
         ci = _pair(pair)
     except Exception:  # noqa: BLE001 - built from parameters: no fit uncertainty
+        left_out("recurrent_software.release_plan")
         ci_reason = "No range: this model has no fit uncertainty to carry (it was built from parameters)."
     t = float(plan["time"])
     end = float(data_end) if data_end is not None and np.isfinite(float(data_end)) else None

@@ -30,6 +30,7 @@ from surpyval import KaplanMeier, gray_test, logrank, rmst_diff
 from backend.errors import client_message
 from backend.warn_capture import ignore_warnings
 from backend.numbers import finite_or_none as _number
+from backend.optional import left_out
 
 ALPHA = 0.05  # the tests' significance level (a test, not a bound)
 CI_ALPHA = 0.10  # the average lives' and their differences' intervals: 90% two-sided (backend.levels)
@@ -397,6 +398,7 @@ def _failed_by_upper(km, t: float) -> Optional[float]:
         with ignore_warnings():
             v = float(np.ravel(km.cb(float(t), on="ff", alpha_ci=CI_ALPHA, bound="upper"))[0])
     except Exception:  # noqa: BLE001 - no bound beats a wrong one
+        left_out("compare_groups._failed_by_upper")
         return None
     return min(max(v, 0.0), 1.0) if np.isfinite(v) else None
 
@@ -609,6 +611,7 @@ def _gray(x, c, n, lab, cause, order) -> dict:
         try:
             r = gray_test(x, e, lab, event=mode, c=c, n=n)
         except Exception as exc:  # noqa: BLE001 - one mode failing shouldn't sink the rest
+            left_out("compare_groups._gray")
             results.append({"mode": mode, "failures": int(modes[mode]), "error": client_message(exc)})
             continue
         p = float(r.p_value)

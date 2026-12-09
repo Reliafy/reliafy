@@ -45,6 +45,7 @@ from backend.services import rbd_maintenance as rm
 from backend.services import repy_compat
 from backend.services.method_labels import route_reason
 from backend.services.rbd_analysis import AnalysisError, _f
+from backend.optional import left_out
 
 #: The most repair crews a diagram can name (more than any block count we draw).
 MAX_CREWS = 1000
@@ -239,6 +240,7 @@ def _route_basis(rbd) -> tuple[str, str]:
         route = rbd.analysis_routes()["mean_unavailability"]
         return route.route, route_reason(route)
     except Exception:  # noqa: BLE001
+        left_out("rbd_policies._route_basis")
         return "exact", ""
 
 
@@ -315,6 +317,7 @@ def safety_summary(graph: dict, rbd, resolve_model, overrides: dict, steady, res
     try:
         hft = rbd_hft.fault_tolerance(rbd, graph)
     except Exception:  # noqa: BLE001 - never lose the PFDavg
+        left_out("rbd_policies.safety_summary")
         hft = None
     if hft:
         out["fault_tolerance"] = hft
@@ -325,6 +328,7 @@ def safety_summary(graph: dict, rbd, resolve_model, overrides: dict, steady, res
         try:
             shares = rbd_safety_shares.pfd_shares(source, graph, overrides)
         except Exception:  # noqa: BLE001 - never lose the PFDavg
+            left_out("rbd_policies.safety_summary#2")
             shares = None
         if shares:
             out["shares"] = shares
@@ -456,6 +460,7 @@ def long_run_method(rbd, labels: dict) -> Optional[dict]:
     try:
         route = rbd.analysis_routes()["mean_availability"]
     except Exception:  # noqa: BLE001
+        left_out("rbd_policies.long_run_method")
         return None
     return {"route": route.route, "reason": _named(route_reason(route), labels),
             "blocks": [labels.get(n, str(n)) for n in route.nodes or ()]}

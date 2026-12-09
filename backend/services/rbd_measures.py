@@ -53,6 +53,7 @@ from backend.units import unit_in_text
 from backend.errors import client_message
 from backend.warn_capture import ignore_warnings
 from backend.numbers import finite_or_none as _num
+from backend.optional import left_out
 
 MEASURES = ("over_time", "shares", "joint", "rate", "uncertainty")
 #: The plain question each measure answers (its tab's title).
@@ -203,6 +204,7 @@ def _route(rbd, name: str) -> tuple[str, str]:
         r = rbd.analysis_routes()[name]
         return r.route, route_reason(r)
     except Exception:  # noqa: BLE001
+        left_out("rbd_measures._route")
         return "refused", ""
 
 
@@ -582,6 +584,7 @@ def _fit_of(model_id: str, resolve_model):
     try:
         entry = resolve_model(model_id)
     except Exception:  # noqa: BLE001 - a refit that fails leaves it fixed
+        left_out("rbd_measures._fit_of")
         entry = None
     live = (entry or {}).get("model")
     if live is None or not hasattr(getattr(live, "dist", None), "from_params"):

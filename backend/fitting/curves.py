@@ -7,6 +7,7 @@ from surpyval import ExpoWeibull
 
 from backend import levels
 from backend.warn_capture import collect_warnings
+from backend.optional import left_out
 
 
 # Probabilities are clipped away from 0/1 before the y-transform, which would
@@ -82,6 +83,7 @@ def _empirical_points(model, data: dict, keep, heuristic: str) -> dict | None:
             "method": heuristic,
         }
     except Exception:  # noqa: BLE001 - a check, never a reason to fail the fit
+        left_out("fitting.curves._empirical_points")
         return None
 
 
@@ -222,6 +224,7 @@ def _function_curves(model, points: int = 300) -> dict:
     try:
         hi = float(model.qf(0.99))
     except Exception:
+        left_out("fitting.curves._function_curves")
         hi = None
     lfp = float(getattr(model, "lfp_p", 1.0) or 1.0)
     if (hi is None or not np.isfinite(hi)) and lfp < 1.0:
@@ -231,6 +234,7 @@ def _function_curves(model, points: int = 300) -> dict:
         try:
             hi = float(model.qf(0.99 * lfp))
         except Exception:
+            left_out("fitting.curves._function_curves#2")
             hi = None
     if (hi is None or not np.isfinite(hi) or hi <= 0) and getattr(model, "data", None) is None:
         hi = 1.0

@@ -23,6 +23,7 @@ from backend.schema import Model
 from backend.units import canonical_unit
 from backend.services import datasets as datasets_service
 from backend.services.access import list_query as _list_query
+from backend.optional import left_out
 
 # Maps a persistent model id -> the ephemeral fitting cache id of its live,
 # re-fitted model. Bounded; entries are rebuilt on a miss.
@@ -592,6 +593,7 @@ def _params_live(model: Model) -> str | None:
         live = entry["dist"].from_params(fitting.param_values(dist_id, results["params"]),
                                          **fitting.surpyval_extras(results.get("extras")))
     except Exception:  # noqa: BLE001 - parameters that make no model: not found, as before
+        left_out("models._params_live")
         return None
     grid = ((results.get("functions") or {}).get("curves") or {}).get("x") or []
     return fitting.store_live(live, np.asarray(grid, dtype=float))
@@ -651,6 +653,7 @@ def _live_cache_id(db, model_id: str, owner_id: str | list[str]) -> str:
                 try:
                     cache_id = fitting.restore_live(model.serialized)
                 except Exception:  # noqa: BLE001 - fall back to a fresh fit
+                    left_out("models._live_cache_id")
                     cache_id = None
             if cache_id is None:
                 cache_id = _params_live(model)  # no data to refit: the model is its parameters
@@ -795,6 +798,7 @@ def evaluate_at(db, model: Model, times, owner_id, covariates: dict | None = Non
                     f = getattr(live, fn)
                     y = np.asarray(f(t) if Z is None else f(t, Z), dtype=float).ravel()
             except Exception:  # noqa: BLE001 - a function the model lacks is just absent
+                left_out("models.evaluate_at")
                 y = np.full(t.shape, np.nan)
             out["values"][fn] = [float(v) if np.isfinite(v) else None for v in y]
         if used is not None:
@@ -901,6 +905,7 @@ def get_live_model(db, model_id: str, owner_id: str | list[str]) -> dict | None:
         try:
             live = recurrent_service.get_live_model(db, ref, owner_id)
         except Exception:  # noqa: BLE001 - a fit that can't be rebuilt reads as not found
+            left_out("models.get_live_model")
             return None
         return {"model": live, "name": doc.name, "results": doc.results or {}, "spec": doc.spec or {}}
     if isinstance(model_id, str) and model_id.startswith("rbd:"):
@@ -968,6 +973,7 @@ def metrics_at_covariate_means(db, model: Model, owner_id) -> dict | None:
     try:
         entry = get_live_model(db, model.id, owner_id)
     except Exception:  # noqa: BLE001 - dataset gone / no longer fits: none
+        left_out("models.metrics_at_covariate_means")
         return None
     if not entry or entry.get("model") is None:
         return None

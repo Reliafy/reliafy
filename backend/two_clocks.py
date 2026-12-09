@@ -42,6 +42,7 @@ from backend import levels
 from backend.units import singular_unit, unit_in_text
 from backend.warn_capture import collect_warnings, ignore_warnings
 from backend.numbers import finite_or_none as _f
+from backend.optional import left_out
 
 KIND = "two_clock"
 #: The mapping key of the second clock's column (SurPyval's ``x2``).
@@ -339,6 +340,7 @@ def _grid(life, points: int = 120) -> np.ndarray:
     try:
         hi = float(life.qf(0.99))
     except Exception:  # noqa: BLE001 - the plot still needs an end
+        left_out("two_clocks._grid")
         hi = None
     if hi is None or not math.isfinite(hi) or hi <= 0:
         hi = 1.0
@@ -498,6 +500,7 @@ def result(model, data: dict, distribution: str, unit: str = "") -> dict:
     try:
         out["aic"] = _f(model.aic())
     except Exception:  # noqa: BLE001 - a criterion is a nicety
+        left_out("two_clocks.result")
         pass
     if rates.get("typical") is not None:
         out["at_rate"] = at_rate(model, rates["typical"], unit)

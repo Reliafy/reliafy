@@ -30,6 +30,7 @@ import math
 from typing import Optional
 
 from backend import levels
+from backend.optional import left_out
 
 Z95 = levels.Z95  # the two-sided 95% normal quantile: intervals saved before the 90% rule
 Z = levels.Z  # the two-sided 90% one every interval is at now
@@ -186,6 +187,7 @@ def corrected_results(results):
     try:
         bounds = distribution_bounds(results.get("distribution_id"))
     except Exception:  # noqa: BLE001 - never fail a read over the intervals
+        left_out("param_intervals.corrected_results")
         return results
     fixed, changed = corrected_params(params, bounds)
     if not changed and results.get("ci_note"):
@@ -313,6 +315,7 @@ def at_level(results, z_from: float = Z95):
     try:
         bounds = distribution_bounds(results.get("distribution_id"))
     except Exception:  # noqa: BLE001 - never fail a read over the intervals
+        left_out("param_intervals.at_level")
         bounds = {}
     out = dict(results)
     out["params"] = [_rescaled(p, bounds.get(p.get("name")), z_from) if isinstance(p, dict) else p
@@ -332,6 +335,7 @@ def at_level(results, z_from: float = Z95):
                 out["tvc"] = {**t, "readings": tvc.readings(out["coefficients"], out.get("effect"),
                                                             t.get("covariates") or [])}
             except Exception:  # noqa: BLE001 - keep the saved sentences
+                left_out("param_intervals.at_level#2")
                 pass
     out["ci_level"] = levels.LEVEL
     frailty = out.get("frailty")
@@ -341,6 +345,7 @@ def at_level(results, z_from: float = Z95):
     try:
         plot = _band_at_level(results, z_from)
     except Exception:  # noqa: BLE001 - the band keeps its saved level and says so
+        left_out("param_intervals.at_level#3")
         plot = None
     if plot is not None:
         out["plot"] = plot

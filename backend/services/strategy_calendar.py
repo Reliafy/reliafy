@@ -48,6 +48,7 @@ from backend.fitting import surpyval_extras
 from backend.warn_capture import collect_warnings, ignore_warnings
 from repyability import NonRepairable, Opportunities, Opportunity
 from backend.numbers import finite_or_none as _finite
+from backend.optional import left_out
 
 #: Model units a date converts to, per day.
 UNITS_PER_DAY = {
@@ -449,6 +450,7 @@ def _comparisons(inp: _Inputs, policy) -> list[dict]:
         try:
             mean = _finite(np.atleast_1d(model.mean())[0])
         except Exception:  # noqa: BLE001
+            left_out("strategy_calendar._comparisons")
             mean = None
     part = inp.part
     if mean and mean > 0:
@@ -462,6 +464,7 @@ def _comparisons(inp: _Inputs, policy) -> list[dict]:
             found = age_part.optimal_replacement_policy()
             interval, rate = _finite(found.interval), _finite(found.cost_rate)
         except Exception:  # noqa: BLE001 - no optimum (no wear-out): it is running to failure
+            left_out("strategy_calendar._comparisons#2")
             interval, rate = None, None
         if interval is not None and rate is not None:
             out.append({"policy": "age", "label": f"Age replacement at {fmt_num(interval)} "
@@ -752,6 +755,7 @@ def _next_outages(inp: _Inputs, age: float = 0.0) -> tuple[list[tuple[float, flo
         alive = float(np.ravel(inp.model.sf(age))[0])
         far = float(np.ravel(inp.model.qf(1.0 - _NEXT_FAR * alive))[0]) - age if alive > 0 else math.inf
     except Exception:  # noqa: BLE001 - no quantile function (an LFP fit): the horizon alone limits it
+        left_out("strategy_calendar._next_outages")
         far = math.inf
     found, today_shut = [], None
     seen = set()

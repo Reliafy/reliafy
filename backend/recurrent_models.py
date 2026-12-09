@@ -45,6 +45,7 @@ from surpyval.recurrent import (
 )
 from backend.errors import client_message
 from backend.warn_capture import ignore_warnings
+from backend.optional import left_out
 
 # The models this module fits, by family. ``regression``: a Poisson process
 # whose intensity is scaled by covariates; ``renewal``: imperfect repair.
@@ -433,6 +434,7 @@ def _param_cb_rows(model) -> dict:
             if cb.size == 2 and np.all(np.isfinite(cb)):
                 lo, hi = float(cb[0]), float(cb[1])
         except Exception:  # noqa: BLE001 - no likelihood: the estimate alone
+            left_out("recurrent_models._param_cb_rows")
             pass
         out[str(name)] = (float(value), lo, hi)
     return out
@@ -447,6 +449,7 @@ def _summary_rows(model) -> dict:
         with ignore_warnings(), np.errstate(all="ignore"):
             table = model.summary(alpha_ci=1 - CI_LEVEL)
     except Exception:  # noqa: BLE001 - no likelihood: estimates only
+        left_out("recurrent_models._summary_rows")
         return {n: (float(v), None, None) for n, v in zip(model.parameter_names, _estimates(model))}
     lo_col = next(c for c in table.columns if str(c).startswith("lower"))
     hi_col = next(c for c in table.columns if str(c).startswith("upper"))
@@ -515,6 +518,7 @@ def by_cause(inputs: dict, causes: np.ndarray, unit: str = "") -> dict | None:
             mcf = CauseSpecificMCF.fit(x, i=i, c=c, e=e, **kw, unit=surpyval_unit(unit))
             para = CauseSpecificNHPP.fit(x, i=i, c=c, e=e, dist=CrowAMSAA, **kw, unit=surpyval_unit(unit))
     except Exception as exc:  # noqa: BLE001 - surface SurPyval's reason, keep the rest of the fit
+        left_out("recurrent_models.by_cause")
         return {"causes": [], "reason": f"Couldn't fit by cause: {client_message(exc)}"}
     total = int(counts.sum())
     rows = []
@@ -526,6 +530,7 @@ def by_cause(inputs: dict, causes: np.ndarray, unit: str = "") -> dict | None:
             cb = np.asarray(mcf.mcf_cb(nx, label, alpha_ci=1 - CI_LEVEL), dtype=float)
             lower, upper = np.minimum(cb[:, 0], cb[:, 1]).tolist(), np.maximum(cb[:, 0], cb[:, 1]).tolist()
         except Exception:  # noqa: BLE001 - bounds are optional
+            left_out("recurrent_models.by_cause#2")
             lower = upper = None
         row = {"label": str(label), "failures": int(counts[label]), "share": int(counts[label]) / total,
                "mcf": {"x": nx.tolist(), "mcf": est.tolist(), "lower": lower, "upper": upper}}
@@ -540,6 +545,7 @@ def by_cause(inputs: dict, causes: np.ndarray, unit: str = "") -> dict | None:
                     if np.isfinite(lo) and np.isfinite(hi):
                         cis[name] = [lo, hi]
                 except Exception:  # noqa: BLE001 - no interval
+                    left_out("recurrent_models.by_cause#3")
                     pass
             growth, basis = growth_verdict("crow_amsaa", params, cis)
             row["fit"] = {"alpha": float(params[0]), "beta": float(params[1]), "alpha_ci": cis.get("alpha"),
@@ -552,6 +558,7 @@ def by_cause(inputs: dict, causes: np.ndarray, unit: str = "") -> dict | None:
         aic = float(para.aic()) if callable(getattr(para, "aic", None)) else float(
             sum(m.aic() for m in para.models.values()))
     except Exception:  # noqa: BLE001
+        left_out("recurrent_models.by_cause#4")
         aic = None
     return {"causes": rows, "n_causes": int(len(counts)), "failures": total, "aic": aic, "ci_level": CI_LEVEL,
             "model": "Crow-AMSAA per cause", "unit": canonical_unit(unit),
@@ -637,6 +644,7 @@ def _observed(np_model, data_x=None) -> dict:
         cb = np.asarray(np_model.mcf_cb(nx, alpha_ci=1 - CI_LEVEL), dtype=float)
         lower, upper = np.minimum(cb[:, 0], cb[:, 1]), np.maximum(cb[:, 0], cb[:, 1])
     except Exception:  # pragma: no cover - bounds are optional
+        left_out("recurrent_models._observed")
         lower = upper = None
     keep = np.isin(nx, np.asarray(data_x, dtype=float)) if data_x is not None else np.ones(nx.size, dtype=bool)
     return {"x": nx[keep].tolist(), "mcf": est[keep].tolist(),
@@ -675,6 +683,7 @@ def _cvm_fixed(live) -> dict | None:
         with ignore_warnings(), np.errstate(all="ignore"):
             g = live.cramer_von_mises(n_boot=_SLOW_CVM_BOOT, random_state=0)
     except Exception:  # noqa: BLE001
+        left_out("recurrent_models._cvm_fixed")
         return None
     p = float(g.p_value)
     return {**base, "statistic": float(g.statistic), "p_value": p, "n_boot": int(g.n_boot),
@@ -800,6 +809,7 @@ def regression_payload(np_model, live, inputs: dict, Z: np.ndarray, meta: list, 
                 rocof_ci = [float(cb[0]), float(cb[1])]
                 mtbf_ci = [1.0 / rocof_ci[1], 1.0 / rocof_ci[0]] if rocof_ci[0] > 0 else None
             except Exception:  # noqa: BLE001 - no likelihood
+                left_out("recurrent_models.regression_payload")
                 pass
         mtbf = 1.0 / rocof if rocof and rocof > 0 else None
     # Each level's MTBF now (the first categorical covariate, the others at the
@@ -814,6 +824,7 @@ def regression_payload(np_model, live, inputs: dict, Z: np.ndarray, meta: list, 
                     cb = np.asarray(live.iif_cb(t, z, alpha_ci=1 - CI_LEVEL), dtype=float).ravel()
                     up = _first(live.iif_cb(t, z, alpha_ci=1 - CI_LEVEL, bound="upper"))
                 except Exception:  # noqa: BLE001
+                    left_out("recurrent_models.regression_payload#2")
                     cb, up = None, None
             by_group.append({"label": label, "rocof": r, "mtbf": 1.0 / r if r and r > 0 else None,
                              "mtbf_ci": [1.0 / cb[1], 1.0 / cb[0]] if cb is not None and cb[0] > 0 else None,
@@ -952,6 +963,7 @@ def restoration_interval(model, name: str, fallback):
         if cb.size == 2 and np.all(np.isfinite(cb)) and cb[0] <= cb[1]:
             return [float(cb[0]), float(cb[1])], "lr"
     except Exception:  # noqa: BLE001 - no likelihood, or a family without it
+        left_out("recurrent_models.restoration_interval")
         pass
     return fallback, "wald"
 
@@ -964,6 +976,7 @@ def repair_verdict(model, model_id: str, rest: dict | None = None) -> dict | Non
         with ignore_warnings(), np.errstate(all="ignore"):
             rt = model.repair_test(alpha_ci=1 - CI_LEVEL)
     except Exception:  # noqa: BLE001 - no likelihood
+        left_out("recurrent_models.repair_verdict")
         rt = None
 
     def part(fit):
@@ -1009,6 +1022,7 @@ def next_failures(model, inputs: dict) -> dict | None:
                     break
                 h *= 2.0
     except Exception:  # noqa: BLE001 - restored without data, or no prediction for this family
+        left_out("recurrent_models.next_failures")
         return None
     sf = np.nan_to_num(sf, nan=0.0)
     units = []
@@ -1164,6 +1178,7 @@ def fit_plain_renewal(inputs: dict, opts: dict, unit: str | None = None) -> tupl
     try:
         cov[1:, 1:] = np.asarray(gap_fit.covariance(), dtype=float)
     except Exception:  # noqa: BLE001 - no covariance: no bounds
+        left_out("recurrent_models.fit_plain_renewal")
         pass
     d.update(covariance=cov.tolist(), how="MLE")
     live = type(base).from_dict(d)
@@ -1171,6 +1186,7 @@ def fit_plain_renewal(inputs: dict, opts: dict, unit: str | None = None) -> tupl
     try:
         live.unit = gap_fit.unit
     except Exception:  # noqa: BLE001
+        left_out("recurrent_models.fit_plain_renewal#2")
         pass
     return live, gap_fit
 
@@ -1186,6 +1202,7 @@ def _gap_params(gap_fit) -> list:
             if np.isfinite(lo) and np.isfinite(hi) and lo <= hi:
                 row["ci"] = [lo, hi]
         except Exception:  # noqa: BLE001
+            left_out("recurrent_models._gap_params")
             pass
         out.append(row)
     return out
@@ -1197,6 +1214,7 @@ def _gap_gof(gap_fit) -> list:
         try:
             v = float(getattr(gap_fit, attr)())
         except Exception:  # noqa: BLE001
+            left_out("recurrent_models._gap_gof")
             continue
         if np.isfinite(v):
             out.append({"id": attr, "label": label, "value": v})
@@ -1225,6 +1243,7 @@ def plain_renewal_payload(np_model, live, gap_fit, inputs: dict, opts: dict, uni
         try:
             mean_lower = float(np.ravel(gap_fit.mean_cb(alpha_ci=1 - CI_LEVEL, bound="lower"))[0])
         except Exception:  # noqa: BLE001
+            left_out("recurrent_models.plain_renewal_payload")
             mean_lower = None
     params = _gap_params(gap_fit)
     shape = next((p for p in params if p["name"] == "beta"), None) if dist == "weibull" else None

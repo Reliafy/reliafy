@@ -19,6 +19,7 @@ import math
 import numpy as np
 from backend.errors import client_message
 from backend.numbers import finite_or_none as _f
+from backend.optional import left_out
 
 N_SAMPLES = 10_000
 SEED = 0
@@ -54,6 +55,7 @@ def _axis_end(live, dist, hi: float) -> float:
     try:
         ends.append(_f(np.asarray(live.life_model.qf(np.array([0.99])), dtype=float).ravel()[0]))
     except Exception:  # noqa: BLE001 - the induced percentile alone will do
+        left_out("degradation_induced._axis_end")
         pass
     ends = [e for e in ends if e and e > 0]
     if not ends:
@@ -76,6 +78,7 @@ def induced_life(live, times=None, reliability=None) -> dict:
     try:
         dist = live.induced_life(n_samples=N_SAMPLES, random_state=SEED)
     except Exception as exc:  # noqa: BLE001 - say why, never fail the page
+        left_out("degradation_induced.induced_life")
         return {"available": False, "reason": client_message(exc)}
 
     never = _f(getattr(dist, "prob_never_fails", 0.0)) or 0.0
@@ -99,6 +102,7 @@ def induced_life(live, times=None, reliability=None) -> dict:
         out["life_median"] = _f(np.asarray(live.qf(np.array([0.5])), dtype=float).ravel()[0])
         out["life_mean"] = _f(live.life_model.mean())
     except Exception:  # noqa: BLE001 - the comparison is a convenience
+        left_out("degradation_induced.induced_life#2")
         pass
     if hi:
         end = _axis_end(live, dist, hi)
@@ -112,6 +116,7 @@ def induced_life(live, times=None, reliability=None) -> dict:
         try:
             curve["life_sf"] = _col(live.sf(grid))
         except Exception:  # noqa: BLE001 - the comparison is a convenience
+            left_out("degradation_induced.induced_life#3")
             pass
         out["curve"] = curve
     if times is not None:

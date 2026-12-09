@@ -26,6 +26,7 @@ from backend.schema import AltModelDoc
 from backend.services import datasets as datasets_service
 from backend.services.access import list_query as _list_query
 from backend.clock import utc_now as _now
+from backend.optional import left_out
 
 _LIVE: "OrderedDict[str, str]" = OrderedDict()
 _LIVE_MAX = 64
@@ -331,6 +332,7 @@ def get_live_model(db, model_id: str, owner_id):
                 _remember_live(doc.id, cid)
                 live = alt_fit.get_live(cid)
             except Exception:  # noqa: BLE001 - fall back to a fresh fit
+                left_out("alt.get_live_model")
                 live = None
         if live is None:
             live = _refit(db, doc)

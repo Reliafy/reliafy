@@ -27,6 +27,7 @@ from backend.fitting.messages import (
 from backend.fitting.inputs import combine_exact_and_ranges, interval_frame, truncation_problem
 from backend.fitting.curves import FUNCTIONS, _eval_functions
 from backend.fitting.metrics import _goodness_of_fit
+from backend.optional import left_out
 
 
 # What a coefficient's ratio means per regression effect (None = no natural
@@ -242,6 +243,7 @@ def _fit_regression(
         if ses.size != params_arr.size:
             ses = None
     except Exception:  # noqa: BLE001
+        left_out("fitting.regression._fit_regression")
         ses = None
 
     def _ci(i, bounds=(None, None)):
@@ -324,6 +326,7 @@ def _fit_regression(
     try:
         curves = _eval_functions(model, grid, default_row if fields else None)
     except Exception:
+        left_out("fitting.regression._fit_regression#2")
         curves = None
     model_id = _store_model(model, grid, fields)
     # Does the model's assumption hold? (#61) The Cox model the checks ran on
@@ -427,6 +430,7 @@ def regression_group_test(df: pd.DataFrame, mapping: dict, fields: list, unit: O
             return None
         out = cg.compare_groups(data, unit=unit, group_column=column)
     except Exception:  # noqa: BLE001 - no test rather than a wrong one
+        left_out("fitting.regression.regression_group_test")
         return None
     test = out["logrank"]
     if not out.get("comparable", True):
@@ -525,6 +529,7 @@ def regression_metrics_at_defaults(model, fields: list) -> Optional[dict]:
                 if s.size == t.size and np.all(np.isfinite(s)):
                     mttf = float(np.trapezoid(s, t)) if hasattr(np, "trapezoid") else float(np.trapz(s, t))
     except Exception:  # noqa: BLE001 - a convenience: absent rather than wrong
+        left_out("fitting.regression.regression_metrics_at_defaults")
         return None
 
     def _ok(v):

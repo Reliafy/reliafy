@@ -19,6 +19,7 @@ from backend.services.rbd_analysis.repairable import (
     _AVAIL_PROBE_SIMS, _AVAIL_SEED, _AVAIL_STOP_CONFIDENCE, _AVAIL_USER_TIME_LIMIT, _QUICK_BLOCK,
     _build_repairable_rbd,
 )
+from backend.optional import left_out
 
 
 def _resample_step(timeline, values, grid) -> np.ndarray:
@@ -58,6 +59,7 @@ def _availability_curve(res, t_simulation: float) -> Optional[dict]:
             curve["upper"] = _clean(_resample_step(tl, upper, grid))
             curve["confidence"] = _AVAIL_CONFIDENCE
         except Exception:  # noqa: BLE001 - the band is optional
+            left_out("rbd_analysis.simulation._availability_curve")
             pass
     return curve
 
@@ -85,16 +87,19 @@ def _steady_importance(rbd, labels, gate_ids, overrides, steady, cut_sets) -> di
             with np.errstate(all="ignore"):
                 measures[key] = getattr(rbd, method)(**overrides)
         except Exception:  # noqa: BLE001 - report what we can
+            left_out("rbd_analysis.simulation._steady_importance")
             measures[key] = {}
     try:
         node_av = rbd.node_availability()
     except Exception:  # noqa: BLE001
+        left_out("rbd_analysis.simulation._steady_importance#2")
         node_av = {}
     try:
         # Exact since RePyability 0.11 (#137), at the long-run availabilities.
         with np.errstate(all="ignore"):
             measures["fussell_vesely"] = {n: float(v) for n, v in rbd.fussell_vesely(**overrides).items()}
     except Exception:  # noqa: BLE001 - the rare-event sum over the listed cut sets
+        left_out("rbd_analysis.simulation._steady_importance#3")
         try:
             probs = rbd._probabilities_with_overrides(
                 node_av, overrides.get("working_nodes"), overrides.get("broken_nodes"))
@@ -102,6 +107,7 @@ def _steady_importance(rbd, labels, gate_ids, overrides, steady, cut_sets) -> di
             measures["fussell_vesely"] = {
                 n: float(v) for n, v in _fussell_vesely(probs, cut_sets, q_sys).items()}
         except Exception:  # noqa: BLE001
+            left_out("rbd_analysis.simulation._steady_importance#4")
             measures["fussell_vesely"] = {}
     working = overrides.get("working_nodes") or set()
     broken = overrides.get("broken_nodes") or set()
@@ -110,6 +116,7 @@ def _steady_importance(rbd, labels, gate_ids, overrides, steady, cut_sets) -> di
         # the exact long run doesn't (a simulation-only diagram).
         measures["structural"] = rbd.structural_importance(working or None, broken or None)
     except Exception:  # noqa: BLE001
+        left_out("rbd_analysis.simulation._steady_importance#5")
         measures["structural"] = {}
     sys_unavail = (1.0 - steady) if steady is not None and np.isfinite(steady) else None
 
@@ -279,6 +286,7 @@ def _size_simulation(rbd, t_sim: float, n_max: int, overrides: dict,
         if per_rep is None or per_rep * _AVAIL_PILOT_SIMS <= _package()._AVAIL_TIME_BUDGET:
             per_rep = timed(_AVAIL_PILOT_SIMS)
     except Exception:  # noqa: BLE001 - the real run reports the problem
+        left_out("rbd_analysis.simulation._size_simulation")
         n = _even(min(_package()._AVAIL_BATCH, n_max))
         return n, n, t_sim, False
     return _plan_simulation(per_rep, n_max, t_sim, user_horizon)
@@ -374,6 +382,7 @@ def _precision(res, tolerance: float, antithetic: bool, max_n: Optional[int],
     try:
         ci = res.mean_availability_interval(_AVAIL_CONFIDENCE)
     except Exception:  # noqa: BLE001 - a result without per-run up times
+        left_out("rbd_analysis.simulation._precision")
         return None
     se = _f(ci.standard_error)
     # z·SE, unclipped: the interval is clipped to [0, 1], its precision isn't.
@@ -413,6 +422,7 @@ def _spec_mean(spec) -> Optional[float]:
     try:
         mean = float(np.ravel(_frozen_spec(spec).mean())[0])
     except Exception:  # noqa: BLE001 - covariate models, odd specs: skip
+        left_out("rbd_analysis.simulation._spec_mean")
         return None
     return mean if np.isfinite(mean) and mean > 0 else None
 
@@ -438,6 +448,7 @@ def _residual_mean(spec, t: float) -> Optional[float]:
             area, _ = quad(sf, t, np.inf, limit=200)
         mean = area / r_t
     except Exception:  # noqa: BLE001 - covariate models, odd specs: skip
+        left_out("rbd_analysis.simulation._residual_mean")
         return None
     return mean if np.isfinite(mean) and mean > 0 else None
 
@@ -520,6 +531,7 @@ def _availability_horizon(graph: dict, state: Optional[dict] = None) -> float:
         if top > 0:
             keep = {nid for nid, w in weight.items() if w >= 0.01 * top}
     except Exception:  # noqa: BLE001 - fall back to every component
+        left_out("rbd_analysis.simulation._availability_horizon")
         pass
     hi = max((settle[nid] for nid in keep), default=0.0)
     return max((hi * 10.0) if hi > 0 else 1000.0, floor)

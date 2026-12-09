@@ -22,6 +22,7 @@ from backend.units import canonical_unit
 from backend.services import datasets as datasets_service
 from backend.services.access import list_query as _list_query
 from backend.clock import utc_now as _now
+from backend.optional import left_out
 
 _LIVE: "OrderedDict[str, str]" = OrderedDict()
 _LIVE_MAX = 64
@@ -196,6 +197,7 @@ def get_live_model(db, model_id: str, owner_id):
                 _remember_live(doc.id, cid)
                 live = recurrent_fit.get_live(cid)
             except Exception:  # noqa: BLE001 - fall back to a fresh fit
+                left_out("recurrent.get_live_model")
                 live = None
         if live is not None and getattr(live, "data", None) is None and not (doc.spec or {}).get("params_only"):
             # A restored model carries its parameters, not its systems' histories: "From now
@@ -231,6 +233,7 @@ def shape_interval(db, doc: RecurrentModelDoc) -> dict | None:
         try:
             live = _refit(db, doc)
         except Exception:  # noqa: BLE001 - dataset gone or no longer fits: no interval
+            left_out("recurrent.shape_interval")
             return None
         cis = recurrent_fit.param_intervals("crow_amsaa", live)
         if "beta" not in cis:
@@ -262,6 +265,7 @@ def ensure_diagnostics(db, doc: RecurrentModelDoc) -> RecurrentModelDoc:
             return doc
         payload, cache_id = recurrent_fit.fit_spec(datasets_service.load_dataframe(dataset), spec)
     except Exception:  # noqa: BLE001 - the data no longer fits: leave the model as saved
+        left_out("recurrent.ensure_diagnostics")
         return doc
     fresh = {**results, **payload}
     db.recurrent_models.update_one({"_id": doc.id}, {"$set": {"results": fresh}})
@@ -313,6 +317,7 @@ def current_results(db, doc: RecurrentModelDoc) -> RecurrentModelDoc:
             payload, cache_id = recurrent_fit.fit_spec(datasets_service.load_dataframe(dataset), doc.spec or {},
                                                        gof_test=False)
         except Exception:  # noqa: BLE001 - the data no longer fits: the stored numbers stand
+            left_out("recurrent.current_results")
             return doc
         stored = doc.results or {}
         fresh = {**stored, **payload, "gof_test": stored.get("gof_test", payload.get("gof_test")),

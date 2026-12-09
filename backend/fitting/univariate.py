@@ -32,6 +32,7 @@ from backend.fitting.options import (
 )
 from backend.fitting.results import _EXTRA_LABELS, _extract_extras
 from backend.fitting.best import _criteria, _failure_count, _param_count, best_fit_guidance
+from backend.optional import left_out
 
 
 def _fit_distribution(
@@ -240,6 +241,7 @@ def _fit_discrete_best(df: pd.DataFrame, mapping: dict, options: Optional[dict] 
                 model = note_fit(entry["dist"].fit(**kwargs))
             scores = _criteria(_goodness_of_fit(model))
         except Exception as exc:  # noqa: BLE001 - skipped, and listed
+            left_out("fitting.univariate._fit_discrete_best")
             failed.append({"id": dist_id, "name": entry["name"], "reason": _short_reason(
                 client_message(exc).splitlines() or [type(exc).__name__])})
             continue
@@ -347,6 +349,7 @@ def _discrete_counts(model) -> dict | None:
         return {"k": [int(v) for v in k], "at_risk": clean(at_risk), "failed": clean(failed),
                 "expected": clean(expected), "pmf": clean(pmf), "observed": clean(observed)}
     except Exception:  # noqa: BLE001 - a check, never a reason to fail the fit
+        left_out("fitting.univariate._discrete_counts")
         return None
 
 
@@ -382,6 +385,7 @@ def _fit_nonparametric(distribution: str, df: pd.DataFrame, mapping: dict, *, un
             cb = np.asarray(model.cb(model.x, on="sf", alpha_ci=levels.ALPHA), dtype=float)
             lower, upper = cb[:, 0], cb[:, 1]
         except Exception:  # not all estimators expose bounds for all data
+            left_out("fitting.univariate._fit_nonparametric")
             lower = upper = np.full_like(R, np.nan)
         curves = _function_curves(model)
         metrics = _life_metrics(model)

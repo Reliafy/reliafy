@@ -41,6 +41,7 @@ from surpyval.multivariate import Clayton, Frank, Gaussian, Gumbel, Joe, Student
 from backend import levels
 from backend.warn_capture import collect_warnings, ignore_warnings
 from backend.numbers import finite_or_none as _f
+from backend.optional import left_out
 
 #: The model id in the picker, the API and a saved model's ``distribution_id``.
 ID = "correlated_lives"
@@ -284,6 +285,7 @@ def _aic(model) -> Optional[float]:
     try:
         return _f(model.aic())
     except Exception:  # noqa: BLE001
+        left_out("correlated_lives._aic")
         return None
 
 
@@ -309,6 +311,7 @@ def fit(df: pd.DataFrame, mapping: dict, raw_options: Any, unit: Optional[str] =
             try:
                 model, caught = _fit_family(fam, data, margins, label)
             except Exception as exc:  # noqa: BLE001 - a family that can't fit this data sits out, said so
+                left_out("correlated_lives.fit")
                 fits.append({"id": fam, "name": FAMILIES[fam]["name"], "aic": None, "error": str(exc)[:200]})
                 continue
             fits.append({"id": fam, "name": FAMILIES[fam]["name"], "aic": _aic(model), "model": model,
@@ -371,6 +374,7 @@ def _copula_block(model, family: str) -> dict:
             if cb.size == 2 and np.all(np.isfinite(cb)):
                 ci = [float(cb[0]), float(cb[1])]
         except Exception:  # noqa: BLE001 - no interval rather than a wrong one
+            left_out("correlated_lives._copula_block")
             ci = None
         base = name.split("_")[0]
         pair = name[len(base) + 1:].split("_") if "_" in name else None
@@ -386,6 +390,7 @@ def _copula_block(model, family: str) -> dict:
                 cb = np.asarray(model.kendall_tau_cb(alpha_ci=levels.ALPHA), dtype=float).ravel()
             tau_ci = [float(cb[0]), float(cb[1])] if cb.size == 2 and np.all(np.isfinite(cb)) else None
         except Exception:  # noqa: BLE001
+            left_out("correlated_lives._copula_block#2")
             pass
     return {"id": family, "name": FAMILIES[family]["name"], "params": params,
             **({"kendall_tau": tau, "kendall_tau_ci": tau_ci} if tau is not None else {}),
@@ -415,6 +420,7 @@ def joint(model, at) -> dict:
             lower = _f(np.asarray(model.cb([point], on="sf", bound="lower", alpha_ci=levels.ALPHA),
                                   dtype=float).ravel()[0])
         except Exception:  # noqa: BLE001 - no bound rather than a wrong one
+            left_out("correlated_lives.joint")
             lower = None
         each = [_f(np.asarray(m.sf(t), dtype=float).ravel()[0]) for m, t in zip(model.margins, point)]
         # Every life failed by its own time (the joint CDF, DSC-J04), with its 90% one-sided upper
@@ -425,6 +431,7 @@ def joint(model, at) -> dict:
             all_fail_upper = _f(np.asarray(model.cb([point], on="ff", bound="upper", alpha_ci=levels.ALPHA),
                                            dtype=float).ravel()[0])
         except Exception:  # noqa: BLE001 - no bound rather than a wrong one
+            left_out("correlated_lives.joint#2")
             all_fail_upper = None
     independent = float(np.prod(each)) if all(e is not None for e in each) else None
     all_fail_independent = float(np.prod([1.0 - e for e in each])) if all(e is not None for e in each) else None
@@ -437,6 +444,7 @@ def _quantile(margin, p: float) -> Optional[float]:
     try:
         return _f(np.asarray(margin.qf(p), dtype=float).ravel()[0])
     except Exception:  # noqa: BLE001
+        left_out("correlated_lives._quantile")
         return None
 
 
@@ -463,10 +471,12 @@ def _curve(model, data: dict, points: int = 60) -> Optional[dict]:
         try:
             r = np.asarray(model.sf(pts), dtype=float).ravel()
         except Exception:  # noqa: BLE001
+            left_out("correlated_lives._curve")
             return None
         try:
             lower = np.asarray(model.cb(pts, on="sf", bound="lower", alpha_ci=levels.ALPHA), dtype=float).ravel()
         except Exception:  # noqa: BLE001
+            left_out("correlated_lives._curve#2")
             lower = np.full_like(r, np.nan)
         prod = np.prod([np.asarray(m.sf(grid), dtype=float).ravel() for m in model.margins], axis=0)
     clean = lambda a: [_f(v) for v in a]  # noqa: E731
@@ -485,6 +495,7 @@ def build_result(model, data: dict, margins: list, family: str, opts: dict, caug
         v = getattr(model, "log_likelihood", None)
         ll = _f(v() if callable(v) else v)
     except Exception:  # noqa: BLE001
+        left_out("correlated_lives.build_result")
         ll = None
     gof = [g for g in (
         {"id": "log_likelihood", "label": "Log-likelihood", "value": ll},

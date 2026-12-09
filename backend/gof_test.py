@@ -31,6 +31,7 @@ from typing import Optional
 import numpy as np
 
 from backend.warn_capture import ignore_warnings
+from backend.optional import left_out
 
 # Refits for the p-value, by the number of units, and the time it may take: a few refits are timed first,
 # and the full count is cut down to what fits in TIME_BUDGET seconds (never below MIN_BOOT, or no p-value).
@@ -97,6 +98,7 @@ def statistic(model) -> Optional[float]:
             u = transform(model, x, t)
             ad = gof_statistics(u, np.asarray(data["c"]) == 0, data.get("n"))["AD"]
     except Exception:  # noqa: BLE001 - a fit without the statistic is still a fit
+        left_out("gof_test.statistic")
         return None
     return float(ad) if math.isfinite(ad) else None
 
@@ -155,6 +157,7 @@ def test(model, budget: float = TIME_BUDGET) -> Optional[dict]:
                 return out
             boot = bootstrap(model, n_boot, random_state=SEED)
     except Exception:  # noqa: BLE001 - the statistic alone
+        left_out("gof_test.test")
         out["note"] = "No p-value: the refits for it failed on this data."
         return out
     obs = boot["observed"]

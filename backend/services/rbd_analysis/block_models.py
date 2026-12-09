@@ -19,6 +19,7 @@ from repyability import LoadSharingModel
 from repyability.utils.wrappers import conditional_survival
 
 from backend.services.rbd_analysis.common import AnalysisError, _DIAGRAM_UNIT, _MTTF_SAMPLES, _as_of_now, unwrap_now
+from backend.optional import left_out
 
 
 #: Block types whose life is a non-repairable model on the block itself.
@@ -522,6 +523,7 @@ def saved_bayesian_fit(model: Optional[dict], resolve_model):
         try:
             entry = resolve_model(model_id)
         except Exception:  # noqa: BLE001 - an unresolvable model keeps its stored parameters
+            left_out("rbd_analysis.block_models.saved_bayesian_fit")
             entry = None
         seen[model_id] = bayes_life.bayesian_fit((entry or {}).get("model"))
     return seen[model_id]

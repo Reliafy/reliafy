@@ -35,6 +35,7 @@ from surpyval.recurrent import (
 )
 from backend.errors import client_message
 from backend.warn_capture import ignore_warnings
+from backend.optional import left_out
 
 # Parametric recurrence models offered: the power-law (Crow-AMSAA, Duane) and
 # constant (HPP) intensities, the Cox-Lewis log-linear intensity
@@ -127,6 +128,7 @@ def serialize_live(cache_id: str) -> dict | None:
     try:
         return {"model": m.to_dict()}
     except Exception:  # noqa: BLE001 - never block a save on serialisation
+        left_out("recurrent.serialize_live")
         return None
 
 
@@ -465,6 +467,7 @@ def panel_observed(inputs: dict, band: bool = True) -> dict:
                                 dtype=float)
                 lower, upper = cb[:, 0].tolist(), cb[:, 1].tolist()
             except Exception:  # noqa: BLE001 - the band is optional
+                left_out("recurrent.panel_observed")
                 lower = upper = None
     return {"x": xs.tolist(), "mcf": est.tolist(), "lower": lower, "upper": upper}
 
@@ -744,6 +747,7 @@ def fit_best(df: pd.DataFrame, mapping: dict, unit: str = "", gof_test: bool = T
             failed.append({"id": cid, "name": name, "reason": plain_fit_reason(client_message(exc), df, mapping, unit)})
             continue
         except Exception as exc:  # noqa: BLE001 - one model failing never stops the rest
+            left_out("recurrent.fit_best")
             failed.append({"id": cid, "name": name,
                            "reason": plain_fit_reason(client_message(exc) or "", df, mapping, unit)})
             continue
@@ -796,6 +800,7 @@ def _first_tie(df: pd.DataFrame, mapping: dict) -> tuple | None:
         c = np.asarray(ins.get("c") if ins.get("c") is not None else np.zeros(x.size))
         n = np.asarray(ins.get("n") if ins.get("n") is not None else np.ones(x.size))
     except Exception:  # noqa: BLE001 - no tie to name
+        left_out("recurrent._first_tie")
         return None
     seen: set = set()
     for xv, iv, cv, nv in zip(x, i, c, n):
@@ -943,6 +948,7 @@ def _fit_nhpp(model_id: str, inputs: dict, unit: str | None = None):
             return para
         retry = fitter.fit(**inputs, init=[alpha * scale, beta], unit=u)
     except Exception:  # noqa: BLE001 - keep the first fit
+        left_out("recurrent._fit_nhpp")
         return para
     return retry if -retry.neg_ll() >= -para.neg_ll() or not np.all(np.isfinite(para.params)) else para
 
@@ -969,6 +975,7 @@ def duane_needs_twin() -> bool:
     try:
         parts = tuple(int(p) for p in version("surpyval").split(".")[:2])
     except Exception:  # noqa: BLE001 - an unreadable version: keep the workaround
+        left_out("recurrent.duane_needs_twin")
         return True
     return parts < _DUANE_FIXED_IN
 
@@ -982,6 +989,7 @@ def _attach_crow_twin(para, inputs: dict) -> None:
         if np.all(np.isfinite(np.asarray(twin.params, dtype=float))):
             para._reliafy_crow_twin = twin
     except Exception:  # noqa: BLE001 - keep SurPyval's own intervals
+        left_out("recurrent._attach_crow_twin")
         pass
 
 
@@ -1009,6 +1017,7 @@ def model_covariance(model) -> np.ndarray | None:
         with ignore_warnings(), np.errstate(all="ignore"):
             cov = duane_cov_from_twin(twin) if twin is not None else np.asarray(model.covariance(), dtype=float)
     except Exception:  # noqa: BLE001 - no likelihood
+        left_out("recurrent.model_covariance")
         return None
     return cov if cov.ndim == 2 and cov.size else None
 
@@ -1198,6 +1207,7 @@ def no_slowing_note(model_id: str, para, unit: str = "") -> dict | None:
             return None
         seen, limit = (float(v) for v in limit_centroids(split, 1))
     except Exception:  # noqa: BLE001 - no data on the model (restored), or a shape the rule doesn't cover
+        left_out("recurrent.no_slowing_note")
         return None
     if not (np.isfinite(seen) and np.isfinite(limit)) or seen < limit:
         return None
@@ -1251,6 +1261,7 @@ def growth_faults(model_id: str, para, n_events: int, n_systems: int, t_end: flo
         try:
             remaining_ci = _cb_pair(para.remaining_faults_cb(t, alpha_ci=1 - CI_LEVEL))
         except Exception:  # noqa: BLE001 - no likelihood (restored without data): no interval
+            left_out("recurrent.growth_faults")
             remaining_ci = None
         target_t = float(np.asarray(para.inv_cif(np.array([FAULT_SHARE * total])), dtype=float).ravel()[0])
     # The expected total can't be fewer than the faults already found: a Wald
@@ -1282,6 +1293,7 @@ def growth_faults(model_id: str, para, n_events: int, n_systems: int, t_end: flo
                         times[d] = float(np.asarray(m.inv_cif(np.array([FAULT_SHARE * row[0]])),
                                                     dtype=float).ravel()[0])
                     except Exception:  # noqa: BLE001 - a draw outside the support
+                        left_out("recurrent.growth_faults#2")
                         continue
             ok = times[np.isfinite(times)]
             if ok.size >= 0.9 * P.shape[0]:
@@ -1379,6 +1391,7 @@ def _rates_at(model, t: float) -> tuple:
         with np.errstate(all="ignore"):
             rocof = _first(model.iif(np.array([float(t)])))
     except Exception:  # noqa: BLE001 - no intensity: no rates
+        left_out("recurrent._rates_at")
         return None, None
     if rocof is None or rocof <= 0:
         return rocof, None
@@ -1447,6 +1460,7 @@ def rate_bounds(model_id: str, model, t_end: float) -> dict:
                 rocof_ci = np.asarray(model.iif_cb(t, alpha_ci=1 - CI_LEVEL, method=method), dtype=float).ravel()
                 lower = _first(model.mtbf_cb(t, alpha_ci=1 - DEMONSTRATED_LEVEL, bound="lower", method=method))
         except Exception:  # noqa: BLE001 - Crow's bounds don't apply here (or no likelihood): next method
+            left_out("recurrent.rate_bounds")
             continue
         point = _rates_at(model, t_end)[1]
         return {
@@ -1474,6 +1488,7 @@ def trend_tests(model) -> list:
             with ignore_warnings(), np.errstate(all="ignore"):
                 tt = model.trend_test(test_id)
         except Exception:  # noqa: BLE001 - no data (built from parameters) or too few events
+            left_out("recurrent.trend_tests")
             continue
         p = float(tt.p_value)
         trend = getattr(tt, "trend", None)
@@ -1506,6 +1521,7 @@ def cramer_von_mises(model, n_events: int) -> dict | None:
         with ignore_warnings(), np.errstate(all="ignore"):
             g = model.cramer_von_mises(n_boot=n_boot, random_state=0)
     except Exception:  # noqa: BLE001 - no data or likelihood (built from parameters, restored)
+        left_out("recurrent.cramer_von_mises")
         return None
     p = float(g.p_value)
     return {**base, "statistic": float(g.statistic), "p_value": p, "n_boot": int(g.n_boot),
@@ -1523,6 +1539,7 @@ def system_residuals(model) -> list | None:
         data = model.data
         items = list(data.item_ids)
     except Exception:  # noqa: BLE001 - no data
+        left_out("recurrent.system_residuals")
         return None
     c = np.asarray(data.c)
     n = np.asarray(data.n) if getattr(data, "n", None) is not None else np.ones(len(c))
@@ -1550,6 +1567,7 @@ def param_intervals(model_id: str, model) -> dict:
             with ignore_warnings(), np.errstate(all="ignore"):
                 return _duane_intervals(twin)
         except Exception:  # noqa: BLE001 - fall back to SurPyval's own
+            left_out("recurrent.param_intervals")
             pass
     out = {}
     for name in getattr(model, "parameter_names", None) or []:
@@ -1557,6 +1575,7 @@ def param_intervals(model_id: str, model) -> dict:
             with ignore_warnings(), np.errstate(all="ignore"):
                 lo, hi = (float(v) for v in np.asarray(model.param_cb(name, alpha_ci=1 - CI_LEVEL), dtype=float))
         except Exception:  # noqa: BLE001 - no likelihood (from params / restored): no interval
+            left_out("recurrent.param_intervals#2")
             return {}
         if np.isfinite(lo) and np.isfinite(hi) and lo <= hi:
             out[name] = [lo, hi]
@@ -1571,6 +1590,7 @@ def _gof(model) -> list:
             try:
                 v = v()
             except Exception:
+                left_out("recurrent._gof")
                 v = None
         if v is not None and np.isfinite(float(v)):
             out.append({"id": attr, "label": label, "value": float(v)})
@@ -2075,7 +2095,6 @@ def _next_failure_bounds(model, age: float, rows: list, qs: list) -> str:
             f"time to it), from {P.shape[0]:,} draws of the fitted parameters.")
 
 
-
 def _renewal_next_failure_bounds(model, age: float, rows: list, qs: list) -> str:
     """Add the fit's uncertainty to an imperfect-repair (or renewal) model's next failure, in place,
     as :func:`_next_failure_bounds` does for minimal repair: each ``within`` row's 90% one-sided upper
@@ -2132,6 +2151,7 @@ def _renewal_next_failure_bounds(model, age: float, rows: list, qs: list) -> str
                     if np.all(np.isfinite(sf)):
                         times[d] = np.interp(targets, sf[::-1], grid[::-1])
             except Exception:  # noqa: BLE001 - a draw the model can't take is left out
+                left_out("recurrent._renewal_next_failure_bounds")
                 continue
     hi_q, lo_q = NEXT_FAILURE_LEVEL, 1.0 - NEXT_FAILURE_LEVEL
     for k, r in enumerate(rows):
@@ -2225,6 +2245,7 @@ def _growth_exponent(model) -> float:
             if np.isfinite(tr) and tr > 0:
                 t_ref = tr
         except Exception:  # noqa: BLE001 - fall back to t = 1
+            left_out("recurrent._growth_exponent")
             pass
     with np.errstate(all="ignore"):
         a, b = _cif_at(model, t_ref), _cif_at(model, 2.0 * t_ref)
@@ -2233,113 +2254,5 @@ def _growth_exponent(model) -> float:
     return float(np.log(b / a) / np.log(2.0)), t_ref
 
 
-def optimal_overhaul(model_or_params, cost_repair, cost_overhaul, t_max=None, horizon=None,
-                     data_end=None) -> dict:
-    """Optimal overhaul interval for a repairable system under minimal repair.
-
-    Between overhauls each failure is minimally repaired (cost ``cost_repair``,
-    "as bad as old"); an overhaul (cost ``cost_overhaul``) restores the system
-    to as-good-as-new. Overhauling every ``T`` makes each cycle a renewal cycle,
-    so the long-run cost rate is ``g(T) = (cr·Λ(T) + co) / T`` with ``Λ`` the
-    model's cumulative intensity. RePyability's ``Repairable`` minimises it.
-
-    A finite optimum exists only when the system deteriorates (Λ grows
-    super-linearly, β > 1); otherwise ``g`` keeps falling as ``T`` grows and
-    ``optimal`` is ``None`` with a ``reason``.
-
-    "Never overhaul" has no finite long-run rate when β > 1 — the repair rate
-    grows without bound, so ``g(T) → ∞``. It is reported instead as the
-    repairs-only cost rate ``cr·Λ(H)/H`` averaged over a horizon ``H``
-    (``horizon`` if given, else the curve's end ``t_max``, default 3·T*).
-    For β < 1 its limit is 0; for an HPP it is ``cr·λ``.
-    """
-    from repyability.repairable import Repairable
-
-    cr = _positive(cost_repair, "Repair cost")
-    co = _positive(cost_overhaul, "Overhaul cost")
-    if co <= cr:
-        # The maths only needs co > 0, but RePyability's minimal-repair policy
-        # requires co > cr: if an overhaul costs no more than a repair you'd
-        # simply overhaul at every failure rather than repair.
-        raise FitError("Overhaul cost must be greater than the repair cost (otherwise just overhaul at every failure).")
-    t_max = _positive(t_max, "Chart horizon") if t_max is not None else None
-    horizon = _positive(horizon, "Horizon") if horizon is not None else None
-
-    model = _as_cif_model(model_or_params)
-    refuse_falling(model)
-    shape, t_ref = _growth_exponent(model)
-    base = {"cost_repair": cr, "cost_overhaul": co, "shape": shape}
-
-    def _none(reason: str, limit):
-        return _json_safe({**base, "optimal": None, "reason": reason,
-                           "never_overhaul": {"limit_cost_rate": limit}})
-
-    if _is_log_linear(model):
-        # Cox-Lewis, λ(t) = exp(α + β·t): no constant shape. Its slope β decides —
-        # rising intensity (β > 0) always has a finite optimum.
-        slope = float(np.asarray(model.params, dtype=float)[1])
-        base = {**base, "shape": None, "log_linear_slope": slope}
-        if not np.isfinite(slope):
-            return _none("The model's slope can't be evaluated, so no overhaul interval can be computed.", None)
-        if slope < -1e-12:
-            return _none(
-                f"The failure intensity is decreasing (log-linear slope β = {slope:.3g} < 0): failures get rarer "
-                "with age, so an overhaul never pays — the cost rate keeps falling the longer you run between "
-                "overhauls.", 0.0)
-        if slope <= 1e-12:
-            return _none(
-                "The failure intensity is constant (slope β = 0): an overhaul doesn't lower the failure rate, so it "
-                "only adds cost. Repair on failure; don't overhaul.", cr * _cif_at(model, t_ref) / t_ref)
-    elif not np.isfinite(shape):
-        return _none("The model's cumulative intensity can't be evaluated, so no overhaul interval can be computed.", None)
-    elif shape < 1.0 - 1e-6:
-        return _none(
-            f"The failure intensity is decreasing (β = {shape:.3g} < 1): failures get rarer with age, so an "
-            "overhaul never pays — the cost rate keeps falling the longer you run between overhauls.", 0.0)
-    elif shape <= 1.0 + 1e-6:
-        return _none(
-            "The failure intensity is constant (β = 1, e.g. HPP): an overhaul doesn't lower the failure rate, "
-            "so it only adds cost. Repair on failure; don't overhaul.", cr * _cif_at(model, t_ref) / t_ref)
-
-    rep = Repairable(model)
-    rep.set_repair_and_overhaul_costs(cr, co)
-    with np.errstate(all="ignore"):  # the search can overflow a log-linear Λ far out
-        policy = rep.optimal_overhaul_policy()
-    t_star = float(policy.interval)
-    if not np.isfinite(t_star) or t_star <= 0:
-        return _none("Overhauling never pays for this model: the cost rate keeps falling the longer you run.",
-                     float(policy.cost_rate))
-    g_star = float(rep.cost_rate(t_star))
-
-    # Chart grid: always show the minimum and the rise after it, and start at
-    # 0.1·T* so the co/T blow-up near zero doesn't flatten the curve.
-    t_hi = max(t_max if t_max is not None else 3.0 * t_star, 1.5 * t_star)
-    grid = np.linspace(0.1 * t_star, t_hi, _OVERHAUL_GRID_POINTS)
-    with np.errstate(all="ignore"):
-        curve = np.asarray(rep.cost_rate(grid), dtype=float)
-
-    h = horizon if horizon is not None else t_hi
-    with np.errstate(all="ignore"):
-        none_rate = cr * _cif_at(model, h) / h
-    saving = (none_rate - g_star) / none_rate * 100.0 if none_rate > 0 else None
-
-    try:  # the optimum's 90% range from the fit's uncertainty (a fit to data only)
-        from backend.recurrent_forecast import overhaul_range
-
-        spread = (overhaul_range(model_or_params, cr, co) if not isinstance(model_or_params, dict)
-                  else {"ci": None, "reason": "No range: built from parameters, so there's no fit uncertainty."})
-    except Exception:  # noqa: BLE001 - the optimum stands without its range
-        spread = {"ci": None, "reason": "No range could be worked out for this fit."}
-    return _json_safe({
-        **base,
-        "interval_range": spread,
-        "beyond_data": beyond_data(t_star, data_end),
-        "optimal": {
-            "interval": t_star,
-            "cost_rate": g_star,
-            "expected_failures_per_cycle": _cif_at(model, t_star),
-        },
-        "never_overhaul": {"horizon": h, "cost_rate": none_rate, "limit_cost_rate": None},  # unbounded as T → ∞
-        "saving_pct": saving,
-        "curve": {"t": grid.tolist(), "cost_rate": curve.tolist()},
-    })
+# Split out; imported last, as it reads this module's helpers.
+from backend.recurrent_overhaul import optimal_overhaul  # noqa: E402, F401

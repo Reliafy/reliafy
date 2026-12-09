@@ -92,6 +92,7 @@ import numpy as np
 
 from backend.errors import client_message
 from backend.services.rbd_analysis import AnalysisError
+from backend.optional import left_out
 
 #: Block cost fields -> RePyability component spec keys.
 COST_KEYS = {
@@ -718,6 +719,7 @@ def validation_errors(graph: dict) -> list[str]:
         except AnalysisError as exc:
             errors.append(client_message(exc))
         except Exception:  # noqa: BLE001 - a duration model that won't build
+            left_out("rbd_maintenance.validation_errors")
             errors.append(f"“{label}”: a maintenance or test duration model can't be built.")
     return errors
 
@@ -767,6 +769,7 @@ def estimated_unavailability(rbd, t_sim: float, overrides: dict) -> Optional[flo
         res, _ = ra._simulate(rbd, t_sim, overrides, 5 * ra._AVAIL_PILOT_SIMS)
         window = float(res.system_uptime) / (res.n_simulations * t_sim)
     except Exception:  # noqa: BLE001
+        left_out("rbd_maintenance.estimated_unavailability")
         return None
     return 1.0 - window if np.isfinite(window) else None
 
@@ -944,6 +947,7 @@ def plan_effect(graph: dict, rbd, resolve_model, labels: dict, overrides: dict) 
                 "reason": "No exact long-run figures for this diagram with or without its scheduled "
                           "replacements, so what they buy isn't worked out" + (f" ({exc})" if str(exc) else "") + "."}
     except Exception:  # noqa: BLE001 - never lose the availability result
+        left_out("rbd_maintenance.plan_effect")
         return {"available": False, "reason": "What the plan buys couldn't be worked out for this diagram."}
 
     def ok(v):

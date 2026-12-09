@@ -31,6 +31,7 @@ import numpy as np
 
 from backend import levels
 from backend.fitting import DISTRIBUTIONS, FitError, param_values, surpyval_extras
+from backend.optional import left_out
 
 LEVEL = 0.90
 DRAWS = 200  # each draw is a library optimisation (~13 ms): about 3 s in all
@@ -134,6 +135,7 @@ def replacement_interval(distribution_id: str, params: list, extras: Optional[di
         try:
             at = point_fn(model)
         except Exception:  # noqa: BLE001 - a draw the library refuses gives no age: run to failure
+            left_out("strategy_uncertainty.replacement_interval.best")
             return math.inf
         return float(at["optimal_time"]) if at["beneficial"] and at["optimal_time"] else math.inf
 
@@ -153,6 +155,7 @@ def replacement_interval(distribution_id: str, params: list, extras: Optional[di
         try:
             model = _build(distribution_id, d)
         except Exception:  # noqa: BLE001 - outside the distribution's support: no age
+            left_out("strategy_uncertainty.replacement_interval")
             ages.append(math.inf)
             continue
         ages.append(best(model))
@@ -192,6 +195,7 @@ def ffi_interval(distribution_id: str, params: list, extras: Optional[dict], cov
         try:
             ends = sorted(solve(_build(distribution_id, [v])) for v in one)
         except Exception:  # noqa: BLE001 - an end the model refuses: no interval
+            left_out("strategy_uncertainty.ffi_interval")
             return None
         return {"lower": ends[0], "upper": ends[1], "level": LEVEL, "side": "two-sided", "method": ONE_PARAM_METHOD}
     cov = usable_covariance(distribution_id, params, extras, covariance)
@@ -210,6 +214,7 @@ def ffi_interval(distribution_id: str, params: list, extras: Optional[dict], cov
             grad[i] = (math.log(solve(_build(distribution_id, back(up))))
                        - math.log(solve(_build(distribution_id, back(down))))) / (2 * h)
     except Exception:  # noqa: BLE001 - a nearby model the solver refuses: no interval
+        left_out("strategy_uncertainty.ffi_interval#2")
         return None
     var = float(grad @ cov_t @ grad)
     if not (math.isfinite(var) and var >= 0):
@@ -231,6 +236,7 @@ def saved_covariance(db, model_id, owners, distribution_id: str, params: list) -
     try:
         entry = models_service.get_live_model(db, str(model_id), owners)
     except Exception:  # noqa: BLE001 - a model that can't be refitted: no interval
+        left_out("strategy_uncertainty.saved_covariance")
         return None
     live = (entry or {}).get("model") if isinstance(entry, dict) else None
     if live is None or getattr(live, "method", "MLE") != "MLE":
