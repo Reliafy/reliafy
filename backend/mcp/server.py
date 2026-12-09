@@ -22,13 +22,8 @@ from backend.services import tokens as tokens_service
 from backend.services.rbd_analysis import AnalysisError
 from backend.services.strategy import StrategyError
 
-from backend.mcp import plans as _plans
 from backend.mcp.hooks import _caller, _run_in_slot
-from backend.mcp.plans import DATA_NOTICE, Refusal, TEXT_RESULT_TOOLS, _gate, _log_call, _refund
-
-# Taken by assignment, not `from ... import`: Python compiles a method call on an imported name
-# another way, and the split keeps every function's compiled code exactly as it was.
-_CALL = _plans._CALL
+from backend.mcp.plans import DATA_NOTICE, Refusal, TEXT_RESULT_TOOLS, _CALL, _gate, _log_call, _refund
 
 
 # ---------------------------------------------------------------------------
