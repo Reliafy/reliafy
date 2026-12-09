@@ -27,14 +27,15 @@ from typing import Any, Optional
 
 import numpy as np
 
+from backend import levels
 from backend.services import repy_compat
 from backend.services.rbd_analysis import AnalysisError
 
 #: The band (two-sided) and the chances' bounds (one-sided, by the app's level rule: the chance
 #: of a bad outcome gets an upper bound, the chance of meeting a target a lower one), all 90%.
 LEVEL = 0.90
-_Z_TWO = 1.6448536269514722  # the 95th percentile of the standard normal
-_Z_ONE = 1.2815515655446004  # the 90th
+_Z_TWO = levels.Z  # the 95th percentile of the standard normal
+_Z_ONE = levels.Z_ONE  # the 90th
 #: The most simulations a contract period other than the window runs.
 CONTRACT_MAX_SIMS = 4000
 CONTRACT_MIN_SIMS = 200

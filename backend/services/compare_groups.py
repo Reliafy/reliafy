@@ -23,7 +23,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-from backend import fitting
+from backend import fitting, levels
 from backend.services.strategy import fmt_num
 from backend.units import unit_in_text
 from surpyval import KaplanMeier, gray_test, logrank, rmst_diff
@@ -33,7 +33,7 @@ from backend.numbers import finite_or_none as _number
 
 ALPHA = 0.05  # the tests' significance level (a test, not a bound)
 CI_ALPHA = 0.10  # the average lives' and their differences' intervals: 90% two-sided (backend.levels)
-_Z_TWO_SIDED = 1.6448536269514722  # the normal quantile for a 90% two-sided interval
+_Z_TWO_SIDED = levels.Z  # the normal quantile for a 90% two-sided interval
 MAX_GROUPS = 12
 MAX_CAUSES = 8
 _CURVE_POINTS = 600  # per group; longer curves are thinned for the plot
