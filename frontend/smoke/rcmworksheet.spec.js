@@ -206,7 +206,7 @@ test("on a phone: two-line rows, the details as a sheet, nothing sideways", asyn
   await open(page, `/maintenance/rcm/${id}`);
   const r = row(page, "Pump motor bearing seizes");
   await expect(r).toBeVisible();
-  await expect(r.getByText("Operational · Fixed-interval · 3 years")).toBeVisible();
+  await expect(r.getByText("Operational · Replace at age · 3 years")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
   await r.click();
   const panel = page.getByRole("complementary", { name: "Details" });

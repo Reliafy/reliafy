@@ -65,7 +65,7 @@ test("Summary row menu: new inside, rename, move to…, delete, pin; the server'
 
   // The menu (the standard): Open, Rename…, Move to…, Focus ›, Pin this branch, Copy link; the tree's adds (the rest under More ›); Delete… last (never greyed for what's inside).
   let menu = await menuOf(page, `Menu circulation ${tag}`);
-  await expect(menu.getByRole("menuitem")).toHaveText(["Open", "Rename…", "Move to…", "Focus", "Pin this branch", "Copy link", "New position inside", "Add failure report…", "More", "Delete…"]);
+  await expect(menu.getByRole("menuitem")).toHaveText(["Open", "Rename…", "Move to…", "Focus", "Pin this branch", "Copy link", "New position inside", "Add a backup…", "More", "Delete…"]);
   await expect(menu.getByRole("menuitem", { name: "Open" })).toBeFocused();
   await expect(menu.getByRole("menuitem", { name: "Delete…" })).not.toHaveAttribute("aria-disabled", "true");
   await shot(page, "rowmenu-1-summary-row-menu-1280");
@@ -78,7 +78,8 @@ test("Summary row menu: new inside, rename, move to…, delete, pin; the server'
   await expect(menu.getByRole("menuitem", { name: "Delete…" })).not.toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
 
-  // New position inside: the + button's dialog, Inside set to the row; the new row is picked inside it.
+  // New position inside: the + button's dialog, Inside set to the row; the new row is marked inside it
+  // and the parent stays picked, so the next one goes in beside it (Dec 2026).
   menu = await menuOf(page, `Menu heating ${tag}`);
   await menu.getByRole("menuitem", { name: "New position inside" }).click();
   let dialog = page.getByRole("dialog", { name: "New position" });
@@ -87,7 +88,8 @@ test("Summary row menu: new inside, rename, move to…, delete, pin; the server'
   await dialog.getByRole("textbox").first().fill(`Menu heater ${tag}`);
   await dialog.getByRole("button", { name: "Create position" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(row(page, `Menu heater ${tag}`)).toHaveAttribute("aria-selected", "true");
+  await expect(row(page, `Menu heating ${tag}`)).toHaveAttribute("aria-selected", "true");
+  await expect(row(page, `Menu heater ${tag}`)).toHaveClass(/\bis-new\b/);
   await expect(row(page, `Menu heater ${tag}`)).toHaveAttribute("aria-level", "3");
   const heaterId = (await row(page, `Menu heater ${tag}`).getAttribute("id")).replace(/^tp-/, "");
   expect(heaterId).toMatch(/^[0-9a-f]{32}$/);

@@ -157,7 +157,7 @@ test("update a baseline with a position's one failure, and save it as the positi
   await choose(dialog.getByRole("combobox", { name: "Prior model" }), { label: /Bearing life — Weibull/ });
   // A fit with a prior runs on SurPyval's grid: on a shared CI runner it can still be
   // "Calculating…" after an expect's 10 s (release PR #884), so wait for the answer as saveFit does.
-  await expect(dialog.getByRole("status")).toContainText("90% one-sided credible bound", { timeout: 60_000 }); // B-life bounds are one-sided (#818)
+  await expect(dialog.getByRole("status")).toContainText("90% one-sided credible)", { timeout: 60_000 }); // B-life bounds are one-sided (#818)
   await expect(dialog.locator(".js-plotly-plot")).toBeVisible();
   await expect(dialog.getByRole("checkbox")).toHaveCount(2);
   await saveFit(page, dialog, pump.id);
@@ -546,7 +546,7 @@ test("a Bayesian update from numbers I know, on a position whose class has no mo
   await choose(dialog.getByLabel("Unit"), "years");
   // A fit with a prior runs on SurPyval's grid: on a shared CI runner it can still be
   // "Calculating…" after an expect's 10 s (release PR #884), so wait for the answer as saveFit does.
-  await expect(dialog.getByRole("status")).toContainText("90% one-sided credible bound", { timeout: 60_000 }); // B-life bounds are one-sided (#818)
+  await expect(dialog.getByRole("status")).toContainText("90% one-sided credible)", { timeout: 60_000 }); // B-life bounds are one-sided (#818)
   await expect(dialog.getByRole("status")).toContainText("1 failure at");
   await expect(dialog.locator(".js-plotly-plot")).toBeVisible();
   await expect(dialog.getByRole("checkbox")).toHaveCount(2);
@@ -1284,7 +1284,7 @@ test("a built RBD opens whole, and its like-blocks hints fold into one line", as
     await expect(pane.locator(".react-flow__node").first()).toBeVisible();
     await expect.poll(async () => { const b = await blocksInView(pane); return b.all > 10 && b.inside === b.all; }).toBe(true);
     await pane.getByRole("tab", { name: "Calculator" }).click();
-    await pane.getByRole("button", { name: "Calculate" }).click();
+    await pane.getByRole("button", { name: "Calculate", exact: true }).click();
     const fold = pane.locator(".rbd-check-fold:visible").first();
     await expect(fold.locator(".fold-title")).toHaveText("⚠ 3 groups of like blocks are in series: check whether any are redundant");
     await expect(fold.locator("li").first()).toBeHidden();

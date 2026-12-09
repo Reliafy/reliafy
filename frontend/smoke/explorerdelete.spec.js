@@ -48,7 +48,8 @@ test("Delete a branch: the server's counts, one click, gone; Undo brings it all 
   const dialog = page.getByRole("alertdialog", { name: `Delete “Zdel propulsion ${tag}” and everything inside it?` });
   const counts = dialog;
   await expect(counts).toContainText("2 positions inside it");
-  await expect(counts).toContainText("1 fitted item kept, unfitted: it stays on the Assets list");
+  // The item fitted inside is retired with it (since 7 Dec 2026), and comes back with Undo.
+  await expect(counts).toContainText(`Also retires 1 fitted item: Zdel unit ${tag}`);
   await expect(counts).toContainText("1 scheduled task: no longer scheduled");
   await expect(counts).toContainText("1 open work order: cancelled");
   await expect(counts).toContainText("Its history stays in the log");
@@ -65,7 +66,7 @@ test("Delete a branch: the server's counts, one click, gone; Undo brings it all 
   await toast.getByRole("button", { name: "Undo" }).click();
   await expect(toast).toContainText(`Undone: Zdel propulsion ${tag} and everything inside it are back.`);
   await expect(row(page, `Zdel propulsion ${tag}`)).toBeVisible();
-  // The item was kept (never deleted) and is back in its position.
+  // The item retired with the branch is back, and refitted in its position.
   const back = await (await request.get(`${M}/positions/${p.motor.id}`)).json();
   expect(back.retired).toBe(false);
   expect(back.fitted?.item?.name).toBe(`Zdel unit ${tag}`);

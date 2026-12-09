@@ -74,7 +74,7 @@ test("isolate at 1, 2, 3 levels and everything: the rest closed but on show, the
   // this branch; Delete… last.
   await row(page, `Works line A ${tag}`).locator(".tp-nm").click({ button: "right" });
   const menu = rowMenu(page, `Works line A ${tag}`);
-  await expect(menu.getByRole("menuitem")).toHaveText(["Open", "Rename…", "Move to…", "Focus", "Pin this branch", "Copy link", "New position inside", "Add failure report…", "More", "Delete…"]);
+  await expect(menu.getByRole("menuitem")).toHaveText(["Open", "Rename…", "Move to…", "Focus", "Pin this branch", "Copy link", "New position inside", "Add a backup…", "More", "Delete…"]);
   await expect(menu.getByRole("menuitem", { name: "Focus", exact: true })).toHaveAttribute("aria-haspopup", "menu");
   await menu.getByRole("menuitem", { name: "Focus", exact: true }).hover();
   const sub = page.getByRole("menu", { name: "Focus", exact: true });

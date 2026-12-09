@@ -155,8 +155,8 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   let add = addForm(tasks);
   await expect(add).toBeVisible();
   const kinds = add.getByRole("radiogroup", { name: "Kind of task" });
-  await expect(kinds.getByRole("radio")).toHaveText([/On condition/, /Fixed interval/, /Failure finding/, /Redesign/]);
-  await expect(kinds.getByRole("radio", { name: /Fixed interval/ })).toHaveAttribute("aria-checked", "true");
+  await expect(kinds.getByRole("radio")).toHaveText([/On condition/, /Replace at age/, /Failure finding/, /Redesign/]);
+  await expect(kinds.getByRole("radio", { name: /Replace at age/ })).toHaveAttribute("aria-checked", "true");
   await expect(add.getByText(/What does this catch that/)).toHaveCount(0);
   let writes = 0;
   page.on("request", (r) => { if (r.method() === "PUT" && r.url().includes(`/failure-modes/${p.acid.id}/decision`)) writes += 1; });
@@ -172,7 +172,7 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   await expect(dialog(page, "Add a task")).toHaveCount(0); // never a dialog
   await expect(kindOf(page)).toHaveText("Task");
   await expect(titleOf(page)).toHaveText(`Replace the acid pump ${tag}`);
-  await expect(chipsOf(page)).toContainText("Fixed interval");
+  await expect(chipsOf(page)).toContainText("Replace at age");
   await expect(section(page, "Interval").getByRole("spinbutton", { name: "Interval" })).toHaveValue("24");
   const pumpRow = trow(page, `^Task: Replace the acid pump ${tag}`);
   await expect(pumpRow).toHaveAttribute("aria-selected", "true");
@@ -196,7 +196,7 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   // doesn't have yet (failure finding), then the picker. Linked, its row is picked.
   await toMode(page, `Acid under-dosed ${tag}`);
   tasks = tasksOf(page);
-  await expect(chipsOf(page)).toContainText("On condition + Fixed interval");
+  await expect(chipsOf(page)).toContainText("On condition + Replace at age");
   await expect(lines(tasks)).toHaveCount(2);
   await expect(lines(tasks).nth(0)).toContainText(`Weekly pH check ${tag}`);
   await expect(lines(tasks).nth(0)).toContainText("every 1 week");
@@ -212,7 +212,7 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   await addRow(tasks).click();
   add = addForm(tasks);
   await expect(add.getByRole("radiogroup", { name: "Kind of task" }).getByRole("radio"))
-    .toHaveText([/On condition/, /Fixed interval/, /Failure finding/, /Redesign/]);
+    .toHaveText([/On condition/, /Replace at age/, /Failure finding/, /Redesign/]);
   await expect(add.getByRole("radiogroup", { name: "Kind of task" }).getByRole("radio", { name: /Failure finding/ }))
     .toHaveAttribute("aria-checked", "true");
   await add.getByRole("radiogroup", { name: "New or existing task" }).getByRole("radio", { name: "Existing task" }).click();
@@ -237,12 +237,12 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   tasks = tasksOf(page);
   await expect(lines(tasks)).toHaveCount(2);
   await expect(trow(page, `^Task: Backwash the filter ${tag}`)).toHaveCount(0);
-  await expect(chipsOf(page)).toContainText("On condition + Fixed interval");
+  await expect(chipsOf(page)).toContainText("On condition + Replace at age");
 
   // A second task of one kind (Derryn, 9 Nov 2026): an annual fixed-interval deep clean beside the pump swap.
   await addRow(tasks).click();
   add = addForm(tasks);
-  await add.getByRole("radiogroup", { name: "Kind of task" }).getByRole("radio", { name: /Fixed interval/ }).click();
+  await add.getByRole("radiogroup", { name: "Kind of task" }).getByRole("radio", { name: /Replace at age/ }).click();
   await add.getByRole("textbox", { name: "Task" }).fill(`Deep clean ${tag}`);
   await add.getByRole("spinbutton", { name: "Interval" }).fill("12");
   await choose(add.getByRole("combobox", { name: "Interval unit" }), "months");
@@ -259,7 +259,7 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // Beside the table again: each task row's Decision and Task cells (its kind; how often).
   const dosing = trow(page, `^Task: Replace the dosing pump ${tag}`);
-  await expect(dosing).toContainText("Fixed interval");
+  await expect(dosing).toContainText("Replace at age");
   await expect(dosing).toContainText("every 36 months");
 
   // The table: the mode's own task and "+1 task", the row no taller; the tooltip lists both.
@@ -322,7 +322,7 @@ test("one task for several modes: a row under each, adopted by a tap, read-only 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(chipsOf(page)).toContainText("On condition");
   const sharedKind = tasks.getByRole("combobox", { name: `Kind of “Weekly pH check ${tag}”` });
-  expect(await optionLabels(sharedKind)).toEqual(["On condition", "Fixed interval", "Failure finding"]);
+  expect(await optionLabels(sharedKind)).toEqual(["On condition", "Replace at age", "Failure finding"]);
   await choose(sharedKind, "failure_finding");
   await expect(chipsOf(page)).toContainText("Failure finding");
   await expect(lines(tasks)).toHaveCount(1);

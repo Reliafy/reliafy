@@ -11,7 +11,7 @@
 //
 // With SMOKE_SHOTS_DIR set, it also saves screenshots there (for the pull request).
 import { test, expect, open, expectHealthy, postOk } from "./health.js";
-import { headMenu, phoneTree, pickTab } from "./explorer.js";
+import { headMenu, phoneTree, pickTab, subItem } from "./explorer.js";
 import { choose } from "./select.js";
 
 const M = "/api/maintenance";
@@ -174,10 +174,12 @@ test("Failure reports at 400 px: the ⋯ button offers Add failure report…, th
   const more = row(page, `Report circulation ${tag}`).getByRole("button", { name: /^Actions for / });
   await more.click();
   const menu = rowMenu(page, `Report circulation ${tag}`);
-  await expect(menu.getByRole("menuitem", { name: "Add failure report…" })).toBeVisible();
+  // On the Summary tab it's under More › (Add a backup… took its place in the first ten, Dec 2026).
+  const addReport = await subItem(page, menu, "More", "Add failure report…");
+  await expect(addReport).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
   await shot(page, "reports-phone-menu");
-  await menu.getByRole("menuitem", { name: "Add failure report…" }).click();
+  await addReport.click();
   const dialog = page.getByRole("dialog", { name: "New failure report" });
   await expect(dialog).toContainText("Nothing fitted at this position");
   await dialog.getByRole("textbox", { name: /What happened/ }).fill(`Flow dropped to half ${tag}`);

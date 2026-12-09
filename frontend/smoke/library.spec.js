@@ -288,7 +288,7 @@ test("an upload split into datasets goes into a library, from Data and from the 
   const saved = dialog.getByRole("region", { name: "Saved datasets" });
   await expect(saved.getByText("Saved 3 datasets:")).toBeVisible({ timeout: 30_000 });
   await expect(saved.getByRole("status").filter({ hasText: "Added all 3 to" })).toBeVisible();
-  await saved.getByRole("link", { name: `Sites ${tag}` }).click();
+  await saved.getByRole("link", { name: `Sites ${tag}`, exact: true }).click();
   await expect(page).toHaveURL(/\/libraries\/[0-9a-f]{32}$/);
   await expect(page.getByText("3 datasets · 0 models").first()).toBeVisible();
   await expectHealthy(page, problems, { label: "a library filled by a split upload" });
