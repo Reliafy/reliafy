@@ -15,7 +15,7 @@
 import { counted } from "./menuStandard.js";
 import { cellText, costWhere, fromRcm, kindText, money } from "./lsaTab.js";
 import { sig } from "./positionForecast.js";
-import { formatDate, formatDay } from "./dates.js";
+import { formatDay } from "./dates.js";
 import { packageExtras, taskExtras } from "./taskExtras.js";
 import { formatCount, formatDecimals } from "./format.js";
 

@@ -18,7 +18,7 @@ import {
   CATEGORY_LABEL, COLUMN, COLUMNS, CONSEQUENCE_LABEL, DEFAULT_COLUMNS, EVIDENT_LABEL, consequenceText, FUNCTION_MAX, FUNCTION_NUDGE, LEVEL_OF, NAME_COLUMN, functionCount,
   belowDecisionText, belowOf, decisionBody, belowPending, phoneLine, consequenceWords, checkCounts, decisionText, insideWords,
   intervalText, isCombination, memberEvidenceLine, moreTasks, nameOf, shownStatus, tasksOf, tasksTip, taskSumTip, checkValue,
-  OUTCOME_LABEL, decisionWithMemberEvidence, everyText, memberEvidenceText, taskKindText, taskServesTip, taskSharedText,
+  decisionWithMemberEvidence, everyText, taskKindText, taskServesTip, taskSharedText,
 } from "../rcmWorksheet.js";
 import { charCount } from "../maintenanceText.js";
 import { modeAnswers } from "../decisionCheck.js";
@@ -453,7 +453,7 @@ const toneOf = (text) => (/to decide|to review|not analysed|no functional failur
 //   options    the server's RCM options (step 3's chips, the evidence picker); workings: the
 //              function notes a decision can link (explorerRcm.js workingsFor)
 export function Details({
-  r, display, whole = display, readOnly, onCommit, onAdd, onDelete, onDecision, onClose, onSelect, phone, headingRef, ops, links,
+  r, display, whole = display, readOnly, onCommit, onAdd, onDelete, onClose, onSelect, phone, headingRef, ops, links,
   expanded = false, onExpand = null, onCollapse = null, addStart = null, onSaid = null, onMove = null, fmea = null,
   options = null, workings = [],
 }) {
@@ -624,44 +624,6 @@ export function Details({
   // {at}: a combination's member's own evidence (its index), or the decision's (at null).
   const [linkingEvidence, setLinkingEvidence] = useState(null);
   useEffect(() => setLinkingEvidence(null), [r.key]);
-  // Step 3's open "Evidence": the evidence (Link evidence… when none), what it says and a
-  // combination's members' own evidence. The rationale is the failure mode's notes and
-  // rationale under its title: one place (Derryn, 9 Nov 2026).
-  const evidenceOf = (m, { bare = false } = {}) => {
-    const d = m.ref.decision;
-    return (
-    <>
-      <div className="rw-evidence">
-        {!bare && <span className="rw-evlabel">Evidence</span>}
-        {d.status === "unevidenced" ? (
-          <>
-            None linked{!readOnly && ops?.decide && <> · <button type="button" className="link" onClick={() => setLinkingEvidence({ at: null })}
-                                                 title="Link the model, analysis, report or function notes behind this decision (optional)">Link evidence…</button></>}
-          </>
-        ) : (
-          <>
-            {d.status && <RcmStatusBadge status={d.status} kind={d.evidence_kind} />}
-            {d.artifact_name && (d.evidence_kind === "working" && d.working && onSelect
-              ? <button type="button" className="link" onClick={() => onSelect(d.working.id, { notes: true })}
-                        title="Open the function's notes and rationale">{d.artifact_name}</button>
-              : d.artifact_link_path
-                ? <Link to={d.artifact_link_path}>{d.artifact_name}</Link> : <span>{d.artifact_name}</span>)}
-            {d.artifact_name && d.window_words && <span className="text-muted sm"> · only {d.window_words}</span>}
-            {!d.status && !d.artifact_name && "None needed"}
-            {!readOnly && ops?.decide && (
-              <> · <button type="button" className="link" onClick={() => setLinkingEvidence({ at: null })}
-                           title="Link other evidence, or none">Change evidence…</button></>
-            )}
-          </>
-        )}
-      </div>
-      {d.status !== "unevidenced" && (d.summary || d.reason) ? <p className="rw-dwhy text-muted xs">{d.summary || d.reason}</p> : null}
-      {isCombination(d) && d.outcomes.some((o) => o.status) && (
-        <ul className="rw-members">{d.outcomes.filter((o) => o.status).map((o, i) => <li key={`${o.outcome}:${i}`}>{memberEvidenceLine(o)}</li>)}</ul>
-      )}
-    </>
-    );
-  };
   // A failure mode's Rationale row (Derryn, 9 Nov 2026): its first line "Based on:" the
   // evidence as citations (the linked model, analysis, report or function notes, with Link… /
   // Change…), the evidence's status at its right; a combination's members' own evidence and

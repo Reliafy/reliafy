@@ -80,7 +80,6 @@ export const STRUCTURE_PATH = "/systems/structure";
 // place rather than navigating (sidebarMenu.js), so its own landing page,
 // when that isn't one of its children (/models, /strategy), isn't in the
 // menu: it's reached from breadcrumbs, links and the collapsed rail.
-const ASSETS_PATH = "/asset-register";
 
 export const ENTRIES = [
   { id: "home", label: "Home", to: "/home" },

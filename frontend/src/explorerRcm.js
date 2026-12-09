@@ -10,7 +10,7 @@
 // (right-click, ⋯ or Shift+F10), and the RCM chips.
 
 import {
-  COLUMN, COLUMNS, CONSEQUENCE_LABEL, DEFAULT_COLUMNS, blank as rcmBlank, checkValue, decidedWords, decisionCardLines, decisionRows, intervalText,
+  COLUMN, COLUMNS, DEFAULT_COLUMNS, blank as rcmBlank, decidedWords, decisionCardLines, decisionRows, intervalText,
   isCombination, modeCounts, moreTasks, isHidden, rowText as rcmText, tasksOf, addModeTasks, addTasks, blankTasks,
   INTERVAL_DIFFERS, TO_LOOK_AT,
 } from "./rcmWorksheet.js";

@@ -11,7 +11,7 @@ import { CloseIcon } from "./icons.jsx";
 import { downloadStressStrengthPython, stressStrength } from "../api.js";
 import { latestOnly } from "../modelNext.js";
 import {
-  AGE_DISTRIBUTIONS, MAX_AGES, ageAnswerFacts, ageRequestBody, answerFacts, checkAges, checkLoads, checkTarget,
+  AGE_DISTRIBUTIONS, MAX_AGES, ageAnswerFacts, ageRequestBody, answerFacts, checkAges, checkLoads,
   paramNames, requestBody, startRows,
 } from "../stressStrength.js";
 import { paramLabel } from "../paramLabels.js";

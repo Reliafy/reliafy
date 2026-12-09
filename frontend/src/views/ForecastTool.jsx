@@ -88,7 +88,7 @@ function Lines({ out, view, money }) {
   );
 }
 
-function Chart({ out, view, money }) {
+function Chart({ out, view }) {
   const s = seriesOf(out, view);
   const y = s.map((r) => r.value);
   if (!y.some((v) => v > 0)) return null;

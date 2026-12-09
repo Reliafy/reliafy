@@ -182,7 +182,7 @@ export default function EvidencePicker({ expectedType, analysisKind, value, onCh
 // type and filtered by kind, grouped by where each is from. A failure history can be limited to the
 // lives fitted between two dates, and "Fit a life model on part of the history" fits one on them
 // (saved to Models, attached to the position for this mode) and picks it, its window kept with it.
-function FoundEvidence({ positionId, modeId, value, onChange, group }) {
+function FoundEvidence({ positionId, modeId, value, onChange }) {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(null);
   const [q, setQ] = useState("");
