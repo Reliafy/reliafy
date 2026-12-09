@@ -29,6 +29,7 @@ from backend.units import unit_in_text
 from surpyval import KaplanMeier, gray_test, logrank, rmst_diff
 from backend.errors import client_message
 from backend.warn_capture import ignore_warnings
+from backend.numbers import finite_or_none as _number
 
 ALPHA = 0.05  # the tests' significance level (a test, not a bound)
 CI_ALPHA = 0.10  # the average lives' and their differences' intervals: 90% two-sided (backend.levels)
@@ -92,14 +93,6 @@ def statuses_from_modes(cause: list, c: Optional[np.ndarray], mode_name: str) ->
             f"{unnamed:,} row{'s' if unnamed != 1 else ''} failed with no failure mode in {mode_name}. Fill in "
             "each failure's mode, or mark those units still running.")
     return c, [None if c[i] == 1 else cause[i] for i in range(len(c))]
-
-
-def _number(label) -> Optional[float]:
-    try:
-        v = float(label)
-    except (TypeError, ValueError):
-        return None
-    return v if np.isfinite(v) else None
 
 
 def _natural_order(labels) -> list[str]:

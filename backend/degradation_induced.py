@@ -15,23 +15,15 @@ views.
 from __future__ import annotations
 
 import math
-from typing import Optional
 
 import numpy as np
 from backend.errors import client_message
+from backend.numbers import finite_or_none as _f
 
 N_SAMPLES = 10_000
 SEED = 0
 GRID_POINTS = 200
 MAX_POINTS = 50
-
-
-def _f(v) -> Optional[float]:
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    return f if math.isfinite(f) else None
 
 
 def _col(a) -> list:

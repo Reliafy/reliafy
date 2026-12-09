@@ -40,6 +40,7 @@ import numpy as np
 import pandas as pd
 from backend.errors import client_reason
 from backend.warn_capture import ignore_warnings
+from backend.numbers import finite_or_none as _num
 
 logger = logging.getLogger(__name__)
 
@@ -253,14 +254,6 @@ def _level_text(value) -> str:
 
 def unavailable(reason: str) -> dict:
     return {"available": False, "reason": reason}
-
-
-def _num(v) -> Optional[float]:
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    return f if np.isfinite(f) else None
 
 
 def _fmt_p(p: Optional[float]) -> str:

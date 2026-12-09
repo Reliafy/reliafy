@@ -48,6 +48,7 @@ import pandas as pd
 
 from backend.services import access, time_zones
 from backend.units import unit_in_text
+from backend.numbers import finite_or_none as _f
 
 # Row cap per log: far beyond any real plant log of one diagram, and keeps a
 # document well inside MongoDB's 16 MB.
@@ -1082,14 +1083,6 @@ def _timelines(graph: dict, log: dict):
     except ValueError as exc:
         raise OutageLogError(f"Couldn't merge the outages through the diagram: {exc}") from exc
     return system, timelines, blocks, gates, per, info
-
-
-def _f(v) -> Optional[float]:
-    try:
-        v = float(v)
-    except (TypeError, ValueError):
-        return None
-    return v if math.isfinite(v) else None
 
 
 def _round(v, digits: int = 6):

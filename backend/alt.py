@@ -49,6 +49,7 @@ from surpyval import AcceleratedLife
 from surpyval.univariate.regression import accelerated_life as _al
 from backend.errors import client_message
 from backend.warn_capture import collect_warnings, ignore_warnings
+from backend.numbers import finite_or_none as _finite_or_none
 
 _LM = _al.LIFE_MODELS
 
@@ -2210,14 +2211,6 @@ def plain_life_model(name: str) -> str:
 def _plain_text(text: str) -> str:
     """SurPyval's words with the app's names for the life models."""
     return _LIFE_MODEL_WORD.sub(lambda m: plain_life_model(m.group(1)), str(text or ""))
-
-
-def _finite_or_none(v) -> Optional[float]:
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    return f if math.isfinite(f) else None
 
 
 def _test_row(row: Optional[dict]) -> Optional[dict]:

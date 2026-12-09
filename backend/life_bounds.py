@@ -16,13 +16,13 @@ end of the two-sided ``1 − 2α`` interval is the one-sided ``1 − α`` bound.
 
 from __future__ import annotations
 
-import math
 from typing import Optional
 
 import numpy as np
 from backend import exact_exponential
 from backend.errors import client_reason
 from backend.warn_capture import ignore_warnings
+from backend.numbers import finite_or_none as _num
 
 # The B-lives the life card shows: the fraction failed, and its label.
 B_LIVES = ((0.01, "B1"), (0.05, "B5"), (0.10, "B10"), (0.50, "B50"))
@@ -48,14 +48,6 @@ HR_MEAN_NOTE = ("No bound on the mean life: SurPyval doesn't give one for a mode
 EXACT_NOTES = tuple(exact_exponential.NOTE.values())  # a constant rate's exact bounds: notes, not refusals
 CREDIBLE_NOTE = ("The bounds are credible intervals from a Bayesian update: the level shown is the chance, given "
                  "the baseline and the data, that the value lies within the bound. They aren't confidence bounds.")
-
-
-def _num(v) -> Optional[float]:
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    return f if math.isfinite(f) else None
 
 
 def check_confidence(confidence) -> float:
