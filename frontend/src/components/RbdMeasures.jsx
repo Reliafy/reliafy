@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Fold from "./ui/Fold.jsx";
 import { getRbdJob, rbdMeasures } from "../api.js";
+import { pollJob } from "../jobPolling.js";
 import Plot from "./Plot.jsx";
 import { CATEGORY, COLORWAY, DATA_INK } from "../plotTheme.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
@@ -35,8 +36,6 @@ export const TABS = [
   { value: "uncertainty", label: "Uncertainty", question: "Whose uncertainty widens the answer?" },
 ];
 
-const POLL_FIRST_MS = 1500;
-const POLL_MAX_MS = 6000;
 const TOP = 6; // curves and bars shown
 
 const pct = (v, d = 1) => (v == null || !Number.isFinite(v) ? "—" : formatPercentDecimals(v, { decimals: d }));
@@ -118,37 +117,21 @@ export default function RbdMeasure({ graph, rbdId = null, measure, windowLen = n
   const jobId = job?.job_id;
   useEffect(() => {
     if (!jobId) return undefined;
-    let cancelled = false;
-    let timer = null;
-    let delay = POLL_FIRST_MS;
-    let failures = 0;
-    const poll = async () => {
-      try {
-        const view = await getRbdJob(jobId);
-        if (cancelled) return;
-        failures = 0;
-        if (view.status === "done" || view.status === "failed") {
-          setJob(null);
-          if (view.status === "done") setData(view.result);
-          else setError(view.error || "The calculation failed.");
-          setBusy(false);
-          return;
-        }
-        setJob((prev) => (prev && prev.job_id === jobId ? { ...prev, ...view } : prev));
-      } catch (err) {
-        if (cancelled) return;
-        if (err.status === 404 || ++failures >= 6) {
-          setJob(null);
-          setError(err.status === 404 ? "The calculation was lost — run it again." : err.message);
-          setBusy(false);
-          return;
-        }
+    return pollJob(() => getRbdJob(jobId), (view) => {
+      if (view.status === "done" || view.status === "failed") {
+        setJob(null);
+        if (view.status === "done") setData(view.result);
+        else setError(view.error || "The calculation failed.");
+        setBusy(false);
+        return true;
       }
-      delay = Math.min(delay * 1.3, POLL_MAX_MS);
-      timer = setTimeout(poll, delay);
-    };
-    timer = setTimeout(poll, POLL_FIRST_MS);
-    return () => { cancelled = true; clearTimeout(timer); };
+      setJob((prev) => (prev && prev.job_id === jobId ? { ...prev, ...view } : prev));
+      return false;
+    }, (err) => {
+      setJob(null);
+      setError(err.status === 404 ? "The calculation was lost — run it again." : err.message);
+      setBusy(false);
+    });
   }, [jobId]);
 
   const shown = data && data.measure === measure ? data : null;
