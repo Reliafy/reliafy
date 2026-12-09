@@ -5,7 +5,7 @@ import FormModal from "./ui/FormModal.jsx";
 import Select from "./Select.jsx";
 import Field from "./ui/Field.jsx";
 import { getModel, listRbds } from "../api.js";
-import { STEP_LABELS, STEP_WHAT, nextStepLink, nextStepsFor, plainName, savedModelRef, stepsFor } from "../modelNext.js";
+import { STEP_LABELS, STEP_WHAT, nextStepLink, plainName, savedModelRef, stepsFor } from "../modelNext.js";
 import { InlineError } from "./ui/Callout.jsx";
 
 // "Use this model" (#294): the tools a fitted non-repairable model feeds, each opened

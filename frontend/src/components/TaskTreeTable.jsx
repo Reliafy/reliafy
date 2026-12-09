@@ -11,7 +11,7 @@ import { panelMode } from "./panel.js";
 import { useSendOnce } from "./ui/useSendOnce.js";
 import { AddPackageDialog, PackageTasks, PackageView, overdueNote } from "./LsaPanel.jsx";
 import { latestOnly } from "../explorerMissions.js";
-import { EXTRA_TYPE, PKG_REF_TYPE, PKG_TYPE, levelDueCell, packageCell, packageWhere, rankPackages, taskCell, visitFor } from "../explorerTasks.js";
+import { EXTRA_TYPE, PKG_REF_TYPE, PKG_TYPE, levelDueCell, packageCell, rankPackages, taskCell, visitFor } from "../explorerTasks.js";
 import { cadenceWords, ordinal, packageScope, taskOnText } from "../lsaTab.js";
 import "./LsaPanel.css";
 import "./TaskTreeTable.css";

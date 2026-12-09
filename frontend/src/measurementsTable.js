@@ -11,7 +11,7 @@
 import { toCsv } from "./csv.js";
 import { nextSort, sortParam } from "./lsaTab.js";
 import { dayOf } from "./dates.js";
-import { dayText, numberText, readingValueText } from "./measuringPoint.js";
+import { dayText, readingValueText } from "./measuringPoint.js";
 import { consumableState, monthlyTotals, qtyText, stockText } from "./consumables.js";
 import {
   STATES, channelChip, channelPlace, channelValues, isFed, isSetting, needsAttention, nextReading, nextReadingOn, placeOf, pointChip,

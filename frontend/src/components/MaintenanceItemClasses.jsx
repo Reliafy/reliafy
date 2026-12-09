@@ -12,7 +12,7 @@ import {
 import { Field } from "./MaintenanceParts.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import {
-  ATTRIBUTE_KINDS, attributeRows, attributeText, attributeValueText, attributesBody, flattenClasses, importSummary,
+  ATTRIBUTE_KINDS, attributeRows, attributeText, attributeValueText, attributesBody, importSummary,
   subtreeIds, viaText,
 } from "../maintenanceItemClasses.js";
 import { DESCRIPTION_HINT, tooLong } from "../maintenanceText.js";

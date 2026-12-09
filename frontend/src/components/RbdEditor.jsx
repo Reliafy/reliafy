@@ -1557,7 +1557,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     [loadGraph, onModelAdded]
   );
 
-  const newRbd = useCallback(() => {
+  const _newRbd = useCallback(() => {
     idRef.current = 1;
     setNodes(INITIAL_NODES);
     setEdges([]);

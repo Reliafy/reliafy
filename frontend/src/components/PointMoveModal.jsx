@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { getMaintenanceTree, moveMeasurementPoint } from "../api.js";
 import { pointMoveChoices } from "../measuringPoint.js";
-import { Field } from "./MaintenanceParts.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import { EXPLORER_PATH } from "../navigation.js";
 import "../views/AssetExplorer.css";

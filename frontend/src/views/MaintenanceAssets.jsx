@@ -98,7 +98,6 @@ export default function MaintenanceAssets() {
   );
 
   const workOrders = useWorkManagementOn();
-  const rest = view?.not_placed;
   const stray = strayPositions(view);
   const all = useMemo(() => assetRows(view), [view]);
   // The type filter: shown when both places and equipment with no place are listed.
