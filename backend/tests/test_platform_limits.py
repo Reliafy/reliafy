@@ -336,7 +336,9 @@ def test_frontend_event_names_are_allowed():
 
     from backend.routers.telemetry import CLIENT_EVENTS
 
-    src = (REPO / "frontend" / "src" / "api.js").read_text()
+    # api.js gathers the files under src/api/, where the calls are.
+    api = REPO / "frontend" / "src"
+    src = "\n".join(f.read_text() for f in [api / "api.js", *sorted((api / "api").rglob("*.js"))])
     names = set()
     for m in re.finditer(r"(?<!function )withEvent\(", src):
         depth, i = 1, m.end()
