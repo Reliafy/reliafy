@@ -410,13 +410,13 @@ def test_refitting_a_referenced_model_makes_the_saved_result_stale(client, monke
     proportional-hazards one) carries only the id, so the model's fit is part
     of the availability and exact keys (with the window and state as before):
     a refit invalidates the saved results, a rename doesn't."""
-    from backend.routers import rbds as rbds_routes
     from backend.services import models as models_service
+    from backend.services import rbd_requests
     from backend.services import rbds as rbds_service
 
     # The exact figures aren't computed here (the saved ones are what free
     # viewers and public links rely on): stub them for the app's endpoint.
-    monkeypatch.setattr(rbds_routes, "exact_payload", lambda *a, **k: {
+    monkeypatch.setattr(rbd_requests, "exact_payload", lambda *a, **k: {
         "steady_state_availability": 0.9, "exact": {"status": "ok"}})
 
     db = client.db

@@ -8,6 +8,7 @@ in the log is deleted: work orders already there are hidden and show again when 
 on. A task's "last done" is a plan input set directly on the task: it moves the forecast
 and writes nothing else (no work done, no fitment, no work order)."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from datetime import date
 
 import mongomock
@@ -228,12 +229,11 @@ def test_the_routes_refuse_and_last_done_is_set_on_the_task(monkeypatch, off):
     from backend import db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     store = GraphStore(":memory:", PROJECTORS)
     monkeypatch.setattr(db, "_db", mongomock.MongoClient()["wm_off_routes"])
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", store)
+    monkeypatch.setattr(maintenance_runtime, "_store", store)
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"w@x.com"})
     app.dependency_overrides[get_current_user] = lambda: {

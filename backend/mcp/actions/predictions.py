@@ -86,7 +86,7 @@ def _product_lines(db, user: dict, product_id: str) -> dict:
     """A product's parts list as lines, for a Reliafy Maintenance user."""
     from backend.maintenance.access import allowed
     from backend.maintenance.service import Invalid, Maintenance, NotFound
-    from backend.routers.maintenance import get_store
+    from backend.maintenance.runtime import get_store
     from backend.services import time_zones
 
     if not allowed(user):

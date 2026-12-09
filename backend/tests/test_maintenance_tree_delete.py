@@ -2,6 +2,7 @@
 everything below it, keeps the history, and comes back as a unit (restore with
 cascade). A rebuilt graph is the same as the live one at every step."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import pytest
 
 from backend.maintenance.service import PROJECTORS, Invalid, Maintenance
@@ -207,11 +208,10 @@ def env_client(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_test"])
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     app.dependency_overrides[get_current_user] = lambda: {
@@ -228,7 +228,6 @@ def test_deleting_a_position_retires_its_items_over_rest(env_client):
     fitted at once, a counter with readings; then the motor position deleted. Its items must be taken out
     (item.removed, through the log) and retired (Derryn, 7 Dec 2026), each item's page must say "Not
     fitted"; the location must have no positions left. A rebuilt graph matches the live one."""
-    from backend.routers import maintenance as router
 
     client = env_client[0]
     loc = client.post("/api/maintenance/locations", json={"name": "Mill"}).json()["id"]
@@ -258,7 +257,7 @@ def test_deleting_a_position_retires_its_items_over_rest(env_client):
         assert again.status_code == 422 and "already deleted" in again.text
     loc_preview = client.post(f"/api/maintenance/locations/{loc}/retire", json={"cascade": True, "dry_run": True})
     assert loc_preview.status_code == 200 and loc_preview.json()["positions"] == 0
-    store = router._store
+    store = maintenance_runtime._store
     before = store.snapshot()
     store.rebuild()
     assert store.snapshot() == before
@@ -330,7 +329,6 @@ def test_deleting_a_parent_retires_the_items_fitted_in_it_and_undo_refits_them_o
     """Derryn, 7 Dec 2026: a position with a fitted item, and a child position with a fitted item;
     deleting the parent retires both items (taken out through the log first, fitments and age kept);
     a spare elsewhere is untouched. Undo brings both back, active and fitted where they were."""
-    from backend.routers import maintenance as router
 
     client = env_client[0]
     pump = client.post("/api/maintenance/positions", json={"name": "Pump P-101"}).json()["id"]
@@ -352,8 +350,8 @@ def test_deleting_a_parent_retires_the_items_fitted_in_it_and_undo_refits_them_o
     assert done.status_code == 200, done.text
     assert sorted(done.json()["items_retired"]) == sorted([item["Pump P-101-A"], item["Motor M-7"]])
     # Through the log: taken out, then retired (retiring an item refuses while it's fitted).
-    assert len(router._store.events(ORG, 1000, type="item.removed")) == 2
-    assert len(router._store.events(ORG, 1000, type="item.retired")) == 2
+    assert len(maintenance_runtime._store.events(ORG, 1000, type="item.removed")) == 2
+    assert len(maintenance_runtime._store.events(ORG, 1000, type="item.retired")) == 2
     for name in ("Pump P-101-A", "Motor M-7"):
         page = client.get(f"/api/maintenance/items/{item[name]}").json()
         assert page["retired"] is True and page["fitted_to"] is None
@@ -369,7 +367,7 @@ def test_deleting_a_parent_retires_the_items_fitted_in_it_and_undo_refits_them_o
     for name, pos in (("Pump P-101-A", pump), ("Motor M-7", motor)):
         page = client.get(f"/api/maintenance/items/{item[name]}").json()
         assert page["retired"] is False and page["fitted_to"]["id"] == pos
-    store = router._store
+    store = maintenance_runtime._store
     snap = store.snapshot()
     store.rebuild()
     assert store.snapshot() == snap

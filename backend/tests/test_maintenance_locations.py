@@ -3,6 +3,7 @@ position's location, set or inherited; a fitted item is where its position is;
 placements only for items that aren't fitted; a location's view of the positions
 and items there; work orders by area."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from datetime import date, timedelta
 
 import mongomock
@@ -312,7 +313,6 @@ def api(monkeypatch, tmp_path):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
     monkeypatch.setattr(config, "BILLING_ENABLED", False)
@@ -321,7 +321,7 @@ def api(monkeypatch, tmp_path):
     test_db = mongomock.MongoClient()["maint_locations_api"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     user = {"uid": "user-l", "email": "l@example.org", "name": "L", "email_verified": True}
     test_db.users.insert_one({"_id": "user-l", "email": "l@example.org", "name": "L", "email_verified": True})
     app.dependency_overrides[get_current_user] = lambda: user

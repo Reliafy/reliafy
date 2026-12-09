@@ -13,6 +13,7 @@ By hand, R(t + 140) / R(t) with R(t) = exp(-(t / 9000)^2.2): from 6,100 h about 
 weekend's reading of 6,240 h, about 97.79%.
 """
 
+from backend.maintenance import runtime as maintenance_runtime
 import math
 from datetime import datetime, timezone
 
@@ -46,14 +47,13 @@ def env(monkeypatch):
     from backend import db as db_mod
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
     from backend.services import time_zones
 
     monkeypatch.setattr(time_zones, "_now", lambda: datetime.fromisoformat(TODAY).replace(hour=8, tzinfo=timezone.utc))
     d = mongomock.MongoClient()["flt_j08"]
     store = GraphStore(":memory:", PROJECTORS)
     monkeypatch.setattr(db_mod, "_db", d)
-    monkeypatch.setattr(router, "_store", store)
+    monkeypatch.setattr(maintenance_runtime, "_store", store)
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     app.dependency_overrides[get_current_user] = lambda: {

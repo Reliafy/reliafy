@@ -98,9 +98,9 @@ def register() -> None:
     from backend.maintenance.service import Invalid, Maintenance, NeedsChoice, NotFound, WorkManagementOff, summary
     from backend.maintenance.service import work_management_on
     from backend.mcp_server import _READ, _WRITE, _caller, _db, _reader, mcp
-    from backend.routers.maintenance import (document_link, get_store, ingest_document, link_payload, photo_links,
+    from backend.maintenance.runtime import (document_link, get_store, ingest_document, link_payload, photo_links,
                                              remove_document, remove_photo, served_photo)
-    from backend.routers.maintenance import remove_function as remove_function_and_documents
+    from backend.maintenance.runtime import remove_function as remove_function_and_documents
     from backend.services import access as access_service
     from backend.services import time_zones
 

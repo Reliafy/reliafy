@@ -3,6 +3,7 @@ rates (backend/services/reliability_prediction.py). The maths by hand, the
 roll-up over assemblies, a product's parts list as lines, the app's routes,
 the MCP actions (and so REST and the CLI), and the shared sample."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import math
 
 import mongomock
@@ -294,7 +295,6 @@ def test_a_products_parts_list_over_the_app(monkeypatch):
     from backend.main import app
     from backend.maintenance.service import PROJECTORS, Maintenance
     from backend.maintenance.store import GraphStore
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
     monkeypatch.setattr(config, "BILLING_ENABLED", False)
@@ -304,7 +304,7 @@ def test_a_products_parts_list_over_the_app(monkeypatch):
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
     store = GraphStore(":memory:", PROJECTORS)
-    monkeypatch.setattr(router, "_store", store)
+    monkeypatch.setattr(maintenance_runtime, "_store", store)
     test_db.users.insert_one({"_id": OWNER, "email": "a@example.com", "name": "A", "email_verified": True})
     app.dependency_overrides[get_current_user] = lambda: {"uid": OWNER, "email": "a@example.com", "name": "A",
                                                           "email_verified": True}

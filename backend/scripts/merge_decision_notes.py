@@ -43,7 +43,7 @@ def main(argv=None) -> int:
     parser.add_argument("--apply", action="store_true", help="write the merge events (default: a dry run)")
     args = parser.parse_args(argv)
 
-    from backend.routers.maintenance import get_store
+    from backend.maintenance.runtime import get_store
 
     print(json.dumps(merge(get_store(), args.org, args.apply), indent=2))
     return 0

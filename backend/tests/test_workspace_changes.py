@@ -1,6 +1,7 @@
 """What changed in a workspace over a period (#41): every fact from stored
 data — timestamps, the refit and forecast logs, alert firings and runs."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import matplotlib
 
 matplotlib.use("Agg")
@@ -278,18 +279,17 @@ def test_rcm_evidence_whose_model_was_refitted_shows_its_status_before_and_now(c
     from backend import config
     from backend.maintenance.service import PROJECTORS, Maintenance
     from backend.maintenance.store import GraphStore
-    from backend.routers import maintenance as maintenance_router
     from backend.services import workspace_changes as wc
 
     db = client.db
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
-    monkeypatch.setattr(maintenance_router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     wear_out = {**WEIBULL_RESULTS, "randomness": {"verdict": "wear_out", "beta": 3.1, "beta_ci": [2.2, 4.4]}}
     random_ = {**WEIBULL_RESULTS, "randomness": {"verdict": "random", "beta": 1.1, "beta_ci": [0.7, 1.6]}}
     put(db, "models", "seal-model", A, ago(days=90), results=wear_out)
     put(db, "models", "other-model", A, ago(days=90), results=random_)
-    m = Maintenance(maintenance_router._store, A, A)
+    m = Maintenance(maintenance_runtime._store, A, A)
     pid = m.create_position("Pump")["id"]
     ff = m.add_functional_failure(m.add_function(pid, "Pump water")["id"], "No flow")
     for text, model_id in (("Seal leak", "seal-model"), ("Bearing", "other-model")):

@@ -3,6 +3,7 @@ the review period), the reorder point, the risk at a given stock and a repairabl
 part's pool, read off a forecast's own demand distribution, for a position
 class's spares (Maintenance) and a fleet's replacement part."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import math
 
 import mongomock
@@ -254,12 +255,11 @@ def test_the_rest_routes(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_spares"])
     monkeypatch.setattr(db, "_simulated", True)
     store = GraphStore(":memory:", PROJECTORS)
-    monkeypatch.setattr(router, "_store", store)
+    monkeypatch.setattr(maintenance_runtime, "_store", store)
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     app.dependency_overrides[get_current_user] = lambda: {

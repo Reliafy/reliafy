@@ -4,6 +4,7 @@
 diagram is drawn as if there were no set), and Add a backup… copies a position beside it and
 makes (or grows) its redundancy set in one action, with Undo."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import mongomock
 import pytest
 
@@ -142,12 +143,11 @@ def client(monkeypatch):
     from backend import db as db_mod
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     d = mongomock.MongoClient()["redundancy_tree_rest"]
     monkeypatch.setattr(db_mod, "_db", d)
     monkeypatch.setattr(db_mod, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     app.dependency_overrides[get_current_user] = lambda: {

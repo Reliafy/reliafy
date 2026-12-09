@@ -2,6 +2,7 @@
 calls, gating and results as over MCP, an OpenAPI spec of them, and the
 parity check that keeps MCP, REST, the spec and the CLI in step."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import matplotlib
 
 matplotlib.use("Agg")
@@ -260,12 +261,11 @@ def maint(env, monkeypatch, tmp_path):
     from backend.maintenance import mcp_tools, photos
     from backend.maintenance.service import PROJECTORS
     from backend.maintenance.store import GraphStore
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@example.org"})
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
-    monkeypatch.setattr(router, "_photo_store", photos.FilePhotoStore(str(tmp_path)))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_photo_store", photos.FilePhotoStore(str(tmp_path)))
     mcp_tools.register()
     yield env
     mcp_tools.unregister()

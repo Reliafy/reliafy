@@ -27,7 +27,7 @@ def maintenance_for(ctx: AccessCtx):
 
     def make():
         from backend.maintenance.service import Maintenance
-        from backend.routers.maintenance import get_store
+        from backend.maintenance.runtime import get_store
 
         return Maintenance(get_store(), ctx.write_owner, ctx.uid, time_zone=ctx.time_zone)
 

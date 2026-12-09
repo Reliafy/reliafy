@@ -1,6 +1,7 @@
 """Reliafy Maintenance: the measurement points on a branch of the tree at once
 (GET /api/maintenance/points, the Explorer's Measurements tab)."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from backend.maintenance.service import PROJECTORS, Maintenance
 from backend.maintenance.store import GraphStore
 
@@ -66,11 +67,10 @@ def test_points_route_reads_comma_separated_ids(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_points_at"])
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     client = TestClient(app)

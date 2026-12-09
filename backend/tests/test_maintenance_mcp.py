@@ -6,6 +6,7 @@ A few tools, each with actions (maintenance_<area>(action, ...)) or kinds
 arguments, and plan gating, the heavy slots and the usage log go by
 tool.action."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from datetime import datetime, timezone
 
 import json
@@ -29,7 +30,6 @@ def env(monkeypatch):
     from backend.maintenance.service import PROJECTORS
     from backend.maintenance.store import GraphStore
     from backend.routers import ingest as ingest_router
-    from backend.routers import maintenance as router
     from backend.services import tokens
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
@@ -39,7 +39,7 @@ def env(monkeypatch):
     test_db = mongomock.MongoClient()["reliafy_maint_mcp"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     ingest_router._hits.clear()
     test_db.users.insert_one({"_id": UID, "email": "m@example.org", "name": "M", "email_verified": True})
     mcp_tools.register()
@@ -462,9 +462,8 @@ def _fitted_class(name="Pool pump"):
     """Two pumps of a class with items in and the class's model, as fit_class_model
     records it (straight into the store the MCP tools read)."""
     from backend.maintenance.service import Maintenance, class_id
-    from backend.routers import maintenance as router
 
-    m = Maintenance(router._store, UID, UID)
+    m = Maintenance(maintenance_runtime._store, UID, UID)
     for i in (1, 2):
         pid = m.create_position(f"Pump {i}", position_class=name)["id"]
         m.fit(pid, new_item={"name": f"Pump {i}"}, on="2025-01-01")
@@ -495,9 +494,8 @@ def test_a_class_forecast_over_mcp(env):
 
 def test_a_class_with_no_model_says_so_in_words_and_names_the_tool_over_mcp(env):
     from backend.maintenance.service import Maintenance
-    from backend.routers import maintenance as router
 
-    m = Maintenance(router._store, UID, UID)
+    m = Maintenance(maintenance_runtime._store, UID, UID)
     m.create_position("Feed pump", position_class="Feed pump")
 
     async def flow(client):
@@ -515,11 +513,10 @@ def test_spares_stock_levels_over_mcp(env):
     # plan with maintenance get.class_forecast / spares_plan.
     from backend import mcp_server
     from backend.maintenance.service import Maintenance
-    from backend.routers import maintenance as router
 
     assert "maintenance_get.spares_plan" in mcp_server.HEAVY_TOOLS
     _fitted_class()
-    m = Maintenance(router._store, UID, UID)
+    m = Maintenance(maintenance_runtime._store, UID, UID)
     positions = [p["id"] for p in m.s.nodes(UID, "Position")]
 
     async def flow(client):
@@ -1157,11 +1154,10 @@ def test_an_item_class_fleet_over_mcp_and_rest(env):
     from backend.main import app
     from backend.maintenance import position_models as pm
     from backend.maintenance.service import Maintenance
-    from backend.routers import maintenance as router
     from backend.services import samples
 
     samples.seed_samples(env["db"])
-    m = Maintenance(router._store, UID, UID)
+    m = Maintenance(maintenance_runtime._store, UID, UID)
     day = lambda ago: (date.fromisoformat(m.today()) - timedelta(days=ago)).isoformat()  # noqa: E731
     pump = m.create_item_class("Pump")["id"]
     load = m.create_condition("Load", kind="value")["id"]
@@ -1229,10 +1225,9 @@ def test_a_class_model_by_use_over_mcp(env):
     """unit on class_life_data, fit_class_model and plan_economics: the belts' lives in
     flight hours from their air vehicles' counters (test_maintenance_class_life_by_use)."""
     from backend.maintenance.service import Maintenance
-    from backend.routers import maintenance as router
     from backend.tests.test_maintenance_class_life_by_use import FLEET, _fleet
 
-    m = Maintenance(router._store, UID, UID)
+    m = Maintenance(maintenance_runtime._store, UID, UID)
     _fleet(m)
     m.set_class_costs("Generator belt", planned_cost=200, failure_cost=3000)
 
@@ -1259,11 +1254,10 @@ def test_spares_for_the_year_and_a_stock_count_over_mcp_and_rest(env):
     from backend import mcp_server
     from backend.main import app
     from backend.maintenance.service import Maintenance
-    from backend.routers import maintenance as router
 
     assert {"maintenance_get.spares_year", "maintenance_get.package_parts"} <= set(mcp_server.HEAVY_TOOLS)
     _fitted_class()
-    m = Maintenance(router._store, UID, UID)
+    m = Maintenance(maintenance_runtime._store, UID, UID)
     positions = [p["id"] for p in m.s.nodes(UID, "Position") if p.get("position_class")]
     store = m.create_location("Plant room")["id"]
 

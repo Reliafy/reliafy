@@ -214,7 +214,7 @@ def test_simulation_still_runs_where_a_figure_needs_it(pro):
 
 
 def test_exact_complete_reads_every_route():
-    from backend.routers.rbds import exact_complete
+    from backend.services.rbd_requests import exact_complete
 
     routes = {"mean_availability": {"route": "exact"}, "point_availability": {"route": "numerical"},
               "availability": {"route": "simulated"}}

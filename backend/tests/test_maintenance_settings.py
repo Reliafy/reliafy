@@ -3,6 +3,7 @@ chlorinator output, a pump timer's hours a day), kept as readings that hold unti
 the next change, and readings recorded from a work order (reading.added's new
 work_order_id and task_id) so the history says which work order set it."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import pytest
 
 from backend.maintenance.service import PROJECTORS, Invalid, Maintenance
@@ -131,11 +132,10 @@ def test_the_app_routes_take_kind_range_and_work_order_readings(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_test"])
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     client = TestClient(app)

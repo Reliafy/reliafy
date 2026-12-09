@@ -2,6 +2,7 @@
 event loop a few at a time, photo links' places, expiry and maker, removed
 photos and declined locations."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import io
 import struct
 import zlib
@@ -57,8 +58,8 @@ def api(monkeypatch, tmp_path):
     test_db = mongomock.MongoClient()["maint_limits_api"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
-    monkeypatch.setattr(router, "_photo_store", photos.FilePhotoStore(str(tmp_path)))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_photo_store", photos.FilePhotoStore(str(tmp_path)))
     user = {"uid": UID, "email": "l@example.org", "name": "L", "email_verified": True}
     test_db.users.insert_one({"_id": UID, "email": "l@example.org", "name": "L", "email_verified": True})
     app.dependency_overrides[get_current_user] = lambda: user

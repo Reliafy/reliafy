@@ -1,6 +1,7 @@
 """Reliafy Maintenance: the event-sourced graph store, RCM decisions to tasks,
 work orders, fitments and the life data they give."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from datetime import date, timedelta
 
 import mongomock
@@ -158,12 +159,11 @@ def test_api_is_off_unless_enabled_and_works_when_on(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     test_db = mongomock.MongoClient()["reliafy_test"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     client = TestClient(app)
     app.dependency_overrides[get_current_user] = lambda: {
         "uid": ORG, "email": "a@x.com", "name": "A", "email_verified": True}

@@ -5,6 +5,7 @@ link; deleted with the document. Links (document.added) behave as before.
 
 Every PDF here is a few hand-written bytes built in the test."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import matplotlib
 
 matplotlib.use("Agg")
@@ -146,9 +147,8 @@ def app(maint, monkeypatch, tmp_path):
 
     from backend.auth import get_current_user
     from backend.main import app as fastapi_app
-    from backend.routers import maintenance as router
 
-    monkeypatch.setattr(router, "_document_store", documents.FileDocumentStore(str(tmp_path / "docs")))
+    monkeypatch.setattr(maintenance_runtime, "_document_store", documents.FileDocumentStore(str(tmp_path / "docs")))
     who = {"uid": A}
 
     def user():

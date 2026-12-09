@@ -3,6 +3,7 @@
 written only through the service's methods, only ever adding, checked
 first and all or nothing; over REST (preview and import) and MCP (change import_excel target=rcm position_id). Invented worksheets only."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import io
 
 import mongomock
@@ -277,8 +278,8 @@ def api(monkeypatch, tmp_path):
     test_db = mongomock.MongoClient()["maint_rcm_sheet"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
-    monkeypatch.setattr(router, "_photo_store", photos.FilePhotoStore(str(tmp_path)))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_photo_store", photos.FilePhotoStore(str(tmp_path)))
     users = {UID: {"uid": UID, "email": "r@example.org", "name": "R", "email_verified": True},
              OTHER: {"uid": OTHER, "email": "s@example.org", "name": "S", "email_verified": True},
              "user-t": {"uid": "user-t", "email": "t@example.org", "name": "T", "email_verified": True}}
@@ -394,7 +395,6 @@ def test_usage_names_the_import():
 @pytest.fixture()
 def mcp(monkeypatch, mcp_on):
     from backend import config
-    from backend.routers import maintenance as router
     from backend.tests import test_mcp_uploads as up
 
     env = up.env.__wrapped__(monkeypatch)
@@ -402,7 +402,7 @@ def mcp(monkeypatch, mcp_on):
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {f"{up.A}@example.org"})
     store = GraphStore(":memory:", PROJECTORS)
-    monkeypatch.setattr(router, "_store", store)
+    monkeypatch.setattr(maintenance_runtime, "_store", store)
     env.store, env.up = store, up
     return env
 

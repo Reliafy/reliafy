@@ -2,6 +2,7 @@
 and every task from RCM), an item (it follows the serial number, into a store and to
 another position) or a location (a round or an area inspection)."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import json
 import pathlib
 from datetime import date, timedelta
@@ -384,11 +385,10 @@ def test_the_api_takes_item_and_location_tasks(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_subjects"])
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"s@x.com"})
     app.dependency_overrides[get_current_user] = lambda: {

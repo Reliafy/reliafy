@@ -205,7 +205,7 @@ async def ingest_maintenance_readings(
     fed under that tag; a condition reading past an alarm limit opens an inspection."""
     from backend.maintenance.access import allowed
     from backend.maintenance.service import Invalid, LimitReached, Maintenance
-    from backend.routers.maintenance import get_store
+    from backend.maintenance.runtime import get_store
     from backend.services import time_zones
 
     if not allowed(user):
@@ -238,7 +238,7 @@ async def ingest_maintenance_snapshots(
     from backend.maintenance import signals
     from backend.maintenance.access import allowed
     from backend.maintenance.service import Invalid, LimitReached, Maintenance
-    from backend.routers.maintenance import get_store
+    from backend.maintenance.runtime import get_store
     from backend.services import time_zones
 
     if not allowed(user):

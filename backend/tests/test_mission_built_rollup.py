@@ -9,7 +9,7 @@ and doesn't make the copy stop following the design."""
 import pytest
 
 from backend.maintenance import built_missions
-from backend.routers import rbd_missions as router
+from backend.services import mission_requests as missions
 from backend.services import rbd_missions as rm
 from backend.services.access import AccessCtx
 from backend.tests.test_built_item_inherits_design import (  # noqa: F401 - fixtures
@@ -22,7 +22,7 @@ def _ctx():
 
 
 def _fleet(m, db, monkeypatch):
-    monkeypatch.setattr(router, "maintenance_for", lambda *a, **k: m)
+    monkeypatch.setattr(missions, "maintenance_for", lambda *a, **k: m)
     top, ids, group, rid = _design(m, db)
     o44, _ = _build(m, db, top, "0044")
     o07, by = _build(m, db, top, "0007")
@@ -36,8 +36,8 @@ def _fleet(m, db, monkeypatch):
 
 
 def _rollup(db, rid):
-    rbd = router._rbd_or_404(db, rid, _ctx())[0]
-    return router.built_rollup(db, _ctx(), rbd, rm.LEGACY_ID)
+    rbd = missions.readable_rbd(db, rid, _ctx())
+    return missions.built_rollup(db, _ctx(), rbd, rm.LEGACY_ID)
 
 
 def test_each_built_items_figure_in_one_table(m, db, monkeypatch):
@@ -58,7 +58,7 @@ def test_each_built_items_figure_in_one_table(m, db, monkeypatch):
     # the from-new one and the row says so ("From new (no ages recorded)"), never "As today".
     assert rows["0044"]["no_ages"] is True and not rows["0007"].get("no_ages")
     assert out["all_together"]["chance"] == pytest.approx(a07 * a44, rel=1e-12)
-    assert out["all_together"]["note"] == router.ALL_TOGETHER_NOTE
+    assert out["all_together"]["note"] == missions.ALL_TOGETHER_NOTE
 
 
 def test_renew_this_part_is_a_what_if_on_the_starting_state(m, db, monkeypatch):
@@ -80,7 +80,7 @@ def test_renew_this_part_is_a_what_if_on_the_starting_state(m, db, monkeypatch):
     assert rows["0007"]["chance"] == pytest.approx(design, rel=1e-9)
     assert rows["0007"]["renewed"] == ["Spray pump"]
     # Calculate from today takes it too (its phases and curve agree with the headline).
-    state, notes, ages = router.as_today_state(_ctx().user, ORG, ORG, None, doc["graph"], rm.find(doc["graph"], rm.LEGACY_ID)["phases"])
+    state, notes, ages = missions.as_today_state(_ctx().user, ORG, ORG, None, doc["graph"], rm.find(doc["graph"], rm.LEGACY_ID)["phases"])
     assert pump not in (state or {})
 
     # A change to the design's mission reaches the copy, and the item's renewal stays on it.
@@ -106,9 +106,9 @@ def test_the_setup_takes_renew_and_stress_so_far():
 
 def test_the_roll_up_is_for_a_design_mission_only(m, db, monkeypatch):
     top, ids, group, rid, o44, o07, by = _fleet(m, db, monkeypatch)
-    rbd = router._rbd_or_404(db, _copy(db, o07["top_position_id"])["_id"], _ctx())[0]
-    assert router.built_rollup(db, _ctx(), rbd, rm.LEGACY_ID)[0] == 404
-    monkeypatch.setattr(router, "maintenance_for", lambda *a, **k: None)
+    rbd = missions.readable_rbd(db, _copy(db, o07["top_position_id"])["_id"], _ctx())
+    assert missions.built_rollup(db, _ctx(), rbd, rm.LEGACY_ID)[0] == 404
+    monkeypatch.setattr(missions, "maintenance_for", lambda *a, **k: None)
     assert _rollup(db, rid)[0] == 404
 
 
@@ -116,7 +116,7 @@ def test_items_built_before_the_mission_and_with_no_date_are_in_the_table(m, db,
     """FLT-J02: trucks built with "Date unknown" before the design's mission was added never appeared in
     its Built items table (they had no copy of the mission yet), while one built afterwards did. Every
     built item is flown: the table makes the missing copies first."""
-    monkeypatch.setattr(router, "maintenance_for", lambda *a, **k: m)
+    monkeypatch.setattr(missions, "maintenance_for", lambda *a, **k: m)
     from backend.tests.test_built_item_inherits_design import _model
     from backend.maintenance import position_models as pm
 

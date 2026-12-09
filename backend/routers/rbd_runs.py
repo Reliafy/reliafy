@@ -21,12 +21,11 @@ from backend.db import get_session
 from backend.schema import Rbd
 from backend.services import access as access_service
 from backend.services import billing as billing_service
-from backend.services import compute_core, compute_queue, free_sims
 from backend.services import rbd_runs
 from backend.services import rbds as rbds_service
-from backend.services import runtime_quote
 from backend.services import usage as usage_service
 from backend.services.access import AccessCtx, get_access
+from backend.services.rbd_requests import quote_for
 from backend.services.rbd_analysis import AnalysisError
 from backend.errors import client_message
 from backend.services import rbd_live_models
@@ -35,21 +34,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
 
 RUN_NOT_FOUND = {"detail": "Run not found."}
-
-
-def quote_for(session, graph: dict, t_max=None, quick: bool = False, current_state=None) -> dict:
-    """The quote for a simulation of ``graph`` as the app would run it: on
-    the calculation service when it's configured and the diagram can go
-    there, else in-process."""
-    from backend.services import rbd_analysis
-
-    state = rbd_analysis.parse_current_state(graph, current_state) if current_state else None
-    options = compute_core.availability_options(
-        t_simulation=t_max, state=state, **(free_sims.options() if quick else {}))
-    in_process = not compute_queue.configured() or bool(compute_core.needs_saved_models(graph))
-    machine = runtime_quote.machine_of(in_process)
-    return runtime_quote.quote_runtime(graph, options, machine=machine,
-                                       factor=runtime_quote.current_factor(session, machine))
 
 
 @router.post("/rbds/quote")
@@ -151,7 +135,7 @@ def rerun(run_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(ge
     any current state), paid-gated as Run simulation is: a user without Pro
     gets a free quick run where they have one. Answers ``{run_id, status}``
     of the new run."""
-    from backend.routers.rbds import availability_payload
+    from backend.services.rbd_requests import availability_payload
 
     job = _visible(session, ctx, run_id)
     if job is None:
@@ -185,5 +169,4 @@ def rerun(run_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(ge
     if new is None:
         return JSONResponse(status_code=409, content={"detail": "Nothing new was run."})
     return JSONResponse(content={"run_id": new["_id"], "status": new.get("status")})
-
 

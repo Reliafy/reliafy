@@ -1,6 +1,7 @@
 """The Python client and the ``reliafy`` command (python/reliafy) against a
 real local server: the app on a free port in a thread, auth on, API tokens."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import matplotlib
 
 matplotlib.use("Agg")
@@ -37,7 +38,6 @@ def server(monkeypatch, tmp_path):
     from backend.maintenance.service import PROJECTORS
     from backend.maintenance.store import GraphStore
     from backend.routers import ingest as ingest_router
-    from backend.routers import maintenance as router
     from backend.services import tokens
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
@@ -47,9 +47,9 @@ def server(monkeypatch, tmp_path):
     test_db = mongomock.MongoClient()["reliafy_cli"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
-    monkeypatch.setattr(router, "_photo_store", photos.FilePhotoStore(str(tmp_path / "photos")))
-    monkeypatch.setattr(router, "_document_store", documents.FileDocumentStore(str(tmp_path / "documents")))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_photo_store", photos.FilePhotoStore(str(tmp_path / "photos")))
+    monkeypatch.setattr(maintenance_runtime, "_document_store", documents.FileDocumentStore(str(tmp_path / "documents")))
     ingest_router._hits.clear()
     test_db.users.insert_one({"_id": UID, "email": "cli@example.org", "name": "CLI", "email_verified": True})
     test_db.users.insert_one({"_id": OTHER, "email": "o@example.org", "name": "O", "email_verified": True})

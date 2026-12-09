@@ -457,8 +457,8 @@ class BlockState(BaseModel):
 
 def _repair_availability(db, user: dict, rbd, owners: list, repair_times, period) -> dict[str, Any]:
     """analyse rbd with_repairs: the availability of any diagram with every block repaired
-    (backend/routers/rbd_repair_availability.py, the same answer as the app's)."""
-    from backend.routers.rbd_repair_availability import availability_payload as repair_payload
+    (backend/services/rbd_requests.py, the same answer as the app's)."""
+    from backend.services.rbd_requests import repair_availability_payload as repair_payload
     from backend.services import rbd_repair_availability as rra
     from backend.services.access import PERSONAL, AccessCtx
 
@@ -476,8 +476,8 @@ def _first_failure_answer(db, user: dict, rbd, graph: dict, owners: list, head: 
                           current_state, simulate, target_reliability, evaluate_at, confidence, b_lives,
                           summary_only) -> dict[str, Any]:
     """analyse rbd first_failure: a repairable diagram's time to its first system failure
-    (backend/routers/rbds.py first_failure_payload, the same answer and the same Pro gate as the app's)."""
-    from backend.routers.rbds import first_failure_payload
+    (backend/services/rbd_requests.py first_failure_payload, the same answer and the same Pro gate as the app's)."""
+    from backend.services.rbd_requests import first_failure_payload
     from backend.services.access import PERSONAL, AccessCtx
 
     uid = user["uid"]
@@ -601,7 +601,7 @@ def analyze_rbd(
     reason: call again with simulate=true (Pro) or offer export_python. A long run returns a job_id (get kind
     job). summary_only: headline figures only. with_repairs: any diagram's availability with each block repaired
     (repairs, needs, drivers, answer). guide topic rbd_analysis has more."""
-    from backend.routers.rbds import availability_payload
+    from backend.services.rbd_requests import availability_payload
     from backend.services.access import PERSONAL, AccessCtx
 
     user, db = _caller(ctx), _db()

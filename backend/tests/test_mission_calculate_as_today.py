@@ -11,6 +11,7 @@ By hand: from new R = exp(-(10/400)^1.6 - 10/5000); from today R = R_g(530)/R_g(
 The weakest block's figure is its share of the phase's failures (-ln R by block), not a chance.
 """
 
+from backend.maintenance import runtime as maintenance_runtime
 import math
 
 import mongomock
@@ -42,12 +43,11 @@ def env(monkeypatch):
     from backend import db as db_mod
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     d = mongomock.MongoClient()["calc_as_today"]
     store = GraphStore(":memory:", PROJECTORS)
     monkeypatch.setattr(db_mod, "_db", d)
-    monkeypatch.setattr(router, "_store", store)
+    monkeypatch.setattr(maintenance_runtime, "_store", store)
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     app.dependency_overrides[get_current_user] = lambda: {

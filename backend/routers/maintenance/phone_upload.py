@@ -18,7 +18,8 @@ from backend.services import access as access_service
 from backend.services import time_zones
 from backend.errors import client_message
 from backend.routers.maintenance._base import (
-    document_links, get_store, ingest_photo, maintenance_write, _package, public_router, _read_body, router,
+    document_links, get_store, ingest_photo, link_payload, maintenance_write, _package, public_router, _read_body,
+    router,
     _run, served_document,
 )
 
@@ -36,17 +37,6 @@ def create_photo_link(request: Request, body: dict = Body(...), m: Maintenance =
         target = m.photo_target(str(body.get("target_id") or ""))
         return link_payload(request, m, target, str(body.get("caption") or "")[:200])
     return _run(go)
-
-
-def link_payload(request_or_base, m: Maintenance, target: dict, caption: str = "") -> dict:
-    m.check_limits()
-    doc, token = photo_links().create(m.org, m.actor or m.org, target, caption)
-    if isinstance(request_or_base, str):
-        base = request_or_base
-    else:
-        base = config.PUBLIC_BASE_URL or str(request_or_base.base_url).rstrip("/")
-    return {**photos_mod.PhotoLinks.public(doc), "url": f"{base}/photos/up/{doc['_id']}?t={token}",
-            "max_photos": photos_mod.MAX_PER_LINK}
 
 
 # ---- the phone upload page (public: the link's token is the credential) ---------------------

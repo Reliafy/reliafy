@@ -3,6 +3,7 @@
 graph access only, and never written by the app. The documents here are tiny
 and invented."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import mongomock
 import pytest
 from fastapi.testclient import TestClient
@@ -37,7 +38,6 @@ def env(monkeypatch):
     from backend import db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
     monkeypatch.setattr(config, "BILLING_ENABLED", False)
@@ -47,7 +47,7 @@ def env(monkeypatch):
     test_db = mongomock.MongoClient()["reliafy_graph_design"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     users = {OWNER: {"uid": OWNER, "email": "owner@example.org", "name": "O", "email_verified": True},
              OTHER: {"uid": OTHER, "email": "m@example.org", "name": "M", "email_verified": True}}
     for u in users.values():

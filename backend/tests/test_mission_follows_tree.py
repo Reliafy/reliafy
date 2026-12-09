@@ -123,7 +123,7 @@ def test_a_mission_rewired_by_hand_is_left_as_it_is(m, db):
 
 def test_the_mission_routes_save_the_followed_wiring(m, db, monkeypatch):
     """The answers (REST and MCP) and the mission's page read it wired as the tree says, saved."""
-    from backend.routers import rbd_missions as router
+    from backend.services import mission_requests as router
     from backend.schema import Rbd
     from backend.services import rbds as rbds_service
     from backend.services.access import AccessCtx
@@ -149,7 +149,7 @@ def test_a_frame_marked_never_failing_after_the_mission_is_working_in_its_answer
     """The skid's base frame marked Doesn't fail (always works) after the summer mission was added:
     the answers come out (the frame is Working, saved on the mission), not "Base frame needs a life
     model", the skid's 0.74136 over 2,160 h with either pump, as without a frame."""
-    from backend.routers import rbd_missions as router
+    from backend.services import mission_requests as router
     from backend.schema import Rbd
     from backend.services import rbds as rbds_service
     from backend.services.access import AccessCtx
