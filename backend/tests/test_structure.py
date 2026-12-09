@@ -146,6 +146,8 @@ def _within(name: str, *packages: str) -> bool:
 #: other backend/*.py is a statistics or shared helper module.
 _TOP_LEVEL_NOT_STATISTICS = {"main.py", "compute_app.py", "mcp_server.py", "mcp_actions.py", "mcp_guide.py",
                              "auth.py"}
+#: Packages under backend/ that were one statistics module: their modules are held to the same rule.
+_STATISTICS_PACKAGES = ("backend/fitting/",)
 #: The only maintenance modules that may reach the MCP server and its tables.
 _MAINTENANCE_MCP = {"backend/maintenance/mcp_tools.py", "backend/maintenance/mcp_guide.py"}
 
@@ -158,7 +160,7 @@ def _breaks(importer: str, imported: str) -> str | None:
             importer.startswith(("backend/routers/", "backend/scripts/"))
             or importer in ("backend/main.py", "backend/compute_app.py")):
         return "only the routers, main.py, compute_app.py and the scripts import backend.routers"
-    top_level = importer.count("/") == 1
+    top_level = importer.count("/") == 1 or importer.startswith(_STATISTICS_PACKAGES)
     if top_level and importer.split("/")[1] not in _TOP_LEVEL_NOT_STATISTICS and _within(
             imported, "backend.maintenance", "backend.mcp_server", "backend.mcp"):
         return ("the modules directly under backend/ never import backend.maintenance, backend.mcp_server or "
@@ -217,6 +219,11 @@ def test_the_import_rules_catch_what_they_should():
     assert _breaks("backend/mcp/http.py", "backend.mcp_server") is None
     assert _breaks("backend/mcp_server.py", "backend.mcp.http") is None
     assert _breaks("backend/fitting.py", "backend.mcp.server")
+    # The fitting package, backend/fitting/, is held to what backend/fitting.py was.
+    assert _breaks("backend/fitting/store.py", "backend.maintenance.service")
+    assert _breaks("backend/fitting/dispatch.py", "backend.mcp.server")
+    assert _breaks("backend/fitting/files.py", "backend.routers.models")
+    assert _breaks("backend/fitting/files.py", "backend.fitting.common") is None
     assert _breaks("backend/services/x.py", "backend.mcp.plans")
     assert _breaks("backend/services/x.py", "backend.mcp")
     assert _breaks("backend/maintenance/service.py", "backend.mcp.context")
