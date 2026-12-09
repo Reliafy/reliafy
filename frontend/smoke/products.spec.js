@@ -100,12 +100,13 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     expect(await sideways(page)).toBeLessThanOrEqual(0);
 
     // Built items: on the product's Summary; Build an item checks first, then builds.
+    // Its own count is the first: Revisions, a section inside it, has one too.
     const built = page.getByRole("region", { name: "Built items", exact: true });
     // The count shows once the items have loaded. On a busy CI runner (four workers on one
     // server) that request has taken over 10 s, so wait for it to finish first.
     await expect(built.getByText("Loading…")).toHaveCount(0, { timeout: 45_000 });
-    await expect(built.locator(".psec-count")).toHaveText(/^\d+$/);
-    const before = Number(await built.locator(".psec-count").textContent());
+    await expect(built.locator(".psec-count").first()).toHaveText(/^\d+$/);
+    const before = Number(await built.locator(".psec-count").first().textContent());
     expect(before).toBeGreaterThanOrEqual(3);
     await built.scrollIntoViewIfNeeded();
     await shot(page, `${w}-product-items`);
@@ -124,7 +125,7 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     await shot(page, `${w}-build-dry-run`);
     await dialog.getByRole("button", { name: "Build item" }).click();
     await expect(dialog).toBeHidden({ timeout: 120000 }); // copies the design's tree: slow on a busy machine
-    await expect(built.locator(".psec-count")).toHaveText(String(before + 1), { timeout: 60000 });
+    await expect(built.locator(".psec-count").first()).toHaveText(String(before + 1), { timeout: 60000 });
     await expect(page.locator(".pp-said")).toContainText(`Built ${SMOKE_PRODUCT}`);
     // The same serial again: refused, in plain words.
     await built.getByRole("button", { name: "Build an item…" }).click();

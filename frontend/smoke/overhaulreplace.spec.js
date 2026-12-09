@@ -125,7 +125,7 @@ test("failure finding: a rate that looks like an MTBF is asked about, and the MT
 
   // The other way: the 4,000 entered as the mean life (MTBF).
   await page.getByLabel(/Failure rate λ/).fill("4000");
-  await page.getByTestId("rate-looks-like-mean").getByRole("button", { name: "Enter 4000 as the mean life" }).click();
+  await page.getByTestId("rate-looks-like-mean").getByRole("button", { name: "Enter 4000 as the MTBF" }).click();
   await expect(page.getByRole("radio", { name: "Mean" })).toBeChecked();
   await expect(page.getByLabel(/Mean life \(MTBF\)/)).toHaveValue("4000");
   await page.getByRole("button", { name: "Calculate", exact: true }).click();

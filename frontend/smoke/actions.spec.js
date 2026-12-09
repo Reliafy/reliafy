@@ -101,7 +101,8 @@ test("fit a new model with a prior and save it with its prior", async ({ page, p
   await page.getByLabel(/^Scale η/).fill("1000");
   await page.getByLabel("Shape β").fill("2");
   await page.getByRole("button", { name: "Fit with the prior" }).click();
-  await expect(page.getByText(/the best B10 is about/)).toBeVisible({ timeout: 30_000 });
+  // Labelled numbers, no sentence about them: the posterior B10 with its one-sided bound.
+  await expect(page.getByRole("status").filter({ hasText: "Posterior B10:" })).toContainText("90% one-sided credible", { timeout: 30_000 });
   await expect(page.getByText("90% credible band")).toBeVisible();
   await expectHealthy(page, problems, { label: "fit with a prior", chart: true });
   await page.getByRole("textbox", { name: "Model name" }).fill("Smoke bearings with a prior");

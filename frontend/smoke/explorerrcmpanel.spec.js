@@ -164,7 +164,7 @@ test("a click shows the details beside the table; a double-click on the name spr
   await which.getByRole("radio", { name: /Task\(s\) worth doing/ }).click();
   const firstTask = todo.getByRole("group", { name: "The decision's task" });
   await expect(firstTask.getByRole("radiogroup", { name: "Kind of task" }).getByRole("radio"))
-    .toHaveText([/On condition/, /Fixed interval/, /Failure finding/]);
+    .toHaveText([/On condition/, /Replace at age/, /Failure finding/]);
   await page.waitForTimeout(300);
   expect(firstPuts).toBe(0);
   page.off("request", countPut);
