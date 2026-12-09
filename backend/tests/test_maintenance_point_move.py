@@ -87,6 +87,7 @@ def test_an_open_alarm_work_order_goes_with_it(m):
     _rebuilds_the_same(m)
 
 
+@pytest.mark.no_rebuild_check  # writes the graph without the log on purpose
 def test_refusals_say_what_to_do(m):
     a = m.create_position("Pump A")
     b = m.create_position("Pump B")

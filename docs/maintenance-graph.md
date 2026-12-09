@@ -23,7 +23,8 @@ plain values (`name`, `retired`, `to`, ...) are on the node too, for Cypher.
 Edges are relationships of their type (`-[:PART_OF {id, props}]->`). `ns` is a
 namespace, so one database can hold several graphs. Constraints and indexes on
 `(ns, org, id)` and `(ns, org, label)` are made on first use. Needs Neo4j 5.26
-or later (AuraDB is).
+or later (AuraDB is), but not 5.26.0 itself: it gives every relationship in one
+write the first one's type (later 5.26 patches don't).
 
 An event a graph can't project (a projector error, or a type its version
 doesn't know, as during a rolling deploy) is rolled back, logged and passed

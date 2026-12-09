@@ -70,6 +70,7 @@ def _old_closed(s, org, p):
                                 "notes": p.get("notes", "")})
 
 
+@pytest.mark.no_rebuild_check  # older projectors on purpose
 def test_work_orders_cancelled_under_the_old_projector_get_their_notes_back(tmp_path):
     path = str(tmp_path / "maintenance.db")
     old = {**PROJECTORS, "work_order.cancelled": _old_cancelled, "work_order.closed": _old_closed}

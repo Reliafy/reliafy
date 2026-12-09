@@ -184,11 +184,16 @@ always be rebuilt. See [docs/maintenance-graph.md](docs/maintenance-graph.md).
   `dry_run=True` to preview; with any error nothing is written.
 - Tests that touch projection compare a rebuilt graph with the live one:
   `before = m.s.snapshot(); m.s.rebuild(); assert m.s.snapshot() == before`.
+  `MAINTENANCE_REBUILD_CHECK=1` does it for every graph a maintenance test
+  makes (`tests/rebuild_check.py`); mark a test that writes the graph without
+  the log on purpose `no_rebuild_check`.
 - The SQLite store (`GraphStore`) and the Neo4j store (`Neo4jGraphStore`) share
   one interface. Add a store method to both. The parity run
   (`MAINTENANCE_TEST_GRAPH=neo4j` with `NEO4J_TEST_URI`) runs the maintenance
   tests on Neo4j; without it those tests skip. Mark a test that is about SQLite
-  itself `sqlite_only`.
+  itself `sqlite_only`. `MONGO_TEST_URI` runs the event log's tests on a real
+  MongoDB (`tests/mongo_support.py`). The `maintenance-stores` CI job sets all
+  of these against service containers on the release PR.
 - Bump `PROJECTION_VERSION` (bottom of `service.py`, with a one-line note) only
   when an existing projection changes shape or meaning. It forces every stored
   graph to rebuild from the log; a new event type alone doesn't need it.

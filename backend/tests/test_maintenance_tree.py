@@ -215,6 +215,7 @@ def test_the_tree_is_read_in_bulk_not_per_position():
     assert reads[0] == reads[1], reads  # the same reads, whatever the size
 
 
+@pytest.mark.no_rebuild_check  # writes the graph without the log on purpose
 def test_a_big_register_reads_quickly():
     """About 8,000 positions (written straight into the graph: the events would
     take minutes) read in well under the time a page load allows."""

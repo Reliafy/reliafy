@@ -46,6 +46,7 @@ def test_changes_record_the_last_event_to_write_each_node_and_edge(m):
 
 
 @pytest.mark.sqlite_only
+@pytest.mark.no_rebuild_check  # writes the graph without the log on purpose
 def test_a_graph_kept_before_changes_were_counts_them_from_where_it_was(tmp_path):
     path = str(tmp_path / "g.sqlite")
     store = GraphStore(path, PROJECTORS)

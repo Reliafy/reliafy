@@ -209,14 +209,13 @@ def test_api_is_off_unless_enabled_and_works_when_on(monkeypatch):
         app.dependency_overrides.pop(get_current_user, None)
 
 
-def test_a_shared_mongo_log_keeps_every_process_in_step():
+def test_a_shared_mongo_log_keeps_every_process_in_step(shared_mongo):
     """Two processes (two graph copies in memory) on one MongoDB log: each sees
     the other's writes after a sync, and a rebuild gives the same graph."""
     from backend.maintenance.store import MongoEventLog
 
-    mongo = mongomock.MongoClient()["maint_log"]
-    a = Maintenance(GraphStore(":memory:", PROJECTORS, MongoEventLog(mongo)), ORG)
-    b = Maintenance(GraphStore(":memory:", PROJECTORS, MongoEventLog(mongo)), ORG)
+    a = Maintenance(GraphStore(":memory:", PROJECTORS, MongoEventLog(shared_mongo())), ORG)
+    b = Maintenance(GraphStore(":memory:", PROJECTORS, MongoEventLog(shared_mongo())), ORG)
     pos = _hws(a)["position"]
     b.s.sync()
     assert b.position(pos["id"])["tasks"][0]["name"] == "Replace sacrificial anode"
@@ -228,19 +227,18 @@ def test_a_shared_mongo_log_keeps_every_process_in_step():
     a.s.rebuild()
     assert a.s.snapshot() == before
     # A fresh process (a new Cloud Run instance) starts empty and catches up.
-    c = GraphStore(":memory:", PROJECTORS, MongoEventLog(mongo))
+    c = GraphStore(":memory:", PROJECTORS, MongoEventLog(shared_mongo()))
     c.sync()
     assert c.snapshot() == before
 
 
-def test_a_shared_mongo_log_reads_its_own_writes_from_memory_and_others_from_the_log(monkeypatch):
+def test_a_shared_mongo_log_reads_its_own_writes_from_memory_and_others_from_the_log(monkeypatch, shared_mongo):
     """Catching up after its own write, a process takes the event it just appended from memory (no range
     query: on the in-memory simulator each was a scan of the whole log); another process's events, or a
     mix, are still read from the log, in order."""
     from backend.maintenance.store import MongoEventLog
 
-    mongo = mongomock.MongoClient()["maint_log_own"]
-    log_a, log_b = MongoEventLog(mongo), MongoEventLog(mongo)
+    log_a, log_b = MongoEventLog(shared_mongo()), MongoEventLog(shared_mongo())
     a = Maintenance(GraphStore(":memory:", PROJECTORS, log_a), ORG)
     b = Maintenance(GraphStore(":memory:", PROJECTORS, log_b), ORG)
     queried = []
