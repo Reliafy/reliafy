@@ -47,9 +47,19 @@ DEFAULT_LEAD_DAYS = 30  # as the class forecast assumes, and says so
 SCOPES = ("position", "location", "class", "product", "workspace")
 
 
-def _seed(position_id: str) -> int:
-    """A stream per position, the same whatever the scope it's read in."""
-    return zlib.crc32(position_id.encode())
+def _seed(m: Maintenance, pos: dict, seen: dict | None = None, suffix: str = "") -> int:
+    """A stream per position, the same whatever the scope it's read in and on every run.
+
+    It hashes the position's place (the names on the way down to it, and its own), never its id:
+    ids are random, so a workspace built again (a copy, an import, tst reseeded) would draw other
+    failures and the ends of each range would move. Two positions at the same place with the same
+    name take the order they're read in (``seen`` counts them)."""
+    names = [a.get("name") or "" for a in m._position_path(pos["id"])] + [pos.get("name") or ""]
+    key = "\x1f".join(names) + suffix
+    if seen is not None:
+        seen[key] = seen.get(key, 0) + 1
+        key = f"{key}\x1e{seen[key]}"
+    return zlib.crc32(key.encode("utf-8"))
 
 
 # ---- what's in scope ------------------------------------------------------------------------
@@ -295,6 +305,7 @@ def _units(m: Maintenance, positions: list[dict], *, root, horizon_days: float, 
     end_iso = end.isoformat()
     index = m._package_index()
     units, not_forecast, not_dated = [], [], []
+    seen: dict = {}
     for pos in positions[:MAX_POSITIONS]:
         brief = {"id": pos["id"], "name": pos.get("name", "")}
         tasks = [t for t in m._tasks_on(pos["id"]) if not svc._on_event_only(t)]
@@ -302,7 +313,7 @@ def _units(m: Maintenance, positions: list[dict], *, root, horizon_days: float, 
         jobs_wanted = [t for t in tasks if _task_parts(t) or (t.get("outcome") == "fixed_interval")]
         if not fail_parts and not jobs_wanted and not include_all:
             continue
-        unit = {"id": pos["id"], "label": pos.get("name", ""), "position": brief, "seed": _seed(pos["id"]),
+        unit = {"id": pos["id"], "label": pos.get("name", ""), "position": brief, "seed": _seed(m, pos, seen),
                 "dist": None, "age": 0.0, "per_day": 0.0, "fail_parts": fail_parts, "planned": []}
         life_unit = "days"
         fitment = m.current_fitment(pos["id"])
@@ -369,6 +380,7 @@ def _fleet_units(m: Maintenance, top: dict, size: int, hours_per_day, horizon_da
     life by use ages ``hours_per_day``; a fixed-interval task in the design falls due every interval
     from new (by use at that rate)."""
     units, not_forecast = [], []
+    seen: dict = {}
     for pos in m._tree_positions(top["id"]):
         if pos.get("retired"):
             continue
@@ -416,9 +428,10 @@ def _fleet_units(m: Maintenance, top: dict, size: int, hours_per_day, horizon_da
                                 "label": task["name"], "task": {"id": task["id"], "name": task["name"]},
                                 "position": brief})
                 k += 1
+        seeds = [_seed(m, pos, seen, f"#{n + 1}") for n in range(size)]
         for n in range(size):
             units.append({"id": f"{pos['id']}#{n + 1}", "label": f"{pos.get('name', '')} (unit {n + 1})",
-                          "position": brief, "seed": _seed(f"{pos['id']}#{n + 1}"), "dist": dist, "age": 0.0,
+                          "position": brief, "seed": seeds[n], "dist": dist, "age": 0.0,
                           "per_day": per_day, "fail_parts": fail_parts,
                           "planned": [dict(p) for p in planned], "model": label, "unit": life_unit,
                           **({"clock": clock.to_dict()} if clock is not None and life_unit not in svc.CALENDAR_UNITS else {})})

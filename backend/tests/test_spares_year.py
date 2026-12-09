@@ -417,3 +417,40 @@ def test_the_high_case_never_buys_less_than_the_base_case():
                            usable=0.0, today=date(2026, 12, 7))
     assert r["demand"]["high"] == 0 < r["demand"]["mean"]
     assert r["buy_high_case"] == r["buy_for_year"] >= 1
+
+
+def _fresh():
+    out = Maintenance(GraphStore(":memory:", PROJECTORS), "user-spy", "tester")
+    out.as_of = "2024-07-01"
+    return out
+
+
+def test_the_same_plant_gives_the_same_numbers_every_run():
+    """The simulation's streams come from where each position is, not its random id: the same plant
+    built twice (new ids each time) and asked twice gives the same numbers to the last digit."""
+    answers = []
+    for _ in range(2):
+        m = _fresh()
+        ids = _plant(m, raw_water_on_list=True)
+        _shutdown(m, ids)
+        m.as_of = TODAY
+        for scope in ({"position_class": "Mechanical seal"}, {"position_id": ids["hl"]}, {}):
+            out = sy.spares_year(m, scope, fetch=fetch)
+            answers.append([(r["part"]["part_number"], r["demand"], r["hold"], r.get("buy_for_year"),
+                             r.get("risk_at_stock")) for r in out["parts"]])
+    assert answers[:3] == answers[3:]
+    m = _fresh()
+    _plant(m)
+    m.as_of = TODAY
+    once = sy.spares_year(m, {"position_class": "Mechanical seal"}, fetch=fetch)["parts"]
+    again = sy.spares_year(m, {"position_class": "Mechanical seal"}, fetch=fetch)["parts"]
+    assert once == again
+
+
+def test_two_positions_alike_in_place_and_name_draw_their_own_failures(m):
+    pump = m.create_position("Pump")["id"]
+    a = m.create_position("Seal", parent_id=pump)
+    b = m.create_position("Seal", parent_id=pump)
+    seen = {}
+    assert sy._seed(m, a, seen) != sy._seed(m, b, seen)
+    assert sy._seed(m, a) == sy._seed(m, b)  # read alone, the place is all there is
