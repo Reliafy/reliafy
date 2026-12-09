@@ -6,7 +6,7 @@ import { ReactFlowProvider } from "reactflow";
 import "reactflow/dist/style.css";
 import ResultSummary from "./ui/ResultSummary.jsx";
 import { CutSetTable, TreeCanvas } from "./RbdFaultTree.jsx";
-import { formatCount, formatNumber, formatProbability } from "../format.js";
+import { formatBound, formatCount, formatNumber, formatProbability } from "../format.js";
 import { plainUnit, shareText } from "../faultTree.js";
 import "./RbdFaultTree.css";
 import Callout from "./ui/Callout.jsx";
@@ -23,10 +23,15 @@ export function topEventAnswer(result, unitWord) {
   const leadLabel = lead ? [...lead.events.map((id) => events[id]?.label || id),
                             ...(lead.not_occurred || []).map((id) => `not ${events[id]?.label || id}`)].join(" + ") : null;
   const prime = cuts.basis === "prime_implicants";
+  const range = result.top_event_range;
+  const sim = result.simulation;
   const tiles = [
     { label: timed ? `Top event probability by ${when}` : "Top event probability",
-      value: formatProbability(p), hint: timed ? "chance it has occurred by then" : "chance it occurs" },
+      value: formatProbability(p),
+      hint: range ? formatBound(p, { lower: range.low, upper: range.high }, { level: range.level, fmt: formatProbability })
+        : timed ? "chance it has occurred by then" : "chance it occurs" },
     { label: "Reliability", value: p == null ? "—" : formatProbability(1 - p), hint: "1 − the top event probability" },
+    sim && { label: "Seed", value: String(sim.seed), hint: `${formatCount(sim.samples)} simulations in ${sim.batches} batches` },
     cuts.basis !== "none" && (prime
       ? { label: "Prime implicants", value: formatCount(cuts.count), hint: "smallest groups of events occurring and not occurring that cause it" }
       : { label: "Minimal cut sets", value: formatCount(cuts.count), hint: "smallest groups of failures that cause it" }),
@@ -41,6 +46,12 @@ export function topEventAnswer(result, unitWord) {
 // How the numbers were found, one line for under the tiles: exact for AND, OR and vote gates; exact
 // from the decision diagram with NOT gates; numerical integration with dynamic gates.
 export function methodText(result) {
+  if (result.method === "simulation") {
+    return `Simulated: the dynamic gates share basic events, so ${formatCount(result.simulation.samples)} ` +
+      `simulations of the parts of the tree holding them, in ${result.simulation.batches} batches, with the rest ` +
+      "exact. The range is from the spread between batches; the same seed gives the same numbers. " +
+      "The order of failures matters, so there are no cut sets or importance measures.";
+  }
   if (result.logic === "dynamic") {
     return "Numerical integration of each dynamic gate over its inputs' distributions (to about 1e-9). " +
       "The order of failures matters, so there are no cut sets or importance measures.";

@@ -4,6 +4,12 @@
 
 Needs a server on the same release.
 
+- **Fault trees whose dynamic gates share basic events** (server change): `analyse fault_tree` (and
+  `reliafy analyse fault_tree`) simulates a tree whose PAND, SPARE or SEQ gates share basic events with the rest
+  of it, for Pro: `method: "simulation"`, `top_event_range` (90% two-sided) and `simulation` (`seed`, `samples`,
+  `batches`). A new optional `seed` repeats a run. Without Pro the answer is `available: false`,
+  `code: "pro_required"`; before, every plan was refused. Exact trees stay free.
+
 - **Design changes reaching built items** (server change, operators): `maintenance products.changes`, `products.apply`
   (a dry run by default), `products.undo`, `products.revise` and `products.follow_design`, over REST and as CLI
   commands. They answer over MCP too, but aren't in the maintenance tool's listing (its action list is at its cap):

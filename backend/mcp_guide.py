@@ -465,7 +465,10 @@ samples can't be changed: save a copy without fault_tree_id.
 - analyse fault_tree: the top event probability at t (default where it's about 10%; no t when every event is \
 a fixed probability), minimal cut sets (share_alone overlaps: shares don't add to 1) and each event's \
 importance (criticality = its share of the top event; Birnbaum; Fussell-Vesely; RAW; RRW). Exact and free. \
-export_openpsa=true adds the tree as Open-PSA XML.
+export_openpsa=true adds the tree as Open-PSA XML. Dynamic gates (PAND, SPARE, SEQ) whose inputs are used elsewhere \
+in the tree can only be simulated, which is Pro (without it: available=false, code pro_required): method \
+simulation, top_event_range (90% two-sided) and simulation {seed, samples, batches}; pass seed to repeat a run. \
+Quote the range and seed with the number.
 - make_rbd=true on fault_tree_save also saves the equivalent RBD (OR = series, AND = parallel, k of n failed \
 = n-k+1 of n working); a fixed-probability event becomes a block with no model, to be set before analysing it.
 - change import_rbd with as_fault_tree=true saves an Open-PSA or Galileo file's top events as fault trees.
