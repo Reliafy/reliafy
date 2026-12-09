@@ -25,6 +25,7 @@ from backend.db import from_doc, to_doc
 from backend.fitting import FitError, stamp_unit
 from backend.schema import AltModelDoc
 from backend.services import datasets as datasets_service
+from backend.services.access import list_query as _list_query
 
 _LIVE: "OrderedDict[str, str]" = OrderedDict()
 _LIVE_MAX = 64
@@ -36,13 +37,6 @@ class ModelNotFound(KeyError):
 
 def _now():
     return datetime.now(timezone.utc)
-
-
-def _list_query(owner_id, shared=frozenset()):
-    query = {"owner_id": {"$in": access.owner_in(owner_id)}}
-    if shared:
-        return {"$or": [query, {"_id": {"$in": sorted(shared)}}]}
-    return query
 
 
 def _with_evaluate_path(results: dict, model_id: str) -> dict:

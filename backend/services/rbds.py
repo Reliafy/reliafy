@@ -16,15 +16,9 @@ from backend.schema import Rbd
 from backend.services import models as models_service
 from backend.services import rbd_analysis
 from backend.units import canonical_unit
+from backend.services.access import list_query as _list_query
 
 
-
-def _list_query(owner_id, shared=frozenset()):
-    """Owner-scoped filter, optionally unioned with directly-shared ids."""
-    query = {"owner_id": {"$in": access.owner_in(owner_id)}}
-    if shared:
-        return {"$or": [query, {"_id": {"$in": sorted(shared)}}]}
-    return query
 
 class RbdNotFound(KeyError):
     """Raised when an RBD id is unknown."""

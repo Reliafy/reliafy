@@ -22,6 +22,7 @@ from backend.db import from_doc, to_doc
 from backend.schema import Model
 from backend.units import canonical_unit
 from backend.services import datasets as datasets_service
+from backend.services.access import list_query as _list_query
 
 # Maps a persistent model id -> the ephemeral fitting cache id of its live,
 # re-fitted model. Bounded; entries are rebuilt on a miss.
@@ -56,13 +57,6 @@ def _forget_live(model_id: str) -> None:
     _LIVE_AT.pop(model_id, None)
 
 
-
-def _list_query(owner_id, shared=frozenset()):
-    """Owner-scoped filter, optionally unioned with directly-shared ids."""
-    query = {"owner_id": {"$in": access.owner_in(owner_id)}}
-    if shared:
-        return {"$or": [query, {"_id": {"$in": sorted(shared)}}]}
-    return query
 
 class ModelNotFound(KeyError):
     """Raised when a model id is unknown."""

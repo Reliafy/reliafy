@@ -21,6 +21,7 @@ from backend.schema import StrategyAnalysis
 from backend.services import strategy as strategy_service
 from backend.services.strategy import StrategyError
 from backend.units import unit_in_text, with_unit
+from backend.services.access import list_query as _list_query
 
 KINDS = ("optimal_replacement", "compare_two", "failure_finding", "demonstration_test",
          "on_condition_interval", "failure_finding_interval", "calendar_replacement", "overhaul_replace",
@@ -65,13 +66,6 @@ COMPARISON_INPUTS = (
     "looks", "boundary", "futility",
 )
 
-
-def _list_query(owner_id, shared=frozenset()):
-    """Owner-scoped filter, optionally unioned with directly-shared ids."""
-    query = {"owner_id": {"$in": access.owner_in(owner_id)}}
-    if shared:
-        return {"$or": [query, {"_id": {"$in": sorted(shared)}}]}
-    return query
 
 class AnalysisNotFound(KeyError):
     """Raised when a saved analysis id is unknown / not visible."""
