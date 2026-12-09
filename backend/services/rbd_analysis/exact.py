@@ -20,6 +20,7 @@ from backend.services.rbd_analysis.reasons import _with_labels
 from backend.services.rbd_analysis.current_state import _node_states, _start_mixed, _start_summary
 from backend.services.rbd_analysis.repairable import _build_repairable_rbd, common_cause_status
 from backend.services.rbd_analysis.simulation import _availability_horizon, chosen_horizon
+from backend.optional import left_out
 
 
 def window_mean_exact_ok(graph: dict) -> bool:
@@ -35,6 +36,7 @@ def window_routes(rbd) -> dict:
     try:
         routes = rbd.analysis_routes()
     except Exception:  # noqa: BLE001 - no exact window figures, then
+        left_out("rbd_analysis.exact.window_routes")
         return {"mission_availability": None, "expected_cost": None}
     return {key: getattr(routes.get(key), "route", None)
             for key in ("mission_availability", "expected_cost")}
@@ -57,6 +59,7 @@ def _window_exact(rbd, graph: dict, t_sim: float, overrides: dict,
         with ignore_warnings(RuntimeWarning), np.errstate(all="ignore"):
             value = _f(rbd.mission_availability(float(t_sim), **overrides, **state_kw))
     except Exception:  # noqa: BLE001 - the simulated mean stands
+        left_out("rbd_analysis.exact._window_exact")
         return None, "simulation"
     if value is None:
         return None, "simulation"
@@ -185,6 +188,7 @@ def _availability_routes(graph: dict, with_status: bool = False, resolve_subsyst
         refusal = client_message(exc) if _is_ccf_identity_refusal(exc) else None
         return (None, None, refusal) if with_status else None
     except Exception:  # noqa: BLE001 - only a label; Calculate reports problems
+        left_out("rbd_analysis.exact._availability_routes")
         return (None, None, None) if with_status else None
     routes = {
         "long_run": summary.get("mean_availability"),

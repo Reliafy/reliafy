@@ -44,6 +44,7 @@ from backend.units import unit_in_text
 from backend.warn_capture import collect_warnings, ignore_warnings
 from backend.errors import client_reason
 from backend.numbers import finite_or_none as _num
+from backend.optional import left_out
 
 # The mapping keys this model reads beyond x / c / n.
 CAUSE_KEY = "e"
@@ -231,6 +232,7 @@ def _cif_upper_one(model, cause, t) -> Optional[np.ndarray]:
         try:
             return np.asarray(cb(t, cause, on="cif", alpha_ci=ALPHA, bound="upper"), dtype=float).ravel()
         except Exception:  # noqa: BLE001 - the time then goes without its bound
+            left_out("competing_risks._cif_upper_one")
             return None
 
 
@@ -269,6 +271,7 @@ def eliminated(prep: dict, cause: str) -> dict:
             m = Weibull.fit(x, c=cc, n=n)
             life = life_bounds.time_at_reliability(m, [1.0 - ELIMINATED_B], 1.0 - ALPHA, "lower")
     except Exception as exc:  # noqa: BLE001 - the rest of the result stands
+        left_out("competing_risks.eliminated")
         out["reason"] = f"The Weibull fit didn't converge ({client_reason(exc, where='competing risks')})."
         return out
     point = life["points"][0]
@@ -375,6 +378,7 @@ def _gray(prep: dict, horizon: float, group_column: str, us: str) -> dict:
         try:
             per_group[g] = CompetingRisks.fit(x[sel], e[sel], c[sel], n[sel], how="Kaplan-Meier")
         except Exception:  # noqa: BLE001 - a group with no failures has no curve
+            left_out("competing_risks._gray")
             per_group[g] = None
     results = []
     for cause in prep["causes"]:
@@ -398,6 +402,7 @@ def _gray(prep: dict, horizon: float, group_column: str, us: str) -> dict:
             row.update({"statistic": _num(r.statistic), "df": int(r.df), "p_value": p,
                         "significant": p is not None and p < SIGNIFICANCE})
         except Exception as exc:  # noqa: BLE001 - one mode failing shouldn't sink the rest
+            left_out("competing_risks._gray#2")
             row.update({"error": str(exc) or type(exc).__name__, "significant": False})
         results.append(row)
     name = _named(group_column)
@@ -450,6 +455,7 @@ def _values(model, name: str, k: int) -> list:
         v = v() if callable(v) else v
         arr = np.asarray(v, dtype=float).ravel()
     except Exception:  # noqa: BLE001 - not available: shown as a dash
+        left_out("competing_risks._values")
         return [None] * k
     return [_num(a) for a in arr] if arr.size == k else [None] * k
 
@@ -486,6 +492,7 @@ def _regression(kind: str, prep: dict, df: pd.DataFrame, covariates: list) -> di
                 own = _one_mode(kind, frame, cause, covariates)
                 ses[cause], ps[cause] = _values(own, "standard_errors", k), _values(own, "p_values", k)
             except Exception:  # noqa: BLE001 - the coefficients stand without their intervals
+                left_out("competing_risks._regression")
                 ses[cause] = ps[cause] = [None] * k
     from backend.fitting import reissue_deprecations  # local: fitting imports this module
     from backend.param_intervals import wald_interval
@@ -508,6 +515,7 @@ def _regression(kind: str, prep: dict, df: pd.DataFrame, covariates: list) -> di
         try:
             out["aic"] = _num(model.aic())
         except Exception:  # noqa: BLE001 - the coefficients stand without it
+            left_out("competing_risks._regression#2")
             pass
     notes = sorted({str(w.message).strip() for w in caught
                     if not issubclass(w.category, (DeprecationWarning, FutureWarning))})
@@ -635,6 +643,7 @@ def refreshed(db, model):
                                 options=spec.get("options") or None)
             out = {**results, **{k: v for k, v in fresh.items() if k not in ("functions",)}}
     except Exception:  # noqa: BLE001 - serve the saved results rather than fail the page
+        left_out("competing_risks.refreshed")
         out = results
     _REFRESHED[key] = out
     if len(_REFRESHED) > 500:

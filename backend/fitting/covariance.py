@@ -8,6 +8,7 @@ from typing import Optional
 import numpy as np
 
 from backend import param_intervals
+from backend.optional import left_out
 
 
 def _covariance_of(model):
@@ -22,6 +23,7 @@ def _covariance_of(model):
     try:
         cov = method()
     except Exception:  # noqa: BLE001 - no covariance: no bounds
+        left_out("fitting.covariance._covariance_of")
         return None
     if cov is None:
         return None
@@ -91,6 +93,7 @@ def _ensure_covariance(model) -> None:
             # inverse Hessian only, so it is left alone.
             model._covariance = recomputed
     except Exception:  # pragma: no cover - defensive; the band is just omitted
+        left_out("fitting.covariance._ensure_covariance")
         pass
 
 
@@ -113,6 +116,7 @@ def _covariance_names(model) -> Optional[list]:
     try:
         names = names() if callable(names) else names
     except Exception:  # noqa: BLE001
+        left_out("fitting.covariance._covariance_names")
         return None
     return [str(n) for n in names] if names is not None else None
 

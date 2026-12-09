@@ -82,6 +82,7 @@ from repyability import UncertaintyResult
 from repyability.rbd.helper_classes import PerfectReliability
 from repyability.rbd.uncertainty import CONFIDENCE, CREDIBLE, GIVEN, band as band_kind, draw_models
 from repyability.utils.wrappers import conditional_survival
+from backend.optional import left_out
 
 DEFAULT_LEVEL = 0.90  # two-sided, the app's rule (backend.levels); a request may ask for another
 # Draws of every uncertain model. Cold/warm standby blocks are rebuilt per draw
@@ -260,6 +261,7 @@ class _Collector:
         try:
             entry = self.resolve_model(model_id)
         except Exception:  # noqa: BLE001 - a refit that fails leaves it fixed
+            left_out("rbd_uncertainty._load_regression")
             entry = None
         live = (entry or {}).get("model")
         if live is None:
@@ -270,6 +272,7 @@ class _Collector:
         except ValueError as exc:
             return str(exc).split(": ", 1)[-1]
         except Exception:  # noqa: BLE001 - a model RePyability can't draw stays fixed
+            left_out("rbd_uncertainty._load_regression#2")
             return "its regression model's parameters couldn't be drawn"
         return _RefitDraws(model_id, entry, models)
 
@@ -279,6 +282,7 @@ class _Collector:
         try:
             entry = self.resolve_model(model_id)
         except Exception:  # noqa: BLE001 - a refit that fails leaves it fixed
+            left_out("rbd_uncertainty._load")
             entry = None
         live = (entry or {}).get("model")
         from backend import two_clocks

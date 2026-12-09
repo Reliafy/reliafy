@@ -21,6 +21,7 @@ from backend.services.rbd_analysis.simulation import (
     _run_to_precision, _simulate, _simulated_criticality, _size_simulation, _steady_importance, chosen_horizon,
 )
 from backend.services.rbd_analysis.exact import _window_exact
+from backend.optional import left_out
 
 
 def analyze_availability(
@@ -175,8 +176,10 @@ def analyze_availability(
         try:
             criticality = _simulated_criticality(res, labels, gate_ids)
         except Exception:  # noqa: BLE001
+            left_out("rbd_analysis.availability.analyze_availability")
             criticality = {}
     except Exception:  # noqa: BLE001 - the steady-state figure still stands
+        left_out("rbd_analysis.availability.analyze_availability#2")
         pass
 
     # Exact steady-state MUT / MDT / failure frequency (Birnbaum/Vesely
@@ -189,6 +192,7 @@ def analyze_availability(
             with np.errstate(all="ignore"):
                 exact[key] = _f(getattr(rbd, method)(**overrides))
         except Exception:  # noqa: BLE001
+            left_out("rbd_analysis.availability.analyze_availability#3")
             exact[key] = None
     figures = {k: (exact[k] if exact.get(k) is not None else sim[k]) for k in sim}
     figures_basis = {
@@ -198,6 +202,7 @@ def analyze_availability(
     try:
         importance = _steady_importance(rbd, labels, gate_ids, overrides, steady, sets["cuts"])
     except Exception:  # noqa: BLE001
+        left_out("rbd_analysis.availability.analyze_availability#4")
         importance = {}
     if common_cause and common_cause.get("frequency_left_out"):
         _importance_gaps(common_cause, importance)

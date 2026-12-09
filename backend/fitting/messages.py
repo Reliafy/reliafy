@@ -12,6 +12,7 @@ import numpy as np
 
 from backend.fitting.common import _join_names
 from backend.fitting.censoring import CENSOR_CONVENTION, failure_count
+from backend.optional import left_out
 
 
 def _short_reason(lines: list[str], limit: int = 300) -> str:
@@ -64,6 +65,7 @@ def below_zero_warning(model, dist, name: str, kwargs: dict, unit: Optional[str]
         with np.errstate(all="ignore"):
             f0 = float(np.ravel(model.ff(np.array([0.0])))[0])
     except Exception:  # noqa: BLE001 - no warning rather than a wrong one
+        left_out("fitting.messages.below_zero_warning")
         return None
     if not np.isfinite(f0) or f0 < 0.001:
         return None

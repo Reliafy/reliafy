@@ -11,6 +11,7 @@ import numpy as np
 
 from repyability.rbd.helper_classes import PerfectReliability
 from repyability.utils.wrappers import conditional_survival
+from backend.optional import left_out
 
 
 def _package():
@@ -158,10 +159,12 @@ def _repyability_version() -> Optional[str]:
         if version:
             return version
     except Exception:
+        left_out("rbd_analysis.common._repyability_version")
         pass
     try:
         from importlib.metadata import version
 
         return version("repyability")
     except Exception:
+        left_out("rbd_analysis.common._repyability_version#2")
         return None

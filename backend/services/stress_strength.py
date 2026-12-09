@@ -34,6 +34,7 @@ from backend.levels import LEVEL, ONE_SIDED_WORDS
 from backend.services import python_export as px
 from backend.services.report_facts import num
 from backend.units import canonical_unit, unit_in_text
+from backend.optional import left_out
 
 #: The model kinds that are one distribution of a value (what the interference takes).
 KINDS = ("distribution", "flexible")
@@ -236,6 +237,7 @@ def _no_covariance(model) -> bool:
     try:
         cov = model.covariance()
     except Exception:  # noqa: BLE001 - no covariance at all
+        left_out("stress_strength._no_covariance")
         return True
     return cov is None
 
@@ -304,6 +306,7 @@ def _has_extras(model) -> bool:
         try:
             value = float(getattr(model, name, plain))
         except Exception:  # noqa: BLE001 - a model with no such share
+            left_out("stress_strength._has_extras")
             continue
         if value != plain:
             return True

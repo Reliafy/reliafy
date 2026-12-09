@@ -11,6 +11,7 @@ from backend.services import model_units
 from backend.units import normalize_unit, singular_unit, unit_in_text
 
 from backend.services.rbd_analysis.common import AnalysisError
+from backend.optional import left_out
 
 
 # A unit of running time: "flight hours", "operating hrs", "engine hours", "FH".
@@ -169,6 +170,7 @@ def _subsystem_unconverted(graph: dict, resolve_subsystem, unit, prefix: str = "
         try:
             sub = resolve_subsystem(sub_id)
         except Exception:  # noqa: BLE001 - the analysis reports a missing sub-system itself
+            left_out("rbd_analysis.unit_checks._subsystem_unconverted")
             sub = None
         if not isinstance(sub, dict):
             continue

@@ -55,6 +55,7 @@ from backend.units import unit_in_text
 from backend.errors import client_message, client_reason
 from backend.warn_capture import ignore_warnings
 from backend.services.access import list_query as _list_query
+from backend.optional import left_out
 
 
 class FleetNotFound(KeyError):
@@ -893,6 +894,7 @@ def _item_expected(out: dict, dist, ages, uses, settings: dict) -> None:
         try:
             mean_life = float(np.atleast_1d(dist.mean())[0])
         except Exception:  # noqa: BLE001 - no finite mean: simulate
+            left_out("fleet._item_expected")
             mean_life = float("nan")
         work = sum(u / mean_life + 1.0 for _a, u in keys) if np.isfinite(mean_life) and mean_life > 0 else np.inf
         if work <= _EXACT_ITEM_RENEWALS:
@@ -952,6 +954,7 @@ def _live_covariate_model(db, fleet: Fleet, owners, model):
         try:
             live = alt_service.get_live_model(db, doc.id, owners)
         except Exception:  # noqa: BLE001 - dataset gone, or the refit failed
+            left_out("fleet._live_covariate_model")
             live = None
         if live is None:
             return stale("The linked ALT model can't be evaluated (its dataset is no longer available).")
@@ -967,6 +970,7 @@ def _live_covariate_model(db, fleet: Fleet, owners, model):
     try:
         entry = models_service.get_live_model(db, model.id, owners)
     except Exception:  # noqa: BLE001 - dataset gone, or the refit failed
+        left_out("fleet._live_covariate_model#2")
         entry = None
     if not entry or entry.get("model") is None:
         return stale("The linked regression model can't be evaluated (its dataset is no longer available).")
@@ -1082,6 +1086,7 @@ def _compute_covariate(db, fleet: Fleet, owners, model, item_periods: bool, spar
     except StrategyError as exc:
         return {**base, "status": "stale", "reason": client_message(exc)}
     except Exception as exc:  # noqa: BLE001 - SurPyval refusing these values
+        left_out("fleet._compute_covariate")
         reason = client_reason(exc, "the model refused these values", where="fleet forecast")
         return {**base, "status": "stale",
                 "reason": f"The linked model couldn't be evaluated at these items' conditions: {reason}"}
@@ -1501,6 +1506,7 @@ def _spares_or_reason(opts, method, model, ages, rates, periods, label, *, Z=Non
     except StrategyError as exc:
         return {"status": "error", "reason": client_message(exc)}
     except Exception as exc:  # noqa: BLE001 - a model refusing these values
+        left_out("fleet._spares_or_reason")
         reason = client_reason(exc, "the model refused these values", where="fleet spares")
         return {"status": "error", "reason": f"The spares answer couldn't be worked out: {reason}"}
 
@@ -1727,6 +1733,7 @@ def _compute_recurrent(db, fleet: Fleet, owners, spares_opts=None) -> dict:
     try:
         live = recurrent_service.get_live_model(db, doc.id, [*owners, doc.owner_id])
     except Exception:  # noqa: BLE001 - dataset gone / no longer fits
+        left_out("fleet._compute_recurrent")
         return {"status": "stale",
                 "reason": "The linked recurrent model can't be evaluated (its dataset may have been deleted)."}
     if live is None:

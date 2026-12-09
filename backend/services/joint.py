@@ -39,6 +39,7 @@ from backend.schema import Model
 from backend.services import compute_core, compute_queue
 from backend.services import datasets as datasets_service
 from backend.services import rbd_jobs as rbd_jobs_service
+from backend.optional import left_out
 
 logger = logging.getLogger(__name__)
 
@@ -329,6 +330,7 @@ def live(model: Model):
         try:
             jm.unit = str(model.results["unit"]).strip()
         except Exception:  # noqa: BLE001 - a label only
+            left_out("joint.live")
             pass
     _LIVE[model.id] = (fp, jm)
     while len(_LIVE) > _LIVE_MAX:

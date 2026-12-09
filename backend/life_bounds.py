@@ -23,6 +23,7 @@ from backend import exact_exponential
 from backend.errors import client_reason
 from backend.warn_capture import ignore_warnings
 from backend.numbers import finite_or_none as _num
+from backend.optional import left_out
 
 # The B-lives the life card shows: the fraction failed, and its label.
 B_LIVES = ((0.01, "B1"), (0.05, "B5"), (0.10, "B10"), (0.50, "B50"))
@@ -124,6 +125,7 @@ def _quantile_bounds(model, probs: np.ndarray, alpha: float, bound: str):
                 except ValueError:
                     raise
                 except Exception:  # noqa: BLE001 - that quantile goes without its bound
+                    left_out("life_bounds._quantile_bounds.one")
                     return np.full(2 if bound == "two-sided" else 1, np.nan)
 
             cb = np.array([one(p) for p in probs])
@@ -212,6 +214,7 @@ def _quantiles(model, probs: np.ndarray) -> list[Optional[float]]:
             else:
                 q = np.asarray(model.qf(probs), dtype=float).reshape(-1)
         except Exception:  # noqa: BLE001 - one at a time (a mixture's bisection, say)
+            left_out("life_bounds._quantiles")
             q = np.array([_num(np.ravel(np.asarray(model.qf(float(p)), dtype=float))[0]) or np.nan
                           for p in probs])
     return [_num(v) for v in q]
@@ -242,6 +245,7 @@ def time_at_reliability(model, reliability, confidence: float = DEFAULT_CONFIDEN
         try:
             lo, hi = _quantile_bounds(model, probs, 1.0 - confidence, bound)
         except Exception as exc:  # noqa: BLE001 - the values stand without their bounds
+            left_out("life_bounds.time_at_reliability")
             note = f"No confidence bounds: {client_reason(exc)}."
             lo = hi = None
         else:
@@ -263,6 +267,7 @@ def time_at_reliability(model, reliability, confidence: float = DEFAULT_CONFIDEN
         try:
             spans = _interval_points(model, probs, 1.0 - confidence, bound)
         except Exception:  # noqa: BLE001 - the values stand, without bounds
+            left_out("life_bounds.time_at_reliability#2")
             spans = [{"between": None, "lower": None, "upper": None, "lower_note": None}] * len(points)
         for pt, span in zip(points, spans):
             if span["between"] and span["between"][0] < span["between"][1]:
@@ -287,6 +292,7 @@ def _mttf(model, alpha: float, with_bounds: bool, tau=None) -> dict:
         with np.errstate(all="ignore"):
             out["value"] = _num(model.mean())
     except Exception:  # noqa: BLE001 - no mean: shown as a dash
+        left_out("life_bounds._mttf")
         return out
     if out["value"] is None or not with_bounds or _is_nonparametric(model) or _no_bounds_reason(model):
         return out
@@ -301,6 +307,7 @@ def _mttf(model, alpha: float, with_bounds: bool, tau=None) -> dict:
                 else model.mean_cb(alpha_ci=alpha, bound="lower")
             out["lower"] = _num(np.ravel(np.asarray(bound, dtype=float))[0])
     except Exception:  # noqa: BLE001 - the value stands without its bound
+        left_out("life_bounds._mttf#2")
         if getattr(model, "hr", 1) != 1:
             out["note"] = HR_MEAN_NOTE
     return out
@@ -341,6 +348,7 @@ def life_for(model, no_finite_maximum: bool = False) -> Optional[dict]:
     try:
         out = life_summary(model, DEFAULT_CONFIDENCE, with_bounds=not no_finite_maximum)
     except Exception:  # noqa: BLE001 - a fit without B-lives is still a fit
+        left_out("life_bounds.life_for")
         return None
     if all(b["value"] is None for b in out["b_lives"]) and out["mttf"]["value"] is None:
         return None

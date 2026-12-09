@@ -37,6 +37,7 @@ from backend import levels as rule
 from backend.fitting import FitError, _json_safe, surpyval_unit
 from backend.units import canonical_unit
 from backend.numbers import finite_or_none as _num
+from backend.optional import left_out
 
 PROCESSES = ("gamma", "wiener")
 PROCESS_NAMES = {"gamma": "Gamma process (wear only grows)", "wiener": "Wiener process (wear can dip)"}
@@ -135,6 +136,7 @@ def life_numbers(model) -> dict:
         curves["lower"] = [_num(v) for v in np.fmax.accumulate(lo[::-1])[::-1]]
         curves["upper"] = [_num(v) for v in np.fmin.accumulate(up)]
     except Exception:  # noqa: BLE001 - the curve reads without its band
+        left_out("wear_process.life_numbers")
         pass
     # The 90% one-sided upper bound on F (the chance of having reached the
     # limit) on a finer grid, for the B-lives' lower bounds.
@@ -145,6 +147,7 @@ def life_numbers(model) -> dict:
         f_up = np.where(np.isfinite(f_up), f_up, np.nan_to_num(f_pt))
         f_up = np.fmax.accumulate(f_up)
     except Exception:  # noqa: BLE001
+        left_out("wear_process.life_numbers#2")
         f_up = None
     q = np.asarray(model.qf(np.array(B_LIVES)), dtype=float)
     b_lives = []
@@ -167,6 +170,7 @@ def parameters(model) -> list:
             if c.size == 2 and np.all(np.isfinite(c)):
                 ci = [float(c[0]), float(c[1])]
         except Exception:  # noqa: BLE001 - no covariance: the value alone
+            left_out("wear_process.parameters")
             ci = None
         out.append({"name": name, "words": _PARAM_WORDS.get(name, name), "value": float(getattr(model, name)),
                     "ci": ci, "level": 1.0 - rule.ALPHA, "side": "two-sided"})
@@ -298,6 +302,7 @@ def from_params(process: str, params: dict, threshold, y0=None, unit: str = "", 
     try:
         model.unit = canonical_unit(unit) or None
     except Exception:  # noqa: BLE001 - the unit is a label
+        left_out("wear_process.from_params")
         pass
     pv = {names[0]: a, names[1]: b}
     params_out = [{"name": n, "words": _PARAM_WORDS.get(n, n), "value": pv[n], "ci": None,

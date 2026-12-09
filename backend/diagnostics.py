@@ -26,6 +26,7 @@ import shutil
 import sys
 import zipfile
 from datetime import datetime, timedelta, timezone
+from backend.optional import left_out
 
 README = """Reliafy diagnostic bundle
 =========================
@@ -119,6 +120,7 @@ def health(db=None) -> dict:
         conn.command("ping") if hasattr(conn, "command") else None
         out["database"] = "simulator" if dbmod.is_simulated() else "reachable"
     except Exception as exc:  # noqa: BLE001
+        left_out("diagnostics.health")
         out["database"] = f"unreachable ({type(exc).__name__})"
     for label, path in (("disk_data", os.environ.get("DIAGNOSTICS_DISK_PATH") or "/"),
                         ("disk_logs", os.path.dirname(os.environ.get("LOG_FILE") or "") or None)):
@@ -153,6 +155,7 @@ def jobs(db=None) -> dict:
             counts[key] = counts.get(key, 0) + 1
         return {"simulation_jobs": counts}
     except Exception as exc:  # noqa: BLE001
+        left_out("diagnostics.jobs")
         return {"error": type(exc).__name__}
 
 
@@ -162,6 +165,7 @@ def status() -> dict:
     try:
         return extensions.status()
     except Exception as exc:  # noqa: BLE001
+        left_out("diagnostics.status")
         return {"error": type(exc).__name__}
 
 

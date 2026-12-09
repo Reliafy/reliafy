@@ -28,6 +28,7 @@ from backend.units import canonical_unit
 from surpyval.degradation import PATH_MODELS as _SURPYVAL_PATHS
 from surpyval.degradation import DegradationAnalysis
 from backend.errors import client_message
+from backend.optional import left_out
 
 # Path-model registry for the API/UI (display names from surpyval instances).
 PATH_MODELS = {name: {"id": name, "name": pm.name} for name, pm in _SURPYVAL_PATHS.items()}
@@ -76,6 +77,7 @@ def serialize_live(cache_id: str) -> dict | None:
     try:
         return {"model": m.to_dict()}
     except Exception:  # noqa: BLE001 - never block a save on serialisation
+        left_out("degradation.serialize_live")
         return None
 
 
@@ -205,6 +207,7 @@ def _turns_back(model) -> list[str]:
         try:
             path = np.asarray(model.path(grid, u), dtype=float)
         except Exception:  # noqa: BLE001 - no path to judge
+            left_out("degradation._turns_back")
             continue
         if not np.isfinite(path).all():
             continue
@@ -301,6 +304,7 @@ def reliability_curves(model, alpha_ci: float = _DEFAULT_ALPHA) -> dict | None:
                 out["lower"] = _col(_steady_bound(sf, cb[:, 0], lower=True))
                 out["upper"] = _col(_steady_bound(sf, cb[:, 1], lower=False))
         except Exception:  # pragma: no cover - bounds are optional
+            left_out("degradation.reliability_curves")
             pass
         try:
             lo = np.asarray(model.cb(grid, on="sf", alpha_ci=LIFE_LEVEL_ALPHA, bound="lower"), dtype=float).ravel()
@@ -308,9 +312,11 @@ def reliability_curves(model, alpha_ci: float = _DEFAULT_ALPHA) -> dict | None:
                 out["life_lower"] = _col(_steady_bound(sf, lo, lower=True))
                 out["life_level"] = 1.0 - LIFE_LEVEL_ALPHA
         except Exception:  # pragma: no cover - bounds are optional
+            left_out("degradation.reliability_curves#2")
             pass
         return out
     except Exception:  # pragma: no cover - defensive; curves are optional
+        left_out("degradation.reliability_curves#3")
         return None
 
 
@@ -379,6 +385,7 @@ def _build_payload(model, distribution_id: str, unit: str, measurement_unit: str
     try:
         mean_life = float(life.mean())
     except Exception:  # pragma: no cover - defensive
+        left_out("degradation._build_payload")
         mean_life = None
 
     payload = {
@@ -457,6 +464,7 @@ def predict_item(model, t, y, alpha_ci: float = LIFE_ALPHA_CI) -> dict:
             "projection": _projection(model, pred.posterior_mean, t, pred),
         })
     except Exception:  # noqa: BLE001 - fall back to the point estimate
+        left_out("degradation.predict_item")
         pass
 
     try:
@@ -474,6 +482,7 @@ def predict_item(model, t, y, alpha_ci: float = LIFE_ALPHA_CI) -> dict:
             "projection": None,
         })
     except Exception as exc:  # noqa: BLE001
+        left_out("degradation.predict_item#2")
         return _json_safe({
             **base,
             "method": "error",
@@ -504,7 +513,9 @@ def _projection(model, theta, t, pred) -> dict | None:
             out["lo"] = (vals - z * se).tolist()
             out["hi"] = (vals + z * se).tolist()
         except Exception:  # pragma: no cover - band is optional
+            left_out("degradation._projection")
             pass
         return out
     except Exception:  # pragma: no cover - projection is cosmetic
+        left_out("degradation._projection#2")
         return None

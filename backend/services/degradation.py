@@ -28,6 +28,7 @@ from backend.services import datasets as datasets_service
 from backend.errors import client_message
 from backend.services.access import list_query as _list_query
 from backend.clock import utc_now as _now
+from backend.optional import left_out
 
 if TYPE_CHECKING:
     from backend.schema import TrackedFleet
@@ -173,6 +174,7 @@ def get_live_model(db, model_id: str, owner_id: str | list[str]):
                 _remember_live(doc.id, cid)
                 live = degradation_fit.get_live(cid)
             except Exception:  # noqa: BLE001 - fall back to a fresh fit
+                left_out("degradation.get_live_model")
                 live = None
         if live is None:
             live = _refit(db, doc)
@@ -195,6 +197,7 @@ def current_results(db, doc: DegradationModelDoc, owner_id) -> dict:
         live = get_live_model(db, doc.id, owner_id)
         curves = degradation_fit.reliability_curves(live) if live is not None else None
     except Exception:  # noqa: BLE001 - the stored curve still reads
+        left_out("degradation.current_results")
         curves = None
     if not curves:
         return results

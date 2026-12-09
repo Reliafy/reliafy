@@ -21,6 +21,7 @@ from backend.services.rbd_analysis.ccf import _ccf_groups
 from backend.services.rbd_analysis.unit_checks import refuse_unconverted
 from backend.services.rbd_analysis.time_grid import _conditional_sf
 from backend.services.rbd_analysis.given_state import _GivenState
+from backend.optional import left_out
 
 
 def _node_reliability(
@@ -141,6 +142,7 @@ def _never_fails_in_time(rbd, graph: dict, working: set, broken: set) -> bool:
     try:
         return float(np.atleast_1d(rbd.system_probability(probs))[0]) > 0.0
     except Exception:  # noqa: BLE001 - can't tell: the mean is kept as RePyability gives it
+        left_out("rbd_analysis.build._never_fails_in_time")
         return False
 
 
@@ -171,6 +173,7 @@ def _one_shot_bound(graph, resolve_subsystem, resolve_model, covariates, grid, s
                                                                          **overrides))}
         return out
     except Exception:  # noqa: BLE001 - the bound is extra: the answer stands without it
+        left_out("rbd_analysis.build._one_shot_bound")
         return None
 
 

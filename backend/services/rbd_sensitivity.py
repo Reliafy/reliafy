@@ -84,6 +84,7 @@ from backend.services.rbd_analysis import AnalysisError
 from backend.units import unit_in_text
 from backend.warn_capture import ignore_warnings
 from backend.numbers import finite_or_none as _fin
+from backend.optional import left_out
 
 #: The default step: each lever moved 10% of its value (a 10% longer mean life).
 DEFAULT_STEP = 0.10
@@ -367,6 +368,7 @@ def _mean(spec, params) -> Optional[float]:
         with np.errstate(all="ignore"), ignore_warnings(RuntimeWarning):
             m = float(spec.build(list(params)).mean())
     except Exception:  # noqa: BLE001
+        left_out("rbd_sensitivity._mean")
         return None
     return m if math.isfinite(m) else None
 
@@ -538,6 +540,7 @@ def _route(rbd, name: str) -> tuple[str, str]:
         r = rbd.analysis_routes()[name]
         return r.route, route_reason(r)
     except Exception:  # noqa: BLE001
+        left_out("rbd_sensitivity._route")
         return "refused", ""
 
 

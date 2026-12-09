@@ -41,6 +41,7 @@ import pandas as pd
 from backend.errors import client_reason
 from backend.warn_capture import ignore_warnings
 from backend.numbers import finite_or_none as _num
+from backend.optional import left_out
 
 logger = logging.getLogger(__name__)
 
@@ -597,6 +598,7 @@ def _diagnose(model, df, mapping, fit_kwargs, distribution, effect, cox_opts):
     try:
         out["ph_test"] = ph_test(cox, source)
     except Exception as exc:  # noqa: BLE001 - the other checks still stand
+        left_out("regression_diagnostics._diagnose")
         out["ph_test"] = unavailable(f"The test couldn't be run: {client_reason(exc)}.")
     if not out["ph_test"].get("available"):
         cox_kept = None  # no test, so no residuals behind it
@@ -614,6 +616,7 @@ def _diagnose(model, df, mapping, fit_kwargs, distribution, effect, cox_opts):
                                      "don't line up with them")
             out["robust"] = robust(cox, cluster, col)
         except Exception as exc:  # noqa: BLE001
+            left_out("regression_diagnostics._diagnose#2")
             out["robust"] = unavailable(f"Robust standard errors couldn't be computed: "
                                         f"{client_reason(exc)}.")
     return out, cox_kept

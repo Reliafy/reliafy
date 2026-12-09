@@ -54,6 +54,7 @@ from typing import Optional
 import numpy as np
 
 from backend.services.tvc_expression import Expression, ExpressionError, change_points
+from backend.optional import left_out
 
 KEY = "covariate_schedules"
 MAX_COVARIATES = 20
@@ -372,6 +373,7 @@ def _range_from_model(model, name: str) -> Optional[tuple]:
     try:
         col = np.asarray(Z, dtype=float)[:, names.index(name)]
     except Exception:  # noqa: BLE001 - no design to read: no range
+        left_out("rbd_tvc._range_from_model")
         return None
     col = col[np.isfinite(col)]
     return (float(col.min()), float(col.max())) if col.size else None
@@ -599,6 +601,7 @@ def _cumulative_applies(model, schedule) -> bool:
         got = _cumulative_H(model, table, x)
         return bool(np.allclose(got, want, rtol=1e-9, atol=1e-300))
     except Exception:  # noqa: BLE001 - not this model: SurPyval's own sum
+        left_out("rbd_tvc._cumulative_applies")
         return False
 
 

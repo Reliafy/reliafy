@@ -23,6 +23,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 from backend.warn_capture import collect_warnings, ignore_warnings
+from backend.optional import left_out
 
 SEMI_PARAMETRIC_NOTE = (
     "No confidence band: Cox PH is semi-parametric, so its baseline is a step curve with no parameters "
@@ -76,6 +77,7 @@ def cure_bounds_reason(model, Z: Optional[pd.DataFrame]) -> Optional[str]:
         with np.errstate(all="ignore"), ignore_warnings():
             share = float(np.ravel(np.asarray(model.susceptible_probability(Z), dtype=float))[0])
     except Exception:  # noqa: BLE001 - judged on the covariance alone
+        left_out("regression_bands.cure_bounds_reason")
         share = float("nan")
     if np.isfinite(share) and (share >= 1.0 - CURE_LIMIT or share <= CURE_LIMIT):
         return CURE_LIMIT_NOTE.format(share="100%" if share >= 0.5 else "0%")
@@ -85,6 +87,7 @@ def cure_bounds_reason(model, Z: Optional[pd.DataFrame]) -> Optional[str]:
         names = list(model.parameter_names)
         base = float(np.asarray(model.params, dtype=float)[names.index("lfp_p")])
     except Exception:  # noqa: BLE001 - no baseline share to name
+        left_out("regression_bands.cure_bounds_reason#2")
         base = float("nan")
     if np.isfinite(base) and (base >= 1.0 - CURE_LIMIT or base <= CURE_LIMIT):
         return CURE_BASELINE_LIMIT_NOTE.format(share="100%" if base >= 0.5 else "0%")
@@ -95,6 +98,7 @@ def cure_bounds_reason(model, Z: Optional[pd.DataFrame]) -> Optional[str]:
             return CURE_SINGULAR_NOTE
         eig = np.linalg.eigvalsh((C + C.T) / 2.0)
     except Exception:  # noqa: BLE001 - no covariance at all
+        left_out("regression_bands.cure_bounds_reason#3")
         return CURE_SINGULAR_NOTE
     if eig.size == 0 or eig.max() <= 0 or eig.min() <= 1e-12 * eig.max():
         return CURE_SINGULAR_NOTE

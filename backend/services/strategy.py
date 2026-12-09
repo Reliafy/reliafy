@@ -22,6 +22,7 @@ from backend.services import model_units
 from backend.units import singular_unit, unit_in_text, with_unit
 from repyability.non_repairable import NonRepairable
 from surpyval import KaplanMeier, logrank
+from backend.optional import left_out
 
 _GRID_POINTS = 200
 _EPS = 1e-12
@@ -70,6 +71,7 @@ def _scalar(value) -> Optional[float]:
         v = float(np.atleast_1d(value)[0])
         return v if np.isfinite(v) else None
     except Exception:
+        left_out("strategy._scalar")
         return None
 
 
@@ -79,14 +81,17 @@ def _life_metrics(model) -> dict:
     try:
         metrics["b10"] = _scalar(model.qf(0.10))
     except Exception:
+        left_out("strategy._life_metrics")
         pass
     try:
         metrics["median"] = _scalar(model.qf(0.50))
     except Exception:
+        left_out("strategy._life_metrics#2")
         pass
     try:
         metrics["mttf"] = _scalar(model.mean())
     except Exception:
+        left_out("strategy._life_metrics#3")
         pass
     return metrics
 
@@ -132,6 +137,7 @@ def _replacement_point(model, cp: float, cu: float, lfp: bool) -> dict:
     try:
         t_opt = _scalar(nr.find_optimal_replacement())
     except Exception:
+        left_out("strategy._replacement_point")
         t_opt = None
     if t_opt is not None and t_opt <= 0:
         t_opt = None
@@ -202,6 +208,7 @@ def _no_optimum_reason(distribution_id: str, params: list, extras: Optional[dict
         try:
             beta = param_values(distribution_id, params)[1]
         except Exception:
+            left_out("strategy._no_optimum_reason")
             beta = None
         if beta is not None and beta <= 1:
             return "no_wear_out"
@@ -255,6 +262,7 @@ def _replacement_range(
                 model, _name = _model_from_params(distribution_id, moved, extras)
                 at = _replacement_point(model, cp, cu, lfp)
             except Exception:
+                left_out("strategy._replacement_range")
                 continue
             cases.append({
                 "param": param.get("name"),
@@ -385,6 +393,7 @@ def optimal_replacement(
     try:
         hi = _scalar(model.qf(0.95 * p_fail))
     except Exception:
+        left_out("strategy.optimal_replacement")
         hi = None
     hi = hi or (mttf * 2 if mttf else 1.0)
     if t_opt and 0 < t_opt < hi * 5:
@@ -841,6 +850,7 @@ def _difference_tests(spec_a: dict, spec_b: dict, la: str, lb: str) -> dict:
                 }
             )
         except Exception:
+            left_out("strategy._difference_tests")
             continue
     if not results:
         return {"available": False, "reason": "The test could not be computed."}
@@ -1045,6 +1055,7 @@ def _ffi_bound(distribution_id, params, extras, target_u, renewed, duration, sca
                 model, _name = _model_from_params(distribution_id, moved, extras)
                 t = _solve_interval(model, target_u, renewed, duration, scale)
             except Exception:  # noqa: BLE001 - an end the model refuses gives no case
+                left_out("strategy._ffi_bound")
                 continue
             cases.append({"param": param.get("name"), "bound": which, "value": float(value), "interval": t})
     if not cases:

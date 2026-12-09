@@ -50,6 +50,7 @@ from surpyval.univariate.regression import accelerated_life as _al
 from backend.errors import client_message
 from backend.warn_capture import collect_warnings, ignore_warnings
 from backend.numbers import finite_or_none as _finite_or_none
+from backend.optional import left_out
 
 _LM = _al.LIFE_MODELS
 
@@ -208,6 +209,7 @@ def serialize_live(cache_id: str) -> dict | None:
     try:
         return {"model": m.to_dict()}
     except Exception:  # noqa: BLE001 - never block a save on serialisation
+        left_out("alt.serialize_live")
         return None
 
 
@@ -512,6 +514,7 @@ def _best_scores(model) -> dict:
         try:
             v = float(getattr(model, attr)())
         except Exception:  # noqa: BLE001 - a score it can't give is left out
+            left_out("alt._best_scores")
             continue
         if math.isfinite(v):
             out[key] = v
@@ -569,6 +572,7 @@ def fit_best(
                 model = AcceleratedLife(DISTRIBUTIONS[dist_id]["dist"], entry["model"]).fit(**inputs)
             reissue_deprecations(caught)
         except Exception as exc:  # noqa: BLE001 - a candidate that won't fit is skipped, and listed
+            left_out("alt.fit_best")
             failed.append({"id": row_id, "name": name,
                            "reason": (client_message(exc).splitlines() or [type(exc).__name__])[0][:160]})
             continue
@@ -585,7 +589,7 @@ def fit_best(
             continue
         try:
             k = int(model.k)
-        except Exception:  # noqa: BLE001
+        except (AttributeError, TypeError, ValueError):  # a model without k: count its parameters
             k = int(np.size(model.params))
         row = {"id": row_id, "name": name, "distribution_id": dist_id, "life_model_id": lm_id, "k": k, **scores}
         if zuse is not None:
@@ -882,6 +886,7 @@ def _build_payload(
         if ses.size != params.size:
             ses = None
     except Exception:  # noqa: BLE001
+        left_out("alt._build_payload")
         ses = None
 
     model_names = list(getattr(model, "parameter_names", []) or [])
@@ -1038,6 +1043,7 @@ def _own_fits(dist, inputs: dict, uniq: np.ndarray, failed: np.ndarray, distribu
             with ignore_warnings(), np.errstate(all="ignore"):
                 fit = dist.fit(**kwargs)
         except Exception:  # noqa: BLE001 - a level too small or all censored
+            left_out("alt._own_fits")
             continue
         if getattr(fit, "maximum", "verified") not in (None, "verified"):
             continue
@@ -1051,6 +1057,7 @@ def _own_fits(dist, inputs: dict, uniq: np.ndarray, failed: np.ndarray, distribu
                 with ignore_warnings(), np.errstate(all="ignore"):
                     ci = np.asarray(fit.param_cb(name, alpha_ci=rule.ALPHA, bound="two-sided"), dtype=float).ravel()
             except Exception:  # noqa: BLE001 - no covariance
+                left_out("alt._own_fits.interval")
                 return None
             return [float(ci[0]), float(ci[1])] if ci.size == 2 and np.all(np.isfinite(ci)) else None
 
@@ -1242,6 +1249,7 @@ def _probability_plot(model, dist, inputs, k_dist, uniq, life_at_uniq, labels,
                 scatter = {"x": tx(sx[keep]).tolist(), "y": ty(sF[keep]).tolist()}
                 all_t.extend(sx[keep].tolist())
         except Exception:  # noqa: BLE001 - a level may be too small / all-censored
+            left_out("alt._probability_plot")
             scatter = None
 
         # Fitted line for this level: the base distribution at (characteristic
@@ -1333,6 +1341,7 @@ def _gof(model) -> list:
             try:
                 v = v()
             except Exception:
+                left_out("alt._gof")
                 v = None
         if v is not None and np.isfinite(float(v)):
             out.append({"id": attr, "label": label, "value": float(v)})
@@ -1511,6 +1520,7 @@ def _quantile_line(model, G: np.ndarray, confidence: float = rule.LEVEL) -> dict
                 lower = np.asarray(model.quantile_cb(probs, G, alpha_ci=1.0 - confidence, bound="lower"),
                                    dtype=float).ravel()
         except Exception:  # noqa: BLE001 - no covariance: the line without it, or none
+            left_out("alt._quantile_line")
             continue
         if life.size != G.shape[0] or lower.size != G.shape[0]:
             continue
@@ -1549,6 +1559,7 @@ def mean_at_use(model, Zuse: np.ndarray, confidence: float = rule.LEVEL) -> Opti
         with np.errstate(all="ignore"), ignore_warnings():
             value = float(np.asarray(model.mean(Zuse), dtype=float).ravel()[0])
     except Exception:  # noqa: BLE001 - no mean
+        left_out("alt.mean_at_use")
         return None
     if not math.isfinite(value):
         return None
@@ -1560,6 +1571,7 @@ def mean_at_use(model, Zuse: np.ndarray, confidence: float = rule.LEVEL) -> Opti
         if b.size == 2 and np.all(np.isfinite(b)):
             ci = [float(min(b)), float(max(b))]
     except Exception:  # noqa: BLE001 - no covariance: the mean without its interval
+        left_out("alt.mean_at_use#2")
         ci = None
     return {"value": value, "ci": ci, "level": confidence, "bound": "two-sided", "method": "wald"}
 
@@ -1574,6 +1586,7 @@ def activation_energy(model, confidence: float = rule.LEVEL) -> Optional[dict]:
         with np.errstate(all="ignore"), ignore_warnings():
             e = model.activation_energy(alpha_ci=1.0 - confidence)
     except Exception:  # noqa: BLE001 - not thermal, or no covariance
+        left_out("alt.activation_energy")
         return None
     value = _finite_or_none(e.get("activation_energy"))
     if value is None:
@@ -1691,6 +1704,7 @@ def _quantiles(model, Zuse: np.ndarray, probs: list) -> list:
         with np.errstate(all="ignore"), ignore_warnings():
             q = np.asarray(model.qf(np.asarray(probs, dtype=float), Zuse), dtype=float).ravel()
     except Exception:  # noqa: BLE001 - fall back to the grid
+        left_out("alt._quantiles")
         return [None] * len(probs)
     return [float(v) if np.isfinite(v) else None for v in q]
 
@@ -1709,6 +1723,7 @@ def parameter_bounds(model) -> list:
             phi = phi(np.asarray(model.data.Z))
         bounds = dist_bounds + list(phi or [])
     except Exception:  # noqa: BLE001 - e.g. a model without a non-repairable model
+        left_out("alt.parameter_bounds")
         bounds = []
     bounds = [tuple(b) if b is not None else (None, None) for b in bounds]
     return (bounds + [(None, None)] * len(names))[:max(len(names), len(bounds))]
@@ -1762,6 +1777,7 @@ def _bounded_wald(model, name: str, confidence: float):
         with np.errstate(all="ignore"), ignore_warnings():
             var = float(np.asarray(model.covariance(), dtype=float)[idx, idx])
     except Exception:  # noqa: BLE001 - no covariance
+        left_out("alt._bounded_wald")
         return None
     if not np.isfinite(var) or var < 0:
         return None
@@ -1884,6 +1900,7 @@ def param_interval(model, name: str, confidence: float, method: str = "wald", **
             ci = np.asarray(model.param_cb(name, alpha_ci=1.0 - confidence, bound="two-sided",
                                            method=method, **boot), dtype=float).ravel()
     except Exception:  # noqa: BLE001 - e.g. no covariance
+        left_out("alt.param_interval")
         return None
     if ci.size != 2 or not np.all(np.isfinite(ci)):
         return None
@@ -1905,6 +1922,7 @@ def n_failures(model) -> Optional[float]:
         n = np.asarray(data.n if hasattr(data, "n") else data["n"], dtype=float).ravel()
         return float(n[np.isin(c, (0, 2))].sum())
     except Exception:  # noqa: BLE001
+        left_out("alt.n_failures")
         return None
 
 
@@ -1964,6 +1982,7 @@ def _log_life_se(model, Zuse: np.ndarray, life_use: float) -> Optional[float]:
                 grad[i] = (log_life(up) - log_life(down)) / (2.0 * h)
             var = float(grad @ cov @ grad)
     except Exception:  # noqa: BLE001 - no covariance, or a life that isn't positive beside the estimate
+        left_out("alt._log_life_se")
         return None
     return math.sqrt(var) if np.isfinite(var) and var >= 0 else None
 
@@ -2009,6 +2028,7 @@ def life_at_use_interval(model, Zuse: np.ndarray, life_use: float, confidence: f
             ci = np.asarray(model.quantile_cb(np.array([p]), Zuse, alpha_ci=1.0 - confidence, bound="two-sided",
                                               method=method, **boot), dtype=float).ravel()
     except Exception as exc:  # noqa: BLE001 - SurPyval's reason, in the app's words
+        left_out("alt.life_at_use_interval")
         return None, _NO_LIFE_RANGE + _plain_warning(str(exc).strip() or type(exc).__name__)
     if ci.size != 2 or not np.all(np.isfinite(ci)) or not 0 < ci[0] <= ci[1]:
         return None, _NO_LIFE_RANGE + f"the {_METHOD_WORDS[method]} method found none."

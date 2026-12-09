@@ -11,6 +11,7 @@ import numpy as np
 from backend.services.rbd_analysis.common import AnalysisError, _package
 from backend.services.rbd_analysis.ccf import _ccf_bases, is_shock_node
 from backend.services.rbd_analysis.time_grid import _conditional_sf
+from backend.optional import left_out
 
 
 # ---------------------------------------------------------------------------
@@ -74,6 +75,7 @@ def _set_counts(rbd) -> tuple[Optional[int], Optional[int]]:
                 result.append(sum(_product(fam[c] for c in chosen) for chosen in core or []))
         return result[0], result[1]
     except Exception:  # noqa: BLE001 - fall back to conservative listing
+        left_out("rbd_analysis.structure._set_counts")
         return None, None
 
 
@@ -310,12 +312,14 @@ def _system_mttf(rbd, system, base_hi: float, s: float, overrides: dict) -> tupl
         except NotImplementedError:
             return None, _MTTF_PROBABILITY_NOTE
         except Exception:  # noqa: BLE001 - the integral of the curve below still stands
+            left_out("rbd_analysis.structure._system_mttf")
             pass
     try:
         return _mttf(system, base_hi, s, **overrides), None
     except AnalysisError as exc:  # e.g. a covariate schedule too fine to follow that far (rbd_tvc)
         return None, f"The MTTF isn't given: {exc}"
     except Exception:  # noqa: BLE001
+        left_out("rbd_analysis.structure._system_mttf#2")
         return None, None
 
 
@@ -333,6 +337,7 @@ def _joint_mttf(system, mttf, horizon: float, s: float, overrides: dict) -> tupl
             far = float(np.atleast_1d(_conditional_sf(system, np.array([max(horizon, 1.0) * 1e3]), s,
                                                       **overrides))[0])
     except Exception:  # noqa: BLE001 - can't tell: don't show it
+        left_out("rbd_analysis.structure._joint_mttf")
         far = 1.0
     if mttf is None or not np.isfinite(mttf) or not np.isfinite(far) or far > 1e-6:
         return None, JOINT_MEAN_NOTE

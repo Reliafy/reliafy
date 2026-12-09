@@ -23,6 +23,7 @@ from backend.services.rbd_analysis.design_checks import (
 )
 from backend.services.rbd_analysis.build import _node_reliability
 from backend.services.rbd_analysis.exact import _availability_routes, common_cause_left_out
+from backend.optional import left_out
 
 
 def _structure_errors(sc: dict, labels: dict, wiring_checked: bool = False) -> tuple[list[str], list[str]]:
@@ -314,11 +315,13 @@ def _validate_graph_in_unit(
                     for n, t in rbd.get_non_analytic_nodes().items()
                 }
             except Exception:
+                left_out("rbd_analysis.validation._validate_graph_in_unit")
                 non_analytic = {}
         except ValueError as exc:
             # e.g. a k-out-of-n setting that leaves no path through the system.
             errors.append(f"The diagram can't be solved as drawn: {_repyability_message(exc)}")
         except Exception as exc:  # pragma: no cover - defensive
+            left_out("rbd_analysis.validation._validate_graph_in_unit#2")
             errors.append(f"The diagram could not be analysed: {client_message(exc)}")
 
     warnings.extend(design_warnings(graph, labels))

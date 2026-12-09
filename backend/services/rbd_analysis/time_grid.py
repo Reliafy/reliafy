@@ -12,6 +12,7 @@ from repyability.utils.wrappers import conditional_survival
 
 from backend.services.rbd_analysis.common import AnalysisError, AsOfNow, _GRID_POINTS
 from backend.services.rbd_analysis.block_models import _is_joint_node
+from backend.optional import left_out
 
 
 def _joint_hi(node) -> Optional[float]:
@@ -22,6 +23,7 @@ def _joint_hi(node) -> Optional[float]:
     try:
         v = float(np.asarray(node.qf(0.99)).item())
     except Exception:  # noqa: BLE001
+        left_out("rbd_analysis.time_grid._joint_hi")
         v = np.nan
     if np.isfinite(v) and v > 0:
         return v
@@ -30,6 +32,7 @@ def _joint_hi(node) -> Optional[float]:
         jm = node.model
         return 10.0 * float(jm.params[jm.parameter_names.index("alpha")])
     except Exception:  # noqa: BLE001
+        left_out("rbd_analysis.time_grid._joint_hi#2")
         return None
 
 
@@ -50,6 +53,7 @@ def _model_hi(model) -> Optional[float]:
             if np.isfinite(v) and v > 0:
                 return v
         except Exception:
+            left_out("rbd_analysis.time_grid._model_hi")
             pass
     mean = getattr(model, "mean", None)
     if callable(mean):
@@ -58,6 +62,7 @@ def _model_hi(model) -> Optional[float]:
             if np.isfinite(v) and v > 0:
                 return v * 3.0
         except Exception:
+            left_out("rbd_analysis.time_grid._model_hi#2")
             pass
     return None
 
@@ -74,6 +79,7 @@ def _remaining_hi(model, age: float) -> Optional[float]:
             return None
         v = float(np.asarray(model.qf(1.0 - 0.01 * r_age)).item()) - float(age)
     except Exception:  # noqa: BLE001 - no sf/qf (a sub-system, say)
+        left_out("rbd_analysis.time_grid._remaining_hi")
         return None
     return v if np.isfinite(v) and v > 0 else None
 
@@ -132,6 +138,7 @@ def default_evaluation_time(system, grid, system_sf, s: float = 0.0, **sf_kwargs
                         if np.isfinite(root):
                             return root, "reliability_90"
             except Exception:  # noqa: BLE001 - fall back to the axis point below
+                left_out("rbd_analysis.time_grid.default_evaluation_time")
                 pass
     idx = int(np.argmin(np.abs(sf - target)))
     if not (0.0 < sf[idx] < 1.0):
@@ -176,6 +183,7 @@ def _system_horizon(rbd, ceiling: float, s: float = 0.0, **sf_kwargs) -> float:
     try:
         sf = _conditional_sf(rbd, probe, s, **sf_kwargs)
     except Exception:  # pragma: no cover - fall back to the component bound
+        left_out("rbd_analysis.time_grid._system_horizon")
         return ceiling
     if not np.all(np.isfinite(sf)) or sf[0] < 0.01:
         return ceiling

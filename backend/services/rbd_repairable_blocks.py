@@ -59,6 +59,7 @@ import numpy as np
 
 from backend.errors import client_message
 from backend.services.rbd_analysis import AnalysisError
+from backend.optional import left_out
 
 KIND = "repairable"
 KEY = "replacement"
@@ -259,6 +260,7 @@ def saved_entry(model: dict, resolve_model) -> Optional[dict]:
     try:
         entry = resolve_model(PREFIX + str(model_id))
     except Exception:  # noqa: BLE001 - an unresolvable model has no saved intervals
+        left_out("rbd_repairable_blocks.saved_entry")
         return None
     return entry if isinstance(entry, dict) else None
 
@@ -557,6 +559,7 @@ def first_life_mean(model: dict) -> Optional[float]:
                 else _processes.as_spec("u", {"reliability": process})["reliability"])
         mean = float(np.ravel(life.mean())[0])
     except Exception:  # noqa: BLE001 - only sizes a window
+        left_out("rbd_repairable_blocks.first_life_mean")
         return None
     return mean if math.isfinite(mean) and mean > 0 else None
 
@@ -670,6 +673,7 @@ def suggest(process, data: dict, label: str) -> dict:
             return {"available": True, "rule": {"rule": "repairs", "repairs": max(n - 1, 0), "suggested": True},
                     "cost_rate": float(policy.cost_rate), "basis": "repairs", "note": "best cost"}
     except Exception as exc:  # noqa: BLE001 - the optimiser's own reason
+        left_out("rbd_repairable_blocks.suggest")
         return {"available": False, "reason": f"The best rule couldn't be found: {client_message(exc)}"}
 
 
@@ -735,6 +739,7 @@ def block_summary(node: dict, resolve_model=None, unit: str = "", repairable: bo
             out["route"] = None
             out["problems"] = [client_message(exc)]
         except Exception as exc:  # noqa: BLE001 - RePyability's reason, worded for a user
+            left_out("rbd_repairable_blocks.block_summary")
             out["route"] = None
             out["problems"] = [f"“{label}”: {client_message(exc)}"]
     return out

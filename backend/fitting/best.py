@@ -8,6 +8,7 @@ from typing import Optional
 import numpy as np
 
 from backend.fitting.options import CRITERIA
+from backend.optional import left_out
 
 
 def _criteria(gof: list) -> dict:
@@ -82,10 +83,12 @@ def _param_count(model, kwargs: dict) -> Optional[int]:
         try:
             k = getattr(model, attr, None)
         except Exception:  # noqa: BLE001
+            left_out("fitting.best._param_count")
             k = None
         if isinstance(k, (int, np.integer)) and not isinstance(k, bool) and k > 0:
             return int(k)
     try:
         return int(np.atleast_1d(model.params).size)
     except Exception:  # noqa: BLE001 - a column the table can do without
+        left_out("fitting.best._param_count#2")
         return None

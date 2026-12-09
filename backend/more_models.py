@@ -51,6 +51,7 @@ from surpyval import (
 )
 from backend.warn_capture import collect_warnings, ignore_warnings
 from backend.numbers import finite_or_none as _f
+from backend.optional import left_out
 
 # ``more``: listed under "More models" in the picker, out of the way of the
 # everyday ones. ``bounded``: a support with a finite end, so not a Best-fit
@@ -242,6 +243,7 @@ def _attribute_values(model, name: str, k: int) -> list:
     try:
         arr = np.asarray(v() if callable(v) else v, dtype=float).ravel()
     except Exception:  # noqa: BLE001 - not available
+        left_out("more_models._attribute_values")
         return [None] * k
     return [_f(a) for a in arr] if arr.size == k else [None] * k
 
@@ -289,6 +291,7 @@ def summary_rows(model, ratio: bool = False) -> list[dict]:
             except TypeError:  # a summary that takes no level (its columns then say 95%)
                 table = model.summary()
     except Exception:  # noqa: BLE001 - no table: read the attributes
+        left_out("more_models.summary_rows")
         table = None
     if not isinstance(table, pd.DataFrame):
         return _rows_from_attributes(model, ratio)
@@ -329,6 +332,7 @@ def _frailty_block(model, mapping: dict) -> dict:
         if cb.size == 2:
             ci = [_f(cb[0]), _f(cb[1])]
     except Exception:  # noqa: BLE001 - no interval rather than a wrong one
+        left_out("more_models._frailty_block")
         ci = None
     tau = _f(getattr(model, "kendall_tau", None))
     frailties = getattr(model, "frailties", None) or {}
@@ -386,6 +390,7 @@ def cure_coefficients(distribution: str, model) -> list[dict]:
         if ses.size != params.size:
             ses = None
     except Exception:  # noqa: BLE001 - no intervals rather than wrong ones
+        left_out("more_models.cure_coefficients")
         ses = None
     signs = getattr(model, "coefficient_signs", None) or {}
     if callable(signs):
@@ -432,6 +437,7 @@ def _susceptible_interval(model, Z, level: float = 0.90) -> Optional[list]:
         C = np.asarray(cov() if callable(cov) else cov, dtype=float)
         theta = np.array(model.params, dtype=float)
     except Exception:  # noqa: BLE001 - no interval rather than a wrong one
+        left_out("more_models._susceptible_interval")
         return None
     if C.shape != (theta.size, theta.size) or not np.all(np.isfinite(C)):
         return None
@@ -452,6 +458,7 @@ def _susceptible_interval(model, Z, level: float = 0.90) -> Optional[list]:
             down[i] -= h
             grad[i] = (logit_pi(up) - logit_pi(down)) / (2.0 * h)
     except Exception:  # noqa: BLE001
+        left_out("more_models._susceptible_interval#2")
         return None
     finally:
         model.params = theta
@@ -476,6 +483,7 @@ def cure_block(model, fields: list) -> Optional[dict]:
         if cured is not None:
             susceptible_ci = _susceptible_interval(model, Z)
     except Exception:  # noqa: BLE001
+        left_out("more_models.cure_block")
         cured = None
     return {"incidence_link": getattr(model, "incidence_link", "logit"),
             "cured_at_defaults": cured,
@@ -508,6 +516,7 @@ def enrich_regression(distribution: str, model, result: dict, mapping: dict) -> 
                 coefficients = [dict(c, ci=[_f(lo), _f(hi)]) for c, (lo, hi) in zip(coefficients, boot)]
                 out["ci_method"] = "bootstrap (200 resamples)"
         except Exception:  # noqa: BLE001 - no interval rather than a wrong one
+            left_out("more_models.enrich_regression")
             pass
     out["coefficients"] = coefficients
     if entry.get("frailty"):
@@ -563,6 +572,7 @@ def _km_estimate(kwargs: dict) -> Optional[dict]:
         return {"x": xs[keep].tolist(), "R": R[keep].tolist(), "cb_lower": [], "cb_upper": [],
                 "label": "Turnbull" if hard else "Kaplan-Meier"}
     except Exception:  # noqa: BLE001 - the overlay is a convenience
+        left_out("more_models._km_estimate")
         return None
 
 

@@ -44,6 +44,7 @@ from backend import levels
 from backend.life_bounds import (BOUNDS, CREDIBLE_NOTE, NOT_MLE_NOTE, _is_nonparametric, _no_bounds_reason,
                                  check_confidence, is_bayesian)
 from backend.warn_capture import ignore_warnings
+from backend.optional import left_out
 
 MAX_POINTS = 50
 
@@ -156,11 +157,13 @@ def _parametric_se_log(model, given: np.ndarray, later: np.ndarray, dh: np.ndarr
             f_up = _parametric_dh(model, names, up, given, later)
             step_up = h
         except Exception:  # noqa: BLE001 - at a parameter's limit (lfp_p = 1): one side only
+            left_out("conditional_life._parametric_se_log")
             f_up, step_up = dh, 0.0
         try:
             f_down = _parametric_dh(model, names, down, given, later)
             step_down = h
         except Exception:  # noqa: BLE001
+            left_out("conditional_life._parametric_se_log#2")
             f_down, step_down = dh, 0.0
         if step_up + step_down == 0:
             return None
@@ -282,6 +285,7 @@ def conditional_reliability(model, further, given, confidence: float = levels.LE
                     try:
                         se = _parametric_se_log(model, given_arr, later, dh)
                     except Exception:  # noqa: BLE001 - the values stand without their bounds
+                        left_out("conditional_life.conditional_reliability")
                         se = None
                 if se is None:
                     note = NO_COVARIANCE_NOTE
@@ -358,6 +362,7 @@ def mean_remaining_life(model, age, confidence: float = levels.LEVEL, bound: str
             cb = np.ravel(np.asarray(model.mrl_cb(np.array([a]), alpha_ci=1.0 - confidence, bound=bound),
                                      dtype=float))
     except Exception as exc:  # noqa: BLE001 - the value stands without its bound
+        left_out("conditional_life.mean_remaining_life")
         from backend.errors import client_reason
 
         out["bounds_note"] = f"No bound: {client_reason(exc)}."

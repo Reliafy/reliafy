@@ -37,6 +37,7 @@ import pandas as pd
 
 from backend import param_intervals
 from backend.warn_capture import collect_warnings, ignore_warnings
+from backend.optional import left_out
 
 LAYOUTS = ("intervals", "timeline")
 # Functions along a schedule: SurPyval gives survival and cumulative hazard
@@ -248,6 +249,7 @@ def _baseline_and_coefficients(model, effect: str, ratio_label):
         ses = np.asarray(model.standard_errors(), dtype=float).ravel()
         ses = ses if ses.size == params.size else None
     except Exception:  # noqa: BLE001 - Cox without one / a singular Hessian
+        left_out("tvc._baseline_and_coefficients")
         ses = None
 
     def ci(i, bounds=(None, None)):
@@ -345,6 +347,7 @@ def fit(distribution: str, df: pd.DataFrame, mapping: dict, covariates=None, for
     try:
         curves = fitting._eval_functions(model, grid, default_row if fields else None)
     except Exception:  # noqa: BLE001 - the payload stands without them
+        left_out("tvc.fit")
         curves = None
     model_id = fitting._store_model(model, grid, fields)
     functions = None if curves is None else {
@@ -568,6 +571,7 @@ def _bounds(model, grid, sched, on, alpha_ci, bound, given=None):
             cb = np.asarray(model.cb_tvc(grid, sched, given=given, on=on, alpha_ci=alpha_ci, bound=bound),
                             dtype=float)
     except Exception as exc:  # noqa: BLE001 - e.g. no covariance from a singular fit
+        left_out("tvc._bounds")
         return None, f"No confidence bounds for this fit ({str(exc).strip() or type(exc).__name__})."
     if cb.ndim == 2:
         lower, upper = _clean(cb[:, 0]), _clean(cb[:, 1])
@@ -651,6 +655,7 @@ def _life(model, sched, target: float, alpha_ci, bound: str, given, hi: float) -
         try:
             out[side] = _crossing(edge, target, start, hi)
         except Exception:  # noqa: BLE001 - no bound rather than a wrong one
+            left_out("tvc._life")
             out[side] = None
     out["bound"] = bound
     return out
@@ -664,6 +669,7 @@ def _mean(model, sched) -> Optional[float]:
         with np.errstate(all="ignore"), ignore_warnings():
             v = float(fn(sched))
     except Exception:  # noqa: BLE001 - a convenience: absent rather than wrong
+        left_out("tvc._mean")
         return None
     return v if math.isfinite(v) and v >= 0 else None
 

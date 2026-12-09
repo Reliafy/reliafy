@@ -14,6 +14,7 @@ from backend.services.rbd_analysis.reasons import _with_labels
 from backend.services.rbd_analysis.block_models import is_joint
 from backend.services.rbd_analysis.time_grid import _conditional_sf
 from backend.services.rbd_analysis.current_state import _number
+from backend.optional import left_out
 
 
 # ---------------------------------------------------------------------------
@@ -187,6 +188,7 @@ def _mean_residual_life(rbd, state: dict, working: set, broken: set,
             with np.errstate(all="ignore"):
                 value = float(rbd.mean_residual_life(states))
         except Exception:  # noqa: BLE001 - the integral of the curve stands
+            left_out("rbd_analysis.given_state._mean_residual_life")
             value = None
         if value is not None and np.isfinite(value):
             return {"value": value, "method": "exact"} if value > 0 else None
@@ -225,6 +227,7 @@ def _design_life(rbd, system, target: float, s: float, overrides: dict, now: boo
     try:
         r0 = sf_func(0.0)
     except Exception:  # noqa: BLE001 - the main result still stands
+        left_out("rbd_analysis.given_state._design_life")
         return {**out, "message": "The design life couldn't be found for this diagram."}
     if r0 < target:
         where = "now" if now else ("at that age" if s > 0 else "from new")

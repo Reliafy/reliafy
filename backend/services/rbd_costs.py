@@ -44,6 +44,7 @@ from backend.services import rbd_discount
 from backend.services import rbd_maintenance as rm
 from backend.services import repy_compat
 from backend.services.rbd_analysis import AnalysisError
+from backend.optional import left_out
 
 #: Cost categories, in display order (RePyability's ``by_category`` keys).
 CATEGORIES = ("repair", "replace", "preventive", "inspection", "setup", "component_downtime", "system_downtime")
@@ -156,6 +157,7 @@ def _window_mean(rbd, graph: dict, t_sim: float, overrides: dict,
         with np.errstate(all="ignore"):
             value = ra._f(rbd.expected_cost(float(t_sim), **overrides, **state_kw).mean)
     except Exception:  # noqa: BLE001 - the simulated mean stands
+        left_out("rbd_costs._window_mean")
         return None, "simulation"
     return (value, route) if value is not None else (None, "simulation")
 
@@ -185,6 +187,7 @@ def _simulated(cost, exact_mean: Optional[float] = None, mean_basis: str = "simu
         out.update(lower=ra._f(ci.lower), upper=ra._f(ci.upper),
                    standard_error=ra._f(ci.standard_error), confidence=ra._AVAIL_CONFIDENCE)
     except Exception:  # noqa: BLE001 - fewer than two samples
+        left_out("rbd_costs._simulated")
         pass
     return out
 

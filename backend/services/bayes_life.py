@@ -37,6 +37,7 @@ import numpy as np
 import pandas as pd
 import surpyval as sp
 from backend.numbers import finite_or_none as _f
+from backend.optional import left_out
 
 METHOD = "bayesian_update"
 LEVEL = 0.90  # the credible level shown everywhere (alpha 0.10)
@@ -110,6 +111,7 @@ def baseline_from(db, owners, hidden, spec: dict) -> dict:
             try:
                 live = fitting._MODEL_STORE[models_service._live_cache_id(db, doc.id, owners)]["model"]
             except Exception:  # noqa: BLE001 - without its fit the baseline is its numbers
+                left_out("bayes_life.baseline_from")
                 live = None
         return {"source": "model", "name": doc.name, "distribution": dist, "unit": r.get("unit") or "",
                 "params": {p["name"]: float(p["value"]) for p in r.get("params") or []}, "model_id": doc.id,
@@ -202,6 +204,7 @@ def priors_for(base: dict, trust: str):
         try:
             return sp.prior.from_model(base["live"], weight=t["weight"])
         except Exception:  # noqa: BLE001 - a fit without a usable covariance: its numbers
+            left_out("bayes_life.priors_for")
             pass
     return sp.prior.from_params(dist, [base["params"][n] for n in dist.parameter_names], within=t["within"])
 
@@ -245,10 +248,12 @@ def _check_lives(model) -> dict:
     try:
         out["B10"] = float(np.ravel(model.quantile_cri(0.1, alpha_ci=ALPHA, bound="lower"))[0])
     except Exception:  # noqa: BLE001 - a quantile the prior can't bound: shown without one
+        left_out("bayes_life._check_lives")
         pass
     try:
         out["mean"] = float(np.ravel(model.mean_cri(alpha_ci=ALPHA, bound="lower"))[0])
     except Exception:  # noqa: BLE001 - no mean (a discrete prior): shown without one
+        left_out("bayes_life._check_lives#2")
         pass
     return out
 
@@ -534,10 +539,12 @@ def chance_at_least(model, p: float, life: float) -> float | None:
         pts = np.asarray(post.points, dtype=float)
         w = np.asarray(post.weights, dtype=float) if post.weights is not None else np.ones(len(pts))
     except Exception:  # noqa: BLE001 - a posterior given as draws only
+        left_out("bayes_life.chance_at_least")
         try:
             pts = np.asarray(post.draws(k=20000, random_state=20261112), dtype=float)
             w = np.ones(len(pts))
         except Exception:  # noqa: BLE001 - no chance without either
+            left_out("bayes_life.chance_at_least#2")
             return None
     th = {name: pts[:, j] for j, name in enumerate(post.parameter_names)}
     with np.errstate(all="ignore"):
@@ -568,6 +575,7 @@ def update(base: dict, trust: str, rows: list[dict], age: float | None = None,
     try:
         prior = prior_table(dist_id, priors)
     except Exception:  # noqa: BLE001 - a prior SurPyval can't summarise before data still fits
+        left_out("bayes_life.update")
         prior = []
     if not base.get("params"):
         medians = {p["name"]: p["median"] for p in prior if p["name"] in dist.parameter_names and p["median"] is not None}
@@ -658,6 +666,7 @@ def curves(model, base: dict, dist_id: str, x_max: float | None = None) -> dict:
         try:
             v = float(np.ravel(model.qf(q))[0])
         except Exception:  # noqa: BLE001 - a quantile that doesn't converge: try a lower one
+            left_out("bayes_life.curves")
             continue
         if math.isfinite(v) and v > 0:
             hi = v
@@ -670,6 +679,7 @@ def curves(model, base: dict, dist_id: str, x_max: float | None = None) -> dict:
         try:
             hi = max(hi, float(np.ravel(base_model.qf(0.99))[0]))
         except Exception:  # noqa: BLE001
+            left_out("bayes_life.curves#2")
             pass
     grid = np.linspace(0, hi, GRID)
     band = np.asarray(model.cri(grid, alpha_ci=ALPHA))
@@ -715,6 +725,7 @@ def plot_for(model, dist_id: str, x, c) -> dict | None:
         shaped["empirical"] = fitting._empirical_points(model, data, keep, "Nelson-Aalen")
         return shaped
     except Exception:  # noqa: BLE001 - a plot is a convenience, never a reason not to save
+        left_out("bayes_life.plot_for")
         return None
 
 
@@ -806,6 +817,7 @@ def _sp_version() -> str | None:
     try:
         return version("surpyval")
     except Exception:  # noqa: BLE001
+        left_out("bayes_life._sp_version")
         return None
 
 
@@ -826,6 +838,7 @@ def _upper_time(model, dist_id: str | None) -> float:
         if np.isfinite(t) and t > 0:
             return t
     except Exception:  # noqa: BLE001 - fall back below
+        left_out("bayes_life._upper_time")
         pass
     dist = DISTS.get(dist_id) if dist_id else None
     if dist is None:

@@ -28,6 +28,7 @@ from backend.services.rbd_analysis.graph_checks import (
 from backend.services.rbd_analysis.ccf import _ccf_groups, ccf_basis
 from backend.services.rbd_analysis.unit_checks import refuse_unconverted
 from backend.services.rbd_analysis.current_state import _node_states
+from backend.optional import left_out
 
 
 # ---------------------------------------------------------------------------
@@ -433,6 +434,7 @@ def _without_groups_availability(rbd, overrides: dict) -> Optional[float]:
         with np.errstate(all="ignore"), ignore_warnings(RuntimeWarning):
             return _f(twin.mean_availability(**overrides))
     except Exception:  # noqa: BLE001 - only a comparison figure
+        left_out("rbd_analysis.repairable._without_groups_availability")
         return None
 
 

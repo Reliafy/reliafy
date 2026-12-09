@@ -28,6 +28,7 @@ from backend.services.rbd_analysis.given_state import (
     _GivenState, _design_life, _mean_residual_life, parse_nonrepairable_state, parse_target, refuse_counts,
 )
 from backend.services.rbd_analysis.build import ONE_SHOT_MTTF_NOTE, _build_rbd, _never_fails_in_time, _one_shot_bound
+from backend.optional import left_out
 
 
 def analyze(
@@ -213,6 +214,7 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
     try:
         r_rep = _f(float(_conditional_sf(system, np.array([t_rep]), s, **overrides)[0]))
     except Exception:  # noqa: BLE001 - the importances below say what they can
+        left_out("rbd_analysis.reliability._analyze")
         r_rep = None
 
     importance: dict[str, dict] = {}
@@ -261,6 +263,7 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
                 # system's unreliability — between 0 and 1.
                 measures["fussell_vesely"] = rbd._fussell_vesely(node_probs, fv_type="c")
             except Exception:  # noqa: BLE001 - the rare-event sum over the listed cut sets
+                left_out("rbd_analysis.reliability._analyze#2")
                 q_sys = 1.0 - float(np.atleast_1d(rbd.system_probability(node_probs))[0])
                 measures["fussell_vesely"] = _fussell_vesely(node_probs, sets["cuts"], q_sys)
                 if not sets["cuts_complete"]:
@@ -270,6 +273,7 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
             # the share of the other blocks' states in which this one decides.
             measures["structural"] = rbd.structural_importance(working_nodes or None, broken_nodes or None)
         except Exception:  # noqa: BLE001 - a repeated block, say: left out
+            left_out("rbd_analysis.reliability._analyze#3")
             pass
         importance = {"time": t_rep, "time_basis": t_basis, "reliability": r_rep,
                       **{k: _imp(v) for k, v in measures.items()}}
@@ -280,6 +284,7 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
             # conditioned on an age, or with a group member pinned).
             importance["common_cause"] = with_ccf
     except Exception:
+        left_out("rbd_analysis.reliability._analyze#4")
         importance = {}
 
     # Mean time to failure (or mean residual life at s): RePyability's exact
@@ -327,6 +332,7 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
         try:
             found = _design_life(rbd, system, target, s, overrides, now=bool(state))
         except Exception:  # noqa: BLE001 - fall back to the curve
+            left_out("rbd_analysis.reliability._analyze._blife")
             return _grid_blife(target)
         if found.get("time") is not None:
             return found["time"]
@@ -410,6 +416,7 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
                 if mttf_without is not None:
                     ccf["mttf_without"] = mttf_without
         except Exception:  # noqa: BLE001 - the main result still stands
+            left_out("rbd_analysis.reliability._analyze#5")
             ccf = None
 
     at = None

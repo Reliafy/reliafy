@@ -30,6 +30,7 @@ import numpy as np
 from backend import levels
 from backend.warn_capture import ignore_warnings
 from backend.fitting import FitError, _json_safe
+from backend.optional import left_out
 
 DRAWS = 2000          # parameter draws for a minimal-repair range
 RENEWAL_ITEMS = 1000  # simulated futures of each system, imperfect repair
@@ -113,6 +114,7 @@ def constant_rate(model) -> dict | None:
         tl = np.asarray(d.tl, dtype=float) if d.tl is not None else np.zeros(x.size)
         ids = list(d.item_ids)
     except Exception:  # noqa: BLE001 - built from parameters
+        left_out("recurrent_forecast.constant_rate")
         return None
     # c = 2 is a count found at an inspection (the failures since the one
     # before): failures too, as in backend.recurrent.failure_count.
@@ -239,6 +241,7 @@ def unit_effects(model) -> dict | None:
         data = model.data
         ids = list(data.item_ids)
     except Exception:  # noqa: BLE001 - no data
+        left_out("recurrent_forecast.unit_effects")
         return None
     c = np.asarray(data.c)
     n_rows = np.asarray(data.n) if getattr(data, "n", None) is not None else np.ones(len(c))
@@ -417,6 +420,7 @@ def _renewal_clone(model, params):
     try:
         clone.data = model.data
     except Exception:  # noqa: BLE001 - from new only
+        left_out("recurrent_forecast._renewal_clone")
         pass
     return clone
 
@@ -523,6 +527,7 @@ def renewal_forecast(model, ages, rates, periods: int, names=None, year_groups=N
     try:
         ids = [str(s) for s in model.data.item_ids]
     except Exception:  # noqa: BLE001 - no data: every item from new
+        left_out("recurrent_forecast.renewal_forecast")
         ids = []
     by_key = {_key(s): j for j, s in enumerate(ids)}
     match = [by_key.get(_key(nm)) for nm in names]
@@ -550,6 +555,7 @@ def renewal_forecast(model, ages, rates, periods: int, names=None, year_groups=N
                                           SIGMA_ITEMS, SEED)
                     pair.append(m.sum(axis=0))
                 except Exception:  # noqa: BLE001 - a sigma point the model refuses: drop it
+                    left_out("recurrent_forecast.renewal_forecast#2")
                     pair = None
                     break
             if pair is None:
@@ -707,6 +713,7 @@ def calculate(model, results: dict, t: float, start: float | None = None, profil
                 r_ci = _pair(model.iif_cb(tt, Z, alpha_ci=alpha))
                 r_up = _first(model.iif_cb(tt, Z, alpha_ci=alpha, bound="upper"))
             except Exception:  # noqa: BLE001 - no likelihood
+                left_out("recurrent_forecast.calculate")
                 n_ci = r_ci = r_up = None
             n_s = _first(model.cif(np.array([start]), Z)) if start is not None else None
         out.update(_rates(n_t, n_ci, rocof, r_ci, r_up))
@@ -729,6 +736,7 @@ def calculate(model, results: dict, t: float, start: float | None = None, profil
             r_ci = _pair(src.iif_cb(tt, alpha_ci=alpha))
             r_up = _first(src.iif_cb(tt, alpha_ci=alpha, bound="upper"))
         except Exception:  # noqa: BLE001 - built from parameters: no likelihood
+            left_out("recurrent_forecast.calculate#2")
             n_ci = r_ci = r_up = None
     out.update(_rates(n_t, n_ci, rocof, r_ci, r_up))
     if n_ci is None:
@@ -826,6 +834,7 @@ def _renewal_calc(model, t: float, start: float | None, level: float = DEFAULT_S
         try:
             spread.append((mcf(_renewal_clone(model, plus), 1000), mcf(_renewal_clone(model, minus), 1000)))
         except Exception:  # noqa: BLE001
+            left_out("recurrent_forecast._renewal_calc")
             continue
     ci = win_ci = None
     if spread:

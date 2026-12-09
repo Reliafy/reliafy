@@ -5,6 +5,7 @@ and goodness of fit.
 from __future__ import annotations
 
 import numpy as np
+from backend.optional import left_out
 
 
 def _life_table(model, finite) -> dict:
@@ -18,6 +19,7 @@ def _life_table(model, finite) -> dict:
             return {}
         return {"at_risk": r.tolist(), "failed": d.tolist()}
     except Exception:  # noqa: BLE001
+        left_out("fitting.metrics._life_table")
         return {}
 
 
@@ -28,11 +30,13 @@ def _life_metrics(model) -> dict:
             v = float(np.asarray(model.qf(p)).ravel()[0])
             return v if np.isfinite(v) else None
         except Exception:
+            left_out("fitting.metrics._life_metrics.q")
             return None
     try:
         mttf = float(model.mean())
         mttf = mttf if np.isfinite(mttf) else None
     except Exception:
+        left_out("fitting.metrics._life_metrics")
         mttf = None
     return {"median": q(0.5), "b10": q(0.1), "mttf": mttf}
 
@@ -78,6 +82,7 @@ def _goodness_of_fit(model) -> list:
             try:
                 v = v()
             except Exception:
+                left_out("fitting.metrics._goodness_of_fit._value")
                 return None
         return v
 
@@ -109,6 +114,7 @@ def _goodness_of_fit(model) -> list:
             v = float(ic_sample_size(c, np.ones(c.shape[0]) if n is None else np.asarray(n)))
             ic_n = v if np.isfinite(v) else None
         except Exception:  # noqa: BLE001 - an older SurPyval or odd data: no n said, as before
+            left_out("fitting.metrics._goodness_of_fit")
             ic_n = None
 
     out = []
