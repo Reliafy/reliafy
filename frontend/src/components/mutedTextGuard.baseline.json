@@ -1,5 +1,5 @@
 {
-  "note": "Muted-text consolidation (consolidation.md, role 7), done December 2026. `muted`: uses of the retired class (none allowed). `secondary-colour`: the component allow-list, the stylesheets whose own parts are grey (color: var(--text-secondary) or var(--text-tertiary)), each with its count and why. Grey words elsewhere use text-muted on the element. Counts may only shrink.",
+  "note": "Muted-text consolidation (consolidation.md, role 7), done December 2026. `muted`: uses of the retired class (none allowed). `secondary-colour`: the component allow-list, the stylesheets whose own parts are grey (color: var(--text-secondary) or var(--text-tertiary)), each with its count and why. Grey words elsewhere use text-muted on the element. Counts may only shrink. The styles/ entries are index.css's 160, counted file by file since it was split by subject. What they cover: Shared components whose styles live here: sidebar and nav (items, labels, chevrons, sign-out), Field (label, optional mark, aside, help, placeholders, disabled and addon controls, DateTimeInput, InputGroup's reads-as), Select (trigger, placeholder, chevron, option hint, group, no-match row), tabs and Segmented, buttons (ghost, back link, more, modal close, HelpLink, icon buttons), chips and pills, Panel section count and tip, toolbar count, Stepper, drop zone, key figures, ChoiceTile, the card's note variant, the ⋯ row menu, ConfirmProvider's footer and the character count, ResultSummary, the RCM tree's chevron, placeholder and add, the RBD canvas nodes (scaled text) and RBD panel parts (result labels, rank column, fact keys, toolbar caret, save status, disabled states), chart parts (spark axis and caption, plot toolbar), rendered Markdown (blog, chat and guide blockquotes, captions, table heads), chat tool chips and typing status, price unit suffixes and billing table cells, site footer and landing nav links, reference-page chips, ids and fact keys, Excel import parts (row numbers, chips, unset state), reading and fleet off/unused states. Headings and crumbs (header p, page-header meta and description, card-sub, choice-tiles-head, api-fields-h, guide/help group heads, trk-readings-h, rbd-split-sub, blog-back, Markdown h4) are left for role 8.",
   "muted": {},
   "secondary-colour": {
     "components/CalendarReplacement.css": {
@@ -206,9 +206,129 @@
       "n": 1,
       "why": "WhereItLives: the component's note."
     },
-    "index.css": {
-      "n": 160,
-      "why": "Shared components whose styles live here: sidebar and nav (items, labels, chevrons, sign-out), Field (label, optional mark, aside, help, placeholders, disabled and addon controls, DateTimeInput, InputGroup's reads-as), Select (trigger, placeholder, chevron, option hint, group, no-match row), tabs and Segmented, buttons (ghost, back link, more, modal close, HelpLink, icon buttons), chips and pills, Panel section count and tip, toolbar count, Stepper, drop zone, key figures, ChoiceTile, the card's note variant, the ⋯ row menu, ConfirmProvider's footer and the character count, ResultSummary, the RCM tree's chevron, placeholder and add, the RBD canvas nodes (scaled text) and RBD panel parts (result labels, rank column, fact keys, toolbar caret, save status, disabled states), chart parts (spark axis and caption, plot toolbar), rendered Markdown (blog, chat and guide blockquotes, captions, table heads), chat tool chips and typing status, price unit suffixes and billing table cells, site footer and landing nav links, reference-page chips, ids and fact keys, Excel import parts (row numbers, chips, unset state), reading and fleet off/unused states. Headings and crumbs (header p, page-header meta and description, card-sub, choice-tiles-head, api-fields-h, guide/help group heads, trk-readings-h, rbd-split-sub, blog-back, Markdown h4) are left for role 8."
+    "styles/agent.css": {
+      "n": 4,
+      "why": "Shared styles, split out of index.css: the Reliability Agent's chat."
+    },
+    "styles/alt.css": {
+      "n": 7,
+      "why": "Shared styles, split out of index.css: accelerated life testing."
+    },
+    "styles/assistant.css": {
+      "n": 3,
+      "why": "Shared styles, split out of index.css: the assistant chat panel."
+    },
+    "styles/billing.css": {
+      "n": 5,
+      "why": "Shared styles, split out of index.css: the billing page and landing pricing."
+    },
+    "styles/blog.css": {
+      "n": 3,
+      "why": "Shared styles, split out of index.css: the public blog and its rendered Markdown."
+    },
+    "styles/buttons.css": {
+      "n": 1,
+      "why": "Shared styles, split out of index.css: buttons and their variants."
+    },
+    "styles/controls.css": {
+      "n": 6,
+      "why": "Shared styles, split out of index.css: SegmentedControl and ChoiceTile."
+    },
+    "styles/datasets-auth.css": {
+      "n": 3,
+      "why": "Shared styles, split out of index.css: datasets, the login screen and sign-out."
+    },
+    "styles/excel-import.css": {
+      "n": 5,
+      "why": "Shared styles, split out of index.css: the Excel import and Compare groups."
+    },
+    "styles/fit.css": {
+      "n": 2,
+      "why": "Shared styles, split out of index.css: covariates, the fit flow's steps, the column mapper and the Data step."
+    },
+    "styles/fleet.css": {
+      "n": 10,
+      "why": "Shared styles, split out of index.css: the fleet forecast."
+    },
+    "styles/forms.css": {
+      "n": 14,
+      "why": "Shared styles, split out of index.css: Field, the controls, checks, InputGroup, the date input, chips, Switch, Tip and the row menu."
+    },
+    "styles/guides.css": {
+      "n": 10,
+      "why": "Shared styles, split out of index.css: the guides, the model reference and OAuth consent."
+    },
+    "styles/home.css": {
+      "n": 1,
+      "why": "Shared styles, split out of index.css: Home."
+    },
+    "styles/landing-more.css": {
+      "n": 1,
+      "why": "Shared styles, split out of index.css: the landing page's nav links, spotlights and trio."
+    },
+    "styles/landing.css": {
+      "n": 7,
+      "why": "Shared styles, split out of index.css: the public landing page."
+    },
+    "styles/late.css": {
+      "n": 9,
+      "why": "Shared styles, split out of index.css: the RBD builder's usability rules, Use this model, a dataset's reading and the rules after them."
+    },
+    "styles/library.css": {
+      "n": 5,
+      "why": "Shared styles, split out of index.css: the stat strip, table toolbar, models table and a section's tools."
+    },
+    "styles/modal.css": {
+      "n": 7,
+      "why": "Shared styles, split out of index.css: the modal, the confirm dialog, Stepper and the drop zone."
+    },
+    "styles/model.css": {
+      "n": 4,
+      "why": "Shared styles, split out of index.css: the model page: parameters, detail panel, calculator, repairable tabs and fit statistics."
+    },
+    "styles/page.css": {
+      "n": 3,
+      "why": "Shared styles, split out of index.css: PageHeader, Card and CardHeader."
+    },
+    "styles/phone.css": {
+      "n": 2,
+      "why": "Shared styles, split out of index.css: the phone layout."
+    },
+    "styles/rbd-calculator.css": {
+      "n": 3,
+      "why": "Shared styles, split out of index.css: the RBD calculator tab, covariates, validation and the calculator layout."
+    },
+    "styles/rbd-canvas.css": {
+      "n": 9,
+      "why": "Shared styles, split out of index.css: the RBD builder's canvas, nodes, menus and hints."
+    },
+    "styles/rcm.css": {
+      "n": 5,
+      "why": "Shared styles, split out of index.css: the RCM study tree, decision flow and evidence."
+    },
+    "styles/results.css": {
+      "n": 2,
+      "why": "Shared styles, split out of index.css: Compare, ResultSummary, a tool's inputs and saved analyses."
+    },
+    "styles/select.css": {
+      "n": 6,
+      "why": "Shared styles, split out of index.css: the custom dropdown (Select)."
+    },
+    "styles/settings-model.css": {
+      "n": 6,
+      "why": "Shared styles, split out of index.css: the fit flow's page panel, the Settings page and the model page's header and overflow actions."
+    },
+    "styles/shell.css": {
+      "n": 11,
+      "why": "Shared styles, split out of index.css: the top bar, layout, sidebar and nav."
+    },
+    "styles/tabs.css": {
+      "n": 3,
+      "why": "Shared styles, split out of index.css: Tabs and the scroll cue."
+    },
+    "styles/workspace.css": {
+      "n": 3,
+      "why": "Shared styles, split out of index.css: the workspace switcher and sharing."
     },
     "table.css": {
       "n": 1,

@@ -1,0 +1,215 @@
+/* Result params */
+/* Parameter stat strip on the model-detail view (Instrument). */
+.params {
+  display: flex;
+  margin: 0 0 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+
+.params .stat {
+  flex: 1;
+  padding: var(--space-3) var(--space-4);
+  border-right: 1px solid var(--border-subtle);
+}
+
+.params .stat:last-child {
+  border-right: none;
+}
+
+.params .stat .value {
+  font-size: var(--fs-20);
+  line-height: var(--lh-20);
+  font-weight: 600;
+  margin-top: var(--space-1-5);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  order: 2;
+}
+
+.params .stat .name {
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  color: var(--text-secondary);
+  order: 1;
+  font-weight: 500;
+}
+
+/* Stat labels read in sentence case: many are written lower case (they were
+   shown in capitals), so the first letter is raised here. */
+.params .stat .name::first-letter,
+.stats .stat .k::first-letter {
+  text-transform: uppercase;
+}
+
+.params .stat {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A stat's interval or bound sits under its number (the label comes first,
+   by order), never above the label where it reads as the card before's. */
+.params .stat .param-ci {
+  order: 3;
+}
+
+/* Detail panel: plot + goodness-of-fit aside (Instrument). */
+.detail-panel {
+  display: flex;
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+  align-items: stretch;
+}
+
+.detail-panel .aside {
+  width: 248px;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* A fitted non-repairable model's reading, quietly under its parameters (#311). */
+.detail-panel .life-reading,
+.mf-before.life-reading {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  color: var(--text-secondary);
+}
+.detail-panel .life-reading.caveat, .mf-before.life-reading.caveat { background: var(--warning-bg); border-color: var(--warning-border); color: var(--warning-text); }
+.detail-panel .life-reading-title { font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; color: var(--text); margin-bottom: var(--space-0-5); }
+.detail-panel .life-reading b { color: var(--text); font-weight: 600; }
+.detail-panel .life-method { margin: 0; }
+/* The calculator's two questions, across its inputs card (#288). */
+.calc-eval-body .calc-mode { display: flex; width: 100%; }
+.calc-eval-body .calc-mode .seg-btn { flex: 1 1 auto; }
+/* The Model characteristics tab: labelled rows in the Parameters card's style
+   (the mean life first), its reading under them and the way to the B-lives. */
+.detail-panel.model-chars { flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+.detail-panel .model-chars-card { width: 100%; max-width: 560px; }
+.model-chars-card .model-chars-conf.sel-trigger { padding: var(--space-1) var(--space-2); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 400; }
+.model-chars-what { padding: var(--space-3) var(--space-4) var(--space-3); }
+.model-chars-what p { margin: 0; }
+.model-chars-what p + p { margin-top: var(--space-2); }
+.model-chars-what b { color: var(--text); font-weight: 600; }
+.detail-panel .model-chars-blives { font-size: var(--fs-13); line-height: var(--lh-13); text-align: left; }
+@media (max-width: 720px) {
+  .model-chars-card .model-chars-conf.sel-trigger { min-height: var(--control-lg); }
+  .detail-panel .model-chars-blives { min-height: var(--control-touch); }
+}
+/* One click to a usual B-life, under the reliability it sets. */
+.calc-eval-body .calc-blives { margin-top: calc(-1 * var(--space-1)); }
+.calc-eval-body .calc-blives .chip-btn { min-width: 40px; justify-content: center; line-height: 24px; }
+@media (max-width: 720px) {
+  .calc-eval-body .calc-blives .chip-btn { min-height: var(--control-lg); min-width: 52px; }
+}
+/* A Bayesian update's words in the parameters panel: four lines, the rest on hover (in full on Model characteristics). */
+.life-bayes { font-size: var(--fs-13); line-height: var(--lh-13); margin: 0 0 var(--space-1-5); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.detail-panel .life-help { font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 400; }
+.detail-panel.life-panel .aside { gap: var(--space-3); }
+/* A repairable model's tabs (RecurrentResultView.jsx, in the model frame):
+   cause rows that pick a band, effects in words, the next-failure and
+   per-system tables, the window in the calculator, and Plan ahead's tools. */
+.mf-effects-words li.rec-effect-line { display: flex; align-items: flex-start; gap: var(--space-2); }
+.rec-stats-dl { margin: 0; display: grid; gap: var(--space-1-5); font-size: var(--fs-13); line-height: var(--lh-13); }
+.rec-stats-dl > div { display: flex; justify-content: space-between; gap: var(--space-4); }
+.rec-stats-dl dt { color: var(--text-secondary); }
+.rec-stats-dl dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.detail-panel .aside.mf-side.rec-side > * { flex: none; }
+.detail-panel.mf-l5.rec-next { grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); }
+.rec-next .mf-l5-main { display: flex; }
+/* The calculator's window: the failures, rate and MTBF over it. */
+.rec-window { margin: 0; display: grid; gap: var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
+.rec-window > div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
+.rec-window dt { color: var(--text-secondary); }
+.rec-window dd { margin: 0; text-align: right; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+/* Plan ahead: its switch, and the growth projection and overhaul tools. */
+.mf-result > .mf-before.rec-plan-bar { display: flex; }
+.rec-plan-tool { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.rec-plan-tool[hidden] { display: none; }
+.detail-panel.mf-l5.rec-plan-panel { grid-template-columns: minmax(0, 1fr) 320px; }
+.rec-plan-panel .gp-card .table { min-width: 620px; }
+.rec-plan-panel .gp-card .gp-mode { min-width: 110px; }
+.rec-plan-panel .gp-card .gp-kind { min-width: 170px; }
+.rec-plan-panel .result-summary .stats { grid-template-columns: minmax(0, 1fr); width: auto; }
+.rec-diag .mf-l3-side > .mf-check { flex: none; }
+.rec-diag .mf-l3-side .mf-check.rec-systems .mf-check-body { max-height: 220px; }
+.detail-panel .aside.mf-side.rec-plan-side { width: 330px; }
+.rec-plan-form .rec-plan-inputs { margin: 0; padding: 0 var(--space-4) var(--space-3); gap: var(--space-2) var(--space-3); }
+.rec-plan-form .rec-oh-inputs { display: flex; flex-direction: column; gap: var(--space-2); padding: 0 var(--space-4) var(--space-3); }
+.rec-plan-form .rec-oh-inputs .text-muted { margin: 0; }
+.rec-plan-form .rec-oh-inputs button { align-self: flex-start; }
+.rec-plan-panel .result-summary .stats .stat { padding: var(--space-2) var(--space-3); }
+.rec-plan-panel .rs-details { margin-top: var(--space-2); }
+.rec-plan-panel .gp-card .mf-scroll { overflow: auto; }
+/* Before the first answer: the EmptyState fills the answer's place. */
+.rec-plan-before { flex: 1 1 auto; justify-content: center; margin-top: 0; }
+/* The recurrent Data step's optional cause, covariates and windows (#65). */
+.rec-map-row { margin-bottom: var(--space-3); }
+.rec-map-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.rec-map-cov { margin-bottom: var(--space-3); }
+.mapper button.link.rec-map-link { font-size: var(--fs-13); padding: 0; align-self: flex-start; min-height: 0; }
+.rec-map-note { margin: var(--space-2) 0 0; }
+@media (max-width: 720px) {
+  .detail-panel .aside.mf-side.rec-plan-side { width: auto; }
+  .rec-plan-before { min-height: 160px; }
+}
+/* Every distribution on the same data, in the fit-statistics dialog (#293). */
+.compare-dists { margin-top: var(--space-5); }
+.compare-dists-title { margin: 0 0 var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; color: var(--text); }
+.compare-dists .text-muted { margin: var(--space-2) 0 0; }
+.compare-sentence { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); }
+.compare-dists .rs-table-wrap { margin-top: var(--space-2); }
+/* A Fit best's notes under the table: each candidate that failed or was left out, with why. */
+.compare-notes { margin: var(--space-2) 0 0; padding-left: var(--space-4); }
+.compare-notes li + li { margin-top: var(--space-1); }
+@media (max-width: 720px) {
+  .detail-panel { flex-direction: column; }
+  .detail-panel .aside { width: auto; }
+}
+
+/* "How good is this model?" (regression validation, #176). */
+.validation-card {
+  max-width: 600px;
+}
+.validation-card .vrow {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.validation-card .vrow-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+}
+.validation-card .vterm {
+  margin-left: var(--space-1-5);
+  font-variant-numeric: tabular-nums;
+}
+.validation-card .vsub { margin-top: var(--space-1); }
+.validation-card .vread {
+  margin: var(--space-1-5) 0 0;
+}
+.validation-card .vrow-head + .vread,
+.validation-card .vrow > .vread:first-child {
+  margin-top: var(--space-1);
+}
+
+/* The fit forms' fields: no wider than a model's name needs. */
+.dist-picker > .field, .fitopts-body .field:not(fieldset) { max-width: 320px; }
+.fitopts-mixture > .field, .fitopts-mpp > .field { flex: 0 1 280px; min-width: 0; }
+.cox-opts > .field { width: 240px; }
+.fitopts-fixed-row > .field { flex: 0 1 120px; min-width: 0; }
+
+.dist-blurb {
+  margin: 0;
+}
+

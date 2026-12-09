@@ -1,0 +1,335 @@
+/* ---- Form fields and controls (components/ui/Field, Controls, InputGroup,
+   ChoiceChips, Section, MoreMenu) ------------------------------------------
+   One look for every text control. Bare inputs and textareas get it at no
+   weight (:where), so a form's own class still wins where it styles its
+   controls on purpose; .ctl applies it in full (height included). */
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="button"], [type="submit"], [type="reset"], [type="image"]), textarea) {
+  font-family: inherit;
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  color: var(--text);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  padding: var(--space-1-5) var(--space-3);
+}
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), textarea):focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+:where(input, textarea)::placeholder { color: var(--text-tertiary); opacity: 1; }
+.ctl {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--control-md);
+  padding: 5px var(--space-3);
+  font-family: inherit;
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  color: var(--text);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  transition: border-color var(--duration-base), box-shadow var(--duration-base);
+}
+/* Exactly control-md (and control-lg on a phone), whatever the font or the
+   padding: a text box never grows a pixel or two past its neighbours. */
+.ctl:not(textarea) { height: var(--control-md); }
+select.ctl { padding-right: var(--space-8); }
+.ctl:hover:not(:focus):not(:disabled):not([readonly]) { border-color: var(--border-control-hover); }
+.ctl:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+.ctl[aria-invalid="true"] { border-color: var(--danger); background-color: var(--danger-bg); }
+.ctl:disabled { background-color: var(--bg-subtle); color: var(--text-secondary); cursor: not-allowed; }
+.ctl-area { display: block; width: 100%; resize: none; field-sizing: content; overflow: hidden; max-height: 60vh; }
+.ctl-area:focus { overflow: auto; }
+@media (max-width: 720px) {
+  .ctl, .ctl-group .ctl { font-size: var(--fs-16); line-height: var(--lh-16); } /* no zoom on focus */
+}
+@media (max-width: 720px) {
+  .ctl:not(textarea) { height: var(--control-lg); }
+  .ctl-group > .ctl:not(textarea) { height: calc(var(--control-lg) - 2px); }
+}
+
+.field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; margin: 0; padding: 0; border: 0; }
+.field-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); min-width: 0; }
+.field-label { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 500; color: var(--text-secondary); padding: 0; }
+.field-name { display: inline-flex; align-items: baseline; gap: var(--space-1-5); min-width: 0; }
+.field-opt { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 400; color: var(--text-tertiary); }
+.field-aside { display: inline-flex; align-items: baseline; gap: var(--space-2); font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); flex: none; }
+.field-saved { color: var(--success-text); font-weight: 500; }
+.field-help { margin: 0; font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
+/* The compact size (Field size="compact"): a dense panel's field. The label stays above; the
+   control is control-sm (28px) and the label, gap and help tighten with it. On a phone the touch
+   rule still makes the control control-lg. */
+.field-compact { gap: var(--space-0-5); }
+.field-compact .field-label, .field-compact .field-opt { font-size: var(--fs-12); line-height: var(--lh-12); }
+.ctl.ctl-sm { min-height: var(--control-sm); padding: var(--space-0-5) var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
+.ctl.ctl-sm:not(textarea) { height: var(--control-sm); }
+.sel-trigger.ctl-sm { min-height: var(--control-sm); height: var(--control-sm); padding: var(--space-0-5) var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
+.ctl-group.ctl-group-sm > .ctl { min-height: calc(var(--control-sm) - 2px); height: calc(var(--control-sm) - 2px); }
+.ctl-group.ctl-group-sm > .ctl-addon { padding: 0 var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
+@media (max-width: 720px) {
+  .ctl.ctl-sm:not(textarea), .sel-trigger.ctl-sm { height: var(--control-lg); }
+  .ctl-group.ctl-group-sm > .ctl { min-height: calc(var(--control-lg) - 2px); height: calc(var(--control-lg) - 2px); }
+}
+/* One error style: 12 px, 500, red, a round "!" before it. */
+.field-error {
+  display: flex; align-items: flex-start; gap: var(--space-1-5); margin: 0;
+  font-size: var(--fs-12); font-weight: 500; line-height: var(--lh-12); color: var(--danger-text);
+}
+.field-error::before {
+  content: "!"; flex: none; display: inline-grid; place-items: center; width: 14px; height: 14px; margin-top: 1px;
+  border-radius: var(--radius-full); background: var(--danger); color: var(--text-on-fill); font-size: var(--fs-12); font-weight: 600; line-height: 1;
+}
+
+/* A value that's allowed but probably not what was meant: the same shape as an error, amber. */
+.field-warning {
+  display: flex; align-items: flex-start; gap: var(--space-1-5); margin: 0;
+  font-size: var(--fs-12); font-weight: 500; line-height: var(--lh-12); color: var(--warning-text);
+}
+.field-warning::before {
+  content: "!"; flex: none; display: inline-grid; place-items: center; width: 14px; height: 14px; margin-top: 1px;
+  border-radius: var(--radius-full); background: var(--warning); color: var(--text-on-fill); font-size: var(--fs-12); font-weight: 600; line-height: 1;
+}
+
+/* InlineError as="ul": a list of reasons, one per line, under the same red (or amber) words. */
+ul.field-error, ul.field-warning { display: block; padding-left: var(--space-4); }
+ul.field-error::before, ul.field-warning::before { content: none; }
+span.field-error, span.field-warning { display: inline-flex; }
+
+/* A checkbox with its label (ui/Controls Checkbox): the whole label is the target. */
+.check { display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; padding: var(--space-1) 0;
+  font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); cursor: pointer; overflow-wrap: anywhere; }
+.check > input:is([type="checkbox"], [type="radio"]) { flex: none; width: var(--icon-md); height: var(--icon-md); margin: var(--space-0-5) 0 0; accent-color: var(--accent); cursor: inherit; }
+.check:has(> input:disabled) { color: var(--text-disabled); cursor: not-allowed; }
+/* The box alone (a row-select in a table): no row padding; on a phone an invisible
+   40 px target around it, so the row keeps its height. */
+.check.check-bare { display: inline-flex; vertical-align: middle; padding: 0; position: relative; }
+.check.check-bare > input { margin: 0; position: relative; z-index: var(--z-raised); }
+@media (max-width: 720px) {
+  .check { min-height: var(--control-lg); align-items: center; }
+  .check > input:is([type="checkbox"], [type="radio"]) { margin-top: 0; }
+  .check.check-bare { min-height: 0; }
+  .check.check-bare::after { content: ""; position: absolute; inset: calc((var(--icon-md) - var(--control-lg)) / 2); }
+}
+
+/* Controls joined into one: comparator + value + unit, interval + unit. */
+.ctl-group {
+  display: flex; align-items: stretch; min-width: 0; max-width: 100%;
+  border: 1px solid var(--border-control); border-radius: var(--radius-md); background: var(--bg-surface);
+  transition: border-color var(--duration-base), box-shadow var(--duration-base);
+}
+.ctl-group:hover:not(:focus-within) { border-color: var(--border-control-hover); }
+.ctl-group:focus-within { border-color: var(--accent); box-shadow: var(--focus-ring); }
+.ctl-group:has([aria-invalid="true"]) { border-color: var(--danger); }
+.ctl-group > .ctl {
+  flex: 1 1 4rem; min-height: calc(var(--control-md) - 2px); height: calc(var(--control-md) - 2px); border: 0; border-radius: 0; box-shadow: none; background-color: transparent;
+}
+/* One ring, the group's: its controls never draw their own, even inside a panel whose own
+   input rule would (.rw-panel :is(input, …):focus, the same weight, later in the file). */
+.ctl-group > .ctl:focus, .rw-panel .ctl-group > .ctl:focus { box-shadow: none; }
+.ctl-group > .ctl[aria-invalid="true"] { background-color: var(--danger-bg); }
+.ctl-group > .ctl:first-child { border-radius: var(--radius-md) 0 0 var(--radius-md); }
+.ctl-group > .ctl:last-child { border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+.ctl-group > * + * { border-left: 1px solid var(--border); }
+.ctl-group > :is(select, .sel-trigger).ctl { flex: 0 1 auto; min-width: 5.5rem; }
+.ctl-group > .ctl:not(select, .sel-trigger) { min-width: 3.5rem; }
+.ctl-group > .ctl-unit { flex: 0 1 4.5rem; background-color: var(--bg-subtle); color: var(--text); }
+/* DateTimeInput.jsx: a date as "22 Nov 2026" and a time as "16:00", whatever the browser's language. */
+.ctl-group.dti { display: inline-flex; width: fit-content; position: relative; }
+/* Text left in a date field that isn't a day (#1013): what it takes, under it. */
+.dti-bad { display: block; margin-top: var(--space-1); color: var(--text-secondary); font-size: var(--fs-13); line-height: var(--lh-13); }
+.ctl-group.dti > .ctl.dti-text { flex: 0 1 auto; width: 9.5em; }
+.ctl-group.dti > button.dti-btn { flex: none; min-height: 0; padding: 0 var(--space-2); border: 0; border-left: 1px solid var(--border);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0; color: var(--text-secondary); background: var(--bg-subtle); }
+.ctl-group.dti > button.dti-btn:hover:not(:disabled) { color: var(--text); }
+.ctl-group.dti.is-disabled { background: var(--bg-subtle); }
+.ctl-group.dti > .dti-native { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.ctl.dti-time { width: 5em; font-variant-numeric: tabular-nums; }
+.ctl-addon {
+  flex: none; display: inline-flex; align-items: center; padding: 0 var(--space-3);
+  background: var(--bg-subtle); color: var(--text-secondary); font-size: var(--fs-14); line-height: var(--lh-14); border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+.reads-as {
+  margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--bg-subtle);
+  font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); overflow-wrap: anywhere;
+}
+.reads-as b { color: var(--text); font-weight: 600; }
+
+/* One choice from a few, as chips: the Decision dialog's tiles, smaller. */
+.choice-chips { display: flex; flex-wrap: wrap; gap: var(--space-1-5); }
+button.choice-chip {
+  display: inline-flex; align-items: center; gap: var(--space-1-5); min-height: var(--control-sm); padding: 0 var(--space-3);
+  border: 1px solid var(--border-control); border-radius: var(--radius-md); background: var(--bg-surface); color: var(--text);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13); font-weight: 500; box-shadow: none;
+}
+button.choice-chip:hover:not(:disabled) { background: var(--bg-surface); border-color: var(--accent); color: var(--text); }
+button.choice-chip:focus-visible { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+button.choice-chip.on,
+button.choice-chip.on:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-subtle); color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent); }
+button.choice-chip.on:focus-visible { box-shadow: inset 0 0 0 1px var(--accent), var(--focus-ring); }
+.choice-tick { font-weight: 600; }
+@media (max-width: 720px) {
+  button.choice-chip { min-height: var(--control-lg); font-size: var(--fs-14); line-height: var(--lh-14); }
+}
+
+/* A section of a panel: heading, count, one small action at the right. */
+.psec { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.psec + .psec, * + .psec.ruled { border-top: 1px solid var(--border-subtle); padding-top: var(--space-4); }
+.psec-head { display: flex; align-items: center; gap: var(--space-2); min-height: 30px; }
+.psec-title { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; }
+.psec-count {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 var(--space-1-5);
+  border-radius: var(--radius-full); background: var(--bg-subtle); color: var(--text-secondary); font-size: var(--fs-12); line-height: var(--lh-12); font-variant-numeric: tabular-nums;
+}
+button.psec-act { margin-left: auto; }
+button.psec-act.ghost { color: var(--accent-text); }
+button.psec-act.ghost:hover:not(:disabled) { color: var(--accent-text); background: var(--accent-wash); }
+/* The dashed row that ends a list: "+ Add a task". */
+button.add-row {
+  align-self: stretch; justify-content: flex-start; min-height: var(--control-md); padding: 0 var(--space-3);
+  border: 1px dashed var(--border); border-radius: var(--radius-md); background: transparent; box-shadow: none;
+  color: var(--accent-text); font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 500;
+}
+button.add-row:hover:not(:disabled) { background: var(--accent-wash); border-color: var(--accent-border); }
+button.add-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+button.add-row svg { width: 14px; height: 14px; }
+/* The new row an add row turns into (components/ui/InlineAdd.jsx): the
+   list's own row, a box where its text goes, one line under it. */
+.ia-main { flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.ctl.ia-box { width: 100%; height: auto; min-height: var(--control-sm); padding: var(--space-0-5) var(--space-2); font-size: inherit; }
+/* The one "?" tip (components/ui/Tip.jsx, used by Section and Panel.Section):
+   a 20px disc beside a heading; its guidance shows under it, on press. */
+button.tip-btn {
+  width: 20px; height: 20px; min-height: 0; padding: 0; justify-content: center; border-radius: var(--radius-full);
+  border: 1px solid var(--border); color: var(--text-secondary); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 600; box-shadow: none;
+}
+button.tip-btn[aria-expanded="true"] { color: var(--accent-text); border-color: var(--accent-border); }
+button.tip-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.psec-tipText { margin-top: calc(-1 * var(--space-1)); }
+
+/* ⋯: an item's actions. */
+button.more-btn { width: var(--control-md); height: var(--control-md); padding: 0; justify-content: center; color: var(--text-secondary); }
+button.more-btn:hover:not(:disabled) { color: var(--text); }
+button.more-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+button.more-btn svg { width: 16px; height: 16px; }
+@media (max-width: 720px) {
+  button.more-btn { width: 40px; height: var(--control-lg); }
+  button.add-row, button.psec-act { min-height: var(--control-lg); }
+  .ctl.ia-box { min-height: var(--control-lg); }
+  /* The "?" tip: a 40px target round a 24px disc. The disc is drawn inside a
+     transparent border; the negative margin keeps the heading row's height. */
+  button.tip-btn {
+    width: var(--control-lg); height: var(--control-lg); margin-block: calc(-1 * var(--space-2));
+    border: var(--space-2) solid transparent; background-clip: padding-box;
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+  button.tip-btn[aria-expanded="true"] { border-color: transparent; box-shadow: inset 0 0 0 1px var(--accent-border); }
+}
+
+/* Touch (design system: control-lg on a phone). At phone width (usePhone's
+   720px) every control is at least 40px tall, and icon-only buttons 40px
+   wide, so a finger finds it. Written at no weight (:where), so a control that
+   sets its own size on purpose (a 20px "?" disc, a tree twisty) keeps it. */
+@media (max-width: 720px) {
+  :where(button:not(.link), a.btn, .ctl, select, [role="tab"], .seg-btn, .tablebar .search,
+         .side-item, .side-subitem,
+         input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="hidden"])) {
+    min-height: var(--control-lg);
+  }
+  .lib-acts .act, button.ds-more, button.plot-dl-btn { min-width: var(--control-lg); min-height: var(--control-lg); }
+  /* A row's name link: the whole cell height is the target, not its line of text. */
+  a.lib-name { align-items: center; min-height: var(--control-lg); }
+  .side-subitem { display: flex; align-items: center; }
+  /* 16px text in anything you type into, so iOS doesn't zoom on every tap. The
+     one !important here: no field on a phone may sit under 16px, whatever its
+     own rule says. */
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="hidden"]), select, textarea) {
+    font-size: var(--fs-16) !important;
+    line-height: var(--lh-16) !important;
+  }
+}
+
+/* Chip (#310; components/ui/Chip.jsx): 12px sans, sentence case, 6px
+   radius; colour only when it means something. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  max-width: 100%;
+  font-family: inherit;
+  font-size: var(--fs-12);
+  font-weight: 500;
+  line-height: var(--lh-12);
+  letter-spacing: normal;
+  text-transform: none;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  white-space: nowrap;
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.chip-neutral { color: var(--text-secondary); background: var(--bg-subtle); border-color: var(--border); }
+.chip-accent { color: var(--accent-text); background: var(--accent-subtle); border-color: var(--accent-border); }
+.chip-success { color: var(--success-text); background: var(--success-bg); border-color: var(--success-border); }
+.chip-warning { color: var(--warning-text); background: var(--warning-bg); border-color: var(--warning-border); }
+.chip-danger { color: var(--danger-text); background: var(--danger-bg); border-color: var(--danger-border); }
+/* On/off switch (components/ui/Switch.jsx): a track and knob, label beside. */
+/* A plain button (Button.md) with its own track and label. */
+button.switch {
+  color: var(--text);
+  padding: var(--space-1) var(--space-0-5);
+  min-height: var(--control-md);
+  gap: var(--space-2);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  font-weight: 500;
+}
+.switch-label { min-width: 0; text-align: left; white-space: normal; }
+.switch-track {
+  position: relative;
+  width: 32px;
+  height: 18px;
+  flex: none;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--text-tertiary);
+  background: var(--bg-subtle);
+  transition: background var(--duration-base), border-color var(--duration-base);
+}
+.switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-full);
+  background: var(--text-tertiary);
+  transition: transform var(--duration-base), background var(--duration-base);
+}
+.switch[aria-checked="true"] .switch-track { background: var(--accent); border-color: var(--accent); }
+.switch[aria-checked="true"] .switch-knob { background: var(--text-on-fill); transform: translateX(14px); }
+.switch:focus-visible { outline: none; }
+.switch:focus-visible .switch-track { box-shadow: var(--focus-ring); }
+@media (max-width: 720px) { button.switch { min-height: var(--control-touch); } }
+/* A chip that edits its value (an RCM decision): outlined, accent on hover. */
+button.chip-btn {
+  box-shadow: none;
+  cursor: pointer;
+  padding: 0 var(--space-2);
+}
+button.chip-btn:hover:not(:disabled) {
+  background: var(--bg-surface);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+/* Beside a name: a little air. */
+h1 .chip,
+.lib-name + .chip { margin-left: var(--space-2); }
+.method-tag { margin-left: var(--space-1-5); cursor: help; }
+.chip-row { display: inline-flex; gap: var(--space-1-5); flex-wrap: wrap; align-items: center; }
+

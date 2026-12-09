@@ -1,0 +1,462 @@
+/* Covariates */
+.cov {
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+}
+.cov.cov-folded { margin-top: 0; padding-top: 0; border-top: 0; display: flex; flex-direction: column; }
+/* Folded: the hint, then the formula toggle, then the chips. */
+.cov-folded > * { order: 3; }
+.cov-folded > .cov-hint { order: 1; margin-top: 0; }
+.cov-folded > .cov-head { order: 2; justify-content: flex-start; margin-bottom: var(--space-3); }
+
+.cov-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.map-group-title-text {
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.cov-adv-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  cursor: pointer;
+}
+
+.cov-hint {
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+.cov-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: var(--space-1-5) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  cursor: pointer;
+  transition: border-color var(--duration-base), background var(--duration-base);
+}
+
+.cov-chip:hover {
+  border-color: var(--border);
+}
+
+.cov-chip.on {
+  border-color: var(--accent);
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.cov-chip.disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.cov-chip.disabled:hover {
+  border-color: var(--border);
+}
+.cov-chip.disabled input {
+  cursor: not-allowed;
+}
+
+.cov-formula .ctl { font-family: var(--font-mono); }
+
+/* Optional covariate units (#265) */
+.cov-units { display: flex; flex-wrap: wrap; gap: var(--space-1-5) var(--space-3); align-items: center; margin-top: var(--space-2); }
+.cov-units .map-help { flex: 1 0 100%; }
+.cov-units > .field { flex: 0 1 8rem; }
+
+/* Result header */
+.result-head {
+  margin-bottom: var(--space-3);
+}
+
+/* Preview table */
+.preview-wrap {
+  overflow: auto;
+  max-height: 190px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  margin-bottom: var(--space-5);
+}
+/* Fit modal steps: one consistent vertical rhythm between sections instead
+   of each sub-component contributing its own margin. */
+.fit-step { display: flex; flex-direction: column; gap: var(--space-4); }
+.fit-step > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+
+/* New model: the sample datasets under the two ways in (ChoiceTile). */
+.new-model-sample { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); }
+.new-model-sample-h { margin: 0 0 var(--space-1); font-size: var(--fs-16); line-height: var(--lh-16); font-weight: 600; }
+.new-model-sample-b { margin: 0; }
+.sample-picks {
+  width: 100%;
+  margin-top: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.sample-picks .recent-row { margin-bottom: var(--space-1-5); padding: var(--space-2) var(--space-3); }
+.sample-picks .recent-row:last-child { margin-bottom: 0; }
+.sample-pick-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+
+/* Fit-flow source step: where the data comes from (a SegmentedControl). */
+.seg.source-toggle { margin-bottom: var(--space-3); }
+.paste-source .ctl.paste-area { min-height: 180px; }
+
+/* "No header row" toggle on the upload / paste steps. */
+.ds-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  cursor: pointer;
+}
+.ds-check input { margin-top: var(--space-0-5); flex-shrink: 0; }
+.ds-check code {
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  padding: 0.05rem var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+
+/* Structured entry: one comma-separated value list per field. */
+/* A list field's count, at its label's end ("5 values"). */
+.ds-listcount { white-space: nowrap; }
+
+/* Paste-data textarea. */
+/* Paste-data textarea: a TextArea (the look is .ctl's) that starts tall, scrolls and can be resized. */
+.ctl.paste-area {
+  min-height: 150px;
+  resize: vertical;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+}
+
+/* Column mapper */
+.mapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.map-group-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: var(--space-2);
+}
+
+.map-group-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.map-fields {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(4, 1fr);
+}
+@media (max-width: 720px) {
+  .map-fields { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* Each field is one connected control: badge fused to its select. */
+.map-field {
+  display: inline-flex;
+  align-items: stretch;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color var(--duration-base), box-shadow var(--duration-base), background var(--duration-base);
+}
+
+/* Match the standalone select box hover: accent border + faint tint. */
+.map-field:hover:not(.disabled) {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.map-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+
+.map-field.selected {
+  border-color: var(--accent);
+}
+
+.map-badge {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 1.9rem;
+  flex-shrink: 0;
+  font-weight: 600;
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  color: var(--accent-text);
+  background: var(--accent-subtle);
+  border-right: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+
+.map-field.selected .map-badge {
+  color: var(--text-on-fill);
+  background: var(--accent);
+  border-right-color: var(--accent);
+}
+
+.map-badge .req {
+  position: absolute;
+  top: 0.1rem;
+  right: 0.25rem;
+  font-style: normal;
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  color: var(--text-secondary);
+}
+
+.map-field.selected .map-badge .req {
+  color: var(--text-on-fill);
+  opacity: 0.8;
+}
+
+/* Fit wizard Data step (#291): labelled fields in rows, each status value's
+   meaning, then the summary line or what stops the fit. */
+.ds-mapper { display: flex; flex-direction: column; gap: var(--space-4); }
+.ds-mapper .rs-details { margin-top: 0; }
+.ds-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3) var(--space-4);
+  align-items: start;
+}
+.ds-label { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 500; color: var(--text); }
+.ds-status {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-subtle);
+  border-radius: var(--radius-md);
+}
+.ds-status-row { display: contents; }
+.ds-status-value {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  font-weight: 500;
+  color: var(--text);
+}
+.ds-status-rows { font-variant-numeric: tabular-nums; }
+.ds-summary { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); }
+.ds-summary b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ds-problems {
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-3) calc(var(--space-4) + 14px);
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-md);
+  color: var(--warning-text);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+}
+.fit-step .ds-change { align-self: flex-start; font-size: var(--fs-14); line-height: var(--lh-14); }
+/* Most units still running: the flags may be the other way round. */
+.ds-flag-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-md);
+  color: var(--warning-text);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+}
+.ds-flag-notice > span { flex: 1 1 260px; min-width: 0; }
+.ds-flag-notice .link { font-size: inherit; }
+
+/* The Data step's selectors (ColumnMapper): one row per SurPyval input, its
+   label (x, c, n, xl, xr, tl) and plain words, then the column picker. */
+.xcn { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-3); min-width: 0; }
+.xcn-row {
+  display: grid;
+  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+  min-width: 0;
+}
+.xcn-row:last-child { border-bottom: 0; padding-bottom: 0; }
+/* "More columns": the less common roles folded after x, c and n (ResultDetails). */
+.xcn > .rs-details { margin-top: 0; }
+.xcn > .rs-details .rs-details-body > .xcn { margin-top: 0; }
+.xcn-key { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+.xcn-key code, .xcn-pair code, .xcn-fields > code { font-weight: 600; color: var(--text); font-size: var(--fs-14); line-height: var(--lh-14); white-space: nowrap; }
+/* A row named in words ("Stress 1", "Path"), not a column key: the body face. */
+.xcn-key .xcn-name { font-weight: 600; color: var(--text); font-size: var(--fs-14); line-height: var(--lh-14); white-space: nowrap; }
+.xcn-fields { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; }
+.xcn-pick { min-width: 0; width: 15rem; max-width: 100%; }
+.xcn-sub, .xcn-below, .xcn-row > .xcn-x-range, .xcn-note-line { grid-column: 2; min-width: 0; }
+.xcn-sub { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.xcn-pair { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.xcn-pair .xcn-pick { width: 12rem; }
+.xcn-hint { flex-basis: 100%; }
+/* A row with a labelled field (a unit, a use stress): its pickers line up with the field's box,
+   and the unit sits at the row's end. */
+.xcn-fields:has(> .field) { align-items: flex-end; }
+.xcn-fields > .xcn-end { margin-left: auto; }
+.xcn-inline .ds-unitless { font-size: var(--fs-12); line-height: var(--lh-12); }
+.xcn-tick { display: inline-flex; align-items: center; gap: var(--space-1-5); font-size: var(--fs-13); line-height: var(--lh-13); min-height: var(--control-md); }
+.xcn-note-line { margin: 0; }
+.xcn-below { display: flex; flex-direction: column; gap: var(--space-2); }
+.xcn-issue {
+  margin: 0;
+  padding: 6px var(--space-2);
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-md);
+  color: var(--warning-text);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+}
+.xcn-issue.xcn-note { background: var(--bg-subtle); border-color: var(--border); color: var(--text); }
+/* A one-click way past the note ("Leave out those 2 rows"), after its text. */
+.xcn-issue-action { margin-left: var(--space-2); vertical-align: middle; }
+.xcn-below .ds-flag-notice { margin: 0; }
+/* Rows left out of the fit (x and a range both filled): a warning Callout, loud, never blocking. */
+.xcn-row > .xcn-x-range { margin: 0; }
+.ds-status-compact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-width: 0; }
+.ds-status-pair { display: inline-flex; align-items: center; gap: var(--space-1-5); min-width: 0; font-size: var(--fs-13); line-height: var(--lh-13); }
+.ds-status-pair .ds-status-value { overflow-wrap: anywhere; }
+.ds-next-why { max-width: 420px; }
+/* A phone: each row's label above its pickers. */
+@media (max-width: 720px) {
+  .xcn-row { grid-template-columns: minmax(0, 1fr); }
+  .xcn-sub, .xcn-below, .xcn-row > .xcn-x-range, .xcn-note-line { grid-column: 1; }
+  .xcn-pick, .xcn-pair .xcn-pick { width: 100%; }
+  .xcn-fields > .xcn-end { margin-left: 0; }
+  .xcn-tick { min-height: var(--control-touch); }
+}
+
+/* "Your first row looks like data…" with its Undo (#434). */
+.ds-header-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-md);
+  background: var(--accent-subtle);
+  color: var(--text);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+.ds-header-note .link { font-size: inherit; }
+
+/* After a fit that isn't saved yet: the one-click save (#434). */
+.fit-save-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-md);
+  background: var(--accent-subtle);
+}
+.fit-save-cta-text { display: flex; flex-direction: column; gap: var(--space-0-5); min-width: 0; font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); }
+.unsaved-fit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.unsaved-fit-text { display: flex; flex-direction: column; gap: var(--space-0-5); min-width: 0; font-size: var(--fs-14); line-height: var(--lh-14); }
+.unsaved-fit-text span { overflow-wrap: anywhere; }
+.fit-save-cta-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+@media (max-width: 720px) {
+  .fit-save-cta > button, .unsaved-fit-actions > button, .fit-save-cta-actions > button { min-height: var(--control-touch); }
+  .fit-save-cta > button, .fit-save-cta-actions, .fit-save-cta-actions > button { width: 100%; }
+  .ds-header-note .link { min-height: var(--control-touch); }
+}
+@media (max-width: 720px) {
+  .fit-step .ds-change { min-height: var(--control-touch); }
+}
+
+/* Wrapped selects are fused into a bordered parent control: no own border,
+   no focus ring (the parent styles those); the chevron comes from the base
+   select rule. */
+
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  font-family: inherit;
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  color: var(--text);
+  background-color: var(--bg-surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236c6a64' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 13px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  padding: 6px 30px 6px var(--space-3);
+  cursor: pointer;
+  transition: border-color var(--duration-base), box-shadow var(--duration-base);
+}
+
+select:hover {
+  border-color: var(--border-control-hover);
+}
+
+select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+
+select:disabled {
+  cursor: not-allowed;
+  background-color: var(--bg-subtle);
+  color: var(--text-secondary);
+}
+

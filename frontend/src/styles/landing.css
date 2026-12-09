@@ -1,0 +1,606 @@
+/* ---- Landing (public marketing page) ------------------------------------- */
+.landing {
+  min-height: 100vh;
+  background: var(--bg-canvas);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+}
+
+.landing-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4) 40px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface);
+  position: sticky;
+  top: 0;
+  z-index: var(--z-float);
+}
+
+.landing-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Phone widths: let the nav wrap into rows instead of forcing the page
+   wider than the viewport (the links row tucks under the brand). */
+@media (max-width: 720px) {
+  .landing-nav {
+    flex-wrap: wrap;
+    padding: var(--space-3) var(--space-5);
+    row-gap: var(--space-2);
+  }
+  .landing-nav-actions {
+    /* Take the full row and let the links wrap inside it: without min-width:0
+       a flex item refuses to shrink below its content width and pushes the
+       page wider than the phone. */
+    flex: 1 1 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-1);
+  }
+}
+
+/* Link styled like a button (the global `button` rules only hit <button>). */
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--duration-base), color var(--duration-base), border-color var(--duration-base);
+}
+
+.cta-solid {
+  background: var(--accent);
+  color: var(--text-on-fill);
+  box-shadow: var(--shadow-sm);
+}
+
+.cta-solid:hover {
+  background: var(--accent-hover);
+}
+
+.cta-ghost {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.cta-ghost:hover {
+  background: var(--bg-canvas);
+  border-color: var(--accent);
+}
+
+.cta.lg {
+  padding: var(--space-3) var(--space-5);
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+}
+
+/* Hero */
+/* Hero: copy on the left, probability-plot illustration on the right. */
+.landing-hero {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 72px 40px var(--space-12);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-12);
+  align-items: center;
+}
+
+.landing-hero-text {
+  min-width: 0;
+}
+
+.landing-eyebrow {
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  font-weight: 500;
+  color: var(--accent-text);
+  background: var(--accent-subtle);
+  display: inline-block;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  margin-bottom: var(--space-5);
+}
+
+.landing-hero h1 {
+  margin: 0;
+  font-size: var(--fs-40);
+  line-height: var(--lh-40);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.landing-hero-text p {
+  margin: var(--space-4) 0 0;
+  max-width: 52ch;
+}
+
+.landing-cta {
+  display: flex;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  flex-wrap: wrap;
+}
+
+/* Hero probability-plot illustration */
+.landing-hero-viz {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-3) var(--space-4);
+}
+
+.hero-plot { width: 100%; height: auto; display: block; }
+.hp-title { font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 500; fill: var(--text-secondary); }
+.hp-grid { stroke: var(--border); stroke-width: 1; }
+.hp-axis { stroke: var(--chart-axis); stroke-width: 1.2; }
+.hp-tick { font-size: var(--fs-12); line-height: var(--lh-12); font-variant-numeric: tabular-nums; fill: var(--text-secondary); }
+.hp-band { fill: var(--accent-subtle); }
+.hp-fit { stroke: var(--accent); stroke-width: 2; }
+.hp-dot { fill: var(--accent); fill-opacity: 0.55; stroke: var(--bg-surface); stroke-width: 1.2; }
+
+/* Feature grid */
+.landing-features {
+  max-width: 1080px;
+  width: 100%;
+  margin: 0 auto;
+  padding: var(--space-2) 40px 40px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-4);
+}
+
+.landing-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+}
+
+/* Per-card mini illustration */
+.landing-card-viz {
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-1-5) var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.landing-card-viz .viz { width: 100%; height: 64px; display: block; }
+.viz-grid { stroke: var(--border-subtle); stroke-width: 1; }
+.viz-band { fill: none; stroke: var(--accent-border); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.viz-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.viz-dot { fill: var(--accent); }
+.viz-edge { fill: none; stroke: var(--accent-border); stroke-width: 1.8; }
+.viz-node { fill: var(--bg-surface); stroke: var(--accent); stroke-width: 1.4; }
+.viz-node-io { fill: var(--accent); }
+.viz-axis { stroke: var(--chart-axis); stroke-width: 1.2; }
+.viz-faint { fill: none; stroke: var(--border); stroke-width: 1.6; }
+.viz-dash { stroke: var(--text-disabled); stroke-width: 1; stroke-dasharray: 3 3; }
+.viz-grid-box { fill: var(--bg-surface); stroke: var(--border); stroke-width: 1.2; }
+.viz-head { fill: var(--accent-subtle); }
+.viz-col { fill: var(--accent-subtle); }
+.viz-row { stroke: var(--border-subtle); stroke-width: 1; }
+
+@media (max-width: 900px) {
+  .landing-hero {
+    grid-template-columns: 1fr;
+    text-align: center;
+    gap: var(--space-6);
+    padding-top: 56px;
+  }
+  .landing-hero-text p { margin-left: auto; margin-right: auto; }
+  .landing-cta { justify-content: center; }
+  .landing-hero h1 { font-size: var(--fs-32); line-height: var(--lh-32); }
+  .landing-features { grid-template-columns: 1fr; }
+}
+
+.landing-card h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+  font-weight: 600;
+}
+
+.landing-card p {
+  margin: 0;
+}
+
+/* CTA band */
+.landing-band {
+  text-align: center;
+  padding: var(--space-16) 40px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-surface);
+  margin-top: var(--space-6);
+}
+
+.landing-band h2 {
+  margin: 0;
+  font-size: var(--fs-24);
+  line-height: var(--lh-24);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.landing-band p {
+  margin: var(--space-3) 0 var(--space-6);
+}
+
+.landing-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-5) 40px;
+  border-top: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+}
+
+/* Two-row public footer: product links above the legal row. */
+.landing-foot.foot-stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+}
+.foot-products {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.foot-products a {
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+.foot-products a:hover { color: var(--accent-text); }
+.foot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* Contextual CTA card at the end of a learn article. */
+.learn-cta {
+  margin: 34px 0 var(--space-2);
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+.learn-cta p { margin: 0; max-width: 60ch; }
+
+/* The MCP connector switched off: how to ask for it, atop the MCP docs. */
+.api-mcp-off { margin: 0 0 var(--space-3); font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; color: var(--text); }
+.usage-table-wrap { overflow-x: auto; }
+
+/* Advanced fit options in the distribution step. */
+.fitopts { margin-top: var(--space-3); }
+/* A plain button (Button.md): the words only. */
+.fitopts-toggle {
+  color: var(--text-secondary);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  font-weight: 600;
+  cursor: pointer;
+}
+.fitopts-toggle:hover:not(:disabled) { color: var(--text); }
+.fitopts-body {
+  margin-top: var(--space-2);
+}
+.fitopts-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  cursor: pointer;
+}
+.fitopts-row input { accent-color: var(--accent); }
+/* Best fit's "Consider two-mode mixtures" (#236): a sentence, so it wraps. */
+.fitopts-mixtures { align-items: flex-start; margin: var(--space-1) 0 var(--space-0-5); line-height: 1.45; }
+.fitopts-mixtures input { margin-top: var(--space-1); flex: none; }
+.fitopts-fixed { margin-top: var(--space-1-5); }
+.fitopts-fixed-row { margin-top: var(--space-1-5); }
+
+/* In-app API reference (on the API access page). */
+.api-ref h3 { margin: var(--space-5) 0 var(--space-1-5); font-size: var(--fs-16); line-height: var(--lh-16); }
+.api-ref h3:first-of-type { margin-top: var(--space-4); }
+.api-section > p:first-child { margin-top: var(--space-1); }
+.api-list {
+  margin: var(--space-1-5) 0 0;
+  padding-left: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.api-code { position: relative; margin: var(--space-2) 0 var(--space-1); }
+.api-code pre {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-3);
+  overflow-x: auto;
+  margin: 0;
+}
+.api-code code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  color: var(--text);
+  white-space: pre;
+}
+.api-copy {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.api-copy:hover { color: var(--accent-text); border-color: var(--accent); }
+.api-ep {
+  margin-top: var(--space-3);
+}
+.api-ep-head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.api-method {
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  font-weight: 600;
+  padding: var(--space-0-5) var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+.api-path { font-family: var(--font-mono); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text); overflow-wrap: anywhere; }
+
+/* OpenAPI-style request/response field tables. */
+.api-ep-desc { margin: var(--space-1-5) 0 var(--space-2); }
+.api-fields { margin: var(--space-2) 0 0; }
+.api-fields-h {
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: var(--space-1);
+}
+/* .api-params: the box round a field table (the shared table, src/table.css); a long
+   description wraps, so each row reads from the top. */
+.api-params td { vertical-align: top; }
+.api-ptype { font-family: var(--font-mono); white-space: nowrap; }
+.api-preq { font-size: var(--fs-12); line-height: var(--lh-12); white-space: nowrap; }
+.api-preq.yes { color: var(--warning-text); }
+.api-preq.no { color: var(--text-secondary); }
+.api-pdesc { width: 99%; }
+/* Phone: name, type and required on one line, the description under them. */
+@media (max-width: 720px) {
+  .api-params tr { display: grid; grid-template-columns: auto auto 1fr; column-gap: var(--space-2); border-bottom: 1px solid var(--table-row-line); }
+  .api-params tr:last-child { border-bottom: 0; }
+  .api-params td { border-bottom: 0; }
+  .api-params td.api-pdesc { grid-column: 1 / -1; width: auto; padding-top: 0; }
+}
+
+/* Client function reference: signature + the endpoint it maps to. */
+.api-fn-head { justify-content: space-between; gap: var(--space-3); }
+.api-sig { white-space: normal; word-break: break-word; }
+.api-maps {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* The live tool list (read from /api/v1/openapi.json). */
+.api-tools { margin-top: var(--space-1-5); }
+.api-tool { border: 1px solid var(--border); border-radius: var(--radius-lg); margin-top: var(--space-2); }
+.api-tool > summary {
+  cursor: pointer;
+  padding: var(--space-2) var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+.api-tool > summary code { font-family: var(--font-mono); font-weight: 600; color: var(--text); }
+.api-tool-meta { min-width: 0; }
+.api-tool[open] > summary { border-bottom: 1px solid var(--border-subtle); }
+.api-tool > .api-list { padding: var(--space-1) var(--space-3) var(--space-2) var(--space-8); gap: var(--space-2); }
+.api-tool .api-path { font-size: var(--fs-12); line-height: var(--lh-12); }
+.api-tag {
+  display: inline-block;
+  margin-left: var(--space-1-5);
+  padding: 0 var(--space-1-5);
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  border-radius: var(--radius-md);
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+.api-args { margin-top: var(--space-1); }
+.api-args code { font-family: var(--font-mono); font-size: var(--fs-12); line-height: var(--lh-12); overflow-wrap: anywhere; }
+.api-tool-flat {
+  padding: var(--space-2) var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+.api-tool-flat code { font-family: var(--font-mono); font-weight: 600; color: var(--text); }
+/* An endpoint that folds: the head (path and description) is the summary. */
+.api-fold > summary { cursor: pointer; list-style: none; position: relative; padding-right: var(--space-5); }
+.api-fold > summary::-webkit-details-marker { display: none; }
+.api-fold > summary::after {
+  content: "+";
+  position: absolute;
+  right: 2px;
+  top: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+}
+.api-fold[open] > summary::after { content: "−"; }
+.api-fold > summary .api-ep-desc { margin-bottom: 0; }
+.api-fold[open] > summary .api-ep-desc { margin-bottom: var(--space-2); }
+.api-list code { overflow-wrap: anywhere; }
+
+/* Public link section in the share dialog. */
+.pl-section {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+.modal.modal-sm.share-modal { max-width: 520px; }
+.pl-link {
+  margin-top: var(--space-2);
+}
+.pl-link-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1-5); min-width: 0; }
+.pl-link-label {
+  font-weight: 600;
+  font-size: var(--fs-14); line-height: var(--lh-14);
+  margin-right: var(--space-0-5);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pl-link-head .row-more { margin-left: auto; }
+.pl-link-url { display: flex; gap: var(--space-1-5); margin-top: var(--space-2); }
+.pl-link-url > .ctl { flex: 1; font-size: var(--fs-13); line-height: var(--lh-13); font-family: var(--font-mono); }
+.pl-link-url button { padding: var(--space-2) var(--space-3); font-size: var(--fs-13); line-height: var(--lh-13); }
+.pl-phrase {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--accent-subtle);
+  border: 1px solid var(--accent-border);
+}
+.pl-phrase code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  font-weight: 600;
+  color: var(--text);
+  word-break: break-all;
+}
+.pl-phrase-row button { padding: var(--space-1) var(--space-3); font-size: var(--fs-12); line-height: var(--lh-12); margin-left: auto; }
+.pl-phrase p { margin: var(--space-1-5) 0 0; }
+.pl-new {
+  margin-top: var(--space-3);
+}
+.pl-new > .field { align-self: stretch; }
+.pl-new-row { display: flex; gap: var(--space-2); align-self: stretch; flex-wrap: wrap; }
+.pl-new-label { flex: 1 1 200px; min-width: 0; }
+.pl-new-expiry { flex: 0 0 130px; }
+.pl-check { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--fs-14); line-height: var(--lh-14); cursor: pointer; }
+.pl-hint { margin: calc(-1 * var(--space-1)) 0 0; }
+
+/* Share pages: the password prompt for a protected link. */
+.share-gate {
+  max-width: 400px;
+  margin: var(--space-12) auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-6) var(--space-6);
+}
+.share-gate h2 { margin: 0; font-size: var(--fs-20); line-height: var(--lh-20); }
+.share-gate .text-muted { margin: calc(-1 * var(--space-1)) 0 var(--space-1); }
+.share-gate button[type="submit"] { justify-content: center; }
+.share-gate-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-lg);
+  display: grid;
+  place-items: center;
+  color: var(--accent-text);
+  background: var(--accent-subtle);
+}
+@media (max-width: 720px) {
+  .share-gate { margin: var(--space-6) auto; padding: var(--space-5) var(--space-4) var(--space-5); }
+}
+
+/* Share pages (/p/:token): the brand alone, in a slimmer bar. */
+.landing-nav.share-bar { padding: var(--space-3) var(--space-6); }
+@media (max-width: 720px) {
+  .landing-nav.share-bar { padding: var(--space-2) var(--space-4); }
+}
+
+/* Public artifact viewer (/p/:token): app-style content on the public shell. */
+.public-artifact {
+  min-height: 60vh;
+  padding: var(--space-6) 40px var(--space-12);
+}
+@media (max-width: 720px) {
+  .public-artifact { padding: var(--space-4) var(--space-4) 36px; }
+}
+
+/* Public RBD: a read-only canvas that pans/zooms inside its own box (the page
+   scrolls around it) followed by the same results the builder's Calculator
+   tab shows. */
+.public-rbd-canvas {
+  height: 56vh;
+  min-height: 320px;
+  max-height: 640px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+.public-rbd-canvas .react-flow__node { cursor: default; }
+.public-rbd-canvas .react-flow__handle { pointer-events: none; }
+.public-rbd-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5) var(--space-5);
+  margin: var(--space-2) 0 0;
+}
+.public-rbd-meta b { color: var(--text); font-weight: 600; }
+.public-rbd-download { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-2); }
+.public-rbd-download-err { color: var(--danger-text); }
+@media (max-width: 720px) {
+  .public-rbd-canvas { height: 46vh; min-height: 280px; }
+}
+
+/* SEO product pages reuse the landing sections plus a prose column. */
+.prod-prose {
+  max-width: 840px;
+  margin: 0 auto;
+  padding: var(--space-2) 40px 40px;
+}
+@media (max-width: 720px) {
+  .prod-prose { padding: var(--space-2) var(--space-5) var(--space-8); }
+}
+

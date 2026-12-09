@@ -1,0 +1,189 @@
+/* ---- Phone layout (#199) ---------------------------------------------------
+   With the sidebar off-canvas the page has the full width; these keep the
+   main pages inside it. Last in the file so they win over the desktop rules. */
+@media (max-width: 720px) {
+  .app {
+    padding: var(--space-5) var(--space-4) var(--space-12);
+  }
+  /* Stat strips (Saved models, a dataset, model parameters, RBD results):
+     two to a row, divided by the strip's own background showing through the
+     1px gaps. */
+  .stats,
+  .params {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--border-subtle);
+  }
+  .stats { width: auto; }
+  .stats .stat,
+  .params .stat {
+    min-width: 0;
+    background: var(--bg-surface);
+    border-right: none;
+    box-shadow: none;
+  }
+  .stats .stat:last-child:nth-child(odd),
+  .params .stat:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  /* Dataset page: the models list goes under the preview. */
+  .ds-grid {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ds-aside {
+    width: auto;
+  }
+  /* ...and keep only the name, the key detail and Delete: a tap on the row
+     opens it, and a long detail chip wraps rather than pushing Delete off. */
+  .table .lib-opt,
+  .lib-acts .act-open {
+    display: none;
+  }
+  .table td .chip {
+    white-space: normal;
+    line-height: 1.35;
+    padding-block: var(--space-0-5);
+  }
+  .lib-acts .act {
+    width: 44px;
+    height: var(--control-touch);
+  }
+  .search.live:not(.gsearch-box) { height: var(--control-lg); }
+  /* Model page: the parameters card goes under the plot, not beside it. */
+  .detail-panel {
+    flex-direction: column;
+  }
+  .detail-panel .aside {
+    width: auto;
+  }
+  /* A non-repairable model on a phone: the plot first, then the panel under it
+     (the reading leads the panel). */
+  .detail-panel.life-panel .life-reading { order: -1; }
+  /* RBD builder: a tighter frame, and a compact toolbar so the diagram keeps
+     most of the canvas. */
+  .rbd-app {
+    height: calc(100vh - 58px);
+    height: calc(100dvh - 58px);
+    padding: var(--space-5) var(--space-4) var(--space-4); /* the top as .app's: one title position */
+  }
+  .card.rbd-card {
+    --wrap-pad: var(--space-4);
+    padding: var(--space-2) var(--wrap-pad) var(--wrap-pad);
+  }
+  /* Big enough to tap. (The toolbar's narrow layout goes by the builder's own
+     width: .rbd-builder.is-narrow, below.) */
+  .rbd-toolbar .rbd-valid-toggle { height: var(--control-lg); }
+  .rbd-toolbar button.rbd-icon-btn, .rbd-toolbar .full-screen-btn { min-width: var(--control-lg); min-height: var(--control-lg); }
+  /* On a phone the hint wraps to two lines at most rather than run off. */
+  .rbd-hint {
+    max-width: calc(100% - var(--space-8));
+    white-space: normal;
+    text-align: center;
+  }
+}
+/* A narrow builder (rbdEditorLayout.js: a phone, or the Explorer's table area beside the
+   tree): the settings trigger is its icon alone, the minimap goes, and what an action did takes
+   a row of its own while it shows. */
+.rbd-builder.is-narrow .rbd-settings-summary { display: none; }
+.rbd-builder.is-narrow .rbd-canvas .react-flow__minimap { display: none; }
+/* What an action did floats under the toolbar's row (the toolbar never wraps). */
+.rbd-builder.is-narrow .toast-toolbar {
+  position: absolute; top: calc(100% - var(--space-2)); left: 0; right: 0; z-index: calc(var(--z-sticky) + 3); flex: none; text-align: left;
+  background: var(--bg-surface); padding: 2px var(--space-2); border-radius: var(--radius-md); pointer-events: none;
+}
+.rbd-builder.is-narrow .rbd-full-name { display: none; }
+/* One row at every width (docs/design-system/components/RbdToolbar.md "Running short"):
+   "+ Add block" is the "+" alone, then Full screen goes into ⋯ and the status and check show
+   their icon alone, then Undo and Redo go into ⋯. */
+.rbd-builder.is-narrow .rbd-add-word, .rbd-builder.is-narrow .rbd-add-menu .rbd-tb-caret { display: none; }
+.rbd-builder.is-narrow .rbd-add-menu .rbd-tb-trigger { min-width: var(--control-sm); justify-content: center; font-size: var(--fs-16); line-height: var(--lh-16); font-weight: 600; }
+.rbd-builder:not(.is-tight) .rbd-mi-tight, .rbd-builder:not(.is-cramped) .rbd-mi-cramped { display: none; }
+.rbd-builder.is-tight:not(.is-full) .rbd-tb-full { display: none; }
+.rbd-builder.is-cramped .rbd-tb-history-bar { display: none; }
+.rbd-builder.is-tight .rbd-save-text, .rbd-builder.is-tight .rbd-valid-text:not(.is-keep) {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+/* The common-cause chip: "⚭ 1" alone (its words still read out); a cramped toolbar's
+   "Save a copy…" is in ⋯ (as "Save as new…" once the diagram has an id). */
+.rbd-builder.is-tight .rbd-ccf-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rbd-builder.is-cramped .rbd-save-copy { display: none; }
+.rbd-builder.is-tight .rbd-valid-toggle { padding: 0 var(--space-2); gap: var(--space-1); }
+.rbd-builder.is-tight .rbd-valid-toggle .rbd-valid-text { margin-left: calc(-1 * var(--space-1)); }
+.rbd-builder.is-cramped .rbd-toolbar, .rbd-builder.is-cramped .rbd-tb-tools, .rbd-builder.is-cramped .rbd-toolbar-actions { gap: var(--space-1); }
+.rbd-builder.is-cramped .rbd-save-main { padding-left: var(--space-2); padding-right: var(--space-2); }
+.rbd-save-icon { flex: none; }
+/* Saving: the dot pulses with Loading's wait-pulse (Loading.css), not a spinner of its own. */
+.rbd-save-dot.is-busy { animation: wait-pulse var(--duration-wait) var(--ease-loop) infinite; }
+@media (prefers-reduced-motion: reduce) { .rbd-save-dot.is-busy { animation: none; } }
+
+/* Reliability growth projection panel (#232). */
+.growth-projection .strategy-costs .field .sel-trigger { min-width: 180px; }
+.gp-card .table { min-width: 680px; }
+.gp-card .gp-mode { font-weight: 500; min-width: 140px; overflow-wrap: break-word; }
+.gp-card .gp-kind { min-width: 190px; }
+.gp-card .gp-fef { width: 72px; text-align: right; }
+.fleet-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* Chart download (#308, #301): a download icon then PNG and SVG, top right
+   of the chart, over its top margin. */
+.plot-frame { position: relative; }
+.plot-dl {
+  position: absolute; top: 0; right: 0; z-index: var(--z-sticky);
+  display: inline-flex; align-items: center; gap: var(--space-0-5);
+  padding-left: var(--space-1-5);
+  /* On the chart's own ground, so a line under it doesn't run through the labels. */
+  background: var(--bg-surface); border-radius: var(--radius-md);
+  color: var(--text-secondary);
+}
+.plot-dl > svg { flex: none; margin-right: var(--space-0-5); }
+.plot-dl-btn {
+  height: var(--control-md); padding: 0 var(--space-2);
+  border: 1px solid transparent; border-radius: var(--radius-md);
+  background: transparent; color: var(--text-secondary); box-shadow: none;
+  font-size: var(--fs-12);
+  line-height: var(--lh-12); font-weight: 500;
+}
+.plot-dl-btn:hover:not(:disabled) { background: var(--accent-subtle); color: var(--accent-text); }
+/* Out of the way until wanted: shown on hover or keyboard focus, and always
+   on touch screens (no hover there), where the muted labels keep it quiet. */
+.plot-dl { opacity: 0; transition: opacity var(--duration-base); }
+.plot-frame:hover .plot-dl, .plot-dl:focus-within { opacity: 1; }
+@media (hover: none) { .plot-dl { opacity: 1; } }
+/* A narrow screen or a touch one: the legend above the plot runs the chart's whole width there (and on
+   a touch screen the buttons never hide), so they'd sit on its last entry. They take a row of their
+   own above the chart: in the frame's flow, or, where the chart fills a box of a set height
+   (.plot-fill), with the chart starting under them. */
+@media (max-width: 720px), (hover: none) {
+  .plot-frame > .plot-dl { position: static; display: flex; justify-content: flex-end; }
+  .plot-fill > .plot-dl { position: absolute; }
+  .plot-fill > .plot-dl + .plot-fill-inner { top: 32px; }
+}
+/* A wide screen, and legend text reaches that corner (Plot.jsx measures it and sets .plot-dl-own): a
+   slimmer row of their own above the chart, which is drawn that much shorter, so the frame is no
+   taller and the buttons still show only on hover. */
+.plot-frame.plot-dl-own:not(.plot-fill) { padding-top: var(--space-6); }
+.plot-fill.plot-dl-own > .plot-dl + .plot-fill-inner { top: 24px; }
+.plot-dl-own > .plot-dl .plot-dl-btn { height: 24px; }
+.plot-dl-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); border-color: var(--accent); }
+/* Reset zoom: shown only while the chart is zoomed or panned, always visible (never on hover
+   only) in the plot area's top right corner (Plot.jsx places it from the plot's margins). A secondary
+   button: bordered, on the chart's ground, so the data under it doesn't read through. */
+.plot-reset {
+  position: absolute; z-index: var(--z-sticky);
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  height: var(--control-sm); padding: 0 var(--space-2);
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--bg-surface); color: var(--text); box-shadow: var(--shadow-sm);
+  font-size: var(--fs-12);
+  line-height: var(--lh-12); font-weight: 500; white-space: nowrap; cursor: pointer;
+}
+.plot-reset:hover { background: var(--accent-subtle); color: var(--accent-text); border-color: var(--accent); }
+.plot-reset:focus-visible { outline: none; box-shadow: var(--focus-ring); border-color: var(--accent); }
+.plot-reset > svg { flex: none; }
+/* Touch or a phone: the 40px target every control gets there (control-lg). */
+@media (hover: none), (max-width: 720px) { .plot-reset { height: var(--control-lg); } }
+@media print { .plot-reset { display: none; } }
+
+
