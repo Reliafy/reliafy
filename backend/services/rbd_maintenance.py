@@ -559,9 +559,11 @@ def repairable_component(data: dict, label: str, reliability, resolve_model=None
     ``NonRepairable`` (life + repair), exactly as before, unless the block has
     costs, instant repair or maintenance — then a component spec dict."""
     from backend.services.rbd_analysis import NonRepairable, _repair_distribution
+    from backend.services.rbd_analysis.block_models import repairable_life
 
     from backend.services import rbd_repairable_blocks
 
+    reliability = repairable_life(reliability, label)
     repair = "instant" if data.get("instant_repair") else _repair_distribution(data, label, resolve_model)
     process = rbd_repairable_blocks.block_has(data)
     if not has_extras(data) and not process:

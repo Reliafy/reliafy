@@ -182,6 +182,25 @@ class _PHModel:
         return conditional_survival(self, x, X)
 
 
+def repairable_life(life, label: str):
+    """``life`` as a repairable block's (RePyability's ``NonRepairable``) takes it. A PH block's
+    life is the fitted regression at its covariates, ``regression.at(Z)``: the same survival curve
+    the non-repairable analysis reads from :class:`_PHModel`, as the SurPyval object RePyability
+    knows (it refuses a wrapper of ours). One read on another unit's clock has no such object, so
+    it is refused, saying what to do; nothing is made up for it."""
+    if isinstance(life, _PHModel):
+        try:
+            return life.model.at(life.Z)
+        except Exception as exc:  # a fit from before .at, or covariates it won't take
+            raise AnalysisError(f"“{label}”: its proportional-hazards model can't be used in a repairable "
+                                f"diagram ({exc}). Refit the model, or use it in a non-repairable diagram.") from exc
+    if isinstance(life, model_units.TimeScaled) and isinstance(life.model, _PHModel):
+        raise AnalysisError(f"“{label}”: its proportional-hazards model is in another time unit, and a repairable "
+                            "diagram takes one only in the diagram's own unit. Set the diagram's unit to the "
+                            "model's, or refit the model in the diagram's unit.")
+    return life
+
+
 def _ph_reliability(model: dict, where: str, resolve_model, cov_values):
     """Build a :class:`_PHModel` for a node that references a saved regression
     model, evaluated at ``cov_values`` (falling back to the model's defaults)."""
