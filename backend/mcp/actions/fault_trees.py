@@ -10,13 +10,14 @@ from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.services import access as access_service
+from backend.services import billing as billing_service
 from backend.services import rbd_graph
 from backend.services import rbds as rbds_service
 from backend.services import samples as samples_service
 from backend.services import rbd_analysis
 
 from backend.mcp.context import _db, _reader, _url
-from backend.mcp.plans import _cap
+from backend.mcp.plans import PRO_PRICE, _billing_url, _cap, _soft_refusal
 
 from backend.mcp.actions.deletes import _sample_refusal
 from backend.mcp.actions.rbd_build import _resolver
@@ -46,6 +47,11 @@ def _get_ft(db, uid: str, tree_id: str):
     if doc is None:
         raise ToolError("Fault tree not found (list kind fault_trees).")
     return doc
+
+
+_SIMULATED_NOTE = (
+    "The tree has dynamic gates (PAND, SPARE, SEQ) that share basic events: the order of failures matters, so "
+    "there are no cut sets or importance measures. The top event probability is simulated (see simulation).")
 
 
 def _ft_call(fn, *args, **kwargs):
@@ -92,17 +98,33 @@ def analyse_fault_tree(
     export_openpsa: Annotated[bool, Field(description=(
         "Also return the tree as Open-PSA MEF XML (openpsa_xml). Exponential and Weibull events keep their "
         "models; other models are written as their probability at t."))] = False,
+    seed: Annotated[Optional[int], Field(ge=0, le=4294967295, description=(
+        "Repeats a simulation exactly (only trees whose dynamic gates share basic events are simulated)."))] = None,
 ) -> dict[str, Any]:
     """A saved fault tree's top event probability (at t), minimal cut sets ranked by probability with
     share_alone (they overlap: the shares don't add up to 1), basic events by criticality with Birnbaum,
-    Fussell-Vesely, RAW and RRW. The RBD fault-tree engine; exact and free."""
+    Fussell-Vesely, RAW and RRW. The RBD fault-tree engine; exact and free. Dynamic gates (PAND, SPARE,
+    SEQ) sharing basic events can only be simulated: Pro, with method simulation, a 90% range
+    (top_event_range) and the seed."""
     from backend.services import fault_trees as ft_service
 
     user, db = _caller(ctx), _db()
     doc = _get_ft(db, user["uid"], fault_tree_id)
     owners = [*_owners(user["uid"]), doc.owner_id]
+    entitled = billing_service.premium_compute_allowed(db, user)
     try:
-        res = _ft_call(ft_service.analyse_for_owner, db, doc.tree, owners, t=t)
+        res = ft_service.analyse_for_owner(db, doc.tree, owners, t=t, simulate=entitled, seed=seed)
+    except ft_service.NeedsSimulation as exc:
+        if entitled:
+            raise ToolError(str(exc)) from None
+        _soft_refusal("pro_only")
+        return {"fault_tree_id": doc.id, "name": doc.name, "url": _url(f"/systems/fault-trees/{doc.id}"),
+                "available": False, "code": "pro_required",
+                "message": (f"{exc} Simulating it is part of Reliafy Pro ({PRO_PRICE}), as in the app: 200,000 "
+                            "simulations, the top event probability with its 90% range. Upgrade at "
+                            f"{_billing_url()} (or call get kind upgrade_link). Exact trees stay free.")}
+    except ft_service.FaultTreeError as exc:
+        raise ToolError(str(exc)) from None
     except rbd_analysis.AnalysisError as exc:
         raise ToolError(str(exc)) from None
     events = {e["id"]: e for e in res["events"]}
@@ -121,6 +143,8 @@ def analyse_fault_tree(
         "kind": res["kind"], "unit": res.get("unit") or None, "t": res["t"], "t_default": res["t_default"],
         "top_event_probability": res["top_event_probability"],
         "logic": logic, "method": res.get("method", "exact"),
+        **({"top_event_range": res["top_event_range"], "simulation": res["simulation"]}
+           if res.get("simulation") else {}),
         "n_gates": res["n_gates"], "n_events": res["n_events"],
         "cut_sets": {
             "count": cuts["count"], "complete": cuts["complete"], "basis": cuts["basis"],
@@ -130,7 +154,8 @@ def analyse_fault_tree(
                         **({"not_occurred": [name(e) for e in c["not_occurred"]]} if "not_occurred" in c else {}),
                         "order": c["order"], "probability": c["probability"], "share_alone": c["share"]}
                        for c in cuts["listed"][:max_cut_sets]],
-            "note": {"non_coherent": _PRIME_NOTE, "dynamic": _DYNAMIC_NOTE}.get(logic, _CUT_SET_NOTE),
+            "note": (_SIMULATED_NOTE if res.get("simulation") else
+                     {"non_coherent": _PRIME_NOTE, "dynamic": _DYNAMIC_NOTE}.get(logic, _CUT_SET_NOTE)),
         },
         "events": [
             {"name": e["label"], "probability": e["probability"], "data": e.get("source"),

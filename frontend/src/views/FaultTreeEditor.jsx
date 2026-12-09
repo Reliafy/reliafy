@@ -22,7 +22,9 @@ import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
 import RowMenu from "../components/RowMenu.jsx";
 import { buildMenu } from "../menuStandard.js";
-import { fitLine } from "../plotTheme.js";
+import { bandPair, fitLine } from "../plotTheme.js";
+import ProPrompt from "../components/ui/ProPrompt.jsx";
+import { LEVEL_TEXT } from "../levels.js";
 import { itemName } from "../components/LibRows.jsx";
 import { FAULT_TREES_PATH, FAULT_TREES_TITLE, RBDS_PATH, SYSTEM_MODELS_LABEL } from "../navigation.js";
 import {
@@ -309,7 +311,10 @@ function TopCurve({ result }) {
       <div className="rbd-section-head">Top event probability over time</div>
       <Plot
         download="Top event probability"
-        data={[fitLine({ x: c.t, y: c.probability, name: "F(t)", hovertemplate: `t = %{x:,.4~g}${u}<br>F(t) = %{y:.3~g}<extra></extra>` })]}
+        data={[
+          ...(c.low && c.high ? bandPair(c.t, c.low, c.high, { name: `${LEVEL_TEXT} two-sided` }) : []),
+          fitLine({ x: c.t, y: c.probability, name: "F(t)", hovertemplate: `t = %{x:,.4~g}${u}<br>F(t) = %{y:.3~g}<extra></extra>` }),
+        ]}
         layout={{
           height: 260, showlegend: false,
           xaxis: { title: { text: `Time${result.unit ? ` (${result.unit})` : ""}` } },
@@ -617,7 +622,13 @@ export default function FaultTreeEditor() {
                 <ul>{warnings.map((w) => <li key={w.id}>{w.text}</li>)}</ul>
               </Card>
             )}
-            {analysis.error && (
+            {analysis.error?.code === "pro_required" && (
+              // Dynamic gates sharing basic events: only a simulation works it out, and that's Pro.
+              <ProPrompt title="This tree needs a simulation">
+                {analysis.error.message}
+              </ProPrompt>
+            )}
+            {analysis.error && analysis.error.code !== "pro_required" && (
               // A failed evaluation (FSE-J06: "Failed to fetch"): plain words, and a way to run it again.
               <Callout tone="danger" actions={
                 <button className="secondary" disabled={analysis.phase === "loading"}

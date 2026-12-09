@@ -128,9 +128,31 @@ with the rest of the tree exact. Because the order of failures matters, there
 are **no cut sets and no importance measures**; the curve, the drawn tree and
 each gate's probability are shown.
 
-Each dynamic gate must be an independent part of the tree: nothing under it is
-used anywhere else. A tree where a dynamic gate shares a basic event with the
-rest is refused with a note saying so.
+That exact answer needs each dynamic gate to be an independent part of the
+tree: nothing under it is used anywhere else.
+
+### Dynamic gates that share basic events (Pro)
+
+When a dynamic gate shares a basic event with the rest of the tree (or with
+another dynamic gate), the tree can only be **simulated**. Simulating it is
+part of Pro; without Pro the results show what Pro adds instead, and an exact
+tree (each dynamic gate with inputs of its own) stays free.
+
+The simulation runs 200,000 histories, in 20 batches of 10,000, of the parts
+of the tree that hold the shared dynamic gates, and keeps the rest exact. The
+result says **Simulated** and shows:
+
+- the top event probability, the mean of the batches;
+- its **90% range** (two-sided), from the spread between batches: how far
+  chance in the simulation could have moved the number from the exact answer;
+- the **seed**: the same tree, time and seed give the same numbers again;
+- the curve over time with its 90% range as a band, and each gate's
+  probability (simulated, without a range, where it can't be worked out
+  exactly).
+
+As with any dynamic tree, there are no cut sets or importance measures. Over
+the API and from an AI agent, `analyse fault_tree` answers the same way and
+takes a `seed` to repeat a run.
 
 ## Turn it into an RBD, or export it
 

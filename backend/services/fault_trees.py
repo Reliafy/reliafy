@@ -93,6 +93,19 @@ class FaultTreeError(ValueError):
     """A tree that can't be saved or analysed as it is (user-facing text)."""
 
 
+class NeedsSimulation(FaultTreeError):
+    """A tree whose dynamic gates share basic events with the rest of it (or
+    with each other): only a simulation works it out, and simulations are
+    Pro. Raised by :func:`analyse` unless it may simulate."""
+
+
+#: A simulated tree's runs: ``SIM_BATCHES`` independent batches of
+#: ``SIM_BATCH_SAMPLES`` each. The answer is their mean; the 90% range is the
+#: t-interval on it from the spread between batches.
+SIM_BATCHES = 20
+SIM_BATCH_SAMPLES = 10_000
+
+
 class FaultTreeDoc(BaseModel):
     """A saved fault tree. ``rbd_id`` is the RBD made from it by "Open as RBD", if any."""
 
@@ -389,12 +402,47 @@ def _lifetime(engine) -> dict:
     return {e: m for e, m in engine.events.items() if not isinstance(m, float)}
 
 
-def _top_curve(engine, grid: np.ndarray) -> np.ndarray:
+def _top_curve(engine, grid: np.ndarray, sim: Optional[dict] = None) -> np.ndarray:
+    if sim is not None:
+        return _sim_curve(engine, grid, sim)[0]
     with np.errstate(all="ignore"):
         return np.asarray(engine.top_event_probability(grid), dtype=float)
 
 
-def _default_time(engine, t_max: Optional[float]) -> tuple[float, np.ndarray]:
+def _sim_curve(engine, grid, sim: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The simulated top event probability at each time in ``grid``, with its
+    90% range: ``(mean, low, high)``. RePyability simulates the smallest
+    independent part of the tree holding each shared dynamic gate and keeps
+    the rest exact; each of ``SIM_BATCHES`` batches gets its own seed, drawn
+    from ``sim["seed"]``, so the same seed gives the same numbers."""
+    from scipy import stats
+
+    from backend.levels import ALPHA
+
+    grid = np.atleast_1d(np.asarray(grid, dtype=float))
+    seeds = np.random.SeedSequence(int(sim["seed"])).generate_state(SIM_BATCHES)
+    with np.errstate(all="ignore"):
+        runs = np.array([np.atleast_1d(engine.top_event_probability(
+            grid, method="simulate", mc_samples=SIM_BATCH_SAMPLES, seed=int(s))) for s in seeds], dtype=float)
+    mean = runs.mean(axis=0)
+    half = stats.t.ppf(1 - ALPHA / 2, SIM_BATCHES - 1) * runs.std(axis=0, ddof=1) / math.sqrt(SIM_BATCHES)
+    return mean, np.clip(mean - half, 0.0, 1.0), np.clip(mean + half, 0.0, 1.0)
+
+
+def new_seed() -> int:
+    """A seed for a simulation the caller didn't seed: returned with the
+    result, so the run can be repeated exactly."""
+    return int(np.random.SeedSequence().generate_state(1)[0])
+
+
+def _seed(value) -> int:
+    """A caller's seed as a whole number from 0 to 2**32 - 1."""
+    if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or not (0 <= int(value) < 2 ** 32):
+        raise FaultTreeError("The seed must be a whole number from 0 to 4294967295.")
+    return int(value)
+
+
+def _default_time(engine, t_max: Optional[float], sim: Optional[dict] = None) -> tuple[float, np.ndarray]:
     """``(t, grid)``: the axis, sized as the RBD calculator sizes it (to the
     events' own time scales, then to where the top event is nearly certain),
     and the time on it where the top event probability is closest to 10%
@@ -403,27 +451,34 @@ def _default_time(engine, t_max: Optional[float]) -> tuple[float, np.ndarray]:
     if not (t_max is not None and np.isfinite(t_max) and t_max > 0):
         ceiling = float(grid[-1])
         probe = np.geomspace(ceiling * 1e-6, ceiling, 400)
-        top = _top_curve(engine, probe)
+        top = _top_curve(engine, probe, sim)
         if np.all(np.isfinite(top)) and top[0] < 0.99:
             over = np.nonzero(top >= 0.99)[0]
             if over.size:
                 ceiling = float(min(ceiling, probe[over[0]] * 1.15))
         grid = np.linspace(0.0, ceiling, ra._GRID_POINTS)
-    top = _top_curve(engine, grid)
+    top = _top_curve(engine, grid, sim)
     idx = int(np.argmin(np.abs(top - 0.1)))
     if not (0.0 < top[idx] < 1.0):
         idx = len(grid) // 2
     return float(grid[idx]), grid
 
 
-def analyse(tree: dict, resolve_model=None, t: Optional[float] = None, t_max: Optional[float] = None) -> dict:
+def analyse(tree: dict, resolve_model=None, t: Optional[float] = None, t_max: Optional[float] = None,
+            *, simulate: bool = False, seed: Optional[int] = None) -> dict:
     """The top event, gates, minimal cut sets and importance of a stored tree.
 
     With any time-based event, evaluated at ``t`` (default: where the top
     event probability is about 10%), with the top event over time in
     ``curve``; with only fixed probabilities, ``kind`` is ``probability`` and
     time doesn't enter. Raises :class:`FaultTreeError` /
-    :class:`AnalysisError` with a fixable message."""
+    :class:`AnalysisError` with a fixable message.
+
+    A tree whose dynamic gates share basic events can only be simulated:
+    with ``simulate`` (the caller has Pro) it is, seeded by ``seed`` (a new
+    one when None), and ``method`` is ``simulation`` with the 90% range in
+    ``top_event_range`` and the runs and seed in ``simulation``; without it,
+    :class:`NeedsSimulation`."""
     if t is None and tree.get("evaluate_at") is not None:
         t = tree["evaluate_at"]  # the time saved with the tree
     if t is not None:
@@ -436,26 +491,46 @@ def analyse(tree: dict, resolve_model=None, t: Optional[float] = None, t_max: Op
     engine, gate_info, event_info = build_engine_tree(tree, resolve_model)
     logic = "dynamic" if engine.is_dynamic else ("coherent" if engine.is_coherent else "non_coherent")
     timed = bool(_lifetime(engine))
+    sim = None
     if logic == "dynamic":
-        _require_integrable(engine, timed)
+        try:
+            _require_integrable(engine, timed)
+        except NeedsSimulation:
+            if not (simulate and timed):
+                raise
+            sim = {"seed": new_seed() if seed is None else _seed(seed)}
     curve = None
     t_default = None
     if timed:
-        t_default, grid = _default_time(engine, t_max)
+        t_default, grid = _default_time(engine, t_max, sim)
         t_eval = t if t is not None else t_default
-        top = _top_curve(engine, grid)
+        if sim is not None:
+            top, low, high = _sim_curve(engine, grid, sim)
+        else:
+            top = _top_curve(engine, grid)
         curve = {"t": [ra._f(x) for x in grid], "probability": [ra._f(x) for x in top]}
+        if sim is not None:
+            curve["low"], curve["high"] = [ra._f(x) for x in low], [ra._f(x) for x in high]
     else:
         t_eval = 1.0  # no event depends on time
     if logic == "coherent":
         out = rft._payload(engine, gate_info, event_info, t_eval, "reliability")
     else:
-        out = _logic_payload(engine, gate_info, event_info, t_eval, logic)
+        out = _logic_payload(engine, gate_info, event_info, t_eval, logic, sim)
     out["logic"] = logic
     # How the numbers are found: exact (closed forms and the decision diagram of what repeated events
-    # tie together), exact from the decision diagram (NOT gates), or numerical integration of each
-    # dynamic gate over its inputs' distributions (to about 1e-9 in probability).
-    out["method"] = {"coherent": "exact", "non_coherent": "exact_bdd", "dynamic": "integration"}[logic]
+    # tie together), exact from the decision diagram (NOT gates), numerical integration of each
+    # dynamic gate over its inputs' distributions (to about 1e-9 in probability), or a simulation of
+    # the parts of the tree holding dynamic gates that share events.
+    out["method"] = ("simulation" if sim is not None else
+                     {"coherent": "exact", "non_coherent": "exact_bdd", "dynamic": "integration"}[logic])
+    if sim is not None:
+        from backend.levels import LEVEL
+
+        out["top_event_range"] = {"low": out.pop("_range_low"), "high": out.pop("_range_high"),
+                                  "level": LEVEL, "sides": "two"}
+        out["simulation"] = {"seed": sim["seed"], "samples": SIM_BATCHES * SIM_BATCH_SAMPLES,
+                             "batches": SIM_BATCHES}
     # The gates by the tree's own ids too (the payload codes them TOP, G1, …).
     code_of = rft._display_names(engine)
     node_of = {code: nid for nid, code in code_of.items()}
@@ -486,24 +561,25 @@ def analyse(tree: dict, resolve_model=None, t: Optional[float] = None, t_max: Op
 def _require_integrable(engine, timed: bool) -> None:
     """A :class:`FaultTreeError` unless every dynamic gate can be integrated
     exactly: each an independent part of the tree, its inputs sharing nothing
-    with the rest. Where they share, RePyability simulates; the app doesn't
-    offer that here yet."""
+    with the rest. Where they share, :class:`NeedsSimulation`: RePyability
+    simulates them, for Pro users (:func:`analyse` with ``simulate``)."""
     probe = float(ra._time_grid(_lifetime(engine), None)[-1]) if timed else None
     try:
         with np.errstate(all="ignore"):
             engine.top_event_probability(probe)
     except NotImplementedError:
-        raise FaultTreeError(
+        raise NeedsSimulation(
             "The dynamic gates here share basic events with the rest of the tree (or with each other), so they "
-            "can't be worked out exactly. Reliafy works out a dynamic gate exactly, by numerical integration, "
-            "where nothing below it is used elsewhere in the tree; simulating shared events isn't offered yet. "
-            "Give each PAND, SPARE or SEQ gate inputs of its own.") from None
+            "can't be worked out exactly: only a simulation can. Reliafy works out a dynamic gate exactly, by "
+            "numerical integration, where nothing below it is used elsewhere in the tree; give each PAND, SPARE "
+            "or SEQ gate inputs of its own for an exact answer.") from None
 
 
-def _gate_probabilities(engine, t: float) -> dict:
+def _gate_probabilities(engine, t: float, sim: Optional[dict] = None) -> dict:
     """Each gate's probability of occurring by ``t``: the gate's own subtree
     evaluated as a tree (exact; dynamic gates integrated as the whole tree's
-    are). None where a subtree can't be worked out on its own."""
+    are, or simulated with ``sim`` where they share events). None where a
+    subtree can't be worked out on its own."""
     from repyability import FaultTree
 
     gates = engine.gates
@@ -522,13 +598,21 @@ def _gate_probabilities(engine, t: float) -> dict:
         try:
             with np.errstate(all="ignore"):
                 sub = FaultTree(sub_gates, sub_events, top=g)
-                out[g] = float(np.atleast_1d(sub.top_event_probability(None if sub.is_fixed else t))[0])
         except (ValueError, NotImplementedError):
+            out[g] = None
+            continue
+        try:
+            with np.errstate(all="ignore"):
+                out[g] = float(np.atleast_1d(sub.top_event_probability(None if sub.is_fixed else t))[0])
+        except NotImplementedError:
+            out[g] = float(_sim_curve(sub, [t], sim)[0][0]) if sim is not None else None
+        except ValueError:
             out[g] = None
     return out
 
 
-def _logic_payload(engine, gate_info: dict, event_info: dict, t: float, logic: str) -> dict:
+def _logic_payload(engine, gate_info: dict, event_info: dict, t: float, logic: str,
+                   sim: Optional[dict] = None) -> dict:
     """The result for a tree with NOT gates (``non_coherent``) or dynamic
     gates (``dynamic``), in the shape of the coherent payload
     (``rbd_fault_tree._payload``):
@@ -541,11 +625,20 @@ def _logic_payload(engine, gate_info: dict, event_info: dict, t: float, logic: s
       event occurred and not. Fussell–Vesely, criticality, RAW and RRW assume
       a coherent tree and aren't given;
     * with dynamic gates the order of failures matters, so there are no cut
-      sets and no importance measures (``basis`` ``none``)."""
+      sets and no importance measures (``basis`` ``none``); with ``sim`` the
+      top event is simulated, its 90% range in ``_range_low`` /
+      ``_range_high`` for :func:`analyse` to state."""
     q = rft._event_probabilities(engine, t)
-    gate_p = _gate_probabilities(engine, t)
-    with np.errstate(all="ignore"):
-        top_p = float(np.atleast_1d(engine.top_event_probability(None if engine.is_fixed else t))[0])
+    gate_p = _gate_probabilities(engine, t, sim)
+    span: dict = {}
+    if sim is not None:
+        mean, low, high = _sim_curve(engine, [t], sim)
+        top_p = float(mean[0])
+        gate_p[engine.top] = top_p
+        span = {"_range_low": ra._f(low[0]), "_range_high": ra._f(high[0])}
+    else:
+        with np.errstate(all="ignore"):
+            top_p = float(np.atleast_1d(engine.top_event_probability(None if engine.is_fixed else t))[0])
     codes = rft._display_names(engine)
     gates = engine.gates
     uses: dict = {}
@@ -632,6 +725,7 @@ def _logic_payload(engine, gate_info: dict, event_info: dict, t: float, logic: s
         "n_gates": len(gates),
         "n_events": len(engine.events),
         "repyability_version": ra._repyability_version(),
+        **span,
     }
 
 
@@ -649,14 +743,15 @@ def vote_notes(tree: dict) -> list[str]:
     return out
 
 
-def analyse_for_owner(db, tree: dict, owner_id, t: Optional[float] = None, t_max: Optional[float] = None) -> dict:
+def analyse_for_owner(db, tree: dict, owner_id, t: Optional[float] = None, t_max: Optional[float] = None,
+                      *, simulate: bool = False, seed: Optional[int] = None) -> dict:
     """:func:`analyse` with saved models resolved in the caller's scope, as an RBD's are."""
     from backend.services import models as models_service
 
     def resolve_model(model_id: str) -> dict | None:
         return models_service.get_live_model(db, model_id, owner_id)
 
-    return analyse(tree, resolve_model=resolve_model, t=t, t_max=t_max)
+    return analyse(tree, resolve_model=resolve_model, t=t, t_max=t_max, simulate=simulate, seed=seed)
 
 
 # ---------------------------------------------------------------------------

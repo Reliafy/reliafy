@@ -120,19 +120,35 @@ def save_fault_tree(
     return JSONResponse(content={**_summary(doc, ctx), "tree": doc.tree})
 
 
+#: Why a tree whose dynamic gates share events needs Pro: only a simulation works it out.
+SIMULATION_PRO_MESSAGE = (
+    "Simulating it is part of Pro: Pro runs 200,000 simulations and gives the top event probability with its "
+    "90% range. Exact trees, dynamic gates with inputs of their own included, stay free.")
+
+
 @router.post("/fault-trees/analyse")
 def analyse_fault_tree(
     tree: dict = Body(..., embed=True),
     t: float | None = Body(default=None),
     t_max: float | None = Body(default=None),
+    seed: int | None = Body(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
     """The (unsaved) tree's top event, cut sets and importance. Exact and
-    quick, so free on every plan."""
+    quick, so free on every plan; a tree whose dynamic gates share basic
+    events can only be simulated, which is Pro (402 ``pro_required``
+    otherwise). ``seed`` repeats a simulation exactly."""
+    entitled = billing_service.premium_compute_allowed(session, ctx.user)
     try:
         clean = ft_service.normalize_tree(tree, resolvers(session, ctx.read_owners))
-        return JSONResponse(content=ft_service.analyse_for_owner(session, clean, ctx.read_owners, t=t, t_max=t_max))
+        return JSONResponse(content=ft_service.analyse_for_owner(
+            session, clean, ctx.read_owners, t=t, t_max=t_max, simulate=entitled, seed=seed))
+    except ft_service.NeedsSimulation as exc:
+        if entitled:
+            return _err(422, client_message(exc))
+        return _err(402, f"{client_message(exc)} {SIMULATION_PRO_MESSAGE}", code="pro_required", upgrade=True,
+                    needs_simulation=True, reason=client_message(exc))
     except (ft_service.FaultTreeError, AnalysisError) as exc:
         return _err(422, client_message(exc))
     except Exception:  # pragma: no cover - defensive
