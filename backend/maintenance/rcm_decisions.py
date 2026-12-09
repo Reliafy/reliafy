@@ -164,7 +164,7 @@ OUTCOME_OPTIONS = [
      "fields": ["task", "interval"],
      "hint": "Check for a sign the failure is on its way and act before it happens. Link the degradation model "
              "that shows the failure develops measurably."},
-    {"id": "fixed_interval", "label": "Fixed interval",
+    {"id": "fixed_interval", "label": "Replace at age",
      "expected_evidence": "strategy_analysis",
      "fields": ["task", "interval"],
      "hint": "Scheduled restoration or discard: restore or replace at a fixed age, whatever its condition. Link "
@@ -262,10 +262,10 @@ def default_action(hidden, consequence) -> dict | None:
                         "worth it."}
     if serious:
         return {"outcome": "failure_finding", "then": "redesign", "redesign": "compulsory",
-                "text": "If no on condition or fixed interval task makes the risk tolerable, a failure finding task "
+                "text": "If no on condition or replace at age task makes the risk tolerable, a failure finding task "
                         "that makes the multiple-failure risk tolerable; if none does, redesign is compulsory."}
     return {"outcome": "failure_finding", "then": "rtf", "redesign": "desirable",
-            "text": "If no on condition or fixed interval task pays, a failure finding task if it costs less than "
+            "text": "If no on condition or replace at age task pays, a failure finding task if it costs less than "
                     "the multiple failures it prevents; otherwise no scheduled maintenance. A redesign may be "
                     "worth it."}
 
@@ -314,7 +314,7 @@ def review(consequence, outcome, outcomes=None, hidden=..., tasks=0) -> tuple[st
         return f"{why} This decision is kept as it was saved; change it when you next review this failure mode.", True
     if len(members) == 1 and members[0] in _STANDS_ALONE and tasks:
         n = f"{tasks} task{'s' if tasks != 1 else ''} serve{'s' if tasks == 1 else ''}"
-        fix = ("make the decision the task it is (on condition, fixed interval or failure finding), or retire the "
+        fix = ("make the decision the task it is (on condition, replace at age or failure finding), or retire the "
                "task" if members[0] != "redesign" else
                "make the decision the redesign beside its task (a combination), or retire the task")
         return f"{_STANDS_ALONE[members[0]]}, yet {n} this failure mode: {fix}.", True
@@ -850,8 +850,8 @@ def resolve_decision(decision: dict, fetch, clock=None) -> dict:
     return out | {"evidence_kind": kind} if kind else out
 
 
-# A combination's members in words ("the fixed-interval task").
-_MEMBER_WORD = {"on_condition": "on condition", "fixed_interval": "fixed interval",
+# A combination's members in words ("the replace at age task").
+_MEMBER_WORD = {"on_condition": "on condition", "fixed_interval": "replace at age",
                 "failure_finding": "failure finding", "redesign": "redesign"}
 # The strategy analyses each scheduled outcome takes (their kinds): the interval
 # calculators on the task card save on_condition_interval and failure_finding_interval.
@@ -868,8 +868,8 @@ def _takes(outcome: str, etype: str) -> bool:
 
 
 def _member_words(m: dict, members: list[dict]) -> str:
-    """A member in words: its kind ("fixed interval"), with its task's name when
-    the combination has more than one of that kind ("fixed interval “Deep clean”")."""
+    """A member in words: its kind ("replace at age"), with its task's name when
+    the combination has more than one of that kind ("replace at age “Deep clean”")."""
     word = _MEMBER_WORD.get(m["outcome"], m["outcome"])
     same = sum(1 for x in members if x["outcome"] == m["outcome"])
     name = str(m.get("task") or "").strip()
@@ -877,8 +877,8 @@ def _member_words(m: dict, members: list[dict]) -> str:
 
 
 def _tasks_words(missing: list[dict], members: list[dict]) -> str:
-    """"the fixed interval task", "the on condition and fixed interval tasks",
-    "the fixed interval “Deep clean” task"."""
+    """"the replace at age task", "the on condition and replace at age tasks",
+    "the replace at age “Deep clean” task"."""
     words = [_member_words(m, members) for m in missing]
     if len(words) == 1:
         return f"the {words[0]} task"

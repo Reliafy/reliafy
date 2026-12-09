@@ -151,7 +151,7 @@ FIELDS = [
      "help": "Safety / environmental / operational / non-operational / hidden — values are mapped below.",
      "synonyms": ["consequence", "consequences", "consequence category", "failure consequence", "consequence type", "consequence class", "category"]},
     {"id": "outcome", "label": "Decision / task type",
-     "help": "On-condition, fixed-interval, run-to-failure… — values are mapped below.",
+     "help": "On-condition, replace at age, run-to-failure… — values are mapped below.",
      "synonyms": ["task type", "decision", "maintenance strategy", "strategy", "task category", "maintenance type", "policy", "maintenance policy", "action type", "task class", "decision outcome"]},
     {"id": "rtf_basis", "label": "Run-to-failure basis",
      "help": "Optional: why a run-to-failure row runs to failure: random (failures come at random) or uneconomic "
