@@ -96,7 +96,11 @@ def test_a_b10_belief_is_a_baseline_too():
     b10 = next(p for p in result["prior"] if p["name"] == "B10")
     # Centred on the 5,000 said; the range as wide as the wider side (5,000 / 3,000), so 3,000 to 8,333.
     assert b10["median"] == pytest.approx(5000, rel=0.02)
-    assert b10["lower"] == pytest.approx(3000, rel=0.05) and b10["upper"] == pytest.approx(8333, rel=0.05)
+    two_sided = bl._sampled_table("weibull", bl.priors_for(base, "guide"))[0]["B10"]
+    assert two_sided[1] == pytest.approx(3000, rel=0.05) and two_sided[2] == pytest.approx(8333, rel=0.05)
+    # Shown as a life is: a 90% one-sided lower bound (the 10th percentile), no upper end.
+    assert b10["lower"] == pytest.approx(3354, rel=0.03) and b10["upper"] is None and b10["bound"] == "lower"
+    assert result["b10"]["upper"] is None and result["b10"]["bound"] == "lower"
     # A belief has no numbers of its own: the prior's medians stand in, so the result draws its curve
     # and says how far the data moved it, with the numbers.
     assert result["baseline"]["params_from"] == "prior"
@@ -116,22 +120,26 @@ def test_a_prior_on_the_mean_life_is_summarised_by_sampling_it():
                                     beta=sp.prior.between(0.5, 5))
     table = {p["name"]: p for p in bl.prior_table("weibull", priors)}
     assert set(table) == {"alpha", "beta", "B10", "mean"}
-    assert table["mean"]["lower"] == pytest.approx(2.06e6, rel=0.03) and table["mean"]["upper"] == pytest.approx(6.67e7, rel=0.03)
+    two_sided, _ = bl._sampled_table("weibull", priors)
+    assert two_sided["mean"][1] == pytest.approx(2.06e6, rel=0.03) and two_sided["mean"][2] == pytest.approx(6.67e7, rel=0.03)
+    # The mean life shown is a life: its 90% one-sided lower bound.
+    assert table["mean"]["lower"] == pytest.approx(3.01e6, rel=0.03) and table["mean"]["upper"] is None
     assert table["beta"]["lower"] == pytest.approx(0.5, rel=0.03) and table["beta"]["upper"] == pytest.approx(5, rel=0.03)
     assert table["beta"]["median"] == pytest.approx((0.5 * 5) ** 0.5, rel=0.03)  # the geometric middle
-    assert 0 < table["B10"]["lower"] < table["B10"]["median"] < table["B10"]["upper"]
+    assert 0 < table["B10"]["lower"] < table["B10"]["median"] and table["B10"]["upper"] is None
+    assert table["alpha"]["lower"] < table["alpha"]["median"] < table["alpha"]["upper"]
     assert table["alpha"]["median"] > 0
     assert bl.prior_table("weibull", priors) == bl.prior_table("weibull", priors)  # seeded
     # A lognormal's spread, and an exponential's mean alone, are worked out the same way.
     ln = {p["name"]: p for p in bl.prior_table("lognormal", sp.prior.on_quantities(
         sp.LogNormal, mean=sp.prior.between(2.06e6, 6.67e7), sigma=sp.prior.between(0.5, 5)))}
-    assert ln["mean"]["lower"] == pytest.approx(2.06e6, rel=0.03) and ln["sigma"]["upper"] == pytest.approx(5, rel=0.03)
+    assert ln["mean"]["lower"] > 2.06e6 and ln["mean"]["upper"] is None and ln["sigma"]["upper"] == pytest.approx(5, rel=0.03)
     ex = {p["name"]: p for p in bl.prior_table("exponential", sp.prior.on_quantities(
         sp.Exponential, mean=sp.prior.between(1000, 10000)))}
     assert ex["failure_rate"]["median"] == pytest.approx(1 / (1000 * 10000) ** 0.5, rel=0.03)
     # A statement not worked out here gives no table, not a wrong one.
     assert bl._sampled_table("weibull", sp.prior.on_quantities(
-        sp.Weibull, B10=sp.prior.between(100, 200), B50=sp.prior.between(300, 900))) == {}
+        sp.Weibull, B10=sp.prior.between(100, 200), B50=sp.prior.between(300, 900))) == ({}, {})
 
 
 def test_a_saved_update_is_a_normal_model_that_rebuilds(db):
@@ -281,7 +289,9 @@ def test_a_b10_belief_is_centred_on_the_b10_said():
                                                  "shape": {"low": 1.5, "high": 2.5}, "unit": "hours"})
     table = {p["name"]: p for p in bl.prior_table("weibull", bl.priors_for(base, "guide"))}
     assert table["B10"]["median"] == pytest.approx(6000, rel=0.015)
-    assert table["B10"]["lower"] == pytest.approx(4000, rel=0.03) and table["B10"]["upper"] == pytest.approx(9000, rel=0.03)
+    two_sided = bl._sampled_table("weibull", bl.priors_for(base, "guide"))[0]["B10"]
+    assert two_sided[1] == pytest.approx(4000, rel=0.03) and two_sided[2] == pytest.approx(9000, rel=0.03)
+    assert table["B10"]["lower"] == pytest.approx(4370, rel=0.03) and table["B10"]["upper"] is None
     note = fit_life.prior_priors(base, "guide")[1]
     assert "centred on your 6,000 hours" in note and "4,000 to 9,000 hours" in note
     # Stated evenly (12,000 between 8,000 and 18,000: 1.5 times either way), nothing is widened or said.

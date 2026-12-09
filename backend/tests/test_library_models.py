@@ -141,11 +141,12 @@ def test_on_a_weibull_the_rate_is_a_prior_on_the_mean_life(m, db):
                        prior={"kind": "library", "record_id": RATE, "shape": [0.8, 3]})
     assert "a prior on the mean life" in got["words"] and "between 0.8 and 3 (as given)" in got["words"]
     assert got["distribution"] == "weibull"
-    # The prior shows: its implied characteristic life, shape, B10 and mean life as medians with 90% ranges,
+    # The prior shows: its implied characteristic life, shape, B10 and mean life as medians with 90% ranges (the lives one-sided),
     # its numbers on the baseline (so the dashed curve draws), and the summary says how far the data moved it.
     prior = {p["name"]: p for p in got["prior"]}
     assert set(prior) == {"alpha", "beta", "B10", "mean"}
-    assert prior["mean"]["lower"] == pytest.approx(1 / 4.86e-7, rel=0.03) and prior["mean"]["upper"] == pytest.approx(1 / 1.5e-8, rel=0.03)
+    # The mean life is a life: its 90% one-sided lower bound, above the two-sided range's lower end.
+    assert prior["mean"]["lower"] > 1 / 4.86e-7 and prior["mean"]["upper"] is None and prior["mean"]["bound"] == "lower"
     assert prior["beta"]["lower"] == pytest.approx(0.8, rel=0.03) and prior["beta"]["upper"] == pytest.approx(3, rel=0.03)
     assert all(p["median"] is not None for p in prior.values())
     assert got["baseline"]["params_from"] == "prior" and set(got["baseline"]["params"]) == {"alpha", "beta"}

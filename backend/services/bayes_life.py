@@ -206,25 +206,50 @@ def priors_for(base: dict, trust: str):
     return sp.prior.from_params(dist, [base["params"][n] for n in dist.parameter_names], within=t["within"])
 
 
+#: The prior's life quantities: a 90% one-sided lower bound, as every life bound in the app.
+PRIOR_LIVES = ("B10", "mean")
+
+
 def prior_table(dist_id: str, priors) -> list[dict]:
-    """What the prior says before any data: each parameter's, the B10's and the mean life's
-    median and 90% range. A prior on quantities (a library record's mean life with the shape
-    between two bounds; a B10 belief) is sampled: its quantities are independent beliefs, so
-    drawing each and mapping them to the parameters is the prior exactly, where SurPyval's grid
-    check can fail on the long tail the mean life implies. Everything else is SurPyval's prior
-    check."""
+    """What the prior says before any data: each parameter's median and 90% two-sided range,
+    and the B10's and the mean life's median and 90% one-sided lower bound (a lower bound on
+    life, the rule everywhere: backend/levels.py). A prior on quantities (a library record's
+    mean life with the shape between two bounds; a B10 belief) is sampled: its quantities are
+    independent beliefs, so drawing each and mapping them to the parameters is the prior
+    exactly, where SurPyval's grid check can fail on the long tail the mean life implies.
+    Everything else is SurPyval's prior check, its lives' lower bounds read off the prior as
+    a model."""
     from surpyval.bayes.prior import OnQuantities
 
     if isinstance(priors, OnQuantities):
-        table = _sampled_table(dist_id, priors)
+        table, lives = _sampled_table(dist_id, priors)
     else:
-        table = sp.prior.check(DISTS[dist_id], priors).table
+        chk = sp.prior.check(DISTS[dist_id], priors)
+        table, lives = chk.table, _check_lives(chk.model)
     out = []
-    for key in [*DISTS[dist_id].parameter_names, "B10", "mean"]:
-        if key in table:
-            med, lo, hi = table[key]
-            out.append({"name": key, "label": WORDS.get(key, "B10 life" if key == "B10" else "mean life"),
-                        "median": _f(med), "lower": _f(lo), "upper": _f(hi)})
+    for key in [*DISTS[dist_id].parameter_names, *PRIOR_LIVES]:
+        if key not in table:
+            continue
+        med, lo, hi = table[key]
+        row = {"name": key, "label": WORDS.get(key, "B10 life" if key == "B10" else "mean life"),
+               "median": _f(med), "lower": _f(lo), "upper": _f(hi), "level": LEVEL}
+        if key in PRIOR_LIVES:
+            row.update(lower=_f(lives.get(key)), upper=None, bound="lower")
+        out.append(row)
+    return out
+
+
+def _check_lives(model) -> dict:
+    """The prior's B10 and mean life 90% one-sided lower bounds, from the prior as a model."""
+    out = {}
+    try:
+        out["B10"] = float(np.ravel(model.quantile_cri(0.1, alpha_ci=ALPHA, bound="lower"))[0])
+    except Exception:  # noqa: BLE001 - a quantile the prior can't bound: shown without one
+        pass
+    try:
+        out["mean"] = float(np.ravel(model.mean_cri(alpha_ci=ALPHA, bound="lower"))[0])
+    except Exception:  # noqa: BLE001 - no mean (a discrete prior): shown without one
+        pass
     return out
 
 
@@ -312,22 +337,24 @@ def _quantities_of(dist_id: str, params: dict) -> dict:
     return {"B10": -np.log(0.9) / r, "mean": 1 / r}
 
 
-def _sampled_table(dist_id: str, priors, n: int = PRIOR_DRAWS, seed: int = 20261109) -> dict:
-    """The prior check's table ({quantity: (median, lower, upper)}) from draws of a prior on
-    quantities; empty for a shape of statement not worked out here."""
+def _sampled_table(dist_id: str, priors, n: int = PRIOR_DRAWS, seed: int = 20261109) -> tuple[dict, dict]:
+    """The prior check's table ({quantity: (median, lower, upper)}, 90% two-sided) and each
+    quantity's 90% one-sided lower bound ({quantity: lower}) from draws of a prior on
+    quantities; both empty for a shape of statement not worked out here."""
     rng = np.random.default_rng(seed)
     params = _params_from_quantities(dist_id, _draw_quantities(dist_id, priors, n, rng))
     if params is None:
-        return {}
+        return {}, {}
     values = {**params, **_quantities_of(dist_id, params)}
-    table = {}
+    table, lower = {}, {}
     for key, v in values.items():
         v = np.asarray(v, dtype=float)
         v = v[np.isfinite(v)]
         if len(v):
-            med, lo, hi = np.quantile(v, [0.5, ALPHA / 2, 1 - ALPHA / 2])
+            med, lo, hi, one = np.quantile(v, [0.5, ALPHA / 2, 1 - ALPHA / 2, ALPHA])
             table[key] = (float(med), float(lo), float(hi))
-    return table
+            lower[key] = float(one)
+    return table, lower
 
 
 # ---- the data ---------------------------------------------------------------------------
@@ -562,10 +589,11 @@ def update(base: dict, trust: str, rows: list[dict], age: float | None = None,
         # No history: the baseline stands as given (the prior is the answer).
         result.update(posterior=[{**p, "baseline": base["params"].get(p["name"])} for p in prior
                                  if p["name"] in dist.parameter_names],
-                      b10=next(({"point": p["median"], "lower": p["lower"], "upper": p["upper"]}
-                                for p in prior if p["name"] == "B10"), None),
-                      mean=next(({"point": p["median"], "lower": p["lower"], "upper": p["upper"]}
-                                 for p in prior if p["name"] == "mean"), None),
+                      # The prior's lives, with their 90% one-sided lower bounds (prior_table).
+                      b10=next(({"point": p["median"], "lower": p["lower"], "upper": None, "bound": "lower",
+                                 "level": LEVEL} for p in prior if p["name"] == "B10"), None),
+                      mean=next(({"point": p["median"], "lower": p["lower"], "upper": None, "bound": "lower",
+                                  "level": LEVEL} for p in prior if p["name"] == "mean"), None),
                       at_age=None, curves=None, can_save=False,
                       words=f"No history to update with yet: the baseline ({base['name']}) stands as given, with the "
                             "range the trust allows. Add failures or running units first.")
