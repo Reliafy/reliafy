@@ -6,7 +6,6 @@
     "backend/maintenance/position_forecast.py": 1600,
     "backend/maintenance/position_models.py": 3600,
     "backend/recurrent.py": 2350,
-    "backend/routers/maintenance.py": 3900,
     "backend/routers/models.py": 2000,
     "backend/services/datasets.py": 1950,
     "backend/services/fleet.py": 2050,

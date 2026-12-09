@@ -8,6 +8,14 @@ This file doesn't repeat them: it says what isn't obvious from the code.
 
 - `backend/` — FastAPI app (`backend/main.py`), Python 3.11.
   - `routers/` — HTTP routes; `services/` — the logic behind them.
+    - `routers/maintenance/` — the Maintenance routes, a package: `_base.py`
+      has the two routers, the stores, the dependencies and `_run`; the other
+      modules declare the routes, and `__init__.py` imports them in order and
+      re-exports every name. Declaration order decides which route answers,
+      so add a route beside its neighbours
+      (`tests/test_maintenance_route_order.py` holds the order). The stores
+      live on the package (`maintenance._store`); code inside reads them, and
+      the two functions tests replace, through `_package()`.
   - `maintenance/` — Reliafy Maintenance (a CMMS): an event log and the graph
     projected from it (`store.py`, `neo4j_store.py`, `service.py`), plus its
     importer, scheduling, forecasts and its own MCP tools (`mcp_tools.py`,

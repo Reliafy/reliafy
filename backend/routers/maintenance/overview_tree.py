@@ -1,0 +1,84 @@
+"""Access, the overview, the tree and the event log."""
+
+from __future__ import annotations
+
+from fastapi import Depends
+from fastapi.responses import JSONResponse
+
+from backend.maintenance.access import allowed
+from backend.maintenance.service import Maintenance, summary, work_management_on
+from backend.services.access import AccessCtx, get_access
+from backend.routers.maintenance._base import maintenance, _package, router, _run
+
+
+@router.get("/access")
+def access(ctx: AccessCtx = Depends(get_access)) -> dict:
+    """Whether the caller may use Reliafy Maintenance (the app shows it if so), and
+    whether they have graph access (the Data model page)."""
+    from backend.maintenance.access import graph_query_allowed
+
+    return {"allowed": allowed(ctx.user), "graph": graph_query_allowed(ctx.user)}
+
+
+# ---- overview ----------------------------------------------------------------------
+
+@router.get("/overview")
+def overview(tree: bool = True, horizon_days: int = 30, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """late: the late work in the counts Home, Orders and Assets share (Maintenance.late_counts).
+    tree=false leaves the asset tree out (Home shows none of it: on a large workspace it is
+    most of the answer). horizon_days: how far ahead due looks (default 30, at most 366)."""
+    return _run(overview_payload, m, tree, horizon_days)
+
+
+# How far ahead "due" looks at most, in whole days (the due list, Generate work orders, the
+# overview, Home and the Assets list). The app's Horizon control says the limit; a value past it
+# here is brought within it, and every answer says the horizon_days it used.
+MAX_HORIZON_DAYS = 366
+
+
+def horizon_days_within(days: int) -> int:
+    return max(0, min(int(days), MAX_HORIZON_DAYS))
+
+
+def overview_payload(m: Maintenance, tree: bool = True, horizon_days: int = 30) -> dict:
+    """The overview's answer (also Home's summary, ``backend/routers/home.py``). It
+    reads the graph, the workspace's today and the latest automated readings, so it's
+    kept per process until one of those changes (read_cache.py). horizon_days: how far
+    ahead ``due`` looks (0–366)."""
+    from backend.maintenance.read_cache import cached
+
+    on = work_management_on()
+    days = horizon_days_within(horizon_days)
+    key = ("overview", m.org, m.actor, tree, on, m.today(), m.time_zone, days)
+    return cached(m.s, key, lambda: _package()._overview(m, tree, on, days), series=True)
+
+
+def _overview(m: Maintenance, tree: bool, on: bool, days: int = 30) -> dict:
+    # Work management off: no to-do list (what's due, late, open work orders).
+    due, wos = (m.due_tasks(days), m.work_orders("open")) if on else ([], [])
+    out = {"summary": summary(m), "time_zone": m.time_zone, "today": m.today(), "horizon_days": days}
+    if tree:
+        out["tree"] = m.tree()
+    return {**out, "due": due, "open_work_orders": wos, "late": m.late_counts(wos, due),
+            "proposals": m.proposals("pending"), "critical_spares": m.critical_spares_short(),
+            "alarms": m.readings_past_alarm(), "work_management": on}
+
+
+@router.get("/tree")
+def tree(within: str | None = None, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """The asset trees for the app's tree pane: every position once, flat, with what
+    each row shows (status, and everything inside it rolled up), the locations, the
+    spares placed at them and the items with no home. within: one asset alone (a
+    position, or a place), as the Explorer opened on it shows it: nothing of any
+    other asset, and no workspace summary."""
+    if within:
+        return _run(lambda: m.tree_rows(within))
+    return _run(lambda: {"summary": summary(m), **m.tree_rows()})
+
+
+@router.get("/events")
+def events(limit: int = 100, since: int | None = None, type: str | None = None,
+           m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """The workspace's recent events, newest first (each with its seq); since a
+    seq reads forward from it; type keeps one event type."""
+    return _run(lambda: {"events": m.s.events(m.org, max(1, min(limit, 500)), since, type or None)})
