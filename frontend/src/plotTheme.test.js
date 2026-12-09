@@ -2,8 +2,7 @@
 // The chart theme: where the download buttons go when a legend reaches their corner.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { readStyles } from "./styles/chain.js";
 import {
   DOWNLOAD_OVER, DOWNLOAD_ROW, MIN_PLOT_AREA, PLOTLY_HEIGHT, downloadCorner, logTicks, minPlotSize, ownHeight, probabilityHoverText, reachesCorner, shorterBy, themedLayout,
 } from "./plotTheme.js";
@@ -85,10 +84,10 @@ test("a chart's box is as tall as its layout, with or without the row", () => {
 });
 
 test("the row's height in the stylesheet matches the chart component's", () => {
-  // Plot.jsx draws the chart DOWNLOAD_ROW shorter; index.css gives the row that height.
-  const css = readFileSync(fileURLToPath(new URL("./index.css", import.meta.url)), "utf8");
+  // Plot.jsx draws the chart DOWNLOAD_ROW shorter; the shared stylesheet (styles/) gives the row that height.
+  const css = readStyles();
   const rules = css.split("\n").filter((line) => line.includes(".plot-dl-own"));
-  assert.ok(rules.length >= 3, "the .plot-dl-own rules are in index.css");
+  assert.ok(rules.length >= 3, "the .plot-dl-own rules are in the shared stylesheet (styles/)");
   for (const rule of rules.filter((line) => line.includes("{"))) {
     // In px, or as the space token of that size (space-N is N x 4px).
     assert.match(rule, new RegExp(`:\\s*(${DOWNLOAD_ROW}px|var\\(--space-${DOWNLOAD_ROW / 4}\\));`), rule);

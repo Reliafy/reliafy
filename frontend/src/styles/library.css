@@ -1,0 +1,149 @@
+/* Model library */
+/* Stat strip (StatTile.md): at most four key figures, each a fixed-width tile (232px, so four
+   fit a desktop card), aligned left in a hairline-divided card that is only as wide as its
+   tiles; when the row runs out of room the tiles wrap onto the next. The dividers are each
+   tile's own right and bottom hairline (a shadow), clipped at the card's edge, so a wrapped row
+   needs no extra rule. */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 232px));
+  width: fit-content;
+  max-width: 100%;
+  margin: var(--space-6) 0 var(--space-1-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+
+.stats .stat {
+  min-width: 0;
+  padding: var(--space-4) var(--space-5);
+  box-shadow: 1px 0 0 var(--border-subtle), 0 1px 0 var(--border-subtle);
+}
+
+.stats .stat .k {
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.stats .stat .v {
+  font-size: var(--fs-20);
+  line-height: var(--lh-20);
+  font-weight: 600;
+  margin-top: var(--space-1-5);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats .stat .v.sm {
+  font-size: var(--fs-20);
+  line-height: var(--lh-20);
+}
+
+/* Table toolbar — count, search, filter chip. */
+.tablebar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-5) 0 var(--space-0-5);
+}
+
+.tablebar .count {
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.tablebar .grow {
+  flex: 1;
+}
+
+/* The list search (ListSearch.css draws it) is 200px wide in a table toolbar. */
+.tablebar .search {
+  width: 200px;
+}
+
+.tablebar .chip {
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  color: var(--text-secondary);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.tablebar .chip svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Models table (Instrument). */
+.lib {
+  padding: 0;
+  margin-top: var(--space-3);
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  /* Saved-item tables scroll inside their own container, at every width: a
+     table wider than its card (one long cell) never pushes the page sideways.
+     Row menus open at screen coordinates (MoreMenu), so this doesn't clip them. */
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* The sub-system picker (Select a saved RBD): search and sort above rows that scroll in the dialog;
+   the row the arrow keys are on is tinted as a hovered one is. */
+.rbd-sub-picker-bar .search { flex: 1 1 200px; width: auto; min-width: 0; }
+.rbd-sub-picker-rows { max-height: 50vh; overflow: auto; }
+/* A diagram this one can't use (non-repairable in a repairable diagram): greyed, with its reason (ANA-RBD-34). */
+.rbd-sub-picker-rows tr.is-disabled { cursor: not-allowed; }
+
+/* A row listed under another (Systems › RBDs: a part's diagram under the one it was built for),
+   indented a step per level, marked ↳. */
+.lib-row-under td:first-child { padding-left: calc(14px + var(--under, 1) * var(--space-6)); }
+.lib-row-under td:first-child .lib-name::before { content: "↳"; margin-right: var(--space-2); color: var(--text-tertiary); }
+
+.lib-n {
+  font-variant-numeric: tabular-nums;
+}
+
+.lib-actions {
+  text-align: right;
+}
+
+/* A section's tools above its saved list (Strategy). */
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-5);
+  flex-wrap: wrap;
+}
+
+header h1 {
+  margin: 0;
+  font-size: var(--fs-24);
+  line-height: var(--lh-24);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+header p {
+  color: var(--text-secondary);
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  max-width: 56ch;
+}
+

@@ -1,0 +1,249 @@
+/* ---- Product Guides (task-oriented, screenshot walkthroughs) ---- */
+.guide-group { margin-bottom: var(--space-2); }
+.guide-group-h { font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; color: var(--text-secondary); margin: var(--space-5) 0 var(--space-1-5); }
+.guide-head .guide-meta { display: flex; gap: var(--space-2); align-items: center; margin-bottom: var(--space-1-5); }
+.guide-cat { padding: 1px var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-full); }
+/* Guides read as articles: prose first, screenshots supporting it. */
+.guide-prose { max-width: 720px; line-height: var(--lh-16); font-size: var(--fs-16); }
+.guide-prose h2 { margin: var(--space-8) 0 var(--space-2); font-size: var(--fs-20); line-height: var(--lh-20); }
+.guide-prose p { margin: 0 0 var(--space-4); }
+.guide-prose ul, .guide-prose ol { margin: 0 0 var(--space-4); padding-left: var(--space-5); }
+.guide-prose li { margin: var(--space-1) 0; }
+/* Code, tables and quoted results (#302): each scrolls inside itself, never the drawer. */
+.guide-prose pre {
+  overflow-x: auto; margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-3);
+  background: var(--bg-subtle); border-radius: var(--radius-md); font-size: var(--fs-13); line-height: var(--lh-13);
+}
+.guide-prose table {
+  display: block; overflow-x: auto; border-collapse: collapse; margin: 0 0 var(--space-4);
+  font-size: var(--fs-14); line-height: var(--lh-14); font-variant-numeric: tabular-nums;
+}
+.guide-prose th, .guide-prose td { padding: var(--space-1-5) var(--space-4) var(--space-1-5) 0; border-bottom: 1px solid var(--border); text-align: left; }
+.guide-prose th { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 500; color: var(--text-secondary); }
+.guide-prose blockquote { margin: 0 0 var(--space-4); padding: var(--space-0-5) 0 var(--space-0-5) var(--space-4); border-left: 3px solid var(--border); }
+.guide-prose blockquote p { margin: 0 0 var(--space-2); }
+.guide-prose blockquote p:last-child { margin-bottom: 0; }
+.guide-prose img {
+  display: block; width: 100%; max-width: 660px; margin: var(--space-4) 0 var(--space-5);
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+/* A screenshot the capture harness hasn't produced yet. */
+.guide-prose img.guide-img-pending {
+  min-height: 120px; box-shadow: none; background: var(--bg-subtle);
+  position: relative;
+}
+.guide-prose img.guide-img-pending::after {
+  content: "Screenshot: " attr(data-pending); position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center; padding: var(--space-3);
+  color: var(--text-secondary); font-size: var(--fs-13); line-height: var(--lh-13); text-align: center;
+}
+.guide-cta { margin-top: var(--space-6); }
+/* In-app Help drawer */
+.help-drawer-backdrop { position: fixed; inset: 0; background: var(--scrim); z-index: var(--z-overlay-menu); }
+.help-drawer {
+  position: fixed; top: 0; right: 0; height: 100vh; width: min(560px, 92vw); z-index: calc(var(--z-overlay-menu) + 1);
+  background: var(--bg-surface); border-left: 1px solid var(--border);
+  box-shadow: var(--shadow-lg); display: flex; flex-direction: column;
+}
+.help-drawer-head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border); }
+.help-drawer-body { overflow-y: auto; padding: var(--space-4) var(--space-5); }
+.help-group + .help-group { margin-top: var(--space-4); }
+.help-group-h {
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  color: var(--text-secondary); font-weight: 500; margin: 0 0 var(--space-1); padding: 0 var(--space-3);
+}
+.help-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-0-5); }
+/* `display: block` is load-bearing: the global `button` rule is inline-flex, so
+   without this the title and its task sit on one row and overflow the drawer. */
+/* `white-space: normal` too: the global rule keeps a button on one line, which
+   ran a long task line off the drawer's edge. */
+.help-list button { display: block; width: 100%; text-align: left; white-space: normal; background: none; border: none; color: inherit; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); cursor: pointer; }
+.help-list button:hover { background: var(--accent-subtle); }
+.help-list .help-item-task { display: block; }
+/* The list's filter box: the shared list search, the drawer's full width. */
+.help-filter { display: flex; align-items: center; padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--border); }
+.help-filter .search { flex: 1; width: auto; min-width: 0; }
+/* The public /guides page's filter box (GuidesIndex.jsx). */
+.guides-filter { display: flex; align-items: center; margin: 0 0 var(--space-6); }
+.guides-filter .search { flex: 1; width: auto; max-width: 420px; min-width: 0; }
+.help-nomatch { padding: var(--space-2) var(--space-3); }
+/* Help trigger in the top bar + inline "how do I…" links */
+.nav-help-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: var(--control-bar); height: var(--control-bar); border-radius: var(--radius-md);
+  color: var(--text-secondary); cursor: pointer;
+}
+.nav-help-btn svg { width: 19px; height: 19px; flex: none; }
+.nav-help-btn:hover { background: var(--accent-subtle); color: var(--accent-text); }
+
+/* Merged writing index: Learn/post tags + filter chips */
+.blog-filters { display: flex; gap: var(--space-2); margin: 0 0 var(--space-4); flex-wrap: wrap; }
+.blog-filter {
+  background: none; border: 1px solid var(--border); color: var(--text-secondary);
+  border-radius: var(--radius-full); padding: var(--space-1) var(--space-3); font-size: var(--fs-13); line-height: var(--lh-13); cursor: pointer; box-shadow: none;
+}
+.blog-filter:hover { border-color: var(--accent); color: var(--accent-text); }
+.blog-filter.active { background: var(--accent); border-color: var(--accent); color: var(--text-on-fill); }
+.blog-tag {
+  background: var(--accent-subtle); color: var(--accent-text);
+  border-radius: var(--radius-full); padding: 1px var(--space-2); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 600;
+}
+
+/* Saved-models type tags for the newer model kinds */
+
+/* "Open the full guide" link in the Help drawer */
+
+/* ── Model reference (/reference) ─────────────────────────────────────────── */
+
+/* Filter box on the reference index */
+.ref-search { margin: 0 0 var(--space-4); }
+.ref-search .list-search { max-width: 460px; }
+
+.ref-hits { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-0-5); }
+.ref-hits a {
+  display: flex; align-items: baseline; gap: var(--space-2); flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); text-decoration: none; color: inherit;
+}
+.ref-hits a:hover { background: var(--accent-subtle); }
+.ref-hit-family { margin-left: auto; }
+.ref-nomatch { padding: var(--space-3); }
+
+.ref-modifier-intro { margin: 0 0 var(--space-2); }
+.ref-modifiers { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-2); }
+.ref-modifiers li {
+  display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: baseline;
+  padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg);
+}
+
+/* Family page: jump list, then one section per entry */
+.ref-toc {
+  display: flex; flex-wrap: wrap; gap: var(--space-1-5);
+  margin: var(--space-5) 0 var(--space-1); padding: var(--space-3) 0; border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.ref-toc a {
+  font-size: var(--fs-13); text-decoration: none; color: var(--text-secondary);
+  border: 1px solid var(--border); border-radius: var(--radius-full); padding: var(--space-1) var(--space-3);
+}
+.ref-toc a:hover { color: var(--accent-text); border-color: var(--accent); }
+
+.ref-entry { scroll-margin-top: 84px; padding: var(--space-6) 0; border-bottom: 1px solid var(--border); }
+.ref-entry:last-child { border-bottom: none; }
+.ref-entry-h { display: flex; align-items: baseline; gap: var(--space-2); flex-wrap: wrap; margin: 0 0 var(--space-3); }
+.ref-id {
+  font-size: var(--fs-12);
+  line-height: var(--lh-12); font-weight: 400; color: var(--text-secondary);
+  background: var(--bg-subtle); border-radius: var(--radius-md); padding: var(--space-0-5) var(--space-2);
+}
+
+.ref-facts { display: grid; gap: var(--space-1-5); margin: 0 0 var(--space-3); }
+.ref-facts > div { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: baseline; }
+.ref-facts dt {
+  min-width: 122px; font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary);
+}
+.ref-facts dd { margin: 0; display: flex; gap: var(--space-3); flex-wrap: wrap; font-size: var(--fs-14); line-height: var(--lh-14); }
+.ref-param code { font-size: var(--fs-14); line-height: var(--lh-14); }
+
+.ref-prose { font-size: var(--fs-16); line-height: var(--lh-16); }
+.ref-prose p { margin: 0 0 var(--space-3); }
+.ref-prose pre {
+  background: var(--bg-subtle); border: 1px solid var(--border);
+  border-radius: var(--radius-md); padding: var(--space-3) var(--space-3); overflow-x: auto;
+  font-size: var(--fs-13); line-height: var(--lh-13); margin: 0 0 var(--space-3);
+}
+.ref-prose h3 { font-size: var(--fs-16); line-height: var(--lh-16); margin: var(--space-5) 0 var(--space-2); }
+.ref-intro { margin-bottom: var(--space-1); }
+
+/* The contextual "?" beside a model picker — opens the entry in the Help drawer */
+.ref-link {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; margin-left: var(--space-1-5); padding: 0; vertical-align: middle;
+  border: 1px solid var(--border); border-radius: var(--radius-full);
+  background: none; color: var(--text-secondary); box-shadow: none;
+  font-size: var(--fs-12); line-height: 1; cursor: pointer;
+}
+.ref-link:hover { color: var(--accent-text); border-color: var(--accent); background: none; }
+
+/* RBD junction — a k-node with n = 1, drawn as a bare dot rather than a full
+   "1-out-of-k voting" block. Same node type and same maths (a perfectly reliable
+   gate); it only merges branches, so it needs no room for a non-repairable model. */
+.rbd-junction {
+  position: relative;
+  box-sizing: border-box;
+  /* A bare dot: it carries no non-repairable model and no number, so anything drawn
+     inside it would only invite the question "what does that mean?". The
+     node is a block's height, the dot at its middle, so the paths through it
+     stay level with the blocks beside it. */
+  width: 26px;
+  height: 95px;
+}
+.rbd-junction::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  transform: translateY(-50%);
+  box-sizing: border-box;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--cat-violet-border);
+  background: var(--cat-violet-bg);
+  box-shadow: var(--shadow-sm);
+}
+.react-flow__node.selected .rbd-junction::before { box-shadow: var(--ring-selected); }
+.rbd-junction .rbd-status { top: calc(50% - 21px); }
+/* A named junction's name, under its dot (NET-J01); the rename field there while renaming. */
+.rbd-junction-name {
+  position: absolute; top: calc(50% + 16px); left: 13px; transform: translateX(-50%);
+  width: max-content; max-width: 140px; text-align: center;
+  font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 500; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.rbd-junction-name.is-renaming { width: 140px; overflow: visible; }
+
+/* Fit-method picker in the advanced options, and the warning a fitter emits
+   when its optimisation failed but it returned numbers anyway. */
+.fitopts-method { margin-bottom: var(--space-3); }
+.fitopts-mpp { margin-top: var(--space-3); }
+.fitopts-mixture { margin-bottom: var(--space-3); }
+
+/* "1 = failed" checkbox (Compare groups). */
+.map-invert {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  font-weight: 600;
+  cursor: pointer;
+}
+.map-invert input {
+  margin: 0;
+  width: auto;
+  accent-color: var(--accent);
+}
+
+/* ---- OAuth consent (/oauth/consent) ------------------------------------- */
+.consent-card { max-width: 460px; }
+.consent-redirect {
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3) var(--space-3);
+  margin: 0 0 var(--space-4);
+}
+.consent-redirect.warn { border-color: var(--warning); background: var(--warning-bg); }
+.consent-redirect-host { font-family: var(--font-mono); font-size: var(--fs-16); line-height: var(--lh-16); font-weight: 600; margin-top: var(--space-0-5); word-break: break-all; }
+.consent-redirect-top { margin-top: var(--space-1); }
+.consent-redirect-top .consent-redirect-host { font-size: var(--fs-20); line-height: var(--lh-20); }
+.consent-host-inline { font-family: var(--font-mono); color: var(--text); word-break: break-all; }
+.consent-redirect p { margin: var(--space-2) 0 0; font-size: var(--fs-13); line-height: var(--lh-13); }
+.consent-scope { font-size: var(--fs-14); line-height: var(--lh-14); }
+.consent-scope ul { margin: var(--space-1-5) 0 var(--space-2); padding-left: var(--space-4); }
+.consent-scope .text-muted { margin: 0 0 var(--space-3); }
+.consent-who { margin: 0 0 var(--space-3); }
+.consent-link { color: var(--accent-text); cursor: pointer; }
+.consent-actions > * { flex: 1; justify-content: center; text-align: center; }
+

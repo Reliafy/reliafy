@@ -1,0 +1,97 @@
+/* ---- Home ------------------------------------------------------------ */
+
+
+.home-figures {
+  list-style: none;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.home-figure {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1-5);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  text-decoration: none;
+}
+
+a.home-figure:hover,
+a.home-figure:focus-visible {
+  background: var(--accent-subtle);
+}
+
+/* Inside a Home list's card: inset like its rows. */
+.wc-card > .home-figures {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+.wc-card > .home-figures + .home-note {
+  padding-top: 0;
+}
+
+/* "Due and at risk": how far ahead it looks (DueHorizon), above its figures. */
+.wc-card > .home-horizon {
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.wc-card > .home-horizon + .home-figures {
+  padding-top: var(--space-2);
+}
+
+.home-figure-n {
+  color: var(--text);
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-figure.alert .home-figure-n {
+  color: var(--danger-text);
+}
+
+/* The roles picker (ChoiceTile, several): Settings, and Home's one-time question. */
+.role-picker { margin: var(--space-1) 0 var(--space-3); }
+.role-picker button.choice-tile { min-height: var(--control-touch); }
+
+.role-actions {
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.roles-offer {
+  border-color: var(--accent);
+}
+
+/* Home's question on a phone: one line until "Pick your roles" opens it. */
+.roles-offer-compact {
+  display: none;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .roles-offer:not(.open) .card-sub,
+  .roles-offer:not(.open) .role-picker,
+  .roles-offer:not(.open) .role-actions {
+    display: none;
+  }
+  .roles-offer:not(.open) .roles-offer-compact {
+    display: flex;
+  }
+  .roles-offer:not(.open) .roles-offer-compact > * {
+    min-height: var(--control-touch);
+  }
+}
+

@@ -1,0 +1,202 @@
+/* ---- First-run starts (#194) --------------------------------------------- */
+/* A page Card (FirstRun.jsx); its tiles are inner Cards that light up on hover. */
+.first-run {
+  margin-top: var(--space-5);
+}
+
+.first-run h2 {
+  margin: 0;
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+  font-weight: 600;
+}
+
+.first-run-sub {
+  margin: var(--space-1) 0 0;
+}
+
+.first-run-starts {
+  margin-top: var(--space-4);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: var(--space-3);
+}
+
+
+.first-run-start {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color var(--duration-base), box-shadow var(--duration-base), background var(--duration-base);
+}
+
+.first-run-start:hover,
+.first-run-start:focus-visible {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+
+.first-run-ic {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-lg);
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  display: grid;
+  place-items: center;
+}
+
+.first-run-ic svg {
+  width: 21px;
+  height: 21px;
+}
+
+.first-run-cta {
+  font-size: var(--fs-13); line-height: var(--lh-13);
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+.first-run-start-body {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.first-run-start-body b {
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+  font-weight: 600;
+}
+
+.first-run-more {
+  margin: var(--space-4) 0 0;
+}
+
+.first-run-agent {
+  margin: var(--space-2) 0 0;
+}
+
+/* The per-type pages' compact version. */
+.first-run.first-run-lite {
+  margin-top: var(--space-6);
+}
+
+.first-run-lite-label {
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  font-weight: 600;
+  margin-right: var(--space-1);
+}
+
+.first-run-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color var(--duration-base), color var(--duration-base);
+}
+
+.first-run-chip svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent-text);
+  flex: none;
+}
+
+.first-run-chip:hover,
+.first-run-chip:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.first-run-lite .first-run-agent {
+  margin-top: var(--space-2);
+}
+
+/* The Modelling home's own models, newest first (#312). */
+.recent-models {
+  margin-top: var(--space-6);
+}
+
+.recent-models-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.recent-models-head h2 {
+  margin: 0;
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+  font-weight: 600;
+}
+
+.recent-model {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  color: var(--text);
+  text-decoration: none;
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.recent-model:hover,
+.recent-model:focus-visible {
+  background: var(--accent-subtle);
+}
+
+/* Phones: each start and each recent model is one line — icon (or name) and
+   title; the whole row is the link, so descriptions and CTAs drop out. */
+@media (max-width: 720px) {
+  .first-run-starts {
+    gap: var(--space-2);
+  }
+  .first-run-start {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--control-touch);
+    padding: var(--space-2) var(--space-3);
+  }
+  .first-run-start .first-run-ic {
+    flex: none;
+    width: 32px;
+    height: 32px;
+  }
+  .first-run-start .first-run-ic svg {
+    width: 18px;
+    height: 18px;
+  }
+  .first-run-start-body span,
+  .first-run-start .first-run-cta {
+    display: none;
+  }
+  .first-run-start-body b {
+    font-size: var(--fs-14);
+    line-height: var(--lh-14);
+  }
+  .recent-model {
+    min-height: var(--control-touch);
+    align-items: center;
+  }
+}
+

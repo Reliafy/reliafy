@@ -19,12 +19,6 @@ from backend.services import mcp_switch
 from backend.services import oauth as oauth_service
 from backend.services import usage as usage_service
 
-# Not read at module level here. Imported as backend/mcp_server.py did before the split: Python
-# compiles a call like json.loads(...) by whether the module imports the name, and the split
-# keeps every function's compiled code exactly as it was.
-# ruff: noqa: F811
-import json  # noqa: F401
-
 from backend.mcp.context import _db
 from backend.mcp.hooks import _authenticate_request
 from backend.mcp.plans import _usage_plan

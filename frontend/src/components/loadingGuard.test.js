@@ -16,6 +16,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { readStyles } from "../styles/chain.js";
 
 const SRC = fileURLToPath(new URL("..", import.meta.url));
 
@@ -65,7 +66,7 @@ test("no spinner of its own", () => {
     for (const m of src.matchAll(OWN_SPINNER)) found.push(`${rel(f)}: ${m[0]}`);
   }
   assert.deepEqual(found, []);
-  const css = readFileSync(`${SRC}/index.css`, "utf8");
+  const css = readStyles();
   assert.doesNotMatch(css, /\.rbd-save-spin\b|@keyframes rbd-spin\b/);
 });
 
