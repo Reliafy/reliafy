@@ -2,6 +2,7 @@ import { Fragment, useId, useState } from "react";
 import MoreMenu from "./ui/MoreMenu.jsx";
 import { TipButton, TipText, useTip } from "./ui/Tip.jsx";
 import { CloseIcon, ExpandIcon, ShrinkIcon } from "./icons.jsx";
+import cx from "../cx.js";
 import { ESC_FIELDS, escapeAction, panelTools, sectionSummary, visibleFacts } from "./panel.js";
 import "./Panel.css";
 
@@ -12,8 +13,6 @@ import "./Panel.css";
 // status, one destructive action last). Guideline: docs/design-system/components/panel.md.
 //
 // Its modes (panel.js): side, wide, inline, sheet. Never a modal.
-
-const cx = (...names) => names.filter(Boolean).join(" ");
 
 // The head alone, for a form that wraps head, body and footer itself (a task's form).
 //   kind, kindIcon, where      the kind line: "Failure mode", "Life model · Weibull"
