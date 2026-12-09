@@ -54,11 +54,12 @@ import json
 import re
 
 from backend.maintenance.service import Maintenance
+from backend.units import HOURS_PER
 
 _ORDER = {"fixed_interval": 0, "on_condition": 1, "failure_finding": 2}
 _PLAN_TASK = {"on_condition": "condition", "failure_finding": "test"}
 _KIND_WORDS = {"fixed_interval": "Replace at age", "on_condition": "On condition", "failure_finding": "Failure finding"}
-_HOURS_IN = {"hour": 1.0, "day": 24.0, "week": 168.0, "month": 730.5, "year": 8766.0, "minute": 1 / 60}
+_HOURS_IN = HOURS_PER  # the one table (backend/units.py)
 RESTORATION_NOTE = "As new: the task renews it."
 #: What a saved task says while the library can't use it in results yet.
 PENDING = "Saved — used in results once the next library update is in."

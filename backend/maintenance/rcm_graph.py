@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from backend.maintenance import rcm_decisions
 from backend.services import running_clock
+from backend.units import HOURS_PER
 
 
 def resolve(db, worksheet: dict, owner_id, hidden=frozenset(), m=None, rates: bool = True) -> dict:
@@ -125,7 +126,7 @@ def _rates(m, db, owner_id, hidden, rows) -> dict:
     return out
 
 
-_PER_HOUR = {"hour": 1.0, "day": 24.0, "week": 168.0, "month": 730.5, "year": 8766.0, "minute": 1 / 60}
+_PER_HOUR = HOURS_PER  # the one table (backend/units.py)
 
 
 def with_rate(mode: dict, rate: dict | None) -> dict:

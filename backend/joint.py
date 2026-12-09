@@ -29,7 +29,7 @@ import numpy as np
 import pandas as pd
 
 from backend.fitting import FitError
-from backend.units import canonical_unit, normalize_unit, singular_unit, unit_in_text
+from backend.units import DAYS_PER, canonical_unit, normalize_unit, singular_unit, unit_in_text
 from backend.warn_capture import collect_warnings, ignore_warnings
 from backend.numbers import finite_or_none as _f
 
@@ -87,8 +87,7 @@ BOUNDS_SECONDS = 20.0
 RISK_SECONDS = 120.0
 #: The risk table's horizons in days, for a calendar time unit.
 HORIZON_DAYS = (30, 90, 365)
-_DAYS_PER = {"second": 1 / 86400, "minute": 1 / 1440, "hour": 1 / 24, "day": 1.0, "week": 7.0,
-             "month": 365.25 / 12, "year": 365.25}
+_DAYS_PER = DAYS_PER  # the one table (backend/units.py)
 
 LIFE_KEYS = ("id", "x", "c", "xl", "xr", "tl")
 READING_KEYS = ("id", "age", "value")

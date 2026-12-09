@@ -41,6 +41,7 @@ import re
 from typing import Any, Callable, Optional
 
 from backend.errors import client_message
+from backend.units import HOURS_PER
 
 #: Words that mark an ALT stress or PH covariate as where it works, until the user says otherwise.
 _ENVIRONMENT_WORDS = ("temp", "humid", "vibration", "contamin", "dust", "salt", "altitude", "ambient")
@@ -57,7 +58,7 @@ ROLES = ("design", "use", "environment")
 #: Where a block's value came from, in words.
 FROM = {"fixed": "fixed at the position", "block": "this block", "diagram": "the diagram's {role}: {name}",
         "default": "the default"}
-HOURS = {"hour": 1.0, "day": 24.0, "week": 168.0, "month": 730.5, "year": 8766.0, "minute": 1 / 60}
+HOURS = HOURS_PER  # the one table (backend/units.py)
 
 
 class BindingError(ValueError):
