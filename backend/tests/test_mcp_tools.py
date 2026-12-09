@@ -360,7 +360,6 @@ def test_null_means_left_out_and_defaults_are_each_actions(env):
     """Every argument defaults to null; a null one is as if not given, so the
     action's own default applies (confidence 0.9 for alt_use_level and
     check_life_requirement: the app's 90%)."""
-    from backend import mcp_server
 
     from backend.mcp_server import action_schema
 

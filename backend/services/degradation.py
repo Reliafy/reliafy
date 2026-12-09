@@ -16,6 +16,7 @@ from __future__ import annotations
 import uuid
 from collections import OrderedDict
 from datetime import datetime, timezone
+from typing import TYPE_CHECKING
 
 import surpyval
 
@@ -26,6 +27,9 @@ from backend.fitting import FitError, stamp_unit
 from backend.schema import DegradationModelDoc, TrackedItem
 from backend.services import datasets as datasets_service
 from backend.errors import client_message
+
+if TYPE_CHECKING:
+    from backend.schema import TrackedFleet
 
 _LIVE: "OrderedDict[str, str]" = OrderedDict()
 _LIVE_MAX = 64

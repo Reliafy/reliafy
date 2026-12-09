@@ -408,8 +408,8 @@ time) and **load-sharing** groups carry their fit's uncertainty too: each draw
 takes the regression's coefficients and baseline from its fit, evaluated at the
 block's own covariates or the group's load. Blocks on one regression share each
 draw. A diagram with a load-sharing group uses 200 draws, as each draw rebuilds
-the group. A **condition and life** block is held at its unit's prediction (a
-joint model can't be redrawn), and so is a regression with no parameter
+the group. A **condition and life** block is held at its unit's prediction (drawing
+a joint model would take too long), and so is a regression with no parameter
 covariance (a Cox model); the note under the chart names each block held fixed
 and why. **B-lives and reliability with
 intervals** under the chart gives the same bounds for any B-lives you type (B1,
@@ -500,7 +500,7 @@ swap in a different SurPyval) and run the file. The script's header
 lists the exact commands for the versions Reliafy runs:
 
 ```
-pip install "surpyval==0.31"
+pip install "surpyval==0.32"
 pip install networkx tqdm
 pip install --no-deps "git+https://github.com/derrynknife/RePyability.git@v0.21"
 python my_diagram.py

@@ -169,7 +169,7 @@ def test_a_task_serves_modes_on_its_position_and_inside_it_never_above(m):
         "Acid under-dosed", "Salinity low"]
     choices = m.mode_tasks(salt["id"])
     assert [t["name"] for t in choices["tasks"]] == ["Weekly pH check"]
-    other = m.create_task(pool["id"], "Backwash the filter", 1, "months")
+    m.create_task(pool["id"], "Backwash the filter", 1, "months")
     choices = m.mode_tasks(salt["id"])
     assert [(t["name"], t["position"]["name"], t["serves"]) for t in choices["available"]] == [("Backwash the filter", "Pool", 0)]
     # Not the other way round: a task on the cell can't serve the pool's modes.

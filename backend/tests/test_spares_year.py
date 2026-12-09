@@ -136,7 +136,7 @@ def _count(m, ids):
 # ---- the seal kit ------------------------------------------------------------------------
 
 def test_the_seal_kit_on_four_seals_failures_only(m):
-    ids = _plant(m)
+    _plant(m)
     m.as_of = TODAY
     out = sy.spares_year(m, {"position_class": "Mechanical seal"}, fetch=fetch)
     r = _row(out, "SK-75")

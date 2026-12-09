@@ -97,3 +97,32 @@ def test_connector_reads_availability_at_times(env):
     assert res["exact"]["mission_availability"] == pytest.approx(_mission(200), rel=1e-5)
     bad = _err(_call(env.token[A], "analyse", {"action": "rbd", "rbd_id": rid, "times": [-1]}))
     assert "times" in str(bad)
+
+
+def test_at_times_for_a_diagram_with_a_saved_model_block(client):
+    """A block on a saved model that is looked up by its id (here a saved repairable model) is
+    resolved when the availability at the times asked about is read."""
+    from backend.services import models as models_service
+    from backend.services import rbd_graph
+    from backend.services import recurrent as recurrent_service
+    from backend.tests.test_availability_paid import FREE
+
+    client.act_as(FREE)
+    db = client.db
+    doc = recurrent_service.save_from_params(db, "Feed pump repairs", "crow_amsaa",
+                                             [{"name": "alpha", "value": 120.0}, {"name": "beta", "value": 1.6}],
+                                             2000, "hours", FREE)
+    stored = rbd_graph.normalize_model({"repairable_model_id": doc.id}, "node 'pump'",
+                                       lambda mid: models_service.get_model(db, mid, FREE))
+    assert stored["source"] == "saved" and stored["modelId"] == doc.id
+    graph = _one_block()
+    graph["nodes"][2]["data"].update(model=stored, replacement={"rule": "repairs", "repairs": 2})
+    r = client.post("/api/rbds/analyze", json={"graph": graph, "t_max": 200, "simulate": False,
+                                               "times": [50, 150]})
+    assert r.status_code == 200, r.text
+    at = r.json()["exact"]["at_times"]
+    assert at["times"] == [50.0, 150.0]
+    assert at["status"] in ("ok", "simulation_only"), at
+    if at["status"] == "ok":
+        assert [row["t"] for row in at["rows"]] == [50.0, 150.0]
+        assert all(0.0 < row["availability"] <= 1.0 for row in at["rows"])

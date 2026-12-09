@@ -24,7 +24,6 @@ from __future__ import annotations
 import csv
 import io
 import re
-from datetime import date
 
 from backend.maintenance.service import MAX_ITEMS, MAX_POSITIONS, Invalid, Maintenance, _text, new_id
 

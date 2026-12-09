@@ -188,14 +188,25 @@ def test_cure_fit_at_the_shares_limit_shows_no_bounds_and_says_why(dist):
     assert at["bounds_note"] in CURE_NOTES and at["points"][0]["lower"] is None
 
 
-def test_lognormal_cure_rossi_b50_bound_was_out_of_order():
-    """The wrong number the guard withholds: SurPyval's own lognormal-cure lower bounds on Rossi
-    don't rise with the B-level."""
-    r = fit("lognormal_cure", _rossi(), MAPPING, covariates=COVS)
-    model = fitting._MODEL_STORE[r["functions"]["model_id"]]["model"]
-    lows = [float(np.ravel(model.quantile_cb(np.array([p]), Z, alpha_ci=0.1, bound="lower"))[0])
-            for p in (0.10, 0.50)]
-    assert lows[1] < lows[0]
+@pytest.mark.parametrize("dist", CURE)
+def test_surpyval_refuses_the_rossi_cure_bounds_and_the_app_never_errors(dist):
+    """SurPyval 0.32 refuses a cure fit's Wald bounds when the share with every covariate at 0 is at
+    its limit (0.31 gave nan, or out-of-order lognormal B-lives: B50's lower bound ~5 under B10's ~26).
+    The app checks first and shows no bound with the reason; even asked directly, a refusal from
+    SurPyval becomes "no bound", never an error."""
+    r = fit(dist, _rossi(), MAPPING, covariates=COVS)
+    entry = fitting._MODEL_STORE[r["functions"]["model_id"]]
+    model = entry["model"]
+    with pytest.raises(ValueError, match="lr"):
+        model.quantile_cb(np.array([0.1]), Z, alpha_ci=0.1, bound="lower")
+    with pytest.raises(ValueError):
+        model.cb(np.array([10.0]), Z, on="sf", alpha_ci=0.1, bound="two-sided")
+    cb = regression_bands.band(model, entry["fields"], ROW, np.array([0.0, 10.0, 20.0]), "sf", 0.1, "two-sided")
+    assert cb.shape == (3, 2) and np.all(np.isnan(cb))
+    held = regression_bands.AtCovariates(model, Z)
+    held.app_bounds_reason = None  # as if the app's own check had passed: SurPyval's refusal still holds
+    assert np.all(np.isnan(held.quantile_cb([0.1, 0.5], alpha_ci=0.1, bound="lower")))
+    assert held.app_bounds_reason == regression_bands.CURE_BAND_NAN_NOTE
 
 
 def test_b_lives_whose_lower_bounds_fall_are_dropped_with_a_reason():

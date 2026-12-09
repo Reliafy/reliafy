@@ -316,7 +316,6 @@ def build(m, fc: dict, model_rows: list[dict], tree, root) -> dict:
     # follow-on's. The same failure mode on several positions at the same cost (three spindle
     # bearings) is one owner, its counts summed and its range over all of them.
     cost_parts, spare_parts = [], []
-    no_response = False
     hour_parts = []
     groups: dict = {}
     for r in model_rows:
@@ -394,7 +393,6 @@ def build(m, fc: dict, model_rows: list[dict], tree, root) -> dict:
                       "response": ({"id": response["id"], "name": response["name"]} if response else None),
                       "hours": None, "cost": None, "spares": [], "gaps": []}
         if response is None:
-            no_response = True
             corrective["spares"] = [{"name": f"a like item ({owner})", "expected": _r(missed_n)}]
             corrective["gaps"].append({"view": "hours", "text": "no response if it fails, so the hours to put a "
                                                                 "failure right are unknown"})

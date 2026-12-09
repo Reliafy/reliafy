@@ -12,7 +12,6 @@ import pytest  # noqa: E402
 
 from backend.services import rbd_analysis as ra  # noqa: E402
 from backend.services import rbd_edit, rbd_export, rbd_graph, rbd_intervals, rbd_maintenance  # noqa: E402
-from backend.services.rbd_analysis import AnalysisError  # noqa: E402
 from backend.tests.test_rbd_costs import N, _exp, _ln, _node, _series, _w  # noqa: E402
 
 

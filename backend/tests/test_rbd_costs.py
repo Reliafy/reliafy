@@ -19,7 +19,7 @@ import numpy as np  # noqa: E402
 import pytest  # noqa: E402
 
 from backend.services import rbd_analysis as ra  # noqa: E402
-from backend.services import rbd_compare, rbd_costs, rbd_export, rbd_maintenance  # noqa: E402
+from backend.services import rbd_compare, rbd_costs, rbd_export  # noqa: E402
 from backend.services import samples  # noqa: E402
 from backend.services.rbd_analysis import AnalysisError  # noqa: E402
 from backend.services.rbds import availability_cache_key  # noqa: E402

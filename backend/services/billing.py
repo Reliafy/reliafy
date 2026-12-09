@@ -28,7 +28,6 @@ import math
 from datetime import datetime, timedelta, timezone
 
 from backend import config
-from backend.config import SAMPLE_OWNER
 
 
 def _now():

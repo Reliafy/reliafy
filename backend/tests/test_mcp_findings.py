@@ -5,7 +5,6 @@ helpers and ``env`` fixture come from test_mcp) or, for shared validation,
 through the service the web app uses too.
 """
 
-import math
 
 import numpy as np
 import pandas as pd
@@ -540,7 +539,6 @@ def test_censoring_errors_name_the_c_invert_parameter(env):
 
 
 def test_left_censoring_is_documented_and_explained(env):
-    from backend.tests.test_mcp import _run
 
     from backend.mcp_server import full_schema
 
@@ -978,7 +976,6 @@ def test_every_rbd_field_the_server_reads_is_in_the_published_schema(env):
     discover. Every field the server reads in change rbd_edit's ops and change rbd_create's
     nodes and diagram settings must be published, with a description."""
     from backend.services import rbd_edit, rbd_graph, rbd_maintenance, rbd_policies
-    from backend.tests.test_mcp import _run
 
     from backend.mcp_server import full_schema
 

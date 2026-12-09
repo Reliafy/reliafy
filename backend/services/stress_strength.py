@@ -446,7 +446,7 @@ def export_python_over_age(rows: list, stress: Side, n_loads: Any = 1, target_fa
         "curve = repyability.stress_strength_over_time(strength_at, stress, AGES, n_loads=N_LOADS)",
         "loads = 'one load' if N_LOADS == 1 else f'{N_LOADS} loads'",
         "for age, q in zip(AGES, curve.failure_probability):",
-        f"    print_value(f'Chance of failing {{loads}}, age {{fmt(age)}}', q)",
+        "    print_value(f'Chance of failing {loads}, age {fmt(age)}', q)",
         "",
         "# The first age at which the chance of failing reaches TARGET: a fine grid, then brentq.",
         f"grid = np.linspace(AGES[0], AGES[-1], {GRID})",
@@ -515,7 +515,7 @@ def export_python(strength: Side, stress: Side, n_loads: Any = 1) -> tuple[str, 
         code += [
             "# The 90% one-sided lower bound on R: the lower end of RePyability's 80% two-sided",
             "# interval over draws of both models' fitted parameters.",
-            f"bounded = repyability.stress_strength(strength, stress, n_loads=N_LOADS, uncertainty=\"fit\",",
+            "bounded = repyability.stress_strength(strength, stress, n_loads=N_LOADS, uncertainty=\"fit\",",
             f"                                      n_draws={b['n_draws']}, confidence={px.num(TWO_SIDED)}, "
             f"seed={b['seed']})",
             "",

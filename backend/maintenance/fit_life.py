@@ -120,7 +120,6 @@ def fit(m, db, owners, hidden, position_id: str, data: str = "position", method:
     model | params | b10, ...} for method bayes (kind class is the class's history as a power prior;
     the others as bayes_life.baseline_from takes them: model_id; distribution, params, unit; b10,
     shape, unit). ``data`` both is this position's history with the class's history as the prior."""
-    import surpyval as sp
 
     from backend.services import bayes_life as bl
 

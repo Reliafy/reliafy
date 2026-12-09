@@ -136,7 +136,7 @@ def _not_placed(fc_not_on_dates: list[dict], m: Maintenance, root, basis: str) -
     """The tasks left out, each with why and (for a missing duty) where to set one."""
     out = []
     for x in fc_not_on_dates:
-        task = m.s.node(m.org, x["task"]["id"]) or {}
+        m.s.node(m.org, x["task"]["id"])  # result not used; the read is kept as it was
         reason, link = x["reason"], None
         if "no operating plan" in reason or "no hours reading" in reason:
             link = _plan_link(x["position"]["id"], root)

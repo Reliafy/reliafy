@@ -5,15 +5,12 @@ Checked against RePyability directly (the same derivatives, its own
 ``unit_costs`` ranking), by a finite difference and the closed form of one
 block, and through the app, the queue and MCP."""
 
-import copy
 import json
-import math
 
 import matplotlib
 
 matplotlib.use("Agg")
 
-import numpy as np
 import pytest
 
 from backend.services import rbd_analysis as ra
