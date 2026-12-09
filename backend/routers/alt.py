@@ -21,6 +21,8 @@ from backend.services import shares as shares_service
 from backend.services.access import AccessCtx, get_access
 from backend.schema import AltModelDoc
 from backend.errors import client_message
+from backend.services.save_requests import creation_denied as _creation_denied
+from backend.services.save_requests import resolve_dataset as _resolve_dataset
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
@@ -90,19 +92,6 @@ def _model_summary(doc, ctx: AccessCtx) -> dict:
         "created_at": doc.created_at.isoformat(),
         "updated_at": doc.updated_at.isoformat(),
     }
-
-
-def _resolve_dataset(session, ctx: AccessCtx, dataset_id, file):
-    if dataset_id:
-        dataset = datasets_service.get_dataset(session, dataset_id, owner_id=ctx.write_owner)
-        if dataset is None:
-            raise FitError("Dataset not found.")
-        return dataset
-    if file is not None:
-        return datasets_service.create_dataset(
-            session, file.filename or "dataset.csv", read_upload(file), ctx.write_owner
-        )
-    raise FitError("Provide a CSV file or a dataset_id.")
 
 
 @router.get("/alt/options")
@@ -211,14 +200,9 @@ def save_model(
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
-    denied = access_service.workspace_write_denial(ctx)
+    denied = _creation_denied(session, ctx, "models")
     if denied is not None:
-        status, payload = denied
-        return JSONResponse(status_code=status, content=payload)
-    if (ctx.is_personal and not billing_service.is_admin_user(ctx.user)
-            and billing_service.would_exceed_cap(session, ctx.uid, "models")):
-        return JSONResponse(status_code=402, content={
-            "detail": billing_service.cap_message(session, ctx.uid, "models"), "code": "cap", "upgrade": True})
+        return denied
     denied = datasets_service.upload_denial(session, ctx, dataset_id, file)
     if denied is not None:
         status, payload = denied

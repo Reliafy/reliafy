@@ -28,24 +28,10 @@ from backend.services import access as access_service
 from backend.services.access import AccessCtx, get_access
 from backend.schema import Dataset, Model
 from backend.errors import client_message
+from backend.services.save_requests import creation_denied as _creation_denied
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
-
-
-def _creation_denied(session, ctx: AccessCtx, kind: str) -> JSONResponse | None:
-    """Frozen-team or plan-cap rejection for a create, or None."""
-    denied = access_service.workspace_write_denial(ctx)
-    if denied is not None:
-        status, payload = denied
-        return JSONResponse(status_code=status, content=payload)
-    if (
-        ctx.is_personal
-        and not billing_service.is_admin_user(ctx.user)
-        and billing_service.would_exceed_cap(session, ctx.uid, kind)
-    ):
-        return JSONResponse(status_code=402, content={"detail": billing_service.cap_message(session, ctx.uid, kind), "code": "cap", "upgrade": True})
-    return None
 
 
 def _model_summary(model, ctx: AccessCtx) -> dict:
