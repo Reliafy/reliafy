@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { analyzeRbd, getRbdJob, optimiseIntervals } from "../api.js";
+import { POLL_FIRST_MS, POLL_MAX_FAILURES, nextPollDelay } from "../jobPolling.js";
 import { graphSignature } from "./RbdValidation.jsx";
 import { fmtMoney } from "./AvailabilityCosts.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
@@ -32,8 +33,6 @@ import Card from "./ui/Card.jsx";
 // some failures (coverage below 1, #323) is chosen among the intervals that
 // divide its full test's, with what its untested fraction costs said.
 
-const POLL_FIRST_MS = 1500;
-const POLL_MAX_MS = 6000;
 const UNITS_PER_YEAR = { hour: 8760, hours: 8760, h: 8760, day: 365, days: 365, week: 365 / 7, weeks: 365 / 7,
   month: 12, months: 12, year: 1, years: 1 };
 const MONTHS = [1, 3, 6, 12, 24, 36, 48];
@@ -102,9 +101,9 @@ async function poll(jobId, live, ticket) {
       if (view.status === "done") return view.result;
       if (view.status === "failed") throw new Error(view.error || "The calculation failed.");
     } catch (err) {
-      if (err.status === 404 || ++failures >= 6) throw err;
+      if (err.status === 404 || ++failures >= POLL_MAX_FAILURES) throw err;
     }
-    delay = Math.min(delay * 1.3, POLL_MAX_MS);
+    delay = nextPollDelay(delay);
   }
 }
 

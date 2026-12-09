@@ -3,6 +3,7 @@ import Plot from "./Plot.jsx";
 import { bandPair, fitLine, legendBg } from "../plotTheme.js";
 import { altBounds, cancelRbdJob, evaluateAlt, getRbdJob } from "../api.js";
 import { CANCELLED_TEXT } from "../jobCancel.js";
+import { pollJob } from "../jobPolling.js";
 import { unitInText } from "./unitText.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { PlotCard } from "./model/ModelLayouts.jsx";
@@ -40,8 +41,6 @@ const METHODS = [
   { id: "bootstrap", label: "Bootstrap", hint: "200 refits — Pro" },
 ];
 const LEVELS = [0.9, 0.95, 0.99];
-const POLL_FIRST_MS = 1500;
-const POLL_MAX_MS = 6000;
 
 // The calculator's inputs and its last answer, kept by the page so they
 // survive a switch of tab. The use stress itself is the page's (the
@@ -143,39 +142,23 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
   const jobId = st.job?.job_id;
   useEffect(() => {
     if (!jobId) return undefined;
-    let cancelled = false;
-    let timer = null;
-    let delay = POLL_FIRST_MS;
-    let failures = 0;
     setBoundsBusy(true);
-    const poll = async () => {
-      try {
-        const view = await getRbdJob(jobId);
-        if (cancelled) return;
-        failures = 0;
-        if (view.status === "done") {
-          set({ job: null, bounds: view.result }); setBoundsBusy(false);
-          return;
-        }
-        if (view.status === "failed" || view.status === "cancelled") {
-          set({ job: null }); setBoundsBusy(false);
-          setBoundsError(view.status === "cancelled" ? CANCELLED_TEXT : view.error || "The calculation failed.");
-          return;
-        }
-        set((cur) => ({ job: cur.job && cur.job.job_id === jobId ? { ...cur.job, ...view } : cur.job }));
-      } catch (err) {
-        if (cancelled) return;
-        if (err.status === 404 || ++failures >= 6) {
-          set({ job: null }); setBoundsBusy(false);
-          setBoundsError(err.status === 404 ? "The calculation was lost — run it again." : err.message);
-          return;
-        }
+    return pollJob(() => getRbdJob(jobId), (view) => {
+      if (view.status === "done") {
+        set({ job: null, bounds: view.result }); setBoundsBusy(false);
+        return true;
       }
-      delay = Math.min(delay * 1.3, POLL_MAX_MS);
-      timer = setTimeout(poll, delay);
-    };
-    timer = setTimeout(poll, POLL_FIRST_MS);
-    return () => { cancelled = true; clearTimeout(timer); };
+      if (view.status === "failed" || view.status === "cancelled") {
+        set({ job: null }); setBoundsBusy(false);
+        setBoundsError(view.status === "cancelled" ? CANCELLED_TEXT : view.error || "The calculation failed.");
+        return true;
+      }
+      set((cur) => ({ job: cur.job && cur.job.job_id === jobId ? { ...cur.job, ...view } : cur.job }));
+      return false;
+    }, (err) => {
+      set({ job: null }); setBoundsBusy(false);
+      setBoundsError(err.status === 404 ? "The calculation was lost — run it again." : err.message);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobId]);
 
