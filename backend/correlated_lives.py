@@ -40,6 +40,7 @@ from surpyval.multivariate import Clayton, Frank, Gaussian, Gumbel, Joe, Student
 
 from backend import levels
 from backend.warn_capture import collect_warnings, ignore_warnings
+from backend.numbers import finite_or_none as _f
 
 #: The model id in the picker, the API and a saved model's ``distribution_id``.
 ID = "correlated_lives"
@@ -111,14 +112,6 @@ def is_model(model) -> bool:
     from surpyval.multivariate import CopulaModel
 
     return isinstance(model, CopulaModel)
-
-
-def _f(v) -> Optional[float]:
-    try:
-        x = float(v)
-    except (TypeError, ValueError):
-        return None
-    return x if math.isfinite(x) else None
 
 
 # ---- the request ----------------------------------------------------------------------

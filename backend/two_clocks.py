@@ -41,6 +41,7 @@ import surpyval as sp
 from backend import levels
 from backend.units import singular_unit, unit_in_text
 from backend.warn_capture import collect_warnings, ignore_warnings
+from backend.numbers import finite_or_none as _f
 
 KIND = "two_clock"
 #: The mapping key of the second clock's column (SurPyval's ``x2``).
@@ -86,14 +87,6 @@ def is_model(model) -> bool:
 
 
 # ---- words and numbers ------------------------------------------------------------------
-
-def _f(v) -> Optional[float]:
-    try:
-        x = float(v)
-    except (TypeError, ValueError):
-        return None
-    return x if math.isfinite(x) else None
-
 
 def num(v) -> str:
     """A number for a sentence: 3-4 significant figures, thousands separated."""

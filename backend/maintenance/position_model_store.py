@@ -11,6 +11,7 @@ from backend.errors import client_message
 from backend.maintenance import model_basis
 from backend.maintenance.core.limits import _sv
 from backend.maintenance.position_model_kinds import EVIDENCE_TYPE
+from backend.numbers import finite_or_none as _num
 
 # ---- the model store side ----------------------------------------------------------------
 
@@ -43,14 +44,6 @@ def fetcher(db, owners, hidden=frozenset()):
         return memo[key]
 
     return fetch
-
-
-def _num(v):
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    return f if f == f and abs(f) != float("inf") else None
 
 
 def _ci(p: dict | None):

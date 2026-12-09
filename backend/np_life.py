@@ -21,6 +21,7 @@ from typing import Optional
 
 import numpy as np
 from backend.warn_capture import ignore_warnings
+from backend.numbers import finite_or_none as _num
 
 BAND_METHODS = ("hall-wellner", "nair")
 BAND_CONFIDENCE = 0.90  # two-sided, the app's rule (backend.levels)
@@ -29,14 +30,6 @@ BAND_CONFIDENCE = 0.90  # two-sided, the app's rule (backend.levels)
 def is_nonparametric(model) -> bool:
     """A SurPyval non-parametric estimate (an empirical curve, no ``dist``)."""
     return hasattr(model, "R") and hasattr(model, "mean_cb") and not hasattr(model, "dist")
-
-
-def _num(v) -> Optional[float]:
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    return f if math.isfinite(f) else None
 
 
 def last_time(model) -> Optional[float]:

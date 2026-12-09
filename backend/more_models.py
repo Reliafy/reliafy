@@ -50,6 +50,7 @@ from surpyval import (
     WeibullFrailty,
 )
 from backend.warn_capture import collect_warnings, ignore_warnings
+from backend.numbers import finite_or_none as _f
 
 # ``more``: listed under "More models" in the picker, out of the way of the
 # everyday ones. ``bounded``: a support with a finite end, so not a Best-fit
@@ -232,14 +233,6 @@ def regression_fit_kwargs(distribution: str, mapping: dict, fit_kwargs: dict) ->
     if entry.get("frailty"):
         out["group_col"] = mapping[GROUP_KEY]
     return out
-
-
-def _f(v) -> Optional[float]:
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    return f if math.isfinite(f) else None
 
 
 def _attribute_values(model, name: str, k: int) -> list:

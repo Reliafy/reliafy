@@ -3,12 +3,12 @@
 
 Part of the core MCP tools (see backend/mcp_server.py, which re-exports every name here).
 """
-import numpy as np
 
 from backend import config
 from backend.services import access as access_service
 
 from backend.mcp.hooks import _owners
+from backend.numbers import finite_or_none as _finite  # noqa: F401 - the action modules' name for it
 
 
 def _db():
@@ -37,11 +37,3 @@ def _check_graph_refs(db, user: dict, graph: dict, keep_graph: dict | None = Non
 
 def _url(path: str) -> str:
     return f"{config.PUBLIC_BASE_URL or 'https://reliafy.com'}{path}"
-
-
-def _finite(v):
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    return f if np.isfinite(f) else None
