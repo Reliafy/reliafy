@@ -77,6 +77,7 @@ def test_an_automated_condition_feed_raises_one_inspection():
         m.ingest([{"tag": "sensor.hws_outlet", "value": "warm"}])
 
 
+@pytest.mark.no_rebuild_check  # the older graph is superseded by the reopened one
 def test_older_meter_and_condition_events_replay_as_points(tmp_path):
     """A local graph written before measurement points: rebuilt on open, the old
     meters and condition points come back as points with their readings."""

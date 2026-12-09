@@ -63,7 +63,7 @@ def store_factory(created: set):
 
     by_path: dict[str, tuple] = {}
 
-    def make(path, projectors, log=None, series=None, version=1):
+    def make(path, projectors, log=None, series=None, version=1, snapshots=None):
         if path == ":memory:":
             ns = namespace()
         else:
@@ -75,9 +75,23 @@ def store_factory(created: set):
             log = log if log is not None else file_log
             series = series if series is not None else file_series
         created.add(ns)
-        return Neo4jGraphStore(connection(), projectors, log, series=series, version=version, namespace=ns)
+        return Neo4jGraphStore(connection(), projectors, log, series=series, version=version, namespace=ns,
+                               snapshots=snapshots)
 
     return make
+
+
+def sqlite_scratch_copy(graph_store_cls):
+    """``store.scratch_copy`` as production runs it whatever the graph: a dry run's
+    throwaway copy is always a SQLite graph (the parity run swaps
+    ``store.GraphStore``, which the real one looks up as it runs)."""
+    def scratch_copy(store, org: str):
+        nodes, edges = store.snapshot(org)
+        copy = graph_store_cls(":memory:", store._projectors, version=getattr(store, "version", 1))
+        copy.load_snapshot(nodes, edges)
+        return copy
+
+    return scratch_copy
 
 
 def plant(m) -> dict:

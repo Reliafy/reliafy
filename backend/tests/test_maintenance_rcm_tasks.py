@@ -319,6 +319,8 @@ def test_copying_keeps_every_link_and_the_decisions_own_task(m):
 
 # ---- older code ---------------------------------------------------------------------
 
+@pytest.mark.sqlite_only  # reopens the SQLite file
+@pytest.mark.no_rebuild_check  # older projectors on purpose
 def test_older_code_replays_the_one_link_it_knows_and_passes_over_the_rest(tmp_path):
     path = str(tmp_path / "g.sqlite")
     m = Maintenance(GraphStore(path, PROJECTORS), ORG, "tester")

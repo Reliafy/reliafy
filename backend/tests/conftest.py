@@ -61,6 +61,8 @@ def pytest_configure(config):
         "markers", "real_seed: seed the samples for real, not from the suite's snapshot")
     config.addinivalue_line(
         "markers", "sqlite_only: tests the SQLite maintenance graph itself (skipped in the Neo4j parity run)")
+    config.addinivalue_line(
+        "markers", "no_rebuild_check: changes a maintenance graph without its log on purpose (rebuild_check.py)")
     # SurPyval's and RePyability's own deprecations fail the suite, so a name
     # the next release removes is found here rather than in production. Their
     # messages: SurPyval "... will be removed in v0.26", its dated converters
@@ -209,6 +211,45 @@ def mcp_on(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _maintenance_check_rebuilds(request, monkeypatch):
+    """MAINTENANCE_REBUILD_CHECK=1: every graph a maintenance test makes is noted,
+    and once the test itself has passed (before any fixture is torn down: a
+    namespace dropped, a client closed), each must equal its event log replayed
+    from scratch (pytest_runtest_call below; backend/tests/rebuild_check.py)."""
+    import os
+
+    if (os.environ.get("MAINTENANCE_REBUILD_CHECK") != "1" or "maintenance" not in request.module.__name__
+            or request.node.get_closest_marker("no_rebuild_check")):
+        yield
+        return
+    from backend.maintenance.neo4j_store import Neo4jGraphStore
+    # Set up before _maintenance_graph_backend (pytest orders autouse fixtures of
+    # one scope by name), which swaps store.GraphStore for its Neo4j factory in
+    # the parity run.
+    from backend.maintenance.store import GraphStore
+
+    assert isinstance(GraphStore, type), "set up after the parity run swapped GraphStore out"
+
+    made: list = []
+    for cls in (GraphStore, Neo4jGraphStore):
+        def tracked(self, *args, _init=cls.__init__, **kwargs):
+            _init(self, *args, **kwargs)
+            made.append(self)
+
+        monkeypatch.setattr(cls, "__init__", tracked)
+    # A scratch copy (a dry run's graph, filled from another's snapshot) has no log to replay.
+    load = GraphStore.load_snapshot
+
+    def loaded(self, *args, **kwargs):
+        load(self, *args, **kwargs)
+        self.from_snapshot = True
+
+    monkeypatch.setattr(GraphStore, "load_snapshot", loaded)
+    request.node.maintenance_graphs = made
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _maintenance_graph_backend(request, monkeypatch):
     """MAINTENANCE_TEST_GRAPH=neo4j (with NEO4J_TEST_URI): the maintenance test
     modules make their graphs in Neo4j instead of SQLite (backend/tests/
@@ -225,7 +266,11 @@ def _maintenance_graph_backend(request, monkeypatch):
     if not neo4j_support.configured():
         pytest.skip("NEO4J_TEST_URI isn't set")
     from backend.maintenance import store as store_mod
+    from backend.maintenance import sync as sync_mod
 
+    copy = neo4j_support.sqlite_scratch_copy(store_mod.GraphStore)
+    monkeypatch.setattr(store_mod, "scratch_copy", copy)
+    monkeypatch.setattr(sync_mod, "scratch_copy", copy)
     created: set = set()
     factory = neo4j_support.store_factory(created)
     if hasattr(request.module, "GraphStore"):
@@ -233,3 +278,36 @@ def _maintenance_graph_backend(request, monkeypatch):
     monkeypatch.setattr(store_mod, "GraphStore", factory)  # for tests that import it as they run
     yield
     neo4j_support.drop(created)
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_call(item):
+    result = yield
+    made = getattr(item, "maintenance_graphs", None)
+    if made:
+        from backend.tests import rebuild_check
+
+        for store in list(made):
+            rebuild_check.assert_replays_the_same(store)
+    return result
+
+
+@pytest.fixture(params=["mongomock", "mongodb"])
+def shared_mongo(request):
+    """A database for a maintenance event log shared by several processes: as a
+    function returning a handle on it (call it once per simulated process). On
+    mongomock always; on a real MongoDB too when MONGO_TEST_URI is set
+    (backend/tests/mongo_support.py), where each call is a client of its own."""
+    if request.param == "mongomock":
+        import mongomock
+
+        client = mongomock.MongoClient()
+        yield lambda: client["maint_log"]
+        return
+    from backend.tests import mongo_support
+
+    if not mongo_support.configured():
+        pytest.skip("MONGO_TEST_URI isn't set")
+    name = mongo_support.database_name()
+    yield lambda: mongo_support.client()[name]
+    mongo_support.drop(name)
