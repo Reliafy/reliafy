@@ -7,7 +7,6 @@ from backend.maintenance.rcm_decisions import norm_unit as _norm_unit
 from backend.maintenance.core.dates_costs import _same_text, _unit, add_interval
 from backend.maintenance.core.errors import Invalid, NeedsChoice
 from backend.maintenance.core.helpers import _interval, _number, basis_preview, merged_notes, mode_notes, shortened
-from backend.maintenance.core.limits import _sv
 from backend.maintenance.core.measurements import (
     _counter_on, _estimate_reading, _is_calendar, _on_event_only, _reading_at, _readings, _subject, _task_point,
     _use_unit,
@@ -16,6 +15,7 @@ from backend.maintenance.core.rcm_links import _rcm_covered, _rcm_links, _shares
 from backend.maintenance.core.terms import SCHEDULED_OUTCOMES
 from backend.maintenance.projectors.rcm import _links_note, _tasks_unlinked_note
 from backend.maintenance.projectors.tasks import _first_due
+from backend.maintenance.core import limits as _limits
 
 
 class TaskUseOps:
@@ -382,8 +382,8 @@ class TaskUseOps:
         for fm in modes:
             for task in self._check_mode_move(fm, source, target, moving):
                 tasks[task["id"]] = task
-        if len(modes) + len(tasks) > _sv().MAX_COPY_NODES:
-            raise Invalid(f"That function has more than {_sv().MAX_COPY_NODES} failure modes and tasks to move at "
+        if len(modes) + len(tasks) > _limits.MAX_COPY_NODES:
+            raise Invalid(f"That function has more than {_limits.MAX_COPY_NODES} failure modes and tasks to move at "
                           "once: move some of its failure modes first.")
         counts, undo_counts = self._measurement_moves(list(tasks.values()), target, measurement)
         # Links whose other end would be on another tree go.
@@ -528,8 +528,8 @@ class TaskUseOps:
             for fm in modes:
                 for task in self._check_mode_move(fm, source, target, moving):
                     tasks[task["id"]] = task
-            if len(modes) + len(tasks) > _sv().MAX_COPY_NODES:
-                raise Invalid(f"That functional failure has more than {_sv().MAX_COPY_NODES} failure modes and tasks to "
+            if len(modes) + len(tasks) > _limits.MAX_COPY_NODES:
+                raise Invalid(f"That functional failure has more than {_limits.MAX_COPY_NODES} failure modes and tasks to "
                               "move at once: move some of its failure modes first.")
             counts, undo_counts = self._measurement_moves(list(tasks.values()), target, measurement)
             leaving = self._links_off_tree({ff_id}, self._tree_root_id(target["id"]))

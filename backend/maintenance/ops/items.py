@@ -6,7 +6,7 @@ from backend.maintenance.store import new_id
 from backend.maintenance.core.dates_costs import FIT_DATE_NEEDED, UNKNOWN, _check_order, _end_reason, dated
 from backend.maintenance.core.errors import Invalid, WorkManagementOff, work_management_on
 from backend.maintenance.core.helpers import _day, _text
-from backend.maintenance.core.limits import _sv
+from backend.maintenance.core import limits as _limits
 
 
 class ItemOps:
@@ -28,7 +28,7 @@ class ItemOps:
             name = name or part["name"]
             part_number = part_number or part["part_number"]
             manufacturer = manufacturer or part.get("manufacturer", "")
-        self._quota("Item", _sv().MAX_ITEMS)
+        self._quota("Item", _limits.MAX_ITEMS)
         iid = new_id()
         self._emit("item.created", {
             "id": iid, "name": _text(name, "item's name", required=True), "serial": _text(serial, "serial"),

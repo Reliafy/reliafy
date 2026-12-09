@@ -261,8 +261,8 @@ def test_rest_and_mcp_give_the_same_answer(monkeypatch):
     from backend import mcp_server
 
     saved = rbds_service.save_rbd(test_db, "Line", g, "u-mcp")
-    monkeypatch.setattr(mcp_server, "_caller", lambda ctx: {"uid": saved.owner_id, "email": "x@example.org"})
-    monkeypatch.setattr(mcp_server, "_owners", lambda uid: [uid])
+    monkeypatch.setattr("backend.mcp.auth._caller", lambda ctx: {"uid": saved.owner_id, "email": "x@example.org"})
+    monkeypatch.setattr("backend.mcp.auth._owners", lambda uid: [uid])
     out = mcp_server.analyze_rbd(None, saved.id, with_repairs=True, repair_times={"a": 10, "b": 4})
     assert out["rbd_id"] == saved.id
     assert out["inherent"]["steady_state"] == pytest.approx(rest["inherent"]["steady_state"], rel=1e-12)

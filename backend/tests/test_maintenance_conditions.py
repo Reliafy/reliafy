@@ -290,7 +290,6 @@ def test_positions_inside_an_item_take_the_items_and_its_positions_conditions(m)
 
 
 def test_removing_applies_only_to_what_is_set_there_and_limits_hold(m, monkeypatch):
-    from backend.maintenance import service
 
     p = _plant(m)
     outdoor = m.create_condition("Outdoor")
@@ -299,12 +298,12 @@ def test_removing_applies_only_to_what_is_set_there_and_limits_hold(m, monkeypat
         m.remove_condition(p["pump"]["id"], outdoor["id"])
     with pytest.raises(NotFound):
         m.apply_condition(m.create_task(p["pump"]["id"], "Grease", 6)["id"], outdoor["id"])
-    monkeypatch.setattr(service, "MAX_CONDITIONS_EACH", 1)
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_CONDITIONS_EACH", 1)
     other = m.create_condition("Coastal")
     with pytest.raises(LimitReached):
         m.apply_condition(p["site"]["id"], other["id"])
     m.apply_condition(p["site"]["id"], outdoor["id"], note="changing one already there is fine")
-    monkeypatch.setattr(service, "MAX_CONDITIONS", 2)
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_CONDITIONS", 2)
     with pytest.raises(LimitReached):
         m.create_condition("Third")
 

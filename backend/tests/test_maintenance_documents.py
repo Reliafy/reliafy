@@ -124,7 +124,6 @@ def test_stored_pdfs_sit_beside_links_and_replay(monkeypatch):
 
 def test_the_workspace_limits_are_kept(monkeypatch):
     from backend import config
-    from backend.maintenance import service
 
     m = Maintenance(GraphStore(":memory:", PROJECTORS), UID)
     pos = m.create_position("Pump A")
@@ -132,7 +131,7 @@ def test_the_workspace_limits_are_kept(monkeypatch):
     m.add_stored_document("a" * 32, "a.pdf", 2 * 1024 * 1024, "0" * 64, target_id=pos["id"])
     with pytest.raises(LimitReached, match="at most 3 MB of PDFs and has 1.0 MB left"):
         m.check_stored_document(2 * 1024 * 1024, target_id=pos["id"])
-    monkeypatch.setattr(service, "MAX_STORED_DOCUMENTS", 1)
+    monkeypatch.setattr("backend.maintenance.core.dates_costs.MAX_STORED_DOCUMENTS", 1)
     with pytest.raises(LimitReached, match="at most 1 PDFs"):
         m.check_stored_document(10, target_id=pos["id"])
     unlimited = Maintenance(m.s, UID, limited=False)

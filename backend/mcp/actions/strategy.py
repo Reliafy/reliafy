@@ -31,7 +31,7 @@ from backend.mcp.context import _db, _reader, _url
 from backend.mcp.plans import _soft_refusal, _upgrade_path
 
 from backend.mcp.actions._shared import Param, _await_job, _job_pending, _plain_params, _sig
-from backend.mcp.hooks import _caller, _owners
+from backend.mcp import auth as _auth
 
 
 # ---------------------------------------------------------------------------
@@ -44,7 +44,7 @@ def _dist_inputs(db, uid: str, model_id: str | None, distribution_id: str | None
     if model_id and (distribution_id or params):
         raise ToolError("Give exactly one of model_id or distribution_id + params, not both.")
     if model_id:
-        m = models_service.get_model(db, model_id, _owners(uid))
+        m = models_service.get_model(db, model_id, _auth._owners(uid))
         if m is None:
             raise ToolError("Model not found.")
         if m.kind != "distribution":
@@ -78,7 +78,7 @@ def _fit_covariance(db, uid: str, model_id: Optional[str], inputs: dict) -> dict
     the parameters are the fit's own (not converted to another unit); empty otherwise."""
     from backend.services import strategy_uncertainty
 
-    cov = strategy_uncertainty.saved_covariance(db, model_id, _owners(uid), inputs.get("distribution_id"),
+    cov = strategy_uncertainty.saved_covariance(db, model_id, _auth._owners(uid), inputs.get("distribution_id"),
                                                 inputs.get("params") or [])
     return {"covariance": cov} if cov is not None else {}
 
@@ -92,7 +92,7 @@ def _calendar_conversion(db, uid: str, model_id: Optional[str], unit: Optional[s
     """The conversion note for a calendar answer on a saved model asked in another unit."""
     if not model_id or not unit:
         return None
-    m = models_service.get_model(db, model_id, _owners(uid))
+    m = models_service.get_model(db, model_id, _auth._owners(uid))
     r = (m.results or {}) if m is not None else {}
     conv = model_units.conversion({"unit": r.get("unit")}, unit)
     if conv is None or not model_units.scalable(r.get("distribution_id") or getattr(m, "distribution_id", None)):
@@ -139,7 +139,7 @@ def _weibull_beta_ci(db, uid: str, model_id: Optional[str], inputs: dict) -> Opt
     gave β no interval."""
     if not model_id or inputs.get("distribution_id") != "weibull":
         return None
-    m = models_service.get_model(db, model_id, _owners(uid))
+    m = models_service.get_model(db, model_id, _auth._owners(uid))
     beta = next((p for p in ((m.results or {}).get("params") or []) if p.get("name") == "beta"), None) if m else None
     ci = (beta or {}).get("ci")
     if not ci or len(ci) != 2 or not all(isinstance(v, (int, float)) and math.isfinite(v) for v in ci):
@@ -191,7 +191,7 @@ def optimal_replacement(
     """The cost-optimal age-replacement interval for a component with a known life
     model; beneficial=false means run to failure is cheaper. For a saved
     Weibull fitted to data, shape_uncertainty answers at each end of β's 90% interval."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     inputs = _dist_inputs(db, user["uid"], model_id, distribution_id, params, unit)
     converted = inputs.pop("unit_conversion", None)
     costs = {"planned_cost": planned_cost, "unplanned_cost": unplanned_cost}
@@ -237,7 +237,7 @@ def quick_forecast(
     ranges. Saves nothing. Pro."""
     from backend.services import quick_forecast as qf
 
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     body: dict[str, Any] = {"work": work, "units": units, "running": running, "months": months, "start": start,
                             "window": window, "budget": budget}
     if part is not None or model_id or distribution_id:
@@ -245,7 +245,7 @@ def quick_forecast(
         inputs.pop("unit_conversion", None)
         name = None
         if model_id:
-            got = models_service.get_model(db, model_id, _owners(user["uid"]))
+            got = models_service.get_model(db, model_id, _auth._owners(user["uid"]))
             name = got.name if got else None
         body["part"] = {**(part or {}), **inputs, "name": name or (part or {}).get("name") or "Typed parameters"}
     try:
@@ -272,13 +272,13 @@ def save_optimal_replacement(
     cite as evidence."""
     from backend.services import strategy_store as store
 
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     inputs = _dist_inputs(db, user["uid"], model_id, distribution_id, params, unit)
     inputs.pop("unit_conversion", None)
     inputs = {**inputs, "planned_cost": planned_cost, "unplanned_cost": unplanned_cost,
               "use_per_year": use_per_year, "units": units}
     if model_id:
-        m = models_service.get_model(db, model_id, _owners(user["uid"]))
+        m = models_service.get_model(db, model_id, _auth._owners(user["uid"]))
         inputs.update(model_id=model_id, model_name=m.name if m is not None else "")
     if position_id:
         inputs = {**inputs, "position_id": position_id, **_position_clock(user, position_id, inputs["unit"])}
@@ -346,7 +346,7 @@ def calendar_replacement(
 ) -> dict[str, Any]:
     """The long-run best replacement rule over a calendar of shuts (today = time 0): the threshold age at each shut,
     the cost against running to failure and plain age replacement, and the next 12 months by date."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     inputs = {**_calendar_inputs(db, user["uid"], model_id, distribution_id, params, unit, shuts, failure_cost,
                                  anytime_cost, today, max_age), "method": method}
     inputs.update(_position_clock(user, position_id, inputs["unit"]))
@@ -402,7 +402,7 @@ def calendar_next_replacement(
     """For one unit in service on a shut calendar: replace it now, at the next shut, between shuts or run it to failure,
     each choice's cost and the age from which replacing now pays. With every (a plan on fixed times) in place of
     shuts: its next planned replacement as planned, now, deferred by delay or skipped, each one's expected cost."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     if every is not None:
         inputs = _dist_inputs(db, user["uid"], model_id, distribution_id, params, unit)
         converted = inputs.pop("unit_conversion", None)
@@ -446,7 +446,7 @@ def failure_finding_interval(
     trip, standby unit) at a target availability, from the model's curve; interval_ci is its 90% two-sided
     interval from a saved fit. For a saved Weibull fitted to data, shape_uncertainty answers at
     each end of β's interval."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     inputs = _dist_inputs(db, user["uid"], model_id, distribution_id, params, unit)
     converted = inputs.pop("unit_conversion", None)
     target = {"target_availability": target_availability, "test_duration": test_duration, "test_cost": test_cost,
@@ -500,8 +500,8 @@ def optimal_overhaul(
     overhauls) from a saved minimal-repair recurrent model; only a deteriorating system (β > 1) has one. For a
     Crow-AMSAA fit, shape_uncertainty answers at each end of β's interval; relay
     beyond_data.note when the interval is past the longest record."""
-    user, db = _caller(ctx), _db()
-    owners = _owners(user["uid"])
+    user, db = _auth._caller(ctx), _db()
+    owners = _auth._owners(user["uid"])
     if t_max is not None and (not np.isfinite(t_max) or t_max <= 0):
         raise ToolError(f"t_max must be a positive time; got {t_max:g}. Omit it to search automatically.")
     doc = recurrent_service.get_model(db, model_id, owners)
@@ -556,8 +556,8 @@ def optimal_overhaul_replace(
               "downtime_cost": downtime_cost, "max_overhauls": max_overhauls, "form": form, "params": params}
     live = None
     if model_id:
-        user, db = _caller(ctx), _db()
-        owners = _owners(user["uid"])
+        user, db = _auth._caller(ctx), _db()
+        owners = _auth._owners(user["uid"])
         doc = recurrent_service.get_model(db, model_id, owners)
         if doc is None:
             raise ToolError("Recurrent model not found: analyse optimal_overhaul_replace needs a recurrent "

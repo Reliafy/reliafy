@@ -7,8 +7,10 @@ from backend.maintenance.store import new_id
 from backend.maintenance.core.dates_costs import DOCUMENT_KINDS, MAX_BASIS_DOCUMENTS, MAX_DOCUMENTS, _url
 from backend.maintenance.core.errors import Invalid, LimitReached, NotFound, work_management_on
 from backend.maintenance.core.helpers import _text
-from backend.maintenance.core.limits import SHORT_TEXT, _sv
+from backend.maintenance.core.limits import SHORT_TEXT
 from backend.maintenance.projectors.records import class_id
+from backend.maintenance.core import dates_costs as _dates_costs
+from backend.maintenance.core import limits as _limits
 
 
 class DocumentOps:
@@ -44,8 +46,8 @@ class DocumentOps:
             raise Invalid(f"The kind is one of {', '.join(DOCUMENT_KINDS)}.")
         parts = urlsplit(url)
         title = _text(title, "title") or (parts.path.rstrip("/").rsplit("/", 1)[-1] or parts.hostname)[:SHORT_TEXT]
-        if len(self.documents_of(node_id)) >= _sv().MAX_DOCUMENTS_EACH:
-            raise LimitReached(f"At most {_sv().MAX_DOCUMENTS_EACH} documents on one item, position or class.")
+        if len(self.documents_of(node_id)) >= _dates_costs.MAX_DOCUMENTS_EACH:
+            raise LimitReached(f"At most {_dates_costs.MAX_DOCUMENTS_EACH} documents on one item, position or class.")
         if self.limited and sum(1 for d in self.s.nodes(self.org, "Document") if not d.get("removed")) >= MAX_DOCUMENTS:
             raise LimitReached(f"This maintenance workspace can hold at most {MAX_DOCUMENTS:,} documents.")
         did = new_id()
@@ -60,15 +62,15 @@ class DocumentOps:
         ref, node_id = self._document_target(target_id, position_class)
         if kind not in DOCUMENT_KINDS:
             raise Invalid(f"The kind is one of {', '.join(DOCUMENT_KINDS)}.")
-        if len(self.documents_of(node_id)) >= _sv().MAX_DOCUMENTS_EACH:
-            raise LimitReached(f"At most {_sv().MAX_DOCUMENTS_EACH} documents on one item, position or class.")
+        if len(self.documents_of(node_id)) >= _dates_costs.MAX_DOCUMENTS_EACH:
+            raise LimitReached(f"At most {_dates_costs.MAX_DOCUMENTS_EACH} documents on one item, position or class.")
         if self.limited:
             kept = [d for d in self.s.nodes(self.org, "Document") if not d.get("removed")]
             if len(kept) >= MAX_DOCUMENTS:
                 raise LimitReached(f"This maintenance workspace can hold at most {MAX_DOCUMENTS:,} documents.")
             stored = [d for d in kept if d.get("stored")]
-            if len(stored) >= _sv().MAX_STORED_DOCUMENTS:
-                raise LimitReached(f"This maintenance workspace can keep at most {_sv().MAX_STORED_DOCUMENTS:,} PDFs. "
+            if len(stored) >= _dates_costs.MAX_STORED_DOCUMENTS:
+                raise LimitReached(f"This maintenance workspace can keep at most {_dates_costs.MAX_STORED_DOCUMENTS:,} PDFs. "
                                    "Remove some you no longer need, or add a link (a web address) instead.")
             used = sum(d.get("size") or 0 for d in stored)
             if used + size > config.MAINTENANCE_DOCUMENT_BYTES:
@@ -181,8 +183,8 @@ class DocumentOps:
         """Refuse another photo when the workspace already holds MAX_PHOTOS."""
         if self.limited:
             kept = sum(1 for p in self.s.nodes(self.org, "Photo") if not p.get("removed"))
-            if kept >= _sv().MAX_PHOTOS:
-                raise LimitReached(f"This maintenance workspace can hold at most {_sv().MAX_PHOTOS:,} photos. "
+            if kept >= _limits.MAX_PHOTOS:
+                raise LimitReached(f"This maintenance workspace can hold at most {_limits.MAX_PHOTOS:,} photos. "
                                    "Remove some first.")
 
     PHOTO_KINDS = ("Position", "Location", "Item", "WorkOrder", "FailureReport", "Capture")

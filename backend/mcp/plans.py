@@ -20,7 +20,7 @@ from backend.services import billing as billing_service
 from backend.services import usage as usage_service
 
 from backend.mcp.context import _db
-from backend.mcp.hooks import _caller, _mcp_server
+from backend.mcp import auth as _auth
 
 #: The MCP layer's one logger, under the name it has always had, so its log lines read as before.
 logger = logging.getLogger("backend.mcp_server")
@@ -169,7 +169,7 @@ def _gate(ctx: Context, name: str) -> bool:
     """Plan gating for one tool call (``name``: the call's key, see
     :func:`_tool`): a Free or grandfathered Agent user meets the Pro-only
     tools, then the daily quota (counted only for calls that pass the gate)."""
-    user = _caller(ctx)
+    user = _auth._caller(ctx)
     if name in UNGATED_TOOLS:
         return False
     plan = user.get("mcp_plan", "pro")
@@ -209,7 +209,7 @@ def _log_call(ctx: Context, name: str, outcome: str, started: float) -> None:
     """One usage event per tool call (backend/services/usage.py): the tool,
     how it ended, the plan, the client and the duration. Never raises."""
     try:
-        user = _caller(ctx)
+        user = _auth._caller(ctx)
         usage_service.record(
             _db(), uid=user["uid"], channel=user.get("usage_channel", "mcp"), feature=name, outcome=outcome,
             plan=_usage_plan(user), client=usage_service.client_of(user),
@@ -219,7 +219,7 @@ def _log_call(ctx: Context, name: str, outcome: str, started: float) -> None:
 
 
 def _refund(ctx: Context) -> None:
-    user = _caller(ctx)
+    user = _auth._caller(ctx)
     billing_service.refund_mcp_call(_db(), user["uid"], user.get("mcp_plan", "pro"))
 
 
@@ -250,3 +250,12 @@ def _cap(db, user: dict, kind: str, label: str, n: int = 1) -> None:
         f"You've reached the {_PLAN_NAMES[plan]} plan's limit of {cap} saved {label}. The limit doesn't "
         f"reset: delete {label} you no longer need in Reliafy to make room. "
         + _upgrade_path(lead="Or, for more storage, upgrade"))
+
+
+def _mcp_server():
+    """``backend.mcp_server``, read when called: tests replace some of its names
+    (PRO_ONLY_TOOLS, BEARER_RESOLVERS, _JOINT_WAIT_S). It imports this package, so
+    it can't be imported at the top."""
+    from backend import mcp_server
+
+    return mcp_server

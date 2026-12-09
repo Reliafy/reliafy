@@ -25,6 +25,7 @@ probabilities per demand with a beta) and handbook base rates. A record can be u
 """
 
 from __future__ import annotations
+from backend.maintenance.core import errors as _errors
 
 DEFAULT_SHAPE = (0.5, 5.0)
 
@@ -109,7 +110,7 @@ def _evaluate(rec: dict, covariates: dict, time_unit: str = "hours") -> dict:
     try:
         return rc.evaluate(rec, covariates, time_unit)
     except rc.RecordCovariateError as exc:
-        err = _sv().Invalid(" ".join(exc.problems))
+        err = _errors.Invalid(" ".join(exc.problems))
         err.missing = exc.missing
         raise err from None
 
@@ -149,13 +150,13 @@ def save_record_model(db, owner_id: str, record_id: str, name: str | None = None
     rec = record(record_id, db, owners if owners is not None else [owner_id])
     words = why_not(rec, "model")
     if words:
-        raise _sv().Invalid(words)
+        raise _errors.Invalid(words)
     b = brief(rec, mine)
     if rec.get("kind") == "life":
         return _save_life_model(db, owner_id, rec, b, name, mine), rec
     cov = record_covariates(rec, covariates, length_ft)
     if rc.LENGTH in cov and not rc.per_foot(rec):
-        raise _sv().Invalid(f"“{b['label']}” isn't a rate per foot of pipe: leave out the length.")
+        raise _errors.Invalid(f"“{b['label']}” isn't a rate per foot of pipe: leave out the length.")
     made = _evaluate(rec, cov)
     used = made["covariates"]
     said = rc.words(rec, {k: v for k, v in used.items() if made["covariates_from"].get(k) == "given"})
@@ -321,7 +322,7 @@ def attach(m, db, owner_id: str, position_id: str, record_id: str, failure_mode_
         try:
             model_adjust.check_hr(hazard_ratio)
         except model_adjust.AdjustError as exc:
-            raise _sv().Invalid(str(exc)) from None
+            raise _errors.Invalid(str(exc)) from None
     model, rec = save_record_model(db, owner_id, record_id, owners=owners, length_ft=length_ft, covariates=covariates)
     adjusted = None
     if hazard_ratio is not None:
@@ -330,7 +331,7 @@ def attach(m, db, owner_id: str, position_id: str, record_id: str, failure_mode_
             model = model_adjust.adjust(db, base, owners if owners is not None else [owner_id], owner_id,
                                         hazard_ratio=hazard_ratio)
         except model_adjust.AdjustError as exc:
-            raise _sv().Invalid(str(exc)) from None
+            raise _errors.Invalid(str(exc)) from None
         adjusted = {"from_model_id": base.id, "from_name": base.name, "hazard_ratio": float(hazard_ratio)}
     if rec is None:  # a component: its modes together
         lib = dict(((base if adjusted else model).results or {}).get("library") or {})

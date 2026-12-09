@@ -29,7 +29,7 @@ from backend.mcp.registry import _pointer
 
 from backend.mcp.actions._shared import CoxOptions, DemandBatch, _DemandBatches, _DemandConfidence
 from backend.mcp.actions.model_summaries import _fit_lead, _fit_summary
-from backend.mcp.hooks import _caller, _owners
+from backend.mcp import auth as _auth
 
 
 _FitDistribution = Annotated[str, Field(
@@ -301,7 +301,7 @@ def _reading_unit(db, dataset, uid: str, time_column: str | None = None) -> str:
     if dataset is None:
         return ""
     try:
-        reading, _ = dataset_reading.for_dataset_db(db, dataset, _owners(uid))
+        reading, _ = dataset_reading.for_dataset_db(db, dataset, _auth._owners(uid))
     except Exception:  # noqa: BLE001 - a reading that can't be made just gives no unit
         return ""
     if time_column and time_column not in {reading.get(k) for k in ("x", "xl", "xr") if reading.get(k)}:
@@ -337,7 +337,7 @@ def _fit_body(ctx: Context, *, distribution, data, censored, counts, c_invert, d
               group_column: str | None = None, second_clock=None,
               second_clock_column: str | None = None, second_clock_unit: str | None = None,
               lives: list | None = None, copula: str | None = None) -> dict[str, Any]:
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     if covariate_units:
         # #265: units name the covariates being fitted, nothing else.
@@ -415,7 +415,7 @@ def _fit_body(ctx: Context, *, distribution, data, censored, counts, c_invert, d
         frailty = (fitting.REGRESSION_MODELS.get(dist) or {}).get("frailty")
         if not time_column:
             # No columns named: the dataset's reading says which is which.
-            reading, _ = dataset_reading.for_dataset_db(db, dataset, _owners(uid))
+            reading, _ = dataset_reading.for_dataset_db(db, dataset, _auth._owners(uid))
             mapping, from_reading = dataset_reading.life_mapping(reading)
             if not (mapping.get("x") or mapping.get("xl")):
                 raise ToolError(f"Say which column holds the times (time_column), or set the dataset's reading "
@@ -770,7 +770,7 @@ def fit_per_demand(
     batches of demands and failures (inline, or a dataset with a row per batch): the failure probability per
     demand p and 1 - p, pooled, with exact (Clopper-Pearson) two-sided and one-sided bounds at confidence; zero
     failures is the success-run demonstration. Saves nothing (change model_fit with demand_batches keeps it)."""
-    uid = _caller(ctx)["uid"]
+    uid = _auth._caller(ctx)["uid"]
     rows = _demand_rows(batches, dataset_id, demands_column, failures_column, batch_column, uid)
     result = fitting.result_per_demand(confidence=confidence, batches=rows)
     return {"saved": False, **_per_demand_summary(result)}
@@ -796,7 +796,7 @@ def zero_failure(
     answer). Only for data with no failures; fit data that has them. Saves nothing."""
     from backend import zero_failure as zero_failure_bound
 
-    _caller(ctx)
+    _auth._caller(ctx)
     if not times:
         raise ToolError("zero_failure needs times: each unit's time on test." + _pointer("analyse", "zero_failure"))
     try:
@@ -808,7 +808,7 @@ def zero_failure(
 
 
 def _save_per_demand(ctx: Context, name: str, batches: list, confidence: float) -> dict[str, Any]:
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     name = (name or "").strip()
     if not name:
         raise ToolError("A `name` is required to save the model.")

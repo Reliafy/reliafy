@@ -5,12 +5,13 @@ from __future__ import annotations
 from backend.maintenance.store import new_id
 from backend.maintenance.core.errors import Invalid, LimitReached, NotFound
 from backend.maintenance.core.helpers import _day, _list, _text, _utc_now, shortened
-from backend.maintenance.core.limits import LONG_TEXT, MAX_ACTIONS_PER_REPORT, MAX_WHYS, _sv
+from backend.maintenance.core.limits import LONG_TEXT, MAX_ACTIONS_PER_REPORT, MAX_WHYS
 from backend.maintenance.core.terms import (
     ACTION_STATUSES, OPEN_REPORT_STATUSES, REPORT_CONSEQUENCES, REPORT_STATUSES, REPORT_STATUS_WORDS,
     ROOT_CAUSE_CATEGORIES, VERIFICATION_RESULTS,
 )
 from backend.maintenance.projectors.failure_reports import _ACTION_FIELDS, _REPORT_ITEM_FIELDS
+from backend.maintenance.core import limits as _limits
 
 
 class FailureReportOps:
@@ -116,7 +117,7 @@ class FailureReportOps:
         consequence = self._report_consequence(consequence)
         ref = self._mode_ref(position_id, failure_mode_id or None, failure_mode_text, above=True)
         snapshot = self._report_item_snapshot(str(item_id) if item_id else self._item_fitted_on(position_id, day))
-        self._quota("FailureReport", _sv().MAX_REPORTS, what="failure reports")
+        self._quota("FailureReport", _limits.MAX_REPORTS, what="failure reports")
         rid = new_id()
         self._emit("failure_report.filed", {
             "id": rid, "number": self._next_report_number(), "position_id": position_id, **snapshot,

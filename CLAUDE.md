@@ -44,8 +44,10 @@ This file doesn't repeat them: it says what isn't obvious from the code.
       share; `projectors/` — one module per area, and `registry.py` with
       `PROJECTORS`. `ops/` and `projectors/` import from `core/`, never from
       `service.py` at the top of a module.
-    - A limit a test replaces (`service.MAX_ITEMS`...) is read as
-      `_sv().MAX_ITEMS` in `ops/` (`core/limits.py`), so the test still works.
+    - A limit a test replaces is read on its home module when it's used
+      (`_limits.MAX_ITEMS`, with `from backend.maintenance.core import limits
+      as _limits`), and the test replaces it there
+      (`monkeypatch.setattr("backend.maintenance.core.limits.MAX_ITEMS", 3)`).
   - `mcp_server.py` — the way in to the core MCP tools: it re-exports every
     name, and the code is in `mcp/` (the server, auth, plans and limits, the
     action registry; `actions/` — the actions by family; `tools.py` — the one
@@ -210,9 +212,10 @@ always be rebuilt. See [docs/maintenance-graph.md](docs/maintenance-graph.md).
   (`backend/mcp/tools.py`). Its name goes in the import list in
   `backend/mcp_server.py` only when something reads it from there (existing
   tests reach the MCP layer through that module); new code imports it from its
-  family module. Code in `backend/mcp/` gets `_caller` and `_owners`
-  from `backend/mcp/hooks.py`, and no module there uses
-  `from __future__ import annotations`.
+  family module. Code in `backend/mcp/` calls `_caller` and `_owners`
+  through their module (`from backend.mcp import auth as _auth`;
+  `_auth._caller(ctx)`), so a test replaces them on `backend.mcp.auth`; no
+  module there uses `from __future__ import annotations`.
 - `tools/list` carries only the action enum, an open `args` object and a
   one-line description with each action's required arguments (`ONE_OF` for
   "this or that"). Each action's own schema (`ACTION_SCHEMAS`) is what calls

@@ -61,6 +61,8 @@ from datetime import date, datetime, timedelta, timezone
 from backend import config
 from backend.maintenance.store import GraphStore
 from backend.clock import utc_now as _now
+from backend.maintenance.core import errors as _errors
+from backend.maintenance.core import helpers as _helpers
 
 STATUSES = ("new", "parsed", "done")
 MEDIA_KINDS = ("photo", "audio", "file")
@@ -113,7 +115,7 @@ def clean_id(value, what: str = "id") -> str:
     """An id made by the sender: 32 hex digits (a UUID, with or without dashes)."""
     text = str(value or "").strip().lower().replace("-", "")
     if not _ID.match(text):
-        raise _sv().Invalid(f"The {what} must be a UUID (32 hex digits) made by the sender; got {str(value)[:40]!r}.")
+        raise _errors.Invalid(f"The {what} must be a UUID (32 hex digits) made by the sender; got {str(value)[:40]!r}.")
     return text
 
 
@@ -271,7 +273,7 @@ class CaptureOps:
             return
         self.check_photo_quota()
         self._emit("photo.added", {
-            "id": photo_id, "target_id": capture_id, "caption": _sv()._text(caption, "caption"),
+            "id": photo_id, "target_id": capture_id, "caption": _helpers._text(caption, "caption"),
             "taken_on": cleaned.get("taken_on"), "width": cleaned.get("width"), "height": cleaned.get("height"),
             "via": "report", "on": self.today(),
         })

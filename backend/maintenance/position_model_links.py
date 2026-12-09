@@ -7,7 +7,7 @@ from __future__ import annotations
 import io
 
 from backend.maintenance import model_basis
-from backend.maintenance.core.limits import _sv
+from backend.maintenance.core import errors as _errors
 from backend.maintenance.position_model_kinds import FIT_DISTRIBUTIONS, FIT_SCOPES, MODEL_TYPES
 from backend.maintenance.position_model_store import (
     _curves, describe, fetcher, is_prediction, origin_text, _params, _rows_for, two_clock_detail,
@@ -102,12 +102,11 @@ def positions_using(m, model_id: str) -> list[dict]:
 def link_saved(m, db, owners, hidden, position_id: str, model_type: str, model_id: str, failure_mode_ids=None,
                note: str = "", replace_link_id: str | None = None) -> dict:
     """Attach a saved model the reader can open (theirs or a sample) to a position."""
-    sv = _sv()
     if model_type not in MODEL_TYPES:
-        raise sv.Invalid(f"The model type is one of {', '.join(MODEL_TYPES)}.")
+        raise _errors.Invalid(f"The model type is one of {', '.join(MODEL_TYPES)}.")
     doc = fetcher(db, owners, hidden)(model_type, str(model_id or ""))
     if doc is None:
-        raise sv.NotFound(f"Model {model_id}")
+        raise _errors.NotFound(f"Model {model_id}")
     adjusted = (getattr(doc, "spec", None) or {}).get("adjusted") if model_type == "model" else None
     source = {"adjusted": {k: adjusted.get(k) for k in ("from_model_id", "from_name", "hazard_ratio")}} \
         if adjusted else None
@@ -123,13 +122,12 @@ def cm_label(m, p: dict) -> str:
 def link_from_class(m, db, owners, hidden, position_id: str, failure_mode_ids=None, note: str = "",
                     replace_link_id: str | None = None) -> dict:
     """Attach the position class's fitted model to the position."""
-    sv = _sv()
     p = m._get(position_id, "Position")
     cm = m.class_model_of(position_id)
     if cm is None:
         if not m._class_key(p):
-            raise sv.Invalid(f"{p['name']} has no position class: set one, or assign a saved model.")
-        raise sv.Invalid(f"The class {cm_label(m, p)} has no fitted life model yet. Fit one from its pooled history: "
+            raise _errors.Invalid(f"{p['name']} has no position class: set one, or assign a saved model.")
+        raise _errors.Invalid(f"The class {cm_label(m, p)} has no fitted life model yet. Fit one from its pooled history: "
                          "on the Models tab, choose Fit a life model.",
                          agent="Fit it with maintenance reliability.fit_class_model.")
     doc = fetcher(db, owners, hidden)("model", cm["model_id"])
@@ -153,14 +151,13 @@ def fit_position_model(m, db, position_id: str, distribution: str = "weibull", f
     from backend.services import datasets as datasets_service
     from backend.services import models as models_service
 
-    sv = _sv()
     if distribution not in FIT_DISTRIBUTIONS:
-        raise sv.Invalid(f"The distribution is one of {', '.join(FIT_DISTRIBUTIONS)}.")
+        raise _errors.Invalid(f"The distribution is one of {', '.join(FIT_DISTRIBUTIONS)}.")
     if scope not in FIT_SCOPES:
-        raise sv.Invalid(f"The scope is one of {', '.join(FIT_SCOPES)}.")
+        raise _errors.Invalid(f"The scope is one of {', '.join(FIT_SCOPES)}.")
     p = m._get(position_id, "Position")
     if p.get("retired"):
-        raise sv.Invalid(f"{p['name']} has been retired: restore it first.")
+        raise _errors.Invalid(f"{p['name']} has been retired: restore it first.")
     modes = m._mode_ids_on(position_id, failure_mode_ids)
     texts = {(m.s.node(m.org, mid) or {}).get("text", "").strip().lower() for mid in modes}
     design = m._design_root_of(position_id)
@@ -174,7 +171,7 @@ def fit_position_model(m, db, position_id: str, distribution: str = "weibull", f
     try:
         window = rcm_decisions.clean_window(window)
     except rcm_decisions.RcmValidationError as err:
-        raise sv.Invalid(str(err)) from None
+        raise _errors.Invalid(str(err)) from None
     if window:
         window = {k: window[k] for k in ("since", "until") if k in window}
 
@@ -193,12 +190,12 @@ def fit_position_model(m, db, position_id: str, distribution: str = "weibull", f
         if class_key:
             try:
                 crows, class_failures = usable(m.class_life_data(class_key)["rows"])
-            except sv.NotFound:
+            except _errors.NotFound:
                 crows, class_failures = [], 0
             if scope == "class" or class_failures >= needed:
                 rows, failures, used = crows, class_failures, "class"
         elif scope == "class":
-            raise sv.Invalid(f"{p['name']} has no position class to pool from.")
+            raise _errors.Invalid(f"{p['name']} has no position class to pool from.")
     if failures < needed:
         whose = "its class's pooled history" if used == "class" else (
             "the units built from it" if used == "design" else "this position's history")
@@ -208,7 +205,7 @@ def fit_position_model(m, db, position_id: str, distribution: str = "weibull", f
             f" among {rcm_decisions.window_words(window)}" if window else "")
         hint = " With one failure, fit exponential (a constant failure rate) until more are on record." \
             if failures == 1 and distribution != "exponential" else ""
-        raise sv.Invalid(f"{whose[0].upper()}{whose[1:]} has {failures} failure{'s' if failures != 1 else ''}"
+        raise _errors.Invalid(f"{whose[0].upper()}{whose[1:]} has {failures} failure{'s' if failures != 1 else ''}"
                          f"{for_modes}{also}; a {distribution} model needs at least {needed}.{hint} "
                          "Or assign a saved model instead.")
     buf = io.StringIO()
@@ -244,10 +241,9 @@ def bayes_position(m, db, owners, hidden, position_id: str, baseline: dict | Non
     class's model. ``exclude``: fitment ids to leave out."""
     from backend.services import bayes_life
 
-    sv = _sv()
     p = m._get(position_id, "Position")
     if p.get("retired"):
-        raise sv.Invalid(f"{p['name']} has been retired: restore it first.")
+        raise _errors.Invalid(f"{p['name']} has been retired: restore it first.")
     spec = dict(baseline or {})
     if not spec:
         cm = m.class_model_of(position_id)
@@ -255,7 +251,7 @@ def bayes_position(m, db, owners, hidden, position_id: str, baseline: dict | Non
             words = (f"{p['name']} has no class model to start from: pick a saved model, give numbers you know or a "
                      "B10 you believe.")
             if save:
-                raise sv.Invalid(f"Pick a baseline: {words}")
+                raise _errors.Invalid(f"Pick a baseline: {words}")
             # The preview says so in words (not a refusal): the dialog shows it while the class's model is chosen.
             return {"needs_baseline": True, "words": words, "position": {"id": p["id"], "name": p["name"]}}
         spec = {"model_id": cm["model_id"]}
@@ -264,12 +260,12 @@ def bayes_position(m, db, owners, hidden, position_id: str, baseline: dict | Non
         rows = bayes_life.position_rows(m, position_id, base.get("unit") or "days", exclude)
         model, result, priors = bayes_life.update(base, trust, rows, age)
     except bayes_life.BayesError as err:
-        raise sv.Invalid(str(err)) from None
+        raise _errors.Invalid(str(err)) from None
     result["position"] = {"id": p["id"], "name": p["name"]}
     if not save:
         return result
     if model is None:
-        raise sv.Invalid("There's no history at this position to update with yet: the baseline stands as it is.")
+        raise _errors.Invalid("There's no history at this position to update with yet: the baseline stands as it is.")
     doc = bayes_life.save(db, owner_id or m.org, model, result, priors, name, note)
     source = {"method": bayes_life.METHOD, "label": result["label"], "baseline": base["name"],
               "baseline_model_id": base.get("model_id"), "trust": result["trust"]["id"], "scope": "position",

@@ -23,6 +23,7 @@ app's Undo sends to ``undo_add_several`` / ``undo_fit_every_empty``.
 from __future__ import annotations
 
 import re
+from backend.maintenance.core import limits as _limits
 
 MAX_SEVERAL = 100  # positions one "Add several" makes
 MAX_FIT_ALL = 500  # positions one "Fit every empty position" fits
@@ -125,7 +126,7 @@ class BulkSetupOps:
                "names": [n for n, _ in plan], "skipped": skipped, "count": len(plan), "position_class": position_class}
         if dry_run or not plan:
             return out | {"positions": [], "undo": [], "position_ids": []}
-        self._quota("Position", sv.MAX_POSITIONS, adding=len(plan))
+        self._quota("Position", _limits.MAX_POSITIONS, adding=len(plan))
         made = []
         for name, tag in plan:
             p = self.create_position(name, tag, parent["id"], position_class)
@@ -233,7 +234,7 @@ class BulkSetupOps:
             out["from_precision"] = precision
         if dry_run or not rows:
             return out | {"fitments": [], "undo": []}
-        self._quota("Item", sv.MAX_ITEMS, adding=len(rows))
+        self._quota("Item", _limits.MAX_ITEMS, adding=len(rows))
         done = []
         for row in rows:
             item = self.create_item(row["item_name"])

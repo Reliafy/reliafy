@@ -9,7 +9,7 @@ import re
 
 from backend.errors import client_message
 from backend.maintenance import model_basis
-from backend.maintenance.core.limits import _sv
+from backend.maintenance.core import errors as _errors
 from backend.maintenance.position_model_kinds import EVIDENCE_TYPE
 from backend.numbers import finite_or_none as _num
 
@@ -781,7 +781,6 @@ def stale(m, link: dict) -> str | None:
     suspensions; records now 5 failures, 4 suspensions. Refit it"."""
     role = link.get("role")
     src = link.get("source") or {}
-    sv = _sv()
     if role == "class":
         got = m.class_model_out_of_date(src.get("class_key") or src.get("class_name") or "")
         return f"Out of date: the class model is {got['text'][0].lower()}{got['text'][1:]}. Refit the class's model" \
@@ -795,7 +794,7 @@ def stale(m, link: dict) -> str | None:
             rows = m.life_data(link["position_id"])
         else:
             return None
-    except (sv.NotFound, sv.Invalid):
+    except (_errors.NotFound, _errors.Invalid):
         return None
     from backend.maintenance import rcm_evidence
 

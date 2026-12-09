@@ -9,12 +9,13 @@ from backend.maintenance.store import new_id
 from backend.services import time_zones
 from backend.maintenance.core.errors import Invalid, RateLimited, work_management_on
 from backend.maintenance.core.helpers import _day, _list, _number, _server_today, _text, _with_first, derived_title
-from backend.maintenance.core.limits import MAX_AMOUNT, SHORT_TEXT, _sv
+from backend.maintenance.core.limits import MAX_AMOUNT, SHORT_TEXT
 from backend.maintenance.core.measurements import (
     POINT_KINDS, POINT_SOURCES, USAGE_UNITS, _elapsed_days, _future_reading, _is_calendar, _manual_readings,
     _rate, _reading_at, _reading_time, _readings, _rkey, _subject, _task_point, _use_unit, _when,
 )
 from backend.maintenance.core.terms import OPEN_STATUSES
+from backend.maintenance.core import limits as _limits
 
 
 class MeasurementOps:
@@ -370,9 +371,9 @@ class MeasurementOps:
         if total and self.limited:
             day = _server_today()  # the server's day: one counter for every workspace
             used = self.s.series_days.get((self.org, day), 0)
-            if used + total > _sv().MAX_READINGS_PER_DAY:
+            if used + total > _limits.MAX_READINGS_PER_DAY:
                 raise RateLimited(f"This workspace has stored {used:,} automated readings today; the limit is "
-                                  f"{_sv().MAX_READINGS_PER_DAY:,} a day.")
+                                  f"{_limits.MAX_READINGS_PER_DAY:,} a day.")
             self.s.series_days = {k: v for k, v in self.s.series_days.items() if k[1] == day}
             self.s.series_days[(self.org, day)] = used + total
         stored, alarms = 0, []

@@ -288,9 +288,8 @@ def test_only_web_links_are_kept(m, url):
 
 
 def test_documents_per_target_are_limited(m, monkeypatch):
-    from backend.maintenance import service
 
-    monkeypatch.setattr(service, "MAX_DOCUMENTS_EACH", 2)
+    monkeypatch.setattr("backend.maintenance.core.dates_costs.MAX_DOCUMENTS_EACH", 2)
     pid = m.create_position("P")["id"]
     m.add_document("https://example.com/1", target_id=pid)
     m.add_document("https://example.com/2", target_id=pid)

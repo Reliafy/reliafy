@@ -30,7 +30,7 @@ from backend.mcp.actions.rbd_shapes import (
     NetworkTerminals, Preventive, Production, ProofTest, RbdEdge, RbdNode, RepairQuality, Replacement, Stage,
     _STAGE_BLOCK_KEYS, _get_rbd, _rbd_brief,
 )
-from backend.mcp.hooks import _caller, _owners
+from backend.mcp import auth as _auth
 
 
 def _stage_graph(db, uid: str, stages: list[Stage], repairable: bool) -> dict:
@@ -115,9 +115,9 @@ def create_rbd(
     modelled as redundancy, and guessed models marked placeholder=true (guide topic rbds). Repairable diagrams need
     a repair model on every block. Returns the node ids and structure_summary, the diagram in one line: check it
     against what the user described."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
-    owners = _owners(uid)
+    owners = _auth._owners(uid)
     if (nodes is None) == (stages is None):
         raise ToolError("Give either nodes + edges (graph form) or stages (simple form) — exactly one.")
     if stages is not None and edges:
@@ -413,9 +413,9 @@ def clone_rbd(
 ) -> dict[str, Any]:
     """Copy a diagram (a shared sample or the user's own) to a new one in the user's workspace,
     to edit (samples are read-only). The diagram only: not saved results or share links."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
-    owners = _owners(uid)
+    owners = _auth._owners(uid)
     src = _get_rbd(db, uid, rbd_id)
     new_name = (name or "").strip() or f"{src.name} (copy)"
     graph = copy.deepcopy(src.graph or {})
@@ -447,9 +447,9 @@ def edit_rbd(
     network}; add_ccf {members, beta | alpha | shocks, basis, mgl, testing, id} / remove_ccf {id}. dry_run checks without saving;
     if_updated_at refuses if it changed since. Returns a line per op, structure_summary and the warnings this
     edit added."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
-    owners = _owners(uid)
+    owners = _auth._owners(uid)
     rbd = _get_rbd(db, uid, rbd_id)
     if samples_service.is_sample(rbd.owner_id) or rbd.owner_id != uid:
         raise ToolError(f"“{rbd.name}” is a shared sample: samples are read-only — change rbd_clone it first, then "

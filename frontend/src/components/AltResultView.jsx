@@ -9,7 +9,7 @@ import Panel from "./Panel.jsx";
 import AltLifeStress from "./alt/AltLifeStress.jsx";
 import AltDiagnostics from "./alt/AltDiagnostics.jsx";
 import AltData from "./alt/AltData.jsx";
-import { altTabs, defaultUse, resolveAltTab, seriesLabel, shapeParam, useForModel } from "../altFrame.js";
+import { altTabs, defaultUse, resolveAltTab, seriesLabel, shapeParam, stressAtUseFor } from "../altFrame.js";
 import { formatNumber } from "../format.js";
 import "./alt/AltFrame.css";
 import Callout from "./ui/Callout.jsx";
@@ -47,7 +47,7 @@ export default function AltResultView({ results, modelId = null, name = null, da
   const [edited, setEdited] = useState(!!initialUse);
   const setUse = (next) => {
     setUseRaw(next); setEdited(true);
-    onUseStress?.(useForModel(r, next));
+    onUseStress?.(stressAtUseFor(r, next));
     onUseTyped?.(next);
   };
   const [calc, setCalc] = useState(() => initAltCalc(r));
@@ -68,7 +68,7 @@ export default function AltResultView({ results, modelId = null, name = null, da
   } else if (tab === "calc") {
     body = <AltCalculator modelId={modelId} results={r} use={use} onUse={setUse} state={calc} setState={setCalc} />;
   } else if (tab === "diag") {
-    body = <AltDiagnostics results={r} modelId={modelId} name={name} use={edited ? useForModel(r, use) : null}
+    body = <AltDiagnostics results={r} modelId={modelId} name={name} use={edited ? stressAtUseFor(r, use) : null}
                            onPick={onPick} />;
   } else if (tab === "data") {
     body = <AltData results={r} datasetId={datasetId} />;

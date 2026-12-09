@@ -18,6 +18,7 @@ orders.
 """
 
 from __future__ import annotations
+from backend.maintenance.core import errors as _errors
 
 MAX_SEARCH = 50  # results of each kind one search returns
 
@@ -85,7 +86,7 @@ class AssetSearchOps:
         try:
             limit = max(1, min(int(limit), MAX_SEARCH))
         except (TypeError, ValueError):
-            raise _sv().Invalid("limit is a whole number.")
+            raise _errors.Invalid("limit is a whole number.")
         designs = self._design_ids()
 
         def hit(*texts) -> bool:

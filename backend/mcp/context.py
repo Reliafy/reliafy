@@ -7,7 +7,6 @@ Part of the core MCP tools (see backend/mcp_server.py, which re-exports every na
 from backend import config
 from backend.services import access as access_service
 
-from backend.mcp.hooks import _owners
 from backend.numbers import finite_or_none as _finite  # noqa: F401 - the action modules' name for it
 
 
@@ -19,11 +18,13 @@ def _db():
 
 def _reader(user: dict) -> "access_service.AccessCtx":
     """The caller's access context for MCP: personal workspace, reads scoped to
-    :func:`_owners` (no team or shared-to-me fallback)."""
+    ``auth._owners`` (no team or shared-to-me fallback)."""
+    from backend.mcp import auth as _auth  # auth imports this module
+
     uid = user["uid"]
     return access_service.AccessCtx(
         user=user, uid=uid, workspace=access_service.PERSONAL, write_owner=uid,
-        read_owners=_owners(uid), list_owners=uid, share_fallback=False,
+        read_owners=_auth._owners(uid), list_owners=uid, share_fallback=False,
     )
 
 

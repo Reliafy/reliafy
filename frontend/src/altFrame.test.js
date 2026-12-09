@@ -124,37 +124,37 @@ test("the shape's interval says its level: 90% by the rule, a fit's own level wh
 });
 
 test("a temperature given in °C is shown and entered in °C, asked in kelvin", async () => {
-  const { defaultUse, useForModel, levelWords, kelvinWords, inputStressName } = await import("./altFrame.js");
+  const { defaultUse, stressAtUseFor, levelWords, kelvinWords, inputStressName } = await import("./altFrame.js");
   const r = {
     stresses: [{ key: "s1", column: "temp_C", label: "Temperature", unit: "K", entered_unit: "°C" }],
     levels: [{ stress: [378.15] }, { stress: [398.15] }, { stress: [418.15] }],
   };
   assert.deepEqual(defaultUse(r), [105]);
-  assert.deepEqual(useForModel(r, ["40"]), [313.15]);
+  assert.deepEqual(stressAtUseFor(r, ["40"]), [313.15]);
   assert.equal(levelWords([378.15], r.stresses), "105 °C");
   assert.equal(kelvinWords(r, ["40"]), "40 °C is 313.15 K");
   assert.equal(inputStressName(r.stresses[0]), "Temperature (°C)");
   // A model fitted in kelvin is as before.
   const k = { stresses: [{ key: "s1", label: "Temperature", unit: "K" }], levels: [{ stress: [378.15] }] };
-  assert.deepEqual(useForModel(k, ["313.15"]), [313.15]);
+  assert.deepEqual(stressAtUseFor(k, ["313.15"]), [313.15]);
   assert.equal(kelvinWords(k, ["313.15"]), null);
   const f = { stresses: [{ unit: "K", entered_unit: "°F", label: "T" }], levels: [{ stress: [313.15] }] };
   assert.deepEqual(defaultUse(f), [104]);
-  assert.deepEqual(useForModel(f, ["104"]), [313.15]);
+  assert.deepEqual(stressAtUseFor(f, ["104"]), [313.15]);
 });
 
-test("useRangeWarning: says when the use stress is far from the tested ones", async () => {
-  const { useRangeWarning } = await import("./altFrame.js");
+test("rangeWarningAtUse: says when the use stress is far from the tested ones", async () => {
+  const { rangeWarningAtUse } = await import("./altFrame.js");
   const r = { stresses: [{ label: "Voltage", unit: "kV" }], levels: [{ stress: [30] }, { stress: [33] }, { stress: [36] }] };
-  const w = useRangeWarning(r, [20], { value: 10990 });
+  const w = rangeWarningAtUse(r, [20], { value: 10990 });
   assert.match(w, /^20 kV is well below the tested 30–36 kV \(an acceleration factor of 10,990×\)/);
   // Outside at all is an extrapolation; inside is not.
-  assert.match(useRangeWarning(r, [27]), /^27 kV is below the tested 30–36 kV\. The life here rests on/);
-  assert.equal(useRangeWarning(r, [33]), null);
-  assert.equal(useRangeWarning(r, [36]), null);
+  assert.match(rangeWarningAtUse(r, [27]), /^27 kV is below the tested 30–36 kV\. The life here rests on/);
+  assert.equal(rangeWarningAtUse(r, [33]), null);
+  assert.equal(rangeWarningAtUse(r, [36]), null);
   // A temperature entered in °C reads back in °C.
   const t = { stresses: [{ label: "Temperature", entered_unit: "°C" }], levels: [{ stress: [378.15] }, { stress: [418.15] }] };
-  assert.match(useRangeWarning(t, [313.15]), /^40 °C is well below the tested 105–145 °C/);
+  assert.match(rangeWarningAtUse(t, [313.15]), /^40 °C is well below the tested 105–145 °C/);
 });
 
 test("activationEnergy: SurPyval's own value; a × k only for the temperature–nonthermal model", async () => {

@@ -7,9 +7,10 @@ from backend.maintenance.store import new_id
 from backend.maintenance.core.dates_costs import _flag_value
 from backend.maintenance.core.errors import Invalid, NotFound
 from backend.maintenance.core.helpers import _text, _with_first, derived_title, merged_notes, shortened
-from backend.maintenance.core.limits import MAX_PART_LISTINGS, _sv
+from backend.maintenance.core.limits import MAX_PART_LISTINGS
 from backend.maintenance.projectors.rcm import _STANDARD_FIELDS, _links_note
 from backend.maintenance.projectors.tasks import _ANALYSIS, _TASK_EXTRAS
+from backend.maintenance.core import limits as _limits
 
 
 class PositionOps:
@@ -27,7 +28,7 @@ class PositionOps:
             self._parent_node(parent_id)
         location_id = self._location_ref(location_id, realm=self._position_realm(parent_id))
         context = _text(operating_context, "operating context")
-        self._quota("Position", _sv().MAX_POSITIONS)
+        self._quota("Position", _limits.MAX_POSITIONS)
         pid = new_id()
         self._emit("position.created", {
             "id": pid, "name": name, "tag": _text(tag, "tag"), "parent_id": parent_id or None,
@@ -190,8 +191,8 @@ class PositionOps:
             tasks = [t for t in self.s.inn(self.org, src["id"], "ON") if t["label"] == "Task" and not t.get("retired")]
             listings = self._listings_at(src["id"])
             size += 1 + len(modes) + len(tasks) + len(listings)
-            if size > _sv().MAX_COPY_NODES:
-                raise Invalid(f"That's more than {_sv().MAX_COPY_NODES} positions, failure modes, tasks and parts-list "
+            if size > _limits.MAX_COPY_NODES:
+                raise Invalid(f"That's more than {_limits.MAX_COPY_NODES} positions, failure modes, tasks and parts-list "
                               "entries to copy at once. Copy a smaller part of it.")
             plan.append((src, new_pid, label, parent, modes, tasks, listings, self._own_location(src["id"])))
             for child in sorted(self.s.inn(self.org, src["id"], "PART_OF"), key=lambda c: c["name"].lower()):
@@ -220,7 +221,7 @@ class PositionOps:
         copied_modes: dict[str, str] = {}  # every copied failure mode -> its copy (across the branch)
         copied_tasks: list[tuple[list, str]] = []  # (the modes a task prevented, its copy's id)
         task_copies: dict[str, str] = {}  # every copied task -> its copy
-        self._quota("Position", _sv().MAX_POSITIONS, adding=len(plan))
+        self._quota("Position", _limits.MAX_POSITIONS, adding=len(plan))
         self._quota("PartListing", MAX_PART_LISTINGS, adding=sum(len(x[6]) for x in plan), what="parts-list entries")
         for src, pid, label, parent, modes, tasks, listings, place in plan:
             # A location set on the original comes with the copy (one inherited stays inherited).
@@ -354,7 +355,7 @@ class PositionOps:
                 if e["id"] in ff_ids or e.get("removed"):
                     continue
                 if self._ff_position_id(e["id"]) in above and \
-                        len(self.s.out(self.org, e["id"], "RESULTS_FROM")) < _sv().MAX_CAUSES:
+                        len(self.s.out(self.org, e["id"], "RESULTS_FROM")) < _limits.MAX_CAUSES:
                     self._link_event("functional_failure.linked", e["id"], copy)
                 else:
                     skipped += 1

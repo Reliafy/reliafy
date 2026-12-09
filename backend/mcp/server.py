@@ -22,7 +22,7 @@ from backend.services import tokens as tokens_service
 from backend.services.rbd_analysis import AnalysisError
 from backend.services.strategy import StrategyError
 
-from backend.mcp.hooks import _caller, _run_in_slot
+from backend.mcp import auth as _auth
 from backend.mcp.plans import DATA_NOTICE, Refusal, TEXT_RESULT_TOOLS, _CALL, _gate, _log_call, _refund
 
 
@@ -110,7 +110,7 @@ def _tool_scope(annotations: ToolAnnotations) -> str:
 def _require_scope(ctx: Context, scope: str) -> None:
     """Refuse a tool an API token's scopes don't cover (sessions via OAuth have
     every scope)."""
-    if not tokens_service.has_scope(_caller(ctx), scope):
+    if not tokens_service.has_scope(_auth._caller(ctx), scope):
         raise ToolError(tokens_service.scope_message(scope))
 
 
@@ -129,7 +129,7 @@ def _slot_key(ctx: Context | None) -> str:
     """Whose slots a call uses: the signed-in user's id."""
     if ctx is None:
         return ""
-    return str(_caller(ctx)["uid"])
+    return str(_auth._caller(ctx)["uid"])
 
 
 def _tool(name: str, annotations: ToolAnnotations, title: str,
@@ -200,7 +200,7 @@ def _tool(name: str, annotations: ToolAnnotations, title: str,
         @functools.wraps(fn)
         async def limited(*args, **kwargs):
             ctx = next((v for v in (*args, *kwargs.values()) if isinstance(v, Context)), None)
-            return await _run_in_slot(_slot_key(ctx), lambda: wrapper(*args, **kwargs),
+            return await _mcp_server()._run_in_slot(_slot_key(ctx), lambda: wrapper(*args, **kwargs),
                                       heavy=key_of(kwargs) in HEAVY_TOOLS)
 
         mcp.add_tool(limited, name=name, title=title, annotations=annotations,
@@ -208,3 +208,11 @@ def _tool(name: str, annotations: ToolAnnotations, title: str,
         return wrapper
 
     return decorator
+
+
+def _mcp_server():
+    """``backend.mcp_server``, read when called (it imports this package, and tests
+    replace its ``_run_in_slot``)."""
+    from backend import mcp_server
+
+    return mcp_server

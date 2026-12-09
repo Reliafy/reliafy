@@ -6,7 +6,8 @@ from backend.maintenance.store import new_id
 from backend.maintenance.core.dates_costs import _key
 from backend.maintenance.core.errors import Invalid, LimitReached, NotFound, work_management_on
 from backend.maintenance.core.helpers import _text
-from backend.maintenance.core.limits import MAX_CONDITION_DEPTH, _sv
+from backend.maintenance.core.limits import MAX_CONDITION_DEPTH
+from backend.maintenance.core import limits as _limits
 
 
 class ConditionOps:
@@ -92,7 +93,7 @@ class ConditionOps:
             raise Invalid(f"Conditions go at most {MAX_CONDITION_DEPTH} levels deep.")
         if self._condition_sibling(parent and parent["id"], name):
             raise Invalid(f"There's already a condition called {name} there.")
-        self._quota("Condition", _sv().MAX_CONDITIONS)
+        self._quota("Condition", _limits.MAX_CONDITIONS)
         cid = new_id()
         self._emit("condition.created", {
             "id": cid, "name": name, "parent_id": parent and parent["id"], "kind": kind, "unit": unit,
@@ -198,8 +199,8 @@ class ConditionOps:
         value = None if excluded else self._condition_value(cond, value)
         note = _text(note, "note", max_len=500)
         own = {c["id"]: (props, ex) for c, props, ex in self._own_conditions(node["id"])}
-        if cond["id"] not in own and len(own) >= _sv().MAX_CONDITIONS_EACH:
-            raise LimitReached(f"At most {_sv().MAX_CONDITIONS_EACH} conditions on one {node['label'].lower()}.")
+        if cond["id"] not in own and len(own) >= _limits.MAX_CONDITIONS_EACH:
+            raise LimitReached(f"At most {_limits.MAX_CONDITIONS_EACH} conditions on one {node['label'].lower()}.")
         now = own.get(cond["id"])
         if now is None or now[1] != excluded or now[0].get("note", "") != note or now[0].get("value") != value:
             self._emit("condition.applied", {"target_id": node["id"], "condition_id": cond["id"], "note": note,

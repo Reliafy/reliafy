@@ -10,7 +10,7 @@ import Chip from "../components/ui/Chip.jsx";
 import ModelFrame from "../components/model/ModelFrame.jsx";
 import DownloadPythonItem from "../components/model/DownloadPythonItem.jsx";
 import useTabParam from "../components/model/useTabParam.js";
-import { altAnswerParts, useForModel } from "../altFrame.js";
+import { altAnswerParts, stressAtUseFor } from "../altFrame.js";
 import { itemName } from "../components/LibRows.jsx";
 import { altPlanLink, altPrefill } from "../testPlanning.js";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
@@ -90,7 +90,7 @@ export default function AltModelPage() {
           <DownloadPythonItem download={() => downloadModelPython("alt", model.id)} onError={setError} />
           {altPrefill(r) && (
             <Link className="ovm-item" to={altPlanLink(model.id, useStress
-              ?? (Array.isArray(model.spec?.use_stress) ? useForModel(r, model.spec.use_stress) : null))}
+              ?? (Array.isArray(model.spec?.use_stress) ? stressAtUseFor(r, model.spec.use_stress) : null))}
                   title="The stresses, the units at each and the failures to expect, from this fit">
               Plan the next test
             </Link>

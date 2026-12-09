@@ -22,7 +22,7 @@ from backend.mcp.context import _db, _url
 from backend.mcp.plans import _usage_plan
 
 from backend.mcp.actions.rbd_build import _rbd_outline
-from backend.mcp.hooks import _caller
+from backend.mcp import auth as _auth
 
 #: The MCP layer's one logger, under the name it has always had, so its log lines read as before.
 logger = logging.getLogger("backend.mcp_server")
@@ -200,7 +200,7 @@ def create_upload(
     """A single-use link (15 minutes) to send a file without pasting it: run the returned curl
     PUT from a shell that can read the file, then import with upload_id. If the PUT can't connect, retry once on
     url_fallback; if that fails too, follow the response's fallback (guide topic uploads)."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     if purpose == "document":
         from backend.maintenance.access import allowed
 
@@ -238,7 +238,7 @@ def inspect_upload(ctx: Context, upload_id: _UPLOAD_ID) -> dict[str, Any]:
     """An uploaded file before importing it: a workbook's sheets with header rows, columns,
     row counts, sample rows and a guessed mapping (looks_like); a diagram file's diagrams and block counts; a
     CSV's columns. Only the user's own uploads."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     doc, data = uploads_service.read(db, upload_id, user["uid"])
     with _untrusted_file(user["uid"]):
         details = uploads_service.inspect(doc, data)
@@ -267,7 +267,7 @@ def upload_file_part(
     url_fallback) can't get through. Parts 0, 1, 2… one call at a time (about 48 KB of the file each), last=true
     with sha256 on the final one; then import as usual. For files up to a few hundred KB; not counted against
     the Free allowance."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     data = uploads_service.decode_part(data_base64)
     return uploads_service.write_part(db, upload_id, user["uid"], part_index, data, last, sha256)
 

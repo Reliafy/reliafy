@@ -62,6 +62,10 @@ from __future__ import annotations
 import re
 
 from backend.maintenance.store import GraphStore
+from backend.maintenance import store as _store_mod
+from backend.maintenance.core import errors as _errors
+from backend.maintenance.core import limits as _limits
+from backend.maintenance.core import terms as _terms
 
 #: The sample product's key (templates.py adds the sample): a copy is marked with it
 #: when added (``from_template``). Copies added before Nov 2026 have no mark: they are
@@ -181,7 +185,7 @@ class ProductOps:
     def _not_a_design(self, position_id: str) -> None:
         """Refuse fitting at a design's position: a design has no items."""
         if self._design_root_of(position_id):
-            raise _sv().Invalid("This is a product's design: fit items into an item built from it.")
+            raise _errors.Invalid("This is a product's design: fit items into an item built from it.")
 
     def _tree_positions(self, root_id: str) -> list[dict]:
         """Every position in a tree (retired ones too), the top first: positions
@@ -224,10 +228,10 @@ class ProductOps:
     def _live_design(self, product_id) -> dict:
         node = self._get(str(product_id or ""), "Position")
         if not node.get("design"):
-            raise _sv().Invalid(f"{node['name']} isn't a product: declare its tree as a design first, or pick a "
+            raise _errors.Invalid(f"{node['name']} isn't a product: declare its tree as a design first, or pick a "
                                 "product from the list.")
         if node.get("retired"):
-            raise _sv().Invalid(f"{node['name']} has been retired: restore it first.")
+            raise _errors.Invalid(f"{node['name']} has been retired: restore it first.")
         return node
 
     # -- design locations (a product's physical layout) and the copies a built unit carries
@@ -284,7 +288,7 @@ class ProductOps:
     def _guard_design_location(self, loc: dict, what: str) -> None:
         """A design location holds no items, stock or work (a design is a template)."""
         if loc.get("design_of"):
-            raise _sv().Invalid(f"{loc['name']} is a product's design location: it has no {what}. Use a place "
+            raise _errors.Invalid(f"{loc['name']} is a product's design location: it has no {what}. Use a place "
                                 "you look after, or the location an item built from the product carries.")
 
     def _realm_of(self, owner_id) -> tuple[str, str]:
@@ -292,7 +296,7 @@ class ProductOps:
         node = self._get(str(owner_id or ""), "Position")
         realm = self._position_realm(node["id"])
         if realm is None or realm[1] != node["id"]:
-            raise _sv().Invalid(f"{node['name']} isn't a product or an item built from one: give the product's id "
+            raise _errors.Invalid(f"{node['name']} isn't a product or an item built from one: give the product's id "
                                 "(its design's top position) or a built item's top position.")
         return realm
 
@@ -328,7 +332,7 @@ class ProductOps:
         part = self._live_part(part_id)
         for other in self.s.inn(self.org, part["id"], "DESIGN_OF"):
             if other["id"] != but and other.get("design") and not other.get("retired"):
-                raise _sv().Invalid(f"Part {part['part_number']} is already the product {other['name']}. A part is "
+                raise _errors.Invalid(f"Part {part['part_number']} is already the product {other['name']}. A part is "
                                     "one product; make a new part number for a variant.")
         return part
 
@@ -389,7 +393,7 @@ class ProductOps:
         if number and any(pt["part_number"].lower() == number.lower() for pt in self.s.nodes(self.org, "Part")):
             raise sv.Invalid(f"Part number {number} is already in the catalogue: pass its part_id to make it this "
                              "product, or choose another number.")
-        self._quota("Position", sv.MAX_POSITIONS)
+        self._quota("Position", _limits.MAX_POSITIONS)
         if number:
             part = self.create_part(number, name)
         root = self.create_position(name, description=description)
@@ -483,7 +487,7 @@ class ProductOps:
         involving an item (item_id)."""
         wanted = set(self._report_scope(top_id)) if top_id else set()
         return {r["id"] for r in self.s.nodes(self.org, "FailureReport")
-                if r["status"] in _sv().OPEN_REPORT_STATUSES
+                if r["status"] in _terms.OPEN_REPORT_STATUSES
                 and (r.get("position_id") in wanted or (item_id and r.get("item_id") == item_id))}
 
     def _open_reports_in(self, top_id: str) -> int:
@@ -536,7 +540,7 @@ class ProductOps:
         """One product: as in the list."""
         node = self._get(product_id, "Position")
         if not node.get("design"):
-            raise _sv().Invalid(f"{node['name']} isn't a product.")
+            raise _errors.Invalid(f"{node['name']} isn't a product.")
         return self._product_row(node)
 
     def product_items(self, product_id: str) -> dict:
@@ -545,7 +549,7 @@ class ProductOps:
         failure reports in its tree, its tree's top position and the item."""
         design = self._get(product_id, "Position")
         if not design.get("design"):
-            raise _sv().Invalid(f"{design['name']} isn't a product.")
+            raise _errors.Invalid(f"{design['name']} isn't a product.")
         rows = []
         for top in self._built_tops(product_id):
             if top.get("retired"):
@@ -620,8 +624,8 @@ class ProductOps:
                "counts": counts, "positions": rows[:SHOWN_PATHS], "top_position_id": None}
         if dry_run:
             return out
-        self._quota("Item", sv.MAX_ITEMS)
-        self._quota("Position", sv.MAX_POSITIONS, adding=len(plan))
+        self._quota("Item", _limits.MAX_ITEMS)
+        self._quota("Position", _limits.MAX_POSITIONS, adding=len(plan))
         mapping = {src["id"]: pid for src, pid, *_ in plan}
         # The design's physical layout comes with it: the unit carries a copy of its
         # locations, and each copied position is placed at the copy of its design's.
@@ -673,7 +677,7 @@ class ProductOps:
         if len(members) < 2 or not 1 <= int(g.get("k") or 1) < len(members) \
                 or any(self._in_live_group(pid) for pid in members):
             return None
-        gid = _sv().new_id()
+        gid = _store_mod.new_id()
         self._emit("group.created", {"id": gid, "name": g["name"], "k": g["k"], "mode": g.get("mode") or "active",
                                      "standby": g.get("standby") or "cold", "on": self.today(),
                                      "design_group_id": g["id"]})
@@ -846,7 +850,7 @@ class ProductOps:
         if " › " in wanted:
             labelled = [d for d, v in designs.items() if _class_norm(v["label"]) == norm]
             if len(labelled) > 1:
-                raise _sv().Invalid(f"More than one design position is “{wanted}”: pass its class_key "
+                raise _errors.Invalid(f"More than one design position is “{wanted}”: pass its class_key "
                                     f"(e.g. {DESIGN_CLASS}{labelled[0]}) instead.")
             if labelled:
                 return DESIGN_CLASS + labelled[0]

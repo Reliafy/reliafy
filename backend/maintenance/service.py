@@ -91,6 +91,7 @@ from backend.maintenance import visit_costs as _visit_costs
 from backend.maintenance import shutdowns as _shutdowns
 from backend.maintenance import operations as _operations
 from backend.maintenance import purge as _purge  # noqa: F401
+from backend.maintenance.core import limits as _limits
 
 logger = logging.getLogger(__name__)
 
@@ -315,12 +316,12 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
         window = self.s.write_windows.get(self.org)
         if window is None or now - window[0] >= 60:
             window = self.s.write_windows[self.org] = [now, 0]
-        if window[1] >= WRITES_PER_MINUTE:
-            raise RateLimited(f"Too many changes in the last minute (at most {WRITES_PER_MINUTE}). "
+        if window[1] >= _limits.WRITES_PER_MINUTE:
+            raise RateLimited(f"Too many changes in the last minute (at most {_limits.WRITES_PER_MINUTE}). "
                               "Wait a moment and try again.")
         window[1] += 1
-        if self.s.event_count(self.org) >= MAX_EVENTS:
-            raise LimitReached(f"This maintenance workspace has reached its limit of {MAX_EVENTS:,} recorded changes.")
+        if self.s.event_count(self.org) >= _limits.MAX_EVENTS:
+            raise LimitReached(f"This maintenance workspace has reached its limit of {_limits.MAX_EVENTS:,} recorded changes.")
 
     def _quota(self, label: str, limit: int, adding: int = 1, what: str = "") -> None:
         if self.limited and self.s.count(self.org, label) + adding > limit:

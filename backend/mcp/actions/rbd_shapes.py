@@ -18,7 +18,7 @@ from backend.units import canonical_unit
 from backend.mcp.context import _db, _url
 
 from backend.mcp.actions._shared import Param
-from backend.mcp.hooks import _caller, _owners
+from backend.mcp import auth as _auth
 
 
 # ---------------------------------------------------------------------------
@@ -40,7 +40,7 @@ def _rbd_brief(rbd) -> dict:
 
 
 def _get_rbd(db, uid: str, rbd_id: str):
-    rbd = rbds_service.get_rbd(db, rbd_id, _owners(uid))
+    rbd = rbds_service.get_rbd(db, rbd_id, _auth._owners(uid))
     if rbd is None:
         raise ToolError("RBD not found.")
     # Its unit as shown (#265: "hours" reads "Hours"); the stored spelling is
@@ -51,8 +51,8 @@ def _get_rbd(db, uid: str, rbd_id: str):
 
 def list_rbds(ctx: Context) -> dict[str, Any]:
     """Saved reliability block diagrams: id, name, repairable or not, unit and block count."""
-    user, db = _caller(ctx), _db()
-    return {"rbds": [_rbd_brief(r) for r in rbds_service.list_rbds(db, _owners(user["uid"]))]}
+    user, db = _auth._caller(ctx), _db()
+    return {"rbds": [_rbd_brief(r) for r in rbds_service.list_rbds(db, _auth._owners(user["uid"]))]}
 
 
 def get_rbd(
@@ -61,7 +61,7 @@ def get_rbd(
 ) -> dict[str, Any]:
     """A diagram's structure in the compact node form change rbd_create takes (nodes with their models,
     edges, unit), with the blocks still on placeholder models."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     rbd = _get_rbd(db, user["uid"], rbd_id)
     graph = rbd.graph or {}
     out = {**_rbd_brief(rbd), "graph": rbd_graph.compact_graph(graph),

@@ -41,8 +41,8 @@ const Probe = ({ hook }) => String(hook());
 test("the first render already has the window's answer", () => {
   const q = "(max-width: 899px)";
   withWindow(fakeWindow(new Set([q])), () => {
-    assert.equal(renderToString(createElement(Probe, { hook: () => useMediaQuery(q) })), "true");
-    assert.equal(renderToString(createElement(Probe, { hook: () => useMediaQuery("(min-width: 1500px)") })), "false");
+    assert.equal(renderToString(createElement(Probe, { hook: function useAsked() { return useMediaQuery(q); } })), "true");
+    assert.equal(renderToString(createElement(Probe, { hook: function useWide() { return useMediaQuery("(min-width: 1500px)"); } })), "false");
   });
 });
 
@@ -58,7 +58,7 @@ test("usePhone asks for the phone width, 720 px and under", () => {
 
 test("without window.matchMedia the hook throws, as each copy did", () => {
   withWindow({}, () => {
-    assert.throws(() => renderToString(createElement(Probe, { hook: () => useMediaQuery("(max-width: 1px)") })), TypeError);
+    assert.throws(() => renderToString(createElement(Probe, { hook: function useTiny() { return useMediaQuery("(max-width: 1px)"); } })), TypeError);
   });
 });
 

@@ -27,7 +27,7 @@ from backend.mcp.actions.datasets import (
     _RAllFailed, _RC, _RE, _RI, _RInvert, _RM, _RMUnit, _RMeanings, _RN, _RNotUsed, _ROneStream, _RRecordEnd, _RS,
     _RTL, _RTR, _RUnit, _RX, _RX2, _RX2Unit, _RXL, _RXR, _RZ, _RZUnits, _reading_given, _reading_out,
 )
-from backend.mcp.hooks import _caller, _owners
+from backend.mcp import auth as _auth
 
 
 # ---------------------------------------------------------------------------
@@ -76,12 +76,12 @@ def update_model(
     """Rename one of the user's own models (life or recurrent) or set its notes; or, for a life model
     saved from parameters, its unit and numbers as a new version (params). Never a fit to data,
     never a sample."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     if params is not None or unit is not None:
         if params is None or not distribution:
             raise ToolError("Send params with distribution (and unit) to edit a model saved from parameters.")
-        m = models_service.get_model(db, model_id, _owners(uid))
+        m = models_service.get_model(db, model_id, _auth._owners(uid))
         if m is None:
             raise ToolError("Model not found.")
         if samples_service.is_sample(m.owner_id):
@@ -99,10 +99,10 @@ def update_model(
                 "name": m.name, "version": spec.get("version"), "unit": (m.results or {}).get("unit"),
                 "url": _url(f"/models/m/{m.id}")}
     name, notes = _details(name, notes)
-    m = models_service.get_model(db, model_id, _owners(uid))
+    m = models_service.get_model(db, model_id, _auth._owners(uid))
     service, kind = models_service, "life"
     if m is None:
-        m, service, kind = recurrent_service.get_model(db, model_id, _owners(uid)), recurrent_service, "recurrent"
+        m, service, kind = recurrent_service.get_model(db, model_id, _auth._owners(uid)), recurrent_service, "recurrent"
     if m is None:
         raise ToolError("Model not found.")
     if samples_service.is_sample(m.owner_id):
@@ -134,16 +134,16 @@ def adjust_model(
     lower bounds holding hr fixed (SurPyval gives none on the mean with hr)."""
     from backend.services import model_adjust
 
-    user, db = _caller(ctx), _db()
-    model = models_service.get_model(db, model_id, _owners(user["uid"]))
+    user, db = _auth._caller(ctx), _db()
+    model = models_service.get_model(db, model_id, _auth._owners(user["uid"]))
     if model is None:
         raise ToolError("Model not found (list kind models).")
     try:
-        before = model_adjust.preview(db, model, _owners(user["uid"]), hazard_ratio, life_scale)
+        before = model_adjust.preview(db, model, _auth._owners(user["uid"]), hazard_ratio, life_scale)
         if not save:
             return {"saved": False, **before}
         _cap(db, user, "models", "models")
-        doc = model_adjust.adjust(db, model, _owners(user["uid"]), user["uid"], hazard_ratio, life_scale, name)
+        doc = model_adjust.adjust(db, model, _auth._owners(user["uid"]), user["uid"], hazard_ratio, life_scale, name)
     except model_adjust.AdjustError as exc:
         raise ToolError(str(exc)) from None
     return {"saved": True, **model_adjust.summary(doc, before["before"]), "assumes": before["assumes"],
@@ -164,7 +164,7 @@ def update_dataset(
 ) -> dict[str, Any]:
     """Rename one of the user's own datasets, set its notes, or change its reading (x_col, c_col, …, z_cols:
     later fits use it; models already made keep theirs); never the data, never a sample."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     given = _reading_given(x_col=x_col, xl_col=xl_col, xr_col=xr_col, c_col=c_col, n_col=n_col, tl_col=tl_col,
                            tr_col=tr_col, i_col=i_col, m_col=m_col, e_col=e_col, s_col=s_col, z_cols=z_cols,
@@ -174,7 +174,7 @@ def update_dataset(
         raise ToolError("Nothing to change: give name, notes, or the reading (x_col, c_col, …, z_cols).")
     if name is not None or notes is not None:
         name, notes = _details(name, notes)
-    ds = datasets_service.get_dataset(db, dataset_id, _owners(uid))
+    ds = datasets_service.get_dataset(db, dataset_id, _auth._owners(uid))
     if ds is None:
         raise ToolError("Dataset not found.")
     if samples_service.is_sample(ds.owner_id):
@@ -186,7 +186,7 @@ def update_dataset(
     out = {"updated": _changed(name, notes) if (name is not None or notes is not None) else [],
            "dataset_id": ds.id, "name": ds.name, "notes": ds.notes, "url": _url(f"/data/{ds.id}")}
     if given:
-        current, _ = dataset_reading.for_dataset_db(db, ds, _owners(uid))
+        current, _ = dataset_reading.for_dataset_db(db, ds, _auth._owners(uid))
         try:
             ds = datasets_service.set_reading(db, ds, dataset_reading.merged(current, given), uid)
         except dataset_reading.ReadingError as exc:
@@ -223,7 +223,7 @@ def workspace_changes(
     last visit), computed from what Reliafy stores, never estimated: new and changed items, refits whose B10 or MTTF
     moved, fleet forecasts that moved and alerts that fired (Pro), RCM evidence changes, simulations that moved.
     Start from `sentence`; report not_compared as unknown."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     try:
         period = changes_service.resolve_period(db, user["uid"], since=since, days=days,
                                                 tz=time_zones.zone(time_zones.of_owner(db, user["uid"])))
@@ -241,7 +241,7 @@ def get_account(ctx: Context) -> dict[str, Any]:
     """The plan and what's left: on Free the tool calls used and left this month and when they
     reset (Pro: unlimited); storage per kind against the plan's limits; whether simulation is included; how to
     upgrade. Never counted, and works when the allowance is used up."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     admin = billing_service.is_admin_user(user)
     unlimited = admin or not config.BILLING_ENABLED
     # The plan governing MCP use: free / pro / agent (grandfathered). Operators
@@ -302,7 +302,7 @@ def upgrade_link(
     happened. Works without Pro and when a limit is used up; a user on another paid plan gets the billing page."""
     from backend.routers.billing import start_subscription  # local: routers import after this module
 
-    user = _caller(ctx)
+    user = _auth._caller(ctx)
     base = f"{config.PUBLIC_BASE_URL or 'https://reliafy.com'}/"
     status, payload = start_subscription(_db(), user, plan, base, allow_switch=False)
     name, price = f"Reliafy {_PLAN_NAMES[plan]}", PRO_PRICE

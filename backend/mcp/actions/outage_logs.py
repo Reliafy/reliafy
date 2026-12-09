@@ -18,7 +18,7 @@ from backend.mcp.plans import _cap
 
 from backend.mcp.actions.rbd_shapes import _get_rbd
 from backend.mcp.actions.uploads import _upload_table_text
-from backend.mcp.hooks import _caller
+from backend.mcp import auth as _auth
 
 
 # ---------------------------------------------------------------------------
@@ -84,7 +84,7 @@ def upload_outage_log(
     """Save a real outage log (asset, start, end; blank end = still down) against one of
     the user's diagrams, as CSV text or an uploaded file, and return the system's observed history from it (as
     analyse rbd_system_history). Assets that match no block are listed and left out (asset_map maps them)."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     if (csv is None) == (upload_id is None):
         raise ToolError("Give either csv (text) or upload_id (a file sent through change upload_create) — exactly one.")
@@ -126,7 +126,7 @@ def system_history(
     """A diagram's observed history from its outage log (the latest unless log_id): the
     availability, outages, failures vs planned, downtime and observed MTBF over the window, the longest system
     outages with the block that caused each, and the blocks ranked by share of downtime."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     rbd = _own_rbd(db, uid, rbd_id)
     if log_id:

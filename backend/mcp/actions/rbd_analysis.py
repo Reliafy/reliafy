@@ -31,7 +31,7 @@ from backend.mcp.server import _USER_ERRORS
 
 from backend.mcp.actions._shared import _await_job, _job_pending
 from backend.mcp.actions.rbd_shapes import _get_rbd
-from backend.mcp.hooks import _caller, _owners
+from backend.mcp import auth as _auth
 
 #: The MCP layer's one logger, under the name it has always had, so its log lines read as before.
 logger = logging.getLogger("backend.mcp_server")
@@ -463,7 +463,7 @@ def _repair_availability(db, user: dict, rbd, owners: list, repair_times, period
     from backend.services.access import PERSONAL, AccessCtx
 
     uid = user["uid"]
-    actx = AccessCtx(user=user, uid=uid, workspace=PERSONAL, write_owner=uid, read_owners=_owners(uid),
+    actx = AccessCtx(user=user, uid=uid, workspace=PERSONAL, write_owner=uid, read_owners=_auth._owners(uid),
                      list_owners=uid, share_fallback=False)
     try:
         out = repair_payload(db, actx, rbd.graph or {}, rbd, owners, repairs=repair_times, period=period)
@@ -481,7 +481,7 @@ def _first_failure_answer(db, user: dict, rbd, graph: dict, owners: list, head: 
     from backend.services.access import PERSONAL, AccessCtx
 
     uid = user["uid"]
-    actx = AccessCtx(user=user, uid=uid, workspace=PERSONAL, write_owner=uid, read_owners=_owners(uid),
+    actx = AccessCtx(user=user, uid=uid, workspace=PERSONAL, write_owner=uid, read_owners=_auth._owners(uid),
                      list_owners=uid, share_fallback=False)
     state = ({nid: v.model_dump(exclude_none=True) for nid, v in current_state.items()} if current_state else None)
     band = ({"level": confidence, "b_lives": b_lives, "times": [t for t in times or [] if t > 0][:8] or None}
@@ -604,11 +604,11 @@ def analyze_rbd(
     from backend.services.rbd_requests import availability_payload
     from backend.services.access import PERSONAL, AccessCtx
 
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     uid = user["uid"]
     rbd = _get_rbd(db, uid, rbd_id)
     graph = rbd.graph or {}
-    owners = [*_owners(uid), rbd.owner_id]
+    owners = [*_auth._owners(uid), rbd.owner_id]
     if t_max is not None and (not np.isfinite(t_max) or t_max <= 0):
         raise ToolError(f"t_max must be a positive time in the diagram's unit; got {t_max:g}. Omit it for the "
                         "automatic axis.")
@@ -675,7 +675,7 @@ def analyze_rbd(
                                          confidence=confidence, b_lives=b_lives, summary_only=summary_only)
         if graph.get("repairable"):
             actx = AccessCtx(user=user, uid=uid, workspace=PERSONAL, write_owner=uid,
-                             read_owners=_owners(uid), list_owners=uid, share_fallback=False)
+                             read_owners=_auth._owners(uid), list_owners=uid, share_fallback=False)
             state = ({nid: v.model_dump(exclude_none=True) for nid, v in current_state.items()}
                      if current_state else None)
             plan = user.get("mcp_plan", "pro")

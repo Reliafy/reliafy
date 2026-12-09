@@ -10,9 +10,10 @@ from backend.maintenance.core.helpers import (
     MAX_STANDARDS, STANDARD_COMPARATORS, _basis_text, _notes_text, _same_key, _text, merged_notes, mode_notes,
     propose_split, shortened,
 )
-from backend.maintenance.core.limits import FUNCTION_NOTES, LONG_TEXT, SHORT_TEXT, _sv
+from backend.maintenance.core.limits import FUNCTION_NOTES, LONG_TEXT, SHORT_TEXT
 from backend.maintenance.core.rcm_links import _rcm_links, _shares
 from backend.maintenance.projectors.rcm import _STANDARD_FIELDS
+from backend.maintenance.core import limits as _limits
 
 
 class RcmOps:
@@ -663,8 +664,8 @@ class RcmOps:
             if at not in seen:
                 seen.add(at)
                 stack.extend(c["id"] for c in self.s.out(self.org, at, "RESULTS_FROM"))
-        if len(linked) >= _sv().MAX_CAUSES:
-            raise Invalid(f"A functional failure can have at most {_sv().MAX_CAUSES} causes: unlink one first.")
+        if len(linked) >= _limits.MAX_CAUSES:
+            raise Invalid(f"A functional failure can have at most {_limits.MAX_CAUSES} causes: unlink one first.")
         self._link_event("functional_failure.linked", effect["id"], cause["id"])
         return self.functional_failure(effect["id"]) | {"changed": True}
 

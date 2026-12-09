@@ -15,7 +15,7 @@ from backend.services import samples as samples_service
 
 from backend.mcp.context import _db, _url
 
-from backend.mcp.hooks import _caller
+from backend.mcp import auth as _auth
 
 
 # ---------------------------------------------------------------------------
@@ -76,7 +76,7 @@ def share_link(
     """Publish a read-only page of one of the user's own items that anyone with the URL can open,
     no account needed; each call makes a new link. password=true returns a generated passphrase once: tell the user
     to send it and the link separately. Confirm with the user before sharing."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     collection = _SHARE_KINDS[kind]
     doc = db[collection].find_one({"_id": id}, {"owner_id": 1, "name": 1})
     if doc is not None and samples_service.is_sample(doc.get("owner_id")):
@@ -110,7 +110,7 @@ def list_share_links(
 ) -> dict[str, Any]:
     """The user's live share links, newest first, optionally for one kind (item_kind) or
     item (item_id): URL, item, label, protected, expiry. Passphrases are never shown again."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     links = links_service.list_links(db, user["uid"], _SHARE_KINDS[kind] if kind else None, id)
     return {"links": [_share_brief(db, link) for link in links], "count": len(links)}
 
@@ -120,7 +120,7 @@ def revoke_share_link(
     token: Annotated[str, Field(description="The link's token (list kind share_links), or its full URL.")],
 ) -> dict[str, Any]:
     """Revoke a share link (by token or URL): it stops working at once. Can't be undone."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     token = (token or "").strip().rstrip("/").rsplit("/p/", 1)[-1]
     link = links_service.resolve(db, token)
     if not token or not links_service.revoke(db, token, user["uid"]):
@@ -176,7 +176,7 @@ def create_report(
     """Several of the user's items on one print-ready share page: a title, author line,
     introduction and a note per item, each item as its share page shows it. Same password, expiry and revoke as
     create_link. Write notes from the items' results, quoting their figures as returned. Confirm first."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     sections = [{"collection": _REPORT_KINDS[it.kind], "artifact_id": it.id, "note": it.note or ""}
                 for it in items]
     try:

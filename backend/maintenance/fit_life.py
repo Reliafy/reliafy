@@ -26,6 +26,7 @@ from __future__ import annotations
 import io
 
 import numpy as np
+from backend.maintenance.core import errors as _errors
 
 DATA = ("position", "class", "both")
 METHODS = ("mle", "bayes")
@@ -42,7 +43,7 @@ def _sv():
 def _refused(message: str, context: dict):
     """A refusal that still carries what the dialog shows beside it (the history used, its counts,
     the class's numbers): the preview answers it in words with these."""
-    err = _sv().Invalid(message)
+    err = _errors.Invalid(message)
     err.context = context
     return err
 
@@ -76,7 +77,7 @@ def class_summary(m, position_id: str) -> dict | None:
         return None
     try:
         data = m.class_life_data(key)
-    except _sv().NotFound:
+    except _errors.NotFound:
         return {"name": m._class_label(key), "class_key": key, "positions": 0, "failures": 0, "suspensions": 0}
     return {"name": data["position_class"], "class_key": key, "positions": len({r["position_id"] for r in data["rows"]}),
             "failures": data["failures"], "suspensions": data["suspensions"]}
@@ -272,7 +273,7 @@ def prior_priors(base: dict, trust: str):
     try:
         return bl.priors_for(base, trust), bl.belief_note(base)
     except bl.BayesError as err:
-        raise _sv().Invalid(str(err)) from None
+        raise _errors.Invalid(str(err)) from None
 
 
 def _class_prior(sp, distribution: str, class_rows: list[dict], trust: str, cls: dict, unit: str,
@@ -425,7 +426,7 @@ def _save(m, db, p, result, model, rows, modes, data, method, distribution, unit
 
     if method == "bayes":
         if model is None:
-            raise _sv().Invalid("There's no history to fit to yet: nothing to save.")
+            raise _errors.Invalid("There's no history to fit to yet: nothing to save.")
         doc = bl.save(db, owner, model, result, None, name, note)
         source = {"method": bl.METHOD, "label": result["label"], "baseline": result["baseline"]["name"],
                   "baseline_model_id": result["baseline"].get("model_id"), "trust": result["trust"]["id"],

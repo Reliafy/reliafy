@@ -39,6 +39,7 @@ Projectors read only the payload and the node, and write through the store inter
 from __future__ import annotations
 
 from backend.maintenance.store import GraphStore
+from backend.maintenance.core import errors as _errors
 
 KINDS = ("as_new", "kijima1", "kijima2")
 BASES = ("calendar", "operating")
@@ -274,7 +275,7 @@ class RestorationOps:
     def _live_task(self, task_id) -> dict:
         task = self._get(str(task_id or ""), "Task")
         if task.get("retired"):
-            raise _sv().Invalid("That task has been retired.")
+            raise _errors.Invalid("That task has been retired.")
         return task
 
     def _task_modes(self, task_id: str) -> list[dict]:

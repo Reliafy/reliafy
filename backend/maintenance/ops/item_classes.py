@@ -8,8 +8,9 @@ from backend.maintenance.core.errors import Invalid, NotFound
 from backend.maintenance.core.helpers import _dicts, _list, _number, _text
 from backend.maintenance.core.limits import (
     MAX_ALIASES, MAX_AMOUNT, MAX_CHOICE_OPTIONS, MAX_CLASS_ATTRIBUTES, MAX_CLASS_DEPTH, MAX_LIST,
-    MAX_MANUFACTURERS, SHORT_TEXT, _sv,
+    MAX_MANUFACTURERS, SHORT_TEXT,
 )
+from backend.maintenance.core import limits as _limits
 
 
 class ItemClassOps:
@@ -140,7 +141,7 @@ class ItemClassOps:
         clash = self._attribute_clash({_key(a["name"]) for a in attrs}, parent and parent["id"], [])
         if clash:
             raise Invalid(f"{clash} is already an attribute of a class above it: it's inherited.")
-        self._quota("ItemClass", _sv().MAX_ITEM_CLASSES, what="item classes")
+        self._quota("ItemClass", _limits.MAX_ITEM_CLASSES, what="item classes")
         cid = new_id()
         self._emit("item_class.created", {
             "id": cid, "name": name, "parent_id": parent and parent["id"], "code": _text(code, "code"),
@@ -397,9 +398,9 @@ class ItemClassOps:
                                                               key=lambda c: c["name"].lower())],
             "attributes": self._effective_attributes(class_id), "own_attributes": node.get("attributes") or [],
             "counts": {"items": len(found), "parts": len(parts)},
-            "items": found[:_sv().MAX_LOCATION_POSITIONS],
+            "items": found[:_limits.MAX_LOCATION_POSITIONS],
             "parts": [self._part_brief(pt) for pt in sorted(parts, key=lambda pt: pt["part_number"].lower())
-                      ][:_sv().MAX_LOCATION_POSITIONS],
+                      ][:_limits.MAX_LOCATION_POSITIONS],
         }
 
     # ---- manufacturers: a register of makers and the names they go by ------------------
@@ -608,6 +609,6 @@ class ItemClassOps:
         return {**self._maker_brief(node), "created": node.get("created"), "retired": bool(node.get("retired")),
                 "merged_into": into and {"id": into["id"], "name": into["name"]},
                 "counts": {"items": len(found), "parts": len(parts)},
-                "items": found[:_sv().MAX_LOCATION_POSITIONS],
+                "items": found[:_limits.MAX_LOCATION_POSITIONS],
                 "parts": [self._part_brief(pt) for pt in sorted(parts, key=lambda pt: pt["part_number"].lower())
-                          ][:_sv().MAX_LOCATION_POSITIONS]}
+                          ][:_limits.MAX_LOCATION_POSITIONS]}

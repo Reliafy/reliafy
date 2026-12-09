@@ -11,7 +11,7 @@ import { costLabel, prefixCurrency, workspaceCurrency } from "../money.js";
 import Card, { CardHeader } from "./ui/Card.jsx";
 import ResultSummary from "./ui/ResultSummary.jsx";
 import SparesWhatIf from "./SparesWhatIf.jsx";
-import { SERVICE_LEVELS, fleetSparesCsv, holdText, leadTimeHint, levelText, overText, riskText, risingText, saveText, useText, yearText } from "../sparesPlan.js";
+import { SERVICE_LEVELS, fleetSparesCsv, holdText, leadTimeHint, levelText, overText, riskText, risingText, saveText, demandText, yearText } from "../sparesPlan.js";
 import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
@@ -93,7 +93,7 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
                 value: answer.reorder_at == null ? "repair each"
                   : !answer.review && answer.hold > 0 && answer.reorder_at >= answer.hold ? "one for one"
                     : formatNumber(answer.reorder_at) },
-              { label: "Expected use", value: useText(answer.expected_demand), hint: `over ${over}` },
+              { label: "Expected use", value: demandText(answer.expected_demand), hint: `over ${over}` },
               answer.stock != null && {
                 label: `Runs out with ${formatNumber(answer.stock)}`, value: riskText(answer.risk_at_stock),
                 hint: answer.to_order > 0 ? `order ${formatNumber(answer.to_order)}` : undefined,
@@ -112,7 +112,7 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
               <thead><tr><th>{label[0].toUpperCase() + label.slice(1).replace(/s$/i, "")}</th><th>Expected use over {over}</th><th>Hold</th><th>Reorder at</th></tr></thead>
               <tbody>
                 {answer.per_period.map((p) => (
-                  <tr key={p.period}><td>{p.period}</td><td className="num">{useText(p.expected_demand)}</td>
+                  <tr key={p.period}><td>{p.period}</td><td className="num">{demandText(p.expected_demand)}</td>
                     <td className="num">{formatNumber(p.hold)}</td><td className="num">{p.reorder_at == null ? "—" : formatNumber(p.reorder_at)}</td></tr>
                 ))}
               </tbody>

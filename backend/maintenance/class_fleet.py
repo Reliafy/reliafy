@@ -35,6 +35,7 @@ from collections import Counter
 from datetime import date
 
 from backend.errors import client_message
+from backend.maintenance.core import measurements as _measurements
 
 #: The most members scored in one read (each a prediction); the rest are
 #: listed with their age and reading, and the answer says so.
@@ -194,7 +195,7 @@ def _pick_point(points: list[dict], marker: str, marker_unit: str) -> tuple[dict
 
 def _readings(m, point: dict, start: str, today: str) -> list[dict]:
     """The point's readings from ``start`` to today, oldest first."""
-    rows = _sv()._readings(m.s, m.org, point, m.tz)
+    rows = _measurements._readings(m.s, m.org, point, m.tz)
     return [{"on": r["on"], "value": float(r["value"])} for r in rows
             if r.get("on") and r.get("value") is not None and start <= r["on"] <= today]
 

@@ -31,7 +31,7 @@ from backend.mcp.actions.uploads import (
     INLINE_MAX_BYTES, _IMPORT_NOTES, _OUTLINE_NODES, _RCM_VALUES, _RbdFormat, _UPLOAD_ID, _lean_outline,
     _sheet_list, _untrusted_file, _workbook_table,
 )
-from backend.mcp.hooks import _caller, _owners
+from backend.mcp import auth as _auth
 
 
 # Blocks that carry a non-repairable model of their own (not junctions, sub-systems or
@@ -86,7 +86,7 @@ def _save_imported(db, user: dict, diagrams, *, name: Optional[str], save: bool,
     diagram (named “<its name> (copy)”), which is left as it was — as the
     app's import always opens a new diagram — or, with ``replace``, over it."""
     uid = user["uid"]
-    owners = _owners(uid)
+    owners = _auth._owners(uid)
     if only:
         wanted = {o.strip().lower() for o in only if o and o.strip()}
         picked = [d for d in diagrams if d.name.strip().lower() in wanted]
@@ -228,7 +228,7 @@ def import_rbd(
     template file (upload_id), or small pasted text (content, at most 200 KB), saving each as an RBD (all or
     nothing against the plan's limit). Returns per diagram its id, unit (unit_warning when the file states none),
     structure, import notes to relay, needs_model and its nodes. save=false previews with edges and cut sets."""
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     if (upload_id is None) == (content is None):
         raise ToolError("Give either upload_id (a file sent through change upload_create) or content (small text) — "
                         "exactly one.")
@@ -256,7 +256,7 @@ def import_rbd(
                 raise _excel_mapping_error(exc, data, filename) from None
             raise
         # RePyability JSON from Reliafy: links back to the saved models and diagrams this user can open.
-        owners = _owners(user["uid"])
+        owners = _auth._owners(user["uid"])
         rbd_import.link_references(diagrams, _resolver(db, owners),
                                    lambda rid: rbds_service.get_rbd(db, rid, owners))
         if as_fault_tree:
@@ -429,7 +429,7 @@ def import_excel(
     read as last saved, never evaluated."""
     if dry_run is not None and target != "rcm":
         raise ToolError("dry_run applies to target rcm (an RBD template previews with uploads import_rbd save false).")
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     doc, data = uploads_service.read(db, upload_id, user["uid"])
     if not uploads_service.is_excel(doc) and not (target == "rcm" and position_id):  # a position takes CSV too
         raise ToolError(f"This upload isn't an Excel workbook (it's {doc.get('detected_format')}). CSV goes to "
@@ -474,7 +474,7 @@ def import_rcm(
     Only adds: importing it again adds nothing (a plain task matches by Task ID, else name)."""
     if (upload_id is None) == (csv is None):
         raise ToolError("Give exactly one of upload_id (a file from change upload_create) or csv (the text).")
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     if upload_id:
         doc, data = uploads_service.read(db, upload_id, user["uid"])
     else:

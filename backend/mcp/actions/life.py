@@ -31,7 +31,7 @@ from backend.mcp.plans import DATA_NOTICE
 from backend.mcp.registry import _pointer
 
 from backend.mcp.actions._shared import Param, _sig
-from backend.mcp.hooks import _caller, _owners
+from backend.mcp import auth as _auth
 
 
 # ---- confidence bounds for reliability_at (#134) -------------------------------
@@ -161,11 +161,11 @@ def bayes_update(
     models.link fit + baseline saves one on a position). Plenty of failures: fit instead."""
     from backend.services import bayes_life
 
-    user, db = _caller(ctx), _db()
+    user, db = _auth._caller(ctx), _db()
     if (baseline or {}).get("class_power_prior"):
         return _bayes_class_prior(user, db, baseline, x, c, trust, age)
     try:
-        base = bayes_life.baseline_from(db, _owners(user["uid"]), samples_service.hidden_sample_ids(db, user["uid"]),
+        base = bayes_life.baseline_from(db, _auth._owners(user["uid"]), samples_service.hidden_sample_ids(db, user["uid"]),
                                         baseline)
         _, result, _ = bayes_life.update(base, trust or "guide", bayes_life.given_rows(x, c), age)
     except bayes_life.BayesError as err:
@@ -188,7 +188,7 @@ def _bayes_class_prior(user, db, baseline: dict, x, c, trust, age) -> dict[str, 
     if not (config.MAINTENANCE_ENABLED and allowed(user)):
         raise ToolError("class_power_prior needs Reliafy Maintenance, which isn't on for your account.")
     m = Maintenance(get_store(), user["uid"], user["uid"], time_zone=time_zones.of_owner(db, user["uid"]))
-    owners, hidden = _owners(user["uid"]), samples_service.hidden_sample_ids(db, user["uid"])
+    owners, hidden = _auth._owners(user["uid"]), samples_service.hidden_sample_ids(db, user["uid"])
     try:
         if x:
             out = fit_life.given_with_class_prior(m, str(baseline.get("position_id") or ""), bayes_life.given_rows(x, c),
@@ -260,8 +260,8 @@ def reliability_at(
     non-parametric and mixtures interpolated (method says which). Gives R(t)'s one-sided lower bound
     and F(t)'s upper one (90% unless confidence says), with the two-sided intervals (null with bounds_note where a model has none). Regression models take covariates (or a
     covariate_schedule that changes over time) and add `life` at them: B-lives with lower bounds and the MTTF."""
-    user, db = _caller(ctx), _db()
-    owners = _owners(user["uid"])
+    user, db = _auth._caller(ctx), _db()
+    owners = _auth._owners(user["uid"])
     m = models_service.get_model(db, model_id, owners)
     if m is None:
         raise ToolError("Model not found.")
@@ -437,8 +437,8 @@ def check_life_requirement(
     confidence')? The verdict (meets / does_not_meet / unknown without bounds) turns on the B-life's one-sided
     lower bound, never the estimate; relay its summary. Not met on the bound: plan_demonstration_test sizes a
     test to show it."""
-    user, db = _caller(ctx), _db()
-    owners = _owners(user["uid"])
+    user, db = _auth._caller(ctx), _db()
+    owners = _auth._owners(user["uid"])
     m = models_service.get_model(db, model_id, owners)
     if m is None:
         raise ToolError("Model not found.")
@@ -466,8 +466,8 @@ def model_gof_test(
     data come from the fitted distribution. Saves nothing. Free."""
     from backend import gof_test
 
-    user, db = _caller(ctx), _db()
-    owners = _owners(user["uid"])
+    user, db = _auth._caller(ctx), _db()
+    owners = _auth._owners(user["uid"])
     m = models_service.get_model(db, model_id, owners)
     if m is None:
         raise ToolError("Model not found.")
@@ -507,8 +507,8 @@ def stress_strength(
     are refused. Exact or numerical, Free; saves nothing."""
     from backend.services import stress_strength as ss
 
-    user, db = _caller(ctx), _db()
-    owners = _owners(user["uid"])
+    user, db = _auth._caller(ctx), _db()
+    owners = _auth._owners(user["uid"])
 
     def saved(mid: str):
         m = models_service.get_model(db, mid, owners)
@@ -548,8 +548,8 @@ def export_model_python(
     from backend.services import alt_export, degradation_export, model_export, recurrent_export
     from backend.services import degradation as degradation_service
 
-    user, db = _caller(ctx), _db()
-    owners = _owners(user["uid"])
+    user, db = _auth._caller(ctx), _db()
+    owners = _auth._owners(user["uid"])
     try:
         m = models_service.get_model(db, model_id, owners)
         if m is not None and m.kind == joint_service.KIND:

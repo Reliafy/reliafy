@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import logging
 
-from backend.maintenance.core.limits import _sv
+from backend.maintenance.core import errors as _errors
 from backend.maintenance.position_model_store import fetcher, _placeholders
 from backend.maintenance.position_rbd_rows import (
     built_rbd_link, _count_measure, MAX_NEST, _tree_graph, _tree_parts,
@@ -182,18 +182,17 @@ def build_mission_rbd(m, db, owners, hidden, position_id: str, owner_id: str, na
     from backend.services import rbds as rbds_service
     from backend.services.rbd_graph import GraphError, normalize_graph
 
-    sv = _sv()
     p = m._get(position_id, "Position")
     if p.get("retired"):
-        raise sv.Invalid(f"{p['name']} has been retired: restore it first.")
+        raise _errors.Invalid(f"{p['name']} has been retired: restore it first.")
     taken = {x["name"].casefold() for x in rbd_missions.own_missions(m, db, owners, position_id)}
     if name is not None and str(name).strip():
         try:
             name = rbd_missions._name(name)
         except rbd_missions.MissionError as exc:
-            raise sv.Invalid(str(exc)) from None
+            raise _errors.Invalid(str(exc)) from None
         if name.casefold() in taken:
-            raise sv.Invalid(f"{p['name']} already has a mission named “{name}”: give this one its own name.")
+            raise _errors.Invalid(f"{p['name']} already has a mission named “{name}”: give this one its own name.")
     else:
         k = len(taken) + 1
         while f"mission {k}" in taken:
@@ -210,13 +209,13 @@ def build_mission_rbd(m, db, owners, hidden, position_id: str, owner_id: str, na
             on = next((x for x in m.all_position_models() if x.get("id") == link_id and x.get("model_type") == "rbd"
                        and _inside(m, x.get("position_id"), position_id)), None)
         if on is None:
-            raise sv.Invalid("That model isn't on this position or inside it any more: read the models again.")
+            raise _errors.Invalid("That model isn't on this position or inside it any more: read the models again.")
         if on.get("model_type") == "rbd":
             src = fetcher(db, owners, hidden)("rbd", on.get("model_id"))
             if src is None:
-                raise sv.Invalid("That RBD has gone or isn't shared with you, so a mission can't start from it.")
+                raise _errors.Invalid("That RBD has gone or isn't shared with you, so a mission can't start from it.")
             if (src.graph or {}).get("network"):
-                raise sv.Invalid(f"{src.name} is a network, which a mission isn't flown on.")
+                raise _errors.Invalid(f"{src.name} is a network, which a mission isn't flown on.")
         else:
             # Any of its life or covariate models (in use or not), however it was fitted: one block.
             src = None
@@ -225,7 +224,7 @@ def build_mission_rbd(m, db, owners, hidden, position_id: str, owner_id: str, na
     elif tree:
         src = None
         if not kids:
-            raise sv.Invalid(f"{p['name']} has no positions inside to build the mission from: run it on its model "
+            raise _errors.Invalid(f"{p['name']} has no positions inside to build the mission from: run it on its model "
                              "or an RBD instead.")
     else:
         src = _mission_source_rbd(m, fetcher(db, owners, hidden), position_id)
@@ -233,7 +232,7 @@ def build_mission_rbd(m, db, owners, hidden, position_id: str, owner_id: str, na
         clean_setup = rbd_missions.parse_setup({**(setup or {}), **({"length": length} if length else {})}) \
             if (setup or length) else None
     except rbd_missions.MissionError as exc:
-        raise sv.Invalid(str(exc)) from None
+        raise _errors.Invalid(str(exc)) from None
     if src is not None:
         graph, was_repairable = _mission_copy(src.graph or {})
         notes = [f"Started from a copy of {src.name}, wired as it is there"
@@ -271,7 +270,7 @@ def build_mission_rbd(m, db, owners, hidden, position_id: str, owner_id: str, na
                                                  mission_answers.clock_for(m, position_id, clean_setup),
                                                  mission_answers.mission_start(clean_setup, m.today()))
         except AnalysisError as exc:
-            raise sv.Invalid(str(exc)) from None
+            raise _errors.Invalid(str(exc)) from None
         graph["phases"] = [{"name": "Whole mission", "duration": round(run, 6)}]
     if counts:
         # What the mission counts besides time (landings, starts), on its first phase: usage counts are
@@ -279,11 +278,11 @@ def build_mission_rbd(m, db, owners, hidden, position_id: str, owner_id: str, na
         from backend.services import rbd_phases
 
         if not graph.get("phases"):
-            raise sv.Invalid("Give the mission its length to count landings or starts in it.")
+            raise _errors.Invalid("Give the mission its length to count landings or starts in it.")
         try:
             usage = rbd_phases._usage(counts, "The mission")
         except rbd_phases.PhaseError as exc:
-            raise sv.Invalid(str(exc)) from None
+            raise _errors.Invalid(str(exc)) from None
         if usage:
             graph["phases"][0]["usage"] = usage
     if rbd_missions.simple_block(graph) is not None:
@@ -298,7 +297,7 @@ def build_mission_rbd(m, db, owners, hidden, position_id: str, owner_id: str, na
         graph = normalize_graph(graph, resolve_saved_model=lambda mid: fetcher(db, owners, hidden)("model", mid))
         rbd = rbds_service.save_rbd(db, f"{p['name']} — {name}"[:200], graph, owner_id)
     except GraphError as err:
-        raise sv.Invalid(f"The mission's RBD couldn't be made: {err}") from None
+        raise _errors.Invalid(f"The mission's RBD couldn't be made: {err}") from None
     mission = rbd_missions.find(rbd.graph or graph, rbd_missions.LEGACY_ID)
     return {"rbd": {"id": rbd.id, "name": rbd.name, "updated_at": rbd.updated_at.isoformat() if rbd.updated_at else None},
             "mission": rbd_missions.summary(rbd.graph or graph, mission), "position_id": position_id,
@@ -364,7 +363,6 @@ def _fresh_mission_graph(m, db, owners, hidden, graph: dict) -> dict | None:
     pid, source = owner.get("position_id"), owner.get("built_from")
     if not pid or owner.get("on_link") or source not in ("tree", "model"):
         return None
-    sv = _sv()
     try:
         p = m._get(pid, "Position")
         if source == "tree":
@@ -372,7 +370,7 @@ def _fresh_mission_graph(m, db, owners, hidden, graph: dict) -> dict | None:
         else:
             fresh, _ = _one_block_graph(m, db, owners, hidden, p)
         fresh, _ = _mission_blocks(db, owners, hidden, fresh)
-    except (sv.Invalid, sv.NotFound):
+    except (_errors.Invalid, _errors.NotFound):
         return None
     except Exception:  # noqa: BLE001 - a check that can't run never blocks the mission
         return None
@@ -446,10 +444,9 @@ def follow_tree_redundancy(m, db, owners, hidden, graph: dict) -> tuple[dict, li
     if not owner.get("built_in_series") or owner.get("built_from") != "tree" or owner.get("on_link") \
             or not rbd_missions.all_in_series(graph):
         return None
-    sv = _sv()
     try:
         fresh, built, _, _, _ = _tree_graph(m, db, owners, hidden, owner["position_id"], inline=True)
-    except (sv.Invalid, sv.NotFound):
+    except (_errors.Invalid, _errors.NotFound):
         return None
     if not built.get("redundancy"):
         return None
@@ -555,12 +552,11 @@ def refresh_mission_rbd(m, db, owners, hidden, position_id: str, rbd_id: str, ow
     from backend.services.access import EditConflict
     from backend.services.rbd_graph import GraphError, normalize_graph
 
-    sv = _sv()
     rbd = _mission_rbd_of(m, db, owners, hidden, position_id, rbd_id, None, None)
     graph = dict(rbd.graph or {})
     fresh = _fresh_mission_graph(m, db, owners, hidden, graph)
     if fresh is None:
-        raise sv.Invalid("This mission wasn't built from its position's tree or model in use (it's a copy of an "
+        raise _errors.Invalid("This mission wasn't built from its position's tree or model in use (it's a copy of an "
                          "RBD, or flown on a chosen model), so there's nothing to refresh it from.")
     stale = mission_out_of_date(m, db, owners, hidden, graph, fresh) or {"blocks": [], "added": []}
     by_id = {n.get("id"): n for n in fresh.get("nodes") or []}
@@ -582,9 +578,9 @@ def refresh_mission_rbd(m, db, owners, hidden, position_id: str, rbd_id: str, ow
             rbd = rbds_service.save_rbd(db, rbd.name, graph, owner_id, rbd_id=rbd.id,
                                         expected_updated_at=rbd.updated_at.isoformat() if rbd.updated_at else None)
         except EditConflict:
-            raise sv.Invalid("The mission was saved by someone else meanwhile. Nothing was changed: try again.") from None
+            raise _errors.Invalid("The mission was saved by someone else meanwhile. Nothing was changed: try again.") from None
         except GraphError as err:
-            raise sv.Invalid(f"The mission couldn't be refreshed: {err}") from None
+            raise _errors.Invalid(f"The mission couldn't be refreshed: {err}") from None
     graph = rbd.graph or graph
     mission = rbd_missions.find(graph, rbd_missions.LEGACY_ID)
     return {"rbd": {"id": rbd.id, "name": rbd.name}, "position_id": position_id,
@@ -602,12 +598,11 @@ def _mission_rbd_of(m, db, owners, hidden, position_id: str, rbd_id: str | None,
     from backend.services import rbds as rbds_service
     from backend.services.access import owner_in
 
-    sv = _sv()
     if rbd_id:
         rbd = rbds_service.get_rbd(db, str(rbd_id), owners)
         owner = rbd_missions.mission_of((rbd.graph or {}) if rbd else {}) or {}
         if rbd is None or rbd.id in hidden or owner.get("position_id") != position_id:
-            raise sv.Invalid("That RBD isn't one of this position's missions: list them with get.position (missions true).")
+            raise _errors.Invalid("That RBD isn't one of this position's missions: list them with get.position (missions true).")
         return rbd
     if not ref and not (name and str(name).strip()):
         return None
@@ -628,7 +623,7 @@ def _mission_rbd_of(m, db, owners, hidden, position_id: str, rbd_id: str | None,
         return None
     # No mission has the ref: the one with the name is it (made in the app, say), unless it has a ref of its own.
     if key and by_name[1]:
-        raise sv.Invalid(f"This position already has a mission named “{' '.join(str(name).split())}” (ref "
+        raise _errors.Invalid(f"This position already has a mission named “{' '.join(str(name).split())}” (ref "
                          f"{by_name[1]}): give this one its own name, or send that ref.")
     return rbds_service.get_rbd(db, by_name[0], owners)
 
@@ -641,21 +636,20 @@ def _mission_phases(phases, length_unit: str, rbd_unit: str, clock, first=None) 
     from backend.services import mission_answers
     from backend.services.rbd_analysis import AnalysisError
 
-    sv = _sv()
     if not isinstance(phases, list) or not phases:
-        raise sv.Invalid("Give the phases as a list: [{name, duration}, ...], in order.")
+        raise _errors.Invalid("Give the phases as a list: [{name, duration}, ...], in order.")
     try:
         factor = mission_answers.running_length({"value": 1.0, "unit": length_unit}, rbd_unit, clock)
     except AnalysisError as exc:
-        raise sv.Invalid(str(exc)) from None
+        raise _errors.Invalid(str(exc)) from None
     out = []
     for p in phases:
         if not isinstance(p, dict):
-            raise sv.Invalid("Each phase is {name, duration, ...}.")
+            raise _errors.Invalid("Each phase is {name, duration, ...}.")
         try:
             d = float(p.get("duration"))
         except (TypeError, ValueError):
-            raise sv.Invalid(f"Phase “{p.get('name') or len(out) + 1}” needs a duration: a number of 0 or more.") from None
+            raise _errors.Invalid(f"Phase “{p.get('name') or len(out) + 1}” needs a duration: a number of 0 or more.") from None
         out.append({**p, "duration": d})
     hours = mission_answers.phases_on_timeline(out, length_unit, rbd_unit, clock, first) if first else None
     if hours is not None:
@@ -673,7 +667,6 @@ def _mission_changes(m, db, owners, hidden, position_id, owner_id, rbd, created,
     from backend.services.rbd_analysis import AnalysisError
     from backend.services.rbd_graph import GraphError, check_limits
 
-    sv = _sv()
     graph = dict(rbd.graph or {})
     unit = graph.get("unit") or ""
     stored = rbd_missions.setup_of(graph) or {}
@@ -702,7 +695,7 @@ def _mission_changes(m, db, owners, hidden, position_id, owner_id, rbd, created,
             run = mission_answers.running_length(eff["length"], unit, clock,
                                                  mission_answers.mission_start(eff, m.today() if m is not None else None))
         except AnalysisError as exc:
-            raise sv.Invalid(str(exc)) from None
+            raise _errors.Invalid(str(exc)) from None
         phases = [{"name": "Whole mission", "duration": round(run, 6)}]
     owner = rbd_missions.mission_of(graph) or {}
     adopt = ref if (not created and ref and not owner.get("ref")) else None
@@ -714,7 +707,7 @@ def _mission_changes(m, db, owners, hidden, position_id, owner_id, rbd, created,
         others = {x["name"].casefold() for row in rbd_missions.position_missions(m, db, owners, hidden, [position_id])
                   if (row.get("rbd") or {}).get("id") != rbd.id for x in row["missions"]}
         if " ".join(str(name).split()).casefold() in others:
-            raise sv.Invalid(f"This position already has a mission named “{' '.join(str(name).split())}”: give "
+            raise _errors.Invalid(f"This position already has a mission named “{' '.join(str(name).split())}”: give "
                              "this one its own name.")
     if phases is not None or (not created and after is not None) or rename or adopt:
         try:
@@ -722,13 +715,13 @@ def _mission_changes(m, db, owners, hidden, position_id, owner_id, rbd, created,
                                          **({"setup": after} if after is not None else {}))
             check_limits(graph)
         except (rbd_missions.MissionError, GraphError) as exc:
-            raise sv.Invalid(f"Nothing was saved — {exc}") from None
+            raise _errors.Invalid(f"Nothing was saved — {exc}") from None
         try:
             rbd = rbds_service.save_rbd(db, rbd_missions.rbd_name_after(rbd.name, rbd.graph or {}, graph), graph,
                                         owner_id, rbd_id=rbd.id,
                                         expected_updated_at=rbd.updated_at.isoformat() if rbd.updated_at else None)
         except EditConflict:
-            raise sv.Invalid("The mission was saved by someone else meanwhile. Nothing was saved: try again.") from None
+            raise _errors.Invalid("The mission was saved by someone else meanwhile. Nothing was saved: try again.") from None
     return rbd, rbd.graph or graph
 
 
@@ -748,13 +741,12 @@ def save_position_mission(m, db, owners, hidden, position_id: str, owner_id: str
     from backend.services import rbd_missions
     from backend.services import rbds as rbds_service
 
-    sv = _sv()
     m._get(position_id, "Position")
     try:
         clean = rbd_missions.parse_setup({**(setup or {}), **({"length": length} if length else {})}) \
             if (setup or length) else None
     except rbd_missions.MissionError as exc:
-        raise sv.Invalid(str(exc)) from None
+        raise _errors.Invalid(str(exc)) from None
     if phases is not None and clean and clean.get("length"):
         given = clean["length"]["value"]
         try:
@@ -762,7 +754,7 @@ def save_position_mission(m, db, owners, hidden, position_id: str, owner_id: str
         except (TypeError, ValueError, AttributeError):
             total = None  # a phase with no duration: said below, phase by phase
         if total is not None and abs(total - given) > 1e-6 * max(1.0, given):
-            raise sv.Invalid(f"The phases add up to {total:g} {clean['length']['unit']}, not the length "
+            raise _errors.Invalid(f"The phases add up to {total:g} {clean['length']['unit']}, not the length "
                              f"{given:g}: change one so they agree, or leave the length out.")
     existing = _mission_rbd_of(m, db, owners, hidden, position_id, rbd_id, ref, name)
     created = existing is None
@@ -813,18 +805,17 @@ def _one_block_graph(m, db, owners, hidden, p: dict, link: dict | None = None) -
     from backend.maintenance import rbd_derive
     from backend.services.rbd_graph import wrap_layout
 
-    sv = _sv()
     _, _, _, unit, block, _ = _tree_parts(m, db, owners, hidden, p["id"], with_self=True, use_link=link,
                                           for_mission=True)
     fields, note = block(p)
     if link is not None and fields is None:
-        raise sv.Invalid(note or f"{link.get('name') or 'That model'} can't fly a mission: a mission's block takes a "
+        raise _errors.Invalid(note or f"{link.get('name') or 'That model'} can't fly a mission: a mission's block takes a "
                                  "life model or a covariate model.")
     if fields is not None and ("subsystem_rbd_id" in fields or (fields.get("data") or {}).get("rbd")):
-        raise sv.Invalid(f"{p['name']}'s RBD is repairable or a network, which a mission isn't flown on. Make it "
+        raise _errors.Invalid(f"{p['name']}'s RBD is repairable or a network, which a mission isn't flown on. Make it "
                          "non-repairable, or give the position a life model.")
     if fields is None:
-        raise sv.Invalid(note or f"{p['name']} has nothing inside and no model in use to build the mission's RBD "
+        raise _errors.Invalid(note or f"{p['name']} has nothing inside and no model in use to build the mission's RBD "
                                  "from. Give it a life model on its Models tab, or add the positions inside it.")
     bid = rbd_derive._bid(p["id"])
     fields = dict(fields)
@@ -840,7 +831,7 @@ def _one_block_graph(m, db, owners, hidden, p: dict, link: dict | None = None) -
 
         graph = normalize_graph(graph, resolve_saved_model=lambda mid: fetcher(db, owners, hidden)("model", mid))
     except Exception as err:  # noqa: BLE001 - shown in words
-        raise sv.Invalid(f"The mission's RBD couldn't be made: {err}") from None
+        raise _errors.Invalid(f"The mission's RBD couldn't be made: {err}") from None
     graph["nodes"] = wrap_layout(graph["nodes"])
     return graph, (note or f"One block: {p['name']}'s own model in use (it has no positions inside).")
 

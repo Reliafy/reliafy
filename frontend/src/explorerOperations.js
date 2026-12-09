@@ -59,7 +59,7 @@ export function bookedText(op) {
   return plan ? bookedWords(plan, (d) => formatDate(d)) : "";
 }
 
-export function useText(op) {
+export function opUseText(op) {
   const use = op?.other_use || [];
   return use.length ? use.map((u) => u.text).join(" · ") : "";
 }
@@ -97,7 +97,7 @@ export function opsCellText(op, col, workspaceZone = null) {
     case "duty": return dutyText(op);
     case "booked": return bookedText(op);
     case "source": return sourceText(op);
-    case "use": return useText(op);
+    case "use": return opUseText(op);
     case "windows": return windowsCell(op);
     case "zone": return zoneText(op, workspaceZone);
     default: return "";

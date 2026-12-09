@@ -249,7 +249,7 @@ def test_a_location_shows_its_positions_by_system_rolled_up_and_its_loose_items(
 
 
 def test_a_location_lists_at_most_so_many_positions_but_counts_them_all(m, monkeypatch):
-    monkeypatch.setattr(service, "MAX_LOCATION_POSITIONS", 3)
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_LOCATION_POSITIONS", 3)
     shed = m.create_location("Shed")["id"]
     top = m.create_position("System", location_id=shed)["id"]
     for i in range(5):

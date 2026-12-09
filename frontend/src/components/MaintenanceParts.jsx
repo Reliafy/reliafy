@@ -7,7 +7,7 @@ import {
   uploadMaintenanceDocument,
 } from "../api.js";
 import {
-  DOCUMENT_KINDS, MAX_DOCUMENT_MB, PRECISIONS, datedText, daysText, daysTitle, useLifeTitle, documentFileProblem, fileSizeText, lifeOutcomeText,
+  DOCUMENT_KINDS, MAX_DOCUMENT_MB, PRECISIONS, datedText, daysText, daysTitle, usageLifeTitle, documentFileProblem, fileSizeText, lifeOutcomeText,
   roughDateInput, roughDateValue, safeHref,
 } from "../maintenanceFields.js";
 import { formatDate } from "../dates.js";
@@ -331,7 +331,7 @@ export function LifeTable({ rows, showPosition = false, onFix, unit = "days" }) 
             <td>{r.item}</td>
             <td className="text-muted sm">{fmtDated(r.from, r.from_precision)}</td>
             <td className="text-muted sm">{fmtDated(r.to, r.to_precision)}</td>
-            <td title={unit === "days" ? daysTitle(r) : useLifeTitle(r)}>{daysText(r)}</td>
+            <td title={unit === "days" ? daysTitle(r) : usageLifeTitle(r)}>{daysText(r)}</td>
             <td>{lifeOutcomeText(r, fmtDate)}</td>
             <td className="text-muted sm">{r.failure_mode || "—"}</td>
             {onFix && <td><Button variant="link" size="sm" onClick={() => onFix(r)}>Fix</Button></td>}
