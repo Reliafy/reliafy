@@ -54,3 +54,10 @@ MAX_CALENDAR_DAYS = 100 * 365.25  # a task interval of at most 100 years
 MAX_USE_INTERVAL = 1e7  # hours, cycles, km...
 _DAYS_PER = {"days": 1.0, "weeks": 7.0, "months": 30.4375, "years": 365.25}
 EARLIEST_DAY, LATEST_DAY = "1900-01-01", "2199-12-31"
+
+
+def _sv():
+    """The service module, read when called. Tests replace some of its limits (MAX_ITEMS,
+    WRITES_PER_MINUTE...), so code that has moved out of service.py reads those through it."""
+    from backend.maintenance import service
+    return service
