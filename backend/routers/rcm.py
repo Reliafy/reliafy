@@ -12,13 +12,13 @@ from fastapi.responses import JSONResponse
 
 from backend.auth import get_current_user
 from backend.db import get_session
-from backend.services import billing as billing_service
 from backend.services import rcm as rcm_service
 from backend.services import samples as samples_service
 from backend.services import access as access_service
 from backend.services.access import AccessCtx, get_access
 from backend.schema import RcmStudy
 from backend.errors import client_message
+from backend.services.save_requests import creation_denied as _creation_denied
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/rcm")
@@ -110,16 +110,9 @@ def create_study(
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
-    denied = access_service.workspace_write_denial(ctx)
+    denied = _creation_denied(session, ctx, "rcm_studies")
     if denied is not None:
-        status, payload = denied
-        return JSONResponse(status_code=status, content=payload)
-    if (
-        ctx.is_personal
-        and not billing_service.is_admin_user(ctx.user)
-        and billing_service.would_exceed_cap(session, ctx.uid, "rcm_studies")
-    ):
-        return JSONResponse(status_code=402, content={"detail": billing_service.cap_message(session, ctx.uid, "rcm_studies"), "code": "cap", "upgrade": True})
+        return denied
     try:
         study = rcm_service.create_study(session, name, system, description, ctx.write_owner)
     except rcm_service.RcmValidationError as exc:

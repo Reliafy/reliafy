@@ -12,7 +12,6 @@ from backend.db import get_session
 from backend.http_limits import read_upload
 from backend.fitting import DISTRIBUTIONS, FitError
 from backend.units import canonical_unit
-from backend.services import billing as billing_service
 from backend.services import datasets as datasets_service
 from backend.services import degradation as degradation_service
 from backend.services import samples as samples_service
@@ -21,23 +20,11 @@ from backend.services import shares as shares_service
 from backend.services.access import AccessCtx, get_access
 from backend.schema import DegradationModelDoc
 from backend.errors import client_message
+from backend.services.save_requests import creation_denied as _creation_denied
+from backend.services.save_requests import resolve_dataset as _resolve_dataset
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
-
-def _creation_denied(session, ctx: AccessCtx, kind: str) -> JSONResponse | None:
-    denied = access_service.workspace_write_denial(ctx)
-    if denied is not None:
-        status, payload = denied
-        return JSONResponse(status_code=status, content=payload)
-    if (
-        ctx.is_personal
-        and not billing_service.is_admin_user(ctx.user)
-        and billing_service.would_exceed_cap(session, ctx.uid, kind)
-    ):
-        return JSONResponse(status_code=402, content={"detail": billing_service.cap_message(session, ctx.uid, kind), "code": "cap", "upgrade": True})
-    return None
-
 
 def _model_summary(doc, ctx: AccessCtx, n_items: int = 0) -> dict:
     results = doc.results or {}
@@ -104,24 +91,6 @@ def degradation_options(ctx: AccessCtx = Depends(get_access)) -> dict:
             {"id": "reml", "name": "REML (linear paths, more robust)"},
         ],
     }
-
-
-def _resolve_dataset(session, ctx: AccessCtx, dataset_id, file):
-    """Dataset from an id or an uploaded CSV (stored, like the model save flow).
-
-    Scoped to the workspace principal (+samples) so a saved model only ever
-    references a dataset its own owner can re-fetch.
-    """
-    if dataset_id:
-        dataset = datasets_service.get_dataset(session, dataset_id, owner_id=ctx.write_owner)
-        if dataset is None:
-            raise FitError("Dataset not found.")
-        return dataset
-    if file is not None:
-        return datasets_service.create_dataset(
-            session, file.filename or "dataset.csv", read_upload(file), ctx.write_owner
-        )
-    raise FitError("Provide a CSV file or a dataset_id.")
 
 
 def _readings_frame(session, ctx: AccessCtx, dataset_id, contents):

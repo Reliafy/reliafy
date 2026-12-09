@@ -16,12 +16,12 @@ from backend import config
 from backend.db import get_session
 from backend.schema import MaintainabilityPrediction
 from backend.services import access as access_service
-from backend.services import billing as billing_service
 from backend.services import maintainability as service
 from backend.services import samples as samples_service
 from backend.services.access import AccessCtx, get_access
 from backend.services.maintainability import MaintainabilityError, PredictionNotFound
 from backend.errors import client_message
+from backend.services.save_requests import creation_denied as _creation_denied
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/maintainability")
@@ -103,14 +103,9 @@ def product_lines(product_id: str, session=Depends(get_session), ctx: AccessCtx 
 def save_prediction(name: str = Body(...), inputs: dict = Body(default={}), session=Depends(get_session),
                     ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
     """Save a prediction. Its results are computed on the server from the inputs."""
-    denied = access_service.workspace_write_denial(ctx)
+    denied = _creation_denied(session, ctx, COLLECTION)
     if denied is not None:
-        status, payload = denied
-        return JSONResponse(status_code=status, content=payload)
-    if (ctx.is_personal and not billing_service.is_admin_user(ctx.user)
-            and billing_service.would_exceed_cap(session, ctx.uid, COLLECTION)):
-        return JSONResponse(status_code=402, content={
-            "detail": billing_service.cap_message(session, ctx.uid, COLLECTION), "code": "cap", "upgrade": True})
+        return denied
     try:
         doc = service.save_prediction(session, name, inputs, ctx.write_owner, _rates_for(session, ctx, inputs))
         access_service.stamp_editor(session, COLLECTION, doc.id, ctx)

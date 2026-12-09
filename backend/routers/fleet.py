@@ -20,6 +20,7 @@ from backend.services import workspace_changes
 from backend.services import access as access_service
 from backend.services.access import AccessCtx, get_access
 from backend.errors import client_message
+from backend.services.save_requests import creation_denied as _creation_denied
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/fleet")
@@ -55,16 +56,9 @@ def create_fleet(
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
-    denied = access_service.workspace_write_denial(ctx)
+    denied = _creation_denied(session, ctx, "fleets")
     if denied is not None:
-        status, payload = denied
-        return JSONResponse(status_code=status, content=payload)
-    if (
-        ctx.is_personal
-        and not billing_service.is_admin_user(ctx.user)
-        and billing_service.would_exceed_cap(session, ctx.uid, "fleets")
-    ):
-        return JSONResponse(status_code=402, content={"detail": billing_service.cap_message(session, ctx.uid, "fleets"), "code": "cap", "upgrade": True})
+        return denied
     try:
         if model_source and model_source != "alt":
             raise fleet_service.FleetValidationError(f"Unknown model source '{model_source}'.")
@@ -270,16 +264,9 @@ def duplicate_fleet(
         status, payload = access_service.write_denial(ctx, source.owner_id) or (
             403, {"detail": "Only a forecast in your workspace (or a sample) can be duplicated."})
         return JSONResponse(status_code=status, content=payload)
-    denied = access_service.workspace_write_denial(ctx)
+    denied = _creation_denied(session, ctx, "fleets")
     if denied is not None:
-        status, payload = denied
-        return JSONResponse(status_code=status, content=payload)
-    if (
-        ctx.is_personal
-        and not billing_service.is_admin_user(ctx.user)
-        and billing_service.would_exceed_cap(session, ctx.uid, "fleets")
-    ):
-        return JSONResponse(status_code=402, content={"detail": billing_service.cap_message(session, ctx.uid, "fleets"), "code": "cap", "upgrade": True})
+        return denied
     try:
         fleet = fleet_service.duplicate_fleet(session, source, ctx.write_owner, name)
     except fleet_service.FleetValidationError as exc:
