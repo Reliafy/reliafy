@@ -1,0 +1,679 @@
+/* RBD builder — fills the viewport below the top bar so it never scrolls. */
+.rbd-app {
+  max-width: none;
+  margin: 0;
+  height: calc(100vh - 58px);
+  padding: var(--space-8) 38px var(--space-5);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.rbd-app > header {
+  flex: 0 0 auto;
+}
+
+/* As on the model pages: the tabs on the page, then each tab's content in one
+   card under them (Tabs.md, "Where tabs go"). The Builder's canvas runs to the
+   card's edges. */
+.rbd-wrap:not(.rbd-wrap-embedded) {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-3);
+}
+.rbd-wrap:not(.rbd-wrap-embedded) > .rbd-shell { flex: 1 1 auto; height: auto; }
+.rbd-wrap > .rbd-shell > .rbd-panels { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+/* In the Explorer's pane the panels sit straight in the shell, as before. */
+.rbd-wrap-embedded > .rbd-shell > .rbd-panels { display: contents; }
+.card.rbd-card {
+  --wrap-pad: var(--space-6);
+  padding: var(--space-4) var(--wrap-pad) var(--wrap-pad);
+  overflow: hidden;
+}
+/* A canvas sized to its diagram: the card is only as tall as it needs. */
+.rbd-wrap:not(.rbd-wrap-embedded):has(.rbd-canvas.is-sized),
+.rbd-wrap > .rbd-shell > .card.rbd-card:has(.rbd-canvas.is-sized) { flex: 0 1 auto; }
+/* ...and lets + Add block's menu run past a short canvas (#282); the canvas
+   rounds its own bottom corners instead. */
+.card.rbd-card:has(.rbd-builder:not([style*="none"]) .rbd-canvas.is-sized) { overflow: visible; }
+.rbd-builder .rbd-canvas.is-sized,
+.rbd-builder .rbd-canvas.is-sized .react-flow { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+
+.rbd-canvas {
+  position: relative;
+  width: 100%;
+  height: 68vh;
+  min-height: 440px;
+  /* Block text is drawn this much larger than the page's, in the diagram's
+     own units, so it reads at about 11–12 px when a wide diagram is fitted
+     (zoom ~0.55–0.6). */
+  --node-scale: 1.45;
+}
+
+/* The dot grid on every diagram canvas (builder, fault tree, shared page). */
+.react-flow__background circle {
+  fill: var(--border);
+}
+
+/* Node boxes share a ~1.8:1 width:height ratio. */
+.rbd-canvas .react-flow__node.rbd-node {
+  box-sizing: border-box;
+  width: 171px;
+  height: 95px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text);
+  font-size: calc(var(--fs-14) * var(--node-scale));
+  font-weight: 600;
+  padding: var(--space-1) var(--space-2);
+  box-shadow: var(--shadow-sm);
+}
+
+.rbd-canvas .react-flow__node.rbd-node.selected {
+  border-color: var(--accent);
+  box-shadow: var(--ring-selected);
+}
+
+/* Input and Output: small, quiet markers ("In", "Out") on the row of the
+   blocks they join, not solid slabs. The node keeps a block's height so its
+   handle stays level with theirs; the circle is drawn inside it. */
+.rbd-canvas .react-flow__node.rbd-io,
+.rbd-canvas .react-flow__node.rbd-io:hover,
+.rbd-canvas .react-flow__node.rbd-io.selected {
+  width: 44px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  font-size: 0;
+}
+.rbd-canvas .react-flow__node.rbd-io::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translateY(-50%);
+  box-sizing: border-box;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+.rbd-canvas .react-flow__node.rbd-io.selected::before { border-color: var(--accent); box-shadow: var(--focus-ring); }
+.rbd-canvas .react-flow__node.rbd-io::after {
+  position: relative;
+  font-size: calc(var(--fs-13) * var(--node-scale));
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.rbd-canvas .react-flow__node-input.rbd-io::after { content: "In"; }
+.rbd-canvas .react-flow__node-output.rbd-io::after { content: "Out"; }
+
+/* Custom component node */
+.rbd-comp {
+  position: relative;
+  box-sizing: border-box;
+  width: 171px;
+  /* A name on two lines makes the card taller (still inside a row's 150). */
+  min-height: 95px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  /* NOT overflow:hidden — three badges (status, unit warning, common-cause β)
+     are positioned to overhang the card's edge, and clipping the card clipped
+     all three. The text children clamp themselves instead. */
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-1) var(--space-2);
+}
+/* Room above the chips that overhang the bottom edge, so no line sits under them. */
+.rbd-comp:has(> .rbd-chips), .rbd-block:has(> .rbd-chips) { padding-bottom: var(--space-4); }
+
+.react-flow__node.selected .rbd-comp {
+  border-color: var(--accent);
+  box-shadow: var(--ring-selected);
+}
+
+/* The name wraps to two lines, then ends in an ellipsis; the whole name is
+   on its tooltip. */
+.rbd-comp-title {
+  font-size: calc(var(--fs-14) * var(--node-scale));
+  line-height: 1.2;
+  font-weight: 600;
+  color: var(--text);
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.rbd-comp-model {
+  margin-top: var(--space-0-5);
+  font-size: calc(var(--fs-13) * var(--node-scale));
+  line-height: 1.25;
+  color: var(--text-secondary);
+  word-break: break-word;
+  max-width: 100%;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.rbd-comp-empty {
+  margin-top: var(--space-0-5);
+  font-size: calc(var(--fs-13) * var(--node-scale));
+  line-height: 1.25;
+  color: var(--text-secondary);
+  max-width: 100%;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* A block's line that must stay one line (its life, its repair): cut short
+   with an ellipsis, the whole on the block's tooltip. */
+.rbd-canvas .one-line {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  -webkit-line-clamp: unset;
+}
+
+.rbd-menu-sep {
+  height: 1px;
+  background: var(--border-subtle);
+  margin: var(--space-1) var(--space-1-5);
+}
+
+/* n-out-of-k voting node */
+.rbd-knode {
+  position: relative;
+  box-sizing: border-box;
+  width: 171px;
+  height: 95px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--cat-violet-border);
+  background: var(--cat-violet-bg);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-1) var(--space-2);
+}
+
+.react-flow__node.selected .rbd-knode {
+  box-shadow: var(--ring-selected);
+}
+
+.rbd-knode.invalid {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+}
+
+.rbd-knode-title {
+  font-size: calc(var(--fs-14) * var(--node-scale));
+  font-weight: 600;
+  color: var(--text);
+  text-align: center;
+}
+
+.rbd-knode.invalid .rbd-knode-title,
+.rbd-knode.invalid .rbd-knode-sub {
+  color: var(--danger-text);
+}
+
+/* Needs all of its inputs: valid, but no redundancy (a caveat, not an error). */
+.rbd-knode.warn {
+  border-color: var(--warning-border);
+  background: var(--warning-bg);
+}
+
+.rbd-knode.warn .rbd-knode-sub {
+  color: var(--warning-text);
+}
+
+.rbd-knode-fix {
+  margin-top: var(--space-1);
+}
+
+.rbd-knode-sub {
+  margin-top: var(--space-0-5);
+  font-size: calc(var(--fs-13) * var(--node-scale));
+  line-height: 1.25;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+/* Structural blocks: standby / series / parallel / sub-system */
+.rbd-block {
+  position: relative;
+  box-sizing: border-box;
+  width: 171px;
+  height: 95px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-1) var(--space-2);
+}
+
+.react-flow__node.selected .rbd-block {
+  box-shadow: var(--ring-selected);
+}
+
+.rbd-block-title {
+  font-size: calc(var(--fs-14) * var(--node-scale));
+  line-height: 1.2;
+  font-weight: 600;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rbd-block-sub {
+  margin-top: var(--space-0-5);
+  font-size: calc(var(--fs-13) * var(--node-scale));
+  line-height: 1.25;
+  color: var(--text-secondary);
+  max-width: 100%;
+}
+
+.rbd-block-count {
+  margin-left: var(--space-1-5);
+  font-size: calc(var(--fs-13) * var(--node-scale));
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.rbd-block-model {
+  margin-top: var(--space-0-5);
+  font-size: calc(var(--fs-13) * var(--node-scale));
+  line-height: 1.25;
+  color: var(--text-secondary);
+  text-align: center;
+  word-break: break-word;
+  max-width: 100%;
+}
+
+/* A standby block's four lines (name, kind, life, repair) fit its box. */
+.rbd-standby .rbd-block-sub,
+.rbd-standby .rbd-block-model {
+  font-size: calc(var(--fs-12) * var(--node-scale));
+  line-height: 1.15;
+}
+
+.rbd-series {
+  border-color: var(--cat-teal-border);
+  background: var(--cat-teal-bg);
+}
+.rbd-series .rbd-block-title {
+  color: var(--text);
+}
+
+.rbd-parallel {
+  border-color: var(--accent-border);
+  background: var(--accent-subtle);
+}
+.rbd-parallel .rbd-block-title {
+  color: var(--text);
+}
+
+.rbd-subsystem {
+  border-color: var(--border);
+  background: var(--bg-canvas);
+}
+.rbd-subsystem .rbd-block-title {
+  color: var(--text-secondary);
+}
+
+/* Inline model picker (standby modal, the replacement tools, RBD blocks).
+   Its parts are fields, so they sit a field's gap apart (space-3); the label
+   sits on its source switch like a field's label on its control (space-1),
+   so the switch reads with its label, not with the next field's (it touched
+   "Model" on Optimal replacement). */
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* The stacked picker's selects (model, distribution, a two-clock rate) stay select-wide, not panel-wide. */
+.picker:not(.picker-grid) > .field { max-width: 320px; }
+
+.picker-label {
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-bottom: calc(var(--space-1) - var(--space-3));
+}
+
+.picker-seg {
+  align-self: flex-start;
+}
+
+.standby-kind {
+  margin-top: var(--space-4);
+}
+.standby-kind .seg { align-self: flex-start; }
+.standby-kind .text-muted { margin: 0; }
+.standby-start-hint { margin: var(--space-1-5) 0 0; }
+
+/* Parameter inputs (params modal) */
+.param-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+/* A row of a model's parameters (compact Fields): each about 150px, shrinking on a phone. */
+.param-fields > .field { flex: 0 1 150px; min-width: 0; }
+
+/* Handles are quiet until a block is hovered or selected (then the accent:
+   where to drag from). */
+.rbd-canvas .react-flow__handle {
+  width: 9px;
+  height: 9px;
+  background: var(--text-disabled);
+  border: 2px solid var(--bg-surface);
+}
+/* The dot is small, its target isn't (#891): an invisible area round it,
+   control-sm (28px) with a mouse and control-lg (40px, the touch minimum) on a
+   touch screen, so a drag that starts near the dot connects instead of moving
+   the block. It reaches out of the block more than into it, so the two dots of
+   a narrow junction never share one. */
+.rbd-canvas .react-flow__handle::before {
+  content: "";
+  position: absolute;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: var(--radius-full);
+}
+.rbd-canvas .react-flow__handle-left::before { transform: translate(-80%, -50%); }
+.rbd-canvas .react-flow__handle-right::before { transform: translate(-20%, -50%); }
+@media (pointer: coarse) {
+  .rbd-canvas .react-flow__handle {
+    width: 14px;
+    height: 14px;
+  }
+  .rbd-canvas .react-flow__handle::before {
+    width: var(--control-lg);
+    height: var(--control-lg);
+  }
+}
+.rbd-canvas .react-flow__node:hover .react-flow__handle,
+.rbd-canvas .react-flow__node.selected .react-flow__handle,
+.rbd-canvas .react-flow__handle.connectingfrom,
+.rbd-canvas .react-flow__handle.connectingto {
+  background: var(--accent);
+}
+
+.rbd-canvas .react-flow__edge-path {
+  stroke: var(--text-disabled);
+  stroke-width: 2;
+}
+
+.rbd-canvas .react-flow__edge.selected .react-flow__edge-path {
+  stroke: var(--accent-hover);
+}
+
+.react-flow__panel.top.right {
+  display: flex;
+  gap: var(--space-1-5);
+}
+
+.react-flow__panel.top.left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+/* Common-cause groups: a chip in the toolbar row that drops the list beneath
+   it. Absolutely positioned so the overlay stays one row tall when collapsed. */
+.rbd-ccf-menu { position: relative; }
+
+
+/* Node unit-mismatch warning */
+.react-flow__node .rbd-comp.unit-warn,
+.react-flow__node .rbd-block.unit-warn {
+  border-color: var(--warning);
+}
+
+/* Manual working/failed status */
+.react-flow__node .state-working {
+  border-color: var(--success) !important;
+  background: var(--success-bg);
+}
+
+.react-flow__node .state-failed {
+  border-color: var(--danger) !important;
+  background: var(--danger-bg);
+}
+
+.rbd-status {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  font-weight: 600;
+  border-radius: var(--radius-full);
+  color: var(--text-on-fill);
+  box-shadow: var(--shadow-sm);
+  z-index: var(--z-sticky);
+}
+
+.rbd-status-working {
+  background: var(--success);
+}
+
+.rbd-status-failed {
+  background: var(--danger);
+}
+
+.rbd-unit-warn {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  border-radius: var(--radius-full);
+  background: var(--warning);
+  color: var(--text-on-fill);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Placeholder non-repairable model (assistant starting-point values, data.model.placeholder) */
+.react-flow__node .rbd-comp.placeholder,
+.react-flow__node .rbd-block.placeholder {
+  border-style: dashed;
+}
+
+.rbd-placeholder-chip {
+  position: absolute;
+  bottom: -8px;
+  right: -4px;
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  font-weight: 600;
+  background: var(--warning);
+  color: var(--text-on-fill);
+  border-radius: var(--radius-md);
+  padding: 1px var(--space-1-5);
+  box-shadow: var(--shadow-sm);
+  z-index: var(--z-sticky);
+}
+
+.rbd-placeholder-note {
+  margin: var(--space-1) 0 var(--space-2);
+  padding: var(--space-1-5) var(--space-3);
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-md);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+}
+/* Most of the answer rests on placeholders: a bad verdict, not a caveat (W2). */
+.rbd-placeholder-note.is-most {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+
+/* An action row under a calculation's note (Cancel, Try again, Compute exact). */
+.rbd-upgrade-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.rbd-saved-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 var(--space-2);
+}
+.rbd-saved-note button { padding: var(--space-1) var(--space-3); font-size: var(--fs-13); line-height: var(--lh-13); }
+/* "Saved" confirmation that replaces a Save analysis button. */
+.saved-note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 40px;
+}
+.saved-note-tick { color: var(--success-text); font-weight: 600; }
+/* Free quick simulations (#147) and queued jobs (#146). */
+.rbd-quick-note a { font-size: var(--fs-13); }
+.rbd-sim-actions .rbd-job-status { margin: var(--space-2) 0 0; }
+.rbd-quick-cap { margin: var(--space-2) 0 0; font-size: var(--fs-13); line-height: var(--lh-13); color: var(--warning-text); }
+
+
+/* Right-click menu — matches the improved dropdowns (rounded card, 13px items,
+   soft accent-tint hover). */
+.rbd-menu {
+  position: fixed;
+  z-index: var(--z-canvas-menu);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: var(--space-1);
+  min-width: 172px;
+}
+
+.rbd-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: var(--text);
+  border: none;
+  box-shadow: none; /* drop the global button shadow so items aren't card-like */
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.rbd-menu a.rbd-menu-link {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-13);
+  font-weight: 500;
+  color: var(--text);
+  text-decoration: none;
+}
+.rbd-menu a.rbd-menu-link:hover { background: var(--accent-subtle); color: var(--accent-text); }
+
+.rbd-menu button:hover:not(:disabled) {
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+
+.rbd-menu-note {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+}
+
+/* A new diagram asks its time unit once, in a line between the toolbar and
+   the canvas (never over the blocks). */
+.rbd-unit-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  color: var(--text);
+}
+.rbd-unit-ask-select { min-width: 120px; }
+.rbd-builder.is-narrow .rbd-unit-ask .text-muted { display: none; }
+
+/* The hint says how to connect for the pointer in use: a mouse and
+   keyboard, or a finger. */
+.rbd-hint-touch { display: none; }
+@media (pointer: coarse) {
+  .rbd-hint-mouse { display: none; }
+  .rbd-hint-touch { display: inline; }
+}
+.rbd-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: calc(var(--z-sticky) + 3);
+  max-width: calc(100% - 120px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--bg-surface);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-3);
+  pointer-events: none;
+  white-space: nowrap;
+}
+

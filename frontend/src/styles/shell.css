@@ -1,0 +1,544 @@
+/* Top navigation bar */
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-navbar);
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.navbar-inner {
+  margin: 0;
+  padding: 0 var(--space-6);
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  text-decoration: none;
+}
+
+.brand-name {
+  font-size: var(--fs-20);
+  line-height: var(--lh-20);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+/* API token scope checkboxes (Settings → API access). */
+.token-scopes { border: 0; padding: 0; margin: var(--space-3) 0 0; }
+.token-scopes legend { font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); padding: 0; margin-bottom: var(--space-1); }
+.token-scope { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); margin: var(--space-1) 0; }
+.token-scope input { margin-top: var(--space-1); }
+
+/* Unverified-email reminder above the app layout. */
+.verify-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  background: var(--warning-bg);
+  border-bottom: 1px solid var(--warning-border);
+  color: var(--text);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+}
+.verify-banner-text { flex: 1 1 320px; min-width: 0; }
+.verify-banner-note { color: var(--warning-text); }
+.verify-banner-actions button { padding: var(--space-1) var(--space-3); font-size: var(--fs-13); line-height: var(--lh-13); }
+.verify-banner-close {
+  background: none; border: none; color: inherit; cursor: pointer; opacity: 0.7;
+}
+.verify-banner-close:hover { opacity: 1; }
+
+/* Layout: collapsible sidebar + content */
+.layout {
+  display: flex;
+  align-items: flex-start;
+}
+
+.sidebar {
+  position: sticky;
+  top: 58px;
+  flex-shrink: 0;
+  width: 206px;
+  /* The top bar is 58px and its 1px border: a 58px gap left the page 1px
+     taller than the window. */
+  height: calc(100vh - 59px);
+  background: var(--bg-surface);
+  border-right: 1px solid var(--border);
+  padding: var(--space-5) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  transition: width var(--duration-base) var(--ease-standard);
+}
+
+.sidebar.collapsed {
+  width: 60px;
+}
+
+/* The menu can be taller than the window (a section open, More open): the
+   rail scrolls on its own. Its scrollbar stays out of sight until the pointer
+   is over the menu, so a mouse or "always show scroll bars" setting doesn't
+   draw a permanent grey bar beside it. */
+.sidebar:not(.drawer) {
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.sidebar:not(.drawer):hover,
+.sidebar:not(.drawer):focus-within {
+  scrollbar-color: var(--text-disabled) transparent;
+}
+.sidebar:not(.drawer)::-webkit-scrollbar { width: 6px; }
+.sidebar:not(.drawer)::-webkit-scrollbar-track { background: transparent; }
+.sidebar:not(.drawer)::-webkit-scrollbar-thumb { background: transparent; border-radius: var(--radius-sm); }
+.sidebar:not(.drawer):hover::-webkit-scrollbar-thumb,
+.sidebar:not(.drawer):focus-within::-webkit-scrollbar-thumb { background: var(--text-disabled); }
+
+/* Header row: "Workspace" label + the collapse toggle on one line. */
+.side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+
+.sidebar.collapsed .side-head {
+  justify-content: center;
+}
+
+.side-head .side-label-group {
+  margin: 0;
+}
+
+/* The toggle is the "sidebar" glyph (SidebarIcon) in the same square button
+   as the Explorer pane's fold button (IconButton, secondary: control-md, the
+   same border, fill and colours), so the two read as one family. */
+.sidebar-toggle {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+  width: var(--control-md);
+  height: var(--control-md);
+  padding: 0;
+  font-size: var(--fs-14);
+  line-height: 1;
+}
+
+.sidebar-toggle svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* On the desktop rail the toggle's centre sits on the Explorer pane's title
+   row, so the two buttons share one line at desktop width: the rail's top
+   padding and the header's height put the centre 23.5px under the top bar
+   (the Explorer's row is a 30px button centred in its header, whose top
+   padding is 14px). The menu below keeps its place (the margin takes up
+   what the padding gave). */
+.sidebar:not(.drawer) {
+  padding-top: var(--space-2);
+}
+.sidebar:not(.drawer) .side-head {
+  height: 31px;
+  margin-bottom: var(--space-4);
+}
+
+.sidebar-toggle:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  color: var(--text);
+}
+
+/* Mono section label, e.g. "Workspace" / "Help". */
+.side-label-group {
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  color: var(--text-secondary);
+  padding: 0 var(--space-3);
+  margin: var(--space-0-5) 0 var(--space-2);
+  font-weight: 500;
+}
+
+.sidebar.collapsed .side-label-group {
+  display: none;
+}
+
+.side-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  background: transparent;
+  color: var(--text-secondary);
+  border: none;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: none;
+}
+
+.sidebar.collapsed .side-item {
+  justify-content: center;
+  padding: var(--space-2) 0;
+}
+
+.sidebar-nav .side-item:hover {
+  background: var(--bg-subtle);
+  color: var(--text);
+}
+
+.sidebar-nav .side-item.active {
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.side-item.disabled {
+  color: var(--text-disabled);
+  cursor: default;
+}
+
+.side-item.disabled:hover {
+  background: transparent;
+  color: var(--text-disabled);
+}
+
+.side-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.side-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.side-label {
+  flex: 1;
+}
+
+.side-soon {
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-0-5) var(--space-1-5);
+}
+
+/* Spacer that pushes the Help section + profile to the bottom. */
+.side-grow {
+  flex: 1;
+  min-height: 14px;
+}
+
+.side-foot {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: var(--space-3);
+  margin-top: var(--space-1-5);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* The name/email block must be allowed to shrink, or a long email pushes the
+   sign-out button over the sidebar border. */
+.side-foot .who {
+  flex: 1;
+  min-width: 0;
+  padding-right: var(--space-1);
+}
+
+.side-foot .nm,
+.side-foot .rl {
+  display: block; /* ellipsis only applies to block-level boxes */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-foot .ava {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-full);
+  background: var(--border);
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  font-weight: 600;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.side-foot .nm {
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  font-weight: 600;
+}
+
+.side-foot .rl {
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  color: var(--text-secondary);
+}
+
+.sidebar.collapsed .side-foot .who {
+  display: none;
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Phone: the sidebar leaves the layout and becomes an off-canvas drawer,
+   opened from the menu button in the top bar (AppShell's PHONE_QUERY). */
+.nav-menu-btn {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .navbar-inner {
+    padding: 0 var(--space-4);
+  }
+  .nav-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    margin: 0 var(--space-2) 0 calc(-1 * var(--space-1-5));
+    border-radius: var(--radius-md);
+    color: var(--text-secondary);
+  }
+  .nav-menu-btn svg {
+    width: 21px;
+    height: 21px;
+    flex: none;
+  }
+  .nav-menu-btn:hover:not(:disabled) {
+    background: var(--bg-subtle);
+    color: var(--text);
+  }
+  .nav-menu-btn + .brand {
+    margin-right: auto;
+  }
+  .sidebar.drawer {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: var(--z-drawer);
+    width: min(280px, 85vw);
+    height: auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-top: max(20px, env(safe-area-inset-top));
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+    transform: translateX(-100%);
+    /* Hidden, not just off-screen, so its links leave the tab order. */
+    visibility: hidden;
+    transition: transform var(--duration-slow) var(--ease-standard), visibility var(--duration-instant) linear var(--duration-slow);
+  }
+  .sidebar.drawer.open {
+    transform: none;
+    visibility: visible;
+    box-shadow: var(--shadow-lg);
+    transition: transform var(--duration-slow) var(--ease-standard);
+  }
+  /* The collapse toggle's slot holds the drawer's close button. */
+  .sidebar.drawer .sidebar-toggle {
+    width: var(--control-md);
+    height: var(--control-md);
+    font-size: var(--fs-20);
+    line-height: var(--lh-20);
+  }
+  .sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--z-drawer) - 1);
+    background: var(--scrim);
+  }
+}
+
+@media (max-width: 720px) and (prefers-reduced-motion: reduce) {
+  .sidebar.drawer,
+  .sidebar.drawer.open {
+    transition: none;
+  }
+}
+
+.app {
+  max-width: none;
+  margin: 0;
+  padding: var(--space-8) 38px 56px;
+}
+
+
+/* The menu's entries; .side-section is a small heading (Account). */
+
+.side-section {
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  color: var(--text-secondary);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0 var(--space-3);
+  margin: var(--space-2) 0 1px;
+}
+
+.side-rule,
+.side-group-end::before {
+  border-top: 1px solid var(--border-subtle);
+  margin: var(--space-1-5) var(--space-2);
+}
+
+.side-group-end::before {
+  content: "";
+  margin-top: var(--space-2);
+}
+
+/* An entry that opens its list in place (Modelling, More) is a button drawn
+   as a menu entry, with a chevron at the end that turns down while open. */
+.sidebar-nav button.side-toggle {
+  box-shadow: none;
+  gap: var(--space-3);
+  font-weight: 500;
+  white-space: normal;
+  transition: none;
+}
+
+.sidebar-nav button.side-toggle:not(.active) {
+  background: transparent;
+}
+
+.sidebar-nav button.side-toggle:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  color: var(--text);
+}
+
+.sidebar-nav button.side-toggle .side-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.sidebar-nav .side-chevron {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--text-secondary);
+  transition: transform var(--duration-base);
+}
+
+.sidebar-nav .side-chevron.open {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-nav .side-chevron { transition: none; }
+}
+
+.side-more-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-left: var(--space-1-5);
+  border-left: 1px dashed var(--border);
+  margin-left: var(--space-1);
+}
+
+.sidebar.collapsed .side-more-list {
+  padding-left: 0;
+  border-left: none;
+  margin-left: 0;
+}
+
+/* Sidebar nested items */
+.side-children {
+  display: flex;
+  flex-direction: column;
+  margin: var(--space-0-5) 0 var(--space-1) var(--space-6);
+  border-left: 1px solid var(--border);
+}
+
+.side-subitem {
+  display: block;
+  /* control-md tall: (32 - 20) / 2 above and below the line. */
+  padding: calc((var(--control-md) - var(--lh-13)) / 2) 0.7rem;
+  line-height: var(--lh-13);
+  font-size: var(--fs-13);
+  color: var(--text-secondary);
+  text-decoration: none;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+
+.side-subitem:hover {
+  color: var(--text);
+  background: var(--bg-subtle);
+}
+
+.side-subitem.active {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+/* A group's entry with sub-pages (Models, Strategy): a button drawn as a
+   sub-item, its chevron at the end. */
+.sidebar-nav button.side-subtoggle {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: var(--space-1-5);
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+  transition: none;
+}
+
+.sidebar-nav button.side-subtoggle:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--bg-subtle);
+}
+
+.sidebar-nav button.side-subtoggle.active {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.side-subtoggle-label {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The third level: a group's current entry's children (Models › Repairable). */
+.side-grandchildren {
+  margin: 0.05rem 0 var(--space-1) var(--space-3);
+}
+

@@ -1,0 +1,210 @@
+/* ---- Billing page -------------------------------------------------------- */
+.bill-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+@media (max-width: 900px) { .bill-grid { grid-template-columns: 1fr; } }
+
+
+.bill-balance { font-size: var(--fs-20); line-height: var(--lh-20); font-weight: 600; font-variant-numeric: tabular-nums; }
+.bill-balance-unit { font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 500; color: var(--text-secondary); margin-left: var(--space-1-5); }
+
+.bill-usage { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.bill-usage li { display: flex; justify-content: space-between; font-size: var(--fs-14); line-height: var(--lh-14); padding: var(--space-1-5) 0; border-bottom: 1px solid var(--border); }
+.bill-usage-n { font-variant-numeric: tabular-nums; }
+.bill-pack {
+  flex: 1; min-width: 92px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-0-5);
+  padding: var(--space-3) var(--space-3); border-radius: var(--radius-lg);
+  background: var(--bg-surface); border: 1px solid var(--border); color: inherit;
+  box-shadow: none; cursor: pointer;
+}
+.bill-pack:hover:not(:disabled) { border-color: var(--accent); }
+.bill-pack:disabled { opacity: 0.55; cursor: default; }
+.bill-pack-price { font-size: var(--fs-16); line-height: var(--lh-16); font-weight: 600; }
+
+/* Free vs Pro comparison (Free-plan cloud users only). The table scrolls
+   inside its own wrapper on narrow screens; the page never scrolls sideways. */
+.bill-compare { margin-top: var(--space-2); }
+.bill-compare-price { font-size: var(--fs-20); line-height: var(--lh-20); font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.bill-compare-per { font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 500; color: var(--text-secondary); margin-left: var(--space-1-5); }
+.bill-compare-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+/* The comparison is the shared table (src/table.css): the feature, then Free (quiet) and Pro. */
+.bill-compare-wrap table { min-width: 520px; }
+.bill-compare-wrap thead th .chip { margin-left: var(--space-1-5); }
+.bill-compare-wrap tbody th { width: 36%; }
+.bill-compare-wrap td { color: var(--text-secondary); width: 32%; }
+.bill-compare-wrap td.bill-compare-n { font-variant-numeric: tabular-nums; }
+.bill-compare-wrap td.bill-compare-pro { color: inherit; font-weight: 500; }
+.bill-compare-cta .text-muted { margin: 0; }
+
+.notice-ok { border-color: var(--success-border); background: var(--success-bg); color: var(--success-text); }
+
+/* The fit wizard's warning when a status column's name ("failed") and its
+   reading (0 = failed) disagree, with the one-click flip beside it. */
+.fit-flag-warn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--warning-border);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+}
+.fit-flag-warn > span { flex: 1 1 16rem; min-width: 0; }
+
+/* ---- Landing pricing ------------------------------------------------------ */
+.landing-pricing {
+  max-width: 1080px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 40px 40px 56px;
+}
+.landing-pricing-head {
+  text-align: center;
+  margin-bottom: 34px;
+}
+.landing-pricing-head h2 {
+  margin: 0;
+  font-size: var(--fs-32);
+  line-height: var(--lh-32);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.landing-pricing-head p {
+  margin: var(--space-3) auto 0;
+  max-width: 56ch;
+}
+.price-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-4);
+  align-items: stretch;
+}
+@media (max-width: 1100px) { .price-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 720px) { .price-grid { grid-template-columns: 1fr; } }
+
+.price-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6) var(--space-6);
+}
+.price-card.featured {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-lg);
+}
+.price-flag {
+  position: absolute;
+  top: -11px;
+  left: 24px;
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  font-weight: 600;
+  color: var(--text-on-fill);
+  background: var(--accent);
+  border-radius: var(--radius-full);
+  padding: var(--space-1) var(--space-3);
+}
+.price-card h3 {
+  margin: 0;
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+  font-weight: 600;
+}
+.price-amount {
+  font-size: var(--fs-32);
+  line-height: var(--lh-32);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.price-per {
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  font-weight: 500;
+  color: var(--text-secondary);
+  letter-spacing: 0;
+}
+.price-blurb { margin: 0; }
+.price-list {
+  list-style: none;
+  margin: var(--space-2) 0 var(--space-4);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex: 1;
+}
+.price-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+.price-list svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  margin-top: var(--space-0-5);
+  color: var(--accent-text);
+}
+.price-card .cta { text-align: center; justify-content: center; display: inline-flex; }
+
+/* Login: forgot-password, reset notice, legal line; landing footer links */
+.login-forgot { display: flex; justify-content: flex-end; margin-top: calc(-1 * var(--space-1-5)); }
+/* Plain buttons (Button.md) drawn as text links. */
+.login-forgot button, .login-toggle button {
+  color: var(--accent-text); font-size: var(--fs-13); line-height: var(--lh-13); cursor: pointer; text-decoration: underline;
+}
+.login-notice {
+  background: var(--success-bg); border: 1px solid var(--success-border); color: var(--success-text);
+  border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); font-size: var(--fs-13); line-height: var(--lh-13);
+}
+.login-legal { margin: var(--space-3) 0 0; text-align: center; }
+.login-legal a { color: inherit; }
+.foot-links { display: inline-flex; flex-wrap: wrap; gap: var(--space-1-5) var(--space-4); }
+.foot-links a { color: var(--text-secondary); text-decoration: none; }
+.foot-links a:hover { color: var(--accent-text); }
+
+.rs-table-wrap {
+  overflow-x: auto;
+  max-width: 640px;
+}
+
+/* Parameter CIs on fit results (text-muted xs on the element) */
+.param-ci {
+  margin-top: var(--space-0-5);
+  font-variant-numeric: tabular-nums;
+}
+/* How the intervals are taken (#265) (text-muted xs on the element) */
+.param-ci-note { margin: var(--space-1-5) 0 0; }
+
+/* Model-type pill on the combined Saved-models list. */
+
+/* "Per-demand" escape hatch on the fit-flow source step. */
+.perdemand-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+

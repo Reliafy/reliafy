@@ -100,7 +100,7 @@ import Tabs from "../components/ui/Tabs.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import useTreeRcm from "../components/useTreeRcm.js";
 import {
-  NARROW_TABLE, cellRow, functionSummary, graftRcm, hasLinkedEvidence, isRcmRow, newStandardRows, openFor, opensItem, positionOf, rowActions,
+  cellRow, functionSummary, graftRcm, hasLinkedEvidence, isRcmRow, newStandardRows, openFor, opensItem, positionOf, rowActions,
   standardKeys, tableCols, unlinkEmptiesFailure, usualCols,
   withTableCols, workingsFor,
 } from "../explorerRcm.js";
@@ -109,7 +109,7 @@ import { COLUMN, LEVEL_OF, checkValue, loadPrefs, savePrefs, tasksOf } from "../
 // graft (a function's failure modes right under it), chips, prefs and checks.
 import { failuresOn as fmeaFailuresOn, graftFmea, positionSummary, rowActions as fmeaRowActions } from "../explorerFmea.js";
 import {
-  CHIP_IDS as FMEA_CHIP_IDS, COLUMN as FMEA_COLUMN, COLUMNS as FMEA_COLUMNS, TREE_HEAD as FMEA_TREE_HEAD, WIDE_TABLE, checkValue as checkFmeaValue,
+  CHIP_IDS as FMEA_CHIP_IDS, COLUMN as FMEA_COLUMN, COLUMNS as FMEA_COLUMNS, TREE_HEAD as FMEA_TREE_HEAD, checkValue as checkFmeaValue,
   RPN_MAX, chipCounts as fmeaChipCounts, loadPrefs as loadFmeaPrefs, nextSort, phoneLine as fmeaPhoneLine, rpnAtLeast, rpnCount, rpnLabel, rpnMinOf, savePrefs as saveFmeaPrefs, scoredWords, siblingOrder as fmeaOrder,
   tableCols as fmeaTableCols, usualCols as fmeaUsualCols, withTableCols as withFmeaCols,
 } from "../fmeaWorksheet.js";
@@ -162,13 +162,10 @@ import Toast from "../components/ui/Toast.jsx";
 import { workspaceToday } from "../workspaceDate.js";
 import { formatCount } from "../format.js";
 import { iconButtonClass } from "../components/ui/IconButton.jsx";
-
-// A part marked as never failing (a frame, a bracket): said instead of "No model yet".
-const NEVER_FAILS = "Doesn't fail (always works)";
-
-// The new-position (or new-location) dialog opened from the tree's last row:
-// at the top level, whatever row is picked.
-const TOP = "\u0000top";
+import {
+  NEVER_FAILS, TOP, HELP, HELP_FMEA, HELP_TREE, pickerList, FMEA_ROLLUP_COLS,
+  RESPONSE_KINDS, aboveOf, scopesOf, rollupOf, useNarrowTable, useWideTable,
+} from "./assetExplorerParts.js";
 
 // Assets › Explorer: one page, one tree pane over the whole
 // register, arranged by positions or by locations (the switch in the pane's
@@ -238,61 +235,11 @@ const TOP = "\u0000top";
 // heading and tabs in them), the tree as wide on both, its scroll, what's open
 // and the row picked kept, and the focus left on the tab picked.
 
-const HELP = { guide: "rcm-on-your-asset-tree" };
-const HELP_FMEA = { guide: "fmea-on-your-asset-tree" };
-const HELP_TREE = { guide: "build-your-asset-tree" };
-
-// Every position depth first, for the "Inside" pickers.
-function pickerList(data) {
-  const d = buildDisplay(data, "positions");
-  const out = [];
-  const walk = (keys) => {
-    for (const k of keys) {
-      const r = d.rows.get(k);
-      if (r.type === "pos") out.push({ id: r.key, name: r.ref.name, depth: r.depth });
-      walk(r.kids);
-    }
-  };
-  walk(d.roots);
-  return out;
-}
-
-// The FME(C)A worksheet's text columns: a parent row's "3 of 5 scored" runs
-// across the first of them it shows (they're blank on a parent row).
-const FMEA_ROLLUP_COLS = new Set(["failure", "cause", "effect_local", "effect_next", "effects", "detection_method"]);
-
-// A failure mode's two responses, added on the Maintenance tab (?respond=).
-const RESPONSE_KINDS = ["failure", "found"];
-
 // Scoped to one tree (`root`, or ?root=: a product's design from its page, an
 // item's tree from Items) it shows that tree alone, by position; unscoped, it
 // leaves the products' designs and items' trees out (products.js). `tabKey`:
 // the address's name for its tabs (?view= on a product's page). `heading`: the
 // picked row's heading level (1 where the tree is the page, as a product's is).
-// A row and every row above it ({id, type: "pos" | "loc"}): where the counters that age it can be.
-function aboveOf(rows, key) {
-  const out = [];
-  for (let k = key, n = 0; k != null && n < 50; n += 1) {
-    const r = rows.get(k);
-    if (!r || (r.type !== "pos" && r.type !== "loc")) break;
-    out.push({ id: r.key, type: r.type });
-    k = r.parent;
-  }
-  return out;
-}
-
-// A position and each position above it, top first: what a new mission can cover.
-function scopesOf(rows, key) {
-  const out = [];
-  for (let k = key, n = 0; k != null && n < 50; n += 1) {
-    const r = rows.get(k);
-    if (!r || r.type !== "pos") break;
-    out.unshift({ id: r.key, name: r.ref?.name || "(no name)" });
-    k = r.parent;
-  }
-  return out;
-}
-
 export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", title: titleProp = null, heading: headingProp = null }) {
   // Work management off (workManagement.js): an event logged raises nothing.
   const workOrders = useWorkManagementOn();
@@ -4333,42 +4280,4 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       )}
     </div>
   );
-}
-
-// A position's own evidence checks, for its heading on the RCM tab.
-// The position's evidence counts for the header: the server's rollup (it and what's inside
-// it), else (a position with no RCM of its own, so not in the read) its row's in the tree.
-function rollupOf(rcm, positionId, whole = null) {
-  const server = (rcm.positions || []).find((p) => p.id === positionId)?.rollup;
-  if (server) return server;
-  const s = whole?.rows?.get(positionId)?.rsum;
-  return s ? { supported: s.supported || 0, contradicted: s.contradicted || 0, inconclusive: s.unsure || 0, stale: s.stale || 0, shorter_than_evidence: s.differs || 0 } : null;
-}
-
-// Is the window narrower than NARROW_TABLE (fewer usual columns in the RCM
-// table)? Follows the window as it changes.
-const NARROW_QUERY = `(max-width: ${NARROW_TABLE - 1}px)`;
-function useNarrowTable() {
-  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW_QUERY).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(NARROW_QUERY);
-    const onChange = () => setNarrow(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  return narrow;
-}
-
-// Is the window at least WIDE_TABLE (the FME(C)A's whole preset of usual
-// columns fits beside the tree)? Follows the window as it changes.
-const WIDE_QUERY = `(min-width: ${WIDE_TABLE}px)`;
-function useWideTable() {
-  const [wide, setWide] = useState(() => window.matchMedia(WIDE_QUERY).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(WIDE_QUERY);
-    const onChange = () => setWide(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  return wide;
 }

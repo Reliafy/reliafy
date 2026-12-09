@@ -1,0 +1,189 @@
+/* ---- Accelerated Life Testing (ALT) ---- */
+/* Column mapping on the new-model Data step */
+.alt-map { display: flex; flex-direction: column; gap: var(--space-2); max-width: 620px; }
+.alt-map-row { display: flex; align-items: center; gap: var(--space-2); }
+.alt-map-k { flex: 0 0 190px; font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text); }
+.alt-map-row > .sel-trigger { flex: 1; min-width: 0; }
+
+/* Use-level calculator */
+.alt-calc { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+@media (max-width: 900px) { .alt-calc { grid-template-columns: 1fr; } }
+.alt-calc-inputs { display: flex; flex-direction: column; gap: var(--space-3); }
+.alt-ref-toggle { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); cursor: pointer; }
+.alt-calc-out { display: flex; flex-direction: column; gap: var(--space-3); }
+.alt-metrics { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.alt-metric {
+  display: flex; flex-direction: column; gap: var(--space-0-5); padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-subtle);
+  min-width: 110px;
+}
+.alt-metric .k { font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); font-weight: 500; }
+.alt-metric .v { font-size: var(--fs-16); line-height: var(--lh-16); font-weight: 600; }
+.alt-metric.accent { border-color: var(--accent); }
+.alt-metric.accent .v { color: var(--accent-text); }
+/* Confidence bounds on the use-level figures (#231) */
+.alt-bounds-k { font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text); }
+.alt-bounds-pick .seg { flex-wrap: wrap; max-width: 100%; }
+/* A block model's sources (up to five, with One-shot): on a narrow dialog the segments wrap onto a
+   second row rather than breaking a word. */
+.seg.picker-seg { flex-wrap: wrap; }
+.seg.picker-seg > .seg-btn { overflow-wrap: normal; }
+@media (max-width: 720px) {
+  .alt-map-row { flex-wrap: wrap; }
+  .alt-map-k { flex: 1 0 100%; }
+}
+
+
+/* Reliability Agent — saved-runs landing list */
+.agent-sess-list { display: flex; flex-direction: column; }
+.agent-sess-row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4);
+  width: 100%; text-align: left; background: none; border: none; color: inherit;
+  padding: var(--space-3) var(--space-3); border-radius: var(--radius-md); cursor: pointer;
+  border-bottom: 1px solid var(--border);
+}
+.agent-sess-row:last-child { border-bottom: none; }
+.agent-sess-row:hover { background: var(--accent-wash); }
+.agent-sess-title {
+  font-size: var(--fs-14); font-weight: 500; line-height: var(--lh-14);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
+}
+.agent-sess-meta { white-space: nowrap; flex-shrink: 0; }
+/* Reliability Agent — the inline "request approval" control in the chat thread is a Callout. */
+.agent-approve-done { font-style: italic; }
+/* Repairable RBD — component repair line + availability results */
+.rbd-comp-empty.warn { color: var(--warning-text); }
+
+.rbd-avail { margin-top: var(--space-3); }
+.rbd-avail-hero { text-align: center; padding: var(--space-2) 0 var(--space-1); }
+.rbd-avail-big { font-size: var(--fs-24); font-weight: 600; color: var(--accent-text); line-height: var(--lh-24); font-variant-numeric: tabular-nums; }
+.rbd-avail-metrics { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: center; }
+.rbd-avail-nodes { display: flex; flex-direction: column; gap: var(--space-1-5); }
+.rbd-avail-bar { display: grid; grid-template-columns: minmax(90px, 160px) 1fr 46px; align-items: center; gap: var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
+.rbd-avail-bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rbd-avail-bar-track { height: 9px; border-radius: var(--radius-md); background: var(--bg-subtle); overflow: hidden; }
+.rbd-avail-bar-fill { display: block; height: 100%; background: var(--accent); border-radius: var(--radius-md); }
+.rbd-avail-bar-pct { text-align: right; font-variant-numeric: tabular-nums; }
+/* Planned vs unplanned: each share with its time a year beside it, so the last column takes its text. */
+.rbd-downtime-split .rbd-avail-bar { grid-template-columns: minmax(90px, 160px) 1fr auto; }
+.rbd-avail-imp { display: flex; flex-direction: column; gap: var(--space-1-5); min-width: 0; }
+/* The calculator's table of functions at t for several combinations (Calculator.jsx). */
+.calc-multi-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+.rbd-avail-imp-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+.rbd-avail-imp-scroll .table { min-width: 560px; }
+.rbd-avail-imp-scroll .table th { white-space: nowrap; cursor: help; }
+/* The importance table: block names get room (they wrapped a word a line); the table scrolls sideways when the window is narrow. */
+.rbd-avail-imp-scroll.rbd-imp-names .table :is(th, td):first-child { min-width: 12rem; }
+.rbd-avail-pin { margin-left: var(--space-1-5); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 500; color: var(--text-secondary); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 0 var(--space-1); }
+.rbd-avail-legend { margin: 0; padding-left: var(--space-4); display: flex; flex-direction: column; gap: var(--space-0-5); }
+.rbd-avail-legend b { color: var(--text); font-weight: 600; }
+
+/* Exact availability over time (#154) and "As of now" (#155). */
+.rbd-exact, .rbd-sim { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.rbd-sim .ds-section-h { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-0-5); }
+.rbd-exact-note p { font-size: var(--fs-13); line-height: var(--lh-13); }
+.rbd-sim-actions .rbd-upgrade-actions { align-items: center; }
+.rbd-routes ul { margin: var(--space-1-5) 0 0; padding-left: var(--space-4); display: flex; flex-direction: column; gap: var(--space-1); }
+.rbd-routes code { font-size: var(--fs-12); line-height: var(--lh-12); }
+.rbd-asof { margin-bottom: var(--space-1-5); }
+.rbd-asof-toggle { display: inline-flex; align-items: center; gap: var(--space-1-5); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text); cursor: pointer; padding-bottom: var(--space-2); }
+.rbd-asof-toggle input { margin: 0; }
+.rbd-asof-sub { display: block; }
+.rbd-asof-panel { display: flex; flex-direction: column; gap: var(--space-1-5); max-width: 560px; }
+.rbd-asof-source { display: block; max-width: 280px; white-space: normal; }
+/* A guessed or missing age: the warning tone, at the caption size (not on text-muted). */
+.rbd-asof-source.is-caveat { color: var(--warning-text); font-size: var(--fs-12); line-height: var(--lh-12); }
+.rbd-asof-scroll select, .rbd-asof-scroll .sel-trigger {
+  background: var(--bg-surface); border: 1px solid var(--border-control); border-radius: var(--radius-md); color: var(--text);
+  padding: var(--space-1) var(--space-1-5); font: inherit; font-size: var(--fs-13);
+}
+.rbd-asof-scroll input { width: 110px; }
+.rbd-asof-scroll tr.is-down > td:first-child { color: var(--danger-text); font-weight: 600; }
+
+/* Non-repairable "As of now" and the design life (#173). */
+.rbd-asof-note {
+  margin-top: var(--space-3); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text);
+}
+.rbd-asof-note.is-failed { border-color: var(--danger-border); background: var(--danger-bg); }
+/* The answer card (AnswerCard: availability, a safety function's PFDavg). */
+.rbd-answer {
+  display: flex; align-items: baseline; gap: var(--space-1) var(--space-2); flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3); margin-top: var(--space-3); border: 1px solid var(--accent-border);
+  background: var(--accent-wash); border-radius: var(--radius-lg); font-size: var(--fs-14); line-height: var(--lh-14);
+}
+/* The importance columns in words, folded under the table. */
+.rbd-imp-help { margin-top: var(--space-1-5); }
+.rbd-imp-help dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: var(--space-2) 0 0; }
+.rbd-imp-help dt { font-weight: 600; color: var(--text); }
+.rbd-imp-help dd { margin: 0; }
+@media (max-width: 720px) {
+  .rbd-imp-help dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .rbd-imp-help dd { margin-bottom: var(--space-1-5); }
+}
+
+/* Repeated blocks (#102): a linked copy of a component, drawn again */
+.rbd-comp.repeat:not(.state-working):not(.state-failed) {
+  background: repeating-linear-gradient(135deg, var(--bg-surface) 0 9px, var(--accent-wash) 9px 18px);
+  border-color: var(--accent-border);
+}
+.rbd-repeat-mark { color: var(--accent-text); font-weight: 600; }
+
+/* "Compare with…" two repairable designs (#104) */
+.rbd-compare { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--border); min-width: 0; }
+.rbd-compare-bar > :first-child { flex: 1 1 240px; min-width: 0; max-width: 420px; }
+.rbd-compare-verdict { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); font-size: var(--fs-14); line-height: var(--lh-14); background: var(--bg-subtle); border-left: 3px solid var(--text-secondary); }
+.rbd-compare-verdict.b_higher { border-left-color: var(--success); }
+.rbd-compare-name { white-space: nowrap; }
+.rbd-compare-diff td { font-weight: 600; border-top: 1px solid var(--border); }
+.rbd-compare-tag { display: inline-block; min-width: 16px; margin-right: var(--space-1-5); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 600; text-align: center; color: var(--text-secondary); border: 1px solid var(--border); border-radius: var(--radius-md); }
+/* "What to improve" on repairable results (#225) */
+.rbd-improve { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--border); min-width: 0; }
+.rbd-improve .ds-section-h { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-0-5); }
+.rbd-improve-controls { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: flex-end; }
+.rbd-improve-sim .text-muted { margin: 0; flex: 1 1 320px; }
+.rbd-improve-scroll :is(td, th) { vertical-align: top; }
+.rbd-improve-scroll td.rbd-improve-lever { min-width: 220px; }
+.rbd-improve-scroll .rbd-improve-rank { color: var(--text-secondary); width: 1.5em; }
+.rbd-improve-scroll tr.is-shape td { color: var(--text-secondary); }
+.rbd-improve-scroll tr.is-shape td b { font-weight: 500; }
+.rbd-improve-iv { white-space: nowrap; }
+.rbd-improve-approx { cursor: help; }
+.rbd-improve-cost { width: 7.5em; }
+.rbd-improve-more { align-self: flex-start; }
+/* Narrow screens: the effects stay in view beside the lever (only the cost
+   inputs, when open, make the table scroll). */
+.rbd-avail-imp-scroll.rbd-improve-scroll .table { min-width: 0; }
+.rbd-improve-narrow { display: none; }
+@media (max-width: 720px) {
+  .rbd-improve-scroll :is(th, td) { padding: var(--space-1-5) var(--space-1); }
+  .rbd-improve-scroll td.rbd-improve-lever { min-width: 128px; }
+  .rbd-improve-scroll .rbd-improve-rank { display: none; }
+  .rbd-improve-wide { display: none; }
+  .rbd-improve-narrow { display: inline; }
+}
+
+/* Common-cause failure groups (RBD builder) */
+/* The common-cause action wears the CCF colour it creates on the canvas. */
+button.secondary.ccf { color: var(--text); border-color: var(--cat-pink-border); background: var(--cat-pink-bg); }
+button.secondary.ccf:hover:not(:disabled) { color: var(--text); border-color: var(--cat-pink); background: var(--cat-pink-bg); }
+.rbd-ccf-list {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: var(--z-sticky-head);
+  background: var(--bg-surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: var(--space-2) var(--space-3); box-shadow: var(--shadow-lg);
+  min-width: 260px; max-width: 340px;
+  min-width: 220px; max-width: 300px;
+}
+.rbd-ccf-list-h { font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); font-weight: 600; margin-bottom: var(--space-1-5); }
+.rbd-ccf-row { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) 0; font-size: var(--fs-13); line-height: var(--lh-13); }
+.rbd-ccf-row-members { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rbd-ccf-row-beta { background: var(--cat-pink-bg); color: var(--text); border: none; border-radius: var(--radius-md); padding: 1px var(--space-2); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 600; cursor: pointer; }
+.rbd-ccf-row-x { background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: var(--fs-16); line-height: 1; padding: 0 var(--space-0-5); }
+.rbd-ccf-row-x:hover { color: var(--danger-text); }
+.ccf-slider-row input[type="range"] { flex: 1; }
+
+/* Load-sharing RBD node */
+.rbd-block.rbd-loadshare { border-color: var(--cat-violet-border); background: var(--cat-violet-bg); }
+.rbd-block.rbd-loadshare .rbd-block-title { color: var(--text); }
+.ls-fields { margin-top: var(--space-2); }
+.ls-fields > .field { flex: 1; }
+

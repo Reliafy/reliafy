@@ -8,6 +8,7 @@ This is version 2: the app's look, with every value following a few rules.
 
 - **`tokens.json` (this folder) is the source** of every colour, type size, space, radius, shadow and control height, for both themes. Change values here, never in CSS.
 - **`frontend/src/tokens.css` is generated from it**: run `npm run tokens` in `frontend/`. `tokensSync.test.js` fails if the two differ, and `tokenNames.test.js` fails on a name from before v2.
+- **`frontend/src/index.css` is only the ordered list** of the shared stylesheets in `frontend/src/styles/` (the order is the cascade): where this folder says a rule is "in `index.css`", it is in one of those files. The focus rule and the `body` base are in `styles/base.css`, the phone touch block in `styles/forms.css` and the phone layout in `styles/phone.css`; a new rule goes in the file that owns its subject, never in `index.css`.
 - **`components/`** holds one guideline per shared component (`frontend/src/components/ui/` and `RowMenu`). Update the guideline in the same change as the component.
 - **The logo and icons** are the app's own: `frontend/public/favicon.svg`, `frontend/src/components/Logo.jsx`, `frontend/src/components/icons.jsx`.
 - **The Reliafy design system artifact** on claude.ai is the browsable copy of this folder, for reading and sharing. It is refreshed from here after a change merges; edits made there don't reach the app.

@@ -11,7 +11,18 @@ This file doesn't repeat them: it says what isn't obvious from the code.
   - `maintenance/` — Reliafy Maintenance (a CMMS): an event log and the graph
     projected from it (`store.py`, `neo4j_store.py`, `service.py`), plus its
     importer, scheduling, forecasts and its own MCP tools (`mcp_tools.py`,
+    with its action tables in `mcp_tables.py` and helpers in `mcp_helpers.py`;
     `mcp_guide.py`).
+    - `service.py` is where the domain is put together: it builds the
+      `Maintenance` class from the mixins and re-exports every shared name, so
+      `from backend.maintenance.service import ...` works for all of them.
+    - `ops/` — the class's methods, one mixin per area (`PositionOps`,
+      `WorkOrderOps`...); `core/` — the words, errors, limits and helpers they
+      share; `projectors/` — one module per area, and `registry.py` with
+      `PROJECTORS`. `ops/` and `projectors/` import from `core/`, never from
+      `service.py` at the top of a module.
+    - A limit a test replaces (`service.MAX_ITEMS`...) is read as
+      `_sv().MAX_ITEMS` in `ops/` (`core/limits.py`), so the test still works.
   - `mcp_server.py` — the way in to the core MCP tools: it re-exports every
     name, and the code is in `mcp/` (the server, auth, plans and limits, the
     action registry; `actions/` — the actions by family; `tools.py` — the one
@@ -137,7 +148,8 @@ always be rebuilt. See [docs/maintenance-graph.md](docs/maintenance-graph.md).
   owner's request, `backend/maintenance/purge.py`.)
 - Projectors read only the event payload, never the clock, and write only
   through the store interface (`put_node`, `patch_node`, `put_edge`, `node`,
-  `nodes`, `out`, `inn`, ...). No SQL or Cypher in `service.py` or projectors.
+  `nodes`, `out`, `inn`, ...). No SQL or Cypher in `service.py`, `ops/`, `core/`
+  or the projectors.
   Why: the same code must run on both stores.
 - "Today" is `Maintenance.today()` — the workspace's time zone — never
   `date.today()` or `datetime.now()`. Why: the server's date is wrong for a

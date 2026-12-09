@@ -4,8 +4,6 @@
     "backend/fitting.py": 5200,
     "backend/maintenance/mcp_tools.py": 3650,
     "backend/maintenance/position_forecast.py": 1600,
-    "backend/maintenance/position_models.py": 3600,
-    "backend/maintenance/service.py": 7750,
     "backend/recurrent.py": 2350,
     "backend/routers/maintenance.py": 3900,
     "backend/routers/models.py": 2000,
@@ -16,10 +14,8 @@
     "backend/services/rbd_phases.py": 1700,
     "backend/services/samples.py": 1700,
     "backend/services/strategy.py": 1850,
-    "frontend/src/api.js": 4650,
     "frontend/src/components/RbdCalculator.jsx": 2600,
     "frontend/src/components/RbdEditor.jsx": 3050,
-    "frontend/src/index.css": 8350,
     "frontend/src/views/AssetExplorer.jsx": 4400
   },
   "imports": [

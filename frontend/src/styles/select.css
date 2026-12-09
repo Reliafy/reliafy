@@ -1,0 +1,164 @@
+/* ---- Custom dropdown (Select.jsx) ---------------------------------------- */
+.sel-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-family: inherit;
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  font-weight: 400; /* a value is read, like a text box's (buttons are 500) */
+  color: var(--text);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  min-height: var(--control-md);
+  padding: 5px 9px 5px var(--space-3);
+  cursor: pointer;
+  transition: border-color var(--duration-base), box-shadow var(--duration-base);
+  text-align: left;
+  min-width: 0;
+  max-width: 100%;
+  box-shadow: none;
+}
+/* One look for both Selects (this one and ui/Controls'): 14/20 text like a text
+   box, control-md tall; on a phone control-lg, with 16px text
+   as .ctl has. The touch rule (:where, no weight) can't beat .sel-trigger's own
+   min-height, so the phone height is set here. */
+@media (max-width: 720px) {
+  .sel-trigger { min-height: var(--control-lg); }
+}
+@media (max-width: 720px) {
+  .sel-trigger { font-size: var(--fs-16); line-height: var(--lh-16); } /* as .ctl: the same text in both */
+}
+.sel-trigger:hover:not(.sel-embedded):not(:disabled) { border-color: var(--border-control-hover); }
+.sel-trigger[aria-invalid="true"] { border-color: var(--danger); background-color: var(--danger-bg); }
+.sel-trigger.open,
+.sel-trigger:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+.sel-trigger:disabled { cursor: not-allowed; color: var(--text-secondary); background: var(--bg-subtle); }
+.sel-label {
+  flex: 1 1 auto;
+  min-width: 0; /* shrinks to an ellipsis instead of widening the trigger past its box */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sel-label.placeholder { color: var(--text-tertiary); }
+.sel-chevron {
+  display: inline-flex;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  transition: transform var(--duration-base);
+}
+.sel-chevron svg { width: 13px; height: 13px; }
+.sel-trigger.open .sel-chevron { transform: rotate(180deg); }
+
+.sel-menu {
+  position: fixed;
+  z-index: var(--z-overlay-menu);
+  max-height: 280px;
+  overflow-y: auto;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: var(--space-1);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.sel-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  font-weight: 600;
+  color: var(--text);
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+/* Hover / keyboard-focus row: a soft accent tint with matching text, so the
+   active option reads as one cohesive highlight rather than black-on-grey. */
+.sel-option.active:not(.disabled) {
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+}
+.sel-option.active:not(.disabled) .sel-option-hint { color: var(--accent-text); opacity: 0.75; }
+.sel-option.selected { color: var(--accent-text); font-weight: 500; }
+.sel-option.disabled { color: var(--text-disabled); cursor: not-allowed; }
+.sel-option-main { display: flex; flex-direction: column; min-width: 0; }
+.sel-option-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sel-option-hint { font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
+/* A long list (a tree of positions) never runs off a phone's screen; the position picker fills its field. */
+.sel-menu { max-width: calc(100vw - 32px); }
+.sel-trigger.position-picker { width: 100%; }
+.sel-trigger.nav-workspace-select { font-weight: 500; } /* the workspace switcher reads as a control in the bar */
+.sel-group {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  font-weight: 500;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+.sel-group:not(:first-child) {
+  margin-top: var(--space-1);
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-2);
+}
+.sel-check { display: inline-flex; color: var(--accent-text); flex-shrink: 0; }
+.sel-check svg { width: 13px; height: 13px; }
+/* A finger-sized row on a phone (control-lg); the search box's 16px text comes from the touch block. */
+@media (max-width: 720px) {
+  .sel-option { min-height: var(--control-lg); }
+}
+
+/* Embedded variant: fused into a bordered parent (column mapper fields). */
+.sel-trigger.sel-embedded {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  width: 100%;
+  height: 100%;
+  padding: var(--space-1-5) var(--space-2);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+.sel-trigger.sel-embedded.open,
+.sel-trigger.sel-embedded:focus-visible { box-shadow: none; border-color: transparent; }
+/* The clickable input is a <button>; keep the global button:hover (dark-blue
+   fill) off it so the grouped field's own accent hover shows through. */
+.sel-trigger.sel-embedded:hover { background: transparent; }
+
+/* Fleet forecast items table: inline editable cells */
+.cell-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-2);
+  font: inherit;
+  font-size: var(--fs-13);
+  color: var(--text);
+  background: transparent;
+}
+.cell-input:hover:not(:disabled) { border-color: var(--border); }
+.cell-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--bg-surface);
+  box-shadow: var(--focus-ring);
+}
+.cell-input::placeholder { color: var(--text-tertiary); font-size: var(--fs-12); line-height: var(--lh-12); }
+
+/* First-run intro card (Modelling dashboard) */
+

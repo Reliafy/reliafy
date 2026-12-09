@@ -1,0 +1,319 @@
+/* Modal */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
+  backdrop-filter: blur(2px);
+  display: flex;
+  justify-content: center;
+  padding: var(--space-6) var(--space-4);
+  overflow-y: auto;
+  z-index: var(--z-overlay);
+}
+
+.modal {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  width: 100%;
+  max-width: 620px;
+  overflow: hidden;
+  /* auto top/bottom margins centre the dialog vertically. It never grows past
+     the viewport: the body scrolls, so the head and footer stay on screen. */
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
+}
+
+/* Compact variant, e.g. confirmation dialogs. */
+.modal.modal-sm {
+  max-width: 420px;
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.modal-head h3 {
+  margin: 0;
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+  font-weight: 600;
+}
+
+.modal-head,
+.modal-foot {
+  flex: none;
+}
+
+.modal-body {
+  padding: var(--space-5);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  flex-wrap: wrap;
+}
+
+/* A footer note takes the free width; the buttons stay side by side on the
+   right, and drop below the note only when there's no room beside it. */
+.modal-foot > .text-muted {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.modal-foot > .row {
+  flex: none;
+  flex-wrap: nowrap;
+  margin-left: auto;
+}
+
+/* The app's confirm dialog (ConfirmProvider.jsx). */
+.confirm-body {
+  margin: 0;
+  line-height: var(--lh-14);
+}
+.modal-foot > .row.confirm-actions {
+  gap: var(--space-2);
+}
+.confirm-body + .confirm-field,
+.confirm-details + .confirm-field {
+  margin-top: var(--space-3);
+}
+/* What goes with it (a dry run's counts), under the sentence. */
+.confirm-body + .confirm-details { margin-top: var(--space-2); }
+.confirm-details > * { margin: 0; }
+.confirm-details > * + * { margin-top: var(--space-2); }
+.confirm-list { padding-left: var(--space-5); }
+.confirm-list li { overflow-wrap: anywhere; }
+/* A box with a soft limit: the nudge, and the counter (amber near the limit,
+   red past it). */
+.confirm-count-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-top: var(--space-1-5);
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+}
+.confirm-nudge { color: var(--text-secondary); min-width: 0; }
+.char-count {
+  margin-left: auto;
+  flex: none;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.char-count.near { color: var(--warning-text); font-weight: 600; }
+.char-count.over { color: var(--danger-text); font-weight: 600; }
+/* On a phone the two buttons share the row and stay big enough to tap. */
+@media (max-width: 720px) {
+  .modal-foot > .row.confirm-actions {
+    flex: 1 1 100%;
+  }
+  .modal-foot > .row.confirm-actions > button {
+    flex: 1 1 0;
+    min-height: var(--control-touch);
+  }
+}
+
+/* Stepper */
+.steps {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.steps .step-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.steps .step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.steps .step .dot {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  font-weight: 600;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.steps .step.active {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.steps .step.active .dot {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-on-fill);
+}
+
+.steps .sep {
+  width: 26px;
+  height: 1px;
+  background: var(--border);
+}
+
+/* Dropzone */
+.dropzone {
+  border: 1.5px dashed var(--accent);
+  background: var(--accent-subtle);
+  border-radius: var(--radius-lg);
+  padding: 42px var(--space-5);
+  text-align: center;
+  cursor: pointer;
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  transition: border-color var(--duration-base), background var(--duration-base);
+}
+
+.dropzone .dz-ic {
+  width: 46px;
+  height: 46px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  color: var(--accent-text);
+}
+
+.dropzone .dz-ic svg {
+  width: 22px;
+  height: 22px;
+}
+
+.dropzone .dz-big {
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  color: var(--text);
+}
+
+.dropzone .dz-big strong {
+  color: var(--accent-text);
+}
+
+.dropzone .dz-hint {
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.dropzone:hover,
+.dropzone.dragging {
+  border-color: var(--accent-hover);
+  background: var(--accent-subtle);
+}
+
+.dropzone .filename {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+/* "Or use a saved dataset" list in the upload modal. */
+.recent {
+  margin-top: var(--space-4);
+}
+
+.recent-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  box-shadow: none;
+  cursor: pointer;
+  text-align: left;
+  /* A list row, not a button: its text wraps (the global button rule is
+     nowrap and semibold). */
+  white-space: normal;
+  font-weight: 400;
+}
+
+.recent-row:hover:not(:disabled) {
+  background: var(--bg-canvas);
+  border-color: var(--accent);
+}
+
+.recent-ic {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.recent-ic svg {
+  width: 16px;
+  height: 16px;
+}
+
+.recent-name {
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  font-weight: 500;
+  color: var(--text);
+  /* A long file name wraps rather than pushing the row past a phone's edge. */
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.recent-meta {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.row {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  margin-top: var(--space-4);
+  flex-wrap: wrap;
+}
+

@@ -1,0 +1,92 @@
+/* ---- Excel import: sheet picker, column mapper, RCM / RBD import ---------- */
+.modal.modal-xl { max-width: 960px; }
+.xl-picker-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); }
+.xl-inline { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text-secondary); }
+.xl-inline > div { min-width: 12rem; }
+.xl-sheet-name b { color: var(--text); }
+.xl-preview { overflow: auto; max-height: 300px; border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.xl-preview .table td { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.xl-preview .table tbody tr:hover td { background: var(--table-hover); }
+.xl-preview .xl-rn { color: var(--text-secondary); font-size: var(--fs-12); line-height: var(--lh-12); width: 2.4rem; text-align: right; background: var(--bg-subtle); font-variant-numeric: tabular-nums; }
+.xl-preview tr.xl-above td:not(.xl-rn) { color: var(--text-disabled); }
+.xl-preview tr.xl-head td { background: var(--accent-subtle); font-weight: 600; color: var(--accent-text); }
+.xl-note {
+  margin: 0;
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  color: var(--warning-text);
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+}
+.xl-map-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--space-2); }
+.xl-map-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-1-5) var(--space-2) var(--space-1-5);
+  transition: border-color var(--duration-base), background var(--duration-base);
+}
+.xl-map-field:hover { border-color: var(--accent); }
+.xl-map-field.selected { border-color: var(--accent); background: var(--accent-wash); }
+.xl-map-field.dupe { border-color: var(--warning); }
+.xl-map-label { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 600; color: var(--text); }
+.xl-map-label .req { font-style: normal; color: var(--accent-text); margin-left: var(--space-0-5); }
+.xl-map-field .sel-trigger.sel-embedded { height: auto; padding: var(--space-1) 0; }
+.xl-map-more {
+  align-self: flex-start;
+  background: none; box-shadow: none; border: 1px dashed var(--border); color: var(--text-secondary);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13); padding: var(--space-1) var(--space-3); border-radius: var(--radius-md);
+}
+.xl-map-more:hover { border-color: var(--accent); color: var(--accent-text); background: none; }
+.xl-issues { margin: 0; padding-left: var(--space-4); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--danger-text); }
+.xl-issues li.warn { color: var(--warning-text); }
+.xl-chips { display: flex; flex-wrap: wrap; gap: var(--space-1-5); padding-left: var(--space-6); }
+.xl-chip {
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13); color: var(--text-secondary);
+  border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-0-5) var(--space-3); cursor: pointer;
+}
+.xl-chip input { margin: 0; }
+.xl-chip.on { border-color: var(--accent); color: var(--accent-text); background: var(--accent-subtle); }
+.xl-valuemap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: var(--space-1-5) var(--space-6); }
+.xl-value { display: grid; grid-template-columns: minmax(0, 1fr) 17rem 2.6rem; align-items: center; gap: var(--space-2); }
+.xl-value .sel-trigger { width: 100%; }
+.xl-value.unset .xl-value-raw { color: var(--text-secondary); }
+.xl-value-raw { font-size: var(--fs-13); line-height: var(--lh-13); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xl-value-hint { grid-column: 1 / -1; font-size: var(--fs-12); line-height: var(--lh-12); color: var(--warning-text); }
+/* After the rules above, so a phone gets it: the value and "Auto" on one line, its choice below. */
+@media (max-width: 720px) { .xl-value { grid-template-columns: minmax(0, 1fr) auto; } .xl-value .sel-trigger { grid-column: 1 / -1; grid-row: 2; } }
+.xl-auto { font-size: var(--fs-12); line-height: var(--lh-12);
+  color: var(--success-text); border: 1px solid currentColor; border-radius: var(--radius-md); padding: 0 var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+.xl-summary p { margin: var(--space-1) 0 var(--space-2); font-size: var(--fs-14); line-height: var(--lh-14); }
+.xl-summary .xl-note { margin-top: var(--space-1-5); }
+.xl-tree, .xl-tree ul { list-style: none; margin: 0; padding-left: 0; font-size: var(--fs-13); line-height: var(--lh-13); }
+.xl-tree > li { margin: var(--space-1) 0; }
+.xl-tree ul { padding-left: var(--space-5); }
+.xl-tree ul li { margin: var(--space-0-5) 0; }
+.xl-rbd-section { display: flex; flex-direction: column; gap: var(--space-3); }
+.xl-rbd-section + .xl-rbd-section { border-top: 1px solid var(--border-subtle); padding-top: var(--space-4); }
+.mode-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  margin: calc(-1 * var(--space-0-5)) 0 var(--space-1) var(--space-2);
+}
+.mode-detail b { font-weight: 600; margin-right: var(--space-1); }
+.mode-cons { font-weight: 600; }
+.mode-notes { white-space: pre-line; }
+
+/* ---- Compare groups (dataset page, #175) --------------------------------- */
+.cg-h { margin-top: var(--space-5); }
+.cg-wide .table { min-width: 560px; }
+.demo-table-wrap tr.strategy-best > td { font-weight: 600; }
+.cg-notes { margin: var(--space-2) 0 0; padding-left: var(--space-4); }
+
