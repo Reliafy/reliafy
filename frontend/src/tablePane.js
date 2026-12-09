@@ -44,6 +44,17 @@ export const TABLE_PANES = {
       confirmLabel: "Leave it", cancelLabel: "Keep going",
     },
   },
+  // Apply to built items… and New revision… on a product's design row (?apply=<product id>; the
+  // Summary tab): the design's changes reaching the items built from it (DesignApplyPane.jsx).
+  // &applyitem=<a built item's top>: opened from that item's Behind the design; &applyrev=1: New revision….
+  apply: {
+    param: "apply",
+    extra: { item: "applyitem", revise: "applyrev" },
+    discard: {
+      title: "Leave without applying?", body: "Nothing has been applied yet.",
+      confirmLabel: "Leave it", cancelLabel: "Keep going",
+    },
+  },
   // A covariate model with some covariates fixed at a position (?bind=<source>:<ref>&on=<position>).
   bind: {
     param: "bind",

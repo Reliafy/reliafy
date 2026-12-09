@@ -19,6 +19,25 @@ export function listProductItems(id) {
 export function buildProductItem(id, body) {
   return postJson(`/api/maintenance/products/${encodeURIComponent(id)}/build`, body);
 }
+// Design changes reaching built items: what differs per item, its revisions and recent Applies.
+export function getDesignChanges(id) {
+  return request(`/api/maintenance/products/${encodeURIComponent(id)}/design-changes`);
+}
+// {items?, changes?, rev?, dry_run}: dry_run true (the default) writes nothing.
+export function applyDesign(id, body) {
+  return postJson(`/api/maintenance/products/${encodeURIComponent(id)}/apply`, body);
+}
+export function undoDesignApply(applyId) {
+  return postJson(`/api/maintenance/design-applies/${encodeURIComponent(applyId)}/undo`, {});
+}
+// {rev, note?}: a new revision label for the design (nothing else moves).
+export function newDesignRevision(id, body) {
+  return postJson(`/api/maintenance/products/${encodeURIComponent(id)}/revisions`, body);
+}
+// {kind: group|model|task|mission, copy_id, dry_run}: a copy edited on the item set back to the design's.
+export function followDesign(body) {
+  return postJson("/api/maintenance/follow-design", body);
+}
 // A design position (or the product itself) across every item built from it.
 export function getDesignRollup(positionId) {
   return request(`/api/maintenance/positions/${encodeURIComponent(positionId)}/design-rollup`);
