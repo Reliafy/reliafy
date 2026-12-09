@@ -12,11 +12,10 @@
 // card whose body scrolls inside it) and CheckCard (one check: its question,
 // the technical name in brackets, its test figure, what it found and a chart
 // or a short table).
+import cx from "../../cx.js";
 import Chip from "../ui/Chip.jsx";
 import Panel from "../Panel.jsx";
 import "./ModelLayouts.css";
-
-const cx = (...names) => names.filter(Boolean).join(" ");
 
 export function PlotPanel({ plot, below, side, className, sideClassName }) {
   return (

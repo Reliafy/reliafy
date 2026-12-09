@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { Link } from "react-router-dom";
 import { ShowMe } from "../SectionPage.jsx";
+import cx from "../../cx.js";
 import Button from "./Button.jsx";
 import "./EmptyState.css";
 
@@ -89,8 +90,4 @@ export function SamplesHidden({ help = null }) {
       {help && <> · <ShowMe help={help} /></>}
     </>
   );
-}
-
-function cx(...parts) {
-  return parts.filter(Boolean).join(" ");
 }
