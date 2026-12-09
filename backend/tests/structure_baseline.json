@@ -5,7 +5,6 @@
     "backend/maintenance/mcp_tools.py": 3650,
     "backend/maintenance/position_forecast.py": 1600,
     "backend/maintenance/position_models.py": 3600,
-    "backend/maintenance/service.py": 7750,
     "backend/mcp_server.py": 11250,
     "backend/recurrent.py": 2350,
     "backend/routers/maintenance.py": 3900,
