@@ -178,7 +178,7 @@ export function ChannelView({ summary, all, onChanged, focusBands = false }) {
   const [baseline, setBaseline] = useState(null);
   const [hot, setHot] = useState(null); // the legend entry under the pointer
   const [range, setRange] = useState(null); // { low, high } in Hz
-  const [tick, setTick] = useState(0); // spectra arrived
+  const [, setTick] = useState(0); // spectra arrived
   const cache = useRef(new Map()); // "axis|id" -> { freqs, amps } | "loading"
   const [bandSel, setBandSel] = useState("preview");
   const [preview, setPreview] = useState(null);
@@ -729,7 +729,7 @@ function BandForm({ range, setRange, rpm, onSave, axis, xUnit }) {
   );
 }
 
-function Player({ times, withSpectrum, head, playing, loop, setLoop, speed, setSpeed, fade, setFade, cue, loading, onPlay, onPause, onScrub }) {
+function Player({ withSpectrum, head, playing, loop, setLoop, speed, setSpeed, fade, setFade, cue, loading, onPlay, onPause, onScrub }) {
   const n = withSpectrum.length;
   if (n < 2) return <p className="sg-hint text-muted xs">The player needs at least two snapshots.</p>;
   const shown = head ?? n - 1;

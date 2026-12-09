@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { canSplit, limitReads, limitWords, proposeSplit, splitLines, standardsShown, unbreachedWords } from "./rcmStandards.js";
-import { COLUMN, rowText } from "./rcmWorksheet.js";
+import { rowText } from "./rcmWorksheet.js";
 import { EXPORT_HEADER, positionRcmRows } from "./rcmImport.js";
 
 test("a function shows its list, or its one text as the first item", () => {

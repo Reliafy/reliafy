@@ -112,8 +112,6 @@ export function cells(line, given = (v) => `$${sig(v, 4)}`) {
   };
 }
 
-const horizon = (months) => (Number(months) > 12 && Number(months) % 12 === 0 ? `the next ${Number(months) / 12} years` : `the next ${months} months`);
-
 // Said on a failures figure that rests on running all the time (the server's own words, #1010).
 export const ASSUMES_24H = "assuming it runs 24 h a day: no duty or hours counter set";
 

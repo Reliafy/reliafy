@@ -284,7 +284,7 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
 }
 
 // Where the figures come from, and why one is missing.
-function calcNote({ r, modelId, server, serverError, active, renewal, regression, fitted }) {
+function calcNote({ modelId, server, serverError, active, renewal, regression, fitted }) {
   let text = null;
   if (serverError) text = serverError;
   else if (server?.bounds_note) {

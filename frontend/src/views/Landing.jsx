@@ -71,7 +71,7 @@ const VizRcm = () => (
   <svg viewBox="0 0 280 78" className="viz" aria-hidden="true">
     <path d="M24 16 V62 M24 26 H44 M24 44 H44 M24 62 H44" className="viz-edge" />
     <rect x="14" y="8" width="120" height="14" rx="4" className="viz-node" />
-    {[20, 38, 56].map((y, i) => <rect key={y} x="48" y={y} width="96" height="12" rx="4" className="viz-row-box" />)}
+    {[20, 38, 56].map((y) => <rect key={y} x="48" y={y} width="96" height="12" rx="4" className="viz-row-box" />)}
     <rect x="170" y="20" width="66" height="12" rx="6" className="viz-ok" />
     <rect x="170" y="38" width="66" height="12" rx="6" className="viz-ok" />
     <rect x="170" y="56" width="66" height="12" rx="6" className="viz-bad" />

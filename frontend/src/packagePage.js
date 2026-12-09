@@ -3,7 +3,7 @@
 // (only what changed). Pure: no React, so the tests can hold it.
 import { cadenceWords, daysLate } from "./lsaTab.js";
 import { doneText } from "./maintenanceOrders.js";
-import { formatDate, formatDay } from "./dates.js";
+import { formatDay } from "./dates.js";
 import { CALENDAR, cadenceOf, formFromPackage, howOftenProblem, packageBody } from "./howOften.js";
 
 // A package's cadence is edited with the shared "How often" control (HowOften.jsx).

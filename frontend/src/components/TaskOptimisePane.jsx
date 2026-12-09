@@ -91,7 +91,7 @@ function SupportBreakEven({ b }) {
 }
 
 // One failure mode's optimisation: its model, its inputs, the answer and Use.
-function ModeOptimise({ task, start, many, position, onUsed }) {
+function ModeOptimise({ task, start, many, onUsed }) {
   const location = useLocation();
   const [row, setRow] = useState(start);
   const [edits, setEdits] = useState({});

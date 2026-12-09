@@ -7,7 +7,6 @@
 import { useEffect, useRef, useState } from "react";
 import Plot from "../Plot.jsx";
 import Select from "../Select.jsx";
-import Chip from "../ui/Chip.jsx";
 import SegmentedControl from "../ui/SegmentedControl.jsx";
 import RegressionChecks from "../RegressionChecks.jsx";
 import { CheckCard, ChecksGrid } from "./ModelLayouts.jsx";

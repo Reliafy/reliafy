@@ -21,7 +21,7 @@ import MissionSide, { phaseRowChange } from "../components/MissionSide.jsx";
 import { hasFitted, runsOnOptions } from "../missionSetup.js";
 import { MissionCell, MissionModelCell, MissionRollup, MissionsLanding, missionPhoneRow, useTreeMissions } from "../components/MissionTable.jsx";
 import {
-  NEW_MISSION, changedPhases, isMissionRow, isPhaseRow, missionKey, missionParam, missionRowActions, movePhase, openForMissions,
+  NEW_MISSION, changedPhases, isMissionRow, missionKey, missionParam, missionRowActions, movePhase, openForMissions,
   parseMissionParam, phaseKey, positionMissionActions, headRollupText as missionHeadRollup, withNewPhase, withoutPhase,
   nestMissions, missionCountText, missionsOf, modelMissionActions, graftMissions, MISSION_COLUMNS, MISSION_TREE_HEAD,
   rollupText as missionRollupText, newMissionLabel,
@@ -100,7 +100,7 @@ import Tabs from "../components/ui/Tabs.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import useTreeRcm from "../components/useTreeRcm.js";
 import {
-  NARROW_TABLE, cellRow, functionSummary, graftRcm, hasLinkedEvidence, isRcmRow, newStandardRows, openFor, opensItem, opensPanel, positionOf, rowActions,
+  NARROW_TABLE, cellRow, functionSummary, graftRcm, hasLinkedEvidence, isRcmRow, newStandardRows, openFor, opensItem, positionOf, rowActions,
   standardKeys, tableCols, unlinkEmptiesFailure, usualCols,
   withTableCols, workingsFor,
 } from "../explorerRcm.js";

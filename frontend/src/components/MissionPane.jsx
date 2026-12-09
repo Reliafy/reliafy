@@ -27,7 +27,7 @@ import "./RbdMission.css";
 import "./MissionPane.css";
 import { Select, TextInput } from "./ui/Controls.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
-import { formatBound, formatRange, roundSig } from "../format.js";
+import { formatRange, roundSig } from "../format.js";
 import Loading from "./ui/Loading.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
@@ -863,7 +863,6 @@ export function NewMissionPane({ position, taken = [], on = null, phone = false,
   const clean = name.trim().replace(/\s+/g, " ");
   const clash = clean && taken.some((t) => String(t || "").trim().toLowerCase() === clean.toLowerCase());
   const setupErrs = full ? setupErrors(setup, { withLength: true }) : {};
-  const setupBad = Object.keys(setupErrs).length > 0;
   const nameWhy = !clean ? "Give the mission a name." : clash ? `${position.name} already has a mission named “${clean}”.` : null;
   const runsWhy = full && !runsOn.length ? `${position.name} has nothing a mission can run on: give it a model, an RBD or positions inside.` : null;
   const why = nameWhy || runsWhy;

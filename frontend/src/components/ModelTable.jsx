@@ -27,7 +27,7 @@ import { ACCENT, BAND_FILL } from "../plotTheme.js";
 import { optimisePath, setsLine } from "../taskOptimise.js";
 import { explorerHere } from "../products.js";
 import {
-  MODEL_COLUMNS, b10Text, boundsLabel, countsText, enteredParams, enteredStart, fmt, forText, headline,
+  b10Text, boundsLabel, countsText, enteredParams, enteredStart, fmt, forText, headline,
   isLifeModelLink, meanText, rowActions, unitWord, usedText, withBounds, ASSIGN_KINDS, assignGroups, sameNamed,
 } from "../explorerModels.js";
 import { strategyHeadline } from "../positionStrategy.js";

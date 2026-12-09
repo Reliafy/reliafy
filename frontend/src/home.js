@@ -3,7 +3,7 @@
 // { key, kind, tone, name, url, detail, at } — the shape the "What changed"
 // list draws (components/WhatChanged.jsx), so the three lists look alike.
 import { rcmDetail } from "./changes.js";
-import { formatDate, formatDay } from "./dates.js";
+import { formatDay } from "./dates.js";
 import { formatNumber } from "./format.js";
 import { datasetPath } from "./navigation.js";
 
