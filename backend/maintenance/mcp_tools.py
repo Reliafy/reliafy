@@ -56,6 +56,10 @@ from backend.maintenance.mcp_helpers import _LABELS, _CALCULATOR, _db_handle  # 
 TOOL_NAMES: list[str] = []
 # The graph query actions: a narrower audience than the rest (graph_query_allowed).
 GRAPH_TOOL_NAMES: list[str] = []
+#: Actions that answer but aren't in the maintenance tool's listing (its action enum is at its cap, Dec 2026):
+#: guide topic products names them, with their arguments.
+GUIDE_ONLY = frozenset({"products.changes", "products.apply", "products.undo", "products.revise",
+                        "products.follow_design"})
 # The one tool's table, as the REST layer and guide(action=...) read it: {"maintenance": (selector, table)}.
 TOOL_TABLES: dict = {}
 # Each area function (maintenance positions.…, ...): (function, selector or None, table or None, read?).
@@ -1283,7 +1287,10 @@ def register() -> None:
             date_unknown: Annotated[bool | None, Field(description=(
                 "build: true when nobody knows when it was built (instead of on)."))] = None,
             dry_run: Annotated[bool | None, Field(description="build: only list what it would make (default true).")]
-            = None) -> dict[str, Any]:
+            = None, items: list[str] | None = None, changes: list[str] | None = None, apply_id: str | None = None,
+            note: str | None = None,
+            kind: Annotated[Literal["group", "model", "task", "mission"] | None, Field(description=(
+                "follow_design: what the copy is."))] = None, copy_id: str | None = None) -> dict[str, Any]:
         """Products (what the user designs and builds): a product is a design tree (its functional
         hierarchy) with its part (the bill of materials); items are built from it by serial. Read with
         maintenance get.product / get.design_rollup and list.products / product_items / items_overview.
@@ -1295,9 +1302,22 @@ def register() -> None:
             return run(m.declare_design, position_id, part_id, rev)
         if action == "clear":
             return run(m.clear_design, product_id)
+        if action == "changes":
+            return run(m.design_changes, product_id)
+        if action == "apply":
+            return run(m.apply_design, product_id, items, changes, rev, _d(dry_run, True))
+        if action == "undo":
+            return run(m.undo_apply, apply_id)
+        if action == "revise":
+            return run(m.new_revision, product_id, rev, note or "")
+        if action == "follow_design" and kind != "mission":
+            return run(m.follow_design, kind or "", copy_id, _d(dry_run, True))
         from backend.maintenance import built_missions
 
         reader = _reader(_caller(ctx))
+        if action == "follow_design":
+            return run(built_missions.follow_mission, m, _db(), reader.read_owners, reader.hidden, copy_id,
+                       _d(dry_run, True))
         return run(built_missions.build_item, m, _db(), reader.read_owners, reader.hidden, product_id, serial, rev,
                    name, _d(dry_run, True), on, bool(date_unknown), True)
 
@@ -2375,7 +2395,7 @@ def register() -> None:
     from mcp.types import CallToolResult
     from pydantic import ValidationError
 
-    from backend.mcp_server import (ACTION_SCHEMAS, LISTED_SCHEMAS, _listed_description, _listed_schema,
+    from backend.mcp_server import (ACTION_SCHEMAS, LISTED_SCHEMAS, UNLISTED, _listed_description, _listed_schema,
                                     _pointer, _takes, _validation_message, args_tool)
 
     table: Table = {}
@@ -2430,6 +2450,7 @@ def register() -> None:
 
     READ_KEYS.update(reads)
     graph_actions = frozenset(GRAPH_TOOL_NAMES)
+    # Answered but not listed (the action enum is at its cap): guide topic products names them.
     intro = ("Reliafy Maintenance (the CMMS): positions, locations, classes, items, RCM, tasks, work orders, failure "
              "reports, parts. Start with overview; guide (args {topic}) has the how-tos; apply runs many changes in "
              "one checked call. Arguments go in args: guide(action='maintenance.<action>') lists them.")
@@ -2442,13 +2463,14 @@ def register() -> None:
     intro_no_wo = intro.replace(" work orders,", "")
 
     def listing(graph: bool, work_orders: bool) -> tuple[dict, str]:
-        hide = (frozenset() if graph else graph_actions) | (frozenset() if work_orders else wo_actions)
+        hide = (frozenset() if graph else graph_actions) | (frozenset() if work_orders else wo_actions) | GUIDE_ONLY
         # No args description here: the intro says where they are (the action list is near its cap).
         return (_listed_schema("action", [a for a in table if a not in hide], args_help=None),
                 _listed_description("maintenance", "action", intro if work_orders else intro_no_wo, table, hide=hide))
 
     listings = {(g, w): listing(g, w) for g in (True, False) for w in (True, False)}
     LISTED_SCHEMAS["maintenance"] = listings[(True, True)][0]
+    UNLISTED["maintenance"] = GUIDE_ONLY  # REST and the CLI route them all the same
 
     # The tool is listed only to people who may use it, and its graph actions
     # only to those who may run graph queries: wrap the server's tools/list.
@@ -2508,6 +2530,7 @@ def unregister() -> None:
     for name in TOOL_NAMES:
         mcp.remove_tool(name)
         mcp_server.LISTED_SCHEMAS.pop(name, None)
+        mcp_server.UNLISTED.pop(name, None)
     for key in [k for k in mcp_server.ACTION_SCHEMAS if k[0] == "maintenance"]:
         del mcp_server.ACTION_SCHEMAS[key]
     TOOL_NAMES.clear()

@@ -938,7 +938,33 @@ Building (`Maintenance.build_item`) is `copy_position` to the top level, then
 `position.implements` per copied position. The provenance survives renames
 and moves inside the item's tree; a design position retired later reads as
 "gone" (`implements.gone` on a position, `design_gone` on a tree row), never
-unlinked. A design change never reaches a built item by itself.
+unlinked. Since Dec 2026 a built task records the design task it came from
+(`task.updated` setting `from_design {task_id, hash}`, `hash` the task as copied).
+
+**Design changes reaching built items** (`design_apply.py`, Dec 2026). Life
+models follow the design until relinked on the item (a design copy's
+`position.model_relinked` carries `own`, which sets `overridden`), like sets
+and missions. Positions and tasks go through Apply: `design_changes` works out,
+per built item, what the design gained or lost since (read only, through
+`position.implements` and `from_design`); `apply_design` with `dry_run` (the
+default) lists what would be added, changed or skipped and writes nothing. A
+copy edited on the item (its fingerprint isn't `hash`) is skipped. A built
+position whose design position is retired is never removed while it has
+fitments, readings, failure reports or work orders (`not_offered`); an empty
+one only when its change key is picked. Apply writes ordinary events
+(`position.created`, `position.implements`, `task.updated`, `task.added`,
+`task.retired`, `position.model_linked`...), each carrying the `apply_id`
+(`Maintenance._emit` adds it while `_event_tag` is set), then
+`design.applied {apply_id, design_position_id, items, rev, on, counts, record}`
+(a `DesignApply` node; `record` keeps each item's earlier values). It sets each
+item's revision (`position.implements` on the top with the new `design_rev`).
+`undo_apply` writes the reversing events under the same `apply_id` and then
+`design.apply_undone {apply_id, on}`; it's refused once anything is recorded
+on a position the Apply added. `design.revised {position_id, rev, on, note}`
+names a new revision (and keeps `design_revisions`); nothing else moves.
+`copy.follow_reset {kind, copy_id, design_id, on}` records "Follow the design
+again" on a set, model link, task or mission copy, beside the events that set
+it to the design's.
 
 Reads group built positions by the design position they implement
 (`design_rollup`: items, what's fitted there, pooled life rows in

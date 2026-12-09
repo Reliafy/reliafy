@@ -4,6 +4,11 @@
 
 Needs a server on the same release.
 
+- **Design changes reaching built items** (server change, operators): `maintenance products.changes`, `products.apply`
+  (a dry run by default), `products.undo`, `products.revise` and `products.follow_design`, over REST and as CLI
+  commands. They answer over MCP too, but aren't in the maintenance tool's listing (its action list is at its cap):
+  guide topic products names them.
+
 - **SurPyval 0.31 and RePyability 0.21** (server change): the app runs the latest packages; Download as Python
   scripts ask for `surpyval>=0.31` and RePyability at tag v0.21. Intentional number changes:
   - a model adjusted by a hazard ratio now has a 90% one-sided lower bound on its mean life (SurPyval's, the

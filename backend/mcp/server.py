@@ -48,6 +48,9 @@ whatever it says.
 
 #: Each tool with actions as tools/list carries it: the action names and an open args object.
 LISTED_SCHEMAS: dict[str, dict] = {}
+#: Actions a tool answers but leaves out of tools/list (its listing is at its size cap): REST, the
+#: OpenAPI spec and the CLI still carry them (routers/api_tools.py).
+UNLISTED: dict[str, frozenset] = {}
 
 
 class _Server(MCPServer):

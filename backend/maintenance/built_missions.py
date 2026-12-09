@@ -277,3 +277,32 @@ def links(m, db, owners, graph: dict, rbd_id: str) -> dict:
                      "serial": m._built_serial(top), "top_position_id": top["id"]})
     rows.sort(key=lambda r: (r["serial"].lower(), r["name"].lower()))
     return {"built_copies": rows[:50]}
+
+
+def follow_mission(m, db, owners, hidden, rbd_id: str, dry_run: bool = True) -> dict:
+    """Follow the design again (design_apply.py) for a built item's copy of a design mission edited
+    on the item: dry_run (default) names both; then the copy is written over from the design's (the
+    item's own what-ifs kept) and follows it until it's edited on the item again."""
+    from backend.maintenance.service import Invalid
+    from backend.services import rbd_missions
+    from backend.services.access import owner_in
+
+    who = {"owner_id": {"$in": owner_in(owners)}}
+    copy = db.rbds.find_one({"_id": str(rbd_id or ""), **who}) if db is not None else None
+    fd = (rbd_missions.mission_of((copy or {}).get("graph") or {}) or {}).get("from_design")
+    if not copy or not fd:
+        raise Invalid("That isn't a built item's copy of a design mission.")
+    design = db.rbds.find_one({"_id": fd["rbd_id"], **who})
+    built = m.s.node(m.org, copy["graph"]["mission_of"]["position_id"], "Position")
+    if not design or not built or built.get("retired"):
+        raise Invalid("Its design's mission is gone: there's nothing to follow.")
+    out = {"kind": "mission", "copy_id": copy["_id"], "design_id": design["_id"], "dry_run": dry_run,
+           "mine": {"name": copy.get("name") or "", "edited": edited(copy["graph"])},
+           "design": {"name": design.get("name") or ""}}
+    if dry_run:
+        return out
+    if not _write(m, db, owners, hidden, design, built, copy_id=copy["_id"]):
+        raise Invalid("The design's mission couldn't be copied onto this item (its positions differ).")
+    m._emit("copy.follow_reset", {"kind": "mission", "copy_id": copy["_id"], "design_id": design["_id"],
+                                  "on": m.today()})
+    return out | {"follows_design": True, "message": "It follows the design's again."}

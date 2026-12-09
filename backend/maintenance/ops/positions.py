@@ -202,11 +202,12 @@ class PositionOps:
         return plan
 
     def _copy_write(self, plan: list[tuple], new: str, parent_id: str | None, today: str,
-                    place_map: dict | None = None) -> dict:
+                    place_map: dict | None = None, task_map: dict | None = None) -> dict:
         """Write a copy read by _copy_read; returns the copy's top position. A location
         set on an original comes with the copy where the copy may be placed there (a
         design's own locations stay with the design); place_map: a location's id ->
-        the one to place the copy at instead (a built unit's copy of its design's)."""
+        the one to place the copy at instead (a built unit's copy of its design's).
+        task_map: when given, filled with each copied task's id -> its copy's."""
         realm = self._position_realm(parent_id)
 
         def where(place: dict | None) -> str | None:
@@ -334,6 +335,8 @@ class PositionOps:
                         {"outcome": o["outcome"], "task_id": task_copies.get(o.get("task_id"))}
                         | ({"evidence": o["evidence"]} if o.get("evidence") else {})
                         | ({"on_found": o["on_found"]} if o.get("on_found") else {}) for o in fm["outcomes"]]})
+        if task_map is not None:
+            task_map.update(task_copies)
         skipped = self._copy_links(ff_ids, parent_id or None)
         return self.position(new) | ({"links_skipped": skipped} if skipped else {})
 

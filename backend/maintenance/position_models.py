@@ -43,8 +43,10 @@ linked as it is. The link points at the diagram; nothing is copied.
 
 A built item inherits its product design's links the way it inherits the RCM: at
 build time each copied position gets the design position's links (role
-``design``), its failure modes matched by their words. A change to the design
-afterwards doesn't reach the built item by itself.
+``design``), its failure modes matched by their words. Since Dec 2026 a copy
+follows the design's link (design_apply.py): a model linked, relinked or taken off
+on the design reaches every built copy not relinked on the item (``overridden``,
+set by ``position.model_relinked`` with ``own``); one taken off on the item stays off.
 
 The graph side (the events, the reads of what's linked) is :class:`PositionModelOps`,
 a mixin of ``Maintenance``. The model store side (reading the models, fitting a
@@ -136,7 +138,9 @@ def _model_in_use_set(s: GraphStore, org: str, p: dict) -> None:
 
 
 def _model_relinked(s: GraphStore, org: str, p: dict) -> None:
-    s.patch_node(org, p["id"], {"model_id": p["model_id"], "name": p["name"], "note": p["note"]})
+    # own (Dec 2026): a built item's copy of its design's link, relinked on the item: its own from now on.
+    s.patch_node(org, p["id"], {"model_id": p["model_id"], "name": p["name"], "note": p["note"]}
+                 | ({"overridden": True} if p.get("own") else {}))
 
 
 def _model_rate_set(s: GraphStore, org: str, p: dict) -> None:
@@ -177,7 +181,8 @@ class PositionModelOps:
         return {"id": link["id"], "position_id": link.get("position_id"), "model_type": link.get("model_type"),
                 "model_id": link.get("model_id"), "role": link.get("role"), "name": link.get("name") or "",
                 "note": link.get("note") or "", "source": link.get("source") or None, "failure_modes": modes,
-                "linked_on": link.get("linked_on"), "usage_rate": link.get("usage_rate")}
+                "linked_on": link.get("linked_on"), "usage_rate": link.get("usage_rate")} \
+            | ({"follows_design": not link.get("overridden")} if link.get("role") == "design" else {})
 
     def position_models(self, position_id: str) -> list[dict]:
         """The models attached to a position, oldest first, the one in use marked (``in_use``)."""
@@ -352,6 +357,10 @@ class PositionModelOps:
             "id": link_id, "position_id": position_id, "model_type": model_type, "model_id": model_id,
             "role": role, "failure_mode_ids": modes, "name": sv._text(name, "model's name")[:sv.SHORT_TEXT],
             "note": sv._text(note, "note"), "source": source or None, "on": day})
+        # On a product's design: the items built from it take it too (design_apply.py).
+        if replace_link_id:
+            self._flow_design_unlink(replace_link_id)
+        self._flow_design_link(link_id)
         return self.model_link(link_id)
 
     def unlink_position_model(self, link_id: str) -> dict:
@@ -360,6 +369,7 @@ class PositionModelOps:
         if link.get("removed"):
             raise _sv().Invalid("That model was already taken off.")
         self._emit("position.model_unlinked", {"id": link_id, "on": self.today()})
+        self._flow_design_unlink(link_id)
         return {"unlinked": link_id, "position_id": link.get("position_id"), "name": link.get("name") or ""}
 
     def relink_position_model(self, link_id: str, model_id: str, name: str, note: str = "") -> dict:
@@ -373,7 +383,8 @@ class PositionModelOps:
         self._emit("position.model_relinked", {
             "id": link_id, "model_id": sv._text(model_id, "model id", required=True),
             "name": sv._text(name, "model's name", required=True)[:sv.SHORT_TEXT],
-            "note": sv._text(note, "note")})
+            "note": sv._text(note, "note")} | ({"own": True} if link.get("role") == "design" else {}))
+        self._flow_design_relink(link_id)
         return self.model_link(link_id)
 
     def set_link_usage_rate(self, link_id: str, usage_rate) -> dict:
@@ -436,7 +447,8 @@ class PositionModelOps:
                     "id": _sv().new_id(), "position_id": dst_id, "model_type": x.get("model_type"),
                     "model_id": x.get("model_id"), "role": "design", "failure_mode_ids": modes,
                     "name": x.get("name") or "", "note": x.get("note") or "",
-                    "source": {"design_position_id": src_id, "design_role": x.get("role")}, "on": day})
+                    "source": {"design_position_id": src_id, "design_role": x.get("role"), "design_link_id": x["id"]},
+                    "on": day})
                 made += 1
         return made
 

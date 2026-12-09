@@ -52,6 +52,46 @@ def build_item(product_id: str, body: dict = Body(...), session=Depends(get_sess
                 bool(body.get("date_unknown")), True, body.get("from_precision"))
 
 
+@router.get("/products/{product_id}/design-changes")
+def design_changes(product_id: str, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """What differs between a product's design and each item built from it, its revisions and recent Applies."""
+    return _run(m.design_changes, product_id)
+
+
+@router.post("/products/{product_id}/apply")
+def apply_design(product_id: str, body: dict = Body(default={}),
+                 m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Apply the design's changes to items built from it (items: their tops; changes: change keys;
+    rev: the revision they're marked with). dry_run (the default) writes nothing."""
+    return _run(m.apply_design, product_id, body.get("items"), body.get("changes"), body.get("rev"),
+                body.get("dry_run", True) is not False)
+
+
+@router.post("/products/{product_id}/revisions")
+def new_revision(product_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Name a change to the design: a revision label and today's date (nothing else moves)."""
+    return _run(m.new_revision, product_id, body.get("rev"), body.get("note", ""))
+
+
+@router.post("/design-applies/{apply_id}/undo")
+def undo_apply(apply_id: str, m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Undo an Apply, until something is recorded on a position it added."""
+    return _run(m.undo_apply, apply_id)
+
+
+@router.post("/follow-design")
+def follow_design(body: dict = Body(...), session=Depends(get_session), ctx: AccessCtx = Depends(get_access),
+                  m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Follow the design again: a built item's copy edited there (kind group, model, task or mission;
+    copy_id) set back to its design's. dry_run (the default) shows both."""
+    dry = body.get("dry_run", True) is not False
+    if body.get("kind") == "mission":
+        from backend.maintenance import built_missions
+
+        return _run(built_missions.follow_mission, m, session, ctx.read_owners, ctx.hidden, body.get("copy_id"), dry)
+    return _run(m.follow_design, str(body.get("kind") or ""), body.get("copy_id"), dry)
+
+
 @router.delete("/products/{product_id}/design")
 def clear_design(product_id: str, m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     """The tree isn't a product's design any more."""

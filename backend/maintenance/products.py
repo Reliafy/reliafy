@@ -17,9 +17,10 @@ as "design node gone", never silently unlinked.
 Design-level answers are reads that group the built positions by the design
 position they implement: the roll-up (items, what's fitted, pooled life data,
 failure reports across items). A change to the design's tree never reaches a built
-item by itself; applying one is a later, explicit step. Two things do follow the design:
-its redundancy sets (copied at the build, each change reaching
-every copy not edited on the item) and its missions (built_missions.py, the same rule).
+item by itself, except: its redundancy sets (copied at the build, each change reaching
+every copy not edited on the item), its missions (built_missions.py, the same rule) and,
+since Dec 2026, its life models (design_apply.py, the same rule). Positions and tasks reach
+built items through Apply (design_apply.py): a dry run, then the changes ticked.
 
 Events (new types only; older logs replay unchanged):
 
@@ -625,7 +626,8 @@ class ProductOps:
         # The design's physical layout comes with it: the unit carries a copy of its
         # locations, and each copied position is placed at the copy of its design's.
         places = self._copy_design_locations(design["id"], new)
-        self._copy_write(plan, new, None, built_on or self.today(), place_map=places)
+        task_map: dict[str, str] = {}
+        self._copy_write(plan, new, None, built_on or self.today(), place_map=places, task_map=task_map)
         item = self.create_item(top_name, serial=serial, part_id=part["id"] if part else None)
         self.fit(new, item_id=item["id"], on=None if date_unknown else on,
                  from_precision=None if date_unknown else from_precision, date_unknown=bool(date_unknown))
@@ -637,6 +639,8 @@ class ProductOps:
         # Its missions are copied by built_missions.sync (they're RBDs, outside the graph).
         self._copy_model_links(mapping)
         self._copy_design_groups(mapping)
+        # Each copied task knows the design task it came from (design_apply.py: Apply finds it by that).
+        self._stamp_task_copies(task_map)
         for row in rows:
             row["id"] = mapping[row["design_position_id"]]
         out |= {"positions": rows[:SHOWN_PATHS], "top_position_id": new,

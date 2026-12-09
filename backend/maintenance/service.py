@@ -71,6 +71,8 @@ from backend.maintenance.progression import ProgressionOps
 from backend.maintenance.signals import SignalOps
 from backend.maintenance.tree_delete import PROJECTORS as _TREE_DELETE_PROJECTORS  # noqa: F401
 from backend.maintenance.tree_delete import TreeDeleteOps
+from backend.maintenance.design_apply import PROJECTORS as _DESIGN_APPLY_PROJECTORS  # noqa: F401
+from backend.maintenance.design_apply import DesignApplyOps
 from backend.maintenance.rcm_delete import PROJECTORS as _RCM_DELETE_PROJECTORS  # noqa: F401
 from backend.maintenance.rcm_delete import RcmDeleteOps
 from backend.maintenance.position_models import PROJECTORS as _POSITION_MODEL_PROJECTORS  # noqa: F401
@@ -236,7 +238,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   StructureOps, MeasurementOps, WorkOrderOps, CorrectionOps, PackageOps, PackageVisitOps,
                   PackageProposalOps, OperatingPlanOps, TaskResourceOps, ItemClassOps, ConditionOps, ConsumableOps,
                   LoopOps, InterfaceOps, DocumentOps, ReadingOps, FailureReportOps, FailureReportReadOps,
-                  SignalOps, ProgressionOps, ProductOps, TreeDeleteOps, RcmDeleteOps, PositionModelOps, CaptureOps,
+                  SignalOps, ProgressionOps, ProductOps, DesignApplyOps, TreeDeleteOps, RcmDeleteOps, PositionModelOps, CaptureOps,
                   AssetSearchOps, _restoration.RestorationOps, _supporting.SupportOps, _shutdowns.ShutdownOps,
                   _operations.OperationsOps, _failure_costs.FailureCostOps, _visit_costs.VisitCostOps,
                   _responses.ResponseOps, _restart.RestartOps, _support_fit.SupportFitOps, BulkSetupOps,
@@ -328,7 +330,9 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
         if not self._checked:
             self.check_limits()
         self._memo.clear()
-        self.s.apply(self.org, type, payload, self.actor)
+        # An Apply to built items (design_apply.py) tags every event it writes with its apply_id.
+        tag = getattr(self, "_event_tag", None)
+        self.s.apply(self.org, type, {**payload, **tag} if tag else payload, self.actor)
 
     def _get(self, id: str, label: str) -> dict:
         node = self.s.node(self.org, id, label)
