@@ -569,3 +569,23 @@ def test_the_web_inbox(http):
         assert c.get("/api/maintenance/captures").json()["reports"] == []
     finally:
         app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_every_operation_in_the_app_schema_has_its_own_id():
+    """PUT and POST on /api/v1/maintenance/captures/{id} were one route with two methods, and FastAPI
+    gave both the same operation id (a duplicate in the schema, and a warning on every build)."""
+    import warnings
+    from collections import Counter
+
+    from fastapi.openapi.utils import get_openapi
+
+    from backend.main import app
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        spec = get_openapi(title="t", version="0", routes=app.routes)
+    ids = Counter(op["operationId"] for item in spec["paths"].values() for op in item.values()
+                  if isinstance(op, dict) and "operationId" in op)
+    assert [k for k, n in ids.items() if n > 1] == []
+    both = spec["paths"]["/api/v1/maintenance/captures/{capture_id}"]
+    assert {"put", "post"} <= set(both)
