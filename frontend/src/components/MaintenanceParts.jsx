@@ -29,6 +29,7 @@ import Button from "./ui/Button.jsx";
 import { RowMore } from "./LibRows.jsx";
 
 import Card from "./ui/Card.jsx";
+import { saveUrl } from "../download.js";
 // Shared pieces for the Reliafy Maintenance pages.
 
 export function fmtDate(iso) {
@@ -129,14 +130,7 @@ export function DocumentViewer({ doc, onClose }) {
     };
   }, [doc.id]);
   const name = doc.file_name || `${doc.title || "document"}.pdf`;
-  const download = () => {
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  };
+  const download = () => saveUrl(url, name, { append: true });
   return (
     <Modal title={doc.title || "Document"} onClose={onClose} className="modal-xl maint-pdf-modal"
            footer={<>

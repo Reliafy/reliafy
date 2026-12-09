@@ -3,6 +3,7 @@ import { csrfHeaders } from "../localAuth.js";
 import { BUILD_HEADER, noteServerBuild } from "../buildCheck.js";
 import { trackEvent } from "../telemetry.js";
 import { mappingFields } from "../lifeData.js";
+import { saveBlob } from "../download.js";
 
 // SSE streaming (the metered assistant) is served straight from Cloud Run to
 // bypass Firebase Hosting's CDN, which buffers Server-Sent Events. Cross-origin
@@ -367,15 +368,8 @@ async function downloadFile(url, fallbackName, opts = {}, fetcher = authedFetch)
   }
   const blob = await res.blob();
   const name = dispositionFilename(res.headers.get("Content-Disposition"), fallbackName);
-  const href = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = href;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
   // Give the browser a moment to start the download before revoking.
-  setTimeout(() => URL.revokeObjectURL(href), 1000);
+  saveBlob(blob, name, { append: true, revokeAfterMs: 1000 });
   return name;
 }
 

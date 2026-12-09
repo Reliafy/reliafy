@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getMaintenanceDocumentBlob } from "../api.js";
+import { saveBlob as save } from "../download.js";
 import { MAX_DOCUMENT_MB, documentFileProblem, fileSizeText } from "../maintenanceFields.js";
 import { DocumentViewer } from "./MaintenanceParts.jsx";
 import OverflowMenu from "./OverflowMenu.jsx";
@@ -19,14 +20,7 @@ export const MAX_PDFS = 5;
 
 async function saveBlob(doc) {
   const blob = await getMaintenanceDocumentBlob(doc.id);
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = doc.file_name || `${doc.title || "working"}.pdf`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  save(blob, doc.file_name || `${doc.title || "working"}.pdf`, { append: true, revokeAfterMs: 60_000 });
 }
 
 function PdfChip({ doc, readOnly, onView, onReplace, onRemove }) {

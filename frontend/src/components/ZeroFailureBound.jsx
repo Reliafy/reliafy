@@ -12,6 +12,7 @@ import { TextInput } from "./ui/Controls.jsx";
 import { QuantityInput } from "./ui/QuantityInput.jsx";
 
 import Card from "./ui/Card.jsx";
+import { saveBlob } from "../download.js";
 // No failures in the data: nothing to fit, but a lower bound on life still
 // follows once the shape of the life distribution is assumed (the zero-failure
 // bound, backend/zero_failure.py). Shown on the fit form's model step when the
@@ -48,14 +49,7 @@ export default function ZeroFailureBound({ file, datasetId, mapping, unit }) {
   const u = unit ? ` ${unitInText(unit)}` : "";
   const download = () => {
     const blob = new Blob([d.python], { type: "text/x-python" });
-    const href = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = href;
-    a.download = "zero_failure_bound.py";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(href), 1000);
+    saveBlob(blob, "zero_failure_bound.py", { append: true, revokeAfterMs: 1000 });
   };
   return (
     <Card as="section" size="inner" className="zero-failure" aria-labelledby="zf-title">
