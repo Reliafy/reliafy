@@ -10,7 +10,6 @@
 * A parts count that left lines out says so in its headline, and its figures round once.
 """
 
-import math
 
 import mongomock
 import pytest

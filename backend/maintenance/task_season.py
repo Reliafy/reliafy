@@ -146,7 +146,7 @@ class TaskSeasonOps:
             raise sv.Invalid("A task at shutdowns is done on its position's shutdowns: give the shutdowns their "
                              "dates instead.")
         if new_season and task.get("rule"):
-            from backend.maintenance import how_often, schedule
+            from backend.maintenance import how_often
 
             try:
                 with_limits(how_often.recurrence(task["rule"], task["start"]), {"season": new_season})

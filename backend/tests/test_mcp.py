@@ -13,7 +13,6 @@ matplotlib.use("Agg")
 import anyio
 import httpx2
 import mongomock
-import numpy as np
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient

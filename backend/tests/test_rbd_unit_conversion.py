@@ -149,7 +149,7 @@ def test_a_model_in_another_kind_of_unit_is_refused_until_it_has_a_usage_rate(mo
     assert check["needs_rate"] == [{"id": "a", "label": "Pump", "from": units.unit_in_text(model_unit),
                                     "to": "hours"}]
     (msg,) = [e for e in check["errors"] if "Pump" in e]
-    assert "usage rate" in msg and f"per hour" in msg
+    assert "usage rate" in msg and "per hour" in msg
     assert not any("not converted" in w for w in check["warnings"])
     with pytest.raises(rbd_analysis.AnalysisError, match="Pump"):
         rbd_analysis.analyze(g, at_times=TIMES_H)

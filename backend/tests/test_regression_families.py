@@ -24,7 +24,7 @@ import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
 import surpyval as sp  # noqa: E402
 
-from backend import fitting, more_models  # noqa: E402
+from backend import fitting  # noqa: E402
 from backend.fitting import FitError  # noqa: E402
 from backend.tests.test_more_models import DF as SITES  # noqa: E402
 

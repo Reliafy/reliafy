@@ -631,10 +631,10 @@ def test_mil_rate_times_environment_factor():
     assert cal["failure_rate"] == pytest.approx(0.0068e-6 / 2)
     # Hand checks across sections: crimp .00026 × NU 11; fuse .010 × CL 230; CDR .0020 × ML 50;
     # LED .00023 × SF .50; A.C. elapsed time meter 20 × GM 12.
-    for key, env, per_million in (("17-1-crimp", "NU", 0.00286), ("22-1-fuse", "CL", 2.3),
+    for key, code, per_million in (("17-1-crimp", "NU", 0.00286), ("22-1-fuse", "CL", 2.3),
                                   ("10-1-cdr-55681", "ML", 0.1), ("6-11-emitter-light-emitting-diode-led", "SF",
                                                                   0.000115), ("12-3-a-c", "GM", 240)):
-        got = convert.rate_to_exponential(_mil(key), environment=env)["failure_rate"]
+        got = convert.rate_to_exponential(_mil(key), environment=code)["failure_rate"]
         assert got == pytest.approx(per_million / 1e6), key
     crimp = convert.rate_to_exponential(_mil("17-1-crimp"), environment="NU")
     assert "whole model" in crimp["assumptions"][0]

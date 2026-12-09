@@ -11,7 +11,6 @@ import pytest
 
 from backend.services import mission_answers as ma
 from backend.services import rbd_missions as rm
-from backend.services import rbd_tvc
 from backend.services import running_clock
 from backend.services.rbd_graph import normalize_graph
 

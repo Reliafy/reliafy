@@ -689,7 +689,7 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
     """The mission's two answers, what it assumed, its calendar and its plan. Raises AnalysisError
     (``blocks`` set for blocks with no model). ``from_state`` ("new" | "today"): the starting state
     to work it out from in place of the saved one (the Missions tab's unsaved choice; nothing saved)."""
-    from backend.services import rbd_mission_clock, rbd_phases
+    from backend.services import rbd_mission_clock
     from backend.services import rbds as rbds_service
 
     setup = rbd_missions.setup_of(graph) or {"start": "now", "calendar": {"linked": True}, "from": "new"}

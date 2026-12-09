@@ -7,7 +7,6 @@ import matplotlib
 matplotlib.use("Agg")
 
 import inspect
-import io
 import logging
 import os
 import subprocess

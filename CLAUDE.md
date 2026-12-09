@@ -82,6 +82,27 @@ How-to guides (`frontend/src/content/guides/`):
 
 Add or extend tests for any behaviour you change.
 
+### Checks
+
+Two test files check the code itself. Both need `pip install -r requirements-dev.txt`
+(ruff and mypy); without it they fail rather than skip.
+
+- `backend/tests/test_lint.py` runs ruff over `backend/` and `python/` (pyflakes
+  rules, `ruff.toml`: unused imports and variables, undefined names) and mypy
+  over the modules in its `MYPY_MODULES` list (`mypy.ini`, not strict). Add new
+  shared modules, and modules split out of a larger one, to that list.
+- `backend/tests/test_structure.py` holds two limits. No source file (backend
+  and client Python, frontend `.js`/`.jsx`/`.css`) is longer than 1,500 lines.
+  And the layers import one way: only the routers and entry points import
+  `backend.routers`; `backend/services` doesn't import the MCP layer; the
+  modules directly under `backend/` import neither `backend.maintenance` nor
+  the MCP server; nothing imports `backend.tests`.
+- What was already over either line is listed in
+  `backend/tests/structure_baseline.json`. A listed file may shrink, never
+  grow: lower its number when it shrinks and remove the entry at 1,500 or
+  under; remove an import pair when its import goes. A stale entry fails the
+  test. Don't add entries: split the file or move the code.
+
 ## Python and dependencies
 
 - Production and CI run Python 3.11. Don't use 3.12-only syntax — e.g. a

@@ -12,7 +12,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.library import schema, service
-from backend.library import user as user_lib
 from backend.tests.test_mcp import _call, _err, _ok
 from backend.tests.test_mcp_plans import FREE, PRO, UPGRADE, env  # noqa: F401
 

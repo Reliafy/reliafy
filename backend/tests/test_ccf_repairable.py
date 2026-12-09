@@ -18,7 +18,7 @@ matplotlib.use("Agg")
 import numpy as np  # noqa: E402
 import pytest  # noqa: E402
 import surpyval as sv  # noqa: E402
-from repyability import BetaFactor, CCFGroup, NodeState, RepairableRBD  # noqa: E402
+from repyability import BetaFactor, CCFGroup, RepairableRBD  # noqa: E402
 
 from backend.services import compute_core, rbd_costs, rbd_export, rbd_intervals, rbd_json  # noqa: E402
 from backend.services import rbd_analysis as ra  # noqa: E402

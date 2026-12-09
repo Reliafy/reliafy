@@ -1,0 +1,59 @@
+"""Lint and type checks, run as tests so one command covers them.
+
+- ruff, pyflakes rules only (``ruff.toml``): unused imports and variables,
+  undefined names, f-strings with nothing to fill in.
+- mypy, opt-in and not strict (``mypy.ini``): only the modules in
+  ``MYPY_MODULES`` below.
+
+Both tools come from ``requirements-dev.txt``. A missing tool fails the test
+rather than skipping it, so the checks can't quietly stop running.
+"""
+from __future__ import annotations
+
+import importlib.util
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+#: What ruff checks (ruff.toml holds the rules).
+RUFF_PATHS = ["backend", "python"]
+
+#: The modules mypy checks. New shared modules, and modules newly split out of
+#: a larger one (other than mixins), get added here. A module goes on the list
+#: once it passes as it stands; code isn't bent to get it on.
+MYPY_MODULES = [
+    "backend/build_id.py",
+    "backend/errors.py",
+    "backend/http_limits.py",
+    "backend/levels.py",
+    "backend/log_redaction.py",
+    "backend/read_only.py",
+    "backend/request_ip.py",
+    "backend/security_headers.py",
+    "backend/startup_once.py",
+    "backend/units.py",
+]
+
+
+def _run(tool: str, *args: str) -> subprocess.CompletedProcess:
+    if importlib.util.find_spec(tool) is None:
+        pytest.fail(f"{tool} is not installed: pip install -r requirements-dev.txt", pytrace=False)
+    return subprocess.run([sys.executable, "-m", tool, *args], cwd=ROOT, capture_output=True, text=True)
+
+
+def test_ruff_finds_nothing():
+    done = _run("ruff", "check", "--no-cache", *RUFF_PATHS)
+    if done.returncode != 0:
+        pytest.fail(f"ruff check {' '.join(RUFF_PATHS)}\n{done.stdout}{done.stderr}", pytrace=False)
+
+
+def test_mypy_passes_on_the_listed_modules():
+    missing = [m for m in MYPY_MODULES if not (ROOT / m).is_file()]
+    assert not missing, f"MYPY_MODULES names files that are gone: {missing}"
+    done = _run("mypy", "--config-file", "mypy.ini", "--no-incremental", *MYPY_MODULES)
+    if done.returncode != 0:
+        pytest.fail(f"mypy {' '.join(MYPY_MODULES)}\n{done.stdout}{done.stderr}", pytrace=False)

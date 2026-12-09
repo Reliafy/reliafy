@@ -81,7 +81,7 @@ def test_simulation_note_names_a_parameter_analyze_rbd_has(pro):
     edited = _ok(_call(pro.token[A], "change", {"action": "rbd_edit", "rbd_id": rid, "ops": [
         {"op": "update_node", "id": "p1", "model": _weibull(500, 1.2)}]}))
     note = edited["simulation_note"]
-    tools = {t.name: t for t in _run(pro.token[A], lambda c: c.list_tools()).tools}
+    _run(pro.token[A], lambda c: c.list_tools())
     from backend.mcp_server import action_schema
 
     params = set(action_schema("analyse.rbd")["arguments"]["properties"])

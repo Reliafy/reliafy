@@ -5,7 +5,6 @@ the size limits said in words; condition and life and degradation fits
 reading the part; the migration of models saved with two datasets; the
 feed-pumps sample."""
 
-import io
 
 import matplotlib
 

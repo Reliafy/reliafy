@@ -117,8 +117,7 @@ from backend.fitting import FitError
 from backend.library import service as library_service
 from backend.library import entries as lib_entries
 from backend.library import user as user_library
-from backend.mcp_actions import Table, check, choice
-from backend.mcp_actions import describe as describe_actions
+from backend.mcp_actions import Table, check
 from backend.errors import client_message, client_reason
 from backend.services import access as access_service
 from backend.services import dataset_reading
@@ -155,7 +154,6 @@ from backend.services import recurrent as recurrent_service
 from backend.services import samples as samples_service
 from backend.services import strategy_store
 from backend.services import maintainability as maintainability_service
-from backend.services import test_planning as test_planning_service
 from backend.services import tokens as tokens_service
 from backend.services import uploads as uploads_service
 from backend.services import usage as usage_service
@@ -8377,12 +8375,12 @@ def plan_sequential_test(
     method: Annotated[Literal["mtbf", "attribute"], Field(description=(
         "'mtbf' (failures against total test time) or 'attribute' (failures against units "
         "tested)."))] = "mtbf",
-    mtbf: _DEMO_ARG["mtbf"] = None,
-    reliability: _DEMO_ARG["reliability"] = None,
-    design_mtbf: _DEMO_ARG["design_mtbf"] = None,
-    design_reliability: _DEMO_ARG["design_reliability"] = None,
-    confidence: _DEMO_ARG["confidence"] = 0.9,
-    producer_risk: _DEMO_ARG["producer_risk"] = 0.1,
+    mtbf: _DEMO_ARG["mtbf"] = None,  # noqa: F821
+    reliability: _DEMO_ARG["reliability"] = None,  # noqa: F821
+    design_mtbf: _DEMO_ARG["design_mtbf"] = None,  # noqa: F821
+    design_reliability: _DEMO_ARG["design_reliability"] = None,  # noqa: F821
+    confidence: _DEMO_ARG["confidence"] = 0.9,  # noqa: F821
+    producer_risk: _DEMO_ARG["producer_risk"] = 0.1,  # noqa: F821
     unit: _UNIT = None,
     failures_seen: Annotated[Optional[int], Field(ge=0, description="Failures so far, to ask what the test says "
                                                                     "now.")] = None,
@@ -8420,7 +8418,7 @@ def plan_life_test(
     solve_for: Annotated[Literal["precision", "units", "length"], Field(description=(
         "precision (of units), units (for within_pct) or length (for units and within_pct)."))]
     = "precision",
-    units: _DEMO_ARG["units"] = None,
+    units: _DEMO_ARG["units"] = None,  # noqa: F821
     within_pct: Annotated[Optional[float], Field(gt=0, le=1000, description=(
         "The precision wanted, as ± percent: 20 = the interval within a factor of 1.2."))] = None,
     test_end: Annotated[Literal["time", "failures", "all"], Field(description=(
@@ -8431,7 +8429,7 @@ def plan_life_test(
     quantity: Annotated[Literal["b_life", "mean"], Field(description="Estimate the B-life or the mean.")]
     = "b_life",
     b_life: Annotated[Optional[float], Field(gt=0, lt=100)] = 10,
-    confidence: _DEMO_ARG["confidence"] = 0.9,
+    confidence: _DEMO_ARG["confidence"] = 0.9,  # noqa: F821
     unit: _UNIT = None,
     python: _PYTHON = False,
 ) -> dict[str, Any]:
@@ -8449,7 +8447,7 @@ def plan_accelerated_test(
     ctx: Context,
     life_params: Annotated[list[Param], Field(min_length=2, max_length=2, description=(
         "The non-repairable model's planning values: arrhenius and eyring [a, b], inverse_power [a, n]."))],
-    shape: _DEMO_ARG["shape"],
+    shape: _DEMO_ARG["shape"],  # noqa: F821
     use_stress: Annotated[list[float], Field(min_length=1, max_length=1, description=(
         "The use stress, e.g. [323] (kelvin for the thermal models)."))],
     censor_time: Annotated[float, Field(gt=0, description="When the test stops (the test length).")],
@@ -8458,14 +8456,14 @@ def plan_accelerated_test(
     distribution: Annotated[Literal["weibull", "lognormal"], Field(description=(
         "weibull or lognormal."))] = "weibull",
     high_stress: Annotated[Optional[float], Field(description="The highest stress the test may use.")] = None,
-    units: _DEMO_ARG["units"] = None,
+    units: _DEMO_ARG["units"] = None,  # noqa: F821
     levels: Annotated[Optional[int], Field(ge=2, le=6, description=(
         "Stress levels: 2 the optimum plan, 3+ a compromise plan."))] = 2,
     stresses: Annotated[Optional[list[float]], Field(min_length=1, max_length=10, description=(
         "A test of your own: its stresses (with units_at) instead of high_stress and units."))] = None,
     units_at: Annotated[Optional[list[int]], Field(min_length=1, max_length=10)] = None,
     b_life: Annotated[Optional[float], Field(gt=0, lt=100)] = 10,
-    confidence: _DEMO_ARG["confidence"] = 0.9,
+    confidence: _DEMO_ARG["confidence"] = 0.9,  # noqa: F821
     unit: _UNIT = None,
     python: _PYTHON = False,
 ) -> dict[str, Any]:
@@ -8501,7 +8499,7 @@ def plan_comparison(
     rate_ratio: Annotated[Optional[float], Field(gt=0, description="The change to detect: rate after over "
                                                                    "before, e.g. 0.5.")] = None,
     power: _PCT = 0.8,
-    confidence: _DEMO_ARG["confidence"] = 0.90,
+    confidence: _DEMO_ARG["confidence"] = 0.90,  # noqa: F821
     one_sided: Optional[bool] = False,
     unit: _UNIT = None,
     looks: Annotated[Optional[int], Field(ge=1, le=10, description=(

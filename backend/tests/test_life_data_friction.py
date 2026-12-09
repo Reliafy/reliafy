@@ -6,7 +6,6 @@ calculator default, a prior fit's reliability bound and dataset names."""
 import io
 
 import mongomock
-import numpy as np
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient

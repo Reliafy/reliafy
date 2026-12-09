@@ -15,7 +15,6 @@ import math
 from typing import Optional
 
 import numpy as np
-import pandas as pd
 
 from backend.fitting import DISTRIBUTIONS, FitError, nonparametric_range_message, param_values, surpyval_extras
 from backend.services import model_units

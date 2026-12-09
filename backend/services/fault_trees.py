@@ -58,7 +58,6 @@ from pydantic import BaseModel, Field
 from backend.services import access
 from backend.services import rbd_analysis as ra
 from backend.services import rbd_fault_tree as rft
-from backend.services.rbd_analysis import AnalysisError
 from backend.services.rbd_import import fault_tree as ft
 
 #: The most gates and basic events a tree holds. Exact analysis is quick at

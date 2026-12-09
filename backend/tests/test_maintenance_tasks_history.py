@@ -7,7 +7,6 @@ from datetime import date, timedelta
 import mongomock
 import pytest
 
-from backend.maintenance import loop
 from backend.maintenance.service import PROJECTORS, Invalid, Maintenance
 from backend.maintenance.store import GraphStore
 from backend.tests.rcm_tree import apply_tree, position_with_rcm
