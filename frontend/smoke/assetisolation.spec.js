@@ -72,7 +72,11 @@ for (const width of [1440, 400]) {
     if (width > 600) {
       await sw.getByRole("radio", { name: "Positions" }).click();
       await expect(page).toHaveURL(new RegExp(`root=${a.house.id}`));
-      await expect(row(page, `Hot water ${tag}`)).toBeVisible();
+      await expect(row(page, `Hot water ${tag}`)).toHaveAttribute("aria-level", "1");
+      // It stays by Positions: the place it opened on isn't a row here, and once didn't send it back.
+      await expect(page).toHaveURL(/arrange=positions/);
+      await expect(row(page, `Kitchen ${tag}`)).toHaveCount(0);
+      await expect(sw.getByRole("radio", { name: "Positions" })).toBeChecked();
       await noFarm(page, tag, "by Positions");
       await sw.getByRole("radio", { name: "Classes" }).click();
       await expect(page).toHaveURL(new RegExp(`root=${a.house.id}`));

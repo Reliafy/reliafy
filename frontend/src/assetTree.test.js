@@ -340,6 +340,20 @@ test("one tree on show (a product's page, an item's tree) has the Positions / Lo
   assert.equal(scopedArrangeQuery(new URLSearchParams("root=b&arrange=positions"), "locations").toString(), "root=b&arrange=locations");
 });
 
+test("switching one asset's arrangement names the row carried over, or none", () => {
+  // A place asset opened from Assets names itself; by Positions the place isn't a row, so the
+  // address mustn't name it any more (it read as an old link and bounced back to Locations).
+  const opened = new URLSearchParams("arrange=locations&root=house&sel=house");
+  assert.equal(scopedArrangeQuery(opened, "positions", { sel: null }).toString(), "arrange=positions&root=house");
+  assert.equal(scopedArrangeQuery(opened, "positions", { sel: "hws" }).toString(), "arrange=positions&root=house");
+  // The row carried over stays named; with none named, none is written in.
+  const pos = new URLSearchParams("arrange=positions&root=house&sel=hws");
+  assert.equal(scopedArrangeQuery(pos, "locations", { sel: "hws" }).get("sel"), "hws");
+  assert.equal(scopedArrangeQuery(new URLSearchParams("root=house"), "classes", { sel: "hws" }).has("sel"), false);
+  // Not given: the address's row stays (the place asked for by Positions goes to Locations as itself).
+  assert.equal(scopedArrangeQuery(opened, "locations").get("sel"), "house");
+});
+
 test("row markers are switched off (TREE_ROW_MARKERS) but markersOf and the filter data still work", () => {
   // Derryn, 8 Nov 2026: hidden for now. Turning them back on is one line in assetTree.js.
   assert.equal(TREE_ROW_MARKERS, false);

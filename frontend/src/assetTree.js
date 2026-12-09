@@ -68,11 +68,17 @@ export function scopedArrangements(classes = false) {
 
 // One tree's address for an arrangement (a product's page leaves Positions
 // out of it: that's how it opens), without a pin from the other arrangement.
-export function scopedArrangeQuery(params, mode, { ownPage = false } = {}) {
+// `sel`, when given, is the row carried into the new arrangement (carryOver's, null
+// for none): an address naming any other row stops naming it (the carried row is
+// picked as before, not written in). A place asset opened from Assets names itself
+// (?sel=root); kept on a switch to Positions, where the place is the tree's heading
+// and not a row, it read as an old link to the place and sent the tree back to Locations.
+export function scopedArrangeQuery(params, mode, { ownPage = false, sel } = {}) {
   const q = new URLSearchParams(params);
   if (ownPage && mode === "positions") q.delete("arrange");
   else q.set("arrange", mode);
   q.delete("pin");
+  if (sel !== undefined && q.has("sel") && q.get("sel") !== sel) q.delete("sel");
   return q;
 }
 
