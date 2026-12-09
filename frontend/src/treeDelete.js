@@ -33,7 +33,8 @@ export function deleteLines(c) {
   if (c.items_retired) {
     const names = (c.retired_items || []).map((x) => x && x.name).filter(Boolean);
     const shown = names.slice(0, 3).join(", ") + (names.length > 3 ? ` and ${names.length - 3} more` : "");
-    out.push(`Also retires ${n(c.items_retired, "fitted item")}${shown ? `: ${shown}` : ""}`);
+    // "fitted item" unless the delete also retires items kept there that carry positions.
+    out.push(`Also retires ${n(c.items_retired, c.assemblies_retired ? "item" : "fitted item")}${shown ? `: ${shown}` : ""}`);
   }
   if (c.items_unfitted) {
     out.push(`${n(c.items_unfitted, "fitted item")} kept, unfitted: ${c.items_unfitted === 1 ? "it stays" : "they stay"} on the Assets list`

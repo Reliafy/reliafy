@@ -604,8 +604,9 @@ class TaskResourceOps:
         tasks (rounds) are retired with it and come back with it. With ``cascade``
         it's a delete (tree_delete.py): the locations inside and the positions
         located at any of them go too, with everything inside those, and nothing
-        refuses; items there are kept (fitted ones taken out, stored ones lose their
-        place). ``dry_run`` (with cascade) only counts."""
+        refuses; items fitted there retire (taken out first), and so does an item kept
+        there that carries positions (with its positions); other stored items lose
+        their place. ``dry_run`` (with cascade) only counts."""
         loc = self._get(location_id, "Location")
         if cascade:
             return self.delete_preview("location", location_id) if dry_run else {

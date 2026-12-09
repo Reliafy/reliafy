@@ -804,7 +804,11 @@ position that goes are taken out (`item.removed`, reason `other`) and then
 retired (`item.retired`; since 7 Dec 2026, listed in the record's
 `items_retired`), unless they can't be retired on their own (positions on them
 in use, an open work order on the item): those are kept as loose items. Undo
-restores the retired items (`item.restored`) before refitting them. Items
+restores the retired items (`item.restored`) before refitting them. An item
+kept at a deleted location that carries positions (a truck at the depot) goes
+the same way as a position: its positions go, the items fitted to them retire,
+then it retires (`item.retired`, in `items_retired`; its placement stays in the
+history), unless it has an open work order. Other items
 stored at a deleted location lose their place
 (`placement.ended`; `placement.reinstated` on undo). Open work orders are
 cancelled; tasks and work packages are retired.
