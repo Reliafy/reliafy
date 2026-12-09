@@ -1,0 +1,83 @@
+import { request } from "./core.js";
+
+// ---- Teams -------------------------------------------------------------------
+
+export function listTeams() {
+  return request("/api/teams");
+}
+
+export function createTeam(name) {
+  return request("/api/teams", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function getTeam(id) {
+  return request(`/api/teams/${id}`);
+}
+
+export function renameTeam(id, name) {
+  return request(`/api/teams/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+}
+
+// A team workspace's time zone (owner only): an IANA name, or null for UTC.
+export function setTeamTimeZone(id, timeZone) {
+  return request(`/api/teams/${id}/time-zone`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ time_zone: timeZone || null }),
+  });
+}
+
+// A team workspace's currency symbol (owner only); null or "" is "$".
+export function setTeamCurrency(id, symbol) {
+  return request(`/api/teams/${id}/currency`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ currency_symbol: symbol || null }),
+  });
+}
+
+export function deleteTeam(id) {
+  return request(`/api/teams/${id}`, { method: "DELETE" });
+}
+
+export function inviteTeamMember(id, email) {
+  return request(`/api/teams/${id}/members`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function removeTeamMember(id, uid) {
+  return request(`/api/teams/${id}/members/${uid}`, { method: "DELETE" });
+}
+
+export function removeTeamInvite(id, email) {
+  return request(`/api/teams/${id}/invites/${encodeURIComponent(email)}`, { method: "DELETE" });
+}
+
+export function leaveTeam(id) {
+  return request(`/api/teams/${id}/leave`, { method: "POST" });
+}
+
+// Team invitations to the signed-in user's (verified) address: membership
+// starts only when the invitee accepts.
+export function listTeamInvites() {
+  return request("/api/teams/invites");
+}
+
+export function acceptTeamInvite(teamId) {
+  return request(`/api/teams/invites/${encodeURIComponent(teamId)}/accept`, { method: "POST" });
+}
+
+export function declineTeamInvite(teamId) {
+  return request(`/api/teams/invites/${encodeURIComponent(teamId)}/decline`, { method: "POST" });
+}
