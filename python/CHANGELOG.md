@@ -13,6 +13,14 @@ Needs a server on the same release.
     simulated.
   A phased mission whose two-clock part changes its usage rate by phase (SYS-MIS-06) already gave the
   combined-clock answer, 0.5918, in the app; RePyability 0.21's own switch now agrees with it (0.20 gave 0.6204).
+- **SurPyval 0.32** (server change): the app runs SurPyval 0.32 with RePyability 0.21 (which targets 0.31),
+  and Download as Python scripts ask for `surpyval>=0.32`. Intentional number changes:
+  - a mixture-cure regression whose share that can ever fail reaches its limit with every covariate at 0 shows
+    no bounds anywhere, with a `bounds_note` saying why (SurPyval 0.32 refuses those Wald bounds); before, a
+    row whose own share was clear of the limit could show SurPyval's bounds;
+  - a gamma or Wiener wear process's 90% band keeps its digits where the chance of having reached the limit is
+    tiny (SurPyval 0.32), so the app no longer replaces it with the curve there; it moves by under 1e-6 and the
+    B-lives are unchanged.
 - **A 401 says where it went**: "Reliafy returned 401" now names the server and where the token came from
   (`--token`, `RELIAFY_TOKEN` or the config file's path), and says when a saved token was saved for another
   server. The token itself is never printed.

@@ -480,8 +480,8 @@ def test_a_load_sharing_group_is_redrawn_and_widens_the_band():
 
 
 def test_a_condition_and_life_block_stays_fixed_and_is_named():
-    """A joint model can't be redrawn (SurPyval can't rebuild one at other parameters), so it stays
-    at its unit's prediction, and the note names the block and says why."""
+    """A joint block stays at its unit's prediction (drawing it, possible since SurPyval 0.32, is
+    about a second a draw), and the note names the block and says why."""
     reason = rbd_uncertainty._JOINT
     graph = _graph([_node("a", _saved("m1", FIT)),
                     _node("j", {"source": "saved", "kind": "joint", "modelId": "J"})],
@@ -491,4 +491,4 @@ def test_a_condition_and_life_block_stays_fixed_and_is_named():
     rbd = type("Built", (), {"reliabilities": {"j": object()}})()
     rbd_uncertainty._draw_graph(graph, rbd, collector, 10, None, _resolver({"m1": FIT}), None)
     assert collector.fixed == [{"id": "j", "label": "J", "reason": reason}]
-    assert "condition-and-life" in reason and "can't be redrawn" in reason
+    assert "condition-and-life" in reason and "too long" in reason

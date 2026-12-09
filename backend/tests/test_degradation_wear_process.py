@@ -132,6 +132,25 @@ def test_b_life_lower_bounds_are_where_the_90pc_upper_bound_on_f_crosses(process
                for lo, s, up in zip(curves["lower"], curves["sf"], curves["upper"]))
 
 
+@pytest.mark.parametrize("process", ["gamma", "wiener"])
+@pytest.mark.parametrize("seed", [1, 3, 7])
+def test_the_band_holds_its_digits_where_the_limit_is_almost_never_reached(process, seed):
+    """SurPyval 0.32 differences the smaller of sf and ff, so where F is tiny
+    the Wald band no longer reads 1 (or 0) at isolated times; the page uses it
+    as is (the old F < 1e-9 workaround is gone). There the band hugs the curve
+    and every point is finite and ordered."""
+    payload, model = wp.fit(_readings(seed=seed), MAP, LIMIT, process, y0=0.0)
+    curves = payload["life"]["curves"]
+    sf = np.array(curves["sf"], dtype=float)
+    lo, up = np.array(curves["lower"], dtype=float), np.array(curves["upper"], dtype=float)
+    tiny = (1.0 - sf) < 1e-9
+    assert tiny.sum() > 50
+    raw = np.asarray(model.cb(np.array(curves["x"]), on="sf", alpha_ci=0.1, bound="two-sided"), dtype=float)
+    assert np.all(np.isfinite(raw[tiny]))
+    assert np.all((raw[tiny, 0] <= sf[tiny] + 1e-12) & (sf[tiny] <= raw[tiny, 1] + 1e-12))
+    assert np.all(1.0 - lo[tiny] < 1e-5) and np.all(np.abs(up[tiny] - sf[tiny]) < 1e-8)
+
+
 def test_a_falling_signal_is_fitted_as_wear_lost():
     df = _readings(seed=5)
     up, _ = wp.fit(df, MAP, LIMIT, "gamma", y0=0.0)
