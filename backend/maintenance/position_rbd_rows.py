@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from backend.maintenance.core.limits import _sv
 from backend.maintenance.position_model_store import fetcher, _num, _placeholders, usage_rate_for
+from backend.units import HOURS_PER
 
 # ---- RBD rows ---------------------------------------------------------------------------
 
@@ -74,7 +75,7 @@ def _convert(dist_id: str, params: list[dict], factor: float) -> list[dict] | No
     return None
 
 
-_HOURS_IN = {"hour": 1.0, "day": 24.0, "week": 168.0, "month": 730.5, "year": 8766.0, "minute": 1 / 60}
+_HOURS_IN = HOURS_PER  # the one table (backend/units.py)
 
 
 def _factor(model_unit: str, diagram_unit: str) -> float | None:
