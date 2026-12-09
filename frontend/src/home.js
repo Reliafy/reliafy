@@ -3,7 +3,7 @@
 // { key, kind, tone, name, url, detail, at } — the shape the "What changed"
 // list draws (components/WhatChanged.jsx), so the three lists look alike.
 import { rcmDetail } from "./changes.js";
-import { formatDay } from "./dates.js";
+import { dayText } from "./dates.js";
 import { formatNumber } from "./format.js";
 import { datasetPath } from "./navigation.js";
 
@@ -32,11 +32,8 @@ export function startersPlace(ownCount) {
   return ownCount < LITTLE_WORK ? "first" : "last";
 }
 
-// "20 Oct 2026" for a workspace date ("2026-10-20"), read as a calendar day.
-export function dayText(iso) {
-  if (!iso) return "";
-  return formatDay(iso) || String(iso);
-}
+// "20 Oct 2026" for a workspace date ("2026-10-20"), read as a calendar day (dates.js).
+export { dayText };
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 

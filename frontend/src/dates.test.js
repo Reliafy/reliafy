@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { MONTHS, dayOf, formatDate, formatDateTime, formatDay, formatMonth } from "./dates.js";
+import { MONTHS, dayOf, dayText, formatDate, formatDateTime, formatDay, formatMonth } from "./dates.js";
 import { setWorkspaceTimeZone } from "./workspaceDate.js";
 
 test("a day reads day first, with a short month and no leading zero", () => {
@@ -90,6 +90,21 @@ test("dayOf: the day a value falls on, on the workspace's clock", () => {
       assert.equal(formatDay(bad), "", String(bad));
     }
   });
+});
+
+test("dayText: a day for a line of text; nothing set gives nothing, what isn't a date shows as it came", () => {
+  assert.equal(dayText("2026-10-20"), "20 Oct 2026");
+  assert.equal(dayText("2026-11-14 10:14"), "14 Nov 2026"); // a time with no zone: its own day
+  for (const empty of [null, undefined, "", 0, false]) assert.equal(dayText(empty), "");
+  assert.equal(dayText("soon"), "soon");
+  assert.equal(dayText("2026-02-31"), "2026-02-31"); // not a day: shown as written
+  assert.equal(dayText(20261020), formatDay(20261020)); // a number is an instant (epoch ms)
+  // An instant is its day on the workspace's clock, as formatDay gives it.
+  inZones("Australia/Brisbane", "America/Los_Angeles", () => {
+    assert.equal(dayText("2026-11-30T14:00:00Z"), "1 Dec 2026");
+  });
+  // Extra arguments (the index from a .map) change nothing.
+  assert.deepEqual(["2026-10-20", "2026-10-21"].map(dayText), ["20 Oct 2026", "21 Oct 2026"]);
 });
 
 test("a day on its own is shown as written, whatever the time zone", () => {
