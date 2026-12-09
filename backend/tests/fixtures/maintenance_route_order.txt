@@ -174,6 +174,11 @@ POST /api/maintenance/products
 GET /api/maintenance/products/{product_id}
 GET /api/maintenance/products/{product_id}/items
 POST /api/maintenance/products/{product_id}/build
+GET /api/maintenance/products/{product_id}/design-changes
+POST /api/maintenance/products/{product_id}/apply
+POST /api/maintenance/products/{product_id}/revisions
+POST /api/maintenance/design-applies/{apply_id}/undo
+POST /api/maintenance/follow-design
 DELETE /api/maintenance/products/{product_id}/design
 PUT /api/maintenance/positions/{position_id}/design
 GET /api/maintenance/positions/{position_id}/design-rollup

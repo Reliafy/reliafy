@@ -481,6 +481,15 @@ PRODUCTS: Table = {
         linked to its design position. on: the day it was built (rough if need be, '2025-06'): its positions start
         and the item is fitted new then; required to build, or date_unknown true. dry_run (default true) lists
         the paths it would make."""),
+    "changes": ("product_id", "", """What differs between the design and each item built from it: the changes
+        (key, kind, where, items), each item's counts (behind), what's skipped and why, revisions, recent applies."""),
+    "apply": ("product_id", "items changes rev dry_run", """Apply the design's changes to built items: items (their
+        top position ids), changes (keys from products.changes; default the ticked ones), rev (default the design's).
+        dry_run (default true) writes nothing: show the user. The answer's apply_id undoes it (products.undo)."""),
+    "undo": ("apply_id", "", "Undo an apply, until something is recorded on a position it added."),
+    "revise": ("product_id rev", "note", "Name a change to the design: a new revision label (nothing else moves)."),
+    "follow_design": ("kind copy_id", "dry_run", """A built item's copy edited there (kind group, model, task or
+        mission) set back to its design's; dry_run (default true) shows both."""),
 }
 
 TASKS: Table = {

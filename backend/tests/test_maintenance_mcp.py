@@ -108,7 +108,8 @@ def test_one_tool_with_every_areas_actions(env):
     assert set(tools) == EXPECTED_TOOLS == set(mcp_tools.TOOL_NAMES)
     t = tools["maintenance"]
     _, table = mcp_tools.TOOL_TABLES["maintenance"]
-    assert t.input_schema["properties"]["action"]["enum"] == [a for a in table if not a.startswith("graph_")]
+    assert t.input_schema["properties"]["action"]["enum"] == [a for a in table if not a.startswith("graph_")
+                                                               and a not in mcp_tools.GUIDE_ONLY]
     assert set(t.input_schema["properties"]) == {"action", "args"}
     assert t.input_schema["properties"]["args"] == {"type": "object"}
     assert "Arguments go in args: guide(action='maintenance.<action>') lists them." in t.description
@@ -123,6 +124,8 @@ def test_one_tool_with_every_areas_actions(env):
     # rcm.optimise (Nov 2026) took the enum to 5,909: trimmed (the args help, the action's name), never raised.
     # get.operations (Nov 2026) took it to 5,916: the args object's description left out of this one
     # tool's schema (its intro says where arguments are), 5,861.
+    # products.changes / apply / undo / revise / follow_design (Dec 2026) would take it to 5,989: they answer
+    # but aren't listed (GUIDE_ONLY; guide topic products names them).
     assert len(t.description) < 7_800 and len(json.dumps(t.input_schema)) < 5_900
     for action, (required, optional, _) in table.items():
         own = mcp_server.ACTION_SCHEMAS[("maintenance", action)]

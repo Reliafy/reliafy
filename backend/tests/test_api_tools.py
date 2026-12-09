@@ -298,6 +298,25 @@ def test_maintenance_redundancy_set_with_its_switching_over_rest(maint):
     assert g["start_probability"] is None
 
 
+def test_design_changes_reach_built_items_over_rest(maint):
+    """products.changes / revise / apply / undo answer over REST (not in the MCP listing: GUIDE_ONLY)."""
+    root = maint.post("/api/v1/maintenance/products.create", {"name": "P-200", "part_number": "P-200", "rev": "B"}).json()
+    pid = root["id"]
+    drive = maint.post("/api/v1/maintenance/positions.create", {"name": "Drive end", "parent_id": pid}).json()["id"]
+    built = maint.post("/api/v1/maintenance/products.build", {"product_id": pid, "serial": "SN-1", "on": "2026-01-05",
+                                                               "dry_run": False})
+    assert built.status_code == 200, built.text
+    maint.post("/api/v1/maintenance/positions.create", {"name": "Vibration sensor", "parent_id": drive})
+    assert maint.post("/api/v1/maintenance/products.revise", {"product_id": pid, "rev": "C"}).status_code == 200
+    changes = maint.post("/api/v1/maintenance/products.changes", {"product_id": pid}).json()
+    assert [c["kind"] for c in changes["changes"]] == ["position_added"] and changes["items"][0]["behind"] == 1
+    dry = maint.post("/api/v1/maintenance/products.apply", {"product_id": pid}).json()
+    assert dry["dry_run"] and dry["rev"] == "C" and dry["counts"]["positions_added"] == 1
+    done = maint.post("/api/v1/maintenance/products.apply", {"product_id": pid, "dry_run": False}).json()
+    back = maint.post("/api/v1/maintenance/products.undo", {"apply_id": done["apply_id"]})
+    assert back.status_code == 200 and back.json()["undone"]
+
+
 def test_maintenance_names_over_the_limit_say_what_to_do(maint):
     pos = maint.post("/api/v1/maintenance/positions.create", {"name": "Filter"}).json()
     r = maint.post("/api/v1/maintenance/tasks.create", {"position_id": pos["id"], "name": "x" * 397, "interval": 1})

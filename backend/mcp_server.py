@@ -191,7 +191,7 @@ from backend.mcp.auth import (
     _oauth_access_user, _owners, authenticate, resolve_bearer,
 )
 from backend.mcp.server import (
-    HEAVY_TOOLS, INSTRUCTIONS, LISTED_SCHEMAS, _LINK, _READ, _Server, _USER_ERRORS, _WRITE, _require_scope,
+    HEAVY_TOOLS, INSTRUCTIONS, LISTED_SCHEMAS, UNLISTED, _LINK, _READ, _Server, _USER_ERRORS, _WRITE, _require_scope,
     _slot_key, _tool, _tool_scope, mcp,
 )
 from backend.mcp.registry import (

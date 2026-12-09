@@ -933,8 +933,14 @@ position, to every empty position inside it (leaves_only true: not assemblies). 
 list, then run with dry_run false; the answer's undo (send it to apply) takes it back while nothing has changed. \
 Then set the exceptions one by one (a part replaced later: its own fitment history).
 - The link survives renames and moves inside the item's tree; a design position retired later shows as gone \
-(implements.gone on maintenance get.position), never unlinked. A change to the design doesn't reach items already \
-built: say so if the user expects it.
+(implements.gone on maintenance get.position), never unlinked.
+- Design changes after a build: life models linked, relinked or taken off on the design follow to every built copy \
+not relinked on the item. Positions and tasks go through products.apply: products.changes lists what differs per \
+item; apply with dry_run true first and show the user what's added, changed and skipped (a copy edited on the item \
+is skipped: products.follow_design resets it). A position with fitments, readings, failure reports or work orders \
+is never removed (not_offered); an empty one only when its key is picked. Apply marks the items with rev (default \
+the design's); products.revise names a new revision first. products.undo (apply_id) takes an apply back until \
+something is recorded on a position it added.
 - Failure reports go on an item's position (topic failures), never on the design's: the design is a template.
 - Physical layout: a product also has design locations (Forward left arm > Motor 1; Centre body > Battery bay). \
 Make one with maintenance locations.create (name, design_of = the product's id; one inside another of its \

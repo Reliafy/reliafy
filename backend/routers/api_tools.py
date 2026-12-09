@@ -116,8 +116,12 @@ def actions_of(tool) -> dict[str, dict]:
         return {"": {"required": req, "optional": [p for p in props if p not in req],
                      "doc": tool.description or ""}}
     table = _tables().get(tool.name, (selector, {}))[1]
+    from backend import mcp_server
+
+    shown = _choices(props[selector])
+    hidden = mcp_server.UNLISTED.get(tool.name, frozenset())
     out = {}
-    for value in _choices(props[selector]):
+    for value in shown + [v for v in table if v in hidden and v not in shown]:
         if value in table:
             required, optional, doc = table[value]
             out[value] = {"required": required.split(), "optional": optional.split(), "doc": " ".join(doc.split())}

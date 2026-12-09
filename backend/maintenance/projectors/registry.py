@@ -15,6 +15,7 @@ from backend.maintenance.rcm_delete import PROJECTORS as _RCM_DELETE_PROJECTORS
 from backend.maintenance.signals import PROJECTORS as _SIGNAL_PROJECTORS
 from backend.maintenance.store import GraphStore
 from backend.maintenance.tree_delete import PROJECTORS as _TREE_DELETE_PROJECTORS
+from backend.maintenance.design_apply import PROJECTORS as _DESIGN_APPLY_PROJECTORS
 from backend.maintenance.projectors.classes_conditions import (
     _condition_applied, _condition_created, _condition_removed, _item_class_created, _link,
     _manufacturer_created, _manufacturer_merged,
@@ -299,6 +300,8 @@ PROJECTORS = {
 PROJECTORS.update(_SIGNAL_PROJECTORS)
 # Products (Nov 2026): design trees and the items built from them (products.py).
 PROJECTORS.update(_PRODUCT_PROJECTORS)
+# Design changes reaching built items (Dec 2026, design_apply.py).
+PROJECTORS.update(_DESIGN_APPLY_PROJECTORS)
 # Deleting a branch of the tree and undoing it (Nov 2026, tree_delete.py).
 PROJECTORS.update(_TREE_DELETE_PROJECTORS)
 # Deleting an RCM row with everything under it and undoing it (Nov 2026, rcm_delete.py).
