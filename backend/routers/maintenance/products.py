@@ -1,0 +1,71 @@
+"""Products: design trees, and the items built from them."""
+
+from __future__ import annotations
+
+from fastapi import Body, Depends
+from fastapi.responses import JSONResponse
+
+from backend.db import get_session
+from backend.maintenance.service import Maintenance
+from backend.services.access import AccessCtx, get_access
+from backend.routers.maintenance._base import maintenance, maintenance_write, router, _run
+
+
+# ---- products: design trees, and the items built from them ------------------------------
+
+@router.get("/products")
+def list_products(m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """Every product (a design tree): its part, revision, positions, items built and their open reports."""
+    return _run(m.products)
+
+
+@router.post("/products")
+def create_product(body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """A product: its design's top position and its part (part_number: a new one; part_id: one in the
+    catalogue), declared together."""
+    return _run(m.create_product, body.get("name"), body.get("part_number", ""), body.get("rev", ""),
+                body.get("description", ""), body.get("part_id"))
+
+
+@router.get("/products/{product_id}")
+def get_product(product_id: str, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    return _run(m.product, product_id)
+
+
+@router.get("/products/{product_id}/items")
+def product_items(product_id: str, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """The items built from a product, by serial."""
+    return _run(m.product_items, product_id)
+
+
+@router.post("/products/{product_id}/build")
+def build_item(product_id: str, body: dict = Body(...), session=Depends(get_session),
+               ctx: AccessCtx = Depends(get_access), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Build an item from a product by serial (dry_run, the default, only says what it would make).
+    on: the day it was built (required to build, or date_unknown true): its positions start then and
+    the item is fitted new then. The item gets the design's life models, redundancy sets and missions
+    (counts.missions), each following the design's until it's edited on the item."""
+    from backend.maintenance import built_missions
+
+    return _run(built_missions.build_item, m, session, ctx.read_owners, ctx.hidden, product_id, body.get("serial"),
+                body.get("rev"), body.get("name"), body.get("dry_run", True) is not False, body.get("on"),
+                bool(body.get("date_unknown")), True, body.get("from_precision"))
+
+
+@router.delete("/products/{product_id}/design")
+def clear_design(product_id: str, m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """The tree isn't a product's design any more."""
+    return _run(m.clear_design, product_id)
+
+
+@router.put("/positions/{position_id}/design")
+def declare_design(position_id: str, body: dict = Body(default={}),
+                   m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Make a top-level tree a product's design, or change its rev or part."""
+    return _run(m.declare_design, position_id, body.get("part_id"), body.get("rev"))
+
+
+@router.get("/positions/{position_id}/design-rollup")
+def design_rollup(position_id: str, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """A design position across every item built from its product."""
+    return _run(m.design_rollup, position_id)
