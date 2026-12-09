@@ -50,7 +50,7 @@ OUTCOME_OPTIONS = [
      "expected_evidence": "degradation_model",
      "fields": ["task", "interval"],
      "hint": "Monitor a degradation signal and act before the threshold. Link the degradation model that shows the failure develops measurably."},
-    {"id": "fixed_interval", "label": "Fixed-interval replacement",
+    {"id": "fixed_interval", "label": "Replace at age",
      "expected_evidence": "strategy_analysis",
      "fields": ["task", "interval"],
      "hint": "Replace or restore on a schedule. Link the optimal-replacement analysis showing the interval is cost-optimal."},

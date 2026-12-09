@@ -172,8 +172,8 @@ export function defaultAction(hidden, consequence) {
   const serious = SERIOUS.includes(consequence);
   if (!hidden && serious) return { outcome: "redesign", then: null, redesign: "compulsory", text: "If no task makes the risk tolerable, redesign is compulsory. It can't be run to failure." };
   if (!hidden) return { outcome: "rtf", then: null, redesign: "desirable", text: "If no task pays for itself, no scheduled maintenance (run to failure). A redesign may be worth it." };
-  if (serious) return { outcome: "failure_finding", then: "redesign", redesign: "compulsory", text: "If no on condition or fixed interval task makes the risk tolerable, a failure finding task that makes the multiple-failure risk tolerable; if none does, redesign is compulsory." };
-  return { outcome: "failure_finding", then: "rtf", redesign: "desirable", text: "If no on condition or fixed interval task pays, a failure finding task if it costs less than the multiple failures it prevents; otherwise no scheduled maintenance. A redesign may be worth it." };
+  if (serious) return { outcome: "failure_finding", then: "redesign", redesign: "compulsory", text: "If no on condition or replace at age task makes the risk tolerable, a failure finding task that makes the multiple-failure risk tolerable; if none does, redesign is compulsory." };
+  return { outcome: "failure_finding", then: "rtf", redesign: "desirable", text: "If no on condition or replace at age task pays, a failure finding task if it costs less than the multiple failures it prevents; otherwise no scheduled maintenance. A redesign may be worth it." };
 }
 
 // What's wrong with an interval as typed (null when nothing is).

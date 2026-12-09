@@ -392,7 +392,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
                     summary={x.evidence ? "Linked" : ""} defaultOpen={!!x.evidence}>
                 <p className="option-hint text-muted xs">
                   Only when the decision's evidence (step 4) doesn't cover this task: a replacement analysis for a
-                  fixed-interval task, say, beside a degradation model for the inspection.
+                  replace at age task, say, beside a degradation model for the inspection.
                 </p>
                 <EvidencePicker
                   expectedType={expectedOf(x.outcome)}

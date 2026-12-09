@@ -49,7 +49,7 @@ export const TASK_COLUMNS = [
   // Derryn, 22 Nov 2026: "There should be a 'packaged' column": the package it's in, a link to it.
   { id: "package", label: "Packaged", width: 170, min: 116, title: "The work package it's in (click to open it), or blank when it's in none" },
   { id: "from", label: "From", width: 210, min: 120, title: "Where it came from: an RCM decision, or added directly (and why)" },
-  { id: "kind", label: "Kind", width: 140, min: 100, title: "On condition, fixed interval or failure finding; a task raised by an event says which" },
+  { id: "kind", label: "Kind", width: 140, min: 100, title: "On condition, replace at age or failure finding; a task raised by an event says which" },
 ];
 export const TASK_TREE_HEAD = "Position, and its tasks";
 
