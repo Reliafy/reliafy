@@ -6,8 +6,18 @@ This file doesn't repeat them: it says what isn't obvious from the code.
 
 ## Layout
 
-- `backend/` — FastAPI app (`backend/main.py`), Python 3.11.
-  - `routers/` — HTTP routes; `services/` — the logic behind them.
+- `backend/` — FastAPI app (`backend/main.py`), Python 3.11. Backend structure
+  and where new code goes: [docs/backend-structure.md](docs/backend-structure.md).
+  Read it before adding a module or a helper: it lists the shared helpers
+  (one home per job) and the ones that are separate on purpose.
+  - `*.py` directly under `backend/` — the statistics modules (`alt.py`,
+    `recurrent.py`, `joint.py`...) and small shared helpers (`numbers.py`,
+    `clock.py`, `levels.py`, `units.py`...); `fitting/` — life-data fitting, a
+    package (`from backend.fitting import ...` gives every name).
+  - `routers/` — HTTP routes; `services/` — the logic behind them
+    (`services/rbd_analysis/` is a package; its `__init__.py` gives every
+    name, and code inside reads the limits tests replace through
+    `common._package()`).
     - `routers/maintenance/` — the Maintenance routes, a package: `_base.py`
       has the two routers, the stores, the dependencies and `_run`; the other
       modules declare the routes, and `__init__.py` imports them in order and
@@ -44,7 +54,8 @@ This file doesn't repeat them: it says what isn't obvious from the code.
     (entries, roles) in `src/navigation.js`; earlier addresses and where they
     now go in `src/redirects.js`.
   - `smoke/` — Playwright browser smoke suite (`npm run smoke`).
-- `docs/` — API and maintenance design notes (graph, feeds, scheduling).
+- `docs/` — API and maintenance design notes (graph, feeds, scheduling), and
+  the backend structure (`backend-structure.md`).
 - `docs/design-system/` — the design system: `tokens.json` (every colour,
   size and space, light and dark), the rules (`README.md`) and one guideline
   per shared component (`components/`).
@@ -113,6 +124,8 @@ Two test files check the code itself. Both need `pip install -r requirements-dev
   rules, `ruff.toml`: unused imports and variables, undefined names) and mypy
   over the modules in its `MYPY_MODULES` list (`mypy.ini`, not strict). Add new
   shared modules, and modules split out of a larger one, to that list.
+  [docs/backend-structure.md](docs/backend-structure.md) says what both checks
+  enforce and how to split or move code safely.
 - `backend/tests/test_structure.py` holds two limits. No source file (backend
   and client Python, frontend `.js`/`.jsx`/`.css`) is longer than 1,500 lines.
   And the layers import one way: only the routers and entry points import
@@ -184,9 +197,10 @@ always be rebuilt. See [docs/maintenance-graph.md](docs/maintenance-graph.md).
   `backend/maintenance/mcp_tools.py`). A new core action is a plain function
   in its family module under `backend/mcp/actions/` (its signature and
   docstring are its schema and text), then one line in the right tool in `_A`
-  (`backend/mcp/tools.py`). Add its name to the import list in
-  `backend/mcp_server.py` too: tests and other code reach the MCP layer only
-  through that module. Code in `backend/mcp/` gets `_caller` and `_owners`
+  (`backend/mcp/tools.py`). Its name goes in the import list in
+  `backend/mcp_server.py` only when something reads it from there (existing
+  tests reach the MCP layer through that module); new code imports it from its
+  family module. Code in `backend/mcp/` gets `_caller` and `_owners`
   from `backend/mcp/hooks.py`, and no module there uses
   `from __future__ import annotations`.
 - `tools/list` carries only the action enum, an open `args` object and a
