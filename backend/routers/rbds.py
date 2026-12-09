@@ -425,6 +425,7 @@ def _matches_saved(doc: dict | None, graph: dict) -> bool:
 
 def _availability_at(session, graph: dict, times, state, resolve_owners) -> dict:
     """Availability read at the times asked about (:func:`rbd_analysis.availability_at_times`)."""
+    from backend.services import models as models_service
     from backend.services import rbd_analysis
 
     def resolve_model(model_id: str) -> dict | None:
