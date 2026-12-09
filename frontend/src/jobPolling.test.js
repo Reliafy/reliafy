@@ -1,6 +1,6 @@
 import test, { mock } from "node:test";
 import assert from "node:assert/strict";
-import { POLL_FIRST_MS, POLL_MAX_FAILURES, POLL_MAX_MS, nextPollDelay, pollJob } from "./jobPolling.js";
+import { POLL_FIRST_MS, POLL_MAX_FAILURES, POLL_MAX_MS, nextPollDelay, pollJob, waitForJob } from "./jobPolling.js";
 
 // Lets the awaits inside one poll settle (setImmediate is not mocked).
 const settle = () => new Promise((r) => setImmediate(r));
@@ -128,4 +128,34 @@ test("after stopping, no callback is called: not for a pending timer, nor an ask
   stopEarly(); // before the first ask
   await tick(6000);
   assert.equal(asks, 1);
+});
+
+test("waitForJob: a failed job rejects with its error and is never asked about again", async (t) => {
+  const tick = clock(t);
+  const getView = mock.fn(async () => ({ status: "failed", error: "No interval meets the target." }));
+  const out = waitForJob(getView).then(() => "resolved", (e) => e.message);
+  await tick(POLL_FIRST_MS);
+  for (let i = 0; i < 20; i += 1) await tick(POLL_MAX_MS);
+  assert.equal(await out, "No interval meets the target.");
+  assert.equal(getView.mock.callCount(), 1);
+});
+
+test("waitForJob: done resolves with the result; cancelled rejects; a stale run resolves null", async (t) => {
+  const tick = clock(t);
+  const views = [{ status: "running" }, { status: "done", result: { ok: 1 } }];
+  const done = waitForJob(async () => views.shift());
+  await tick(POLL_FIRST_MS);
+  await tick(nextPollDelay(POLL_FIRST_MS));
+  assert.deepEqual(await done, { ok: 1 });
+
+  const cancelled = waitForJob(async () => ({ status: "cancelled" })).catch((e) => e.message);
+  await tick(POLL_FIRST_MS);
+  assert.equal(await cancelled, "The calculation was cancelled.");
+
+  let live = true;
+  const stale = waitForJob(async () => ({ status: "running" }), { isLive: () => live });
+  await tick(POLL_FIRST_MS);
+  live = false;
+  await tick(nextPollDelay(POLL_FIRST_MS));
+  assert.equal(await stale, null);
 });

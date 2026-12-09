@@ -49,3 +49,30 @@ export function pollJob(getView, onView, onGiveUp) {
     clearTimeout(timer);
   };
 }
+
+// The same polling as a promise, for a page that awaits the job's answer:
+// resolves with the result when the job is done, or null once isLive() says
+// the page no longer wants it (another run started, the page closed); rejects
+// with the job's own error when it failed or was cancelled (a failed job is
+// over: it is never asked about again), or with the last error when polling
+// gives up.
+export function waitForJob(getView, { isLive = () => true, failed = "The calculation failed." } = {}) {
+  return new Promise((resolve, reject) => {
+    pollJob(getView, (view) => {
+      if (!isLive()) {
+        resolve(null);
+        return true;
+      }
+      if (view?.status === "done") {
+        resolve(view.result);
+        return true;
+      }
+      if (view?.status === "failed" || view?.status === "cancelled") {
+        const text = view.error || (view.status === "cancelled" ? "The calculation was cancelled." : failed);
+        reject(Object.assign(new Error(text), { job: view }));
+        return true;
+      }
+      return false;
+    }, reject);
+  });
+}
