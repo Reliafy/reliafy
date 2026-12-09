@@ -37,6 +37,12 @@ test("the dialog names the fitted items a delete retires", () => {
   assert.deepEqual(deleteLines(many), ["Also retires 5 fitted items: A, B, C and 2 more"]);
 });
 
+test("a location delete that retires an item kept there says items, not fitted items", () => {
+  const depot = { kind: "location", name: "Depot", locations: 1, positions: 1, items_retired: 2, assemblies_retired: 1,
+    retired_items: [{ id: "a", name: "Engine SN3" }, { id: "b", name: "Truck 7" }] };
+  assert.deepEqual(deleteLines(depot), ["1 position there, with everything inside them", "Also retires 2 items: Engine SN3, Truck 7"]);
+});
+
 test("a leaf says just itself", () => {
   const leaf = { kind: "position", name: "Bearing", positions: 1, positions_inside: 0 };
   assert.equal(deleteTitle(leaf), "Delete “Bearing”?");

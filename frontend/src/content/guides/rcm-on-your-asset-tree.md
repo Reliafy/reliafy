@@ -107,7 +107,9 @@ To find your way around a big tree:
   deletes it. Everything inside it goes too: the
   positions inside, their tasks and their RCM; open work orders are cancelled.
   Items fitted there are taken out and retired with it; their fitments and age
-  stay in the history. Spares and items fitted elsewhere aren't touched. An item
+  stay in the history. Deleting a location does the same for an item kept there
+  that has positions of its own (a truck at the depot): its positions go and it
+  retires with the items fitted to them. Spares and items fitted elsewhere aren't touched. An item
   that can't be retired yet (positions on it still in use, or an open work order
   on it) is taken out and kept instead. The dialog counts what will go and names
   the items it retires before you confirm. Its history stays, and **Undo** in the

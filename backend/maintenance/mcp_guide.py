@@ -737,7 +737,8 @@ item_classes restore, measurements restore_point, item_classes restore_condition
 restore_group, attachments restore_doc. Retiring is refused while something depends on the thing (fitted, \
 located, placed, stocked, listed, an open work order, a task going by it): the refusal says what to do first; \
 positions / locations retire with cascade true deletes the thing and everything inside it, never refused \
-(fitted items are taken out and retired with it, stored ones lose their place; open work orders \
+(fitted items are taken out and retired with it, and so is an item kept at a deleted location that carries \
+positions; other stored ones lose their place; open work orders \
 cancelled, tasks retired; dry_run true counts it first, to show the user), and restore with cascade true undoes that delete as a unit. \
 In the RCM the same goes for failure_modes remove_function / remove_standard / remove_functional_failure / retire \
 with cascade true: everything under it goes (its standards, functional failures, failure modes, their tasks; a \
