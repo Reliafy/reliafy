@@ -38,6 +38,7 @@ MYPY_MODULES = [
     "backend/request_ip.py",
     "backend/security_headers.py",
     "backend/services/save_requests.py",
+    "backend/services/text_tables.py",
     "backend/startup_once.py",
     "backend/units.py",
 ]
