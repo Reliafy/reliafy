@@ -17,6 +17,7 @@ from typing import Optional
 import numpy as np
 
 from backend.fitting import DISTRIBUTIONS, FitError, nonparametric_range_message, param_values, surpyval_extras
+from backend import levels
 from backend.services import model_units
 from backend.units import singular_unit, unit_in_text, with_unit
 from repyability.non_repairable import NonRepairable
@@ -955,7 +956,7 @@ def _reliability_verdict(grid: np.ndarray, a: dict, b: dict, unit) -> dict:
 # ---------------------------------------------------------------------------
 
 #: The one-sided 90% normal quantile (backend.levels: a life bound is 90% one-sided).
-_Z_ONE_SIDED = 1.2815515655446004
+_Z_ONE_SIDED = levels.Z_ONE
 
 
 def _hidden_unavailability(model, interval: float, renewed: bool) -> float:

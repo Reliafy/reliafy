@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
+from backend import levels
 from backend.fitting import DISTRIBUTIONS, FitError, _json_safe, surpyval_unit
 from backend.services.method_labels import hides_solver_names, note_fit
 from backend.units import canonical_unit
@@ -499,7 +500,7 @@ def _projection(model, theta, t, pred) -> dict | None:
             J = np.asarray(model.path_model.jacobian(grid, *theta), dtype=float)
             cov = np.asarray(pred.posterior_cov, dtype=float)
             se = np.sqrt(np.maximum(np.einsum("ij,jk,ik->i", J, cov, J), 0.0))
-            z = 1.6448536269514722  # 90% two-sided (the rule for bounds other than life's)
+            z = levels.Z  # 90% two-sided (the rule for bounds other than life's)
             out["lo"] = (vals - z * se).tolist()
             out["hi"] = (vals + z * se).tolist()
         except Exception:  # pragma: no cover - band is optional

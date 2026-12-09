@@ -26,6 +26,8 @@ LEVEL = 0.90
 ALPHA = 0.10
 #: The two-sided 90% normal quantile (also the one-sided 95% one).
 Z = 1.6448536269514722
+#: The one-sided 90% normal quantile, norm.ppf(0.90), written out: a life bound's, and the bound on a chance.
+Z_ONE = 1.2815515655446004
 #: The two-sided 95% normal quantile: intervals stored before the rule were at 95%.
 Z95 = 1.959963984540054
 #: Quantiles of a simulated 90% range (the 5th and 95th percentiles).

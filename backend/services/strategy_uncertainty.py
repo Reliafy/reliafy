@@ -29,12 +29,13 @@ from typing import Callable, Optional
 
 import numpy as np
 
+from backend import levels
 from backend.fitting import DISTRIBUTIONS, FitError, param_values, surpyval_extras
 
 LEVEL = 0.90
 DRAWS = 200  # each draw is a library optimisation (~13 ms): about 3 s in all
 SEED = 20261206
-_Z = 1.6448536269514722  # the 95th percentile of the standard normal: 90% two-sided
+_Z = levels.Z  # the 95th percentile of the standard normal: 90% two-sided
 
 REPLACEMENT_METHOD = "parameter draws from the fit's covariance"
 FFI_METHOD = "Fisher matrix (delta method) on the log of the interval"
