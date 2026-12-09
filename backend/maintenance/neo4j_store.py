@@ -458,6 +458,10 @@ class Neo4jGraphStore:
             logger.exception("maintenance event %s (%s) couldn't be projected; passed over", e["seq"], e["type"])
             ok = self._commit(_Pending(e["seq"]), prev, e["seq"],
                               {"seq": e["seq"], "why": f"{type(err).__name__} in {e['type']}"})
+            if ok:
+                from backend.maintenance import skip_log
+
+                skip_log.record_from(self, e["seq"], f"{type(err).__name__} in {e['type']}", e["type"], e["org"])
         else:
             self._local.pending = None
             ok = self._commit(pending, prev, e["seq"])
@@ -502,7 +506,10 @@ class Neo4jGraphStore:
                 age = now - self._gap[1]
                 if age >= _store.GAP_TIMEOUT:
                     logger.warning("maintenance event %s never reached the log; passed over", missing)
-                    self._commit(_Pending(missing), applied, missing, {"seq": missing, "why": "missing from the log"})
+                    if self._commit(_Pending(missing), applied, missing, {"seq": missing, "why": "missing from the log"}):
+                        from backend.maintenance import skip_log
+
+                        skip_log.record_from(self, missing, "missing from the log")
                     self._gap = None
                     continue
                 if age >= _store.GAP_WAIT:
