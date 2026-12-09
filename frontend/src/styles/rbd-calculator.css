@@ -1,0 +1,505 @@
+/* RBD calculator tab */
+.rbd-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.rbd-tabs {
+  flex: 0 0 auto;
+}
+
+/* The Builder: its toolbar, then the canvas, which runs to the card's sides
+   and bottom (no padded frame around it). Sized to its diagram when it can be. */
+.rbd-builder {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.rbd-builder .rbd-canvas {
+  flex: 1 1 auto;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  margin: 0 calc(-1 * var(--wrap-pad)) calc(-1 * var(--wrap-pad));
+  border-top: 1px solid var(--border-subtle);
+}
+.rbd-builder .rbd-canvas.is-sized { flex: none; }
+
+.rbd-calc-panel {
+  padding: 0;
+}
+
+/* The result tabs (Calculator, Fault tree, …) scroll with the page (#311);
+   only the Builder's canvas fills the frame. */
+.rbd-app.rbd-app-scroll { height: auto; overflow: visible; }
+.rbd-app-scroll .rbd-wrap, .rbd-app-scroll .rbd-card { overflow: visible; flex: none; }
+
+.rbd-calc-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+/* After the settings row it ends; under an As-of-now table, a row of its own. */
+.rbd-asof > .rbd-calc-actions,
+.rbd-asof-panel + .rbd-calc-actions { margin-top: var(--space-2); }
+
+.rbd-calc-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.rbd-calc-inputs {
+  justify-content: flex-start;
+  align-items: flex-end;
+  margin-top: var(--space-1);
+}
+
+/* Proportional-hazards covariates: a bar on the calculator that opens a modal */
+.rbd-cov-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin: var(--space-1) 0 var(--space-2);
+}
+
+.rbd-cov-node {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding: var(--space-2) 0;
+}
+
+.rbd-cov-node + .rbd-cov-node {
+  border-top: 1px dashed var(--border);
+}
+
+.rbd-cov-node-label {
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* #52: a covariate as a constant or a schedule over time, with a live preview */
+.rbd-cov-modal {
+  max-width: 680px;
+}
+
+.rbd-cov-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.rbd-cov-row + .rbd-cov-row {
+  margin-top: var(--space-2);
+}
+
+.rbd-sched {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.rbd-sched-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+.ctl.rbd-sched-expr {
+  width: 100%;
+  font-family: var(--font-mono);
+}
+
+@media (max-width: 720px) {
+  .rbd-sched-presets .chip-btn {
+    min-height: var(--control-md);
+  }
+}
+
+.rbd-sched-hint,
+.rbd-sched-note {
+  margin: 0;
+}
+
+/* The phase table (a shared compact table): as wide as its columns. */
+.rbd-sched > .table {
+  align-self: flex-start;
+  width: auto;
+}
+
+.ctl.rbd-sched-t {
+  width: 110px;
+}
+
+.rbd-sched-table-foot .link {
+  font-size: var(--fs-13);
+}
+
+.rbd-sched-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  transition: opacity var(--duration-base);
+}
+
+.rbd-sched-preview.is-loading {
+  opacity: 0.6;
+}
+
+.rbd-sched-sparks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-3);
+}
+
+.rbd-spark {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  min-width: 0;
+}
+
+.rbd-spark figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  color: var(--text-secondary);
+  margin-bottom: var(--space-1);
+}
+
+.rbd-spark figcaption > span:first-child {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.rbd-spark-read {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rbd-spark svg {
+  display: block;
+  width: 100%;
+  height: 64px;
+}
+
+.rbd-spark-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.rbd-spark-range {
+  fill: var(--accent-subtle);
+}
+
+.rbd-spark-cross {
+  stroke: var(--chart-axis);
+  stroke-width: 1;
+}
+
+.rbd-spark-axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.rbd-sched-loading {
+  margin: 0;
+  min-height: 1em;
+}
+
+
+
+
+.rbd-check {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  border-radius: var(--radius-lg);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.rbd-check-ok {
+  border-color: var(--success-border);
+  background: var(--success-bg);
+  color: var(--success-text);
+}
+
+/* Valid, with warnings: a box holding a caveat is never green, but the pass
+   itself isn't a warning either. A neutral box with a ✓ for the pass; the
+   caveats below it carry the amber (.rbd-check-warn). */
+.rbd-check-caveat {
+  border-color: var(--border);
+  background: var(--bg-subtle);
+  color: var(--text);
+}
+.rbd-check-caveat > .rbd-check-icon { color: var(--success-text); }
+
+.rbd-check-bad {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+
+.rbd-check-icon {
+  font-weight: 600;
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+}
+
+.rbd-check-list {
+  margin: var(--space-1-5) 0 0;
+  padding-left: var(--space-4);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.rbd-check-list li {
+  margin: var(--space-0-5) 0;
+}
+
+.rbd-check-note {
+  margin: var(--space-1-5) 0 0;
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+/* A check with nothing to check yet (#271): a next step, not an error. */
+.rbd-check-todo {
+  border-color: var(--border);
+  background: var(--bg-subtle);
+  color: var(--text);
+}
+.rbd-check-todo .rbd-check-icon { color: var(--accent-text); }
+
+/* A builder tab while the diagram has nothing to analyse (#271). */
+/* The RBD tabs' empty state (RbdEmptyState, an EmptyState): centred in the tab, with its small
+   diagram of Input, a block and Output, the missing parts dashed. */
+.rbd-gap { margin-left: auto; margin-right: auto; }
+.rbd-gap-end { fill: var(--bg-subtle); stroke: var(--text-secondary); stroke-width: 1.5; }
+.rbd-gap-wire { fill: none; stroke: var(--text-secondary); stroke-width: 1.5; }
+.rbd-gap-block { fill: var(--accent-subtle); stroke: var(--accent); stroke-width: 1.5; }
+.rbd-gap-wire.missing { stroke: var(--text-disabled); stroke-dasharray: 4 4; }
+.rbd-gap-block.missing { fill: none; stroke: var(--text-disabled); stroke-dasharray: 5 4; }
+
+.rbd-check-warn {
+  color: var(--warning-text);
+}
+
+/* Several "like blocks in series" hints, folded into one line (rbdWarnings.js). */
+.rbd-check-fold {
+  margin: var(--space-1-5) 0 0;
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.rbd-section-head {
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  font-weight: 600;
+  color: var(--text);
+  margin: var(--space-5) 0 var(--space-2);
+}
+
+.rbd-set {
+  flex: 1 1 220px;
+}
+
+.rbd-set ul {
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  color: var(--text);
+}
+
+.rbd-set li {
+  margin: var(--space-1) 0;
+}
+
+
+/* Covariate combinations */
+.combo-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+
+.combo-row:first-of-type {
+  border-top: none;
+}
+
+/* The combination's colour key, level with the inputs' boxes. */
+.combo-row > .swatch { margin-bottom: var(--space-2); }
+
+.combo-remove {
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--fs-20);
+  line-height: 1;
+  padding: var(--space-1) var(--space-2);
+  margin-bottom: var(--space-1);
+}
+
+.combo-remove:hover:not(:disabled) {
+  background: var(--border);
+  color: var(--text);
+}
+
+.combo-add {
+  margin-top: var(--space-3);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  padding: var(--space-1-5) var(--space-3);
+}
+
+/* Calculator layout: chart + controls on the left, covariate side rail right. */
+.calc-body {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+}
+.calc-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.calc-side-rail {
+  flex: 0 0 290px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.calc-eval-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-3);
+}
+/* Inputs fill the rail width. */
+.calc-eval-body .calc-t {
+  width: 100%;
+}
+.calc-eval-body .calc-t input {
+  width: 100%;
+}
+
+/* The calculator's answer (#313): function, time and value in one line. */
+.calc-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+  color: var(--text);
+}
+.calc-answer .calc-fn {
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  font-weight: 500;
+  min-height: 36px;
+}
+.calc-t-input { width: 110px; font-variant-numeric: tabular-nums; }
+.calc-answer-value b {
+  font-size: var(--fs-20);
+  line-height: var(--lh-20);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.calc-answer-ci {
+  font-variant-numeric: tabular-nums;
+}
+/* The covariate values the answer used (ANA-CVR-14), on their own line in the card. */
+.calc-answer-inputs {
+  flex-basis: 100%;
+  font-variant-numeric: tabular-nums;
+}
+/* The ages a further time covers, "ages 2,610 → 3,050 hours". */
+.calc-answer-window {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Axis limits: a button at the foot of the calculator's options that opens
+   the Axes dialog, with the range now beside it. */
+.calc-axis-btn {
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  padding: var(--space-1-5) var(--space-3);
+}
+.calc-axis-now {
+  font-variant-numeric: tabular-nums;
+}
+.calc-axis-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.calc-axis-group legend {
+  padding: 0;
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  font-weight: 600;
+  color: var(--text);
+}
+.calc-axis-group .text-muted {
+  margin: var(--space-1) 0 var(--space-3);
+}
+.calc-axis-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+@media (max-width: 720px) {
+  .calc-axis-btn { min-height: var(--control-touch); }
+}
+
+/* Stack the rail under the chart on narrow viewports. */
+@media (max-width: 900px) {
+  .calc-body {
+    flex-direction: column;
+  }
+  .calc-side-rail {
+    width: 100%;
+    flex-basis: auto;
+    align-self: stretch;
+  }
+}
+
+/* Multi-series at-t table */
+/* Calculator */
+.calc-controls {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+

@@ -4,7 +4,7 @@
 // This fails, naming the file:
 //   - when a component writes `tablebar`, `section-tablebar` or `section-type-filter` itself,
 //     outside SectionToolbar.jsx (a hand-built bar: use SectionToolbar);
-//   - when a stylesheet other than index.css (the bar's base rules) and SectionList.css styles
+//   - when a stylesheet other than the shared ones that hold the bar's base rules (styles/, listed below) and SectionList.css styles
 //     the bar, or gives it a page's own variant (`.my-page.tablebar`);
 //   - when a page with a SectionHeader (a list page) puts a <table> (or a SectionList) inside a Panel: a list's table
 //     sits on the page, and a second list is a Section after the first (ListPage.md). It looks in
@@ -22,7 +22,7 @@ const SRC = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
 const OWNER = "components/SectionToolbar.jsx";
 // Files still to move onto SectionToolbar. May only shrink.
 export const PENDING = [];
-const STYLESHEETS = ["index.css", "components/SectionList.css"];
+const STYLESHEETS = ["styles/forms.css", "styles/library.css", "components/SectionList.css"];
 
 function files(dir, ext, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

@@ -1,0 +1,171 @@
+/* Compare two models */
+/* The two sides sit straight on the card (no box inside a card, Card.md), a hairline
+   between them: beside each other on a wide screen, one above the other on a phone. */
+.compare-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-6);
+  margin-bottom: var(--space-4);
+}
+.compare-side { min-width: 0; }
+.compare-side + .compare-side { border-left: 1px solid var(--border-subtle); padding-left: var(--space-6); }
+
+@media (max-width: 720px) {
+  .compare-sides {
+    grid-template-columns: 1fr;
+  }
+  .compare-side + .compare-side { border-left: 0; padding-left: 0; border-top: 1px solid var(--border-subtle); padding-top: var(--space-4); }
+}
+
+/* The side's name: a compact TextInput, in the heading's weight. */
+.ctl.compare-label { flex: 1; font-weight: 600; }
+
+.compare-cols {
+  margin-top: var(--space-3);
+}
+
+.compare-tests {
+  margin: var(--space-5) 0;
+}
+
+/* ResultSummary (#311; components/ui/ResultSummary.jsx): the key figures as labelled
+   tiles (StatTile), then an optional note on the method. No sentence. */
+.result-summary { margin: 0 0 var(--space-4); }
+.stats.rs-stats { margin: 0; }
+.rs-hint { margin-top: var(--space-0-5); font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
+/* The RBD calculator's answer card (RbdCalculator.jsx AnswerCard): rows of label and value in a box. */
+.rs-answer {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+.rs-caveat .rs-answer { background: var(--warning-bg); border-color: var(--warning-border); }
+/* StatTile's tone glyph (✓ ! ✕): a test against the user's target, or a placeholder. */
+.stat-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-right: var(--space-1-5);
+  vertical-align: 2px;
+  border-radius: var(--radius-full);
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  color: var(--text-on-fill);
+}
+.stat-good .stat-glyph { background: var(--success); }
+.stat-caveat .stat-glyph { background: var(--warning); }
+.stat-bad .stat-glyph { background: var(--danger); }
+
+/* ResultDetails: secondary figures folded away under "Details". */
+.rs-details {
+  margin-top: var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+  padding-top: var(--space-3);
+}
+.rs-details-body { padding-top: var(--space-3); }
+.rs-dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--space-3) var(--space-6);
+  margin: 0;
+}
+.rs-dl dt { font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
+.rs-dl dd { margin: var(--space-0-5) 0 0; font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); font-variant-numeric: tabular-nums; }
+.rs-dl + * { margin-top: var(--space-3); }
+
+/* A result's own actions (Save analysis), right under its answer. */
+.rs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+}
+
+/* Test type above Solve for, each with its label. */
+
+.demo-toggles .seg {
+  max-width: 100%;
+}
+
+.demo-toggles .seg-btn {
+  white-space: normal;
+}
+
+
+
+.demo-table-wrap {
+  overflow-x: auto;
+}
+
+.demo-table-wrap .table {
+  min-width: 420px;
+}
+
+.demo-table-wrap .table td.strategy-best {
+  background: var(--accent-subtle);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.demo-assumptions {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+/* A tool's inputs sit directly on its card (#310): no nested grey panel. */
+.strategy-form {
+  margin-bottom: var(--space-6);
+}
+
+.strategy-costs {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  margin-top: var(--space-4);
+}
+
+/* A tool's text and number boxes share one width on the row (a QuantityInput sizes itself). */
+.strategy-costs > .field > input.ctl { width: 160px; }
+
+/* A saved analysis' inputs: what gave the answer (a reviewer's first question). */
+.analysis-inputs { margin: 0 0 var(--space-4); }
+.analysis-inputs h2 { font-size: var(--fs-16); line-height: var(--lh-16); margin: 0 0 var(--space-2); }
+.analysis-inputs-actions { margin-top: var(--space-3); }
+
+/* Under a Strategy tool: its saved analyses (a filtered view of the list). */
+.strategy-saved { margin-top: var(--space-6); }
+.strategy-saved-head h2 { font-size: var(--fs-16); line-height: var(--lh-16); margin: 0 0 var(--space-2); }
+/* "See all N →": the small label size, as beside every other list heading. */
+.strategy-saved-head > a { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 500; }
+.strategy-saved-list { list-style: none; margin: 0; padding: 0; }
+.strategy-saved-list li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+.strategy-saved-list li > a { font-weight: 500; overflow-wrap: anywhere; }
+.strategy-saved-result { flex: 1 1 12rem; min-width: 0; }
+
+.strategy-costs input[type="text"]:not(.ctl) {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  font-family: inherit;
+  width: 160px;
+}
+

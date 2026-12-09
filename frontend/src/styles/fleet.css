@@ -1,0 +1,286 @@
+/* ---- Fleet forecast: alerts card + estimated usage rates ------------------ */
+.fleet-alert-list { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
+.fleet-alert-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.fleet-alert-row.off .fleet-alert-cond { color: var(--text-secondary); }
+.fleet-alert-main { flex: 1; min-width: 0; }
+.fleet-alert-cond { font-weight: 600; font-size: var(--fs-14); line-height: var(--lh-14); overflow-wrap: anywhere; }
+.fleet-alert-warn { color: var(--warning-text); }
+.fleet-alert-toggle { flex: none; min-width: 64px; }
+.fleet-alert-plan { margin: var(--space-2) 0 0; }
+.fleet-alert-form { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
+.fleet-alert-fields { margin-top: var(--space-3); align-items: flex-end; flex-wrap: wrap; }
+.fleet-alert-row .lib-acts { opacity: 1; }
+.fleet-alert-kinds { display: flex; flex-wrap: wrap; gap: var(--space-1-5) var(--space-5); }
+.fleet-rate-est { margin-top: var(--space-1); }
+/* #234: warranty limits, per-item conditions, the at-risk list. */
+.fleet-warranty { gap: var(--space-3); align-items: flex-end; flex-wrap: wrap; margin-top: var(--space-2); }
+.fleet-warranty .text-muted { margin: 0; flex: 1 1 220px; }
+/* Fleet forecast settings: the text and drop-down fields' widths (number fields fit their numbers). */
+.field.fleet-fld-period { width: 130px; }
+.field.fleet-fld-cov { width: 190px; }
+.field.fleet-fld-select { min-width: 230px; }
+.field.fleet-fld-strategy { min-width: 200px; }
+.field.fleet-fld-num { width: 170px; }
+.field.fleet-fld-cost { width: 190px; }
+.field.fleet-fld-spares { min-width: 150px; }
+/* "When to use" under the card's sub-line: the same measure, so the two read as one block. */
+.fleet-spares-use { max-width: 68ch; }
+.fleet-items-scroll { overflow-x: auto; max-width: 100%; }
+.fleet-items-scroll .sel-trigger { min-width: 0; }
+/* Items table (#311): editable cells that look editable; the item column takes
+   the slack, so the table fills its card. */
+.fleet-items-scroll > .table { min-width: 640px; }
+.fleet-items-scroll.repairable > .table { min-width: 900px; }
+.fleet-items-scroll th { white-space: nowrap; }
+.fleet-items-scroll .fleet-items-act { width: 44px; }
+.fleet-items-scroll .num .cell-input { text-align: right; }
+.fleet-items-scroll .fleet-expected { font-weight: 500; }
+.fleet-items-scroll .fleet-item-name { display: block; min-width: 220px; }
+.fleet-items-scroll .cell-input {
+  min-width: 72px;
+  height: var(--control-md);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  border-color: var(--border);
+  background: var(--bg-surface);
+}
+.fleet-items-scroll .cell-input:disabled { border-color: transparent; background: transparent; color: var(--text); }
+.fleet-items-scroll .cell-input::placeholder { font-size: var(--fs-14); line-height: var(--lh-14); }
+.fleet-items-scroll .lib-acts { justify-content: flex-end; }
+/* The assumptions line under the page header, and the form it opens. */
+.fleet-assume-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  color: var(--text);
+}
+.fleet-assume-line button { flex: none; }
+/* Before the first computed save: what to do next, in one line. */
+.fleet-gate { margin: var(--space-4) 0 0; }
+.trk-conf { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
+/* Tracking page header: the meta runs the full width, and the ⋯ menu (its
+   only action) stays beside the title on phones instead of on a row of its own.
+   An RBD's header is the same: its ⋯ is its only action. */
+.trk-header .ph-meta { max-width: none; }
+.page-header.trk-header, .page-header.rbd-header { flex-wrap: nowrap; }
+.page-header.trk-header .ph-main, .page-header.rbd-header .ph-main { flex-basis: 0; }
+/* Register item: initial readings as a two-column grid of standard inputs. */
+.trk-readings { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2) var(--space-3); }
+.trk-readings-add { margin-top: var(--space-3); }
+.trk-readings-h { font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); font-weight: 500; }
+.trk-readings-row { display: contents; }
+.trk-readings-row input { min-width: 0; }
+.fleet-risk-list { margin: var(--space-1) 0 0; padding-left: var(--space-5); }
+.fleet-risk-list li { padding: var(--space-1) 0; border-bottom: 1px solid var(--border-subtle); }
+.fleet-risk-list li:last-child { border-bottom: 0; }
+.fleet-risk-name { font-weight: 600; }
+.fleet-risk-p { margin-left: var(--space-2); font-variant-numeric: tabular-nums; }
+.fleet-risk-cond { display: block; margin-top: var(--space-0-5); }
+@media (max-width: 720px) {
+  .fleet-alert-row { flex-wrap: wrap; }
+  .fleet-alert-main { flex-basis: 100%; }
+  .fleet-alert-kinds { flex-direction: column; }
+}
+/* Phone: a narrower item column, so an item's figures show beside its name. */
+@media (max-width: 720px) {
+  .fleet-items-scroll > .table { min-width: 480px; }
+  .fleet-items-scroll .fleet-item-name { min-width: 140px; }
+}
+/* Phone: 44px tap targets on the alert rows and form. */
+@media (max-width: 720px) {
+  .fleet-alert-form button, .fleet-alerts .card-head-actions button { min-height: var(--control-touch); }
+  .fleet-alert-kinds .set-check { min-height: var(--control-touch); align-items: center; }
+}
+.rbd-import-note { margin-bottom: var(--space-2); }
+.rbd-import-note ul { margin: var(--space-1-5) 0 0; padding-left: var(--space-4); }
+
+/* RBD confidence band (#103): toggle + level, intervals under the headline
+   figures, and the note on which blocks carry uncertainty. */
+/* The confidence band: a Field (fieldset) with the standard Checkbox and the level's Select on one line. */
+.rbd-band-row .sel-trigger { width: 84px; }
+.rbd-band-iv {
+  order: 3;
+  margin-top: var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+/* The band's note under the chart: an info Callout (RbdBand.jsx). */
+.rbd-band-note p { margin: 0; }
+.rbd-band-note p + p { margin-top: var(--space-1); }
+.rbd-band-note b { color: var(--text); font-weight: 600; }
+
+/* Repairable RBDs: costs and maintenance (#99, #100) */
+.rbd-instant-repair { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); margin: 0 0 var(--space-3); cursor: pointer; }
+.rbd-instant-repair input { width: auto; margin: 0; }
+/* The block's planned work in words; edited in the Maintenance plan (RbdMaintenancePlan.jsx). */
+.rbd-dlg-echo { margin: 0; font-variant-numeric: tabular-nums; }
+.rbd-bounds-note { margin: var(--space-1) 0 var(--space-2); }
+.rbd-vote-fix { margin-left: var(--space-2); }
+.rbd-maint-head .seg { flex-wrap: wrap; }
+.rbd-maint-head button.link { font-size: var(--fs-13); }
+.rbd-costs-h { font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 600; color: var(--text); margin-top: var(--space-1); }
+/* Costs as ranges (#100) */
+.rbd-range-toggle {
+  margin: 0; cursor: pointer;
+  min-height: 0; line-height: var(--lh-12);
+  font-size: var(--fs-12); font-weight: 600; color: var(--accent-text); text-transform: none;
+}
+.rbd-range-toggle:hover:not(:disabled), .rbd-range-toggle:focus { text-decoration: underline; background: none; outline: none; box-shadow: none; }
+.rbd-range-toggle:focus-visible {  }
+.rbd-range-inputs .ctl { width: 66px; padding-left: var(--space-2); padding-right: var(--space-1-5); -moz-appearance: textfield; appearance: textfield; }
+.rbd-range-inputs input::-webkit-outer-spin-button,
+.rbd-range-inputs input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+/* A block's chips (#314): one neutral style with an icon each, overhanging
+   the card's bottom edge so the card keeps its size; big enough to read at
+   fit-to-view. */
+/* Centred on the card and as wide as the chips need ("⏱ 8,760 h" and "⚭ β 10%"
+   together are a little wider than the card), never cut off. */
+.rbd-chips {
+  position: absolute; bottom: -14px; left: 50%; transform: translateX(-50%); width: max-content;
+  max-width: calc(100% + 32px); display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1); z-index: var(--z-sticky);
+}
+.rbd-chip {
+  font-size: calc(var(--fs-12) * var(--node-scale)); font-weight: 500; line-height: 24px; border-radius: var(--radius-md); padding: 0 var(--space-1-5);
+  color: var(--text); background: var(--bg-surface); border: 1px solid var(--border); white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* A model in a unit the diagram's can't be converted to (cycles in an hours
+   diagram): the caveat colours, with "!" so colour isn't the only sign. */
+.rbd-chip.is-warn { color: var(--warning-text); background: var(--warning-bg); border-color: var(--warning-border); }
+/* Repair crews, groups and safety (#156, #157). */
+.rbd-groups input[type="number"] { width: 100%; max-width: 160px; }
+.rbd-policy-card .ds-section-h { margin-bottom: var(--space-1); }
+.rbd-policy-line { margin: 0 0 var(--space-1); font-size: var(--fs-13); line-height: var(--lh-13); }
+.rbd-policy-card p.text-muted { margin: var(--space-0-5) 0; }
+.rbd-policy-notes { margin: var(--space-1-5) 0 0; padding-left: var(--space-4); }
+/* The calculator's answer card (#311): rows of label and value on
+   ResultSummary's card — availability, weakest link, best improvement; or a
+   safety function's PFDavg, SIL, target, margin and RRF. Red only when a
+   target isn't met. */
+.rs-bad .rs-answer { background: var(--danger-bg); border-color: var(--danger-border); }
+.rbd-answer-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.rbd-answer-rows { margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.rbd-answer-rows > div { display: grid; grid-template-columns: 136px 1fr; gap: var(--space-3); align-items: baseline; }
+.rbd-answer-rows dt { font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
+.rbd-hft-note { margin-top: var(--space-1); font-size: var(--fs-13); line-height: var(--lh-13); }
+.rbd-answer-rows dd { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); min-width: 0; }
+.rbd-answer-rows dd b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.rbd-answer-big > b { font-size: var(--fs-20); line-height: var(--lh-20); font-weight: 600; font-variant-numeric: tabular-nums; }
+.rbd-answer-gain { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rbd-answer .text-muted p { margin: 0; }
+.rbd-answer .text-muted p + p { margin-top: var(--space-1); }
+.rbd-answer .rbd-sim-actions .rbd-upgrade-actions { margin-top: 0; }
+@media (max-width: 720px) {
+  .rbd-answer-rows > div { grid-template-columns: 1fr; gap: var(--space-0-5); }
+}
+/* The gain's figures stay on one line only where the answer box has the room (it ran 70px out at 768px). */
+@media (max-width: 1100px) {
+  .rbd-answer-gain { white-space: normal; }
+}
+/* Details and the method line under the results (#311, #313). */
+.rbd-details-p { margin: 0; }
+.rbd-details-notes { margin: 0; padding-left: var(--space-4); }
+.rbd-avail .rs-details { margin-top: 0; }
+.rbd-avail .rs-details-body { display: flex; flex-direction: column; gap: var(--space-4); }
+.rbd-avail .rs-dl + * { margin-top: 0; }
+.rbd-window { gap: var(--space-3) var(--space-4); justify-content: flex-start; }
+/* A repairable diagram's two answers (Availability, Reliability) above their settings. */
+.rbd-view-switch { margin-bottom: var(--space-2); }
+/* Custom: one number and its unit, level with the presets. */
+/* A phone: the five window options share the row, tall enough to tap. */
+@media (max-width: 720px) {
+  .rbd-window .seg-field, .rbd-window .seg { width: 100%; }
+  .rbd-window .seg-btn { flex: 1 1 auto; padding-inline: var(--space-1); font-size: var(--fs-13); line-height: var(--lh-13); }
+}
+.rbd-basis {
+  display: inline-block; margin-left: var(--space-1); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 500; padding: 0 var(--space-1); border-radius: var(--radius-md); vertical-align: 1px;
+  background: var(--bg-subtle); color: var(--text-secondary);
+}
+.rbd-basis.simulation { background: var(--warning-bg); color: var(--warning-text); }
+.rbd-costs .rbd-avail-metrics { justify-content: flex-start; }
+.rbd-costs .alt-metric small { font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 400; }
+.rbd-avail-bar-fill.cost { background: var(--cat-teal); }
+.rbd-avail-bar-fill.planned { background: var(--cat-pink); }
+.rbd-split-sub { font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); font-weight: 600; margin-top: var(--space-1); }
+/* A row the cheapest or chosen design changes (costs, intervals, the Design tab's result). */
+.table tr.changed > td { font-weight: 600; }
+.rbd-cheapest-inputs { margin-top: 0; }
+.rbd-cheapest-result { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
+.rbd-cheapest-result.stale { opacity: 0.6; }
+/* Trains copied whole (#227). */
+.rbd-trains { display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-2) 0 var(--space-1); }
+.rbd-train { display: flex; flex-direction: column; gap: var(--space-1-5); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.rbd-train-name { flex: 1 1 160px; min-width: 0; max-width: 320px; }
+.rbd-train-singles { display: inline-flex; align-items: center; gap: var(--space-1-5); font-size: var(--fs-14); line-height: var(--lh-14); }
+.rbd-intervals { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: var(--space-2); }
+.rbd-intervals > .seg { align-self: flex-start; flex-wrap: wrap; }
+.rbd-intervals .param-fields { margin: 0; }
+.rbd-intervals .rbd-intervals-allowed { flex: 1 1 240px; max-width: 420px; }
+.rbd-intervals-check { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--fs-14); line-height: var(--lh-14); max-width: 760px; }
+.rbd-intervals-check input { margin-top: var(--space-1); flex: none; }
+
+/* The RBD builder's toolbar (docs/design-system/components/RbdToolbar.md): one row of
+   control-sm controls (control-lg on a phone, the global touch rule). The tools on the left,
+   what an action did in the middle, the state and the rest on the right; each group wraps as
+   one. The common-cause button floats over the canvas's top while blocks are selected. */
+.rbd-toolbar {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-bottom: var(--space-3);
+}
+.rbd-tb-tools, .rbd-toolbar-actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: nowrap; min-width: 0; }
+.rbd-tb-tools > *, .rbd-toolbar-actions > * { flex: none; }
+.rbd-toolbar-actions { margin-left: auto; }
+.rbd-tb-history { display: inline-flex; gap: 0; }
+button.rbd-icon-btn { width: var(--control-sm); padding-left: 0; padding-right: 0; justify-content: center; }
+.rbd-icon-btn.is-icon .full-screen-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rbd-tb-caret { display: inline-flex; margin-left: var(--space-0-5); color: var(--text-secondary); }
+/* The primary + Add block: its caret is the fill's text colour. */
+.rbd-add-menu .rbd-tb-trigger:not(.secondary) .rbd-tb-caret { color: inherit; }
+.rbd-tb-menu .ovm-menu { min-width: 200px; }
+.rbd-tb-menu .ovm-item:disabled { color: var(--text-tertiary); cursor: not-allowed; }
+/* Diagram settings: the trigger says what they are now; the popover holds the fields. */
+.rbd-settings-trigger { max-width: 280px; }
+.rbd-settings-summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.rbd-settings-menu .ovm-menu { left: 0; right: auto; }
+.ovm-menu.rbd-settings-pop { width: min(380px, calc(100vw - 32px)); padding: var(--space-4); gap: var(--space-3); }
+.rbd-settings-pop .field { margin: 0; }
+.rbd-settings-pop .rbd-unit-input { width: 100%; }
+/* The check's answer, run after each change: a chip that opens the list. */
+.rbd-valid-toggle {
+  display: inline-flex; align-items: center; gap: var(--space-1-5); height: var(--control-sm); box-sizing: border-box; padding: 0 var(--space-2);
+  font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 500; border-radius: var(--radius-md); border: 1px solid var(--border);
+  background: var(--bg-surface); color: var(--text); box-shadow: none; cursor: pointer; white-space: nowrap;
+}
+.rbd-valid-toggle.is-checking { color: var(--text-tertiary); border-color: transparent; background: none; cursor: default; }
+button.rbd-valid-toggle.is-ok, button.rbd-valid-toggle.is-ok:hover:not(:disabled) { color: var(--success-text); background: var(--success-bg); border-color: var(--success-border); }
+button.rbd-valid-toggle.is-caveat, button.rbd-valid-toggle.is-caveat:hover:not(:disabled) { color: var(--warning-text); background: var(--warning-bg); border-color: var(--warning-border); }
+button.rbd-valid-toggle.is-bad, button.rbd-valid-toggle.is-bad:hover:not(:disabled) { color: var(--danger-text); background: var(--danger-bg); border-color: var(--danger-border); }
+button.rbd-valid-toggle:hover:not(:disabled) { border-color: currentColor; }
+button.rbd-valid-toggle.is-todo:hover:not(:disabled) { color: var(--text); background: var(--bg-surface); }
+.rbd-valid-menu .ovm-menu { right: 0; left: auto; }
+.ovm-menu.rbd-valid-pop { width: min(440px, calc(100vw - 48px)); padding: var(--space-2); gap: var(--space-2); align-items: flex-start; }
+.rbd-valid-pop .rbd-check { width: 100%; box-sizing: border-box; }
+/* Saved, Saving…, Couldn't save: quiet words with a dot (the words carry it, not the colour). */
+.rbd-save-status { display: inline-flex; align-items: center; gap: var(--space-1-5); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); white-space: nowrap; }
+.rbd-save-dot { flex: none; width: 6px; height: 6px; border-radius: var(--radius-full); background: currentColor; }
+.rbd-save-status.is-ok { color: var(--success-text); }
+.rbd-save-status.is-todo { color: var(--warning-text); }
+.rbd-save-status.is-bad { color: var(--danger-text); }
+.rbd-save-status.is-plain .rbd-save-dot { background: var(--text-tertiary); }
+button.rbd-save-retry { font-size: var(--fs-13); line-height: var(--lh-13); }
+.rbd-full-name { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 280px; }
+.rbd-toolbar-float { display: flex; justify-content: center; }
+

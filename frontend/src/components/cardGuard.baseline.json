@@ -4,50 +4,50 @@
     "Floating layers (menus, popovers, a drag ghost, the walkthrough's callout): they sit over the page, with their own shadow and stacking, not boxes in the flow": [
       "components/ColumnFilter.css: .cf-pop",
       "components/Walkthrough.css: .wt-callout",
-      "index.css: .rbd-menu",
-      "index.css: .ovm-menu",
-      "index.css: .sel-menu",
-      "index.css: .rbd-ccf-list",
+      "styles/rbd-canvas.css: .rbd-menu",
+      "styles/settings-model.css: .ovm-menu",
+      "styles/select.css: .sel-menu",
+      "styles/alt.css: .rbd-ccf-list",
       "views/AssetExplorer.css: .rcm-ghost"
     ],
     "Key figures (a label over a big value, in a box of their own): they move onto StatTile with the key-figures job (review round two, job 3; the RBD Calculator's non-repairable result moved first): .rbd-answer is now only the availability and safety-function answer card; boxing them as inner cards first would be redone there": [
-      "index.css: .rbd-answer",
-      "index.css: .alt-metric"
+      "styles/alt.css: .rbd-answer",
+      "styles/alt.css: .alt-metric"
     ],
     "A validation result's status box (RbdValidation.jsx): a pass is green, a tone Callout doesn't have (danger, warning, info); it moves when Callout gains a success tone or the check becomes the RBD toolbar's own status line": [
-      "index.css: .rbd-check"
+      "styles/rbd-calculator.css: .rbd-check"
     ],
     "The model frame's chart and check cards: padding sized to fit a chart in a fixed-height tab without page scroll": [
       "components/model/ModelFrame.css: .mf-plot-card",
       "components/model/ModelFrame.css: .mf-check",
-      "index.css: .detail-panel .life-reading, .mf-before.life-reading"
+      "styles/model.css: .detail-panel .life-reading, .mf-before.life-reading"
     ],
-    "A shared component's own box, in index.css rather than its own stylesheet (ResultSummary, SectionStarter)": [
-      "index.css: .rs-answer",
-      "index.css: .sif-card"
+    "A shared component's own box, in the shared stylesheet (styles/) rather than its own (ResultSummary, SectionStarter)": [
+      "styles/results.css: .rs-answer",
+      "styles/late.css: .sif-card"
     ],
     "Controls and choice tiles (text areas, buttons, a pack to pick, a pager link, a reading's chip-sized row, a bordered picker list)": [
-      "index.css: .chat-suggest button",
-      "index.css: .chat-input textarea",
-      "index.css: .chat-composer textarea",
-      "index.css: .chat-attach",
-      "index.css: .bill-pack",
-      "index.css: .api-docs-pager a",
-      "index.css: .reading-z-item",
+      "styles/assistant.css: .chat-suggest button",
+      "styles/assistant.css: .chat-input textarea",
+      "styles/agent.css: .chat-composer textarea",
+      "styles/agent.css: .chat-attach",
+      "styles/billing.css: .bill-pack",
+      "styles/blog.css: .api-docs-pager a",
+      "styles/late.css: .reading-z-item",
       "views/AssetExplorer.css: .rcm-move-tree"
     ],
     "The public site and sign-in pages (article and marketing layout, their own spacing)": [
-      "index.css: .login-card",
-      "index.css: .landing-hero-viz",
-      "index.css: .landing-card",
-      "index.css: .landing-card-viz",
-      "index.css: .learn-cta",
-      "index.css: .blog-card",
-      "index.css: .blog-prose pre",
-      "index.css: .price-card",
-      "index.css: .trio-card",
-      "index.css: .ref-modifiers li",
-      "index.css: .consent-redirect"
+      "styles/datasets-auth.css: .login-card",
+      "styles/landing.css: .landing-hero-viz",
+      "styles/landing.css: .landing-card",
+      "styles/landing.css: .landing-card-viz",
+      "styles/landing.css: .learn-cta",
+      "styles/blog.css: .blog-card",
+      "styles/blog.css: .blog-prose pre",
+      "styles/billing.css: .price-card",
+      "styles/landing-more.css: .trio-card",
+      "styles/guides.css: .ref-modifiers li",
+      "styles/guides.css: .consent-redirect"
     ]
   }
 }

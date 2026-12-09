@@ -54,7 +54,7 @@ test("ListSearch's styles stay on the box, not on a parent's input", () => {
   const found = [];
   for (const p of files(ROOT, /\.css$/)) {
     const rel = p.slice(ROOT.length);
-    if (rel === "components/ListSearch.css" || rel === "index.css") continue;
+    if (rel === "components/ListSearch.css" || rel === "styles/workspace.css") continue;
     readFileSync(p, "utf8").split("\n").forEach((line, i) => {
       if (/\.(list-search|search)\b[^{]*\binput\b/.test(line) && !/gsearch-box/.test(line)) found.push(`${rel}:${i + 1}`);
     });
