@@ -25,6 +25,15 @@ namespace, so one database can hold several graphs. Constraints and indexes on
 `(ns, org, id)` and `(ns, org, label)` are made on first use. Needs Neo4j 5.26
 or later (AuraDB is).
 
+An event a graph can't project (a projector error, or a type its version
+doesn't know, as during a rolling deploy) is rolled back, logged and passed
+over, and so is a gap in the log that stays open 30 seconds. With the Mongo
+log, each one is also recorded in the `maintenance_skips` collection (one row
+per projection version and sequence number, with how many times it was passed
+over: `backend/maintenance/skip_log.py`), since the in-memory graph forgets its
+own note at every restart. Operators read the count and the latest few at
+`GET /api/maintenance/skipped`.
+
 ## Latency: why Neo4j isn't on the request path
 
 The AuraDB Free instance is in Google Cloud asia-southeast1 (Singapore);

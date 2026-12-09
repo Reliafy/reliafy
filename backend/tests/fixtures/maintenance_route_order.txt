@@ -2,6 +2,7 @@ GET /api/maintenance/access
 GET /api/maintenance/overview
 GET /api/maintenance/tree
 GET /api/maintenance/events
+GET /api/maintenance/skipped
 POST /api/maintenance/positions
 GET /api/maintenance/positions/{position_id}
 PATCH /api/maintenance/positions/{position_id}

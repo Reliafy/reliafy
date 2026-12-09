@@ -82,3 +82,19 @@ def events(limit: int = 100, since: int | None = None, type: str | None = None,
     """The workspace's recent events, newest first (each with its seq); since a
     seq reads forward from it; type keeps one event type."""
     return _run(lambda: {"events": m.s.events(m.org, max(1, min(limit, 500)), since, type or None)})
+
+
+@router.get("/skipped")
+def skipped(limit: int = 5, ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
+    """Operators only: the events a graph passed over because they couldn't be
+    projected (``backend/maintenance/skip_log.py``), counted and the latest few,
+    for the operator page. Read from the database, so it covers every instance
+    and survives restarts."""
+    from backend.db import get_db
+    from backend.maintenance import skip_log
+    from backend.maintenance.service import PROJECTION_VERSION
+    from backend.services import billing as billing_service
+
+    if not billing_service.is_admin_user(ctx.user):
+        return JSONResponse(status_code=403, content={"detail": "Operator accounts only."})
+    return JSONResponse(content=skip_log.summary(get_db(), PROJECTION_VERSION, limit))

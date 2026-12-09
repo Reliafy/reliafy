@@ -241,6 +241,7 @@ class MongoEventLog:
     process replays the events in the same order."""
 
     def __init__(self, db, collection: str = "maintenance_events"):
+        self._db = db
         self._events = db[collection]
         self._counters = db["maintenance_counters"]
         self._counter_id = collection
@@ -288,6 +289,13 @@ class MongoEventLog:
 
     def count(self, org: str) -> int:
         return int(self._events.count_documents({"org": org}))
+
+    def record_skip(self, **skip) -> None:
+        """Keep a lasting record of an event a graph passed over (``skip_log.py``):
+        the graph itself is in memory and forgets at every restart."""
+        from backend.maintenance import skip_log
+
+        skip_log.record(self._db, **skip)
 
     def purge_epoch(self) -> int:
         """See ``SqliteEventLog.purge_epoch`` (as of the last read of the log: a
@@ -399,7 +407,10 @@ class GraphStore:
     def _set_meta(self, key: str, value: str) -> None:
         self._conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, value))
 
-    def _note_skipped(self, seq: int, why: str) -> None:
+    def _note_skipped(self, seq: int, why: str, type: str | None = None, org: str | None = None) -> None:
+        from backend.maintenance import skip_log
+
+        skip_log.record_from(self, seq, why, type, org)
         rows = self._all("SELECT value FROM meta WHERE key = 'skipped'", ())
         skipped = (json.loads(rows[0]["value"]) if rows else []) + [{"seq": seq, "why": why}]
         self._conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('skipped', ?)",
@@ -431,7 +442,7 @@ class GraphStore:
             self._conn.execute("ROLLBACK TO event")
             self._conn.execute("RELEASE event")
             logger.exception("maintenance event %s (%s) couldn't be projected; passed over", e["seq"], e["type"])
-            self._note_skipped(e["seq"], f"{type(err).__name__} in {e['type']}")
+            self._note_skipped(e["seq"], f"{type(err).__name__} in {e['type']}", e["type"], e["org"])
         else:
             self._conn.execute("RELEASE event")
         if e["org"] in self._event_counts:
