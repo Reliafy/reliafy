@@ -373,7 +373,9 @@ bounds** is centred on the value you typed in the same way.
 
 The result says what moved and how far. The chart shows the prior as a dashed
 line under the fitted curve, with its 90% credible band. The table puts the
-prior's numbers beside the fitted ones. A credible interval means there's a 90%
+prior's numbers beside the fitted ones. The parameters carry a 90% two-sided
+credible interval; the B10 and the mean life, the prior's and the fitted, are
+lives, so each carries a 90% one-sided lower bound (*at least …*). A credible interval means there's a 90%
 chance the value lies in it, given the prior and the data. It isn't a
 confidence bound. Save it like any other model. It keeps its prior: what the
 prior was and how far it was trusted.

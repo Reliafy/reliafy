@@ -159,3 +159,42 @@ def test_a_library_record_in_hours_fits_data_in_days_in_days(web):
     assert hours["unit"] == "hours" and in_days["unit"] == "days"
     assert in_days["params"]["failure_rate"] == pytest.approx(hours["params"]["failure_rate"] * 24)
     assert in_days["priors"]["failure_rate"].mean() == pytest.approx(hours["priors"]["failure_rate"].mean() * 24, rel=1e-6)
+
+
+def test_lives_carry_one_sided_bounds_and_parameters_two_sided(web):
+    """The 90% rule (backend/levels.py) on both columns: the prior's and the posterior's B10 and mean
+    life are lives, so each has a 90% one-sided lower bound and no upper end; the parameters keep
+    90% two-sided intervals. Before Dec 2026 the prior column's B10 and mean life showed the prior's
+    5-95% range (for a Weibull(1,000, 2) guide prior, B10 212 to 470 h; now at least 234 h)."""
+    out = web.post("/api/models/fit-with-prior", json=_body(content=CSV)).json()
+    assert out.get("refused") is None, out
+    prior = {p["name"]: p for p in out["prior"]}
+    for life in ("B10", "mean"):
+        p = prior[life]
+        assert p["bound"] == "lower" and p["level"] == 0.9 and p["upper"] is None, life
+        assert 0 < p["lower"] < p["median"], life
+    for name in ("alpha", "beta"):
+        p = prior[name]
+        assert p.get("bound") is None and p["lower"] < p["median"] < p["upper"], name
+        post = next(x for x in out["posterior"] if x["name"] == name)
+        assert post["lower"] < post["median"] < post["upper"], name
+    for key in ("b10", "mean"):
+        assert out[key]["bound"] == "lower" and out[key]["level"] == 0.9 and out[key]["upper"] is None, key
+        assert 0 < out[key]["lower"] < out[key]["point"], key
+
+
+def test_the_prior_b10_lower_bound_is_its_10th_percentile():
+    """The sample case for What's new: a Weibull(α 1,000 h, β 2) prior, guide trust. Its B10 (322 h)
+    was shown with the 5-95% range 212 to 470 h; it is now at least 234 h (the prior's 10th
+    percentile), the mean life (889 h) at least 725 h where it was 684 to 1,156 h."""
+    from backend.services import bayes_life as bl
+
+    base = {"source": "params", "distribution": "weibull", "params": {"alpha": 1000.0, "beta": 2.0},
+            "name": "Pump baseline", "unit": "hours"}
+    table = {p["name"]: p for p in bl.prior_table("weibull", bl.priors_for(base, "guide"))}
+    assert table["B10"]["median"] == pytest.approx(322.5, rel=0.01)
+    assert table["B10"]["lower"] == pytest.approx(233.5, rel=0.01) and table["B10"]["upper"] is None
+    assert table["mean"]["median"] == pytest.approx(889.1, rel=0.01)
+    assert table["mean"]["lower"] == pytest.approx(724.7, rel=0.01) and table["mean"]["upper"] is None
+    # Parameters stay two-sided: the characteristic life 769 to 1,300 h.
+    assert table["alpha"]["lower"] == pytest.approx(769.2, rel=0.01) and table["alpha"]["upper"] == pytest.approx(1300, rel=0.01)
