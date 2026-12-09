@@ -160,14 +160,16 @@ def _breaks(importer: str, imported: str) -> str | None:
         return "only the routers, main.py, compute_app.py and the scripts import backend.routers"
     top_level = importer.count("/") == 1
     if top_level and importer.split("/")[1] not in _TOP_LEVEL_NOT_STATISTICS and _within(
-            imported, "backend.maintenance", "backend.mcp_server"):
-        return "the modules directly under backend/ never import backend.maintenance or backend.mcp_server"
+            imported, "backend.maintenance", "backend.mcp_server", "backend.mcp"):
+        return ("the modules directly under backend/ never import backend.maintenance, backend.mcp_server or "
+                "backend.mcp")
     if importer.startswith("backend/services/") and _within(
-            imported, "backend.mcp_server", "backend.mcp_actions", "backend.mcp_guide"):
-        return "backend/services never imports the MCP layer (mcp_server, mcp_actions, mcp_guide)"
+            imported, "backend.mcp_server", "backend.mcp", "backend.mcp_actions", "backend.mcp_guide"):
+        return "backend/services never imports the MCP layer (mcp_server, the mcp package, mcp_actions, mcp_guide)"
     if importer.startswith("backend/maintenance/") and importer not in _MAINTENANCE_MCP and _within(
-            imported, "backend.mcp_server", "backend.mcp_actions"):
-        return "in backend/maintenance only mcp_tools.py and mcp_guide.py import mcp_server or mcp_actions"
+            imported, "backend.mcp_server", "backend.mcp", "backend.mcp_actions"):
+        return ("in backend/maintenance only mcp_tools.py and mcp_guide.py import mcp_server, the mcp package "
+                "or mcp_actions")
     return None
 
 
@@ -210,4 +212,14 @@ def test_the_import_rules_catch_what_they_should():
     assert _breaks("backend/maintenance/service.py", "backend.mcp_server")
     assert _breaks("backend/maintenance/mcp_tools.py", "backend.mcp_server") is None
     assert _breaks("backend/maintenance/service.py", "backend.maintenance.mcp_guide") is None
+    # The core tools' package, backend/mcp/, is held to what backend/mcp_server.py is.
+    assert _breaks("backend/mcp/http.py", "backend.routers.ingest")
+    assert _breaks("backend/mcp/http.py", "backend.mcp_server") is None
+    assert _breaks("backend/mcp_server.py", "backend.mcp.http") is None
+    assert _breaks("backend/fitting.py", "backend.mcp.server")
+    assert _breaks("backend/services/x.py", "backend.mcp.plans")
+    assert _breaks("backend/services/x.py", "backend.mcp")
+    assert _breaks("backend/maintenance/service.py", "backend.mcp.context")
+    assert _breaks("backend/maintenance/mcp_tools.py", "backend.mcp.registry") is None
+    assert _breaks("backend/routers/api_tools.py", "backend.mcp.schemas") is None
     assert _breaks("backend/services/x.py", "backend.tests.test_mcp")
