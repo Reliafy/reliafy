@@ -35,7 +35,6 @@ export const TASKS = [
 const TASK_IDS = new Set(TASKS.map((t) => t.id));
 
 const isBlank = (v) => v == null || String(v).trim() === "";
-const num = (v) => (isBlank(v) ? null : Number(v));
 const finite = (v) => v != null && Number.isFinite(Number(v));
 export const fmt = (v) => (finite(v) ? formatNumber(Number(v), { sig: 4 }) : "?");
 

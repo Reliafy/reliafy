@@ -93,7 +93,6 @@ export function useTvcEvaluation(result, state, { on, given = null, at = null, r
   const hasBounds = !!result.tvc?.bounds;
   const body = useMemo(() => scheduleBody(rows, fields), [rows, fields]);
   const levelCheck = readPercents("tvc", { level: String(level ?? "") }).checks.level;
-  const levelNum = levelCheck.state === "ok" ? levelCheck.percent : Number(level);
   const alpha = hasBounds && bound !== "none" && levelCheck.state === "ok" ? 1 - levelCheck.fraction : null;
   // The side asked for (the calculator's), else the rule's for the function.
   const sent = side || effectiveBound(bound, active);

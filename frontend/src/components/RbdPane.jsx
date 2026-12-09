@@ -29,7 +29,7 @@ const RbdEditor = lazy(() => import("./RbdEditor.jsx"));
 //             as sets). Cancel leaves the diagram open as it is.
 //   onDirty(changed)   onSaved(id)   onOpenFull(event, path): may stop the link (unsaved changes)
 //   phone, headingRef, onClose: TablePane's
-export default function RbdPane({ rbdId, position, built = null, onRebuild = null, phone = false, headingRef = null, onClose, onDirty, onSaved, onOpenFull }) {
+export default function RbdPane({ rbdId, position, onRebuild = null, phone = false, headingRef = null, onClose, onDirty, onSaved, onOpenFull }) {
   const [failed, setFailed] = useState(null);
   const [asking, setAsking] = useState(!!onRebuild);
   // Look-alikes inside with no set and no answer are asked about before rebuilding, as before a

@@ -82,7 +82,6 @@ import IconButton from "./ui/IconButton.jsx";
 //
 // Presentational: the page (AssetExplorer) holds the state.
 
-const LEVELS = [1, 2, 3, 4];
 const HEAD_H = 30;
 // The tree column's header on the RCM tab: what its rows are.
 // The table's vertical scrollbar (styled 12 px wide in AssetExplorer.css).
@@ -321,7 +320,7 @@ const causeTip = (r) => (r.ref.inside === false
   : `Caused by: ${r.ref.text} (on ${r.ref.on}). Click to go there.`);
 
 // The tree's own part of a row: indent, arrow, icon, name, markers.
-function TreeBit({ r, v, open, phone, query, rcm, table, pinRoot, onGoto, info = null }) {
+function TreeBit({ r, v, open, phone, query, rcm, pinRoot, onGoto, info = null }) {
   const has = r.kids.length > 0;
   const inner = r.kids.length;
   const indent = Math.min(v.depth, phone ? 8 : 30) * 14;

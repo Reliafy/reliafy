@@ -123,7 +123,7 @@ test("a log axis labels values under 1 in full: 0.4, not 4", () => {
   const t = logTicks(0.37, 3.6);
   assert.ok(t.tickvals.length >= 3 && t.tickvals.length <= 9);
   assert.ok(t.ticktext.includes("1"));
-  t.tickvals.filter((v) => v < 1).forEach((v, i) => assert.ok(t.ticktext[t.tickvals.indexOf(v)].startsWith("0."), `${v}`));
+  t.tickvals.filter((v) => v < 1).forEach((v) => assert.ok(t.ticktext[t.tickvals.indexOf(v)].startsWith("0."), `${v}`));
   assert.ok(!t.ticktext.some((s) => /^[2-9]$/.test(s) && Number(s) < 1));
   // Every label is its own value.
   t.tickvals.forEach((v, i) => assert.equal(Number(t.ticktext[i]), v));

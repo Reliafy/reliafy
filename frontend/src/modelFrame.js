@@ -59,8 +59,6 @@ export function intervalLevel(result) {
 }
 const tab = (id) => ({ id, label: TAB_LABELS[id] });
 
-const isRegression = (r) => r?.kind === "regression";
-
 // Whether a regression-style model can give B-lives (read off its curve at
 // the calculator's covariates, or from its life path).
 const regressionChars = (r) => !!(r.functions?.curves || r.functions?.life_path);

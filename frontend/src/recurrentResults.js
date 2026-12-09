@@ -590,11 +590,6 @@ export const SOFTWARE_GROWTH = ["goel_okumoto", "yamada_delayed_s", "inflection_
   "jelinski_moranda", "littlewood_verrall"];
 export const isSoftwareGrowth = (r) => familyOf(r) === "nhpp" && SOFTWARE_GROWTH.includes(r?.model?.id);
 
-// A count or a time with its sentence-form interval: "3.02 (1 to 9.1, 90% two-sided)".
-function withRange(v, ci, level, unit = "") {
-  return formatBound(v, { lower: ci?.[0], upper: ci?.[1] }, { level, unit, form: "sentence", fmt: (n) => formatNumber(n, { sig: 3 }) });
-}
-
 // A software growth model's faults, when the model has no total number of
 // faults: that factual state (the figures themselves are in the Faults card).
 // { title, text }, or null.

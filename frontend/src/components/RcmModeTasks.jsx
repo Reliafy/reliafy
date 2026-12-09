@@ -183,7 +183,7 @@ function useIntervalCalc({ r, ops, can, busy = false, onSaid }) {
 }
 
 export default function RcmModeTasks({
-  r, ops = null, readOnly = false, addStart = null, onSaid, options = null, why = null, own = null, onPick = null, n = 3,
+  r, ops = null, readOnly = false, addStart = null, onSaid, options = null, own = null, onPick = null, n = 3,
 }) {
   const confirm = useConfirm();
   const d = r.ref.decision || null;
