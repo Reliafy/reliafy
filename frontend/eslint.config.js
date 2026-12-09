@@ -1,9 +1,8 @@
 // `npm run lint:js`. Two kinds of rule, and no general style check:
 // - the design system's rules that live in the markup (docs/design-system);
 // - names: one nothing declares (no-undef) and one nothing uses (no-unused-vars).
-//   A name kept on purpose starts with an underscore. What was known and left when
-//   the rule came in is counted in eslint-suppressions.json; fix it and run
-//   `npx eslint src --prune-suppressions`. Never add to that file to make a change pass.
+//   A name kept on purpose starts with an underscore. Nothing is suppressed: there is
+//   no eslint-suppressions.json, and none is to be added to make a change pass.
 import globals from "globals";
 import react from "eslint-plugin-react";
 

@@ -73,7 +73,7 @@ export function tvcProblems(mapping, facts, layout, nCovariates) {
   const timeCol = (col, what) => {
     if (!col) return;
     if (!isNumeric(f(col).dtype)) out.push(`“${col}” holds text, not times. Pick the column with ${what}.`);
-    else if (f(col).blanks) out.push(`${f(col).formatCount(blanks)} ${f(col).blanks === 1 ? "row has" : "rows have"} no time in “${col}”. Fill them in or delete those rows.`);
+    else if (f(col).blanks) out.push(`${formatCount(f(col).blanks)} ${f(col).blanks === 1 ? "row has" : "rows have"} no time in “${col}”. Fill them in or delete those rows.`);
   };
   if (!mapping.i) out.push("Pick the column that names each item.");
   if (layout === "intervals") {
