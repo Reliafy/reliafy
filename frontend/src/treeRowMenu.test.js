@@ -194,7 +194,7 @@ test("a tab with nothing of its own for a row: the changes to the tree go last, 
   // The product's own row keeps Build an item… first: it isn't a change to the tree.
   const product = { key: "pool", type: "pos", ref: { id: "pool", name: "Quadcopter", design: {} }, kids: ["circ"] };
   assert.deepEqual(labels(tabMenu("lsa", designActions(summaryActions(product, opts("positions")), true, { row: product }), { pin })),
-    ["Build an item…", "Focus to a depth", "Pin this branch", "---", "New position inside", "Add a backup…", "Rename…", "Move to…", "Delete…"]);
+    ["Build an item…", "Apply to built items…", "New revision…", "Focus to a depth", "Pin this branch", "---", "New position inside", "Add a backup…", "Rename…", "Move to…", "Delete…"]);
   // A place on Failure reports has no report to add (a report sits at a position).
   const shed = summaryActions(buildDisplay(DATA, "locations").rows.get("shed"), opts("locations"));
   assert.deepEqual(labels(tabMenu("reports", shed, { pin })), ["Focus to a depth", "Pin this branch", "---", "New position here", "New location inside", "Rename…", "Move to…", "Delete…"]);

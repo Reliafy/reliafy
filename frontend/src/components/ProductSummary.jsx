@@ -8,8 +8,11 @@
 // made of). The tree's Parts tab (ProductPartsList at the top of it) is hidden
 // for now (explorerTabs.js), so the Summary is where the parts list is.
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { generatePositionRbd, getPartStructure, getProduct, listProductItems, listRbds } from "../api.js";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import {
+  generatePositionRbd, getDesignChanges, getPartStructure, getProduct, listProductItems, listRbds,
+} from "../api.js";
+import { behindText, revisionRows } from "../designApply.js";
 import Section from "./ui/Section.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import RedundancyAsk from "./RedundancyAsk.jsx";
@@ -67,14 +70,22 @@ function ProductFacts({ product }) {
   );
 }
 
-// The items built from the product: serial, revision, hours, where, open reports.
+// The items built from the product: serial, revision, how far behind the design (a count of its
+// changes not on the item, which opens Apply to built items for it), hours, where, open reports;
+// then the design's revisions.
 function BuiltItems({ product, version, onBuild }) {
   const [data, setData] = useState(null);
+  const [changes, setChanges] = useState(null);
   const [error, setError] = useState(null);
+  const [, setParams] = useSearchParams();
   useEffect(() => {
     listProductItems(product.id).then(setData).catch((e) => setError(e.message));
+    // Behind the design and the revisions: left out quietly if they can't be read.
+    getDesignChanges(product.id).then(setChanges).catch(() => setChanges(null));
   }, [product.id, version]);
   const rows = data?.items || [];
+  const behind = new Map((changes?.items || []).map((r) => [r.top_position_id, r.behind]));
+  const openApply = (top) => setParams((q) => { q.set("apply", product.id); q.set("applyitem", top); return q; });
   return (
     <Section title="Built items" count={rows.length || null} id="built-items"
              action={{ label: "Build an item…", onClick: onBuild }}>
@@ -86,7 +97,7 @@ function BuiltItems({ product, version, onBuild }) {
         ) : (
           <div className="maint-scroll">
             <table className="table">
-              <thead><tr><th>Serial</th><th>Revision</th><th className="num">Hours</th><th>Where</th><th className="num">Open failure reports</th></tr></thead>
+              <thead><tr><th>Serial</th><th>Revision</th><th className="num">Behind the design</th><th className="num">Hours</th><th>Where</th><th className="num">Open failure reports</th></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.top_position_id}>
@@ -94,6 +105,10 @@ function BuiltItems({ product, version, onBuild }) {
                       <div className="text-muted sm"><Link to={itemTreePath(r.top_position_id)}>Its tree</Link>
                         {r.built_on && ` · built ${fmtDate(r.built_on)}`}</div></td>
                     <td data-label="Revision">{r.rev || <span className="text-muted sm">—</span>}</td>
+                    <td className="num" data-label="Behind the design">{behind.get(r.top_position_id)
+                      ? <button type="button" className="plain link" onClick={() => openApply(r.top_position_id)}>
+                          {behindText(behind.get(r.top_position_id))} ›</button>
+                      : <span className="text-muted sm">{behindText(0)}</span>}</td>
                     <td className="num" data-label="Hours">{hoursText(r.hours)}</td>
                     <td data-label="Where" className="text-muted sm">{r.location?.display || "Not at a location"}</td>
                     <td className="num" data-label="Open failure reports">{r.open_reports > 0
@@ -104,6 +119,21 @@ function BuiltItems({ product, version, onBuild }) {
             </table>
           </div>
         )}
+      {changes?.revisions?.length > 0 && (
+        <Section title="Revisions" count={changes.revisions.length} id="design-revisions" className="ruled">
+          <div className="maint-scroll">
+            <table className="table table-compact">
+              <thead><tr><th>Revision</th><th>Made</th><th>What changed</th><th className="num">Items on it</th></tr></thead>
+              <tbody>
+                {revisionRows(changes.revisions).map((r) => (
+                  <tr key={r.rev}><td>{r.rev}</td><td>{r.on ? fmtDate(r.on) : "—"}</td>
+                    <td className="text-muted sm">{r.note || "—"}</td><td className="num">{r.items}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Section>
+      )}
     </Section>
   );
 }

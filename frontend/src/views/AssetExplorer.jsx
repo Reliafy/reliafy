@@ -43,12 +43,13 @@ import CovariateBindPane from "../components/CovariateBindPane.jsx";
 import AdjustModelPane from "../components/AdjustModelPane.jsx";
 import RedundancyPane from "../components/RedundancyPane.jsx";
 import BackupPane from "../components/BackupPane.jsx";
+import DesignApplyPane from "../components/DesignApplyPane.jsx";
 import TreeAsk from "../components/TreeAsk.jsx";
 import { backupDoneText } from "../backup.js";
 import { askBody, treeAsk } from "../treeAsk.js";
 import { forgetFresh, freshNow, markFresh, onFresh } from "../freshRows.js";
 import { setWords as redundancyWords } from "../redundancy.js";
-import { createRedundancyGroup, undoAddBackup } from "../api.js";
+import { createRedundancyGroup, undoAddBackup, undoDesignApply } from "../api.js";
 import StrategyPane from "../components/StrategyPane.jsx";
 import { SAVED_EVENT } from "../components/SaveAnalysisButton.jsx";
 import { isStrategyRow, strategiesByLink } from "../positionStrategy.js";
@@ -1272,7 +1273,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   const paneQuery = paneFromQuery(params);
   const paneAt = modelsOn || missionTabOn ? paneQuery
     : (measOn || opsOn || tab === "summary") && paneQuery?.kind === "plan" ? paneQuery
-      : tab === "summary" && paneQuery?.kind === "backup" ? paneQuery
+      : tab === "summary" && (paneQuery?.kind === "backup" || paneQuery?.kind === "apply") ? paneQuery
       : tasksOn && paneQuery?.kind === "optimise" ? paneQuery : null;
   const paneRow = paneAt && whole.rows.has(paneAt.id) ? whole.rows.get(paneAt.id) : null;
   const panePosition = paneRow?.type === "pos"
@@ -2487,6 +2488,11 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
       }
       else if (id === "tree-export") openSheet("export", { id: r.key, name: r.ref.name || "(no name)" });
       else if (id === "build-item") buildFrom(r.key);
+      else if (id === "design-apply" || id === "design-revise") {
+        // Apply to built items… / New revision…: its pane beside the tree, on the Summary tab.
+        leavePane().then((ok) => ok && openPane("apply", { id: r.key, name: r.ref.name || "(no name)" }, {
+          query: (q) => { if (tab !== "summary") { q.delete(tabKey); q.delete("mview"); } if (id === "design-revise") q.set("applyrev", "1"); } }));
+      }
       else if (id === "asset-merge") openMerge();
       else if (id === "asset-separate") separateRow(r);
       else if (id === "pin") pinTo(r.key, { select: true });
@@ -3815,6 +3821,19 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
                       onHow={(h) => setQuery_((q) => { setPaneQuery(q, "strategy", panePosition.id, { rbd: paneAt.strategy, how: h }); })} />
       </div>
     ) : null
+  ) : paneKind === "apply" ? (
+    <div className="rw tt-side">
+      <DesignApplyPane key={`${panePosition.id}:${seed?.n || 0}:${paneAt.item || ""}`} product={panePosition} item={paneAt.item || null}
+                       revise={!!paneAt.revise} phone={phone} headingRef={paneHeading} readOnly={viewOnly || null}
+                       onClose={() => closePane()}
+                       onApplied={(out) => {
+                         closePane({ focusRow: false });
+                         setToast({ text: out.message, undoFn: () => undoDesignApply(out.apply_id), show: panePosition.id,
+                                    duration: 15000, at: Date.now() });
+                         announce(`${out.message} Press Control Z to undo.`);
+                         load();
+                       }} />
+    </div>
   ) : paneKind === "backup" ? (
     <div className="rw tt-side">
     <BackupPane key={`${panePosition.id}:${seed?.n || 0}`} position={panePosition} phone={phone} headingRef={paneHeading}
@@ -4115,6 +4134,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
         // Not analysed chip on), never beside the FME(C)A's scores.
         rcmMarks={tab === "rcm" || chips.includes("unanalysed")}
         table={table}
+        sideWide={paneKind === "apply"}
         rowMenu={rowMenu}
         fullScreenKey={!phone}
         head={head}
@@ -4158,7 +4178,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
         // Busy, or with more to read (stay), it stays until dismissed; one with Undo stays longer.
         <Toast key={toast.at} message={toast.text} live={false} onClose={() => setToast(null)}
                tone={toast.tone === "error" ? "danger" : null}
-               duration={toast.busy || toast.stay ? null : toast.undo || toast.restore || toast.undoFn ? 12000 : 5000}
+               duration={toast.busy || toast.stay ? null : toast.duration || (toast.undo || toast.restore || toast.undoFn ? 12000 : 5000)}
                action={(toast.undo?.length > 0 || (toast.restore && !toast.undo) || toast.undoFn)
                  ? { label: "Undo", busyLabel: "Undoing…", busy: toast.busy, onSelect: undoMove, title: "Undo (Ctrl+Z or Cmd+Z)" }
                  : null} />

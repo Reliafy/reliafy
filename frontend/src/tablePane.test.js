@@ -32,8 +32,10 @@ test("putting a pane in the address takes any other out", () => {
 });
 
 test("each pane has its address and its words for leaving it changed", () => {
-  assert.deepEqual(PANE_PARAMS, ["fit", "prior", "predict", "redundancy", "backup", "bind", "on", "adjust", "useon", "plan", "mission", "strategy", "how", "forecast", "optimise", "rbd"]);
+  assert.deepEqual(PANE_PARAMS, ["fit", "prior", "predict", "redundancy", "backup", "apply", "applyitem", "applyrev", "bind", "on", "adjust", "useon", "plan", "mission", "strategy", "how", "forecast", "optimise", "rbd"]);
   // Optimise… on a task: the task and its position (?optimise=<task>&on=<position>).
+  // Apply to built items… on a product's row, opened for one item from its Behind the design.
+  assert.deepEqual(paneFromQuery(new URLSearchParams("apply=d1&applyitem=t1")), { kind: "apply", id: "d1", item: "t1" });
   assert.deepEqual(paneFromQuery(new URLSearchParams("tab=maintenance&optimise=t1&on=p1")), { kind: "optimise", id: "p1", optimise: "t1" });
   // Adjust for conditions… on a model row: the row's link and its position (?adjust=<link>&on=<position>).
   assert.deepEqual(paneFromQuery(new URLSearchParams("tab=models&adjust=l1&on=p1")), { kind: "adjust", id: "p1", adjust: "l1" });

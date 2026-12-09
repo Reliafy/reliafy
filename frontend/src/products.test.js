@@ -57,7 +57,7 @@ test("the product's own row offers Build an item…, first; the rows inside don'
   const actions = [{ id: "tree-new" }, { id: "report-new" }, { id: "tree-rename" }];
   const product = { type: "pos", key: "d", ref: { design: true } };
   const inside = { type: "pos", key: "d1", ref: { in_design: true } };
-  assert.deepEqual(designActions(actions, true, { row: product }).map((a) => a.id), ["build-item", "tree-new", "tree-rename"]);
+  assert.deepEqual(designActions(actions, true, { row: product }).map((a) => a.id), ["build-item", "design-apply", "design-revise", "tree-new", "tree-rename"]);
   assert.equal(designActions(actions, true, { row: product })[0].label, "Build an item…");
   assert.deepEqual(designActions(actions, true, { row: inside }).map((a) => a.id), ["tree-new", "tree-rename"]);
   // View only: there, greyed with the reason.
@@ -119,8 +119,8 @@ test("a product's own row offers Build an item… first, greyed when view only; 
   // A copy of the withdrawn sample still flagged (sample) reads like any other product.
   const flagged = { type: "pos", key: "d", ref: { name: "Survey rig (sample)", design: { rev: "C", sample: true } } };
   const own = { type: "pos", key: "d", ref: { name: "Survey rig", design: { rev: "C" } } };
-  assert.deepEqual(designActions(actions, true, { row: flagged }).map((a) => a.id), ["build-item", "tree-new"]);
-  assert.deepEqual(designActions(actions, true, { row: own }).map((a) => a.id), ["build-item", "tree-new"]);
+  assert.deepEqual(designActions(actions, true, { row: flagged }).map((a) => a.id), ["build-item", "design-apply", "design-revise", "tree-new"]);
+  assert.deepEqual(designActions(actions, true, { row: own }).map((a) => a.id), ["build-item", "design-apply", "design-revise", "tree-new"]);
   // Inside the design (not the product's own row): never.
   assert.deepEqual(designActions(actions, true, { row: { type: "pos", ref: { in_design: true } } }).map((a) => a.id), ["tree-new"]);
   const greyed = designActions(actions, true, { row: own, viewOnly: "View only" })[0];

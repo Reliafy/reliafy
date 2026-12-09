@@ -5,6 +5,7 @@
 import { EXPLORER_PARTS_CLASSES_TABS } from "./explorerTabs.js";
 import { explorerPath } from "./assetTree.js";
 import { formatCount, formatDecimals } from "./format.js";
+import { APPLY_DESIGN, NEW_REVISION } from "./designApply.js";
 
 export const PRODUCTS_PATH = "/products";
 export const PRODUCTS_GUIDE = "products-and-items";
@@ -175,8 +176,9 @@ export function scopeHasClasses(data, { ownPage = false } = {}) {
 
 // A design's rows: no failure report is filed there (a report is about an item).
 // The product's own row (the design's top position, `r`) adds Build an item…
-// first, as its Summary does (greyed with the reason when the workspace is
-// view only).
+// first, as its Summary does, then Apply to built items… and New revision…
+// (design changes reaching built items; greyed with the reason when the
+// workspace is view only).
 export const BUILD_ITEM = { id: "build-item", label: "Build an item…" };
 export function designActions(actions, design, { row = null, viewOnly = null } = {}) {
   if (!design) return actions;
@@ -185,7 +187,7 @@ export function designActions(actions, design, { row = null, viewOnly = null } =
     && a.id !== "fit-change");
   if (row?.type !== "pos" || !row.ref?.design) return out;
   const offer = (a) => (viewOnly ? { ...a, disabled: true, reason: viewOnly } : a);
-  return [offer(BUILD_ITEM), ...out];
+  return [offer(BUILD_ITEM), offer(APPLY_DESIGN), offer(NEW_REVISION), ...out];
 }
 
 // Words.

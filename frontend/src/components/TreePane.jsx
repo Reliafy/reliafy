@@ -649,7 +649,7 @@ export default function TreePane({
   addRow = null, canArrange = true, arrangements = null, menuActions = [], notice, statusText, empty, scrollTo, onEnter, rcmMarks = false, table: tableIn = null,
   head = null, headTabs = null, phoneTabs = null, layoutKey = "", anchorKey = null, side = null, arrangeLocked = null,
   rowMenu = null, branch = null, branchNote = null, focused = null, fullScreenKey = false, design = false, titleLevel = 2,
-  chipCounts = null, floor = null, ask = null, fresh = null,
+  chipCounts = null, floor = null, ask = null, fresh = null, sideWide = false,
 }) {
   const TitleTag = titleLevel === 1 ? "h1" : "h2";
   // A phone's table row: 2px, the 40px first line (its touch targets), then a 16px meta line
@@ -660,7 +660,9 @@ export default function TreePane({
   // The details panel filling the table's room (table.expanded, a wide
   // screen): only the tree column shows, beside it, so the place is kept and
   // another row can be picked; the panel follows it.
-  const expanded = wideTable && !!tableIn.expanded;
+  // sideWide: work in the table's room on a tab with no table (the Summary tab's Apply to built
+  // items…): the side takes the room the table would have, as an expanded panel does.
+  const expanded = (wideTable && !!tableIn.expanded) || (wide && !tableIn && sideWide);
   // The scroll area's width inside its scrollbar (the RCM tab, a wide screen),
   // measured before each paint, so the columns fit it from the first frame.
   const [room, setRoom] = useState(null);
