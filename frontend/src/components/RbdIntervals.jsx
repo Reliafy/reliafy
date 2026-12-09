@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { analyzeRbd, getRbdJob, optimiseIntervals } from "../api.js";
-import { POLL_FIRST_MS, POLL_MAX_FAILURES, nextPollDelay } from "../jobPolling.js";
+import { waitForJob } from "../jobPolling.js";
 import { graphSignature } from "./RbdValidation.jsx";
 import { fmtMoney } from "./AvailabilityCosts.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
@@ -89,23 +89,9 @@ const partialCoverage = (n) => {
   return c !== undefined && c !== null && c !== "" && Number(c) < 1 ? Number(c) : null;
 };
 
-async function poll(jobId, live, ticket) {
-  let delay = POLL_FIRST_MS;
-  let failures = 0;
-  for (;;) {
-    await new Promise((r) => setTimeout(r, delay));
-    if (live.current !== ticket) return null;
-    try {
-      const view = await getRbdJob(jobId);
-      failures = 0;
-      if (view.status === "done") return view.result;
-      if (view.status === "failed") throw new Error(view.error || "The calculation failed.");
-    } catch (err) {
-      if (err.status === 404 || ++failures >= POLL_MAX_FAILURES) throw err;
-    }
-    delay = nextPollDelay(delay);
-  }
-}
+// The job's answer, or null once another run has started. A failed job stops
+// the polling and its error is shown.
+const poll = (jobId, live, ticket) => waitForJob(() => getRbdJob(jobId), { isLive: () => live.current === ticket });
 
 // A block's interval in its task's own unit: running hours for a task counted in them (#365).
 function Interval({ row, unit, schedule, basis = row.basis }) {
