@@ -46,6 +46,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import Any, Iterator, Optional
 
+from backend.services.text_tables import as_text
+
 # Same ceilings as the RBD importer (backend/services/rbd_import/types.py):
 # the raw upload, and everything the zip would inflate to.
 MAX_FILE_BYTES = 50 * 1024 * 1024
@@ -656,10 +658,7 @@ def read_csv(data: bytes, filename: str = "", max_rows: Optional[int] = None) ->
         raise ExcelError("The file is empty.")
     if len(data) > MAX_FILE_BYTES:
         raise ExcelError(f"The file is larger than {MAX_FILE_BYTES // (1024 * 1024)} MB.")
-    try:
-        text = data.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        text = data.decode("latin-1")
+    text = as_text(data)
     header_raw: list = []
     header_row = 0
     rows: list[list] = []

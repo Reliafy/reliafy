@@ -47,6 +47,7 @@ from typing import Any, Optional
 import pandas as pd
 
 from backend.services import access, time_zones
+from backend.services.text_tables import delimiter_of
 from backend.units import unit_in_text
 from backend.numbers import finite_or_none as _f
 from backend.clock import utc_now as _now
@@ -139,7 +140,7 @@ def read_table(text: str) -> pd.DataFrame:
     if not text:
         raise OutageLogError("The outage log is empty — give a header row and at least one outage.")
     header = next((ln for ln in text.splitlines() if ln.strip()), "")
-    delim = max("\t,;|", key=lambda d: header.count(d))
+    delim = delimiter_of(header)
     if header.count(delim) == 0:
         raise OutageLogError(
             "Only one column was found. An outage log needs at least an asset and a start column, separated "

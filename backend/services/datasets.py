@@ -27,6 +27,7 @@ from backend.fitting import csv_error_message, header_guess, read_csv_capped, re
 from backend.schema import Dataset, DatasetPart, Model
 from backend.services.access import list_query as _list_query
 from backend.clock import utc_now as _now
+from backend.services.text_tables import delimiter_of
 
 
 def pasted_header_guess(content: str) -> int:
@@ -36,7 +37,7 @@ def pasted_header_guess(content: str) -> int:
 
     text = (content or "").strip()
     header = next((ln for ln in text.splitlines() if ln.strip()), "")
-    delim = max("\t,;|", key=lambda d: header.count(d))
+    delim = delimiter_of(header)
     return 0 if first_row_is_data(header, delim) else 1
 
 
@@ -64,7 +65,7 @@ def normalize_pasted(content: str, no_header: bool = False) -> bytes:
         raise FitError("Nothing to import — paste some data first (with a header row).")
 
     header = next((ln for ln in text.splitlines() if ln.strip()), "")
-    delim = max("\t,;|", key=lambda d: header.count(d))
+    delim = delimiter_of(header)
     if header.count(delim) == 0:
         raise FitError(
             "Only one column was detected. Separate columns with commas or tabs "
