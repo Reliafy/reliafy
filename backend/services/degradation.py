@@ -27,6 +27,7 @@ from backend.fitting import FitError, stamp_unit
 from backend.schema import DegradationModelDoc, TrackedItem
 from backend.services import datasets as datasets_service
 from backend.errors import client_message
+from backend.services.access import list_query as _list_query
 
 if TYPE_CHECKING:
     from backend.schema import TrackedFleet
@@ -35,13 +36,6 @@ _LIVE: "OrderedDict[str, str]" = OrderedDict()
 _LIVE_MAX = 64
 
 
-
-def _list_query(owner_id, shared=frozenset()):
-    """Owner-scoped filter, optionally unioned with directly-shared ids."""
-    query = {"owner_id": {"$in": access.owner_in(owner_id)}}
-    if shared:
-        return {"$or": [query, {"_id": {"$in": sorted(shared)}}]}
-    return query
 
 class ModelNotFound(KeyError):
     """Raised when a degradation model id is unknown / not visible."""

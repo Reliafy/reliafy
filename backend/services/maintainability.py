@@ -47,6 +47,7 @@ from datetime import datetime, timezone
 from backend.db import from_doc, to_doc
 from backend.schema import MaintainabilityPrediction
 from backend.services import access
+from backend.services.access import list_query as _list_query
 
 COLLECTION = "maintainability_predictions"
 
@@ -719,13 +720,6 @@ def product_lines(m, product_id: str) -> dict:
 
 def _now():
     return datetime.now(timezone.utc)
-
-
-def _list_query(owner_id, shared=frozenset()):
-    query = {"owner_id": {"$in": access.owner_in(owner_id)}}
-    if shared:
-        return {"$or": [query, {"_id": {"$in": sorted(shared)}}]}
-    return query
 
 
 def headline(doc: MaintainabilityPrediction) -> str:

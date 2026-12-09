@@ -59,6 +59,7 @@ from backend.library import record_covariates
 from backend.library import service as library_service
 from backend.schema import ReliabilityPrediction
 from backend.services import access
+from backend.services.access import list_query as _list_query
 
 COLLECTION = "reliability_predictions"
 #: The library sources a parts count draws on: MIL-HDBK-217F for electronic parts, NSWC-11 (covariate
@@ -831,13 +832,6 @@ def lines_from_product(m, product_id: str, skip=frozenset()) -> dict:
 
 
 # ---- saved predictions -----------------------------------------------------------------------
-
-def _list_query(owner_id, shared=frozenset()):
-    query = {"owner_id": {"$in": access.owner_in(owner_id)}}
-    if shared:
-        return {"$or": [query, {"_id": {"$in": sorted(shared)}}]}
-    return query
-
 
 def _name(name: Any) -> str:
     text = " ".join(str(name or "").split())

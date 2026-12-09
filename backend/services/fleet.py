@@ -54,6 +54,7 @@ from backend.fitting import surpyval_extras
 from backend.units import unit_in_text
 from backend.errors import client_message, client_reason
 from backend.warn_capture import ignore_warnings
+from backend.services.access import list_query as _list_query
 
 
 class FleetNotFound(KeyError):
@@ -118,13 +119,6 @@ def item_rate(item: dict, default_rate: float, rate_source: str) -> tuple[float,
 
 _SIMS = 2000
 _MAX_DRAWS = 2_000_000  # items × sims ceiling — clamp sims for huge fleets
-
-
-def _list_query(owner_id, shared=frozenset()):
-    query = {"owner_id": {"$in": access.owner_in(owner_id)}}
-    if shared:
-        return {"$or": [query, {"_id": {"$in": sorted(shared)}}]}
-    return query
 
 
 # ---- Validation ----------------------------------------------------------------

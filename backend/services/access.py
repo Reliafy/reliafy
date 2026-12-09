@@ -126,6 +126,15 @@ def owner_in(owner: str | list[str]) -> list[str]:
     raise TypeError(f"owner must be str or list, got {type(owner)!r}")
 
 
+def list_query(owner_id, shared=frozenset()):
+    """The query behind every list of saved things: what the owner(s) hold
+    (:func:`owner_in`), plus anything shared with the reader by id."""
+    query = {"owner_id": {"$in": owner_in(owner_id)}}
+    if shared:
+        return {"$or": [query, {"_id": {"$in": sorted(shared)}}]}
+    return query
+
+
 def user_teams(db, uid: str) -> list[dict]:
     """Teams the user belongs to (raw docs), newest first."""
     return list(db.teams.find({"members.uid": uid}).sort("created_at", -1))

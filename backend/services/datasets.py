@@ -26,14 +26,8 @@ from backend.fitting import FitError
 from backend.fitting import preview as _preview
 from backend.fitting import csv_error_message, header_guess, read_csv_capped, read_dataframe, with_generic_header
 from backend.schema import Dataset, DatasetPart, Model
+from backend.services.access import list_query as _list_query
 
-
-def _list_query(owner_id, shared=frozenset()):
-    """Owner-scoped filter, optionally unioned with directly-shared ids."""
-    query = {"owner_id": {"$in": access.owner_in(owner_id)}}
-    if shared:
-        return {"$or": [query, {"_id": {"$in": sorted(shared)}}]}
-    return query
 
 def pasted_header_guess(content: str) -> int:
     """:func:`backend.fitting.header_guess` for pasted text, split on the
