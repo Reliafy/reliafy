@@ -166,6 +166,30 @@ def test_init_db_creates_the_usage_indexes(monkeypatch):
     ("POST", "/api/ingest/fleets/f1/usage", "fleet_ingest"),
     ("PATCH", "/api/models/m1", "model_update"),
     ("DELETE", "/api/rbds/r1", "rbd_delete"),
+    ("POST", "/api/fault-trees/analyse", "fault_tree_analyse"),
+    ("PATCH", "/api/fault-trees/t1", "fault_tree_update"),
+    ("POST", "/api/joint/check", "joint_check"),
+    ("POST", "/api/maintainability/analyse", "maintainability_analyse"),
+    ("POST", "/api/library/records/r1/evaluate", "library_evaluate"),
+    ("POST", "/api/libraries", "library_create"),
+    ("POST", "/api/zero-failure", "zero_failure"),
+    ("GET", "/api/models/m1/export.py", "export_python"),
+    ("POST", "/api/maintenance/positions", "maintenance_positions_create"),
+    ("PATCH", "/api/maintenance/tasks/t1", "maintenance_tasks_update"),
+    ("POST", "/api/maintenance/positions/p1/retire", "maintenance_positions_retire"),
+    ("POST", "/api/maintenance/positions/p1/fit", "maintenance_position_fit"),
+    ("POST", "/api/maintenance/work-orders/w1/close", "maintenance_work_orders_close"),
+    ("POST", "/api/maintenance/items/i1/out-of-service", "maintenance_out_of_service"),
+    ("POST", "/api/maintenance/positions/p1/rcm/import", "rcm_import"),
+    # An unknown sub-area never names itself (no path value in a feature name).
+    ("POST", "/api/maintenance/someone@example.org/x", "maintenance_create"),
+    # Not logged: sign-in, password and email-preference routes.
+    ("POST", "/api/auth/local/login", None),
+    ("POST", "/api/auth/local/password", None),
+    ("POST", "/api/org/users/u1/reset", None),
+    ("POST", "/api/public/tok1/unlock", None),
+    ("PUT", "/api/me/email-preferences", None),
+    ("GET", "/api/maintenance/positions/p1", None),
     # Not logged: list/item reads, operator, telemetry, previews, webhooks.
     ("GET", "/api/models", None),
     ("GET", "/api/rbds/r1", None),
@@ -184,6 +208,57 @@ def test_app_feature_mapping(method, path, feature):
     from backend.services.usage import app_feature
 
     assert app_feature(method, path) == feature
+
+
+def _api_write_routes():
+    """(method, path template) of every /api write route in the real app,
+    through included routers however FastAPI nests them."""
+    from backend.main import app
+
+    def walk(routes):
+        for r in routes:
+            if hasattr(r, "effective_route_contexts"):  # FastAPI's lazily included routers
+                yield from r.effective_route_contexts()
+            elif hasattr(r, "routes") and not hasattr(r, "methods"):
+                yield from walk(r.routes)
+            else:
+                yield r
+
+    out = set()
+    for r in walk(app.routes):
+        path = getattr(r, "path", None) or ""
+        for m in getattr(r, "methods", None) or ():
+            if m in ("POST", "PUT", "PATCH", "DELETE") and path.startswith("/api/"):
+                out.add((m, path))
+    return sorted(out)
+
+
+def test_every_api_write_route_has_a_feature_name():
+    """A new /api write route can't go unlogged: it gets a name in APP_ROUTES
+    or by its area (_AREAS, _MAINTENANCE_AREAS), or is skipped on purpose
+    (_SKIP_PREFIXES, _SKIP_ROUTES). /api/v1 and /api/ingest are the api
+    channel (their names are checked with the API's own routes)."""
+    from backend.services.usage import app_feature, is_skipped
+
+    routes = _api_write_routes()
+    assert len(routes) > 300  # the walk really saw the included routers
+    missing = [
+        f"{m} {p}" for m, p in routes
+        if not p.startswith(("/api/v1/", "/api/ingest/"))
+        and not is_skipped(m, p) and not app_feature(m, p)
+    ]
+    assert not missing, "No usage feature name for:\n" + "\n".join(missing)
+
+
+def test_every_maintenance_sub_area_names_itself():
+    """Each literal /api/maintenance/<sub> of a write route is in
+    _MAINTENANCE_AREAS, so it's logged as maintenance_<sub>_…, not the bare
+    maintenance_<verb> fallback."""
+    from backend.services.usage import _MAINTENANCE_AREAS
+
+    subs = {p.split("/")[3] for _, p in _api_write_routes()
+            if p.startswith("/api/maintenance/") and not p.split("/")[3].startswith("{")}
+    assert subs and not (subs - _MAINTENANCE_AREAS), sorted(subs - _MAINTENANCE_AREAS)
 
 
 @pytest.mark.parametrize("status,outcome", [
