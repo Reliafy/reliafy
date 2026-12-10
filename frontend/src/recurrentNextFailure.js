@@ -20,6 +20,9 @@ export function nextFailureLines(res, unit = "") {
   // Each bound in the row form under its value (format.md): "≤ 99.63% · 90% one-sided".
   const chanceBound = (side, b) => (b != null ? formatBound(null, { [side]: chanceText(b) }, { side, level }) : null);
   const timeBound = (lo) => (lo != null ? formatBound(null, { lower: lo }, { side: "lower", level, unit, fmt: (n) => formatNumber(n, { sig: 3 }) }) : null);
+  // A quantile past the share that can still fail (the model's failures
+  // level off) is never reached: no time, not a number.
+  const timeText = (q) => (q.reached === false || q.time_ahead == null ? "not reached" : `${formatNumber(q.time_ahead, { sig: 4 })}${u}`);
   const lines = [];
   const w = res.within?.[0];
   if (w) {
@@ -42,7 +45,7 @@ export function nextFailureLines(res, unit = "") {
   if (med) {
     lines.push({
       label: "Median time to the next failure",
-      value: `${formatNumber(med.time_ahead, { sig: 4 })}${u}`,
+      value: timeText(med),
       bound: timeBound(med.time_ahead_lower),
       title: "Half the chance of a failure by then",
     });
@@ -51,11 +54,21 @@ export function nextFailureLines(res, unit = "") {
   if (b10) {
     lines.push({
       label: "1-in-10 chance of a failure by",
-      value: `${formatNumber(b10.time_ahead, { sig: 4 })}${u}`,
+      value: timeText(b10),
       bound: timeBound(b10.time_ahead_lower),
     });
   }
-  if (res.mean_time_to_next_failure != null) {
+  if (res.mean_finite === false) {
+    // The cumulative intensity levels off: a chance of no further failure, so the mean is infinite.
+    lines.push({ label: "Mean time to the next failure", value: "not finite" });
+    if (res.prob_no_further_failure != null) {
+      lines.push({
+        label: "Chance of no further failure",
+        value: chanceText(res.prob_no_further_failure),
+        bound: chanceBound("lower", res.prob_no_further_failure_lower),
+      });
+    }
+  } else if (res.mean_time_to_next_failure != null) {
     lines.push({ label: "Mean time to the next failure", value: `${formatNumber(res.mean_time_to_next_failure, { sig: 4 })}${u}` });
   }
   return lines;

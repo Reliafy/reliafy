@@ -1320,6 +1320,7 @@ def renewal_next_failure(model, age, within=None, quantiles=None) -> dict:
         "rocof": hf0,
         "instantaneous_mtbf": (1.0 / hf0) if hf0 else None,
         "mean_time_to_next_failure": float(np.trapezoid(sf, grid)),
+        "mean_finite": True,
         "quantiles": [{"q": q, "time_ahead": float(np.interp(1 - q, rev_s, rev_x)),
                        "age_at": float(np.interp(1 - q, rev_s, rev_x)) + age} for q in quantiles],
         "within": [{"time_ahead": w, "prob_failure": float(1.0 - s)} for w, s in zip(within, at)],
