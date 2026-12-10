@@ -3,7 +3,6 @@ the size limits, and one stored part (a table and its header) from CSV bytes."""
 
 from __future__ import annotations
 
-import io
 import re
 
 from backend import storage
