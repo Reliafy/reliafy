@@ -32,6 +32,14 @@ Needs a server on the same release.
   - a gamma or Wiener wear process's 90% band keeps its digits where the chance of having reached the limit is
     tiny (SurPyval 0.32), so the app no longer replaces it with the curve there; it moves by under 1e-6 and the
     B-lives are unchanged.
+- **Mean time to the next failure where failures level off** (server change, intentional number change):
+  `analyse next_failure` (and the Calculator's Next failure card) under Goel-Okumoto, Yamada delayed S,
+  inflection S, or Cox-Lewis with beta below 0, has a chance of no further failure, so the mean time to the next
+  failure is infinite. It is now `null` with `mean_finite: false`, and `prob_no_further_failure` (with its 90%
+  one-sided lower bound, `prob_no_further_failure_lower`) is given; before, a numerical integral gave a finite
+  wrong number (Goel-Okumoto a = 30, b = 0.01 at age 400: 36.1, with a 58% chance of no further failure).
+  A quantile past that chance has `reached: false` and no time, and its lower bound counts draws that never
+  reach it. Other models' numbers are unchanged; every minimal-repair quantile row now has `reached`.
 - **A 401 says where it went**: "Reliafy returned 401" now names the server and where the token came from
   (`--token`, `RELIAFY_TOKEN` or the config file's path), and says when a saved token was saved for another
   server. The token itself is never printed.

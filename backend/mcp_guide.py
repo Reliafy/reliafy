@@ -197,7 +197,10 @@ demonstrated MTBF's lower bound, trend and goodness-of-fit tests, and (imperfect
 effectiveness and each system's next failure.
 - analyse next_failure: at a system's age, the chance of a failure within given times and the \
 time to the next one; on a fitted model (minimal or imperfect repair), each chance has its 90% one-sided upper bound \
-(prob_failure_upper) and each quantile its 90% one-sided lower bound (time_ahead_lower). analyse growth_projection: the MTBF a growth test reaches once its fixes \
+(prob_failure_upper) and each quantile its 90% one-sided lower bound (time_ahead_lower). Where the model's \
+failures level off (Goel-Okumoto, the S-shaped models, Cox-Lewis with beta < 0) mean_finite is false and the mean is \
+null: prob_no_further_failure (with its 90% one-sided lower bound) is given instead, and a quantile it rules out has \
+reached false. analyse growth_projection: the MTBF a growth test reaches once its fixes \
 are in (BD modes with fix-effectiveness factors).
 - analyse optimal_overhaul: the overhaul interval for a system whose failure rate rises (minimal-repair model, β > 1).
 - analyse optimal_overhaul_replace: overhaul every X, replace after N overhauls (guide strategy).
