@@ -148,7 +148,9 @@ def test_pump_station_matches_app_including_importance(tmp_path):
 def test_instrument_air_availability_matches_app(tmp_path, monkeypatch):
     """Repairable: the steady-state availability, MUT, MDT and failure
     frequency are exact (no simulation), so they match to rounding."""
-    monkeypatch.setattr(ra, "_AVAIL_SIMS", 20)  # the app's sim isn't compared
+    monkeypatch.setattr(ra.limits, "_AVAIL_SIMS", 20)  # the app's sim isn't compared
+    # Modules outside the package still read this on the package (the runtime quote, Download as Python).
+    monkeypatch.setattr(ra, "_AVAIL_SIMS", 20)
     graph, name = _sample("sample-rbd-instrument-air-availability")
     app = ra.analyze_availability(graph)
     code = rbd_export.to_python(graph, name, exported_at=WHEN)
