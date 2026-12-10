@@ -1,6 +1,5 @@
 {
   "oversize": {
-    "backend/alt.py": 2350,
     "backend/maintenance/mcp_tools.py": 2550,
     "backend/maintenance/position_forecast.py": 1600,
     "backend/recurrent.py": 2258,
