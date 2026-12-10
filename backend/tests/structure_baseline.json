@@ -1,13 +1,10 @@
 {
   "oversize": {
-    "backend/alt.py": 2350,
     "backend/routers/models.py": 2000,
-    "backend/services/datasets.py": 1950,
     "backend/services/fleet.py": 2050,
     "backend/services/rbd_export.py": 2550,
     "backend/services/rbd_missions.py": 1800,
     "backend/services/rbd_phases.py": 1700,
-    "backend/services/samples.py": 1700,
     "backend/services/strategy.py": 1850,
     "frontend/src/components/RbdCalculator.jsx": 2550,
     "frontend/src/components/RbdEditor.jsx": 3050,
