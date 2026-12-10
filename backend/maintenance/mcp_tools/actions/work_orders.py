@@ -1,0 +1,96 @@
+"""``work_orders.<action>``: open, progress and close work orders (refused while work management
+is turned off).
+"""
+from typing import Annotated, Any, Literal
+
+from mcp.server.mcpserver import Context
+from pydantic import Field
+
+from backend.maintenance.mcp_helpers import _d
+from backend.maintenance.mcp_tables import WORK_ORDERS
+from backend.maintenance.mcp_tools.shared import AppendNote, DateText, m_for, run, work_orders_gate
+from backend.mcp_actions import choice as _choice
+
+
+def maintenance_work_orders(
+        action: _choice(WORK_ORDERS), ctx: Context, work_order_id: str | None = None, title: str | None = None,
+        position_id: str | None = None, item_id: str | None = None, location_id: str | None = None,
+        type: Literal["corrective", "preventive", "inspection", "other"] | None = None,
+        task_id: str | None = None, due: Annotated[str | None, Field(description=(
+            "open: a date (default: none). update: a date, or '' to clear it."))] = None,
+        notes: Annotated[str | None, Field(description=(
+            "open / close: notes. update: replaces the WHOLE note (to add, use append_note)."))] = None,
+        append_note: AppendNote = None, trade: str | None = None, include_positions: bool | None = None,
+        assignee: str | None = None, planned_for: str | None = None,
+        package_id: Annotated[str | None, Field(description=(
+            "generate: only this work package's next visit, raised now on its own."))] = None,
+        status: Literal["open", "planned", "in_progress", "waiting"] | None = None,
+        note: str | None = None,
+        actions: Annotated[list[dict] | None, Field(description=(
+            "close: what was done, in order. Each: {kind: 'replace'|'repair'|'inspect'|'other', "
+            "failure_mode_id?: a failure mode on the position, or failure_mode_text?: one in "
+            "words (the position's mode of that name, else a new ad-hoc one) (for a replace, "
+            "naming one means it failed that way; none means a planned replacement), "
+            "finding?: 'ok'|'degraded'|'found_failed' (inspect only), "
+            "new_item?: {name, serial?, part_number?, manufacturer?} or item_id? "
+            "(replace: what went in), part_id?: a catalogue part used doing it (from "
+            "the work order's suggested_parts; for a replace with no new_item / item_id, the new "
+            "item is made from it), quantity? (default: the parts list's quantity per job, "
+            "else 1), from_location_id? (issue it from stock there), position_id? (a work package's work "
+            "order: one of its line_positions, where the action is), notes?}"))] = None,
+        on: DateText = None,
+        readings: Annotated[list[dict] | None, Field(description=(
+            "close / update: readings and settings taken during the work: [{point_id, value, unit?, on?, "
+            "task_id?, note?}] (an empty value records nothing)."))] = None,
+        not_done: Annotated[list[dict] | None, Field(description=(
+            "close, a work package's work order: each line not ticked that wasn't done, [{task_id, reason}]: "
+            "it stays due and goes on the next work order. A line not ticked must be ticked or listed."))]
+        = None,
+        reason: str | None = None, horizon_days: int | None = None, hours: float | None = None,
+        who: str | None = None, rate: float | None = None, part: str | None = None,
+        quantity: float | None = None, unit_cost: float | None = None, part_number: str | None = None,
+        part_id: str | None = None, from_location_id: str | None = None, description: str | None = None,
+        amount: float | None = None, entry_id: str | None = None,
+        index: int | None = None, done: bool | None = None,
+        state: Annotated[Literal["todo", "done", "not_done", "problem"] | None, Field(description=(
+            "mark: the line's state."))] = None,
+        finding: Annotated[dict[str, Any] | None, Field(description=(
+            "mark, state problem: what was found, as a close action at the line's position: {kind: "
+            "replace|repair|inspect|other, failure_mode_id? or failure_mode_text?, finding?: ok|degraded|"
+            "found_failed, new_item? or item_id?, part_id?, notes?}."))] = None) -> dict[str, Any]:
+    """Work orders: the work itself, on a position, an item or a location, from open to closed with
+    its labour, parts and costs. Closing one with a replace is what builds the life data. The whole
+    flow is in maintenance guide topic run. Example, a pump that failed and was replaced:
+    {action: 'close', work_order_id: '<id>', actions: [{kind: 'replace', failure_mode_id: '<the
+    position's 'Bearing worn' mode>', new_item: {name: 'Pump', serial: 'N2'}}]}."""
+    m = m_for(ctx)
+    work_orders_gate()
+    if action == "open":
+        return run(m.open_work_order, position_id, title, _d(type, "corrective"), task_id, due, notes or "",
+                   trade, item_id, location_id, include_positions)
+    if action == "update":
+        return run(m.update_work_order, work_order_id, title, due, notes, type, assignee, planned_for,
+                   append_note, trade, readings or None)
+    if action == "status":
+        return run(m.set_work_status, work_order_id, status, note or "")
+    if action == "close":
+        return run(m.close_work_order, work_order_id, actions or [], on, notes or "", readings or [],
+                   not_done or [])
+    if action == "cancel":
+        return run(m.cancel_work_order, work_order_id, reason or "")
+    if action == "generate":
+        if package_id:
+            return run(m.raise_package_visit, package_id)
+        return run(m.generate, max(0, min(_d(horizon_days, 30), 366)), location_id)
+    if action == "labour":
+        return run(m.log_labour, work_order_id, hours, who or "", rate, on, note or "")
+    if action == "part_used":
+        return run(m.add_part_used, work_order_id, part, _d(quantity, 1), unit_cost, part_number or "",
+                   note or "", part_id, from_location_id)
+    if action == "cost":
+        return run(m.add_cost, work_order_id, description, amount)
+    if action == "remove_entry":
+        return run(m.remove_entry, entry_id)
+    if action == "mark":
+        return run(m.mark_line, work_order_id, task_id, state, reason, finding)
+    return run(m.check_item, work_order_id, index, _d(done, True))

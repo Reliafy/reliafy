@@ -31,12 +31,6 @@ HORIZON_DAYS = 365
 MAX_WINDOWS = 200
 
 
-def _sv():
-    from backend.maintenance import service
-
-    return service
-
-
 class OperationsOps:
     """The Operations read: every position's effective duty, other use, windows and time zone."""
 
@@ -231,15 +225,14 @@ class OperationsOps:
 
         Each says ``source`` {id, name} (where it's set) and ``own``. ``root``: the asset opened;
         a shutdown set above it doesn't count. This is the read "at shutdowns" schedules use."""
-        sv = _sv()
         node = self.s.node(self.org, str(position_id or ""))
         if node is None or node["label"] != "Position" or node.get("retired"):
-            raise sv.NotFound(f"Position {position_id}")
+            raise _errors.NotFound(f"Position {position_id}")
         today = self.today()
         lo = date.fromisoformat(str(start)[:10]) if start not in (None, "") else date.fromisoformat(today)
         hi = date.fromisoformat(str(end)[:10]) if end not in (None, "") else lo + timedelta(days=HORIZON_DAYS)
         if hi < lo:
-            raise sv.Invalid("The end of the range is on or after its start.")
+            raise _errors.Invalid("The end of the range is on or after its start.")
         allowed = None
         if root not in (None, ""):
             allowed = set(self._ops_scope(root))
