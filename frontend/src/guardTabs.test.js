@@ -35,7 +35,7 @@ test("no hand-rolled tab rows: use the shared Tabs or SegmentedControl", () => {
 // its row sits; a new one fails until it's checked against that rule and added.
 const TAB_FRAMES = {
   "components/model/ModelFrame.jsx": "page: the model pages' tabs, under the header",
-  "components/RbdEditor.jsx": "page: the RBD's tabs, under the header (the top of the pane in the Explorer)",
+  "features/rbd/editor/RbdEditor.jsx": "page: the RBD's tabs, under the header (the top of the pane in the Explorer)",
   "views/SettingsPage.jsx": "page",
   "views/MaintenanceOrders.jsx": "page",
   "views/RcmStudyPage.jsx": "page",

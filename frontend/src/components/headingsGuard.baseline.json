@@ -36,9 +36,6 @@
     "components/MeasurementsReadingChange.jsx": {
       "reading-change-h": 1
     },
-    "components/RbdEditor.jsx": {
-      "rbd-pane-title": 1
-    },
     "components/RcmModeTasks.jsx": {
       "rim-before": 1
     },
@@ -69,6 +66,9 @@
     "components/model/ModelLayouts.jsx": {
       "mf-plot-title": 1,
       "mf-check-q": 1
+    },
+    "features/rbd/editor/RbdEditor.jsx": {
+      "rbd-pane-title": 1
     },
     "views/GuidesIndex.jsx": {
       "guide-group-h": 1

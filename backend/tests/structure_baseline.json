@@ -1,6 +1,5 @@
 {
   "oversize": {
-    "frontend/src/components/RbdEditor.jsx": 3050,
     "frontend/src/views/AssetExplorer.jsx": 4291
   },
   "imports": [
