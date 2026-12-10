@@ -13,6 +13,7 @@ from surpyval import test_planning as tp
 
 from backend.services import demo_engine
 from backend.services import strategy as st
+from backend.services.decisions.strategy import demonstration
 from backend.services.strategy import StrategyError, demonstration_test
 from backend.tests.test_demonstration import client  # noqa: F401  (the REST fixture)
 
@@ -58,7 +59,7 @@ def test_the_grid_covers_every_engine_function(monkeypatch):
             called.add(name)
             return getattr(demo_engine, name)
 
-    monkeypatch.setattr(st, "_demo_engine", lambda: Spy())
+    monkeypatch.setattr(demonstration, "_demo_engine", lambda: Spy())
     for kwargs in ATTRIBUTE + MTBF:
         try:
             demonstration_test(**kwargs)
