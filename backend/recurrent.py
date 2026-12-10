@@ -15,7 +15,7 @@ import numpy as np  # noqa: F401
 import pandas as pd  # noqa: F401
 
 from backend.fitting import FitError, _json_safe, surpyval_unit  # noqa: F401
-from backend.services.method_labels import hides_solver_names, note_fit  # noqa: F401
+from backend.method_labels import hides_solver_names, note_fit  # noqa: F401
 from backend.units import canonical_unit  # noqa: F401
 from surpyval.recurrent import (  # noqa: F401
     CoxLewis, CrowAMSAA, Duane, GoelOkumoto, HPP, InflectionS, MusaOkumoto, NonParametricCounting, YamadaDelayedS,

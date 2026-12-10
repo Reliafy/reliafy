@@ -47,7 +47,7 @@ from typing import Any, Optional
 import numpy as np
 
 from backend.services import rbd_analysis as ra
-from backend.services.method_labels import route_reason
+from backend.method_labels import route_reason
 from backend.services.rbd_analysis import AnalysisError
 from backend.units import unit_in_text
 from backend.errors import client_message

@@ -14,7 +14,7 @@ from backend.units import unit_in_text
 from backend.formula_check import FormulaRejected, check_formula
 from backend.model_validation import validate_regression
 from backend import regression_diagnostics
-from backend.services.method_labels import note_fit
+from backend.method_labels import note_fit
 from backend.warn_capture import collect_warnings, ignore_warnings
 from backend import more_models
 

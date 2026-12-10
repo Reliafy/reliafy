@@ -44,7 +44,7 @@ from typing import Optional
 from backend import config
 from backend.services import compute_core, compute_queue, free_sims
 from backend.services import rbds as rbds_service
-from backend.services.method_labels import generic_engine_fields
+from backend.method_labels import generic_engine_fields
 from backend.clock import utc_now as _now
 
 logger = logging.getLogger(__name__)

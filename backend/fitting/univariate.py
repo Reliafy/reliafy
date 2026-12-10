@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from backend import gof_test, levels, np_life, param_intervals
-from backend.services.method_labels import note_fit
+from backend.method_labels import note_fit
 from backend.errors import client_message
 from backend.warn_capture import collect_warnings
 

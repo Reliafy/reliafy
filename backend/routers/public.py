@@ -20,7 +20,7 @@ from backend.request_ip import client_ip as _client_ip
 from backend.services import public_links as links_service
 from backend.services import rbds as rbds_service
 from backend.services.access import AccessCtx, get_access
-from backend.services.method_labels import generic_engine_fields
+from backend.method_labels import generic_engine_fields
 from backend.services.rbd_analysis import AnalysisError
 from backend.errors import client_message
 from backend.fitting import FitError

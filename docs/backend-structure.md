@@ -8,7 +8,7 @@ read it before adding a module or a helper.
 
 | Where | What it holds |
 |---|---|
-| `backend/*.py` | Statistics modules (`alt.py`, `recurrent.py`, `joint.py`, `degradation.py`...) and small shared helpers (see "One home per job"). They know nothing about routes, MCP or Maintenance. Entry points sit here too: `main.py`, `compute_app.py`. |
+| `backend/*.py` | Statistics modules (`alt.py`, `recurrent.py`, `joint.py`, `degradation.py`...) and small shared helpers (see "One home per job"). They know nothing about routes, MCP, Maintenance or the services (`structure_baseline.json` lists the imports that still break this). Entry points sit here too: `main.py`, `compute_app.py`. |
 | `backend/fitting/` | Life-data fitting, a package. `from backend.fitting import ...` gives every name. |
 | `backend/services/` | The logic behind the routes: stores, analyses, billing, access. |
 | `backend/services/rbd_requests.py`, `mission_requests.py` | The RBD analyses and a mission's answers as both the app's routes and the MCP actions run them (`availability_payload`, `measures_payload`, `mission_answers_for`...): one function each, returning `(status, payload)`. |
@@ -126,8 +126,14 @@ suite.
   - Only the routers, `main.py`, `compute_app.py` and the scripts import
     `backend.routers`.
   - `backend/services/` never imports the MCP layer.
-  - The modules directly under `backend/`, and `backend/fitting/`, never import
-    `backend.maintenance` or the MCP layer.
+  - The modules directly under `backend/`, and `backend/fitting/` and
+    `backend/stats/`, never import `backend.maintenance` or the MCP layer.
+  - The statistics modules (those same modules, less the entry points and the
+    shared plumbing: `db.py`, `extensions.py`, `http_limits.py`,
+    `local_accounts.py`) never import `backend.services`. A helper both sides
+    need lives beside the statistics (as `backend/method_labels.py` does).
+  - `backend/services/` never imports `backend.maintenance`. Maintenance may
+    use services; not the reverse.
   - In `backend/maintenance/`, only the MCP tool modules import the MCP layer.
   - Nothing but tests imports `backend.tests`.
   - The imports that broke a rule when the check was added are listed under

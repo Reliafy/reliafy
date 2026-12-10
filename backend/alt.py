@@ -27,7 +27,7 @@ from backend.fitting import (  # noqa: F401
 )
 from backend.numbers import finite_or_none as _finite_or_none  # noqa: F401
 from backend.optional import left_out  # noqa: F401
-from backend.services.method_labels import hides_solver_names, note_fit  # noqa: F401
+from backend.method_labels import hides_solver_names, note_fit  # noqa: F401
 from backend.units import canonical_unit, unit_in_text  # noqa: F401
 from backend.warn_capture import collect_warnings, ignore_warnings  # noqa: F401
 

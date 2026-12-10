@@ -146,6 +146,9 @@ def _within(name: str, *packages: str) -> bool:
 #: other backend/*.py is a statistics or shared helper module.
 _TOP_LEVEL_NOT_STATISTICS = {"main.py", "compute_app.py", "mcp_server.py", "mcp_actions.py", "mcp_guide.py",
                              "auth.py"}
+#: Modules directly under backend/ that are shared plumbing, not statistics: the database and its
+#: indexes, extensions, request limits and local sign-in. They may use services; statistics may not.
+_TOP_LEVEL_PLUMBING = {"db.py", "extensions.py", "http_limits.py", "local_accounts.py"}
 #: Packages under backend/ that were one statistics module: their modules are held to the same rule.
 _STATISTICS_PACKAGES = ("backend/fitting/", "backend/stats/")
 #: The only maintenance modules that may reach the MCP server and its tables.
@@ -169,6 +172,12 @@ def _breaks(importer: str, imported: str) -> str | None:
             imported, "backend.maintenance", "backend.mcp_server", "backend.mcp"):
         return ("the modules directly under backend/ never import backend.maintenance, backend.mcp_server or "
                 "backend.mcp")
+    if top_level and importer.split("/")[1] not in _TOP_LEVEL_NOT_STATISTICS | _TOP_LEVEL_PLUMBING and _within(
+            imported, "backend.services"):
+        return ("the statistics modules (directly under backend/, backend/fitting/, backend/stats/) never import "
+                "backend.services")
+    if importer.startswith("backend/services/") and _within(imported, "backend.maintenance"):
+        return "backend/services never imports backend.maintenance (maintenance may use services, not the reverse)"
     if importer.startswith("backend/services/") and _within(
             imported, "backend.mcp_server", "backend.mcp", "backend.mcp_actions", "backend.mcp_guide"):
         return "backend/services never imports the MCP layer (mcp_server, the mcp package, mcp_actions, mcp_guide)"
@@ -241,3 +250,12 @@ def test_the_import_rules_catch_what_they_should():
     assert _breaks("backend/stats/alt/fit.py", "backend.stats.alt.common") is None
     assert _breaks("backend/maintenance/mcp_tools/actions/tasks.py", "backend.mcp.registry") is None
     assert _breaks("backend/maintenance/mcp_toolsx.py", "backend.mcp.registry")
+    # Statistics never import services; services never import maintenance (the other way is fine).
+    assert _breaks("backend/alt.py", "backend.services.strategy")
+    assert _breaks("backend/fitting/regression.py", "backend.services.compare_groups")
+    assert _breaks("backend/stats/recurrent/data.py", "backend.services.datasets")
+    assert _breaks("backend/alt.py", "backend.method_labels") is None
+    assert _breaks("backend/db.py", "backend.services.usage") is None
+    assert _breaks("backend/main.py", "backend.services.usage") is None
+    assert _breaks("backend/services/rcm.py", "backend.maintenance.rcm_decisions")
+    assert _breaks("backend/maintenance/service.py", "backend.services.models") is None

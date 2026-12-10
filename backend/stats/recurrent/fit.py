@@ -15,7 +15,7 @@ from surpyval.recurrent import NonParametricCounting
 from backend.errors import client_message
 from backend.fitting import FitError, _json_safe, surpyval_unit
 from backend.optional import left_out
-from backend.services.method_labels import hides_solver_names, note_fit
+from backend.method_labels import hides_solver_names, note_fit
 from backend.stats.recurrent.bounds import (
     _exact_hpp, _power_law, _rates_at, _shape_ci, end_of_observation, failure_count, growth_verdict,
     param_intervals, rate_bounds,

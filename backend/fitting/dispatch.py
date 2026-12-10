@@ -14,7 +14,7 @@ from backend import correlated_lives, exact_exponential, gof_test, levels, life_
 from backend import two_clocks
 from backend.units import canonical_unit, unit_in_text
 from backend import regression_diagnostics
-from backend.services.method_labels import hides_solver_names, note_fit
+from backend.method_labels import hides_solver_names, note_fit
 from backend.errors import client_message
 from backend.warn_capture import collect_warnings, ignore_warnings
 from backend import more_models
