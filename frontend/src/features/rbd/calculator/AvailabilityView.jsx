@@ -1,0 +1,493 @@
+// Availability results for a repairable RBD: the headline uptime, up/down-time
+// figures, and each component's share of downtime (what drags uptime down).
+// Also used by the public read-only view.
+import Fold from "../../../components/ui/Fold.jsx";
+import { Link } from "react-router-dom";
+import AvailabilityCosts, { DowntimeRisk, DowntimeSplit, PlanEffect } from "../../../components/AvailabilityCosts.jsx";
+import AvailabilityPolicies, { SafetyNotes } from "../../../components/AvailabilityPolicies.jsx";
+import RbdSafetyShares from "../../../components/RbdSafetyShares.jsx";
+import { availabilityPct, precisionNote } from "../../../components/availabilityPrecision.js";
+import RbdNextFailure, { meanResidualLife } from "../../../components/RbdNextFailure.jsx";
+import { runsPath } from "../../../rbdRuns.js";
+import { unitInText } from "../../../components/unitText.js";
+import { ResultDetails } from "../../../components/ui/ResultSummary.jsx";
+import { expectedTitle, formatBound, formatChanceSig, formatCount, formatExpected, formatNumber } from "../../../format.js";
+import { peakPfdText } from "../../../rbdAtTime.js";
+import { hoursPerUnit } from "../../../components/rbdModelText.js";
+import { failureFrequencyText, upDownSplit } from "../../../rbdCalcText.js";
+import { VoteFix } from "../../../components/RbdValidation.jsx";
+import ScrollCue from "../../../components/ui/ScrollCue.jsx";
+import { importanceRows } from "../../../rbdImportance.js";
+import { intervalWords } from "../../../levels.js";
+import ColumnTip from "../../../components/ui/ColumnTip.jsx";
+import Card from "../../../components/ui/Card.jsx";
+import { pctOf, hoursText, weakestLink, methodLine, windowWords, startChanceText } from "./availabilityText.js";
+import { DowntimeBars, AvailabilityChart, SimulatedChart } from "./AvailabilityCharts.jsx";
+import { AnswerCard, SifAnswer, AtTimeAnswer } from "./AvailabilityAnswers.jsx";
+import { SimulationActions, QuickTag } from "./SimulationActions.jsx";
+
+// Per-block importance columns for a repairable diagram. Birnbaum / share of
+// downtime / RAW are exact, at the blocks' long-run availabilities; the two
+// "drives" columns are observed in the availability simulation.
+//
+// "Share of downtime" is the failure-oriented criticality (Birnbaum × block
+// unavailability ÷ system unavailability). RePyability's own
+// criticality_importance is success-oriented (Birnbaum × availability ÷ system
+// availability), which is exactly 1 for every series block, so it can't rank
+// them — deliberately not shown here.
+const IMP_COLS = [
+  { key: "birnbaum", label: "Birnbaum", fmt: formatNumber,
+    help: "How much system availability changes per unit change in this block's availability." },
+  { key: "crit", label: "Share of downtime", fmt: (v) => formatChanceSig(v),
+    help: "Long-run share of system downtime caused by this block (failure-oriented criticality: Birnbaum × block unavailability ÷ system unavailability). Exact, at the long-run availabilities." },
+  { key: "risk_achievement_worth", label: "RAW", fmt: formatNumber,
+    help: "Risk achievement worth: how many times worse system unavailability gets while this block is down." },
+  { key: "structural", label: "Structural", fmt: formatNumber,
+    help: "From the diagram's structure alone: the share of the other blocks' up/down states in which this block decides whether the system is up. Needs no failure or repair data." },
+  { key: "failure_criticality", label: "Drives trips", fmt: (v) => formatChanceSig(v),
+    help: "Share of simulated system failures this block's failure triggered." },
+  { key: "restoration_criticality", label: "Drives restoration", fmt: (v) => formatChanceSig(v),
+    help: "Share of simulated system restorations this block's repair completed." },
+];
+
+// The columns only the simulation fills.
+const SIM_COLS = new Set(["failure_criticality", "restoration_criticality"]);
+
+// Availability results for a repairable diagram, answer first (#311): the
+// answer card (availability, weakest link, best improvement — or, for a safety
+// function, PFDavg and its SIL), one chart, What to improve, then everything
+// else folded under Details, with the method said once there.
+// ``windowLabel``: the window the user chose ("1 year"), null for the long
+// run; ``top``: What to improve's top lever ({lever, of}, {pending} while it
+// works, null for none);
+// ``improve`` and ``more`` are rendered after the chart and inside Details.
+// Also used by the public read-only view.
+
+export function AvailabilityView({ result, unit, graph = null, onSimulate = null, onCompute = null, busy = null,
+                                  onQuick = null, capMessage = null, job = null, windowLabel = null, top = null,
+                                  improve = null, more = null, production = null, tMax = null, currentState = null,
+                                  rbdId = null, onCancel = null, voteNodes = null, onFixVote = null }) {
+  const u = unit ? ` ${unitInText(unit)}` : "";
+  const hpu = hoursPerUnit(unit);
+  // A result saved before #154 is a simulation result (no has_simulation flag).
+  const hasSim = result.has_simulation !== false;
+  const exact = result.exact || null;
+  const exactOk = exact?.status === "ok";
+  // No exact long-run value (a standby group with non-exponential repairs,
+  // say): the headline is the simulated availability over the window.
+  const simulatedOnly = result.availability_basis === "simulation";
+  const steady = simulatedOnly ? null : result.steady_state_availability;
+  const curve = hasSim ? result.curve : null;
+  const basis = result.figures_basis || {};
+  const basisNote = (k) =>
+    basis[k] === "exact"
+      ? "Exact steady-state value"
+      : `Simulation estimate over ${formatNumber(result.t_simulation, { sig: 4 })}${u}`;
+  // The exact A(t) over the simulated one, when both cover the same window from the same start.
+  const sameWindow =
+    exactOk && curve && Math.abs((exact.window || 0) - (result.t_simulation || 0)) <= 1e-9 * (exact.window || 1);
+  const blocks = importanceRows(result);
+  // The simulation's columns only when it ran; a column nothing fills is left out.
+  const impCols = (hasSim ? IMP_COLS : IMP_COLS.filter((c) => !SIM_COLS.has(c.key)))
+    .filter((c) => blocks.some((b) => b[c.key] != null));
+  const simPer = hasSim ? result.per_node || [] : [];
+  const fromNow = exact?.from === "now" || !!result.current_state;
+  const needsSim = simulatedOnly && !hasSim;
+  const safety = result.safety || null;
+  const simulateProps = {
+    canSimulate: !!result.can_simulate,
+    onSimulate,
+    simulating: busy === "simulate",
+    graph,
+    quick: result.simulation_status?.quick || null,
+    capMessage,
+    onQuick,
+    job,
+    onCancel,
+    // The quote beside "Run simulation" and the run history (#286, #112).
+    tMax,
+    currentState,
+    rbdId,
+  };
+
+  // The headline availability and what it's over.
+  let a = null;
+  let over = "";
+  if (simulatedOnly) {
+    a = hasSim ? result.precision?.window_availability ?? null : null;
+    over = `over the simulated ${windowWords(result.t_simulation, unit)}`;
+  } else if (windowLabel && exactOk && exact.mission_availability != null) {
+    a = exact.mission_availability;
+    over = `${fromNow ? "over the next" : "over the first"} ${windowWords(exact.window, unit, windowLabel)}`;
+  } else {
+    a = steady;
+    over = "in the long run";
+  }
+  const downYear = a != null && hpu ? hoursText((1 - a) * 8760) : null;
+  // A horizon was asked for and its figures are exact: failures, downtime and uptime go in the answer.
+  const horizonOn = !simulatedOnly && !!windowLabel && exactOk && exact.mission_availability != null;
+  const noStop = exact?.no_stoppage || null;
+  // Blocks that may not start when the window starts (a generator 98% to start): counted once, at its start.
+  const starts = startChanceText(exact?.start_chance || result.start_chance);
+  // A simulated headline carries its range (the simulation's own interval), beside it, not only in Details.
+  const prec = simulatedOnly && hasSim ? result.precision : null;
+  const simRange = prec && prec.lower != null && prec.upper != null
+    ? formatBound(null, { lower: prec.lower, upper: prec.upper }, { level: prec.confidence || 0.9, fmt: availabilityPct }) || null
+    : null;
+
+  const weakest = weakestLink(result);
+  let best = null;
+  if (top && top.lever) {
+    const d = top.lever.effect?.availability;
+    const base = top.of === "window" ? exact?.mission_availability : steady;
+    if (d != null && Number.isFinite(d)) {
+      const yearGain = hpu ? hoursText(Math.abs(d) * 8760) : null;
+      best = (
+        <>
+          <b>{top.lever.block}</b>: {top.lever.change || top.lever.name}{" "}
+          <span className="rbd-answer-gain text-muted">
+            {d >= 0 ? "+" : "−"}{formatNumber(Math.abs(d) * 100, { sig: 2 })} pp
+            {base != null && ` (${pctOf(base, d)} → ${pctOf(base + d, d)}${windowLabel && top.of !== "window" ? " in the long run" : ""})`}
+            {yearGain && d > 0 && ` · −${yearGain} downtime/yr`}
+          </span>
+        </>
+      );
+    }
+  }
+
+  const caveats = [
+    result.common_cause && !result.common_cause.included && result.common_cause.note
+      && !(result.warnings || []).includes(result.common_cause.note) ? result.common_cause.note : null,
+  ].filter(Boolean);
+
+  const answer = safety ? (
+    <SifAnswer
+      safety={safety}
+      // The peak comes from the same figures as the PFD(t) chart: shown where the chart is.
+      peak={exactOk && (exact.common_cause_included !== false || safety.common_cause_included === false)
+        ? peakPfdText(exact.peak_pfd, unit ? unitInText(unit) : "") : null}
+    />
+  ) : needsSim ? (
+    <AnswerCard
+      tone="caveat"
+      rows={[{ label: "Exact route", value: <>None for <b>{(result.long_run_method?.blocks || []).join(", ") || "its availability"}</b>: simulation only</> }]}
+      note={result.long_run_method?.reason}
+      action={<SimulationActions {...simulateProps} primary />}
+    />
+  ) : (
+    <AnswerCard
+      tone={caveats.length || result.quick ? "caveat" : "neutral"}
+      rows={[
+        {
+          label: "Availability",
+          value: (
+            <span className="rbd-answer-big cluster inline-flex items-baseline">
+              <b>{pctOf(a)}</b>
+              <span className="text-muted sm">
+                {over}{simRange && <> · {simRange}</>}{downYear && <> · ≈ {downYear} down per year</>}
+              </span>
+              {result.quick && <QuickTag />}
+            </span>
+          ),
+        },
+        // Out to the horizon: what the window holds besides its average (exact, so no range).
+        horizonOn && exact.expected_failures != null && {
+          label: `Failures ${over}`,
+          value: <><b title={expectedTitle(exact.expected_failures)}>{formatExpected(exact.expected_failures)}</b> expected</>,
+        },
+        // The chance of no stoppage at all (#936): exact where the structure allows, else why only the simulation gives it.
+        horizonOn && noStop?.status === "ok" && {
+          label: `No stoppage ${over}`,
+          value: (
+            <>
+              <b>{pctOf(noStop.value)}</b>
+              <span className="text-muted sm"> chance the system doesn&rsquo;t fail at all{noStop.from === "now" ? ", from the blocks\u2019 states now" : ""}</span>
+            </>
+          ),
+        },
+        horizonOn && noStop && noStop.status !== "ok" && {
+          label: `No stoppage ${over}`,
+          value: <span className="text-muted">Only the simulation gives it here. {noStop.reason}</span>,
+        },
+        starts && {
+          label: "Starts on demand",
+          value: <>{starts.blocks}<span className="text-muted sm"> · {starts.rule}</span></>,
+        },
+        horizonOn && exact.downtime != null && {
+          label: `Downtime ${over}`,
+          value: (
+            <>
+              <b>{upDownSplit(exact.window, exact.downtime).down}{u}</b> down, <b>{upDownSplit(exact.window, exact.downtime).up}{u}</b> up
+            </>
+          ),
+        },
+        horizonOn && steady != null && {
+          label: "In the long run",
+          value: <><b>{pctOf(steady)}</b><span className="text-muted sm"> available once it has settled</span></>,
+        },
+        weakest && {
+          label: "Weakest link",
+          value: (
+            <>
+              <b>{weakest.label}</b> — {formatChanceSig(weakest.share, { sig: 2 })} of the system&rsquo;s
+              {weakest.simulated ? " simulated" : ""} downtime
+            </>
+          ),
+        },
+        top?.pending
+          ? { label: "Largest single gain", value: <span className="text-muted">Calculating…</span> }
+          : best && { label: "Largest single gain", value: best },
+      ]}
+      note={caveats.length ? caveats.map((c) => <p key={c}>{c}</p>) : null}
+    />
+  );
+
+  // The chart: exact (with any simulation over the same window), else the simulated curve.
+  const chartOk = exactOk && exact.curve?.t?.length > 1;
+  const pfdChart = safety && chartOk
+    && (exact.common_cause_included !== false || safety.common_cause_included === false);
+  let chart = null;
+  if (chartOk) {
+    chart = (
+      <AvailabilityChart exact={exact} steady={steady} unit={unit} sim={sameWindow && !pfdChart ? { curve } : null}
+                         safety={pfdChart ? safety : null} />
+    );
+  } else if (curve) chart = <SimulatedChart curve={curve} unit={unit} />;
+
+  const pct3 = (v) => pctOf(v);
+  const kpis = [
+    !safety && !simulatedOnly && steady != null && windowLabel && { label: "Long-run availability", value: pctOf(steady) },
+    safety && { label: simulatedOnly ? "Availability (window)" : "Long-run availability", value: pctOf(simulatedOnly ? a : steady) },
+    { label: "Unavailability", value: pct3(simulatedOnly ? (a == null ? null : 1 - a) : result.unavailability), raw: simulatedOnly ? a : result.unavailability },
+    { label: "Mean up time", value: `${formatNumber(result.mean_up_time)}${u}`, raw: result.mean_up_time, title: basisNote("mean_up_time") },
+    { label: "Mean down time", value: `${formatNumber(result.mean_down_time)}${u}`, raw: result.mean_down_time, title: basisNote("mean_down_time") },
+    { label: "Failure frequency", value: failureFrequencyText(result.failure_frequency, unit, hoursPerUnit(unit)), raw: result.failure_frequency },
+    hasSim && result.next_failure && { label: "Mean residual life", value: `${meanResidualLife(result.next_failure)}${u}` },
+  ].filter((r) => r && (r.raw === undefined || r.raw != null));
+  const span = exactOk ? `${formatNumber(exact.window)}${u}` : "";
+  const windowKpis = exactOk ? [
+    { label: `Mission availability (${fromNow ? "next" : "first"} ${span})`, value: pctOf(exact.mission_availability) },
+    // A safety function's PFD over the window, the library's own unavailability (#322).
+    safety && exact.mission_unavailability != null && {
+      label: `Mean PFD (${fromNow ? "next" : "first"} ${span})`, value: formatNumber(exact.mission_unavailability),
+    },
+    fromNow && { label: "Lowest A(t)", value: pctOf(exact.availability_min) },
+    noStop?.status === "ok" && { label: `Chance of no stoppage (${fromNow ? "next" : "first"} ${span})`, value: pctOf(noStop.value) },
+    { label: "Expected failures", value: formatExpected(exact.expected_failures), title: expectedTitle(exact.expected_failures) },
+    { label: "Expected outages", value: formatExpected(exact.expected_outages), title: expectedTitle(exact.expected_outages) },
+    { label: "Expected downtime", value: `${formatNumber(exact.downtime)}${u}` },
+    exact.cost && { label: "Expected cost", value: formatNumber(exact.cost.mean) },
+  ].filter(Boolean) : [];
+  const routes = Object.entries(exact?.routes || {});
+
+  const tasksChanged = result.simulation_status?.tasks_changed || null;
+  const atAnswer = !needsSim && exact?.at_times ? (
+    <AtTimeAnswer at={exact.at_times} unit={unit} fromNow={fromNow} safety={!!safety} />
+  ) : null;
+  return (
+    <div className="rbd-avail stack gap-4">
+      {answer}
+      {atAnswer}
+      {/* The saved simulation used maintenance tasks (read from the tree) that have changed since:
+          said, never rerun unasked. */}
+      {tasksChanged?.length > 0 && (
+        <Card className="note rbd-tasks-changed" role="status">
+          <p className="m-0">
+            <b>The saved simulation is out of date.</b> It was run before {tasksChanged.length === 1 ? "this task" : "these tasks"} in
+            the tree changed: {tasksChanged.join(", ")}. The exact figures above use the tasks as they are now; run the
+            simulation again for its figures.
+          </p>
+        </Card>
+      )}
+      {/* No exact figures over time: said once, by the answer card or the
+          simulated chart, unless the exact ones are there to be asked for. */}
+      {exact && (exact.status === "on_request" || (exact.status !== "ok" && exact.status !== "simulation_only" && !needsSim && exact.message)) && (
+        <Card className="note rbd-exact-note" role="status">
+          <p className="m-0">{exact.message}</p>
+          {exact.status === "on_request" && onCompute && (
+            <div className="rbd-upgrade-actions">
+              <button type="button" onClick={onCompute} disabled={busy === "exact"}>
+                {busy === "exact" ? "Calculating…" : "Calculate exact figures"}
+              </button>
+            </div>
+          )}
+        </Card>
+      )}
+      {/* Production availability (#122), for a diagram with capacities: a
+          second answer, so it sits under the first. */}
+      {production}
+      {chart}
+      {!needsSim && improve}
+      {/* Compare with another design, in view rather than at the foot of Details. */}
+      {more}
+
+      <ResultDetails>
+        {(kpis.length > 0 || windowKpis.length > 0) && <ResultDetailsRows rows={[...kpis, ...windowKpis]} />}
+        {/* The method, said once (#313), with the figures it found. */}
+        {!needsSim && <p className="rbd-details-p text-muted sm">{methodLine(result, exactOk, hasSim)}</p>}
+        {((result.warnings || []).length > 0 || (result.unit_conversions || []).length > 0) && (
+          <ul className="rbd-details-notes text-muted sm">
+            {(result.warnings || []).map((w) => <li key={w}>{w} <VoteFix message={w} voteNodes={voteNodes} onFix={onFixVote} /></li>)}
+            {/* Blocks fitted in another unit of the diagram's kind, converted before the analysis. */}
+            {(result.unit_conversions || []).map((c) => <li key={`${c.id}-${c.repair}`}>{c.note}</li>)}
+          </ul>
+        )}
+        {/* Common-cause groups (#226): in every figure here, or left out of them all and why. */}
+        {result.common_cause?.included && (
+          <p className="rbd-details-p text-muted sm">
+            Includes the diagram's {result.common_cause.groups} common-cause
+            group{result.common_cause.groups === 1 ? "" : "s"} in every figure
+            {result.common_cause.frequency_left_out ? " but the exact failure frequency" : ""}
+            {result.common_cause.availability_without_common_cause != null && (
+              <> — without {result.common_cause.groups === 1 ? "it" : "them"} the long-run availability would
+                be {pctOf(result.common_cause.availability_without_common_cause)}</>
+            )}.
+          </p>
+        )}
+        {/* #328: with proof tests that take time, only the exact failure frequency (and MUT/MDT) is left out. */}
+        {result.common_cause?.included && result.common_cause.frequency_left_out && (
+          <p className="rbd-details-p text-muted sm">
+            {result.common_cause.frequency_left_out}
+            {result.common_cause.importance_left_out ? ` ${result.common_cause.importance_left_out}` : ""}
+          </p>
+        )}
+        {safety && !result.common_cause?.included && result.common_cause?.availability_with_common_cause != null && (
+          <p className="rbd-details-p text-muted sm">
+            {pctOf(result.common_cause.availability_with_common_cause)} with the common-cause groups (1 − PFDavg).
+            The availability figures here leave them out.
+          </p>
+        )}
+        {safety && <SafetyNotes safety={safety} />}
+        {safety?.shares && <RbdSafetyShares shares={safety.shares} />}
+
+        {blocks.length > 0 && impCols.length > 0 && (
+          <div className="rbd-avail-imp">
+            <div className="ds-section-h">Block importance</div>
+            <ScrollCue className="rbd-avail-imp-scroll">
+              <table className="table table-numbers">
+                <thead>
+                  <tr>
+                    <th>Block</th>
+                    {impCols.map((c) => (
+                      <th key={c.key}>{c.label} <ColumnTip about={c.label}>{c.help}</ColumnTip></th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {blocks.map((b) => (
+                    <tr key={b.id}>
+                      <td>
+                        {b.label}
+                        {b.pinned && <span className="rbd-avail-pin">pinned {b.pinned}</span>}
+                        {b.note && <span className="rbd-avail-pin">{b.note}</span>}
+                      </td>
+                      {impCols.map((c) => (
+                        <td key={c.key}>{c.fmt(b[c.key])}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </ScrollCue>
+            <ul className="rbd-avail-legend text-muted xs">
+              {impCols.map((c) => (
+                <li key={c.key}><b>{c.label}</b> — {c.help}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {exactOk && (
+          <DowntimeBars
+            rows={exact.per_node}
+            title="Each block's own downtime over the window"
+            note={
+              "Each block's share of the blocks' own expected downtime. A redundant block can be down " +
+              "without taking the system down: its share of the system's downtime is under Block importance."
+            }
+          />
+        )}
+        {!exactOk && <DowntimeBars rows={simPer} title="Simulated share of downtime" />}
+        {exactOk && (
+          <p className="rbd-details-p text-muted sm">
+            Figures over time are computed {fromNow ? "from the blocks' states now" : "with every block new at the start"}
+            {steady != null && chartOk && !pfdChart ? "; the dashed line on the chart is the long-run availability" : ""}
+            {pfdChart ? "; the chart is PFD(t) on a log scale over the SIL bands, the dashed line the PFDavg and the dotted one the SIL limit" : ""}
+            {sameWindow && !pfdChart ? "; the grey line is the simulation's estimate over the same window, smoothed" : ""}.
+            {exact.cost_note ? ` No exact cost: ${exact.cost_note}` : ""}
+          </p>
+        )}
+        {(exactOk && result.proof_test_note) && <p className="rbd-details-p text-muted sm">{result.proof_test_note}</p>}
+        {pfdChart && sameWindow && <SimulatedChart curve={curve} unit={unit} />}
+
+        <DowntimeSplit result={result} unit={unit} />
+        <PlanEffect result={result} unit={unit} />
+        <AvailabilityCosts result={result} unit={unit} />
+        <DowntimeRisk result={result} unit={unit} />
+        {/* Before the simulation runs, the answer card says why it's needed. */}
+        <AvailabilityPolicies result={result} showReason={!needsSim} />
+
+        {hasSim ? (
+          <div className="rbd-sim">
+            <div className="ds-section-h">
+              Simulation{result.current_state ? " from now" : ""}
+            </div>
+            <RbdNextFailure result={result} unit={unit} />
+            {exactOk && <DowntimeBars rows={simPer} title="Simulated share of downtime" />}
+            {/* With no exact curve the simulated one is the chart above. */}
+            {chartOk && !sameWindow && <SimulatedChart curve={curve} unit={unit} />}
+            <p className="rbd-details-p text-muted sm">
+              {result.quick ? "Quick estimate: availability" : "Availability"} curve estimated by{" "}
+              {formatCount(result.n_simulations)} Monte-Carlo
+              replications{result.precision?.antithetic ? " (in antithetic pairs)" : ""}
+              {result.quick && result.time_budget_s ? `, a quick run of at most ${formatNumber(result.time_budget_s)} s,` : ""}{" "}
+              over {formatNumber(result.t_simulation, { sig: 4 })}{u}
+              {curve?.lower?.length && !sameWindow ? `, with a ${intervalWords("confidence band", curve.confidence || 0.95)}` : ""}.
+              {precisionNote(result)}
+              {result.horizon_shortened && " The window was shortened to keep the simulation quick; the long-run figures don't depend on it."}
+            </p>
+            {rbdId && (
+              <p className="rbd-runs-history"><Link className="link quiet" to={runsPath(rbdId)}>Run history</Link></p>
+            )}
+          </div>
+        ) : !needsSim && onSimulate ? (
+          <div className="rbd-sim">
+            <div className="ds-section-h">Simulation</div>
+            <p className="rbd-details-p text-muted sm">
+              A Monte-Carlo simulation adds the spread of outcomes: {noStop?.status === "ok" ? "" : "the chance of no outage, "}downtime per window (its percentiles and the worst 1 in 10),
+              criticality indices (which block trips the system, which restores it) and a confidence band.
+              {fromNow && " From now, it also gives the time to the next system failure, its mean residual life and its likely cause."}
+            </p>
+            <SimulationActions {...simulateProps} />
+          </div>
+        ) : null}
+
+        {routes.length > 0 && (
+          <Fold className="rbd-routes text-muted xs" title="How each figure is computed">
+            <ul>
+              {routes.map(([k, r]) => (
+                <li key={k}>
+                  <code>{k}</code> {r.route === "refused" ? "not available" : r.route} — {r.reason}
+                </li>
+              ))}
+            </ul>
+          </Fold>
+        )}
+      </ResultDetails>
+    </div>
+  );
+}
+
+// Details' two-column list of figures, with a hover note where there is one.
+function ResultDetailsRows({ rows }) {
+  return (
+    <dl className="rs-dl">
+      {rows.map((r) => (
+        <div key={r.label} title={r.title}>
+          <dt>{r.label}</dt>
+          <dd>{r.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

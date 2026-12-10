@@ -26,6 +26,7 @@ from datetime import date
 
 from backend.maintenance.store import GraphStore
 from backend.maintenance.core import errors as _errors
+from backend.maintenance.core import helpers as _helpers
 
 MAX_DATES = 100
 MAX_SCOPE = 200
@@ -115,7 +116,6 @@ def shutdown_dates(m, position_id: str, start: str, end: str) -> list[dict]:
     The one seam for where shutdown windows come from: the Operations read's effective windows
     (``Maintenance.operation_windows``, operations.py): the shutdown packages on the position or
     above it whose scope covers it. An item reads the position it's fitted to's."""
-    sv = _sv()
     node = m.s.node(m.org, position_id) or {}
     if node.get("label") == "Item":
         position_id = m._plan_holder(position_id, None)
@@ -125,16 +125,10 @@ def shutdown_dates(m, position_id: str, start: str, end: str) -> list[dict]:
         return []
     try:
         windows = m.operation_windows(position_id, start, end)
-    except (sv.NotFound, sv.Invalid):
+    except (_errors.NotFound, _errors.Invalid):
         return []
     return [{"on": w["start"][:10], "hours": w["hours"], "package": {"id": w["package_id"], "name": w["name"]}}
             for w in windows if w["kind"] == "shutdown"]
-
-
-def _sv():
-    from backend.maintenance import service
-
-    return service
 
 
 class ShutdownOps:
@@ -150,29 +144,28 @@ class ShutdownOps:
     def set_package_shutdown(self, package_id, shutdown) -> dict:
         """Make the package a shutdown (its visits take its position, or the positions in scope,
         off-line for duration_hours, at cost), or an ordinary package again (None)."""
-        sv = _sv()
         pkg = self._live_package(package_id)
         try:
             value = clean(shutdown)
         except ShutdownError as err:
-            raise sv.Invalid(str(err)) from None
+            raise _errors.Invalid(str(err)) from None
         if value is not None:
             chain = self._package_chain(pkg)
             if len(chain) > 1:
-                raise sv.Invalid("A layer visits on its top package's dates: make the top package the shutdown.")
+                raise _errors.Invalid("A layer visits on its top package's dates: make the top package the shutdown.")
             if pkg.get("unit") == "hours":
-                raise sv.Invalid("A shutdown is planned on the calendar: a package by operating hours can't be one.")
+                raise _errors.Invalid("A shutdown is planned on the calendar: a package by operating hours can't be one.")
             subject = self._package_made_on(pkg)
             if subject is None or subject["label"] != "Position":
-                raise sv.Invalid("A shutdown is on a position (the plant or line it takes off-line), not a location.")
+                raise _errors.Invalid("A shutdown is on a position (the plant or line it takes off-line), not a location.")
             if pkg["timing"] != "fixed" and not value.get("dates"):
-                raise sv.Invalid("A shutdown is on set dates: give the package set dates, or list the shutdown's "
+                raise _errors.Invalid("A shutdown is on set dates: give the package set dates, or list the shutdown's "
                                  "dates.")
             if value.get("scope"):
                 inside = {subject["id"]} | {p["id"] for p in self._positions_inside(subject["id"])}
                 for pid in value["scope"]:
                     if pid not in inside:
-                        raise sv.Invalid(f"Position {pid} isn't {subject['name']} or inside it: a shutdown takes "
+                        raise _errors.Invalid(f"Position {pid} isn't {subject['name']} or inside it: a shutdown takes "
                                          "down its own position, or a set of positions inside it.")
                 if value["scope"] == [subject["id"]]:
                     value["scope"] = None
@@ -241,23 +234,22 @@ class ShutdownOps:
 
         from backend.maintenance import how_often, schedule
 
-        sv = _sv()
         try:
             checked = how_often.check_rule(rule)
         except ValueError as err:
-            raise sv.Invalid(str(err)) from None
+            raise _errors.Invalid(str(err)) from None
         count = max(1, min(int(count or 5), 24))
-        first = sv._day(start, "start") if start not in (None, "") else self.today()
+        first = _helpers._day(start, "start") if start not in (None, "") else self.today()
         years = 2 if checked.get("unit") in ("days", "weeks") or checked["kind"] == "weekly" else 10
         end = (date.fromisoformat(first) + timedelta(days=366 * years)).isoformat()
         last = None
         if until not in (None, ""):
             # Every date in a window (the task panel's "All dates in a window", SUP-SCH-01).
-            last = sv._day(until, "until")
+            last = _helpers._day(until, "until")
             if last < first:
-                raise sv.Invalid("until is before start: give a later date.")
+                raise _errors.Invalid("until is before start: give a later date.")
             if date.fromisoformat(last) > date.fromisoformat(first) + timedelta(days=366 * 10):
-                raise sv.Invalid("The window is at most 10 years: give an earlier until.")
+                raise _errors.Invalid("The window is at most 10 years: give an earlier until.")
             end = (date.fromisoformat(last) + timedelta(days=1)).isoformat()
         kind = checked["kind"]
         if kind == "every" and checked.get("anchor"):
@@ -275,24 +267,24 @@ class ShutdownOps:
             from backend.maintenance import task_season
 
             if kind == "shutdowns":
-                raise sv.Invalid("A task at shutdowns is done on its position's shutdowns: no season or excluded dates.")
+                raise _errors.Invalid("A task at shutdowns is done on its position's shutdowns: no season or excluded dates.")
             try:
                 extra = {"season": task_season.check_season(season), "excluding": task_season.check_excluding(excluding)}
                 every = task_season.with_limits(every, extra)
             except ValueError as err:
-                raise sv.Invalid(str(err)) from None
+                raise _errors.Invalid(str(err)) from None
         second = None
         if also:
             try:
                 n, unit = int(also["every"]), also["unit"]
                 second = schedule.Recurrence.every(n, unit, first)
             except (KeyError, TypeError, ValueError):
-                raise sv.Invalid("also is {every, unit}: a whole number of days, weeks, months or years.") from None
+                raise _errors.Invalid("also is {every, unit}: a whole number of days, weeks, months or years.") from None
         out: dict = {"rule": checked, "words": how_often.describe(checked), "start": first}
         visits = None
         if kind == "shutdowns":
             if not position_id:
-                raise sv.Invalid("A task at shutdowns falls on its position's shutdowns: give position_id.")
+                raise _errors.Invalid("A task at shutdowns falls on its position's shutdowns: give position_id.")
             shuts = shutdown_dates(self, position_id, first, end)
             out["shutdowns"] = shuts
             if not shuts:
@@ -303,7 +295,7 @@ class ShutdownOps:
             due = schedule.LibraryTask("preview", every=every, also=second, last_done=last_done,
                                        visits=visits).due(first, end)
         except (ValueError, TypeError) as err:
-            raise sv.Invalid(str(err)) from None
+            raise _errors.Invalid(str(err)) from None
         days = due.done if visits is not None else due.dates
         if last is not None:
             within = [d.isoformat() for d in days if d.isoformat() <= last]

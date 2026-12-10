@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from backend.maintenance.access import allowed
 from backend.maintenance.service import Maintenance, summary, work_management_on
 from backend.services.access import AccessCtx, get_access
-from backend.routers.maintenance._base import maintenance, _package, router, _run
+from backend.routers.maintenance._base import maintenance, router, _run
 
 
 @router.get("/access")
@@ -50,7 +50,7 @@ def overview_payload(m: Maintenance, tree: bool = True, horizon_days: int = 30) 
     on = work_management_on()
     days = horizon_days_within(horizon_days)
     key = ("overview", m.org, m.actor, tree, on, m.today(), m.time_zone, days)
-    return cached(m.s, key, lambda: _package()._overview(m, tree, on, days), series=True)
+    return cached(m.s, key, lambda: _overview(m, tree, on, days), series=True)
 
 
 def _overview(m: Maintenance, tree: bool, on: bool, days: int = 30) -> dict:

@@ -13,6 +13,7 @@ import pandas as pd
 import pytest
 
 from backend import recurrent as rec
+from backend.stats.recurrent import duane
 
 CSV = Path(__file__).parent / "fixtures" / "compressor_repairs.csv"
 MAPPING = {"i": "compressor", "x": "hours_at_failure", "tr": "observed_to_h"}
@@ -73,7 +74,7 @@ def test_the_repair_parameter_does_not_move_the_bounds():
 
 def test_a_model_without_fit_uncertainty_says_why(monkeypatch):
     live = _fit("g1")
-    monkeypatch.setattr(rec, "model_covariance", lambda m: None)
+    monkeypatch.setattr(duane, "model_covariance", lambda m: None)
     out = rec.next_failure(live, 300, within=[200])
     assert "prob_failure_upper" not in out["within"][0]
     assert out["bounds_note"].startswith("No bounds")

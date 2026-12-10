@@ -111,6 +111,8 @@ from backend.maintenance.position_model_links import (
 from backend.maintenance import store as _store_mod
 from backend.maintenance.core import errors as _errors
 from backend.maintenance.projectors import records as _records
+from backend.maintenance.core import limits as _limits
+from backend.maintenance.core import helpers as _helpers
 
 
 # ---- projectors ---------------------------------------------------------------------------
@@ -157,12 +159,6 @@ PROJECTORS = {
     "position.model_in_use_set": _model_in_use_set,
     "position.model_relinked": _model_relinked,
 }
-
-
-def _sv():
-    from backend.maintenance import service
-
-    return service
 
 
 # ---- the graph side (a mixin of Maintenance) ----------------------------------------------
@@ -217,10 +213,9 @@ class PositionModelOps:
 
     def use_position_model(self, position_id: str, link_id: str) -> dict:
         """Make one of the position's rows the model in use."""
-        sv = _sv()
         self._get(position_id, "Position")
         if not any(x["id"] == link_id for x in self._model_links(position_id)):
-            raise sv.Invalid("That model isn't on this position (use_link_id: one of its models).")
+            raise _errors.Invalid("That model isn't on this position (use_link_id: one of its models).")
         self._emit("position.model_in_use_set", {"position_id": position_id, "link_id": link_id})
         return self.in_use_link(position_id)
 
@@ -249,12 +244,11 @@ class PositionModelOps:
 
     def class_model_of(self, position_id: str) -> dict | None:
         """The position class's fitted model ({position_class, model_id, ...}), or None."""
-        sv = _sv()
         p = self._get(position_id, "Position")
         name = self._class_key(p)
         if not name:
             return None
-        node = self.s.node(self.org, sv.class_id(self.org, name)) or {}
+        node = self.s.node(self.org, _records.class_id(self.org, name)) or {}
         model = node.get("model")
         return {"position_class": self._class_label(node.get("name") or name), "class_key": node.get("name") or name,
                 **model} if model and model.get("model_id") else None
@@ -288,15 +282,14 @@ class PositionModelOps:
     def class_model_rows(self, name: str, model: dict | None = None) -> list[dict] | None:
         """The class's life records now, counted in its model's unit (as its fit counted
         them); None when there's nothing pooled (no positions left) or they can't be read."""
-        sv = _sv()
         unit = (model or {}).get("unit")
         try:
             use = self._life_unit(unit)
-        except sv.Invalid:
+        except _errors.Invalid:
             use = None
         try:
             return self.class_life_data(name, use)["rows"]
-        except (sv.NotFound, sv.Invalid):
+        except (_errors.NotFound, _errors.Invalid):
             return None
 
     def class_model_out_of_date(self, name: str) -> dict | None:
@@ -309,18 +302,17 @@ class PositionModelOps:
         return model_basis.change(model, rows) if rows is not None else None
 
     def _mode_ids_on(self, position_id: str, failure_mode_ids) -> list[str]:
-        sv = _sv()
         ids = []
         for mid in failure_mode_ids or []:
             mid = str(mid or "").strip()
             if mid and mid not in ids:
                 ids.append(mid)
-        if len(ids) > sv.MAX_LIST:
-            raise sv.Invalid(f"Name at most {sv.MAX_LIST} failure modes.")
+        if len(ids) > _limits.MAX_LIST:
+            raise _errors.Invalid(f"Name at most {_limits.MAX_LIST} failure modes.")
         on = {fm["id"] for fm in self._modes_on(position_id)}
         stray = [mid for mid in ids if mid not in on]
         if stray:
-            raise sv.Invalid("Pick failure modes of this position (failure_mode_ids: ids from its failure modes); "
+            raise _errors.Invalid("Pick failure modes of this position (failure_mode_ids: ids from its failure modes); "
                              f"not one of them: {', '.join(stray[:5])}.")
         return ids
 
@@ -330,36 +322,35 @@ class PositionModelOps:
         """Attach a model to a position (a link: the model isn't copied). failure_mode_ids:
         the failure modes it describes (none: every failure there). replace_link_id: a
         model on the position this one takes the place of (it's taken off)."""
-        sv = _sv()
         p = self._get(position_id, "Position")
         if p.get("retired"):
-            raise sv.Invalid(f"{p['name']} has been retired: restore it first.")
+            raise _errors.Invalid(f"{p['name']} has been retired: restore it first.")
         if model_type not in MODEL_TYPES:
-            raise sv.Invalid(f"The model type is one of {', '.join(MODEL_TYPES)}.")
+            raise _errors.Invalid(f"The model type is one of {', '.join(MODEL_TYPES)}.")
         if role not in ROLES:
-            raise sv.Invalid(f"The role is one of {', '.join(ROLES)}.")
-        model_id = sv._text(model_id, "model id", required=True)
+            raise _errors.Invalid(f"The role is one of {', '.join(ROLES)}.")
+        model_id = _helpers._text(model_id, "model id", required=True)
         modes = self._mode_ids_on(position_id, failure_mode_ids)
         live = self._model_links(position_id)
         if replace_link_id:
             old = next((x for x in live if x["id"] == replace_link_id), None)
             if old is None:
-                raise sv.Invalid("The model to replace isn't on this position (replace_link_id: one of its models).")
+                raise _errors.Invalid("The model to replace isn't on this position (replace_link_id: one of its models).")
         for x in live:
             if x["id"] != replace_link_id and x.get("model_type") == model_type and x.get("model_id") == model_id \
                     and sorted(x.get("failure_mode_ids") or []) == sorted(modes):
-                raise sv.Invalid(f"“{x.get('name') or 'That model'}” is already on {p['name']}"
+                raise _errors.Invalid(f"“{x.get('name') or 'That model'}” is already on {p['name']}"
                                  f"{' for those failure modes' if modes else ''}.")
         if len(live) - (1 if replace_link_id else 0) >= MAX_LINKS_EACH:
-            raise sv.Invalid(f"A position can carry at most {MAX_LINKS_EACH} models: take one off first.")
+            raise _errors.Invalid(f"A position can carry at most {MAX_LINKS_EACH} models: take one off first.")
         day = self.today()
         if replace_link_id:
             self._emit("position.model_unlinked", {"id": replace_link_id, "on": day})
-        link_id = sv.new_id()
+        link_id = _store_mod.new_id()
         self._emit("position.model_linked", {
             "id": link_id, "position_id": position_id, "model_type": model_type, "model_id": model_id,
-            "role": role, "failure_mode_ids": modes, "name": sv._text(name, "model's name")[:sv.SHORT_TEXT],
-            "note": sv._text(note, "note"), "source": source or None, "on": day})
+            "role": role, "failure_mode_ids": modes, "name": _helpers._text(name, "model's name")[:_limits.SHORT_TEXT],
+            "note": _helpers._text(note, "note"), "source": source or None, "on": day})
         # On a product's design: the items built from it take it too (design_apply.py).
         if replace_link_id:
             self._flow_design_unlink(replace_link_id)
@@ -379,14 +370,13 @@ class PositionModelOps:
         """Point a link at another saved model of its kind (or leave it on the same one),
         with the name and note it carries from now on. The link, its position and the
         failure modes it is for stay."""
-        sv = _sv()
         link = self._get(link_id, "ModelLink")
         if link.get("removed"):
-            raise sv.Invalid("That model was taken off its position.")
+            raise _errors.Invalid("That model was taken off its position.")
         self._emit("position.model_relinked", {
-            "id": link_id, "model_id": sv._text(model_id, "model id", required=True),
-            "name": sv._text(name, "model's name", required=True)[:sv.SHORT_TEXT],
-            "note": sv._text(note, "note")} | ({"own": True} if link.get("role") == "design" else {}))
+            "id": link_id, "model_id": _helpers._text(model_id, "model id", required=True),
+            "name": _helpers._text(name, "model's name", required=True)[:_limits.SHORT_TEXT],
+            "note": _helpers._text(note, "note")} | ({"own": True} if link.get("role") == "design" else {}))
         self._flow_design_relink(link_id)
         return self.model_link(link_id)
 
@@ -395,16 +385,15 @@ class PositionModelOps:
         the first), or (``usage_rate`` None) put back on the operating plan's rate (or the fleet's)."""
         from backend import two_clocks
 
-        sv = _sv()
         link = self._get(link_id, "ModelLink")
         if link.get("removed"):
-            raise sv.Invalid("That model was taken off its position.")
+            raise _errors.Invalid("That model was taken off its position.")
         rate = None
         if usage_rate not in (None, ""):
             try:
                 rate = two_clocks.check_rate(usage_rate)
             except two_clocks.TwoClockError as exc:
-                raise sv.Invalid(str(exc)) from None
+                raise _errors.Invalid(str(exc)) from None
         self._emit("position.model_rate_set", {"id": link_id, "usage_rate": rate})
         return self.model_link(link_id)
 
