@@ -387,6 +387,8 @@ def test_app_and_export_agree_on_the_window_mean_basis_either_side_of_the_limit(
     availability and cost are RePyability's exact values, above it the
     simulated means, in the app and in "Download as Python" alike, so both
     report the same numbers. A two-block diagram at the limit, then above it."""
+    monkeypatch.setattr(ra.limits, "EXACT_WINDOW_MEAN_MAX_BLOCKS", limit)
+    # Modules outside the package still read this on the package (the runtime quote, Download as Python).
     monkeypatch.setattr(ra, "EXACT_WINDOW_MEAN_MAX_BLOCKS", limit)
     a = _node("a", 200, 0, model=_exp(1e-3), repair=_exp(0.1), costs={"repair": 300})
     b = _node("b", 400, 0, model=_exp(2e-3), repair=_exp(0.05), costs={"downtime": 40})
