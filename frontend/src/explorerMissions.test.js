@@ -653,9 +653,13 @@ test("a standby cell's Chance it starts: 100 when none is set, a typed percentag
 
 test("FLT-J08: every models' reload in the Explorer reads the missions again (no stale 'needs a life model')", async () => {
   const { readFileSync } = await import("node:fs");
-  const src = readFileSync(new URL("./views/AssetExplorer.jsx", import.meta.url), "utf8");
+  const { readdirSync } = await import("node:fs");
+  const dir = new URL("./features/explorer/", import.meta.url);
   // The only direct models' read is inside reloadModels, which also reloads the missions.
-  assert.equal((src.match(/pmodels\.load\(/g) || []).length, 0);
+  for (const f of readdirSync(dir).filter((x) => /\.jsx?$/.test(x))) {
+    assert.equal((readFileSync(new URL(f, dir), "utf8").match(/pmodels\.load\(/g) || []).length, 0, f);
+  }
+  const src = readFileSync(new URL("rows.js", dir), "utf8");
   assert.match(src, /const reloadModels = useCallback\(\(at = null\) => \{\n\s*const done = loadModels\(at\);\n\s*missionsReload\.current\?\.\(\);/);
   assert.match(src, /missionsReload\.current = missionsOn \? pmissions\.load : null;/);
 });

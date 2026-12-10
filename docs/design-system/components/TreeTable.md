@@ -1,6 +1,6 @@
 # TreeTable
 
-The Explorer's tree with a tab's columns beside it: one scroll, one set of rows, the tree as the first column. In code it is `TreePane` (`components/TreePane.jsx`) given `table`; the page (`AssetExplorer`) holds the state. The RCM, FME(C)A, Maintenance tasks, Measurements, Modelling and Missions tabs use it. On the other tabs (Summary, Failure reports, the Maintenance and Monitoring views drawn in the panel) the same `TreePane` draws the plain tree, with the same row menu.
+The Explorer's tree with a tab's columns beside it: one scroll, one set of rows, the tree as the first column. In code it is `TreePane` (`components/TreePane.jsx`) given `tree.table`; the page (`AssetExplorer`, its parts in `features/explorer/`) holds the state. `TreePane` takes its props in seven groups (`pane`, `tree`, `rows`, `tools`, `arrange`, `pin`, `slots`: the comment over it says what each holds). The RCM, FME(C)A, Maintenance tasks, Measurements, Modelling and Missions tabs use it. On the other tabs (Summary, Failure reports, the Maintenance and Monitoring views drawn in the panel) the same `TreePane` draws the plain tree, with the same row menu.
 
 The tree pane and a tab's table are the same tree, not two: what's open, the row picked, a pin and a focus carry from tab to tab in the same arrangement.
 
@@ -9,7 +9,7 @@ The tree pane and a tab's table are the same tree, not two: what's open, the row
 - Each position (or place) has the tab's own rows under it: its functions and failure modes, its tasks, its measuring points, its models, its missions. Each level rolls up what's at and below it.
 - A position, place or item whose name another row of its kind has too (a "Hydraulic pump" in each of four rigs) says the row it sits in after its name, quietly: "in Rig 2" (`markTwins`, `assetTree.js`). A name used once says nothing more.
 - A click picks a row and opens its details beside the table; a double-click (or Enter) opens them across the table, with "Back to table" and Esc to return (`expanded`, `onExpand`, `onCollapse`). Which rows do is one rule, `opensWide` (`explorerRcm.js`): see `TablePane`.
-- On a tab with no table (the plain tree of the Summary tab), work that belongs in the table's room takes it with `TreePane`'s `sideWide` (a product's Apply to built items…): the side widens as an expanded panel does, the tree kept beside it.
+- On a tab with no table (the plain tree of the Summary tab), work that belongs in the table's room takes it with `TreePane`'s `slots.sideWide` (a product's Apply to built items…): the side widens as an expanded panel does, the tree kept beside it.
 - A task's extras (Maintenance) are rows under it, only when set: "Labour · 1.5 h mechanic", "Part · Spindle kit × 1", "Cost · $40 each time" (`taskExtras.js`), each with a quiet dot. They aren't tasks: no roll-up counts them, they take no pick or filter, and a click opens the task's details at that fold-out (`?msec=`). A work package has its tasks' extras together under it the same way ("Labour · 3 h fitter", "Cost · $120 a visit"); a click opens the package.
 - A work package's row (Maintenance) has no tasks under it (only its tasks' extras): its tasks show under their own positions only (their Packaged cell names it), and its details list them, each name picking the task in the tree.
 - No forecasts in the tree (Derryn, 23 Nov 2026): quick one-off work lives in the left menu's tools, the saved work in the Explorer. A row's **Open in ›** opens a tool filled in from it (see `ContextMenu`).
@@ -34,7 +34,7 @@ Which rows offer Focus: positions, places, items and classes with something insi
 
 ### The way back
 
-While a focus is on (`focused`: `{name, onClear}`):
+While a focus is on (`pin.focused`: `{name, onClear}`):
 
 - The tree column's header says **Focused: <name>** in the accent pill (the look of the filter's pill) with a **Clear focus** button. On a phone (no column headers) the pill sits on its own line under the search box.
 - The tree's ⋯ menu has **Clear focus** at the top (beside Show whole tree), and every row's menu has Clear focus after its Focus items.
@@ -60,5 +60,5 @@ While a focus is on (`focused`: `{name, onClear}`):
 
 ## A question under a row (the plain tree)
 
-- **`ask` ({key, node}) puts one question in a gap under a row** (`TreeAsk.jsx`: "Backs up Controller?" with **Either will do**, **Standby**, **No, both needed** as small secondary buttons and a × to leave it unanswered). The Summary tab's plain tree only, never a tree-table. The gap is a whole number of rows (two, three where the tree is under 360px or on a phone), the rows after it move down by it, its content wraps inside it, and it is `accent-wash` with the row line under it. One question at a time.
-- **`fresh` (a set of keys) marks rows just added** (`is-new`: `accent-wash`, the picked row's own fill wins). The Explorer passes the ones under the row picked, so after **New position inside** the parent stays picked and the new rows show where they went.
+- **`tree.ask` ({key, node}) puts one question in a gap under a row** (`TreeAsk.jsx`: "Backs up Controller?" with **Either will do**, **Standby**, **No, both needed** as small secondary buttons and a × to leave it unanswered). The Summary tab's plain tree only, never a tree-table. The gap is a whole number of rows (two, three where the tree is under 360px or on a phone), the rows after it move down by it, its content wraps inside it, and it is `accent-wash` with the row line under it. One question at a time.
+- **`tree.fresh` (a set of keys) marks rows just added** (`is-new`: `accent-wash`, the picked row's own fill wins). The Explorer passes the ones under the row picked, so after **New position inside** the parent stays picked and the new rows show where they went.
