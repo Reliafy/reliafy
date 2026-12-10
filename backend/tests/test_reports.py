@@ -381,6 +381,21 @@ def test_a_repairable_diagram_in_a_report_shows_only_the_saved_result(client):
     with_result, without = _view(client, _link(client, rep["id"])["token"]).json()["artifact"]["sections"]
     assert with_result["artifact"]["analysis"]["has_simulation"] is True
     assert without["artifact"]["analysis"] is None
+    # The availability chart's time axis: the report draws the same A(t) as
+    # the diagram's Calculator, its times present and over the same window.
+    shown = with_result["artifact"]["analysis"]
+    graph = client.db.rbds.find_one({"_id": saved})["graph"]
+    client.act_as(A)
+    calc = client.post("/api/rbds/analyze", json={"graph": graph, "rbd_id": saved}).json()
+    compared = 0
+    for key in ("exact", None):
+        a = (shown.get(key) or {}).get("curve") if key else shown.get("curve")
+        b = (calc.get(key) or {}).get("curve") if key else calc.get("curve")
+        if b:
+            assert a and len(a["t"]) > 1 and all(isinstance(t, (int, float)) for t in a["t"])
+            assert a["t"] == b["t"] and a["t"][0] == 0 and a["t"][-1] > 1000
+            compared += 1
+    assert compared
     assert without["artifact"]["analysis_note"] == "The owner hasn't run the availability simulation for this diagram yet."
 
 

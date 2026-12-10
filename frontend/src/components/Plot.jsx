@@ -27,6 +27,10 @@ import {
 
 const PlotlyPlot = createPlotlyComponent(Plotly);
 
+// Distinct for every figure drawn (see `drawn` below): only its change matters.
+let revisions = 0;
+const nextRevision = () => (revisions += 1);
+
 const NARROW = "(max-width: 720px)";
 // Where the download buttons always have a row of their own (index.css, .plot-dl).
 const ROW_ALWAYS = "(max-width: 720px), (hover: none)";
@@ -135,6 +139,13 @@ export default function Plot({
     const own = fill ? (layout ? { ...layout, height: undefined } : layout) : ownRow ? shorterBy(layout, DOWNLOAD_ROW) : layout;
     return themedLayout(smallValueAxes(own, rest.data), { narrow });
   }, [layout, narrow, fill, ownRow, rest.data]);
+  // Each new figure is redrawn from its data, not just restyled: Plotly.react
+  // skips a trace whose arrays are the same objects as last time, and a new
+  // layout with no range then keeps the axis's default range (−1 to 6) in
+  // place of the autorange (the availability chart in reports and share
+  // pages, whose curve arrays outlive a re-render). A new `datarevision`
+  // with each new data or layout makes it recompute, autorange included.
+  const drawn = useMemo(() => ({ ...merged, datarevision: nextRevision() }), [merged, rest.data]);
   // Double-click resets through resetZoom below, not Plotly's own, so it puts
   // the axes back exactly as the button does (Plotly's autoranged a 0–1 axis).
   const cfg = useMemo(() => themedConfig({ doubleClick: false, ...config }), [config]);
@@ -183,7 +194,7 @@ export default function Plot({
   const plot = (
     <PlotlyPlot
       {...rest}
-      layout={merged}
+      layout={drawn}
       config={cfg}
       // A chart with a height of its own holds it on its box too: Plotly drops
       // the layout's height when the window resizes and reads the box's.
