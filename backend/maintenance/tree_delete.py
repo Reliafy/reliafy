@@ -48,6 +48,9 @@ Deleting a product's design, or a built unit's tree, takes its locations too.
 from __future__ import annotations
 
 from backend.maintenance.store import GraphStore, new_id
+from backend.maintenance.core import errors as _errors
+from backend.maintenance.core import terms as _terms
+from backend.maintenance.core import helpers as _helpers
 
 MAX_DELETE_POSITIONS = 5000  # positions one delete takes (a guard against a runaway tree)
 KINDS = ("position", "location")  # an item is deleted on its own page
@@ -99,12 +102,6 @@ PROJECTORS = {
 }
 
 
-def _sv():
-    from backend.maintenance import service
-
-    return service
-
-
 def _plural(n: int, one: str, many: str | None = None) -> str:
     return f"{n} {one if n == 1 else (many or one + 's')}"
 
@@ -116,12 +113,11 @@ class TreeDeleteOps:
 
     def _delete_plan(self, kind: str, root_id: str) -> dict:
         """Everything one delete would take, worked out before anything is written."""
-        sv = _sv()
         if kind not in KINDS:
-            raise sv.Invalid("Delete a position or a location (an item is retired on its own page).")
+            raise _errors.Invalid("Delete a position or a location (an item is retired on its own page).")
         root = self._get(str(root_id or ""), kind.capitalize())
         if root.get("retired"):
-            raise sv.Invalid(f"{root.get('name') or 'That'} was already deleted (retired).")
+            raise _errors.Invalid(f"{root.get('name') or 'That'} was already deleted (retired).")
         live_kids = self._live_children
 
         def subtree(top: str, label: str) -> list[str]:
@@ -159,7 +155,7 @@ class TreeDeleteOps:
         placed = self._loose_items(locations) if locations else []
         for it, _, pl in placed:
             kids = live_kids(it["id"], "Position")
-            if kids and not any(w["label"] == "WorkOrder" and w["status"] in sv.OPEN_STATUSES
+            if kids and not any(w["label"] == "WorkOrder" and w["status"] in _terms.OPEN_STATUSES
                                 for w in self.s.inn(self.org, it["id"], "ON")):
                 assemblies.append({"id": it["id"], "name": it.get("name") or "", "placement_id": pl["id"]})
                 tops += [c["id"] for c in kids]
@@ -171,7 +167,7 @@ class TreeDeleteOps:
                     seen.add(pid)
                     positions.append(pid)
                     if len(positions) > MAX_DELETE_POSITIONS:
-                        raise sv.Invalid(f"More than {MAX_DELETE_POSITIONS:,} positions would go at once: delete "
+                        raise _errors.Invalid(f"More than {MAX_DELETE_POSITIONS:,} positions would go at once: delete "
                                          "the systems inside it one at a time.")
         # Deepest first: what's inside goes before what holds it (and comes back after).
         depth = {pid: len(self._ancestor_ids(pid)) for pid in positions}
@@ -188,14 +184,14 @@ class TreeDeleteOps:
                 # Retired with its position, unless it can't be retired on its own (positions on it in
                 # use, an open work order on the item): then it's kept, unfitted.
                 keep = bool(live_kids(item["id"], "Position")) or any(
-                    w["label"] == "WorkOrder" and w["status"] in sv.OPEN_STATUSES
+                    w["label"] == "WorkOrder" and w["status"] in _terms.OPEN_STATUSES
                     for w in self.s.inn(self.org, item["id"], "ON"))
                 fitments.append({"id": f["id"], "position_id": pid, "item_id": item["id"], "from": f["from"],
                                  "name": item.get("name") or "", "retire": not keep})
         work_orders, tasks, packages, seen_wo = [], [], [], set()
         for nid in nodes:
             for w in self.s.inn(self.org, nid, "ON"):
-                if w["label"] == "WorkOrder" and w["status"] in sv.OPEN_STATUSES and w["id"] not in seen_wo:
+                if w["label"] == "WorkOrder" and w["status"] in _terms.OPEN_STATUSES and w["id"] not in seen_wo:
                     seen_wo.add(w["id"])
                     work_orders.append({"id": w["id"], "status": w["status"]})
             tasks += [t["id"] for t in self._tasks_on(nid)]
@@ -286,10 +282,9 @@ class TreeDeleteOps:
         """Delete a position or location and everything below it (see the module
         docstring). Never refuses for what's inside; items fitted to the positions
         that go are taken out and retired. Undo with :meth:`restore_deletion`."""
-        sv = _sv()
         plan = self._delete_plan(kind, root_id)
         root = plan["root"]
-        reason = sv._text(reason, "reason")
+        reason = _helpers._text(reason, "reason")
         why = reason or f"Deleted with {root.get('name') or 'its parent'}."
         today = self.today()
         for w in plan["work_orders"]:
@@ -349,14 +344,13 @@ class TreeDeleteOps:
         """Undo the latest delete of a position or location: everything it took
         comes back as it was (what has changed since, such as an item fitted
         elsewhere, is left and listed in ``skipped``)."""
-        sv = _sv()
         d = self._latest_deletion(str(root_id or ""))
         if d is None:
-            raise sv.Invalid("Nothing deleted there to bring back.")
+            raise _errors.Invalid("Nothing deleted there to bring back.")
         root = self.s.node(self.org, d["root_id"])
         parent = self._parent(root["id"])
         if parent and parent.get("retired"):
-            raise sv.Invalid(f"{parent['name']} (what it sits inside) is deleted: restore that first.")
+            raise _errors.Invalid(f"{parent['name']} (what it sits inside) is deleted: restore that first.")
         today = self.today()
         skipped: list[str] = []
 
