@@ -28,6 +28,7 @@ from fastapi import APIRouter, Depends, Response
 
 from backend.db import get_session
 from backend.maintenance.access import allowed
+from backend.maintenance.recent_work import recent_work
 from backend.routers import alt, degradation, fleet, joint, models, rbds, recurrent, strategy
 from backend.routers import maintenance as maintenance_router
 from backend.routers import workspace_changes as changes_router
@@ -46,6 +47,7 @@ FAILED = {
     "changes": "Couldn't load what changed.",
     "maintenance_overview": "Couldn't load your maintenance work.",
     "rcm_rollup": "Couldn't load the RCM.",
+    "maintenance_recent": "Couldn't load your recent maintenance work.",
 }
 
 
@@ -74,6 +76,8 @@ def _parts(session, ctx: AccessCtx, maintenance_on: bool, rcm=None, horizon_days
             maintenance_router.maintenance(ctx), tree=False, horizon_days=horizon_days)
         parts["rcm_rollup"] = lambda: maintenance_router.rcm_rollup(
             session, ctx, maintenance_router.maintenance(ctx), rcm=rcm_read())
+        # The packages and tasks this viewer changed lately, for Recent.
+        parts["maintenance_recent"] = lambda: recent_work(maintenance_router.maintenance(ctx), ctx.uid)
     return parts
 
 

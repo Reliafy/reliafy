@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   ATTENTION_ROWS, LITTLE_WORK, NEAR_EMPTY, RECENT_ROWS, attentionFailed, attentionReady, attentionRest, attentionRows, dayText,
-  recentRows, dueRows, fleetRows, lateFigures, lateSummary, maintenanceRows, otherRecent, recentFor, sparesRows, startersPlace,
+  recentRows, maintenanceRecent, dueRows, fleetRows, lateFigures, lateSummary, maintenanceRows, otherRecent, recentFor, sparesRows, startersPlace,
   waitingFigures, workTodayRows, planFigures, shortSparesPath,
 } from "./home.js";
 import { lateWorkText, ordersSummary } from "./maintenanceOrders.js";
@@ -300,4 +300,36 @@ test("Needs attention opens in full in place: Show all N, then Show fewer", () =
   assert.match(src, /rows=\{allAttention \? needs : needs\.slice\(0, ATTENTION_ROWS\)\}/);
   assert.match(src, />Show all \{rows\.length\}<\/button>/);
   assert.match(src, />Show fewer<\/button>/);
+});
+
+test("Recent lists maintenance packages and tasks changed or opened, newest first", async () => {
+  const { noteOpened, openedRecently } = await import("./recentOpened.js");
+  const store = new Map();
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  // Nothing opened yet: no maintenance rows.
+  assert.deepEqual(maintenanceRecent([], openedRecently("t1", storage)), []);
+  // The planner opens a package: it's in Recent, above older work.
+  noteOpened("t1", { kind: "package", id: "pk1", name: "Fence walk", path: "/maintenance/packages/pk1", detail: "2 tasks" },
+    "2026-12-11T01:00:00Z", storage);
+  const changed = [{ kind: "task", id: "t9", name: "Check oil", path: "/asset-register/explorer?sel=p", detail: "Pump",
+    at: "2026-12-10T22:00:00+00:00" }];
+  const rows = recentRows({
+    rbds: [{ id: "r1", name: "Loop", n_blocks: 3, updated_at: "2026-12-09T00:00:00+00:00" }],
+    maintenance: maintenanceRecent(changed, openedRecently("t1", storage)),
+  });
+  assert.deepEqual(rows.map((r) => [r.kind, r.name, r.url]), [
+    ["Maintenance package", "Fence walk", "/maintenance/packages/pk1"],
+    ["Maintenance task", "Check oil", "/asset-register/explorer?sel=p"],
+    ["RBD", "Loop", "/systems/b/r1"],
+  ]);
+  // Another workspace's opens stay there.
+  assert.deepEqual(openedRecently("t2", storage), []);
+  // Changed and opened: once, at the latest, with the server's (current) name.
+  const both = maintenanceRecent([{ kind: "package", id: "pk1", name: "Fence walk (renamed)", path: "/p", at: "2026-12-10T00:00:00Z" }],
+    openedRecently("t1", storage));
+  assert.deepEqual(both.map((r) => [r.name, r.at]), [["Fence walk (renamed)", "2026-12-11T01:00:00Z"]]);
+  // Storage that throws: nothing remembered, nothing broken.
+  const broken = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } };
+  noteOpened("t1", { kind: "package", id: "x", name: "X", path: "/x" }, undefined, broken);
+  assert.deepEqual(openedRecently("t1", broken), []);
 });
