@@ -19,14 +19,9 @@ orders.
 
 from __future__ import annotations
 from backend.maintenance.core import errors as _errors
+from backend.maintenance.core import terms as _terms
 
 MAX_SEARCH = 50  # results of each kind one search returns
-
-
-def _sv():
-    from backend.maintenance import service
-
-    return service
 
 
 def _words(q) -> list[str]:
@@ -320,10 +315,9 @@ class AssetSearchOps:
     # -- deleting an item
 
     def _item_delete_plan(self, item_id: str) -> dict:
-        sv = _sv()
         item = self._get(item_id, "Item")
         if item.get("retired"):
-            raise sv.Invalid(f"{item['name']} is already deleted. Restore it from its page to use it again.")
+            raise _errors.Invalid(f"{item['name']} is already deleted. Restore it from its page to use it again.")
         f = self._current_fitment_of_item(item_id)
         tree = stranded = None
         if f:
@@ -335,18 +329,18 @@ class AssetSearchOps:
             elif self._built_top(pos):
                 tree = self.delete_preview("position", pos["id"])
             else:
-                raise sv.Invalid(f"{item['name']} is fitted to {pos['name']}. Take it out first (Remove on "
+                raise _errors.Invalid(f"{item['name']} is fitted to {pos['name']}. Take it out first (Remove on "
                                  f"{pos['name']}'s page, or a work order's Replace), then delete it.")
         own = [c for c in self.s.inn(self.org, item_id, "PART_OF") if c["label"] == "Position" and not c.get("retired")]
         if own:
             names = ", ".join(sorted(c["name"] for c in own)[:3])
-            raise sv.Invalid(f"Positions inside {item['name']} are still in use ({names}). Delete or move them "
+            raise _errors.Invalid(f"Positions inside {item['name']} are still in use ({names}). Delete or move them "
                              "first, then delete the item.")
         open_wos = [w for w in self.s.inn(self.org, item_id, "ON")
-                    if w["label"] == "WorkOrder" and w["status"] in sv.OPEN_STATUSES]
+                    if w["label"] == "WorkOrder" and w["status"] in _terms.OPEN_STATUSES]
         if open_wos:
             n = len(open_wos)
-            raise sv.Invalid(f"{item['name']} has {n} open work order{'' if n == 1 else 's'}. Close or cancel "
+            raise _errors.Invalid(f"{item['name']} has {n} open work order{'' if n == 1 else 's'}. Close or cancel "
                              f"{'it' if n == 1 else 'them'} first, then delete the item.")
         tasks = [t["id"] for t in self._tasks_on(item_id)]
         return {"item": item, "tree": tree, "tasks": tasks, "stranded": stranded}
@@ -384,10 +378,9 @@ class AssetSearchOps:
     def restore_deleted_item(self, item_id: str) -> dict:
         """Undo delete_item: the item back, and the tree that went with it (back at the
         top of it, as it was)."""
-        sv = _sv()
         item = self._get(str(item_id or ""), "Item")
         if not item.get("retired"):
-            raise sv.Invalid(f"{item['name']} isn't deleted.")
+            raise _errors.Invalid(f"{item['name']} isn't deleted.")
         # The tree deleted with it: the latest delete that took this item out of a built top.
         tree = None
         for d in sorted(self.s.nodes(self.org, "Deletion"), key=lambda d: d.get("n") or 0, reverse=True):

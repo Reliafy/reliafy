@@ -58,7 +58,9 @@ def client(monkeypatch):
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
     monkeypatch.setattr(config, "BILLING_ENABLED", True)
     monkeypatch.setattr(config, "ADMIN_EMAILS", {"admin@example.org"})
-    monkeypatch.setattr(rbd_analysis, "_AVAIL_SIMS", 20)  # keep the suite quick
+    monkeypatch.setattr(rbd_analysis.limits, "_AVAIL_SIMS", 20)  # keep the suite quick
+    # Modules outside the package still read this on the package (the runtime quote, Download as Python).
+    monkeypatch.setattr(rbd_analysis, "_AVAIL_SIMS", 20)
     test_db = mongomock.MongoClient()["reliafy_test"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
@@ -502,11 +504,12 @@ def test_public_link_non_repairable_unchanged(client):
 @pytest.mark.real_seed  # counts the simulations a real seed runs
 def test_sample_is_seeded_with_a_result_and_served_to_free_users(client):
     from backend.services import samples
+    from backend.services.data.samples import rbds as sample_rbds
 
     samples.seed_samples(client.db)
     assert client.sims["n"] == 1
     entry = client.db.rbds.find_one({"_id": SAMPLE_ID})["availability_cache"]
-    assert entry["result"]["n_simulations"] == samples.SAMPLE_AVAIL_SIMS
+    assert entry["result"]["n_simulations"] == sample_rbds.SAMPLE_AVAIL_SIMS
     samples.seed_samples(client.db)  # idempotent: key matches, no recompute
     assert client.sims["n"] == 1
 

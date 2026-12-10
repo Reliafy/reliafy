@@ -12,7 +12,8 @@ import numpy as np
 from backend.fitting import DISTRIBUTIONS
 from backend.warn_capture import ignore_warnings
 
-from backend.services.rbd_analysis.common import _GRID_POINTS, _clean, _f, _package
+from backend.services.rbd_analysis.common import _GRID_POINTS, _clean, _f
+from backend.services.rbd_analysis import limits as _limits
 from backend.services.rbd_analysis.structure import _fussell_vesely
 from backend.services.rbd_analysis.repairable import (
     _AVAIL_CONFIDENCE, _AVAIL_MAX_HORIZON_FACTOR, _AVAIL_MAX_TOLERANCE, _AVAIL_MIN_TOLERANCE, _AVAIL_PILOT_SIMS,
@@ -210,7 +211,7 @@ def _availability_tolerance(unavailability) -> float:
     if not np.isfinite(u):
         return _AVAIL_MAX_TOLERANCE
     scale = min(max(u, 0.0), max(1.0 - u, 0.0))
-    return float(min(max(_package()._AVAIL_REL_TOLERANCE * scale, _AVAIL_MIN_TOLERANCE), _AVAIL_MAX_TOLERANCE))
+    return float(min(max(_limits._AVAIL_REL_TOLERANCE * scale, _AVAIL_MIN_TOLERANCE), _AVAIL_MAX_TOLERANCE))
 
 
 def _plan_simulation(per_rep: float, n_max: int, t_sim: float,
@@ -228,16 +229,16 @@ def _plan_simulation(per_rep: float, n_max: int, t_sim: float,
     seconds, when it is shortened to fit that.
     """
     n_max = _even(n_max)
-    n_floor = _even(min(_package()._AVAIL_MIN_SIMS, n_max))
-    if per_rep * n_floor > _package()._AVAIL_TIME_BUDGET:
-        budget = _package()._AVAIL_TIME_BUDGET
+    n_floor = _even(min(_limits._AVAIL_MIN_SIMS, n_max))
+    if per_rep * n_floor > _limits._AVAIL_TIME_BUDGET:
+        budget = _limits._AVAIL_TIME_BUDGET
         if user_horizon:
             budget = max(budget, _AVAIL_USER_TIME_LIMIT)
             if per_rep * n_floor <= budget:
                 return n_floor, n_floor, t_sim, False
         return n_floor, n_floor, t_sim * budget / (per_rep * n_floor), True
-    max_n = _even(min(n_max, max(n_floor, _package()._AVAIL_TIME_BUDGET / per_rep)))
-    batch = _even(min(_package()._AVAIL_BATCH, max_n))
+    max_n = _even(min(n_max, max(n_floor, _limits._AVAIL_TIME_BUDGET / per_rep)))
+    batch = _even(min(_limits._AVAIL_BATCH, max_n))
     return batch, batch * (max_n // batch), t_sim, False
 
 
@@ -283,11 +284,11 @@ def _size_simulation(rbd, t_sim: float, n_max: int, overrides: dict,
 
     try:
         per_rep = timed(_AVAIL_PROBE_SIMS) if user_horizon else None
-        if per_rep is None or per_rep * _AVAIL_PILOT_SIMS <= _package()._AVAIL_TIME_BUDGET:
+        if per_rep is None or per_rep * _AVAIL_PILOT_SIMS <= _limits._AVAIL_TIME_BUDGET:
             per_rep = timed(_AVAIL_PILOT_SIMS)
     except Exception:  # noqa: BLE001 - the real run reports the problem
         left_out("rbd_analysis.simulation._size_simulation")
-        n = _even(min(_package()._AVAIL_BATCH, n_max))
+        n = _even(min(_limits._AVAIL_BATCH, n_max))
         return n, n, t_sim, False
     return _plan_simulation(per_rep, n_max, t_sim, user_horizon)
 
@@ -361,9 +362,9 @@ def _quick_simulation(rbd, t_sim: float, overrides: dict, time_budget_s: float,
     save the pilot's rework but apply the default (exact) means."""
     cap = _even(max_replications) if max_replications else None
     block = _QUICK_BLOCK if cap is None else min(_QUICK_BLOCK, cap)
-    start = _package()._clock()
+    start = _limits._clock()
     res, antithetic = _simulate(rbd, t_sim, overrides, block, seed=seed)
-    elapsed = max(_package()._clock() - start, 1e-9)
+    elapsed = max(_limits._clock() - start, 1e-9)
     # Whole blocks that fit what is left of the budget (the rerun repeats the
     # pilot's block, so the run takes about the budget in all), then the cap.
     n = block * max(int((float(time_budget_s) - elapsed) // elapsed), 1)
