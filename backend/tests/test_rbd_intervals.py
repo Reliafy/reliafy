@@ -385,6 +385,8 @@ def mcp(monkeypatch):
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
     monkeypatch.setattr(config, "BILLING_ENABLED", False)
+    monkeypatch.setattr(ra.limits, "_AVAIL_SIMS", 40)
+    # Modules outside the package still read this on the package (the runtime quote, Download as Python).
     monkeypatch.setattr(ra, "_AVAIL_SIMS", 40)
     test_db = mongomock.MongoClient()["reliafy_mcp_intervals"]
     monkeypatch.setattr(db, "_db", test_db)

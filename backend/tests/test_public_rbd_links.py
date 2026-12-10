@@ -122,6 +122,10 @@ def test_rbd_public_payload_has_no_identities_or_saved_ids(client):
 def test_rbd_repairable_public_read_reports_availability(client, monkeypatch):
     from backend.services import rbd_analysis
 
+    monkeypatch.setattr(rbd_analysis.limits, "_AVAIL_SIMS", 50)
+
+    # Modules outside the package still read this on the package (the runtime quote, Download as Python).
+
     monkeypatch.setattr(rbd_analysis, "_AVAIL_SIMS", 50)
     client.act_as(A)
     rbd_id = _save_rbd(client, name="Repairable loop", graph=_rbd_graph(repairable=True))

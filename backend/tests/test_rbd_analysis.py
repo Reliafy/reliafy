@@ -956,7 +956,7 @@ def test_availability_curve_is_indexed_by_event_times_not_array_position(monkeyp
 def test_instrument_air_availability_importance_and_exact_figures(monkeypatch):
     from backend.services import samples
 
-    monkeypatch.setattr(ra, "_AVAIL_SIMS", 300)  # keep the suite quick
+    monkeypatch.setattr(ra.limits, "_AVAIL_SIMS", 300)  # keep the suite quick
     graph = samples._instrument_air_availability_graph()
     res = ra.analyze_availability(graph)
     import json
@@ -996,7 +996,7 @@ def test_instrument_air_availability_importance_and_exact_figures(monkeypatch):
 
 
 def test_availability_honours_pinned_blocks_without_repair_models(monkeypatch):
-    monkeypatch.setattr(ra, "_AVAIL_SIMS", 200)
+    monkeypatch.setattr(ra.limits, "_AVAIL_SIMS", 200)
     graph = _series_repairable_graph()
     graph["nodes"].append(_component("c", "C", "weibull", [("alpha", 50), ("beta", 1)]))
     graph["nodes"][-1]["data"]["state"] = "working"  # pinned: no repair needed

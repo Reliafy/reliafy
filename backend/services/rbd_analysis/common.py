@@ -14,18 +14,6 @@ from repyability.utils.wrappers import conditional_survival
 from backend.optional import left_out
 
 
-def _package():
-    """This package, as its callers hold it (``rbd_analysis``). Tests and callers set limits on it
-    (``rbd_analysis._AVAIL_SIMS = 20``); code that reads one of those asks for it here at the moment of
-    the call, as it did when the analysis was one module. The names read this way: ``_AVAIL_SIMS``,
-    ``_AVAIL_BATCH``, ``_AVAIL_TIME_BUDGET``, ``_AVAIL_MIN_SIMS``, ``_AVAIL_REL_TOLERANCE``, ``_clock``,
-    ``_MAX_ENUMERATED_SETS``, ``EXACT_AUTO_MAX_BLOCKS``, ``EXACT_MAX_BLOCKS``,
-    ``EXACT_WINDOW_MEAN_MAX_BLOCKS``."""
-    from backend.services import rbd_analysis
-
-    return rbd_analysis
-
-
 # Number of points on the reliability time grid.
 _GRID_POINTS = 200
 # Monte-Carlo samples used for the (simulation-based) MTTF.
