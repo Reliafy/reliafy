@@ -51,9 +51,9 @@ def _fast_sample_availability(monkeypatch):
     """Seeding precomputes the repairable sample's availability result
     (SAMPLE_AVAIL_SIMS Monte-Carlo runs, ~10 s in production). Many tests seed
     the samples; a handful of replications keeps them quick."""
-    from backend.services import samples
+    from backend.services.data.samples import rbds as sample_rbds
 
-    monkeypatch.setattr(samples, "SAMPLE_AVAIL_SIMS", 10)
+    monkeypatch.setattr(sample_rbds, "SAMPLE_AVAIL_SIMS", 10)
 
 
 def pytest_configure(config):
@@ -89,7 +89,8 @@ import mongomock
 mongomock.utcnow = lambda: datetime.now(timezone.utc).replace(tzinfo=None)
 from backend import config
 from backend.services import samples
-samples.SAMPLE_AVAIL_SIMS = 10
+from backend.services.data.samples import rbds as sample_rbds
+sample_rbds.SAMPLE_AVAIL_SIMS = 10
 db = mongomock.MongoClient()[config.MONGODB_DB]
 samples.seed_samples(db)
 pickle.dump([(n, list(db[n].find())) for n in db.list_collection_names()], sys.stdout.buffer)
