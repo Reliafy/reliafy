@@ -19,6 +19,7 @@ from backend.services import time_zones
 from backend.services import workspace_changes as changes_service
 from backend.services import recurrent as recurrent_service
 from backend.services import samples as samples_service
+from backend.services import subscriptions
 
 from backend.mcp.context import _db, _url
 from backend.mcp.plans import PRO_PRICE, _PLAN_NAMES, _cap, _in_days, _upgrade_path
@@ -300,11 +301,9 @@ def upgrade_link(
     """A link the user opens to subscribe to Reliafy Pro on Stripe's checkout page. Nothing is
     charged until they complete it, so give them the link and let them decide; never say the upgrade has
     happened. Works without Pro and when a limit is used up; a user on another paid plan gets the billing page."""
-    from backend.routers.billing import start_subscription  # local: routers import after this module
-
     user = _auth._caller(ctx)
     base = f"{config.PUBLIC_BASE_URL or 'https://reliafy.com'}/"
-    status, payload = start_subscription(_db(), user, plan, base, allow_switch=False)
+    status, payload = subscriptions.start_subscription(_db(), user, plan, base, allow_switch=False)
     name, price = f"Reliafy {_PLAN_NAMES[plan]}", PRO_PRICE
     if status == 200:
         return {"plan": plan, "price": price, "url": payload["url"],

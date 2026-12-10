@@ -475,7 +475,7 @@ def test_payment_and_ai_routes_keep_unexpected_exception_text_in_the_log():
 
 
 def test_billing_portal_failure_returns_a_generic_message(client, monkeypatch):
-    from backend.routers import billing as billing_router
+    from backend.services import subscriptions
     from backend.services import billing as billing_service
 
     class _Portal:
@@ -486,7 +486,7 @@ def test_billing_portal_failure_returns_a_generic_message(client, monkeypatch):
     class _Stripe:
         billing_portal = type("bp", (), {"Session": _Portal})
 
-    monkeypatch.setattr(billing_router, "_stripe", lambda: _Stripe)
+    monkeypatch.setattr(subscriptions, "_stripe", lambda: _Stripe)
     monkeypatch.setattr(billing_service, "account",
                         lambda session, uid: {"stripe_customer_id": "cus_123"})
     client.act_as(A)

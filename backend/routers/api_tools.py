@@ -154,7 +154,7 @@ def authenticate(authorization: str | None) -> dict:
     HTTPException: 401 (no or bad credentials), 402 (a token without API
     access), 403 (an ingest-only token), 429 (the per-user rate limit)."""
     from backend import mcp_server
-    from backend.routers.ingest import _rate_check
+    from backend.services.api_rate import _rate_check
     from backend.services import billing as billing_service
     from backend.services import usage as usage_service
 

@@ -21,7 +21,7 @@ from backend.db import get_session
 from backend.services import assistant as assistant_service
 from backend.services import report_draft
 from backend.services import report_facts
-from backend.services import report_view
+from backend.routers import report_view
 from backend.services import reports as reports_service
 from backend.services import access as access_service
 from backend.services.access import AccessCtx, get_access

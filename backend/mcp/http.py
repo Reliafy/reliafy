@@ -86,7 +86,7 @@ class McpHttpApp:
             await JSONResponse({"detail": message}, status_code=status, headers=headers)(scope, receive, send)
             return
         try:
-            from backend.routers.ingest import _rate_check
+            from backend.services.api_rate import _rate_check
 
             _rate_check(user["uid"])
         except HTTPException as exc:

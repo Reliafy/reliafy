@@ -271,9 +271,9 @@ def test_ingest_dataset_lives_appends_and_refits(client):
 
 
 def test_ingest_rate_limit(client, monkeypatch):
-    from backend.routers import ingest as ingest_router
+    from backend.services import api_rate
 
-    monkeypatch.setattr(ingest_router, "_RATE_LIMIT", 3)
+    monkeypatch.setattr(api_rate, "_RATE_LIMIT", 3)
     client.act_as(A)
     raw = client.post("/api/tokens", json={"name": "t"}).json()["token"]
     client.act_as(None)
