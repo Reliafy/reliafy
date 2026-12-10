@@ -63,14 +63,14 @@ test("a folded section says what's inside; open, it doesn't", () => {
 // copied by hand any more.
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const MIGRATED = ["FmeaPanels.jsx", "MissionSide.jsx", "ModelTable.jsx", "TaskTreeTable.jsx", "RcmPositionPanel.jsx",
-  "RcmWorksheet.jsx", "MeasurementTable.jsx", "MaintenanceTask.jsx", "../views/AssetExplorer.jsx"];
+  "RcmWorksheet.jsx", "MeasurementTable.jsx", "MaintenanceTask.jsx", "../features/explorer/rcm.jsx"];
 
 test("no hand-copied panel head left: each Explorer panel uses Panel", () => {
   for (const f of MIGRATED) {
     const src = read(f);
     assert.doesNotMatch(src, /rw-panel-(head|btns|kind|top|title|acts)\b/, f);
     assert.doesNotMatch(src, /className="ghost sm rw-x"/, f);
-    assert.match(src, /from "(\.\.\/components|\.)\/Panel\.jsx"/, f);
+    assert.match(src, /from "((\.\.\/)+components|\.)\/Panel\.jsx"/, f);
   }
 });
 

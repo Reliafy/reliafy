@@ -1,9 +1,9 @@
-// The Explorer page's module-level pieces (views/AssetExplorer.jsx): its constants, the small
+// The Explorer page's module-level pieces: its constants, the small
 // functions over the tree's rows, and the two window-width hooks. Nothing here reads the page's state.
-import useMediaQuery from "../useMediaQuery.js";
-import { NARROW_TABLE } from "../explorerRcm.js";
-import { WIDE_TABLE } from "../fmeaWorksheet.js";
-import { buildDisplay } from "../assetTree.js";
+import useMediaQuery from "../../useMediaQuery.js";
+import { NARROW_TABLE } from "../../explorerRcm.js";
+import { WIDE_TABLE } from "../../fmeaWorksheet.js";
+import { buildDisplay } from "../../assetTree.js";
 
 // A part marked as never failing (a frame, a bracket): said instead of "No model yet".
 const NEVER_FAILS = "Doesn't fail (always works)";

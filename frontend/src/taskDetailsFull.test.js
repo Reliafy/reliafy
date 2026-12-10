@@ -8,7 +8,7 @@ const SRC = new URL("./", import.meta.url);
 const read = (rel) => readFileSync(new URL(rel, SRC), "utf8");
 
 test("opening a task row (double-click, Enter, Open…) expands the details across the table on a wide screen", () => {
-  const src = read("views/AssetExplorer.jsx");
+  const src = read("features/explorer/tasks.jsx");
   const open = src.slice(src.indexOf("const openTaskRow"), src.indexOf("const openOptimise"));
   assert.match(open, /if \(!phone\) setExpanded\(true\)/);
   assert.match(src, /onOpen: \(key\) => \{\n\s*const r = display\.rows\.get\(key\);\n\s*return openTaskRow\(r\);/); // the table's double-click
@@ -22,7 +22,7 @@ test("the task side offers Back to table and Esc returns before it closes", () =
   // The shared Panel draws Back to table and Esc's collapse-then-close (panel.test.js).
   assert.match(side, /<Panel mode=\{mode\} className="mt-panel mt-task-panel"/);
   assert.match(side, /onCollapse: canExpand \? onCollapse : null/);
-  assert.match(read("views/AssetExplorer.jsx"), /<TaskSide [^>]*\n\s*expanded=\{wideDetails\} onExpand=\{expandDetails\} onCollapse=\{collapseDetails\}/);
+  assert.match(read("features/explorer/tasks.jsx"), /<TaskSide [^>]*\n\s*expanded=\{wideDetails\} onExpand=\{expandDetails\} onCollapse=\{collapseDetails\}/);
 });
 
 // The task's details follow the design system: the task's name is the panel's title, the fields are

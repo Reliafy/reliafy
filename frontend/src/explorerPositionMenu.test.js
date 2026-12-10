@@ -105,7 +105,8 @@ test("Import maintenance plan… is a position's only: a location has no tasks o
 });
 
 test("the Maintenance tab opens the shared import in plan mode, and says how many tasks it added", () => {
-  const src = readFileSync(new URL("./views/AssetExplorer.jsx", import.meta.url), "utf8");
+  const part = (f) => readFileSync(new URL(`./features/explorer/${f}`, import.meta.url), "utf8");
+  const src = ["rowMenu.js", "side.jsx", "detailsAcross.js", "table.jsx"].map(part).join("\n");
   assert.match(src, /id === "maint-import-plan"\) return setSheetFor\(\{ id: r\.key, name: r\.ref\.name, mode: "plan" \}\)/);
   assert.match(src, /<RcmImportPane[^>]*position=\{sheetFor\} mode=\{sheetFor\.mode \|\| "rcm"\}/);
   assert.match(src, /pos\.mode === "plan"\) \{\s*ptasks\.load\(\);\s*say\(planImportedText\(/);
@@ -174,7 +175,7 @@ test("focusKinds: the tab's kinds inside the row; isolateKindOpen opens the way 
 
 test("a double-click on a work package opens its details across the table, with Back to table", () => {
   assert.equal(opensWide({ type: "mpkg" }), true);
-  const src = readFileSync(new URL("./views/AssetExplorer.jsx", import.meta.url), "utf8");
+  const src = readFileSync(new URL("./features/explorer/tasks.jsx", import.meta.url), "utf8");
   assert.match(src, /if \(isPackageRow\(r\)( \|\| isPackageExtra\(r\))?\) return openPackageView\(r\.ref\.pkg, \{ wide: true \}\)/);
   assert.match(src, /<PackageSide [^>]*\n\s*expanded=\{wideDetails\} onExpand=\{expandDetails\} onCollapse=\{collapseDetails\}/);
   const side = readFileSync(new URL("./components/TaskTreeTable.jsx", import.meta.url), "utf8");

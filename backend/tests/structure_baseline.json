@@ -1,7 +1,5 @@
 {
-  "oversize": {
-    "frontend/src/views/AssetExplorer.jsx": 4291
-  },
+  "oversize": {},
   "imports": [
     "backend/maintenance/daily.py -> backend.routers.field_reports",
     "backend/mcp/actions/workspace.py -> backend.routers.billing",

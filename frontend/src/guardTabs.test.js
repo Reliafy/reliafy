@@ -42,7 +42,7 @@ const TAB_FRAMES = {
   "views/StrategyTestPlanning.jsx": "page",
   "views/DatasetPage.jsx": "page: the dataset's parts, at the top of its main column",
   "components/ApiReference.jsx": "page: the API docs' example language",
-  "views/AssetExplorer.jsx": "panel: the Explorer's detail panel and table area",
+  "features/explorer/summary.jsx": "panel: the Explorer's detail panel and table area",
   "components/TreeDetail.jsx": "panel: the Explorer's detail panel",
   "components/StrategyPane.jsx": "panel: a pane in the Explorer's table area, its own frame",
 };
