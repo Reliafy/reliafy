@@ -7,6 +7,11 @@ import PercentField from "../../../components/PercentField.jsx";
 import { Checkbox, Select, TextInput } from "../../../components/ui/Controls.jsx";
 import Field from "../../../components/ui/Field.jsx";
 import QuantityInput from "../../../components/ui/QuantityInput.jsx";
+import Reason from "../../../components/ui/Reason.jsx";
+import SegmentedControl from "../../../components/ui/SegmentedControl.jsx";
+import { roundSig } from "../../../format.js";
+import { jobStatusText } from "./availabilityText.js";
+import { WINDOW_PRESETS } from "./calcInputs.js";
 
 // "As of now", said in words beside the box: tick it to give each block its
 // state today (its age, or that it has failed) and run the results from now
@@ -143,5 +148,99 @@ export function ReliabilityInputs({ horizon, unitLabel, unitWords = null, evalT,
       <AsOfToggle checked={asOf} onChange={onAsOf} />
       {!asOf && action}
     </div>
+  );
+}
+
+// The action comes after the settings it uses: settings, then Calculate,
+// then the answer. Beside it: why it can't be pressed, Cancel for a simulation computing in the
+// request, and a queued job's status.
+export function CalculateAction({ result, stale, dirty, blocked, countedOnly, checking, phase, busy, job, onCalculate, onCancel }) {
+  return (
+    <div className="rbd-calc-actions">
+      <button
+        data-wt="rbd-calculate"
+        // The next step until there's a current result; then the results'
+        // own action (a simulation, say) is the primary one.
+        className={result && !stale && !dirty ? "secondary" : ""}
+        onClick={onCalculate}
+        disabled={blocked || !!countedOnly || checking || phase === "calculating"}
+        title={blocked || countedOnly ? undefined : "Check the diagram and calculate"}
+      >
+        {checking
+          ? "Checking…"
+          : phase === "calculating"
+          ? "Calculating…"
+          : result && (stale || dirty)
+          ? "Calculate again"
+          : "Calculate"}
+      </button>
+      <Reason>
+        {blocked ? "Fix the diagram's problems first (below)"
+          : countedOnly ? `Some blocks count ${countedOnly}, which only the phased mission below counts: its answer is this diagram's.`
+          : null}
+      </Reason>
+      {phase === "calculating" && busy === "simulate" && !job && (
+        <button type="button" className="secondary" onClick={onCancel}>
+          Cancel
+        </button>
+      )}
+      {dirty && (
+        <span className="text-muted">Calculate again to apply your changes.</span>
+      )}
+      {job && (
+        <span className="rbd-job-status text-muted sm" role="status" aria-live="polite">
+          {jobStatusText(job)}
+        </span>
+      )}
+    </div>
+  );
+}
+
+// The horizon of a repairable diagram (#311): the presets, the long run (Auto in the Reliability
+// view: no long run there) or Custom with one number. The values are the calculator's state;
+// ``answerAtHorizon`` also reads the answer at a horizon picked in the Reliability view.
+export function WindowControl({ asOf, relView, windowPreset, hpu, unitLabel, unitWords, autoWindow, tMax, tMaxAuto,
+                                setCustomWindow, setTMax, setTMaxAuto, answerAtHorizon }) {
+  return (
+    <>
+      <SegmentedControl
+        label={asOf ? "Out to (from now)" : "Out to (the horizon)"}
+        showLabel
+        value={windowPreset}
+        onChange={(v) => {
+          if (v === "custom") {
+            setCustomWindow(true);
+            return;
+          }
+          setCustomWindow(false);
+          const p = WINDOW_PRESETS.find((w) => w.id === v);
+          const value = p ? String(roundSig(p.hours / hpu, 6)) : "";
+          setTMax(value);
+          setTMaxAuto(!p);
+          if (p) answerAtHorizon(value);
+        }}
+        options={[
+          ...(hpu ? WINDOW_PRESETS.map((w) => ({ value: w.id, label: w.chip })) : []),
+          relView
+            ? { value: "long", label: "Auto", title: "An automatic horizon, sized to the system" }
+            : { value: "long", label: "Long run", title: "The long-run (steady-state) availability; figures over time use an automatic horizon" },
+          { value: "custom", label: "Custom", title: "A horizon of your own length" },
+        ]}
+      />
+      {windowPreset === "custom" && (
+        <QuantityInput
+          chars={10}
+          min="0"
+          label={`Horizon${unitLabel}`} unit={unitWords}
+          placeholder={autoWindow ? `auto (${autoWindow})` : "length"}
+          value={tMax === "" || tMaxAuto ? "" : tMax}
+          onChange={(v) => {
+            setTMax(v);
+            setTMaxAuto(v === "");
+            answerAtHorizon(v);
+          }}
+        />
+      )}
+    </>
   );
 }

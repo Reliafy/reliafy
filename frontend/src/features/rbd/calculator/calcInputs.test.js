@@ -1,0 +1,67 @@
+// The calculator's builders: what is sent as the blocks' state now, which blocks can take one, and
+// the horizon's presets and words.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { autoWindowText, covNodesOf, currentStatePayload, presetAt, stateBlocksOf, windowLabelOf, WINDOW_PRESETS } from "./calcInputs.js";
+
+const life = { kind: "life", distribution: "Weibull" };
+const node = (id, data = {}, type = "component") => ({ id, type, data: { label: id.toUpperCase(), ...data } });
+
+test("the state now is sent only when asked for, and only for blocks that were set", () => {
+  const stateBlocks = [{ id: "a" }, { id: "b" }, { id: "c", wear: { unit: "mm", limit: 5 } }, { id: "d", jointNow: true }, { id: "e" }];
+  const blockStates = {
+    a: { mode: "age", value: "120" }, b: { mode: "down", value: "" }, c: { mode: "level", value: "2" },
+    d: { mode: "joint", joint: { modelId: "m1" } }, e: { mode: "new", value: "9" },
+  };
+  assert.equal(currentStatePayload({ asOf: false, stateBlocks, blockStates, repairable: true }), null);
+  assert.deepEqual(currentStatePayload({ asOf: true, stateBlocks, blockStates, repairable: true }), {
+    a: { age: 120 }, b: { down: true, since: 0 }, c: { level: 2 }, d: { joint: { modelId: "m1" } },
+  });
+  // Non-repairable: a block that is out has failed for good.
+  assert.deepEqual(currentStatePayload({ asOf: true, stateBlocks, blockStates: { b: { mode: "failed", value: "3" } }, repairable: false }),
+    { b: { failed: true } });
+  // Every block left New (or an age of 0): nothing to send.
+  assert.equal(currentStatePayload({ asOf: true, stateBlocks, blockStates: { a: { mode: "age", value: "0" } }, repairable: false }), null);
+});
+
+test("blocks that can take a state now: components, not pinned, not condition-based or per-demand", () => {
+  const nodes = [
+    node("input", {}, "input"), node("a", { model: life }), node("b", { model: life, state: "failed" }),
+    node("c", { model: { kind: "joint" } }), node("d", { model: { kind: "per_demand" } }),
+    node("e", { model: { kind: "wear", level_unit: "mm", threshold: 4 } }),
+  ];
+  const blocks = stateBlocksOf(nodes, "Hours", true);
+  assert.deepEqual(blocks.map((b) => b.id), ["a", "e"]);
+  assert.deepEqual(blocks[0], { id: "a", label: "A", own: null, wear: null, jointNow: true });
+  assert.deepEqual(blocks[1].wear, { unit: "mm", limit: 4 });
+  assert.equal(blocks[1].jointNow, false);
+  assert.equal(stateBlocksOf(nodes, "Hours", false)[0].jointNow, false);
+  assert.deepEqual(stateBlocksOf(undefined, "Hours", false), []);
+});
+
+test("covariate blocks are the regression models with covariates", () => {
+  const covariates = [{ name: "temp", default: 40 }];
+  const nodes = [node("a", { model: life }), node("b", { model: { kind: "regression", covariates, model_id: "m9" }, covariate_schedules: { temp: [] } }),
+                 node("c", { model: { kind: "regression", covariates: [] } })];
+  assert.deepEqual(covNodesOf(nodes), [{ id: "b", label: "B", covariates, modelId: "m9", schedules: { temp: [] } }]);
+  assert.deepEqual(covNodesOf(null), []);
+});
+
+test("the horizon's presets and words", () => {
+  assert.deepEqual(WINDOW_PRESETS.map((w) => [w.id, w.hours]), [["month", 730], ["year", 8760], ["5y", 43800]]);
+  assert.equal(presetAt(8760, 1).id, "year");
+  assert.equal(presetAt(365, 24).id, "year");
+  assert.equal(presetAt(200, 1), undefined);
+  assert.equal(presetAt(8760, null), null);
+  assert.equal(windowLabelOf(null, 1, "Hours"), null);
+  assert.equal(windowLabelOf(730, 1, "Hours"), "1 month");
+  assert.equal(windowLabelOf(200, 1, ""), "200");
+  assert.match(windowLabelOf(200, 1, "Hours"), /^200 /);
+  // The automatic window, in years, only while the horizon is automatic.
+  const result = { kind: "repairable", exact: { window: 17520 } };
+  assert.equal(autoWindowText(result, 1, true), "≈ 2 years");
+  assert.equal(autoWindowText({ kind: "repairable", t_simulation: 8760 }, 1, true), "≈ 1 year");
+  assert.equal(autoWindowText(result, 1, false), null);
+  assert.equal(autoWindowText(result, null, true), null);
+  assert.equal(autoWindowText({ kind: "series" }, 1, true), null);
+});

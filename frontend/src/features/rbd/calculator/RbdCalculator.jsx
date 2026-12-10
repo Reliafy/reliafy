@@ -2,15 +2,12 @@
 // consumes the shared result (``validation`` + ``stale``) and only offers the
 // reliability calculation once the diagram is valid (non-analytic nodes such
 // as standby are solved by simulation).
-import { needsUsageRate } from "../../../unitConvert.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { urlAsk } from "../../../urlAsks.js";
 import { Link } from "react-router-dom";
-import { analyzeRbd, cancelRbdJob, getActiveRbdJob, getRbdJob, validateRbd } from "../../../api.js";
-import { hasSubsystems, placeholderNote } from "../../../rbdPlaceholders.js";
+import { analyzeRbd, cancelRbdJob } from "../../../api.js";
 import { missionOnly } from "../../../rbdMission.js";
 import { CANCELLED_TEXT, createRunGuard } from "../../../jobCancel.js";
-import { pollJob } from "../../../jobPolling.js";
 import ValidationPanel from "../../../components/RbdValidation.jsx";
 import { graphSignature, resultIsStale } from "../../../rbdSignature.js";
 import RbdEmptyState from "../../../components/RbdEmptyState.jsx";
@@ -18,9 +15,6 @@ import { diagramGap } from "../../../rbdReadiness.js";
 import CovariatesModal from "../../../components/CovariatesModal.jsx";
 import { covariatesInUse } from "../../../rbdTvc.js";
 import BoundCovariatesModal from "../../../components/BoundCovariatesModal.jsx";
-import { boundNodes } from "../../../covariate.js";
-import { getBoundBlocks, getRbdAgesNow } from "../../../api.js";
-import { prefillAges } from "../../../rbdAgesNow.js";
 import AvailabilityCompare from "../../../components/AvailabilityCompare.jsx";
 import RbdCompareDesigns from "../../../components/RbdCompareDesigns.jsx";
 import RbdProduction from "../../../components/RbdProduction.jsx";
@@ -28,7 +22,7 @@ import WhatToImprove from "../../../components/WhatToImprove.jsx";
 import { runsPath } from "../../../rbdRuns.js";
 import { unitInText } from "../../../components/unitText.js";
 import SegmentedControl from "../../../components/ui/SegmentedControl.jsx";
-import { formatNumber, roundSig } from "../../../format.js";
+import { roundSig } from "../../../format.js";
 import { hoursPerUnit } from "../../../components/rbdModelText.js";
 import { RBD_CALCULATED_EVENT, RBD_EVALUATE_AT_EVENT } from "../../../rbdBuilderOps.js";
 import { bandDefault } from "../../../rbdCalcText.js";
@@ -37,26 +31,19 @@ import Field from "../../../components/ui/Field.jsx";
 import QuantityInput from "../../../components/ui/QuantityInput.jsx";
 import Callout from "../../../components/ui/Callout.jsx";
 import { ProLink } from "../../../components/ui/ProPrompt.jsx";
-import Reason from "../../../components/ui/Reason.jsx";
-import { jobStatusText, savedOn } from "./availabilityText.js";
+import { savedOn } from "./availabilityText.js";
 import { AvailabilityUpgrade } from "./SimulationActions.jsx";
 import { AvailabilityView } from "./AvailabilityView.jsx";
 import { CovariatesUsed, Results } from "./Results.jsx";
-import { AsOfToggle, AsOfPanel, ReliabilityInputs } from "./Inputs.jsx";
+import { AsOfToggle, AsOfPanel, CalculateAction, ReliabilityInputs, WindowControl } from "./Inputs.jsx";
+import { autoWindowText, covNodesOf, currentStatePayload, presetAt, stateBlocksOf, windowLabelOf } from "./calcInputs.js";
+import { useBoundNeeds, usePlaceholderNote, useSimulationJob, useTreeAges } from "./hooks.js";
 
 // A repairable diagram's two answers (inner views of the Calculator tab): the availability, and the
 // reliability, the time to the first system failure.
 const VIEWS = [
   { value: "availability", label: "Availability", title: "How much of the time the system is up, with repairs" },
   { value: "reliability", label: "Reliability", title: "How long until the system first goes down, and the chance it runs a time without a stoppage" },
-];
-
-// Window presets for a repairable diagram (#311), in hours.
-// ``chip`` says the length it uses (FLT-J07: a contract month of 720 h isn't the app's 730 h).
-const WINDOW_PRESETS = [
-  { id: "month", label: "1 month", chip: "1 month (730 h)", hours: 730 },
-  { id: "year", label: "1 year", chip: "1 year (8,760 h)", hours: 8760 },
-  { id: "5y", label: "5 years", chip: "5 years (43,800 h)", hours: 43800 },
 ];
 
 export default function RbdCalculator({
@@ -115,9 +102,6 @@ export default function RbdCalculator({
   // non-repairable (#173, where a failed block stays failed).
   const [asOf, setAsOf] = useState(false);
   const [blockStates, setBlockStates] = useState({}); // {nodeId: {mode: "new"|"age"|"down"|"failed", value}}
-  // Each block's age from the item fitted at its position (a diagram built from the tree), read
-  // when "As of now" is ticked: {sources: {nodeId: {text, missing?, guessed?}}, note}.
-  const [treeAges, setTreeAges] = useState({ sources: {}, note: null });
   // Non-repairable (#173): the design life, the time R(t) falls to this (%).
   const [targetPct, setTargetPct] = useState("90");
   const [busy, setBusy] = useState(null); // null | "exact" | "simulate": what the running request adds
@@ -142,65 +126,19 @@ export default function RbdCalculator({
   const countedOnly = !!validation && !checkStale ? missionOnly(validation) : "";
   const hpu = hoursPerUnit(graph.unit);
 
-  // Blocks whose non-repairable model is a guessed starting point (the assistant marks
-  // them placeholder:true). The numbers run fine; the results just aren't real.
-  // Counted through every sub-system by the server (the diagram's check); until it has checked
-  // a diagram with sub-systems, the count is asked for here (W2: never "1 placeholder" for 27).
-  const [heldTally, setHeldTally] = useState(null); // {sig, held}
-  const withSubs = hasSubsystems(graph);
-  const graphRef = useRef(graph);
-  graphRef.current = graph;
-  const checked = !!validation?.placeholder_blocks;
-  useEffect(() => {
-    if (!withSubs || checked) return undefined;
-    let live = true;
-    validateRbd(graphRef.current)
-      .then((v) => { if (live) setHeldTally({ sig: graphSig, held: v?.placeholder_blocks || null }); })
-      .catch(() => {});
-    return () => { live = false; };
-  }, [withSubs, checked, graphSig]);
-  const phNote = useMemo(
-    () => placeholderNote(graph, validation?.placeholder_blocks || (heldTally?.sig === graphSig ? heldTally.held : null)),
-    [graph, validation, heldTally, graphSig]
-  );
+  // Blocks whose non-repairable model is a guessed starting point: the note that says so.
+  const phNote = usePlaceholderNote({ graph, graphSig, validation });
 
   // Nodes backed by a proportional-hazards model need covariate values before
   // they can be evaluated.
-  const covNodes = useMemo(
-    () =>
-      (graph.nodes || [])
-        .filter(
-          (n) =>
-            n.data?.model?.kind === "regression" &&
-            (n.data.model.covariates || []).length
-        )
-        .map((n) => ({
-          id: n.id,
-          label: n.data.label || n.id,
-          covariates: n.data.model.covariates,
-          modelId: n.data.model.modelId || n.data.model.model_id || null,
-          schedules: n.data.covariate_schedules || null, // #52
-        })),
-    [graph.nodes]
-  );
+  const covNodes = useMemo(() => covNodesOf(graph.nodes), [graph.nodes]);
 
   const covValue = (node, c) => covValues[node.id]?.[c.name] ?? c.default;
 
   // Blocks whose covariates were left open at their positions (NSWC-11, ALT, PH): what each still
   // needs, from the server, so the calculator says which blocks need what before it runs.
-  const bound = useMemo(() => boundNodes(graph), [graph]);
   const [showBound, setShowBound] = useState(false);
-  const [boundNeeds, setBoundNeeds] = useState([]);
-  const boundSig = JSON.stringify([bound.map((n) => [n.id, n.data]), graph.conditions || []]);
-  useEffect(() => {
-    if (!bound.length) { setBoundNeeds([]); return undefined; }
-    let live = true;
-    const t = setTimeout(() => {
-      getBoundBlocks({ nodes: bound, conditions: graph.conditions || [] })
-        .then((d) => live && setBoundNeeds((d.blocks || []).map((b) => b.needs || b.problem).filter(Boolean)), () => {});
-    }, 250);
-    return () => { live = false; clearTimeout(t); };
-  }, [boundSig]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { bound, boundNeeds } = useBoundNeeds(graph);
 
   // The covariate payload sent to the backend (filled with defaults).
   const covPayload = () => {
@@ -214,53 +152,14 @@ export default function RbdCalculator({
 
   // The blocks a current state can be given: components not pinned working/failed.
   const stateBlocks = useMemo(
-    () =>
-      (graph.nodes || [])
-        // A condition-based block is already as of now (its unit's age from
-        // its readings): another age would condition it twice.
-        // A one-shot block (a chance per demand) has no age either.
-        .filter((n) => n.type === "component" && !["working", "failed"].includes(n.data?.state)
-          && n.data?.model?.kind !== "joint" && n.data?.model?.kind !== "per_demand")
-        // A block counted in landings or starts (no usage rate) takes its age in them: a mission whose
-        // phases count them runs it on them.
-        .map((n) => ({ id: n.id, label: n.data?.label || n.id,
-                       own: needsUsageRate(n.data?.model, graph.unit) ? n.data.model.unit : null,
-                       // A wear block can be given its wear measured today instead of an age.
-                       wear: n.data?.model?.kind === "wear" ? { unit: n.data.model.level_unit || "", limit: n.data.model.threshold } : null,
-                       // A repairable block on a plain life model (its replacements' life) can have its
-                       // unit now judged by a condition and life model.
-                       jointNow: !!graph.repairable && !!n.data?.model && !n.data?.duty
-                         && !["repairable", "regression", "wear", "degrading"].includes(n.data.model.kind)
-                         && !n.data?.covariate_schedules && !n.data?.repair_quality })),
+    () => stateBlocksOf(graph.nodes, graph.unit, graph.repairable),
     [graph.nodes, graph.unit, graph.repairable]
   );
 
   // "As of now" on a diagram saved from (or linked to) the tree: read each block's age from the
   // item fitted at its position, fill the blocks not set yet, and say where each came from (or why
   // a block has none). Without the tree (a hand-drawn diagram, Maintenance off) nothing changes.
-  const stateBlocksRef = useRef(stateBlocks);
-  stateBlocksRef.current = stateBlocks;
-  useEffect(() => {
-    if (!asOf || !rbdId) return undefined;
-    let live = true;
-    getRbdAgesNow(rbdId, graphRef.current)
-      .then((ages) => {
-        if (!live || !ages) return;
-        // The words beside each block don't depend on what the user set; the states do, so they're
-        // filled from the latest states inside the updater (a block the user set keeps its value).
-        const { sources } = prefillAges(ages, stateBlocksRef.current, {});
-        setBlockStates((prev) => prefillAges(ages, stateBlocksRef.current, prev).states);
-        const filled = Object.values(ages.blocks || {}).filter((r) => r.age != null).length;
-        setTreeAges({
-          sources,
-          note: ages.position
-            ? `Ages read from what's fitted on the tree under ${ages.position.name}${filled ? "" : " (none found)"}: change any you know better.`
-            : null,
-        });
-      })
-      .catch(() => { if (live) setTreeAges({ sources: {}, note: null }); });
-    return () => { live = false; };
-  }, [asOf, rbdId, graphSig]); // eslint-disable-line react-hooks/exhaustive-deps
+  const treeAges = useTreeAges({ asOf, rbdId, graph, graphSig, stateBlocks, setBlockStates });
 
   const jointBlocks = useMemo(
     () => (graph.nodes || []).filter((n) => n.data?.model?.kind === "joint").map((n) => n.data?.label || n.id),
@@ -269,22 +168,7 @@ export default function RbdCalculator({
 
   // The current state sent to the backend: {id: {down: true, since} | {age}}
   // for a repairable diagram, {id: {failed: true} | {age}} for a non-repairable one.
-  const statePayload = () => {
-    if (!asOf) return null;
-    const out = {};
-    for (const b of stateBlocks) {
-      const st = blockStates[b.id];
-      if (!st || st.mode === "new") continue;
-      const v = st.value === "" || st.value == null ? 0 : Number(st.value);
-      const isOut = st.mode === "down" || st.mode === "failed"; // down (repairable) or failed
-      if (isOut && graph.repairable) out[b.id] = { down: true, since: v };
-      else if (isOut) out[b.id] = { failed: true };
-      else if (st.mode === "joint" && b.jointNow && st.joint) out[b.id] = { joint: st.joint };
-      else if (st.mode === "age" && v > 0) out[b.id] = { age: v };
-      else if (st.mode === "level" && b.wear && st.value !== "" && st.value != null) out[b.id] = { level: v };
-    }
-    return Object.keys(out).length ? out : null;
-  };
+  const statePayload = () => currentStatePayload({ asOf, stateBlocks, blockStates, repairable: graph.repairable });
 
   // The design life's target reliability (0–1), or null when blank or invalid.
   // Typed as 90 (percent.js): 0.9 is asked about, not taken as 0.9%.
@@ -318,14 +202,9 @@ export default function RbdCalculator({
   // (#300: "auto" chose 35,521 h when a year was wanted).
   const matchedPreset = tMax === "" || tMaxAuto
     ? "long"
-    : (hpu && WINDOW_PRESETS.find((w) => Math.abs(Number(tMax) * hpu - w.hours) < 1e-6 * w.hours)?.id) || null;
+    : presetAt(Number(tMax), hpu)?.id || null;
   const windowPreset = customWindow || !matchedPreset ? "custom" : matchedPreset;
-  const autoWindow = (() => {
-    const w = result?.kind === "repairable" ? result.exact?.window ?? result.t_simulation : null;
-    if (!w || !hpu || !(tMax === "" || tMaxAuto)) return null;
-    const years = (w * hpu) / 8760;
-    return `≈ ${formatNumber(years, { sig: 2 })} year${years === 1 ? "" : "s"}`;
-  })();
+  const autoWindow = autoWindowText(result, hpu, tMax === "" || tMaxAuto);
   // The window the shown result was calculated over (null: the long run), and in words.
   const sentT = (() => {
     try {
@@ -334,12 +213,7 @@ export default function RbdCalculator({
       return null;
     }
   })();
-  const sentWindowLabel = (() => {
-    const t = sentT;
-    if (t == null) return null;
-    const p = hpu && WINDOW_PRESETS.find((w) => Math.abs(t * hpu - w.hours) < 1e-6 * w.hours);
-    return p ? p.label : `${formatNumber(t)}${graph.unit ? ` ${unitInText(graph.unit)}` : ""}`;
-  })();
+  const sentWindowLabel = windowLabelOf(sentT, hpu, graph.unit);
 
   // ``simulate`` asks for the (paid) simulation; ``exact`` for the exact
   // figures of a diagram above the automatic size cap. A plain Calculate of a
@@ -511,60 +385,8 @@ export default function RbdCalculator({
     if (id) cancelRbdJob(id).catch(() => {}); // the page has stopped either way
   };
 
-  // Poll the in-flight job until it finishes. Survives transient network
-  // errors (keeps trying, more slowly); gives up after a run of failures.
-  const jobId = job?.job_id;
-  useEffect(() => {
-    if (!jobId) return undefined;
-    setPhase("calculating");
-    setBusy("simulate");
-    const finish = () => {
-      setJob(null);
-      setBusy(null);
-    };
-    return pollJob(() => getRbdJob(jobId), (view) => {
-      if (view.status === "done") {
-        finish();
-        // The whole payload: the simulation with the exact figures beside it (kept for the
-        // Availability view when the Reliability view is open).
-        if (viewRef.current === "availability") setResult(view.result);
-        else stash.current.availability = { ...(stash.current.availability || {}), result: view.result };
-        setPhase("idle");
-        return true;
-      }
-      if (view.status === "failed") {
-        finish();
-        setError(view.error || "The calculation failed.");
-        setPhase("error");
-        return true;
-      }
-      if (view.status === "cancelled") {
-        // Cancelled elsewhere (another tab, the run history).
-        finish();
-        setCancelNote(CANCELLED_TEXT);
-        setPhase("idle");
-        return true;
-      }
-      setJob((prev) => (prev && prev.job_id === jobId ? { ...prev, ...view } : prev));
-      return false;
-    }, (err) => {
-      finish();
-      setError(err.status === 404 ? "The calculation was lost — run it again." : err.message);
-      setPhase("error");
-    });
-  }, [jobId]);
-
-  // After a reload, pick up this diagram's simulation if one is still in flight.
-  const resumed = useRef(null);
-  useEffect(() => {
-    if (!rbdId || !graph.repairable || resumed.current === rbdId) return;
-    resumed.current = rbdId;
-    getActiveRbdJob(rbdId)
-      .then(({ job: active }) => {
-        if (active && (active.status === "queued" || active.status === "running")) setJob(active);
-      })
-      .catch(() => {}); // nothing to resume
-  }, [rbdId, graph.repairable]);
+  // Poll the in-flight job until it finishes, and after a reload pick up this diagram's simulation.
+  useSimulationJob({ job, setJob, rbdId, repairable: graph.repairable, viewRef, stash, setPhase, setBusy, setResult, setError, setCancelNote });
 
   // ?calc=1 (or ?compare=, which needs an answer to compare with): Calculate pressed once, as the
   // page opens, when the saved diagram is in (urlAsks.js).
@@ -613,43 +435,11 @@ export default function RbdCalculator({
   // The action comes after the settings it uses: settings, then Calculate,
   // then the answer.
   const action = (
-    <div className="rbd-calc-actions">
-      <button
-        data-wt="rbd-calculate"
-        // The next step until there's a current result; then the results'
-        // own action (a simulation, say) is the primary one.
-        className={result && !stale && !dirty ? "secondary" : ""}
-        onClick={() => calculate(false)}
-        disabled={blocked || !!countedOnly || checking || phase === "calculating"}
-        title={blocked || countedOnly ? undefined : "Check the diagram and calculate"}
-      >
-        {checking
-          ? "Checking…"
-          : phase === "calculating"
-          ? "Calculating…"
-          : result && (stale || dirty)
-          ? "Calculate again"
-          : "Calculate"}
-      </button>
-      <Reason>
-        {blocked ? "Fix the diagram's problems first (below)"
-          : countedOnly ? `Some blocks count ${countedOnly}, which only the phased mission below counts: its answer is this diagram's.`
-          : null}
-      </Reason>
-      {phase === "calculating" && busy === "simulate" && !job && (
-        <button type="button" className="secondary" onClick={cancelSimulation}>
-          Cancel
-        </button>
-      )}
-      {dirty && (
-        <span className="text-muted">Calculate again to apply your changes.</span>
-      )}
-      {job && (
-        <span className="rbd-job-status text-muted sm" role="status" aria-live="polite">
-          {jobStatusText(job)}
-        </span>
-      )}
-    </div>
+    <CalculateAction
+      result={result} stale={stale} dirty={dirty} blocked={blocked} countedOnly={countedOnly}
+      checking={checking} phase={phase} busy={busy} job={job}
+      onCalculate={() => calculate(false)} onCancel={cancelSimulation}
+    />
   );
 
   // The horizon of a non-repairable diagram: the x-axis limit.
@@ -677,46 +467,11 @@ export default function RbdCalculator({
   // The horizon of a repairable diagram (#311): the presets, the long run (Auto in the Reliability
   // view: no long run there) or Custom with one number.
   const windowControl = (
-    <>
-      <SegmentedControl
-        label={asOf ? "Out to (from now)" : "Out to (the horizon)"}
-        showLabel
-        value={windowPreset}
-        onChange={(v) => {
-          if (v === "custom") {
-            setCustomWindow(true);
-            return;
-          }
-          setCustomWindow(false);
-          const p = WINDOW_PRESETS.find((w) => w.id === v);
-          const value = p ? String(roundSig(p.hours / hpu, 6)) : "";
-          setTMax(value);
-          setTMaxAuto(!p);
-          if (p) answerAtHorizon(value);
-        }}
-        options={[
-          ...(hpu ? WINDOW_PRESETS.map((w) => ({ value: w.id, label: w.chip })) : []),
-          relView
-            ? { value: "long", label: "Auto", title: "An automatic horizon, sized to the system" }
-            : { value: "long", label: "Long run", title: "The long-run (steady-state) availability; figures over time use an automatic horizon" },
-          { value: "custom", label: "Custom", title: "A horizon of your own length" },
-        ]}
-      />
-      {windowPreset === "custom" && (
-        <QuantityInput
-          chars={10}
-          min="0"
-          label={`Horizon${unitLabel}`} unit={unitWords}
-          placeholder={autoWindow ? `auto (${autoWindow})` : "length"}
-          value={tMax === "" || tMaxAuto ? "" : tMax}
-          onChange={(v) => {
-            setTMax(v);
-            setTMaxAuto(v === "");
-            answerAtHorizon(v);
-          }}
-        />
-      )}
-    </>
+    <WindowControl
+      asOf={asOf} relView={relView} windowPreset={windowPreset} hpu={hpu} unitLabel={unitLabel} unitWords={unitWords}
+      autoWindow={autoWindow} tMax={tMax} tMaxAuto={tMaxAuto}
+      setCustomWindow={setCustomWindow} setTMax={setTMax} setTMaxAuto={setTMaxAuto} answerAtHorizon={answerAtHorizon}
+    />
   );
 
   return (
