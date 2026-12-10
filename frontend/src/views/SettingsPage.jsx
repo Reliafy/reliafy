@@ -246,7 +246,7 @@ export default function SettingsPage() {
           <Card style={{ marginTop: "1rem" }}>
             <CardHeader
               title="Time zone"
-              subtitle="Where your personal workspace is. Today, due dates and overdue follow its calendar; not set, they follow UTC. A team's is on its Team page."
+              subtitle={<>Where your personal workspace is. Today, due dates and overdue follow its calendar; not set, they follow UTC. A team's is on its <Link to="/team">Team page</Link>.</>}
             />
             <TimeZonePicker value={personalTimeZone} onSave={savePersonalTimeZone} />
           </Card>
@@ -254,7 +254,7 @@ export default function SettingsPage() {
           <Card style={{ marginTop: "1rem" }}>
             <CardHeader
               title="Currency"
-              subtitle="The symbol in front of costs in your personal workspace (replacement costs, the shutdown calendar, RBD costs, spares). It's only a label: nothing is converted. A team's is on its Team page."
+              subtitle={<>The symbol in front of costs in your personal workspace (replacement costs, the shutdown calendar, RBD costs, spares). It&apos;s only a label: nothing is converted. A team&apos;s is on its <Link to="/team">Team page</Link>.</>}
             />
             <CurrencyPicker value={personalCurrency} onSave={savePersonalCurrency} />
           </Card>

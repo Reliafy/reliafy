@@ -1,5 +1,5 @@
 ---
-title: "When a part is superseded or going obsolete (Maintenance › Parts and stock)"
+title: "When a part is superseded or going obsolete"
 task: "A maker has replaced a part with a new part number, or told me it's going out of production. How do I record that, see where the old one is used, and make sure stock and parts lists use the new one?"
 category: "Maintenance strategy"
 prerequisites: "The old and the new part in the parts catalogue, and some positions whose parts lists or tasks name the old one."
@@ -53,11 +53,12 @@ Once the link is there:
 - A work order offers the new part first (*use instead of* the old one), then the
   old one marked *superseded*, then the alternatives, so a fitter picks the
   right one at the shelf.
-- **Usable now** in the spares view counts the stock of the old part, the parts
-  that supersede it and the ones interchangeable with it, in every store, as one
+- **Usable** (on the part's page, in a position's **Parts** list and in the
+  critical spares on Home) counts the stock of the old part, the parts that
+  supersede it and the ones interchangeable with it, in every store, as one
   stock. So stock of the old part still counts towards a part you've moved to,
   and a critical spare isn't flagged short while its replacement is on the
-  shelf.
+  shelf (the guide *Spares for the year* covers that short list).
 
 Nothing is rewritten for you. A task that names the old part as a spare still
 names it, and a position's parts list still has it as its entry. Change those
@@ -79,9 +80,10 @@ entry, then **remove** the old one.
 
 ## Check the spares
 
-Open **Maintenance › Spares** on the asset that uses it. The old part's row
-shows the demand over the year (failures and planned jobs), the **Hold** that
-covers its lead time at its service level, and **Usable now**. If you are
+Pick the asset that uses it in the Explorer and, on its **Maintenance** tab,
+choose **Open in › Spares forecast** in its menu. The forecast gives the spares
+the units will use by period (failures and planned jobs), **When next**, and how
+many to hold for the part's lead time at your service level. If you are
 deciding whether to buy and shelve the old part or move to the new one, the
 numbers to compare are the failures expected on the old part over the years you
 need, and the stock to hold of the new part at its lead time. Price them with
