@@ -2,7 +2,6 @@
   "oversize": {
     "backend/services/fleet.py": 2050,
     "backend/services/strategy.py": 1850,
-    "frontend/src/components/RbdCalculator.jsx": 2550,
     "frontend/src/components/RbdEditor.jsx": 3050,
     "frontend/src/views/AssetExplorer.jsx": 4291
   },
