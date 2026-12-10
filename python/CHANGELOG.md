@@ -32,6 +32,11 @@ Needs a server on the same release.
   - a gamma or Wiener wear process's 90% band keeps its digits where the chance of having reached the limit is
     tiny (SurPyval 0.32), so the app no longer replaces it with the curve there; it moves by under 1e-6 and the
     B-lives are unchanged.
+- **Next failure under Jelinski-Moranda** (server change): `analyse next_failure` (and the REST route) on a
+  Jelinski-Moranda model answered with an error; it now gives the closed form from the faults left: exponential at
+  the rate now, with 90% one-sided bounds from the fit's likelihood-ratio bounds. After the last fault (none left)
+  `mean_finite` is false, the mean `null`, `prob_no_further_failure` 1 and no quantile is reached. The age must be
+  on or after the last failure found.
 - **Mean time to the next failure where failures level off** (server change, intentional number change):
   `analyse next_failure` (and the Calculator's Next failure card) under Goel-Okumoto, Yamada delayed S,
   inflection S, or Cox-Lewis with beta below 0, has a chance of no further failure, so the mean time to the next

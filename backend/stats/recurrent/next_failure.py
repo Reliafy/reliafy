@@ -12,6 +12,7 @@ import numpy as np
 from backend.fitting import FitError, _json_safe
 from backend.optional import left_out
 from backend.stats.recurrent import duane as _duane
+from backend.stats.recurrent.fault_count_next import is_jelinski_moranda, jm_next_failure
 from backend.stats.recurrent.intensity import _as_cif_model, _cif_at
 from backend.stats.recurrent.live import _is_renewal
 from backend.stats.recurrent.models import MODELS
@@ -50,6 +51,8 @@ def next_failure(model, age, within=None, quantiles=None) -> dict:
     quantiles = [0.1, 0.5, 0.9] if quantiles is None else [float(q) for q in quantiles]
     if any(not 0 < q < 1 for q in quantiles):
         raise FitError("Quantiles must be between 0 and 1 (e.g. 0.5 for the median).")
+    if is_jelinski_moranda(model):
+        return _json_safe(jm_next_failure(model, age, within, quantiles, NEXT_FAILURE_LEVEL))
     model = _as_cif_model(model)
     with np.errstate(all="ignore"):
         lam_a = _cif_at(model, age)
