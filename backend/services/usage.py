@@ -345,12 +345,79 @@ APP_ROUTES: tuple[tuple[str, str, str], ...] = (
     ("POST", "/api/alt/fit", "alt_fit"),
     ("POST", "/api/alt/models", "alt_save"),
     ("POST", "/api/alt/models/{id}/evaluate", "alt_evaluate"),
+    # A saved model's calculator tools
+    ("POST", "/api/at-rate/{id}", "model_at_rate"),
+    ("POST", "/api/gof-test/{id}", "model_gof_test"),
+    ("POST", "/api/likelihood-contour/{id}", "model_likelihood_contour"),
+    ("POST", "/api/joint-reliability/{id}", "joint_reliability"),
+    ("POST", "/api/tvc/{id}", "tvc_schedule"),
+    ("POST", "/api/zero-failure", "zero_failure"),
+    # Download as Python for the other model kinds (the RBD's is above)
+    ("GET", "/api/models/{id}/export.py", "export_python"),
+    ("GET", "/api/alt/models/{id}/export.py", "export_python"),
+    ("GET", "/api/degradation/models/{id}/export.py", "export_python"),
+    ("GET", "/api/recurrent/models/{id}/export.py", "export_python"),
+    ("GET", "/api/joint/models/{id}/export.py", "export_python"),
+    ("POST", "/api/test-planning/{kind}/export.py", "export_python"),
+    # Joint models (readings plus survival)
+    ("POST", "/api/joint/check", "joint_check"),
+    ("POST", "/api/joint/models", "joint_save"),
+    ("POST", "/api/joint/models/{id}/predict", "joint_predict"),
+    # Fault trees
+    ("POST", "/api/fault-trees", "fault_tree_save"),
+    ("POST", "/api/fault-trees/analyse", "fault_tree_analyse"),
+    ("POST", "/api/fault-trees/import", "fault_tree_import"),
+    ("POST", "/api/fault-trees/export/openpsa", "fault_tree_export"),
+    ("POST", "/api/fault-trees/{id}/rbd", "fault_tree_to_rbd"),
+    # Maintainability
+    ("POST", "/api/maintainability/analyse", "maintainability_analyse"),
+    ("POST", "/api/maintainability/predictions", "maintainability_save"),
+    # Libraries (shareable collections) and the reliability data library
+    ("POST", "/api/libraries/{id}/entries/{eid}/use", "library_entry_use"),
+    ("POST", "/api/libraries/{id}/entries/{eid}/refresh", "library_entry_refresh"),
+    ("POST", "/api/libraries/{id}/entries", "library_entry_add"),
+    ("DELETE", "/api/libraries/{id}/entries/{eid}", "library_entry_remove"),
+    ("PUT", "/api/libraries/{id}/visibility", "library_visibility"),
+    ("POST", "/api/library/records/{id}/evaluate", "library_evaluate"),
+    # RBD jobs and runs
+    ("POST", "/api/rbd-jobs/{id}/cancel", "rbd_job_cancel"),
+    ("POST", "/api/rbd-runs/{id}/rerun", "rbd_run_rerun"),
+    # Reports (the draft is an AI step)
+    ("POST", "/api/reports/draft", "report_draft"),
+    ("POST", "/api/reports", "report_save"),
+    # Accounts in a self-hosted install (operator)
+    ("POST", "/api/org/users", "org_user_add"),
+    ("PATCH", "/api/org/users/{id}", "org_user_update"),
     # RCM studies: created, renamed, worksheet saved
     ("POST", "/api/rcm/studies", "rcm_create"),
     ("PUT", "/api/rcm/studies/{id}/tree", "rcm_edit"),
     # RCM: a worksheet added to a position's RCM
     ("POST", "/api/maintenance/positions/{id}/rcm/import/preview", "rcm_import_preview"),
     ("POST", "/api/maintenance/positions/{id}/rcm/import", "rcm_import"),
+    # Maintenance and the Explorer: computations by name; other writes fall
+    # back to maintenance_<sub-area>_<verb or action> (see _maintenance_feature).
+    ("POST", "/api/maintenance/classes/fit", "maintenance_class_fit"),
+    ("POST", "/api/maintenance/graph/query", "maintenance_graph_query"),
+    ("POST", "/api/maintenance/positions/{id}/fit", "maintenance_position_fit"),
+    ("POST", "/api/maintenance/positions/{id}/fit-preview", "maintenance_position_fit_preview"),
+    ("POST", "/api/maintenance/positions/{id}/bayes", "maintenance_position_bayes"),
+    ("POST", "/api/maintenance/positions/{id}/bayes/save", "maintenance_position_bayes_save"),
+    ("POST", "/api/maintenance/positions/{id}/prediction", "maintenance_position_prediction"),
+    ("POST", "/api/maintenance/positions/{id}/rbd", "maintenance_position_rbd"),
+    ("POST", "/api/maintenance/positions/{id}/missions/{rid}/refresh", "maintenance_mission_refresh"),
+    ("POST", "/api/maintenance/rbd-ages-now", "maintenance_rbd_ages"),
+    ("POST", "/api/maintenance/rbd-tree-plan", "maintenance_rbd_tree_plan"),
+    ("POST", "/api/maintenance/rcm/interval/failure-finding", "maintenance_rcm_interval_failure_finding"),
+    ("POST", "/api/maintenance/rcm/interval/on-condition", "maintenance_rcm_interval_on_condition"),
+    ("POST", "/api/maintenance/schedule/dates", "maintenance_schedule_dates"),
+    ("POST", "/api/maintenance/setup/fit-every-empty", "maintenance_setup_fit_every_empty"),
+    ("POST", "/api/maintenance/tasks/{id}/optimise", "maintenance_task_optimise"),
+    ("POST", "/api/maintenance/tasks/{id}/optimise/use", "maintenance_task_optimise_use"),
+    ("POST", "/api/maintenance/tasks/{id}/value", "maintenance_task_value"),
+    ("POST", "/api/maintenance/work-orders/generate", "maintenance_work_orders_generate"),
+    ("POST", "/api/maintenance/parts/import-bom", "maintenance_parts_import"),
+    ("POST", "/api/maintenance/{kind}/{id}/out-of-service", "maintenance_out_of_service"),
+    ("POST", "/api/maintenance/{kind}/{id}/back-in-service", "maintenance_back_in_service"),
     # Excel (.xlsx) uploads: sheets read for a dataset, an RCM worksheet or an RBD
     ("POST", "/api/excel/inspect", "excel_inspect"),
     ("POST", "/api/excel/table", "excel_import"),
@@ -404,11 +471,17 @@ APP_ROUTES: tuple[tuple[str, str, str], ...] = (
 )
 
 # Never logged: extension pages, telemetry, webhooks, previews and checks the UI
-# fires as you type.
+# fires as you type, sign-in, sign-out and password routes (local accounts and
+# a share link's password), and email preferences.
 _SKIP_PREFIXES = (
-    "/api/extensions", "/api/metrics", "/api/client-error", "/api/stripe", "/api/email",
+    "/api/extensions", "/api/metrics", "/api/client-error", "/api/csp-report", "/api/stripe", "/api/email",
     "/api/me/email-preferences", "/api/me/editor-preferences", "/api/columns", "/api/data-reading", "/api/rbds/validate", "/api/health",
-    "/api/config", "/api/me/walkthroughs",
+    "/api/config", "/api/me/walkthroughs", "/api/rbd-blocks/model",
+    "/api/auth/", "/api/public/",
+)
+# Never logged, by route: an operator sending an account a password link.
+_SKIP_ROUTES: tuple[tuple[str, str], ...] = (
+    ("POST", "/api/org/users/{id}/reset"),
 )
 # Areas for the fallback name of an unmapped write: /api/<area>/… -> <name>.
 _AREAS = {
@@ -418,7 +491,29 @@ _AREAS = {
     "tokens": "api_token", "assistant": "assistant", "reliability-agent": "reliability_agent",
     "ingest": "ingest", "import": "import", "billing": "billing", "samples": "samples",
     "me": "account", "v1": "api",
+    "fault-trees": "fault_tree", "joint": "joint", "maintainability": "maintainability",
+    "libraries": "library", "library": "data_library", "predictions": "prediction",
+    "reports": "report", "org": "org",
 }
+# Maintenance and Explorer writes: /api/maintenance/<sub>/… -> maintenance_<sub>_<verb>.
+# Only these sub-areas name themselves (anything else is maintenance_<verb>), so
+# no path value ever becomes part of a feature name.
+_MAINTENANCE_AREAS = frozenset({
+    "captures", "classes", "conditions", "coordinates", "design-applies", "documents",
+    "failure-modes", "failure-reports", "fitments", "follow-design", "functional-failures",
+    "functions", "graph", "groups", "hierarchy", "import", "interfaces", "item-classes",
+    "items", "locations", "manufacturers", "packages", "parts", "photo-links", "photos",
+    "points", "position-models", "position-parts", "positions", "products", "proposals",
+    "rbd-ages-now", "rbd-tree-plan", "rcm", "readings", "schedule", "settings", "setup",
+    "signals", "standards", "stock-counts", "tasks", "trade-rates", "work-entries",
+    "work-orders",
+})
+# A last path segment that says what a maintenance write does (in place of the
+# method's create/update/delete): /positions/{id}/retire -> maintenance_positions_retire.
+_MAINTENANCE_ACTIONS = frozenset({
+    "retire", "restore", "delete", "undelete", "remove", "move", "merge", "import",
+    "undo", "void", "close", "cancel", "correct", "assign", "link", "unlink",
+})
 _VERBS = {"POST": "create", "PUT": "update", "PATCH": "update", "DELETE": "delete"}
 
 
@@ -428,17 +523,36 @@ def _compile(template: str) -> re.Pattern:
 
 
 _COMPILED = tuple((m, _compile(t), f) for m, t, f in APP_ROUTES)
+_SKIP_COMPILED = tuple((m, _compile(t)) for m, t in _SKIP_ROUTES)
+
+
+def is_skipped(method: str, path: str) -> bool:
+    """True for a request that is never logged, on purpose (see _SKIP_PREFIXES)."""
+    method = (method or "").upper()
+    path = (path or "").rstrip("/") or "/"
+    if path.startswith(_SKIP_PREFIXES):
+        return True
+    return any(m == method and rx.match(path) for m, rx in _SKIP_COMPILED)
+
+
+def _maintenance_feature(verb: str, parts: list[str]) -> str:
+    """``maintenance_<sub-area>_<action or verb>`` for /api/maintenance/<sub>/…"""
+    sub = parts[3] if len(parts) > 3 else ""
+    name = "maintenance_" + sub.replace("-", "_") if sub in _MAINTENANCE_AREAS else "maintenance"
+    last = parts[-1] if len(parts) > 4 else ""
+    return f"{name}_{last if last in _MAINTENANCE_ACTIONS else verb}"
 
 
 def app_feature(method: str, path: str) -> str | None:
     """The feature name for an authenticated /api request, or None to skip.
 
     Explicitly mapped routes first; any other write (POST/PUT/PATCH/DELETE)
-    becomes ``<area>_<create|update|delete>``; other GETs (lists, item
-    reads, options) aren't logged."""
+    becomes ``<area>_<create|update|delete>`` (Maintenance and the Explorer:
+    ``maintenance_<sub-area>_<verb>``); other GETs (lists, item reads,
+    options) aren't logged."""
     method = (method or "").upper()
     path = (path or "").rstrip("/") or "/"
-    if not path.startswith("/api/") or path.startswith(_SKIP_PREFIXES):
+    if not path.startswith("/api/") or is_skipped(method, path):
         return None
     for m, rx, feature in _COMPILED:
         if m == method and rx.match(path):
@@ -446,7 +560,10 @@ def app_feature(method: str, path: str) -> str | None:
     verb = _VERBS.get(method)
     if verb is None:
         return None
-    area = path.split("/")[2] if path.count("/") >= 2 else ""
+    parts = path.split("/")
+    area = parts[2] if len(parts) > 2 else ""
+    if area == "maintenance":
+        return _maintenance_feature(verb, parts)
     name = _AREAS.get(area)
     return f"{name}_{verb}" if name else None
 
