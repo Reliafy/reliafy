@@ -1,0 +1,90 @@
+// What the calculator works out from the diagram and its inputs, with no state of its own: the
+// blocks that take covariates or a state now, the current state as it is sent, and the horizon's
+// presets and words.
+import { needsUsageRate } from "../../../unitConvert.js";
+import { unitInText } from "../../../components/unitText.js";
+import { formatNumber } from "../../../format.js";
+
+// Window presets for a repairable diagram (#311), in hours.
+// ``chip`` says the length it uses (FLT-J07: a contract month of 720 h isn't the app's 730 h).
+export const WINDOW_PRESETS = [
+  { id: "month", label: "1 month", chip: "1 month (730 h)", hours: 730 },
+  { id: "year", label: "1 year", chip: "1 year (8,760 h)", hours: 8760 },
+  { id: "5y", label: "5 years", chip: "5 years (43,800 h)", hours: 43800 },
+];
+
+// Nodes backed by a proportional-hazards model need covariate values before
+// they can be evaluated.
+export const covNodesOf = (nodes) =>
+  (nodes || [])
+    .filter(
+      (n) =>
+        n.data?.model?.kind === "regression" &&
+        (n.data.model.covariates || []).length
+    )
+    .map((n) => ({
+      id: n.id,
+      label: n.data.label || n.id,
+      covariates: n.data.model.covariates,
+      modelId: n.data.model.modelId || n.data.model.model_id || null,
+      schedules: n.data.covariate_schedules || null, // #52
+    }));
+
+// The blocks a current state can be given: components not pinned working/failed.
+export const stateBlocksOf = (nodes, unit, repairable) =>
+  (nodes || [])
+    // A condition-based block is already as of now (its unit's age from
+    // its readings): another age would condition it twice.
+    // A one-shot block (a chance per demand) has no age either.
+    .filter((n) => n.type === "component" && !["working", "failed"].includes(n.data?.state)
+      && n.data?.model?.kind !== "joint" && n.data?.model?.kind !== "per_demand")
+    // A block counted in landings or starts (no usage rate) takes its age in them: a mission whose
+    // phases count them runs it on them.
+    .map((n) => ({ id: n.id, label: n.data?.label || n.id,
+                   own: needsUsageRate(n.data?.model, unit) ? n.data.model.unit : null,
+                   // A wear block can be given its wear measured today instead of an age.
+                   wear: n.data?.model?.kind === "wear" ? { unit: n.data.model.level_unit || "", limit: n.data.model.threshold } : null,
+                   // A repairable block on a plain life model (its replacements' life) can have its
+                   // unit now judged by a condition and life model.
+                   jointNow: !!repairable && !!n.data?.model && !n.data?.duty
+                     && !["repairable", "regression", "wear", "degrading"].includes(n.data.model.kind)
+                     && !n.data?.covariate_schedules && !n.data?.repair_quality }));
+
+// The current state sent to the backend: {id: {down: true, since} | {age}}
+// for a repairable diagram, {id: {failed: true} | {age}} for a non-repairable one.
+export function currentStatePayload({ asOf, stateBlocks, blockStates, repairable }) {
+  if (!asOf) return null;
+  const out = {};
+  for (const b of stateBlocks) {
+    const st = blockStates[b.id];
+    if (!st || st.mode === "new") continue;
+    const v = st.value === "" || st.value == null ? 0 : Number(st.value);
+    const isOut = st.mode === "down" || st.mode === "failed"; // down (repairable) or failed
+    if (isOut && repairable) out[b.id] = { down: true, since: v };
+    else if (isOut) out[b.id] = { failed: true };
+    else if (st.mode === "joint" && b.jointNow && st.joint) out[b.id] = { joint: st.joint };
+    else if (st.mode === "age" && v > 0) out[b.id] = { age: v };
+    else if (st.mode === "level" && b.wear && st.value !== "" && st.value != null) out[b.id] = { level: v };
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+// The preset a horizon of ``t`` (in the diagram's unit, ``hpu`` hours each) is, if any.
+export const presetAt = (t, hpu) =>
+  hpu && WINDOW_PRESETS.find((w) => Math.abs(t * hpu - w.hours) < 1e-6 * w.hours);
+
+// The automatic window in years (#300: "auto" chose 35,521 h when a year was wanted); null when
+// the horizon isn't automatic (``auto``) or there is nothing to say.
+export function autoWindowText(result, hpu, auto) {
+  const w = result?.kind === "repairable" ? result.exact?.window ?? result.t_simulation : null;
+  if (!w || !hpu || !auto) return null;
+  const years = (w * hpu) / 8760;
+  return `≈ ${formatNumber(years, { sig: 2 })} year${years === 1 ? "" : "s"}`;
+}
+
+// The window a result was calculated over, in words (null: the long run).
+export function windowLabelOf(t, hpu, unit) {
+  if (t == null) return null;
+  const p = presetAt(t, hpu);
+  return p ? p.label : `${formatNumber(t)}${unit ? ` ${unitInText(unit)}` : ""}`;
+}

@@ -96,12 +96,6 @@ def workspace_bytes() -> int:
     return int(getattr(config, "MAINTENANCE_CAPTURE_BYTES", 100 * 1024 * 1024))
 
 
-def _sv():
-    from backend.maintenance import service
-
-    return service
-
-
 class OffsetConflict(Exception):
     """A piece didn't start where the server has got to: ``received`` is where
     to carry on from (HTTP 409)."""
@@ -180,17 +174,16 @@ def _taken_at(value, now: datetime) -> tuple[str, bool]:
     and whether the device's clock looks wrong (ahead of the server's). A time
     with no offset is read as UTC. Never refused for being early or late: a
     report from a phone with a bad clock is still a report."""
-    sv = _sv()
     if value in (None, ""):
         return now.isoformat(timespec="seconds"), False
     try:
         at = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
     except ValueError:
-        raise sv.Invalid(f"taken_at must be a time like 2026-11-12T09:30:00+10:00; got {str(value)[:40]!r}.")
+        raise _errors.Invalid(f"taken_at must be a time like 2026-11-12T09:30:00+10:00; got {str(value)[:40]!r}.")
     if at.tzinfo is None:
         at = at.replace(tzinfo=timezone.utc)
     if not 2000 <= at.year <= 2100:
-        raise sv.Invalid("taken_at must be between 2000 and 2100.")
+        raise _errors.Invalid("taken_at must be between 2000 and 2100.")
     return at.isoformat(timespec="seconds"), at - now > CLOCK_TOLERANCE
 
 
@@ -199,12 +192,11 @@ class CaptureOps:
     content (notes, location, bytes) is handled by :class:`Captures`."""
 
     def _capture(self, capture_id: str, live: bool = False) -> dict:
-        sv = _sv()
         node = self.s.node(self.org, str(capture_id or ""), "Capture")
         if node is None:
-            raise sv.NotFound(f"Capture {capture_id}")
+            raise _errors.NotFound(f"Capture {capture_id}")
         if live and node.get("expired"):
-            raise sv.Invalid("That field report's content has been deleted (it passed its keep-until date, or "
+            raise _errors.Invalid("That field report's content has been deleted (it passed its keep-until date, or "
                              "someone deleted it).")
         return node
 
@@ -226,11 +218,10 @@ class CaptureOps:
         """Record a new report (its content already stored). Answers the node
         and True; or, for an id that already has a report, that report and
         False, unchanged."""
-        sv = _sv()
         existing = self.s.node(self.org, capture_id)
         if existing is not None:
             if existing["label"] != "Capture":
-                raise sv.Invalid("That id is already used by something else in this workspace. Make a new id.")
+                raise _errors.Invalid("That id is already used by something else in this workspace. Make a new id.")
             return existing, False
         self._quota("Capture", MAX_CAPTURES, what="field reports")
         now = datetime.now(timezone.utc)
@@ -246,9 +237,9 @@ class CaptureOps:
         on = self.today()
         self._emit("capture.created", {
             "id": capture_id, "number": number, "title": f"Field report {number}", "taken_at": taken,
-            "device_tz": sv._text(device_tz, "time zone", max_len=64) or None,
+            "device_tz": _helpers._text(device_tz, "time zone", max_len=64) or None,
             "at": now.isoformat(timespec="seconds"), "on": on, "by": self.actor,
-            "by_name": sv._text(by_name, "name")[:120], "via": via if via in VIA else "api",
+            "by_name": _helpers._text(by_name, "name")[:120], "via": via if via in VIA else "api",
             "about": found, "about_missing": missing, "has_notes": bool(has_notes),
             "has_location": bool(has_location), "media_expected": expected, "clock_suspect": suspect,
             "expires_on": _plus(on, KEEP_DAYS),
@@ -281,11 +272,10 @@ class CaptureOps:
     def set_capture_status(self, capture_id: str, status: str, note: str = "") -> dict:
         """Mark a report new, parsed (read, and what it says is in the records)
         or done (nothing more to do with it). Done starts the shorter keep time."""
-        sv = _sv()
         node = self._capture(capture_id)
         if status not in STATUSES:
-            raise sv.Invalid(f"A field report's status is one of {', '.join(STATUSES)}; got {str(status)[:40]!r}.")
-        note = sv._text(note, "note")
+            raise _errors.Invalid(f"A field report's status is one of {', '.join(STATUSES)}; got {str(status)[:40]!r}.")
+        note = _helpers._text(note, "note")
         if node["status"] == status and (node.get("status_note") or "") == note:
             return node
         on = self.today()
@@ -297,7 +287,6 @@ class CaptureOps:
 
     def keep_capture(self, capture_id: str, keep: bool = True) -> dict:
         """Pin a report so its content isn't deleted (at most MAX_KEPT), or unpin it."""
-        sv = _sv()
         node = self._capture(capture_id, live=True)
         keep = bool(keep)
         if bool(node.get("keep")) == keep:
@@ -305,7 +294,7 @@ class CaptureOps:
         if keep and self.limited:
             kept = sum(1 for c in self.s.nodes(self.org, "Capture") if c.get("keep") and not c.get("expired"))
             if kept >= MAX_KEPT:
-                raise sv.LimitReached(f"At most {MAX_KEPT} field reports can be kept. Unpin one first.")
+                raise _errors.LimitReached(f"At most {MAX_KEPT} field reports can be kept. Unpin one first.")
         self._emit("capture.kept", {"id": capture_id, "keep": keep, "on": self.today(),
                                     "expires_on": self._capture_expiry(node, keep=keep)})
         return self._capture(capture_id)
@@ -605,9 +594,8 @@ class Captures:
 
     def list(self, status: str | None = None, mine: bool = False, about_id: str | None = None,
              include_expired: bool = False, limit: int = 100) -> dict:
-        sv = _sv()
         if status and status not in STATUSES:
-            raise sv.Invalid(f"status is one of {', '.join(STATUSES)}.")
+            raise _errors.Invalid(f"status is one of {', '.join(STATUSES)}.")
         nodes = self.m.s.nodes(self.m.org, "Capture")
         if about_id:
             ids = {n["id"] for n in self.m.s.inn(self.m.org, str(about_id), "ABOUT")}
@@ -629,7 +617,6 @@ class Captures:
     @staticmethod
     def _location(value) -> dict | None:
         """A location the author chose to add: {lat, lon, accuracy_m?}."""
-        sv = _sv()
         if value in (None, "", {}):
             return None
         try:
@@ -637,23 +624,22 @@ class Captures:
             accuracy = value.get("accuracy_m")
             accuracy = None if accuracy in (None, "") else round(max(0.0, float(accuracy)), 1)
         except (KeyError, TypeError, ValueError):
-            raise sv.Invalid("location is {lat, lon} in decimal degrees (and accuracy_m, optional).")
+            raise _errors.Invalid("location is {lat, lon} in decimal degrees (and accuracy_m, optional).")
         if not (-90 <= lat <= 90 and -180 <= lon <= 180):
-            raise sv.Invalid("location is {lat, lon} in decimal degrees: lat -90 to 90, lon -180 to 180.")
+            raise _errors.Invalid("location is {lat, lon} in decimal degrees: lat -90 to 90, lon -180 to 180.")
         return {"lat": round(lat, 6), "lon": round(lon, 6), "accuracy_m": accuracy}
 
     def create(self, capture_id: str, notes: str = "", taken_at=None, device_tz=None, about=None, location=None,
                media_expected=None, by_name: str = "", via: str = "app") -> dict:
         """A new report; or, for an id that already has one, that report as it
         is (``created`` False): sending it again changes nothing."""
-        sv = _sv()
         capture_id = clean_id(capture_id, "report id")
         existing = self.m.s.node(self.m.org, capture_id, "Capture")
         if existing is not None:
             return self.get(capture_id) | {"created": False}
         notes = str(notes or "").replace("\r\n", "\n").replace("\r", "\n").strip()
         if len(notes) > MAX_NOTES:
-            raise sv.Invalid(f"A field report's notes are at most {MAX_NOTES:,} characters; these are {len(notes):,}. "
+            raise _errors.Invalid(f"A field report's notes are at most {MAX_NOTES:,} characters; these are {len(notes):,}. "
                              "Shorten them, or send the rest as a second report.")
         where = self._location(location)
         if isinstance(about, str):
@@ -714,28 +700,27 @@ class Captures:
         """Say what an attachment is before sending it; or ask how much of it
         has arrived. Safe to call any number of times: it answers ``received``
         (carry on from there) and ``complete``."""
-        sv = _sv()
         capture_id, media_id = clean_id(capture_id, "report id"), clean_id(media_id, "attachment id")
         node = self.m._capture(capture_id, live=True)
         arrived = self._arrived(node, media_id)
         if arrived is not None:
             return {"media_id": media_id, "complete": True, "received": arrived.get("size"), "media": arrived}
         if kind not in MEDIA_KINDS:
-            raise sv.Invalid(f"An attachment's kind is one of {', '.join(MEDIA_KINDS)}; got {str(kind)[:40]!r}.")
+            raise _errors.Invalid(f"An attachment's kind is one of {', '.join(MEDIA_KINDS)}; got {str(kind)[:40]!r}.")
         try:
             size = int(size)
         except (TypeError, ValueError):
-            raise sv.Invalid("size (the attachment's length in bytes) is required.")
+            raise _errors.Invalid("size (the attachment's length in bytes) is required.")
         sha256 = str(sha256 or "").strip().lower()
         if sha256 and not re.fullmatch(r"[0-9a-f]{64}", sha256):
-            raise sv.Invalid("sha256 is the attachment's SHA-256 as 64 hex digits (or leave it out).")
+            raise _errors.Invalid("sha256 is the attachment's SHA-256 as 64 hex digits (or leave it out).")
         session = self.uploads.get(media_id)
         if session is not None and (session["org"] != self.m.org or session["capture_id"] != capture_id
                                     or session["size"] != size or session["kind"] != kind
                                     or (sha256 and session.get("sha256") and session["sha256"] != sha256)):
-            raise sv.Invalid("That attachment id was already used for a different file. Make a new id.")
+            raise _errors.Invalid("That attachment id was already used for a different file. Make a new id.")
         if session is not None and session["state"] == "refused":
-            raise sv.Invalid(session.get("message") or "That attachment was refused.")
+            raise _errors.Invalid(session.get("message") or "That attachment was refused.")
         if session is None:
             session = self._start(node, media_id, kind, size, mime, sha256, name, duration_s, caption)
         received = min(self.files.size(media_id), size)
@@ -746,44 +731,43 @@ class Captures:
 
     def _start(self, node: dict, media_id: str, kind: str, size: int, mime: str, sha256: str, name: str,
                duration_s, caption: str) -> dict:
-        sv = _sv()
         if self.m.s.node(self.m.org, media_id) is not None:
-            raise sv.Invalid("That attachment id is already used by something else in this workspace. Make a new id.")
+            raise _errors.Invalid("That attachment id is already used by something else in this workspace. Make a new id.")
         cap = {"photo": MAX_PHOTO_BYTES, "audio": MAX_AUDIO_BYTES, "file": MAX_FILE_BYTES}[kind]
         what = {"photo": "photo", "audio": "sound recording", "file": "file"}[kind]
         if size <= 0:
-            raise sv.Invalid(f"The {what} is empty.")
+            raise _errors.Invalid(f"The {what} is empty.")
         if size > cap:
-            raise sv.LimitReached(f"The {what} is over {cap // (1024 * 1024)} MB, the most one can be.")
+            raise _errors.LimitReached(f"The {what} is over {cap // (1024 * 1024)} MB, the most one can be.")
         media = self._media(node)
         if len(media) >= MAX_ATTACHMENTS_EACH:
-            raise sv.LimitReached(f"A field report holds at most {MAX_ATTACHMENTS_EACH} attachments. "
+            raise _errors.LimitReached(f"A field report holds at most {MAX_ATTACHMENTS_EACH} attachments. "
                                   "Send the rest as a second report.")
         try:
             seconds = None if duration_s in (None, "") else round(max(0.0, float(duration_s)), 1)
         except (TypeError, ValueError):
-            raise sv.Invalid("duration_s is the recording's length in seconds.")
+            raise _errors.Invalid("duration_s is the recording's length in seconds.")
         if kind == "photo":
             if sum(1 for m in media if m["kind"] == "photo") >= MAX_PHOTOS_EACH:
-                raise sv.LimitReached(f"A field report holds at most {MAX_PHOTOS_EACH} photos. "
+                raise _errors.LimitReached(f"A field report holds at most {MAX_PHOTOS_EACH} photos. "
                                       "Send the rest as a second report.")
             self.m.check_photo_quota()
         else:
             if kind == "audio" and sum(m.get("duration_s") or 0 for m in media if m["kind"] == "audio") \
                     + (seconds or 0) > MAX_AUDIO_SECONDS:
-                raise sv.LimitReached(f"A field report holds at most {MAX_AUDIO_SECONDS // 60} minutes of sound. "
+                raise _errors.LimitReached(f"A field report holds at most {MAX_AUDIO_SECONDS // 60} minutes of sound. "
                                       "Send the rest as a second report.")
             if self.m.limited and self._stored_bytes() + self.uploads.open_bytes(self.m.org) + size \
                     > workspace_bytes():
-                raise sv.LimitReached(
+                raise _errors.LimitReached(
                     f"This workspace's field reports can hold {workspace_bytes() // (1024 * 1024)} MB of sound "
                     "and files, and this would pass it. Mark old reports done or delete them to make room.")
         mime = str(mime or "").strip().lower().split(";")[0]
         return self.uploads.start({
             "_id": media_id, "org": self.m.org, "capture_id": node["id"], "kind": kind, "size": size,
             "mime": mime if _MIME.match(mime) else "", "sha256": sha256,
-            "name": sv._text(name, "file name")[:120], "duration_s": seconds,
-            "caption": sv._text(caption, "caption")[:200],
+            "name": _helpers._text(name, "file name")[:120], "duration_s": seconds,
+            "caption": _helpers._text(caption, "caption")[:200],
         })
 
     def append(self, capture_id: str, media_id: str, offset, data: bytes) -> dict:
@@ -791,7 +775,6 @@ class Captures:
         already arrived is accepted and ignored; one that starts past what has
         arrived is refused with where to carry on from. The last piece records
         the attachment."""
-        sv = _sv()
         capture_id, media_id = clean_id(capture_id, "report id"), clean_id(media_id, "attachment id")
         node = self.m._capture(capture_id, live=True)
         arrived = self._arrived(node, media_id)
@@ -799,16 +782,16 @@ class Captures:
             return {"media_id": media_id, "complete": True, "received": arrived.get("size"), "media": arrived}
         session = self.uploads.get(media_id)
         if session is None or session["org"] != self.m.org or session["capture_id"] != capture_id:
-            raise sv.NotFound(f"Upload {media_id}")
+            raise _errors.NotFound(f"Upload {media_id}")
         if session["state"] == "refused":
-            raise sv.Invalid(session.get("message") or "That attachment was refused.")
+            raise _errors.Invalid(session.get("message") or "That attachment was refused.")
         try:
             offset = int(offset)
         except (TypeError, ValueError):
-            raise sv.Invalid("offset (where this piece starts, in bytes) is required.")
+            raise _errors.Invalid("offset (where this piece starts, in bytes) is required.")
         size = session["size"]
         if offset < 0 or len(data) > MAX_CHUNK_BYTES or offset + len(data) > size:
-            raise sv.Invalid(f"A piece is at most {MAX_CHUNK_BYTES // (1024 * 1024)} MB and must fit inside the "
+            raise _errors.Invalid(f"A piece is at most {MAX_CHUNK_BYTES // (1024 * 1024)} MB and must fit inside the "
                              f"{size:,} bytes declared.")
         received = min(self.files.size(media_id), size)
         if offset > received:
@@ -823,7 +806,6 @@ class Captures:
 
     def _finish(self, node: dict, session: dict) -> dict:
         """All the bytes are here: check them, clean a photo, record it."""
-        sv = _sv()
         from backend.maintenance import documents as documents_mod
         from backend.maintenance import photos as photos_mod
 
@@ -837,7 +819,7 @@ class Captures:
         def refuse(message: str):
             self.files.delete(media_id)
             self.uploads.finish(media_id, "refused", message)
-            return sv.Invalid(message)
+            return _errors.Invalid(message)
 
         if kind == "photo":
             try:
@@ -879,11 +861,10 @@ class Captures:
     def served(self, capture_id: str, media_id: str, size: str = "full") -> tuple[bytes, str, str] | None:
         """An attachment's bytes, media type and file name, if the report is in
         this workspace and still has it."""
-        sv = _sv()
         try:
             node = self.m._capture(clean_id(capture_id, "report id"))
             media = self._arrived(node, clean_id(media_id, "attachment id"))
-        except (sv.NotFound, sv.Invalid):
+        except (_errors.NotFound, _errors.Invalid):
             return None
         if media is None:
             return None

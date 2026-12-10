@@ -176,12 +176,14 @@ def test_home_reads_no_dataset_tables(client, monkeypatch):
     """Home lists datasets by name, rows and date: it never reads a table to work out the
     Data list's tags (on a fresh server that read every table, and Home took seconds)."""
     from backend.services import datasets as ds
+    from backend.services.data import tables
 
     _some_work(client)
     ds._TAG_CACHE.clear()
     read = []
-    real = ds.load_dataframe
-    monkeypatch.setattr(ds, "load_dataframe", lambda d: read.append(d.id) or real(d))
+    real = tables.load_dataframe
+    for module in (tables, ds):  # its home, and the earlier address other modules read it through
+        monkeypatch.setattr(module, "load_dataframe", lambda d: read.append(d.id) or real(d))
     out = client.get("/api/home/summary").json()
     assert out["errors"] == {}
     assert any(d["name"] == "Pumps" and d["n_rows"] == 5 for d in out["sections"]["datasets"]["datasets"])
@@ -192,13 +194,15 @@ def test_the_data_list_reads_only_the_tables_it_has_no_tags_for(client, monkeypa
     """The Data list leaves the tables in the database and reads, in one query, only those
     whose tags aren't cached; the tags are the same either way."""
     from backend.services import datasets as ds
+    from backend.services.data import tables
 
     _some_work(client)
     ds._TAG_CACHE.clear()
     cold = client.get("/api/datasets").json()["datasets"]
     read = []
-    real = ds.load_dataframe
-    monkeypatch.setattr(ds, "load_dataframe", lambda d: read.append(d.id) or real(d))
+    real = tables.load_dataframe
+    for module in (tables, ds):  # its home, and the earlier address other modules read it through
+        monkeypatch.setattr(module, "load_dataframe", lambda d: read.append(d.id) or real(d))
     warm = client.get("/api/datasets").json()["datasets"]
     assert read == []
     assert warm == cold

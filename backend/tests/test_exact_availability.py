@@ -211,7 +211,7 @@ def test_large_diagrams_compute_on_request(client, monkeypatch):
         return real(*a, **k)
 
     monkeypatch.setattr(ra, "exact_availability", spy)
-    monkeypatch.setattr(ra, "EXACT_AUTO_MAX_BLOCKS", 2)
+    monkeypatch.setattr(ra.limits, "EXACT_AUTO_MAX_BLOCKS", 2)
     client.act_as(FREE)
     graph = _rbd_graph(repairable=True)  # 3 blocks
 
@@ -222,7 +222,7 @@ def test_large_diagrams_compute_on_request(client, monkeypatch):
     r = client.post("/api/rbds/analyze", json={"graph": graph, "exact": True})
     assert r.json()["exact"]["status"] == "ok" and calls["n"] == 1
 
-    monkeypatch.setattr(ra, "EXACT_MAX_BLOCKS", 2)
+    monkeypatch.setattr(ra.limits, "EXACT_MAX_BLOCKS", 2)
     rbds_service.clear_exact_lru()
     r = client.post("/api/rbds/analyze", json={"graph": graph, "exact": True})
     assert r.json()["exact"]["status"] == "too_large" and "Download it as Python" in r.json()["exact"]["message"]
