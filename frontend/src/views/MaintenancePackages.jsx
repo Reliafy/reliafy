@@ -13,7 +13,7 @@ import { planWords } from "../workManagement.js";
 import { SubjectCell } from "./MaintenanceHome.jsx";
 import { explorerPath } from "../assetTree.js";
 import {
-  lateText, packageMatches, packagePath, packageStatusText, packageStatusTone, packageTasksOn, workOrderPath,
+  lateText, packageMatches, packageNextVisit, packagePath, packageStatusText, packageStatusTone, packageTasksOn, workOrderPath,
 } from "../maintenanceOrders.js";
 import { PACKAGES_LABEL } from "../navigation.js";
 import { tabPlace } from "../explorerTabs.js";
@@ -149,6 +149,7 @@ export default function MaintenancePackages() {
 
 function PackageRow({ p, navigate, actions }) {
   const wo = p.open_work_order;
+  const next = packageNextVisit(p);
   return (
     <tr className="is-clickable" onClick={rowOpen(navigate, packagePath(p.id))}>
       <td>
@@ -163,7 +164,9 @@ function PackageRow({ p, navigate, actions }) {
             <span className="text-muted sm">#{wo.number} · {fmtDate(wo.visit_on)}</span>
             {wo.late && <> <span className="chip chip-danger">{lateText(wo.days_late) || "late"}</span></>}
           </>
-        ) : <span className="text-muted sm">{fmtDate(p.next_visit)}</span>}
+        ) : next?.afterPause ? (
+          <span className="text-muted sm" title="The first visit once it's back from its pause">{fmtDate(next.on)}, after the pause</span>
+        ) : <span className="text-muted sm">{fmtDate(next?.on)}</span>}
       </td>
       <td className="num" data-label="Tasks">{p.task_count}</td>
       <td><Chip tone={packageStatusTone(p)}>{packageStatusText(p)}</Chip></td>

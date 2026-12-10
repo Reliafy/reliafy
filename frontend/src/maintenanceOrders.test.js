@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   lateWorkText, createDetail, createLabel, createPlan, dueSearchText, inArea, daysLate, doneText, dueDays, dueHorizon, dueHorizonParams, dueWithinText, groupDue, lateText, linesText,
-  orderCardMeta, orderKind, orderTab, ordersPath, ordersSummary, packageMatches, packagePath, packageStatusText, packageStatusTone, packageTasksOn, splitOpen,
+  orderCardMeta, orderKind, orderTab, ordersPath, ordersSummary, packageMatches, packageNextVisit, packagePath, pauseRangeText, packageStatusText, packageStatusTone, packageTasksOn, splitOpen,
 } from "./maintenanceOrders.js";
 
 const TODAY = "2026-11-10";
@@ -198,4 +198,16 @@ test("Package tasks on… opens the picked tree isolated, on its LSA tab, its to
   const url = new URL(packageTasksOn("pos 1"), "http://x");
   assert.equal(url.pathname, "/asset-register/explorer");
   assert.deepEqual(Object.fromEntries(url.searchParams), { arrange: "positions", tab: "maintenance", root: "pos 1", sel: "pos 1" });
+});
+
+test("a paused package's next visit in the list is its first visit back, as its page says", () => {
+  const paused = { status: "paused", next_visit: null, after_pause: "2026-12-21", pause: { on: "2026-11-09", until: "2026-12-01" } };
+  assert.deepEqual(packageNextVisit(paused), { on: "2026-12-21", afterPause: true });
+  assert.deepEqual(packageNextVisit({ status: "active", next_visit: "2026-11-21" }), { on: "2026-11-21", afterPause: false });
+  assert.equal(packageNextVisit({ status: "paused", next_visit: null }), null); // no return date
+  assert.equal(packageNextVisit({ status: "retired", after_pause: "2026-12-21" }), null);
+  const fmt = (d) => `[${d}]`;
+  assert.equal(pauseRangeText(paused.pause, fmt), "[2026-11-09] – [2026-12-01]");
+  assert.equal(pauseRangeText({ on: "2026-11-09", until: null }, fmt), "from [2026-11-09], no return date");
+  assert.equal(pauseRangeText(null, fmt), "");
 });
