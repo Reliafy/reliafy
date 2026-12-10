@@ -370,8 +370,28 @@ def _headline(result: dict) -> Optional[dict]:
     value = precision.get("window_availability")
     if value is None:
         return None
-    return {"value": value, "lower": precision.get("lower"), "upper": precision.get("upper"),
-            "confidence": precision.get("confidence")}
+    out = {"value": value, "lower": precision.get("lower"), "upper": precision.get("upper"),
+           "confidence": precision.get("confidence")}
+    basis, simulated = _interval_centre(precision)
+    out["basis"] = basis
+    if simulated is not None:
+        # The headline is exact (or numerical) and the interval is the
+        # simulation's, around its own mean: name that mean, so the point
+        # isn't read as the centre of an interval it can sit outside.
+        out["simulated"] = simulated
+    return out
+
+
+def _interval_centre(precision: dict):
+    """``(basis, simulated mean)``: the window availability's basis
+    ("exact", "numerical" or "simulation") and, when it isn't the
+    simulation, the simulation's own mean, which ``lower``/``upper``
+    surround."""
+    basis = precision.get("window_availability_basis") or "simulation"
+    simulated = precision.get("simulated_window_availability")
+    if basis in ("exact", "numerical") and simulated is not None:
+        return basis, simulated
+    return "simulation", None
 
 
 def summary(job: dict, ctx_uid: str, names: Optional[dict] = None) -> dict:
@@ -574,8 +594,16 @@ def export_csv(view: dict) -> str:
     put(["quantity", "block", "time", "value", "lower", "upper"])
     result = view.get("result") or {}
     precision = result.get("precision") or {}
-    put(["window_availability", "", result.get("t_simulation"), precision.get("window_availability"),
-         precision.get("lower"), precision.get("upper")])
+    basis, simulated = _interval_centre(precision)
+    if simulated is not None:
+        # The exact figure on its own row; the interval on the simulation's
+        # own mean, which it surrounds.
+        put(["window_availability", "", result.get("t_simulation"), precision.get("window_availability"), "", ""])
+        put(["simulated_window_availability", "", result.get("t_simulation"), simulated,
+             precision.get("lower"), precision.get("upper")])
+    else:
+        put(["window_availability", "", result.get("t_simulation"), precision.get("window_availability"),
+             precision.get("lower"), precision.get("upper")])
     for key in ("steady_state_availability", "mean_up_time", "mean_down_time", "failure_frequency"):
         if result.get(key) is not None:
             put([key, "", "", result.get(key), "", ""])

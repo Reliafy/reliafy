@@ -47,12 +47,30 @@ export function statusChip(status) {
 // sides (the app's rule: every bound says so). Above 99.9% the downtime carries
 // the detail: "99.97%" and "down 0.0314% (90% two-sided 0.0311–0.0323%)", the
 // range being the downtime's (1 − the availability's ends).
+//
+// Where the window's figure is exact (or numerical) and the interval is the
+// simulation's around its own mean, both are named, as the point can sit
+// outside that interval: "Exact 91.40%" and "Simulated 91.36% (91.33 to
+// 91.39%, 90% two-sided)".
 export function availabilityText(a) {
   if (!a || a.value == null) return { value: "—", interval: null };
   const both = a.lower != null && a.upper != null;
   const level = a.confidence || 0.9;
   // The figures carry their own "%": the low end drops it, as a range writes it once.
   const bare = (s) => s.replace("%", "");
+  if (a.simulated != null && (a.basis === "exact" || a.basis === "numerical")) {
+    const head = `${a.basis === "exact" ? "Exact" : "Numerical"} ${availabilityPct(a.value)}`;
+    if (a.value > HIGH_AVAILABILITY) {
+      const down = both
+        ? formatBound(downPct(a.simulated), { lower: bare(downPct(a.upper)), upper: downPct(a.lower) }, { level, form: "sentence" })
+        : downPct(a.simulated);
+      return { value: head, interval: `Simulated down ${down}` };
+    }
+    const sim = both
+      ? formatBound(availabilityPct(a.simulated), { lower: bare(availabilityPct(a.lower)), upper: availabilityPct(a.upper) }, { level, form: "sentence" })
+      : availabilityPct(a.simulated);
+    return { value: head, interval: `Simulated ${sim}` };
+  }
   if (a.value > HIGH_AVAILABILITY) {
     // The downtime's range: 1 − upper to 1 − lower (the availability's ends flipped).
     const down = both

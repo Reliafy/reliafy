@@ -332,3 +332,34 @@ def test_mcp_pending_job_carries_the_estimate(env, monkeypatch):
     dispatch()
     run = _ok(_call(token, "get", {"kind": "rbd_run", "id": sim["job_id"]}))
     assert run["status"] == "done" and run["via"] == "Claude (MCP)" and run["runtime_s"] >= 0
+
+
+def test_an_exact_point_outside_the_simulated_interval_is_labelled_apart():
+    """The window's exact figure sits beside the simulation's interval, which
+    surrounds the simulation's own mean: the list row and the CSV name each,
+    so the point isn't read as the centre of a range it can fall outside."""
+    from backend.services import rbd_runs
+
+    precision = {"window_availability": 0.913956, "lower": 0.913263, "upper": 0.913895, "confidence": 0.9,
+                 "window_availability_basis": "exact", "simulated_window_availability": 0.913579}
+    job = {"_id": "r1", "uid": "u", "status": "done", "request": {}, "result": {"precision": precision}}
+    a = rbd_runs.summary(job, "u")["availability"]
+    assert not a["lower"] <= a["value"] <= a["upper"]  # the case in point
+    assert a["basis"] == "exact" and a["simulated"] == 0.913579
+    assert a["lower"] <= a["simulated"] <= a["upper"]
+
+    view = {"result": {"precision": precision, "t_simulation": 9991}}
+    rows = list(csv.DictReader(io.StringIO(rbd_runs.export_csv(view))))
+    exact, sim = rows[0], rows[1]
+    assert exact["quantity"] == "window_availability" and float(exact["value"]) == 0.913956
+    assert exact["lower"] == exact["upper"] == ""
+    assert sim["quantity"] == "simulated_window_availability" and float(sim["value"]) == 0.913579
+    assert (float(sim["lower"]), float(sim["upper"])) == (0.913263, 0.913895)
+
+    # A simulated headline is its interval's centre: one row, no extra label.
+    plain = dict(precision, window_availability=0.913579, window_availability_basis="simulation")
+    a = rbd_runs.summary(dict(job, result={"precision": plain}), "u")["availability"]
+    assert a["basis"] == "simulation" and "simulated" not in a
+    rows = list(csv.DictReader(io.StringIO(rbd_runs.export_csv({"result": {"precision": plain}}))))
+    assert rows[0]["quantity"] == "window_availability" and rows[0]["lower"] != ""
+    assert all(r["quantity"] != "simulated_window_availability" for r in rows)

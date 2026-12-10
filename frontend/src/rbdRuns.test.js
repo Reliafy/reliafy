@@ -38,6 +38,19 @@ test("a window availability with its interval, to its precision", () => {
   assert.deepEqual(availabilityText({ value: 0.95 }), { value: "95.00%", interval: null });
 });
 
+test("an exact window figure outside the simulation's interval: each figure is named", () => {
+  // Run 2768e91e: the exact 91.40% beside the 500-run simulation's 91.33–91.39%.
+  const a = { value: 0.913956, lower: 0.913263, upper: 0.913895, confidence: 0.9, basis: "exact", simulated: 0.913579 };
+  assert.deepEqual(availabilityText(a),
+    { value: "Exact 91.40%", interval: "Simulated 91.36% (91.33 to 91.39%, 90% two-sided)" });
+  assert.equal(availabilityText({ ...a, basis: "numerical" }).value, "Numerical 91.40%");
+  // A simulated headline is the interval's own centre: no labels.
+  assert.deepEqual(availabilityText({ ...a, value: 0.913579, basis: "simulation", simulated: undefined }),
+    { value: "91.36%", interval: "91.33–91.39% · 90% two-sided" });
+  const high = { value: 0.99969, lower: 0.99966, upper: 0.99972, confidence: 0.9, basis: "exact", simulated: 0.99969 };
+  assert.match(availabilityText(high).interval, /^Simulated down /);
+});
+
 test("above 99.9% a run's availability is quoted with its downtime, not seven figures", () => {
   // The review's "99.96858% 99.96768–99.96894%".
   const a = { value: 0.9996858, lower: 0.9996768, upper: 0.9996894 };
