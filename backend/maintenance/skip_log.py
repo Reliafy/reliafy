@@ -18,6 +18,8 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timezone
 
+from backend.clock import utc_iso
+
 logger = logging.getLogger(__name__)
 
 COLLECTION = "maintenance_skips"
@@ -51,7 +53,7 @@ def record_from(store, seq: int, why: str, type: str | None = None, org: str | N
 
 def _row(doc: dict) -> dict:
     def iso(v):
-        return v.isoformat() if hasattr(v, "isoformat") else v
+        return utc_iso(v) if isinstance(v, datetime) else v
 
     return {"seq": doc.get("seq"), "version": doc.get("version"), "type": doc.get("type"),
             "org": doc.get("org"), "why": doc.get("why"), "times": int(doc.get("times") or 0),

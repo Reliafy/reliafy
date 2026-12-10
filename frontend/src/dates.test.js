@@ -40,6 +40,17 @@ function inZones(zone, device, fn) {
   }
 }
 
+test("a save at 23:30 UTC, sent with its zone, is the next day in Brisbane", () => {
+  // The server sends stored times in UTC with the zone: "updated" is the
+  // workspace's day, not the UTC day (a time with no zone would be read as
+  // a wall clock and show 10 Dec).
+  inZones("Australia/Brisbane", "UTC", () => {
+    assert.equal(formatDate("2026-12-10T23:30:00+00:00"), "11 Dec 2026");
+    assert.equal(formatDateTime("2026-12-10T23:30:00+00:00"), "11 Dec 2026, 09:30");
+    assert.equal(dayOf("2026-12-10T23:30:00+00:00"), "2026-12-11");
+  });
+});
+
 test("an instant shows on the workspace's clock, never the device's (#969)", () => {
   // 1 Dec 2026 00:00 in Brisbane is 30 Nov 14:00 UTC.
   const midnight = "2026-11-30T14:00:00Z";

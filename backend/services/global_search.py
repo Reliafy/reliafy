@@ -29,6 +29,7 @@ import time
 from datetime import datetime
 from typing import Any, Callable, Iterable, Optional
 
+from backend.clock import utc_iso
 from backend.services import access
 
 MAX_QUERY = 200
@@ -181,8 +182,9 @@ def _life_label(doc: dict) -> str:
 
 
 def _iso(value) -> Optional[str]:
+    # With its zone: dates.js reads a timestamp without one as a wall clock.
     if isinstance(value, datetime):
-        return value.isoformat()
+        return utc_iso(value)
     return str(value) if value else None
 
 

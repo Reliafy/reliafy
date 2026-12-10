@@ -28,7 +28,7 @@ import html as html_lib
 import logging
 import math
 import uuid
-from datetime import timezone
+from datetime import datetime, timezone
 
 from backend.config import SAMPLE_OWNER
 from backend.db import from_doc
@@ -36,7 +36,7 @@ from backend.schema import Fleet
 from backend.services import email as email_service
 from backend.services import email_trust
 from backend.services import fleet as fleet_service
-from backend.clock import utc_now as _now
+from backend.clock import utc_iso, utc_now as _now
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +59,7 @@ class AlertNotFound(KeyError):
 
 
 def _iso(value):
-    return value.isoformat() if hasattr(value, "isoformat") else value
+    return utc_iso(value) if isinstance(value, datetime) else value
 
 
 # ---- Metrics ---------------------------------------------------------------------

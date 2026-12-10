@@ -266,6 +266,29 @@ def test_each_kind_of_saved_record_is_found_and_opens_on_its_page(client):
     assert client.get("/api/search", params={"q": " "}).json() == {"q": "", "groups": [], "took_ms": 0}
 
 
+def test_updated_times_are_sent_with_their_zone(client):
+    """Mongo gives times back naive (UTC). Sent without a zone, the app reads
+    them as a wall clock, so a save at 23:30 UTC (09:30 next day in
+    Brisbane) showed the UTC day. They go out in UTC, with the zone."""
+    db = client.db
+    db.rbds.insert_one({"_id": "b1", "name": "Late pump system", "owner_id": A,
+                        "updated_at": datetime(2026, 12, 10, 23, 30)})
+    client.act_as(A)
+    [row] = _search(client, "late pump")["rbd"]["results"]
+    assert row["updated_at"] == "2026-12-10T23:30:00+00:00"
+
+
+def test_utc_iso_attaches_utc_to_stored_times():
+    from datetime import timedelta
+
+    from backend.clock import utc_iso
+
+    assert utc_iso(datetime(2026, 12, 10, 23, 30)) == "2026-12-10T23:30:00+00:00"
+    brisbane = timezone(timedelta(hours=10))
+    assert utc_iso(datetime(2026, 12, 11, 9, 30, tzinfo=brisbane)) == "2026-12-10T23:30:00+00:00"
+    assert utc_iso(None) is None and utc_iso("2026-12-10") == "2026-12-10"
+
+
 def test_the_best_group_comes_first_and_limits_hold(client):
     db = client.db
     for i in range(8):
