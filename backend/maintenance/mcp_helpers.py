@@ -1,8 +1,8 @@
 """Helpers of the maintenance MCP tool that stand on their own: wording an answer for
 an agent, and using a calculated interval as the task card's "Use" does.
 
-backend/maintenance/mcp_tools.py imports every name here; the actions themselves are
-the closures inside its ``register``.
+The area functions (backend/maintenance/mcp_tools/actions/) and what they share
+(mcp_tools/shared.py) use these; ``backend.maintenance.mcp_tools`` exposes every name here too.
 """
 
 from backend.maintenance import apply as apply_mod

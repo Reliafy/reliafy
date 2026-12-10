@@ -1,0 +1,138 @@
+"""Software reliability growth: the faults found and the faults left.
+
+Holds the note for an S-shaped model fitted to failures that haven't started to slow, and the
+expected total faults, faults remaining and testing still needed for the models with a finite
+number of faults.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from backend.optional import left_out
+from backend.stats.recurrent.models import CI_LEVEL, FAULT_SHARE, FINITE_FAULTS, MODELS
+from backend.units import canonical_unit
+from backend.warn_capture import ignore_warnings
+
+#: The finite-faults models that fit data whose failures aren't yet slowing:
+#: an S-shaped curve rises before it levels off, so SurPyval fits it where
+#: Goel-Okumoto (whose limit is a constant rate) refuses the same data.
+S_SHAPED = ("yamada_delayed_s", "inflection_s")
+
+
+def no_slowing_note(model_id: str, para, unit: str = "") -> dict | None:
+    """A warning on an S-shaped fit to failures that don't come slower as
+    time goes on: the same mean-time rule Goel-Okumoto's refusal uses (the
+    failures' mean time is not earlier than a constant rate would put it over
+    the same observation). The total and the faults left then come only
+    from where the S-shape is assumed to level off. None when the failures
+    do slow, or the rule can't be worked out (gaps in the records)."""
+    if model_id not in S_SHAPED:
+        return None
+    try:
+        from surpyval.recurrent.parametric.software_growth import limit_centroids
+        from surpyval.utils.model_data import event_data
+
+        # The histories the fit kept (a recurrent model's ``data`` is rows from SurPyval 0.31).
+        split = event_data(para).split_for_nhpp_likelihood()
+        if np.size(split.get("sel_to", [])) or np.size(split.get("gap_to", [])):
+            return None
+        seen, limit = (float(v) for v in limit_centroids(split, 1))
+    except Exception:  # noqa: BLE001 - no data on the model (restored), or a shape the rule doesn't cover
+        left_out("recurrent.no_slowing_note")
+        return None
+    if not (np.isfinite(seen) and np.isfinite(limit)) or seen < limit:
+        return None
+    u = f" {canonical_unit(unit).lower()}" if canonical_unit(unit) else ""
+    name = MODELS[model_id]["name"]
+    return {"id": "no_slowing", "text": (
+        f"The failures don't come slower as time goes on: their mean time, {seen:.4g}{u}, is not earlier than "
+        f"the {limit:.4g}{u} a constant rate would give over the same test (Goel-Okumoto refuses this data). "
+        f"{name}'s expected total and faults left come from where its curve is assumed to level off, beyond "
+        "the data. Compare it with Crow-AMSAA and a constant rate (HPP), or test for longer, until the "
+        "failures slow.")}
+
+
+def _cb_pair(values) -> list | None:
+    a = np.asarray(values, dtype=float).ravel()
+    return [float(a[0]), float(a[1])] if a.size >= 2 and np.all(np.isfinite(a[:2])) else None
+
+
+def growth_faults(model_id: str, para, n_events: int, n_systems: int, t_end: float, cis: dict) -> dict:
+    """What a software reliability growth model says about the faults: the
+    expected number in all (``total``, the model's ``a``) and how many of them
+    are left after testing to ``t_end`` (``remaining``), each with its 90%
+    two-sided interval; the share of the total found by then; and the testing
+    that would find 95% of all faults (``to_share``: the time, how much more
+    than ``t_end``, and the time's 90% two-sided range from the fit's
+    parameter draws). With several systems, every count is per system.
+
+    Musa-Okumoto expects failures without limit (only ever slower), so it has
+    no total or faults left: ``finite`` is False and ``reason`` says why. Its
+    failure rate now and the failures expected over a stretch (Calculator)
+    still apply. The bounds are Wald (delta method on the log), from
+    SurPyval's ``remaining_faults_cb``; with few faults found, or little of
+    the levelling off seen, the upper one is too low, as the note says."""
+    from backend import recurrent_forecast as rf
+    from backend.levels import Q_HIGH, Q_LOW
+
+    out: dict = {"model": model_id, "finite": model_id in FINITE_FAULTS, "at": float(t_end),
+                 "found": float(n_events) / max(n_systems, 1), "per_system": n_systems > 1,
+                 "share": FAULT_SHARE, "level": CI_LEVEL}
+    if not out["finite"]:
+        out["reason"] = ("Musa-Okumoto expects failures to go on without limit, only ever slower, so it has no "
+                         "total number of faults and none “left”. Read the failure rate now, and the "
+                         "failures to expect over more testing in the Calculator. For faults left, fit "
+                         "Goel-Okumoto or an S-shaped model.")
+        return out
+    t = np.array([float(t_end)])
+    with ignore_warnings(), np.errstate(all="ignore"):
+        expected_found = float(np.asarray(para.cif(t), dtype=float).ravel()[0])
+        remaining = float(np.asarray(para.remaining_faults(t), dtype=float).ravel()[0])
+        total = expected_found + remaining
+        try:
+            remaining_ci = _cb_pair(para.remaining_faults_cb(t, alpha_ci=1 - CI_LEVEL))
+        except Exception:  # noqa: BLE001 - no likelihood (restored without data): no interval
+            left_out("recurrent.growth_faults")
+            remaining_ci = None
+        target_t = float(np.asarray(para.inv_cif(np.array([FAULT_SHARE * total])), dtype=float).ravel()[0])
+    # The expected total can't be fewer than the faults already found: a Wald
+    # interval on ``a`` (symmetric on the log) can reach below them, so its
+    # lower end is raised to the number found (SWR-J08: 39.8 with 40 found).
+    total_ci = cis.get("a")
+    if total_ci is not None:
+        found = out["found"]
+        total_ci = [max(float(total_ci[0]), found), max(float(total_ci[1]), found)]
+        out["total_floor"] = found
+    out.update({
+        "total": total, "total_ci": total_ci,
+        "remaining": remaining, "remaining_ci": remaining_ci,
+        "expected_found": expected_found,
+        "share_found": expected_found / total if total > 0 else None,
+    })
+    to = {"share": FAULT_SHARE, "at": target_t if np.isfinite(target_t) else None, "ci": None}
+    if to["at"] is not None:
+        to["more"] = max(0.0, target_t - float(t_end))
+        to["reached"] = target_t <= float(t_end)
+        P = rf.param_draws(para)
+        if P is not None:
+            fitter = MODELS[model_id]["fitter"]
+            times = np.full(P.shape[0], np.nan)
+            with ignore_warnings(), np.errstate(all="ignore"):
+                for d, row in enumerate(P):
+                    try:
+                        m = fitter.from_params(list(row))
+                        times[d] = float(np.asarray(m.inv_cif(np.array([FAULT_SHARE * row[0]])),
+                                                    dtype=float).ravel()[0])
+                    except Exception:  # noqa: BLE001 - a draw outside the support
+                        left_out("recurrent.growth_faults#2")
+                        continue
+            ok = times[np.isfinite(times)]
+            if ok.size >= 0.9 * P.shape[0]:
+                lo, hi = np.quantile(ok, [Q_LOW, Q_HIGH])
+                to["ci"] = [float(lo), float(hi)]
+                to["method"] = "parameter draws"
+    out["to_share"] = to
+    out["note"] = ("Wald bounds (delta method on the log, from the fit). With few faults found, or little of the "
+                   "levelling off seen yet, the upper bound on the faults left is too low.")
+    return out

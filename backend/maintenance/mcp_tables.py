@@ -1,8 +1,9 @@
 """The maintenance MCP tool's tables: what each action takes and says it does, the
 argument types several actions share, and the calls that are Pro-only or heavy.
 
-Data only. backend/maintenance/mcp_tools.py imports every name here and registers the
-tool from them (``register``); read them through ``mcp_tools`` as before.
+Data only. The area functions (backend/maintenance/mcp_tools/actions/) take their action
+tables from here and ``register`` builds the tool from them; ``backend.maintenance.mcp_tools``
+exposes every name here too.
 """
 
 from typing import Annotated, Any

@@ -76,8 +76,10 @@ def test_a_status_word_with_no_meaning_is_asked_about_in_words():
 
 
 def test_the_dataset_profile_names_the_status_column_and_its_values(monkeypatch):
+    from backend.services.data import tables
+
     df = _df(w.BEARINGS)
-    monkeypatch.setattr(datasets_service, "load_dataframe", lambda _ds: df)
+    monkeypatch.setattr(tables, "load_dataframe", lambda _ds: df)
     prof = datasets_service.profile(type("D", (), {"measurements": None})())
     assert prof["status_column"] == "Status"
     assert prof["values"]["Status"] == {"Failed": 35, "Removed, OK": 25}

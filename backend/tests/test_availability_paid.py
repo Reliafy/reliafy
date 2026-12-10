@@ -504,11 +504,12 @@ def test_public_link_non_repairable_unchanged(client):
 @pytest.mark.real_seed  # counts the simulations a real seed runs
 def test_sample_is_seeded_with_a_result_and_served_to_free_users(client):
     from backend.services import samples
+    from backend.services.data.samples import rbds as sample_rbds
 
     samples.seed_samples(client.db)
     assert client.sims["n"] == 1
     entry = client.db.rbds.find_one({"_id": SAMPLE_ID})["availability_cache"]
-    assert entry["result"]["n_simulations"] == samples.SAMPLE_AVAIL_SIMS
+    assert entry["result"]["n_simulations"] == sample_rbds.SAMPLE_AVAIL_SIMS
     samples.seed_samples(client.db)  # idempotent: key matches, no recompute
     assert client.sims["n"] == 1
 
