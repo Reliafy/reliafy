@@ -49,7 +49,8 @@ have an account yet, the invitation waits for one made with that address.
 
 Nobody joins a team without accepting. An invitation only works for the address
 it was sent to, and that address must be verified. To withdraw an invitation
-before it's accepted, press the bin on its row.
+before it's accepted, open the **⋯** menu on its row and choose **Cancel
+invitation…**.
 
 ## Roles: owner and member
 
@@ -59,6 +60,7 @@ A team has two roles.
 |---|---|---|
 | See everything in the team workspace | Yes | Yes |
 | Create and edit in the team workspace | Yes | With their own Pro plan |
+| Delete items in the team workspace | Yes | With their own Pro plan |
 | Invite people, cancel invitations | Yes | No |
 | Remove members | Yes | No |
 | Rename the team, set its time zone | Yes | No |
@@ -71,6 +73,11 @@ The person who creates the team is its owner.
 everything in the team, but not change it. Their row in the member list shows a
 **View only** chip, and so does the top of the page while they're in the team.
 So a Pro engineer can bring in reviewers without everyone needing a plan.
+
+**Deleting is part of editing.** Anyone who can edit in the team can delete any
+item in it, whoever made it: the owner, and every member with their own Pro
+plan. A deleted item is gone for everyone in the team, and there's no bin to
+bring it back from. A member who should only look can stay on a free account.
 
 If the owner's Pro plan lapses, the whole team becomes read-only for everyone
 until it's renewed. Nothing is deleted.
@@ -105,7 +112,8 @@ team workspace; for a model, fit it again from its dataset.
 
 - **Leave a team:** in its settings, open the **⋯** menu and choose **Leave
   team**. You lose access to its workspace; nothing in it is deleted.
-- **Remove a member:** the owner presses the bin on their row.
+- **Remove a member:** the owner opens the **⋯** menu on their row and chooses
+  **Remove from team…**.
 - **Delete the team:** the owner opens the **⋯** menu, chooses **Delete team**,
   and types the team's name to confirm. This permanently deletes the team and
   **every item in its workspace**, for all members. It can't be undone.

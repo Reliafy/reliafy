@@ -23,3 +23,20 @@ level. Nothing is saved.
 A part's own page still shows its stock, lead time and the orders placed.
 
 See [Quick forecasts: spares, labour hours and costs](/guides/forecast-tools).
+
+## Critical spares that are short
+
+A spare you never want to run out of is marked on the parts list of the position
+that uses it: open the entry, tick **Critical spare: keep some in stock**, and
+set **Keep at least** (blank keeps one job's worth).
+
+Home's **Needs attention** then lists each critical spare with fewer usable in
+stock than it keeps: **None left** when there are none, **Low** when there are
+some. Each row reads *keep 2 · usable 0 · short 2* and the position it's for,
+and opens the part's page. The card shows the first few rows; **Show all**
+lists the rest.
+
+**Usable** counts the part's stock in every store, with the stock of any part
+that supersedes it or is interchangeable with it (see the guide *When a part
+is superseded or going obsolete*). A spare
+comes off the list as soon as a receipt brings it up to what it keeps.

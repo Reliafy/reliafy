@@ -613,3 +613,15 @@ test("work management turned off: Home's to-do cards become the plan card", () =
   assert.deepEqual(homeCards(["logistics"], { workManagement: false }), ["spares", "plan"]);
   assert.deepEqual(homeCards(["analyst"], { workManagement: false }), ["recent-models", "recent-data"]);
 });
+
+test("Settings links a team's time zone and currency to its Team page; the team guide names the ⋯ menu", async () => {
+  const { readFileSync } = await import("node:fs");
+  const settings = readFileSync(new URL("./views/SettingsPage.jsx", import.meta.url), "utf8");
+  assert.equal(settings.match(/its <Link to="\/team">Team page<\/Link>/g)?.length, 2);
+  assert.doesNotMatch(settings, /on its Team page\."/);
+  const guide = readFileSync(new URL("./content/guides/work-as-a-team.md", import.meta.url), "utf8");
+  assert.doesNotMatch(guide, /press(es)? the bin/);
+  assert.match(guide, /\*\*Cancel\s+invitation…\*\*/);
+  assert.match(guide, /\*\*Remove from team…\*\*/);
+  assert.match(guide, /\| Delete items in the team workspace \| Yes \| With their own Pro plan \|/);
+});
