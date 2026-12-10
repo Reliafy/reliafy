@@ -19,6 +19,7 @@ from backend.maintenance.service import PROJECTORS, Invalid, Maintenance
 from backend.maintenance.store import GraphStore
 from backend.services import mission_answers as ma
 from backend.services import rbd_missions as rm
+from backend.services.rbd.missions import analysis as missions_analysis
 from backend.services import rbd_phases
 from backend.services.rbd_analysis import AnalysisError
 from backend.services.rbd_graph import normalize_graph
@@ -178,12 +179,12 @@ def test_a_block_whose_values_change_by_phase_can_t_also_stand_by():
         g = _parallel()
         rm_phases = _two({"standby": ["a"]})
         # Stand in for a block whose covariates change by phase: combine names it as varying.
-        orig = rm.combine
+        orig = missions_analysis.combine
         try:
-            rm.combine = lambda bound, covs, starts: (orig(bound, covs, starts)[0], {}, frozenset({"a"}))
+            missions_analysis.combine = lambda bound, covs, starts: (orig(bound, covs, starts)[0], {}, frozenset({"a"}))
             rm.analyze(None, OWNERS, g, rm_phases, inputs_for=lambda b: [])
         finally:
-            rm.combine = orig
+            missions_analysis.combine = orig
 
 
 def test_python_export_reproduces_a_standby_mission(tmp_path):
