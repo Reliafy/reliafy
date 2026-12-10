@@ -7,6 +7,7 @@ import pytest
 import surpyval as surv
 
 from backend.services import fleet as fs
+from backend.services.decisions.fleet import life
 
 # 12 monthly batches of drives, 1 to 12 months old, a month of use a month,
 # over the next 12 months; Weibull η 60 months, β 1.4.
@@ -67,7 +68,7 @@ def test_age_replacement_stays_simulated_labelled_and_floored():
 
 
 def test_simulated_items_floor_at_their_chance(monkeypatch):
-    monkeypatch.setattr(fs, "_EXACT_ITEM_GROUPS", 0)  # force the simulated path
+    monkeypatch.setattr(life, "_EXACT_ITEM_GROUPS", 0)  # force the simulated path
     out = _run()
     assert out["per_item_method"] == "simulated"
     assert out["per_item_sims"] == out["sims"] > 0
