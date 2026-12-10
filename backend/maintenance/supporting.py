@@ -37,6 +37,7 @@ from __future__ import annotations
 import math
 
 from backend.maintenance.store import GraphStore
+from backend.maintenance.core import errors as _errors
 
 FORMS = ("hazard_ratio",)
 #: Forms the record keeps room for, not taken yet.
@@ -246,12 +247,6 @@ def combined(task: dict, others: list[dict]) -> dict | None:
 
 # ---- the operations (methods added to ``Maintenance``) ---------------------------------------
 
-def _sv():
-    from backend.maintenance import service
-
-    return service
-
-
 class SupportOps:
     """Marking a task as one that keeps an item on its life, and reading it for the task's view."""
 
@@ -260,7 +255,6 @@ class SupportOps:
         with what it supports, its reference interval, the optional impact if it isn't done, grace
         and source; None clears it. A fixed-interval task marked so restores none of the item's age
         (it doesn't renew it); cleared, what it leaves the item as is back to not set."""
-        sv = _sv()
         task = self._live_task(task_id)
         from backend.maintenance.rbd_tree_plan import task_kind
 
@@ -268,9 +262,9 @@ class SupportOps:
         try:
             value = clean(support, task, self._task_modes(task["id"]))
         except SupportError as err:
-            raise sv.Invalid(str(err)) from None
+            raise _errors.Invalid(str(err)) from None
         if value is not None and kind not in KINDS:
-            raise sv.Invalid(f"“{task['name']}” is a check ({kind.replace('_', ' ')}): it finds a failure on its way "
+            raise _errors.Invalid(f"“{task['name']}” is a check ({kind.replace('_', ' ')}): it finds a failure on its way "
                              "rather than keeping the item on its life. Only routine work or a replace-or-restore "
                              "task can be supporting.")
         if value == task.get("support"):
