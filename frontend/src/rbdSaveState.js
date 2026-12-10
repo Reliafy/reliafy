@@ -2,6 +2,8 @@
 // opened): the full-screen editor shows it, since the page's title bar is out
 // of sight there.
 
+import { formatDateTime } from "./dates.js";
+
 const round = (v) => (Number.isFinite(v) ? Math.round(v * 2) / 2 : v);
 
 // What a save keeps, as a string to compare: blocks (place and settings),
@@ -85,4 +87,12 @@ export function rbdSaveStatus({ savedId, readOnly, dirty, autosave = false, save
   return dirty
     ? { text: "Unsaved changes", tone: "todo", title: "Changed since the last save. Autosave is off." }
     : { text: "Saved", tone: "ok", icon: "saved", title: "No changes since the last save." };
+}
+
+// The diagram's page header: "Last edited 11 Dec 2026, 09:30 by Sam", as fleets
+// and RCM studies say who edited them last. "" for a diagram not saved yet.
+export function lastEditedText(updatedAt, updatedBy = null) {
+  const when = updatedAt ? formatDateTime(updatedAt) : "";
+  if (!when && !updatedBy) return "";
+  return ["Last edited", when, updatedBy ? `by ${updatedBy}` : ""].filter(Boolean).join(" ");
 }

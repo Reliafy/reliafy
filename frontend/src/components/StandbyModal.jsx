@@ -10,6 +10,7 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import StandbySettings from "./StandbySettings.jsx";
 import { BlockNameField, MeanEcho } from "./LifeModelModal.jsx";
 import RbdMeanCheck from "./RbdMeanCheck.jsx";
+import { meanLifeName } from "./rbdModelText.js";
 
 // In a repairable diagram (#156) the block is a standby group of identical
 // units: the duty unit and its spares each fail by the non-repairable model and are
@@ -68,7 +69,7 @@ export default function StandbyModal({ initial, onClose, onSubmit, repairable = 
           onChange={setModel}
           rbdBlock
           unit={unit}
-          meanEntry="Mean life, MTBF"
+          meanEntry={`Mean life, ${meanLifeName(repairable)}`}
         />
         <MeanEcho model={model} unit={unit} label="Mean life" />
       </Panel.Section>

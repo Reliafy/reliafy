@@ -4,7 +4,7 @@ import { maintenanceChips } from "./RbdBlockCosts.jsx";
 import { unitInText } from "./unitText.js";
 import { blockConversion, needsUsageRate, normalizeUnit, rateWords } from "../unitConvert.js";
 import { formatChanceSig, formatNumber, formatPercent } from "../format.js";
-import { blockUnit, lifeLine, repairLine } from "./rbdModelText.js";
+import { blockUnit, lifeLine, linkedModelName, repairLine } from "./rbdModelText.js";
 import { jointBlockLine } from "../joint.js";
 import { describeStandby, hasOwnUnits } from "../standbyWords.js";
 import { junctionTip, voteLabel, voteNeed, voteNote, voteState, voteWords } from "../rbdVotes.js";
@@ -47,6 +47,9 @@ export const RbdRenameContext = createContext(null);
 // Set a vote node's number needed in one click ("Make it 1 of 2"), provided by the builder only:
 // (node id, n) => void.
 export const RbdVoteFixContext = createContext(null);
+// The saved models the blocks link to, by their names now ({model id: name}, from the
+// diagram's GET): a block names the model it uses even after the model is renamed.
+export const RbdModelNamesContext = createContext({});
 
 // "2oo3": a vote of M out of N branches, as IEC 61508 / 61511 write it (#298).
 export const moonText = (m, n) => `${m || "M"}oo${n || "N"}`;
@@ -204,6 +207,8 @@ function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false 
   const counted = useContext(RbdCountedContext);
   const repairable = useContext(RbdRepairableContext);
   const ccf = useContext(RbdCcfContext);
+  const modelNames = useContext(RbdModelNamesContext);
+  const linkedName = linkedModelName(data.model, modelNames);
   const beta = ccf[id];
   const warn = unitWarning(data.model, rbdUnit, counted);
   const converted = blockConversion(data.model, rbdUnit);
@@ -216,6 +221,7 @@ function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false 
   const life = data.model ? lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: repairable, repairable }) : "";
   const rep = !repairable ? "" : data.instant_repair ? "instant repair" : repairLine(data.repair, rbdUnit);
   const detail = [
+    linkedName ? `Saved model: ${linkedName}` : null,
     data.model ? `Life: ${modelSummary(data.model)}` : null,
     data.model_source ? `From: ${data.model_source}` : null,
     repairable && data.repair && !data.instant_repair ? `Repair: ${modelSummary(data.repair)}` : null,
@@ -253,6 +259,9 @@ function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false 
         {repeat && <span className="rbd-repeat-mark" aria-label="Repeated block">↺ </span>}
         {data.label}
       </NodeTitle>
+      {linkedName && !missing && (
+        <div className="rbd-comp-model one-line" title={`Uses the saved model “${linkedName}”`}>{linkedName}</div>
+      )}
       {body}
       <BlockChips data={data} unit={rbdUnit} beta={beta} maintenance={repairable} converted={converted} />
       <Handle type="source" position={Position.Right} />

@@ -305,7 +305,10 @@ def get_rbd(
     if rbd is None or rbd.id in ctx.hidden:
         return JSONResponse(status_code=404, content={"detail": "RBD not found."})
     # Its unit in the one spelling the app shows (#265); the stored one is kept.
-    return JSONResponse(content={**_summary(rbd, ctx), "graph": rbds_service.display_graph(rbd.graph)})
+    # The saved models its blocks link to, by their names now (a block keeps the name it was linked with).
+    names = rbds_service.linked_model_names(session, rbd.graph or {}, [*ctx.read_owners, rbd.owner_id])
+    return JSONResponse(content={**_summary(rbd, ctx), "graph": rbds_service.display_graph(rbd.graph),
+                                 "model_names": names})
 
 
 @router.patch("/rbds/{rbd_id}")

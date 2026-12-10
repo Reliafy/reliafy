@@ -614,6 +614,42 @@ def _resolved_refs(value, out: set) -> set:
     return out
 
 
+def linked_model_names(db, graph: dict, owner_id) -> dict:
+    """``{model id: its name now}`` for every saved model a block of ``graph``
+    links to (its life, repair or spare model, at any depth), read in
+    ``owner_id``'s scope: the canvas names each block's model as it's called
+    now, not as it was when linked. A model that doesn't resolve is left out."""
+    refs: set = set()
+
+    def walk(value):
+        if isinstance(value, dict):
+            ref = _ref_id(value)
+            if ref and ":" not in ref:  # "degradation:<id>" and the like name another collection
+                refs.add(ref)
+            for v in value.values():
+                walk(v)
+        elif isinstance(value, list):
+            for v in value:
+                walk(v)
+
+    for n in (graph or {}).get("nodes") or []:
+        if isinstance(n, dict):
+            walk(n.get("data") or {})
+    if not refs or db is None:
+        return {}
+    owners = list(owner_id) if isinstance(owner_id, (tuple, set, frozenset)) else owner_id
+    scope = {"owner_id": {"$in": access.owner_in(owners)}}
+    out = {}
+    for coll in ("models", "recurrent_models"):
+        missing = sorted(refs - set(out))
+        if not missing:
+            break
+        for d in db[coll].find({"_id": {"$in": missing}, **scope}, {"name": 1}):
+            if d.get("name"):
+                out[d["_id"]] = d["name"]
+    return out
+
+
 def _fit_fingerprint(doc: dict) -> str:
     """A hash of a saved model's fit (what the analysis resolves), so a
     refit changes it but a rename or a note doesn't; ``updated_at`` for a

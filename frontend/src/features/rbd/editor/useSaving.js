@@ -10,10 +10,13 @@ import { RBD_CALCULATED_EVENT } from "../../../rbdBuilderOps.js";
 import { autosaveActive, rbdSaveSnapshot, rbdSaveStatus } from "../../../rbdSaveState.js";
 import { useUnsavedSignal } from "../../../useUnsavedSignal.js";
 
+const NO_OP = () => {};
+
 // ``dirty`` and ``snapNow``: changed since opened or saved, and the diagram now as a string
 // (useDiagramHistory, useDiagramState). ``autosaveHeld``: a design was applied and not saved yet.
 export default function useSaving({
   embedded, saveGraphRef, snapNow, dirty, savedRbdId, savedRbdName, savedRbdUpdatedAt, savedRbdReadOnly,
+  savedRbdUpdatedBy = null, setSavedRbdUpdatedBy = NO_OP,
   setSavedRbdId, setSavedRbdName, setSavedRbdUpdatedAt, setSavedRbdReadOnly, setSavedSnap, setModal, setTab,
   setConnectHint, autosaveHeld, setAutosaveHeld, onSaved, onMeta, onDirty,
 }) {
@@ -52,12 +55,13 @@ export default function useSaving({
       setSavedRbdId(saved.id);
       setSavedRbdName(name);
       setSavedRbdUpdatedAt(saved.updated_at || null);
+      setSavedRbdUpdatedBy(saved.updated_by || null);
       setSavedRbdReadOnly(false);
       if (!auto) setModal(null);
       if (!auto) setAutosaveHeld(false);
       onSaved?.(saved.id, { auto });
     },
-    [savedRbdId, onSaved, saveGraphRef, setSavedSnap, setSavedRbdId, setSavedRbdName, setSavedRbdUpdatedAt, setSavedRbdReadOnly, setModal, setAutosaveHeld]
+    [savedRbdId, onSaved, saveGraphRef, setSavedSnap, setSavedRbdId, setSavedRbdName, setSavedRbdUpdatedAt, setSavedRbdUpdatedBy, setSavedRbdReadOnly, setModal, setAutosaveHeld]
   );
 
   // Rename… in the page's ⋯ menu (DES-J10): the name alone, as the RBDs list's Rename… does; the
@@ -67,12 +71,14 @@ export default function useSaving({
     const saved = await renameRbd(savedRbdId, name);
     updatedAtRef.current = saved.updated_at || updatedAtRef.current;
     setSavedRbdUpdatedAt(updatedAtRef.current);
+    if (saved.updated_by) setSavedRbdUpdatedBy(saved.updated_by);
     setSavedRbdName(saved.name || name);
-  }, [savedRbdId, setSavedRbdUpdatedAt, setSavedRbdName]);
+  }, [savedRbdId, setSavedRbdUpdatedAt, setSavedRbdUpdatedBy, setSavedRbdName]);
   // The page header shows the diagram's name and holds Rename…, Share and Copy ID.
   useEffect(() => {
-    onMeta?.({ id: savedRbdId, name: savedRbdName, readOnly: savedRbdReadOnly, rename: renameSaved });
-  }, [onMeta, savedRbdId, savedRbdName, savedRbdReadOnly, renameSaved]);
+    onMeta?.({ id: savedRbdId, name: savedRbdName, readOnly: savedRbdReadOnly, rename: renameSaved,
+      updatedAt: savedRbdUpdatedAt, updatedBy: savedRbdUpdatedBy });
+  }, [onMeta, savedRbdId, savedRbdName, savedRbdReadOnly, renameSaved, savedRbdUpdatedAt, savedRbdUpdatedBy]);
 
   // Save (#303): a diagram the user has named and can write saves straight
   // away; an unsaved one, or a shared sample (saved as a copy), asks for a
