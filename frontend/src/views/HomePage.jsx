@@ -6,13 +6,15 @@ import { SAMPLE_MODEL, useFirstRun } from "../firstRun.js";
 import { TYPE_LABEL } from "../modelRows.js";
 import {
   ATTENTION_ROWS, RECENT_ROWS, attentionFailed, attentionReady, attentionRest, attentionRows, dueRows, fleetRows,
-  lateFigures, lateSummary, otherRecent, planFigures, recentFor, recentRows, sparesRows, startersPlace, waitingFigures,
+  lateFigures, lateSummary, maintenanceRecent, otherRecent, planFigures, recentFor, recentRows, sparesRows, startersPlace, waitingFigures,
   workTodayRows,
 } from "../home.js";
 import { PACKAGES_PATH } from "../maintenanceOrders.js";
 import { RBDS_LABEL, RBDS_PATH, homeCards } from "../navigation.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { useRoles } from "../RolesProvider.jsx";
+import { useWorkspace } from "../WorkspaceProvider.jsx";
+import { openedRecently } from "../recentOpened.js";
 import { SectionHeader } from "../components/SectionPage.jsx";
 import { RolesCard } from "../components/RolePicker.jsx";
 import { StartHere, StartHereCompact, useActivation } from "../components/FirstRun.jsx";
@@ -296,8 +298,11 @@ export default function HomePage() {
 
   useActivation(lists?.models);
 
+  const { workspace } = useWorkspace() || {};
+  // Maintenance packages and tasks changed or opened lately: operators only.
+  const recentMaintenance = access ? maintenanceRecent(home?.maintenanceRecent, openedRecently(workspace)) : [];
   const recent = lists
-    ? recentRows({ ...lists, models: lists.models.map((m) => ({ ...m, kind: TYPE_LABEL[m.type] })) })
+    ? recentRows({ ...lists, models: lists.models.map((m) => ({ ...m, kind: TYPE_LABEL[m.type] })), maintenance: recentMaintenance })
     : [];
   const ownCount = recent.length;
   // A list that failed makes the count a guess: no new-account welcome then.
@@ -382,7 +387,7 @@ export default function HomePage() {
             <HomeList id="home-recent" title={rest.length < recent.length ? "Other recent work" : "Recent"}
                       rows={rest.slice(0, RECENT_ROWS)}
                       failed={cardFailed("recent", failedParts) ? { text: "Couldn't load all of your work.", onRetry: retry } : null}
-                      note="Your work, most recently saved or edited first" />
+                      note={recentMaintenance.length ? "Your work, most recently saved, edited or opened first" : "Your work, most recently saved or edited first"} />
           )}
 
           {place === "last" && <StartHereCompact sampleModelId={sampleModelId} />}

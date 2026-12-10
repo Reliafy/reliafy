@@ -6,6 +6,7 @@
 //   access       whether this viewer has Reliafy Maintenance (null: unknown)
 //   maintenance  the Maintenance overview (undefined without Maintenance; null: couldn't be read)
 //   rcm          the RCM rollup (as maintenance)
+//   maintenanceRecent  the packages and tasks this viewer changed lately ([] without Maintenance)
 //   failedParts  the names of the parts that failed (cardFailed says which lists they spoil)
 // `summary` null: the request itself failed, so every section says it couldn't load.
 import { modelRows } from "./modelRows.js";
@@ -62,6 +63,8 @@ export function homeFromSummary(summary) {
     access,
     maintenance: access ? part("maintenance_overview") : undefined,
     rcm: access ? part("rcm_rollup") : undefined,
+    // The packages and tasks this viewer changed lately (operators only), for Recent.
+    maintenanceRecent: access ? part("maintenance_recent") || [] : [],
     failedParts: Object.keys(errors),
     // The lists the first-run starts are worked out from (firstRun.js firstRunFrom).
     firstRunLists: {

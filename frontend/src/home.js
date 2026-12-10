@@ -166,8 +166,25 @@ const when = (x) => x.updated_at || x.created_at || null;
 // The user's own items, most recently saved or edited first. Reliafy
 // doesn't record which items a user opened, so "recent" is by save time.
 // ``models`` are allModels.js rows; the rest are the API lists as returned.
+// The maintenance packages and tasks a user changed (`changed`, from the server)
+// or opened (`opened`, remembered on this device), each once at its latest.
+export function maintenanceRecent(changed = [], opened = []) {
+  const latest = new Map();
+  for (const r of [...(changed || []), ...(opened || [])]) {
+    if (!r?.id || !r?.kind) continue;
+    const key = `${r.kind}-${r.id}`;
+    const had = latest.get(key);
+    // The newest time; the server's name (it's current) over one remembered.
+    if (!had) latest.set(key, r);
+    else if (String(r.at || "") > String(had.at || "")) latest.set(key, { ...r, name: had.name, path: had.path });
+  }
+  return [...latest.values()];
+}
+
+const MAINTENANCE_KIND = { package: "Maintenance package", task: "Maintenance task" };
+
 export function recentRows({
-  models = [], datasets = [], rbds = [], forecasts = [], analyses = [], tracked = [],
+  models = [], datasets = [], rbds = [], forecasts = [], analyses = [], tracked = [], maintenance = [],
 } = {}) {
   const own = (xs) => (xs || []).filter((x) => !x.is_sample);
   const rows = [
@@ -183,6 +200,10 @@ export function recentRows({
       url: `/strategy/analyses/${a.id}`, detail: a.headline || null, at: when(a) })),
     ...own(tracked).map((f) => ({ key: `track-${f.id}`, kind: "Tracked fleet", name: f.name,
       url: `/risk/${f.id}`, detail: f.model_name || null, at: when(f) })),
+    // Operators only: Home passes these only to a viewer with Maintenance.
+    ...(maintenance || []).filter((r) => MAINTENANCE_KIND[r.kind]).map((r) => ({
+      key: `mnt-${r.kind}-${r.id}`, kind: MAINTENANCE_KIND[r.kind], name: r.name, url: r.path,
+      detail: r.detail || null, at: r.at })),
   ];
   return rows.map((r) => ({ ...r, tone: null })).sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
 }

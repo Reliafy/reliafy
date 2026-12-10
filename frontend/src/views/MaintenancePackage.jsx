@@ -25,6 +25,8 @@ import { subjectPath } from "../maintenanceSubjects.js";
 import { noDutyBasis, dutyHref } from "../explorerOperations.js";
 import { tabPlace } from "../explorerTabs.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
+import { useWorkspace } from "../WorkspaceProvider.jsx";
+import { noteOpened } from "../recentOpened.js";
 import { planWords } from "../workManagement.js";
 import "./Maintenance.css";
 import Loading from "../components/ui/Loading.jsx";
@@ -56,6 +58,10 @@ export default function MaintenancePackage() {
   const [modal, setModal] = useState(null); // "pause" | "retire"
   const [said, setSaid] = useState(null);
   const today = workspaceToday();
+  // Read when a package loads (its open is remembered for Home's Recent), not a reason to reload it.
+  const { workspace } = useWorkspace() || {};
+  const workspaceRef = useRef(workspace);
+  workspaceRef.current = workspace;
 
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -63,7 +69,13 @@ export default function MaintenancePackage() {
     setPkg(null);
     setError(null);
     setEditing(false);
-    getPackage(id).then((p) => live && setPkg(p)).catch((e) => live && setError(e.message));
+    getPackage(id).then((p) => {
+      if (!live) return;
+      setPkg(p);
+      // For Home's Recent: the packages opened lately, on this device.
+      noteOpened(workspaceRef.current, { kind: "package", id: p.id, name: p.name, path: packagePath(p.id),
+        detail: p.tasks ? `${p.tasks.length} task${p.tasks.length === 1 ? "" : "s"}` : null });
+    }).catch((e) => live && setError(e.message));
     return () => { live = false; };
   }, [id, attempt]);
 

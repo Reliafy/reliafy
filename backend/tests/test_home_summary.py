@@ -124,6 +124,7 @@ def test_without_maintenance_its_parts_are_not_read(client, monkeypatch):
     out = client.get("/api/home/summary").json()
     assert out["maintenance"] is False
     assert "maintenance_overview" not in out["sections"] and "rcm_rollup" not in out["sections"]
+    assert "maintenance_recent" not in out["sections"]
     assert out["errors"] == {}
 
 
@@ -225,3 +226,28 @@ def test_home_looks_as_far_ahead_as_the_viewer_chose(client):
     assert later == client.get("/api/maintenance/overview", params={"tree": "false", "horizon_days": 120}).json()
     assert client.get("/api/home/summary", params={"horizon_days": 5000}).json()[
         "sections"]["maintenance_overview"]["horizon_days"] == 366
+
+
+def test_recent_holds_the_maintenance_packages_and_tasks_you_changed(client):
+    """A planner coming back picks up the package she was working on from Home's Recent:
+    the packages and tasks she changed, newest first, each once; operators only (above)."""
+    pump = client.post("/api/maintenance/positions", json={"name": "Pump"}).json()["id"]
+    r = client.post(f"/api/maintenance/positions/{pump}/tasks", json={"name": "Check oil", "interval": 1,
+                                                                      "unit": "weeks"})
+    assert r.status_code == 200, r.text
+    task = r.json()["id"]
+    r = client.post("/api/maintenance/packages", json={"name": "Pump weekly", "position_id": pump, "every": 1,
+                                                       "unit": "weeks", "tasks": [task]})
+    assert r.status_code == 200, r.text
+    pkg = r.json()["id"]
+    rows = client.get("/api/home/summary").json()["sections"]["maintenance_recent"]
+    assert [(x["kind"], x["name"]) for x in rows] == [("package", "Pump weekly"), ("task", "Check oil")]
+    assert rows[0]["path"] == f"/maintenance/packages/{pkg}" and rows[0]["detail"] == "1 task"
+    assert f"sel={pump}" in rows[1]["path"] and f"mtask={task}" in rows[1]["path"] and rows[1]["detail"] == "Pump"
+
+    # Someone else's changes aren't yours.
+    from backend.maintenance.recent_work import recent_work
+    from backend.maintenance.service import Maintenance
+
+    m = Maintenance(maintenance_runtime._store, ORG, "someone-else")
+    assert recent_work(m, "someone-else") == []
