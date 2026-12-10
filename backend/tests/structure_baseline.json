@@ -2,7 +2,6 @@
   "oversize": {
     "backend/maintenance/mcp_tools.py": 2550,
     "backend/routers/models.py": 2000,
-    "backend/services/datasets.py": 1950,
     "backend/services/fleet.py": 2050,
     "backend/services/rbd_export.py": 2550,
     "backend/services/rbd_missions.py": 1800,
