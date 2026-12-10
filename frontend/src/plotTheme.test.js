@@ -212,3 +212,15 @@ test("an axis of tiny values gets 3 significant figures in powers of ten (FSE-J0
   assert.equal(smallValueAxes({}, [{ x: [1], y: [0.2] }]).yaxis, undefined);
   assert.equal(smallValueAxes({}, [{ x: [1], y: [2e-5], yaxis: "y2" }]).yaxis2.exponentformat, "power");
 });
+
+test("every new figure is redrawn from its data, so an axis can't keep Plotly's −1 to 6", async () => {
+  // Plotly.react skips a trace whose arrays are the same objects as before,
+  // and with a new layout holding no range the axis then kept its default
+  // (−1 to 6): the availability chart in reports and share pages. Plot.jsx
+  // hands Plotly a new datarevision with each new data or layout.
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("./components/Plot.jsx", import.meta.url), "utf8");
+  assert.match(src, /datarevision: nextRevision\(\)/);
+  assert.match(src, /datarevision: nextRevision\(\) \}\), \[merged, rest\.data\]\)/);
+  assert.match(src, /layout=\{drawn\}/);
+});
