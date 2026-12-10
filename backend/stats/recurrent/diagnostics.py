@@ -1,0 +1,110 @@
+"""Tests and diagnostics on a fitted model.
+
+Holds the trend tests (Laplace and MIL-HDBK-189C), the Cramér-von Mises goodness-of-fit test,
+the per-system residuals and the fit statistics.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from backend.optional import left_out
+from backend.warn_capture import ignore_warnings
+
+_CVM_BUDGET = 400_000      # events x bootstrap replicates for the Cramér-von Mises p-value (about 4 s)
+_CVM_MAX_BOOT, _CVM_MIN_BOOT = 200, 40
+_RESIDUAL_ROWS = 50        # systems kept in the per-system residual table, most excess failures first
+
+_TREND_TESTS = (("laplace", "Laplace"), ("mil_hdbk_189c", "MIL-HDBK-189C"))
+
+
+def trend_tests(model) -> list:
+    """The Laplace and MIL-HDBK-189C trend tests (null: a homogeneous Poisson
+    process) of the data the model was fitted to — each system tested on its
+    own observation window, from its entry (``tl``) to its close (#81).
+    ``trend`` is the trend concluded at 5% ("no trend" when not
+    significant); ``direction`` the sign of the statistic either way."""
+    out = []
+    for test_id, label in _TREND_TESTS:
+        try:
+            with ignore_warnings(), np.errstate(all="ignore"):
+                tt = model.trend_test(test_id)
+        except Exception:  # noqa: BLE001 - no data (built from parameters) or too few events
+            left_out("recurrent.trend_tests")
+            continue
+        p = float(tt.p_value)
+        trend = getattr(tt, "trend", None)
+        row = {
+            "id": test_id,
+            "test": label,
+            "statistic": float(tt.statistic),
+            "p_value": p,
+            "trend": "no trend" if trend in (None, "none") else trend,
+            "direction": getattr(tt, "direction", None),
+            "significant": bool(p < 0.05),
+        }
+        if getattr(tt, "dof", None) is not None:
+            row["dof"] = int(tt.dof)
+        out.append(row)
+    return out
+
+
+def cramer_von_mises(model, n_events: int) -> dict | None:
+    """The Cramér-von Mises goodness-of-fit test of the fitted intensity, its
+    p-value by parametric bootstrap (a fixed seed, so a refit reads the
+    same). The replicates shrink as the data grow, to keep it to a few
+    seconds; past that it's skipped with a reason. None with no data."""
+    n_boot = min(_CVM_MAX_BOOT, _CVM_BUDGET // max(int(n_events), 1))
+    base = {"test": "Cramér-von Mises", "null": "the events follow the fitted intensity"}
+    if n_boot < _CVM_MIN_BOOT:
+        return {**base, "statistic": None, "p_value": None, "n_boot": 0, "adequate": None,
+                "reason": f"Skipped: with {n_events:,} events the bootstrap p-value would take too long."}
+    try:
+        with ignore_warnings(), np.errstate(all="ignore"):
+            g = model.cramer_von_mises(n_boot=n_boot, random_state=0)
+    except Exception:  # noqa: BLE001 - no data or likelihood (built from parameters, restored)
+        left_out("recurrent.cramer_von_mises")
+        return None
+    p = float(g.p_value)
+    return {**base, "statistic": float(g.statistic), "p_value": p, "n_boot": int(g.n_boot),
+            "adequate": bool(p >= 0.05)}
+
+
+def system_residuals(model) -> list | None:
+    """Each system's failures against the model's expectation over its own
+    observation window — SurPyval's martingale residuals (observed minus
+    expected) — most excess failures first, capped at the top 50: the
+    systems failing more (or less) than the fleet model explains."""
+    try:
+        with ignore_warnings(), np.errstate(all="ignore"):
+            res = np.asarray(model.residuals("martingale"), dtype=float)
+        data = model.data
+        items = list(data.item_ids)
+    except Exception:  # noqa: BLE001 - no data
+        left_out("recurrent.system_residuals")
+        return None
+    c = np.asarray(data.c)
+    n = np.asarray(data.n) if getattr(data, "n", None) is not None else np.ones(len(c))
+    ids = np.asarray(data.i)
+    rows = []
+    for item, r in zip(items, res):
+        observed = float(n[(ids == item) & (c == 0)].sum())
+        rows.append({"system": str(item), "failures": observed, "expected": observed - float(r),
+                     "excess": float(r)})
+    rows.sort(key=lambda row: -row["excess"])
+    return rows[:_RESIDUAL_ROWS]
+
+
+def _gof(model) -> list:
+    out = []
+    for attr, label in (("aic", "AIC"), ("bic", "BIC"), ("neg_ll", "Neg. log-likelihood")):
+        v = getattr(model, attr, None)
+        if callable(v):
+            try:
+                v = v()
+            except Exception:
+                left_out("recurrent._gof")
+                v = None
+        if v is not None and np.isfinite(float(v)):
+            out.append({"id": attr, "label": label, "value": float(v)})
+    return out
