@@ -92,6 +92,19 @@ const n3 = (v) => formatNumber(v, { sig: 3 });
 // already say ("η 12,000 h · β 1.6"), for a block's one line on the canvas.
 // A constant rate reads as its mean ("MTBF" on a repairable diagram), which
 // engineers take in faster than "λ 1e-6/h"; with no unit set yet it says so.
+// The saved model a block's life model links to, by its name now (`names`, the
+// diagram's {model id: name}), else the name it was linked with; null for a
+// model entered on the block.
+export function linkedModelName(model, names = {}) {
+  const ref = model && (model.modelId || model.model_id);
+  if (!ref || typeof ref !== "string") return null;
+  return (names || {})[ref] || model.name || null;
+}
+
+// The mean life's name on a block and in its dialog, the same in both: MTBF on a
+// repairable diagram (it's repaired and fails again), MTTF on a non-repairable one.
+export const meanLifeName = (repairable) => (repairable ? "MTBF" : "MTTF");
+
 export function lifeLine(model, unit, { short = false, repairable = false } = {}) {
   if (!model) return "";
   const u = unitAbbr(unit);
@@ -110,7 +123,7 @@ export function lifeLine(model, unit, { short = false, repairable = false } = {}
     const r = param(model, "failure_rate");
     if (r > 0 && Number.isFinite(r)) {
       // A no-break space keeps the unit with its number when the block wraps.
-      return `${repairable ? "MTBF" : "MTTF"} ${n3(1 / r)}${u ? `\u00a0${u}` : " · unit not set"}`;
+      return `${meanLifeName(repairable)} ${n3(1 / r)}${u ? `\u00a0${u}` : " · unit not set"}`;
     }
     // "/h", "/cycle": a custom unit per one of it.
     const per = u.length > 3 ? u.replace(/s$/, "") : u;

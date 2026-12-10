@@ -19,6 +19,10 @@ export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosav
   const [savedRbdId, setSavedRbdId] = useState(null);
   const [savedRbdName, setSavedRbdName] = useState("");
   const [savedRbdUpdatedAt, setSavedRbdUpdatedAt] = useState(null);
+  // Who saved it last (the server's updated_by name), for the page's "Last edited".
+  const [savedRbdUpdatedBy, setSavedRbdUpdatedBy] = useState(null);
+  // The saved models its blocks link to, by their names now ({id: name}, the GET's model_names).
+  const [linkedModelNames, setLinkedModelNames] = useState({});
   const [savedRbdReadOnly, setSavedRbdReadOnly] = useState(false);
   // A new diagram's times are in hours unless the user says otherwise; it asks
   // once, above the canvas (askUnit), and Diagram settings changes it any time.
@@ -90,7 +94,7 @@ export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosav
 
   // Replace the canvas with a saved graph; bump the id counter past loaded ids.
   const loadGraph = useCallback(
-    (graph, id, name, updatedAt = null, readOnly = false) => {
+    (graph, id, name, updatedAt = null, readOnly = false, updatedBy = null, modelNames = null) => {
       // Re-apply the input/output handle sides (and io styling): a saved graph
       // may not carry sourcePosition/targetPosition, so without this React Flow
       // would default the input's handle to the bottom and the output's to the
@@ -123,6 +127,8 @@ export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosav
       setSavedRbdId(id);
       setSavedRbdName(name);
       setSavedRbdUpdatedAt(updatedAt);
+      setSavedRbdUpdatedBy(updatedBy);
+      setLinkedModelNames(modelNames || {});
       setSavedRbdReadOnly(readOnly);
       rebaseRef.current = true;
       fitWhenMeasured(loadedNodes);
@@ -146,6 +152,7 @@ export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosav
     setSavedRbdId(null);
     setSavedRbdName("");
     setSavedRbdUpdatedAt(null);
+    setSavedRbdUpdatedBy(null);
     setSavedRbdReadOnly(false);
     rebaseRef.current = true;
     fitWhenMeasured(INITIAL_NODES);
@@ -221,6 +228,7 @@ export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosav
   return {
     nodes, setNodes, onNodesChange, edges, setEdges, onEdgesChange,
     savedRbdId, setSavedRbdId, savedRbdName, setSavedRbdName, savedRbdUpdatedAt, setSavedRbdUpdatedAt,
+    savedRbdUpdatedBy, setSavedRbdUpdatedBy, linkedModelNames,
     savedRbdReadOnly, setSavedRbdReadOnly,
     rbdUnit, setRbdUnit, askUnit, setAskUnit, repairable, setRepairable, ccfGroups, setCcfGroups,
     diagramCosts, setDiagramCosts, policies, setPolicies, production, setProduction, mission, setMission,

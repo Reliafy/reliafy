@@ -3,7 +3,7 @@ import ModelPicker from "./ModelPicker.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import Fold from "./ui/Fold.jsx";
-import { lifeLine } from "./rbdModelText.js";
+import { lifeLine, meanLifeName } from "./rbdModelText.js";
 import { standbyRoute } from "../api.js";
 import { describeStandby, MAX_OWN_UNITS, standbyUnits, tidyOwn } from "../standbyWords.js";
 import "./RbdBlockOptions.css";
@@ -71,7 +71,7 @@ function UnitRow({ unit, timeUnit, fallback, onChange, shared = false }) {
           onChange={onChange}
           rbdBlock
           unit={timeUnit}
-          meanEntry="Mean life, MTBF"
+          meanEntry={`Mean life, ${meanLifeName(false)}`}
           autoPick={false}
         />
       ) : (

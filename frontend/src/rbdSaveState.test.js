@@ -2,7 +2,8 @@
 // Whether an RBD has changes to save, as the Explorer's pane is told.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { autosaveActive, rbdDirty, rbdSaveSnapshot, rbdSaveStatus } from "./rbdSaveState.js";
+import { autosaveActive, lastEditedText, rbdDirty, rbdSaveSnapshot, rbdSaveStatus } from "./rbdSaveState.js";
+import { setWorkspaceTimeZone } from "./workspaceDate.js";
 
 const io = [
   { id: "in", type: "input", position: { x: 0, y: 0 }, data: {} },
@@ -48,4 +49,15 @@ test("Apply to diagram holds autosave: the saved diagram stays until the user sa
   assert.match(held.title, /Save as new keeps it as a copy/);
   // Back to the saved diagram (Undo): plain "Saved".
   assert.equal(rbdSaveStatus({ savedId: "r1", readOnly: false, dirty: false, autosave: false, held: true }).text, "Saved");
+});
+
+test("the diagram says when it was last edited and by whom, as fleets and RCM do", () => {
+  setWorkspaceTimeZone("Australia/Brisbane");
+  try {
+    assert.equal(lastEditedText("2026-12-10T23:30:00+00:00", "Sam"), "Last edited 11 Dec 2026, 09:30 by Sam");
+    assert.equal(lastEditedText("2026-12-10T23:30:00+00:00"), "Last edited 11 Dec 2026, 09:30");
+    assert.equal(lastEditedText(null, null), "");
+  } finally {
+    setWorkspaceTimeZone(null);
+  }
 });

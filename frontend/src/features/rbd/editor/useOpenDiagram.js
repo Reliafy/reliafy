@@ -18,7 +18,8 @@ export default function useOpenDiagram({
       const added = model ? graphWithModel(full.graph, model) : null;
       // The block just added is a change to the saved diagram: autosave keeps it.
       if (added) changedOnOpenRef.current = true;
-      loadGraph(added ? added.graph : full.graph, full.id, full.name, full.updated_at || null, !!full.read_only);
+      loadGraph(added ? added.graph : full.graph, full.id, full.name, full.updated_at || null, !!full.read_only,
+        full.updated_by || null, full.model_names || null);
       setModal(null);
       if (added) onModelAdded?.(plainName(model.name), added.wired);
     },

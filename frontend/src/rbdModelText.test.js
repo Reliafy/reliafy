@@ -39,3 +39,27 @@ test("a degrading block's line says its stages", () => {
   const model = { kind: "degrading", stages: [{ capacity: 100, model: {} }, { capacity: 50, model: {} }] };
   assert.equal(lifeLine(model, "Hours"), "Degrading · 2 stages: 100 → 50");
 });
+
+test("a block linked to a saved model names it as it's called now", async () => {
+  const { linkedModelName } = await import("./components/rbdModelText.js");
+  const linked = { source: "saved", modelId: "m1", name: "Seal life (old name)", distribution: "Weibull" };
+  assert.equal(linkedModelName(linked, { m1: "Seal life" }), "Seal life");
+  assert.equal(linkedModelName(linked, {}), "Seal life (old name)"); // not readable now: the name it was linked with
+  assert.equal(linkedModelName({ distribution: "Weibull", params: [] }, { m1: "x" }), null); // typed on the block
+  assert.equal(linkedModelName(null), null);
+});
+
+test("the block dialog and the canvas use one name for the mean life", async () => {
+  const { lifeLine, meanLifeName } = await import("./components/rbdModelText.js");
+  const exp = { distribution: "Exponential", distribution_id: "exponential", params: [{ name: "failure_rate", value: 1 / 40000 }] };
+  assert.equal(meanLifeName(false), "MTTF");
+  assert.equal(meanLifeName(true), "MTBF");
+  assert.match(lifeLine(exp, "Hours"), /^MTTF /);
+  assert.match(lifeLine(exp, "Hours", { repairable: true }), /^MTBF /);
+  const { readFileSync } = await import("node:fs");
+  for (const f of ["LifeModelModal.jsx", "StandbyModal.jsx", "StandbySettings.jsx"]) {
+    const src = readFileSync(new URL(`./components/${f}`, import.meta.url), "utf8");
+    assert.doesNotMatch(src, /"Mean life, MTBF"/, f);
+    assert.match(src, /Mean life, \$\{meanLifeName\(/, f);
+  }
+});

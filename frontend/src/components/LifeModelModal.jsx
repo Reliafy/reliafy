@@ -12,7 +12,7 @@ import { openGuide } from "./HelpButton.jsx";
 import { CostFields, ExtrasErrors, PriorityField, costsSummary, useBlockExtras } from "./RbdBlockCosts.jsx";
 import { dutyWords, hasDuty, intervalBasis, taskOf, taskSummary } from "../rbdMaintenancePlan.js";
 import { RbdUnitContext } from "./RbdNodes.jsx";
-import { unitAbbr } from "./rbdModelText.js";
+import { meanLifeName, unitAbbr } from "./rbdModelText.js";
 import useModelSummary from "./useModelSummary.js";
 import { formatNumber, formatPlain, roundSig } from "../format.js";
 import { echoUnits, needsUsageRate } from "../unitConvert.js";
@@ -321,7 +321,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
                          oneShot={!repairable && !safety}
                          wear={!safety}
                          joint={jointBlock && !safety ? { repairable } : null}
-                         meanEntry={safety ? "Mean time to a dangerous failure" : "Mean life, MTBF"} />
+                         meanEntry={safety ? "Mean time to a dangerous failure" : `Mean life, ${meanLifeName(repairable)}`} />
             {needsUsageRate(model, unit, { withRate: true }) && (
               <UsageRateField key={model.modelId || model.name || "rate"} model={model} unit={unit} onChange={setModel} />
             )}

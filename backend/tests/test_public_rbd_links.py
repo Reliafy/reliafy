@@ -286,3 +286,19 @@ def test_rbd_save_keeps_a_calculation_made_just_before_it(client):
                                               "calc": calc}).status_code == 200
     client.act_as(None)
     assert client.get(f"/api/public/{token}").json()["artifact"]["evaluated_at"] == 4000
+
+
+def test_the_diagram_names_its_blocks_saved_models_as_they_are_called_now(client):
+    """A block linked to a saved model keeps the name it was linked with; the diagram's
+    GET gives each linked model's name now, so the canvas shows it after a rename, and
+    says who edited the diagram last (as fleets and RCM studies do)."""
+    client.act_as(A)
+    client.db.models.insert_one({"_id": "model-ctrl", "name": "Controller life", "owner_id": A})
+    rbd_id = _save_rbd(client)
+    client.db.models.insert_one({"_id": "model-pumpA", "name": "Someone else's", "owner_id": B})
+    got = client.get(f"/api/rbds/{rbd_id}").json()
+    # Only the models the viewer can read; one that doesn't resolve is left out.
+    assert got["model_names"] == {"model-ctrl": "Controller life"}
+    assert got["updated_by"] and got["updated_at"]
+    client.db.models.update_one({"_id": "model-ctrl"}, {"$set": {"name": "Controller life (2026 refit)"}})
+    assert client.get(f"/api/rbds/{rbd_id}").json()["model_names"] == {"model-ctrl": "Controller life (2026 refit)"}

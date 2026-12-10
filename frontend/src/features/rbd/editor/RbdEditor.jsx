@@ -7,7 +7,7 @@ import Select from "../../../components/Select.jsx";
 import RbdMaintenancePlan from "../../../components/RbdMaintenancePlan.jsx";
 import RbdPhasesPane from "../../../components/RbdPhasesPane.jsx";
 import {
-  RbdCcfContext, RbdCountedContext, RbdRenameContext, RbdRepairableContext, RbdUnitContext, RbdVoteFixContext,
+  RbdCcfContext, RbdCountedContext, RbdRenameContext, RbdRepairableContext, RbdUnitContext, RbdVoteFixContext, RbdModelNamesContext,
 } from "../../../components/RbdNodes.jsx";
 import { unitInText } from "../../../components/unitText.js";
 import { cardClass } from "../../../components/ui/Card.jsx";
@@ -87,7 +87,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   const {
     nodes, setNodes, onNodesChange, edges, setEdges, onEdgesChange,
     savedRbdId, setSavedRbdId, savedRbdName, setSavedRbdName, savedRbdUpdatedAt, setSavedRbdUpdatedAt,
-    savedRbdReadOnly, setSavedRbdReadOnly,
+    savedRbdUpdatedBy, setSavedRbdUpdatedBy, linkedModelNames, savedRbdReadOnly, setSavedRbdReadOnly,
     rbdUnit, setRbdUnit, askUnit, setAskUnit, repairable, setRepairable, ccfGroups, setCcfGroups,
     diagramCosts, setDiagramCosts, policies, setPolicies, setProduction, mission, setMission,
     conditions, setConditions, network, countedMeasures, costsField, setMode, setSafety,
@@ -141,6 +141,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     toggleAutosave, navigate,
   } = useSaving({
     embedded, saveGraphRef, snapNow, dirty, savedRbdId, savedRbdName, savedRbdUpdatedAt, savedRbdReadOnly,
+    savedRbdUpdatedBy, setSavedRbdUpdatedBy,
     setSavedRbdId, setSavedRbdName, setSavedRbdUpdatedAt, setSavedRbdReadOnly, setSavedSnap, setModal, setTab,
     setConnectHint, autosaveHeld, setAutosaveHeld, onSaved, onMeta, onDirty,
   });
@@ -198,6 +199,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     <RbdCcfContext.Provider value={ccfMap}>
     <RbdRenameContext.Provider value={rename}>
     <RbdVoteFixContext.Provider value={savedRbdReadOnly ? null : fixVote}>
+    <RbdModelNamesContext.Provider value={linkedModelNames}>
     <div className="rbd-shell" ref={shellRef}>
     {/* Beside the tree (no page title, and no pane heading on a wide screen) the diagram's name
         is the pane's title. */}
@@ -333,6 +335,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     />
     </div>
     </div>
+    </RbdModelNamesContext.Provider>
     </RbdVoteFixContext.Provider>
     </RbdRenameContext.Provider>
     </RbdCcfContext.Provider>

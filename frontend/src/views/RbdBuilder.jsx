@@ -13,6 +13,7 @@ import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, renamePrompt } from "../confirm.js";
 import { deleteRbd } from "../api.js";
 import { rbdDeleteConfirm, rbdDeleteLabel } from "../rbdDelete.js";
+import { lastEditedText } from "../rbdSaveState.js";
 
 import Card from "../components/ui/Card.jsx";
 import Callout from "../components/ui/Callout.jsx";
@@ -134,6 +135,7 @@ export default function RbdBuilder() {
         title={(meta.name || "").replace(SAMPLE_SUFFIX, "") || (id ? "" : "Untitled RBD")}
         badges={SAMPLE_SUFFIX.test(meta.name || "") && <Chip>Sample</Chip>}
         id={meta.id || id}
+        meta={meta.id ? lastEditedText(meta.updatedAt, meta.updatedBy) || null : null}
         menu={meta.id && (
           <>
             {!meta.readOnly && <button type="button" className="ovm-item" onClick={onRename}>Rename…</button>}
