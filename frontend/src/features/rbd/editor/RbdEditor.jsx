@@ -76,6 +76,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   // read-only diagram, to save a copy (or, unsaved, to save it): the dialog
   // opens over the Builder.
   const toBuilder = useCallback(() => setTab("builder"), []);
+  // A design applied from the Design tab holds autosave until the user saves (useSaving).
   const [autosaveHeld, setAutosaveHeld] = useState(false);
   // The hooks below run in this order on purpose: their effects run in it (a diagram just loaded
   // is rebased before it is checked, saved or opened again).
@@ -184,7 +185,6 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   const clearSelection = useCallback(() => {
     setNodes((nds) => nds.map((n) => (n.selected ? { ...n, selected: false } : n)));
   }, [setNodes]);
-
 
   // The Phased mission pane beside the canvas (wide screens): the canvas then fills the stage's
   // height rather than sizing itself to the diagram, so the pane has room.
