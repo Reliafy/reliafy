@@ -60,4 +60,4 @@ Every edit (blocks, connections and the diagram's settings) is a step, a drag on
 
 Validation runs by itself 0.8 s after each change; there is no Validate button. Its answer is a chip toned by the worst item ("✓ Valid", "! 2 warnings", "✕ 3 problems", "Checking…" meanwhile) that opens the full list with **Check again**. On a phone only its icon shows, with the count beside it when there are issues; its accessible name and tooltip say it in words ("Diagram valid", "3 problems"). It never stops a save.
 
-Source: `frontend/src/components/RbdEditor.jsx` (`ToolbarMenu`, `DiagramSettings`, `ValidationStatus`); styles in `frontend/src/index.css` ("The RBD builder's toolbar").
+Source: `frontend/src/features/rbd/editor/` (`EditorToolbar.jsx`, `AddBlockMenu.jsx`, `MoreMenu.jsx`, `ToolbarMenu.jsx`, `DiagramSettings.jsx`, `ValidationStatus.jsx`); styles in `frontend/src/index.css` ("The RBD builder's toolbar").
