@@ -902,3 +902,21 @@ def test_a_paused_package_says_its_first_visit_once_back(m, today):
     # No return date: nothing to say.
     m.resume_package(pkg["id"])
     assert m.pause_package(pkg["id"], "open-ended").get("after_pause") is None
+
+
+def test_a_paused_fixed_date_package_lists_its_first_visit_back(m, today):
+    """PLN-RET-01: the Packages list said "—" for a paused package's next visit while its page said
+    21 Dec. A fixed-date package (the 21st of each month) paused across one of its dates: the visit
+    inside the pause is skipped and the dates after it are kept, and the list row carries the same
+    first visit back as the package page."""
+    today.set("2026-11-09")
+    plant = _plant(m)
+    pkg = m.create_package("Gate service", position_id=plant["pids"]["Gate"], every=1, unit="months", day=21,
+                           anchor="2026-10-21", tasks=plant["weekly"][15:16])
+    assert m.package(pkg["id"])["next_visit"] == "2026-11-21"
+    m.pause_package(pkg["id"], "gate replaced", until="2026-12-01")
+    page = m.package(pkg["id"])
+    assert page["next_visit"] is None and page["after_pause"] == "2026-12-21"  # 21 Nov skipped, 21 Dec kept
+    assert page["pause"]["until"] == "2026-12-01" and page["pause"]["on"]
+    [row] = [r for r in m.packages()["packages"] if r["id"] == pkg["id"]]
+    assert row["status"] == "paused" and row["next_visit"] is None and row["after_pause"] == page["after_pause"]

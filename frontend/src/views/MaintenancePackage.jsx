@@ -15,7 +15,7 @@ import usePhone from "../usePhone.js";
 import { nthVisitsText, rollupLines, visitRuleText } from "../lsaTab.js";
 import HowOften from "../components/HowOften.jsx";
 import { HOURS_PACKAGE_NOTE, previewFor } from "../howOften.js";
-import { PACKAGES_PATH, linesText, packagePath, workOrderPath } from "../maintenanceOrders.js";
+import { PACKAGES_PATH, linesText, packagePath, pauseRangeText, workOrderPath } from "../maintenanceOrders.js";
 import {
   editBody, formProblem, initialForm, outcomeText, packageSentence, packageWithoutWorkOrders,
   taskLabel, unitsFor, visitDay, visitTasksText,
@@ -183,7 +183,14 @@ function Details({ pkg }) {
             {wo.late && <> <Chip tone="danger">late</Chip></>}
           </dd></>
         )}
-        {pkg.pause?.text && <><dt>Paused</dt><dd>{pkg.pause.text}{pkg.pause.reason ? `: ${pkg.pause.reason}` : ""}</dd></>}
+        {pkg.pause?.text && (pkg.pause.ended ? (
+          <><dt>Paused</dt><dd>{pkg.pause.text}{pkg.pause.reason ? `: ${pkg.pause.reason}` : ""}</dd></>
+        ) : (
+          <><dt>Paused</dt><dd>
+            {pauseRangeText(pkg.pause, fmtDate) || pkg.pause.text}{pkg.pause.reason ? `: ${pkg.pause.reason}` : ""}
+            <div className="text-muted sm">Visits inside the pause are skipped.{pkg.timing === "fixed" ? " Visits after it keep their set dates." : ""}</div>
+          </dd></>
+        ))}
         {pkg.notes && <><dt>Notes</dt><dd className="pkg-notes">{pkg.notes}</dd></>}
         {needs.length > 0 && (
           <>

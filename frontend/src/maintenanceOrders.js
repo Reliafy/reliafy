@@ -239,6 +239,25 @@ export function packageStatusText(p) {
   return "Active";
 }
 
+// A package's next visit for its list: the next one planned, or, paused with a
+// return date, its first visit once it's back (as its page says), else null.
+export function packageNextVisit(p) {
+  if (p?.next_visit) return { on: p.next_visit, afterPause: false };
+  if (p?.status === "paused" && p.after_pause) return { on: p.after_pause, afterPause: true };
+  return null;
+}
+
+// A pause as its dates: "3 Dec 2026 – 1 Jan 2027", "from 3 Dec 2026" (no return
+// date). `fmt` writes one date.
+export function pauseRangeText(pause, fmt) {
+  if (!pause) return "";
+  const on = pause.on ? fmt(pause.on) : "";
+  const until = pause.until ? fmt(pause.until) : "";
+  if (on && until) return `${on} – ${until}`;
+  if (until) return `until ${until}`;
+  return on ? `from ${on}, no return date` : "";
+}
+
 // The tone of a package's status chip (status in a table is a Chip, SectionList.md): a late visit is
 // danger, paused a caveat (warning), active success, retired neutral.
 export function packageStatusTone(p) {
