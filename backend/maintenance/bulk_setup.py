@@ -24,6 +24,9 @@ from __future__ import annotations
 
 import re
 from backend.maintenance.core import limits as _limits
+from backend.maintenance.core import helpers as _helpers
+from backend.maintenance.core import errors as _errors
+from backend.maintenance.core import dates_costs as _dates_costs
 
 MAX_SEVERAL = 100  # positions one "Add several" makes
 MAX_FIT_ALL = 500  # positions one "Fit every empty position" fits
@@ -32,25 +35,18 @@ SHOWN = 200  # rows listed in an answer
 _N = re.compile(r"\{n\}")
 
 
-def _sv():
-    from backend.maintenance import service
-
-    return service
-
-
 def several_names(pattern, count, start=1) -> list[str]:
     """The names a pattern makes: "{n}" is the number ("Motor {n}" → Motor 1, Motor 2, …);
     a pattern without it gets the number at the end ("Leg" → Leg 1, Leg 2, …)."""
-    sv = _sv()
-    pattern = sv._text(pattern, "name pattern", required=True)
+    pattern = _helpers._text(pattern, "name pattern", required=True)
     try:
         count, start = int(count), int(1 if start in (None, "") else start)
     except (TypeError, ValueError):
-        raise sv.Invalid("Give how many as a whole number, and the first number as one too.") from None
+        raise _errors.Invalid("Give how many as a whole number, and the first number as one too.") from None
     if not 1 <= count <= MAX_SEVERAL:
-        raise sv.Invalid(f"Add between 1 and {MAX_SEVERAL} positions at a time.")
+        raise _errors.Invalid(f"Add between 1 and {MAX_SEVERAL} positions at a time.")
     if not 0 <= start <= 1_000_000:
-        raise sv.Invalid("Start numbering at 0 or more.")
+        raise _errors.Invalid("Start numbering at 0 or more.")
     if not _N.search(pattern):
         pattern = f"{pattern} {{n}}"
     return [_N.sub(str(start + i), pattern) for i in range(count)]
@@ -114,11 +110,10 @@ class BulkSetupOps:
         ``pattern`` ("{n}" the number, from ``start``) × ``count``. tag_pattern: their tags the same way
         (optional). A name already used directly inside is skipped, so running it twice adds nothing
         twice. dry_run (the default) only says what it would make."""
-        sv = _sv()
         parent = self._parent_node(str(parent_id or ""))
         names = several_names(pattern, count, start)
         tags = several_names(tag_pattern, count, start) if str(tag_pattern or "").strip() else [""] * len(names)
-        position_class = sv._text(position_class, "class")
+        position_class = _helpers._text(position_class, "class")
         there = {(c.get("name") or "").strip().lower() for c in self._live_children(parent["id"], "Position")}
         plan = [(n, t) for n, t in zip(names, tags) if n.strip().lower() not in there]
         skipped = [n for n in names if n.strip().lower() in there]
@@ -139,17 +134,16 @@ class BulkSetupOps:
     def undo_add_several(self, position_ids) -> dict:
         """Take back an Add several: each position retired, checked first (all or none). Refused
         once anything has been fitted to, or added inside, one of them."""
-        sv = _sv()
         ids = [str(i) for i in (position_ids or []) if i]
         if not ids or len(ids) > MAX_SEVERAL:
-            raise sv.Invalid(f"Name the positions to take back (1 to {MAX_SEVERAL}).")
+            raise _errors.Invalid(f"Name the positions to take back (1 to {MAX_SEVERAL}).")
         nodes = [self._get(i, "Position") for i in ids]
         for p in nodes:
             if p.get("retired"):
-                raise sv.Invalid(f"{p['name']} has been deleted already: nothing was undone.")
+                raise _errors.Invalid(f"{p['name']} has been deleted already: nothing was undone.")
             why = self._position_retire_blockers(p["id"], named=True)
             if why or self._live_children(p["id"], "Position"):
-                raise sv.Invalid(f"{p['name']} has changed since (something is fitted or inside it): nothing was "
+                raise _errors.Invalid(f"{p['name']} has changed since (something is fitted or inside it): nothing was "
                                  "undone. Delete the positions you don't want one by one.")
         for p in nodes:
             self.retire_position(p["id"], "Undone: added several")
@@ -160,14 +154,13 @@ class BulkSetupOps:
     def _empty_positions(self, root_id: str, leaves_only: bool) -> tuple[dict, list[dict], list[dict]]:
         """The root, the empty positions inside it (tree order: top first, then by name) and those
         left out (with why)."""
-        sv = _sv()
         root = self.s.node(self.org, str(root_id or ""))
         if root is None or root.get("retired") or root["label"] not in ("Position", "Location"):
-            raise sv.NotFound(root_id)
+            raise _errors.NotFound(root_id)
         if root["label"] == "Position":
             self._not_a_design(root["id"])
         elif (self._location_realm(root) or ("",))[0] == "design":
-            raise sv.Invalid("This is a product's layout: fit items into an item built from the product.")
+            raise _errors.Invalid("This is a product's layout: fit items into an item built from the product.")
         read = self._tree_read(shape_only=True)
         rows = read["positions"]
         inside = self.positions_inside(root["id"], read)
@@ -210,15 +203,14 @@ class BulkSetupOps:
         Each new item is named after its position (name_from "position") or the position's class when
         it has one (name_from "class"). leaves_only: leave positions that have positions inside them
         empty (an assembly whose parts are fitted one by one). dry_run (the default) only lists them."""
-        sv = _sv()
         if not str(on or "").strip():
-            raise sv.Invalid(sv.FIT_DATE_NEEDED)
-        day, precision = sv.dated(on, from_precision, "fitted date", today=self.today())
+            raise _errors.Invalid(_dates_costs.FIT_DATE_NEEDED)
+        day, precision = _dates_costs.dated(on, from_precision, "fitted date", today=self.today())
         if name_from not in ("position", "class"):
-            raise sv.Invalid("Name the new items after the position or its class.")
+            raise _errors.Invalid("Name the new items after the position or its class.")
         root, todo, left = self._empty_positions(root_id, bool(leaves_only))
         if len(todo) > MAX_FIT_ALL:
-            raise sv.Invalid(f"{len(todo):,} empty positions is more than {MAX_FIT_ALL} at once: pick a branch "
+            raise _errors.Invalid(f"{len(todo):,} empty positions is more than {MAX_FIT_ALL} at once: pick a branch "
                              "lower down.")
 
         def item_name(row):
@@ -266,19 +258,18 @@ class BulkSetupOps:
         """Take back a Fit every empty position: each fitment struck out and its new item retired,
         checked first (all or none). Refused once one has been removed, replaced or moved, or the
         item has a position of its own in use."""
-        sv = _sv()
         rows = [f for f in (fitments or []) if isinstance(f, dict) and f.get("fitment_id") and f.get("item_id")]
         if not rows or len(rows) > MAX_FIT_ALL:
-            raise sv.Invalid(f"Name the fitments to take back (1 to {MAX_FIT_ALL}).")
+            raise _errors.Invalid(f"Name the fitments to take back (1 to {MAX_FIT_ALL}).")
         checked = []
         for f in rows:
             fitment = self._get(str(f["fitment_id"]), "Fitment")
             item = self._get(str(f["item_id"]), "Item")
             held = self.s.inn(self.org, fitment["id"], "IN")
             if fitment.get("voided") or fitment.get("to") is not None or not held or held[0]["id"] != item["id"]:
-                raise sv.Invalid(f"{item['name']} has been removed, replaced or moved since: nothing was undone.")
+                raise _errors.Invalid(f"{item['name']} has been removed, replaced or moved since: nothing was undone.")
             if item.get("retired") or self._live_children(item["id"], "Position"):
-                raise sv.Invalid(f"{item['name']} has changed since: nothing was undone.")
+                raise _errors.Invalid(f"{item['name']} has changed since: nothing was undone.")
             checked.append((fitment, item))
         for fitment, item in checked:
             self.void_fitment(fitment["id"], "Undone: fit every empty position")
@@ -289,27 +280,26 @@ class BulkSetupOps:
 
     def _backup_plan(self, position_id, total, mode) -> dict:
         """What add_backup would do, checked: the position, the set it's in (or None), the names."""
-        sv = _sv()
         p = self._get(str(position_id or ""), "Position")
         if p.get("retired"):
-            raise sv.Invalid(f"{p['name']} has been deleted: restore it first.")
+            raise _errors.Invalid(f"{p['name']} has been deleted: restore it first.")
         groups = self.groups_of(p["id"])
         group = groups[0] if groups else None
         have = group["n"] if group else 1
         try:
             total = int(total)
         except (TypeError, ValueError):
-            raise sv.Invalid("Say how many in all as a whole number.") from None
+            raise _errors.Invalid("Say how many in all as a whole number.") from None
         if not have < total <= MAX_BACKUP_TOTAL:
-            raise sv.Invalid(f"How many in all is {have + 1} to {MAX_BACKUP_TOTAL}"
+            raise _errors.Invalid(f"How many in all is {have + 1} to {MAX_BACKUP_TOTAL}"
                              + (f" ({p['name']} is in {group['name']}, with {have})." if group else "."))
         if group:
             mode = group["mode"]
         elif mode not in ("active", "standby"):
-            raise sv.Invalid("How they share is active (any of them running) or standby (duty and standby).")
+            raise _errors.Invalid("How they share is active (any of them running) or standby (duty and standby).")
         parent = self._parent(p["id"])
         if parent is not None and parent.get("label") != "Position":
-            raise sv.Invalid(f"{p['name']} sits on an item: add the backup on the item's product instead.")
+            raise _errors.Invalid(f"{p['name']} sits on an item: add the backup on the item's product instead.")
         if parent is not None:
             taken = [c["name"] for c in self._live_children(parent["id"], "Position")]
         else:
@@ -356,13 +346,12 @@ class BulkSetupOps:
     def undo_add_backup(self, position_ids, group_id, created=False) -> dict:
         """Take back an Add a backup: the set it made removed (or the copies taken out of the set
         they joined), then the copies deleted with what's inside them."""
-        sv = _sv()
         ids = [str(i) for i in (position_ids or []) if i]
         if not ids or len(ids) > MAX_BACKUP_TOTAL:
-            raise sv.Invalid(f"Name the positions to take back (1 to {MAX_BACKUP_TOTAL}).")
+            raise _errors.Invalid(f"Name the positions to take back (1 to {MAX_BACKUP_TOTAL}).")
         nodes = [self._get(i, "Position") for i in ids]
         if any(n.get("retired") for n in nodes):
-            raise sv.Invalid("One of them has been deleted already: nothing was undone.")
+            raise _errors.Invalid("One of them has been deleted already: nothing was undone.")
         g = self._get(str(group_id or ""), "RedundancyGroup")
         if created:
             if not g.get("retired"):
