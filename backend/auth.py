@@ -27,6 +27,7 @@ from datetime import datetime, timezone
 from fastapi import Depends, Header, HTTPException, Request
 
 from backend import config
+from backend.clock import utc_iso
 from backend.db import get_session
 
 logger = logging.getLogger(__name__)
@@ -245,7 +246,7 @@ def current_user_doc(request: Request, user: dict = Depends(get_current_user),
         "email": user.get("email"),
         "name": user.get("name"),
         "email_verified": bool(user.get("email_verified")),
-        "created_at": created.isoformat() if hasattr(created, "isoformat") else None,
+        "created_at": utc_iso(created) if isinstance(created, datetime) else None,
     }
     if user.get("org_role"):
         # Local accounts: the role in the organisation (admin, member, read_only).

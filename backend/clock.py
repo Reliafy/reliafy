@@ -17,3 +17,18 @@ from datetime import datetime, timezone
 def utc_now() -> datetime:
     """The current moment, timezone-aware, in UTC."""
     return datetime.now(timezone.utc)
+
+
+def utc_iso(value):
+    """A stored moment as ISO text with its zone ("…+00:00").
+
+    Mongo hands datetimes back naive, holding UTC. Sent as they are, with no
+    zone, the app reads them as a wall-clock time already on the workspace's
+    clock (``frontend/src/dates.js``), so a save before 10:00 in Brisbane
+    shows the previous day. Naive values get UTC attached; aware ones are
+    sent in UTC. Anything that isn't a datetime is passed through."""
+    if not isinstance(value, datetime):
+        return value
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).isoformat()

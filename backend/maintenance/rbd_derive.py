@@ -29,6 +29,9 @@ one), so it's analysed by RePyability like any other.
 
 from __future__ import annotations
 
+from datetime import datetime
+
+from backend.clock import utc_iso
 from backend.maintenance.service import Invalid, Maintenance, class_id
 
 
@@ -460,7 +463,7 @@ def save(m: Maintenance, db, scope_id: str, owners=None, hidden=frozenset(), arr
     had = _existing_rbd(m, db, scope_id)
     when = had.get("updated_at") if had else None
     found = ({"rbd_id": had["_id"], "name": had.get("name", ""),
-              "updated_at": when.isoformat() if hasattr(when, "isoformat") else when} if had else None)
+              "updated_at": utc_iso(when) if isinstance(when, datetime) else when} if had else None)
     if check:
         return {"ask": ask(m, scope_id), **({"existing": found} if found else {})}
     if found and existing in (None, "open"):
