@@ -8,7 +8,8 @@ import numpy as np
 
 from backend.services import model_units, rbd_repairable_expand
 
-from backend.services.rbd_analysis.common import AnalysisError, _f, _package, _repyability_version
+from backend.services.rbd_analysis.common import AnalysisError, _f, _repyability_version
+from backend.services.rbd_analysis import limits as _limits
 from backend.services.rbd_analysis.graph_checks import all_must_work_notes
 from backend.services.rbd_analysis.structure import _structure_sets
 from backend.services.rbd_analysis.current_state import _node_states, _start_mixed, _start_summary, joint_now_notes
@@ -64,7 +65,7 @@ def analyze_availability(
     graph = rbd_repairable_expand.expand(graph, resolve_model)
     graph, conversions = model_units.convert_graph(graph)
     fixed_n = bool(n_simulations)
-    n_sims = int(n_simulations) + int(n_simulations) % 2 if n_simulations else _package()._AVAIL_SIMS
+    n_sims = int(n_simulations) + int(n_simulations) % 2 if n_simulations else _limits._AVAIL_SIMS
     seed = _AVAIL_SEED if seed is None else int(seed)
     quick = bool(simulate and time_budget_s and time_budget_s > 0)
     if quick:
@@ -277,7 +278,7 @@ def analyze_availability(
         try:
             from backend.services import rbd_next_failure
 
-            nf_options = {"max_n": int(n_simulations) if n_simulations else (n_sims if fixed_n else _package()._AVAIL_SIMS)}
+            nf_options = {"max_n": int(n_simulations) if n_simulations else (n_sims if fixed_n else _limits._AVAIL_SIMS)}
             if quick:
                 nf_options["budget"] = min(float(time_budget_s), rbd_next_failure.NEXT_FAILURE_TIME_BUDGET)
             extras["next_failure"] = rbd_next_failure.next_failure(

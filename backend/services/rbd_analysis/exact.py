@@ -15,7 +15,11 @@ from backend.services.method_labels import route_reason
 from backend.errors import client_message
 from backend.warn_capture import ignore_warnings
 
-from backend.services.rbd_analysis.common import AnalysisError, _clean, _f, _package
+from backend.services.rbd_analysis.common import AnalysisError, _clean, _f
+from backend.services.rbd_analysis import limits as _limits
+from backend.services.rbd_analysis.limits import (  # noqa: F401  (the old path of these names)
+    EXACT_AUTO_MAX_BLOCKS, EXACT_MAX_BLOCKS, EXACT_WINDOW_MEAN_MAX_BLOCKS,
+)
 from backend.services.rbd_analysis.reasons import _with_labels
 from backend.services.rbd_analysis.current_state import _node_states, _start_mixed, _start_summary
 from backend.services.rbd_analysis.repairable import _build_repairable_rbd, common_cause_status
@@ -27,7 +31,7 @@ def window_mean_exact_ok(graph: dict) -> bool:
     """Whether a simulation's window mean may be the exact (or numerical)
     one: up to :data:`EXACT_WINDOW_MEAN_MAX_BLOCKS` blocks. Above it the
     simulated mean stands — in the app and in "Download as Python" alike."""
-    return count_blocks(graph) <= _package().EXACT_WINDOW_MEAN_MAX_BLOCKS
+    return count_blocks(graph) <= _limits.EXACT_WINDOW_MEAN_MAX_BLOCKS
 
 
 def window_routes(rbd) -> dict:
@@ -88,16 +92,8 @@ EXACT_EARLY_POINTS = 40   # plus log-spaced points near the start, for the early
 # meshed alike: 10 blocks ~2.2 s, 20 ~4.4 s, 30 ~6.0 s, 40 ~9 s, 60 ~13 s,
 # 120 ~26 s for the curve + window figures. Up to EXACT_AUTO_MAX_BLOCKS they are
 # computed with every Calculate; above it only on request, and above
-# EXACT_MAX_BLOCKS not on this service at all.
-EXACT_AUTO_MAX_BLOCKS = 30
-EXACT_MAX_BLOCKS = 120
-# Up to this many blocks a simulation's window mean (availability and cost)
-# is RePyability's exact or numerical value, the simulated interval beside it;
-# above it the simulated mean stands, so a large diagram's run isn't held up.
-# "Download as Python" applies the same limit, so the script reports the same
-# numbers. The window mean alone costs less than the curve: on the same
-# Cloud Run benchmark 30 blocks ~2.9 s, 40 ~3.9 s, 60 ~5.7 s, 80 ~7.5 s, 120 ~11.6 s.
-EXACT_WINDOW_MEAN_MAX_BLOCKS = 60
+# EXACT_MAX_BLOCKS not on this service at all. Those two and
+# EXACT_WINDOW_MEAN_MAX_BLOCKS live in ``limits`` and are read there when used.
 
 # The routes shown with the figures, in this order.
 _EXACT_ROUTE_KEYS = (
@@ -127,15 +123,15 @@ def exact_deferral(graph: dict, requested: bool) -> Optional[dict]:
     :data:`EXACT_AUTO_MAX_BLOCKS` blocks (unless ``requested``), and
     ``too_large`` above :data:`EXACT_MAX_BLOCKS`."""
     n = count_blocks(graph)
-    if n > _package().EXACT_MAX_BLOCKS:
+    if n > _limits.EXACT_MAX_BLOCKS:
         return {
             "status": "too_large", "n_blocks": n,
             "message": (
                 f"This diagram has {n} blocks; the exact figures over time are computed here for up to "
-                f"{_package().EXACT_MAX_BLOCKS}. Download it as Python to compute them locally (the script makes the "
+                f"{_limits.EXACT_MAX_BLOCKS}. Download it as Python to compute them locally (the script makes the "
                 "same calls), or run the simulation."),
         }
-    if n > _package().EXACT_AUTO_MAX_BLOCKS and not requested:
+    if n > _limits.EXACT_AUTO_MAX_BLOCKS and not requested:
         return {
             "status": "on_request", "n_blocks": n,
             "message": (

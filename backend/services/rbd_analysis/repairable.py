@@ -5,7 +5,6 @@ said about its common-cause groups and covariate schedules.
 from __future__ import annotations
 
 import re
-import time
 import weakref
 from typing import Any, Optional
 
@@ -18,6 +17,9 @@ from repyability.non_repairable import NonRepairable
 from backend.warn_capture import ignore_warnings
 
 from backend.services.rbd_analysis.common import AnalysisError, _f
+from backend.services.rbd_analysis.limits import (  # noqa: F401  (the old path of these names)
+    _AVAIL_BATCH, _AVAIL_MIN_SIMS, _AVAIL_REL_TOLERANCE, _AVAIL_SIMS, _AVAIL_TIME_BUDGET, _clock,
+)
 from backend.services.rbd_analysis.reasons import _with_labels, plain_reason
 from backend.services.rbd_analysis.block_models import (
     JOINT_REPAIRABLE, _build_distribution, _unit_models, is_joint, require_models,
@@ -47,10 +49,8 @@ from backend.optional import left_out
 # replication limit (never below the minimum); if even the minimum wouldn't
 # fit, the default horizon is shortened. The exact long-run figures don't
 # depend on the simulation at all.
-_AVAIL_SIMS = 20_000  # the most replications a run makes (the budget usually binds first)
-_AVAIL_BATCH = 500  # first batch and step of a run to the target; also shapes the curve's band
-_AVAIL_TIME_BUDGET = 20.0
-_AVAIL_MIN_SIMS = 100
+# The limits tests replace (_AVAIL_SIMS, _AVAIL_BATCH, _AVAIL_TIME_BUDGET, _AVAIL_MIN_SIMS,
+# _AVAIL_REL_TOLERANCE and the quick run's _clock) live in ``limits`` and are read there when used.
 _AVAIL_PILOT_SIMS = 20
 _AVAIL_SEED = 1
 # Intervals shown on simulated availability, costs and differences: 90% two-sided
@@ -66,11 +66,8 @@ _AVAIL_STOP_CONFIDENCE = 0.95
 # of n (``n_simulations=n``), reproducible for its seed on any machine; only
 # how many replications fit the budget depends on the machine.
 _QUICK_BLOCK = 50
-_clock = time.perf_counter  # the quick run's clock (tests swap in a fake one)
-# Tolerance on the window's mean availability, relative to the unavailability
-# (a fixed absolute tolerance is meaningless at 99.99%: ±0.001 would swamp a
-# 0.0001 unavailability), and never looser than 0.1 percentage point.
-_AVAIL_REL_TOLERANCE = 0.05
+# The tolerance on the window's mean availability is relative to the unavailability
+# (limits._AVAIL_REL_TOLERANCE), and never looser than 0.1 percentage point.
 _AVAIL_MAX_TOLERANCE = 1e-3
 _AVAIL_MIN_TOLERANCE = 1e-12  # RePyability wants > 0; a never-down system meets it at once
 # A window the user chooses is kept, within bounds: at most this many times

@@ -42,6 +42,8 @@ def env(monkeypatch):
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
     monkeypatch.setattr(config, "BILLING_ENABLED", False)
     monkeypatch.setattr(config, "ADMIN_EMAILS", set())
+    monkeypatch.setattr(rbd_analysis.limits, "_AVAIL_SIMS", 20)
+    # Modules outside the package still read this on the package (the runtime quote, Download as Python).
     monkeypatch.setattr(rbd_analysis, "_AVAIL_SIMS", 20)
     test_db = mongomock.MongoClient()["reliafy_api_tools"]
     monkeypatch.setattr(db, "_db", test_db)

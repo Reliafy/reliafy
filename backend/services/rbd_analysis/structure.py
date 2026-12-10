@@ -8,7 +8,9 @@ from typing import Optional
 
 import numpy as np
 
-from backend.services.rbd_analysis.common import AnalysisError, _package
+from backend.services.rbd_analysis.common import AnalysisError
+from backend.services.rbd_analysis import limits as _limits
+from backend.services.rbd_analysis.limits import _MAX_ENUMERATED_SETS  # noqa: F401  (the old path of this name)
 from backend.services.rbd_analysis.ccf import _ccf_bases, is_shock_node
 from backend.services.rbd_analysis.time_grid import _conditional_sf
 from backend.optional import left_out
@@ -26,7 +28,7 @@ from backend.optional import left_out
 # that's sensible; otherwise the lowest-order cut sets are found directly —
 # they're what an engineer reads cut sets for, and they dominate the
 # Fussell–Vesely importance, which is a sum over cut sets.
-_MAX_ENUMERATED_SETS = 20_000
+# Listed only up to limits._MAX_ENUMERATED_SETS sets (read there when used; tests replace it).
 _LISTED_SETS = 200  # shown in the result, smallest first; the count is always given
 _LOW_ORDER_CUT_MAX = 3
 _LOW_ORDER_CANDIDATES_MAX = 250_000
@@ -130,10 +132,10 @@ def _structure_sets(rbd) -> dict:
     count isn't known)."""
     n_paths, n_cuts = _set_counts(rbd)
     paths = None
-    if n_paths is not None and n_paths <= _package()._MAX_ENUMERATED_SETS:
+    if n_paths is not None and n_paths <= _limits._MAX_ENUMERATED_SETS:
         paths = list(rbd.get_min_path_sets(include_in_out_nodes=False))
         n_paths = len(paths)
-    if n_cuts is not None and n_cuts <= _package()._MAX_ENUMERATED_SETS:
+    if n_cuts is not None and n_cuts <= _limits._MAX_ENUMERATED_SETS:
         cuts = list(rbd.get_min_cut_sets(include_in_out_nodes=False))
         return {"paths": paths, "n_paths": n_paths, "cuts": cuts,
                 "n_cuts": len(cuts), "cuts_complete": True}

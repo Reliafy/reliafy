@@ -35,6 +35,9 @@ Built from the events each step already has (``functional_failure.unlinked``,
 from __future__ import annotations
 
 from backend.maintenance.store import GraphStore, new_id
+from backend.maintenance.core import errors as _errors
+from backend.maintenance.core import dates_costs as _dates_costs
+from backend.maintenance.core import measurements as _measurements
 
 KINDS = ("function", "standard", "functional_failure", "failure_mode")
 LABELS = {"function": "Function", "standard": "Standard", "functional_failure": "FunctionalFailure",
@@ -79,12 +82,6 @@ PROJECTORS = {
 }
 
 
-def _sv():
-    from backend.maintenance import service
-
-    return service
-
-
 def _plural(n: int, one: str, many: str | None = None) -> str:
     return f"{n} {one if n == 1 else (many or one + 's')}"
 
@@ -101,12 +98,11 @@ class RcmDeleteOps:
 
     def _rcm_root(self, kind: str, root_id) -> tuple[dict, dict]:
         """The live row a delete starts from, and its position."""
-        sv = _sv()
         if kind not in KINDS:
-            raise sv.Invalid(f"Delete a {', a '.join(k.replace('_', ' ') for k in KINDS)}.")
+            raise _errors.Invalid(f"Delete a {', a '.join(k.replace('_', ' ') for k in KINDS)}.")
         root_id = str(root_id or "")
         if self.s.node(self.org, root_id, LABELS[kind]) is None:
-            raise sv.NotFound(f"{LABELS[kind]} {root_id}")
+            raise _errors.NotFound(f"{LABELS[kind]} {root_id}")
         if kind == "function":
             return self._live_function(root_id)
         if kind == "standard":
@@ -245,19 +241,18 @@ class RcmDeleteOps:
         back as it was. What has changed since (a failure mode of the same name
         added meanwhile, a task's position retired) is left and listed in
         ``skipped``."""
-        sv = _sv()
         d = self._latest_rcm_deletion(str(root_id or ""))
         if d is None:
-            raise sv.Invalid("Nothing deleted there to bring back.")
+            raise _errors.Invalid("Nothing deleted there to bring back.")
         position = self.s.node(self.org, d["position_id"]) or {}
         if position.get("retired"):
-            raise sv.Invalid(f"{position.get('name') or 'Its position'} is deleted: restore that first.")
+            raise _errors.Invalid(f"{position.get('name') or 'Its position'} is deleted: restore that first.")
         if d["kind"] in ("standard", "functional_failure"):
             fn_id = (self.s.inn(self.org, d["root_id"], "HELD_TO" if d["kind"] == "standard" else "FAILS_AS")
                      or [{}])[0].get("id")
             fn = self.s.node(self.org, fn_id) if fn_id else None
             if fn is None or fn.get("removed"):
-                raise sv.Invalid("Its function is deleted: restore that first.")
+                raise _errors.Invalid("Its function is deleted: restore that first.")
         today = self.today()
         skipped: list[str] = []
 
@@ -281,7 +276,7 @@ class RcmDeleteOps:
             fm = node(mode_id)
             if not fm.get("retired") or fm.get("merged_into"):
                 continue
-            same = next((m for m in self._modes_on(d["position_id"]) if sv._same_text(m["text"], fm["text"])), None)
+            same = next((m for m in self._modes_on(d["position_id"]) if _dates_costs._same_text(m["text"], fm["text"])), None)
             if same:
                 skipped.append(f"{_quoted(fm['text'])} didn't come back: {position.get('name') or 'the position'} "
                                "has a failure mode of that name now.")
@@ -297,7 +292,7 @@ class RcmDeleteOps:
             task = node(t)
             if not task.get("retired"):
                 continue
-            subject = sv._subject(self.s, self.org, task)
+            subject = _measurements._subject(self.s, self.org, task)
             dead = [m for m in self.s.out(self.org, t, "MITIGATES") if m.get("retired") or m.get("merged_into")]
             if subject is None or subject.get("retired") or dead:
                 skipped.append(f"The task {_quoted(task.get('name'))} wasn't put back on the schedule: "
