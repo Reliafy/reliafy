@@ -1,0 +1,164 @@
+// The dialogs drawn over the RBD canvas: a block's model, common-cause group, vote, count,
+// load-sharing, standby and sub-system; Connect to; the diagram's costs, crews and safety
+// function; Save and Save as new.
+import LifeModelModal from "../../../components/LifeModelModal.jsx";
+import CcfModal from "../../../components/CcfModal.jsx";
+import KNodeModal from "../../../components/KNodeModal.jsx";
+import CountModal from "../../../components/CountModal.jsx";
+import StandbyModal from "../../../components/StandbyModal.jsx";
+import LoadShareModal from "../../../components/LoadShareModal.jsx";
+import SubsystemModal from "../../../components/SubsystemModal.jsx";
+import RbdSaveModal from "../../../components/RbdSaveModal.jsx";
+import RbdCostsModal from "../../../components/RbdCostsModal.jsx";
+import RbdCrewsModal from "../../../components/RbdCrewsModal.jsx";
+import { BLOCK_TYPES } from "../../../components/RbdNodes.jsx";
+import { blockName, connectTargets } from "../../../rbdBuilderOps.js";
+import { treeRow } from "../../../rbdTreePlan.js";
+import ConnectToModal from "./ConnectToModal.jsx";
+import { SAMPLE_SUFFIX, policyFields } from "./constants.js";
+
+export default function EditorDialogs({
+  modal, setModal, nodes, edges, rbdUnit, repairable, policies, setPolicies, setRepairable, conditions, groupNames,
+  treePlan, pane, modalNodeId, setModalNodeId, setNodeModel, openPlanFor, ccfCtx, setCcfCtx, labelFor, submitCcf,
+  knodeCtx, setKnodeCtx, submitKnode, countCtx, setCountCtx, submitCount, loadshareCtx, setLoadshareCtx,
+  submitLoadshare, standbyCtx, setStandbyCtx, submitStandby, connectFrom, setConnectFrom, connectTo,
+  setSubsystemNodeId, pickSubsystem, diagramCosts, setDiagramCosts, savedRbdId, savedRbdName, saveError, onSaveRbd,
+}) {
+  return (
+    <>
+      {modal === "lifemodel" && (
+        <LifeModelModal
+          initial={nodes.find((n) => n.id === modalNodeId)?.data}
+          repairable={repairable}
+          crews={!!policies.repair_crews}
+          groups={groupNames}
+          safety={repairable && !!policies.safety_function}
+          capacity={nodes.find((n) => n.id === modalNodeId)?.type === "component"}
+          countKind={BLOCK_TYPES[nodes.find((n) => n.id === modalNodeId)?.type]?.count ? nodes.find((n) => n.id === modalNodeId)?.type : null}
+          jointBlock={nodes.find((n) => n.id === modalNodeId)?.type === "component"}
+          canNeverFail={nodes.find((n) => n.id === modalNodeId)?.type === "component"}
+          conditions={conditions}
+          nodeId={modalNodeId}
+          onClose={() => {
+            setModal(null);
+            setModalNodeId(null);
+          }}
+          onSubmit={setNodeModel}
+          tree={repairable ? treeRow(treePlan, modalNodeId) : null}
+          onTreeLink={pane?.onOpenFull || null}
+          onEditPlan={repairable && nodes.find((n) => n.id === modalNodeId)?.type === "component"
+            ? (payload) => { const id = modalNodeId; setNodeModel(payload); openPlanFor(id); }
+            : null}
+        />
+      )}
+      {modal === "ccf" && ccfCtx && (
+        <CcfModal
+          initial={ccfCtx}
+          memberLabels={(ccfCtx.members || []).map(labelFor)}
+          repairable={repairable}
+          unit={rbdUnit}
+          onClose={() => { setModal(null); setCcfCtx(null); }}
+          onSubmit={submitCcf}
+        />
+      )}
+      {modal === "knode" && (
+        <KNodeModal
+          initial={knodeCtx}
+          onClose={() => {
+            setModal(null);
+            setKnodeCtx(null);
+          }}
+          onSubmit={submitKnode}
+        />
+      )}
+      {modal === "count" && (
+        <CountModal
+          initial={countCtx}
+          onClose={() => {
+            setModal(null);
+            setCountCtx(null);
+          }}
+          onSubmit={submitCount}
+        />
+      )}
+      {modal === "loadshare" && (
+        <LoadShareModal
+          initial={loadshareCtx}
+          onClose={() => { setModal(null); setLoadshareCtx(null); }}
+          onSubmit={submitLoadshare}
+        />
+      )}
+      {modal === "standby" && (
+        <StandbyModal
+          initial={standbyCtx}
+          repairable={repairable}
+          crews={!!policies.repair_crews}
+          onClose={() => {
+            setModal(null);
+            setStandbyCtx(null);
+          }}
+          onSubmit={submitStandby}
+        />
+      )}
+      {connectFrom && (
+        <ConnectToModal
+          from={blockName(nodes.find((n) => n.id === connectFrom) || { id: connectFrom })}
+          targets={connectTargets(nodes, edges, connectFrom)}
+          onClose={() => setConnectFrom(null)}
+          onConnect={(target) => { connectTo(connectFrom, target); setConnectFrom(null); }}
+        />
+      )}
+
+      {modal === "subsystem" && (
+        <SubsystemModal
+          exclude={savedRbdId}
+          repairable={!!repairable}
+          onClose={() => {
+            setModal(null);
+            setSubsystemNodeId(null);
+          }}
+          onPick={pickSubsystem}
+        />
+      )}
+      {modal === "costs" && (
+        <RbdCostsModal
+          initial={diagramCosts}
+          unit={rbdUnit}
+          onClose={() => setModal(null)}
+          onSubmit={(c) => { setDiagramCosts(c); setModal(null); }}
+        />
+      )}
+      {(modal === "crews" || modal === "safety") && (
+        <RbdCrewsModal
+          section={modal}
+          initial={policies}
+          groupNames={groupNames}
+          repairable={repairable}
+          onClose={() => setModal(null)}
+          onSubmit={(p) => {
+            setPolicies(policyFields(p));
+            // A safety function is a repairable diagram's analysis (#298).
+            if (p.safety_function) setRepairable(true);
+            setModal(null);
+          }}
+        />
+      )}
+      {modal === "saverbd" && (
+        <RbdSaveModal
+          initialName={savedRbdName}
+          initialError={saveError}
+          onClose={() => setModal(null)}
+          onSubmit={onSaveRbd}
+        />
+      )}
+      {modal === "saveasnew" && (
+        <RbdSaveModal
+          asNew
+          initialName={savedRbdName ? `${savedRbdName.replace(SAMPLE_SUFFIX, "")} (copy)` : ""}
+          onClose={() => setModal(null)}
+          onSubmit={(name) => onSaveRbd(name, true)}
+        />
+      )}
+    </>
+  );
+}

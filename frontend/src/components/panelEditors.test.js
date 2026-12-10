@@ -32,7 +32,7 @@ test("the phased mission editor is a pane beside the canvas, not a dialog", () =
   assert.match(src, /<Panel mode=\{phone \? "sheet" : "side"\}/);
   assert.doesNotMatch(src, /FormModal|<Modal /);
   for (const words of ["Save phases", "Cancel", "Remove the phases", "Add phase", "In this phase"]) assert.ok(src.includes(words), words);
-  const editor = read("RbdEditor.jsx");
+  const editor = read("../features/rbd/editor/RbdEditor.jsx");
   assert.match(editor, /<RbdPhasesPane/);
   assert.match(editor, /className=\{"rbd-stage"/);
   assert.doesNotMatch(editor, /RbdPhasesModal|modal === "phases"|setModal\("phases"\)/);
