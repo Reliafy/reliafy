@@ -10,7 +10,7 @@
     "components/PercentField.jsx": 1,
     "components/PublicRbd.jsx": 1,
     "components/RbdBand.jsx": 1,
-    "components/RbdCalculator.jsx": 2,
+    "features/rbd/calculator/RbdCalculator.jsx": 2,
     "components/RbdCompareDesigns.jsx": 1,
     "components/RbdCovariateSchedule.jsx": 1,
     "components/RbdEditor.jsx": 2,
