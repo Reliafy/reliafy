@@ -586,7 +586,7 @@ def fit_flexible(distribution: str, df: pd.DataFrame, mapping: dict) -> dict:
     Kaplan-Meier curve, the goodness of fit (comparable with the plain
     distributions' AIC on the same data), and B-lives with bounds."""
     from backend import fitting, life_bounds
-    from backend.services.method_labels import note_fit
+    from backend.method_labels import note_fit
 
     entry = FLEXIBLE[distribution]
     try:

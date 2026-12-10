@@ -43,7 +43,7 @@ import numpy as np
 from backend.errors import client_message
 from backend.services import rbd_maintenance as rm
 from backend.services import repy_compat
-from backend.services.method_labels import route_reason
+from backend.method_labels import route_reason
 from backend.services.rbd_analysis import AnalysisError, _f
 from backend.optional import left_out
 

@@ -23,7 +23,7 @@ import pandas as pd
 
 from backend import levels
 from backend.fitting import DISTRIBUTIONS, FitError, _json_safe, surpyval_unit
-from backend.services.method_labels import hides_solver_names, note_fit
+from backend.method_labels import hides_solver_names, note_fit
 from backend.units import canonical_unit
 from surpyval.degradation import PATH_MODELS as _SURPYVAL_PATHS
 from surpyval.degradation import DegradationAnalysis

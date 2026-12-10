@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import re
 
-from backend.services.method_labels import generic_engine_fields, hide_engine_names
+from backend.method_labels import generic_engine_fields, hide_engine_names
 
 
 # RePyability's reasons end with the Python call that would simulate the

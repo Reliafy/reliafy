@@ -10,7 +10,7 @@ import numpy as np
 from backend import levels as rule
 from backend.fitting import failure_positions_mask
 from backend.optional import left_out
-from backend.services.method_labels import note_fit
+from backend.method_labels import note_fit
 from backend.warn_capture import ignore_warnings
 from backend.stats.alt.inputs import is_interval
 from backend.stats.alt.models import (

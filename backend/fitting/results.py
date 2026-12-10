@@ -13,7 +13,7 @@ from surpyval import Binomial
 from surpyval import success_run as _success_run
 
 from backend import levels, life_bounds
-from backend.services.method_labels import hides_solver_names, note_fit
+from backend.method_labels import hides_solver_names, note_fit
 
 from backend.fitting.common import FitError
 from backend.fitting.distributions import DISCRETE, DISTRIBUTIONS

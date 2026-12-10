@@ -286,7 +286,7 @@ def fit(distribution: str, df: pd.DataFrame, mapping: dict, covariates=None, for
     from backend import fitting
     from backend.formula_check import FormulaRejected, check_formula
     from backend.model_validation import unavailable
-    from backend.services.method_labels import note_fit
+    from backend.method_labels import note_fit
 
     entry = fitting.REGRESSION_MODELS.get(distribution)
     if entry is None:

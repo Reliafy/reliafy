@@ -10,7 +10,7 @@ import pandas as pd
 from surpyval import MixtureModel
 from surpyval.univariate.information_criteria import corrected_aic, ic_sample_size
 
-from backend.services.method_labels import note_fit
+from backend.method_labels import note_fit
 
 from backend.fitting.common import FitError
 from backend.fitting.distributions import DISTRIBUTIONS

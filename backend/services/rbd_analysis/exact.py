@@ -11,7 +11,7 @@ from typing import Any, Optional
 import numpy as np
 
 from backend.services import model_units, rbd_repairable_expand, rbd_unavailability, repy_compat
-from backend.services.method_labels import route_reason
+from backend.method_labels import route_reason
 from backend.errors import client_message
 from backend.warn_capture import ignore_warnings
 

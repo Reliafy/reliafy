@@ -22,7 +22,7 @@ from backend.fitting import (
     without_intervals,
 )
 from backend.optional import left_out
-from backend.services.method_labels import hides_solver_names, note_fit
+from backend.method_labels import hides_solver_names, note_fit
 from backend.units import canonical_unit
 from backend.warn_capture import collect_warnings, ignore_warnings
 from backend.stats.alt.bounds import activation_energy

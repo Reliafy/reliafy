@@ -28,7 +28,7 @@ import pandas as pd
 import surpyval
 
 from backend.fitting import FitError, _json_safe, surpyval_unit
-from backend.services.method_labels import note_fit
+from backend.method_labels import note_fit
 from backend.units import canonical_unit
 from surpyval.recurrent import (
     ARA,
