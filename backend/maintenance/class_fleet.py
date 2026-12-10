@@ -36,6 +36,7 @@ from datetime import date
 
 from backend.errors import client_message
 from backend.maintenance.core import measurements as _measurements
+from backend.maintenance.core import errors as _errors
 
 #: The most members scored in one read (each a prediction); the rest are
 #: listed with their age and reading, and the answer says so.
@@ -51,12 +52,6 @@ AGE_UNIT = "Days"
 CALENDAR = ("day", "week", "month", "year")
 RISK_KEYS = ("survival", "risk", "median_remaining", "median_reached", "marker_now", "median_lower", "life_level",
              "risk_upper")
-
-
-def _sv():
-    from backend.maintenance import service
-
-    return service
 
 
 def _key(text) -> str:
@@ -344,13 +339,12 @@ def fleet(m, db, owners, hidden, item_class_id: str, position_id: str | None = N
     the place it's at): only the members inside it (``positions_inside``), so
     the counts, the models in use, the duties and the notes are that asset's
     alone."""
-    sv = _sv()
     inside = m.positions_inside(within) if within is not None else None
     node, members = _members(m, item_class_id, inside)
     if position_id is not None:
         members = [x for x in members if x[0]["id"] == position_id]
         if not members:
-            raise sv.Invalid(f"That position has no item of the class {node['name']} fitted"
+            raise _errors.Invalid(f"That position has no item of the class {node['name']} fitted"
                              + (" inside that tree." if inside is not None else "."))
     row_for, models, fetch, today, horizons = _scorer(m, db, owners, hidden)
     out = {"item_class": m._class_brief(node), "today": today, "age_unit": AGE_UNIT,

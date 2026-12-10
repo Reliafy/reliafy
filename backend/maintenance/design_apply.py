@@ -43,6 +43,9 @@ import hashlib
 import json
 
 from backend.maintenance.store import GraphStore, new_id
+from backend.maintenance.core import helpers as _helpers
+from backend.maintenance.core import limits as _limits
+from backend.maintenance.core import errors as _errors
 
 #: What a task copy takes from its design task (and what Apply compares).
 TASK_FIELDS = ("name", "interval", "unit", "outcome", "also_interval", "also_unit", "instructions", "checklist",
@@ -94,12 +97,6 @@ PROJECTORS = {
     "design.apply_undone": _design_apply_undone,
     "copy.follow_reset": _copy_follow_reset,
 }
-
-
-def _sv():
-    from backend.maintenance import service
-
-    return service
 
 
 def _plural(n: int, one: str, many: str | None = None) -> str:
@@ -223,15 +220,14 @@ class DesignApplyOps:
     def new_revision(self, product_id: str, rev, note="") -> dict:
         """Name a change to the design (a revision label and today's date). Nothing else moves:
         built items take it when changes are applied to them."""
-        sv = _sv()
         design = self._live_design(product_id)
-        rev_text = sv._text(rev, "revision", required=True)[:sv.SHORT_TEXT]
+        rev_text = _helpers._text(rev, "revision", required=True)[:_limits.SHORT_TEXT]
         if rev_text == (design.get("design") or {}).get("rev"):
-            raise sv.Invalid(f"{design['name']} is on revision {rev_text} already: give the new one's label.")
+            raise _errors.Invalid(f"{design['name']} is on revision {rev_text} already: give the new one's label.")
         if any(r["rev"] == rev_text for r in self._revisions(design)):
-            raise sv.Invalid(f"Revision {rev_text} was used before on {design['name']}: give a new label.")
+            raise _errors.Invalid(f"Revision {rev_text} was used before on {design['name']}: give a new label.")
         self._emit("design.revised", {"position_id": design["id"], "rev": rev_text, "on": self.today(),
-                                      "note": sv._text(note, "note")})
+                                      "note": _helpers._text(note, "note")})
         return self.product(design["id"]) | {"revisions": self._revisions(self._get(design["id"], "Position"))}
 
     # -- what differs between the design and each built item
@@ -477,21 +473,20 @@ class DesignApplyOps:
         those ticked by default; a retired design position is never ticked by default). rev: the
         revision the items are marked with (default the design's). dry_run (default) writes nothing
         and says, per item, what would be added, changed or skipped and why."""
-        sv = _sv()
         design = self._live_design(product_id)
         ctx = self._design_context(design)
         tops = {t["id"]: t for t in self._live_tops(design["id"])}
         if items is not None:
             wanted = [str(x) for x in (items or [])]
             if len(wanted) > MAX_APPLY_ITEMS:
-                raise sv.Invalid(f"At most {MAX_APPLY_ITEMS} items at once.")
+                raise _errors.Invalid(f"At most {MAX_APPLY_ITEMS} items at once.")
             stray = [x for x in wanted if x not in tops]
             if stray:
-                raise sv.Invalid("Pick items built from this product (items: their tree's top position ids, from "
+                raise _errors.Invalid("Pick items built from this product (items: their tree's top position ids, from "
                                  f"design_changes); not one of them: {', '.join(stray[:5])}.")
         else:
             wanted = None
-        rev_text = sv._text((design.get("design") or {}).get("rev", "") if rev is None else rev, "revision")[:sv.SHORT_TEXT]
+        rev_text = _helpers._text((design.get("design") or {}).get("rev", "") if rev is None else rev, "revision")[:_limits.SHORT_TEXT]
         keys = None if changes is None else {str(k) for k in changes}
         plans = []
         for tid, top in tops.items():
@@ -508,7 +503,7 @@ class DesignApplyOps:
         plans = [(top, take, skip, nope, left, bool(take) or top.get("design_rev", "") != rev_text)
                  for top, take, skip, nope, left in plans]
         if not any(x[-1] for x in plans):
-            raise sv.Invalid("Nothing to apply: no item has a change that applies (or none was picked), and "
+            raise _errors.Invalid("Nothing to apply: no item has a change that applies (or none was picked), and "
                              "they're all on that revision.")
         counts = {"items": sum(1 for x in plans if x[-1]), "positions_added": 0, "positions_retired": 0, "tasks_added": 0,
                   "tasks_changed": 0, "tasks_retired": 0, "models_linked": 0, "skipped": 0, "not_offered": 0}
@@ -641,13 +636,12 @@ class DesignApplyOps:
         """Undo an Apply: the reversing events (tagged with its apply_id), then design.apply_undone.
         Refused once something is recorded on a position it added. A task edited on the item since is
         left as it is (listed in ``skipped``)."""
-        sv = _sv()
         a = self._get(str(apply_id or ""), "DesignApply")
         if a.get("undone"):
-            raise sv.Invalid("That Apply was undone already.")
+            raise _errors.Invalid("That Apply was undone already.")
         blocked = self._undo_blocker(a)
         if blocked:
-            raise sv.Invalid(f"It can't be undone: {blocked}")
+            raise _errors.Invalid(f"It can't be undone: {blocked}")
         today = self.today()
         skipped: list[str] = []
         self._event_tag = {"apply_id": a["id"]}
@@ -703,7 +697,6 @@ class DesignApplyOps:
 
     def _follow_pair(self, kind: str, copy_id: str) -> tuple[dict, dict]:
         """(the item's copy, the design's) for a copy edited on the item."""
-        sv = _sv()
         if kind == "group":
             copy = self._get(copy_id, "RedundancyGroup")
             design = self.s.node(self.org, copy.get("design_group_id") or "", "RedundancyGroup")
@@ -722,9 +715,9 @@ class DesignApplyOps:
                 design = next((t for t in (self._tasks_on(dp) if dp else [])
                                if (t.get("name") or "").strip().lower() == (copy.get("name") or "").strip().lower()), None)
         else:
-            raise sv.Invalid(f"kind is one of {', '.join(FOLLOW_KINDS)}.")
+            raise _errors.Invalid(f"kind is one of {', '.join(FOLLOW_KINDS)}.")
         if design is None or design.get("retired") or design.get("removed"):
-            raise sv.Invalid("Its design's copy is gone: there's nothing to follow.")
+            raise _errors.Invalid("Its design's copy is gone: there's nothing to follow.")
         return copy, design
 
     def _follow_view(self, kind: str, node: dict) -> dict:
@@ -741,7 +734,6 @@ class DesignApplyOps:
         link or a task; a mission goes through built_missions.follow_mission). dry_run (default) shows
         the item's copy beside the design's; then it's set to the design's and follows it until it's
         edited on the item again."""
-        sv = _sv()
         copy, design = self._follow_pair(kind, str(copy_id or ""))
         out = {"kind": kind, "copy_id": copy["id"], "design_id": design["id"], "dry_run": dry_run,
                "mine": self._follow_view(kind, copy), "design": self._follow_view(kind, design)}
@@ -753,10 +745,10 @@ class DesignApplyOps:
             want = [unit[m["id"]] for m in self._members(design["id"]) if m["id"] in unit]
             k = int(design.get("k") or 1)
             if len(want) < 2 or not 1 <= k < len(want):
-                raise sv.Invalid("The design's set can't stand on this item (some of its positions aren't on it).")
+                raise _errors.Invalid("The design's set can't stand on this item (some of its positions aren't on it).")
             for pid in [p for p in want if p not in have]:
                 if self._in_live_group(pid):
-                    raise sv.Invalid("One of the design's positions is in another set on this item: take it out "
+                    raise _errors.Invalid("One of the design's positions is in another set on this item: take it out "
                                      "first.")
             for pid in [p for p in want if p not in have]:
                 self._emit("group.member_added", {"group_id": copy["id"], "position_id": pid})

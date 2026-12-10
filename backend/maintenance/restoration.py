@@ -40,6 +40,7 @@ from __future__ import annotations
 
 from backend.maintenance.store import GraphStore
 from backend.maintenance.core import errors as _errors
+from backend.maintenance.core import measurements as _measurements
 
 KINDS = ("as_new", "kijima1", "kijima2")
 BASES = ("calendar", "operating")
@@ -262,12 +263,6 @@ def effective(task: dict, modes: list[dict]) -> dict:
 
 # ---- the operations (methods added to ``Maintenance``) ---------------------------------------
 
-def _sv():
-    from backend.maintenance import service
-
-    return service
-
-
 class RestorationOps:
     """Setting what a task leaves the item as, how its interval is counted, and its age limit
     at a shutdown; and reading them for the task's view and the RBD plan."""
@@ -288,17 +283,16 @@ class RestorationOps:
         partly (Kijima I or II, restoration factor q), with every Nth task a full replacement.
         failure_mode_id: one failure mode's decision's own (the task's stands for the others);
         without it, the task's own for every mode (any mode's own cleared). None clears it."""
-        sv = _sv()
         task = self._live_task(task_id)
         try:
             value = clean(restoration)
         except RestorationError as err:
-            raise sv.Invalid(str(err)) from None
+            raise _errors.Invalid(str(err)) from None
         from backend.maintenance.rbd_tree_plan import task_kind
 
         kind = task_kind(self, task)
         if value is not None and kind != "fixed_interval":
-            raise sv.Invalid(f"“{task['name']}” isn't a replace-or-restore task (its kind is "
+            raise _errors.Invalid(f"“{task['name']}” isn't a replace-or-restore task (its kind is "
                              f"{kind or 'routine work'}): what it leaves the item as applies to a fixed-interval "
                              "task. Set its kind first.")
         mode = str(failure_mode_id or "").strip() or None
@@ -308,7 +302,7 @@ class RestorationOps:
             task = self._get(task["id"], "Task")
         if mode:
             if self.s.edge(self.org, "MITIGATES", task["id"], mode) is None:
-                raise sv.Invalid(f"“{task['name']}” doesn't serve that failure mode.")
+                raise _errors.Invalid(f"“{task['name']}” doesn't serve that failure mode.")
             if (task.get("restorations") or {}).get(mode) == value:
                 return self._task_view(self._get(task["id"], "Task"))
         elif task.get("restoration") == value and not task.get("restorations"):
@@ -321,14 +315,13 @@ class RestorationOps:
         """Count the task's interval in running hours ("operating": the time the position runs,
         put on the calendar through an RBD block's duty) or on the calendar; None: by its unit. A
         task counted on a meter is in running time already."""
-        sv = _sv()
         task = self._live_task(task_id)
         try:
             value = clean_basis(basis)
         except RestorationError as err:
-            raise sv.Invalid(str(err)) from None
-        if value is not None and not sv._is_calendar(task["unit"]):
-            raise sv.Invalid(f"“{task['name']}” is counted on a meter ({task['unit']}), which is running time "
+            raise _errors.Invalid(str(err)) from None
+        if value is not None and not _measurements._is_calendar(task["unit"]):
+            raise _errors.Invalid(f"“{task['name']}” is counted on a meter ({task['unit']}), which is running time "
                              "already: a basis applies to a task every so many days, weeks, months or years.")
         if value != task.get("basis"):
             self._emit("task.basis_set", {"id": task["id"], "basis": value})
@@ -337,12 +330,11 @@ class RestorationOps:
     def set_task_older_than(self, task_id, older_than) -> dict:
         """At a shutdown, do the task only on an item older than this ({value, unit}); None
         clears it (every shut)."""
-        sv = _sv()
         task = self._live_task(task_id)
         try:
             value = clean_older_than(older_than)
         except RestorationError as err:
-            raise sv.Invalid(str(err)) from None
+            raise _errors.Invalid(str(err)) from None
         if value != task.get("older_than"):
             self._emit("task.shutdown_age_set", {"id": task["id"], "older_than": value})
         return self._task_view(self._get(task["id"], "Task"))
