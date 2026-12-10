@@ -170,7 +170,7 @@ def _link(api, pid):
 
 
 def test_links_check_their_form_before_the_database(api, monkeypatch):
-    client, router = api["client"], api["router"]
+    client = api["client"]
 
     def no_db():
         raise AssertionError("database used")
