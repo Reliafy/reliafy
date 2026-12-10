@@ -56,7 +56,9 @@ def env(monkeypatch):
     monkeypatch.setattr(config, "BILLING_ENABLED", True)
     monkeypatch.setattr(config, "ADMIN_EMAILS", set())
     monkeypatch.setattr(config, "PUBLIC_BASE_URL", BASE)
-    monkeypatch.setattr(rbd_analysis, "_AVAIL_SIMS", 20)  # keep the suite quick
+    monkeypatch.setattr(rbd_analysis.limits, "_AVAIL_SIMS", 20)  # keep the suite quick
+    # Modules outside the package still read this on the package (the runtime quote, Download as Python).
+    monkeypatch.setattr(rbd_analysis, "_AVAIL_SIMS", 20)
     test_db = mongomock.MongoClient()["reliafy_mcp_plans_test"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)

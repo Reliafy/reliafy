@@ -1,0 +1,105 @@
+// The words and small figures of a repairable diagram's availability answer: percentages, downtime,
+// the method line, the window in words, the weakest link, the saved-result line.
+import { availabilityPct, downPct, HIGH_AVAILABILITY, pctAt, pctDigits } from "../../../components/availabilityPrecision.js";
+import { jobStatusLine } from "../../../rbdRuns.js";
+import { unitInText } from "../../../components/unitText.js";
+import { formatCount, formatNumber, roundSig } from "../../../format.js";
+import { formatDate } from "../../../dates.js";
+import { hoursPerUnit } from "../../../components/rbdModelText.js";
+import { downtimeText } from "../../../rbdCalcText.js";
+
+// "95.12%", "99.97% (down 0.0314%)": an availability to about four significant
+// figures, with the downtime above 99.9%; more decimals only when `spread` (a
+// difference to show) needs them.
+export const pctOf = (v, spread = null) => {
+  if (v == null || !Number.isFinite(v)) return "—";
+  if (spread != null) return pctAt(v, Math.max(3, pctDigits(spread)));
+  return v > HIGH_AVAILABILITY ? `${availabilityPct(v)} (down ${downPct(v)})` : availabilityPct(v);
+};
+
+// "106 h", "17.3 min": downtime in hours, small values in minutes (rbdCalcText).
+export const hoursText = downtimeText;
+
+// The block with the largest share of system downtime (the failure-oriented
+// criticality, exact at the long-run availabilities) — the one "weakest link"
+// view kept (#313).
+export function weakestLink(result) {
+  let best = null;
+  for (const [id, i] of Object.entries(result.importance || {})) {
+    const share = i?.unavailability_criticality;
+    if (share == null || !Number.isFinite(share) || share <= 0) continue;
+    if (!best || share > best.share) best = { id, label: i.label || id, share };
+  }
+  if (best || result.has_simulation === false) return best;
+  // No exact importance (a simulation-only diagram): the block with the
+  // largest simulated share of downtime.
+  for (const n of result.per_node || []) {
+    const share = n?.share;
+    if (share == null || !Number.isFinite(share) || share <= 0) continue;
+    if (!best || share > best.share) best = { id: n.id, label: n.label || n.id, share, simulated: true };
+  }
+  return best;
+}
+
+// The method, said once (#313): how the figures on the page were found.
+export function methodLine(result, exactOk, hasSim) {
+  const exact = result.exact || {};
+  const m = exact.method || {};
+  const word = (r) => (r === "simulated" || r === "simulation" || r === "refused" ? "simulated" : r || null);
+  const parts = [];
+  const longRun = result.availability_basis === "simulation" ? "simulated" : word(result.long_run_method?.route) || "exact";
+  parts.push(`long-run figures ${longRun === "numerical" ? "numerical" : longRun}`);
+  if (exactOk) {
+    const overTime = [m.curve, m.mission_availability, m.expected_failures, m.downtime].map(word).filter(Boolean);
+    const same = overTime.every((r) => r === overTime[0]);
+    if (overTime.length) {
+      parts.push(same
+        ? `A(t), expected failures and downtime ${overTime[0]}`
+        : `A(t) ${word(m.curve) || "—"}, expected failures ${word(m.expected_failures) || "—"}, downtime ${word(m.downtime) || "—"}`);
+    }
+  }
+  let tail = "";
+  if (hasSim) {
+    tail = ` The spread comes from ${result.n_simulations ? formatCount(result.n_simulations) : "the"} Monte-Carlo replications` +
+      `${result.quick ? " (a quick estimate)" : ""}.`;
+  } else if (!parts.some((p) => p.includes("simulated"))) {
+    tail = " No simulation.";
+  }
+  const s = parts.join("; ");
+  return `Method: ${s}.${tail}`;
+}
+
+// "Queued — 2 ahead of you, starts in about 40 s. Then about 15 s, up to
+// 40 s." / "Running…" while a simulation job is in flight (#286's quote).
+export const jobStatusText = jobStatusLine;
+
+// "~3 s" from a quick-run offer's seconds.
+export const quickSeconds = (offer) => (offer ? roundSig(Number(offer.seconds), 2) : 3);
+
+// "1 year", "5 years", "730 hours": the window, in words.
+export function windowWords(window, unit, label = null) {
+  if (label) return label.replace(/^1 /, "");
+  const hpu = hoursPerUnit(unit);
+  if (hpu) {
+    const years = (window * hpu) / 8760;
+    if (years >= 1) return `${formatNumber(years, { sig: 2 })} year${years === 1 ? "" : "s"}`;
+  }
+  return `${formatNumber(window)}${unit ? ` ${unitInText(unit)}` : ""}`;
+}
+
+// The blocks' start chances in words (rbd_start_chance on the server): "A 98%" and when they count.
+export function startChanceText(sc) {
+  const rows = (sc?.blocks || []).filter((b) => b.applies);
+  if (!rows.length) return null;
+  return {
+    blocks: rows.map((b) => `${b.label} ${formatNumber(b.chance * 100, { sig: 4 })}%`).join(", "),
+    rule: "counted once, at the start of the window: a block that fails to start goes straight into repair, and after a repair it\u2019s taken to start. The long-run figure doesn\u2019t change.",
+  };
+}
+
+// "Saved result from 3 Oct 2026" for a cached availability result.
+export function savedOn(iso) {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return "Saved result";
+  return `Saved result from ${formatDate(d)}`;
+}

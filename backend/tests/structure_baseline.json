@@ -1,12 +1,5 @@
 {
   "oversize": {
-    "backend/routers/models.py": 2000,
-    "backend/services/fleet.py": 2050,
-    "backend/services/rbd_export.py": 2550,
-    "backend/services/rbd_missions.py": 1800,
-    "backend/services/rbd_phases.py": 1700,
-    "backend/services/strategy.py": 1850,
-    "frontend/src/components/RbdCalculator.jsx": 2550,
     "frontend/src/views/AssetExplorer.jsx": 4291
   },
   "imports": [

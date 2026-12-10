@@ -28,14 +28,6 @@ router = APIRouter(prefix="/api/maintenance")
 # The phone upload page and its posts: the link's token is the credential.
 public_router = APIRouter()
 
-def _package():
-    """``backend.routers.maintenance`` itself, read when called. Tests replace two
-    functions there (``_overview``, ``photo_links``), so code in this package reads
-    those through it. (The stores are on ``backend.maintenance.runtime``.)"""
-    from backend.routers import maintenance as package
-
-    return package
-
 
 async def _read_document_body(request: Request) -> bytes:
     declared = request.headers.get("content-length")

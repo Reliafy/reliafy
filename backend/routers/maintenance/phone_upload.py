@@ -13,21 +13,22 @@ from backend.db import get_db
 from backend.maintenance.access import allowed
 from backend.maintenance import documents as documents_mod
 from backend.maintenance import photos as photos_mod
+from backend.maintenance import runtime as _runtime
 from backend.maintenance.service import Invalid, LimitReached, Maintenance, NotFound
 from backend.services import access as access_service
 from backend.services import time_zones
 from backend.errors import client_message
 from backend.routers.maintenance._base import (
-    document_links, get_store, ingest_photo, link_payload, maintenance_write, _package, public_router, _read_body,
+    document_links, get_store, ingest_photo, link_payload, maintenance_write, public_router, _read_body,
     router,
     _run, served_document,
 )
 
 
 def photo_links() -> photos_mod.PhotoLinks:
-    """The package's ``photo_links``, looked up at each call (a test replaces it there, and
-    the routes below must then use the replacement). The real one is in ``_base``."""
-    return _package().photo_links()
+    """``runtime.photo_links``, looked up at each call (a test replaces it there, and the
+    routes below must then use the replacement)."""
+    return _runtime.photo_links()
 
 
 @router.post("/photo-links")

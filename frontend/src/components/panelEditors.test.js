@@ -41,6 +41,9 @@ test("the phased mission editor is a pane beside the canvas, not a dialog", () =
 test("no native <details> fold left in these files", () => {
   const files = ["LifeModelModal.jsx", "RbdCapacityFields.jsx", "RbdBlockCosts.jsx", "RbdRepairQuality.jsx",
     "RbdRepairsReplacement.jsx", "RbdMeasures.jsx", "RbdTargets.jsx", "RbdValidation.jsx", "RbdPhasesPane.jsx",
-    "RbdMaintenancePlan.jsx", "RbdCalculator.jsx", "StandbySettings.jsx", "MissionSetup.jsx", "MissionAnswers.jsx"];
+    "RbdMaintenancePlan.jsx", "StandbySettings.jsx", "MissionSetup.jsx", "MissionAnswers.jsx",
+    // The RBD calculator (features/rbd/calculator/).
+    ...["RbdCalculator.jsx", "Inputs.jsx", "Results.jsx", "AvailabilityView.jsx", "AvailabilityAnswers.jsx",
+      "AvailabilityCharts.jsx", "SimulationActions.jsx"].map((f) => `../features/rbd/calculator/${f}`)];
   for (const f of files) assert.doesNotMatch(read(f), /<details|<summary/, f);
 });
