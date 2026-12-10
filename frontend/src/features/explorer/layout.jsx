@@ -46,96 +46,110 @@ export function explorerLayout(scope) {
     <div ref={frame} className={"tx" + (phone ? " phone" : "") + (phone && (detailKey || sheetSide || mergeSide) && !tableOn ? " show-detail" : "")
       + (full ? " is-full" : "") + (tableOn ? " tx-table" : "")}>
       <TreePane
-        title={title}
-        // On a phone the tree is the page until a row's details take its place: its title is
-        // the page's h1 then (on a wide screen the picked row's name in the panel is).
-        titleLevel={phone && heading === 1 && !(detailKey && !tableOn) ? 1 : 2}
-        treeLabel={treeLabel}
-        display={display}
-        list={list}
-        index={index}
-        open={open}
-        filter={filter}
-        query={query}
-        onQuery={setQuery}
-        chips={chips}
-        onChips={setChips}
-        chipCounts={fmeaOn ? fmeaChipCount : null}
-        floor={fmeaOn ? {
-          label: "RPN at least", value: rpnRaw, max: RPN_MAX, count: rpnMin != null ? rpnCount(display, rpnMin) : null,
-          onChange: setRpnRaw,
-        } : null}
-        design={designScope}
-        mode={mode}
-        onMode={onMode}
-        focus={focus}
-        onPick={pickRow}
-        onToggle={toggle}
-        onLevel={setLevel}
-        onCloseAll={() => {
-          dropFocus();
-          setLevelBy((l) => ({ ...l, [mode]: 0 }));
-          setOpenSet(new Set());
+        pane={{
+          title,
+          // On a phone the tree is the page until a row's details take its place: its title is
+          // the page's h1 then (on a wide screen the picked row's name in the panel is).
+          titleLevel: phone && heading === 1 && !(detailKey && !tableOn) ? 1 : 2,
+          treeLabel,
+          phone,
+          width: shownWidth,
+          onWidth,
+          collapsed,
+          onCollapse: setCollapsed,
+          notice,
+          statusText,
+          empty: phone && (error || nothing) ? emptyDetail : paneEmpty,
+          fullScreenKey: !phone,
+          // The row picked stays where it is on screen when the tab changes, and
+          // when the RCM's rows first arrive.
+          layoutKey: `${tab}:${opsOn && pops.data ? "ops" : rcmOn && rcm ? "rcm" : measOn && meas.data ? "meas" : modelsOn && pmodels.links ? "models" : missionTabOn && pmissions.links ? "missions" : tasksOn && ptasks.tasks ? "tasks" : ""}`,
+          anchorKey: selPos,
         }}
-        phone={phone}
-        width={shownWidth}
-        onWidth={onWidth}
-        collapsed={collapsed}
-        onCollapse={setCollapsed}
-        addRow={addRow}
-        ask={treeAskLine}
-        fresh={freshHere}
-        canArrange={!root || !!data?.scope}
-        // One tree on show: an asset's has all three; a product's design, Positions and Locations.
-        arrangements={root ? scopedArrangements(scopedClasses) : null}
-        level={level}
-        changed={changed}
-        onReset={resetView}
-        // Excel in and out: the asset opened (never a product's design). An asset that's a
-        // position exports as its branch; one that's a place exports a branch from a row's ⋯ menu.
-        menuActions={[...(data && (!root || assetTree) && mode !== "locations" ? [
-          { id: "tree-import", label: "Import from Excel…", onSelect: () => openSheet("import") },
-          ...(!root || unitBranch ? [{ id: "tree-export", label: "Export to Excel…", onSelect: () => openSheet("export", unitBranch) }] : []),
-          { id: "import", label: "Import a fitment history…", onSelect: () => setModal("import") },
-        ] : []), ]}
-        notice={notice}
-        statusText={statusText}
-        empty={phone && (error || nothing) ? emptyDetail : paneEmpty}
-        scrollTo={scrollTo}
-        onEnter={(key) => {
-          const r = display.rows.get(key);
-          if (isMeasRow(r)) return openMeas(key);
-          if (isModelRow(r)) return openModel(key);
-          if (isMissionRow(r)) return openMissionRow(r);
-          if (isTaskRow(r) || isExtraRow(r)) return openTaskRow(r);
-          if (isPackageRow(r) || isPackageRef(r) || isPackageExtra(r)) return openTaskRow(r);
-          if (isRcmRow(r)) {
-            setPanel(true);
-            return setTimeout(() => detailsHeading.current?.focus(), 0);
-          }
-          return phone ? pick(key, { go: true }) : headingRef.current?.focus();
+        tree={{
+          display,
+          list,
+          index,
+          open,
+          filter,
+          focus,
+          addRow,
+          ask: treeAskLine,
+          fresh: freshHere,
+          scrollTo,
+          // The ○ "not analysed" markers are the RCM's: on its tab (or with the
+          // Not analysed chip on), never beside the FME(C)A's scores.
+          rcmMarks: tab === "rcm" || chips.includes("unanalysed"),
+          table,
         }}
-        // The ○ "not analysed" markers are the RCM's: on its tab (or with the
-        // Not analysed chip on), never beside the FME(C)A's scores.
-        rcmMarks={tab === "rcm" || chips.includes("unanalysed")}
-        table={table}
-        sideWide={paneKind === "apply"}
-        rowMenu={rowMenu}
-        fullScreenKey={!phone}
-        head={head}
-        headTabs={headTabs}
-        side={side}
-        phoneTabs={phoneTabs}
-        // The row picked stays where it is on screen when the tab changes, and
-        // when the RCM's rows first arrive.
-        layoutKey={`${tab}:${opsOn && pops.data ? "ops" : rcmOn && rcm ? "rcm" : measOn && meas.data ? "meas" : modelsOn && pmodels.links ? "models" : missionTabOn && pmissions.links ? "missions" : tasksOn && ptasks.tasks ? "tasks" : ""}`}
-        anchorKey={selPos}
-        branch={pinKey ? {
-          key: pinKey, name: whole.rows.get(pinKey).ref.name || "(no name)", path: pinPath(whole, pinKey), onUnpin: () => unpin(),
-        } : null}
-        branchNote={pinNote}
-        focused={focusOn ? { name: focusOn.name, onClear: clearFocus } : null}
-        arrangeLocked={arrangeLock}
+        rows={{
+          onPick: pickRow,
+          onToggle: toggle,
+          onEnter: (key) => {
+            const r = display.rows.get(key);
+            if (isMeasRow(r)) return openMeas(key);
+            if (isModelRow(r)) return openModel(key);
+            if (isMissionRow(r)) return openMissionRow(r);
+            if (isTaskRow(r) || isExtraRow(r)) return openTaskRow(r);
+            if (isPackageRow(r) || isPackageRef(r) || isPackageExtra(r)) return openTaskRow(r);
+            if (isRcmRow(r)) {
+              setPanel(true);
+              return setTimeout(() => detailsHeading.current?.focus(), 0);
+            }
+            return phone ? pick(key, { go: true }) : headingRef.current?.focus();
+          },
+          rowMenu,
+        }}
+        tools={{
+          query,
+          onQuery: setQuery,
+          chips,
+          onChips: setChips,
+          chipCounts: fmeaOn ? fmeaChipCount : null,
+          floor: fmeaOn ? {
+            label: "RPN at least", value: rpnRaw, max: RPN_MAX, count: rpnMin != null ? rpnCount(display, rpnMin) : null,
+            onChange: setRpnRaw,
+          } : null,
+          onLevel: setLevel,
+          onCloseAll: () => {
+            dropFocus();
+            setLevelBy((l) => ({ ...l, [mode]: 0 }));
+            setOpenSet(new Set());
+          },
+          level,
+          changed,
+          onReset: resetView,
+          // Excel in and out: the asset opened (never a product's design). An asset that's a
+          // position exports as its branch; one that's a place exports a branch from a row's ⋯ menu.
+          menuActions: [...(data && (!root || assetTree) && mode !== "locations" ? [
+            { id: "tree-import", label: "Import from Excel…", onSelect: () => openSheet("import") },
+            ...(!root || unitBranch ? [{ id: "tree-export", label: "Export to Excel…", onSelect: () => openSheet("export", unitBranch) }] : []),
+            { id: "import", label: "Import a fitment history…", onSelect: () => setModal("import") },
+          ] : []), ],
+        }}
+        arrange={{
+          design: designScope,
+          mode,
+          onMode,
+          canArrange: !root || !!data?.scope,
+          // One tree on show: an asset's has all three; a product's design, Positions and Locations.
+          arrangements: root ? scopedArrangements(scopedClasses) : null,
+          arrangeLocked: arrangeLock,
+        }}
+        pin={{
+          branch: pinKey ? {
+            key: pinKey, name: whole.rows.get(pinKey).ref.name || "(no name)", path: pinPath(whole, pinKey), onUnpin: () => unpin(),
+          } : null,
+          branchNote: pinNote,
+          focused: focusOn ? { name: focusOn.name, onClear: clearFocus } : null,
+        }}
+        slots={{
+          sideWide: paneKind === "apply",
+          head,
+          headTabs,
+          side,
+          phoneTabs,
+        }}
       />
       {phone && (mergeSide || sheetSide || (paneSide ? null : summary))}
       <div className="sr-only" role="status" aria-live="polite">{spoken}</div>

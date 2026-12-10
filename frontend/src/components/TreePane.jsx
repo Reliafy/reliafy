@@ -643,14 +643,29 @@ function cornerOf(row) {
   return { x: b.left, y: b.bottom + 2 };
 }
 
-export default function TreePane({
-  title, treeLabel, display, list, index, open, filter, query, onQuery, chips, onChips, mode, onMode, focus, onPick,
-  onToggle, onLevel, onCloseAll, level = null, changed = [], onReset, phone, width, onWidth, collapsed, onCollapse,
-  addRow = null, canArrange = true, arrangements = null, menuActions = [], notice, statusText, empty, scrollTo, onEnter, rcmMarks = false, table: tableIn = null,
-  head = null, headTabs = null, phoneTabs = null, layoutKey = "", anchorKey = null, side = null, arrangeLocked = null,
-  rowMenu = null, branch = null, branchNote = null, focused = null, fullScreenKey = false, design = false, titleLevel = 2,
-  chipCounts = null, floor = null, ask = null, fresh = null, sideWide = false,
-}) {
+// Its props come in groups, each a plain object (the names inside are the ones used below):
+// `pane` the frame (title, width, folded, phone, the status line, what to say when empty);
+// `tree` what's drawn (the rows, what's open, the row in focus, the tab's `table`, the add row);
+// `rows` what a row does (pick, open or close, Enter, its menu); `tools` the search box and the
+// ⋯ menu (query, chips, levels, Reset view); `arrange` the Positions / Locations switch;
+// `pin` a pinned branch and a focus; `slots` the page's own pieces (heading, tabs, side).
+export default function TreePane({ pane, tree, rows, tools, arrange, pin, slots }) {
+  const {
+    title, titleLevel = 2, treeLabel, phone, width, onWidth, collapsed,
+    onCollapse, notice, statusText, empty, fullScreenKey = false, layoutKey = "", anchorKey = null,
+  } = pane;
+  const {
+    display, list, index, open, filter, focus,
+    scrollTo, addRow = null, ask = null, fresh = null, rcmMarks = false, table: tableIn = null,
+  } = tree;
+  const { onPick, onToggle, onEnter, rowMenu = null } = rows;
+  const {
+    query, onQuery, chips, onChips, chipCounts = null, floor = null,
+    level = null, onLevel, onCloseAll, changed = [], onReset, menuActions = [],
+  } = tools;
+  const { mode, onMode, canArrange = true, arrangements = null, arrangeLocked = null, design = false } = arrange;
+  const { branch = null, branchNote = null, focused = null } = pin;
+  const { head = null, headTabs = null, phoneTabs = null, side = null, sideWide = false } = slots;
   const TitleTag = titleLevel === 1 ? "h1" : "h2";
   // A phone's table row: 2px, the 40px first line (its touch targets), then a 16px meta line
   // (2px into the first line's box), so the meta line's descenders aren't cut by the row's edge.
