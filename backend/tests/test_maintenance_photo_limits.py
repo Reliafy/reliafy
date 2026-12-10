@@ -175,7 +175,7 @@ def test_links_check_their_form_before_the_database(api, monkeypatch):
     def no_db():
         raise AssertionError("database used")
 
-    monkeypatch.setattr(router, "photo_links", no_db)
+    monkeypatch.setattr(maintenance_runtime, "photo_links", no_db)
     for path in ("/photos/up/x?t=x", "/photos/up/" + "0" * 24, "/photos/up/" + "g" * 24 + "?t=abc"):
         assert client.post(path, content=b"x").status_code == 404
         assert client.post(path.split("?")[0] + "/location" + ("?" + path.split("?")[1] if "?" in path else ""),

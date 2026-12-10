@@ -153,10 +153,11 @@ def test_the_running_clock_is_kept_per_day_and_read_afresh_when_the_plan_changes
 
 def _overview_counting(monkeypatch):
     from backend.routers import maintenance as router
+    from backend.routers.maintenance import overview_tree
 
     calls = []
-    real = router._overview
-    monkeypatch.setattr(router, "_overview", lambda *a: calls.append(1) or real(*a))
+    real = overview_tree._overview
+    monkeypatch.setattr(overview_tree, "_overview", lambda *a: calls.append(1) or real(*a))
     return router, calls
 
 
