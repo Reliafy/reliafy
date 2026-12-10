@@ -65,14 +65,14 @@ def test_mcp_logs_each_outcome_with_plan_client_and_duration(env, monkeypatch):
 
 
 def test_mcp_logs_connections_and_upgrade_link(env, monkeypatch):
-    from backend.routers import billing as billing_router
+    from backend.services import subscriptions
 
     _run(env.oauth[FREE], lambda c: c.list_tools())
     features = [e["feature"] for e in _events(env.db, uid=FREE)]
     assert "initialize" in features and "tools/list" in features
 
     # upgrade_link is logged like any tool (here Stripe isn't configured: an error).
-    monkeypatch.setattr(billing_router, "_stripe", lambda: None)
+    monkeypatch.setattr(subscriptions, "_stripe", lambda: None)
     _call(env.oauth[FREE], "get", {"kind": "upgrade_link"})
     assert _events(env.db, uid=FREE, feature="get.upgrade_link")
 

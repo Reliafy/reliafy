@@ -20,7 +20,8 @@ from fastapi.responses import JSONResponse
 from backend import config
 from backend.db import get_session
 from backend.fitting import FitError
-from backend.routers.ingest import _rate_check, read_scope, write_scope
+from backend.routers.ingest import read_scope, write_scope
+from backend.services.api_rate import _rate_check
 from backend.services import datasets as datasets_service
 from backend.services import fleet as fleet_service
 from backend.services import metrics as metrics_service

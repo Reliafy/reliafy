@@ -372,10 +372,9 @@ def test_status_keep_and_retention(world, monkeypatch):
 
 def test_the_daily_run_expires_reports(world, monkeypatch, tmp_path):
     from backend.maintenance import daily
-    from backend.routers import field_reports
 
     m, c = world
-    monkeypatch.setattr(field_reports, "_capture_store", c.files)
+    monkeypatch.setattr(maintenance_runtime, "_capture_store", c.files)
     monkeypatch.setattr(maintenance_runtime, "_photo_store", c.photos)
     cid = c.create(new_id(), notes="old")["id"]
     send(c, cid, new_id(), m4a(), "audio")
@@ -451,9 +450,7 @@ def test_sniffing():
 
 @pytest.fixture()
 def http(maint, monkeypatch, tmp_path):
-    from backend.routers import field_reports
-
-    monkeypatch.setattr(field_reports, "_capture_store", captures.FileCaptureStore(str(tmp_path / "captures")))
+    monkeypatch.setattr(maintenance_runtime, "_capture_store", captures.FileCaptureStore(str(tmp_path / "captures")))
     return maint
 
 

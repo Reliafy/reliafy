@@ -360,7 +360,7 @@ def view_public(token: str, request: Request, session=Depends(get_session)) -> J
 
     if link["collection"] == "reports":
         # A report (#30): each section is rendered as its own share page would be.
-        from backend.services import report_view
+        from backend.routers import report_view
 
         return _shared(session, link, report_view.build(session, doc, link["grantor_uid"]))
 

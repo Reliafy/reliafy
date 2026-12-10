@@ -1,9 +1,10 @@
-"""The maintenance graph store for this process, and the photo and document
-stores beside it: made when first asked for, and kept here.
+"""The maintenance graph store for this process, and the photo, document and
+field-report (capture) stores beside it: made when first asked for, and kept
+here.
 
 ``get_store`` is the one way in to the graph for routes, MCP tools, jobs and
 scripts. Tests put their own stores in place by setting ``_store``,
-``_photo_store`` or ``_document_store`` on this module. The routes reach all of
+``_photo_store``, ``_document_store`` or ``_capture_store`` on this module. The routes reach all of
 this through ``backend.routers.maintenance``, which re-exports it.
 """
 
@@ -15,6 +16,7 @@ import threading
 
 from backend import config
 from backend.db import get_db, is_simulated
+from backend.maintenance import captures as captures_mod
 from backend.maintenance import documents as documents_mod
 from backend.maintenance import photos as photos_mod
 from backend.maintenance.access import allowed
@@ -25,6 +27,8 @@ from backend.maintenance.store import GraphStore, MongoEventLog, new_id
 _store: GraphStore | None = None
 _photo_store = None
 _document_store = None
+_capture_store = None
+_capture_lock = threading.Lock()
 _store_lock = threading.Lock()
 
 
@@ -55,6 +59,27 @@ def get_document_store():
                                        documents_mod.FileDocumentStore(os.path.join(
                                            os.path.dirname(os.path.abspath(config.MAINTENANCE_DB_PATH)), "documents")))
         return package._document_store
+
+
+def get_capture_store():
+    package = sys.modules[__name__]
+    with _capture_lock:
+        if package._capture_store is None:
+            package._capture_store = (
+                captures_mod.MongoCaptureStore(get_db()) if _use_mongo() else
+                captures_mod.FileCaptureStore(os.path.join(
+                    os.path.dirname(os.path.abspath(config.MAINTENANCE_DB_PATH)), "captures")))
+        return package._capture_store
+
+
+def captures_for(m: Maintenance) -> captures_mod.Captures:
+    return captures_mod.Captures(m, get_capture_store(), get_photo_store(), get_db())
+
+
+def retention_run(db, store) -> dict:
+    """For the daily run (backend/maintenance/daily.py): field reports past
+    their keep-until day have their content deleted (captures.py)."""
+    return captures_mod.retention_run(store, get_capture_store(), get_photo_store(), db)
 
 
 def ingest_document(m: Maintenance, raw: bytes, filename: str = "", title: str = "", kind: str = "other",

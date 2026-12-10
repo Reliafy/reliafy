@@ -12,8 +12,6 @@ Bodies are JSON or raw ``text/csv`` (``curl --data-binary @file.csv -H
 from __future__ import annotations
 
 import logging
-import time
-from collections import defaultdict, deque
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -22,6 +20,8 @@ from starlette.concurrency import run_in_threadpool
 from backend.auth import get_current_user
 from backend.db import get_session
 from backend.services import billing as billing_service
+# The per-user rate limit moved to backend.services.api_rate; the old names still work from here.
+from backend.services.api_rate import _RATE_LIMIT, _hits, _rate_check  # noqa: F401
 from backend.services import fleet_alerts as fleet_alerts_service
 from backend.services import ingest as ingest_service
 from backend.services import metrics as metrics_service
@@ -36,21 +36,6 @@ _PRO_REQUIRED = (
     "The programmatic API is a Pro feature. Upgrade to Pro to create tokens "
     "and push data to Reliafy."
 )
-
-# Simple per-user sliding-window rate limit for the ingest endpoints. In-memory
-# (per instance) — a genuine abuse ceiling, not billing-grade accounting.
-_RATE_LIMIT = 120  # requests / minute
-_hits: dict[str, deque] = defaultdict(deque)
-
-
-def _rate_check(uid: str) -> None:
-    now = time.monotonic()
-    window = _hits[uid]
-    while window and now - window[0] > 60:
-        window.popleft()
-    if len(window) >= _RATE_LIMIT:
-        raise HTTPException(status_code=429, detail="Rate limit exceeded — max 120 requests/minute.")
-    window.append(now)
 
 
 def ingest_user(

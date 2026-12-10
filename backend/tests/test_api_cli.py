@@ -497,11 +497,10 @@ def test_cli_capture(server, capsys, monkeypatch):
     """A field report from the command line: notes, a photo and a sound recording
     sent in pieces; run again with the same id, nothing arrives twice."""
     from backend.maintenance import captures
-    from backend.routers import field_reports
     from backend.tests.test_maintenance_captures import m4a
 
     tmp = server["tmp"]
-    monkeypatch.setattr(field_reports, "_capture_store", captures.FileCaptureStore(str(tmp / "captures")))
+    monkeypatch.setattr(maintenance_runtime, "_capture_store", captures.FileCaptureStore(str(tmp / "captures")))
     monkeypatch.setattr(captures, "CHUNK_BYTES", 700)  # several pieces each
     rf = Client()
     pid = rf.call("maintenance", "positions.create", name="Pump A")["id"]

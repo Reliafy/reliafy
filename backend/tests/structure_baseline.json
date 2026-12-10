@@ -1,9 +1,4 @@
 {
   "oversize": {},
-  "imports": [
-    "backend/maintenance/daily.py -> backend.routers.field_reports",
-    "backend/mcp/actions/workspace.py -> backend.routers.billing",
-    "backend/mcp/http.py -> backend.routers.ingest",
-    "backend/services/report_view.py -> backend.routers.public"
-  ]
+  "imports": []
 }
