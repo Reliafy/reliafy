@@ -233,7 +233,8 @@ def maintenance_get(kind: _choice(GET_KINDS), ctx: Context,
             "impact": m.impact, "conditions": m.conditions_of, "part_structure": m.part_structure,
             "where_used": m.where_used, "function": m.function, "package": m.package,
             "failure_report": m.failure_report, "product": m.product,
-            "design_rollup": m.design_rollup, "support_fit": m.fit_support}[kind]
+            "design_rollup": m.design_rollup, "support_fit": m.fit_support,
+            "package_strategy": m.package_strategy}[kind]
     return run(read, rid)
 
 

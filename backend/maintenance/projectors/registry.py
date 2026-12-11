@@ -6,7 +6,7 @@ from __future__ import annotations
 from backend.maintenance import (
     failure_costs as _failure_costs, purge as _purge, restart as _restart, restoration as _restoration,
     shutdowns as _shutdowns, supporting as _supporting, task_costs as _task_costs, task_season as _task_season,
-    visit_costs as _visit_costs,
+    visit_costs as _visit_costs, package_overlap as _package_overlap,
 )
 from backend.maintenance.captures import PROJECTORS as _CAPTURE_PROJECTORS
 from backend.maintenance.position_models import PROJECTORS as _POSITION_MODEL_PROJECTORS
@@ -325,6 +325,8 @@ PROJECTORS.update(_restart.PROJECTORS)
 PROJECTORS.update(_task_season.PROJECTORS)
 PROJECTORS.update(_visit_costs.PROJECTORS)
 PROJECTORS.update(_shutdowns.PROJECTORS)
+# How a top package's visits relate to others on its asset (Dec 2026, package_overlap.py).
+PROJECTORS.update(_package_overlap.PROJECTORS)
 
 # Records the walkthroughs found wrong (Nov 2026): an inspection's found-failed finding on
 # the fitment it found (its life-data row is interval censored from the last good check),
