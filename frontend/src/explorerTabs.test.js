@@ -47,12 +47,12 @@ test("Parts and stock and Classes are hidden for now, on assets and designs alik
   // Their entries stay, for when they come back.
   assert.equal(TABS.find((t) => t.id === "parts").label, "Parts and stock");
   assert.equal(TABS.find((t) => t.id === "classes").label, "Classes");
-  assert.deepEqual(tabsFor(pos).map((t) => t.id), shown(["summary", "rcm", "fmea", "maintenance", "operations", "reports", "models", "missions", "condition", "measurements", "lsa", "signals"]));
+  assert.deepEqual(tabsFor(pos).map((t) => t.id), shown(["summary", "rcm", "fmea", "maintenance", "strategy", "operations", "reports", "models", "missions", "condition", "measurements", "lsa", "signals"]));
   assert.deepEqual(tabsFor(product).map((t) => t.id), shown(["summary", "rcm", "fmea", "maintenance", "reports", "models", "missions", "lsa"]));
 });
 
 test("a position has Summary, RCM, FME(C)A, Failure reports, Parts and stock, Classes and Signals; an item Summary, Failure reports and Signals; a location all but Signals; headings only Summary", () => {
-  assert.deepEqual(tabsFor(pos).map((t) => t.id), shown(["summary", "rcm", "fmea", "maintenance", "operations", "reports", "parts", "classes", "models", "missions", "condition", "measurements", "lsa", "signals"]));
+  assert.deepEqual(tabsFor(pos).map((t) => t.id), shown(["summary", "rcm", "fmea", "maintenance", "strategy", "operations", "reports", "parts", "classes", "models", "missions", "condition", "measurements", "lsa", "signals"]));
   assert.equal(TABS.find((t) => t.id === "fmea").label, "FME(C)A");
   assert.equal(shownTab("fmea", pos), "fmea");
   assert.equal(shownTab("fmea", item), "summary");
@@ -66,7 +66,7 @@ test("a position has Summary, RCM, FME(C)A, Failure reports, Parts and stock, Cl
   assert.match(TABS.find((t) => t.id === "lsa").title, /^Logistic support analysis: what each task needs/);
   assert.deepEqual(tabsFor(item).map((t) => t.id), shown(["summary", "operations", "reports", "measurements", "signals"]));
   // A place opens its positions' RCM (the Assets page opens the Explorer on the place).
-  assert.deepEqual(tabsFor(loc).map((t) => t.id), shown(["summary", "rcm", "fmea", "maintenance", "reports", "parts", "classes", "condition", "measurements", "lsa"]));
+  assert.deepEqual(tabsFor(loc).map((t) => t.id), shown(["summary", "rcm", "fmea", "maintenance", "strategy", "reports", "parts", "classes", "condition", "measurements", "lsa"]));
   assert.equal(TABS.find((t) => t.id === "parts").label, "Parts and stock");
   assert.equal(TABS.find((t) => t.id === "classes").label, "Classes");
   assert.deepEqual(tabsFor({ type: "group" }).map((t) => t.id), ["summary"]);
@@ -146,7 +146,7 @@ test("a product's design has no maintenance: no Measurements, Signals or stock; 
   // An asset (an item's tree built from a design is an asset too) keeps everything.
   assert.ok(!isDesignRow(asset));
   assert.ok(!isDesignRow({ type: "pos", ref: { design_position_id: "d1" } }));
-  assert.deepEqual(tabsFor(asset).map((t) => t.id), shown(["summary", "rcm", "fmea", "maintenance", "operations", "reports", "parts", "classes", "models", "missions", "condition", "measurements", "lsa", "signals"]));
+  assert.deepEqual(tabsFor(asset).map((t) => t.id), shown(["summary", "rcm", "fmea", "maintenance", "strategy", "operations", "reports", "parts", "classes", "models", "missions", "condition", "measurements", "lsa", "signals"]));
   if (EXPLORER_PARTS_CLASSES_TABS) assert.equal(tabsFor(asset).find((t) => t.id === "parts").label, "Parts and stock");
   assert.equal(tabsFor(asset).find((t) => t.id === "reports").title, "What has failed here and below, and what was done about it");
   // The tab list itself is unchanged by a design row.
@@ -189,7 +189,7 @@ test("a product's design locations have the design's tabs: no Failure reports, S
   // A location a built item carries is a real place on a real thing: the usual location tabs.
   const carried = { type: "loc", ref: { name: "Forward left arm", carried_by: "b" } };
   assert.ok(!isDesignRow(carried));
-  assert.deepEqual(tabsFor(carried).map((t) => t.id), shown(["summary", "rcm", "fmea", "maintenance", "reports", "parts", "classes", "condition", "measurements", "lsa"]));
+  assert.deepEqual(tabsFor(carried).map((t) => t.id), shown(["summary", "rcm", "fmea", "maintenance", "strategy", "reports", "parts", "classes", "condition", "measurements", "lsa"]));
   assert.equal(rowKind(carried), "Location");
   // A design's positions keep their Parts (the parts list), and have their built items' Failure reports.
   const designPos = { type: "pos", ref: { name: "Motor 1", in_design: true } };
@@ -535,4 +535,31 @@ test("every tree-table tab locks the arrangement switch, and only those tabs for
   }
   assert.equal(positionsTreeLock("summary"), null);
   assert.equal(positionsTreeLock("history"), null);
+});
+
+test("Maintenance › Strategy (12 Dec 2026): beside Tasks for Reliafy Maintenance's operators only, on an asset's positions and places", () => {
+  const ops = { operators: true };
+  // An operator: Tasks · Strategy; anyone else: Tasks alone, and no Strategy tab of its own either.
+  assert.deepEqual(panelTabsFor(asset, ops).find((t) => t.id === "maintenance").views.map((v) => [v.id, v.label]), [["tasks", "Tasks"], ["strategy", "Strategy"]]);
+  assert.deepEqual(panelTabsFor(asset).find((t) => t.id === "maintenance").views.map((v) => v.id), ["tasks"]);
+  assert.ok(!panelTabsFor(asset).some((t) => t.id === "strategy"));
+  assert.deepEqual(labels(panelTabsFor(asset, ops)), labels(panelTabsFor(asset)));
+  // A place has it (an empty state: packages are on an asset's positions); an item, a class and a design don't.
+  assert.deepEqual(panelTabsFor(loc, ops).find((t) => t.id === "maintenance").views.map((v) => v.id), ["tasks", "strategy"]);
+  assert.ok(!panelTabsFor(item, ops).some((t) => t.views.some((v) => v.id === "strategy")));
+  assert.deepEqual(panelTabsFor(product, ops).find((t) => t.id === "maintenance").views.map((v) => v.id), ["tasks"]);
+  // Its address is a tab of its own (?tab=strategy), so it survives a reload and can be linked.
+  assert.equal(tabParam("strategy"), "strategy");
+  assert.deepEqual(viewTarget(asset, "maintenance", "strategy", ops), { tab: "strategy", mview: null });
+  assert.deepEqual(viewTarget(asset, "maintenance", null, ops), { tab: "maintenance", mview: null });
+  assert.deepEqual(panelView("strategy", asset, ops), { tab: "maintenance", view: "strategy" });
+  assert.deepEqual(panelView("maintenance", asset, ops), { tab: "maintenance", view: "tasks" });
+  // Not an operator: the address opens the row's Summary.
+  assert.deepEqual(panelView("strategy", asset), { tab: "summary", view: "summary" });
+  assert.equal(viewTarget(asset, "maintenance", "strategy").tab, "maintenance");
+  // Words that send you there; Tasks is still just "Maintenance" (the one view everyone has).
+  assert.equal(tabPlace("strategy"), "Maintenance › Strategy");
+  assert.equal(tabPlace("maintenance"), "Maintenance");
+  // Old addresses still open Tasks.
+  assert.deepEqual(panelView(tabParam("lsa"), asset, ops), { tab: "maintenance", view: "tasks" });
 });

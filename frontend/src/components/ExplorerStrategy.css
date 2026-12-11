@@ -1,0 +1,4 @@
+/* Maintenance › Strategy (ExplorerStrategy.jsx): the packages table keeps a readable width and
+   scrolls sideways inside its card on a narrow pane, never the page. */
+.xst-scroll > table { min-width: 640px; }
+.xst-scroll :is(td, th):nth-child(3) { white-space: nowrap; }
