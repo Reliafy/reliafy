@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PackageLayers from "./PackageLayers.jsx";
+import PackageOverlap from "./PackageOverlap.jsx";
 import Section from "./ui/Section.jsx";
 import { CardHeader } from "./ui/Card.jsx";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -544,6 +545,13 @@ export function PackageView({ id, today, onBack = null, onOpen, onChanged, onTas
     setSaid(text || null);
     onChanged();
   };
+  // "When visits meet" saved a change: the fresh package here, its parent told (the Tasks table and
+  // the Strategy view read the links again).
+  const overlapSaved = (fresh) => {
+    if (fresh?.id === id) setState({ id, pkg: fresh, error: null });
+    else load();
+    onChanged();
+  };
   const run = async (fn, text) => {
     try {
       done(await fn(), text);
@@ -618,6 +626,7 @@ export function PackageView({ id, today, onBack = null, onOpen, onChanged, onTas
           </ul>
         </Section>
       )}
+      <PackageOverlap pane pkg={pkg} onChanged={overlapSaved} onOpen={onOpen} />
       <PackageLayers pkg={pkg} />
       <Rollup rollup={pkg.rollup} title="Each visit needs"
               empty={pkg.tasks.length ? <EmptyState inline>No labour, tools or spares set on its tasks yet: open a task on the table to add them.</EmptyState> : null} />
