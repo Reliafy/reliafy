@@ -63,7 +63,18 @@ def maintenance_packages(
         = None,
         season: Annotated[dict[str, Any] | None, Field(description=(
             "Active only part of the year: {months: [10, 11, 12, 1, 2, 3]} or {start: 'MM-DD', end: 'MM-DD'}; "
-            "update: {} for all year."))] = None, shutdown: Shutdown = None) -> dict[str, Any]:
+            "update: {} for all year."))] = None, shutdown: Shutdown = None,
+        covers: Annotated[list[str] | None, Field(description=(
+            "set_overlap: top packages on the same asset this one covers ([] clears)."))] = None,
+        joins: Annotated[list[str] | None, Field(description=(
+            "set_overlap: top packages whose nearby visit this one moves to ([] clears)."))] = None,
+        needs: Annotated[list[str] | None, Field(description=(
+            "set_overlap: top packages (a shutdown) this one is done only at ([] clears)."))] = None,
+        early_days: Annotated[int | None, Field(ge=0, le=366, description=(
+            "set_overlap: days early a visit may be brought forward (the late side is tolerance)."))] = None,
+        when_covered: Annotated[Literal["restart", "keep", "by_timing"] | None, Field(description=(
+            "set_overlap: its clock after a covered or moved visit; by_timing: fixed dates keep, the rest "
+            "restart."))] = None) -> dict[str, Any]:
     """Work packages: tasks done together on one visit (the weekly check), raising one work order per
     visit, with layers adding lines on some visits (the first Saturday of the month). How-to: maintenance
     guide topic plan (making them) and run (their work orders)."""
@@ -97,6 +108,8 @@ def maintenance_packages(
         return run(m.pause_package, package_id, reason or "", until, full_visit)
     if action == "resume":
         return run(m.resume_package, package_id, full_visit)
+    if action == "set_overlap":
+        return run(m.set_package_overlap, package_id, covers, joins, needs, early_days, when_covered)
     if action == "retire":
         return run(m.retire_package, package_id, reason or "")
     return run(m.restore_package, package_id)

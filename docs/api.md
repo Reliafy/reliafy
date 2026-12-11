@@ -705,8 +705,8 @@ REST: `POST /api/v1/maintenance/workspace.import_history` with `sheet` and
 --rows @reports.json` (a JSON list of rows; `--dry-run false` to write).
 
 Work packages (the `packages` area: `propose`, `create`, `update`,
-`add_task`, `remove_task`, `pause`, `resume`, `retire`, `restore`; reads `get
-package` and `list packages`) bundle the tasks done on one visit, so each
+`add_task`, `remove_task`, `pause`, `resume`, `retire`, `restore`,
+`set_overlap`; reads `get package`, `get package_strategy` and `list packages`) bundle the tasks done on one visit, so each
 visit raises one work order. `packages.propose` drafts them from the tasks in
 no package (`position_id` or `location_id` for one branch or area); with
 `weekday` (`monday` … `sunday`) the drafts visit on that day and the longer
@@ -730,6 +730,26 @@ everything below it at any depth, one row each, with where it lives (`subject.wi
 modes, kind, interval, trade, next due and package. `within=` (a position or place: the asset
 opened) lists only what's inside that asset; given alone, it lists the whole asset (the
 Explorer's Maintenance tab draws them as a tree).
+
+How a top package's visits relate to other top packages on the same asset is
+recorded with `packages.set_overlap` (`PUT /api/maintenance/packages/{package_id}/overlap`,
+`reliafy maintenance packages.set_overlap`): `covers` (its visit covers theirs when
+theirs falls in its window), `joins` (it moves to their nearby visit), `needs`
+(done only at theirs, such as a shutdown), `early_days` (0 to 366; the late side
+is the package's `tolerance` in days) and `when_covered` (`restart`, `keep` or
+`by_timing`: fixed dates keep, counted from the last visit or by hours restart).
+Each call carries the whole setting: a field left out keeps what's stored, `[]`
+clears a list. A layer takes none, a package on a location takes no links, and
+links may not loop. A package read gains `overlap` (the lists with names and
+status, `early_days`, `late_days`, `when_covered`, the resolved `clock`, `text`,
+and `covered_by`, `joined_by`, `needed_by`). `get package_strategy` (`id`: a
+position; `GET /api/maintenance/packages/strategy?position_id=`) lists the
+asset's live top packages, longest interval first, with `flags` about the
+links (`same_day_only`, `needs_not_a_shutdown`, `linked_package_paused`,
+`linked_package_retired`, `linked_package_other_asset`). These settings are
+recorded only: due dates, visits, work orders and forecasts don't use them.
+Both actions answer over MCP, REST and the CLI but aren't in the maintenance
+tool's action list (its size cap); `guide(action=…)` gives their arguments.
 
 ### Things only the API can do
 

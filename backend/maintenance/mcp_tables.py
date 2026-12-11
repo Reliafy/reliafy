@@ -159,6 +159,8 @@ GET_KINDS: Table = {
         (visit rule, what each covers, last done, next due), next visits, open work order with lateness, recent
         work orders. layers true: its layered visits instead: a task every visit (light_task_id) and one every
         k-th (deep_task_id), the cost a year now, the best interval and k, and running both to failure."""),
+    "package_strategy": ("id", "", """id = a position. Every live top package on its asset, longest interval
+        first: cadence, window and links (packages.set_overlap), with flags on the links. No dates."""),
     "class_life_data": ("id", "unit", """id = a position class's name. Every fitment at every position of the
         class, pooled: x = days in service, c = 0 failed or 1 censored; rough dates add xl / xr (a failure is
         then c = 2, interval censored). unit = a counter's unit (hours, km) for lives by use; excluded lists
@@ -601,6 +603,9 @@ PACKAGES: Table = {
     "resume": ("package_id", "full_visit", "Resume it now, or acknowledge one back by itself."),
     "retire": ("package_id", "reason", "Retire it, with its layers. Not while its work order is open."),
     "restore": ("package_id", "", "Bring a retired one back."),
+    "set_overlap": ("package_id", "covers joins needs early_days when_covered", """How a top package's visits
+        relate to others on its asset: the packages it covers, joins and needs, early_days and when_covered.
+        Recorded only: no date changes. Guide topic plan."""),
 }
 
 MEASUREMENTS: Table = {

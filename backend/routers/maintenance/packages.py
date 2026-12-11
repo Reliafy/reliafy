@@ -39,6 +39,14 @@ def propose_packages(position_id: str | None = None, location_id: str | None = N
     return _run(m.propose_packages, position_id, location_id, weekday)
 
 
+@router.get("/packages/strategy")
+def package_strategy(position_id: str | None = None, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """Every live top package on the asset a position is in, longest interval first, with its
+    window and links to the others, and flags about those links. No dates. Also over MCP and the
+    CLI: maintenance get.package_strategy."""
+    return _run(m.package_strategy, position_id)
+
+
 @router.post("/packages/batch")
 def create_packages(body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     """Several packages at once (Package the tasks…): packages [{ref?, ...a create's fields}], a
@@ -87,6 +95,20 @@ def update_package(package_id: str, body: dict = Body(...), m: Maintenance = Dep
         # shutdown: its visits are planned outages; null makes it an ordinary package again.
         return m.set_package_shutdown(package_id, body["shutdown"]) if "shutdown" in body else out
     return _run(go)
+
+
+@router.put("/packages/{package_id}/overlap")
+def set_package_overlap(package_id: str, body: dict = Body(...),
+                        m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """How a top package's visits relate to others on its asset: {covers?, joins?, needs?: [package ids],
+    early_days?, when_covered?: restart | keep | by_timing (null too)}. A field left out keeps what's
+    stored; [] clears a list. Recorded only: no due date or visit changes. Also over MCP and the CLI:
+    maintenance packages.set_overlap."""
+    when = body.get("when_covered")
+    if "when_covered" in body and when is None:
+        when = "by_timing"
+    return _run(m.set_package_overlap, package_id, body.get("covers"), body.get("joins"), body.get("needs"),
+                body.get("early_days"), when)
 
 
 @router.post("/{kind}/{target_id}/out-of-service")

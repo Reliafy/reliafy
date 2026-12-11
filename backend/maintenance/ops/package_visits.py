@@ -253,6 +253,8 @@ class PackageVisitOps:
             out["cadence"]["by_hours"] = self._hours_view(pkg)
         # A shutdown: its visits take the position (or a set inside it) off-line (shutdowns.py).
         out["shutdown"] = self._shutdown_view(pkg)
+        # How its visits relate to other packages on the asset, recorded only (package_overlap.py).
+        out["overlap"] = self._overlap_view(pkg)
         if status == "retired":
             return out
         pause = self._pause_now(pkg)

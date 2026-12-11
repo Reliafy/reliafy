@@ -489,6 +489,15 @@ monthly clean): on a visit with both, the covered one is left off, not done, and
 deep one every k-th (a member on every Nth visit, or a layer's task; light_task_id, deep_task_id to choose): \
 the cost a year now, the lowest-cost interval and k, running both to failure and each k's best (RePyability, \
 exact; each task needs Optimise's life model and costs).
+  - When visits of two top packages on one asset meet: maintenance packages.set_overlap (package_id; covers, \
+joins, needs: top package ids on the same asset; early_days 0-366; when_covered restart, keep or by_timing). covers: \
+its visit covers theirs (the annual overhaul covers the quarterly service); joins: it moves to their nearby visit; \
+needs: done only at theirs (a shutdown). The window is early_days before a visit's date to its tolerance after. \
+Each call replaces the whole setting; a list left out is kept, [] clears it. A layer takes none (set it on its top \
+package); links may not loop. Recorded only: due dates, visits and forecasts don't use it. get.package reads it \
+back (overlap, with covered_by, joined_by, needed_by); get.package_strategy (id = a position) lists the asset's top \
+packages, longest first, with flags (same_day_only, needs_not_a_shutdown, linked_package_paused / retired). Both \
+answer but aren't in the tool's action list.
   - add_task / remove_task (a removed task is raised on its own again), update (cadence, tolerance, members' visit \
 rules with tasks: [{task_id, visit_rule, every_nth, suppresses}]), retire (with its layers; not while its work \
 order is open) / restore.
