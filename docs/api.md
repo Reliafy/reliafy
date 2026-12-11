@@ -751,6 +751,22 @@ recorded only: due dates, visits, work orders and forecasts don't use them.
 Both actions answer over MCP, REST and the CLI but aren't in the maintenance
 tool's action list (its size cap); `guide(action=…)` gives their arguments.
 
+What the links do to the visits is read with `get package_strategy_visits`
+(`id`: a position; `start`: today or later; `months`: 1 to 36, default 12;
+`GET /api/maintenance/packages/strategy/visits?position_id=&start=&months=`):
+the asset's active top packages worked out together by RePyability. It returns
+`stops` (each date the asset is attended: `held` visits with `due`,
+`moved_days` and `status`, `covered` visits with `by` and `days`, the
+`tasks`, `visit_cost`, `task_cost`, `cost`, `hours` and `downtime`),
+`totals` (`strategy`, `each_on_its_own` and their `difference`),
+`by_package` (counts, most days early and late, `longest_gap_days`,
+`next_due`), `by_month`, `not_counted` (packages and tasks with no figure,
+left out of the sums rather than counted as 0), `left_out` (paused packages)
+and `notes`. Hours out of use are a shutdown's duration, else the longest of
+the package's tasks' `access.downtime_hours`. Nothing is stored. It needs a
+RePyability release with `repyability.schedule.Strategy`; with an older one
+it answers 422 and says so. Guide-only over MCP, like the two above.
+
 ### Things only the API can do
 
 MCP tool calls carry JSON, not files, and an agent calls an action when it wants it done, not later. These

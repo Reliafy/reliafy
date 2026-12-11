@@ -159,6 +159,8 @@ def maintenance_get(kind: _choice(GET_KINDS), ctx: Context,
                    _d(discount_rate, 0.07))
     if kind == "class_life_data":
         return run(m.class_life_data, rid, unit or None)
+    if kind == "package_strategy_visits":
+        return run(m.package_strategy_visits, rid, start, _d(months, 12))
     if kind in ("class_forecast", "spares_plan"):
         def go():
             fc = forecast.class_forecast(m, rid, _d(period, "month"), _d(periods, 12), service_level,

@@ -47,6 +47,16 @@ def package_strategy(position_id: str | None = None, m: Maintenance = Depends(ma
     return _run(m.package_strategy, position_id)
 
 
+@router.get("/packages/strategy/visits")
+def package_strategy_visits(position_id: str | None = None, start: str | None = None, months: int = 12,
+                            m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """The asset's active top packages read together from ``start`` (today) for ``months``: the
+    stops, which visits are held, covered or moved, the totals against each package on its own, by
+    package and by month. Nothing is stored. Also over MCP and the CLI: maintenance
+    get.package_strategy_visits."""
+    return _run(m.package_strategy_visits, position_id, start, months)
+
+
 @router.post("/packages/batch")
 def create_packages(body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     """Several packages at once (Package the tasks…): packages [{ref?, ...a create's fields}], a

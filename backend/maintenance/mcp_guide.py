@@ -498,6 +498,12 @@ package); links may not loop. Recorded only: due dates, visits and forecasts don
 back (overlap, with covered_by, joined_by, needed_by); get.package_strategy (id = a position) lists the asset's top \
 packages, longest first, with flags (same_day_only, needs_not_a_shutdown, linked_package_paused / retired). Both \
 answer but aren't in the tool's action list.
+  - What those links do to the visits: get.package_strategy_visits (id = a position; start: today or later; months \
+1-36, default 12) reads the asset's active top packages together (RePyability): stops (held visits, covered ones \
+with by whom and days moved, tasks, visit and task cost, labour h, hours out of use), totals against each package on \
+its own, each package's counts and longest gap, by month, not_counted (packages or tasks with no figure: left out, \
+never 0) and notes. Out of use is a shutdown's duration, else the longest of its tasks' access downtime_hours. \
+Nothing is saved; due dates and work orders don't change. Not in the action list either.
   - add_task / remove_task (a removed task is raised on its own again), update (cadence, tolerance, members' visit \
 rules with tasks: [{task_id, visit_rule, every_nth, suppresses}]), retire (with its layers; not while its work \
 order is open) / restore.

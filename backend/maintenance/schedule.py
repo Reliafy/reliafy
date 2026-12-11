@@ -14,7 +14,9 @@ turns the shapes the app stores into the library's:
   task's "how often" rule (``how_often.py``) into a ``Recurrence``
   (:class:`Cadence` keeps the app's small interface over it);
 * an operating plan's dict (``operating_plan.py``: a background and specific
-  runs on top), with its dates and zone, into a ``DutyPlan``.
+  runs on top), with its dates and zone, into a ``DutyPlan``;
+* an asset's top packages into a ``Strategy`` of ``Package`` and ``PackageTask``
+  (``strategy_visits.py``), where the installed release has them.
 
 Nothing stored is rewritten: the stored dicts stay as they are and are read
 through these adapters (round trips in ``test_maintenance_forecast_engine.py``).
@@ -41,6 +43,12 @@ from repyability.schedule import (  # noqa: F401  (re-exported for the app)
     work_by_period,
 )
 from repyability.schedule import Task as LibraryTask  # noqa: F401
+
+try:  # Packages read together (Package, PackageTask, Strategy): RePyability after 0.21 (strategy_visits.py).
+    from repyability.schedule import Package as LibraryPackage  # noqa: F401
+    from repyability.schedule import PackageTask, Strategy, StrategyTotals  # noqa: F401
+except ImportError:  # the pinned release has none: strategy_visits.available() is False
+    LibraryPackage = PackageTask = Strategy = StrategyTotals = None  # type: ignore[assignment,misc]
 
 #: The units a work package's cadence counts in.
 CADENCE_UNITS = ("days", "weeks", "months", "years")
