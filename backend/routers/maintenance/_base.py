@@ -19,6 +19,7 @@ from backend.maintenance.runtime import (  # noqa: F401 - re-exported for the ro
 from backend.maintenance.service import (
     Invalid, LimitReached, Maintenance, NeedsChoice, NotFound, WorkManagementOff, work_management_on,
 )
+from backend.maintenance.core.errors import Changed
 from backend.services import access as access_service
 from backend.services.access import AccessCtx, get_access
 from backend.errors import client_message
@@ -92,7 +93,7 @@ def _run(fn, *args, **kwargs) -> JSONResponse:
     except NeedsChoice as err:
         # Not a refusal: the move goes ahead once the caller says what its tasks count there.
         return JSONResponse(status_code=409, content={"detail": client_message(err), "needs_choice": err.choice})
-    except (LimitReached, WorkManagementOff) as err:
+    except (Changed, LimitReached, WorkManagementOff) as err:
         return JSONResponse(status_code=err.status, content={"detail": client_message(err)})
     except photos_mod.Busy as err:
         return JSONResponse(status_code=503, content={"detail": client_message(err)}, headers={"Retry-After": "30"})

@@ -94,6 +94,26 @@ export const resultLabel = (r) => ({ worked: "Worked", not_worked: "Didn't work"
 export const ACTION_STATUSES = { open: "Open", done: "Done", dropped: "Dropped" };
 export const MAX_WHYS = 7;
 
+// What saving the Investigation card sends: only the fields changed from the
+// report as it was read (`inv`), each with what was read (`base`). The server
+// keeps a field left out, so two people working on different fields both keep
+// their words, and it refuses a field someone else has changed since (409)
+// rather than put an older copy over it. A category cleared goes as "".
+export function investigationBody(inv, form) {
+  const whys = (list) => (list || []).map((w) => String(w || "").trim()).filter(Boolean);
+  const was = { notes: inv?.notes || "", root_cause_category: inv?.root_cause_category || "",
+    root_cause: inv?.root_cause || "", whys: whys(inv?.whys) };
+  const now = { notes: (form.notes || "").trim(), root_cause_category: form.category || "",
+    root_cause: (form.rootCause || "").trim(), whys: whys(form.whys) };
+  const body = { base: {} };
+  for (const k of Object.keys(now)) {
+    if (JSON.stringify(now[k]) === JSON.stringify(was[k])) continue;
+    body[k] = now[k];
+    body.base[k] = was[k];
+  }
+  return body;
+}
+
 // The stage the loop is at, for which card to fold open: the status, or
 // "closed" / "rejected" (nothing to fold open; the sign-off shows instead).
 export const stageOf = (report) => report?.status || "reported";

@@ -84,9 +84,10 @@ def set_failure_report_status(report_id: str, body: dict = Body(...), ctx: Acces
 @router.put("/failure-reports/{report_id}/investigation")
 def investigate_failure_report(report_id: str, body: dict = Body(...), ctx: AccessCtx = Depends(get_access),
                                m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
-    """The investigation: {notes?, root_cause_category?, root_cause?, whys?} (a field left out keeps its value)."""
+    """The investigation: {notes?, root_cause_category?, root_cause?, whys?} (a field left out keeps its value).
+    base: those fields as the caller read them; 409 when someone else has changed one of them since."""
     return _run(m.investigate_failure_report, report_id, body.get("notes"), body.get("root_cause_category"),
-                body.get("root_cause"), body.get("whys"), by=_who(ctx, body))
+                body.get("root_cause"), body.get("whys"), by=_who(ctx, body), base=body.get("base"))
 
 
 @router.post("/failure-reports/{report_id}/actions")

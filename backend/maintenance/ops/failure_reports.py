@@ -6,7 +6,7 @@ import functools
 
 from backend import config
 from backend.maintenance.store import new_id
-from backend.maintenance.core.errors import Invalid, LimitReached, NotFound
+from backend.maintenance.core.errors import Changed, Invalid, LimitReached, NotFound
 from backend.maintenance.core.helpers import _day, _list, _text, _utc_now, shortened
 from backend.maintenance.core.limits import LONG_TEXT, MAX_ACTIONS_PER_REPORT, MAX_WHYS, SHORT_TEXT
 from backend.maintenance.core.terms import (
@@ -250,13 +250,17 @@ class FailureReportOps:
 
     @_one_at_a_time
     def investigate_failure_report(self, report_id: str, notes=None, root_cause_category=None, root_cause=None,
-                                   whys=None, by=None) -> dict:
+                                   whys=None, by=None, base=None) -> dict:
         """The investigation, saved whole (a field left out keeps what it had): notes,
         root_cause_category (design, material, installation, operation, maintenance,
         wear, environment, unknown, other), root_cause in words, whys (the "five
-        whys", up to seven lines)."""
+        whys", up to seven lines). base: the fields being changed as the caller read
+        them; when someone else has changed one of those since, nothing is saved
+        (Changed) rather than their words going under an older copy."""
         r = self._open_report(report_id)
         old = r.get("investigation") or {}
+        self._investigation_unchanged(old, base, {"notes": notes, "root_cause_category": root_cause_category,
+                                                  "root_cause": root_cause, "whys": whys})
         if root_cause_category is None:
             root_cause_category = old.get("root_cause_category")
         elif root_cause_category == "":
@@ -275,6 +279,35 @@ class FailureReportOps:
             "whys": whys, **self._report_stamp(by),
         })
         return self.failure_report(report_id)
+
+    _INVESTIGATION_WORDS = {"notes": "what was found", "root_cause_category": "the root cause category",
+                            "root_cause": "the root cause", "whys": "the whys"}
+
+    @staticmethod
+    def _investigation_value(field: str, value):
+        """An investigation field in one form, to tell whether two copies say the same."""
+        if field == "whys":
+            return [w for w in (str(w or "").strip() for w in (value if isinstance(value, list) else [])) if w]
+        return str(value or "").strip()
+
+    def _investigation_unchanged(self, old: dict, base, given: dict) -> None:
+        """Refuse a save over someone else's: a field the caller is changing (given, with
+        what they read in base) that no longer holds what they read, nor what they send."""
+        if base is None:
+            return
+        if not isinstance(base, dict):
+            raise Invalid("base is the investigation as you read it: any of notes, root_cause_category, root_cause, "
+                          "whys.")
+        value = self._investigation_value
+        clash = [k for k in self._INVESTIGATION_WORDS
+                 if k in base and given.get(k) is not None
+                 and value(k, old.get(k)) not in (value(k, base[k]), value(k, given[k]))]
+        if clash:
+            words = " and ".join(self._INVESTIGATION_WORDS[k] for k in clash)
+            last = f" (the investigation was last saved by {old['by']})" if old.get("by") else ""
+            raise Changed(f"{words[0].upper()}{words[1:]} changed while you had this report open{last}, so yours "
+                          "wasn't saved. Copy what you typed, open the report again to see what's there now, "
+                          "then add yours.")
 
     def _report_work_order(self, work_order_id) -> str | None:
         """A work order linked from a corrective action: one in this workspace, or none."""

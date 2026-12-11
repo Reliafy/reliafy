@@ -8,7 +8,7 @@ import { workOrderPath } from "../maintenanceOrders.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import {
   ACTION_STATUSES, MAX_WHYS, RESULTS, ROOT_CAUSES, STATUSES, canMoveTo, closeBlock, consequenceLabel, fmtWhen, historyRows,
-  isOpen, itemText, lifeDataText, repeatSentence, resultLabel, rootCauseLabel, signOffText, stageOf, statusLabel,
+  investigationBody, isOpen, itemText, lifeDataText, repeatSentence, resultLabel, rootCauseLabel, signOffText, stageOf, statusLabel,
 } from "../failureReports.js";
 import { SHORT_TEXT, tooLong } from "../maintenanceText.js";
 import { useAuth } from "../AuthProvider.jsx";
@@ -107,10 +107,7 @@ function Investigation({ report, editable, onSave, busy }) {
     );
   }
   const setWhy = (i, v) => setWhys((w) => w.map((x, j) => (j === i ? v : x)));
-  const save = () => onSave({
-    notes: notes.trim(), root_cause_category: category || null, root_cause: rootCause.trim(),
-    whys: whys.map((w) => w.trim()).filter(Boolean),
-  });
+  const save = () => onSave(investigationBody(inv, { notes, category, rootCause, whys }));
   return (
     <div className="rcm-form fr-form">
       <Field label="What was found">
