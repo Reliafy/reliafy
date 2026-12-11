@@ -99,7 +99,8 @@ def _failure_report_action_added(s: GraphStore, org: str, p: dict) -> None:
     r = s.node(org, p["id"])
     action = {"id": p["action_id"], "what": p["what"], "owner": p.get("owner", ""), "due": p.get("due"),
               "status": "open", "done_on": None, "work_order_id": p.get("work_order_id"),
-              "work_order_ref": p.get("work_order_ref", ""), "added": {"on": p["on"], "by": p["by"]}}
+              "work_order_ref": p.get("work_order_ref", ""), "added": {"on": p["on"], "by": p["by"]},
+              "ended": None}
     s.patch_node(org, p["id"], {"actions": list(r.get("actions") or []) + [action],
                                 "history": _report_history(r, p, _report_line("Action added", p["what"]))})
 
@@ -113,6 +114,11 @@ def _failure_report_action_updated(s: GraphStore, org: str, p: dict) -> None:
         if a["id"] == p["action_id"]:
             a.update(changes)
             what = a.get("what", "")
+            # Who marked it done or dropped, and when (Dec 2026); cleared when it's reopened.
+            if changes.get("status") in ("done", "dropped"):
+                a["ended"] = {"on": p["on"], "by": p["by"], "status": changes["status"]}
+            elif changes.get("status") == "open":
+                a["ended"] = None
         actions.append(a)
     label = {"done": "Action done", "dropped": "Action dropped", "open": "Action reopened"}.get(
         changes.get("status"), "Action changed")

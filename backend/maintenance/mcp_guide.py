@@ -890,7 +890,9 @@ rejected or no_fault_found the only move is back to an open status (a reopen).
 - Investigate: failure_reports.investigate (notes, root_cause_category: design, material, installation, \
 operation, maintenance, wear, environment, unknown, other; root_cause in words; whys, up to 7 lines).
 - Corrective actions: add_action (what, owner, due; work_order_id links a work order here, work_order_ref is a \
-number or link kept elsewhere: text only, no integration); update_action marks one done (done_on) or dropped.
+number or link kept elsewhere: text only, no integration); update_action marks one done (done_on) or dropped. \
+Each action says who added it (added: on, by) and who marked it done or dropped (ended: on, by, status; none \
+while open).
 - Verify: failure_reports.verify (result worked, not_worked or unclear, notes, verified_on). The report's \
 repeat_check then says how many failures at the same position occurred after the fix (since the latest action \
 done, else the verification, else the report), and how many of the same failure mode.

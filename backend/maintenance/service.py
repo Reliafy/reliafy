@@ -364,5 +364,7 @@ def summary(m: Maintenance) -> dict:
 # 5: the fields the earlier RCM studies left on functions, functional failures, failure
 #    modes and tasks (study_id, rcm_*_id) are no longer projected; old events still
 #    carry them and are read as before
+# 6: a failure report's corrective actions keep who marked them done or dropped, and
+#    when (ended), from the events they already had
 
-PROJECTION_VERSION = 5
+PROJECTION_VERSION = 6
