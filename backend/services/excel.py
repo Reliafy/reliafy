@@ -432,7 +432,9 @@ def guess_header_row(rows: list[list]) -> int:
     widths = [sum(v is not None for v in r) for r in rows]
     widest = max(widths, default=0)
     if widest == 0:
-        return 1
+        # Every row blank: the first row if there is one, else none (an
+        # empty sheet must not point past the preview).
+        return 1 if rows else 0
     for i, r in enumerate(rows):
         filled = [v for v in r if v is not None]
         # At least half the table's width (and 2 cells, unless the table has
@@ -541,7 +543,7 @@ def inspect(data: bytes, filename: str = "") -> dict:
                 "cols": width,
                 "preview": [[display(v) for v in (r + [None] * width)[:width]] for r in preview],
                 "row_numbers": numbers,
-                "guessed_header_row": numbers[guessed - 1] if guessed else 0,
+                "guessed_header_row": numbers[guessed - 1] if 0 < guessed <= len(numbers) else 0,
                 "notes": _notes(stats, meta, MAX_ROWS),
             })
         if not out:
