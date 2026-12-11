@@ -96,6 +96,15 @@ export const TABS = [
     id: "maintenance", label: "Maintenance", title: "Every maintenance task here and below, the packages they're done in, and the forecast of each: how often, when it's next due and what it costs",
     kinds: ["pos", "loc"],
   },
+  // The packages on the asset a position is in (Derryn, 12 Dec 2026: "Strategy" beside "Tasks"):
+  // how often each comes, its window and how its visits meet the others' (ExplorerStrategy.jsx,
+  // explorerStrategy.js). Operators only, as the rest of Maintenance: panelTabsFor offers it only
+  // with `operators`. A place has it too (an empty state: packages belong to an asset's positions).
+  // Built assets only: a design's packages are made on the items built from it.
+  {
+    id: "strategy", label: "Maintenance strategy", title: "The packages on this asset: how often each comes, its window and how its visits meet the others'",
+    kinds: ["pos", "loc"], asset: true, operators: true,
+  },
   // How each position runs (Derryn, 23 Nov 2026: Operations is the record of what a real asset
   // does): its duty, its own or the one it takes from above ("from Site A"), other use, the
   // shutdowns and outages that take it off-line, and its time zone. Built assets only: a product's
@@ -356,8 +365,9 @@ export function classesInBranch(display, branch) {
 // The panel's tabs as one flat row, ordered by use, the ones that don't fit folded into a last
 // "⋯ N" tab (the shared Tabs with `overflow`):
 //   Summary · Operations · Maintenance · Monitoring · RCM · FME(C)A · Models · History
-// Maintenance is one view (its tasks, packages and forecasts in the tree: no inner views since
-// 22 Nov 2026); Monitoring has Readings (Measurements) · Life left (Condition
+// Maintenance has Tasks (its tasks, packages and forecasts in one tree-table, with no views inside
+// it since 22 Nov 2026) · Strategy (the asset's packages and how their visits meet; operators only,
+// 12 Dec 2026); Monitoring has Readings (Measurements) · Life left (Condition
 // monitoring: the chance of failing soon and the life left); Models is one view, its missions rows
 // under their models (it had Life models · Missions until 22 Nov 2026). History is the Failure reports; on a product's design it's "Field reports" (the
 // reports on the items built from the product).
@@ -376,8 +386,9 @@ export const PANEL_TABS = [
   {
     id: "maintenance", label: "Maintenance", title: "The maintenance tasks here and below, the packages they're done in, and their forecasts",
     designTitle: "The maintenance programme here: its tasks and what each needs",
-    // One view (Derryn, 22 Nov 2026: no sub-tabs): the tree-table of tasks, packages and forecasts.
-    views: [{ id: "tasks", label: "Tasks", tab: "maintenance" }],
+    // The tree-table of tasks, packages and forecasts (Derryn, 22 Nov 2026: no sub-tabs inside it),
+    // and beside it (Derryn, 12 Dec 2026) the packages' strategy: operators only (`operators`).
+    views: [{ id: "tasks", label: "Tasks", tab: "maintenance" }, { id: "strategy", label: "Strategy", tab: "strategy", operators: true }],
   },
   {
     id: "monitoring", label: "Monitoring", title: "Readings at every measuring point, and the life left",
@@ -397,14 +408,17 @@ export const PANEL_TABS = [
 // The tabs a row has: [{id, label, title, views: [{id, label, tab, mview, title}]}], each with
 // only the views the row has, and no tab without one. `preview`: MENU_PREVIEW is on (a view marked
 // `preview` shows only then; none is today). A view's `kinds` limits it to those kinds of row.
-export function panelTabsFor(row, { preview = false } = {}) {
+// `operators`: the person is one of Reliafy Maintenance's operators (useRoles().has.maintenance);
+// a view marked `operators` (Maintenance › Strategy) is offered only then, and never comes back as
+// a tab of its own without it.
+export function panelTabsFor(row, { preview = false, operators = false } = {}) {
   const tabs = tabsFor(row);
   const has = new Map(tabs.map((t) => [t.id, t]));
   const design = isDesignRow(row);
-  const used = new Set();
+  const used = new Set(operators ? [] : TABS.filter((t) => t.operators).map((t) => t.id));
   const out = [];
   for (const p of PANEL_TABS) {
-    const views = p.views.filter((v) => has.has(v.tab) && !(v.preview && !preview) && !(v.asset && design)
+    const views = p.views.filter((v) => has.has(v.tab) && !(v.preview && !preview) && !(v.operators && !operators) && !(v.asset && design)
       && !(v.kinds && !v.kinds.includes(row.type)))
       .map((v) => ({ ...v, label: v.label || p.label, title: v.title || has.get(v.tab).title }));
     if (!views.length) continue;
@@ -424,10 +438,12 @@ export function panelTabsFor(row, { preview = false } = {}) {
 // Where the row's panel is: {tab, view} (panel tab and inner view ids) for the tab shown (shownTab)
 // and the ?mview= in the address. A view that names an mview is picked only with that mview; else
 // the view for the tab with none. Null for a row with no tabs.
-export function panelView(tab, row, { mview = null, preview = false } = {}) {
+export function panelView(tab, row, { mview = null, preview = false, operators = false } = {}) {
   const shown = shownTab(tab, row);
+  // A view not offered to this person (Strategy, not an operator): the row's Summary.
+  if (!operators && BY_ID.get(shown)?.operators) return panelView(DEFAULT_TAB, row, { mview, preview });
   let plain = null;
-  for (const p of panelTabsFor(row, { preview })) {
+  for (const p of panelTabsFor(row, { preview, operators })) {
     for (const v of p.views) {
       if (v.tab !== shown) continue;
       if (v.mview && v.mview === mview) return { tab: p.id, view: v.id };
@@ -439,8 +455,8 @@ export function panelView(tab, row, { mview = null, preview = false } = {}) {
 
 // The address tab and ?mview= that open a panel tab's view: {tab, mview} (mview null: none).
 // `view` left out: the tab's first view. Null: the row hasn't that tab.
-export function viewTarget(row, tabId, viewId = null, { preview = false } = {}) {
-  const p = panelTabsFor(row, { preview }).find((x) => x.id === tabId);
+export function viewTarget(row, tabId, viewId = null, { preview = false, operators = false } = {}) {
+  const p = panelTabsFor(row, { preview, operators }).find((x) => x.id === tabId);
   if (!p) return null;
   const v = (viewId && p.views.find((x) => x.id === viewId)) || p.views[0];
   return { tab: v.tab, mview: v.mview || null };
@@ -476,7 +492,10 @@ export function tabPlace(tab) {
   if (!EXPLORER_PANEL_TABS) return old;
   for (const p of PANEL_TABS) {
     const v = p.views.find((x) => x.tab === tab && !x.mview);
-    if (v) return p.views.length > 1 ? `${p.label} › ${v.label}` : p.label;
+    // A view everyone has is named by its tab alone when it's the only one everyone sees (Tasks:
+    // Strategy is the operators' only), so the words are right for anyone reading them.
+    const all = p.views.filter((x) => !x.operators);
+    if (v) return all.length > 1 || v.operators ? `${p.label} › ${v.label}` : p.label;
   }
   return old;
 }

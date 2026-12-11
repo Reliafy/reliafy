@@ -148,6 +148,29 @@ new meeting point. A package with none of its tasks on this asset yet sits
 where it was made. Only the asset you opened is shown: a package that also
 holds tasks on another asset says how many, and never shows them.
 
+## Strategy: when visits meet
+
+**Strategy**, beside **Tasks** on the Maintenance tab, lists the packages on the
+asset you're in, longest interval first. A position inside an asset shows its
+asset's packages, and the heading names the asset. Each row gives:
+
+- **How often**: the package's timing in words ("every 3 months after the last
+  visit", "first Monday of every month").
+- **Window**: how many days early or late a visit may be done. "On the day"
+  means it has none.
+- **When visits meet**: which other packages it **covers** (its visit does their
+  work too), **joins** (it moves to their nearby visit) or **needs** (it's done
+  only at their shutdown), and the other way round (**covered by**, **joined
+  by**, **needed by**). When another visit covers or moves it, the line also
+  says what the package does next: **counts again from it** or **keeps its
+  dates**.
+
+A package's name opens it beside the Tasks table. A note under a row points out
+something about its links that you can fix, such as a covered package with no
+window, a linked package that's paused, or one that isn't set as a shutdown.
+A paused package says so, and so does a shutdown package. A place has no
+packages of its own: pick a position to see its asset's.
+
 ## Next due, and forecasts
 
 The **Next due** column comes first and says when each task is next due, only

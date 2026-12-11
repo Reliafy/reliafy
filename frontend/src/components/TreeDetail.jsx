@@ -12,6 +12,7 @@ import {
 } from "../explorerTabs.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { useAppConfig } from "../ConfigProvider.jsx";
+import { useRoles } from "../RolesProvider.jsx";
 import TreeSummary from "./TreeSummary.jsx";
 import ProductSummary, { ProductPartsList } from "./ProductSummary.jsx";
 import "./TreeSummary.css";
@@ -32,6 +33,8 @@ const ClassFleet = lazy(() => import("./ClassFleet.jsx"));
 const ClassForecastTab = lazy(() => import("./ClassForecastTab.jsx").then((m) => ({ default: m.ClassForecastTab })));
 const ClassSparesTab = lazy(() => import("./ClassForecastTab.jsx").then((m) => ({ default: m.ClassSparesTab })));
 const PositionRisk = lazy(() => import("./PositionRisk.jsx"));
+// Maintenance › Strategy: the packages on the asset and how their visits meet (operators only).
+const ExplorerStrategy = lazy(() => import("./ExplorerStrategy.jsx"));
 const ClassesPanel = lazy(() => import("../views/MaintenanceLists.jsx").then((m) => ({ default: m.ClassesPanel })));
 
 // The panel beside the asset tree: what the selected row is, in a glance. A
@@ -314,10 +317,12 @@ function GroupedHeaderMenu({ items }) {
 // own row.
 export function HeaderTabs({ row, tab, onTab, label = "What to show for this row", idPrefix = "td", className = "tt-tabs" }) {
   const { menu_preview: preview } = useAppConfig();
+  // Reliafy Maintenance's operators: Maintenance › Strategy is theirs.
+  const operators = !!useRoles()?.has?.maintenance;
   const [params] = useSearchParams();
   if (!hasTabBar(row)) return null;
   if (EXPLORER_PANEL_TABS) {
-    const opts = { preview: !!preview };
+    const opts = { preview: !!preview, operators };
     const tabs = panelTabsFor(row, opts);
     const at = panelView(tab, row, { ...opts, mview: params.get("mview") });
     const here = tabs.find((t) => t.id === at?.tab);
@@ -342,9 +347,9 @@ export function HeaderTabs({ row, tab, onTab, label = "What to show for this row
 
 // The id of the tab that names the panel (its aria-labelledby): the tab shown (with the panel
 // tabs, the one its view is in; never folded into "⋯").
-function panelLabelId(tab, row, mview, preview) {
+function panelLabelId(tab, row, mview, preview, operators) {
   if (!EXPLORER_PANEL_TABS) return `td-tab-${shownTab(tab, row)}`;
-  return `td-tab-${panelView(tab, row, { mview, preview })?.tab || "summary"}`;
+  return `td-tab-${panelView(tab, row, { mview, preview, operators })?.tab || "summary"}`;
 }
 
 // `menu`: the "…" items the tab's body gave (through `onMenu`, panelMenu.js),
@@ -354,6 +359,7 @@ const TreeDetail = forwardRef(function TreeDetail({
   reports = null, heading = 1, menu = [], onMenu = null, within = null, structure = null,
 }, headingRef) {
   const { menu_preview: preview } = useAppConfig();
+  const operators = !!useRoles()?.has?.maintenance;
   const [params] = useSearchParams();
   // The panel beside the tree is a wide Panel (Panel.jsx), bare: its head is the slim rows (drawn over
   // the tree on a wide screen, here on a phone) and its body the tab's. Opening and closing it are the
@@ -361,8 +367,11 @@ const TreeDetail = forwardRef(function TreeDetail({
   const frame = { mode: "wide", bare: true, legacyClass: "", className: "td", ariaLabel: row?.ref?.name ? `${row.ref.name}: details` : "Details" };
   if (!row) return <Panel {...frame}>{back}{empty}</Panel>;
   const tabbed = hasTabBar(row);
-  const shown = shownTab(tab, row);
-  const labelledBy = tabbed ? panelLabelId(tab, row, params.get("mview"), !!preview) : undefined;
+  // Maintenance › Strategy is offered to operators only: anyone else sees the row's Summary (and
+  // its read is never asked for).
+  const asked = shownTab(tab, row);
+  const shown = asked === "strategy" && !operators ? "summary" : asked;
+  const labelledBy = tabbed ? panelLabelId(tab, row, params.get("mview"), !!preview, operators) : undefined;
   return (
     <Panel {...frame}>
       {back}
@@ -387,6 +396,8 @@ const TreeDetail = forwardRef(function TreeDetail({
           // The Maintenance tab: the same table of tasks, every task on the row (LsaPanel's "maintenance" variant).
           : shown === "maintenance"
           ? <Suspense fallback={loading}><LsaPanel key="maintenance" row={row} today={today} onMenu={onMenu} variant="maintenance" /></Suspense>
+          : shown === "strategy"
+          ? <Suspense fallback={loading}><ExplorerStrategy row={row} version={version} /></Suspense>
           : shown === "signals"
           ? <SignalsPanel row={row} onMenu={onMenu} />
           : shown === "parts"
