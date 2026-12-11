@@ -784,3 +784,53 @@ def test_failure_reports_over_mcp(env):  # noqa: F811
     assert batch["applied"] == 2 and after["label"] == "FR-2"
     assert after["investigation"]["root_cause"] == "Ran dry" and after["status"] == "reported"
     assert "repeat_check" in guide["guide"] and "failure_reports.file" in guide["guide"]
+
+
+# ---- several people at once --------------------------------------------------------------
+
+def _together(*jobs):
+    """Run the jobs at the same moment, each on its own thread; their results in order."""
+    import threading
+
+    gate, out = threading.Barrier(len(jobs)), [None] * len(jobs)
+
+    def go(i, job):
+        gate.wait()
+        try:
+            out[i] = job()
+        except Exception as err:  # noqa: BLE001 - handed back to the test
+            out[i] = err
+
+    threads = [threading.Thread(target=go, args=(i, job)) for i, job in enumerate(jobs)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    return out
+
+
+def test_reports_filed_at_the_same_moment_get_different_numbers(m):
+    ids = _plant(m)
+    people = [Maintenance(m.s, ORG, f"user-{i}") for i in range(6)]
+
+    def burst(who):
+        return [who.file_failure_report(ids["pump"], "Seal leaking", by=who.actor)["number"] for _ in range(5)]
+
+    numbers = sorted(n for got in _together(*[lambda who=who: burst(who) for who in people]) for n in got)
+    assert numbers == list(range(1, 31))
+    before = m.s.snapshot()
+    m.s.rebuild()
+    assert m.s.snapshot() == before
+
+
+def test_two_people_closing_at_once_sign_off_once(m):
+    ids = _plant(m)
+    for _ in range(5):
+        rid = _file(m, ids["pump"])["id"]
+        m.verify_failure_report(rid, "worked")
+        a, b = Maintenance(m.s, ORG, "ana"), Maintenance(m.s, ORG, "ben")
+        _together(lambda: a.set_failure_report_status(rid, "closed", "a", by="Ana"),
+                  lambda: b.set_failure_report_status(rid, "closed", "b", by="Ben"))
+        report = m.failure_report(rid)
+        closes = [h for h in report["history"] if h["change"].startswith("Closed")]
+        assert len(closes) == 1 and report["closed"]["by"] == closes[0]["by"]
