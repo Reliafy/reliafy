@@ -537,13 +537,16 @@ def inspect(data: bytes, filename: str = "") -> dict:
                     numbers.append(rnum)
             width = min(width, MAX_COLS)
             guessed = guess_header_row(raw_preview)
+            # An empty sheet has no preview rows to map the guess onto: it
+            # keeps the guess (row 1), so the other sheets can still be picked.
+            header_row = numbers[guessed - 1] if guessed and numbers else guessed
             out.append({
                 "name": ws.title,
                 "rows": n_rows,
                 "cols": width,
                 "preview": [[display(v) for v in (r + [None] * width)[:width]] for r in preview],
                 "row_numbers": numbers,
-                "guessed_header_row": numbers[guessed - 1] if guessed else 0,
+                "guessed_header_row": header_row,
                 "notes": _notes(stats, meta, MAX_ROWS),
             })
         if not out:
