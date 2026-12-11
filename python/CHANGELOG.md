@@ -4,6 +4,12 @@
 
 Needs a server on the same release.
 
+- **Past failure reports in the history import** (server change, operators): `maintenance
+  workspace.import_history` takes `sheet: "failure_reports"`, one row per report with its dates, investigation,
+  up to five corrective actions, verification and closure (a dry run by default; with any error nothing is
+  written). `maintenance list.failure_reports` takes `format: "sheet"` and writes the same rows. On the command
+  line: `reliafy maintenance workspace.import_history --sheet failure_reports --rows @reports.json`.
+
 - **Fault trees whose dynamic gates share basic events** (server change): `analyse fault_tree` (and
   `reliafy analyse fault_tree`) simulates a tree whose PAND, SPARE or SEQ gates share basic events with the rest
   of it, for Pro: `method: "simulation"`, `top_event_range` (90% two-sided) and `simulation` (`seed`, `samples`,

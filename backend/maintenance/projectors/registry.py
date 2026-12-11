@@ -21,7 +21,7 @@ from backend.maintenance.projectors.classes_conditions import (
     _manufacturer_created, _manufacturer_merged,
 )
 from backend.maintenance.projectors.failure_reports import (
-    _failure_report_action_added, _failure_report_action_updated, _failure_report_filed,
+    _failure_report_action_added, _failure_report_action_updated, _failure_report_filed, _failure_report_imported,
     _failure_report_investigated, _failure_report_no_fault_found, _failure_report_status,
     _failure_report_updated, _failure_report_verified,
 )
@@ -285,6 +285,7 @@ PROJECTORS = {
     "service.resumed": _back_in_service,
     # Failure reports (Nov 2026): the loop from a failure to its closure, on the report node.
     "failure_report.filed": _failure_report_filed,
+    "failure_report.imported": _failure_report_imported,
     "failure_report.updated": _failure_report_updated,
     "failure_report.status": _failure_report_status,
     "failure_report.no_fault_found": _failure_report_no_fault_found,

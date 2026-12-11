@@ -248,13 +248,14 @@ LIST_KINDS: Table = {
         payload (the ids it touched: what to restore or undo). limit up to 500 (default 100); since: a seq to
         read forward from; type: one event type."""),
     "failure_reports": ("", "position_id below location_id item_id status consequence failure_mode_id part_id since "
-                        "until q sort limit offset", """Failure reports in a scope: position_id (below true, the
+                        "until q sort limit offset format", """Failure reports in a scope: position_id (below true, the
         default: every position inside it too; each row's level names the way down), location_id (the positions
         there), item_id (reports involving it) or none (the whole workspace). status open (the four open stages),
         one status, or all (default); consequence, failure_mode_id and part_id (the item's part number) filter;
         since / until bound when it occurred; q searches title, description, finder, failure mode and position.
         sort newest (default), oldest, status, consequence or position; limit up to 500 and offset page it.
-        counts is by status over the scope and the other filters."""),
+        counts is by status over the scope and the other filters. format sheet: the reports as rows of
+        workspace.import_history's failure_reports sheet (oldest first), to edit and send back."""),
     "fracas": ("position_id", "group_by rank_by window since until", """Failures below a position ranked
         (FRACAS): group_by position (default), part or failure_mode; rank_by failures (default), rate, downtime or
         cost; window 12m (default), all or range (since / until). Each row: count, hours, rate per 1,000 h with
@@ -927,7 +928,9 @@ WORKSPACE: Table = {
         error nothing is written. dry_run (default true) reports what would be made: show it, then run with
         dry_run false. At most 5000 rows; for a file, the user can import it on the Maintenance page.
         sheet 'tree': rows are the asset tree instead, list.tree's columns: matched by ID, else Path; new ones
-        made, matches updated or moved, nothing deleted; problems listed by row (guide topic register)."""),
+        made, matches updated or moved, nothing deleted; problems listed by row (guide topic register).
+        sheet 'failure_reports': past failure reports, one a row (columns: guide topic failures); a row whose
+        reference is already here is skipped. list.failure_reports format sheet writes the same rows."""),
 }
 
 

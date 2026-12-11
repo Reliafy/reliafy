@@ -903,6 +903,19 @@ work (add another action and verify again, or reject the report), or while any c
 position_id (below true: everything inside it; each row's level names the way down), by location_id, by \
 item_id or by part_id, with status (open by default in the app; all here), consequence, failure_mode_id, \
 since / until, q and sort. counts gives how many each status has.
+- Past reports from another tracker: maintenance workspace.import_history with sheet 'failure_reports', one row \
+per report. Columns (names matched by their words): position (path 'Plant > Pump A' or id), title, \
+occurred_on (required), reported_on (default occurred_on), description, found_by, consequence, failure_mode \
+(words), item_serial (default: the item fitted that day), reference (the old system's number: kept, \
+searchable with q), status (default closed when closed_on is given, else reported), root_cause_category, \
+root_cause, investigation_notes, action_1_what … action_5_what with _owner, _due, _status (open, done, \
+dropped) and _done_on, verification_result, verified_on, closed_on (needed for closed, rejected, \
+no_fault_found), closed_by, note (the sign-off, reason or finding). Every row is checked first and each \
+problem names its row and column; with any, nothing is written. dry_run (default true) shows the counts. A \
+closed row needs no verification (history is history). Reports take the next FR numbers in the order they \
+occurred, keep their own dates in the history and say who imported them. A row whose reference (or id) is \
+already a report here is skipped and listed, so the same file can run twice. list.failure_reports with \
+format sheet writes the same rows (with id) to edit or move.
 - Ranking (FRACAS): maintenance list.fracas (position_id; group_by position, part or failure_mode; rank_by \
 failures, rate, downtime or cost; window 12m, all or range with since / until). Each row: failures, operating \
 hours (duty, else the hours readings' rate, else 24 h a day), rate per 1,000 h with a 90% two-sided exact Poisson \

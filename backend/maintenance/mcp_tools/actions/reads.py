@@ -254,7 +254,8 @@ def maintenance_list(kind: _choice(LIST_KINDS), ctx: Context,
                      manufacturer_id: Annotated[str | None, Field(description=(
                          "Only this manufacturer's; 'none' for those with no manufacturer linked."))] = None,
                      target_id: str | None = None, include_unlisted: bool | None = None,
-                     format: Literal["tree", "json", "csv"] | None = None,
+                     format: Annotated[Literal["tree", "json", "csv", "sheet"] | None, Field(description=(
+                         "failure_reports: sheet, the rows of import_history's failure_reports sheet."))] = None,
                      limit: Annotated[int | None, Field(ge=1, le=500)] = None,
                      since: Annotated[int | str | None, Field(description=(
                          "events: a seq to read on from. failure_reports: a date, reports that occurred on or "
@@ -294,6 +295,15 @@ def maintenance_list(kind: _choice(LIST_KINDS), ctx: Context,
         except ValueError:
             raise ToolError("events: since is a seq (a whole number).") from None
         return {"events": run(m.s.events, m.org, _d(limit, 100), seq, type or None)}
+    if kind == "failure_reports" and format == "sheet":
+        from backend.maintenance import report_import
+        from backend.mcp_server import DATA_NOTICE
+
+        found = run(m.failure_reports, position_id, _d(below, True), location_id, item_id, status, consequence,
+                    failure_mode_id, part_id, since, until, q, _d(sort, "oldest"), _d(limit, 500), _d(offset, 0))
+        rows = run(report_import.export_rows, m, [r["id"] for r in found["reports"]])
+        return {"data_notice": DATA_NOTICE, "sheet": report_import.SHEET, "columns": list(report_import.COLUMNS),
+                "rows": rows, "total": found["total"]}
     if kind == "failure_reports":
         return run(m.failure_reports, position_id, _d(below, True), location_id, item_id, status, consequence,
                    failure_mode_id, part_id, since, until, q, _d(sort, "newest"), _d(limit, 100), _d(offset, 0))

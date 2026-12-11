@@ -132,3 +132,39 @@ def _failure_report_verified(s: GraphStore, org: str, p: dict) -> None:
     word = {"worked": "it worked", "not_worked": "it didn't work", "unclear": "unclear"}.get(p["result"], p["result"])
     s.patch_node(org, p["id"], {"verification": verification,
                                 "history": _report_history(r, p, f"Verified: {word}")})
+
+
+def _failure_report_imported(s: GraphStore, org: str, p: dict) -> None:
+    """failure_report.imported (Dec 2026): a past report brought in whole from a sheet
+    (report_import.py), at whatever stage it had reached, with its own dates. Its
+    history says when it was reported and ended, then who imported it."""
+    status = p["status"]
+    ended = p.get("ended") or None
+    history = [{"at": f"{p['reported_on']}T00:00:00+00:00", "by": "", "change": "Reported"}]
+    closed = rejected = no_fault = None
+    if ended and status in ("closed", "rejected", "no_fault_found"):
+        word = REPORT_STATUS_WORDS[status]
+        history.append({"at": f"{ended['on']}T00:00:00+00:00", "by": ended.get("by") or "",
+                        "change": _report_line(word, ended.get("note"))})
+        if status == "closed":
+            closed = {"on": ended["on"], "by": ended.get("by") or "", "note": ended.get("note") or ""}
+        elif status == "rejected":
+            rejected = {"on": ended["on"], "by": ended.get("by") or "", "note": ended.get("note") or "",
+                        "duplicate_of": None}
+        else:
+            no_fault = {"on": ended["on"], "by": ended.get("by") or "", "note": ended.get("note") or "",
+                        "tested_with": ""}
+    history.append({"at": p["at"], "by": p["by"], "change": _report_line("Imported", p.get("reference"))})
+    actions = [{"id": a["id"], "what": a["what"], "owner": a.get("owner", ""), "due": a.get("due"),
+                "status": a["status"], "done_on": a.get("done_on"), "work_order_id": None, "work_order_ref": "",
+                "added": {"on": p["reported_on"], "by": ""}, "ended": a.get("ended")} for a in p.get("actions") or []]
+    s.put_node(org, p["id"], "FailureReport", {
+        "number": p["number"], "position_id": p["position_id"],
+        **{k: p.get(k) for k in _REPORT_ITEM_FIELDS}, **{k: p.get(k) for k in _REPORT_FIELDS},
+        "reference": p.get("reference") or "", "status": status, "filed_on": p["reported_on"], "actions": actions,
+        "investigation": p.get("investigation"), "verification": p.get("verification"),
+        "closed": closed, "rejected": rejected, "no_fault_found": no_fault, "history": history,
+    })
+    s.put_edge(org, "REPORTED_AT", p["id"], p["position_id"])
+    _repoint(s, org, "INVOLVES", p["id"], None, p.get("item_id"))
+    _repoint(s, org, "FOUND", p["id"], None, p.get("failure_mode_id"))
