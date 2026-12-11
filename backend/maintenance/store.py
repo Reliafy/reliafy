@@ -172,6 +172,20 @@ class SqliteEventLog:
             )
             return int(cur.lastrowid)
 
+    def next_number(self, org: str, kind: str, floor: int = 0) -> int:
+        """The next number of a kind of record in an organisation (FR-1, FR-2...), from
+        a counter kept with the log, so two processes sharing it never hand out the
+        same one. ``floor``: the highest number already in use (the graph's), which
+        seeds the counter on first use and never lowers it. Erasing events
+        (``purge``) leaves the counter alone, so a number never comes back."""
+        with self._lock:
+            row = self._conn.execute(
+                "INSERT INTO events_meta (key, value) VALUES (?, ?) ON CONFLICT(key) "
+                "DO UPDATE SET value = MAX(CAST(value AS INTEGER), ?) + 1 RETURNING value",
+                (f"number:{org}:{kind}", str(int(floor) + 1), int(floor)),
+            ).fetchone()
+        return int(row[0])
+
     def since(self, seq: int, limit: int | None = None) -> list[dict]:
         with self._lock:
             rows = self._conn.execute(
@@ -269,6 +283,17 @@ class MongoEventLog:
             for old in sorted(self._own)[:-OWN_KEPT]:
                 del self._own[old]
         return seq
+
+    def next_number(self, org: str, kind: str, floor: int = 0) -> int:
+        """See ``SqliteEventLog.next_number``: a counter document per organisation and
+        kind beside the sequence counter, raised to ``floor`` and then counted up,
+        each step atomic."""
+        from pymongo import ReturnDocument
+
+        key = {"_id": f"{self._counter_id}:number:{org}:{kind}"}
+        self._counters.update_one(key, {"$max": {"n": int(floor)}}, upsert=True)
+        counter = self._counters.find_one_and_update(key, {"$inc": {"n": 1}}, return_document=ReturnDocument.AFTER)
+        return int(counter["n"])
 
     def since(self, seq: int, limit: int | None = None) -> list[dict]:
         # The counter says how far the log goes: nothing past seq, nothing to read;
@@ -608,6 +633,11 @@ class GraphStore:
 
     def events(self, org: str, limit: int = 100, since: int | None = None, type: str | None = None) -> list[dict]:
         return self.log.recent(org, limit, since, type)
+
+    def next_number(self, org: str, kind: str, floor: int = 0) -> int:
+        """The next number of a kind of record, from the log's counter (see
+        ``SqliteEventLog.next_number``)."""
+        return self.log.next_number(org, kind, floor)
 
     def load_snapshot(self, nodes: list, edges: list) -> None:
         """Fill an empty graph with the rows of another store's :meth:`snapshot`

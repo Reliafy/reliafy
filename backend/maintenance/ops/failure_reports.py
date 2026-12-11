@@ -138,7 +138,11 @@ class FailureReportOps:
         return f"{count}. Mark each done or dropped, then close."
 
     def _next_report_number(self) -> int:
-        return 1 + max((r.get("number", 0) for r in self.s.nodes(self.org, "FailureReport")), default=0)
+        """The next FR number, from the event log's counter (so two server processes
+        sharing one log never give out the same number), seeded from the highest in
+        the graph."""
+        highest = max((r.get("number", 0) for r in self.s.nodes(self.org, "FailureReport")), default=0)
+        return self.s.next_number(self.org, "FailureReport", highest)
 
     @_one_at_a_time
     def file_failure_report(self, position_id: str, title, description="", occurred_on=None, found_by="",
