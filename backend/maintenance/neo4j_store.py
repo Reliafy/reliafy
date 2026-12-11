@@ -604,6 +604,11 @@ class Neo4jGraphStore:
     def events(self, org: str, limit: int = 100, since: int | None = None, type: str | None = None) -> list[dict]:
         return self.log.recent(org, limit, since, type)
 
+    def next_number(self, org: str, kind: str, floor: int = 0) -> int:
+        """The next number of a kind of record, from the log's counter (see
+        ``SqliteEventLog.next_number``)."""
+        return self.log.next_number(org, kind, floor)
+
     # ---- writing: the graph (projectors only) -----------------------------------------
 
     def _write_now(self, pending: _Pending) -> None:

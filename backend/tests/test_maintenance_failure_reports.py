@@ -956,3 +956,65 @@ def test_the_close_rule_over_mcp(env):  # noqa: F811
 
     out = _session(env["token"], flow)
     assert out.is_error and "1 corrective action is still open (Fit seal)" in out.content[0].text
+
+
+# ---- numbers from the log's counter (Dec 2026) -------------------------------------------
+
+def test_two_processes_sharing_a_log_never_share_a_number(shared_mongo):
+    from backend.maintenance.store import MongoEventLog
+
+    a = Maintenance(GraphStore(":memory:", PROJECTORS, MongoEventLog(shared_mongo())), ORG, "ana")
+    b = Maintenance(GraphStore(":memory:", PROJECTORS, MongoEventLog(shared_mongo())), ORG, "ben")
+    pump = a.create_position("Pump")["id"]
+    b.s.sync()
+
+    def burst(who):
+        return [who.file_failure_report(pump, "Seal leaking")["number"] for _ in range(50)]
+
+    numbers = [n for got in _together(lambda: burst(a), lambda: burst(b)) for n in got]
+    assert len(numbers) == 100 and len(set(numbers)) == 100
+    a.s.sync()
+    b.s.sync()
+    assert a.s.snapshot() == b.s.snapshot()
+    before = a.s.snapshot()
+    a.s.rebuild()
+    assert a.s.snapshot() == before
+
+
+def test_the_counter_starts_from_the_numbers_already_there_and_never_goes_back(m):
+    from backend.maintenance import purge
+
+    ids = _plant(m)
+    # Reports numbered before the counter existed (as the log has them): the counter carries on after them.
+    for n in (1, 2, 7):
+        m._emit("failure_report.filed", {"id": f"old-{n}", "number": n, "position_id": ids["fan"],
+                                         "title": f"Old {n}", "occurred_on": "2026-01-01", **m._report_stamp("Ana")})
+    assert _file(m, ids["pump"])["number"] == 8
+    events = len(m.s.events(ORG, limit=10_000))
+    # A branch erased with its history (purge.py) takes FR-9 with it; the next is still FR-10.
+    drone = m.create_position("Drone")["id"]
+    assert _file(m, drone, "Prop cracked")["number"] == 9
+    gone = purge.closure(m.s, ORG, [drone])
+    m.s.log.purge(ORG, purge.plan(m.s, ORG, gone)["seqs"], "2026-12-12")
+    m.s.sync()
+    assert max(r["number"] for r in m.s.nodes(ORG, "FailureReport")) == 8
+    assert _file(m, ids["pump"])["number"] == 10
+    assert len(m.s.events(ORG, limit=10_000)) == events + 3
+    # Numbers are per workspace.
+    other = Maintenance(m.s, "user-fr-other", "x")
+    assert _file(other, other.create_position("Pump")["id"])["number"] == 1
+    before = m.s.snapshot()
+    m.s.rebuild()
+    assert m.s.snapshot() == before
+
+
+def test_both_logs_count_from_the_floor_and_never_lower(shared_mongo):
+    from backend.maintenance.store import MongoEventLog
+
+    for log in (GraphStore(":memory:", PROJECTORS).log, MongoEventLog(shared_mongo())):
+        assert log.next_number(ORG, "FailureReport", 0) == 1
+        assert log.next_number(ORG, "FailureReport", 0) == 2
+        assert log.next_number(ORG, "FailureReport", 5) == 6  # raised to what's in use
+        assert log.next_number(ORG, "FailureReport", 3) == 7  # never lowered
+        assert log.next_number("another-org", "FailureReport", 0) == 1
+        assert log.next_number(ORG, "WorkOrder", 0) == 1
