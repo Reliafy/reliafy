@@ -6,6 +6,7 @@ from mcp.server.mcpserver import Context
 from pydantic import Field
 
 from backend.maintenance.mcp_tables import FAILURE_REPORTS
+from backend.maintenance.ops.failure_reports import report_by
 from backend.maintenance.mcp_tools.shared import DateText, m_for, run
 from backend.mcp.auth import _caller
 from backend.mcp_actions import choice as _choice
@@ -18,7 +19,7 @@ def maintenance_failure_reports(
         consequence: Annotated[Literal["safety", "environmental", "operational", "non_operational", "hidden"]
                                | str | None, Field(description="The RCM vocabulary; '' = not sure.")] = None,
         failure_mode_id: str | None = None, failure_mode_text: str | None = None, item_id: str | None = None,
-        by: Annotated[str | None, Field(description="Who did it (default: the signed-in user).")] = None,
+        by: Annotated[str | None, Field(description="Who did it, when not you (kept with your name).")] = None,
         status: Annotated[Literal["reported", "investigating", "corrective_action", "verifying", "closed",
                                   "rejected", "no_fault_found", "open", "done", "dropped"] | None,
                           Field(description=(
@@ -39,7 +40,7 @@ def maintenance_failure_reports(
     everything inside it, a location, an item or a part). How-to: maintenance guide topic failures."""
     m = m_for(ctx)
     user = _caller(ctx)
-    who = by or user.get("name") or user.get("email") or ""
+    who = report_by(by, user)
     # The edits an update carries: only the fields given (null = leave it as it is).
     edits = {k: v for k, v in {
         "title": title, "description": description, "occurred_on": occurred_on, "found_by": found_by,

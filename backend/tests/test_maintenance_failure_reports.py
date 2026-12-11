@@ -649,7 +649,7 @@ def test_the_nine_routes(api):
     assert report["label"] == "FR-1" and report["item"]["serial"] == "MU-7"
     assert report["history"][0]["by"] == "Frances"  # the signed-in user's name by default
     named = api.post(f"{M}/failure-reports", json={"position_id": pump["id"], "title": "Second", "by": "Sam"}).json()
-    assert named["history"][0]["by"] == "Sam"
+    assert named["history"][0]["by"] == "Sam (recorded by Frances)"  # a name given is kept with who entered it
     assert api.post(f"{M}/failure-reports", json={"position_id": pump["id"]}).status_code == 422
     assert api.post(f"{M}/failure-reports", json={"position_id": "nope", "title": "x"}).status_code == 404
 
@@ -669,7 +669,7 @@ def test_the_nine_routes(api):
 
     patched = api.patch(f"{M}/failure-reports/{rid}", json={"title": "Seal leaking badly", "by": "Ana"})
     assert patched.status_code == 200 and patched.json()["history"][-1] == {
-        "at": patched.json()["history"][-1]["at"], "by": "Ana", "change": "Changed what happened"}
+        "at": patched.json()["history"][-1]["at"], "by": "Ana (recorded by Frances)", "change": "Changed what happened"}
     assert api.patch(f"{M}/failure-reports/{rid}", json={"nope": 1}).status_code == 422
 
     inv = api.put(f"{M}/failure-reports/{rid}/investigation", json={"root_cause_category": "wear",
@@ -834,3 +834,25 @@ def test_two_people_closing_at_once_sign_off_once(m):
         report = m.failure_report(rid)
         closes = [h for h in report["history"] if h["change"].startswith("Closed")]
         assert len(closes) == 1 and report["closed"]["by"] == closes[0]["by"]
+
+
+def test_a_name_given_is_kept_with_who_entered_it(api, monkeypatch):
+    from backend import config
+    from backend.maintenance.ops.failure_reports import report_by
+
+    frances = {"name": "Frances", "email": "fr@example.org"}
+    assert report_by(None, frances) == "Frances" and report_by(" Frances ", frances) == "Frances"
+    assert report_by("Sam", frances) == "Sam (recorded by Frances)"
+    assert report_by("Sam", {"email": "fr@example.org"}) == "Sam (recorded by fr@example.org)"
+    assert len(report_by("S" * 400, frances)) <= 200 and report_by("S" * 400, frances).endswith("(recorded by Frances)")
+    assert report_by("Sam", {}) == "Sam"
+    # A sign-off can't carry a name nobody signed in as.
+    M = "/api/maintenance"
+    pump = api.post(f"{M}/positions", json={"name": "Pump"}).json()
+    rid = api.post(f"{M}/failure-reports", json={"position_id": pump["id"], "title": "Leak"}).json()["id"]
+    api.put(f"{M}/failure-reports/{rid}/verification", json={"result": "worked"})
+    closed = api.post(f"{M}/failure-reports/{rid}/status", json={"status": "closed", "by": "The chief engineer"}).json()
+    assert closed["closed"]["by"] == "The chief engineer (recorded by Frances)"
+    # Sign-in off (one person): the name is taken as given.
+    monkeypatch.setattr(config, "AUTH_DISABLED", True)
+    assert report_by("Sam", frances) == "Sam"

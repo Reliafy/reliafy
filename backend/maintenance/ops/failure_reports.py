@@ -4,16 +4,33 @@ from __future__ import annotations
 
 import functools
 
+from backend import config
 from backend.maintenance.store import new_id
 from backend.maintenance.core.errors import Invalid, LimitReached, NotFound
 from backend.maintenance.core.helpers import _day, _list, _text, _utc_now, shortened
-from backend.maintenance.core.limits import LONG_TEXT, MAX_ACTIONS_PER_REPORT, MAX_WHYS
+from backend.maintenance.core.limits import LONG_TEXT, MAX_ACTIONS_PER_REPORT, MAX_WHYS, SHORT_TEXT
 from backend.maintenance.core.terms import (
     ACTION_STATUSES, OPEN_REPORT_STATUSES, REPORT_CONSEQUENCES, REPORT_STATUSES, REPORT_STATUS_WORDS,
     ROOT_CAUSE_CATEGORIES, VERIFICATION_RESULTS,
 )
 from backend.maintenance.projectors.failure_reports import _ACTION_FIELDS, _REPORT_ITEM_FIELDS
 from backend.maintenance.core import limits as _limits
+
+
+def report_by(given, user: dict | None) -> str:
+    """Who a change to a failure report is put down to: the signed-in person, by name
+    (else email). A caller may name someone else (a report entered for a technician);
+    with sign-in on, the record then says who entered it as well ("Sam (recorded by
+    Frances)"), so the history and the sign-off never carry a name nobody signed in as."""
+    user = user or {}
+    me = str(user.get("name") or user.get("email") or "").strip()
+    named = str(given or "").strip()
+    if not named or named == me:
+        return me
+    if config.AUTH_DISABLED or not me:
+        return named
+    tail = f" (recorded by {me})"
+    return shortened(named, max(1, SHORT_TEXT - len(tail)))[0] + tail
 
 
 def _one_at_a_time(fn):
