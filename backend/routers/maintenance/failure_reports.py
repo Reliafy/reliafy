@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import Body, Depends
 from fastapi.responses import JSONResponse
 
+from backend.maintenance.ops.failure_reports import report_by
 from backend.maintenance.service import Maintenance
 from backend.services.access import AccessCtx, get_access
 from backend.routers.maintenance._base import maintenance, maintenance_write, router, _run, WORK_ORDERS
@@ -13,11 +14,9 @@ from backend.routers.maintenance._base import maintenance, maintenance_write, ro
 # ---- failure reports: what failed, and what was done about it ---------------------------
 
 def _who(ctx: AccessCtx, body: dict | None = None) -> str:
-    """Who makes a change on a failure report: as the body says, else the signed-in
-    user's name or email."""
-    given = (body or {}).get("by")
-    user = ctx.user or {}
-    return str(given) if given else (user.get("name") or user.get("email") or "")
+    """Who makes a change on a failure report: the signed-in user's name or email; a
+    name in the body is kept with who entered it (see ``report_by``)."""
+    return report_by((body or {}).get("by"), ctx.user)
 
 
 @router.get("/failure-reports")
