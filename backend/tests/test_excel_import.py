@@ -401,3 +401,20 @@ def test_csv_dataset_upload_is_unchanged(client):
     r = client.post("/api/datasets", files={"file": ("d.csv", b"t,c\n1,0\n2,1\n", "text/csv")}, data={"no_header": "false"})
     assert r.status_code == 200 and r.json()["n_rows"] == 2
     assert [c["name"] for c in r.json()["columns"]] == ["t", "c"]
+
+
+def test_inspect_survives_an_empty_sheet_and_data_below_the_preview():
+    wb = Workbook()
+    wb.active.title = "Lives"
+    wb.active.append(["Unit", "Hours"])
+    wb.active.append(["P1", 120])
+    wb.create_sheet("Empty")
+    late = wb.create_sheet("Late")
+    late.cell(row=excel.PREVIEW_ROWS + 5, column=1, value="Hours")
+    buf = io.BytesIO()
+    wb.save(buf)
+    sheets = {s["name"]: s for s in excel.inspect(buf.getvalue(), "w.xlsx")["sheets"]}
+    assert sheets["Lives"]["guessed_header_row"] == 1
+    assert sheets["Empty"]["guessed_header_row"] == 0
+    assert sheets["Empty"]["preview"] == []
+    assert sheets["Late"]["guessed_header_row"] in (0, 1)
