@@ -71,6 +71,9 @@ class FailureReportReadOps:
         elif verification["result"] == "not_worked":
             reasons.append("The verification says it didn't work. Add another corrective action and verify again, "
                            "or reject the report.")
+        still_open = self._actions_still_open(r)
+        if still_open:
+            reasons.append(still_open)
         return {"close": not reasons} | ({"reasons": reasons} if reasons else {})
 
     def _report_item_view(self, r: dict) -> dict | None:
