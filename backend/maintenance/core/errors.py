@@ -31,6 +31,13 @@ class NeedsChoice(Invalid):
         self.choice = choice
 
 
+class Changed(Invalid):
+    """Someone else changed the same thing while the caller had it open (HTTP 409):
+    nothing was saved, so their change isn't lost under the caller's older copy."""
+
+    status = 409
+
+
 class LimitReached(Invalid):
     """An organisation has reached one of its limits (HTTP 422)."""
 

@@ -201,3 +201,18 @@ test("a report with no item, and a no fault found, say why they aren't in the li
   assert.match(lifeDataText({ counts: false, removal: true, why: "no fault found: kept as a removal, not counted as a failure" }),
     /^Not in the life data: no fault found/);
 });
+
+test("saving an investigation sends only what changed, with what was read", async () => {
+  const { investigationBody } = await import("./failureReports.js");
+  const inv = { notes: "Winding burnt", root_cause_category: "design", root_cause: "", whys: ["No grease"] };
+  // Nothing changed: nothing to put over anyone's words.
+  assert.deepEqual(investigationBody(inv, { notes: " Winding burnt ", category: "design", rootCause: "", whys: ["No grease", ""] }), { base: {} });
+  // One field changed: that field, and what it was.
+  assert.deepEqual(investigationBody(inv, { notes: "Winding burnt", category: "design", rootCause: "Undersized", whys: ["No grease"] }),
+    { root_cause: "Undersized", base: { root_cause: "" } });
+  // A category cleared goes as "" (null would keep the old one); the first save has an empty base.
+  assert.deepEqual(investigationBody(inv, { notes: "Winding burnt", category: "", rootCause: "", whys: ["No grease"] }),
+    { root_cause_category: "", base: { root_cause_category: "design" } });
+  assert.deepEqual(investigationBody(null, { notes: "Dry", category: "", rootCause: "", whys: ["", "Why"] }),
+    { notes: "Dry", whys: ["Why"], base: { notes: "", whys: [] } });
+});

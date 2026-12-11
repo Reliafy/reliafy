@@ -856,3 +856,33 @@ def test_a_name_given_is_kept_with_who_entered_it(api, monkeypatch):
     # Sign-in off (one person): the name is taken as given.
     monkeypatch.setattr(config, "AUTH_DISABLED", True)
     assert report_by("Sam", frances) == "Sam"
+
+
+def test_two_people_investigating_dont_lose_each_others_words(api):
+    M = "/api/maintenance"
+    pump = api.post(f"{M}/positions", json={"name": "Pump"}).json()
+    rid = api.post(f"{M}/failure-reports", json={"position_id": pump["id"], "title": "Leak"}).json()["id"]
+    put = lambda body: api.put(f"{M}/failure-reports/{rid}/investigation", json=body)  # noqa: E731
+    # Both open the report with nothing investigated. Ana saves what she found...
+    assert put({"notes": "Winding burnt", "base": {"notes": ""}, "by": "Ana"}).status_code == 200
+    # ...then Ben, from his older copy, saves a root cause: both are kept.
+    merged = put({"root_cause_category": "design", "root_cause": "Undersized",
+                  "base": {"root_cause_category": "", "root_cause": ""}, "by": "Ben"})
+    assert merged.status_code == 200
+    inv = merged.json()["investigation"]
+    assert (inv["notes"], inv["root_cause_category"], inv["root_cause"]) == ("Winding burnt", "design", "Undersized")
+    # Cy, also from the first copy, writes other notes: refused, nothing saved, and it says whose are there.
+    clash = put({"notes": "Bearing seized", "base": {"notes": ""}, "by": "Cy"})
+    assert clash.status_code == 409 and clash.json()["detail"].startswith(
+        "What was found changed while you had this report open (the investigation was last saved by Ben (recorded")
+    after = api.get(f"{M}/failure-reports/{rid}").json()
+    assert after["investigation"]["notes"] == "Winding burnt" and len(after["history"]) == 3
+    # Sending the same words as are there, or from an up-to-date copy, is fine; so is no base at all.
+    assert put({"notes": "Winding burnt", "base": {"notes": ""}}).status_code == 200
+    assert put({"notes": "Winding burnt, bearing seized", "base": {"notes": "Winding burnt"}}).status_code == 200
+    assert put({"whys": ["No grease"], "base": {"whys": []}}).status_code == 200
+    assert put({"whys": ["Wrong part"], "base": {"whys": []}}).status_code == 409
+    assert put({"root_cause_category": "", "base": {"root_cause_category": "design"}}).json()["investigation"][
+        "root_cause_category"] is None
+    assert put({"notes": "Replaced"}).status_code == 200
+    assert put({"notes": "x", "base": "nope"}).status_code == 422
