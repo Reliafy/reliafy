@@ -57,7 +57,9 @@ export const EXPLORER_PATH = "/asset-register/explorer";
 export const STRUCTURE_PATH = "/systems/structure";
 
 // `needs` names what an entry or child needs: "maintenance" (Reliafy
-// Maintenance is on and the user may use it), "agent" (the Reliability Agent
+// Maintenance is on and the user may use it), "tree" (Maintenance is on: the
+// asset tree and its failure reports, open to every signed-in account since
+// 12 Dec 2026), "agent" (the Reliability Agent
 // is on), "risk" (the workspace uses it: it tracks items or has a degradation
 // or condition-and-life model; or the menu preview is on), "preview" (the
 // deployment shows the menu's not-yet-built entries as blank pages,
@@ -93,7 +95,7 @@ export const ENTRIES = [
   // tabs), and every position's, location's, item's and part's own page. One
   // entry, no children.
   {
-    id: "assets", label: "Assets", to: "/asset-register", needs: "maintenance",
+    id: "assets", label: "Assets", to: "/asset-register", needs: "tree",
     match: ["/asset-register", STRUCTURE_PATH],
   },
 

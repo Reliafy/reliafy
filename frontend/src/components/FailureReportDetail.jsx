@@ -14,6 +14,7 @@ import { SHORT_TEXT, tooLong } from "../maintenanceText.js";
 import { useAuth } from "../AuthProvider.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import MaintenancePhotos from "./MaintenancePhotos.jsx";
+import { explorerCmms } from "../explorerTabs.js";
 import { Field, fmtDate } from "./MaintenanceParts.jsx";
 import NewFailureReportModal from "./NewFailureReportModal.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
@@ -184,7 +185,9 @@ function Actions({ report, editable, today, onAdd, onUpdate, onRaise, busy }) {
   const actions = report.actions || [];
   // Work management off (workManagement.js): an action keeps a reference kept elsewhere
   // and is marked done here; no work order is raised, linked or shown.
-  const workOrders = useWorkManagementOn();
+  // Work orders: with work management on, and for an account that has them (not one with the tree
+  // and failure reports alone, explorerTabs.js explorerCmms): else a reference kept elsewhere.
+  const workOrders = useWorkManagementOn() && explorerCmms();
   const wos = useReportWorkOrders(report, editable && workOrders);
   const add = async () => {
     const ok = await onAdd({ what: what.trim(), owner: owner.trim(), due: due || null, work_order_ref: ref.trim(),
@@ -569,11 +572,11 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
         </Fold>
       )}
 
-      <MaintenancePhotos targetId={report.id} targetName={report.label} targetKind="FailureReport" photos={report.photos || []} onChanged={load}
+      {explorerCmms() && <MaintenancePhotos targetId={report.id} targetName={report.label} targetKind="FailureReport" photos={report.photos || []} onChanged={load}
                          related={[
                            p.id ? { id: p.id, kind: "Position", name: p.name } : null,
                            report.item?.id && report.item.exists !== false ? { id: report.item.id, kind: "Item", name: report.item.name } : null,
-                         ].filter(Boolean)} />
+                         ].filter(Boolean)} />}
 
       <Panel.Section title="History" count={historyRows(report.history).length || null} fold={false} className="fr-card">
         <ul className="fr-history">

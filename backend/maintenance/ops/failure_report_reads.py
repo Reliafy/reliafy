@@ -93,7 +93,11 @@ class FailureReportReadOps:
         return sum(1 for a in r.get("actions") or [] if a.get("status") == "open")
 
     def _action_view(self, a: dict) -> dict:
-        """A corrective action, with the work order it links (number, title, status)."""
+        """A corrective action, with the work order it links (number, title, status).
+        For an account without work orders (``cmms`` off), the action alone: no link,
+        and no id it couldn't open (a typed reference, work_order_ref, stays)."""
+        if not self.cmms:
+            return {**{k: v for k, v in a.items() if k != "work_order_id"}, "work_order": None}
         wo = a.get("work_order_id") and self.s.node(self.org, a["work_order_id"], "WorkOrder")
         return {**a, "work_order": {"id": wo["id"], "number": wo["number"], "title": wo.get("title"),
                                     "status": wo.get("status")} if wo else None}

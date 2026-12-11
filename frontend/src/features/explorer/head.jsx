@@ -9,7 +9,7 @@ import { rollupText as modelRollup, classModelHint } from "../../explorerModels.
 import { HeaderTabs, SlimHeader, fullPagePath } from "../../components/TreeDetail.jsx";
 import { RollupBadges } from "../../components/RcmStatusBadge.jsx";
 import { cellRow, isRcmRow } from "../../explorerRcm.js";
-import { rowKind, tabsFor } from "../../explorerTabs.js";
+import { explorerCmms, rowKind, tabsFor } from "../../explorerTabs.js";
 import { PlusIcon } from "../../components/LibRows.jsx";
 import { explorerRowMenu } from "../../explorerMenu.js";
 import { NEVER_FAILS, rollupOf } from "./pieces.js";
@@ -32,7 +32,8 @@ export function buildHead(scope) {
     const ids = new Set(own.flatMap((it) => [it.id, ...(it.items || []).map((s) => s.id)]));
     const more = list.filter((it) => !it.separator && !ids.has(it.id))
       .map((it) => ({ ...it, add: false, ...(it.disabled && !it.reason ? { reason: it.title || "Not available for this row." } : {}) }));
-    const page = fullPagePath(row);
+    // The full pages are the rest of Maintenance's too: the tree and failure reports alone stay here.
+    const page = explorerCmms() ? fullPagePath(row) : null;
     const items = explorerRowMenu(row, [...own, ...more, ...(page ? [{ id: "open-full", label: "Open the full page", to: page }] : [])], { tree: treeChangesOf(row) });
     const bind = (it) => (it.separator ? it : {
       ...it, onSelect: it.onSelect || (it.to ? undefined : () => rowAction(row, it.id)), ...(it.items ? { items: it.items.map(bind) } : {}),

@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from backend.db import get_session
 from backend.maintenance.service import Invalid, Maintenance
 from backend.services.access import AccessCtx, get_access
-from backend.routers.maintenance._base import maintenance, maintenance_write, router, _run
+from backend.routers.maintenance._base import maintenance, maintenance_write, tree_maintenance_write, router, _run
 
 
 @router.patch("/tasks/{task_id}")
@@ -138,7 +138,7 @@ def retire_task(task_id: str, body: dict = Body(default={}), m: Maintenance = De
 @router.post("/positions/{position_id}/retire")
 def retire_position(position_id: str, body: dict = Body(default={}), session=Depends(get_session),
                     ctx: AccessCtx = Depends(get_access),
-                    m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+                    m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     # cascade: a delete (everything inside goes, nothing refuses); dry_run: only count what would go,
     # and name the RBDs built from the tree that have blocks for it (rbds: they keep them).
     from backend.maintenance import rbd_tree_plan as tp
@@ -154,11 +154,11 @@ def retire_position(position_id: str, body: dict = Body(default={}), session=Dep
 
 
 @router.post("/fitments/{fitment_id}/void")
-def void_fitment(fitment_id: str, body: dict = Body(default={}), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def void_fitment(fitment_id: str, body: dict = Body(default={}), m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     return _run(lambda: (m.void_fitment(fitment_id, body.get("reason", "")), {"voided": fitment_id})[1])
 
 
 @router.patch("/fitments/{fitment_id}")
-def correct_fitment(fitment_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def correct_fitment(fitment_id: str, body: dict = Body(...), m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     return _run(m.correct_fitment, fitment_id, body.get("start"), body.get("end"), body.get("from_precision"),
                 body.get("to_precision"))

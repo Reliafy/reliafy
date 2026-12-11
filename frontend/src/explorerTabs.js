@@ -77,6 +77,20 @@ export const EXPLORER_SIGNALS_TAB = false;
 // (maintenanceRedirect turns its ?package=, ?task= and ?mview= into the table's own).
 export const EXPLORER_LSA_TAB = false;
 
+// The asset tree and failure reports are open to every account (Derryn, 12 Dec 2026); the rest of
+// Maintenance (tasks, packages, strategy, RCM, measurements, models, operations, stock) stays with
+// the accounts allowed it. Without it, a row has Summary and Failure reports alone. Set once the
+// app knows (RolesProvider, from GET /api/maintenance/access); until then nothing is hidden, so an
+// address naming another tab isn't turned to Summary before the answer.
+let cmmsOn = true;
+export const TREE_ONLY_TABS = new Set(["summary", "reports"]);
+export function setExplorerCmms(on) {
+  cmmsOn = on !== false;
+}
+export function explorerCmms() {
+  return cmmsOn;
+}
+
 const HIDDEN_WHEN_OFF = { parts: EXPLORER_PARTS_CLASSES_TABS, classes: EXPLORER_PARTS_CLASSES_TABS, signals: EXPLORER_SIGNALS_TAB, lsa: EXPLORER_LSA_TAB };
 const offered = (t) => HIDDEN_WHEN_OFF[t.id] !== false;
 
@@ -237,7 +251,7 @@ export function forecastRedirect(params, { tabKey = "tab" } = {}) {
 // The tab the address asks for, if it's one (else Summary).
 export function tabParam(value) {
   const id = TAB_ALIASES[value] || value;
-  return BY_ID.has(id) ? id : DEFAULT_TAB;
+  return BY_ID.has(id) && (cmmsOn || TREE_ONLY_TABS.has(id)) ? id : DEFAULT_TAB;
 }
 
 // Is the row part of a product's design (its top position, marked `design`,
@@ -265,7 +279,7 @@ export function rowKind(row) {
 export function tabsFor(row) {
   if (!row) return [];
   const design = isDesignRow(row);
-  return TABS.filter((t) => offered(t) && t.kinds.includes(row.type) && !(design && t.asset && !t.designKinds?.includes(row.type))
+  return TABS.filter((t) => offered(t) && (cmmsOn || TREE_ONLY_TABS.has(t.id)) && t.kinds.includes(row.type) && !(design && t.asset && !t.designKinds?.includes(row.type))
     && !(design && row.type === "loc" && t.notDesignLoc))
     .map((t) => (design && (t.designLabel || t.designTitle) ? { ...t, label: t.designLabel || t.label, title: t.designTitle || t.title } : t))
     .map((t) => (t.titleBy?.[row.type] ? { ...t, title: t.titleBy[row.type] } : t));

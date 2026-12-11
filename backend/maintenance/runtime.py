@@ -19,7 +19,7 @@ from backend.db import get_db, is_simulated
 from backend.maintenance import captures as captures_mod
 from backend.maintenance import documents as documents_mod
 from backend.maintenance import photos as photos_mod
-from backend.maintenance.access import allowed
+from backend.maintenance.access import allowed, tree_allowed
 from backend.maintenance.service import PROJECTORS, Maintenance, NotFound
 from backend.maintenance.store import GraphStore, MongoEventLog, new_id
 
@@ -251,9 +251,42 @@ def link_payload(request_or_base, m: Maintenance, target: dict, caption: str = "
             "max_photos": photos_mod.MAX_PER_LINK}
 
 
-def maintenance_or_none(ctx) -> Maintenance | None:
+def maintenance_or_none(ctx, tree: bool = False) -> Maintenance | None:
     """The caller's Maintenance in their active workspace, or None where they may
-    not use it (the routes answer 404 then)."""
-    if not allowed(ctx.user):
+    not use it (the routes answer 404 then). ``tree``: a route of the asset tree or
+    its failure reports, open to every signed-in account (access.tree_allowed); one
+    who isn't :func:`allowed` gets a Maintenance with ``cmms`` off and, on the Free
+    plan in their own workspace, the Free caps (core/free_caps.py)."""
+    if allowed(ctx.user):
+        return Maintenance(get_store(), ctx.write_owner, ctx.uid, time_zone=ctx.time_zone)
+    if not (tree and tree_allowed(ctx.user)):
         return None
-    return Maintenance(get_store(), ctx.write_owner, ctx.uid, time_zone=ctx.time_zone)
+    m = Maintenance(get_store(), ctx.write_owner, ctx.uid, time_zone=ctx.time_zone)
+    m.cmms = False
+    m.free_caps = free_caps_of(ctx)
+    return m
+
+
+def free_caps_of(ctx) -> dict | None:
+    """The Free caps on the tree and failure reports for this caller here: in their
+    own workspace on a plan with caps; None in a team's (editing there needs Pro),
+    with billing off, and for Pro and operators."""
+    from backend.services import billing as billing_service
+
+    if not config.BILLING_ENABLED or not ctx.is_personal or billing_service.is_admin_user(ctx.user):
+        return None
+    plan = billing_service.account(get_db(), ctx.uid)["active_plan"]
+    caps = {kind: billing_service.cap_for(kind, plan) for kind in ("tree_lines", "failure_reports")}
+    return caps if any(v is not None for v in caps.values()) else None
+
+
+def _register_counts() -> None:
+    """The Billing page's counts of the tree's lines and failure reports (billing.owned_count)."""
+    from backend.maintenance.core.free_caps import in_use
+    from backend.services import billing as billing_service
+
+    for kind in billing_service.MAINTENANCE_KINDS:
+        billing_service.register_graph_count(kind, lambda uid, kind=kind: in_use(get_store(), uid, kind))
+
+
+_register_counts()

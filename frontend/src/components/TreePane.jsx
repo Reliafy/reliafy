@@ -8,7 +8,7 @@ import { Chevron, Highlight, PinIcon } from "./OutlineBits.jsx";
 import { NotesMark, Cell, CellEditor, LevelIcon, PhoneStatus, cellHint, cellTip, phoneLine } from "./RcmWorksheet.jsx";
 import useOutlineNav from "./useOutlineNav.js";
 import { pinsSkip, tailFor } from "../outlineTree.js";
-import { ARRANGEMENTS, CHIP_MARK, PANE, chipsFor, TREE_ROW_MARKERS, clampWidth, markersOf, nextGutter } from "../assetTree.js";
+import { arrangementsOffered, CHIP_MARK, PANE, chipsFor, TREE_ROW_MARKERS, clampWidth, markersOf, nextGutter } from "../assetTree.js";
 import { TASK_WITH_INTERVAL, cellRow, fitWidths, isRcmRow, opensWide, phonePositionLine } from "../explorerRcm.js";
 import { isFullScreenKey } from "../fullScreen.js";
 import { LEVEL_OF, NAME_COLUMN, ROLE } from "../rcmWorksheet.js";
@@ -976,7 +976,7 @@ export default function TreePane({ pane, tree, rows, tools, arrange, pin, slots 
       {/* Cut short where the pane is narrow (the switch keeps its words): the whole title in its tooltip. */}
       {wide ? <div className="tt-title"><TitleTag className="tp-title" title={typeof title === "string" ? title : undefined}>{title}</TitleTag></div>
         : <TitleTag className="tp-title" title={typeof title === "string" ? title : undefined}>{title}</TitleTag>}
-      {canArrange && <ArrangeSwitch value={mode} options={arrangements || ARRANGEMENTS} onChange={onMode} locked={lockWhy ? true : arrangeLocked} />}
+      {canArrange && <ArrangeSwitch value={mode} options={arrangements || arrangementsOffered()} onChange={onMode} locked={lockWhy ? true : arrangeLocked} />}
       {/* Folding is for the Summary tab; on the RCM and FME(C)A tabs the tree
           is the table's first column, so the button stays, greyed, and says
           why: the pane's header looks the same on every tab. */}

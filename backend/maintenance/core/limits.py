@@ -28,6 +28,7 @@ MAX_LIST = 100  # ids or entries given in one request
 MAX_CAUSES = 50  # lower functional failures one functional failure results from
 MAX_POSITIONS = 20_000
 MAX_ITEMS = 50_000
+MAX_LOCATIONS = 20_000
 MAX_TASKS = 100_000
 MAX_PHOTOS = 5_000
 MAX_PART_LISTINGS = 100_000  # entries on positions' parts lists

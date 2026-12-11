@@ -68,9 +68,9 @@ def test_graph_access_only_and_access_says_who_has_it(env):
     env.db.app_settings.insert_one(dict(DESIGN))
     env.as_user(OTHER)  # Maintenance, but no graph access
     assert env.client.get("/api/maintenance/graph/design").status_code == 404
-    assert env.client.get("/api/maintenance/access").json() == {"allowed": True, "graph": False}
+    assert env.client.get("/api/maintenance/access").json() == {"allowed": True, "tree": True, "graph": False}
     env.as_user(OWNER)
-    assert env.client.get("/api/maintenance/access").json() == {"allowed": True, "graph": True}
+    assert env.client.get("/api/maintenance/access").json() == {"allowed": True, "tree": True, "graph": True}
     assert env.client.get("/api/maintenance/graph/design").status_code == 200
 
 

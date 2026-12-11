@@ -4,6 +4,7 @@ import { dismissRolesOffer, getMaintenanceAccess, getMyRoles, setMyRoles, shellR
 import { useAppConfig, useWorkManagementOn } from "./ConfigProvider.jsx";
 import { useWorkspace } from "./WorkspaceProvider.jsx";
 import { buildMenu, crumbsFor, liveEntries, rolesInUse } from "./navigation.js";
+import { setExplorerCmms } from "./explorerTabs.js";
 
 const RolesContext = createContext({
   roles: [],
@@ -59,6 +60,8 @@ export function RolesProvider({ children }) {
   // Reliafy Maintenance is for its operators only: the same check its pages make.
   // Graph access (the Data model page) comes with the same answer.
   const [maintenanceAllowed, setMaintenanceAllowed] = useState(false);
+  // The asset tree and failure reports: every signed-in account (Derryn, 12 Dec 2026).
+  const [treeAllowed, setTreeAllowed] = useState(false);
   const [graphAllowed, setGraphAllowed] = useState(false);
   useEffect(() => {
     if (!maintenanceEnabled) return undefined;
@@ -67,6 +70,9 @@ export function RolesProvider({ children }) {
       .then((a) => {
         if (!alive) return;
         setMaintenanceAllowed(!!a.allowed);
+        setTreeAllowed(!!(a.allowed || a.tree));
+        // The Explorer offers the rest of Maintenance's tabs only with it (explorerTabs.js).
+        setExplorerCmms(!!a.allowed);
         setGraphAllowed(!!(a.allowed && a.graph));
       })
       .catch(() => {});
@@ -87,6 +93,7 @@ export function RolesProvider({ children }) {
   const value = useMemo(() => {
     const has = {
       maintenance: !!(maintenanceEnabled && maintenanceAllowed), agent: !!agentEnabled, preview: !!previewOn,
+      tree: !!(maintenanceEnabled && treeAllowed),
       risk: !!(uses.risk || previewOn),
       graph: !!(maintenanceEnabled && graphAllowed),
       work_orders: !!(maintenanceEnabled && maintenanceAllowed && workOrders),
@@ -97,7 +104,7 @@ export function RolesProvider({ children }) {
       live: liveEntries(has),
       menu: buildMenu({ roles: inUse.roles, has }),
     };
-  }, [state, saveRoles, dismissOffer, noteUse, uses, maintenanceEnabled, maintenanceAllowed, graphAllowed, agentEnabled,
+  }, [state, saveRoles, dismissOffer, noteUse, uses, maintenanceEnabled, maintenanceAllowed, treeAllowed, graphAllowed, agentEnabled,
     previewOn, rolesOn, workOrders]);
   return <RolesContext.Provider value={value}>{children}</RolesContext.Provider>;
 }

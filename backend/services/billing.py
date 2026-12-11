@@ -447,13 +447,28 @@ MODEL_COLLECTIONS = ("models", "recurrent_models", "alt_models")
 
 def owned_count(db, uid: str, collection: str) -> int:
     """Count items the user actually owns (shared samples don't count). The
-    "models" kind is all three saved model kinds together."""
+    "models" kind is all three saved model kinds together. The tree's lines and
+    failure reports are counted in the user's own maintenance workspace."""
+    if collection in MAINTENANCE_KINDS:
+        count = _GRAPH_COUNTS.get(collection)
+        return count(uid) if count is not None and config.MAINTENANCE_ENABLED else 0
     names = MODEL_COLLECTIONS if collection == "models" else (collection,)
     return sum(db[name].count_documents({"owner_id": uid}) for name in names)
 
 
+# Kept in the maintenance graph, not a collection (backend/maintenance/core/free_caps.py):
+# counted by the function Maintenance registers (services never import it).
+MAINTENANCE_KINDS = ("tree_lines", "failure_reports")
+_GRAPH_COUNTS: dict = {}
+
+
+def register_graph_count(kind: str, count) -> None:
+    """How to count ``kind`` (one of MAINTENANCE_KINDS) for a user: ``count(uid) -> int``."""
+    _GRAPH_COUNTS[kind] = count
+
 CAPPED_KINDS = ("datasets", "models", "rbds", "degradation_models", "tracked_items", "rcm_studies", "fleets",
-                "outage_logs", "fault_trees", "reliability_predictions", "maintainability_predictions")
+                "outage_logs", "fault_trees", "reliability_predictions", "maintainability_predictions",
+                "tree_lines", "failure_reports")
 
 
 def plan_caps(plan: str) -> dict | None:
@@ -483,6 +498,8 @@ _CAP_NOUNS = {
     "fault_trees": ("saved fault tree", "saved fault trees"),
     "reliability_predictions": ("saved reliability prediction", "saved reliability predictions"),
     "maintainability_predictions": ("saved maintainability prediction", "saved maintainability predictions"),
+    "tree_lines": ("line in the asset tree", "lines in the asset tree"),
+    "failure_reports": ("failure report", "failure reports"),
 }
 
 

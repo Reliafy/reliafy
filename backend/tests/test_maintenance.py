@@ -173,10 +173,10 @@ def test_api_is_off_unless_enabled_and_works_when_on(monkeypatch):
         assert client.get("/api/config").json()["maintenance"] is False
 
         monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
-        assert client.get("/api/maintenance/access").json() == {"allowed": False, "graph": False}
+        assert client.get("/api/maintenance/access").json() == {"allowed": False, "tree": True, "graph": False}
         assert client.get("/api/maintenance/overview").status_code == 404  # not on the list
         monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
-        assert client.get("/api/maintenance/access").json() == {"allowed": True, "graph": False}
+        assert client.get("/api/maintenance/access").json() == {"allowed": True, "tree": True, "graph": False}
         made = client.post("/api/maintenance/positions", json={"name": "Pool pump"})
         assert made.status_code == 200, made.text
         pid = made.json()["id"]

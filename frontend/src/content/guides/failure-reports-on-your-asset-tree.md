@@ -2,19 +2,15 @@
 title: "Record a failure, find its cause and check the fix worked"
 task: "How do I report a failure at a position, investigate it, record the corrective action, verify it worked and close the loop?"
 category: "Maintenance strategy"
-prerequisites: "A position in your asset tree."
+prerequisites: "A position in your asset tree (the first section says how to add one)."
 order: 26
-# Reliafy Maintenance is operators-only for now: this guide is linked from the
-# Explorer's History tab itself and stays out of the index until Maintenance opens.
-hidden: true
 ---
 
 A failure report records one thing that went wrong, at one position in your
 asset tree, and follows it until it can't happen again. Engineers call the
 whole loop FRACAS (failure reporting, analysis and corrective action system);
-in Reliafy it's the **History** tab of the Explorer (**Field reports** on a
-product's design), and the loop has
-five stages:
+in Reliafy it's the **History** tab of the Explorer, and the loop has five
+stages:
 
 1. **Reported** — what happened, where, when, who found it, and how bad it was.
 2. **Investigating** — what was found, and the root cause (ask *why* until the
@@ -29,6 +25,23 @@ five stages:
    counts as a failure.
 
 Every change is kept with who made it and when, so the history is the record.
+
+## Start with a position
+
+A report sits at a position: a slot in your asset tree that something fills,
+such as "Duty pump" or the motor inside it.
+
+1. Open **Assets** and choose **New asset**. Give it the name of the site
+   (for example "Riverside pumping station").
+2. Add a position at it (for example "Pump set 1"), and positions inside that
+   one with **New position inside** from its row's menu (right-click, or its
+   **⋯**).
+3. To record what's fitted, pick the position and choose **Fit an item…** on
+   its **Summary**: the item's name, its serial number and the date it went in.
+
+On the Free plan your own tree holds 5 lines (places, positions and items
+together) and 5 failure reports; Pro has no limit. In a team's workspace the
+team's plan applies.
 
 ## See what has failed, here and below
 
@@ -56,19 +69,16 @@ The item fitted at the position is recorded with the report, so the report
 still says what was there even if the item is replaced later. A position with
 nothing fitted takes a report too: it's kept at the position, with no item.
 
-On a product's page, **Report a failure** asks which built item (by serial)
-and then where on it: the whole item, or any position inside it.
-
 Choose the consequence in the same words RCM uses (safety, environmental,
 operational, non-operational, or hidden), so a report can be compared with
 what the RCM expected of that failure mode. Pick the failure mode from the
-position's own list, from the modes analysed on the positions above it (an
-FME(C)A on a pump set covers its coupling), or describe a new one.
+position's own list, from the modes analysed on the positions above it, or
+describe a new one.
 
 A report counts in the position's life data straight away: the item fitted
 then is counted as failed on the day the report gives, even before it's
-replaced. When a work order later replaces it for the same failure, that ends
-the same life, so the failure is never counted twice. A rejected report doesn't
+replaced. When it's later replaced for the same failure, that ends the same
+life, so the failure is never counted twice. A rejected report doesn't
 count, and neither does one with no fault found: if the item came off for it,
 that life ends as still working (censored). A report with no item isn't in
 any item's life data. The report's facts say which item it counts against.
@@ -81,15 +91,10 @@ under the facts, and the card for the current stage is open.
 - **Investigation** — write what was found, pick a root cause category and say
   the cause in a line. The *whys* are a short list: add one each time you ask
   why, up to seven.
-- **Corrective actions** — add each action with its owner and due date. Pick
-  the work order that carries it out, or use **Raise work order** on the action
-  to open a corrective work order on the position, linked both ways (the work
-  order names the report). A number kept in another system goes in the
-  reference box. Mark an action **Done** when it is, or **Drop** it if it isn't
-  needed after all. Where work management is turned off, everything here works
-  the same (a corrective action can change the design or the maintenance plan),
-  except that there are no work orders to pick or raise: keep a reference
-  instead.
+- **Corrective actions** — add each action with its owner and due date. A
+  number or link kept in another system (the job that carries it out, say)
+  goes in the reference box. Mark an action **Done** when it is, or **Drop** it
+  if it isn't needed after all.
 - **Verification** — say whether the action worked. Beside it Reliafy shows
   the repeat check: whether the same position has failed again since the
   action was done, and whether it was the same failure mode.
@@ -103,24 +108,23 @@ under the facts, and the card for the current stage is open.
   wrong, record what the test found and how it was tested.
 
 A closed, rejected or no-fault-found report can be reopened at any stage; its sign-off stays in
-the history. Photos can be added to a report as they can to a work order.
+the history.
 
 ## Rank what fails most
 
 On a position's **History** tab, switch **Reports · Ranking** to **Ranking**. It
-counts every failure at that position and everything inside it (on a
-product's design, on every item built from it) over the **last 12 months**,
+counts every failure at that position and everything inside it over the
+**last 12 months**,
 or **All**, or your own **Dates**, and ranks them:
 
-- **Group by** — **Position** (each position just below the one you opened; on
-  a product, each unit built), **Part** (part number, else item class) or
+- **Group by** — **Position** (each position just below the one you opened),
+  **Part** (part number, else item class) or
   **Failure mode**.
 - **Rank by** — **Failures** (the count), **Failure rate** (per 1,000
   operating hours), **Downtime** or **Cost**.
 
 A failure is a failure report (not rejected) or a failure recorded in the
-maintenance history (an item removed for a failure, found failed at an
-inspection, or repaired for a failure mode). A logged failure within 14 days of
+position's history (an item removed for a failure). A logged failure within 14 days of
 a report at the same position, with the same failure mode or none, is the same
 failure and is counted once. **No fault found** is shown beside each row but is
 never counted as a failure.
@@ -137,7 +141,7 @@ ranking never calls anything good or bad: you decide what the numbers mean.
 Operating hours come from each position's duty (its operating plan), else the
 recent rate of its hours readings, else running all the time (24 h a day); the
 fold **How this is counted** says which. Downtime and cost are each failure's
-figures from its failure mode (or its position's class), set on the RCM tab.
+figures from its failure mode (or its position's class), where they're set.
 
 The Pareto chart shows the groups by the measure you ranked by, with the
 cumulative share as a line. **Export CSV** saves the table; a row's **⋯ › Open
@@ -146,9 +150,8 @@ it in the tree.
 
 ## What the list tells you over time
 
-Reports at the same position with the same failure mode are the signal that a
-maintenance decision needs another look: the RCM tab shows the decision for
-each failure mode, and the failure reports show whether it is holding. Use the
-**Rejected** chip to find reports that turned out to be duplicates, and the
+Reports at the same position with the same failure mode are the signal that
+the way it's looked after needs another look: the failure reports show whether
+a fix is holding. Use the **Rejected** chip to find reports that turned out to be duplicates, and the
 **All** chip to see the whole history of a position before you change its
 strategy.

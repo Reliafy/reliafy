@@ -6,7 +6,7 @@ from fastapi import Body, Depends
 from fastapi.responses import JSONResponse
 
 from backend.maintenance.service import Maintenance
-from backend.routers.maintenance._base import maintenance_write, router, _run
+from backend.routers.maintenance._base import maintenance_write, tree_maintenance_write, router, _run
 
 
 # ---- retiring the rest of the tree, and restoring anything -------------------------------
@@ -14,31 +14,31 @@ from backend.routers.maintenance._base import maintenance_write, router, _run
 
 @router.post("/positions/{position_id}/restore")
 def restore_position(position_id: str, body: dict = Body(default={}),
-                     m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+                     m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     # cascade: undo its latest delete, with everything that took.
     return _run(m.restore_position, position_id, bool((body or {}).get("cascade")))
 
 
 @router.post("/locations/{location_id}/retire")
 def retire_location(location_id: str, body: dict = Body(default={}),
-                    m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+                    m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     return _run(m.retire_location, location_id, body.get("reason", ""), bool(body.get("cascade")),
                 bool(body.get("dry_run")))
 
 
 @router.post("/locations/{location_id}/restore")
 def restore_location(location_id: str, body: dict = Body(default={}),
-                     m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+                     m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     return _run(m.restore_location, location_id, bool((body or {}).get("cascade")))
 
 
 @router.post("/items/{item_id}/retire")
-def retire_item(item_id: str, body: dict = Body(default={}), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def retire_item(item_id: str, body: dict = Body(default={}), m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     return _run(m.retire_item, item_id, body.get("reason", ""))
 
 
 @router.post("/items/{item_id}/delete")
-def delete_item(item_id: str, body: dict = Body(default={}), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def delete_item(item_id: str, body: dict = Body(default={}), m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """Delete an item (it's retired: its history stays, restore brings it back); a built
     item at the top of its tree takes the tree with it. dry_run (the default) only says
     what would go, or why it can't."""
@@ -47,13 +47,13 @@ def delete_item(item_id: str, body: dict = Body(default={}), m: Maintenance = De
 
 
 @router.post("/items/{item_id}/undelete")
-def undelete_item(item_id: str, m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def undelete_item(item_id: str, m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """Undo an item's delete: the item back, with the tree that went with it."""
     return _run(m.restore_deleted_item, item_id)
 
 
 @router.post("/items/{item_id}/restore")
-def restore_item(item_id: str, m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def restore_item(item_id: str, m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     return _run(m.restore_item, item_id)
 
 
@@ -63,7 +63,7 @@ def restore_task(task_id: str, m: Maintenance = Depends(maintenance_write)) -> J
 
 
 @router.post("/failure-modes/{mode_id}/restore")
-def restore_failure_mode(mode_id: str, m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def restore_failure_mode(mode_id: str, m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     return _run(m.restore_failure_mode, mode_id)
 
 

@@ -5,19 +5,18 @@ from __future__ import annotations
 from fastapi import Depends
 from fastapi.responses import JSONResponse
 
-from backend.maintenance.access import allowed
+from backend.maintenance.access import access_payload
 from backend.maintenance.service import Maintenance, summary, work_management_on
 from backend.services.access import AccessCtx, get_access
-from backend.routers.maintenance._base import maintenance, router, _run
+from backend.routers.maintenance._base import maintenance, tree_maintenance, router, _run
 
 
 @router.get("/access")
 def access(ctx: AccessCtx = Depends(get_access)) -> dict:
-    """Whether the caller may use Reliafy Maintenance (the app shows it if so), and
+    """Whether the caller may use Reliafy Maintenance (the app shows it if so), the
+    asset tree and its failure reports (``tree``: every signed-in account), and
     whether they have graph access (the Data model page)."""
-    from backend.maintenance.access import graph_query_allowed
-
-    return {"allowed": allowed(ctx.user), "graph": graph_query_allowed(ctx.user)}
+    return access_payload(ctx.user)
 
 
 # ---- overview ----------------------------------------------------------------------
@@ -65,7 +64,7 @@ def _overview(m: Maintenance, tree: bool, on: bool, days: int = 30) -> dict:
 
 
 @router.get("/tree")
-def tree(within: str | None = None, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+def tree(within: str | None = None, m: Maintenance = Depends(tree_maintenance)) -> JSONResponse:
     """The asset trees for the app's tree pane: every position once, flat, with what
     each row shows (status, and everything inside it rolled up), the locations, the
     spares placed at them and the items with no home. within: one asset alone (a

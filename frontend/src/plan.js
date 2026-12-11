@@ -39,6 +39,8 @@ export const FREE_CAPS = Object.freeze({
   fault_trees: 1,
   reliability_predictions: 1,
   maintainability_predictions: 1,
+  tree_lines: 5,
+  failure_reports: 5,
 });
 
 // Each capped kind: [key, label on the Billing page, one, many] — ``one`` and
@@ -55,6 +57,8 @@ export const CAPPED_KINDS = [
   ["fault_trees", "Fault trees", "fault tree", "fault trees"],
   ["reliability_predictions", "Reliability predictions", "reliability prediction", "reliability predictions"],
   ["maintainability_predictions", "Maintainability predictions", "maintainability prediction", "maintainability predictions"],
+  ["tree_lines", "Asset tree", "line in the asset tree", "lines in the asset tree"],
+  ["failure_reports", "Failure reports", "failure report", "failure reports"],
 ];
 
 // "1 RBD", "3 datasets": a count with the kind's noun.
@@ -78,6 +82,7 @@ export function freeStorageLines(caps = FREE_CAPS) {
     joinAnd([p("reliability_predictions"), p("maintainability_predictions")]),
     `Degradation tracking: ${joinAnd([p("degradation_models"), p("tracked_items")])}`,
     joinAnd([p("fleets"), p("rcm_studies")]),
+    joinAnd([p("tree_lines"), p("failure_reports")]),
   ];
   return lines.map((l) => l.charAt(0).toUpperCase() + l.slice(1));
 }

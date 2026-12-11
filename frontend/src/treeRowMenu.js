@@ -27,6 +27,8 @@
 //
 // Pure functions (no React), tested in treeRowMenu.test.js.
 
+import { explorerCmms } from "./explorerTabs.js";
+
 const write = (item, blocked) => (blocked ? { ...item, disabled: true, reason: blocked } : item);
 
 // Why a team's workspace can't be changed by this user (null: it can). The
@@ -82,8 +84,11 @@ export function summaryActions(r, { mode, viewOnly = null } = {}) {
   } else if (r.type === "item") {
     out.push(write({ id: "tree-rename", label: "Rename…" }, viewOnly));
   }
-  return out;
+  // With the tree and failure reports alone (explorerTabs.js explorerCmms): no event log or export,
+  // the rest of Maintenance's.
+  return explorerCmms() ? out : out.filter((a) => !CMMS_ACTIONS.has(a.id));
 }
+const CMMS_ACTIONS = new Set(["event-log", TREE_EXPORT.id]);
 
 // A tab's own adds first, then a line, then the rest (the rest alone with no adds).
 export function addsFirst(adds, rest) {
