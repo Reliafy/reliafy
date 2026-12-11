@@ -38,6 +38,21 @@ export function updatePackage(id, body) {
     body: JSON.stringify(body || {}),
   });
 }
+// How a top package's visits meet others on its asset: {covers?, joins?, needs?: [package ids],
+// early_days?, when_covered?: "restart" | "keep" | "by_timing"}. Left out keeps what's stored;
+// [] clears a list. Recorded only (no due dates change). Answers the package.
+export function setPackageOverlap(id, body) {
+  return request(`/api/maintenance/packages/${encodeURIComponent(id)}/overlap`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body || {}),
+  });
+}
+// The choices for a package's overlap links: its asset's live top packages, each with its overlap
+// (GET packages/strategy; positionId: any position on the asset).
+export function getOverlapChoices(positionId) {
+  return request(`/api/maintenance/packages/strategy${qs({ position_id: positionId })}`);
+}
 // change: pause ({reason, until?, full_visit?}), resume, retire ({reason?}) or restore.
 // Raise one package's next visit now, on its own: {work_order, raised, lines_added, package}.
 export function raisePackageVisit(id) {
