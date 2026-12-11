@@ -123,6 +123,19 @@ def test_to_csv_and_dataframe_match_the_equivalent_csv():
     pd.testing.assert_frame_equal(df, pd.read_csv(io.StringIO("hours,failed\n1240.5,1\n980,0\n")))
 
 
+def test_inspect_lists_an_empty_sheet_beside_the_others():
+    def build(wb):
+        wb.active.append(["hours", "failed"])
+        wb.active.append([120, 0])
+        wb.create_sheet("Blank")
+    sheets = excel.inspect(_xlsx(build), "pump.xlsx")["sheets"]
+    assert [s["name"] for s in sheets] == ["Sheet", "Blank"]
+    assert sheets[0]["guessed_header_row"] == 1
+    blank = sheets[1]
+    assert (blank["rows"], blank["cols"], blank["preview"], blank["row_numbers"]) == (0, 0, [], [])
+    assert blank["guessed_header_row"] == 1
+
+
 def test_empty_sheet_and_unknown_sheet_are_refused():
     def build(wb):
         wb.active.title = "Empty"
@@ -283,6 +296,15 @@ def test_inspect_endpoint(client):
     r = client.post("/api/excel/inspect", files=_files(_xlsx(_fmea_sheet)))
     assert r.status_code == 200, r.text
     assert [s["name"] for s in r.json()["sheets"]] == ["FMEA", "Data"]
+
+
+def test_inspect_endpoint_with_an_empty_sheet(client):
+    def build(wb):
+        wb.active.append(["hours", "failed"])
+        wb.create_sheet("Blank")
+    r = client.post("/api/excel/inspect", files=_files(_xlsx(build)))
+    assert r.status_code == 200, r.text
+    assert [s["name"] for s in r.json()["sheets"]] == ["Sheet", "Blank"]
 
 
 def test_endpoints_refuse_bad_files_with_422(client):
