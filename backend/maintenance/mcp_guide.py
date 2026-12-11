@@ -894,8 +894,9 @@ number or link kept elsewhere: text only, no integration); update_action marks o
 - Verify: failure_reports.verify (result worked, not_worked or unclear, notes, verified_on). The report's \
 repeat_check then says how many failures at the same position occurred after the fix (since the latest action \
 done, else the verification, else the report), and how many of the same failure mode.
-- Close: set_status closed, note = the sign-off. Refused without a verification, or after one that didn't \
-work: add another action and verify again, or reject the report.
+- Close: set_status closed, note = the sign-off. Refused without a verification, after one that didn't \
+work (add another action and verify again, or reject the report), or while any corrective action is still open \
+(mark each done or dropped first). Rejecting and no_fault_found don't need the actions finished.
 - Reading: maintenance get.failure_report (everything, with history: who, when, what); list.failure_reports by \
 position_id (below true: everything inside it; each row's level names the way down), by location_id, by \
 item_id or by part_id, with status (open by default in the app; all here), consequence, failure_mode_id, \

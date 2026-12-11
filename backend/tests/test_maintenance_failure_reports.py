@@ -886,3 +886,73 @@ def test_two_people_investigating_dont_lose_each_others_words(api):
         "root_cause_category"] is None
     assert put({"notes": "Replaced"}).status_code == 200
     assert put({"notes": "x", "base": "nope"}).status_code == 422
+
+
+# ---- closing needs every corrective action done or dropped (Dec 2026) --------------------
+
+def test_closing_needs_every_action_done_or_dropped(m):
+    ids = _plant(m)
+    rid = _file(m, ids["pump"])["id"]
+    seal = m.add_corrective_action(rid, "Fit a new seal")["actions"][0]["id"]
+    m.add_corrective_action(rid, "Train the operators")
+    m.verify_failure_report(rid, "worked")
+    words = ("2 corrective actions are still open (Fit a new seal and 1 more). Mark each done or dropped, "
+             "then close.")
+    assert m.failure_report(rid)["can"] == {"close": False, "reasons": [words]}
+    with pytest.raises(Invalid) as refused:
+        m.set_failure_report_status(rid, "closed", note="Signed off")
+    assert str(refused.value) == words
+    m.update_corrective_action(rid, seal, status="done")
+    one = m.failure_report(rid)["can"]["reasons"]
+    assert one == ["1 corrective action is still open (Train the operators). Mark each done or dropped, then close."]
+    trained = next(a["id"] for a in m.failure_report(rid)["actions"] if a["status"] == "open")
+    m.update_corrective_action(rid, trained, status="dropped")
+    assert m.failure_report(rid)["can"] == {"close": True}
+    assert m.set_failure_report_status(rid, "closed")["status"] == "closed"
+    # Rejecting and no fault found stay allowed with actions open.
+    other = _file(m, ids["pump"], "Noisy")["id"]
+    m.add_corrective_action(other, "Check the bearing")
+    assert m.set_failure_report_status(other, "rejected", note="Not a failure")["status"] == "rejected"
+    m.set_failure_report_status(other, "reported")
+    assert m.set_failure_report_status(other, "no_fault_found", note="Bench test passed")["status"] == "no_fault_found"
+
+
+def test_a_report_closed_before_the_rule_stays_closed(m):
+    ids = _plant(m)
+    rid = _file(m, ids["pump"])["id"]
+    m.add_corrective_action(rid, "Fit a new seal")
+    m.verify_failure_report(rid, "worked")
+    # As the log has it from before the rule: closed with an action still open. Nothing rewrites it.
+    m._emit("failure_report.status", {"id": rid, "status": "closed", "note": "Old sign-off", **m._report_stamp("Ana")})
+    old = m.failure_report(rid)
+    assert old["status"] == "closed" and old["open_actions"] == 1 and old["closed"]["by"] == "Ana"
+    before = m.s.snapshot()
+    m.s.rebuild()
+    assert m.s.snapshot() == before and m.failure_report(rid)["status"] == "closed"
+    # Reopened, the rule applies to closing again.
+    m.set_failure_report_status(rid, "verifying")
+    with pytest.raises(Invalid, match="1 corrective action is still open"):
+        m.set_failure_report_status(rid, "closed")
+
+
+def test_the_close_rule_over_the_route(api):
+    M = "/api/maintenance"
+    pump = api.post(f"{M}/positions", json={"name": "Pump"}).json()
+    rid = api.post(f"{M}/failure-reports", json={"position_id": pump["id"], "title": "Leak"}).json()["id"]
+    api.post(f"{M}/failure-reports/{rid}/actions", json={"what": "Fit a new seal"})
+    api.put(f"{M}/failure-reports/{rid}/verification", json={"result": "worked"})
+    refused = api.post(f"{M}/failure-reports/{rid}/status", json={"status": "closed"})
+    assert refused.status_code == 422 and "1 corrective action is still open (Fit a new seal)" in refused.text
+    assert api.get(f"{M}/failure-reports/{rid}").json()["status"] == "reported"
+
+
+def test_the_close_rule_over_mcp(env):  # noqa: F811
+    async def flow(client):
+        pos = _ok(await _do(client, "maintenance", "positions.create", name="Pump"))
+        r = _ok(await _do(client, "maintenance", "failure_reports.file", position_id=pos["id"], title="Leak"))
+        _ok(await _do(client, "maintenance", "failure_reports.add_action", report_id=r["id"], what="Fit seal"))
+        _ok(await _do(client, "maintenance", "failure_reports.verify", report_id=r["id"], result="worked"))
+        return await _do(client, "maintenance", "failure_reports.set_status", report_id=r["id"], status="closed")
+
+    out = _session(env["token"], flow)
+    assert out.is_error and "1 corrective action is still open (Fit seal)" in out.content[0].text

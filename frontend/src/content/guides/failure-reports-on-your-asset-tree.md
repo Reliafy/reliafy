@@ -94,8 +94,10 @@ under the facts, and the card for the current stage is open.
   the repeat check: whether the same position has failed again since the
   action was done, and whether it was the same failure mode.
 - **Close** — sign off with a note. A report can't be closed until it's
-  verified, and if the verification says the fix didn't work, add another
-  action and verify again, or reject the report.
+  verified and every corrective action is done or dropped (the Close card
+  lists any still open). If the verification says the fix didn't work, add
+  another action and verify again, or reject the report. Rejecting a report,
+  or recording no fault found, doesn't need the actions finished.
 
 - **No fault found** — when the removed item was tested and nothing was
   wrong, record what the test found and how it was tested.

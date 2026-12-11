@@ -124,6 +124,19 @@ class FailureReportOps:
             snapshot |= {"item_class_id": cls["id"], "item_class_name": cls.get("name") or ""}
         return snapshot
 
+    @staticmethod
+    def _actions_still_open(r: dict) -> str:
+        """Why a report can't close while corrective actions on it are open ('' when none
+        are): closed means every action is done or dropped. Rejecting a report, or
+        finding no fault, doesn't need them finished."""
+        still = [a for a in r.get("actions") or [] if a.get("status") == "open"]
+        if not still:
+            return ""
+        first = shortened(still[0].get("what") or "", 60)[0]
+        count = (f"{len(still)} corrective actions are still open ({first} and {len(still) - 1} more)" if len(still) > 1
+                 else f"1 corrective action is still open ({first})")
+        return f"{count}. Mark each done or dropped, then close."
+
     def _next_report_number(self) -> int:
         return 1 + max((r.get("number", 0) for r in self.s.nodes(self.org, "FailureReport")), default=0)
 
@@ -236,6 +249,9 @@ class FailureReportOps:
             if verification["result"] == "not_worked":
                 raise Invalid("The verification says it didn't work. Add another corrective action and verify "
                               "again, or reject the report.")
+            still_open = self._actions_still_open(r)
+            if still_open:
+                raise Invalid(still_open)
         elif status == "rejected":
             if not note:
                 raise Invalid("Say why the report is rejected (not a failure, or a duplicate): the note is the reason.")
