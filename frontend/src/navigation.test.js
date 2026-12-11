@@ -11,7 +11,7 @@ import { PLANNED } from "./plannedPages.js";
 import { DEFAULT_CONFIG, settledConfig } from "./appConfig.js";
 import { appRoutes, hasParam } from "../smoke/routes.js";
 
-const ALL = { maintenance: true, work_orders: true, agent: true, risk: true };
+const ALL = { maintenance: true, tree: true, work_orders: true, agent: true, risk: true };
 const PREVIEW = { ...ALL, preview: true };
 const ids = (entries) => entries.map((e) => e.id);
 // Every page the menu links to, at every level (a group has no page of its own).
@@ -624,4 +624,14 @@ test("Settings links a team's time zone and currency to its Team page; the team 
   assert.match(guide, /\*\*Cancel\s+invitation…\*\*/);
   assert.match(guide, /\*\*Remove from team…\*\*/);
   assert.match(guide, /\| Delete items in the team workspace \| Yes \| With their own Pro plan \|/);
+});
+
+test("the tree and failure reports alone: Assets, but not Products, Orders or Packages", () => {
+  const live = liveEntries({ tree: true });
+  assert.ok(find(live, "assets"));
+  assert.ok(!find(live, "products"));
+  const maint = live.find((e) => e.id === "maintenance");
+  const kids = (maint?.children || []).map((c) => c.label);
+  assert.ok(!kids.includes("Orders") && !kids.includes("Packages"));
+  assert.ok(!find(liveEntries({}), "assets"));
 });

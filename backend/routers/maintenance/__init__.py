@@ -48,6 +48,7 @@ from backend.routers.maintenance._base import (
     ingest_document, remove_document, remove_function, served_document, document_links, document_link,
     _read_document_body, ingest_photo, remove_photo, served_photo, _read_body, _make_store, get_store, link_payload, maintenance_or_none,
     maintenance, WriteDenied, write_denied_handler, maintenance_write, _run, _work_management_on,
+    tree_maintenance, tree_maintenance_write,
     WORK_ORDERS,
 )
 from backend.routers.maintenance.overview_tree import (

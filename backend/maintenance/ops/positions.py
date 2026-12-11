@@ -376,6 +376,7 @@ class PositionOps:
                 raise Invalid(f"{parent['name']} isn't one of {product['name']}'s locations: make it at the top of "
                               "the product's layout (no parent_id), or inside one of its locations.")
             realm = ("design", product["id"])
+        self._quota("Location", _limits.MAX_LOCATIONS)
         lid = new_id()
         self._emit("location.created", {"id": lid, "name": name, "parent_id": parent_id or None,
                                         "description": description})

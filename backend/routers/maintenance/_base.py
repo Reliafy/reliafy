@@ -20,6 +20,7 @@ from backend.maintenance.service import (
     Invalid, LimitReached, Maintenance, NeedsChoice, NotFound, WorkManagementOff, work_management_on,
 )
 from backend.maintenance.core.errors import Changed
+from backend.maintenance.core.free_caps import FreeCapReached
 from backend.services import access as access_service
 from backend.services.access import AccessCtx, get_access
 from backend.errors import client_message
@@ -85,11 +86,33 @@ def maintenance_write(ctx: AccessCtx = Depends(get_access)) -> Maintenance:
     return m
 
 
+def tree_maintenance(ctx: AccessCtx = Depends(get_access)) -> Maintenance:
+    """For a route of the asset tree or its failure reports: as :func:`maintenance`,
+    but open to every signed-in account (access.tree_allowed), not only to those
+    who may use the rest of Maintenance."""
+    m = maintenance_or_none(ctx, tree=True)
+    if m is None:
+        raise HTTPException(status_code=404, detail="Not found.")
+    return m
+
+
+def tree_maintenance_write(ctx: AccessCtx = Depends(get_access)) -> Maintenance:
+    """As :func:`maintenance_write`, for a route of the tree or its failure reports."""
+    m = tree_maintenance(ctx)
+    denied = access_service.workspace_write_denial(ctx)
+    if denied is not None:
+        raise WriteDenied(*denied)
+    return m
+
+
 def _run(fn, *args, **kwargs) -> JSONResponse:
     try:
         return JSONResponse(content=fn(*args, **kwargs))
     except NotFound:
         return JSONResponse(status_code=404, content={"detail": "Not found."})
+    except FreeCapReached as err:
+        # As every Free storage limit: 402, so the app offers Pro.
+        return JSONResponse(status_code=402, content={"detail": client_message(err), "code": "cap", "upgrade": True})
     except NeedsChoice as err:
         # Not a refusal: the move goes ahead once the caller says what its tasks count there.
         return JSONResponse(status_code=409, content={"detail": client_message(err), "needs_choice": err.choice})

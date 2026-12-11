@@ -335,6 +335,9 @@ class FailureReportOps:
             return None
         # Work orders off: only a reference kept elsewhere (work_order_ref) can be linked.
         self._need_work_management()
+        if not self.cmms:
+            raise Invalid("Work orders aren't available on your account: keep a number or link from elsewhere "
+                          "in work_order_ref instead.")
         if self.s.node(self.org, work_order_id, "WorkOrder") is None:
             raise Invalid("work_order_id must be a work order in this workspace (its id); for a number or link "
                           "kept elsewhere, use work_order_ref.")

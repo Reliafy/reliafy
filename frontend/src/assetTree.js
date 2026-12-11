@@ -22,6 +22,7 @@ import { MODEL_CHIPS, isModelRow } from "./explorerModels.js";
 import { flattenClasses } from "./maintenanceItemClasses.js";
 import { riskText } from "./joint.js";
 import { formatCount } from "./format.js";
+import { explorerCmms } from "./explorerTabs.js";
 
 // The outline's own model (open to a level, flatten, pinned rows, the drawn
 // window, type-ahead), shared with the RCM worksheet.
@@ -43,9 +44,17 @@ const RETIRED = new Set(["items", "flat"]);
 // The arrangement an address asks for (?arrange=), else the one used last
 // here, else Positions.
 export function arrangementOf(param, remembered) {
-  if (MODES.has(param)) return param;
-  if (RETIRED.has(param)) return "positions";
-  return MODES.has(remembered) ? remembered : "positions";
+  const modes = new Set(arrangementsOffered().map((a) => a.value));
+  if (modes.has(param)) return param;
+  if (RETIRED.has(param) || MODES.has(param)) return "positions";
+  return modes.has(remembered) ? remembered : "positions";
+}
+
+// The arrangements on offer: Classes (item classes) is the rest of Maintenance's, so an
+// account with the tree and failure reports alone (explorerTabs.js explorerCmms) has Positions
+// and Locations.
+export function arrangementsOffered() {
+  return explorerCmms() ? ARRANGEMENTS : ARRANGEMENTS.filter((a) => a.value !== "classes");
 }
 
 // The arrangement the Explorer shows: by positions on the RCM and FME(C)A
@@ -56,14 +65,14 @@ export function arrangementOf(param, remembered) {
 // nothing fitted), Classes; else as arrangementOf.
 export function arrangementFor({ param = null, remembered = null, rcm = false, scoped = false, classes = false } = {}) {
   if (rcm) return "positions";
-  if (scoped) return param === "locations" || (classes && param === "classes") ? param : "positions";
+  if (scoped) return param === "locations" || (classes && explorerCmms() && param === "classes") ? param : "positions";
   return arrangementOf(param, remembered);
 }
 
 // The arrangements one tree on show offers: an asset's tree, all three; a
 // product's design, Positions and Locations (`classes` as arrangementFor's).
 export function scopedArrangements(classes = false) {
-  return classes ? ARRANGEMENTS : ARRANGEMENTS.filter((a) => a.value !== "classes");
+  return classes && explorerCmms() ? ARRANGEMENTS : ARRANGEMENTS.filter((a) => a.value !== "classes");
 }
 
 // One tree's address for an arrangement (a product's page leaves Positions

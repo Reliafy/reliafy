@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from backend.maintenance.ops.failure_reports import report_by
 from backend.maintenance.service import Maintenance
 from backend.services.access import AccessCtx, get_access
-from backend.routers.maintenance._base import maintenance, maintenance_write, router, _run, WORK_ORDERS
+from backend.routers.maintenance._base import maintenance_write, tree_maintenance, tree_maintenance_write, router, _run, WORK_ORDERS
 
 
 # ---- failure reports: what failed, and what was done about it ---------------------------
@@ -24,7 +24,7 @@ def list_failure_reports(position_id: str | None = None, below: str = "1", locat
                          item_id: str | None = None, status: str | None = None, consequence: str | None = None,
                          failure_mode_id: str | None = None, part_id: str | None = None, since: str | None = None,
                          until: str | None = None, q: str | None = None, sort: str = "newest", limit: int = 100,
-                         offset: int = 0, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+                         offset: int = 0, m: Maintenance = Depends(tree_maintenance)) -> JSONResponse:
     """The failure reports in a scope: a position (below=1: every position inside it too), a
     location, an item, or the whole workspace; filtered, sorted and paged, with counts by status."""
     return _run(m.failure_reports, position_id=position_id or None, below=below not in ("0", "false", "no", ""),
@@ -37,7 +37,7 @@ def list_failure_reports(position_id: str | None = None, below: str = "1", locat
 @router.get("/failure-ranking")
 def failure_ranking(position_id: str, group_by: str = "position", rank_by: str = "failures",
                     window: str | None = None, since: str | None = None, until: str | None = None,
-                    m: Maintenance = Depends(maintenance)) -> JSONResponse:
+                    m: Maintenance = Depends(tree_maintenance)) -> JSONResponse:
     """The failures below a position ranked (FRACAS): by position, part or failure mode; by
     failures, rate, downtime or cost; over the last 12 months, all, or since / until."""
     from backend.maintenance import failure_ranking as fr
@@ -48,7 +48,7 @@ def failure_ranking(position_id: str, group_by: str = "position", rank_by: str =
 
 @router.post("/failure-reports")
 def file_failure_report(body: dict = Body(...), ctx: AccessCtx = Depends(get_access),
-                        m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+                        m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """A failure report at a position: title (what happened), description, occurred_on (default today),
     found_by, consequence, failure_mode_id or failure_mode_text, item_id (default: the item fitted there that day)."""
     return _run(m.file_failure_report, body.get("position_id"), body.get("title"), body.get("description", ""),
@@ -57,7 +57,7 @@ def file_failure_report(body: dict = Body(...), ctx: AccessCtx = Depends(get_acc
 
 
 @router.get("/failure-reports/{report_id}")
-def get_failure_report(report_id: str, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+def get_failure_report(report_id: str, m: Maintenance = Depends(tree_maintenance)) -> JSONResponse:
     """One report in full: facts, item snapshot, investigation, corrective actions, verification,
     repeat_check, history, photos and can.close."""
     return _run(m.failure_report, report_id)
@@ -65,7 +65,7 @@ def get_failure_report(report_id: str, m: Maintenance = Depends(maintenance)) ->
 
 @router.patch("/failure-reports/{report_id}")
 def update_failure_report(report_id: str, body: dict = Body(...), ctx: AccessCtx = Depends(get_access),
-                          m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+                          m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """Change a report's own fields (title, description, occurred_on, found_by, consequence,
     failure_mode_id / failure_mode_text, item_id) while it's open."""
     return _run(m.update_failure_report, report_id, by=_who(ctx, body),
@@ -74,7 +74,7 @@ def update_failure_report(report_id: str, body: dict = Body(...), ctx: AccessCtx
 
 @router.post("/failure-reports/{report_id}/status")
 def set_failure_report_status(report_id: str, body: dict = Body(...), ctx: AccessCtx = Depends(get_access),
-                              m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+                              m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """Move it along: {status, note?, duplicate_of?, tested_with?}. closed needs a verification;
     rejected and no_fault_found need a note (the reason; the finding)."""
     return _run(m.set_failure_report_status, report_id, body.get("status"), body.get("note", ""),
@@ -83,7 +83,7 @@ def set_failure_report_status(report_id: str, body: dict = Body(...), ctx: Acces
 
 @router.put("/failure-reports/{report_id}/investigation")
 def investigate_failure_report(report_id: str, body: dict = Body(...), ctx: AccessCtx = Depends(get_access),
-                               m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+                               m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """The investigation: {notes?, root_cause_category?, root_cause?, whys?} (a field left out keeps its value).
     base: those fields as the caller read them; 409 when someone else has changed one of them since."""
     return _run(m.investigate_failure_report, report_id, body.get("notes"), body.get("root_cause_category"),
@@ -92,7 +92,7 @@ def investigate_failure_report(report_id: str, body: dict = Body(...), ctx: Acce
 
 @router.post("/failure-reports/{report_id}/actions")
 def add_corrective_action(report_id: str, body: dict = Body(...), ctx: AccessCtx = Depends(get_access),
-                          m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+                          m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """A corrective action: {what, owner?, due?, work_order_id?, work_order_ref?}."""
     return _run(m.add_corrective_action, report_id, body.get("what"), body.get("owner", ""), body.get("due"),
                 body.get("work_order_id"), body.get("work_order_ref", ""), by=_who(ctx, body))
@@ -101,7 +101,7 @@ def add_corrective_action(report_id: str, body: dict = Body(...), ctx: AccessCtx
 @router.patch("/failure-reports/{report_id}/actions/{action_id}")
 def update_corrective_action(report_id: str, action_id: str, body: dict = Body(...),
                              ctx: AccessCtx = Depends(get_access),
-                             m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+                             m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """Change one corrective action: what, owner, due, status (open / done / dropped), done_on,
     work_order_id, work_order_ref."""
     return _run(m.update_corrective_action, report_id, action_id, by=_who(ctx, body),
@@ -118,7 +118,7 @@ def raise_action_work_order(report_id: str, action_id: str, body: dict | None = 
 
 @router.put("/failure-reports/{report_id}/verification")
 def verify_failure_report(report_id: str, body: dict = Body(...), ctx: AccessCtx = Depends(get_access),
-                          m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+                          m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """Did it work? {result: worked | not_worked | unclear, notes?, verified_on?}."""
     return _run(m.verify_failure_report, report_id, body.get("result"), body.get("notes", ""),
                 body.get("verified_on"), by=_who(ctx, body))

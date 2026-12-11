@@ -93,6 +93,7 @@ from backend.maintenance import package_overlap as _package_overlap
 from backend.maintenance import operations as _operations
 from backend.maintenance import purge as _purge  # noqa: F401
 from backend.maintenance.core import limits as _limits
+from backend.maintenance.core import free_caps as _free_caps
 
 logger = logging.getLogger(__name__)
 
@@ -324,9 +325,17 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
         if self.s.event_count(self.org) >= _limits.MAX_EVENTS:
             raise LimitReached(f"This maintenance workspace has reached its limit of {_limits.MAX_EVENTS:,} recorded changes.")
 
+    # A Free account's storage caps on the tree and failure reports ({kind: cap}),
+    # set by the routes (runtime.py); None: no caps (core/free_caps.py).
+    free_caps: dict | None = None
+    # Off for an account that may use the tree and failure reports but not the rest of
+    # Maintenance (access.tree_allowed): reads leave out links to work orders.
+    cmms: bool = True
+
     def _quota(self, label: str, limit: int, adding: int = 1, what: str = "") -> None:
         if self.limited and self.s.count(self.org, label) + adding > limit:
             raise LimitReached(f"This maintenance workspace can hold at most {limit:,} {what or label.lower() + 's'}.")
+        _free_caps.check(self, label, adding)
 
     def _emit(self, type: str, payload: dict) -> None:
         if not self._checked:

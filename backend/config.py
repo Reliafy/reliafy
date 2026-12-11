@@ -233,6 +233,11 @@ FREE_MAX_FAULT_TREES = _int("FREE_MAX_FAULT_TREES", 1)
 # enough to do one useful study each on Free.
 FREE_MAX_RELIABILITY_PREDICTIONS = _int("FREE_MAX_RELIABILITY_PREDICTIONS", 1)
 FREE_MAX_MAINTAINABILITY_PREDICTIONS = _int("FREE_MAX_MAINTAINABILITY_PREDICTIONS", 1)
+# The asset tree and its failure reports, open to every account (12 Dec 2026): on Free, 5
+# lines in the tree (positions, items and locations together) and 5 failure reports, in the
+# account's own workspace (backend/maintenance/core/free_caps.py). Team workspaces need Pro to edit.
+FREE_MAX_TREE_LINES = _int("FREE_MAX_TREE_LINES", 5)
+FREE_MAX_FAILURE_REPORTS = _int("FREE_MAX_FAILURE_REPORTS", 5)
 # Libraries aren't capped: making one is part of Pro (billing.libraries_allowed).
 
 # Retired Agent plan (US$2/month, MCP only; sold briefly in October 2026, no
@@ -249,6 +254,8 @@ AGENT_MAX_OUTAGE_LOGS = _int("AGENT_MAX_OUTAGE_LOGS", 10)
 AGENT_MAX_FAULT_TREES = _int("AGENT_MAX_FAULT_TREES", 25)
 AGENT_MAX_RELIABILITY_PREDICTIONS = _int("AGENT_MAX_RELIABILITY_PREDICTIONS", 25)
 AGENT_MAX_MAINTAINABILITY_PREDICTIONS = _int("AGENT_MAX_MAINTAINABILITY_PREDICTIONS", 25)
+AGENT_MAX_TREE_LINES = _int("AGENT_MAX_TREE_LINES", 5)
+AGENT_MAX_FAILURE_REPORTS = _int("AGENT_MAX_FAILURE_REPORTS", 5)
 # Availability (Monte-Carlo) simulation is not part of the Agent plan: it stays
 # Pro (billing.premium_compute_allowed) on every surface.
 

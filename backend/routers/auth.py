@@ -78,7 +78,7 @@ def bootstrap(user: dict = Depends(current_user_doc), signed_in: dict = Depends(
     A part that fails is named in ``errors`` with the rest still answered; the
     app then reads it from its own route. Those routes stay for every other caller."""
     from backend import extensions
-    from backend.maintenance.access import allowed, graph_query_allowed
+    from backend.maintenance.access import access_payload
 
     parts: dict = {}
     errors: dict = {}
@@ -100,7 +100,7 @@ def bootstrap(user: dict = Depends(current_user_doc), signed_in: dict = Depends(
         parts["invites"] = {"invites": profile["team_invites"]}
     part("roles", lambda: get_roles(user=user, session=session, x_workspace_id=x_workspace_id))
     part("extensions", lambda: {"mounts": extensions.visible_mounts(signed_in)})
-    part("maintenance_access", lambda: {"allowed": allowed(signed_in), "graph": graph_query_allowed(signed_in)})
+    part("maintenance_access", lambda: access_payload(signed_in))
     return {"parts": parts, "errors": errors}
 
 

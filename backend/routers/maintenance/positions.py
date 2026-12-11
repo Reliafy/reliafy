@@ -8,13 +8,13 @@ from fastapi.responses import JSONResponse
 from backend.db import get_session
 from backend.maintenance.service import Maintenance
 from backend.services.access import AccessCtx, get_access
-from backend.routers.maintenance._base import maintenance, maintenance_write, router, _run
+from backend.routers.maintenance._base import maintenance_write, tree_maintenance, tree_maintenance_write, router, _run
 
 
 # ---- positions -----------------------------------------------------------------------
 
 @router.post("/positions")
-def create_position(body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def create_position(body: dict = Body(...), m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """A position; location_id (optional) says where it physically is, operating_context
     (optional) how it's used."""
     return _run(m.create_position, body.get("name"), body.get("tag", ""), body.get("parent_id"),
@@ -24,7 +24,7 @@ def create_position(body: dict = Body(...), m: Maintenance = Depends(maintenance
 
 @router.get("/positions/{position_id}")
 def get_position(position_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access),
-                 m: Maintenance = Depends(maintenance)) -> JSONResponse:
+                 m: Maintenance = Depends(tree_maintenance)) -> JSONResponse:
     """A position, with ``ages``: each attached life's fitted item's age now in its own unit (from the
     nearest counter in that unit, the asset's included; position_models.ages_now)."""
     from backend.maintenance import position_models as pm
@@ -38,7 +38,7 @@ def get_position(position_id: str, session=Depends(get_session), ctx: AccessCtx 
 
 @router.patch("/positions/{position_id}")
 def update_position(position_id: str, body: dict = Body(...),
-                    m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+                    m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """Change a position; location_id sets where it is (null: it inherits its parent's)."""
     def go():
         m.update_position(position_id, **{k: body[k] for k in
@@ -50,7 +50,7 @@ def update_position(position_id: str, body: dict = Body(...),
 
 @router.post("/positions/{position_id}/never-fails")
 def set_never_fails(position_id: str, body: dict = Body(...), session=Depends(get_session),
-                    m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+                    m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """{never_fails: true}: the position never fails (a frame: it always works), so it wants no life
     model and its RBD block is Working (in the RBD made from its parent's structure and its missions
     too, where the block has no model); false: it can fail again."""
@@ -60,13 +60,13 @@ def set_never_fails(position_id: str, body: dict = Body(...), session=Depends(ge
 
 
 @router.post("/positions/{position_id}/fit")
-def fit(position_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def fit(position_id: str, body: dict = Body(...), m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     return _run(m.fit, position_id, body.get("item_id"), body.get("new_item"), body.get("on"),
                 body.get("from_precision"), bool(body.get("date_unknown")), True)
 
 
 @router.post("/setup/add-several")
-def add_several(body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def add_several(body: dict = Body(...), m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """Add several (#1007): positions inside parent_id named from pattern ("Motor {n}") x count, from
     start; position_class, tag_pattern optional. dry_run (default true) only lists the names."""
     return _run(m.add_several_positions, body.get("parent_id"), body.get("pattern"), body.get("count"),
@@ -75,13 +75,13 @@ def add_several(body: dict = Body(...), m: Maintenance = Depends(maintenance_wri
 
 
 @router.post("/setup/add-several/undo")
-def undo_add_several(body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def undo_add_several(body: dict = Body(...), m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """Take back an Add several: position_ids, as its answer gave them."""
     return _run(m.undo_add_several, body.get("position_ids"))
 
 
 @router.post("/positions/{position_id}/backup")
-def add_backup(position_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def add_backup(position_id: str, body: dict = Body(...), m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """Add a backup…: copies of the position beside it, total in all (the original included), and the
     redundancy set they make with it (mode active: any 1 running; standby: duty and cold standby), or
     one more member of the set it's in. dry_run (default true) only lists the names."""
@@ -90,13 +90,13 @@ def add_backup(position_id: str, body: dict = Body(...), m: Maintenance = Depend
 
 
 @router.post("/setup/backup/undo")
-def undo_add_backup(body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def undo_add_backup(body: dict = Body(...), m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """Take back an Add a backup: position_ids, group_id and created, as its answer's undo gave them."""
     return _run(m.undo_add_backup, body.get("position_ids"), body.get("group_id"), bool(body.get("created")))
 
 
 @router.post("/setup/fit-every-empty")
-def fit_every_empty(body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def fit_every_empty(body: dict = Body(...), m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """Fit every empty position new (#1007): a new item fitted on `on` to every empty position inside
     root_id (a built item's top, a position or a place). leaves_only, name_from (position | class),
     from_precision optional. dry_run (default true) only lists them."""
@@ -106,20 +106,20 @@ def fit_every_empty(body: dict = Body(...), m: Maintenance = Depends(maintenance
 
 
 @router.post("/setup/fit-every-empty/undo")
-def undo_fit_every_empty(body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def undo_fit_every_empty(body: dict = Body(...), m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """Take back a Fit every empty position: fitments [{fitment_id, item_id}], as its answer gave them."""
     return _run(m.undo_fit_every_empty, body.get("fitments"))
 
 
 @router.post("/positions/{position_id}/remove")
-def remove(position_id: str, body: dict = Body(default={}), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def remove(position_id: str, body: dict = Body(default={}), m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """A failure names its mode by failure_mode_id, or in words (failure_mode_text)."""
     return _run(m.remove, position_id, body.get("on"), body.get("reason"), body.get("failure_mode_id"),
                 body.get("failure_mode_text"), body.get("to_precision"))
 
 
 @router.post("/positions/{position_id}/replace")
-def replace(position_id: str, body: dict = Body(default={}), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def replace(position_id: str, body: dict = Body(default={}), m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """Replace the fitted item, a renewal (the Explorer's Replace…): on, reason (failure with
     failure_mode_id or failure_mode_text, planned or other), item_id or new_item {name, serial, ...}
     (neither: named after what it replaces), notes. With work management on, recorded as a work
@@ -130,7 +130,7 @@ def replace(position_id: str, body: dict = Body(default={}), m: Maintenance = De
 
 
 @router.post("/positions/{position_id}/past-fitments")
-def add_past_fitment(position_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def add_past_fitment(position_id: str, body: dict = Body(...), m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """A past fitment into the position's history: start, end, reason, an item (item_id or new_item)."""
     return _run(m.add_past_fitment, position_id, body.get("start"), body.get("end"), body.get("reason"),
                 body.get("item_id"), body.get("new_item"), body.get("failure_mode_id"), body.get("failure_mode_text"),
@@ -168,7 +168,7 @@ def create_location_task(location_id: str, body: dict = Body(...),
 
 
 @router.post("/positions/{position_id}/failure-modes")
-def add_failure_mode(position_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def add_failure_mode(position_id: str, body: dict = Body(...), m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """A failure mode; functional_failure_id puts it under one of the position's functional failures,
     function_id (and no functional failure) directly under one of its functions."""
     return _run(m.add_failure_mode, position_id, body.get("text"), body.get("function", ""), body.get("failure", ""),
@@ -176,7 +176,7 @@ def add_failure_mode(position_id: str, body: dict = Body(...), m: Maintenance = 
 
 
 @router.patch("/failure-modes/{mode_id}")
-def update_failure_mode(mode_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def update_failure_mode(mode_id: str, body: dict = Body(...), m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """The mode's words and RCM analysis (text, function, failure, consequence, effects, notes), its
     FME(C)A fields (fmea.FIELDS: severity, occurrence, detection, cause, the effects, the recommended
     action, the criticality figures; null clears one) and what a failure costs (failure_cost,

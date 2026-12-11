@@ -14,7 +14,7 @@ import { positionClassPath } from "../redirects.js";
 import { dueBasisText, taskDueText } from "../taskTrigger.js";
 import { annualLsa, annualText, nextVisit } from "../lsaTab.js";
 import { explorerHere } from "../products.js";
-import { tabPlace, tabsFor } from "../explorerTabs.js";
+import { explorerCmms, tabPlace, tabsFor } from "../explorerTabs.js";
 import { rollupChips } from "../summaryRollup.js";
 import { getMaintenanceLocation, getOperatingPlan, getPositionCondition, getRollup, listMeasurementPoints, listPositionModels } from "../api.js";
 import { headline, inUseWords } from "../explorerModels.js";
@@ -123,10 +123,10 @@ function StatusChips({ r, position, version }) {
 
 // The counts here and below (GET /rollup), read once for the row: the Here and below chips and the
 // Measurements list (the points below it, each with where it lives) both use them.
-function useRollup(r) {
+function useRollup(r, on = true) {
   const { search } = useLocation();
   const root = new URLSearchParams(search).get("root");
-  const wanted = r.type === "pos" || r.type === "loc";
+  const wanted = on && (r.type === "pos" || r.type === "loc");
   const [state, setState] = useState({ key: null, data: null, error: null });
   const key = `${r.key}:${root || ""}`;
   useEffect(() => {
@@ -863,10 +863,14 @@ export default function TreeSummary({
   ].filter((a) => a && !bulkKind);
   const bulkClose = () => setBulk(null);
   const bulkChanged = () => fitDone?.onSelect?.(null);
-  const rolled = useRollup(row);
+  // Without the rest of Maintenance (explorerTabs.js explorerCmms: the tree and failure reports
+  // alone), the Summary is what the row is, what's fitted and what's inside it: no status, roll-up,
+  // costs, work, plans, forecasts, counters or documents (each read is the rest of Maintenance's).
+  const cmms = explorerCmms();
+  const rolled = useRollup(row, cmms);
   return (
     <div className="td-sum">
-      {!design && <StatusChips r={row} position={row.type === "pos" ? position : null} version={version} />}
+      {!design && cmms && <StatusChips r={row} position={row.type === "pos" ? position : null} version={version} />}
       {row.type === "pos" && position.data?.description && (
         <ClampLines className="td-desc" textClassName="text-muted" text={position.data.description} what="the description" />
       )}
@@ -878,11 +882,11 @@ export default function TreeSummary({
                       onCancel={() => setFitting(null)}
                       onDone={(text) => { setFitting(null); fitDone?.onSelect?.(text); }} />
       )}
-      {row.type === "pos" && !facts && position?.data && (
+      {cmms && row.type === "pos" && !facts && position?.data && (
         <ClassCosts key={row.key} position={design ? null : position.data} designRowId={design ? row.key : null} name={row.ref.name} />
       )}
-      <Rollup r={row} design={design} state={rolled} />
-      {row.type === "loc" && !design && canCount && (
+      {cmms && <Rollup r={row} design={design} state={rolled} />}
+      {cmms && row.type === "loc" && !design && canCount && (
         <>
           <PlaceCounters r={row} version={version} adding={counting === row.key} added={justAdded[row.key] || []}
                          onAddCounter={() => setCounting(row.key)} />
@@ -890,14 +894,14 @@ export default function TreeSummary({
         </>
       )}
       {children}
-      {row.type === "pos" && (lifeAdd || lifeOpen) && <LifeModel r={row} add={lifeAdd} open={lifeOpen?.onSelect} version={version} ages={position?.data?.ages}
+      {cmms && row.type === "pos" && (lifeAdd || lifeOpen) && <LifeModel r={row} add={lifeAdd} open={lifeOpen?.onSelect} version={version} ages={position?.data?.ages}
                                                                        onChanged={(text) => fitDone?.onSelect?.(text)} />}
       {row.type === "pos" && design && <BuiltAs state={position} />}
       {row.type === "loc" && <LocationClass r={row} design={design} />}
-      {row.type === "pos" && !design && <Work r={row} state={position} today={today} fullPage={fullPage} logEvent={logEvent} />}
-      {(row.type === "pos" || row.type === "item") && !design && <OperatingPlanLine r={row} />}
-      {row.type === "pos" && !design && <Forecast r={row} />}
-      {row.type === "pos" && (
+      {cmms && row.type === "pos" && !design && <Work r={row} state={position} today={today} fullPage={fullPage} logEvent={logEvent} />}
+      {cmms && (row.type === "pos" || row.type === "item") && !design && <OperatingPlanLine r={row} />}
+      {cmms && row.type === "pos" && !design && <Forecast r={row} />}
+      {cmms && row.type === "pos" && (
         <OperatingContextCard positionId={row.key} state={position} onSaved={onContextSaved} />
       )}
       <Inside r={row} display={display} onSelect={onSelect} add={add} here={here} design={design} more={more} redundancy={redundancy} />
@@ -910,13 +914,13 @@ export default function TreeSummary({
                        since={row.type === "pos" ? position.data?.fitted : null}
                        onChanged={bulkChanged} onClose={bulkClose} />
       )}
-      {row.type === "pos" && !design && (
+      {cmms && row.type === "pos" && !design && (
         <Measurements data={position.data} fullPage={fullPage} added={justAdded[row.key] || []} here={row.key}
                       below={rolled?.data?.points_below || []} belowCount={rolled?.data?.inside?.points || 0}
                       onAddCounter={canCount && counting !== row.key ? () => setCounting(row.key) : null} />
       )}
-      {row.type === "pos" && !design && canCount && counting === row.key && counterForm("pos")}
-      {row.type === "pos" && <Documents data={position.data} fullPage={fullPage} />}
+      {cmms && row.type === "pos" && !design && canCount && counting === row.key && counterForm("pos")}
+      {cmms && row.type === "pos" && <Documents data={position.data} fullPage={fullPage} />}
       <Footer actions={rest} />
     </div>
   );
