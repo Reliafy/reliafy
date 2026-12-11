@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import functools
+
 from backend.maintenance.store import new_id
 from backend.maintenance.core.errors import Invalid, LimitReached, NotFound
 from backend.maintenance.core.helpers import _day, _list, _text, _utc_now, shortened
@@ -12,6 +14,18 @@ from backend.maintenance.core.terms import (
 )
 from backend.maintenance.projectors.failure_reports import _ACTION_FIELDS, _REPORT_ITEM_FIELDS
 from backend.maintenance.core import limits as _limits
+
+
+def _one_at_a_time(fn):
+    """A change to failure reports runs alone in this process, from its checks to its
+    events (GraphStore.exclusive). Without it, two people filing at once read the same
+    "next number" and both reports got it; two closing at once both signed off."""
+    @functools.wraps(fn)
+    def alone(self, *args, **kwargs):
+        with self.s.exclusive():
+            self._memo.clear()  # anything read before the wait may be out of date
+            return fn(self, *args, **kwargs)
+    return alone
 
 
 class FailureReportOps:
@@ -96,6 +110,7 @@ class FailureReportOps:
     def _next_report_number(self) -> int:
         return 1 + max((r.get("number", 0) for r in self.s.nodes(self.org, "FailureReport")), default=0)
 
+    @_one_at_a_time
     def file_failure_report(self, position_id: str, title, description="", occurred_on=None, found_by="",
                             consequence=None, failure_mode_id=None, failure_mode_text=None, item_id=None,
                             by=None) -> dict:
@@ -126,6 +141,7 @@ class FailureReportOps:
         })
         return self.failure_report(rid)
 
+    @_one_at_a_time
     def update_failure_report(self, report_id: str, by=None, **changes) -> dict:
         """Change a report's own fields while it's open: title, description, occurred_on,
         found_by, consequence, failure_mode_id or failure_mode_text (none clears the
@@ -163,6 +179,7 @@ class FailureReportOps:
                                               **self._report_stamp(by)})
         return self.failure_report(report_id)
 
+    @_one_at_a_time
     def set_failure_report_status(self, report_id: str, status, note="", duplicate_of=None, tested_with="",
                                   by=None) -> dict:
         """Move a report along. Among the open statuses: any direction. closed needs a
@@ -214,6 +231,7 @@ class FailureReportOps:
         self._emit("failure_report.status", payload)
         return self.failure_report(report_id)
 
+    @_one_at_a_time
     def investigate_failure_report(self, report_id: str, notes=None, root_cause_category=None, root_cause=None,
                                    whys=None, by=None) -> dict:
         """The investigation, saved whole (a field left out keeps what it had): notes,
@@ -252,6 +270,7 @@ class FailureReportOps:
                           "kept elsewhere, use work_order_ref.")
         return work_order_id
 
+    @_one_at_a_time
     def add_corrective_action(self, report_id: str, what, owner="", due=None, work_order_id=None, work_order_ref="",
                               by=None) -> dict:
         """A corrective action on an open report: what to do, who owns it, when it's
@@ -268,6 +287,7 @@ class FailureReportOps:
         })
         return self.failure_report(report_id)
 
+    @_one_at_a_time
     def update_corrective_action(self, report_id: str, action_id: str, by=None, **changes) -> dict:
         """Change one corrective action: what, owner, due, status (open, done or
         dropped), done_on (default today when marked done), work_order_id,
@@ -308,6 +328,7 @@ class FailureReportOps:
                                                      **self._report_stamp(by)})
         return self.failure_report(report_id)
 
+    @_one_at_a_time
     def raise_action_work_order(self, report_id: str, action_id: str, by=None) -> dict:
         """A corrective work order for one corrective action, on the report's position,
         linked to the action (its work_order_id), so the report and the work order name
@@ -325,6 +346,7 @@ class FailureReportOps:
                                   notes=f"Corrective action on {label} ({r.get('title') or ''}): {action['what']}")
         return self.update_corrective_action(report_id, action_id, by=by, work_order_id=wo["id"])
 
+    @_one_at_a_time
     def verify_failure_report(self, report_id: str, result, notes="", verified_on=None, by=None) -> dict:
         """Did the corrective action work? result worked, not_worked or unclear, with
         notes and the date checked (default today). Saved whole; read repeat_check on

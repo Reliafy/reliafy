@@ -28,6 +28,7 @@ to one.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -509,6 +510,16 @@ class GraphStore:
                 if age >= GAP_WAIT:
                     return done
                 time.sleep(0.02)
+
+    @contextlib.contextmanager
+    def exclusive(self):
+        """One change at a time in this process: holds the graph's lock from a
+        change's checks to its events, on a graph caught up with the log. For a
+        change whose checks and events must not interleave with another's (two
+        people filing at once would take the same number)."""
+        with self._lock:
+            self.sync()
+            yield
 
     def apply(self, org: str, type: str, payload: dict, actor: str | None = None) -> dict:
         """Append an event and bring the graph up to date with it.
