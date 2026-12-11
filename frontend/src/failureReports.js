@@ -304,6 +304,21 @@ export function signOffText(kind, record, fmt = (d) => d) {
   return `${kind}${when}${who}${note}`;
 }
 
+// Who added a corrective action and who finished it, for its Status cell:
+// "added by Ana · done by Ben, 12 Dec 2026". A done action takes the day it was
+// done; a dropped one the day it was dropped. "" when nothing is known.
+export function actionWhoText(action, fmt = (d) => d) {
+  if (!action) return "";
+  const parts = [];
+  if (action.added?.by) parts.push(`added by ${action.added.by}`);
+  if (action.status === "done" || action.status === "dropped") {
+    const ended = action.ended || {};
+    const on = action.status === "done" ? action.done_on || ended.on : ended.on;
+    parts.push(`${action.status}${ended.by ? ` by ${ended.by}` : ""}${on ? `, ${fmt(on)}` : ""}`);
+  }
+  return parts.join(" · ");
+}
+
 // History, newest first.
 export function historyRows(history) {
   return [...(history || [])].reverse();

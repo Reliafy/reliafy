@@ -107,13 +107,14 @@ def test_next_due_moves_when_the_item_is_replaced(monkeypatch):
 
 
 def test_keep_reads_its_last_real_doing_back_without_changing_the_projection(monkeypatch):
-    """No projection changes shape (PROJECTION_VERSION stays 5): a fitting notes each task's last real doing
+    """No projection changes shape (that change left PROJECTION_VERSION at 5; 6 is a failure report's
+    corrective actions, Dec 2026): a fitting notes each task's last real doing
     in a new event first (task.done_before_fit). A fitting logged before that event existed: the latest
     closed work order for the task stands in."""
     from backend.maintenance.service import PROJECTION_VERSION
     from backend.services import time_zones
 
-    assert PROJECTION_VERSION == 5
+    assert PROJECTION_VERSION == 6
     monkeypatch.setattr(time_zones, "_now", lambda: datetime(2026, 11, 24, 8, tzinfo=timezone.utc))
     m = _m("org-restart-keep-log")
     m.today = lambda: "2026-11-24"

@@ -337,7 +337,7 @@ def test_investigation_and_corrective_actions(m):
     [action] = r["actions"]
     assert action == {"id": action["id"], "what": "Fit a new seal", "owner": "Sam", "due": "2026-11-20",
                       "status": "open", "done_on": None, "work_order_id": wo["id"], "work_order_ref": "WO-77",
-                      "added": {"on": m.today(), "by": "Ana"},
+                      "added": {"on": m.today(), "by": "Ana"}, "ended": None,
                       # The linked work order, read for the page (Nov 2026).
                       "work_order": {"id": wo["id"], "number": wo["number"], "title": wo["title"], "status": "open"}}
     assert r["open_actions"] == 1 and r["history"][-1]["change"] == "Action added: Fit a new seal"
@@ -1018,3 +1018,37 @@ def test_both_logs_count_from_the_floor_and_never_lower(shared_mongo):
         assert log.next_number(ORG, "FailureReport", 3) == 7  # never lowered
         assert log.next_number("another-org", "FailureReport", 0) == 1
         assert log.next_number(ORG, "WorkOrder", 0) == 1
+
+
+# ---- who added each action, and who finished it (Dec 2026) -------------------------------
+
+def test_each_action_says_who_added_it_and_who_finished_it(m):
+    ids = _plant(m)
+    rid = _file(m, ids["pump"])["id"]
+    seal = m.add_corrective_action(rid, "Fit a new seal", by="Ana")["actions"][0]["id"]
+    train = m.add_corrective_action(rid, "Train the operators", by="Ana")["actions"][1]["id"]
+    m.update_corrective_action(rid, seal, owner="Sam", by="Cy")  # not a status change: nothing ended
+    assert m.failure_report(rid)["actions"][0]["ended"] is None
+    done = m.update_corrective_action(rid, seal, status="done", done_on="2026-11-01", by="Ben")["actions"][0]
+    assert done["added"] == {"on": m.today(), "by": "Ana"}
+    assert done["ended"] == {"on": m.today(), "by": "Ben", "status": "done"} and done["done_on"] == "2026-11-01"
+    dropped = m.update_corrective_action(rid, train, status="dropped", by="Cy")["actions"][1]
+    assert dropped["ended"] == {"on": m.today(), "by": "Cy", "status": "dropped"}
+    # Reopened: cleared; done again by someone else: theirs.
+    assert m.update_corrective_action(rid, seal, status="open", by="Ana")["actions"][0]["ended"] is None
+    again = m.update_corrective_action(rid, seal, status="done", by="Dee")["actions"][0]
+    assert again["ended"]["by"] == "Dee"
+    before = m.s.snapshot()
+    m.s.rebuild()
+    assert m.s.snapshot() == before
+
+
+def test_the_read_carries_who_finished_an_action(api):
+    M = "/api/maintenance"
+    pump = api.post(f"{M}/positions", json={"name": "Pump"}).json()
+    rid = api.post(f"{M}/failure-reports", json={"position_id": pump["id"], "title": "Leak"}).json()["id"]
+    aid = api.post(f"{M}/failure-reports/{rid}/actions", json={"what": "Fit seal"}).json()["actions"][0]["id"]
+    api.patch(f"{M}/failure-reports/{rid}/actions/{aid}", json={"status": "done"})
+    [action] = api.get(f"{M}/failure-reports/{rid}").json()["actions"]
+    assert action["added"]["by"] == "Frances" and action["ended"]["by"] == "Frances"
+    assert action["ended"]["status"] == "done"

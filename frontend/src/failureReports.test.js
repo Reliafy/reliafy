@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   CONSEQUENCES, DEFAULT_FILTERS, DESIGN_FILTERS, OPEN_STATUSES, STATUSES, STATUS_CHIPS, canMoveTo, closeBlock, consequenceLabel,
   consequenceShort, countsSentence, defaultFoundBy, filtering, fmtWhen, historyRows, isOpen, itemText, levelText, nextStatus,
-  builtItemChoices, builtItemPlace, lifeDataText, positionsInScope, positionsWithin, ALL_STATUSES, queryParams, repeatSentence, reportLink, scopeOf, signOffText, statusLabel,
+  builtItemChoices, builtItemPlace, lifeDataText, positionsInScope, positionsWithin, ALL_STATUSES, queryParams, repeatSentence, reportLink, scopeOf, signOffText, statusLabel, actionWhoText,
 } from "./failureReports.js";
 import { buildDisplay } from "./assetTree.js";
 
@@ -215,4 +215,17 @@ test("saving an investigation sends only what changed, with what was read", asyn
     { root_cause_category: "", base: { root_cause_category: "design" } });
   assert.deepEqual(investigationBody(null, { notes: "Dry", category: "", rootCause: "", whys: ["", "Why"] }),
     { notes: "Dry", whys: ["Why"], base: { notes: "", whys: [] } });
+});
+
+test("who added an action and who finished it", () => {
+  const added = { on: "2026-12-01", by: "Ana" };
+  assert.equal(actionWhoText({ status: "open", added, ended: null }), "added by Ana");
+  assert.equal(actionWhoText({ status: "done", done_on: "2026-12-12", added, ended: { on: "2026-12-13", by: "Ben", status: "done" } }),
+    "added by Ana · done by Ben, 2026-12-12");
+  assert.equal(actionWhoText({ status: "dropped", added, ended: { on: "2026-12-13", by: "Cy", status: "dropped" } }, (d) => `[${d}]`),
+    "added by Ana · dropped by Cy, [2026-12-13]");
+  // From before anyone was recorded: what's known.
+  assert.equal(actionWhoText({ status: "done", done_on: "2026-12-12", added: { by: "" } }), "done, 2026-12-12");
+  assert.equal(actionWhoText({ status: "open" }), "");
+  assert.equal(actionWhoText(null), "");
 });

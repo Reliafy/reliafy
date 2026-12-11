@@ -7,7 +7,7 @@ import {
 import { workOrderPath } from "../maintenanceOrders.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import {
-  ACTION_STATUSES, MAX_WHYS, RESULTS, ROOT_CAUSES, STATUSES, canMoveTo, closeBlock, consequenceLabel, fmtWhen, historyRows,
+  ACTION_STATUSES, MAX_WHYS, RESULTS, ROOT_CAUSES, STATUSES, actionWhoText, canMoveTo, closeBlock, consequenceLabel, fmtWhen, historyRows,
   investigationBody, isOpen, itemText, lifeDataText, repeatSentence, resultLabel, rootCauseLabel, signOffText, stageOf, statusLabel,
 } from "../failureReports.js";
 import { SHORT_TEXT, tooLong } from "../maintenanceText.js";
@@ -219,7 +219,7 @@ function Actions({ report, editable, today, onAdd, onUpdate, onRaise, busy }) {
                   </td>
                   <td>
                     <span className={`td-pill act-${a.status}`}>{ACTION_STATUSES[a.status] || a.status}</span>
-                    {a.status === "done" && a.done_on && <span className="text-muted sm"> {fmtDate(a.done_on)}</span>}
+                    {actionWhoText(a, fmtDate) && <div className="text-muted sm">{actionWhoText(a, fmtDate)}</div>}
                   </td>
                   {editable && (
                     <td className="fr-action-btns">
