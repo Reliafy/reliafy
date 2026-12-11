@@ -1052,3 +1052,141 @@ def test_the_read_carries_who_finished_an_action(api):
     [action] = api.get(f"{M}/failure-reports/{rid}").json()["actions"]
     assert action["added"]["by"] == "Frances" and action["ended"]["by"] == "Frances"
     assert action["ended"]["status"] == "done"
+
+
+# ---- past reports from a sheet (Dec 2026) ------------------------------------------------
+
+def _sheet(ids):
+    return [
+        {"Position": "Plant > Area > Pump", "Title": "Seal leaking", "Occurred on": "2025-03-18",
+         "Reported on": "2025-03-19", "Found by": "Sam", "Consequence": "Operational", "Failure mode": "Seal worn",
+         "Reference": "OLD-7", "Status": "Closed", "Root cause category": "Wear", "Root cause": "Old seal",
+         "Investigation notes": "Faces scored", "Action 1 what": "Fit a new seal", "Action 1 owner": "Ben",
+         "Action 1 done on": "2025-03-20", "Action 2 what": "Add a flush check", "Action 2 status": "dropped",
+         "Closed on": "2025-04-01", "Closed by": "Ana", "Note": "Signed off at the review"},
+        {"position": ids["fan"], "title": "Belt snapped", "occurred_on": "2023-01-02", "reference": "OLD-3",
+         "status": "investigating", "action_1_what": "Order belts", "verification_result": "unclear",
+         "verified_on": "2023-02-01"},
+        {"position": "Plant > Area > Pump", "title": "Removed for test", "occurred_on": "2025-05-05",
+         "status": "No fault found", "closed_on": "2025-05-10", "note": "Bench test passed", "item_serial": "mu-7",
+         "reference": "OLD-9"},
+    ]
+
+
+def test_past_reports_come_in_with_their_history(m):
+    from backend.maintenance import report_import
+
+    ids = _plant(m)
+    _file(m, ids["fan"], "Filed here first")  # FR-1
+    rows = _sheet(ids)
+    dry = report_import.run(m, rows, dry_run=True)
+    assert dry == {"sheet": "failure_reports", "dry_run": True, "rows": 3, "reports": 3,
+                   "by_status": {"investigating": 1, "closed": 1, "no_fault_found": 1}, "skipped": []}
+    assert len(m.s.nodes(ORG, "FailureReport")) == 1  # a dry run writes nothing
+    done = report_import.run(m, rows, dry_run=False, by="Frances")
+    # The next numbers, in the order they occurred.
+    assert [(x["row"], x["label"]) for x in done["imported"]] == [(2, "FR-3"), (3, "FR-2"), (4, "FR-4")]
+    seal = m.failure_report(done["imported"][0]["id"])
+    assert seal["status"] == "closed" and seal["reference"] == "OLD-7" and seal["verification"] is None
+    assert seal["closed"] == {"on": "2025-04-01", "by": "Ana", "note": "Signed off at the review"}
+    assert (seal["occurred_on"], seal["filed_on"], seal["found_by"], seal["consequence"]) == (
+        "2025-03-18", "2025-03-19", "Sam", "operational")
+    assert seal["failure_mode"]["text"] == "Seal worn" and seal["item"]["serial"] == "MU-7"
+    assert seal["investigation"]["root_cause_category"] == "wear" and seal["investigation"]["notes"] == "Faces scored"
+    assert [(a["what"], a["status"], a["done_on"], a["owner"]) for a in seal["actions"]] == [
+        ("Fit a new seal", "done", "2025-03-20", "Ben"), ("Add a flush check", "dropped", None, "")]
+    assert seal["actions"][0]["ended"] == {"on": "2025-03-20", "by": "", "status": "done"}
+    assert [(h["at"][:10], h["by"], h["change"]) for h in seal["history"]] == [
+        ("2025-03-19", "", "Reported"), ("2025-04-01", "Ana", "Closed: Signed off at the review"),
+        (seal["history"][-1]["at"][:10], "Frances", "Imported: OLD-7")]
+    # It counts in the life data like any other report: the fitted item failed that day.
+    assert seal["life_data"]["counts"] is True and seal["life_data"]["on"] == "2025-03-18"
+    belt = m.failure_report(done["imported"][1]["id"])
+    assert belt["status"] == "investigating" and belt["verification"]["result"] == "unclear"
+    assert belt["item"] is None and belt["open_actions"] == 1
+    nff = m.failure_report(done["imported"][2]["id"])
+    assert nff["no_fault_found"]["note"] == "Bench test passed" and nff["life_data"]["counts"] is False
+    # Searchable by its old number.
+    assert [r["label"] for r in m.failure_reports(q="old-7")["reports"]] == ["FR-3"]
+    # Running the same file again skips every row, and says why.
+    again = report_import.run(m, rows, dry_run=False, by="Frances")
+    assert again["reports"] == 0 and [s["row"] for s in again["skipped"]] == [2, 3, 4]
+    assert again["skipped"][0]["why"] == "a report with this reference is already here (FR-3)"
+    assert len(m.s.nodes(ORG, "FailureReport")) == 4
+    # An imported report carries on as any other: reopened, closing needs a verification.
+    m.set_failure_report_status(seal["id"], "verifying")
+    with pytest.raises(Invalid, match="Record a verification first"):
+        m.set_failure_report_status(seal["id"], "closed")
+    before = m.s.snapshot()
+    m.s.rebuild()
+    assert m.s.snapshot() == before
+
+
+def test_every_row_is_checked_first_and_each_error_names_its_row_and_column(m):
+    from backend.maintenance import report_import
+
+    ids = _plant(m)
+    bad = [
+        {"position": "Plant > Nowhere", "title": "", "occurred_on": "someday"},
+        {"position": ids["pump"], "title": "Fine", "occurred_on": "2024-01-01", "status": "closed"},
+        {"position": ids["pump"], "title": "Odd", "occurred_on": "2024-01-01", "consequence": "terrible",
+         "action_1_owner": "Ben", "item_serial": "nope", "note": "x", "verified_on": "2024-02-01",
+         "reference": "R1"},
+        {"position": ids["pump"], "title": "Twin", "occurred_on": "2199-01-01", "reference": "r1"},
+    ]
+    with pytest.raises(Invalid) as err:
+        report_import.run(m, bad, dry_run=False)
+    text = str(err.value)
+    for part in ("Row 2, position: no position 'Plant > Nowhere'", "Row 2, title:", "Row 2, occurred_on:",
+                 "Row 3, closed_on: a closed report needs the date it ended", "Row 4, consequence:",
+                 "Row 4, action_1_what:", "Row 4, item_serial: no item", "Row 4, note: goes with status closed",
+                 "Row 4, verification_result:", "Row 5, reference: the same reference as row 4",
+                 "Row 5, occurred_on: 2199-01-01 is in the future"):
+        assert part in text, part
+    assert m.s.nodes(ORG, "FailureReport") == []  # nothing written
+    with pytest.raises(Invalid, match="Columns not in the failure_reports sheet: colour"):
+        report_import.run(m, [{"position": ids["pump"], "title": "x", "occurred_on": "2024-01-01", "colour": "red"}])
+
+
+def test_the_sheet_round_trips(m):
+    from backend.maintenance import report_import
+
+    ids = _plant(m)
+    done = report_import.run(m, _sheet(ids), dry_run=False, by="Frances")
+    rid = _file(m, ids["pump"], "Filed by hand", failure_mode_text="Bearing worn")["id"]
+    rows = report_import.export_rows(m, [x["id"] for x in done["imported"]] + [rid])
+    assert rows[0]["position"] == "Plant > Area > Pump" and rows[0]["reference"] == "OLD-7"
+    assert rows[0]["action_2_status"] == "dropped" and rows[0]["closed_by"] == "Ana"
+    assert rows[3]["id"] == rid and rows[3]["failure_mode"] == "Bearing worn"
+    # Back into the same workspace: every row is already here.
+    assert report_import.run(m, rows)["reports"] == 0
+    # Into another workspace with the same tree: the same reports, numbered there.
+    other = Maintenance(m.s, "user-fr-copy", "x")
+    _plant(other)
+    copied = report_import.run(other, rows, dry_run=False, by="Frances")
+    assert copied["reports"] == 4
+    back = report_import.export_rows(other, [x["id"] for x in copied["imported"]])
+    keep = [c for c in report_import.COLUMNS if c not in ("id", "item_serial", "reference")]
+    assert [{c: r[c] for c in keep} for r in back] == [{c: r[c] for c in keep} for r in rows]
+
+
+def test_import_and_export_over_mcp(env):  # noqa: F811
+    async def flow(client):
+        plant = _ok(await _do(client, "maintenance", "positions.create", name="Plant"))
+        _ok(await _do(client, "maintenance", "positions.create", name="Pump", parent_id=plant["id"]))
+        rows = [{"position": "Plant > Pump", "title": "Seal leaking", "occurred_on": "2024-03-18",
+                 "reference": "OLD-1", "closed_on": "2024-04-01", "note": "Done"}]
+        dry = _ok(await _do(client, "maintenance", "workspace.import_history", sheet="failure_reports", rows=rows))
+        done = _ok(await _do(client, "maintenance", "workspace.import_history", sheet="failure_reports", rows=rows,
+                             dry_run=False))
+        bad = await _do(client, "maintenance", "workspace.import_history", sheet="failure_reports",
+                        rows=[{"position": "Nowhere", "title": "x", "occurred_on": "2024-01-01"}])
+        sheet = _ok(await _list(client, "failure_reports", format="sheet"))
+        return dry, done, bad, sheet
+
+    dry, done, bad, sheet = _session(env["token"], flow)
+    assert dry["dry_run"] is True and dry["reports"] == 1
+    assert done["imported"][0]["label"] == "FR-1"
+    assert bad.is_error and "Row 2, position: no position 'Nowhere'" in bad.content[0].text
+    assert sheet["sheet"] == "failure_reports" and sheet["rows"][0]["reference"] == "OLD-1"
+    assert sheet["rows"][0]["status"] == "closed" and "data_notice" in sheet

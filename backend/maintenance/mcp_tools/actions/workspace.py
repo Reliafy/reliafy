@@ -30,8 +30,9 @@ def maintenance_workspace(action: _choice(WORKSPACE), ctx: Context,
                               "matched loosely. With sheet 'tree': list.tree's hierarchy rows, keyed by its "
                               "field names or the sheet's headings (Path, Name, Tag, Fitted item...)."))] = None,
                           dry_run: bool | None = None,
-                          sheet: Annotated[Literal["history", "tree"] | None, Field(description=(
-                              "import_history: history (default) or tree (the asset tree)."))] = None,
+                          sheet: Annotated[Literal["history", "tree", "failure_reports"] | None, Field(description=(
+                              "import_history: history (default), tree (the asset tree) or failure_reports (past "
+                              "reports, one a row; columns: maintenance guide topic failures)."))] = None,
                           ) -> dict[str, Any]:
     """The maintenance workspace as a whole: its time zone, and bringing an existing history or tree in."""
     if action == "time_zone":
@@ -48,6 +49,12 @@ def maintenance_workspace(action: _choice(WORKSPACE), ctx: Context,
             table = hierarchy.rows_from_records([_tree_row(r) for r in rows or []])
             return hierarchy.run(m_for(ctx), {"hierarchy": table}, _d(dry_run, True))
         return run(go)
+    if sheet == "failure_reports":
+        from backend.maintenance import report_import
+        from backend.maintenance.ops.failure_reports import report_by
+
+        return run(report_import.run, m_for(ctx), [{str(k): str(v) for k, v in r.items()} for r in rows or []],
+                   _d(dry_run, True), report_by(None, _caller(ctx)))
     if len(rows) > importer.MAX_ROWS:
         raise ToolError(f"At most {importer.MAX_ROWS} rows at a time.")
     return run(importer.run, m_for(ctx), [{str(k): str(v) for k, v in r.items()} for r in rows],

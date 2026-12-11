@@ -142,6 +142,7 @@ class FailureReportReadOps:
             "id": r["id"], "number": r["number"], "label": self._report_label(r),
             **{k: r.get(k) for k in ("title", "description", "status", "consequence", "occurred_on", "found_by",
                                      "filed_on")},
+            **({"reference": r["reference"]} if r.get("reference") else {}),
             "position": {"id": r["position_id"], "name": position.get("name"),
                          "path": [{"id": a["id"], "name": a["name"]} for a in self._position_path(r["position_id"])]},
             "item": self._report_item_view(r),
@@ -198,7 +199,8 @@ class FailureReportReadOps:
         item (the reports that involve it), or the whole workspace. status: open (the
         four open statuses), one status, or all (default). consequence, failure_mode_id
         and part_id filter; since / until bound occurred_on; q matches the title,
-        description, who found it, the failure mode and the position's name. sort:
+        description, who found it, the failure mode, the position's name and an
+        imported report's reference (its number in the old system). sort:
         newest (default), oldest, status (in flow order), consequence (safety first) or
         position. counts are by status over the scope and the other filters, so the
         chips say how many each status has. A product's design position (scope kind
@@ -284,7 +286,7 @@ class FailureReportReadOps:
             def matches(r):
                 b = brief(r)
                 haystack = [r.get("title"), r.get("description"), r.get("found_by"), b["position"]["name"],
-                            b["failure_mode"] and b["failure_mode"]["text"]]
+                            b["failure_mode"] and b["failure_mode"]["text"], r.get("reference")]
                 return any(words in str(h).lower() for h in haystack if h)
             reports = [r for r in reports if matches(r)]
         counts = {s: 0 for s in REPORT_STATUSES} | {"open": 0}

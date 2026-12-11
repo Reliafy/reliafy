@@ -691,6 +691,19 @@ default, every position inside it), a location, an item or a part number, or
 the whole workspace, with filters by status, consequence, failure mode and
 date; `maintenance guide` topic `failures` has the loop.
 
+Past failure reports come in with the history import:
+`maintenance workspace.import_history` with `sheet: "failure_reports"` and one
+row per report (position, title, occurred_on, the investigation, up to five
+corrective actions, the verification and how it ended; the columns are in the
+`failures` guide topic). Every row is checked first; with any error nothing is
+written, and each error names its row and column. `dry_run` (the default)
+previews the counts. A row whose `reference` (the old system's number) is
+already a report here is skipped and listed, so a file can be run twice.
+`maintenance list.failure_reports` with `format: "sheet"` writes the same rows.
+REST: `POST /api/v1/maintenance/workspace.import_history` with `sheet` and
+`rows`; CLI: `reliafy maintenance workspace.import_history --sheet failure_reports
+--rows @reports.json` (a JSON list of rows; `--dry-run false` to write).
+
 Work packages (the `packages` area: `propose`, `create`, `update`,
 `add_task`, `remove_task`, `pause`, `resume`, `retire`, `restore`; reads `get
 package` and `list packages`) bundle the tasks done on one visit, so each
