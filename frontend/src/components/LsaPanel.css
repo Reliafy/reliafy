@@ -75,6 +75,8 @@
 .lsa-rollup dt::after { content: ":"; }
 .lsa-rollup dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
 .pk-view .lsa-rollup { margin: var(--space-3) 0; }
+/* "Each visit needs" with nothing set (one quiet line) keeps the same gap under the section before it. */
+.pk-view > .psec + .empty-state-inline { margin-top: var(--space-3); }
 
 /* One task's LSA. */
 .lsa-task { max-width: 51.25rem; }

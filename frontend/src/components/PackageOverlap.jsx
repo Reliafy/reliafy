@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getOverlapChoices, getPackage, setPackageOverlap } from "../api.js";
 import Panel from "./Panel.jsx";
+import Section from "./ui/Section.jsx";
 import Field from "./ui/Field.jsx";
 import Chip from "./ui/Chip.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
@@ -18,26 +19,45 @@ import {
   lateNote, lateText, othersOnAsset, ownListBody, refName, refStatus,
 } from "../packageOverlap.js";
 
-// "When visits meet" on a work package's page (packageOverlap.js): the window a visit may move in
-// (days early here; the late side is its on-time window, changed in Edit), the packages that cover
-// it, that it joins and that it needs, and what its own dates do after that. Each change saves at
-// once. Settings only: nothing here works out dates.
-export default function PackageOverlap({ pkg, onChanged, onEditWindow }) {
+// "When visits meet" (packageOverlap.js): the window a visit may move in (days early here; the late
+// side is its on-time window, changed in Edit), the packages that cover it, that it joins and that
+// it needs, and what its own dates do after that. Each change saves at once. Settings only:
+// nothing here works out dates.
+//
+// One component, two places:
+// - the package's page (default): a page card that folds (`Panel.Section page`, h2), closed unless
+//   something is set; other packages' names link to their pages; "Change in Edit" opens the page's
+//   Edit pane (`onEditWindow`).
+// - the Explorer's package pane (`pane`): a section like the pane's others (`Section`, h4, no
+//   fold, compact fields); other packages' names open them in the same pane (`onOpen(id)`), and
+//   with no `onEditWindow` the late side is shown without "Change in Edit".
+export default function PackageOverlap({ pkg, onChanged, onEditWindow = null, onOpen = null, pane = false }) {
   const layer = !!pkg.parent;
   const ov = pkg.overlap;
+  const body = layer ? (
+    <p className="text-muted m-0">
+      Set on the top package, <PackageLink id={pkg.parent.id} onOpen={onOpen}>{pkg.parent.name}</PackageLink>: a layer visits with it.
+    </p>
+  ) : ov ? <Settings key={pkg.id} pkg={pkg} onChanged={onChanged} onEditWindow={onEditWindow} onOpen={onOpen} pane={pane} /> : null;
+  if (pane) {
+    return <Section headingLevel={4} title="When visits meet" id="when-visits-meet">{body}</Section>;
+  }
   return (
     <Panel.Section page headingLevel={2} title="When visits meet" id="when-visits-meet"
                    defaultOpen={!layer && hasSetting(ov)} summary={foldedSummary(pkg)}>
-      {layer ? (
-        <p className="text-muted m-0">
-          Set on the top package, <Link className="link" to={packagePath(pkg.parent.id)}>{pkg.parent.name}</Link>: a layer visits with it.
-        </p>
-      ) : ov ? <Settings pkg={pkg} onChanged={onChanged} onEditWindow={onEditWindow} /> : null}
+      {body}
     </Panel.Section>
   );
 }
 
-function Settings({ pkg, onChanged, onEditWindow }) {
+// Another package's name: in the pane it opens there (`onOpen`), on the page it goes to its page.
+function PackageLink({ id, onOpen, quiet = false, children }) {
+  const cls = quiet ? "link quiet" : "link";
+  if (onOpen) return <button type="button" className={cls} onClick={() => onOpen(id)}>{children}</button>;
+  return <Link className={cls} to={packagePath(id)}>{children}</Link>;
+}
+
+function Settings({ pkg, onChanged, onEditWindow, onOpen, pane }) {
   const ov = pkg.overlap;
   const live = pkg.status !== "retired";
   const asset = pkg.asset?.id || null;
@@ -89,11 +109,12 @@ function Settings({ pkg, onChanged, onEditWindow }) {
   };
   const note = lateNote(pkg);
   const reads = READ_ROWS.filter((r) => (ov[r.key] || []).length > 0);
+  const size = pane ? "compact" : "md";
 
   return (
     <div className="stack gap-3">
       {!live && <p className="text-muted m-0">It&apos;s retired: restore it to change these.</p>}
-      <Field label="On time from" error={errors.early || (early !== String(ov.early_days) ? earlyBad : null)} saved={saved.early}
+      <Field label="On time from" size={size} error={errors.early || (early !== String(ov.early_days) ? earlyBad : null)} saved={saved.early}
              help={note || "How many days before its date a visit may be brought forward. The late side is its on-time window."}>
         <div className="cluster gap-2">
           <QuantityInput label="Days early" min="0" max="366" step="1" inputMode="numeric" chars={4} suffix="days early"
@@ -112,12 +133,14 @@ function Settings({ pkg, onChanged, onEditWindow }) {
         <Loading shape="fields" rows={3} label="Loading the packages on this asset…" />
       ) : othersOnAsset(choices.data, pkg).length === 0 && !EDIT_ROWS.some((r) => (ov[r.key] || []).length) ? (
         <EmptyState inline>
-          No other package on this asset yet. Make one from the Explorer&apos;s {tabPlace("maintenance")} tab, then link it here.
+          {pane
+            ? "No other package on this asset yet. Package more of its tasks, then link them here."
+            : <>No other package on this asset yet. Make one from the Explorer&apos;s {tabPlace("maintenance")} tab, then link it here.</>}
         </EmptyState>
       ) : (
         <>
           {EDIT_ROWS.map((row) => (
-            <LinkRow key={row.key} row={row} refs={ov[row.key] || []} options={choicesFor(choices.data, pkg, row.key)}
+            <LinkRow key={row.key} row={row} size={size} onOpen={onOpen} refs={ov[row.key] || []} options={choicesFor(choices.data, pkg, row.key)}
                      live={live} busy={busy === row.key} error={errors[row.key]} saved={saved[row.key]}
                      onAdd={(id) => change(row.key, id, true)} onRemove={(id) => change(row.key, id, false)} />
           ))}
@@ -126,7 +149,7 @@ function Settings({ pkg, onChanged, onEditWindow }) {
               {reads.map((r) => (
                 <Fragment key={r.key}>
                   <dt>{r.label}</dt>
-                  <dd>{ov[r.key].map((ref, i) => <span key={ref.id}>{i > 0 && ", "}<RefName r={ref} /></span>)}</dd>
+                  <dd>{ov[r.key].map((ref, i) => <span key={ref.id}>{i > 0 && ", "}<RefName r={ref} onOpen={onOpen} /></span>)}</dd>
                 </Fragment>
               ))}
             </dl>
@@ -134,7 +157,7 @@ function Settings({ pkg, onChanged, onEditWindow }) {
         </>
       )}
 
-      <Field label="After that" help={clockHelp(pkg)} error={errors.clock} saved={saved.clock}>
+      <Field label="After that" size={size} help={clockHelp(pkg)} error={errors.clock} saved={saved.clock}>
         <ChoiceChips label="After that" options={CLOCK_OPTIONS} value={ov.clock} disabled={!live || busy === "clock"}
                      onChange={(v) => { if (v && v !== ov.when_covered) saveOwn("clock", { when_covered: v }); }} />
       </Field>
@@ -149,24 +172,24 @@ function Settings({ pkg, onChanged, onEditWindow }) {
   );
 }
 
-// A linked package's name, a link to its page, with its status in words when it isn't active.
-function RefName({ r }) {
+// A linked package's name, a link to it (PackageLink), with its status in words when it isn't active.
+function RefName({ r, onOpen }) {
   const s = refStatus(r);
-  const name = r.status === "missing" ? refName(r) : <Link className="link quiet" to={packagePath(r.id)}>{refName(r)}</Link>;
+  const name = r.status === "missing" ? refName(r) : <PackageLink id={r.id} onOpen={onOpen} quiet>{refName(r)}</PackageLink>;
   return <>{name}{s && <> <Chip tone={s.tone}>{s.word}</Chip></>}</>;
 }
 
 // One list this package's page edits: a chip per package (its ✕ takes it off) and "+ package".
-function LinkRow({ row, refs, options, live, busy, error, saved, onAdd, onRemove }) {
+function LinkRow({ row, refs, options, live, busy, error, saved, onAdd, onRemove, size, onOpen }) {
   return (
-    <Field as="fieldset" label={row.label} help={row.help} error={error} saved={saved}>
+    <Field as="fieldset" size={size} label={row.label} help={row.help} error={error} saved={saved}>
       <div className="cluster gap-2">
         {refs.map((r) => {
           const s = refStatus(r);
           return (
             <span key={r.id} className="cluster gap-0-5 flex-nowrap">
               <Chip tone={s?.tone || "neutral"}>
-                {r.status === "missing" ? refName(r) : <Link className="link quiet" to={packagePath(r.id)}>{refName(r)}</Link>}
+                {r.status === "missing" ? refName(r) : <PackageLink id={r.id} onOpen={onOpen} quiet>{refName(r)}</PackageLink>}
                 {s && ` · ${s.word}`}
               </Chip>
               {live && (
