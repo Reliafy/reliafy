@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { downPerYear, weakestLink } from "./availabilityText.js";
+import { downPerYear, firstFailureStartsText, startChanceText, weakestLink } from "./availabilityText.js";
 
 test("down per year comes from the long-run availability, not a short window (#1139)", () => {
   // ANA-CVR-08: a from-now week at 99.8676% read "≈ 11.6 h down per year"; the long run is
@@ -26,4 +26,23 @@ test("the weakest link counts a block of identical units as the block (#1137)", 
     },
   });
   assert.deepEqual(w, { id: "ctrl", label: "Controller (2 units)", share: 0.9174 });
+});
+
+const starts = {
+  blocks: [
+    { id: "a", label: "Set A", chance: 0.98, applies: true },
+    { id: "b", label: "Set B", chance: 0.5, applies: false, note: "down at the start (in repair), so it doesn't apply" },
+  ],
+};
+
+test("start chances in words list only the blocks they apply to", () => {
+  assert.equal(startChanceText(starts).blocks, "Set A 98%");
+  assert.equal(startChanceText({ blocks: [] }), null);
+  assert.equal(startChanceText(null), null);
+});
+
+test("the Reliability result says a failed start is a failure at 0 (#1138)", () => {
+  assert.equal(firstFailureStartsText(starts),
+    "Set A 98%, counted once, at the start: a block that fails to start is down from 0, and where that stops the system its first failure is at 0");
+  assert.equal(firstFailureStartsText(undefined), null);
 });

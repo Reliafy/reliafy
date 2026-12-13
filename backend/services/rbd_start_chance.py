@@ -254,7 +254,46 @@ class StartChanceMix:
         return self._mixed("mean_time_to_first_failure", args, kwargs)
 
     def expected_events(self, *args, **kwargs):
-        return self._mixed("expected_events", args, kwargs)
+        """The events mixed over the start states, each failure to start counted: a block that
+        doesn't start has failed (one failure of that block), and where that takes the system down
+        when it would otherwise be up, that is a system failure at the window's start. RePyability's
+        counts from a start state are the entries into "down" after it, so they leave it out."""
+        events = self._mixed("expected_events", args, dict(kwargs))
+        system, nodes = self.failed_starts(state=kwargs.get("state"), **{
+            k: v for k, v in kwargs.items() if k in ("working_nodes", "broken_nodes")})
+        if not nodes:
+            return events
+        import dataclasses  # here, so "Download as Python" can copy the class as it is
+
+        def plus(counts):
+            if counts is None:
+                return None
+            return {n: v + nodes.get(n, 0.0) for n, v in counts.items()}
+
+        return dataclasses.replace(events, system_failures=events.system_failures + system,
+                                   node_failures=plus(events.node_failures),
+                                   node_corrective=plus(events.node_corrective))
+
+    def failed_starts(self, state=None, **overrides):
+        """``(system, {block: chance})``: the expected system failures at the window's start (the
+        start states whose failed starts take the system down when every block starting leaves it
+        up) and each block's chance of failing to start."""
+        def down(s):
+            kw = {**overrides, **({"state": s} if s else {})}
+            return float(np.asarray(self.rbd.point_availability(np.array([0.0]), **kw), dtype=float)[0]) < 0.5
+
+        system, nodes = 0.0, {}
+        base_down = None
+        for (_, extra), (w, s) in zip(self.outcomes, self._states(state)):
+            if not extra:
+                continue
+            for n in extra:
+                nodes[n] = nodes.get(n, 0.0) + float(w)
+            if base_down is None:
+                base_down = down(state or None)
+            if not base_down and down(s):
+                system += float(w)
+        return system, nodes
 
     def expected_cost(self, *args, **kwargs):
         return self._mixed("expected_cost", args, kwargs)

@@ -101,6 +101,13 @@ export function startChanceText(sc) {
   };
 }
 
+// The same for the time to the first system failure (Reliability mode): a failed start is a failure at 0.
+export function firstFailureStartsText(sc) {
+  const found = startChanceText(sc);
+  if (!found) return null;
+  return `${found.blocks}, counted once, at the start: a block that fails to start is down from 0, and where that stops the system its first failure is at 0`;
+}
+
 // "Saved result from 3 Oct 2026" for a cached availability result.
 export function savedOn(iso) {
   const d = iso ? new Date(iso) : null;

@@ -31,6 +31,15 @@ run so long already (RePyability's ``NodeState(alive=False, down_for=...)``),
 so a redundant block under repair now is a different start from one working.
 In a series a block down now means the system is down now: the chance of no
 stoppage is 0.
+
+A block's chance of starting on demand (:mod:`.rbd_start_chance`) counts once,
+at the window's start, as it does for the availability: a block that doesn't
+start is down from 0, so the system's chance of no stoppage, its mean time to
+the first failure and its B-lives are mixed over the start states (a start
+state whose failed starts take the system down has its first failure at 0). In
+a series every failed start stops the system, so the non-repairable analysis
+takes each start as a one-shot block in series with its block (the chance it
+starts on its one demand), which keeps every figure exact, the band included.
 """
 
 from __future__ import annotations
@@ -183,15 +192,46 @@ def first_failure(graph: dict, *, resolve_subsystem=None, resolve_model=None, co
         if (working or broken) and not series:
             raise ra.AnalysisError(PINNED_MESSAGE)
         if series:
-            return _series(graph, state, resolve_subsystem, resolve_model, covariates, t_max, band, target,
+            return _series(_with_start_shots(graph, state), state, resolve_subsystem, resolve_model, covariates, t_max, band, target,
                            evaluate_at, at_times)
         if not exact:
             if simulation is None:
                 raise NeedsSimulation(reason or "RePyability has no exact route for it.")
+            rbd = ra._start_mixed(rbd, graph, state, labels, resolve_model)
             return _simulated(graph, rbd, labels, state, resolve_subsystem, resolve_model, covariates, t_max,
                               target, asked_at, at_times, simulation, reason, band)
+        rbd = ra._start_mixed(rbd, graph, state, labels, resolve_model)
         return _markov(graph, rbd, labels, state, resolve_subsystem, resolve_model, covariates, t_max, band,
                        target, asked_at, at_times)
+
+
+#: The label of the one-shot block that stands for a block's start in a series.
+START_LABEL = "{label}: starts on demand"
+
+
+def _with_start_shots(graph: dict, state: Optional[dict]) -> dict:
+    """A series ``graph`` with each block's chance of starting (where it counts: not pinned, not down
+    now) as a one-shot block in series with it, demanded once: the chance of no stoppage from the
+    window's start is then that chance times the rest, exactly as the start states mix."""
+    from backend.services import rbd_start_chance
+
+    try:
+        found = [b for b in rbd_start_chance.blocks(graph)
+                 if not b["pinned"] and not ((state or {}).get(b["id"]) or {}).get("down")]
+    except rbd_start_chance.StartChanceError as exc:
+        raise ra.AnalysisError(str(exc)) from exc
+    if not found:
+        return graph
+    nodes = list(graph.get("nodes") or [])
+    edges = list(graph.get("edges") or [])
+    for b in found:
+        shot = f"{b['id']}__start"
+        nodes.append({"id": shot, "type": "component", "data": {
+            "label": START_LABEL.format(label=b["label"]),
+            "model": {"kind": "per_demand", "source": "params", "reliability": b["chance"], "demands": 1}}})
+        edges = [{**e, "source": shot} if e.get("source") == b["id"] else e for e in edges]
+        edges.append({"id": f"{shot}__edge", "source": b["id"], "target": shot})
+    return {**graph, "nodes": nodes, "edges": edges}
 
 
 def _series(graph, state, resolve_subsystem, resolve_model, covariates, t_max, band, target, evaluate_at,
@@ -204,7 +244,7 @@ def _series(graph, state, resolve_subsystem, resolve_model, covariates, t_max, b
     if state:
         result["current_state"] = _shown_state(state)
         result.setdefault("reliability_now", 1.0)
-    return _finish(result, SERIES, state)
+    return _finish(result, SERIES, state, graph=graph)
 
 
 def _base(graph, state, resolve_subsystem, resolve_model, covariates, hi: float, asked_at) -> dict:
@@ -298,7 +338,7 @@ def _markov(graph, rbd, labels, state, resolve_subsystem, resolve_model, covaria
         result["design_life"] = _design_life(sf1, target, scale, bool(state))
     if band is not None:
         result["band"] = _markov_band(graph, rbd, labels, state, resolve_model, grid, band, target, mttf or 1.0)
-    return _finish(result, MARKOV, state)
+    return _finish(result, MARKOV, state, graph=graph)
 
 
 # -- the band on the exact (Markov) answer --------------------------------------------------------------------
@@ -396,6 +436,7 @@ def _markov_band(graph, rbd, labels, state, resolve_model, grid, band: dict, tar
     with ignore_warnings(RuntimeWarning), np.errstate(all="ignore"):
         for g in graphs:
             drawn, *_ = ra._build_repairable_rbd(g, resolve_model, state=state)
+            drawn = ra._start_mixed(drawn, g, state, labels, resolve_model)
             rows.append(np.clip(np.nan_to_num(np.asarray(drawn.first_failure_sf(every, **kw), dtype=float)), 0, 1))
             means.append(float(drawn.mean_time_to_first_failure(**kw)))
     samples = np.vstack(rows)
@@ -505,11 +546,14 @@ def _simulated(graph, rbd, labels, state, resolve_subsystem, resolve_model, cova
         t = quantile(1.0 - target)
         result["design_life"] = {"target": target, "time": t, "from": "now" if state else "new",
                                  **({} if t is not None else {"message": "Not reached in the simulated window."})}
-    return _finish(result, SIMULATED, state, reason=reason)
+    return _finish(result, SIMULATED, state, reason=reason, graph=graph)
 
 
-def _finish(result: dict, method: str, state: Optional[dict], reason: Optional[str] = None) -> dict:
+def _finish(result: dict, method: str, state: Optional[dict], reason: Optional[str] = None,
+            graph: Optional[dict] = None) -> dict:
     down = sorted(nid for nid, v in (state or {}).items() if v.get("down"))
+    if graph is not None:
+        result.update(ra._start_summary(graph, state))  # the blocks' start chances, and when they count
     result["kind"] = "first_failure"
     result["first_failure"] = {
         "method": method,

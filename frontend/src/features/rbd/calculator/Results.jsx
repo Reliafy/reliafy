@@ -20,6 +20,7 @@ import { ProLink } from "../../../components/ui/ProPrompt.jsx";
 import ColumnTip from "../../../components/ui/ColumnTip.jsx";
 import Card from "../../../components/ui/Card.jsx";
 import { exactAt } from "./calcInputs.js";
+import { firstFailureStartsText } from "./availabilityText.js";
 
 // Linear interpolation of y at xq on the (x, y) grid (null y = gap).
 function interp(x, y, xq) {
@@ -146,9 +147,11 @@ function FirstFailureMethod({ result }) {
   const ff = result.first_failure;
   if (!ff) return null;
   const sim = result.simulation;
+  const starts = firstFailureStartsText(result.start_chance);
   return (
     <p className="rbd-bounds-note text-muted sm" role="note">
       <MethodTag method={ff.exact ? "exact" : "simulated"} /> {ff.words}
+      {starts && <> Starts on demand: {starts}.</>}
       {sim && <> From {formatNumber(sim.n_simulations)} histories{sim.quick ? ": a quick estimate" : ""}.</>}
       {sim && sim.mean != null && sim.mean_lower != null && sim.mean_upper != null && (
         <> Mean {sim.mean_is_lower_bound ? "at least " : ""}{formatBound(sim.mean, { lower: sim.mean_lower, upper: sim.mean_upper },
