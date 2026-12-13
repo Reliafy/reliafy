@@ -93,7 +93,7 @@ export function columns(d) {
     { id: "labour_hours", label: "Labour", title: "Labour hours: each task's What it needs lines (people × hours)", cell: (r) => (r.labour_hours ? hoursText(r.labour_hours) : "—"), csv: (r) => r.labour_hours ?? "" },
     { id: "labour_cost", label: "Labour cost", title: "The labour at the trade rates", cell: (r) => money0(r.labour_cost), csv: (r) => r.labour_cost ?? "" },
     { id: "materials_cost", label: "Parts and consumables", title: "Each task's spares and consumables, at their cost", cell: (r) => money0(r.materials_cost), csv: (r) => r.materials_cost ?? "" },
-    { id: "visits_cost", label: "Visit cost", title: "Each visit's call-out and setup, once a visit (set on the package, or on a task in no package)", cell: (r) => money0(r.visits_cost), csv: (r) => r.visits_cost ?? "" },
+    { id: "visits_cost", label: "Visit cost", title: "Each visit's call-out and setup, once a visit (set on the package, or on a task in no package), and a shutdown's cost each shut", cell: (r) => money0(r.visits_cost), csv: (r) => r.visits_cost ?? "" },
     { id: "planned_cost", label: "Planned cost", title: "Labour, parts, visits and any typed cost the What it needs lines don't explain", cell: (r) => money0(r.planned_cost), csv: (r) => r.planned_cost ?? "" },
   ];
   if (fails) {
