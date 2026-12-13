@@ -116,7 +116,7 @@ from backend.services.rbd_analysis.repairable import (
     _AVAIL_MIN_TOLERANCE, _AVAIL_MAX_HORIZON_FACTOR, _AVAIL_USER_TIME_LIMIT, _AVAIL_PROBE_SIMS, _NoSimulation,
     _always_up, _repair_distribution, _build_repairable_rbd, _SCHEDULED, covariate_schedule_summary, _CCF_STATUS,
     common_cause_status, common_cause_summary, _IMPORTANCE_NAMES, _importance_gaps, FREQUENCY_LEFT_OUT,
-    _without_groups_availability, _component_message, _CCF_NOT_IDENTICAL,
+    _without_groups_availability, _component_message, _CCF_NOT_IDENTICAL, with_covariate_values,
 )
 from backend.services.rbd_analysis.simulation import (
     _resample_step, _availability_curve, _IMPORTANCE_METHODS, _steady_importance, _simulated_criticality, _z, _even,

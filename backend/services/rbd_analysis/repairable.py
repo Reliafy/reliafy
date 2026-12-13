@@ -265,7 +265,9 @@ def _build_repairable_rbd(graph: dict, resolve_model=None, with_ccf=True, state:
             components[nid] = spec
             schedule_notes.extend(notes)
             continue
-        reliability = _build_distribution(data.get("model"), label, resolve_model, None)
+        # A covariate model's life at the values set for the block (the Calculator's, folded in by
+        # :func:`with_covariate_values`); a field with none takes the fit's default.
+        reliability = _build_distribution(data.get("model"), label, resolve_model, data.get("covariate_values"))
         if ntype == "standby":
             # A duty unit plus spares, each repaired on its own (#156).
             repair = _repair_distribution(data, label, resolve_model)
@@ -335,6 +337,25 @@ def _build_repairable_rbd(graph: dict, resolve_model=None, with_ccf=True, state:
                             "mode": "long_run" if with_ccf == "long_run" else "all",
                             "frequency_reason": _with_labels(frequency, labels) if frequency else None}
     return rbd, labels, gate_ids, working_nodes, broken_nodes
+
+
+def with_covariate_values(graph: dict, covariates: Optional[dict]) -> dict:
+    """``graph`` with the Calculator's covariate values (``{node id: {field: value}}``, as a
+    non-repairable diagram takes them) set on its blocks as ``covariate_values``, over any the block
+    holds, so every repairable figure is worked out at the values the result is labelled with.
+    Returns ``graph`` itself when there are none."""
+    wanted = {nid: vals for nid, vals in (covariates or {}).items() if isinstance(vals, dict) and vals}
+    if not wanted or not isinstance(graph, dict):
+        return graph
+    nodes = []
+    for node in graph.get("nodes") or []:
+        vals = wanted.get(node.get("id")) if isinstance(node, dict) else None
+        if vals:
+            data = dict(node.get("data") or {})
+            data["covariate_values"] = {**(data.get("covariate_values") or {}), **vals}
+            node = {**node, "data": data}
+        nodes.append(node)
+    return {**graph, "nodes": nodes}
 
 
 #: The built RBDs with a block on a covariate schedule (#372), and the
