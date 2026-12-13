@@ -88,3 +88,46 @@ def test_rest_ages_now(api):
     [row] = out.json()["blocks"].values()
     assert "reason" in row  # nothing fitted: said, not assumed new
     assert api.post(f"{M}/rbd-ages-now", json={"rbd_id": "nope"}).status_code == 404
+
+
+def test_1124_a_missions_own_rbd_reads_ages_from_its_position(m, db):
+    # A mission's own RBD isn't linked as a position model; it stands for the mission's position, so
+    # As of now reads each block's age there, as the mission's own As today does. Pump A fitted 10
+    # days ago with no counter runs all the time: 10 x 24 = 240 h (before the fix: no age, "unlinked").
+    plant = m.create_position("Booster station")["id"]
+    ids = {name: m.create_position(name, parent_id=plant)["id"] for name in ("Pump A", "Pump B")}
+    for p in ids.values():
+        pm.link_saved(m, db, OWNERS, set(), p, "model", SAMPLE)
+    m.fit(ids["Pump A"], new_item={"name": "Pump serial 41"}, on=_ago(10))
+    made = pm.build_mission_rbd(m, db, OWNERS, set(), plant, "org-tree-plan", "Lift", tree=True)
+    rid = made["rbd"]["id"]
+    graph = _graph(db, rid)
+    assert tp.positions_of_rbd(m, rid) == []  # not a position model: read through mission_of
+    out = tp.ages_for_graph(m, rid, graph)
+    assert out["position"]["name"] == "Booster station"
+    a = out["blocks"][_block_of(graph, "Pump A")["id"]]
+    assert a["age"] == pytest.approx(240) and a["basis"] == "continuous"
+    assert out["unlinked"] == []
+
+
+def test_1125_a_mission_from_the_tree_names_each_block_for_its_pump(m, db):
+    # Two pumps with a motor each: the mission's diagram draws both motors block by block. Each is
+    # named for its pump, and As of now reads each from its own pump's motor: Pump 2's motor, fitted
+    # 5 days ago, is 5 x 24 = 120 h; Pump 1's, fitted 20 days ago, 480 h (before: two blocks both
+    # called "Motor", with nothing saying whose).
+    plant = m.create_position("High-lift pumping")["id"]
+    motors = {}
+    for pump in ("HLP-01", "HLP-02"):
+        pid = m.create_position(pump, parent_id=plant)["id"]
+        motors[pump] = m.create_position("Motor", parent_id=pid)["id"]
+        pm.link_saved(m, db, OWNERS, set(), motors[pump], "model", SAMPLE)
+    m.fit(motors["HLP-01"], new_item={"name": "M1"}, on=_ago(20))
+    m.fit(motors["HLP-02"], new_item={"name": "M2"}, on=_ago(5))
+    made = pm.build_mission_rbd(m, db, OWNERS, set(), plant, "org-tree-plan", "Lift", tree=True)
+    rid = made["rbd"]["id"]
+    graph = _graph(db, rid)
+    labels = sorted((n.get("data") or {}).get("label") for n in graph["nodes"] if n.get("type") == "component")
+    assert labels == ["HLP-01 › Motor", "HLP-02 › Motor"]
+    out = tp.ages_for_graph(m, rid, graph)
+    assert out["blocks"][_block_of(graph, "HLP-01 › Motor")["id"]]["age"] == pytest.approx(480)
+    assert out["blocks"][_block_of(graph, "HLP-02 › Motor")["id"]]["age"] == pytest.approx(120)

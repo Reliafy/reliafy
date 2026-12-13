@@ -462,7 +462,9 @@ def _tree_graph(m, db, owners, hidden, position_id: str, inline: bool = False):
     built = rbd_derive_build(m, position_id, block, unit)
     if subs:
         try:
-            built["graph"], _ = rbd_flatten.expand(built["graph"], subs.get)
+            # Each inner block named for its sub-assembly ("HLP-02 › Motor"), so per-block rows say
+            # whose it is (#1125); ids stay the positions' own, so ages and tasks still find them.
+            built["graph"], _ = rbd_flatten.expand(built["graph"], subs.get, name_inner=True)
         except rbd_flatten.FlattenError as err:
             raise _errors.Invalid(f"The diagram couldn't be made: {err}") from None
         built["notes"] = [*built["notes"], *subs.get("_notes", [])]

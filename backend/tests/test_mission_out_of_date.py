@@ -59,19 +59,19 @@ def test_a_tree_mission_says_out_of_date_after_a_model_change_and_refresh_brings
     link = pm.link_saved(m, db, OWNERS, set(), a, "model", _weibull(db, "Pump A seal", 9000, 1.5))
     m.use_position_model(a, link["id"])
     stale = pm.mission_out_of_date(m, db, OWNERS, set(), g)
-    assert stale is not None and [b["label"] for b in stale["blocks"]] == ["Pump A"]
+    assert stale is not None and [b["label"] for b in stale["blocks"]] == ["Pumping › Pump A"]
     assert stale["blocks"][0]["was"] == "Pump" and stale["blocks"][0]["now"] == "Pump A seal"
     assert "Refresh" in stale["text"]
     # The list marks it, and no figure is called exact.
     listed = [x for row in rm.position_missions(m, db, OWNERS, set(), [top]) for x in row["missions"]
               if row["rbd"] and row["rbd"]["id"] == rid]
-    assert listed and listed[0]["out_of_date"]["blocks"][0]["label"] == "Pump A"
+    assert listed and listed[0]["out_of_date"]["blocks"][0]["label"] == "Pumping › Pump A"
     marked = rm.mark_out_of_date(dict(got, chance=dict(got["chance"])), stale, "chance")
     assert marked["chance"]["method"] == "out_of_date"
 
     # Refresh: Pump A's block takes the Weibull; the phases and the vote stay; the answer is exact again.
     out = pm.refresh_mission_rbd(m, db, OWNERS, set(), top, rid, ORG)
-    assert out["refreshed"] == [{"label": "Pump A", "was": "Pump", "now": "Pump A seal"}]
+    assert out["refreshed"] == [{"label": "Pumping › Pump A", "was": "Pump", "now": "Pump A seal"}]
     g, got = _answers(m, db, top, rid)
     assert pm.mission_out_of_date(m, db, OWNERS, set(), g) is None
     assert [p["name"] for p in rm.find(g, rm.LEGACY_ID)["phases"]] == ["Peak fortnight", "Shoulder"]
