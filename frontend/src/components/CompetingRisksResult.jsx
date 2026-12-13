@@ -139,18 +139,28 @@ function EliminatedCard({ result }) {
   if (!rows.length) return null;
   const unit = unitOf(result);
   const level = levelPct(rows.find((r) => r.confidence)?.confidence ?? 0.9);
-  // The B10 as it is now, every mode, beside the ones with a mode taken out.
-  const now = timeToChance(result, ANY_MODE, 0.1);
+  // As now on the same basis as each "No …" row: a Weibull fitted to every mode's failures. The
+  // gains are read against it, never against the curves' B10 (two methods' difference isn't a gain).
+  const now = result.eliminated_now;
+  const curve = timeToChance(result, ANY_MODE, 0.1);
   return (
     <Panel mode="inline" compact className="cr-eliminated cr-modes" title="If a mode were eliminated"
            sub={`B10, with its ${level} one-sided lower bound`}
            facts={[
              now && {
                key: "now",
-               label: <>As now, every mode<span className="cr-mode-sub text-muted xs">from the curves, no distribution assumed</span></>,
-               value: now.time != null ? at(now.time, unit) : "not reached within the data",
-               bound: now.time != null && now.lower != null && now.bound === "lower"
-                 ? boundText({ lo: at(now.lower, unit), level: now.level ?? 0.9, side: "lower" }) : null,
+               label: <>
+                 As now, every mode
+                 <span className="cr-mode-sub text-muted xs">
+                   Weibull fitted to every mode&apos;s failures{now.beta != null ? ` · shape ${formatNumber(now.beta, { sig: 3 })}` : ""}
+                 </span>
+                 {curve?.time != null && (
+                   <span className="cr-mode-sub text-muted xs">From the curves: {at(curve.time, unit)}</span>
+                 )}
+                 {now.reason && <span className="cr-mode-sub text-muted xs">{now.reason}</span>}
+               </>,
+               value: now.b_life != null ? at(now.b_life, unit) : "—",
+               bound: now.lower != null ? boundText({ lo: at(now.lower, unit), level: now.confidence ?? 0.9, side: "lower" }) : null,
              },
              ...rows.map((r) => ({
                key: `no-${r.cause}`,
@@ -160,8 +170,8 @@ function EliminatedCard({ result }) {
                    {r.remaining.length === 1 ? `${cap(r.remaining[0])} alone` : `${r.remaining.map(cap).join(", ")} left`}
                    {r.beta != null ? ` · Weibull shape ${formatNumber(r.beta, { sig: 3 })}` : ""}
                  </span>
-                 {r.b_life != null && now?.time != null && (
-                   <span className="cr-mode-sub text-muted xs">{r.b_life >= now.time ? "+" : "−"}{at(Math.abs(r.b_life - now.time), unit)} on now</span>
+                 {r.gain != null && (
+                   <span className="cr-mode-sub text-muted xs">{r.gain >= 0 ? "+" : "−"}{at(Math.abs(r.gain), unit)} on now</span>
                  )}
                  {r.reason && <span className="cr-mode-sub text-muted xs">{r.reason}</span>}
                </>,
@@ -170,9 +180,10 @@ function EliminatedCard({ result }) {
              })),
            ]}>
       <p className="text-muted sm mf-pad">
-        &ldquo;As now&rdquo; is read off the curves with no distribution assumed. Each &ldquo;No …&rdquo; is a Weibull
-        fitted to the other modes&apos; failures, with the eliminated mode&apos;s failures counted as still running at
-        the time they failed. They assume the modes act independently: fixing one doesn&apos;t change how the others wear.
+        Every row is a Weibull: &ldquo;As now&rdquo; fitted to every mode&apos;s failures, each &ldquo;No …&rdquo; to the
+        other modes&apos; failures with the eliminated mode&apos;s failures counted as still running at the time they
+        failed, so the differences compare like with like. They assume the modes act independently: fixing one
+        doesn&apos;t change how the others wear.
       </p>
     </Panel>
   );

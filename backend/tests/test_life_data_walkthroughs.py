@@ -164,6 +164,15 @@ def test_life_with_a_mode_eliminated_is_the_other_modes_weibull():
     assert no_install["lower"] == pytest.approx(3631, abs=3)
     # Wear eliminated: what a redesign alone can't get past (the walkthrough's 1,865 h, at least 1,092 h).
     assert elim["Wear"]["b_life"] == pytest.approx(1865, abs=2) and elim["Wear"]["lower"] == pytest.approx(1092, abs=3)
+    # #1156: each gain is on a Weibull "as now" fitted to every mode's failures (the same method),
+    # never on the curves' non-parametric B10.
+    failed = (df["Status"] == "Failed").to_numpy()
+    every = sp.Weibull.fit(df["Hours"].to_numpy(float), c=np.where(failed, 0, 1))
+    now = r["eliminated_now"]
+    assert now["b_life"] == pytest.approx(float(every.qf(0.1)), rel=1e-6)
+    for e in elim.values():
+        assert e["gain"] == pytest.approx(e["b_life"] - now["b_life"], rel=1e-9)
+        assert e["gain"] > 0  # taking a mode out never shortens life on a like-for-like basis here
 
 
 def test_a_time_to_a_share_is_a_life_with_a_one_sided_bound():

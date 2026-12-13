@@ -61,9 +61,10 @@ RATIO_LABELS = {"Cox": "hazard ratio", "Fine-Gray": "subdistribution hazard rati
 
 ALPHA = 0.10  # 90% two-sided bounds on the incidence curves (backend.levels)
 # What a result holds: 2 adds the failures counted by the horizon, the
-# one-sided bounds a time to a share reads, and life with a mode eliminated.
+# one-sided bounds a time to a share reads, and life with a mode eliminated;
+# 3 the life as now on the same (Weibull) basis, each mode's gain read against it.
 # A model saved before is refitted from its data when read (:func:`refreshed`).
-VERSION = 2
+VERSION = 3
 # Life with one mode eliminated: the B-life it quotes, with its 90% one-sided lower bound.
 ELIMINATED_B = 0.10
 SIGNIFICANCE = 0.05  # Gray's test and the coefficients' p-values: a test, not a bound
@@ -246,17 +247,49 @@ def _all_cause_upper_one(prep: dict, grid: np.ndarray, everything: np.ndarray) -
     return cb
 
 
-def eliminated(prep: dict, cause: str) -> dict:
-    """Life if ``cause`` were eliminated: a Weibull fitted to the other
-    modes' failures, with this mode's failures treated as still running at
-    the time they failed (the standard approach; it assumes the modes act
-    independently). Its shape, scale and B10 with the 90% one-sided lower
-    bound; a plain reason when it can't be fitted."""
+def _weibull_b10(prep: dict, keep: np.ndarray) -> dict:
+    """A Weibull fitted to the failures in ``keep`` (every other row counted as still running at its
+    time): ``{"alpha", "beta", "b_life", "lower", "confidence"}``, or ``{"reason"}``."""
     from surpyval import Weibull
 
     from backend import life_bounds
 
-    x, e, c, n = prep["x"], prep["e"], prep["c"], prep["n"]
+    x, n = prep["x"], prep["n"]
+    cc = np.where(keep, 0, 1)
+    try:
+        with np.errstate(all="ignore"), ignore_warnings():
+            m = Weibull.fit(x, c=cc, n=n)
+            life = life_bounds.time_at_reliability(m, [1.0 - ELIMINATED_B], 1.0 - ALPHA, "lower")
+    except Exception as exc:  # noqa: BLE001 - the rest of the result stands
+        left_out("competing_risks.eliminated")
+        return {"reason": f"The Weibull fit didn't converge ({client_reason(exc, where='competing risks')})."}
+    point = life["points"][0]
+    return {"alpha": _num(m.params[0]), "beta": _num(m.params[1]),
+            "b_life": point["time"], "lower": point["lower"], "confidence": 1.0 - ALPHA}
+
+
+def as_now(prep: dict) -> dict:
+    """Life as it is now on the same basis as :func:`eliminated`: a Weibull fitted to every mode's
+    failures, its B10 with the 90% one-sided lower bound. Each eliminated mode's gain is read against
+    this, never against the curves' (non-parametric) B10: two methods' difference isn't a gain
+    (REL-04: +203 h shown where the like-for-like gain is +67 h; ANA-NRP-12: a negative one)."""
+    keep = prep["c"] == 0
+    out = {"failures": float(prep["n"][keep].sum()), "distribution": "Weibull", "b": ELIMINATED_B}
+    if out["failures"] < 2:
+        out["reason"] = "Fewer than two failures: nothing to fit a life to."
+        return out
+    out.update(_weibull_b10(prep, keep))
+    return out
+
+
+def eliminated(prep: dict, cause: str, now: dict | None = None) -> dict:
+    """Life if ``cause`` were eliminated: a Weibull fitted to the other
+    modes' failures, with this mode's failures treated as still running at
+    the time they failed (the standard approach; it assumes the modes act
+    independently). Its shape, scale and B10 with the 90% one-sided lower
+    bound, and ``gain`` on ``now`` (:func:`as_now`, the same method on every
+    mode); a plain reason when it can't be fitted."""
+    e, c, n = prep["e"], prep["c"], prep["n"]
     keep = (c == 0) & (e != cause)
     others = [k for k in prep["causes"] if k != cause]
     out = {"cause": cause, "remaining": others, "failures": float(n[keep].sum()), "distribution": "Weibull",
@@ -265,21 +298,19 @@ def eliminated(prep: dict, cause: str) -> dict:
         out["reason"] = ("Fewer than two failures from the other modes: nothing to fit a life to." if others
                          else "With this mode gone no failures remain: no other mode has been seen.")
         return out
-    cc = np.where(keep, 0, 1)
-    try:
-        with np.errstate(all="ignore"), ignore_warnings():
-            m = Weibull.fit(x, c=cc, n=n)
-            life = life_bounds.time_at_reliability(m, [1.0 - ELIMINATED_B], 1.0 - ALPHA, "lower")
-    except Exception as exc:  # noqa: BLE001 - the rest of the result stands
-        left_out("competing_risks.eliminated")
-        out["reason"] = f"The Weibull fit didn't converge ({client_reason(exc, where='competing risks')})."
-        return out
-    point = life["points"][0]
-    out.update({
-        "alpha": _num(m.params[0]), "beta": _num(m.params[1]),
-        "b_life": point["time"], "lower": point["lower"], "confidence": 1.0 - ALPHA,
-    })
+    out.update(_weibull_b10(prep, keep))
+    base = (now or {}).get("b_life")
+    if out.get("b_life") is not None and base is not None:
+        out["gain"] = out["b_life"] - base
     return out
+
+
+def _eliminated_all(prep: dict, causes: list) -> dict:
+    """``{"eliminated", "eliminated_now"}``: each mode taken out, and every mode on the same basis."""
+    if len(causes) <= 1:
+        return {"eliminated": []}
+    now = as_now(prep)
+    return {"eliminated": [eliminated(prep, k, now) for k in causes], "eliminated_now": now}
 
 
 def _all_cause_bounds(prep: dict, grid: np.ndarray, everything: np.ndarray) -> np.ndarray:
@@ -603,7 +634,7 @@ def fit(distribution: str, df: pd.DataFrame, mapping: dict, covariates: Optional
             "all_upper": _nums(_all_cause_upper_one(prep, grid, everything)),
         },
         # Life if each mode were eliminated (the others' failures fitted, this one's as still running).
-        "eliminated": [eliminated(prep, k) for k in causes] if len(causes) > 1 else [],
+        **_eliminated_all(prep, causes),
         "version": VERSION,
         "reading": _reading(rows, horizon, leads, us),
         "cause_column": mapping.get(CAUSE_KEY),

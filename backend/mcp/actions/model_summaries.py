@@ -301,9 +301,15 @@ def _cr_summary(result: dict) -> dict:
     if result.get("eliminated"):
         # Life if each mode were eliminated: a Weibull on the other modes' failures, this one's as running.
         out["if_mode_eliminated"] = [
-            {k: e.get(k) for k in ("cause", "remaining", "failures", "alpha", "beta", "b_life", "lower", "reason")
+            {k: e.get(k) for k in ("cause", "remaining", "failures", "alpha", "beta", "b_life", "lower", "gain",
+                                   "reason")
              if e.get(k) is not None} | {"quantity": "B10", "bound": "90% one-sided lower"}
             for e in result["eliminated"]]
+        now = result.get("eliminated_now") or {}
+        if now:
+            # Every mode on the same basis (a Weibull to all failures): each gain is read against it.
+            out["life_as_now"] = {k: now.get(k) for k in ("failures", "alpha", "beta", "b_life", "lower", "reason")
+                                  if now.get(k) is not None} | {"quantity": "B10", "bound": "90% one-sided lower"}
     for key in ("gray", "regression"):
         if result.get(key):
             out[key] = result[key]
