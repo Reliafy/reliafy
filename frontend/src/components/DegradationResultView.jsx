@@ -19,6 +19,7 @@ import {
 } from "../degradationFrame.js";
 import WearProcessView from "./WearProcessView.jsx";
 import "./DegradationResultView.css";
+import Callout from "./ui/Callout.jsx";
 
 // What a crossing time is (CMA-J01): a point on the item's own fitted line, from every reading of it in the
 // dataset. A tracked item's remaining life (Condition monitoring) is a different figure: from the readings
@@ -138,6 +139,15 @@ function lifeParams(r) {
     .map((p) => ({ ...paramView(asResult, p), name: p.name }));
 }
 
+// SurPyval's caveat that the between-unit covariance is on its boundary, so the life bounds drawn
+// from it are unreliable (CMA-J08): beside every life bound.
+function BoundsCaveat({ r }) {
+  return r?.bounds_caveat ? <Callout tone="warning" role={null} title="Life bounds unreliable">{r.bounds_caveat}</Callout> : null;
+}
+
+// "SP-03, SP-05 and 4 more" for a list of items.
+const itemList = (ids, n = 6) => (ids.length > n ? `${ids.slice(0, n).join(", ")} and ${ids.length - n} more` : ids.join(", "));
+
 // ---- Paths --------------------------------------------------------------------
 
 function PathsTab({ r, name, design, onDiag, onCalc }) {
@@ -169,10 +179,14 @@ function PathsTab({ r, name, design, onDiag, onCalc }) {
                    mean.kind === "mean" && { key: "mean", label: "Mean life", value: `${formatNumber(mean.value)}${tUnit}` },
                    { key: "data", label: "Data",
                      value: `${formatCount(r.n_units ?? units.length)} items${never ? `, ${never} not at the threshold` : ""}` },
+                   r.against_wear?.length > 0 && { key: "against", label: "Readings moving away from the threshold",
+                     value: itemList(r.against_wear),
+                     title: "Items with a later reading further from the threshold than an earlier one (against the wear): gauge scatter or a reading to check" },
                    best && onDiag && { key: "paths", label: "Path comparison", value: `AICc ${formatNumber(best.aicc, { sig: 4 })}`, onClick: onDiag,
                                        ariaLabel: `Path comparison: ${best.name} has the lowest AICc. Open Diagnostics` },
                  ]} />
           {design && <DesignLife design={design} onCalc={onCalc} />}
+          <BoundsCaveat r={r} />
           <p className="life-method text-muted xs">
             Each item's path is extended to the threshold; the {r.life_model?.distribution || "life"} model is fitted
             to those crossing times. Hover a point for its item.
@@ -239,6 +253,7 @@ function CalculatorTab({ r, name, curves, band, relPct, setRelPct, time, setTime
             </div>
           </Panel>
           {band.error && <div className="life-reading caveat" role="alert">{band.error}</div>}
+          <BoundsCaveat r={r} />
           <div className="deg-answers" aria-live="polite">
             <Panel mode="inline" compact title={`Time to ${pct(relPct)}% reliability`}
                    facts={[
@@ -346,6 +361,7 @@ function CharsTab({ r, curves, band, onCalc }) {
                title: `${b.label}: the time by which ${Math.round(b.p * 100)}% have reached the threshold`,
              }))}>
         {!rows.length && <p className="text-muted sm mf-pad">This model gives no reliability curve.</p>}
+        <BoundsCaveat r={r} />
         <p className="text-muted sm mf-pad">
           B10 is the time by which 10% have reached the threshold (90% still in service). Each lower bound is
           one-sided {pct(os)}%; B10's is the design life. {!band.can && SIGN_IN}

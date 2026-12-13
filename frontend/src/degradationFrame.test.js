@@ -112,6 +112,20 @@ test("the answer line: the path, the life, B10 with its band, the mean and the d
   const noMean = { ...results, life_model: { ...results.life_model, mean: null } };
   assert.ok(!degradationAnswer(noMean).some((p) => p.startsWith("mean")));
   assert.equal(meanAnswer(noMean).kind, "none");
+  // SurPyval warned the between-unit covariance is on its boundary (CMA-J08): B10's bound is marked.
+  const clipped = degradationAnswer({ ...results, bounds_caveat: "…" });
+  assert.equal(clipped[3], "life bounds unreliable (between-unit covariance on its boundary)");
+  assert.equal(clipped[2], "B10 100 hours (at least 0, 95% one-sided)");
+});
+
+test("the life-bound caveat sits beside every life bound on the page (CMA-J08)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const view = readFileSync(new URL("./components/DegradationResultView.jsx", import.meta.url), "utf8");
+  const tab = (from, to) => view.slice(view.indexOf(from), view.indexOf(to));
+  assert.match(tab("function PathsTab", "function DesignLife"), /<BoundsCaveat r=\{r\} \/>/);
+  assert.match(tab("function CalculatorTab", "function BandInput"), /<BoundsCaveat r=\{r\} \/>/);
+  assert.match(tab("function CharsTab", "// ---- Diagnostics"), /<BoundsCaveat r=\{r\} \/>/);
+  assert.match(view, /r\.against_wear/);
 });
 
 test("the path's parameters by name, falling back to letters", () => {
