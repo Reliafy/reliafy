@@ -636,3 +636,20 @@ def test_product_structure_through_the_api(api):
                                                                           "name": "NEW-SUB"}
     named = api.post(f"{base}/parts/import-bom", files=indented, data={"levels_by_depth": "true"}).json()
     assert named["parts_created"][1]["level"] == "Subsystem"
+
+
+def test_a_row_repeated_with_the_same_ref_is_flagged_not_added_up(m):
+    """The oil filter on the engine at LCN ABA, listed twice (a copy-paste in the sheet): one
+    filter, not two. The import refuses it, naming both rows; refs A1 and A2 still add up."""
+    text = ("NHA,PN,Qty,Description,Ref\n"
+            "ENG-1,FLT-OIL,1,Oil filter,LCN ABA\n"
+            "ENG-1,BRG-6310,2,Bearing,LCN ABB\n"
+            "ENG-1,FLT-OIL,1,Oil filter,lcn  aba\n")
+    got = _import(m, text, dry_run=False)
+    assert not got["ok"] and got["dry_run"]  # nothing written
+    assert got["errors"] == [{"row": 4, "error": "Row 4 repeats row 2: FLT-OIL in ENG-1 with the same ref (lcn  aba). "
+                                                 "Remove the duplicate, or give each its own ref if there really are two."}]
+    assert m.s.nodes(m.org, "Part") == []
+    fixed = _import(m, text.rsplit("\n", 2)[0] + "\n", dry_run=False)
+    assert fixed["ok"]
+    assert {c["part_number"]: c["qty"] for c in m.part(_pid(m, "ENG-1"))["components"]} == {"FLT-OIL": 1.0, "BRG-6310": 2.0}
