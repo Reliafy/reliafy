@@ -78,9 +78,10 @@ def _expected_under(dist, ages, uses, extra, mean_point: float) -> float | None:
     return total if np.isfinite(total) else None
 
 
-def ratios(results: dict, point_dist, ages, uses, per_item_expected) -> np.ndarray | None:
+def ratios(results: dict, point_dist, ages, uses, per_item_expected, constant_rate: bool = False) -> np.ndarray | None:
     """``R``: each parameter draw's expected count over the fitted parameters', or None when the
-    model has no usable covariance."""
+    model has no usable covariance. With ``constant_rate`` (an exponential run to failure, whose
+    count is use / MTBF exactly) it is the draw's failure rate over the fitted one."""
     cov = results.get("covariance")
     params = results.get("params") or []
     if not cov or not params:
@@ -106,6 +107,11 @@ def ratios(results: dict, point_dist, ages, uses, per_item_expected) -> np.ndarr
     base = _expected_under(point_dist, ages, uses, extra, mean_point)
     if not base or base <= 0:
         return None
+    if constant_rate:
+        with np.errstate(all="ignore"), ignore_warnings():
+            mean_mtbf = float(np.atleast_1d(point_dist.mean())[0])
+        if not np.isfinite(mean_mtbf) or mean_mtbf <= 0:
+            return None
     rng = np.random.default_rng(SEED)
     draws = _param_draws(values, cov, rng)
     if draws is None:
@@ -118,7 +124,12 @@ def ratios(results: dict, point_dist, ages, uses, per_item_expected) -> np.ndarr
                                          results.get("extras"))
         except (StrategyError, ValueError, TypeError):
             continue
-        got = _expected_under(dist, ages, uses, extra, mean_point)
+        if constant_rate:
+            with np.errstate(all="ignore"), ignore_warnings():
+                mean = float(np.atleast_1d(dist.mean())[0])
+            got = base * mean_mtbf / mean if np.isfinite(mean) and mean > 0 else None
+        else:
+            got = _expected_under(dist, ages, uses, extra, mean_point)
         if got is not None:
             out.append(got / base)
     if len(out) < DRAWS // 2:
@@ -141,15 +152,31 @@ def _counts(mean: float, dispersion: float, size: int, rng) -> np.ndarray:
     return rng.poisson(rng.gamma(shape, dispersion - 1.0, size=size)).astype(float)
 
 
-def widen(mean, interval, r: np.ndarray, rng) -> list | None:
+def _poisson_mixture_range(mean: float, r: np.ndarray) -> tuple[float, float]:
+    """P5 and P95 of a Poisson count whose mean is ``mean × R`` over the draws, worked out from
+    the mixture's distribution function (no sampling): the smallest count whose chance of not
+    being exceeded reaches 5% and 95%, as ``poisson.ppf`` gives for one mean."""
+    from scipy.stats import poisson
+
+    means = mean * np.asarray(r, dtype=float)
+    k = np.arange(0, int(poisson.ppf(0.999999, float(means.max()))) + 2)
+    cdf = poisson.cdf(k[:, None], means[None, :]).mean(axis=1)
+    return float(k[np.searchsorted(cdf, 0.05 - 1e-12)]), float(k[np.searchsorted(cdf, 0.95 - 1e-12)])
+
+
+def widen(mean, interval, r: np.ndarray, rng, poisson_counts: bool = False) -> list | None:
     """A block's 90% range with the fit's uncertainty: ``mean`` and its chance-only ``interval``
-    (whose width gives the chance spread), every draw's ratio ``r``."""
+    (whose width gives the chance spread), every draw's ratio ``r``. With ``poisson_counts`` (a
+    constant rate, whose count is Poisson given the model) the mixture is worked out exactly."""
     if mean is None or interval is None or len(interval) != 2:
         return None
     mean = float(mean)
     if not np.isfinite(mean) or mean <= 0:
         return [float(interval[0]), float(interval[1])]
     lo, hi = float(interval[0]), float(interval[1])
+    if poisson_counts:
+        a, b = _poisson_mixture_range(mean, r)
+        return [float(min(a, lo)), float(max(b, hi))]
     sd = max(hi - lo, 0.0) / (2.0 * _Z90)
     dispersion = sd * sd / mean if sd > 0 else 1.0
     samples = np.concatenate([_counts(mean * k, dispersion, SAMPLES_PER_DRAW, rng) for k in r])
@@ -158,13 +185,13 @@ def widen(mean, interval, r: np.ndarray, rng) -> list | None:
     return [float(min(a, lo)), float(max(b, hi))]
 
 
-def _widen_block(block: dict, r, rng, failure_cost) -> None:
+def _widen_block(block: dict, r, rng, failure_cost, poisson_counts: bool = False) -> None:
     """A strategy block ({failures, planned, parts, cost?}): its failures widened, and its parts and
     cost moved by the same amount at each end (a failure is a part and the failure cost)."""
     f = block.get("failures")
     if not isinstance(f, dict) or not f.get("interval"):
         return
-    new = widen(f.get("expected"), f["interval"], r, rng)
+    new = widen(f.get("expected"), f["interval"], r, rng, poisson_counts)
     if new is None:
         return
     d_lo, d_hi = new[0] - float(f["interval"][0]), new[1] - float(f["interval"][1])
@@ -178,24 +205,25 @@ def _widen_block(block: dict, r, rng, failure_cost) -> None:
         block["cost"] = {**cost, "interval": [max(0.0, cost["interval"][0] + d_lo * c), cost["interval"][1] + d_hi * c]}
 
 
-def apply(out: dict, r: np.ndarray, failure_cost=None) -> None:
+def apply(out: dict, r: np.ndarray, failure_cost=None, poisson_counts: bool = False) -> None:
     """Every range in a plain-life forecast widened for the fit's uncertainty, in place, and the
-    forecast marked so (``fit_uncertainty``)."""
+    forecast marked so (``fit_uncertainty``). ``poisson_counts``: a constant rate's exact
+    forecast, whose ranges stay exact (a Poisson mixture over the draws, not sampled)."""
     rng = np.random.default_rng(SEED + 1)
-    new = widen(out.get("expected"), out.get("interval"), r, rng)
+    new = widen(out.get("expected"), out.get("interval"), r, rng, poisson_counts)
     if new is not None:
         out["interval"] = new
     if out.get("per_period_interval") and out.get("per_period"):
-        out["per_period_interval"] = [widen(m, iv, r, rng) or iv
+        out["per_period_interval"] = [widen(m, iv, r, rng, poisson_counts) or iv
                                       for m, iv in zip(out["per_period"], out["per_period_interval"])]
     st = out.get("strategy")
     if isinstance(st, dict):
         for key in ("total",):
             if isinstance(st.get(key), dict):
-                _widen_block(st[key], r, rng, failure_cost)
+                _widen_block(st[key], r, rng, failure_cost, poisson_counts)
         for key in ("per_period", "yearly"):
             for block in st.get(key) or []:
                 if isinstance(block, dict):
-                    _widen_block(block, r, rng, failure_cost)
+                    _widen_block(block, r, rng, failure_cost, poisson_counts)
     out["fit_uncertainty"] = True
     out["fit_draws"] = int(r.size)
