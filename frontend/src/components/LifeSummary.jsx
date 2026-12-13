@@ -303,7 +303,9 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
                  const ci = shape && p.ci ? `${fmtShape(p.ci[0])}–${fmtShape(p.ci[1])}` : v.ci;
                  return {
                    key: p.name, label: v.label, value: shape ? fmtShape(p.value) : v.value,
-                   bound: ci ? `${ci} · ${boundWords(result)}` : null, title: result.ci_note || HOW_CI,
+                   // A fitted end (Beta four-parameter, Uniform) has no interval, and says why.
+                   bound: ci ? `${ci} · ${boundWords(result)}` : p.ci_reason ? "no interval" : null,
+                   title: p.ci_reason || result.ci_note || HOW_CI,
                  };
                }),
                ...(result.extra_params || []).map((p) => {
