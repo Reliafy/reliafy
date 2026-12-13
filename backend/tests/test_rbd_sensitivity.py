@@ -461,3 +461,72 @@ def test_the_exported_script_ranks_as_the_app(make, tmp_path):
         assert mine["effect"] == pytest.approx(theirs["effect"]["availability"], rel=1e-9, abs=1e-15)
         assert mine["derivative"] == pytest.approx(theirs["derivative"]["availability"], rel=1e-12)
     assert "What to improve (long run" in proc.stdout
+
+
+# ---- #1136: group intervals, impossible gains, no-effect levers, noisy directions ----------
+
+def _two_lines(policy="block"):
+    """Two identical lines in parallel, each replaced every 1,000 h in one
+    maintenance group (both stop together), the stop exponential with mean 24 h."""
+    pm = {"policy": policy, "interval": 1000, "duration": _exp(1 / 24)}
+    return _parallel(_node("a", model=_w(3000, 3), repair=_ln(2, 0.5), preventive=dict(pm), maintenance_group="turn"),
+                     _node("b", model=_w(3000, 3), repair=_ln(2, 0.5), preventive=dict(pm), maintenance_group="turn"),
+                     maintenance_groups={"turn": {"setup_cost": 0}})
+
+
+def test_a_groups_interval_is_one_lever_moved_together():
+    """ANL-J13: stepping one member's interval alone split the group's stop
+    (the lines then never came out together) and ranked that artefact a gain.
+    Hand check: the system is down only while both lines are in the stop,
+    min of two exponential(24 h) stops = 12 h a stop, so the unavailability
+    is about 12/1000 = 0.012; a 10% longer group interval gives 12/1100,
+    a gain of 12/1000 − 12/1100 = 0.0010909 (the lines' rare failures add a
+    little)."""
+    rows = _rows(rs.analyze_sensitivity(_two_lines()))
+    assert "a|preventive.interval" not in rows and "b|preventive.interval" not in rows
+    group = rows["a+b|preventive.interval"]
+    assert group["change"] == "a 10% longer replacement interval of group “turn”"
+    assert group["effect"]["availability"] == pytest.approx(12 / 1000 - 12 / 1100, rel=0.02)
+    # The derivative is the group's, moved together: about 12/T² per hour of interval.
+    assert group["derivative"]["availability"] == pytest.approx(12 / 1000 ** 2, rel=0.05)
+
+
+def test_no_gain_beyond_the_downtime_and_no_effect_levers_are_not_gains():
+    """MNE-STR-06: instant repair, so the diagram is never down (unavailability
+    ~1e-14). A numerical derivative's round-off made "a 10% shorter
+    replacement interval" a gain of 1.6e-10 (availability shown above 100%)
+    and listed "a 10% shorter mean life" as a gain. Nothing can gain more
+    than the unavailability: every lever is now "no effect" and none ranks."""
+    g = _series(_node("filter", model=_w(60, 3.2), instant_repair=True, costs={"repair": 1500},
+                      preventive={"policy": "block", "interval": 30, "cost": 40}, maintenance_group="Visit"),
+                _node("pump", model=_w(500, 2.6), instant_repair=True, costs={"repair": 6000},
+                      preventive={"policy": "block", "interval": 180, "cost": 900}, maintenance_group="Visit"),
+                maintenance_groups={"Visit": {"setup_cost": 120}}, unit="days")
+    result = rs.analyze_sensitivity(g)
+    assert result["availability"] <= 1.0
+    for row in result["levers"]:
+        assert row.get("no_effect") and row.get("benefit") is None, row["id"]
+        assert row.get("change") is None
+    assert result["top"].startswith("No lever improves")
+    assert rs._bounded({"availability": 1.6e-10}, {"unavailability": 4e-14}) == {"availability": 0.0}
+    assert rs._bounded({"availability": 0.02}, {"unavailability": 0.01}) == {"availability": 0.01}
+
+
+def test_simulated_levers_take_the_way_that_helps_not_the_noisier_one():
+    """ANL-J13: the simulated route took whichever way gave the larger noisy
+    gain, so "a 10% longer mean repair time" ranked as a gain. A step the
+    simulation can't tell from no change goes the way the lever helps (a
+    longer life, a shorter repair) and ranks below every gain it can tell."""
+    result = rs.analyze_sensitivity(_crews(), n_simulations=40, seed=3)
+    rows = result["levers"]
+    for row in rows:
+        if row.get("kind") != "mean" or row.get("distinguishable"):
+            continue
+        life = row["lever"].startswith("reliability.")
+        assert row["direction"] == ("increase" if life else "decrease"), row["id"]
+    seen_unclear = False
+    for row in rows:
+        if row.get("distinguishable") is False:
+            seen_unclear = True
+        elif seen_unclear and (row.get("benefit") or 0) > 0:
+            raise AssertionError(f"{row['id']} ranks below a step inside the noise")
