@@ -38,7 +38,7 @@ def detail(m, db, owners, hidden, link_id: str, age: float | None = None) -> dic
             "two_clock": two_clock_detail(m, db, owners, link, doc),
             "source_text": row["source_text"],
             "params": _params(doc) if doc is not None else [],
-            "curves": _curves(link["model_type"], doc, db, owners) if doc is not None else None,
+            "curves": _curves(link["model_type"], doc, db, owners, link) if doc is not None else None,
             "origin": origin_text(link, doc), "model_notes": notes[:2000],
             # A covariate model is shown as fitted: the stress is set where it's used.
             "stress_note": (f"Covariates: {(link.get('source') or {})['binding_words']}." if (
