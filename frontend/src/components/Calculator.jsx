@@ -873,7 +873,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
         <p className="text-muted" style={{ margin: "0 0 0.4rem" }}>{tar.data.bounds_note}</p>
       )}
       {timeMode && tarPoint?.note && (
-        <p className="text-muted" style={{ margin: "0 0 0.4rem" }}>{tarPoint.note}</p>
+        <p className="text-muted mt-0 mb-0-5">{tarPoint.note}</p>
       )}
       {timeMode && tarPoint?.lower_note && ci.bound !== "none" && (
         <p className="text-muted" style={{ margin: "0 0 0.4rem" }}>{tarPoint.lower_note}</p>
