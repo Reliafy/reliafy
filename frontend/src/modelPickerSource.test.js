@@ -27,3 +27,23 @@ test("a typed exponential reopens as its mean where Mean is offered (NET-J07)", 
   assert.equal(exponentialMean({ source: "params", distribution_id: "weibull", params: [] }), null);
   assert.equal(exponentialMean({ source: "params", distribution_id: "exponential", params: [{ name: "failure_rate", value: 0 }] }), null);
 });
+
+test("a half-typed or worded number is refused, never read as the last number (NEW-J22)", async () => {
+  const { numberEntryError } = await import("./modelPickerSource.js");
+  // "12 years" typed into the Mean box: "12e" stood there while the model kept 12 hours.
+  for (const bad of ["12e", "12 years", "1,000", "12e+", "abc"]) assert.ok(numberEntryError(bad), bad);
+  for (const ok of ["", "  ", "105120", "1.2e5", "0.000035", " 42 "]) assert.equal(numberEntryError(ok), null, ok);
+  // What the picker emits for it: nothing (Number("12e") is NaN), so the block can't be saved.
+  assert.ok(Number.isNaN(Number("12e")));
+});
+
+test("the picker holds the block while a newly picked saved model loads, and has no number boxes", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("./components/ModelPicker.jsx", import.meta.url), "utf8");
+  // NEW-J10: the dialog kept the previous model until the new one loaded, and Save saved it.
+  const pick = src.slice(src.indexOf("const onPickSaved = async"));
+  const firstAwait = pick.indexOf("await ");
+  assert.ok(pick.indexOf("onChange(null);") > 0 && pick.indexOf("onChange(null);") < firstAwait);
+  // NEW-J22: number boxes let a half-typed "12e" stand while the model kept the last number.
+  assert.doesNotMatch(src, /type="number"/);
+});
