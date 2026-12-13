@@ -232,3 +232,16 @@ def test_a_cheaper_plan_is_said_as_a_share_of_the_best_plan():
     assert "costs 5.0% less than it" in out["sentence"]
     assert any("cost rate 5.0% lower than the best" in w for w in out["warnings"])
     assert not any("5.3%" in w for w in out["warnings"]) and "5.3%" not in out["sentence"]
+
+
+def test_a_constant_rate_unit_runs_to_failure_at_the_repair_rate():
+    """#1177 (SUP-J05): failures at a constant rate (Crow-AMSAA beta 1, one per 25,000 h). Running to
+    failure means repairing every failure for ever: 1,200 / 25,000 = 0.048 an hour. It showed 0.05565,
+    replacing at the 30th failure: 0.048 + 5,740 / (30 x 25,000)."""
+    out = optimal_overhaul_replace({"model_id": "crow_amsaa", "params": [25000.0, 1.0]}, cost_repair=1200,
+                                   cost_overhaul=3000, cost_replace=6940, overhaul_restores=60)
+    assert out["pays"] is False
+    [rtf] = out["comparisons"]
+    assert rtf["id"] == "run_to_failure" and "never replace" in rtf["label"]
+    assert rtf["cost_rate"] == pytest.approx(1200 / 25000, rel=1e-9)
+    assert "failure_count" not in rtf

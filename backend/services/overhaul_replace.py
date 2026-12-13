@@ -204,9 +204,10 @@ def optimal_overhaul_replace(model_or_params, *, cost_repair, cost_overhaul, cos
         "warnings": [],
     }
 
-    run_to_failure = _run_to_failure(model, cr, cp)
-
     if policy.plan == "run to failure":
+        run_to_failure = _repair_forever(model, rep, cr)
+        base["assumptions"] = [*base["assumptions"][:-1],
+                               "Run to failure repairs every failure and never replaces the unit."]
         return _json_safe({
             **base, "pays": False, "best": None,
             "reason": "Failures don't get more frequent as this unit ages, so overhauls and replacements don't "
@@ -216,6 +217,7 @@ def optimal_overhaul_replace(model_or_params, *, cost_repair, cost_overhaul, cos
                         "overhauls and replacements only add cost.",
         })
 
+    run_to_failure = _run_to_failure(model, cr, cp)
     plans = {name: dict(v) for name, v in (policy.alternatives or {}).items()}
     # The best overhaul-and-replace rule, N = 0 (replace only) included, as the page has always shown.
     rules = [plans[n] for n in ("replace only", "overhaul and replace")
@@ -287,6 +289,24 @@ def optimal_overhaul_replace(model_or_params, *, cost_repair, cost_overhaul, cos
         "curve": {"t": t.tolist(), "series": series},
         "sentence": _sentence(best, unit, runner),
     })
+
+
+def _repair_forever(model, rep, cr: float) -> dict[str, Any]:
+    """Run to failure for a unit whose failures don't get more frequent: repair every failure and never
+    replace, at the long-run cost rate repair cost x failures per unit time, Λ(t) / t (constant for a
+    constant rate: 1,200 a repair at one failure per 25,000 h is 0.048 an hour). Not the failure-limit
+    policy: its search stops at a set number of failures, and replacing at the 30th adds cp / (30 x
+    MTBF) for nothing."""
+    out: dict[str, Any] = {"id": "run_to_failure", "label": "Run to failure: repair every failure, never replace"}
+    try:
+        with np.errstate(all="ignore"):
+            t1 = float(rep.expected_time_to_nth_failure(1))
+            horizon = 1e4 * t1
+            rate = cr * float(np.asarray(model.cif(horizon), dtype=float).ravel()[0]) / horizon
+        out["cost_rate"] = rate if math.isfinite(rate) and rate >= 0 else None
+    except (ValueError, ArithmeticError, TypeError) as exc:
+        out.update(cost_rate=None, reason=f"No long-run cost: {exc}")
+    return out
 
 
 def _run_to_failure(model, cr: float, cp: float) -> dict[str, Any]:
