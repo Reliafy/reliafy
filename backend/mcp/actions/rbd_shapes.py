@@ -94,19 +94,22 @@ _KIND_FIELDS = {
     "degrading": {"stages"},
     "repairable": {*_REPAIRABLE_FIELDS, "params"},
     "bound": {"binding"},
+    "subsystem": {"subsystem_rbd_id"},
 }
 _KIND_WORDS = {"per_demand": "a one-shot (per-demand) block", "wear": "a wear block", "degrading": "a degrading block",
-               "repairable": "a repairable-model block", "bound": "a bound covariate block"}
+               "repairable": "a repairable-model block", "bound": "a bound covariate block",
+               "subsystem": "a standby unit that is a saved RBD"}
 
 
 class BlockModel(BaseModel):
     # Unknown fields are refused, never dropped: an agent's block is stored as given or not at all.
     model_config = ConfigDict(extra="forbid")
-    kind: Optional[Literal["per_demand", "wear", "degrading", "repairable", "bound"]] = Field(None, description=(
+    kind: Optional[Literal["per_demand", "wear", "degrading", "repairable", "bound", "subsystem"]] = Field(None, description=(
         "Leave out for a life (distribution_id + params, mean or saved_model_id). per_demand: a one-shot block "
         "(reliability, demands | demand_rate + demand_rate_unit | demands_per). wear: wear to a limit (process, "
         "alpha + beta or mu + sigma, threshold, y0, unit, level_unit; or wear_model_id). degrading: stages. "
         "repairable: repairable_form + params or repairable_model_id. bound: binding, as get kind rbd reads it. "
+        "subsystem (standby units only): subsystem_rbd_id, a saved RBD switched in whole. "
         "guide('rbds')."))
     distribution_id: Optional[str] = Field(None, description=(
         "Inline distribution: weibull, exponential, normal, lognormal, gamma, loglogistic, expo_weibull, "
@@ -185,6 +188,7 @@ class BlockModel(BaseModel):
     # kind bound: a covariate model with covariates left open at its position.
     binding: Optional[dict[str, Any]] = Field(None, description=(
         "kind bound: {source, ref, fixed, roles}, as get kind rbd reads it back."))
+    subsystem_rbd_id: Optional[str] = Field(None, description="kind subsystem: the saved RBD that is the unit.")
 
     @model_validator(mode="after")
     def _one_shape(self):
@@ -227,6 +231,8 @@ class BlockModel(BaseModel):
             missing = "repairable_form + params, or repairable_model_id"
         elif kind == "bound" and not self.binding:
             missing = "binding"
+        elif kind == "subsystem" and not self.subsystem_rbd_id:
+            missing = "subsystem_rbd_id"
         if missing:
             raise ValueError(f"{_KIND_WORDS[kind]} needs {missing} (guide('rbds')).")
         return self

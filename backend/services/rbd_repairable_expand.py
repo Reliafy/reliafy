@@ -11,6 +11,11 @@ A repairable (availability) diagram takes the same "+ Add block" kinds as a non-
   keep their own repairs, costs and maintenance and the diagram's crews and groups cover them.
   One saved sub-system can be used more than once: each use is its own set of units.
 * **Load-sharing:** refused, saying why (:data:`LOADSHARE_REPAIRABLE`).
+* **Standby of sub-systems** (duty/standby pump sets from the product structure, each unit a whole
+  saved diagram): a repairable diagram's standby group takes identical single units only, so the
+  sub-systems are drawn side by side into a k-of-n vote, each running k/n of the time (they take
+  turns), then expanded as sub-system blocks (:func:`standby_as_turns`). A non-repairable diagram
+  switches them in whole (``rbd_analysis.build.subsystem_unit``).
 
 Why expand rather than hand RePyability a nested ``RepairableRBD``: RePyability 0.20 nests one,
 but its cost analyses leave out the costs declared inside it (RePyability#530, on its dev
@@ -64,8 +69,57 @@ def needs_expanding(graph: dict) -> bool:
     """Whether a repairable graph has a block :func:`expand` would draw out."""
     if not (graph or {}).get("repairable"):
         return False
-    return any(isinstance(n, dict) and n.get("type") in EXPANDED + ("loadshare",)
+    return any(isinstance(n, dict) and (n.get("type") in EXPANDED + ("loadshare",) or _has_sub_units(n))
                for n in graph.get("nodes") or [])
+
+
+def _has_sub_units(node: dict) -> bool:
+    """Whether ``node`` is a standby block with a unit that is a whole saved diagram."""
+    if node.get("type") != "standby":
+        return False
+    from backend.services import rbd_standby
+
+    data = node.get("data") or {}
+    return any((rbd_standby.get_path(data, p) or {}).get("kind") == "subsystem"
+               for p in rbd_standby.model_paths(data))
+
+
+def standby_as_turns(graph: dict) -> dict:
+    """``graph`` with each standby block whose units are sub-systems drawn as those units side by
+    side into a k-of-n vote, each running k/n of the time (its Runs share); single units keep the
+    block's repair. What a repairable diagram works out for it (see the module notes)."""
+    nodes = [n for n in graph.get("nodes") or [] if isinstance(n, dict)]
+    if not any(_has_sub_units(n) for n in nodes):
+        return graph
+    from backend.services import rbd_standby
+
+    edges = [e for e in graph.get("edges") or [] if isinstance(e, dict)]
+    for node in [n for n in nodes if _has_sub_units(n)]:
+        nid, data = node["id"], node.get("data") or {}
+        label = _label(node)
+        k = rbd_standby.operating(data, label)
+        specs = rbd_standby.unit_specs(data, label)
+        share = float(f"{k / len(specs):.6g}")
+        units = []
+        for i, (spec, name) in enumerate(zip(specs, rbd_standby.unit_names(data, label))):
+            uid = f"{nid}/{i + 1}"
+            if (spec or {}).get("kind") == "subsystem":
+                units.append({"id": uid, "type": "subsystem", "data": {
+                    "label": (spec.get("rbd") or {}).get("name") or name, "rbd": dict(spec["rbd"]), "duty": share}})
+            else:
+                units.append({"id": uid, "type": "component", "data": {
+                    "label": name, "model": copy.deepcopy(spec), "duty": share,
+                    **({"repair": copy.deepcopy(data["repair"])} if data.get("repair") else {}),
+                    **({"instant_repair": data["instant_repair"]} if data.get("instant_repair") else {})}})
+        vote = {"id": f"{nid}/vote", "type": "knode", "data": {"n": k, "k": len(units), "label": label}}
+        ins = [e["source"] for e in edges if e.get("target") == nid]
+        outs = [e["target"] for e in edges if e.get("source") == nid]
+        edges = [e for e in edges if nid not in (e.get("source"), e.get("target"))]
+        edges += [{"source": s, "target": u["id"]} for u in units for s in ins]
+        edges += [{"source": u["id"], "target": vote["id"]} for u in units]
+        edges += [{"source": vote["id"], "target": t} for t in outs]
+        nodes = [x for x in nodes if x.get("id") != nid] + units + [vote]
+    return {**graph, "nodes": nodes, "edges": edges}
 
 
 def _label(node: dict) -> str:
@@ -159,6 +213,7 @@ def expand(graph: dict, resolve_model=None, resolve_subsystem=None) -> dict:
         return graph
     from backend.services import rbd_flatten
 
+    graph = standby_as_turns(graph)
     nodes = [dict(n) for n in graph.get("nodes") or [] if isinstance(n, dict)]
     edges = [{"source": e.get("source"), "target": e.get("target")} for e in graph.get("edges") or []
              if isinstance(e, dict) and e.get("source") and e.get("target")]

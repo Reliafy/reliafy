@@ -19,6 +19,7 @@ from backend.maintenance.service import PROJECTORS, Invalid, Maintenance
 from backend.maintenance.store import GraphStore
 from backend.services import rbd_analysis as ra
 from backend.services import rbd_flatten
+from backend.services import rbd_repairable_expand
 from backend.services import rbd_missions as rm
 from backend.services.rbd_graph import normalize_graph
 
@@ -207,6 +208,11 @@ def test_w04_duty_and_standby_pump_sets_build_as_standby_and_match_the_hand_wire
     link = pm.build_rbd(m, db, OWNERS, set(), st, ORG)
     assert not any("in series" in n and "Nothing inside" in n and "redundancy set" not in n for n in link["notes"])
     graph = db.rbds.find_one({"_id": link["model_id"]})["graph"]
+    # One standby block whose units are the two sets, switched in whole (#1143)...
+    (block,) = [n for n in graph["nodes"] if n["type"] == "standby"]
+    assert block["data"]["model"]["kind"] == block["data"]["standbyModel"]["kind"] == "subsystem"
+    # ...which a repairable diagram works out as the sets taking turns.
+    graph = rbd_repairable_expand.standby_as_turns(graph)
     vote = next(n for n in graph["nodes"] if n["type"] == "knode")
     assert (vote["data"]["n"], vote["data"]["k"]) == (1, 2)
     sets = [n for n in graph["nodes"] if n["type"] == "subsystem"]

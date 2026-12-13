@@ -109,6 +109,8 @@ export function lifeLine(model, unit, { short = false, repairable = false } = {}
   if (!model) return "";
   const u = unitAbbr(unit);
   const withU = (v) => `${n3(v)}${u ? ` ${u}` : ""}`;
+  // A standby block's unit that is a whole saved diagram (duty/standby pump sets), switched in whole.
+  if (model.kind === "subsystem") return `Sub-system · ${model.rbd?.name || "saved RBD"}`;
   if (model.kind === "regression") return `${model.distribution} · covariates`;
   // Covariates left open at its position, set on the block or the diagram (covariate_binding.py).
   if (model.kind === "bound") return `${model.name || "Covariate model"} · covariates set here`;

@@ -10,7 +10,7 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import StandbySettings from "./StandbySettings.jsx";
 import { BlockNameField, MeanEcho } from "./LifeModelModal.jsx";
 import RbdMeanCheck from "./RbdMeanCheck.jsx";
-import { meanLifeName } from "./rbdModelText.js";
+import { lifeLine, meanLifeName } from "./rbdModelText.js";
 
 // In a repairable diagram (#156) the block is a standby group of identical
 // units: the duty unit and its spares each fail by the non-repairable model and are
@@ -63,15 +63,23 @@ export default function StandbyModal({ initial, onClose, onSubmit, repairable = 
                onClose={onClose} onSubmit={submit}>
       <BlockNameField value={name} onChange={setName} placeholder="e.g. Cooling pumps (duty/standby)" />
       <Panel.Section title="Failure" fold={false}>
-        <ModelPicker
-          label="Each unit's non-repairable model (unless it has its own)"
-          value={model}
-          onChange={setModel}
-          rbdBlock
-          unit={unit}
-          meanEntry={`Mean life, ${meanLifeName(repairable)}`}
-        />
-        <MeanEcho model={model} unit={unit} label="Mean life" />
+        {model?.kind === "subsystem" ? (
+          // Units that are whole saved diagrams (duty/standby sets from the product structure),
+          // each switched in whole: named here, edited in their own diagrams.
+          <p className="text-muted sm">Each unit is a whole diagram: {lifeLine(model, unit)}</p>
+        ) : (
+          <>
+            <ModelPicker
+              label="Each unit's non-repairable model (unless it has its own)"
+              value={model}
+              onChange={setModel}
+              rbdBlock
+              unit={unit}
+              meanEntry={`Mean life, ${meanLifeName(repairable)}`}
+            />
+            <MeanEcho model={model} unit={unit} label="Mean life" />
+          </>
+        )}
       </Panel.Section>
 
       <Panel.Section title="Standby" fold={false}>

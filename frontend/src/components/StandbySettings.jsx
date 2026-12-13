@@ -64,7 +64,10 @@ function UnitRow({ unit, timeUnit, fallback, onChange, shared = false }) {
           ]}
         />
       </div>
-      {own ? (
+      {own && unit.model?.kind === "subsystem" ? (
+        // A whole saved diagram as the unit (built from the product structure): named, not picked.
+        <p className="text-muted sm standby-unit-model">{lifeLine(unit.model, timeUnit)}</p>
+      ) : own ? (
         <ModelPicker
           label={unit.role === "every" ? "Every spare's non-repairable model" : `${unit.label}'s non-repairable model`}
           value={unit.own ? unit.model : null}
