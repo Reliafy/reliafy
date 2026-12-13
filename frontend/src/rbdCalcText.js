@@ -196,7 +196,20 @@ export function bandDefault(nodes) {
 // lives get a one-sided lower bound, everything else a two-sided interval, both at 90% unless
 // another level is picked). ``band`` is the result's band (null when none was worked out);
 // ``asked`` whether the band was on; ``reason`` bandDefault's reason when it was off.
-export function boundsStatement({ band, asked, reason = null }) {
+// ``shot`` is the result's one_shot_bound: with no band bound, the one-shot blocks' own test counts
+// still bound the chance of surviving, and the statement says so rather than "No bounds" (ANA-OSD-02).
+export function boundsStatement({ band, asked, reason = null, shot = null }) {
+  const out = bandBoundsStatement({ band, asked, reason });
+  if (out.bounds || !shot?.sf_lower) return out;
+  const lv = `${Math.round(Number(shot.level ?? 0.9) * 100)}%`;
+  return {
+    bounds: false,
+    oneShot: true,
+    text: `One-shot bound only: the one-shot blocks' test counts give a ${lv} one-sided lower bound on the chance of surviving (in Details, every other block at its point value). ${out.text.replace(/^No bounds: /, "Otherwise no bounds: ")}`,
+  };
+}
+
+function bandBoundsStatement({ band, asked, reason = null }) {
   const pct = (lv) => `${Math.round(Number(lv) * 100)}%`;
   if (band && (band.uncertain || []).length > 0) {
     const lv = pct(band.level ?? 0.9);
