@@ -244,3 +244,72 @@ def test_the_app_routes(client):
     assert client.post(f"{base}/design-applies/{done.json()['apply_id']}/undo").json()["undone"]
     bad = client.post(f"{base}/follow-design", json={"kind": "task", "copy_id": "nope"})
     assert bad.status_code == 404
+
+
+def _built_task(m, design_pid, top, name):
+    return _task_on(m, _twin(m, design_pid, top), name)
+
+
+def test_building_an_item_keeps_a_tasks_settings(m):
+    """A corrective response stays a response (triggered by its failure mode's failure, not every 12
+    months), a supporting task stays supporting, and the LSA record comes too: each on the built
+    item's own failure mode."""
+    root = m.create_product("G-8 gearbox", part_number="G-8", rev="A")["id"]
+    gear = m.create_position("Gear set", parent_id=root)["id"]
+    wear = m.add_failure_mode(gear, "Tooth wear")["id"]
+    m.set_mode_response(wear, "failure", name="Replace the gear set",
+                        labour=[{"trade": "Fitter", "people": 2, "hours": 6}])
+    oil = m.create_task(gear, "Change the oil", 6, unit="months", failure_mode_id=wear)["id"]
+    m.set_task_support(oil, {"failure_mode_ids": [wear]})
+    m.set_task_resources(oil, {"labour": [{"trade": "Fitter", "people": 1, "hours": 2}],
+                               "consumables": [{"name": "Gear oil", "qty": 20, "unit": "L", "cost": 9}]})
+    design_oil = m.s.node(m.org, oil)
+    top = m.build_item(root, "SN-1", dry_run=False, on="2026-01-05")["top_position_id"]
+    bgear = _twin(m, gear, top)
+    bwear = next(fm["id"] for fm in m._modes_on(bgear) if fm["text"] == "Tooth wear")
+
+    resp = _task_on(m, bgear, "Replace the gear set")
+    assert resp["trigger"] == {**m.s.node(m.org, response_id(m, wear))["trigger"], "failure_mode_id": bwear}
+    assert resp["resources"]["labour"] == [{"trade": "Fitter", "people": 2, "hours": 6}]
+    built_oil = _task_on(m, bgear, "Change the oil")
+    assert built_oil["support"] == {**design_oil["support"], "failure_mode_ids": [bwear]}
+    assert built_oil.get("restoration") == design_oil.get("restoration")
+    assert built_oil["resources"] == design_oil["resources"]
+    assert m.design_changes(root)["changes"] == []
+    _same_after_rebuild(m)
+
+
+def response_id(m, mode_id):
+    from backend.maintenance.responses import response_task
+
+    return response_task(m, mode_id, "failure")["id"]
+
+
+def test_apply_carries_a_settings_only_change_and_undoes_it(m):
+    """Made supporting and given an LSA record on the design only: Apply sees the change, carries
+    it to each item (on the item's own mode), and Undo takes it back off."""
+    p = _pump(m)
+    wear = m.add_failure_mode(p["drive"], "Bearing wear")["id"]
+    m.link_task(p["lube"], wear)
+    for top in p["tops"]:
+        bm = m.add_failure_mode(_twin(m, p["drive"], top), "Bearing wear")["id"]
+        m.link_task(_built_task(m, p["drive"], top, "Lubricate bearing")["id"], bm)
+    m.set_task_support(p["lube"], {"failure_mode_ids": [wear]})
+    m.set_task_resources(p["lube"], {"consumables": [{"name": "Grease", "qty": 1, "unit": "tube", "cost": 12}]})
+    changes = m.design_changes(p["root"])["changes"]
+    assert [c["kind"] for c in changes] == ["task_changed"]
+    assert "support" in changes[0]["detail"] and "resources" in changes[0]["detail"]
+    out = m.apply_design(p["root"], dry_run=False)
+    for top in p["tops"]:
+        copy = _built_task(m, p["drive"], top, "Lubricate bearing")
+        mine = next(fm["id"] for fm in m._modes_on(_twin(m, p["drive"], top)) if fm["text"] == "Bearing wear")
+        assert copy["support"]["failure_mode_ids"] == [mine]
+        assert copy["resources"]["consumables"][0]["name"] == "Grease"
+    assert m.design_changes(p["root"])["changes"] == []
+    _same_after_rebuild(m)
+    m.undo_apply(out["apply_id"])
+    for top in p["tops"]:
+        copy = _built_task(m, p["drive"], top, "Lubricate bearing")
+        assert not copy.get("support") and not copy.get("resources")
+    assert [c["kind"] for c in m.design_changes(p["root"])["changes"]] == ["task_changed"]
+    _same_after_rebuild(m)
