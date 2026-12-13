@@ -302,3 +302,66 @@ def test_the_diagram_names_its_blocks_saved_models_as_they_are_called_now(client
     assert got["updated_by"] and got["updated_at"]
     client.db.models.update_one({"_id": "model-ctrl"}, {"$set": {"name": "Controller life (2026 refit)"}})
     assert client.get(f"/api/rbds/{rbd_id}").json()["model_names"] == {"model-ctrl": "Controller life (2026 refit)"}
+
+
+def _r_cooling_loop(t):
+    # Controller Weibull(2000, 1.6) in series with two pumps Weibull(900, 1.4), either enough.
+    import math
+
+    pump = math.exp(-((t / 900.0) ** 1.4))
+    return math.exp(-((t / 2000.0) ** 1.6)) * (1.0 - (1.0 - pump) ** 2)
+
+
+def test_a_later_calculate_never_moves_what_a_shared_report_shows(client):
+    # MGR-J11: the evidence was kept at 400 h; a later Calculate at another time (an unsaved look, by
+    # anyone who may edit it) used to move the shared report there silently. Now only "Use for shared
+    # pages and reports" (or a save) moves it, and it says who did.
+    client.act_as(A)
+    rbd_id = _save_rbd(client)
+    token = _link_rbd(client, rbd_id)
+    assert client.post("/api/rbds/analyze", json={"graph": _rbd_graph(), "rbd_id": rbd_id,
+                                                  "evaluate_at": 400}).status_code == 200
+    assert client.post("/api/rbds/analyze", json={"graph": _rbd_graph(), "rbd_id": rbd_id,
+                                                  "evaluate_at": 9000}).status_code == 200
+    client.act_as(None)
+    a = client.get(f"/api/public/{token}").json()["artifact"]
+    assert a["evaluated_at"] == 400
+    # Hand: R(400) = e^-(0.2^1.6) x (1 - (1 - e^-((400/900)^1.4))^2) = 0.92300.
+    assert abs(a["analysis"]["importance"]["reliability"] - _r_cooling_loop(400)) < 1e-9
+
+    client.act_as(A)
+    kept = client.get(f"/api/rbds/{rbd_id}/calc").json()
+    assert kept["evaluate_at"] == 400 and kept["set_by"] == "Alice" and kept["set_at"]
+    r = client.put(f"/api/rbds/{rbd_id}/calc", json={"evaluate_at": 2000})
+    assert r.status_code == 200, r.text
+    assert r.json()["evaluate_at"] == 2000 and r.json()["set_by"] == "Alice"
+    assert client.put(f"/api/rbds/{rbd_id}/calc", json={"evaluate_at": -1}).status_code == 422
+    client.act_as(None)
+    a = client.get(f"/api/public/{token}").json()["artifact"]
+    assert a["evaluated_at"] == 2000
+    assert abs(a["analysis"]["importance"]["reliability"] - _r_cooling_loop(2000)) < 1e-9
+
+    # Someone who can't edit it can't move it.
+    client.act_as(B)
+    assert client.put(f"/api/rbds/{rbd_id}/calc", json={"evaluate_at": 5}).status_code in (403, 404)
+
+
+def test_rbd_repairable_link_reads_a_simulation_run_over_a_chosen_window(client, monkeypatch):
+    # ANL-J13: a simulation run over a window picked in the Calculator is keyed with that window; the
+    # shared page looked only for the default window's and said the simulation hadn't been run.
+    from backend.services import rbd_analysis
+
+    monkeypatch.setattr(rbd_analysis.limits, "_AVAIL_SIMS", 50)
+    monkeypatch.setattr(rbd_analysis, "_AVAIL_SIMS", 50)
+    client.act_as(A)
+    rbd_id = _save_rbd(client, name="Repairable loop", graph=_rbd_graph(repairable=True))
+    token = _link_rbd(client, rbd_id)
+    r = client.get(f"/api/rbds/{rbd_id}/analyze", params={"t_max": 5000, "simulate": True})
+    assert r.status_code == 200, r.text
+    assert r.json()["t_simulation"] == 5000
+    client.act_as(None)
+    a = client.get(f"/api/public/{token}").json()["artifact"]
+    assert a["analysis_note"] is None
+    an = a["analysis"]
+    assert an["has_simulation"] is True and an["t_simulation"] == 5000
+    assert 0 < an["steady_state_availability"] <= 1

@@ -786,6 +786,43 @@ def cached_availability(doc: dict | None, key) -> dict | None:
     return {**entry["result"], "cached": True, "computed_at": entry.get("computed_at")}
 
 
+def _saved_windows(doc: dict | None) -> list:
+    """The windows a diagram's saved results may be keyed with: the default (None), then the one its
+    saved simulation was run over, then those its saved exact figures were worked out over (a window
+    picked in the Calculator keys a result with that window)."""
+    out: list = [None]
+    entry = (doc or {}).get("availability_cache") or {}
+    for t in [((entry.get("result") or {}).get("t_simulation")),
+              *(((((e or {}).get("result") or {}).get("exact")) or {}).get("window")
+                for e in ((doc or {}).get("exact_cache") or {}).values() if isinstance(e, dict))]:
+        t = _t_sim(t)
+        if t is not None and t not in out:
+            out.append(t)
+    return out
+
+
+def saved_availability(doc: dict | None, graph: dict, models: dict | None = None) -> tuple:
+    """``(simulation, exact)``: the owner's saved availability result and exact figures for ``graph``
+    as saved, each None when there is none, over whichever window they were worked out over (a
+    shared page or report reads them; it never computes). The simulation's window is preferred for
+    the exact figures, so both are over the same window."""
+    sim, sim_window = None, None
+    for t in _saved_windows(doc):
+        sim = cached_availability(doc, availability_cache_keys(doc, graph, t, models=models))
+        if sim is not None:
+            sim_window = t
+            break
+    windows = _saved_windows(doc)
+    if sim is not None:
+        windows = [sim_window, _t_sim(sim.get("t_simulation")), *windows]
+    exact = None
+    for t in windows:
+        exact = cached_exact(doc, exact_cache_keys(doc, graph, t, None, models))
+        if exact is not None:
+            break
+    return sim, exact
+
+
 def availability_outdated_by(doc: dict | None, old_graph: dict, new_graph: dict,
                              db=None, owner_id=None) -> bool:
     """Whether changing a diagram from ``old_graph`` to ``new_graph`` puts its
@@ -918,29 +955,37 @@ def clear_exact_lru() -> None:
 
 
 def saved_calc(doc: dict | None) -> dict:
-    """The settings the owner last calculated the saved diagram with (non-repairable): ``{"evaluate_at",
-    "band"}``, each None when not set. A shared page or a report shows the diagram at that time, with
-    its band when it was on (:func:`remember_calc`)."""
+    """The settings shared pages and reports show the saved diagram with (non-repairable):
+    ``{"evaluate_at", "band", "set_by", "set_at"}``, each None when not set. A shared page or a
+    report shows the diagram at that time, with its band when it was on (:func:`remember_calc`);
+    ``set_by`` / ``set_at`` say who kept it and when."""
     calc = (doc or {}).get("calc") or {}
     t = calc.get("evaluate_at")
     t = float(t) if isinstance(t, (int, float)) and not isinstance(t, bool) and math.isfinite(t) and t > 0 else None
     band = calc.get("band") if isinstance(calc.get("band"), dict) else None
-    return {"evaluate_at": t, "band": band}
+    return {"evaluate_at": t, "band": band, "set_by": calc.get("set_by") or None, "set_at": calc.get("set_at") or None}
 
 
-def remember_calc(db, doc: dict, evaluate_at, band) -> None:
-    """Keep the time and band the owner last calculated the saved diagram with, when they changed.
-    Only a calculation at a time the owner typed replaces them: one with no time (the page's own
-    Calculate on opening, or a plain Calculate with "Evaluate at t" left automatic) keeps what was
-    kept, so a later look never wipes the time a shared page or report reads the diagram at."""
+def remember_calc(db, doc: dict, evaluate_at, band, by: str | None = None, only_if_none: bool = False) -> bool:
+    """Keep the time (and band) shared pages and reports show the saved diagram at, when it changed;
+    True when it was written. A time is needed: one with no time (the page's own Calculate on
+    opening, or a plain Calculate with "Evaluate at t" left automatic) keeps what was kept.
+    ``only_if_none``: only when no time is kept yet (a Calculate: a later one never moves the time a
+    shared report already shows; a save or "Use for shared pages and reports" does, and says who)."""
     t = (float(evaluate_at) if isinstance(evaluate_at, (int, float)) and not isinstance(evaluate_at, bool)
          and math.isfinite(evaluate_at) and evaluate_at > 0 else None)
     if t is None:
-        return
-    calc = {"evaluate_at": t, "band": band if isinstance(band, dict) else None}
-    if saved_calc(doc) == calc:
-        return
+        return False
+    kept = saved_calc(doc)
+    if only_if_none and kept["evaluate_at"] is not None:
+        return False
+    band = band if isinstance(band, dict) else None
+    if (kept["evaluate_at"], kept["band"]) == (t, band):
+        return False
+    calc = {"evaluate_at": t, "band": band, "set_by": by,
+            "set_at": datetime.now(timezone.utc).isoformat()}
     db.rbds.update_one({"_id": doc["_id"]}, {"$set": {"calc": calc}})
+    return True
 
 
 def store_exact(db, rbd_id: str, key: str, result: dict) -> None:

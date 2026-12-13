@@ -32,6 +32,7 @@ import QuantityInput from "../../../components/ui/QuantityInput.jsx";
 import Callout from "../../../components/ui/Callout.jsx";
 import { ProLink } from "../../../components/ui/ProPrompt.jsx";
 import { savedOn } from "./availabilityText.js";
+import ReportTime from "./ReportTime.jsx";
 import { AvailabilityUpgrade } from "./SimulationActions.jsx";
 import { AvailabilityView } from "./AvailabilityView.jsx";
 import { CovariatesUsed, Results } from "./Results.jsx";
@@ -709,6 +710,9 @@ export default function RbdCalculator({
           onRankAt={(at) => { setEvalTAuto(false); calculate(false, { evaluateAt: at }); }}
           ranking={phase === "calculating"}
         />
+      )}
+      {result && !stale && result.kind !== "repairable" && !graph.repairable && rbdId && (
+        <ReportTime rbdId={rbdId} unit={graph.unit} result={result} />
       )}
       {result && !stale && result.kind !== "repairable" && !graph.repairable && (
         <RbdProduction graph={graph} t={evalT === "" ? null : Number(evalT)} onProduction={onProduction} />

@@ -364,16 +364,58 @@ def delete_rbd(
     return JSONResponse(content={"ok": True})
 
 
-def _remember_calc(session, ctx: AccessCtx, rbd_id: str, graph: dict, evaluate_at, band) -> None:
-    """A non-repairable diagram calculated as saved, by someone who may edit it: keep the time and
-    band it was calculated with, so its shared page and report sections show it at that time."""
+def _remember_calc(session, ctx: AccessCtx, rbd_id: str, graph: dict, evaluate_at, band,
+                   only_if_none: bool = False) -> None:
+    """A non-repairable diagram calculated (or saved) as saved, by someone who may edit it: keep the
+    time and band, so its shared page and report sections show it at that time, and who kept it.
+    ``only_if_none`` (a Calculate): only when none is kept yet, so a later Calculate never moves what a
+    shared report shows without a save or "Use for shared pages and reports"."""
     try:
         doc = session.rbds.find_one({"_id": rbd_id})
         if doc is None or not access_service.can_write(ctx, doc.get("owner_id")) or not matches_saved(doc, graph):
             return
-        rbds_service.remember_calc(session, doc, evaluate_at, band)
+        rbds_service.remember_calc(session, doc, evaluate_at, band, by=access_service.editor_of(ctx).get("name"),
+                                   only_if_none=only_if_none)
     except Exception:  # noqa: BLE001 - remembering the settings never fails a calculation
         logger.exception("Couldn't keep the RBD's calculation settings")
+
+
+@router.get("/rbds/{rbd_id}/calc")
+def get_rbd_calc(rbd_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
+    """The time (and band) the diagram's shared pages and report sections show it at, and who kept
+    it: ``{"evaluate_at", "band", "set_by", "set_at"}`` (None each when not kept)."""
+    rbd, _ = access_service.fetch_readable(session, "rbds", Rbd, rbd_id, ctx)
+    if rbd is None or rbd.id in ctx.hidden:
+        return JSONResponse(status_code=404, content={"detail": "RBD not found."})
+    return JSONResponse(content=rbds_service.saved_calc(session.rbds.find_one({"_id": rbd_id}, {"calc": 1})))
+
+
+@router.put("/rbds/{rbd_id}/calc")
+def set_rbd_calc(
+    rbd_id: str,
+    evaluate_at: float = Body(...),
+    band: dict | None = Body(default=None),
+    session=Depends(get_session),
+    ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """Use a time (and band) for the saved diagram's shared pages and report sections (non-repairable):
+    the Calculator's "Use for shared pages and reports". Kept with who set it and when."""
+    rbd, _ = access_service.fetch_readable(session, "rbds", Rbd, rbd_id, ctx)
+    if rbd is None or rbd.id in ctx.hidden:
+        return JSONResponse(status_code=404, content={"detail": "RBD not found."})
+    denial = access_service.write_denial(ctx, rbd.owner_id)
+    if denial:
+        status, payload = denial
+        return JSONResponse(status_code=status, content=payload)
+    if (rbd.graph or {}).get("repairable"):
+        return JSONResponse(status_code=422, content={"detail": "An availability diagram has no time to keep: "
+                                                                "its shared page shows the saved simulation."})
+    if isinstance(evaluate_at, bool) or not math.isfinite(evaluate_at) or evaluate_at <= 0:
+        return JSONResponse(status_code=422, content={"detail": "The time must be a positive number, in the "
+                                                                "diagram's unit."})
+    doc = session.rbds.find_one({"_id": rbd_id})
+    rbds_service.remember_calc(session, doc, evaluate_at, _saved_band(band), by=access_service.editor_of(ctx).get("name"))
+    return JSONResponse(content=rbds_service.saved_calc(session.rbds.find_one({"_id": rbd_id}, {"calc": 1})))
 
 
 def _saved_band(band) -> dict | None:
@@ -540,7 +582,7 @@ def analyze_graph(
                 evaluate_at=evaluate_at,
             )
         if rbd_id and current_state is None and not conditional_age:
-            _remember_calc(session, ctx, rbd_id, graph, evaluate_at, band)
+            _remember_calc(session, ctx, rbd_id, graph, evaluate_at, band, only_if_none=True)
         return JSONResponse(content=content)
     except rbd_standby.SimulationNeedsPro as exc:
         return JSONResponse(status_code=402, content=standby_pro_payload(exc))
