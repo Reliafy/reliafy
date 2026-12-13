@@ -145,9 +145,11 @@ def _compute_life(inputs: _LifeInputs) -> dict:
         # A fitted model: its ranges allow for the fit's own uncertainty too (fit_spread.py).
         from backend.services.decisions.fleet import fit_spread
 
-        r = fit_spread.ratios(results, dist, ages, uses, [row.get("expected") for row in out["per_item"]])
+        exact = out.get("interval_method") == "exact"  # a constant rate (_exact_constant_rate)
+        r = fit_spread.ratios(results, dist, ages, uses, [row.get("expected") for row in out["per_item"]],
+                              constant_rate=exact)
         if r is not None:
-            fit_spread.apply(out, r, settings.get("failure_cost"))
+            fit_spread.apply(out, r, settings.get("failure_cost"), poisson_counts=exact)
     if spares_opts:
         # Under planned replacement the parts needed include the planned ones.
         replace_at = (out.get("strategy") or {}).get("replace_at") if method == "renewals" else None
