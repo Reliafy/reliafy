@@ -457,7 +457,49 @@ def _repairable_tree(graph: dict, resolve_model) -> tuple[FaultTree, dict, float
         p is not None and abs(p - product[g]) > 1e-9 * max(abs(p), 1e-300) for g, p in exact["gates"].items()
     )
     exact["common_cause"] = status
+    if status is not None and status.get("included"):
+        out_tree, exact["gate_info"], exact["not_drawn"] = _repairable_common_cause(out_tree, events, info, full,
+                                                                                    labels)
     return out_tree, info, exact["top"], exact
+
+
+def _repairable_common_cause(tree: FaultTree, events: dict, info: dict, rbd,
+                             labels: dict) -> tuple[FaultTree, dict, list]:
+    """``tree`` with each beta-factor group drawn as on a non-repairable diagram: each member fails
+    independently OR by the group's shared cause, one event under every member's gate, so the
+    shared cause is a cut set of its own. On the long-run averages the cut sets use, the shared
+    cause is ``beta`` of a member's long-run unavailability and its own failures ``1 - beta``
+    (``beta`` the share of its failure rate the shared cause carries). ``events`` and ``info`` gain
+    the new events; also returns the members' gates' info and the labels of groups not drawn
+    (alpha factors, the multiple Greek letter model: a shared cause per set of members)."""
+    gates = dict(tree.gates)
+    gate_info: dict = {}
+    not_drawn = []
+    for i, group in enumerate(getattr(rbd, "ccf_groups", None) or [], start=1):
+        members = [m for m in group.members if m in events and m in tree.events]
+        if len(members) < 2:
+            continue
+        names = ", ".join(labels.get(m, str(m)) for m in members)
+        if type(group.model).__name__ != "BetaFactor":
+            not_drawn.append(names)
+            continue
+        beta = float(group.model.beta)
+        shared = f"ccf:{i}"
+        events[shared] = beta * events[members[0]]
+        info[shared] = {"label": f"Common cause: {names}", "path": [], "node_type": "ccf", "beta": beta,
+                        "basis": group.model.basis, "members": [labels.get(m, str(m)) for m in members]}
+        for m in members:
+            independent = f"{m}:independent"
+            events[independent] = (1.0 - beta) * events.pop(m)
+            info[independent] = {**info.pop(m), "label": f"{labels.get(m, str(m))} (independent)",
+                                 "node_type": "ccf_independent"}
+            gates[m] = ("or", [independent, shared])
+            gate_info[m] = {"label": labels.get(m, str(m)), "path": [], "role": "ccf_member", "beta": beta,
+                            "basis": group.model.basis}
+    if not gate_info:
+        return tree, gate_info, not_drawn
+    tree = FaultTree(gates, {e: q for e, q in events.items() if e not in gates}, top=tree.top)
+    return tree, gate_info, not_drawn
 
 
 def _default_time(graph: dict, resolve_subsystem, resolve_model, covariates, t_max) -> tuple[float, str]:
@@ -800,9 +842,12 @@ def _payload(
         for e in tree.events:
             importance[e]["fussell_vesely"] = ra._f(fv.get(e, 0.0) / top_p) if top_p > 0 else None
     if averaged and exact.get("importance"):
-        # RePyability's own measures for the diagram, as the Calculator lists them.
+        # RePyability's own measures for the diagram, as the Calculator lists them; a common-cause
+        # group's shared cause and its members' own failures, which are no blocks of the diagram,
+        # keep the tree's.
         for e in tree.events:
-            importance[e] = exact["importance"].get(e) or {}
+            if e in exact["importance"]:
+                importance[e] = exact["importance"][e] or {}
 
     order = list(codes)  # gates top-down; events in first-seen order under them
     seen_events: list[str] = []
@@ -933,8 +978,8 @@ def fault_tree(
                 "RePyability doesn't have for this diagram (limited repair crews for "
                 "wear-out lives, say) — the Calculator tab simulates it."
             ) from None
-        out = _payload(tree, {tree.top: {"label": None, "role": "top"}}, event_info, 1.0, "availability",
-                       exact=exact)
+        out = _payload(tree, {**exact.get("gate_info", {}), tree.top: {"label": None, "role": "top"}}, event_info,
+                       1.0, "availability", exact=exact)
         out["unavailability"] = ra._f(unavailability)
         out["unit"] = unit
         out["averaged"] = bool(exact.get("averaged"))
@@ -944,7 +989,14 @@ def fault_tree(
             out["common_cause_included"] = bool(status.get("included"))
             if status.get("included"):
                 notes.append("The top event takes in the diagram's common-cause groups, as the Calculator's "
-                             "long-run unavailability does; the basic events are the blocks alone.")
+                             "long-run unavailability does. Each beta-factor group's shared cause is a basic "
+                             "event of its own, β of a member's long-run unavailability (its own failures "
+                             "1 − β). The importance of these events is the tree's; the other blocks' is "
+                             "RePyability's.")
+                if exact.get("not_drawn"):
+                    notes.append("Common-cause groups (" + "; ".join(exact["not_drawn"]) + ") use alpha factors "
+                                 "or the multiple Greek letter model, which the tree doesn't draw as events: "
+                                 "they are in the top event, not in the cut sets.")
             else:
                 notes.append("The common-cause groups aren't in this tree's figures: "
                              f"{status.get('reason') or 'RePyability refuses them here'}")

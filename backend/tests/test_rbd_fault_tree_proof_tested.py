@@ -90,6 +90,39 @@ def test_top_event_is_the_pfd_avg_with_common_cause():
     assert ls["importance"]["fussell_vesely"] == pytest.approx(0.1516, abs=5e-4)
 
 
+def test_common_cause_is_its_own_event_and_cut_set():
+    # Each member fails independently OR by the shared cause (one event under both members' gates).
+    # A scanner's long-run unavailability Q = 1 - (1 - e^(-lam T)) / (lam T) = 0.0087091 (lam 2e-6,
+    # T 8,760 h); with beta 0.1 the shared cause is 0.1 Q = 8.709e-4, a cut set of its own, and the
+    # pair's own failures (0.9 Q)^2 = 6.144e-5. Before, the only scanner cut set was the pair,
+    # Q^2 = 7.585e-5, and the common cause wasn't in the cut sets at all.
+    out = rft.fault_tree(_trip())
+
+    def q(lam):
+        return 1 - (1 - np.exp(-lam * T)) / (lam * T)
+
+    cuts = {tuple(sorted(c["events"])): c["probability"] for c in out["cut_sets"]["listed"]}
+    assert cuts[("ccf:1",)] == pytest.approx(0.1 * q(2e-6), rel=1e-9)
+    assert cuts[("ccf:1",)] == pytest.approx(8.709e-4, abs=1e-7)
+    assert cuts[("s1:independent", "s2:independent")] == pytest.approx((0.9 * q(2e-6)) ** 2, rel=1e-9)
+    assert cuts[("ccf:2",)] == pytest.approx(0.1 * q(3e-6), rel=1e-9)
+    assert ("s1", "s2") not in cuts
+    # The top event is still the exact PFDavg (common cause in), and the shared causes are listed.
+    assert out["top_event_probability"] == pytest.approx(0.0028874, abs=2e-7)
+    assert [g["label"] for g in out["common_cause"]] == ["Common cause: S1, S2", "Common cause: V1, V2"]
+    members = {g["label"]: g for g in out["gates"] if g.get("role") == "ccf_member"}
+    assert sorted(members) == ["S1", "S2", "V1", "V2"]
+    assert members["S1"]["probability"] == pytest.approx(1 - (1 - 0.9 * q(2e-6)) * (1 - 0.1 * q(2e-6)), rel=1e-9)
+    # The blocks outside the groups keep RePyability's importance.
+    ls = next(e for e in out["events"] if e["id"] == "ls")
+    assert ls["importance"]["fussell_vesely"] == pytest.approx(0.1516, abs=5e-4)
+
+
+def test_no_common_cause_events_without_groups():
+    out = rft.fault_tree(_trip(ccf=False))
+    assert out["common_cause"] == [] and not any(":independent" in e["id"] for e in out["events"])
+
+
 def test_steady_state_diagram_is_unchanged():
     """Without proof tests the blocks are independent in the long run, so the
     product up the tree is already exact and nothing moves."""
