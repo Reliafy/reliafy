@@ -123,6 +123,7 @@ test("a position's summary for its details: the matrix over it and what's inside
   assert.equal(motor.own.scored, 2);
   assert.equal(motor.own.modes, 4);
   assert.deepEqual(motor.own.crByClass, { I: 0.004 });
+  assert.equal(motor.own.ratioTotal, null); // the read gives no mode ratios here
   assert.equal(positionSummary(d, "nope", opts), null);
 });
 

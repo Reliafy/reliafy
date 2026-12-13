@@ -76,7 +76,9 @@ def resolve(db, worksheet: dict, owner_id, hidden=frozenset(), m=None, rates: bo
 
             views = [md for fn in functions for ff in fn["failures"] for md in ff["modes"]] + \
                 [md for fn in functions for md in fn.get("modes") or []] + unassigned
-            row["rate"] = rate
+            from backend.maintenance.position_rates import public
+
+            row["rate"] = public(rate)
             if "fmea" in p:
                 row["fmea"] = fmea.position_summary(views)
         positions.append(row)
@@ -129,24 +131,56 @@ def _rates(m, db, owner_id, hidden, rows) -> dict:
 _PER_HOUR = HOURS_PER  # the one table (backend/units.py)
 
 
+def _rate_in(rate: dict | None, unit_text: str, t) -> float | None:
+    """The position's failure rate in the mode's time unit, over its operating time ``t``: the
+    rate per operating hour for an hour; for a calendar unit, that at the position's hours a day.
+    A rate that depends on time (a Weibull in use) is H(t) / t over ``t`` (None without one)."""
+    from backend.services import running_clock
+    from backend.units import normalize_unit
+
+    if rate is None:
+        return None
+    unit = normalize_unit(unit_text) or ""
+    if unit == "hour" or running_clock.is_running_hours(unit):
+        per = 1.0
+    elif unit in running_clock.CALENDAR_DAYS and rate.get("hours_per_day") is not None:
+        per = running_clock.CALENDAR_DAYS[unit] * float(rate["hours_per_day"])
+    else:
+        per = _PER_HOUR.get(unit)
+    if per is None:
+        return None
+    if rate.get("cum_hazard") is not None:
+        try:
+            t = float(t)
+        except (TypeError, ValueError):
+            return None
+        h = rate["cum_hazard"](t * per) if t > 0 else None
+        return h / t if h is not None else None
+    return rate["per_hour"] * per if rate.get("per_hour") is not None else None
+
+
 def with_rate(mode: dict, rate: dict | None) -> dict:
     """A failure mode with ``rate_from``: the failure rate its criticality uses and where it came
     from. A rate typed on the mode is kept, as an override, with the position's beside it
     (``position_rate``); with none typed, the position's rate (in the mode's time unit, hours
-    unless set) is used and Cm worked out from it. Nothing is stored."""
+    unless set, per operating hour: a calendar unit at the position's duty) is used and Cm worked
+    out from it. Nothing is stored."""
     from backend.maintenance import fmea
     from backend.units import normalize_unit
 
     unit_text = mode.get("time_unit") or "hours"
-    per = _PER_HOUR.get(normalize_unit(unit_text) or "")
-    theirs = rate["per_hour"] * per if rate is not None and per is not None else None
+    theirs = _rate_in(rate, unit_text, mode.get("operating_time"))
     if mode.get("failure_rate") is not None:
         out = {"source": "typed", "value": mode["failure_rate"], "time_unit": unit_text}
         if theirs is not None:
             out.update({"position_rate": theirs, "position_source": rate["source"], "text": rate["text"]})
         return {**mode, "rate_from": out}
     if theirs is None:
-        if rate is not None and per is None:
+        if rate is not None and rate.get("cum_hazard") is not None and normalize_unit(unit_text) in _PER_HOUR:
+            # A rate that depends on time needs the time it's taken over.
+            return {**mode, "cm_note": "The position's model in use gives a rate that changes with age: "
+                                       "set the operating time to get its average over it."}
+        if rate is not None:
             # The position has a rate, per hour, but the mode's time unit isn't one it can be put in
             # ("flights"): no Cm rather than a wrong one, and the way to get one.
             return {**mode, "cm_note": f"The position's rate is per hour and this mode's time unit, "

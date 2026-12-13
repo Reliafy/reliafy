@@ -136,7 +136,7 @@ def test_scores_are_one_event_each_and_rebuild_the_same(m):
     [seal] = p["unassigned"]
     assert seal["id"] == other["id"] and seal["severity"] is None and seal["rpn"] is None and seal["cm"] is None
     assert p["fmea"] == {"modes": 2, "scored": 1, "high": 1, "medium": 0, "low": 0, "max_rpn": 72, "cr": None,
-                         "cr_by_class": {}}
+                         "cr_by_class": {}, "mode_ratio_total": None, "mode_ratio_note": None}
     _rebuilds_the_same(m)
 
 
@@ -322,7 +322,7 @@ def test_an_fmea_sheet_imports_with_its_scores(m):
     [warning] = [w for w in out["warnings"] if "RPN" in w]
     assert "row 3" in warning
     assert p["fmea"] == {"modes": 3, "scored": 3, "high": 1, "medium": 0, "low": 2, "max_rpn": 216, "cr": None,
-                         "cr_by_class": {}}
+                         "cr_by_class": {}, "mode_ratio_total": None, "mode_ratio_note": None}
     # The same sheet again adds nothing.
     again = rcm_sheet.run(m, pid, table, opts, dry_run=False)
     assert again["counts"]["modes"] == 0 and again["counts"]["modes_existing"] == 3

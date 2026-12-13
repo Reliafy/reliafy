@@ -215,6 +215,7 @@ export function FmeaPositionPanel({ row, summary, phone, headingRef, onClose, on
         <Panel.Section title="Item criticality (Cr)" label="Item criticality">
           <Panel.Facts label="Item criticality" className="fm-cr" facts={[
             { label: "This position", value: own.cr != null ? fmt3(own.cr) : "—", bound: own.modes ? `${own.scored} of ${own.modes} scored` : null },
+            own.ratioTotal != null && { label: "Mode ratios (α), total", value: fmt3(own.ratioTotal), bound: own.ratioNote },
             inside && { label: "With what's inside", value: cr ? fmt3(cr.cr) : "—" },
             cr && Object.keys(cr.byClass).length > 0 && {
               label: "By class", value: ["I", "II", "III", "IV"].filter((c) => cr.byClass[c] != null).map((c) => `${c} ${fmt3(cr.byClass[c])}`).join(" · "),
