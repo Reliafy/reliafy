@@ -277,6 +277,35 @@ def _right_side(model, probs, times, lo, hi, alpha: float, bound: str):
     return lo, hi, " ".join(notes) or None
 
 
+ABOVE_START_NOTE = ("No time: reliability starts at {r0} (a share of {f0} has failed at the start), "
+                    "below the {r} asked for.")
+
+
+def _pct(v: float) -> str:
+    return f"{100 * v:.6g}%"
+
+
+def _above_start(model, rs: np.ndarray, times: list) -> list[Optional[str]]:
+    """A zero-inflated model starts below 100% reliability (``1 − f0``): a target above that
+    has no time (set to None here, with the reason), and a target at it is reached at 0
+    exactly (never the solver's 2.4e-6). ``times`` is changed in place; one note per target."""
+    notes: list[Optional[str]] = [None] * len(rs)
+    try:
+        f0 = float(getattr(model, "f0", 0.0) or 0.0)
+    except (TypeError, ValueError):
+        return notes
+    if not 0.0 < f0 < 1.0:
+        return notes
+    r0 = 1.0 - f0
+    for i, r in enumerate(rs):
+        if r > r0 + 1e-9:
+            times[i] = None
+            notes[i] = ABOVE_START_NOTE.format(r0=_pct(r0), f0=_pct(f0), r=_pct(float(r)))
+        elif r >= r0 - 1e-9:
+            times[i] = 0.0
+    return notes
+
+
 def time_at_reliability(model, reliability, confidence: float = DEFAULT_CONFIDENCE,
                         bound: str = "lower", with_bounds: bool = True) -> dict:
     """The time by which reliability has fallen to each of ``reliability``
@@ -294,6 +323,7 @@ def time_at_reliability(model, reliability, confidence: float = DEFAULT_CONFIDEN
         raise ValueError("Reliability must be between 0 and 1 (exclusive), e.g. 0.9 for 90%.")
     probs = 1.0 - rs
     times = _quantiles(model, probs)
+    start_notes = _above_start(model, rs, times)
     lo = hi = None
     note = None if with_bounds else NO_MAXIMUM_NOTE
     if with_bounds:
@@ -321,7 +351,10 @@ def time_at_reliability(model, reliability, confidence: float = DEFAULT_CONFIDEN
             "time": times[i],
             "lower": _num(lo[i]) if lo is not None and times[i] is not None else None,
             "upper": _num(hi[i]) if hi is not None and times[i] is not None else None,
+            **({"note": start_notes[i]} if start_notes[i] else {}),
         })
+        if times[i] == 0.0 and points[-1]["lower"] is not None:
+            points[-1]["lower"] = 0.0  # at the start: nothing earlier to bound
     if _has_intervals(model):
         # Inspection data: each B-life is the interval it falls in, never the
         # interval's end given as both the value and its bound.
@@ -397,6 +430,7 @@ def life_summary(model, confidence: float = DEFAULT_CONFIDENCE, with_bounds: boo
     probs = np.array([p for p, _ in B_LIVES])
     at = time_at_reliability(model, 1.0 - probs, confidence, "lower", with_bounds=with_bounds)
     b_lives = [{"p": p, "label": label, "value": pt["time"], "lower": pt["lower"],
+                **({"note": pt["note"]} if pt.get("note") else {}),
                 **({"between": pt["between"]} if pt.get("between") else {}),
                 **({"lower_note": pt["lower_note"]} if pt.get("lower_note") else {})}
                for (p, label), pt in zip(B_LIVES, at["points"])]

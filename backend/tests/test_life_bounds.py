@@ -271,3 +271,20 @@ def test_a_bound_on_the_wrong_side_with_no_other_method_is_dropped():
                                   np.array([150.0, 180.0]), None, 0.1, "lower")
     assert np.isnan(lo[0]) and lo[1] == 180.0
     assert note == lb.WRONG_SIDE_NOTE
+
+
+def test_time_at_reliability_refuses_targets_above_a_zero_inflated_start():
+    # Weibull η 30, β 2.5 with f0 = 0.002: R(0) = 1 − 0.002 = 99.8%.
+    # 99.9% is never reached (was "0 years"); 99.8% is reached at 0 exactly (was 2.36e-6);
+    # 90% is the Weibull quantile of the remaining share: F(t) = 0.002 + 0.998·(1 − e^-(t/30)^2.5) = 0.1
+    # → t = 30·(−ln(0.9/0.998))^(1/2.5).
+    import surpyval as surv
+
+    from backend import life_bounds as lb
+
+    model = surv.Weibull.from_params([30.0, 2.5], f0=0.002)
+    out = lb.time_at_reliability(model, [0.999, 0.998, 0.9], with_bounds=False)
+    above, at, b10 = out["points"]
+    assert above["time"] is None and "starts at 99.8%" in above["note"]
+    assert at["time"] == 0.0 and "note" not in at
+    assert b10["time"] == pytest.approx(30.0 * (-np.log(0.9 / 0.998)) ** (1 / 2.5), rel=1e-6)
