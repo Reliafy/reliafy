@@ -247,10 +247,11 @@ def _shell(base: Optional[dict], graph: dict, grid: np.ndarray, state: Optional[
 
 
 def _grid_for(hi: float, asked_at: Optional[float]) -> np.ndarray:
-    grid = np.linspace(0.0, hi, ra._GRID_POINTS)
-    if asked_at is not None:
-        grid = np.union1d(grid, [asked_at])
-    return grid
+    """The grid over ``0..hi`` with the answer's time on it (as the non-repairable analysis makes it,
+    so ``_shell`` can take that analysis' block curves)."""
+    from backend.services.rbd_analysis.time_grid import with_answer_time
+
+    return with_answer_time(np.linspace(0.0, hi, ra._GRID_POINTS), asked_at)[0]
 
 
 def _markov(graph, rbd, labels, state, resolve_subsystem, resolve_model, covariates, t_max, band, target,

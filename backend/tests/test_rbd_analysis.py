@@ -1080,13 +1080,18 @@ def test_evaluate_at_sets_the_importance_time():
     for node, value in imp["birnbaum"].items():
         assert value == pytest.approx(float(np.atleast_1d(birnbaum[node])[0]), abs=1e-12)
     # A different time gives different measures; nothing else moves (the
-    # curve only gains the asked time as one more point).
+    # curve gains the asked time as one more point, where the default run
+    # has its half-axis answer time instead).
     default = ra.analyze(graph)
     assert default["importance"]["birnbaum"] != imp["birnbaum"]
     assert default["mttf"] == res["mttf"]
     assert t in res["time"] and t not in default["time"]
+    half = default["answer_time"]
+    assert res["answer_time"] == t and half in default["time"] and half not in res["time"]
     i = res["time"].index(t)
-    assert res["system"]["sf"][:i] + res["system"]["sf"][i + 1:] == default["system"]["sf"]
+    j = default["time"].index(half)
+    assert res["system"]["sf"][:i] + res["system"]["sf"][i + 1:] == \
+        default["system"]["sf"][:j] + default["system"]["sf"][j + 1:]
 
 
 @pytest.mark.parametrize("bad", [0, -5, float("nan"), float("inf"), "soon", True])

@@ -2,7 +2,7 @@
 // the horizon's presets and words.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { autoWindowText, covNodesOf, currentStatePayload, presetAt, stateBlocksOf, windowLabelOf, WINDOW_PRESETS } from "./calcInputs.js";
+import { autoWindowText, covNodesOf, currentStatePayload, exactAt, presetAt, stateBlocksOf, windowLabelOf, WINDOW_PRESETS } from "./calcInputs.js";
 
 const life = { kind: "life", distribution: "Weibull" };
 const node = (id, data = {}, type = "component") => ({ id, type, data: { label: id.toUpperCase(), ...data } });
@@ -64,4 +64,14 @@ test("the horizon's presets and words", () => {
   assert.equal(autoWindowText(result, 1, false), null);
   assert.equal(autoWindowText(result, null, true), null);
   assert.equal(autoWindowText({ kind: "series" }, 1, true), null);
+});
+
+test("the answer at t is the grid's own value there, never read between two points (NEW-J19)", () => {
+  const x = [0, 500, 1000, 42260];
+  const y = [1, 0.99, 0.966666, 0.1];
+  assert.equal(exactAt(x, y, 1000), 0.966666);
+  // A time between two points (typed since the result was worked out) has no stated answer.
+  assert.equal(exactAt(x, y, 750), null);
+  assert.equal(exactAt(x, y, null), null);
+  assert.equal(exactAt(x, [1, null, 0.9, 0.1], 500), null);
 });

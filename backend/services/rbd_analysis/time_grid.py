@@ -101,6 +101,18 @@ def parse_evaluate_at(value) -> Optional[float]:
     return v
 
 
+def with_answer_time(grid: np.ndarray, asked_at: Optional[float]) -> tuple[np.ndarray, Optional[float]]:
+    """``(grid, answer_time)``: the time the answer is given at (the one asked, else half the axis to
+    4 significant figures, as the Calculator shows it) made a point of the grid, so the answer there
+    is the exact value, not read between two points (or missing past a typed axis end)."""
+    if asked_at is not None:
+        return np.union1d(grid, [asked_at]), asked_at
+    half = float(f"{float(grid[-1]) / 2.0:.4g}") if len(grid) else 0.0
+    if not (np.isfinite(half) and half > 0):
+        return grid, None
+    return np.union1d(grid, [half]), half
+
+
 def default_evaluation_time(system, grid, system_sf, s: float = 0.0, **sf_kwargs) -> tuple[float, str]:
     """The one time a diagram's read-outs default to — the importance
     measures, the common-cause comparison and the fault tree — and how it was

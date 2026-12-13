@@ -19,6 +19,7 @@ import { heldSaidBeside } from "../../../covariateMethod.js";
 import { ProLink } from "../../../components/ui/ProPrompt.jsx";
 import ColumnTip from "../../../components/ui/ColumnTip.jsx";
 import Card from "../../../components/ui/Card.jsx";
+import { exactAt } from "./calcInputs.js";
 
 // Linear interpolation of y at xq on the (x, y) grid (null y = gap).
 function interp(x, y, xq) {
@@ -237,7 +238,8 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   const impNodes = Object.keys(importance.birnbaum || {});
   const impHead = importanceHeading(importance, unit);
   // The system's reliability at the time the importances are for.
-  const impR = importance.time == null ? null : interp(x, result.system.sf, Number(importance.time));
+  const impR = importance.time == null ? null
+    : importance.reliability ?? exactAt(x, result.system.sf, Number(importance.time));
   // The table is at one time; the Evaluate box may say another (a time
   // typed since, or the automatic half-window): say so, with the rerun.
   const impOff = importanceOutOfDate(importance.time, t);
@@ -250,13 +252,15 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   // The key figures (StatTile): the answer at the time asked about, common cause with and without,
   // the lives; the rest under Details below the chart.
   const tAsked = t == null || t === "" ? null : Number(t);
-  const rAtT = tAsked == null ? null : interp(x, result.system.sf, tAsked);
+  // Exact at the time asked: a point of the result's grid (the backend puts it there). A time typed
+  // since the result was worked out isn't on it, so no answer is stated for it until Calculate.
+  const rAtT = tAsked == null ? null : exactAt(x, result.system.sf, tAsked);
   const shot = result.one_shot_bound;
   const figures = rbdKeyFigures({
     kind: result.kind, unit, now, survived: cond ? conditionalAge : 0, t: tAsked, r: rAtT,
-    bound: hasBand(band) && tAsked != null ? reliabilityBoundOf(band, (ys) => interp(x, ys, tAsked)) : null,
+    bound: hasBand(band) && rAtT != null ? reliabilityBoundOf(band, (ys) => exactAt(x, ys, tAsked)) : null,
     ccf: result.ccf, mttf: result.mttf, blife: result.blife, band, designLife: result.design_life, counts,
-    shot: shot?.sf_lower && tAsked != null ? { low: interp(x, shot.sf_lower, tAsked), blocks: shot.blocks || [], level: shot.level } : null,
+    shot: shot?.sf_lower && rAtT != null ? { low: exactAt(x, shot.sf_lower, tAsked), blocks: shot.blocks || [], level: shot.level } : null,
   });
 
   return (
