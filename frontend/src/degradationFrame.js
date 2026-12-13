@@ -216,6 +216,8 @@ export function degradationAnswer(results, { saved = null } = {}) {
   const b10 = timeAtReliability(curves, 0.9);
   if (b10?.value != null) {
     add(`B10 ${lifeWithBound(b10, lifeBoundLevel(curves), r.unit)}`);
+    // SurPyval's caveat on the population covariance (CMA-J08): the bound is marked where it is stated.
+    if (r.bounds_caveat) add("life bounds unreliable (between-unit covariance on its boundary)");
   }
   const mean = meanAnswer(r);
   if (mean.kind === "mean") add(`mean ${withUnit(mean.value, r.unit)}`);

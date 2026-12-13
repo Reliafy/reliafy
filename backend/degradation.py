@@ -14,6 +14,7 @@ re-fitted on demand from the stored dataset + spec by the service layer.
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections import OrderedDict
 from datetime import datetime, timezone
@@ -29,6 +30,7 @@ from surpyval.degradation import PATH_MODELS as _SURPYVAL_PATHS
 from surpyval.degradation import DegradationAnalysis
 from backend.errors import client_message
 from backend.optional import left_out
+from backend.warn_capture import collect_warnings
 
 # Path-model registry for the API/UI (display names from surpyval instances).
 PATH_MODELS = {name: {"id": name, "name": pm.name} for name, pm in _SURPYVAL_PATHS.items()}
@@ -157,20 +159,25 @@ def fit(
 
     def run(shape):
         try:
-            return note_fit(DegradationAnalysis.fit(
-                x,
-                y,
-                i,
-                threshold=threshold,
-                path=shape,
-                distribution=DISTRIBUTIONS[distribution_id]["dist"],
-                population_method=population_method,
-                unit=surpyval_unit(unit),  # the time unit; the measurement's is the payload's own
-            ))
+            with collect_warnings() as caught:
+                model = note_fit(DegradationAnalysis.fit(
+                    x,
+                    y,
+                    i,
+                    threshold=threshold,
+                    path=shape,
+                    distribution=DISTRIBUTIONS[distribution_id]["dist"],
+                    population_method=population_method,
+                    unit=surpyval_unit(unit),  # the time unit; the measurement's is the payload's own
+                ))
         except FitError:
             raise
         except Exception as exc:  # noqa: BLE001 - surface SurPyval's message
             raise FitError(str(exc)) from exc
+        # Each fitted model keeps whether its own population estimate warned (a shape
+        # tried and left out by the heading rule doesn't mark the one kept).
+        model._app_cov_boundary = any(_COV_BOUNDARY.search(str(w.message)) for w in caught)
+        return model
 
     model = run(path)
     choice = None
@@ -251,6 +258,44 @@ def _heading_choice(model, run):
     choice["left_out"] = []
     choice["flagged"] = first["items"] if first else []
     return model, choice
+
+
+#: SurPyval's warnings that the between-unit covariance of the path parameters is on the boundary of
+#: the positive semi-definite cone (moments: clipped; REML: singular). The standard errors and the
+#: life bounds drawn from it are then unreliable (CMA-J08).
+_COV_BOUNDARY = re.compile(
+    r"between-unit covariance of the path parameters (was not positive semi-definite|\(.*\) is singular)"
+    r"|REML estimate of the between-unit covariance",
+    re.IGNORECASE,
+)
+
+#: What the results say when ``_COV_BOUNDARY`` warned: the method's own caveat, in the app's words.
+BOUNDS_CAVEAT = (
+    "The between-unit covariance of the path parameters is on its boundary (a variance of zero or a "
+    "correlation of ±1 between path parameters), so the life bounds drawn from it are unreliable. "
+    "More items, or a path with fewer parameters, give it a better chance to be determined."
+)
+
+
+def against_wear(model) -> list[str]:
+    """The items with a reading that moves away from the threshold, against the wear direction (a
+    wall that reads thicker at a later survey): gauge scatter or a mistaken reading the analyst
+    may want to set aside. The direction is from where the items start, as in ``_turns_back``."""
+    x = np.asarray(model.x, dtype=float)
+    y = np.asarray(model.y, dtype=float)
+    thr = float(model.threshold)
+    out = []
+    for u in model.units:
+        mask = model.i == u
+        order = np.argsort(x[mask], kind="stable")
+        uy = y[mask][order]
+        if uy.size < 2:
+            continue
+        down = float(uy[0]) > thr
+        step = np.diff(uy)
+        if np.any(step > 0) if down else np.any(step < 0):
+            out.append(str(u))
+    return out
 
 
 _DEFAULT_ALPHA = 0.10  # 90% two-stage confidence band by default
@@ -417,6 +462,11 @@ def _build_payload(model, distribution_id: str, unit: str, measurement_unit: str
             "curves": curves,
         },
     }
+    if getattr(model, "_app_cov_boundary", False):
+        payload["bounds_caveat"] = BOUNDS_CAVEAT
+    backwards = against_wear(model)
+    if backwards:
+        payload["against_wear"] = backwards
     return _json_safe(payload)
 
 

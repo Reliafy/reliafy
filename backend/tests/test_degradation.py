@@ -12,6 +12,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from backend import degradation
+
 
 @pytest.fixture()
 def session(monkeypatch):
@@ -516,3 +518,42 @@ def test_best_leaves_out_a_path_that_turns_back_and_names_unfitted_shapes():
         q = DegradationAnalysis.fit(df["t"].to_numpy(float), df["y"].to_numpy(float), df["i"].to_numpy(),
                                     threshold=8.0, path="quadratic")
     assert "S0" in d._turns_back(q)
+
+
+def _linear_wear(spread, noise, seed=3):
+    """Twelve items wearing from 12 towards 8 at 0.25 a year (each its own rate, ``spread`` apart),
+    read at 4, 8 and 12 years with gauge noise ``noise``."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    for k in range(12):
+        b = 0.25 + spread * rng.standard_normal()
+        for t in (4, 8, 12):
+            rows.append((f"U{k}", t, 12 - b * t + noise * rng.standard_normal()))
+    return pd.DataFrame(rows, columns=["unit", "t", "y"])
+
+
+def test_covariance_on_its_boundary_marks_the_life_bounds_unreliable():
+    """CMA-J08: when the gauge noise swamps the between-item scatter, SurPyval clips the
+    between-unit covariance (moments) or finds it singular (REML) and warns that the bounds drawn
+    from it are unreliable. The results carry that caveat; a well-determined fit doesn't."""
+    mapping = {"i": "unit", "x": "t", "y": "y"}
+    clean, _ = degradation.fit(_linear_wear(0.05, 0.01), mapping, 8.0, path="linear")
+    assert "bounds_caveat" not in clean
+    for method in ("moments", "reml"):
+        noisy, _ = degradation.fit(_linear_wear(0.0, 0.3), mapping, 8.0, path="linear", population_method=method)
+        assert noisy["bounds_caveat"] == degradation.BOUNDS_CAVEAT
+        assert "unreliable" in noisy["bounds_caveat"]
+
+
+def test_readings_moving_against_the_wear_are_named():
+    """CMA-J08: a wall that reads thicker at a later survey (12.0 then 12.1) moves against the wear
+    towards 8; the items doing so are named. Rising wear (towards a limit above) is read the other way."""
+    rows = []
+    for k, (a, b, c) in enumerate([(12.0, 11.0, 10.0), (12.0, 12.1, 10.9), (11.9, 11.2, 10.4), (12.1, 11.0, 11.05)]):
+        rows += [(f"S{k}", 4, a), (f"S{k}", 8, b), (f"S{k}", 12, c)]
+    df = pd.DataFrame(rows, columns=["unit", "t", "y"])
+    payload, _ = degradation.fit(df, {"i": "unit", "x": "t", "y": "y"}, 8.0, path="linear")
+    assert payload["against_wear"] == ["S1", "S3"]
+    up = df.assign(y=24 - df["y"])  # the same readings mirrored: wear rising from 12 towards 16
+    payload, _ = degradation.fit(up, {"i": "unit", "x": "t", "y": "y"}, 16.0, path="linear")
+    assert payload["against_wear"] == ["S1", "S3"]
