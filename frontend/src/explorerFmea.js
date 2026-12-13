@@ -139,7 +139,8 @@ export function positionSummary(display, positionKey, opts) {
     ranked: byCriticality(all),
     counts: { modes: all.length, scored: all.filter((m) => m.rpn != null || (m.severity && m.occurrence && m.detection)).length,
       high: all.filter((m) => m.ap === "H").length, medium: all.filter((m) => m.ap === "M").length, low: all.filter((m) => m.ap === "L").length },
-    own: { modes: s.modes, scored: s.scored, high: s.high, medium: s.medium, low: s.low, cr: own?.cr ?? (s.with_cm ? s.cr : null), crByClass: own?.cr_by_class || null },
+    own: { modes: s.modes, scored: s.scored, high: s.high, medium: s.medium, low: s.low, cr: own?.cr ?? (s.with_cm ? s.cr : null), crByClass: own?.cr_by_class || null,
+      ratioTotal: own?.mode_ratio_total ?? null, ratioNote: own?.mode_ratio_note || null },
     cr: crOf(all),
     inside,
   };
