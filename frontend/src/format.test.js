@@ -340,3 +340,31 @@ test("a share of downtime never rounds up to 100%", () => {
   assert.equal(formatChanceSig(0.579, { sig: 2 }), "58%");
   assert.equal(formatChanceSig(1, { sig: 2 }), "100%");
 });
+
+// CMA-J01 and TQE-J09: a figure that must not pass the exact value on one side is rounded that way.
+test("formatNumber rounds toward one side when asked", async () => {
+  const { roundSigToward } = await import("./format.js");
+  // A tracked item's crossing lower bound, 4.447 years: "4.44", never "4" (the old whole-unit card) nor "4.45".
+  assert.equal(formatNumber(4.447, { round: "down" }), "4.44");
+  assert.equal(formatNumber(16.94, { round: "down" }), "16.9");
+  // A demonstration's required test time, 1,944.9 h at 4 figures: "1,945", never "1,940" (3 figures, nearest),
+  // which demonstrates only 498.8 h of the 500 h asked for. 1,151.3 → "1,152", never "1,150".
+  assert.equal(formatNumber(1944.9, { sig: 4, round: "up" }), "1,945");
+  assert.equal(formatNumber(1944.9), "1,940"); // the old form
+  assert.equal(formatNumber(1151.3, { sig: 4, round: "up" }), "1,152");
+  // A value already at those figures stays (no float creep): 1,945 → "1,945"; 0.3 → "0.3".
+  assert.equal(formatNumber(1945, { sig: 4, round: "up" }), "1,945");
+  assert.equal(formatNumber(0.1 + 0.2, { round: "down" }), "0.3");
+  assert.equal(roundSigToward(-4.447, 3, "down"), -4.45);
+  assert.equal(formatNumber(1.23456e-4, { round: "up" }), "1.24e-4");
+});
+
+test("the tracked item card and the demonstration plan use the one-sided rounding", async () => {
+  const { readFileSync } = await import("node:fs");
+  const tracking = readFileSync(new URL("./views/StrategyTracking.jsx", import.meta.url), "utf8");
+  assert.doesNotMatch(tracking, /formatDecimals/);
+  assert.match(tracking, /fmtLower\(bound\.lower\)/);
+  const demo = readFileSync(new URL("./components/DemoTestResult.jsx", import.meta.url), "utf8");
+  assert.equal((demo.match(/formatWithUnit\(result\.total_test_time, unit, REQUIRED\)/g) || []).length, 2);
+  assert.match(demo, /formatWithUnit\(result\.test_time_per_unit, unit, REQUIRED\)/);
+});

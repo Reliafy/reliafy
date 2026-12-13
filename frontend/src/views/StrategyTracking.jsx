@@ -22,7 +22,7 @@ import { changedText, deleteConfirm, renamePrompt } from "../confirm.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import { atLevel, crossingBound, twoSidedFor } from "../lifeBound.js";
 import Loading from "../components/ui/Loading.jsx";
-import { formatDecimals } from "../format.js";
+import { formatNumber } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
 import Field from "../components/ui/Field.jsx";
 import QuantityInput from "../components/ui/QuantityInput.jsx";
@@ -41,7 +41,10 @@ const CONFIDENCE_LEVELS = [
 ];
 const LIFE_LEVEL = "0.9";
 
-const fmt = (v, digits = 0) => formatDecimals(v, { max: digits });
+// The tracked item's crossing at 3 significant figures (4.99, 17.2), and its lower bound rounded
+// down so it never reads later than it is (4.447 → 4.44), not to whole units (CMA-J01).
+const fmt = (v) => formatNumber(v);
+const fmtLower = (v) => formatNumber(v, { round: "down" });
 
 // One tracked fleet: its items against the fleet's degradation model, each
 // with a live RUL outlook. Several fleets can share one model.
@@ -227,7 +230,7 @@ export default function StrategyTracking() {
             <ResultSummary
               stats={[
                 { label: "Expected limit crossing", value: `${fmt(activePred.failure_time)}${ut}` },
-                bound && { label: `Crossing, lower bound (${bound.level} one-sided)`, value: `${fmt(bound.lower)}${ut}` },
+                bound && { label: `Crossing, lower bound (${bound.level} one-sided)`, value: `${fmtLower(bound.lower)}${ut}` },
               ]}
             >
               {TRACKED_BASIS}

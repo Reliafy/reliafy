@@ -10,11 +10,15 @@ const MISSING = "—";
 // 0.000123 → "1.23e-4"; 2.5e8 → "2.5e8". sig sets the significant figures
 // (pass 4 where a reader compares close values). keepZeros keeps all `sig`
 // figures ("1.00", not "1") where the reader judges which side of a value it falls.
-export function formatNumber(v, { sig = 3, keepZeros = false } = {}) {
+// ``round`` "up" or "down" rounds toward +∞ or −∞ at those figures, for a figure that must not
+// be shown past the exact value on one side: a lower bound down (4.447 → "4.44"), a required
+// test time up (1,944.9 → "1,950").
+export function formatNumber(v, { sig = 3, keepZeros = false, round = null } = {}) {
   if (v == null || v === "") return MISSING;
-  const n = Number(v);
+  let n = Number(v);
   if (!Number.isFinite(n)) return MISSING;
   if (n === 0) return "0";
+  if (round === "up" || round === "down") n = roundSigToward(n, sig, round);
   const a = Math.abs(n);
   if (a < 0.001 || a >= 1e7) {
     const [m, e] = n.toExponential(sig - 1).split("e");
@@ -22,6 +26,17 @@ export function formatNumber(v, { sig = 3, keepZeros = false } = {}) {
     return `${mant}e${Number(e)}`;
   }
   return new Intl.NumberFormat("en-US", { maximumSignificantDigits: sig, ...(keepZeros ? { minimumSignificantDigits: sig } : {}) }).format(n);
+}
+
+// ``n`` rounded to ``sig`` significant figures toward +∞ ("up") or −∞ ("down"). A value
+// already at those figures (within floating-point noise) stays as it is.
+export function roundSigToward(n, sig, dir) {
+  if (!Number.isFinite(n) || n === 0) return n;
+  const scale = 10 ** (sig - 1 - Math.floor(Math.log10(Math.abs(n))));
+  const x = n * scale;
+  const near = Math.round(x);
+  const k = Math.abs(x - near) < 1e-9 * Math.max(1, Math.abs(x)) ? near : (dir === "up" ? Math.ceil(x) : Math.floor(x));
+  return Number((k / scale).toPrecision(sig));
 }
 
 // A count in full with thousands separators, in the one locale: 12345 → "12,345", 7 → "7".
