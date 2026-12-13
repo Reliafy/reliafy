@@ -122,6 +122,10 @@ function planNote(result, unit) {
   return `Demonstrates: ${target} at ${conf} confidence${shape}${risks}.`;
 }
 
+// A test length the plan requires, at 4 significant figures rounded up: running the time shown
+// never falls short of the exact requirement (1,944.9 hours → "1,945", never "1,940").
+export const REQUIRED = { sig: 4, round: "up" };
+
 // Presentational renderer for a demonstration-test plan — used by the live
 // tool, saved analyses and the public link (stored payload, no refetch).
 // The plan as tiles, with what it demonstrates and its risks in one muted line
@@ -133,7 +137,8 @@ export default function DemoTestResult({ result, actions = null }) {
   const t = result.tradeoff || { failures: [], rows: [] };
   const isMtbf = result.method === "mtbf";
   const isUnitsCell = t.solve_for === "units";
-  const cell = (v) => (v == null ? "—" : formatNumber(v, { sig: isUnitsCell ? 7 : 3 }));
+  // A required test length is never shown below the exact value: rounded up (TQE-J09).
+  const cell = (v) => (v == null ? "—" : formatNumber(v, isUnitsCell ? { sig: 7 } : REQUIRED));
   const planCol = t.failures.indexOf(result.failures);
 
   // Chart: one line per allowed-failures count against test length (or
@@ -199,16 +204,16 @@ export default function DemoTestResult({ result, actions = null }) {
   };
 
   const timeEach = result.test_time_per_unit != null
-    ? formatWithUnit(result.test_time_per_unit, unit)
+    ? formatWithUnit(result.test_time_per_unit, unit, REQUIRED)
     : isMtbf
     ? null
     : result.test_multiple === 1
     ? "1 mission"
-    : `${formatNumber(result.test_multiple)} missions`;
+    : `${formatNumber(result.test_multiple, REQUIRED)} missions`;
   const stats = [
     result.units
       ? { label: "Units", value: formatNumber(result.units, { sig: 7 }) }
-      : { label: "Total test time", value: formatWithUnit(result.total_test_time, unit) },
+      : { label: "Total test time", value: formatWithUnit(result.total_test_time, unit, REQUIRED) },
     timeEach && { label: "Time each", value: timeEach },
     isMtbf && result.failure_terminated
       ? { label: "Run to failure number", value: String(result.failures) }
@@ -223,7 +228,7 @@ export default function DemoTestResult({ result, actions = null }) {
   const details = [
     !isMtbf && { label: "Reliability shown", value: pct(result.demonstrated_reliability, 2) },
     result.units && result.total_test_time != null && {
-      label: "Total test time", value: formatWithUnit(result.total_test_time, unit),
+      label: "Total test time", value: formatWithUnit(result.total_test_time, unit, REQUIRED),
     },
     isMtbf && { label: "MTBF to show", value: formatWithUnit(result.mtbf, unit) },
   ].filter(Boolean);

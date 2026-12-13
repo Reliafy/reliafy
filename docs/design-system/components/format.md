@@ -8,6 +8,7 @@ Every number a person reads is written by `frontend/src/format.js`, in its one l
 |---|---|---|
 | A measured or fitted value | `formatNumber(v, { sig = 3 })` | 4573.2 → "4,570"; 0.58371 → "0.584"; 2.5e8 → "2.5e8" |
 | The same, keeping every figure (a shape judged against 1) | `formatNumber(v, { sig, keepZeros: true })` | 1 → "1.00" |
+| A figure that must not pass its exact value on one side (a lower bound, a required test time) | `formatNumber(v, { sig, round: "down" \| "up" })` | 4.447 down → "4.44"; 1,944.9 up (sig 4) → "1,945" |
 | The same, with its unit | `formatWithUnit(v, unit, opts)` | (4573.2, "hours") → "4,570 hours"; (1, "hours") → "1 hour" |
 | A count (rows, units, failures) | `formatCount(v)` | 12345 → "12,345" (never rounded) |
 | A value as entered or read (a typed interval, a meter reading, money) | `formatDecimals(v, { max = 3, min = 0 })` | 12345.6 → "12,345.6"; (1234.56, { max: 1 }) → "1,234.6"; (12.5, { min: 2, max: 2 }) → "12.50" |
