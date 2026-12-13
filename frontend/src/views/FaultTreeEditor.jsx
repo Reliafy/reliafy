@@ -17,7 +17,7 @@ import { plainLoadError } from "../components/loadFailed.js";
 import ResultSummary from "../components/ui/ResultSummary.jsx";
 import { PageTitle } from "../components/usePageTitle.js";
 import { CutSetTable, ImportanceTable, TreeCanvas } from "../components/RbdFaultTree.jsx";
-import { methodText, topEventAnswer } from "../components/FaultTreeResult.jsx";
+import { methodText, topEventAnswer, UnitConversions } from "../components/FaultTreeResult.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
 import RowMenu from "../components/RowMenu.jsx";
@@ -660,6 +660,7 @@ export default function FaultTreeEditor() {
                   {methodText(result)}
                   {stale && " Updating…"}
                 </ResultSummary>
+                <UnitConversions result={result} />
                 {/* A vote gate's note is the "Check this vote gate" card's, said once there. */}
                 {result.notes?.filter((n) => !n.startsWith("Vote gate ")).map((n, i) => <Callout tone="warning" role={null} key={i}>{n}</Callout>)}
                 <TopCurve result={result} />

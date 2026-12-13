@@ -55,10 +55,11 @@ from xml.sax.saxutils import escape, quoteattr
 import numpy as np
 from pydantic import BaseModel, Field
 
-from backend.services import access
+from backend.services import access, model_units
 from backend.services import rbd_analysis as ra
 from backend.services import rbd_fault_tree as rft
 from backend.services.rbd_import import fault_tree as ft
+from backend.units import conversion_note, normalize_unit
 
 #: The most gates and basic events a tree holds. Exact analysis is quick at
 #: this size; beyond it a tree is better built as an RBD of sub-systems.
@@ -378,6 +379,31 @@ def _event_model(n: dict, resolve_model):
     return ra._build_distribution(n["model"], f"Basic event “{n['label']}”", resolve_model)
 
 
+def convert_units(tree: dict) -> tuple[dict, list]:
+    """``(tree, conversions)``: every basic event's model whose unit converts to the tree's
+    (fitted in days, the tree in hours) converted, as an RBD's blocks are
+    (:func:`model_units.convert_graph`), with one ``{"id", "label", "from", "to", "factor",
+    "note"}`` per conversion. The tree passed in is not changed."""
+    unit = tree.get("unit")
+    if not normalize_unit(unit):
+        return tree, []
+    nodes, conversions = [], []
+    for n in tree.get("nodes") or []:
+        model = n.get("model") if n.get("type") == "event" else None
+        new, conv = model_units.convert_model(model, unit) if isinstance(model, dict) else (model, None)
+        if conv is None:
+            nodes.append(n)
+            continue
+        nodes.append({**n, "model": new})
+        text = model_units.words(conv)
+        rule = "" if conv.get("rate") else f" ({conversion_note(conv['from'], conv['to'])})"
+        conversions.append({"id": n["id"], "label": n["label"], "from": conv["from"], "to": conv["to"],
+                            "factor": conv["factor"], "note": f"“{n['label']}”: {text}{rule}."})
+    if not conversions:
+        return tree, []
+    return {**tree, "nodes": nodes}, conversions
+
+
 def build_engine_tree(tree: dict, resolve_model=None):
     """``(FaultTree, gate_info, event_info)`` for the RBD view's ``_payload``."""
     from repyability import FaultTree
@@ -488,6 +514,8 @@ def analyse(tree: dict, resolve_model=None, t: Optional[float] = None, t_max: Op
             raise FaultTreeError("The time must be a number.") from None
         if not (math.isfinite(t) and t > 0):
             raise FaultTreeError("The time must be a positive number.")
+    # Events fitted in another unit of the tree's kind (days in an hours tree), converted first.
+    tree, conversions = convert_units(tree)
     engine, gate_info, event_info = build_engine_tree(tree, resolve_model)
     logic = "dynamic" if engine.is_dynamic else ("coherent" if engine.is_coherent else "non_coherent")
     timed = bool(_lifetime(engine))
@@ -547,6 +575,8 @@ def analyse(tree: dict, resolve_model=None, t: Optional[float] = None, t_max: Op
     out["t_default"] = t_default
     out["curve"] = curve
     out["unit"] = tree.get("unit") or ""
+    if conversions:
+        out["unit_conversions"] = conversions
     notes = []
     placeholders = placeholder_labels(tree)
     if placeholders:
@@ -999,6 +1029,9 @@ def to_openpsa(name: str, tree: dict, resolve_model=None, t: Optional[float] = N
     form, so it is written as its probability at ``t`` (the analysis time)
     and listed in ``notes`` and in a comment in the file."""
     check_complete(tree)
+    # The file states one time unit, so every event's model is written in it.
+    tree, conversions = convert_units(tree)
+    notes: list[str] = [c["note"] for c in conversions]
     dynamic = sorted({GATE_NAMES[n["gate"]] for n in tree["nodes"]
                       if n["type"] == "gate" and n["gate"] in DYNAMIC_KINDS})
     if dynamic:
@@ -1006,7 +1039,6 @@ def to_openpsa(name: str, tree: dict, resolve_model=None, t: Optional[float] = N
             f"Open-PSA has no dynamic gates, so a tree with {' and '.join(dynamic)} gates can't be written as "
             "Open-PSA.")
     by_id = {n["id"]: n for n in tree["nodes"]}
-    notes: list[str] = []
     gates, events = [], []
     approximated = []
     ref = (lambda x: f'<gate name={quoteattr(x)}/>' if by_id[x]["type"] == "gate"

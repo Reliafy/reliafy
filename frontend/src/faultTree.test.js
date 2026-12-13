@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   addChild, addRepeat, emptyTree, eventSummary, gateSummary, perMillionRates, indentRow, moveRow, newId, outdentRow, outlineRows,
-  plainUnit, rbdBlocker, removeRow, rename, setEventData, setGate, shareText, treeIssues,
+  plainUnit, rbdBlocker, removeRow, rename, setEventData, setGate, shareText, timeText, treeIssues,
 } from "./faultTree.js";
 
 const build = () => {
@@ -206,4 +206,12 @@ test("a failed evaluation says it in plain words and can be run again (FSE-J06)"
   const src = readFileSync(new URL("./views/FaultTreeEditor.jsx", import.meta.url), "utf8");
   assert.match(src, /plainLoadError\(analysis\.error\)/);
   assert.match(src, /onClick=\{\(\) => runAnalysis\(tInput\)\}>Try again</);
+});
+
+test("a report names the 10% time only when the tree was evaluated at it", () => {
+  const ten = "Evaluated at the time the top event reaches about 10%. ";
+  assert.equal(timeText({ kind: "reliability", t: 812.5, t_default: 812.5 }), ten);
+  // Saved at t = 1 h (SYS-J12): the tile says "by 1 hours", and the 10% line isn't added.
+  assert.equal(timeText({ kind: "reliability", t: 1, t_default: 812.5 }), "");
+  assert.equal(timeText({ kind: "probability", t: null, t_default: null }), "");
 });

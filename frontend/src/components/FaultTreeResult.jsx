@@ -7,7 +7,7 @@ import "reactflow/dist/style.css";
 import ResultSummary from "./ui/ResultSummary.jsx";
 import { CutSetTable, TreeCanvas } from "./RbdFaultTree.jsx";
 import { formatBound, formatCount, formatNumber, formatProbability } from "../format.js";
-import { plainUnit, shareText } from "../faultTree.js";
+import { plainUnit, shareText, timeText } from "../faultTree.js";
 import "./RbdFaultTree.css";
 import Callout from "./ui/Callout.jsx";
 
@@ -63,6 +63,11 @@ export function methodText(result) {
   return "Exact; a basic event that sits under several gates is counted once.";
 }
 
+// Basic events fitted in another unit of the tree's kind, converted before the analysis.
+export function UnitConversions({ result }) {
+  return (result.unit_conversions || []).map((c) => <p className="text-muted" key={c.id}>{c.note}</p>);
+}
+
 // A report's section: the stored tree analysed when the page opened.
 export default function FaultTreeResult({ result, name }) {
   if (!result) return null;
@@ -71,9 +76,10 @@ export default function FaultTreeResult({ result, name }) {
     <div className="ft-public">
       <ResultSummary tone={answer.tone} stats={answer.tiles}>
         {answer.note ? `${answer.note} ` : ""}
-        {result.kind === "reliability" ? "Evaluated at the time the top event reaches about 10%. " : ""}
+        {timeText(result)}
         {methodText(result)}
       </ResultSummary>
+      <UnitConversions result={result} />
       {result.notes?.map((n, i) => <Callout tone="warning" role={null} key={i}>{n}</Callout>)}
       <div className="ft-section">
         <div className="rbd-section-head">The tree, drawn</div>
