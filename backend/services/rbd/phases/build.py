@@ -241,6 +241,7 @@ def build_mission(
                     f"Phase “{name}”: the vote node “{labels.get(nid, nid)}” needs {n} working inputs "
                     f"but only {feeding.get(nid, 0)} feed it.")
         votes = {nid: n for nid, n in (phase.get("votes") or {}).items() if nid in k}
+        votes = _out_of_votes(phase, votes, k, edges, feeding, repeats, labels)
         blocks: dict = {}
         dormancy = phase.get("dormancy") or {}
         starts = phase.get("start_probability") or {}
@@ -282,6 +283,61 @@ def build_mission(
     # On the mission's own clock (one unit a phase): the answers are put back on the time clock.
     mission.reliafy_clock = phases if on_clock else None
     return mission, phases, labels, notes
+
+
+def _out_of_votes(phase: dict, votes: dict, k: dict, edges: list, feeding: dict, repeats: dict,
+                  labels: dict) -> dict:
+    """The phase's vote counts with its Not needed blocks out of the votes they feed (#1127). A block
+    Not needed in a phase is taken as working by the phase's structure (RePyability's "not_needed"),
+    right for a block in series. A member of a vote taken as working would cover for the others (a
+    drained cooler "covering" the one left running), so a vote node fed by Not needed blocks counts
+    the rest: k of its other inputs, which is k + m of all n with the m Not needed ones taken as
+    working. A vote all of whose inputs are Not needed isn't needed itself and keeps its count.
+    Raises :class:`AnalysisError` where the rest are too few for the vote."""
+    skipped = {repeats.get(nid, nid) for nid in phase.get("not_needed", [])}
+    skipped |= {nid for nid, orig in repeats.items() if orig in skipped}
+    out: dict = {}
+    for nid in skipped:
+        for s, t in edges:
+            if s == nid and t in k:
+                out[t] = out.get(t, 0) + 1
+    if not out:
+        return votes
+    votes = dict(votes)
+    for vid, m in out.items():
+        n = feeding.get(vid, 0)
+        if m >= n:
+            continue
+        need = int(votes.get(vid, k[vid]))
+        if need > n - m:
+            raise AnalysisError(
+                f"Phase “{phase['name']}”: the vote node “{labels.get(vid, vid)}” needs {need} working inputs, but "
+                f"only {n - m} of its {n} are needed in this phase ({m} Not needed). Lower its count for the phase, "
+                "or mark fewer of its inputs Not needed.")
+        votes[vid] = need + m
+    return votes
+
+
+def parallel_not_needed(graph: dict, phases: list[dict]) -> list[str]:
+    """Lines naming each block Not needed in a phase that is one of several paths joining at a block
+    that isn't a vote node: the phase takes it as working, so the paths it's one of can't fail
+    there (a vote node would count the others instead: :func:`_out_of_votes`)."""
+    nodes = {n.get("id"): n for n in graph.get("nodes") or [] if isinstance(n, dict)}
+    edges = [(e.get("source"), e.get("target")) for e in graph.get("edges") or [] if isinstance(e, dict)]
+    into: dict = {}
+    for _, t in edges:
+        into[t] = into.get(t, 0) + 1
+    out = []
+    for p in phases:
+        names = []
+        for nid in p.get("not_needed", []):
+            if any(s == nid and into.get(t, 0) > 1 and (nodes.get(t) or {}).get("type") != "knode" for s, t in edges):
+                names.append(((nodes.get(nid) or {}).get("data") or {}).get("label") or nid)
+        if names:
+            out.append(f"{p['name']}: {', '.join(names)} {'is' if len(names) == 1 else 'are'} Not needed on one of "
+                       "several parallel paths, so the phase takes that path as working and the paths can't fail "
+                       "there. Join the paths at a vote node to have the phase count only the others.")
+    return out
 
 
 def _on_mission_clock(base: dict, phases: list[dict], by_id: dict, labels: dict, node_types: dict,

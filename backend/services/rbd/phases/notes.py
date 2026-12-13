@@ -31,7 +31,8 @@ SCHEDULE_NOTE = ("Blocks with a covariate schedule follow it through the mission
 
 #: What "not needed" and "standby" mean, for the result.
 NOT_NEEDED_NOTE = ("Not needed: the phase works without the block. Its clock keeps running, so if it fails then, a "
-                   "later phase that needs it finds it failed.")
+                   "later phase that needs it finds it failed. A Not needed input of a vote node is out of the vote "
+                   "for the phase: the vote counts its other inputs.")
 
 #: Why a mission's chance has no bound, or what its range is (stated on every result).
 NO_BOUND_NOTE = ("No bound: the mission is worked out exactly from each block's model at its point values, so "

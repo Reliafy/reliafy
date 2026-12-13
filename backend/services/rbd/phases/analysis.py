@@ -19,7 +19,8 @@ from backend.services.rbd.phases.notes import (AS_OF_NOW_NOTE, GUARANTEED_NOTE, 
                                                SCHEDULE_NOTE, SIM_CONFIDENCE, SIM_MISSIONS,
                                                SIM_SEED, STANDBY_NOTE, STRESS_NOTE, WARM_NOTE)
 from backend.services.rbd.phases.build import (_refuse, build_mission, has_guaranteed, has_models,
-                                               has_standby, mission_graph, with_state)
+                                               has_standby, mission_graph, parallel_not_needed,
+                                               with_state)
 from backend.services.rbd.phases.extras import (RENEWALS_NOTE, _add_placeholders, _add_weakest,
                                                 _needs_models, _renewals, _route, placeholder_note)
 
@@ -220,6 +221,7 @@ def analyze_phases(
         out["notes"].insert(0, AS_OF_NOW_NOTE)
     if any(p.get("not_needed") for p in phases):
         out["notes"].append(NOT_NEEDED_NOTE)
+        out["notes"].extend(parallel_not_needed(graph, phases))
     if has_standby(phases):
         out["notes"].append(STANDBY_NOTE)
         if any(p.get("dormancy") for p in phases):
