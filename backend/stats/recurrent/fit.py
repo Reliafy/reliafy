@@ -20,7 +20,9 @@ from backend.stats.recurrent.bounds import (
     _exact_hpp, _power_law, _rates_at, _shape_ci, end_of_observation, failure_count, growth_verdict,
     param_intervals, rate_bounds,
 )
-from backend.stats.recurrent.data import build_inputs, censor_flags, data_notes, one_stream, with_record_end
+from backend.stats.recurrent.data import (
+    blank_modes_not_failures, blank_modes_note, build_inputs, censor_flags, data_notes, one_stream, with_record_end,
+)
 from backend.stats.recurrent.diagnostics import _gof, cramer_von_mises, system_residuals, trend_tests
 from backend.stats.recurrent.duane import _attach_crow_twin, duane_needs_twin
 from backend.stats.recurrent.live import store_live
@@ -118,6 +120,10 @@ def fit(df: pd.DataFrame, mapping: dict, model_id: str = "crow_amsaa", unit: str
     if is_panel(mapping):
         return _fit_panel(df, mapping, model_id, unit, gof_test=gof_test, windows=windows, chosen=chosen)
     df, mapping = with_record_end(df, mapping, record_end)
+    # Rows with a blank failure mode aren't failures, as the dataset reads them (SUP-J15); the
+    # data notes keep the dataset's own rows and their numbers.
+    notes_df, notes_map = df, mapping
+    df, mapping, n_blank = blank_modes_not_failures(df, mapping)
 
     if model_id in software.FAULT_COUNT:
         if windows or mapping.get("ws"):
@@ -125,7 +131,7 @@ def fit(df: pd.DataFrame, mapping: dict, model_id: str = "crow_amsaa", unit: str
                            "in the records, or fit Goel-Okumoto.")
         payload, live = software.fit_fault_count(df, mapping, model_id, unit)
         _record_end_note(payload, df, mapping, windows)
-        _add_data_notes(payload, df, mapping)
+        _add_data_notes(payload, notes_df, notes_map, n_blank)
         _termination(payload, given, record_end)
         _per_system(payload, df, mapping, windows, chosen)
         return payload, store_live(live)
@@ -136,7 +142,7 @@ def fit(df: pd.DataFrame, mapping: dict, model_id: str = "crow_amsaa", unit: str
                                   windows=windows)
         _add_marks(payload, df, mapping)
         _record_end_note(payload, df, mapping, windows)
-        _add_data_notes(payload, df, mapping)
+        _add_data_notes(payload, notes_df, notes_map, n_blank)
         _termination(payload, given, record_end)
         _per_system(payload, df, mapping, windows, chosen)
         return payload, store_live(live)
@@ -169,7 +175,7 @@ def fit(df: pd.DataFrame, mapping: dict, model_id: str = "crow_amsaa", unit: str
         payload["windows"] = gaps
     _add_marks(payload, df, mapping, inputs=None if gaps else inputs)
     _record_end_note(payload, df, mapping, windows)
-    _add_data_notes(payload, df, mapping)
+    _add_data_notes(payload, notes_df, notes_map, n_blank)
     _termination(payload, given, record_end)
     _per_system(payload, df, mapping, windows, chosen)
     return payload, store_live(para)
@@ -394,8 +400,10 @@ def _record_end_note(payload: dict, df: pd.DataFrame, mapping: dict, windows=Non
     payload.setdefault("warnings", []).append({"id": "no_record_end", "text": RECORD_END_NOTE})
 
 
-def _add_data_notes(payload: dict, df: pd.DataFrame, mapping: dict) -> None:
+def _add_data_notes(payload: dict, df: pd.DataFrame, mapping: dict, n_blank: int = 0) -> None:
     notes = data_notes(df, mapping)
+    if n_blank:
+        notes.append(blank_modes_note(n_blank, mapping.get("mode") or "failure mode"))
     if notes:
         payload.setdefault("warnings", []).extend(notes)
 

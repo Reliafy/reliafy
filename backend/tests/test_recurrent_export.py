@@ -254,3 +254,14 @@ def test_the_script_prints_an_imperfect_repair_next_failure_with_its_bounds(api,
     med = out["Median time to the next failure"]
     python_scripts.close(med["value"], nf["quantiles"][0]["time_ahead"])
     python_scripts.close(med["bound"], nf["quantiles"][0]["time_ahead_lower"])
+
+
+def test_blank_failure_modes_script_counts_what_the_page_counts(api, tmp_path):
+    """SUP-J15: rows with a blank failure mode (no status column) aren't failures on the page, so
+    the script's data leaves them out the same way and prints the same numbers."""
+    csv = ("system,time,obs_end,mode\nA,100,1000,seal\nA,300,1000,\nA,500,1000,pump\nB,200,1000,\n"
+           "B,800,1000,seal\nB,950,1000,\nC,400,1000,\nC,600,1000,seal\n").encode()
+    detail = _save(api, {**FLEET_FORM, "mode": "mode", "model": "crow_amsaa"}, csv)
+    assert detail["results"]["n_events"] == 4
+    out = python_scripts.run(_script(api, detail["id"]), tmp_path)
+    _check_nhpp(out, detail["results"])
