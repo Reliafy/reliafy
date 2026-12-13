@@ -817,7 +817,8 @@ export function MeasurementsCard({ measurements, target, onChanged }) {
                     ? (c.rate_per_day != null ? `${c.rate_per_day} ${c.unit} a day` : "needs two readings")
                     : c.kind === "setting" ? "holds until changed" : <>
                       {[c.alarm_above != null && `above ${c.alarm_above}`, c.alarm_below != null && `below ${c.alarm_below}`].filter(Boolean).join(", ") || "no limits"}
-                      {c.projected_alarm && <div>reaches it about {fmtDate(c.projected_alarm)}</div>}
+                      {c.projected_alarm && <div>reaches it about {fmtDate(c.projected_alarm)}{c.projected_alarm_range?.early && c.projected_alarm_range.late !== c.projected_alarm_range.early
+                        ? ` (10–90%: ${fmtDate(c.projected_alarm_range.early)} to ${c.projected_alarm_range.late ? fmtDate(c.projected_alarm_range.late) : "later"})` : ""}</div>}
                       {workOrders && c.alarm_work_order && <div><Link to={`/maintenance/work-orders/${c.alarm_work_order.id}`}>#{c.alarm_work_order.number} open</Link></div>}
                     </>}
                 </td>

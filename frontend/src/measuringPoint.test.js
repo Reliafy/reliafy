@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { setWorkspaceTimeZone } from "./workspaceDate.js";
 import {
-  READINGS_INTRO, canEditReadings, chartData, chartTime, dayText, numberText, pageState, pointDates, pointMeta, readingChip,
+  READINGS_INTRO, canEditReadings, chartData, limitRangeText, chartTime, dayText, numberText, pageState, pointDates, pointMeta, readingChip,
   readingDate, readingMenu, readingRows, readingValueText, trendText, valueHeading, pointMoveChoices, rangeFact, settingChangeRows, settingSummary, spanText } from "./measuringPoint.js";
 
 const TODAY = "2026-11-07";
@@ -100,6 +100,11 @@ test("rate or trend in words, and the dates a point has", () => {
   assert.equal(trendText(point({ trend_per_day: -0.2 })).text, "−0.2 mm/s a day");
   assert.equal(trendText(point({ trend_per_day: null })), null);
   assert.equal(pointDates(point({ projected_alarm: "2027-01-10" })).reachesLimit, "2027-01-10");
+  const range = { early: "2026-12-20", late: "2027-03-02", level: 0.8, readings: 6 };
+  assert.equal(pointDates(point({ projected_alarm: "2027-01-10", projected_alarm_range: range })).reachesLimitRange,
+    `10–90%: ${dayText("2026-12-20")} to ${dayText("2027-03-02")} · straight-line trend of the last 6 readings`);
+  assert.equal(limitRangeText({ ...range, late: null }), `10–90%: ${dayText("2026-12-20")} or later · straight-line trend of the last 6 readings`);
+  assert.equal(limitRangeText(null), null);
   const weekly = [["2026-10-22", 3.1], ["2026-10-15", 3.0], ["2026-10-08", 2.9], ["2026-10-01", 2.8]]
     .map(([at, value], i) => ({ id: `r${i}`, at, on: at, value, status: "ok" }));
   // No task reads it: an estimate from its usual gap (7 days after the last), labelled so.
