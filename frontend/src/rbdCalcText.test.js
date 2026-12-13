@@ -120,6 +120,12 @@ test("every result states its bounds, or why it has none", async () => {
   assert.match(boundsStatement({ band: null, asked: false, reason: "hand" }).text, /^No bounds: the blocks' models were entered by hand, so there is no fit uncertainty/);
   assert.match(boundsStatement({ band: null, asked: false }).text, /^No bounds: the confidence band is off\. Turn on Confidence band/);
   assert.match(boundsStatement({ band: null, asked: false, reason: "big" }).text, /diagram this size/);
+  // With no band bound, a one-shot block's test counts still bound the chance of surviving: never "No bounds" (ANA-OSD-02).
+  const shot = { level: 0.9, sf_lower: [1, 0.9996], blocks: ["Squib"] };
+  const withShot = boundsStatement({ band: null, asked: false, reason: "mixed", shot });
+  assert.match(withShot.text, /^One-shot bound only: the one-shot blocks' test counts give a 90% one-sided lower bound/);
+  assert.match(withShot.text, /Otherwise no bounds: some blocks' models were entered by hand/);
+  assert.equal(boundsStatement({ band: { level: 0.9, uncertain: [{ id: "a", from_counts: "x" }] }, asked: true, shot }).bounds, true);
 });
 
 test("the Blocks card counts blocks, and the units they stand for when that differs", async () => {

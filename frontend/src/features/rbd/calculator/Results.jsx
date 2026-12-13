@@ -245,7 +245,11 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   const impOff = importanceOutOfDate(importance.time, t);
   const tWords = impOff ? timeInWords(roundSig(Number(t), 4), unit) : null;
   // One statement on bounds, on every result: what they are, or why there are none.
-  const bounds = bandAsked == null ? null : boundsStatement({ band, asked: bandAsked, reason: bandReason });
+  // The band draws one-shot blocks from their test counts: when it carries them, its bound is the one
+  // stated, and the separate one-shot bound (every other block at its point value) isn't shown beside it.
+  const shotInBand = hasBand(band) && (band.uncertain || []).some((u) => u.from_counts);
+  const shot = shotInBand ? null : result.one_shot_bound;
+  const bounds = bandAsked == null ? null : boundsStatement({ band, asked: bandAsked, reason: bandReason, shot });
   const counts = blockCounts(result.nodes, graphNodes);
   // Exact or simulated, and free or Pro, on the card itself (EDU-J05).
   const figureMethod = reliabilityMethod(result);
@@ -255,7 +259,6 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   // Exact at the time asked: a point of the result's grid (the backend puts it there). A time typed
   // since the result was worked out isn't on it, so no answer is stated for it until Calculate.
   const rAtT = tAsked == null ? null : exactAt(x, result.system.sf, tAsked);
-  const shot = result.one_shot_bound;
   const figures = rbdKeyFigures({
     kind: result.kind, unit, now, survived: cond ? conditionalAge : 0, t: tAsked, r: rAtT,
     bound: hasBand(band) && rAtT != null ? reliabilityBoundOf(band, (ys) => exactAt(x, ys, tAsked)) : null,

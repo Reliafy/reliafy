@@ -135,6 +135,12 @@ export function BandNote({ band }) {
           fit's confidence.
         </p>
       )}
+      {uncertain.some((b) => b.from_counts) && (
+        <p>
+          One-shot blocks ({uncertain.filter((b) => b.from_counts).map((b) => b.label).join(", ")}) draw their chance per
+          demand from their test counts: each alone gets exactly its fit's one-sided (Clopper-Pearson) bound.
+        </p>
+      )}
       {fixed.length > 0 && (
         <p>
           Treated as fixed: {fixed.map((b) => `${b.label} — ${b.reason}`).join(" · ")}.

@@ -54,6 +54,13 @@ draw, whatever its covariates. A load-sharing group is rebuilt per draw (each
 diagram with one uses fewer draws, as with standby blocks. A regression with no
 covariance (a Cox model) stays fixed and says so.
 
+A one-shot (per-demand) block on a saved per-demand fit draws its chance of working from its test
+counts: ``n`` demands with ``f`` failures give draws from Beta(n - f, f + 1), the distribution whose
+lower quantiles are the exact one-sided (Clopper-Pearson) lower bounds on that chance. So the band's
+one-sided bound carries every block's evidence at once, and a block alone gets exactly its fit's own
+bound. Every block on the same saved fit shares each draw. A zero-failure fit (point value 100%)
+is drawn the same way. A chance typed by hand stays fixed and says so.
+
 A condition-and-life (joint) block stays fixed at its unit's prediction, and
 the result names each such block. SurPyval 0.32 can rebuild a joint model at
 other parameters (so RePyability can draw one), but each drawn unit's
@@ -77,7 +84,7 @@ import numpy as np
 
 from backend.fitting import DISTRIBUTIONS
 from backend.levels import LIFE_BOUND
-from backend.services import rbd_analysis as ra
+from backend.services import rbd_analysis as ra, rbd_one_shot
 from repyability import UncertaintyResult
 from repyability.rbd.helper_classes import PerfectReliability
 from repyability.rbd.uncertainty import CONFIDENCE, CREDIBLE, GIVEN, band as band_kind, draw_models
@@ -109,6 +116,11 @@ _LOADSHARE = "load-sharing group — kept at its fitted load-life model"
 _STALE = ("its parameters differ from the saved model's current fit — "
           "re-pick the model to refresh them")
 _UNREADABLE = "the saved model's fit couldn't be loaded"
+_ONE_SHOT_HAND = "hand-entered chance per demand"
+_ONE_SHOT_NO_COUNTS = "a chance per demand with no test counts to draw from"
+# A one-shot block's spread: its chance per demand drawn from its test counts.
+ONE_SHOT_COUNTS = ("chance per demand drawn from its test counts (its one-sided bound alone is the "
+                   "exact Clopper-Pearson bound)")
 # A library model's spread: the rate drawn from the source's distribution across plants.
 SOURCE_SPREAD = ("failure rate drawn from the source's spread across plants (a library record's gamma), "
                  "not a fit's confidence")
@@ -245,6 +257,26 @@ class _Collector:
         if model_id not in self._cache:
             self._cache[model_id] = self._load(model_id, label)
         return self._cache[model_id]
+
+    def one_shot(self, model: dict):
+        """``n_draws`` chances of working per demand for a one-shot block on a saved per-demand fit,
+        drawn from its test counts (Beta(n - f, f + 1)), shared by every block on the same fit; or
+        a reason string."""
+        bound = model.get("bound") or {}
+        try:
+            n, f = int(bound["demands"]), int(bound["failures"])
+        except (KeyError, TypeError, ValueError):
+            return _ONE_SHOT_NO_COUNTS if model.get("source") in ("saved", "library") else _ONE_SHOT_HAND
+        if not (n > 0 and 0 <= f < n):
+            return _ONE_SHOT_NO_COUNTS
+        key = ("one_shot", model.get("modelId") or model.get("model_id") or f"{n}/{f}", n, f)
+        if key not in self._cache:
+            rng = np.random.default_rng([self.seed, zlib.crc32(f"{key[1]}:{n}:{f}".encode())])
+            # Successes n - f, failures f + 1: its (1 - C) quantile is the Clopper-Pearson one-sided
+            # lower bound at confidence C. A draw is never 0 (a chance of working must be above 0).
+            draws = np.clip(rng.beta(n - f, f + 1, self.n_draws), np.finfo(float).tiny, 1.0)
+            self._cache[key] = draws
+        return self._cache[key]
 
     def refits(self, model_id: str, label: str):
         """``_RefitDraws`` for a saved regression model, or a reason string."""
@@ -515,6 +547,22 @@ def _draw_graph(
             collector.uncertain.append({"id": nid, "label": label,
                                         "models": [ls_model.get("name") or "saved load-life model"],
                                         "model_ids": [ls_id], "kind": CONFIDENCE})
+            continue
+        if ntype in ("component", "series", "parallel") and rbd_one_shot.is_one_shot(data.get("model")):
+            # Before the PerfectReliability skip: a zero-failure fit's point value is 100%, but its
+            # test counts still bound it.
+            model = data["model"]
+            got = collector.one_shot(model)
+            if isinstance(got, str):
+                collector.fixed.append({"id": nid, "label": label, "reason": got})
+                continue
+            plain = {k: v for k, v in model.items() if k != "bound"}
+            with ra.in_unit(graph.get("unit")):
+                drawn[nid] = [ra._node_reliability({**node, "data": {**data, "model": {**plain, "reliability": float(r)}}},
+                                                   None, set(), resolve_model, covariates)[0] for r in got]
+            collector.uncertain.append({"id": nid, "label": label, "models": [model.get("name") or "saved per-demand fit"],
+                                        "model_ids": [i for i in [model.get("modelId") or model.get("model_id")] if i],
+                                        "kind": CONFIDENCE, "from_counts": ONE_SHOT_COUNTS})
             continue
         slots = _model_slots(node)
         if not slots or base is PerfectReliability:
