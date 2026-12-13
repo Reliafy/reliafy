@@ -25,7 +25,8 @@ export function taskCostWords(cost, money = (v) => `$${v}`) {
   if (!cost || cost.amount == null) {
     return "This task has no cost yet. Set it once on its Maintenance tab (typed, or from its LSA) and every calculation uses it.";
   }
-  const where = cost.source === "typed" ? "typed on the task" : "from its LSA";
+  const where = cost.source === "typed" ? "typed on the task"
+    : cost.source === "class" ? `a planned replacement in its class${cost.class ? `, ${cost.class}` : ""}` : "from its LSA";
   return `The task's cost each time, ${money(cost.amount)} (${where}, on its Maintenance tab). Change it there to change it everywhere.`;
 }
 

@@ -766,7 +766,8 @@ class TaskUseOps:
         for t in tasks:
             cost = self._task_cost(t)
             costs[t["id"]] = {"amount": cost["amount"], "source": cost["source"],
-                              "complete": cost["source"] == "typed" or cost["lsa"]["complete"]}
+                              "complete": cost["source"] in ("typed", "class") or cost["lsa"]["complete"],
+                              **({"class": cost["class"]} if cost["source"] == "class" else {})}
         for row in [*brief, *((decision or {}).get("tasks") or [])]:
             if row.get("id") in costs:
                 row["cost"] = dict(costs[row["id"]])

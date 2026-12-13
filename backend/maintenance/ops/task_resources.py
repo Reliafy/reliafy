@@ -172,9 +172,39 @@ class TaskResourceOps:
         return self._memo["trade_rates"]
 
     def _task_cost(self, task: dict, resources: dict | None = None) -> dict:
-        """A task's cost per occurrence and where it came from (task_costs.cost_of)."""
-        return _task_costs.cost_of(task, resources if resources is not None else self._resources_view(task),
-                                   self._trade_rates())
+        """A task's cost per occurrence and where it came from (task_costs.cost_of). A scheduled
+        replacement (outcome fixed_interval) with no typed cost whose LSA prices no parts (labour
+        only, or nothing) costs what its position's class says a planned replacement costs, when
+        the class has one (source "class"): the labour alone leaves the part out (MNE-J01: $660 of
+        labour stood for a $1,900 seal change, and Optimise gave 166 days for 253)."""
+        out = _task_costs.cost_of(task, resources if resources is not None else self._resources_view(task),
+                                  self._trade_rates())
+        if out.get("source") == "typed" or task.get("outcome") != "fixed_interval" \
+                or (out.get("lsa") or {}).get("materials_cost"):
+            return out
+        found = self._class_planned_cost(task)
+        if found is None:
+            return out
+        amount, name = found
+        return {**out, "amount": amount, "source": "class", "class": name}
+
+    def _class_planned_cost(self, task: dict) -> tuple[float, str] | None:
+        """(what a planned replacement costs, the class's name) for the class of the position the
+        task is on, or None."""
+        subject = _subject(self.s, self.org, task)
+        if not subject or subject.get("label") != "Position":
+            return None
+        name = subject.get("position_class") or subject.get("class_key")
+        if not name:
+            return None
+        memo = self._memo.setdefault("class_planned_cost", {})
+        if name not in memo:
+            from backend.maintenance.task_optimise import _class_costs
+
+            costs = _class_costs(self, subject)
+            memo[name] = ((float(costs["planned_cost"]), costs.get("class") or name)
+                          if costs.get("planned_cost") is not None else None)
+        return memo[name]
 
     def task_cost(self, task_id: str) -> dict:
         """One task's cost per occurrence ({task_id, name, amount, source, typed, lsa})."""

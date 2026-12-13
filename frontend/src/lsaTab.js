@@ -249,6 +249,8 @@ export function costWhere(cost) {
     return `Not set yet: type what it costs each time, or price its LSA.${missing}`;
   }
   if (cost.source === "typed") return "Typed on the task.";
+  // A scheduled replacement whose LSA prices no parts: what a planned replacement costs in its class.
+  if (cost.source === "class") return `A planned replacement in its class${cost.class ? `, ${cost.class}` : ""} (its LSA prices no parts). Type a cost to change it.`;
   const l = cost.lsa || {};
   const parts = [
     l.labour_cost != null && `labour ${money(l.labour_cost)}`,
