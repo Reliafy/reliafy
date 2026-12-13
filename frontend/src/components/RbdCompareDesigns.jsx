@@ -3,7 +3,7 @@ import Select from "./Select.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { analyzeRbd, getRbd, listRbds } from "../api.js";
 import { formatReliability, timeInWords } from "../rbdCalcText.js";
-import { bestOf, designRow, unitClash } from "../rbdCompareDesigns.js";
+import { bestOf, covariatesFor, designRow, unitClash } from "../rbdCompareDesigns.js";
 import { unitInText } from "./unitText.js";
 import { formatNumber } from "../format.js";
 import Callout from "./ui/Callout.jsx";
@@ -14,11 +14,13 @@ import ColumnTip from "./ui/ColumnTip.jsx";
 // results: this diagram (as it is in the builder) beside up to four saved
 // non-repairable diagrams — the reliability at the time asked about, MTTF and
 // B-lives, each worked out exactly as the Calculator works it out. Free, like
-// the Calculator: nothing is simulated.
+// the Calculator: nothing is simulated. ``covariates`` ({nodeId: {name: value}}) are the
+// Calculator's values for this diagram's covariate blocks, and ``covariatesText`` says them
+// ("Pump A: flow 300 · …"); saved designs are worked out at their covariates' defaults.
 
 const MAX_OTHERS = 4;
 
-export default function RbdCompareDesigns({ graph, rbdId = null, t = null }) {
+export default function RbdCompareDesigns({ graph, rbdId = null, t = null, covariates = null, covariatesText = null }) {
   const [rbds, setRbds] = useState(null);
   const [pick, setPick] = useState("");
   const [chosen, setChosen] = useState([]); // [{id, name}]
@@ -36,7 +38,8 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null }) {
 
   // A new time or diagram makes the shown comparison out of date.
   const graphKey = JSON.stringify(graph);
-  useEffect(() => { setRows(null); }, [t, graphKey]);
+  const covKey = JSON.stringify(covariates || {});
+  useEffect(() => { setRows(null); }, [t, graphKey, covKey]);
 
   const time = Number(t);
   const hasT = Number.isFinite(time) && time > 0;
@@ -61,12 +64,13 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null }) {
     setBusy(true);
     setError(null);
     try {
-      const analyse = (g) => analyzeRbd(g, null, {}, null, { evaluateAt: time });
+      const analyse = (g, current = false) =>
+        analyzeRbd(g, null, covariatesFor(current, covariates), null, { evaluateAt: time });
       const others = await Promise.all(chosen.map(async (c) => {
         const doc = await getRbd(c.id);
         return designRow(doc.name || c.name, await analyse(doc.graph || {}), { id: c.id });
       }));
-      const mine = designRow("This diagram", await analyse(graph), { id: "this", current: true });
+      const mine = designRow("This diagram", await analyse(graph, true), { id: "this", current: true });
       setRows([mine, ...others]);
     } catch (err) {
       setRows(null);
@@ -152,6 +156,11 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null }) {
             Point values from each diagram&rsquo;s exact analysis (no confidence band). This diagram is as it is
             in the builder, saved or not.
           </p>
+          {covariatesText && (
+            <p className="text-muted m-0">
+              Covariates for this diagram: {covariatesText}. Saved designs: each covariate at its default.
+            </p>
+          )}
         </div>
       )}
     </div>

@@ -718,7 +718,10 @@ export default function RbdCalculator({
         <RbdProduction graph={graph} t={evalT === "" ? null : Number(evalT)} onProduction={onProduction} />
       )}
       {result && !stale && result.kind !== "repairable" && result.kind !== "network" && !graph.repairable && (
-        <RbdCompareDesigns graph={graph} rbdId={rbdId} t={evalT === "" ? null : Number(evalT)} />
+        <RbdCompareDesigns graph={graph} rbdId={rbdId} t={evalT === "" ? null : Number(evalT)}
+                           covariates={covNodes.length ? covPayload() : null}
+                           covariatesText={covNodes.length
+                             ? covariatesInUse(covNodes, covValues).text.replace(/^Covariates used: /, "") : null} />
       )}
 
       {showBound && (

@@ -40,3 +40,8 @@ export function bestOf(rows, key) {
 
 // Whether two diagrams' time units differ (their figures can't be compared as numbers).
 export const unitClash = (rows) => new Set(rows.map((r) => (r.unit || "").trim().toLowerCase())).size > 1;
+
+// The covariate values a design is worked out at: this diagram at the Calculator's (the values its
+// own result shows), a saved design at its covariates' defaults (``{}``: the server fills them).
+export const covariatesFor = (current, covariates) =>
+  current && covariates && typeof covariates === "object" ? covariates : {};
