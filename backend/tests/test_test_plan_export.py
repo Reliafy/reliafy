@@ -242,7 +242,7 @@ def test_bad_inputs_are_refused_in_the_calculators_words(client):
 def test_accelerated_celsius_matches_the_same_plan_in_kelvin(client, tmp_path):
     """#1174: 50 °C is 323.15 K. The °C plan's script prints the same B-life as the
     kelvin plan (Arrhenius a=6694, b=2e-5, beta 2: eta(323.15 K) = 2e-5 * exp(6694 / 323.15)
-    ~ 20,000 h; B10 = eta * (-ln 0.9) ** (1 / 2) ~ 6,500 h), not 8e34 h."""
+    ~ 20,000 h; B10 = eta * (-ln 0.9) ** (1 / 2) ~ 6,400 h), not 8e34 h."""
     base = {"life_params": ARRHENIUS, "shape": 2, "units": 40, "censor_time": 1000, "unit": "hours"}
     _, out_c = _both(client, tmp_path, "accelerated",
                      {**base, "use_stress": 50, "high_stress": 120, "stress_unit": "°C"})
