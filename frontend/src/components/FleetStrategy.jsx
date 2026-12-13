@@ -226,6 +226,7 @@ export default function FleetStrategyCard({ forecast }) {
           <>From the forecast's simulation: each item's remaining life given its use, then new ones' lives
             {age ? `, each cut short at ${formatWithUnit(st.replace_at, unit)}` : ""}. Ranges are {level}.</>
         )}
+        {forecast.fit_uncertainty && " The failure ranges also allow for the fit's own uncertainty: its parameters drawn from their covariance."}
         {!priced && " Add the cost of a failure (and of a planned replacement) under Change settings for a budget."}
       </p>
     </Card>

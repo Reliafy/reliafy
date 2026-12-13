@@ -35,10 +35,13 @@ The answer comes first:
 
 Two tiles sit under it:
 
-- **Likely range (90% two-sided)** — **36–45**. In nine years out of ten the count falls
-  in this range; in one year in twenty it's above 45. The range comes from
+- **Likely range (90% two-sided)** — **34–46**. In nine years out of ten the count falls
+  in this range; in one year in twenty it's above 46. The range comes from
   simulating the fleet many times, so it includes the chance in *which* items
-  fail and when.
+  fail and when. For a model fitted to data it also allows for the fit's own
+  uncertainty: its parameters are drawn from their covariance, so a fit from
+  few failures gives a wider range. A model typed in as parameters has no
+  covariance, and its range is chance alone.
 - **Average a month** — **≈ 3.4**.
 
 The chart shows the expected failures in each month. Month 1 is high (about

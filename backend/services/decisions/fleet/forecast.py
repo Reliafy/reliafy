@@ -91,6 +91,21 @@ def _collapse_units(out: dict, items: list[dict]) -> dict:
     return {**out, "per_item": collapsed}
 
 
+def _fit_covariance(db, model, owners, k: int) -> list | None:
+    """A saved model's parameter covariance (k × k lists), or None: built from parameters, a fit
+    with none, or a model whose live fit can't be read."""
+    if not k or not getattr(model, "dataset_id", None):
+        return None
+    from backend.services.decisions.fleet import fit_spread
+
+    try:
+        entry = models_service.get_live_model(db, model.id, owners)
+        live = (entry or {}).get("model")
+        return fit_spread.covariance_of(live, k) if live is not None else None
+    except Exception:  # noqa: BLE001 - no covariance: the ranges stay chance only
+        return None
+
+
 def _compute(db, fleet: Fleet, owners, *, item_periods: bool = False, spares_opts: dict | None = None) -> dict:
     kind = fleet.model_kind
     if kind == "recurrent":
@@ -109,7 +124,11 @@ def _compute(db, fleet: Fleet, owners, *, item_periods: bool = False, spares_opt
         return _compute_covariate(db, fleet, owners, model, item_periods, spares_opts)
     # The rest is a pure function of these inputs (seeded draws, no clock, no reads), so a
     # forecast already worked out for exactly them is handed back, not simulated again.
-    inputs = _LifeInputs(model.id, model.name, {k: results.get(k) for k in _LIFE_RESULT_KEYS},
+    life_results = {k: results.get(k) for k in _LIFE_RESULT_KEYS}
+    cov = _fit_covariance(db, model, owners, len(results.get("params") or []))
+    if cov is not None:
+        life_results["covariance"] = cov  # the ranges allow for the fit's uncertainty (fit_spread.py)
+    inputs = _LifeInputs(model.id, model.name, life_results,
                          fleet.settings or {}, fleet.items or [], item_periods, spares_opts)
     return _LIFE_MEMO.get_or_compute(inputs.key(), lambda: _life._compute_life(inputs))
 
