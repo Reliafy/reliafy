@@ -94,6 +94,11 @@ test("the headline: labelled tiles, the total with its 90% two-sided range, then
   assert.equal(sp.value, "1.65");
   assert.match(sp.hint, /^0–3 · 90% two-sided$/);
   assert.equal(metaLine(OUT), "3 lives (each 900 h) · Hours from the operating plan (About 12 hours a week)");
+  // Each life in its own line's unit: a model in days beside one in hours (they read "221, 234, 900 h").
+  const mixed = { lines: { lines: [{ kind: "failures", unit: "days", ages: [221, 234] }, { kind: "failures", unit: "hours", ages: [900] }] } };
+  assert.equal(metaLine(mixed), "3 lives (221 days, 234 days, 900 h)");
+  const days = { lines: { lines: [{ kind: "failures", unit: "days", ages: [221, 234] }] } };
+  assert.equal(metaLine(days), "2 lives (221, 234 days)");
 });
 
 test("the failures figure says when it assumes running 24 h a day (#1010)", () => {

@@ -220,10 +220,16 @@ export function metaLine(out) {
   const groups = (out.lines?.lines || []).filter((l) => l.kind === "failures");
   const bits = [];
   if (groups.length) {
-    const ages = groups.flatMap((g) => g.ages || []).filter((a) => a != null);
-    const unit = groups[0].unit === "hours" ? "h" : groups[0].unit || "";
-    const same = ages.length && ages.every((a) => a === ages[0]);
-    bits.push(`${ages.length} ${ages.length === 1 ? "life" : "lives"}${ages.length ? (same ? ` (${ages.length === 1 ? "" : "each "}${sig(ages[0], 4)} ${unit})` : ` (${ages.map((a) => sig(a, 4)).join(", ")} ${unit})`) : ""}`);
+    // Each life in its own group's unit (a line in days beside one in hours).
+    const unitOf = (g) => (g.unit === "hours" ? "h" : g.unit || "");
+    const lives = groups.flatMap((g) => (g.ages || []).filter((a) => a != null).map((a) => ({ a, u: unitOf(g) })));
+    const oneUnit = lives.every((x) => x.u === lives[0].u);
+    const same = lives.length && oneUnit && lives.every((x) => x.a === lives[0].a);
+    const withUnit = (a, u) => `${sig(a, 4)}${u ? ` ${u}` : ""}`;
+    const listed = same ? `${lives.length === 1 ? "" : "each "}${withUnit(lives[0].a, lives[0].u)}`
+      : oneUnit ? `${lives.map((x) => sig(x.a, 4)).join(", ")}${lives[0].u ? ` ${lives[0].u}` : ""}`
+      : lives.map((x) => withUnit(x.a, x.u)).join(", ");
+    bits.push(`${lives.length} ${lives.length === 1 ? "life" : "lives"}${lives.length ? ` (${listed})` : ""}`);
   }
   if (out.hours_basis) bits.push(out.hours_basis);
   return bits.join(" · ");
