@@ -658,3 +658,21 @@ export function covariateScale(server, avgAtT) {
   const n = Number(server?.expected?.value);
   return n > 0 && avgAtT > 0 ? n / avgAtT : 1;
 }
+
+// The growth projection's three headline figures (TQE-J09). The demonstrated MTBF is the test
+// time over the failures only without BC modes; with them it is Crow-AMSAA's at T with the
+// bias-corrected shape, and is labelled so. Where the A and BC term came out negative and was
+// taken as 0 (``limit``), the projected MTBF and growth potential are upper limits: "at most".
+export function projectionStats(result, unit, fmt) {
+  const u = unit ? ` (${unit})` : "";
+  const crow = result?.demonstrated_basis === "crow_amsaa";
+  const most = (part) => (result?.[part]?.at_most ? ", at most" : "");
+  return [
+    crow
+      ? { label: `Demonstrated at T${u}`, value: fmt(result?.demonstrated?.mtbf),
+          hint: "Crow-AMSAA at T, bias-corrected shape (BC modes fixed in the test)" }
+      : { label: `Average over the test${u}`, value: fmt(result?.demonstrated?.mtbf), hint: "Test time ÷ failures" },
+    { label: `Projected MTBF${most("projected")}${u}`, value: fmt(result?.projected?.mtbf) },
+    { label: `Growth potential${most("growth_potential")}${u}`, value: fmt(result?.growth_potential?.mtbf) },
+  ];
+}

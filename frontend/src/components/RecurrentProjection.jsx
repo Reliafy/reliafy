@@ -10,6 +10,7 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import Loading from "./ui/Loading.jsx";
 import { formatNumber, formatPlain } from "../format.js";
+import { projectionStats } from "../recurrentResults.js";
 import Callout, { InlineError } from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
@@ -209,17 +210,10 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
           {error && <Callout tone="danger">{error}</Callout>}
           {result ? (
             <>
+              {result.limit?.text && <Callout tone="warning" role={null}>{result.limit.text}</Callout>}
               <ResultSummary
-                tone={result.basis_note || view.basis_note ? "caveat" : "neutral"}
-                stats={[
-                  {
-                    label: `Average over the test${u && ` (${unit})`}`,
-                    value: fmt(result.demonstrated?.mtbf),
-                    hint: "Test time ÷ failures",
-                  },
-                  { label: `Projected MTBF${u && ` (${unit})`}`, value: fmt(result.projected?.mtbf) },
-                  { label: `Growth potential${u && ` (${unit})`}`, value: fmt(result.growth_potential?.mtbf) },
-                ]}
+                tone={result.basis_note || view.basis_note || result.limit ? "caveat" : "neutral"}
+                stats={projectionStats(result, u ? unit : "", fmt)}
               >
                 {[result.basis_note || view.basis_note, result.common_end?.text].filter(Boolean).join(" ") || null}
               </ResultSummary>

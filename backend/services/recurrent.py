@@ -23,6 +23,7 @@ from backend.services import datasets as datasets_service
 from backend.services.access import list_query as _list_query
 from backend.clock import utc_now as _now
 from backend.optional import left_out
+from backend.recurrent_systems import only_systems
 
 _LIVE: "OrderedDict[str, str]" = OrderedDict()
 _LIVE_MAX = 64
@@ -341,7 +342,13 @@ def _dataset_frame(db, doc: RecurrentModelDoc):
     dataset = datasets_service.get_dataset(db, doc.dataset_id, owner_id=doc.owner_id)
     if dataset is None:
         raise FitError("This model's dataset is gone, so there's no failure data to project from.")
-    return datasets_service.load_dataframe(dataset)
+    df = datasets_service.load_dataframe(dataset)
+    # The model's chosen systems ("Only some"), as its fit took them (ANA-REP-03): a projection
+    # of the whole dataset gave every model on it the fleet's figures.
+    spec = doc.spec or {}
+    if spec.get("systems"):
+        df, _ = only_systems(df, spec.get("mapping") or {}, spec["systems"])
+    return df
 
 
 def _projection_mapping(doc: RecurrentModelDoc, mode_column: str | None) -> dict:
