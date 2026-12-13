@@ -106,8 +106,10 @@ data, it says how far it gets by the last time in the data instead.
 Under the reading, **If a mode were eliminated** answers "what does fixing one
 mode buy?". For each mode it fits a Weibull to the other modes' failures, with
 the eliminated mode's failures counted as still running when they failed, and
-gives that life's B10 with its 90% one-sided lower bound. It assumes the modes
-act independently: fixing one doesn't change how the others wear.
+gives that life's B10 with its 90% one-sided lower bound. **As now** is a
+Weibull fitted to every mode's failures, the same method, so each "+N on now"
+compares like with like (the curves' own B10 is shown beside it). It assumes the
+modes act independently: fixing one doesn't change how the others wear.
 
 ### Can you trust it?
 
