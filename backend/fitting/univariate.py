@@ -98,7 +98,8 @@ def _fit_distribution(
         or getattr(dist, "parameter_names", None)
         or [f"p{i}" for i in range(len(model.params))]
     )
-    params = _params_with_uncertainty(model, param_names, param_intervals.bounds_of(dist))
+    params = param_intervals.without_end_intervals(
+        distribution, _params_with_uncertainty(model, param_names, param_intervals.bounds_of(dist)))
     if no_max:
         params = without_intervals(params)
 

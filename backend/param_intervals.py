@@ -134,6 +134,25 @@ def bounds_of(dist) -> dict:
     return out
 
 
+# Distributions with fitted ends (a lower and an upper limit on life). An end is a threshold: the
+# likelihood isn't regular there (the data bound it: a ≤ the earliest failure, b ≥ the latest time),
+# so a Wald interval from the Fisher information has no basis and can include ends the data rule out
+# (ANA-NRP-24: a up to 229 h with the shortest life 209 h). The ends go without an interval, saying why.
+FITTED_ENDS = {"beta4": ("a", "b"), "uniform": ("a", "b")}
+ENDS_REASON = ("No interval: a fitted end is a threshold the data bound (it can't pass the earliest failure or the "
+               "latest time seen), so a Wald interval has no basis there.")
+
+
+def without_end_intervals(distribution_id: str | None, params):
+    """``params`` with no standard error or interval on a fitted end (Beta four-parameter, Uniform),
+    each with ``ci_reason``; anything else as it is."""
+    ends = FITTED_ENDS.get(distribution_id or "")
+    if not ends or not isinstance(params, list):
+        return params
+    return [{**p, "se": None, "ci": None, "ci_reason": ENDS_REASON}
+            if isinstance(p, dict) and p.get("name") in ends else p for p in params]
+
+
 def _symmetric(value: float, lo: float, hi: float) -> bool:
     # Relative to the numbers themselves: a coefficient of 5e-26 is not "about zero".
     return abs((lo + hi) / 2.0 - value) <= 1e-9 * max(abs(value), abs(hi - lo), 1e-300)
@@ -200,6 +219,10 @@ def corrected_results(results):
     kind = results.get("kind")
     if kind not in ("distribution", "discrete", "regression"):
         return results
+    if results.get("distribution_id") in FITTED_ENDS and any(
+            isinstance(p, dict) and p.get("name") in FITTED_ENDS[results["distribution_id"]] and p.get("ci")
+            for p in results.get("params") or []):
+        results = {**results, "params": without_end_intervals(results["distribution_id"], results["params"])}
     results = _without_non_mle_intervals(results)
     params = results.get("params")
     if not isinstance(params, list) or not any(isinstance(p, dict) and p.get("ci") for p in params):

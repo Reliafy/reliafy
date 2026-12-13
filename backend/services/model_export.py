@@ -21,7 +21,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-from backend import fitting
+from backend import fitting, param_intervals
 from backend.schema import Model
 from backend.services import python_export as px
 from backend.units import unit_in_text
@@ -246,7 +246,8 @@ def share_interval(model, name):
 B_LIVES = "B_LIVES = [(0.01, \"B1\"), (0.05, \"B5\"), (0.10, \"B10\"), (0.50, \"B50\")]"
 
 
-def _print_params_lines(dist_var: str, with_intervals: bool, exact: bool = False) -> list[str]:
+def _print_params_lines(dist_var: str, with_intervals: bool, exact: bool = False,
+                        no_interval: tuple = ()) -> list[str]:
     lines = [
         "",
         "# The parameters, each with its 90% two-sided interval.",
@@ -256,6 +257,10 @@ def _print_params_lines(dist_var: str, with_intervals: bool, exact: bool = False
     ]
     if with_intervals:
         lines.append("errors = standard_errors(model, len(values))")
+        if no_interval:
+            lines += [f"# No interval on the fitted ends {', '.join(no_interval)}: each is a threshold the data bound,",
+                      "# so a Wald interval has no basis there (as on the page).",
+                      f"errors = [None if name in {tuple(no_interval)!r} else se for name, se in zip(names, errors)]"]
     else:
         lines.append("errors = [None] * len(values)  # this fit has no usable covariance, so no intervals")
     lines += [
@@ -527,7 +532,8 @@ def _distribution_script(model: Model, df: pd.DataFrame) -> str:
         "print(model)",
         "print()",
         *(_EXACT_LINES if exact else []),
-        *_print_params_lines(name, with_intervals=not no_max, exact=exact),
+        *_print_params_lines(name, with_intervals=not no_max, exact=exact,
+                             no_interval=param_intervals.FITTED_ENDS.get(results.get("distribution_id") or "", ())),
         *([""] + ["# The extra fitted quantities from the fit options."] + extras if extras else []),
         *_life_lines(unit, bounds=bounds, exact=exact),
         *_gof_test_lines(results),
