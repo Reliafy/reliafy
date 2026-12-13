@@ -449,11 +449,11 @@ def test_the_assets_route_says_today_so_a_past_date_is_never_shown_as_next(monke
     from backend.routers import maintenance as router
 
     stub = Maintenance(GraphStore(":memory:", PROJECTORS), ORG, "tester")
-    app.dependency_overrides[router.maintenance] = lambda: stub
+    app.dependency_overrides[router.tree_maintenance] = lambda: stub
     try:
         body = TestClient(app).get("/api/maintenance/places").json()
     finally:
-        app.dependency_overrides.pop(router.maintenance, None)
+        app.dependency_overrides.pop(router.tree_maintenance, None)
     assert body["today"] == stub.today()
     assert body["places"] == [] and body["horizon_days"] == 30
 
@@ -471,14 +471,14 @@ def test_the_assets_due_column_looks_as_far_ahead_as_asked(monkeypatch):
     pump = stub.create_position("Pump", location_id=site)["id"]
     start = (date.fromisoformat(stub.today()) + timedelta(days=60)).isoformat()
     stub.create_task(pump, "Overhaul", 1, "years", start=start)
-    app.dependency_overrides[router.maintenance] = lambda: stub
+    app.dependency_overrides[router.tree_maintenance] = lambda: stub
     try:
         client = TestClient(app)
         month = client.get("/api/maintenance/places").json()
         quarter = client.get("/api/maintenance/places", params={"horizon_days": 90}).json()
         most = client.get("/api/maintenance/places", params={"horizon_days": 9999}).json()
     finally:
-        app.dependency_overrides.pop(router.maintenance, None)
+        app.dependency_overrides.pop(router.tree_maintenance, None)
     assert month["horizon_days"] == 30 and month["places"][0]["due"] == 0
     assert quarter["horizon_days"] == 90 and quarter["places"][0]["due"] == 1
     assert most["horizon_days"] == 366
