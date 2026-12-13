@@ -258,7 +258,12 @@ downtime a year.
 
 **What to improve** below ranks every lever the same way: each block's mean
 life, its repair time, its proof-test interval, a common-cause β, one more repair
-crew. In the example the pumps' levers are worth about a thirtieth of the
+crew. Blocks replaced together in a maintenance group have one interval
+lever for the group, moved together, so the group's stop is never split. A
+lever whose step changes nothing is listed as **No effect**, not ranked. On a
+simulated diagram, a step the simulation can't tell from no change goes the
+way the lever helps (a longer life, a shorter repair) and ranks below the
+gains it can tell. In the example the pumps' levers are worth about a thirtieth of the
 controller's. That's the asymmetry worth knowing before you spend money:
 redundancy and faster repairs pay where the downtime is, and do almost nothing
 elsewhere, however satisfying they feel.
