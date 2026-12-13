@@ -161,3 +161,41 @@ def test_a_task_on_a_calendar_rule_can_keep_it_at_the_nearest_step(api):
     assert u["rule_text"] == "every 8 weeks on Monday"
     task = api.get(f"{M}/tasks/{task_id}/lsa").json()["task"]
     assert task["rule"]["every"] == 8 and (task["interval"], task["unit"]) == (8, "weeks")
+
+
+def _optimal_age(alpha, beta, cp, cf):
+    """The cost-optimal replacement age by direct minimisation of (cp R(T) + cf F(T)) / ∫0^T R(t) dt."""
+    import numpy as np
+    from scipy import integrate, optimize
+
+    R = lambda t: np.exp(-(t / alpha) ** beta)  # noqa: E731
+    rate = lambda T: (cp * R(T) + cf * (1 - R(T))) / integrate.quad(R, 0, T)[0]  # noqa: E731
+    return optimize.minimize_scalar(rate, bounds=(1, 5 * alpha), method="bounded").x
+
+
+def test_a_labour_only_lsa_gives_way_to_the_class_s_planned_replacement_cost(api):
+    """MNE-J01 (planning #1184): a scheduled replacement whose LSA prices only its labour (6 h of a
+    fitter at $95 = $570) costs what a planned replacement costs in its class ($1,900), in Optimise and
+    in the forecasts; a typed cost still wins. On the plug's life (Weibull 345.8 h, 2.58) with $900 a
+    failure, a $190 class figure against $57 of labour moves the optimum by more than 20 h."""
+    mode_id, task_id, position_id, model_id = _plug(api)
+    assert api.patch(f"{M}/positions/{position_id}", json={"position_class": "Spark plug"}).status_code == 200
+    r = api.put(f"{M}/classes/costs", json={"position_class": "Spark plug", "planned_cost": 190, "failure_cost": 900})
+    assert r.status_code == 200, r.text
+    api.put(f"{M}/trade-rates", json={"trade": "fitter", "rate": 95})
+    task = api.patch(f"{M}/tasks/{task_id}", json={"cost": None, "resources": {
+        "labour": [{"trade": "fitter", "people": 1, "hours": 0.6}]}}).json()  # $57 of labour, no parts
+    assert task["cost"]["amount"] == 190 and task["cost"]["source"] == "class"
+    row = api.post(f"{M}/tasks/{task_id}/optimise", json={"unplanned_cost": 900}).json()["modes"][0]
+    planned = row["inputs"]["planned_cost"]
+    assert planned["value"] == 190 and planned["source"] == "class" and "only labour" in planned["text"]
+    # By hand: the optimum at $190 / $900 (was worked out at $57 / $900).
+    best = _optimal_age(345.8092446733276, 2.5808620343628226, 190, 900)
+    assert abs(row["use"]["value"] - best) <= 1
+    assert abs(row["use"]["value"] - _optimal_age(345.8092446733276, 2.5808620343628226, 57, 900)) > 20
+    # With parts in its LSA, the LSA is the whole cost again; a typed cost always wins.
+    task = api.patch(f"{M}/tasks/{task_id}", json={"resources": {
+        "labour": [{"trade": "fitter", "people": 1, "hours": 0.6}],
+        "consumables": [{"name": "Spark plug", "qty": 2, "unit": "each", "cost": 22}]}}).json()
+    assert (task["cost"]["amount"], task["cost"]["source"]) == (79, "lsa")
+    assert api.patch(f"{M}/tasks/{task_id}", json={"cost": 49}).json()["cost"]["source"] == "typed"

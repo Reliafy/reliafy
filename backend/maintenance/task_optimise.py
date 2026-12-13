@@ -342,6 +342,11 @@ def _replacement(m, mode, position, task, life, previous, over: dict, covariance
     planned = over.get("planned_cost")
     if planned is not None:
         planned = _source(planned, "typed", "Typed here.")
+    elif cost.get("source") == "class":
+        lsa = cost.get("lsa") or {}
+        why = (f"its LSA prices only labour ({fmt_num(lsa['amount'])})" if lsa.get("amount") is not None
+               else "the task has no cost of its own")
+        planned = _source(cost["amount"], "class", f"From its class, {cost.get('class')}: {why}.")
     elif cost.get("amount") is not None and (cost.get("source") == "typed" or (cost.get("lsa") or {}).get("complete", True)):
         where = "typed on the task" if cost.get("source") == "typed" else "from its LSA: labour at the trade rates, and parts"
         planned = _source(cost["amount"], "task", f"The task's cost each time ({where}).")

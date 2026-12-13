@@ -11,7 +11,9 @@ export function taskCostLine(t, money = plainMoney) {
   const c = t?.cost;
   const name = t?.name || "This task";
   if (!c || c.amount == null) return `${name}: no cost yet.`;
-  const where = c.source === "typed" ? "typed on the task" : c.complete ? "from its LSA" : "from its LSA, partly priced";
+  const where = c.source === "typed" ? "typed on the task"
+    : c.source === "class" ? `a planned replacement in its class${c.class ? `, ${c.class}` : ""}`
+      : c.complete ? "from its LSA" : "from its LSA, partly priced";
   return `${name}: ${money(c.amount)} each time (${where}).`;
 }
 
