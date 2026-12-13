@@ -1006,6 +1006,42 @@ def _gap_scale(model, inputs: dict) -> float:
     return float(np.median(gaps)) if gaps else max(float(np.max(x)) / 10.0, 1.0)
 
 
+#: Rounds and points of the local grids ``_sf_time`` refines a crossing on: each round narrows
+#: the bracket 40 times, so three take a chart-grid step to about 1/64,000 of itself.
+_SF_ROUNDS, _SF_POINTS = 3, 41
+
+
+def _sf_time(model, k: int, grid: np.ndarray, curve: np.ndarray, target: float) -> float | None:
+    """When unit ``k``'s next-failure survival falls to ``target``, solved on the model, not read
+    off the chart grid (ANA-RCE-20: a median read by linear interpolation on the 0..h grid was
+    2-3% high, 7.44 h for 7.275 h). The grid brackets the crossing; local grids narrow it until
+    a straight line between its ends is exact to the shown figures. None where the curve never
+    falls that far on the grid."""
+    curve = np.asarray(curve, dtype=float)
+    if not curve.size or curve[-1] > target:
+        return None
+    j = int(np.argmax(curve <= target))
+    if j == 0:
+        return float(grid[0])
+    lo, hi, s_lo, s_hi = float(grid[j - 1]), float(grid[j]), float(curve[j - 1]), float(curve[j])
+    try:
+        for _ in range(_SF_ROUNDS):
+            xs = np.linspace(lo, hi, _SF_POINTS)
+            with ignore_warnings(), np.errstate(all="ignore"):
+                ys = np.atleast_2d(np.asarray(model.next_failure_sf(xs), dtype=float))[k]
+            if not np.all(np.isfinite(ys)):
+                break
+            m = int(np.argmax(ys <= target))
+            if m == 0 or ys[m] > target:
+                break
+            lo, hi, s_lo, s_hi = float(xs[m - 1]), float(xs[m]), float(ys[m - 1]), float(ys[m])
+    except Exception:  # noqa: BLE001 - keep the grid's bracket
+        left_out("recurrent_models._sf_time")
+    if s_lo == s_hi:
+        return lo
+    return lo + (s_lo - target) / (s_lo - s_hi) * (hi - lo)
+
+
 def next_failures(model, inputs: dict) -> dict | None:
     """Each system's next failure from where its history leaves it
     (``unit_states``, ``next_failure_sf``): its failures and age now, the
@@ -1028,10 +1064,9 @@ def next_failures(model, inputs: dict) -> dict | None:
     units = []
     for k, (label, row) in enumerate(states.iterrows()):
         curve = sf[k]
-        rev_s, rev_x = curve[::-1], grid[::-1]
 
-        def at(p):
-            return float(np.interp(1.0 - p, rev_s, rev_x)) if curve[-1] <= 1.0 - p else None
+        def at(p, k=k, curve=curve):
+            return _sf_time(model, k, grid, curve, 1.0 - p)
 
         unit = {"system": str(label), "age": float(row["time"]), "failures": int(row["failures"]),
                 "since_failure": float(row["since_failure"]), "median": at(0.5), "b10": at(0.1),
