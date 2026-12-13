@@ -316,6 +316,46 @@ def _alt_reference(results: dict) -> dict | None:
     return {"level": levels[0], "stress": levels[0]["stress"], "words": ", ".join(words)}
 
 
+def alt_bound_stress(link: dict | None, results: dict) -> dict | None:
+    """An ALT linked with every stress fixed at its position (covariate_positions.py), {stress, words}:
+    the stresses in the model's units (kelvin for a temperature), in its stress order, and in words
+    in the unit they were entered ("Temperature 50 °C, Load 0.6"). None when some stress is open."""
+    b = ((link or {}).get("source") or {}).get("binding") or {}
+    if b.get("source") != "alt" or not isinstance(b.get("fixed"), dict):
+        return None
+    stresses = results.get("stresses") or []
+    if not stresses:
+        return None
+    values, words = [], []
+    for i, st in enumerate(stresses):
+        key = str(st.get("column") or st.get("label") or f"stress_{i + 1}")
+        v = b["fixed"].get(key)
+        if not isinstance(v, (int, float)):
+            return None
+        values.append(float(v))
+        unit = st.get("unit") or ""
+        shown = float(v)
+        if unit == "K" and st.get("entered_unit") == "°C":
+            unit, shown = "°C", shown - 273.15
+        elif unit == "K" and st.get("entered_unit") == "°F":
+            unit, shown = "°F", (shown - 273.15) * 9.0 / 5.0 + 32.0
+        words.append(f"{st.get('label') or key} {_num(shown):g}{(' ' + unit) if unit else ''}")
+    return {"stress": values, "words": ", ".join(words)}
+
+
+def _alt_at_position(db, owners, doc, link: dict | None) -> tuple[dict, dict] | None:
+    """The ALT evaluated at the stresses its position fixes: (evaluation, {stress, words}), or None."""
+    at = alt_bound_stress(link, dict(doc.results or {}))
+    if not at:
+        return None
+    from backend.services import alt as alt_service
+
+    try:
+        return alt_service.evaluate(db, doc.id, at["stress"], owners), at
+    except Exception:  # noqa: BLE001 - the row falls back to the model as fitted
+        return None
+
+
 def bayes_source(results: dict) -> str:
     """A Bayesian update's Source in words: its baseline and its data ("Bayesian update of an
     assumed seal-and-bearing baseline · 0 failures, 1 suspension")."""
@@ -401,6 +441,17 @@ def describe(m, db, owners, hidden, links: list[dict], age: float | None = None)
             model = summary(link["model_type"], doc) if doc is not None else None
         if link["model_type"] == "recurrent_model" and model is not None:
             model = repairable_rate_now(m, link, doc, model)
+        if link["model_type"] == "alt_model" and model is not None:
+            # Every stress fixed at this position: the life there, not at the lowest tested stress.
+            got = _alt_at_position(db, owners, doc, link)
+            if got:
+                ev, at = got
+                life = (ev.get("bounds") or {}).get("characteristic_life") or {}
+                value = life.get("value", (ev.get("metrics") or {}).get("characteristic_life"))
+                lo, hi = life.get("ci") or (None, None)
+                model = {**model, "numbers": [
+                    _number("char_life", "Characteristic life", value, lo, hi, model.get("unit") or ""),
+                    {"id": "reference", "label": "at", "text": f"the stress fixed here ({at['words']})"}]}
         text = (model or {}).get("bayes_source") or source_text(link)
         if link.get("role") == "assigned" and doc is not None and link["model_type"] == "model" \
                 and not (link.get("source") or {}).get("adjusted"):
@@ -809,7 +860,7 @@ def stale(m, link: dict) -> str | None:
     return f"Out of date: {got['text'][0].lower()}{got['text'][1:]}. Refit it" if got else None
 
 
-def _curves(model_type: str, doc, db, owners) -> dict | None:
+def _curves(model_type: str, doc, db, owners, link: dict | None = None) -> dict | None:
     """The plot's lines: reliability and hazard over time, with the reliability's 90%
     two-sided bounds where the model has them (``band`` says the level)."""
     r = dict(doc.results or {})
@@ -824,19 +875,25 @@ def _curves(model_type: str, doc, db, owners) -> dict | None:
     if model_type == "alt_model":
         # At its lowest tested level, with the Wald band: the model as fitted (a position's stress is set
         # where the model is used).
-        ref = _alt_reference(r)
-        if not ref:
-            return None
-        from backend.services import alt as alt_service
+        got = _alt_at_position(db, owners, doc, link)
+        if got:
+            ev, at = got
+            what = f"Reliability at the stress fixed here ({at['words']})"
+        else:
+            ref = _alt_reference(r)
+            if not ref:
+                return None
+            from backend.services import alt as alt_service
 
-        try:
-            ev = alt_service.evaluate(db, doc.id, list(ref["stress"]), owners)
-        except Exception:  # noqa: BLE001 - no plot rather than a failed read
-            return None
+            try:
+                ev = alt_service.evaluate(db, doc.id, list(ref["stress"]), owners)
+            except Exception:  # noqa: BLE001 - no plot rather than a failed read
+                return None
+            what = f"Reliability at its lowest tested stress ({ref['words']})"
         c = ev.get("curves") or {}
         band = (ev.get("bounds") or {}).get("band") or {}
         out = {"x": c.get("x"), "sf": c.get("sf"), "hf": c.get("hf"), "sf_lower": None, "sf_upper": None,
-               "band": None, "what": f"Reliability at its lowest tested stress ({ref['words']})"}
+               "band": None, "what": what}
         if band.get("x") and band.get("lower") and len(band["x"]) == len(band["lower"]):
             import numpy as np
 
