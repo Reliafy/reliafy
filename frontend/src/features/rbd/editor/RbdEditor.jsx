@@ -1,19 +1,21 @@
 // The RBD editor's top component: it holds the open tab and what's shown beside the canvas, calls
 // the hooks that hold the rest (in the order their effects must run), and lays out the builder
 // and the result tabs. Every page imports it through components/RbdEditor.jsx.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ReactFlowProvider } from "reactflow";
 import Select from "../../../components/Select.jsx";
 import RbdMaintenancePlan from "../../../components/RbdMaintenancePlan.jsx";
 import RbdPhasesPane from "../../../components/RbdPhasesPane.jsx";
 import {
   RbdCcfContext, RbdCountedContext, RbdRenameContext, RbdRepairableContext, RbdUnitContext, RbdVoteFixContext, RbdModelNamesContext,
+  RbdCalcDataContext,
 } from "../../../components/RbdNodes.jsx";
 import { unitInText } from "../../../components/unitText.js";
 import { cardClass } from "../../../components/ui/Card.jsx";
 import Tabs from "../../../components/ui/Tabs.jsx";
 import { builderWidthClass } from "../../../rbdEditorLayout.js";
 import { rbdDirty } from "../../../rbdSaveState.js";
+import { calcDataById } from "../../../rbdTreePlan.js";
 import { choiceAsk } from "../../../urlAsks.js";
 import usePhone from "../../../usePhone.js";
 import AddBlockMenu from "./AddBlockMenu.jsx";
@@ -109,6 +111,8 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     askCount, submitStandby, submitLoadshare, pickSubsystem, setNodeModel, onNodeDoubleClick,
   } = useBlockDialogs({ liveRef, setTab, setNodes, getEdges, makeKNode, addKNode, makeBlock, dropBlock });
   const { treePlan, calcNodes } = useTreePlan({ savedRbdId, nodes, rbdUnit, repairable, liveRef });
+  // Tree-linked blocks' chips show the plan they're calculated with, not their own unused one.
+  const calcData = useMemo(() => calcDataById(nodes, calcNodes), [nodes, calcNodes]);
   const { history, savedSnap, setSavedSnap, rebasing, dirty, dirtySinceStep, stepHistory, undo, redo } = useDiagramHistory({
     nodes, saveGraph, snapNow, saveGraphRef, rebaseRef, changedOnOpenRef, restoreGraph, setConnectHint,
   });
@@ -200,6 +204,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     <RbdRenameContext.Provider value={rename}>
     <RbdVoteFixContext.Provider value={savedRbdReadOnly ? null : fixVote}>
     <RbdModelNamesContext.Provider value={linkedModelNames}>
+    <RbdCalcDataContext.Provider value={calcData}>
     <div className="rbd-shell" ref={shellRef}>
     {/* Beside the tree (no page title, and no pane heading on a wide screen) the diagram's name
         is the pane's title. */}
@@ -335,6 +340,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     />
     </div>
     </div>
+    </RbdCalcDataContext.Provider>
     </RbdModelNamesContext.Provider>
     </RbdVoteFixContext.Provider>
     </RbdRenameContext.Provider>
