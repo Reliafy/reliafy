@@ -269,9 +269,9 @@ def _print_params_lines(dist_var: str, with_intervals: bool, exact: bool = False
 _EXACT_LINES = '''
 # A constant failure rate fitted to failure and suspension times has exact bounds, from the
 # chi-square distribution, as the app gives them (Wald's are optimistic with few failures).
-# r failures in a total time on test T. Time-terminated (a unit ran on past the last failure)
+# r failures in a total time on test T. Time-terminated (any unit still running: a suspension)
 # puts 2r + 2 degrees of freedom on the rate's upper end (the life's lower bound);
-# failure-terminated (nothing ran past it) 2r. The rate's lower end uses 2r either way.
+# failure-terminated (every unit failed) 2r. The rate's lower end uses 2r either way.
 from scipy.stats import chi2
 
 x_ = np.asarray(model.data["x"], dtype=float)
@@ -279,7 +279,7 @@ c_ = np.asarray(model.data["c"], dtype=int)
 n_ = np.asarray(model.data.get("n") if model.data.get("n") is not None else np.ones(x_.size), dtype=float)
 r_ = float(n_[c_ == 0].sum())
 T_ = float((x_ * n_).sum())
-df_up = 2 * r_ + (2 if (x_[c_ == 1] > x_[c_ == 0].max()).any() else 0)
+df_up = 2 * r_ + (2 if (n_[c_ == 1] > 0).any() else 0)
 print("Bounds: exact (chi-square),", "time-terminated" if df_up > 2 * r_ else "failure-terminated")
 
 
@@ -360,6 +360,11 @@ def _life_lines(unit: str, *, bounds: bool, how: str = "parametric", exact: bool
     else:
         lines.append("    lower = None  # no bound: see the note at the top")
     lines += [
+        "    f0 = float(getattr(model, \"f0\", 0.0) or 0.0)  # a zero-inflated share failed at the start",
+        "    if p < f0 - 1e-9:  # more than p failed at the start: reliability starts below 1 - p",
+        "        value = lower = None",
+        "    elif f0 and p <= f0 + 1e-9:  # reached at the start, exactly",
+        "        value = lower = 0.0",
         f"    print_bound(label, value, lower, unit={u})",
         "",
         "# The mean life (MTTF), with its 90% one-sided lower bound.",
