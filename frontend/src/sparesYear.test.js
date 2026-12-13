@@ -24,6 +24,9 @@ test("the demand, the order and the hold read plainly", () => {
   assert.deepEqual(orderLines({ order_now: 2, arrives: "2027-03-15", order_by: [{ qty: 1, by: "2027-10-25" }] }),
     ["2 now (lands 15 Mar 2027)", "1 by 25 Oct 2027"]);
   assert.deepEqual(orderLines({ order_now: 0, order_by: [] }), []);
+  // One line per order day: three jobs on 22 Aug 2027 are "3 by", not three "1 by" lines.
+  assert.deepEqual(orderLines({ order_now: 0, order_by: [{ qty: 1, by: "2027-08-22" }, { qty: 1, by: "2027-08-22" },
+    { qty: 1, by: "2027-08-22" }, { qty: 2, by: "2027-11-01" }] }), ["3 by 22 Aug 2027", "2 by 1 Nov 2027"]);
   assert.equal(holdBasis({ service_level: 0.95, lead_time_days: 112, lead_time_basis: "part" }), "95% over 112 days");
   assert.equal(holdBasis({ service_level: 0.995, lead_time_days: 30, lead_time_basis: "assumed" }), "99.5% over 30 days (assumed)");
 });

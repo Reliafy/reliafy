@@ -40,7 +40,10 @@ export function splitText(d) {
 export function orderLines(row) {
   const out = [];
   if (row.order_now > 0) out.push(`${formatNumber(row.order_now)} now${row.arrives ? ` (lands ${dayText(row.arrives)})` : ""}`);
-  for (const o of row.order_by || []) out.push(`${formatNumber(o.qty)} by ${dayText(o.by)}`);
+  // Orders due the same day are one line ("3 by 22 Aug 2027", not "1 by 22 Aug 2027" three times).
+  const byDay = new Map();
+  for (const o of row.order_by || []) byDay.set(o.by, (byDay.get(o.by) || 0) + o.qty);
+  for (const [by, qty] of byDay) out.push(`${formatNumber(qty)} by ${dayText(by)}`);
   return out;
 }
 

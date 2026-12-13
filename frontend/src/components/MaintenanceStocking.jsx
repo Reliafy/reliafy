@@ -130,7 +130,7 @@ export function ClassStocking({ data, name, serviceLevel, reviewDays, onOptions,
                     {st.below_reorder && <span className="maint-overdue"> {st.repairable ? "short" : "reorder now"}</span>}</td>
                   <td className={st.risk_at_stock > 1 - st.service_level + 1e-9 ? "maint-overdue" : undefined}>
                     {riskText(st.risk_at_stock)}</td>
-                  <td>{orderLines(st).length ? orderLines(st).map((l) => <div key={l}>{l}</div>) : <span className="text-muted sm">—</span>}</td>
+                  <td>{orderLines(st).length ? orderLines(st).map((l, i) => <div key={`${i}-${l}`}>{l}</div>) : <span className="text-muted sm">—</span>}</td>
                   <td className="text-muted sm">{windowText(st)} at {levelText(st.service_level)}</td>
                   <td><button className="secondary sm" onClick={() => setEditing(s)}
                               aria-label={`Stock levels for ${s.part.part_number}`}>Set</button></td>

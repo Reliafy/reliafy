@@ -182,11 +182,19 @@ class TaskOps:
         value, carried = float(last["value"]), None
         first_from = datetime.fromisoformat(duty["records"][0]["from"][:10])
         if read_at < first_from:
-            # Read before the plan starts: carried to the plan's first day at the recent rate.
+            # Read before the plan starts: carried to the plan's first day at the recent rate. With
+            # no rate (one reading, or no rise) an hours counter runs all the time until a plan
+            # says otherwise, as it would with no plan at all (Derryn, 21 Nov 2026), so the days
+            # between the reading and the plan aren't dropped (PLN-J17: a reading on 16 Nov and a
+            # plan from 12 Dec lost 624 h, due 10 Apr 2027 instead of 15 Mar).
             rate = _rate(readings)
+            assumed = not (rate and rate > 0) and meter == "hours"
+            if assumed:
+                rate = 24.0
             if rate and rate > 0:
                 value += rate * (first_from - read_at).total_seconds() / 86_400
-                carried = {"to": first_from.date().isoformat(), "rate_per_day": round(rate, 3)}
+                carried = {"to": first_from.date().isoformat(), "rate_per_day": round(rate, 3),
+                           "continuous": assumed}
             read_at = first_from
         today = datetime.fromisoformat(self.today())
         # From ``start`` exactly when given (a forecast's "now"); else from the reading, so a
@@ -204,7 +212,9 @@ class TaskOps:
         reading_text = f"{float(last['value']):,.6g}{unit_word} on {_short_day(last['on'][:10])}"
         text = f"{'Hours' if meter == 'hours' else 'Starts'} from the operating plan ({duty['text']}{where}), " \
                f"anchored on the reading of {reading_text}"
-        if carried:
+        if carried and carried["continuous"]:
+            text += f", carried to {_short_day(carried['to'])} at 24 h a day (no plan before it)"
+        elif carried:
             text += f", carried to {_short_day(carried['to'])} at the recent rate"
         if duty["ended"]:
             text += f"; the plan ended on {_short_day(duty['ended'])}: nothing runs after it"
