@@ -211,7 +211,8 @@ def _task_info(m, task_id: str) -> dict:
     return {"id": task["id"], "name": task.get("name") or "", "interval": task.get("interval"), "unit": unit,
             "outcome": task.get("outcome"), "position_id": subject.get("id") if subject.get("kind") == "position" else None,
             "position_name": subject.get("name"), "modes": lsa.get("modes") or [],
-            "restoration": task.get("restoration") or {}, "rule": task.get("rule")}
+            "restoration": task.get("restoration") or {}, "rule": task.get("rule"),
+            "last_done": (m.s.node(m.org, task["id"]) or {}).get("last_done")}
 
 
 def _kind_for(task: dict, mode: dict) -> str | None:
@@ -510,6 +511,9 @@ def _ff(m, mode, position, task, life, previous, over: dict) -> dict:
         out = rcm_intervals.failure_finding_interval(**sent)
     except StrategyError as exc:
         return {"inputs": inputs, "problem": str(exc)}
+    today = _failed_today(m, position, task, life)
+    if today is not None:
+        out = {**out, "since_last_test": today}
     rec = out.get("recommended") or {}
     if not rec.get("value"):
         return {"inputs": inputs, "result": out, "sent": sent, "words": out.get("summary") or "", "use": None,
@@ -517,6 +521,47 @@ def _ff(m, mode, position, task, life, previous, over: dict) -> dict:
     return {"inputs": inputs, "result": out, "sent": sent, "words": out.get("summary") or "",
             "use": {"value": _plain(float(rec["value"])), "unit": rec.get("unit") or task["unit"]}, "range": None,
             "range_note": "No range: the test interval is worked out at the model's estimate."}
+
+
+def _failed_today(m, position, task, life) -> dict | None:
+    """The chance the device is failed today, from its last test: F(age), its age the time since the
+    test (which left it working) in the model's unit; running hours at the position's duty, else all
+    the time. ``current`` is something else: the average over a whole interval. None with no last
+    test, or a model in a unit of use."""
+    import numpy as np
+
+    from backend.services.strategy import _model_from_params
+    from backend.services.rcm_intervals import DAYS_IN
+
+    last = task.get("last_done")
+    if not last or life is None:
+        return None
+    try:
+        days = (date.fromisoformat(m.today()) - date.fromisoformat(str(last)[:10])).days
+    except ValueError:
+        return None
+    if days < 0:
+        return None
+    unit = life.get("unit")
+    if running_clock.is_running_hours(unit) or normalize_unit(unit) == "hour":
+        clock = running_clock.for_position(m, position["id"])
+        if not clock.converts:
+            return None
+        age = days * clock.hours_per_day
+    elif normalize_unit(unit) in DAYS_IN:
+        age = days / DAYS_IN[normalize_unit(unit)]
+    else:
+        return None
+    try:
+        model, _name = _model_from_params(life["distribution_id"], [{k: p[k] for k in ("name", "value")}
+                                                                   for p in life["params"]], life.get("extras"))
+        chance = float(np.ravel(model.ff(age))[0])
+    except (StrategyError, ValueError, TypeError):
+        return None
+    if not math.isfinite(chance):
+        return None
+    return {"last_done": str(last)[:10], "as_at": m.today(), "days": days, "age": age, "age_unit": unit,
+            "chance_failed": chance}
 
 
 NOTHING = {

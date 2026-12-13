@@ -562,8 +562,10 @@ tree kept beside it, with one section for each failure mode the task prevents:
   condition: half the P-F interval (**Check every**, the P-F figure, and the
   current interval against the P-F limit). Check a hidden function: the
   longest test interval that meets the target unavailability (**Test every**,
-  the share of time failed when needed, and the current interval against the
-  target). With no interval found, the figure reads *None found* and the line
+  the share of time failed when needed, **At the current interval**: that
+  share on average over the task's interval now, against the target, and
+  **Failed today**: the chance the device has failed since its last test, from
+  the task's last-done date). With no interval found, the figure reads *None found* and the line
   under it says why. Routine work, a task that
   restores only part of the age, and run to failure have nothing to optimise,
   and say so.

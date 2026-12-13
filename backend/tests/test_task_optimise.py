@@ -199,3 +199,34 @@ def test_a_labour_only_lsa_gives_way_to_the_class_s_planned_replacement_cost(api
         "consumables": [{"name": "Spark plug", "qty": 2, "unit": "each", "cost": 22}]}}).json()
     assert (task["cost"]["amount"], task["cost"]["source"]) == (79, "lsa")
     assert api.patch(f"{M}/tasks/{task_id}", json={"cost": 49}).json()["cost"]["source"] == "typed"
+
+
+def test_failure_finding_says_the_chance_failed_today_from_the_last_test(monkeypatch):
+    """A relief valve tested last on 28 Aug 2025, read on 7 Dec 2026: 466 days, at 24 h a day (no
+    duty) 11,184 h. Exponential at 2.5e-6 /h: F = 1 − e^(−0.02796) = 2.757%. That is today's
+    chance, apart from ``current`` (the average over the task's whole interval)."""
+    import math
+
+    import pytest
+
+    from backend.maintenance import task_optimise
+    from backend.maintenance.service import PROJECTORS, Maintenance
+    from backend.maintenance.store import GraphStore
+
+    m = Maintenance(GraphStore(":memory:", PROJECTORS), "user-ff-today", "tester")
+    pid = m.create_position("Relief valve")["id"]
+    task = m.create_task(pid, "Proof test", 12, unit="months", last_done="2025-08-28")
+    monkeypatch.setattr(m, "today", lambda: "2026-12-07")
+    life = {"distribution_id": "exponential", "params": [{"name": "failure_rate", "value": 2.5e-6}], "unit": "hours"}
+    info = task_optimise._task_info(m, task["id"])
+    assert info["last_done"] == "2025-08-28"
+    got = task_optimise._failed_today(m, {"id": pid}, info, life)
+    assert got["days"] == 466 and got["age"] == pytest.approx(11184)
+    assert got["chance_failed"] == pytest.approx(1 - math.exp(-2.5e-6 * 11184), rel=1e-9)
+    assert got["chance_failed"] == pytest.approx(0.02757, abs=1e-5)
+    # In days: the same age in the model's own unit.
+    days = {**life, "params": [{"name": "failure_rate", "value": 2.5e-6 * 24}], "unit": "days"}
+    assert task_optimise._failed_today(m, {"id": pid}, info, days)["chance_failed"] == pytest.approx(got["chance_failed"])
+    # Never tested: no figure.
+    fresh = task_optimise._task_info(m, m.create_task(pid, "Other test", 12, unit="months")["id"])
+    assert task_optimise._failed_today(m, {"id": pid}, fresh, life) is None

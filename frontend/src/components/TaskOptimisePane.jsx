@@ -281,7 +281,8 @@ function Answer({ row }) {
   ] : [
     { label: "Test every", value: every(row.use?.value, row.use?.unit) },
     r.at_recommended && { label: "Failed when needed", value: pct(r.at_recommended.mean_unavailability), hint: "of the time, on average" },
-    r.current && { label: "Now", value: pct(r.current.mean_unavailability), hint: r.current.meets_target === false ? "Target: not met" : "Target: met" },
+    r.current && { label: "At the current interval", value: pct(r.current.mean_unavailability), hint: `failed when needed, on average · ${r.current.meets_target === false ? "target not met" : "target met"}` },
+    r.since_last_test && { label: "Failed today", value: pct(r.since_last_test.chance_failed), hint: `chance, ${r.since_last_test.days.toLocaleString()} days since the last test (${r.since_last_test.last_done})` },
   ];
   return (
     <div className="to-answer">
