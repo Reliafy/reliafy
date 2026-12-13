@@ -10,6 +10,7 @@ from backend.maintenance.core.helpers import _text, _with_first, derived_title, 
 from backend.maintenance.core.limits import MAX_PART_LISTINGS
 from backend.maintenance.projectors.rcm import _STANDARD_FIELDS, _links_note
 from backend.maintenance.projectors.tasks import _ANALYSIS, _TASK_EXTRAS
+from backend.maintenance.task_copy import copy_settings, emit_settings
 from backend.maintenance.core import limits as _limits
 
 
@@ -221,6 +222,7 @@ class PositionOps:
         copied_modes: dict[str, str] = {}  # every copied failure mode -> its copy (across the branch)
         copied_tasks: list[tuple[list, str]] = []  # (the modes a task prevented, its copy's id)
         task_copies: dict[str, str] = {}  # every copied task -> its copy
+        settings_of: list[tuple[dict, str]] = []  # (a copied task, its copy): its settings, once every mode is there
         self._quota("Position", _limits.MAX_POSITIONS, adding=len(plan))
         self._quota("PartListing", MAX_PART_LISTINGS, adding=sum(len(x[6]) for x in plan), what="parts-list entries")
         for src, pid, label, parent, modes, tasks, listings, place in plan:
@@ -307,12 +309,7 @@ class PositionOps:
                   | ({"failure_mode_ids": linked} if len(linked) > 1 else {}))
                 copied_tasks.append((mitigates, tid))
                 task_copies[task["id"]] = tid
-                # Its LSA record too, less the measuring points a tool reads (the copy has none yet).
-                if task.get("resources"):
-                    record = dict(task["resources"])
-                    if record.get("tools"):
-                        record["tools"] = [{k: v for k, v in x.items() if k != "point_id"} for x in record["tools"]]
-                    self._emit("task.resources_set", {"id": tid, "resources": record})
+                settings_of.append((task, tid))
                 # The decision's own task, where this task was one: the copy's.
                 for fm in modes:
                     if fm.get("task_id") == task["id"] and fm["id"] in mode_ids:
@@ -328,6 +325,11 @@ class PositionOps:
             for old_mode in mitigates:
                 if old_mode in copied_modes and self.s.edge(self.org, "MITIGATES", tid, copied_modes[old_mode]) is None:
                     self._emit("task.linked", {"id": tid, "failure_mode_id": copied_modes[old_mode], "on": today})
+        # Each task's settings (supporting, its trigger, its LSA record less the measuring points a
+        # tool reads, what it restores, its rule, season and costs: task_copy.py), its failure modes
+        # the copies'. A mode outside the branch isn't copied: left out.
+        for task, tid in settings_of:
+            emit_settings(self._emit, tid, copy_settings(task, copied_modes.get))
         # A combination of tasks comes with its copies (a task above the branch isn't copied: none).
         for plan_row in plan:
             for fm in plan_row[4]:

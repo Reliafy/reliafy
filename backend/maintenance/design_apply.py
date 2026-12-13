@@ -43,6 +43,7 @@ import hashlib
 import json
 
 from backend.maintenance.store import GraphStore, new_id
+from backend.maintenance.task_copy import SETTINGS, copy_settings, emit_settings, settings_view
 from backend.maintenance.core import helpers as _helpers
 from backend.maintenance.core import limits as _limits
 from backend.maintenance.core import errors as _errors
@@ -57,8 +58,12 @@ APPLIES_SHOWN = 20  # recent Applies listed on a product
 UNDONE = "Apply undone."  # the reason on what an undo retires: as if it had never been added
 
 
-def task_fingerprint(task: dict | None) -> str:
+def task_fingerprint(task: dict | None, settings: dict | None = None) -> str:
+    """A task's fields (and, when it has any, its settings in comparable form: task_copy.settings_view)
+    as a short hash. A task with no settings hashes as it did before settings were compared."""
     body = {k: (task or {}).get(k) for k in TASK_FIELDS}
+    if settings:
+        body["settings"] = settings
     return hashlib.sha1(json.dumps(body, sort_keys=True, default=str).encode()).hexdigest()[:20]
 
 
@@ -117,12 +122,32 @@ class DesignApplyOps:
 
     # -- provenance
 
+    def _mode_words(self, mode_id: str) -> str:
+        fm = self.s.node(self.org, mode_id) if mode_id else None
+        return ((fm or {}).get("text") or "").strip().lower()
+
+    def _task_print(self, task: dict | None) -> str:
+        """task_fingerprint with the task's settings, each failure mode by its words."""
+        return task_fingerprint(task, settings_view(task or {}, self._mode_words))
+
+    def _edited_on_item(self, copy: dict) -> bool:
+        """Whether a built task was edited since it last took its design's (its hash then, with or
+        without settings: one stamped before settings were compared has the plain hash)."""
+        fd = copy.get("from_design") or {}
+        return bool(fd.get("hash")) and fd["hash"] not in (self._task_print(copy), task_fingerprint(copy))
+
+    def _settings_for(self, design_task: dict, built_pid: str) -> dict:
+        """A design task's settings for its copy on a built position: its failure modes the built
+        position's of the same words."""
+        by_text = {(fm.get("text") or "").strip().lower(): fm["id"] for fm in self._modes_on(built_pid)}
+        return copy_settings(design_task, lambda mid: by_text.get(self._mode_words(mid)) if mid else None)
+
     def _stamp_task_copies(self, task_map: dict[str, str]) -> None:
         """Each copied task (design task id -> copy id) knows where it came from."""
         for src, dst in task_map.items():
             task = self.s.node(self.org, src)
             self._emit("task.updated", {"id": dst, "changes": {
-                "from_design": {"task_id": src, "hash": task_fingerprint(task)}}})
+                "from_design": {"task_id": src, "hash": self._task_print(task)}}})
 
     # -- life models follow the design
 
@@ -280,8 +305,8 @@ class DesignApplyOps:
                 by_name.setdefault((t.get("name") or "").strip().lower(), t)
         return by_src, by_name
 
-    @staticmethod
-    def _task_detail(design_task: dict, copy: dict) -> str:
+    def _task_detail(self, design_task: dict, copy: dict) -> str:
+        words = self._mode_words
         parts = []
         if (design_task.get("interval"), design_task.get("unit")) != (copy.get("interval"), copy.get("unit")):
             parts.append(f"{_interval_words(copy)} → {_interval_words(design_task).replace('every ', '', 1)}")
@@ -289,6 +314,8 @@ class DesignApplyOps:
             parts.append(f"name “{copy.get('name')}” → “{design_task.get('name')}”")
         rest = [k for k in TASK_FIELDS if k not in ("name", "interval", "unit")
                 and design_task.get(k) != copy.get(k)]
+        mine, theirs = settings_view(copy, words), settings_view(design_task, words)
+        rest += [k for k in SETTINGS if mine.get(k) != theirs.get(k)]
         if rest:
             parts.append(", ".join(k.replace("_", " ") for k in rest) + " changed")
         return "; ".join(parts)
@@ -366,12 +393,11 @@ class DesignApplyOps:
                                            "detail": _interval_words(dt), "reason": "Retired on the item",
                                            "copy": {"kind": "task", "id": copy["id"]}})
                     continue
-                if task_fingerprint(dt) == task_fingerprint(copy):
+                if self._task_print(dt) == self._task_print(copy):
                     continue
                 entry = base | {"key": f"task~:{dt['id']}", "kind": "task_changed", "built_id": copy["id"],
                                 "detail": self._task_detail(dt, copy)}
-                fd = copy.get("from_design") or {}
-                if fd.get("hash") and task_fingerprint(copy) != fd["hash"]:
+                if self._edited_on_item(copy):
                     skipped.append(entry | {"reason": "Edited on the item", "copy": {"kind": "task", "id": copy["id"]}})
                 else:
                     changes.append(entry | {"default": True})
@@ -385,8 +411,7 @@ class DesignApplyOps:
                 entry = {"key": f"task-:{src}", "kind": "task_retired", "design_id": src, "built_id": copy["id"],
                          "where": path[d["id"]], "what": copy.get("name") or "", "since": since(dt.get("retired_on")),
                          "detail": ""}
-                fd = copy.get("from_design") or {}
-                if fd.get("hash") and task_fingerprint(copy) != fd["hash"]:
+                if self._edited_on_item(copy):
                     skipped.append(entry | {"reason": "Edited on the item", "copy": {"kind": "task", "id": copy["id"]}})
                 else:
                     changes.append(entry | {"default": True})
@@ -581,9 +606,11 @@ class DesignApplyOps:
             dt, copy = self._get(c["design_id"], "Task"), self._get(c["built_id"], "Task")
             changes = {k: dt.get(k) for k in TASK_FIELDS if dt.get(k) != copy.get(k)}
             rec["task_changes"].append({"id": copy["id"], "old": {k: copy.get(k) for k in changes},
+                                        "old_settings": {k: copy.get(k) for k in SETTINGS if copy.get(k) is not None},
                                         "old_from_design": copy.get("from_design")})
+            emit_settings(self._emit, copy["id"], self._settings_for(dt, self._task_subject(copy)), copy)
             self._emit("task.updated", {"id": copy["id"], "changes": changes | {
-                "from_design": {"task_id": dt["id"], "hash": task_fingerprint(dt)}}})
+                "from_design": {"task_id": dt["id"], "hash": self._task_print(dt)}}})
         for c in by_kind.get("task_retired", []):
             self._emit("task.retired", {"id": c["built_id"], "on": today, "reason": "Retired on the design."})
             rec["tasks_retired"].append(c["built_id"])
@@ -614,8 +641,9 @@ class DesignApplyOps:
             **{k: dt.get(k) for k in ("outcome", "interval", "unit")},
             **{k: dt[k] for k in _TASK_EXTRAS if k in dt and k != "point_id"}, "name": dt.get("name") or "",
         } | ({"failure_mode_ids": linked} if len(linked) > 1 else {}))
+        emit_settings(self._emit, tid, self._settings_for(dt, built_pid))
         self._emit("task.updated", {"id": tid, "changes": {"from_design": {"task_id": dt["id"],
-                                                                            "hash": task_fingerprint(dt)}}})
+                                                                            "hash": self._task_print(dt)}}})
         return tid
 
     # -- Undo
@@ -658,10 +686,11 @@ class DesignApplyOps:
                         self._emit("task.retired", {"id": tid, "on": today, "reason": UNDONE})
                 for ch in rec.get("task_changes") or []:
                     task = self.s.node(self.org, ch["id"]) or {}
-                    fd = task.get("from_design") or {}
-                    if fd.get("hash") and task_fingerprint(task) != fd["hash"]:
+                    if self._edited_on_item(task):
                         skipped.append(f"{task.get('name') or 'A task'} was edited on the item since: left as it is.")
                         continue
+                    if "old_settings" in ch:
+                        emit_settings(self._emit, ch["id"], ch["old_settings"], task)
                     self._emit("task.updated", {"id": ch["id"], "changes": dict(ch["old"])
                                                 | {"from_design": ch.get("old_from_design")}})
                 for tid in (rec.get("tasks_retired") or []):
@@ -763,8 +792,9 @@ class DesignApplyOps:
             self._emit("position.model_relinked", {"id": copy["id"], "model_id": design["model_id"],
                                                    "name": design.get("name") or "", "note": design.get("note") or ""})
         else:
+            emit_settings(self._emit, copy["id"], self._settings_for(design, self._task_subject(copy)), copy)
             self._emit("task.updated", {"id": copy["id"], "changes": {k: design.get(k) for k in TASK_FIELDS} | {
-                "from_design": {"task_id": design["id"], "hash": task_fingerprint(design)}}})
+                "from_design": {"task_id": design["id"], "hash": self._task_print(design)}}})
         self._emit("copy.follow_reset", {"kind": kind, "copy_id": copy["id"], "design_id": design["id"],
                                          "on": self.today()})
         return out | {"follows_design": True, "message": "It follows the design's again."}
