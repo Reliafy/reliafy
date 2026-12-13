@@ -171,6 +171,7 @@ function EffectsPanel({ result, split }) {
                ]}>
         </Panel>
       )}
+      {result.se_note && <p className="life-method text-muted xs">{result.se_note}</p>}
       <CiNote params={params} note={result.ci_note} level={ciPct(result)} />
       <p className="life-method text-muted xs">
         {hasStandardErrors(result)

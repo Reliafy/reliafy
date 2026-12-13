@@ -246,6 +246,15 @@ def _fit_regression(
         left_out("fitting.regression._fit_regression")
         ses = None
 
+    late_entry = k_dist > 0 and _has_late_entry(df, mapping)
+    if late_entry:
+        # SurPyval's covariance for a parametric regression with late entry is wrong (#1150): on
+        # HWF-J01's drives the KV-10 coefficient's SE came back 0.0038 (row file) or 0.038 (counts)
+        # against 0.041 from the likelihood by hand, and TS-12's nan or 0.024 against 0.042. A wrong
+        # interval is worse than none: no SEs, intervals, p-values or bounds, and the reason said.
+        ses = None
+        model.app_bounds_reason = LATE_ENTRY_NOTE
+
     def _ci(i, bounds=(None, None)):
         if ses is None or not np.isfinite(ses[i]):
             return None
@@ -376,6 +385,8 @@ def _fit_regression(
     bases = base_levels(feature_names, fields)
     if bases:
         extra["base_levels"] = bases
+    if late_entry:
+        extra["se_note"] = LATE_ENTRY_NOTE
     if cox_opts:
         extra["options"] = {regression_diagnostics.COX_KEY: cox_opts}
     if frailty_family:
@@ -398,6 +409,20 @@ def _fit_regression(
         "validation": validate_regression(model, df, mapping, raw_vars),
         "diagnostics": diagnostics,
     }, mapping)
+
+
+LATE_ENTRY_NOTE = ("No standard errors, intervals, p-values or bounds: with late entry (units watched from an "
+                   "entry age) SurPyval's covariance for this model isn't right yet, so they would be too narrow. "
+                   "The estimates themselves are right.")
+
+
+def _has_late_entry(df: pd.DataFrame, mapping: dict) -> bool:
+    """Whether any row enters late (a finite entry age above 0 in the mapped ``tl`` column)."""
+    col = mapping.get("tl")
+    if not col or col not in df.columns:
+        return False
+    tl = pd.to_numeric(df[col], errors="coerce").to_numpy(dtype=float)
+    return bool((np.isfinite(tl) & (tl > 0)).any())
 
 
 def wald_p(value: Optional[float], se: Optional[float]) -> Optional[float]:

@@ -176,6 +176,7 @@ def _effect_lines(entry: dict, distribution: str, results: dict) -> list[str]:
     ratio_label = fitting._RATIO_LABELS.get(effect)
     sign = fitting._RATIO_SIGN.get(effect, 1.0)
     no_max = bool(results.get("no_finite_maximum"))
+    late = bool(results.get("se_note"))  # late entry: the page withholds every SE (fitting.regression)
     lines = [
         "",
         "# ---- The numbers on the page ----",
@@ -186,6 +187,7 @@ def _effect_lines(entry: dict, distribution: str, results: dict) -> list[str]:
         "    ses = ses if ses.size == params.size else None",
         "except Exception:  # no standard errors (a Cox model may have none for its baseline)",
         "    ses = None",
+        *(["ses = None  # as on the page: with late entry SurPyval's covariance isn't right yet"] if late else []),
         "",
         "",
         "def interval(i, lower=None, upper=None):",
