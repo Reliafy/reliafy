@@ -5,7 +5,7 @@ import Panel from "./Panel.jsx";
 import ModelNextSteps from "./ModelNextSteps.jsx";
 import { openGuide } from "./HelpButton.jsx";
 import { formatCount, formatDecimals, formatNumber } from "../format.js";
-import { bestFitSentence, compareRows, criterionLabel, exponentialMean, timeAtValue } from "../lifeResults.js";
+import { bestFitSentence, compareRows, criterionLabel, exponentialMean, medianLife, timeAtValue } from "../lifeResults.js";
 import { unitInText } from "./unitText.js";
 import { PARAMS, extraParamView, paramLabel } from "../paramLabels.js";
 import ScrollCue from "./ui/ScrollCue.jsx";
@@ -88,7 +88,7 @@ export function lifeFigure(result, friendly = null) {
 export function headlineLife(result) {
   const mean = distId(result) === "exponential" ? exponentialMean(result) : null;
   if (mean != null) return mean;
-  return result.life?.b_lives?.find((b) => b.label === "B50")?.value ?? lifeFromCurve(result, 0.5);
+  return medianLife(result, () => lifeFromCurve(result, 0.5))?.value ?? null;
 }
 
 function lifeFigureText(result, friendly) {
@@ -112,8 +112,14 @@ function lifeFigureText(result, friendly) {
     return { title: `Mean life (${how})`, short: life, text: <>Mean life ({how}): <b>{life}</b></> };
   }
   // B50 from the fit when it carries its B-lives (#288); else off the curve.
-  const median = result.life?.b_lives?.find((b) => b.label === "B50")?.value ?? lifeFromCurve(result, 0.5);
-  if (median == null) return null;
+  const med = medianLife(result, () => lifeFromCurve(result, 0.5));
+  if (med == null) return null;
+  if (med.between) {
+    // Inspection data: the interval the median falls in, never a point read off the curve.
+    const span = `between ${formatNumber(med.between[0])} and ${formatNumber(med.between[1])}${unit}`;
+    return { title: "Median life (B50)", short: span, text: <>Median life (B50): <b>{span}</b></> };
+  }
+  const median = med.value;
   const life = `${formatNumber(median)}${unit}${also(median)}`;
   if (id === "lognormal") {
     // μ and σ are on log time (#292): which scale they are on is a label, not a reading.

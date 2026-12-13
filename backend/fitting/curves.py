@@ -191,8 +191,14 @@ def _eval_functions(model, grid, Z=None) -> dict:
     curves = {"x": grid.tolist()}
     raw = {}
     outside = False
+    # A non-parametric estimate's hf and df are the jumps at its steps (a share per step), not a rate
+    # per unit time: shown or exported as a rate they read ~1,000 times too large on a 1,000 h step
+    # (ANA-NRP-04). They are left out, as a model with no hazard's are.
+    from backend import np_life
+
+    per_step = np_life.is_nonparametric(model)
     for fn in ("sf", "ff", "hf", "Hf", "df"):
-        func = getattr(model, fn, None)
+        func = None if per_step and fn in ("hf", "df") else getattr(model, fn, None)
         if func is None:
             # Buckley-James has no hazard or density (#179): those are absent.
             curves[fn] = None

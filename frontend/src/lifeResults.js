@@ -87,6 +87,20 @@ export function exponentialMean(result) {
   return gamma + 1 / rate;
 }
 
+// A fit's median life (B50) as the model gives it: ``{ value }``, or ``{ between: [a, b] }`` for
+// inspection data (the estimate knows only the interval it falls in). Read off the drawn curve
+// (``fromCurve()``) only for a fit that carries no B-lives at all: a curve on a grid is never a
+// count model's quantile or a step estimate's (Turnbull 5,020 h against B50 4,000–5,000; a discrete
+// Weibull's 277 against its 278). Null when it isn't reached.
+export function medianLife(result, fromCurve) {
+  const b50 = result?.life?.b_lives?.find((b) => b.label === "B50");
+  if (b50?.value != null) return { value: b50.value };
+  if (b50?.between) return { between: b50.between };
+  if (result?.life?.b_lives) return null;
+  const v = fromCurve ? fromCurve() : null;
+  return v == null ? null : { value: v };
+}
+
 export function timeAtValue(x, y, target) {
   if (!x || !y) return null;
   for (let i = 1; i < x.length; i++) {

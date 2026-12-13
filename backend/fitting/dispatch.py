@@ -234,9 +234,10 @@ def fit(
     if result.get("mixture_summary") and result["unit"]:
         result["mixture_summary"] = (mixture_summary(result, unit_in_text(result["unit"]))
                                      or result["mixture_summary"])
-    if result.get("kind") in ("distribution", "nonparametric"):
+    if result.get("kind") in ("distribution", "nonparametric", "discrete"):
         # B-lives and MTTF with their 90% lower bounds (#288); a
-        # non-parametric estimate's mean life is restricted (#85).
+        # non-parametric estimate's mean life is restricted (#85). A count model's
+        # B-lives are its own discrete quantiles, never read off the drawn curve (#1152).
         entry = _MODEL_STORE.get((result.get("functions") or {}).get("model_id"))
         life = life_bounds.life_for(entry and entry.get("model"), bool(result.get("no_finite_maximum")))
         if life:
