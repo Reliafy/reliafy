@@ -407,6 +407,14 @@ def _accelerated(body: dict, result: dict) -> tuple[list[str], list[str]]:
     d = result["distribution_id"]
     alpha = tp_service._alpha(body.get("confidence"))
     lm_key = result["life_model"]  # SurPyval's name for the life-stress model
+    # The answer's stresses are in the unit said (°C for a thermal model given °C);
+    # SurPyval's thermal models read kelvin, so the script works in kelvin and prints °C.
+    celsius = result.get("life_model_id") in tp_service._THERMAL and result.get("stress_unit") == "°C"
+    off = 273.15 if celsius else 0.0
+
+    def kelvin(v) -> str:
+        return px.num(float(v) + off)
+
     common = (f"use_stress=USE_STRESS, censor_time=TEST_LENGTH, p={px.num(result['p'])}, alpha_ci=ALPHA")
     lines = [
         _dist_line(d),
@@ -416,14 +424,16 @@ def _accelerated(body: dict, result: dict) -> tuple[list[str], list[str]]:
         f"LIFE_MODEL = accelerated_life.LIFE_MODELS[{lm_key!r}]",
         f"LIFE_PARAMS = {px.literal({k: float(v) for k, v in result['life_params'].items()})}",
         f"SHAPE = {px.num(result['shape'])}  # Weibull beta or lognormal sigma, the same at every stress",
-        f"USE_STRESS = {px.num(result['use_stress'])}  # where the life is estimated",
+        f"USE_STRESS = {kelvin(result['use_stress'])}  # where the life is estimated"
+        + (f" ({px.num(result['use_stress'])} °C in kelvin)" if celsius else ""),
+        *(["KELVIN = 273.15  # the stresses are temperatures in kelvin; printed back in °C"] if celsius else []),
         f"TEST_LENGTH = {px.num(result['censor_time'])}  # every unit runs this long",
         f"ALPHA = {px.num(alpha)}  # 1 - confidence",
         f"UNIT = {_u(result)}",
         "",
     ]
     if result["mode"] == "plan":
-        hi = tp_service._stress(body.get("high_stress"), "Highest stress")
+        hi = tp_service._stress(body.get("high_stress"), "Highest stress") + off
         n = _demo_count(body.get("units"), "Units on test", 2, 100_000)
         k = len(result["stresses"])
         alloc = body.get("allocation")
@@ -442,13 +452,13 @@ def _accelerated(body: dict, result: dict) -> tuple[list[str], list[str]]:
         lines += [
             *px.comment("The precision of the test you propose: these stresses, these units at each."),
             f"plan = tp.accelerated_test_precision(DIST, LIFE_MODEL, LIFE_PARAMS, SHAPE, "
-            f"stresses={px.literal([float(s) for s in result['stresses']])}, "
+            f"stresses={px.literal([float(s) + off for s in result['stresses']])}, "
             f"units={px.literal([int(u) for u in result['units']])}, {common})",
         ]
     lines += [
         "",
         "for i, (s, u, f) in enumerate(zip(plan.stresses, plan.units, plan.expected_failures), start=1):",
-        "    print_value(f'Stress {i}', s)",
+        "    print_value(f'Stress {i}', s - KELVIN)" if celsius else "    print_value(f'Stress {i}', s)",
         "    print_value(f'Units at stress {i}', u)",
         "    print_value(f'Expected failures at stress {i}', f)",
         "print_value('Expected failures in all', sum(plan.expected_failures))",
