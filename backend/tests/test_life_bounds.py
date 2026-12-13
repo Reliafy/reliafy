@@ -288,3 +288,22 @@ def test_time_at_reliability_refuses_targets_above_a_zero_inflated_start():
     assert above["time"] is None and "starts at 99.8%" in above["note"]
     assert at["time"] == 0.0 and "note" not in at
     assert b10["time"] == pytest.approx(30.0 * (-np.log(0.9 / 0.998)) ** (1 / 2.5), rel=1e-6)
+
+
+def test_offset_fit_bounds_say_gamma_is_held_fixed():
+    # A 3-parameter Weibull: SurPyval's Fisher-matrix B10 bound holds γ at its estimate. The bound
+    # stays (it is what SurPyval gives, and the likelihood-ratio one is undefined at this level), and
+    # the card now says γ's uncertainty isn't in it; the mean life keeps its bound under that note.
+    from backend import life_bounds as lb
+
+    x = np.array([1764.0, 1870, 2007, 2101, 2154, 2230, 2302, 2390, 2460, 2551, 2680, 2790, 2950, 3200, 3500,
+                  3900, 4400, 5100])
+    model = Weibull.fit(x=x, offset=True)
+    assert model.gamma > 0
+    out = lb.life_summary(model, 0.9)
+    assert out["bounds_note"] == lb.OFFSET_NOTE
+    b10 = next(b for b in out["b_lives"] if b["label"] == "B10")
+    assert b10["lower"] is not None and b10["lower"] < b10["value"]
+    assert out["mttf"]["lower"] is not None
+    plain = lb.life_summary(Weibull.fit(x=x), 0.9)
+    assert plain["bounds_note"] is None

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  bestFitSentence, boundSideFor, boundWords, checkTime, compareRows, perUnit, precisePercent, startingTime, stretchTo,
+  bestFitSentence, boundSideFor, boundWords, checkTime, compareRows, exponentialMean, perUnit, precisePercent, startingTime, stretchTo,
   timeAtValue, timeInWords,
 } from "./lifeResults.js";
 
@@ -237,4 +237,12 @@ test("a missing score is no score, never 0: the rows LifeSummary, Diagnostics an
   assert.deepEqual(rows.map((r) => r.id), ["a", "d"]);
   assert.equal(rows[0].delta, 0);
   assert.ok(rows[0].current);
+});
+
+test("exponentialMean: an offset exponential's mean is γ + 1/λ, not 1/λ", () => {
+  // ANA-FIT-07: γ 1,764 h, 1/λ 1,810 h → mean 3,574 h (the header's 3,570), not 1,810.
+  const params = [{ name: "failure_rate", value: 1 / 1810 }];
+  assert.equal(Math.round(exponentialMean({ params, extras: { gamma: 1764 } })), 3574);
+  assert.equal(Math.round(exponentialMean({ params })), 1810);
+  assert.equal(exponentialMean({ params: [] }), null);
 });

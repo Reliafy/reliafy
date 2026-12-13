@@ -5,7 +5,7 @@ import Panel from "./Panel.jsx";
 import ModelNextSteps from "./ModelNextSteps.jsx";
 import { openGuide } from "./HelpButton.jsx";
 import { formatCount, formatDecimals, formatNumber } from "../format.js";
-import { bestFitSentence, compareRows, criterionLabel, timeAtValue } from "../lifeResults.js";
+import { bestFitSentence, compareRows, criterionLabel, exponentialMean, timeAtValue } from "../lifeResults.js";
 import { unitInText } from "./unitText.js";
 import { PARAMS, extraParamView, paramLabel } from "../paramLabels.js";
 import ScrollCue from "./ui/ScrollCue.jsx";
@@ -86,8 +86,8 @@ export function lifeFigure(result, friendly = null) {
 // The headline life of a fit, in its own unit: the median (B50), or for an
 // exponential the mean.
 export function headlineLife(result) {
-  const rate = (result.params || []).find((p) => p.name === "failure_rate")?.value;
-  if (distId(result) === "exponential" && rate) return 1 / rate;
+  const mean = distId(result) === "exponential" ? exponentialMean(result) : null;
+  if (mean != null) return mean;
   return result.life?.b_lives?.find((b) => b.label === "B50")?.value ?? lifeFromCurve(result, 0.5);
 }
 
@@ -105,10 +105,11 @@ function lifeFigureText(result, friendly) {
     return { title: "Shape β", short: "2 (fixed)",
              text: "Rayleigh is a Weibull with its shape fixed at 2: assumed by the model, not estimated from the data." };
   }
-  if (id === "exponential" && byName.failure_rate) {
-    const mean = 1 / byName.failure_rate.value;
+  if (id === "exponential" && byName.failure_rate && exponentialMean(result) != null) {
+    const mean = exponentialMean(result);
     const life = `${formatNumber(mean)}${unit}${also(mean)}`;
-    return { title: "Mean life (1/λ)", short: life, text: <>Mean life (1/λ): <b>{life}</b></> };
+    const how = Number(result.extras?.gamma) ? "γ + 1/λ" : "1/λ";
+    return { title: `Mean life (${how})`, short: life, text: <>Mean life ({how}): <b>{life}</b></> };
   }
   // B50 from the fit when it carries its B-lives (#288); else off the curve.
   const median = result.life?.b_lives?.find((b) => b.label === "B50")?.value ?? lifeFromCurve(result, 0.5);

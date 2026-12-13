@@ -78,6 +78,15 @@ export function boundWords(level, bound, lower, upper, fmt = String, noun = "") 
 
 // The time at which a falling curve ``y`` (over ``x``) first reaches
 // ``target``, by linear interpolation; null when it never does on the grid.
+// An exponential fit's mean life: γ + 1/λ, the offset γ included when the fit has one
+// (an offset exponential fails at none before γ). Null without a rate.
+export function exponentialMean(result) {
+  const rate = (result?.params || []).find((p) => p.name === "failure_rate")?.value;
+  if (!(rate > 0)) return null;
+  const gamma = Number(result?.extras?.gamma) || 0;
+  return gamma + 1 / rate;
+}
+
 export function timeAtValue(x, y, target) {
   if (!x || !y) return null;
   for (let i = 1; i < x.length; i++) {
