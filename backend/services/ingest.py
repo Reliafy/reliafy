@@ -292,8 +292,58 @@ def append_measurements(db, tracked_fleet_id: str, uid: str, rows: list[dict]) -
 
 # ---- dataset lives -------------------------------------------------------------
 
+def _unit_id_column(db, dataset, uid: str, existing: pd.DataFrame, rows_df: pd.DataFrame) -> str | None:
+    """The column naming each unit: the dataset's reading's unit id, else the one a fresh reading
+    guesses, else the only text column whose every value is filled and different ("actuator":
+    VA-01, VA-02...). None when there's no such column, or more than one candidate."""
+    from backend.services import dataset_reading
+
+    named = []
+    try:
+        named.append(dataset_reading.for_dataset_db(db, dataset, [uid])[0].get("i"))
+    except Exception:  # noqa: BLE001 - no saved reading
+        pass
+    try:
+        named.append(dataset_reading.guess_for_bytes(existing.to_csv(index=False).encode()).get("i"))
+    except Exception:  # noqa: BLE001 - nothing guessed
+        pass
+    for col in named:
+        if col and col in existing.columns and col in rows_df.columns:
+            return col
+    candidates = [
+        c for c in existing.columns
+        if c in rows_df.columns and not pd.api.types.is_numeric_dtype(existing[c])
+        and existing[c].notna().all() and existing[c].astype(str).str.strip().is_unique
+        and len(existing) > 1
+    ]
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def _drop_units_sent_again(db, dataset, uid: str, existing: pd.DataFrame,
+                           rows_df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
+    """Lives keyed by a unit id (the dataset's reading names one, one row per unit): a unit sent again
+    is its newer row, so its old row is dropped rather than counted twice (a re-export of the whole
+    fleet stays the fleet, not two copies of it). Returns the existing rows to keep and how many were
+    replaced. A dataset with no unit id, or several rows per unit (events), is appended as before."""
+    col = _unit_id_column(db, dataset, uid, existing, rows_df)
+    if not col:
+        return existing, 0
+    old_ids = existing[col].dropna().astype(str).str.strip()
+    if old_ids.duplicated().any():
+        return existing, 0  # several rows per unit already: rows are events, not lives
+    new_ids = rows_df[col].dropna().astype(str).str.strip()
+    twice = sorted(set(new_ids[new_ids.duplicated()]))
+    if twice:
+        shown = ", ".join(twice[:5])
+        raise IngestError(f"Each unit is one row in this dataset ('{col}'), but these units are sent more than "
+                          f"once: {shown}. Send one row per unit, with its latest age and status.")
+    again = existing[col].astype(str).str.strip().isin(set(new_ids)) & existing[col].notna()
+    return existing[~again], int(again.sum())
+
+
 def append_dataset_rows(db, dataset_id: str, uid: str, rows_df: pd.DataFrame, refit: bool = True) -> dict:
-    """Append rows to a dataset and (by default) refit its models in place."""
+    """Append rows to a dataset and (by default) refit its models in place. A unit already in a
+    dataset of one row per unit is replaced by its new row (:func:`_drop_units_sent_again`)."""
     dataset = datasets_service.get_dataset(db, dataset_id, owner_id=uid)
     if dataset is None or dataset.owner_id != uid:
         raise IngestError("Dataset not found (or not yours).", 404)
@@ -310,6 +360,7 @@ def append_dataset_rows(db, dataset_id: str, uid: str, rows_df: pd.DataFrame, re
             f"The dataset's columns are: {', '.join(map(str, existing.columns))}."
         )
 
+    existing, replaced = _drop_units_sent_again(db, dataset, uid, existing, rows_df)
     combined = pd.concat([existing, rows_df], ignore_index=True)
     csv_bytes = combined.to_csv(index=False).encode()
     from backend import config, storage
@@ -319,7 +370,8 @@ def append_dataset_rows(db, dataset_id: str, uid: str, rows_df: pd.DataFrame, re
 
     digest = storage.checksum(csv_bytes)
     if digest == dataset.checksum:
-        return {"dataset": dataset.name, "appended": 0, "n_rows": int(existing.shape[0]), "refit": []}
+        return {"dataset": dataset.name, "appended": 0, "replaced": 0, "n_rows": int(combined.shape[0]),
+                "refit": []}
 
     db.datasets.update_one(
         {"_id": dataset_id, "owner_id": uid},
@@ -361,7 +413,8 @@ def append_dataset_rows(db, dataset_id: str, uid: str, rows_df: pd.DataFrame, re
 
     return {
         "dataset": dataset.name,
-        "appended": int(rows_df.shape[0]),
+        "appended": int(rows_df.shape[0]) - replaced,
+        "replaced": replaced,
         "n_rows": int(combined.shape[0]),
         "refit": refit_report,
     }

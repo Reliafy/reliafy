@@ -1201,13 +1201,20 @@ built from it, in place** — RCM evidence, RBD blocks, and fleet forecasts
 that reference those models see the new fits immediately. Pass `?refit=false`
 to append without refitting.
 
+A dataset of one row per unit (a unit id column: the reading's, or the one
+text column whose values are all different) keeps one row per unit: a unit
+sent again replaces its old row, so re-sending the whole fleet's export
+doesn't count it twice. A unit sent twice in one request is refused. A
+dataset with several rows per unit (events) is appended as it is.
+
 ```bash
 curl -X POST "https://reliafy.com/api/ingest/datasets/$DS/lives" \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: text/csv" \
   --data-binary @new_failures.csv
 ```
 
-Response reports what was appended and each model's refit outcome.
+Response reports what was appended (`appended`, new units), `replaced` (units
+sent again), `n_rows` and each model's refit outcome.
 
 ---
 
