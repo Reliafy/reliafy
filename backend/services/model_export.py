@@ -383,13 +383,19 @@ def _life_lines(unit: str, *, bounds: bool, how: str = "parametric", exact: bool
         lines.append("mean_lower = None")
     lines.append(f"print_bound(\"Mean life\", mean, mean_lower, unit={u})")
     if bounds:
-        lines += _GIVEN_AGE_LINES(u)
+        lines += _GIVEN_AGE_LINES(u, exact=exact)
     return lines
 
 
-def _GIVEN_AGE_LINES(u: str) -> list[str]:  # noqa: N802 - a block of script text
+def _GIVEN_AGE_LINES(u: str, exact: bool = False) -> list[str]:  # noqa: N802 - a block of script text
     """The Calculator given a survived age (backend/conditional_life.py): the conditional reliability
-    with its 90% one-sided lower bound, and the mean remaining life with its 90% lower bound."""
+    with its 90% one-sided lower bound, and the mean remaining life with its 90% lower bound. A constant
+    rate forgets the age: both take the exact chi-square bounds of the life from new."""
+    # A constant rate forgets the age survived: R(FURTHER | AGE) = R(FURTHER) and the mean remaining
+    # life is the mean life, each with the exact chi-square bound, not the delta method's.
+    exact_r = ["r_given_lower = float(np.exp(-FURTHER * rate_upper(0.10)))  # exact (chi-square): R(FURTHER)"] \
+        if exact else []
+    tail = ["mrl_lower = 1 / rate_upper(0.10)  # exact (chi-square): the mean life's bound"] if exact else []
     return [
         "",
         "# Given a survived age (the Calculator's \"Age now\" and \"Remaining life\"): the chance a",
@@ -436,11 +442,13 @@ def _GIVEN_AGE_LINES(u: str) -> list[str]:  # noqa: N802 - a block of script tex
         "    r_given, r_given_lower = conditional_reliability(model, FURTHER, AGE)",
         "except Exception:",
         "    r_given, r_given_lower = float(model.cs(FURTHER, AGE)), None",
+        *exact_r,
         "print_bound(\"Conditional reliability\", r_given, r_given_lower)",
         "try:",
         "    mrl_lower = float(np.ravel(model.mrl_cb(AGE, alpha_ci=0.10, bound=\"lower\"))[0])",
         "except Exception:",
         "    mrl_lower = None",
+        *tail,
         f"print_bound(\"Mean remaining life\", float(np.ravel(model.mrl(AGE))[0]), mrl_lower, unit={u})",
     ]
 

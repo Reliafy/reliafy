@@ -40,7 +40,11 @@ def test_exponential_is_memoryless_so_its_conditional_bound_is_the_bound_from_ne
     e = Exponential.fit(X, C)
     got = cl.conditional_reliability(e, [25], 40)["points"][0]
     assert got["reliability"] == pytest.approx(float(e.sf(25)), rel=1e-9)
-    assert got["lower"] == pytest.approx(float(e.cb(25, on="sf", alpha_ci=0.1, bound="lower")), rel=1e-6)
+    # The bound from new the app shows for a constant rate is the exact chi-square one (#1158).
+    from backend import exact_exponential
+
+    info = exact_exponential.life_data(e)
+    assert got["lower"] == pytest.approx(float(exact_exponential.band(info, [25.0], "sf", 0.1, "lower")[0]), rel=1e-6)
     assert got["upper"] is None
 
 

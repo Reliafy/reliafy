@@ -119,6 +119,8 @@ def test_download_as_python_prints_the_exact_bounds(export_client, tmp_path):  #
     close(printed["Mean life"]["bound"], res["life"]["mttf"]["lower"])
     b10 = next(b for b in res["life"]["b_lives"] if b["label"] == "B10")
     close(printed["B10"]["bound"], b10["lower"])
+    # Given a survived age: the same exact bounds (a constant rate forgets the age).
+    close(printed["Mean remaining life"]["bound"], 20000 / 7.779440)
 
 
 def test_field_data_with_short_suspensions_is_time_terminated():
@@ -133,3 +135,24 @@ def test_field_data_with_short_suspensions_is_time_terminated():
     assert r["life"]["mttf"]["lower"] == pytest.approx(254 / 7.779440, rel=1e-5)
     b10 = next(b for b in r["life"]["b_lives"] if b["label"] == "B10")
     assert b10["lower"] == pytest.approx(-math.log(0.9) * 254 / 7.779440, rel=1e-5)
+
+
+def test_remaining_life_given_an_age_takes_the_exact_bounds():
+    # ANL-J15: an exponential's mean remaining life is its mean life 1/λ at any age, so its bound is
+    # the mean life's exact one, 2T / chi2(0.90; 2r + 2) = 20,000 / 7.779440 = 2,571 (the delta
+    # method's mrl_cb gave a different, optimistic figure). R(1,000 | 5,000) = R(1,000), with the
+    # exact lower bound exp(-1,000 · 7.779440 / 20,000).
+    from backend import conditional_life
+
+    model = _live(fitting.fit("exponential", ONE_IN_10K, {"x": "t", "c": "c"}))
+    for age in (0.0, 5000.0):
+        mrl = conditional_life.mean_remaining_life(model, age, 0.9, "lower")
+        assert mrl["value"] == pytest.approx(10000.0)
+        assert mrl["lower"] == pytest.approx(20000 / 7.779440, rel=1e-6)
+        assert "time-terminated" in mrl["bounds_note"]
+    two = conditional_life.mean_remaining_life(model, 5000.0, 0.9, "two-sided")
+    assert two["lower"] == pytest.approx(20000 / 9.487729, rel=1e-6)
+    assert two["upper"] == pytest.approx(20000 / 0.1025866, rel=1e-6)
+    cr = conditional_life.conditional_reliability(model, 1000.0, 5000.0, 0.9, "lower")
+    assert cr["points"][0]["lower"] == pytest.approx(math.exp(-1000 * 7.779440 / 20000), rel=1e-6)
+    assert cr["method"] == "exact (chi-square)"

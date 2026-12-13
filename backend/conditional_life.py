@@ -40,7 +40,7 @@ from typing import Optional
 import numpy as np
 from scipy.stats import norm
 
-from backend import levels
+from backend import exact_exponential, levels
 from backend.life_bounds import (BOUNDS, CREDIBLE_NOTE, NOT_MLE_NOTE, _is_nonparametric, _no_bounds_reason,
                                  check_confidence, is_bayesian)
 from backend.warn_capture import ignore_warnings
@@ -278,7 +278,21 @@ def conditional_reliability(model, further, given, confidence: float = levels.LE
             note = HR_NOTE
         else:
             note = _no_bounds_reason(model)
-            if note is None:
+            exact = exact_exponential.life_data(model) if note is None else None
+            if exact:
+                # A constant rate forgets the age survived: R(further | given) = R(further), with the
+                # exact chi-square band the curve from new has (backend.exact_exponential).
+                method = "exact (chi-square)"
+                band = np.asarray(exact_exponential.band(exact, further_arr, "sf", 1.0 - confidence, bound),
+                                  dtype=float)
+                if bound == "two-sided":
+                    lows, highs = [float(v) for v in band[:, 0]], [float(v) for v in band[:, 1]]
+                elif bound == "lower":
+                    lows = [float(v) for v in band.reshape(-1)]
+                else:
+                    highs = [float(v) for v in band.reshape(-1)]
+                note = exact_exponential.NOTE[exact["terminated"]]
+            elif note is None:
                 method = "delta method on log cumulative hazard"
                 with np.errstate(all="ignore"), ignore_warnings(RuntimeWarning):
                     dh = np.asarray(model.Hf(later), dtype=float) - np.asarray(model.Hf(given_arr), dtype=float)
@@ -356,6 +370,19 @@ def mean_remaining_life(model, age, confidence: float = levels.LEVEL, bound: str
         return out
     if getattr(model, "method", "MLE") != "MLE":
         out["bounds_note"] = NOT_MLE_NOTE
+        return out
+    exact = exact_exponential.life_data(model)
+    if exact:
+        # A constant rate forgets the age survived: the mean remaining life is the mean life 1/λ,
+        # with the same exact chi-square bounds (2T / χ²), not the delta method's.
+        alpha = 1.0 - confidence
+        a_side = alpha / 2 if bound == "two-sided" else alpha
+        if bound in ("lower", "two-sided"):
+            out["lower"] = 1.0 / exact_exponential.rate_upper(exact, a_side)
+        if bound in ("upper", "two-sided"):
+            low_rate = exact_exponential.rate_lower(exact, a_side)
+            out["upper"] = 1.0 / low_rate if low_rate > 0 else None
+        out["bounds_note"] = exact_exponential.NOTE[exact["terminated"]]
         return out
     try:
         with np.errstate(all="ignore"), ignore_warnings(RuntimeWarning, UserWarning):
