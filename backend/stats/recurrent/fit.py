@@ -546,7 +546,8 @@ def _build_payload(np_model, para, inputs: dict, model_id: str, unit: str, gof_t
         "trend_tests": tests,
         "gof": _gof(para),
         "gof_test": cramer_von_mises(para, n_events) if gof_test else None,
-        "system_residuals": system_residuals(para) if n_systems > 1 else None,
+        "system_residuals": (system_residuals(para, inputs.get("windows"), inputs)
+                             if n_systems > 1 else None),
     }
     if model_id == "hpp":
         _exact_hpp(payload, inputs, params_arr, n_events, n_systems, t_end)
