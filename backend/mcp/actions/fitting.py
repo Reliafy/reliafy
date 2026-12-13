@@ -533,6 +533,15 @@ def _fit_body(ctx: Context, *, distribution, data, censored, counts, c_invert, d
     if reading_options.get(fitting.CENSOR_MAP_KEY) and mapping.get("c"):
         # Status words from the reading: counted as the fit reads them.
         counted = fitting.map_censor_column(df, mapping["c"], reading_options[fitting.CENSOR_MAP_KEY])
+    elif mapping.get("c") and not c_invert:
+        # Status words with no map: the fit reads them itself (status_words_map), so count
+        # them the same way, not as numbers (a words column coerced to NaN counted 0 / 0).
+        try:
+            words = fitting.status_words_map(df, mapping["c"])
+        except fitting.FitError:
+            words = None
+        if words:
+            counted = fitting.map_censor_column(df, mapping["c"], words)
     checks = _censor_checks(counted, {k: v for k, v in mapping.items() if k != "c"} if id_column else mapping,
                             c_invert, censor_column)
     if not save:
