@@ -44,3 +44,15 @@ test("the Period box takes a word, never a date", async () => {
   assert.match(periodLabelError("2026-12-06"), /not a date/);
   assert.match(periodLabelError(""), /Type a period/);
 });
+
+test("every period has its own label, so no two share a bar (#1180)", () => {
+  // 8 quarters from 12 Dec 2026: 12 Jun and 12 Sep come twice (2027 and 2028). Before, the
+  // second of each had no year, so the category axis drew 6 bars for 8 quarters.
+  const q = periodLabels("2026-12-12", "quarters", 8);
+  assert.deepEqual(q, ["12 Dec 2026", "12 Mar 2027", "12 Jun", "12 Sep", "12 Dec 2027",
+    "12 Mar 2028", "12 Jun 2028", "12 Sep 2028"]);
+  assert.equal(new Set(q).size, 8);
+  // 24 months from the 12th: 24 labels, 24 bars.
+  assert.equal(new Set(periodLabels("2026-12-12", "months", 24)).size, 24);
+  assert.equal(new Set(periodLabels("2026-12-12", "weeks", 110)).size, 110);
+});
