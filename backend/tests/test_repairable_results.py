@@ -277,6 +277,28 @@ def test_calculator_per_site_and_headline_by_level():
         rf.calculate(live, r, 6000.0, profile={"site": "Mars"})
 
 
+def test_calculator_covariate_curve_ratio_holds_past_the_last_failure():
+    """ANA-RCE-10: the Calculator draws a covariate model's curve at the chosen values as the
+    fleet-average curve times a constant. Past the saved curve's last point it fell back to the
+    fleet average. The server now gives the ratio: N at the chosen values over N at the fleet's
+    average covariates, exp((z - z_avg) * gamma) by hand for proportional intensity, the same at
+    any t, past the data too."""
+    from backend import recurrent_forecast as rf
+
+    r, live = _fit(TRIAL, {**TRIAL_MAP, "z": ["site"]}, "pi_nhpp")
+    last = r["mcf"]["fitted"]["x"][-1]
+    names = list(live.feature_names)
+    gamma = np.asarray(live.coeffs, dtype=float).ravel()
+    z_avg = np.array([r["average_profile"][n] for n in names])
+    for level in ("Inland", "Coastal"):
+        z = np.array([1.0 if n == f"site: {level}" else 0.0 if n.startswith("site: ") else z_avg[k]
+                      for k, n in enumerate(names)])
+        by_hand = float(np.exp((z - z_avg) @ gamma))
+        for t in (0.5 * last, last * 1.5):
+            out = rf.calculate(live, r, t, profile={"site": level})
+            assert out["curve_ratio"] == pytest.approx(by_hand, rel=1e-9)
+
+
 def test_from_now_and_overhaul_range():
     from backend import recurrent as rec
     from backend import recurrent_forecast as rf

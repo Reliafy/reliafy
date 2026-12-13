@@ -717,6 +717,16 @@ def calculate(model, results: dict, t: float, start: float | None = None, profil
                 n_ci = r_ci = r_up = None
             n_s = _first(model.cif(np.array([start]), Z)) if start is not None else None
         out.update(_rates(n_t, n_ci, rocof, r_ci, r_up))
+        # The chosen values' curve against the fleet-average one the results carry: a constant
+        # ratio (proportional intensity), exp((z - z_avg)·γ), so the Calculator draws the chosen
+        # curve at any time, past the last failure too (ANA-RCE-10).
+        names = list(model.feature_names or [])
+        avg = dict((results or {}).get("average_profile") or {})
+        z_avg = np.array([float(avg.get(nm, 0.0)) for nm in names])[None, :]
+        with ignore_warnings(), np.errstate(all="ignore"):
+            n_avg = _first(model.cif(tt, z_avg))
+        if n_t is not None and n_avg is not None and n_avg > 0:
+            out["curve_ratio"] = n_t / n_avg
         if start is not None and n_t is not None and n_s is not None:
             out["window"] = {"expected": n_t - n_s, "ci": None,
                              "note": "No range on a window for a covariate model yet."}

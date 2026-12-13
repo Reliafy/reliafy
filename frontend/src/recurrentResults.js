@@ -646,3 +646,15 @@ export function predictionCheckApplies(r) {
   return familyOf(r) === "nhpp" && (SOFTWARE_GROWTH.includes(r.model?.id) || r.model?.id === "crow_amsaa")
     && (r.n_events ?? 0) >= 13;
 }
+
+// A covariate model's curve at the chosen covariate values against the fleet-average curve the
+// results carry: a constant ratio (proportional intensity). The server's ``curve_ratio`` holds at
+// any time; without it, its N(t) over the average curve's at t (``avgAtT``, null past the curve's
+// last point). 1 when neither is known (ANA-RCE-10: the curve once fell back to the fleet average
+// past the last failure).
+export function covariateScale(server, avgAtT) {
+  const r = Number(server?.curve_ratio);
+  if (Number.isFinite(r) && r > 0) return r;
+  const n = Number(server?.expected?.value);
+  return n > 0 && avgAtT > 0 ? n / avgAtT : 1;
+}
