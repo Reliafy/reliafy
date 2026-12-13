@@ -46,6 +46,11 @@ CURVE_ONLY_NOTE = ("No bounds on the B-lives: this model's confidence bounds are
 # refused it). Where it still refuses, that is said in words rather than worked out here.
 HR_MEAN_NOTE = ("No bound on the mean life: SurPyval doesn't give one for a model adjusted by a hazard ratio. "
                 "The B-lives keep their bounds.")
+# A bound on the wrong side of its own point (SurPyval's Fisher-matrix band on a count model's
+# quantile can break down far in the tail): the likelihood-ratio bound is used instead, or none.
+LR_NOTE = ("Some B-life bounds are likelihood-ratio bounds: the Fisher-matrix bound isn't defined this far into "
+           "the distribution's tail.")
+WRONG_SIDE_NOTE = ("No bound on some B-lives: the bound came out on the wrong side of the value, so it isn't shown.")
 EXACT_NOTES = tuple(exact_exponential.NOTE.values())  # a constant rate's exact bounds: notes, not refusals
 CREDIBLE_NOTE = ("The bounds are credible intervals from a Bayesian update: the level shown is the chance, given "
                  "the baseline and the data, that the value lies within the bound. They aren't confidence bounds.")
@@ -220,6 +225,58 @@ def _quantiles(model, probs: np.ndarray) -> list[Optional[float]]:
     return [_num(v) for v in q]
 
 
+def _right_side(model, probs, times, lo, hi, alpha: float, bound: str):
+    """``(lo, hi, note)`` with no bound on the wrong side of its value: a lower bound above
+    the B-life, or an upper bound below it. A plain maximum-likelihood fit gets the
+    likelihood-ratio bound there instead (``LR_NOTE``); otherwise that bound is dropped
+    (``WRONG_SIDE_NOTE``). ``note`` is None when every bound was already on its side."""
+    t = np.array([np.nan if v is None else v for v in times], dtype=float)
+    lo = None if lo is None else np.asarray(lo, dtype=float).copy()
+    hi = None if hi is None else np.asarray(hi, dtype=float).copy()
+    tol = 1e-9 * np.maximum(1.0, np.abs(t))
+
+    def wrong() -> np.ndarray:
+        bad = np.zeros(t.shape, dtype=bool)
+        with np.errstate(invalid="ignore"):
+            if lo is not None:
+                bad |= np.isfinite(lo) & np.isfinite(t) & (lo > t + tol)
+            if hi is not None:
+                bad |= np.isfinite(hi) & np.isfinite(t) & (hi < t - tol)
+        return bad
+
+    bad = wrong()
+    if not bad.any():
+        return lo, hi, None
+    notes = []
+    plain = not (is_bayesian(model) or _is_nonparametric(model) or exact_exponential.life_data(model))
+    if plain and hasattr(model, "quantile_cb"):
+        for i in np.nonzero(bad)[0]:
+            try:
+                with np.errstate(all="ignore"), ignore_warnings(RuntimeWarning):
+                    v = np.ravel(np.asarray(model.quantile_cb(np.array([probs[i]]), alpha_ci=alpha, bound=bound,
+                                                              method="lr"), dtype=float))
+            except Exception:  # noqa: BLE001 - that bound is dropped below
+                left_out("life_bounds._right_side")
+                continue
+            if bound == "two-sided":
+                lo[i], hi[i] = v[0], v[1]
+            elif bound == "lower":
+                lo[i] = v[0]
+            else:
+                hi[i] = v[0]
+        if not np.array_equal(bad, wrong()):
+            notes.append(LR_NOTE)
+    still = wrong()
+    if still.any():
+        with np.errstate(invalid="ignore"):
+            if lo is not None:
+                lo[still & np.isfinite(lo) & (lo > t + tol)] = np.nan
+            if hi is not None:
+                hi[still & np.isfinite(hi) & (hi < t - tol)] = np.nan
+        notes.append(WRONG_SIDE_NOTE)
+    return lo, hi, " ".join(notes) or None
+
+
 def time_at_reliability(model, reliability, confidence: float = DEFAULT_CONFIDENCE,
                         bound: str = "lower", with_bounds: bool = True) -> dict:
     """The time by which reliability has fallen to each of ``reliability``
@@ -253,6 +310,10 @@ def time_at_reliability(model, reliability, confidence: float = DEFAULT_CONFIDEN
                 note = CREDIBLE_NOTE
             elif (exact := exact_exponential.life_data(model)):
                 note = exact_exponential.NOTE[exact["terminated"]]
+    if lo is not None or hi is not None:
+        lo, hi, fixed = _right_side(model, probs, times, lo, hi, 1.0 - confidence, bound)
+        if fixed:
+            note = f"{note} {fixed}" if note else fixed
     points = []
     for i, r in enumerate(rs):
         points.append({
@@ -313,6 +374,15 @@ def _mttf(model, alpha: float, with_bounds: bool, tau=None) -> dict:
     return out
 
 
+def _bounds_kept(note: Optional[str]) -> bool:
+    """Whether a B-life note leaves the model's bounds standing (so its MTTF is bounded too):
+    no note, or only notes that describe bounds rather than refuse them."""
+    rest = note or ""
+    for kept in (CREDIBLE_NOTE, *EXACT_NOTES, LR_NOTE, WRONG_SIDE_NOTE):
+        rest = rest.replace(kept, "")
+    return not rest.strip()
+
+
 def life_summary(model, confidence: float = DEFAULT_CONFIDENCE, with_bounds: bool = True, tau=None) -> dict:
     """B1, B5, B10 and B50 and the MTTF, each with a one-sided lower bound at
     ``confidence`` (the time we can be that sure it is at least).
@@ -334,7 +404,7 @@ def life_summary(model, confidence: float = DEFAULT_CONFIDENCE, with_bounds: boo
         "confidence": confidence,
         "bound": "lower",
         "b_lives": b_lives,
-        "mttf": _mttf(model, 1.0 - confidence, with_bounds and at["bounds_note"] in (None, CREDIBLE_NOTE, *EXACT_NOTES), tau),
+        "mttf": _mttf(model, 1.0 - confidence, with_bounds and _bounds_kept(at["bounds_note"]), tau),
         "bounds_note": at["bounds_note"],
     }
 
