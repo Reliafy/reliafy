@@ -25,3 +25,13 @@ export function exponentialMean(value) {
   const rate = Number(params[0].value);
   return rate > 0 && Number.isFinite(rate) ? 1 / rate : null;
 }
+
+// Why a typed number box isn't a number, else null (blank is "not given yet", not an error). The
+// boxes are plain text: a number box let "12e" (half of "12 years") stand while the model kept 12,
+// and Save stayed on (NEW-J22). The same rule as the picker's own reading, Number(text).
+export function numberEntryError(text) {
+  const t = String(text ?? "").trim();
+  if (!t) return null;
+  return Number.isFinite(Number(t)) ? null
+    : "Type a number only (like 105120 or 1.2e5), in the unit shown: no words or commas.";
+}

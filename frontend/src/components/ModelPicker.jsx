@@ -13,7 +13,7 @@ import { blockConversion } from "../unitConvert.js";
 import { formatNumber, formatPlain, roundSig } from "../format.js";
 import Button from "./ui/Button.jsx";
 import { rateLooksLikeMean } from "../rateCheck.js";
-import { exponentialMean, pickerStartSource } from "../modelPickerSource.js";
+import { exponentialMean, numberEntryError, pickerStartSource } from "../modelPickerSource.js";
 import ExponentialLifeField from "./ExponentialLifeField.jsx";
 import { exponentialRate } from "../explorerModels.js";
 import { DEG, degradationLifeRef, latestOnly, savedModelRef, twoClockAt } from "../modelNext.js";
@@ -250,7 +250,10 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
   const onPickSaved = async (id) => {
     const current = pickSeq.current();
     setSavedId(id);
-    if (!id) return onChange(null);
+    // Nothing is kept while the new pick loads: the dialog's Save waits for it, rather than saving the
+    // model picked before (NEW-J10: a block saved as the previous model while the list showed the new).
+    onChange(null);
+    if (!id) return undefined;
     if (id.startsWith(DEG)) {
       try {
         const doc = await getDegradationModel(id.slice(DEG.length));
@@ -388,11 +391,9 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
             emitMean(id, meanVal, nextGiven);
           })}
           <div className="param-fields">
-            <Field label={`${meanEntry}${u ? ` (${u})` : ""}`} size="compact">
+            <Field label={`${meanEntry}${u ? ` (${u})` : ""}`} size="compact" error={numberEntryError(meanVal)}>
               <TextInput
-                type="number" inputMode="decimal"
-                step="any"
-                min="0"
+                type="text" inputMode="decimal"
                 value={meanVal}
                 onChange={(e) => {
                   setMeanVal(e.target.value);
@@ -401,11 +402,10 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
               />
             </Field>
             {(forms?.[meanDistId]?.given || []).map((g) => (
-              <Field label={GIVEN_LABEL[meanDistId]?.[g] || paramLabel(meanDistId, g, unit)} key={g} size="compact">
+              <Field label={GIVEN_LABEL[meanDistId]?.[g] || paramLabel(meanDistId, g, unit)} key={g} size="compact"
+                     error={numberEntryError(given[g])}>
                 <TextInput
-                  type="number" inputMode="decimal"
-                  step="any"
-                  min="0"
+                  type="text" inputMode="decimal"
                   value={given[g] ?? ""}
                   onChange={(e) => {
                     const next = { ...given, [g]: e.target.value };
@@ -447,7 +447,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
               emitParams("exponential", next);
             }} />
           ) : grid ? (dist?.params || []).map((p) => (
-            <Field key={p} label={paramFieldLabel(p)}>
+            <Field key={p} label={paramFieldLabel(p)} error={numberEntryError(pvals[p])}>
               <TextInput inputMode="decimal" value={pvals[p] ?? ""} onChange={(e) => {
                 const next = { ...pvals, [p]: e.target.value };
                 setPvals(next);
@@ -456,10 +456,9 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
             </Field>
           )) : <div className="param-fields">
             {(dist?.params || []).map((p) => (
-              <Field label={paramFieldLabel(p)} key={p} size="compact">
+              <Field label={paramFieldLabel(p)} key={p} size="compact" error={numberEntryError(pvals[p])}>
                 <TextInput
-                  type="number"
-                  step="any"
+                  type="text" inputMode="decimal"
                   value={pvals[p] ?? ""}
                   onChange={(e) => {
                     const next = { ...pvals, [p]: e.target.value };
