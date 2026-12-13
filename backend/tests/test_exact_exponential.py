@@ -119,3 +119,17 @@ def test_download_as_python_prints_the_exact_bounds(export_client, tmp_path):  #
     close(printed["Mean life"]["bound"], res["life"]["mttf"]["lower"])
     b10 = next(b for b in res["life"]["b_lives"] if b["label"] == "B10")
     close(printed["B10"]["bound"], b10["lower"])
+
+
+def test_field_data_with_short_suspensions_is_time_terminated():
+    # PLN-J16's shape: units watched to a set date, every suspension shorter than the one failure
+    # (1 failure at 31 h, 24 runs of 4 h each still going): r = 1, T = 31 + 96 = 127 h.
+    # The record ended at a date, not at the failure: time-terminated, 2r + 2 = 4 df on the upper rate.
+    # Upper rate one-sided 90%: chi2(0.90; 4) / 2T = 7.779440 / 254 = 0.03063 (2r gave
+    # chi2(0.90; 2) / 254 = 4.605170 / 254 = 0.01813, optimistic).
+    df = pd.DataFrame({"t": [31.0] + [4.0] * 24, "c": [0] + [1] * 24})
+    r = fitting.fit("exponential", df, {"x": "t", "c": "c"})
+    assert "time-terminated" in r["life"]["bounds_note"]
+    assert r["life"]["mttf"]["lower"] == pytest.approx(254 / 7.779440, rel=1e-5)
+    b10 = next(b for b in r["life"]["b_lives"] if b["label"] == "B10")
+    assert b10["lower"] == pytest.approx(-math.log(0.9) * 254 / 7.779440, rel=1e-5)

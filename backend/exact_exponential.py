@@ -11,10 +11,14 @@ Wald, against an exact 2,571).
 How the test ended changes the upper end of the rate (the lower end of the
 life):
 
-* **time-terminated** (units ran on past the last failure, or the record ends
-  at a set time): upper rate ``χ²(1 − α; 2r + 2) / 2T``;
-* **failure-terminated** (the test stopped at the last failure, as with
-  complete data): upper rate ``χ²(1 − α; 2r) / 2T``.
+* **time-terminated** (any unit still running when its record ended: units ran
+  on past the last failure, field or fleet data with suspensions at any age,
+  or a record that ends at a set time): upper rate ``χ²(1 − α; 2r + 2) / 2T``;
+* **failure-terminated** (every unit failed, so the record stops at the last
+  failure: complete data): upper rate ``χ²(1 − α; 2r) / 2T``.
+
+With suspensions the record can't be shown to have stopped at a failure, so it
+is taken as time-terminated, the wider (safe) bound.
 
 The lower end of the rate is ``χ²(α; 2r) / 2T`` either way (0 with no
 failures). Life bounds are the rate bounds turned over: the MTTF ``1/λ`` and
@@ -38,10 +42,11 @@ TIME = "time"
 FAILURE = "failure"
 
 NOTE = {
-    TIME: ("Exact (chi-square) bounds for a constant failure rate, time-terminated: the units ran on past the last "
-           "failure, so the lower life bound uses 2r + 2 degrees of freedom (r failures)."),
-    FAILURE: ("Exact (chi-square) bounds for a constant failure rate, failure-terminated: the record stops at the "
-              "last failure, so the lower life bound uses 2r degrees of freedom (r failures)."),
+    TIME: ("Exact (chi-square) bounds for a constant failure rate, time-terminated: some units were still running "
+           "when the record ended, so the lower life bound uses 2r + 2 degrees of freedom (r failures)."),
+    FAILURE: ("Exact (chi-square) bounds for a constant failure rate, failure-terminated: every unit failed, so "
+              "the record stops at the last failure, and the lower life bound uses 2r degrees of freedom "
+              "(r failures)."),
 }
 
 
@@ -64,8 +69,8 @@ def _plain_exponential(model) -> bool:
 def life_data(model) -> Optional[dict]:
     """``{"r", "T", "terminated"}`` for an Exponential fit the exact bounds apply to, else None.
 
-    Time-terminated when some unit ran on past the last failure (its time is longer); failure-terminated
-    when nothing ran past it (complete data, or every suspension at or before the last failure)."""
+    Failure-terminated only for complete data (every unit failed); any suspension, at whatever age,
+    makes it time-terminated (field data whose units stopped being watched at a set date)."""
     if not _plain_exponential(model):
         return None
     data = model.data
@@ -89,8 +94,7 @@ def life_data(model) -> Optional[dict]:
     T = float((x * n).sum())
     if r < 1 or not (T > 0 and math.isfinite(T)):
         return None
-    last = float(x[failed].max())
-    terminated = TIME if (x[~failed] > last).any() else FAILURE
+    terminated = TIME if (~failed & (n > 0)).any() else FAILURE
     return {"r": r, "T": T, "terminated": terminated}
 
 
