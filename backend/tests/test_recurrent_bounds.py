@@ -428,3 +428,32 @@ def test_system_residuals_with_observation_windows_are_per_system():
         assert got[s]["failures"] == {"A": 3, "B": 2, "C": 3}[s]
         assert got[s]["excess"] == pytest.approx(got[s]["failures"] - expected, rel=1e-9)
     assert sum(row["expected"] for row in got.values()) == pytest.approx(8, rel=1e-4)
+
+
+def test_blank_failure_mode_rows_are_not_failures():
+    """SUP-J15: with a failure-mode column and no status column, the dataset reads a blank mode as a
+    system still running (its Data card: 27 failures of 43 rows), but the repairable fit counted every
+    row as a failure (43; MTBF 1,050 h for a true 1,778 h). Now it reads them the same way and says so.
+    By hand (constant rate, HPP): A, B, C each watched to 1,000 h; failures A 100, 500 and B 800
+    (A 300, B 200 and 950, C 400 have no mode): 3 failures in 3,000 h, MTBF 1,000 h (every row
+    counted as a failure, 7 in 3,000 h, read 428.6 h before)."""
+    from backend import recurrent as rec
+
+    df = pd.DataFrame({"sys": ["A", "A", "A", "B", "B", "B", "C"],
+                       "t": [100, 300, 500, 200, 800, 950, 400],
+                       "mode": ["seal", None, "pump", "", "seal", None, None],
+                       "end": [1000] * 7})
+    r, _ = rec.fit(df, {"i": "sys", "x": "t", "tr": "end", "mode": "mode"}, "hpp", "hours")
+    assert r["n_events"] == 3 and r["n_systems"] == 3
+    assert r["mtbf"] == pytest.approx(1000.0, rel=1e-9)
+    note = next(w for w in r["warnings"] if w["id"] == "blank_modes")
+    assert note["text"].startswith("4 rows with no mode aren't counted as failures")
+    # No end of record mapped: a system's latest row ends its record (A to 900 h, past its last failure).
+    df2 = pd.DataFrame({"sys": ["A", "A", "A", "B", "B"], "t": [100, 500, 900, 300, 700],
+                        "mode": ["seal", "pump", None, "seal", "seal"]})
+    r2, _ = rec.fit(df2, {"i": "sys", "x": "t", "mode": "mode"}, "hpp", "hours")
+    assert r2["n_events"] == 4 and r2["mtbf"] == pytest.approx((900 + 700) / 4, rel=1e-9)
+    # A status column decides instead: every row it calls a failure is one.
+    df3 = df.assign(status=0)
+    r3, _ = rec.fit(df3, {"i": "sys", "x": "t", "tr": "end", "mode": "mode", "c": "status"}, "hpp", "hours")
+    assert r3["n_events"] == 7

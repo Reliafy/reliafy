@@ -138,6 +138,61 @@ def _rows_text(rows) -> str:
     return f"row{'s' if len(rows) != 1 else ''} {shown}{more}"
 
 
+#: The status column :func:`blank_modes_not_failures` adds (0 a failure, 1 the end of the record).
+BLANK_MODE_STATUS = "status (from the failure mode)"
+
+
+def _blank_cells(col: pd.Series) -> pd.Series:
+    return col.isna() | col.astype(str).str.strip().isin(["", "nan", "None"])
+
+
+def blank_modes_not_failures(df: pd.DataFrame, mapping: dict) -> tuple[pd.DataFrame, dict, int]:
+    """With a failure-mode column and no status column, a row with a blank mode isn't a failure:
+    the dataset's reading says so ("a blank failure mode is still running"), and its Data card
+    counts the failures that way (SUP-J15: 27 failures of 43 rows, where the fit counted all 43).
+    ``(df, mapping, n)``: the failures, plus one end-of-record row (c = 1) for each system whose
+    blank rows run past its last failure (or that has no failure), at its latest row or end of
+    record; ``n`` the blank-mode rows not counted as failures. Unchanged with a status column,
+    with no blank mode, or when every mode is blank (no mode was recorded at all)."""
+    mode, xcol, icol = mapping.get("mode"), mapping.get("x"), mapping.get("i")
+    if (not mode or mapping.get("c") or mapping.get("panel") or not xcol or not icol
+            or any(col not in df.columns for col in (mode, xcol, icol))):
+        return df, mapping, 0
+    blank = _blank_cells(df[mode])
+    if not blank.any() or blank.all():
+        return df, mapping, 0
+    x = pd.to_numeric(df[xcol], errors="coerce")
+    tr_col = mapping.get("tr") or mapping.get("t")
+    tr = pd.to_numeric(df[tr_col], errors="coerce") if tr_col and tr_col in df.columns else None
+    fails = df[~blank].copy()
+    fails[BLANK_MODE_STATUS] = 0
+    ends = []
+    ids = df[icol].astype(str)
+    for system in ids[blank].unique():
+        rows = ids == system
+        end = x[rows].max()
+        if tr is not None and tr[rows].notna().any():
+            end = max(end, tr[rows].max()) if pd.notna(end) else tr[rows].max()
+        last = x[rows & ~blank].max()
+        if pd.isna(end) or (pd.notna(last) and end <= last):
+            continue  # the record ends at a failure: no end row
+        row = df[rows].iloc[[-1]].copy()
+        row[xcol] = end
+        row[BLANK_MODE_STATUS] = 1
+        ends.append(row)
+    out = pd.concat([fails, *ends]) if ends else fails
+    return out, {**mapping, "c": BLANK_MODE_STATUS}, int(blank.sum())
+
+
+def blank_modes_note(n: int, mode: str) -> dict:
+    """What the fit says when it reads blank failure modes as rows that aren't failures."""
+    many = n != 1
+    return {"id": "blank_modes",
+            "text": (f"{n} row{'s' if many else ''} with no {mode} {'aren' if many else 'isn'}'t counted as "
+                     f"{'failures' if many else 'a failure'}: a blank failure mode is a system still running, as "
+                     "the dataset reads it. Map a status column to say otherwise.")}
+
+
 def data_notes(df: pd.DataFrame, mapping: dict) -> list[dict]:
     """What the fit did with rows that don't read cleanly, each said rather
     than silently fixed (rows counted from 1, as the dataset lists them):

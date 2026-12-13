@@ -23,6 +23,7 @@ import pandas as pd
 from backend import recurrent as rec
 from backend import recurrent_models as extra
 from backend import recurrent_systems as rec_systems
+from backend.stats.recurrent.data import blank_modes_not_failures
 from backend.fitting import FitError, surpyval_unit
 from backend.services import datasets as datasets_service
 from backend.services import python_export as px
@@ -1012,6 +1013,11 @@ def export_python(db, model, owners=None) -> tuple[str, str]:
         df, _ = rec_systems.only_systems(df, spec.get("mapping") or {}, spec["systems"])
     if spec.get("record_end") is not None:  # a typed end of test: the column it stands for
         df, mapping = rec.with_record_end(df, spec.get("mapping") or {}, spec["record_end"])
+        model = model.model_copy(update={"spec": {**spec, "mapping": mapping}})
+    # Blank failure modes aren't failures (no status column), as the fit reads them.
+    spec = model.spec or {}
+    df, mapping, n_blank = blank_modes_not_failures(df, spec.get("mapping") or {})
+    if n_blank:
         model = model.model_copy(update={"spec": {**spec, "mapping": mapping}})
     model_id = spec.get("model_id", "crow_amsaa")
     if spec.get("fit_best"):

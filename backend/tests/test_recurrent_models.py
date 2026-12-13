@@ -228,11 +228,16 @@ def test_by_cause_matches_cause_specific_mcf_and_nhpp():
     # The causes' likelihoods are separate: the joint AIC is the sum.
     assert bc["aic"] == pytest.approx(sum(m.aic() for m in para.models.values()), rel=1e-6)
 
-    # A blank cause on a failure is counted as such, not dropped.
-    blank = df.copy()
+    # A blank cause on a row a status column calls a failure is counted as such, not dropped.
+    blank = df.copy().assign(status=0)
     blank.loc[0, "failure_mode"] = None
-    labels = [c["label"] for c in rec.fit(blank, CMP_MAP, "hpp", gof_test=False)[0]["by_cause"]["causes"]]
+    labels = [c["label"] for c in rec.fit(blank, {**CMP_MAP, "c": "status"}, "hpp",
+                                          gof_test=False)[0]["by_cause"]["causes"]]
     assert "No cause given" in labels
+    # With no status column a blank cause is a system still running, as the dataset reads it (SUP-J15).
+    no_status = rec.fit(blank.drop(columns="status"), CMP_MAP, "hpp", gof_test=False)[0]
+    assert "No cause given" not in [c["label"] for c in no_status["by_cause"]["causes"]]
+    assert no_status["n_events"] == 29
 
 
 # ---- Gapped observation windows --------------------------------------------------

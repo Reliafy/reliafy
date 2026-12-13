@@ -104,7 +104,9 @@ resampling the systems.
 Three optional columns add more:
 
 - **failure mode** (*each failure's cause*, such as seal or bearing): the MCF of
-  each cause, and a growth projection.
+  each cause, and a growth projection. With no status column, a row with a blank
+  failure mode isn't a failure (the system is still running, as the dataset reads
+  it), and the result says how many rows that left out.
 - **Covariates** (site, duty, operating condition), constant for each system: what
   drives the repair rate. They are the reading's **Z**, used by the **Covariates** models.
 - **Observation windows**, under **Gaps in the records (optional)** on the Model step,
