@@ -67,7 +67,9 @@ under **⋯** at the end of the row):
     blocks take each position's model in use (or its class's, or its
     parts-count rate; a part made of others becomes a sub-system). Where
     there's nothing to go on, the block has no model, and the diagram isn't
-    calculated until you give it one (no life is invented for it). Parts that look alike
+    calculated until you give it one (no life is invented for it). When a
+    position's model in use changes, **Make a new copy** and **Rebuild** take
+    the new one, inside sub-systems too. Parts that look alike
     (names that differ only by a number or letter at the end, such as
     Controller and Controller 2 or Pump set 1 and Pump set 2, the same class,
     or the same part fitted) and aren't marked as backing each other up are

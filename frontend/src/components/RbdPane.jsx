@@ -60,7 +60,8 @@ export default function RbdPane({ rbdId, position, onRebuild = null, phone = fal
             <p>
               <strong>Rebuild from what’s inside {position.name}?</strong>{" "}
               Each position inside that the diagram has no block for is added, in series before the output.
-              Everything else in the diagram stays as it is.
+              A block whose position now uses another model takes that model, sub-systems built from the tree
+              included. Everything else in the diagram stays as it is.
             </p>
             <RedundancyAsk sets={sets} answers={answers} onChange={setAnswers} tried={tried} />
             <div className="rbd-pane-ask-btns">
