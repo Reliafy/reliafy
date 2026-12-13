@@ -28,7 +28,7 @@ from backend.services.rbd_requests import (
     availability_payload, first_failure_payload, matches_saved, standby_pro_payload, standby_simulation,
 )
 from backend.schema import Rbd
-from backend.services.rbd_analysis import AnalysisError
+from backend.services.rbd_analysis import AnalysisError, with_covariate_values
 from backend.services.rbd_graph import GraphError, check_limits, normalize_graph
 from backend.errors import client_message
 
@@ -551,6 +551,10 @@ def analyze_graph(
     where only the simulation gives it).
     """
     try:
+        if graph.get("repairable"):
+            # The Calculator's covariate values onto their blocks: every repairable figure is worked out
+            # at the values the result is labelled with, not the fit's defaults.
+            graph = with_covariate_values(graph, covariates)
         if graph.get("repairable") and first_failure:
             rbd = None
             if rbd_id:
