@@ -1179,11 +1179,21 @@ def _resolve_decision_core(decision: dict, fetch) -> dict:
             return {**base, **_interval_summary(r, decision, longest, "the longest that meets the target")}
         interval = r.get("interval")
         if interval is not None:
+            from backend.services import running_clock
+
             unit = f" {unit_in_text(r['unit'])}" if r.get("unit") else ""
-            checked = _far_shorter({
-                "status": "supported",
-                "summary": (f"Check interval: {fmt_num(interval)}{unit} "
-                            f"(target availability {r.get('target_availability', 0):.0%}).")},
+            # The target as typed (99.5%, never rounded to 100%).
+            target = f"{float(r.get('target_availability') or 0) * 100:.6g}%"
+            found = f"Check interval: {fmt_num(interval)}{unit} (target availability {target})."
+            # The analysis's interval is the longest that meets the target: a task set longer misses it.
+            per = running_clock.days_in(r.get("unit"), _clock(decision))
+            days = _task_days(decision)
+            if per and days is not None and days > float(interval) * per * 1.0001:
+                return {**base, **_with_conversion({
+                    "status": "contradicted",
+                    "summary": f"The task's interval is longer than the interval that meets the availability "
+                               f"target. {found}"}, decision, r.get("unit"), interval)}
+            checked = _far_shorter({"status": "supported", "summary": found},
                 decision, interval, r.get("unit"), "the interval that meets the availability target")
             return {**base, **_with_conversion(checked, decision, r.get("unit"), interval)}
         return {**base, "status": "inconclusive", "reason": "The analysis has no computed interval."}
