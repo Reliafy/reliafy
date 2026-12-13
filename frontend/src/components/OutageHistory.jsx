@@ -27,8 +27,8 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Checkbox, TextArea, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
-import { formatNumber, formatPercentDecimals } from "../format.js";
-import Callout from "./ui/Callout.jsx";
+import { formatBound, formatNumber, formatPercentDecimals } from "../format.js";
+import Callout, { InlineError } from "./ui/Callout.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
 
 import Card from "./ui/Card.jsx";
@@ -481,7 +481,28 @@ function Ranking({ history }) {
   );
 }
 
-const paramText = (params) => (params || []).map((p) => `${p.name} ${formatNumber(p.value, { sig: 4 })}`).join(", ");
+// A fitted model in a cell: its distribution, each parameter with its two-sided bounds, and the
+// fit's warning (too few failures for a shape, so an exponential) where it has one.
+function FittedModel({ info }) {
+  if (!info?.model) return <span className="text-muted">{info?.error}</span>;
+  const fmt = (n) => formatNumber(n, { sig: 4 });
+  return (
+    <>
+      <div>{info.distribution || info.distribution_id}</div>
+      {(info.params || []).map((p) => (
+        <div key={p.name}>
+          {p.name} {fmt(p.value)}
+          {p.ci && (
+            <span className="text-muted">
+              {" "}({formatBound(p.value, { lower: p.ci[0], upper: p.ci[1] }, { level: info.ci_level, fmt })})
+            </span>
+          )}
+        </div>
+      ))}
+      {info.warning && <InlineError as="div" warning role={null}>{info.warning}</InlineError>}
+    </>
+  );
+}
 
 function FitPanel({ rbdId, logId, readOnly, onApplyModels }) {
   const [result, setResult] = useState(null);
@@ -523,7 +544,8 @@ function FitPanel({ rbdId, logId, readOnly, onApplyModels }) {
       <div className="ds-section-h">Life and repair models from this log</div>
       <p className="text-muted">
         Fits a Weibull to each block's times between failures (the last up period, and any cut short by a planned
-        outage, right-censored) and a lognormal to its repair times.
+        outage, right-censored) and a lognormal to its repair times; with fewer than 5 failures or repairs, an
+        exponential.
       </p>
       {!result && (
         <div>
@@ -541,8 +563,8 @@ function FitPanel({ rbdId, logId, readOnly, onApplyModels }) {
                 <tr>
                   <th />
                   <th className="lbl">Block</th>
-                  <th className="lbl">Life (Weibull)</th>
-                  <th className="lbl">Repair (lognormal)</th>
+                  <th className="lbl">Life model</th>
+                  <th className="lbl">Repair model</th>
                 </tr>
               </thead>
               <tbody>
@@ -558,11 +580,11 @@ function FitPanel({ rbdId, logId, readOnly, onApplyModels }) {
                     </td>
                     <td className="lbl">{c.label}</td>
                     <td className="lbl">
-                      {c.life?.model ? paramText(c.life.params) : <span className="text-muted">{c.life?.error}</span>}
+                      <FittedModel info={c.life} />
                       <div className="text-muted">{c.life?.failures} failures, {c.life?.censored} censored</div>
                     </td>
                     <td className="lbl">
-                      {c.repair?.model ? paramText(c.repair.params) : <span className="text-muted">{c.repair?.error}</span>}
+                      <FittedModel info={c.repair} />
                     </td>
                   </tr>
                 ))}
