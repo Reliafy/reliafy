@@ -332,11 +332,13 @@ def availability_at_times(graph: dict, times, resolve_model=None, state: Optiona
         stoppage = None
     try:
         with ignore_warnings(RuntimeWarning), np.errstate(all="ignore"):
+            # Failures to start happen at the window's start, so they count from t = 0 on.
+            at_start = rbd.failed_starts(**overrides, **state_kw)[0] if rbd is not plain else 0.0
             for t in ts:
                 if t <= 0:
                     rows.append({"t": t, "availability": 1.0 if not node_states and rbd is plain else None,
                                  "no_stoppage": (stoppage or {}).get("at", [None] * len(ts))[len(rows)],
-                                 "mission_availability": None, "expected_failures": 0.0, "downtime": 0.0})
+                                 "mission_availability": None, "expected_failures": at_start, "downtime": 0.0})
                     continue
                 point = float(np.asarray(rbd.point_availability(np.array([t]), **overrides, **state_kw),
                                          dtype=float)[0])
