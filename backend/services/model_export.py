@@ -156,12 +156,14 @@ def interval(value, se, lower=None, upper=None):
 
 def fill_covariance(model):
     """When SurPyval's own covariance comes out missing or not finite (a fit by
-    probability plotting, say, or a large scale), the app works it out from a
+    a large scale, say), a maximum-likelihood fit's is worked out from a
     finite-difference Hessian of the log-likelihood at the fitted values. Same here.
     A fit with weights keeps SurPyval's robust covariance (or none), and only the
     covariance is filled in, never hess_inv."""
     if getattr(model, "weighted", False):
         return
+    if getattr(model, "method", "MLE") != "MLE":
+        return  # MPP, MSE, MPS: not the likelihood's maximum, so its Hessian there is no covariance
     try:
         cov = np.asarray(model.covariance(), dtype=float)
         if np.all(np.isfinite(cov)):

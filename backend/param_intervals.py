@@ -170,6 +170,25 @@ def corrected_params(params, bounds: dict, z_stored: float = Z) -> tuple[list, b
     return out, changed
 
 
+# Fit methods other than maximum likelihood: no covariance, so no parameter intervals.
+NOT_MLE = ("MPP", "MSE", "MPS", "MOM")
+
+
+def _without_non_mle_intervals(results: dict) -> dict:
+    """A saved MPP, MSE, MPS or MOM fit's results without the parameter intervals and standard
+    errors a fit saved before #1151 carried: they came from the likelihood's Hessian at estimates
+    the likelihood didn't choose, so they had no basis."""
+    how = str(((results.get("options") or {}).get("how")) or "").upper()
+    params = results.get("params")
+    if how not in NOT_MLE or not isinstance(params, list):
+        return results
+    if not any(isinstance(p, dict) and (p.get("ci") or p.get("se") is not None) for p in params):
+        return results
+    out = {**results, "params": [{**p, "se": None, "ci": None} if isinstance(p, dict) else p for p in params]}
+    out.pop("ci_note", None)
+    return out
+
+
 def corrected_results(results):
     """A saved fit's results with every bounded parameter's interval on the
     log (or logit) scale, and ``ci_note`` saying so. Results without
@@ -181,6 +200,7 @@ def corrected_results(results):
     kind = results.get("kind")
     if kind not in ("distribution", "discrete", "regression"):
         return results
+    results = _without_non_mle_intervals(results)
     params = results.get("params")
     if not isinstance(params, list) or not any(isinstance(p, dict) and p.get("ci") for p in params):
         return results
