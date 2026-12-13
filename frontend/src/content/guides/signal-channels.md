@@ -186,7 +186,9 @@ that range from every snapshot, old and new, and draws it in **Level over time**
   choose **Open** from its **⋯** menu. Its details open beside the table: the
   latest reading against its alarm limits, a chart of the readings with the
   limits drawn in, the trend and the date it should reach a limit, and every
-  recent reading. **Add reading…**, **Edit limits…** and **Move…** are in the
+  recent reading. The date comes from the straight-line trend of the last 6
+  readings, with its 10–90% range (how far the trend itself could be off);
+  with fewer than 6 readings there's a trend but no date. **Add reading…**, **Edit limits…** and **Move…** are in the
   panel's **…** menu; each reading's **⋯** menu corrects or voids it. A voided
   reading stays listed, struck out, and is left out of rates, due dates and
   alarms.

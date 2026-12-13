@@ -149,11 +149,22 @@ export function trendText(point) {
   return null;
 }
 
+// The alarm date's range in words: "10–90%: 3 Jan 2027 to 12 Mar 2027", the late end open
+// when the trend could be flat ("… or later"), from its readings.
+export function limitRangeText(range) {
+  if (!range?.early) return null;
+  const pct = `${Math.round((0.5 - range.level / 2) * 100)}–${Math.round((0.5 + range.level / 2) * 100)}%`;
+  const ends = range.late ? (range.late === range.early ? dayText(range.early) : `${dayText(range.early)} to ${dayText(range.late)}`)
+    : `${dayText(range.early)} or later`;
+  return `${pct}: ${ends} · straight-line trend of the last ${range.readings} readings`;
+}
+
 // The dates the page shows, if the point has them: when its trend reaches a
 // limit (condition) and when its next hand reading falls due.
 export function pointDates(point) {
   return {
     reachesLimit: point?.projected_alarm || null,
+    reachesLimitRange: point?.projected_alarm ? limitRangeText(point.projected_alarm_range) : null,
     // {label, on, bound}: due by the task that reads it, or expected from past gaps (said so).
     nextReading: point && point.reading != null ? nextReadingFact(point) : null,
   };

@@ -18,6 +18,47 @@ from backend.maintenance.core.terms import OPEN_STATUSES
 from backend.maintenance.core import limits as _limits
 
 
+#: A condition point's alarm date comes from its straight-line trend over its last 6 readings, and only
+#: from 6 (as Time to the limit, progression.MIN_READINGS), with a 10-90% range.
+PROJECTION_READINGS = 6
+PROJECTION_RANGE = 0.8
+
+
+def _projected_crossing(xs, ys, slope, mx, sxx, target, last) -> tuple[str | None, dict | None]:
+    """(the date the trend reaches ``target`` from the last reading, its range): the straight line
+    through the readings, its slope known only to within its standard error, so the date is given
+    with the dates at the slope's 10% and 90% (Student's t, n − 2). A slope that could be flat or
+    heading away leaves the late end open (None)."""
+    from scipy.stats import t as student_t
+
+    n = len(xs)
+    my = sum(ys) / n
+    resid = sum((y - (my + slope * (x - mx))) ** 2 for x, y in zip(xs, ys))
+    se = (resid / (n - 2)) ** 0.5 / sxx ** 0.5
+    q = float(student_t.ppf(0.5 + PROJECTION_RANGE / 2, n - 2))
+    gap = target - last["value"]
+
+    def on(days):
+        if days is None or not 0 < days < 3650:
+            return None
+        try:
+            return (date.fromisoformat(last["on"]) + timedelta(days=round(days))).isoformat()
+        except (OverflowError, ValueError):
+            return None
+
+    def days_at(b):
+        return gap / b if b and gap / b > 0 else None
+
+    sign = 1.0 if slope > 0 else -1.0
+    median = on(days_at(slope))
+    if median is None:
+        return None, None
+    early = on(days_at(slope + sign * q * se))
+    late = on(days_at(slope - sign * q * se))
+    return median, {"early": early or median, "late": late, "level": PROJECTION_RANGE, "readings": n,
+                    "basis": "straight-line trend"}
+
+
 class MeasurementOps:
     """Mixed into :class:`~backend.maintenance.service.Maintenance`: measurement points and their readings."""
 
@@ -597,7 +638,8 @@ class MeasurementOps:
                 out["rate_per_hour"] = round(rate / 24, 4)  # readings hours apart: per hour reads better
         else:
             trend = projection = None
-            recent_days = readings[-6:]
+            projection_range = None
+            recent_days = readings[-PROJECTION_READINGS:]
             if len(recent_days) >= 3:
                 xs = [_elapsed_days(recent_days[0], r) for r in recent_days]
                 ys = [r["value"] for r in recent_days]
@@ -611,17 +653,15 @@ class MeasurementOps:
                         out["trend_per_hour"] = round(slope / 24, 4)
                     target = above if slope > 0 and above is not None else \
                         below if slope < 0 and below is not None else None
-                    if status == "ok" and target is not None:
-                        days = (target - last["value"]) / slope
-                        if 0 < days < 3650:
-                            try:
-                                projection = (date.fromisoformat(last["on"]) + timedelta(days=round(days))).isoformat()
-                            except (OverflowError, ValueError):
-                                projection = None
+                    # A date only from as many readings as Time to the limit asks (6), with its
+                    # 10-90% range: from 3 it read as a date with no range.
+                    if status == "ok" and target is not None and n >= PROJECTION_READINGS:
+                        projection, projection_range = _projected_crossing(
+                            xs, ys, slope, mx, sxx, target, last)
             alarm_wo = next((w for w in self.s.inn(self.org, point_id, "ALARM_FOR")
                              if w["label"] == "WorkOrder" and w["status"] in OPEN_STATUSES), None) \
                 if work_management_on() else None
-            out |= {"trend_per_day": trend, "projected_alarm": projection,
+            out |= {"trend_per_day": trend, "projected_alarm": projection, "projected_alarm_range": projection_range,
                     "alarm_work_order": alarm_wo and {"id": alarm_wo["id"], "number": alarm_wo["number"]}}
         return out
 

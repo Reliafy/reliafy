@@ -262,7 +262,7 @@ export function PointView({ id, onMenu = null, onChanged }) {
         },
         { key: "state", label: "State", value: <Chip tone={state.tone}>{state.label}</Chip>, bound: state.title || null },
         trend && { key: "trend", label: trend.label, value: trend.text, bound: trend.detail || null },
-        dates.reachesLimit && { key: "limit", label: "Reaches its limit", value: `about ${dayText(dates.reachesLimit)}`, bound: "at its current trend" },
+        dates.reachesLimit && { key: "limit", label: "Reaches its limit", value: `about ${dayText(dates.reachesLimit)}`, bound: dates.reachesLimitRange || "at its current trend" },
         dates.nextReading && { key: "next", label: dates.nextReading.label, value: dayText(dates.nextReading.on),
           bound: canLinkReadingTask(point)
             ? <>{dates.nextReading.bound} · <Button variant="link" size="sm" onClick={() => setModal("task")}>Link a reading task…</Button></>
