@@ -11,7 +11,8 @@ Each task has one setting, ``on_replace``:
 Where it matters:
 
 * **Next due** (exact, no statistics): a restart task counts its interval from the later of when it
-  was last done and when the item there was fitted.
+  was last done and when the item there was fitted; a scheduled replacement never done counts from
+  when the item there now was fitted, even before the task was made.
 * **A task that replaces the part**: restart is age replacement (a failure restarts the clock, so
   the planned replacements are a chance); keep is block replacement (planned on fixed dates). Both
   worked out by RePyability (``NonRepairable.cost_by_window(resets=...)``).
@@ -106,7 +107,25 @@ class RestartOps:
             fit = self.current_fitment(pid)
             if fit and fit.get("from") and str(fit["from"])[:10] >= (task.get("start") or ""):
                 days.append(str(fit["from"])[:10])
+        if self._replaces_by_age(task):
+            # Never done: a scheduled replacement counts from when the item here now was fitted, even
+            # before the task was made, as its age is what the interval is about (MGR-J03: a seal
+            # fitted 8 Sep with a 228-day task added 12 Dec counted from 12 Dec, 28 Jul 2027 for
+            # 24 Apr 2027).
+            fit = self.current_fitment(subject["id"])
+            if fit and fit.get("from"):
+                days.append(str(fit["from"])[:10])
         return max(days) if days else None
+
+    def _replaces_by_age(self, task: dict) -> bool:
+        """A scheduled replacement (outcome fixed_interval, not servicing work by its name) with no
+        record of being done and no date set for it to fall due."""
+        from backend.maintenance import restoration
+
+        return (task.get("outcome") == "fixed_interval" and not task.get("last_done")
+                and task.get("last_done_reading") is None and not task.get("first_due")
+                and (task.get("restoration") or {}).get("kind", "as_new") == "as_new"
+                and restoration.default_for(task) is None)
 
     def note_done_before_fit(self, position_id: str, day: str) -> None:
         """Before an item is fitted at ``position_id`` on ``day``: each task there it will renew keeps
@@ -152,6 +171,8 @@ class RestartOps:
                 return {**task, "last_done": done, "last_done_reading": reading, "kept_from": done}
             return task
         day = self.restart_from(task)
+        if day and self._replaces_by_age(task):
+            return {**task, "last_done": day, "last_done_reading": None, "restarted_on": day}
         if not day or day <= (task.get("last_done") or task.get("start") or ""):
             # Renewed by a fitting at its own position already (item.fitted does that): say so.
             return {**task, "restarted_on": task["last_done"]} if self._renewed_by_fit(task) else task
