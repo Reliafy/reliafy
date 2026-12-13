@@ -51,6 +51,9 @@ test("problems are said in words", () => {
   assert.match(planFromForm({ ...base, kind: "shifts", shifts: [{ days: ["Monday"], start: "06:00", stop: "14:00" },
     { days: ["Monday"], start: "12:00", stop: "20:00" }] }).problem, /overlap/);
   assert.match(planFromForm({ ...base, kind: "runs", runs: "" }).problem, /at least one run/);
+  // A roster day on that starts when it stops has no length (the library refuses it).
+  assert.match(planFromForm({ ...base, kind: "roster", roster: { ...base.roster, start: "00:00", stop: "00:00" } }).problem,
+    /start and stop are the same/);
   assert.match(parseRuns("2026-11-14 10:00, 2026-11-14 09:00").problems[0], /after the on time/);
   assert.match(parseRuns("2026-11-14 10:00, 2026-11-14 12:00\n2026-11-14 11:00, 2026-11-14 13:00").problems[0], /overlap/);
 });
