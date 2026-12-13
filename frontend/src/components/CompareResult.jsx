@@ -3,6 +3,7 @@ import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { COLORWAY, referenceShape } from "../plotTheme.js";
 import { formatBound, formatDecimals, formatNumber, formatWithUnit } from "../format.js";
 import { unitInText } from "./unitText.js";
+import { LEVEL_TEXT } from "../levels.js";
 import { CardHeader } from "./ui/Card.jsx";
 import Swatch from "./ui/Swatch.jsx";
 
@@ -105,7 +106,7 @@ export default function CompareResult({ result, name = null, actions = null }) {
         </div>
         {(result.a.lower || result.b.lower) && (
           <p className="text-muted sm mt-1 mb-0">
-            Lower bounds (90% one-sided) come from the saved model&apos;s own fit.
+            Lower bounds ({LEVEL_TEXT} one-sided) come from the saved model&apos;s own fit.
             {["a", "b"].filter((k) => result[k].credible).map((k) => (
               ` ${result[k].label}: credible bounds and posterior values from its Bayesian update.`
             )).join("")}
