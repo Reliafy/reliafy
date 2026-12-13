@@ -100,3 +100,14 @@ export function exactAt(x, y, xq) {
   }
   return null;
 }
+
+// The line under a saved non-repairable diagram's result: the time its shared pages and report
+// sections show it at, and who kept it (MGR-J11: a Calculate never moves it on its own). ``kept`` is
+// GET /rbds/{id}/calc; ``unit`` the diagram's; ``when`` formats the kept date.
+export function reportTimeText(kept, unit, when = (iso) => iso) {
+  const u = unitInText(unit || "");
+  const t = kept?.evaluate_at;
+  if (!(Number(t) > 0)) return "Shared pages and reports show this diagram at half its time axis: no time is kept for them yet.";
+  const who = [kept.set_by ? `by ${kept.set_by}` : null, kept.set_at ? `on ${when(kept.set_at)}` : null].filter(Boolean);
+  return `Shared pages and reports show this diagram at ${formatNumber(Number(t), { sig: 4 })}${u ? ` ${u}` : ""}${who.length ? ` (kept ${who.join(" ")})` : ""}.`;
+}

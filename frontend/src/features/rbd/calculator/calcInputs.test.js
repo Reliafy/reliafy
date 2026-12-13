@@ -2,7 +2,7 @@
 // the horizon's presets and words.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { autoWindowText, covNodesOf, currentStatePayload, exactAt, presetAt, stateBlocksOf, windowLabelOf, WINDOW_PRESETS } from "./calcInputs.js";
+import { autoWindowText, covNodesOf, currentStatePayload, exactAt, reportTimeText, presetAt, stateBlocksOf, windowLabelOf, WINDOW_PRESETS } from "./calcInputs.js";
 
 const life = { kind: "life", distribution: "Weibull" };
 const node = (id, data = {}, type = "component") => ({ id, type, data: { label: id.toUpperCase(), ...data } });
@@ -74,4 +74,11 @@ test("the answer at t is the grid's own value there, never read between two poin
   assert.equal(exactAt(x, y, 750), null);
   assert.equal(exactAt(x, y, null), null);
   assert.equal(exactAt(x, [1, null, 0.9, 0.1], 500), null);
+});
+
+test("the time shared pages and reports show a diagram at, and who kept it (MGR-J11)", () => {
+  assert.equal(reportTimeText({ evaluate_at: 2000, set_by: "Dana", set_at: "2026-12-12" }, "Hours", (d) => `on-${d}`),
+    "Shared pages and reports show this diagram at 2,000 hours (kept by Dana on on-2026-12-12).");
+  assert.equal(reportTimeText({ evaluate_at: 4000 }, "Hours"), "Shared pages and reports show this diagram at 4,000 hours.");
+  assert.match(reportTimeText({ evaluate_at: null }, "Hours"), /half its time axis: no time is kept/);
 });

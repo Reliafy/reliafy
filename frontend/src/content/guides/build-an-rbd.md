@@ -390,6 +390,14 @@ time in **Evaluate at t** isn't the one the table is at (you changed it, or
 the box holds the automatic time), a note above the table says so, with a
 **Rank at** button that ranks the components at the time in the box.
 
+A saved diagram's shared pages and report sections show it at one time, kept
+with the diagram. Under the result, a line says which time that is and who
+kept it ("Shared pages and reports show this diagram at 2,000 hours"). The
+first time you calculate at a typed **Evaluate at t** sets it; after that a
+Calculate never moves it on its own, so a colleague's look at another time
+doesn't change a report a customer already has. To move it, press **Use …
+for shared pages and reports** on that line.
+
 With **Confidence band** on, the MTTF, B-lives and design life each get a
 one-sided lower bound under the value ("≥ 1,880 hours · 90% one-sided": at
 least that long, 90% sure), as on a model's page. So does the reliability

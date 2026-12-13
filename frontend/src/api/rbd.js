@@ -373,3 +373,17 @@ export function getOutageHistory(rbdId, logId) {
 export function fitOutageModels(rbdId, logId, body) {
   return outageJson("POST", `/api/rbds/${rbdId}/outage-logs/${logId}/fit`, body);
 }
+
+// The time (and band) a saved diagram's shared pages and report sections show it at, and who kept it.
+export function getRbdCalc(id) {
+  return request(`/api/rbds/${id}/calc`);
+}
+
+// "Use for shared pages and reports": keep this time (and band) for them.
+export function setRbdCalc(id, evaluateAt, band = null) {
+  return request(`/api/rbds/${id}/calc`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ evaluate_at: evaluateAt, band }),
+  });
+}

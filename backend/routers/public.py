@@ -153,12 +153,10 @@ def _with_rbd_analysis(session, payload: dict, rbd_id: str, owner_id: str, ctx) 
             # Keyed on the referenced saved models' fits too (#92): a result
             # saved before a refit is stale, not served.
             models = rbds_service.model_fingerprints(session, graph, [*ctx.read_owners, owner_id])
-            analysis = rbds_service.cached_availability(
-                doc, rbds_service.availability_cache_keys(doc, graph, models=models)
-            )
+            # Over the window the owner ran it over (the default, or one picked in the Calculator).
             # The owner's saved exact figures (#154) ride along, or stand in
             # for a simulation that hasn't been run: read, never computed here.
-            exact = rbds_service.cached_exact(doc, rbds_service.exact_cache_keys(doc, graph, None, None, models))
+            analysis, exact = rbds_service.saved_availability(doc, graph, models)
             if analysis is not None:
                 analysis = {**analysis, "has_simulation": True,
                             **({"exact": exact["exact"]} if exact else {})}
