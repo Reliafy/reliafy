@@ -50,6 +50,9 @@ export const RbdVoteFixContext = createContext(null);
 // The saved models the blocks link to, by their names now ({model id: name}, from the
 // diagram's GET): a block names the model it uses even after the model is renamed.
 export const RbdModelNamesContext = createContext({});
+// {block id: the data the Calculator uses} where it differs from what's drawn (a tree-linked block
+// takes its position's plan: rbdTreePlan.calcDataById). The block's chips show that plan.
+export const RbdCalcDataContext = createContext({});
 
 // "2oo3": a vote of M out of N branches, as IEC 61508 / 61511 write it (#298).
 export const moonText = (m, n) => `${m || "M"}oo${n || "N"}`;
@@ -208,6 +211,7 @@ function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false 
   const repairable = useContext(RbdRepairableContext);
   const ccf = useContext(RbdCcfContext);
   const modelNames = useContext(RbdModelNamesContext);
+  const calcData = useContext(RbdCalcDataContext)[id];
   const linkedName = linkedModelName(data.model, modelNames);
   const beta = ccf[id];
   const warn = unitWarning(data.model, rbdUnit, counted);
@@ -263,7 +267,7 @@ function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false 
         <div className="rbd-comp-model one-line" title={`Uses the saved model “${linkedName}”`}>{linkedName}</div>
       )}
       {body}
-      <BlockChips data={data} unit={rbdUnit} beta={beta} maintenance={repairable} converted={converted} />
+      <BlockChips data={calcData || data} unit={rbdUnit} beta={beta} maintenance={repairable} converted={converted} />
       <Handle type="source" position={Position.Right} />
     </div>
   );

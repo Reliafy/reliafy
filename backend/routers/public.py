@@ -149,6 +149,11 @@ def _with_rbd_analysis(session, payload: dict, rbd_id: str, owner_id: str, ctx) 
     evaluated_at = None
     try:
         if graph.get("repairable"):
+            from backend.maintenance import rbd_tree_plan
+
+            # Tree-linked blocks with their positions' planned work, as the owner calculated it:
+            # the chips show the plan used, and the owner's saved result matches (it was keyed on it).
+            graph = rbd_tree_plan.for_shared_rbd(session, ctx.uid, owner_id, rbd_id, graph)
             doc = session.rbds.find_one({"_id": rbd_id})
             # Keyed on the referenced saved models' fits too (#92): a result
             # saved before a refit is stale, not served.

@@ -797,6 +797,34 @@ def for_saved_rbd(ctx, rbd, graph: dict) -> tuple[dict, dict | None]:
     return apply(graph, plans), plans
 
 
+def for_shared_rbd(session, grantor_uid: str, owner_id: str, rbd_id: str, graph: dict) -> dict:
+    """A saved repairable diagram as its owner's own calculation reads it, for a share page or a
+    report section (a public-link reader has no Maintenance of its own): every tree-linked block
+    with its position's planned work, so its chips and the saved result it's matched with are the
+    ones the owner calculated. As drawn where the grantor's own calculation wouldn't read the tree
+    (Maintenance not theirs, nothing linked)."""
+    if not (graph or {}).get("repairable") or not grantor_uid:
+        return graph
+    from backend.maintenance.access import allowed
+    from backend.maintenance.runtime import get_store
+    from backend.services import email_trust
+
+    doc = session.users.find_one({"_id": grantor_uid}) or {}
+    user = {"uid": grantor_uid, "email": doc.get("email"),
+            "email_verified": email_trust.profile_flag(session, grantor_uid, doc)}
+    if not allowed(user):
+        return graph
+    try:
+        m = Maintenance(get_store(), owner_id, grantor_uid)
+        plans = plans_for_graph(m, rbd_id, graph)
+    except Exception:  # noqa: BLE001 - a shared page is never kept from showing by the tree
+        import logging
+
+        logging.getLogger(__name__).exception("Couldn't read the tree's plan for a shared RBD")
+        return graph
+    return apply(graph, plans) if plans["blocks"] else graph
+
+
 def task_names(plans: dict | None) -> dict:
     return {t["id"]: t["name"] for row in ((plans or {}).get("blocks") or {}).values() for t in row.get("tasks") or []}
 
