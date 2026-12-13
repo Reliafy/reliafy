@@ -346,3 +346,19 @@ def test_mpp_and_friends_say_why_they_have_no_bound():
     b10 = next(b for b in res["life"]["b_lives"] if b["label"] == "B10")
     assert b10["value"] == pytest.approx(3030, abs=2) and b10["lower"] is None
     assert "maximum likelihood" in res["life"]["bounds_note"] and "MPP" in res["life"]["bounds_note"]
+    # #1151: no parameter intervals either. They came from the likelihood's Hessian at the MPP
+    # estimates, where the likelihood isn't at its maximum (β 1.45–3.07 "90% two-sided" before).
+    assert all(p["ci"] is None and p["se"] is None for p in res["params"])
+
+
+def test_a_saved_non_mle_fit_reads_without_its_old_intervals():
+    from backend import param_intervals
+
+    saved = {"kind": "distribution", "distribution_id": "weibull", "ci_level": 0.9, "options": {"how": "MSE"},
+             "params": [{"name": "alpha", "value": 6600.0, "se": 970.0, "ci": [5180.0, 8360.0]},
+                        {"name": "beta", "value": 1.6, "se": 0.2, "ci": [1.19, 2.28]}],
+             "ci_note": param_intervals.CI_NOTE}
+    out = param_intervals.corrected_results(saved)
+    assert all(p["ci"] is None and p["se"] is None for p in out["params"]) and "ci_note" not in out
+    mle = {**saved, "options": {}}
+    assert param_intervals.corrected_results(mle)["params"][0]["ci"] is not None

@@ -38,7 +38,7 @@ def _ensure_covariance(model) -> None:
     model without a covariance matrix and therefore without confidence bounds.
     When that happens, recompute the covariance as the inverse of a
     finite-difference Hessian of the model's own negative log-likelihood at the
-    MLE, using a per-parameter *relative* step so large magnitudes don't
+    MLE (a maximum-likelihood fit only), using a per-parameter *relative* step so large magnitudes don't
     overflow. The point estimates are untouched — only the (missing) covariance
     is filled in. On any failure the model is left as-is and the band is simply
     omitted.
@@ -49,6 +49,10 @@ def _ensure_covariance(model) -> None:
     ``_covariance`` is written; ``hess_inv`` stays SurPyval's inverse Hessian.
     """
     if getattr(model, "weighted", False):
+        return
+    if getattr(model, "method", "MLE") != "MLE":
+        # MPP, MSE, MPS, MOM: the estimates aren't the likelihood's maximum, so the likelihood's
+        # Hessian there isn't their covariance. No covariance, no intervals (life_bounds.NOT_MLE_NOTE).
         return
     cov = _covariance_of(model)
     if cov is not None and np.all(np.isfinite(cov)):
