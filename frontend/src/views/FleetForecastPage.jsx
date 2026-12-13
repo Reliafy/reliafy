@@ -366,10 +366,11 @@ export default function FleetForecastPage() {
     ? ", including repeat failures after repair"
     : forecast.strategy?.kind === "age" ? ", with planned replacement as well"
     : forecast.method === "renewals" ? ", including replacements failing again" : "";
-  const rangeHint = forecast.interval_method === "exact"
+  const rangeHint = forecast.fit_uncertainty ? "Chance and the fit's uncertainty"
+    : forecast.interval_method === "exact"
     ? "Exact, given the model"
     : repairable && forecast.interval_method === "simulated" ? "Chance and the fit's uncertainty"
-    : repairable ? "Poisson, given the model" : "From simulation";
+    : repairable ? "Poisson, given the model" : "From simulation, given the model";
   // P(failure) says nothing when every item is near-certain to fail.
   const hideProb = showAnswer && !dirty && (forecast.per_item || []).length > 0
     && (forecast.per_item || []).every((r) => r.prob_any > 0.95);

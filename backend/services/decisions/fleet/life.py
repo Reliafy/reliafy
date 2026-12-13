@@ -141,6 +141,13 @@ def _compute_life(inputs: _LifeInputs) -> dict:
     for row, (rate, basis) in zip(out["per_item"], chosen):
         row["rate_used"] = rate
         row["rate_basis"] = basis  # "estimated" | "manual" | "default"
+    if results.get("covariance"):
+        # A fitted model: its ranges allow for the fit's own uncertainty too (fit_spread.py).
+        from backend.services.decisions.fleet import fit_spread
+
+        r = fit_spread.ratios(results, dist, ages, uses, [row.get("expected") for row in out["per_item"]])
+        if r is not None:
+            fit_spread.apply(out, r, settings.get("failure_cost"))
     if spares_opts:
         # Under planned replacement the parts needed include the planned ones.
         replace_at = (out.get("strategy") or {}).get("replace_at") if method == "renewals" else None
