@@ -54,10 +54,24 @@ def _visits(m: Maintenance, tasks_out: list[dict], starts: list, n: int) -> tupl
     return cost_arr, count_arr
 
 
+def _shutdown_of(entry: dict | None) -> tuple[str, float] | None:
+    """(package id, cost each shut) for a task in an active shutdown package with a cost, else None."""
+    if not entry or not entry["active"]:
+        return None
+    for pkg in (entry["package"], entry["root"]):
+        sd = pkg.get("shutdown") or {}
+        if sd.get("cost"):
+            return pkg["id"], float(sd["cost"])
+    return None
+
+
 def visit_list(m: Maintenance, tasks_out: list[dict]) -> dict:
-    """The visits with a cost of their own: {(position id, moment or day): (cost, day)} (see _visits)."""
+    """The visits with a cost of their own: {(position id, moment or day): (cost, day)} (see _visits).
+    A shutdown package's cost each shut (shutdowns.py) is charged once a shut, on the first visit of
+    that day among its tasks, whatever positions they're on (PLN-J13: May's 77,275 was left out)."""
     index = m._package_index()
     visits: dict = {}
+    shuts: dict = {}
     for t in tasks_out:
         entry = index.get(t["id"])
         if entry:
@@ -65,12 +79,18 @@ def visit_list(m: Maintenance, tasks_out: list[dict]) -> dict:
                                                        float(entry["package"].get("visit_cost") or 0))
         else:
             cost = float((m.s.node(m.org, t["id"]) or {}).get("visit_cost") or 0)
-        if not cost:
+        shut = _shutdown_of(entry)
+        if not cost and shut is None:
             continue
         keys = t["moments"] if len(t["moments"]) == len(t["dates"]) else t["dates"]
         for key, day in zip(keys, t["dates"]):
             k = (t["position"]["id"], key or day)
-            visits[k] = (max(cost, visits.get(k, (0.0, day))[0]), day)
+            if cost:
+                visits[k] = (max(cost, visits.get(k, (0.0, day))[0]), day)
+            if shut is not None:
+                shuts.setdefault((shut[0], day), (k, shut[1], day))
+    for k, extra, day in shuts.values():
+        visits[k] = (visits.get(k, (0.0, day))[0] + extra, day)
     return visits
 
 
@@ -78,7 +98,8 @@ def _cost_basis_words(t: dict, unpriced: list[dict]) -> dict:
     """What each cost rests on, in words, for the screen and the tool."""
     planned = ("Planned: each task's cost each time × the times it falls due. Labour is its LSA's labour at the "
                "trade rates, parts and consumables its LSA's lines; each visit's call-out and setup (the package's visit "
-               "cost, once a visit); a typed cost the LSA doesn't explain is \"other\".")
+               "cost, once a visit) and a shutdown's cost each shut (once a shut); a typed cost the LSA doesn't "
+               "explain is \"other\".")
     unplanned = ("Unplanned: expected failures × what a failure costs (its repair, plus its downtime × the cost of "
                  "an hour down), each figure the failure mode's own, else its position class's.")
     if unpriced:
