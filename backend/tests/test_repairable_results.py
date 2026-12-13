@@ -381,3 +381,22 @@ def test_calculate_and_from_now_routes(client):  # noqa: F811 - the fixture
     assert bad.status_code == 422
     now = client.post(f"/api/recurrent/models/{mid}/from-now", json={"horizon": 6000})
     assert now.status_code == 200 and now.json()["n_systems"] == 12
+
+
+def test_next_failure_median_and_10pct_time_are_solved_not_read_off_the_grid():
+    """ANA-RCE-20: the Next failure table read each system's median and 10% time off the chart's
+    0..h grid by straight lines, 2-3% high (7.44 h for an exact 7.275 h). For GRP-I with a Weibull
+    lifetime the next failure from virtual age v has survival S(v + x) / S(v), so by hand the time
+    to a chance p is x = alpha * ((v / alpha) ** beta - ln(1 - p)) ** (1 / beta) - v."""
+    import math
+
+    r, _ = _fit(CMP, CMP_MAP, "grp_i")
+    p = {q["name"]: q["value"] for q in r["params"]}
+    alpha, beta = p["alpha"], p["beta"]
+    units = r["next_failure"]["units"]
+    assert units
+    for u in units:
+        v = u["virtual_age"]
+        for key, chance in (("median", 0.5), ("b10", 0.1)):
+            exact = alpha * ((v / alpha) ** beta - math.log(1 - chance)) ** (1 / beta) - v
+            assert u[key] == pytest.approx(exact, rel=1e-7), (u["system"], key)  # the grid read: ~1e-4 off here
