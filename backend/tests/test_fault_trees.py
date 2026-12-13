@@ -225,6 +225,44 @@ def test_openpsa_export_writes_other_models_as_their_probability():
     assert "<float value=" in xml and "“A” uses a model Open-PSA" in notes[0] and "<!--" in xml
 
 
+def _seal_in_days_tree():
+    # A saved seal model fitted in days (eta 230.33 d, beta 1.2821) in a tree that counts in hours,
+    # beside a fixed-probability event: the shape a linked saved model is stored in.
+    tree = _tree(_gate("top", "or", ["seal", "board"]), _ev("seal", weibull=(230.33, 1.2821)), _ev("board", 0.1))
+    seal = next(n for n in tree["nodes"] if n["id"] == "seal")
+    seal["model"].update(source="saved", modelId="m-seal", name="Seal life", unit="Days")
+    tree["unit"] = "Hours"
+    return tree
+
+
+def test_a_model_fitted_in_days_is_converted_to_the_trees_hours():
+    tree = _seal_in_days_tree()
+    r = F.analyse(tree, t=500.0)
+    # By hand: 500 h is 500/24 = 20.833 d, so the seal's F = 1 - exp(-(20.833/230.33)^1.2821) = 0.04488
+    # (read as hours it was 1 - exp(-(500/230.33)^1.2821) = 0.9329), and the top event of the OR
+    # with the 0.1 board is 1 - (1 - 0.04488)(1 - 0.1) = 0.14039 (it was 0.9396).
+    q = 1 - math.exp(-((500 / 24) / 230.33) ** 1.2821)
+    assert q == pytest.approx(0.04488, abs=1e-5)
+    assert r["top_event_probability"] == pytest.approx(1 - (1 - q) * 0.9, rel=1e-9)
+    assert r["top_event_probability"] == pytest.approx(0.14039, abs=1e-5)
+    [conv] = r["unit_conversions"]
+    assert conv["id"] == "seal" and conv["factor"] == 24.0 and "fitted in days, shown in hours" in conv["note"]
+    # The stored tree isn't changed by analysing it.
+    assert next(n for n in tree["nodes"] if n["id"] == "seal")["model"]["unit"] == "Days"
+    # The same unit throughout: nothing to convert, nothing listed.
+    same = _tree(_gate("top", "or", ["a"]), _ev("a", weibull=(5528.0, 1.2821)))
+    assert "unit_conversions" not in F.analyse(same, t=500.0)
+
+
+def test_openpsa_export_writes_a_days_model_in_the_trees_hours():
+    xml, notes = F.to_openpsa("Skid", _seal_in_days_tree())
+    # eta 230.33 d x 24 = 5527.92 h, under the file's "Time unit: Hours".
+    assert '<Weibull><float value="5527.92"/><float value="1.2821"/>' in xml
+    assert "230.33" not in xml.split("-->", 1)[1]
+    assert "Time unit: Hours." in xml and "fitted in days, shown in hours" in xml
+    assert notes == ["“SEAL”: fitted in days, shown in hours (1 day = 24 hours)."]
+
+
 def test_galileo_spare_gate_read_for_an_rbd_is_a_standby_block():
     # Read for an RBD, a spare gate is a standby block, which a fault tree has no event for; read for a
     # fault tree (as_fault_tree) it stays a SPARE gate (test_fault_tree_gates.py).

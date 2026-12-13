@@ -331,6 +331,13 @@ const short = (v) => {
 };
 
 // A time unit as it reads inside a sentence: "Hours" → "hours"; "km" stays.
+// When a tree was evaluated, for a report's line under the tiles: only the default time is "where
+// the top event reaches about 10%"; a time saved with the tree is named by the tile ("by 1 hours").
+export function timeText(result) {
+  return result?.kind === "reliability" && result.t_default != null && result.t === result.t_default
+    ? "Evaluated at the time the top event reaches about 10%. " : "";
+}
+
 export function plainUnit(unit) {
   const u = String(unit || "");
   return /^[A-Z][a-z]+$/.test(u) ? u.toLowerCase() : u;
