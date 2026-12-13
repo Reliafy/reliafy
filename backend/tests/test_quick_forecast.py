@@ -104,6 +104,10 @@ def test_work_that_replaces_the_part_is_a_planned_replacement():
     assert plan["times"]["expected"] == pytest.approx(5.77, abs=0.005)
     assert fail["times"]["expected"] == pytest.approx(0.243, abs=0.001)
     assert out["totals"]["cost"]["expected"] == pytest.approx(501, abs=1)
+    # #1178 (RLS-J03): By period, Times done is the planned replacements, not 0 every period:
+    # the periods add up to the line's 5.77.
+    assert sum(r["work"] for r in out["rows"]) == pytest.approx(5.77, abs=0.005)
+    assert all(r["work"] == r["planned"] for r in out["rows"])
 
 
 def test_three_bearings_agree_with_the_lines():

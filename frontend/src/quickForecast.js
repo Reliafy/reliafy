@@ -275,10 +275,13 @@ export function seriesOf(out, view) {
     const eng = key === "hours" ? engine?.hours?.per_period?.[i]?.hours : key === "cost" ? engine?.costs?.per_period?.[i]?.cost
       : out.part?.strategy?.per_period?.[i]?.parts;
     const value = key === "spares" ? r.work * sparesEach + (eng?.expected ?? 0) : r[key] ?? 0;
-    const certain = value - (eng?.expected ?? 0);
-    const low = eng?.interval ? certain + eng.interval[0] : value;
-    const high = eng?.interval ? certain + eng.interval[1] : value;
-    return { period: r.period, work: r.work, failures: r.failures, value, low: Math.max(0, low), high };
+    // The row's figure is rounded on the server and the engine's mean isn't: what's left over is
+    // rounding, not certain work, so it isn't added to the range (it read "$3.24e-6", "−$1.91e-6").
+    let certain = value - (eng?.expected ?? 0);
+    if (Math.abs(certain) <= 1e-6 * Math.max(1, Math.abs(value))) certain = 0;
+    const low = Math.max(0, eng?.interval ? certain + eng.interval[0] : value);
+    const high = Math.max(low, eng?.interval ? certain + eng.interval[1] : value);
+    return { period: r.period, work: r.work, failures: r.failures, value, low, high };
   });
 }
 

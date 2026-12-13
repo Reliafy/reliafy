@@ -107,6 +107,24 @@ test("by period: the certain work is added to both ends of the part's range", ()
   assert.equal(r.high, 1000);
 });
 
+test("by period: server rounding isn't added to the range as if it were certain work (#1178)", () => {
+  // Month 1: the row's cost is the engine's mean rounded to 8 figures, so value − mean is 3.24e-6 of
+  // float noise, not work. The engine's 90% range is $0 to $0 (a 4.5% chance of a failure): the range
+  // must read $0 to $0, never "$3.24e-6" or "$0 to −$1.91e-6".
+  const out = {
+    lines: [],
+    rows: [{ period: 1, work: 0, failures: 0.045, cost: 81.000003 }, { period: 2, work: 1, failures: 0.05, cost: 1890 }],
+    part: { views: { costs: { per_period: [
+      { cost: { expected: 80.99999976, interval: [0, 0] } },
+      { cost: { expected: 90.0000019, interval: [0, 0] } }] } } },
+  };
+  const [m1, m2] = seriesOf(out, "costs");
+  assert.deepEqual([m1.low, m1.high], [0, 0]);
+  // Month 2: $1,800 of certain work plus the part's $0 to $0: $1,800 to $1,800.
+  assert.ok(Math.abs(m2.low - 1800) < 1e-3 && Math.abs(m2.high - 1800) < 1e-3);
+  assert.ok(m2.high >= m2.low && m1.high >= 0);
+});
+
 test("a what-if beside the answer: as planned, with the change, and the difference", async () => {
   const { changeText, requestOf: req, BLANK: B, BLANK_WORK: W } = await import("./quickForecast.js");
   const dollars = (v) => `$${Math.round(v).toLocaleString("en-GB")}`;

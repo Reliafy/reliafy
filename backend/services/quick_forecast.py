@@ -701,6 +701,9 @@ def _one(body: dict) -> dict:
         for r, row in zip(st.get("per_period") or [], per_period):
             row["failures"] = float(r["failures"]["expected"])
             row["planned"] = float((r.get("planned") or {}).get("expected") or 0.0)
+            if replace_at is not None:
+                # Work that replaces the part is done at each planned replacement: its times done.
+                row["work"] = row["planned"]
         views = engine.get("views") or {}
         hours_view, cost_view = views.get("hours"), views.get("costs")
         fail_line = {"id": "failures", "owner": part["name"], "owner_kind": "failure", "kind": "corrective",
