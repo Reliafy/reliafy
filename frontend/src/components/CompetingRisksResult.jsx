@@ -173,6 +173,7 @@ function EliminatedCard({ result }) {
                  {r.gain != null && (
                    <span className="cr-mode-sub text-muted xs">{r.gain >= 0 ? "+" : "−"}{at(Math.abs(r.gain), unit)} on now</span>
                  )}
+                 {r.gain_reason && <span className="cr-mode-sub text-muted xs">{r.gain_reason}</span>}
                  {r.reason && <span className="cr-mode-sub text-muted xs">{r.reason}</span>}
                </>,
                value: r.b_life != null ? at(r.b_life, unit) : "—",
