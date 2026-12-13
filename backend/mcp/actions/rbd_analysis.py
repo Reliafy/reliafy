@@ -246,8 +246,9 @@ def _per_node_per_run(rows: list, n_simulations) -> tuple[list, Optional[str]]:
         return out, None
     return out, (f"downtime_per_run is each block's mean downtime in one simulated window; "
                  f"downtime_total_all_runs (and downtime, kept for older clients) is the sum over all {n:,} "
-                 "runs. share is of the blocks' own downtime: a redundant block can be down without taking the "
-                 "system down.")
+                 "runs. share is the share of the system's downtime during which the block was down (blocks down "
+                 "together each count it, so shares can add to more than 100%); own_share is of the blocks' "
+                 "own downtime, which a redundant block can run up without taking the system down.")
 
 
 def _precision_centred(precision: dict) -> dict:

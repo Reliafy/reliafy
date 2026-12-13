@@ -152,6 +152,58 @@ def _steady_importance(rbd, labels, gate_ids, overrides, steady, cut_sets) -> di
     return out
 
 
+def count_block_shares(rbd, graph: dict, overrides: dict, steady, importance: dict) -> None:
+    """A count block's share of system downtime, given once for the block (#1137).
+
+    A series/parallel block of ``n`` identical units is worked out as ``n`` units, and each unit's
+    "Share of downtime" (failure-oriented criticality) is its own: for a 1-of-3 pump set every pump
+    shows the set's whole share, so the rows repeat it and add to more than 100%. The block's share
+    is the same measure for the set of its units, (A(units all working) − A) / (1 − A): the share of
+    the system's long-run unavailability that would go if the block never failed. For one unit
+    that is exactly Birnbaum × unit unavailability ÷ system unavailability. Each unit's importance
+    row gets ``block`` ({id, label, units, unavailability_criticality}), in place."""
+    groups: dict[str, dict] = {}
+    for node in graph.get("nodes") or []:
+        of = (node.get("data") or {}).get("unit_of") if isinstance(node, dict) else None
+        if not isinstance(of, dict) or int(of.get("n") or 0) < 2:
+            continue
+        g = groups.setdefault(str(of.get("id")), {"label": of.get("label"), "units": []})
+        g["units"].append(node.get("id"))
+    if not groups or steady is None or not np.isfinite(steady) or steady >= 1.0:
+        return
+    q_sys = 1.0 - float(steady)
+    working = set(overrides.get("working_nodes") or ())
+    for gid, g in groups.items():
+        units = [u for u in g["units"] if str(u) in importance]
+        if not units:
+            continue
+        try:
+            with np.errstate(all="ignore"):
+                a_up = float(rbd.mean_availability(**{**overrides, "working_nodes": working | set(units)}))
+            share = _f(max(0.0, a_up - float(steady)) / q_sys)
+        except Exception:  # noqa: BLE001 - the per-unit rows still stand
+            left_out("rbd_analysis.simulation.count_block_shares")
+            share = None
+        block = {"id": gid, "label": g["label"], "units": len(g["units"]), "unavailability_criticality": share}
+        for u in units:
+            importance[str(u)]["block"] = dict(block)
+
+
+def system_downtime_shares(per_node: list, criticality: dict) -> None:
+    """Each block's simulated share of the *system's* downtime (#1137), in place.
+
+    ``share`` is the time the system was down while this block was down, over the system's down
+    time (RePyability's operational criticality index, ``down``): the simulated counterpart of the
+    exact "Share of downtime". Blocks down together (a redundant pair) each count that time, so
+    the shares can add to more than 100%. ``own_share`` keeps the block's share of the blocks' own
+    downtime (what ``share`` was before), which a redundant block can run up without stopping the
+    system. Without the simulation's criticality ``share`` is None, never the blocks' own figure."""
+    for row in per_node:
+        row["own_share"] = row.get("share")
+        crit = criticality.get(str(row.get("id"))) or {}
+        row["share"] = crit.get("operational_criticality_down")
+
+
 def _simulated_criticality(res, labels, gate_ids) -> dict:
     """Per-block criticality indices observed in the availability simulation
     (``AvailabilityResult.criticalities``), keyed by node id; gates excluded."""

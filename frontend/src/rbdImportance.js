@@ -42,6 +42,28 @@ export function importanceRows(result) {
       restoration_criticality: crit[id] ? c.restoration_criticality : null,
     };
   });
-  rows.sort((a, b) => (b.crit ?? -1) - (a.crit ?? -1) || String(a.label).localeCompare(String(b.label)));
-  return rows;
+  // A block of n identical units (#1137): one row for the block, never a unit's share repeated
+  // per unit. Its share of downtime is the whole block's; the other measures are one unit's
+  // (the units are identical, so each unit's are the same).
+  const out = [];
+  const seen = new Map();
+  for (const row of rows) {
+    const block = imp[row.id]?.block;
+    if (!block || !(block.units > 1)) {
+      out.push(row);
+      continue;
+    }
+    if (seen.has(block.id)) continue;
+    const merged = {
+      ...row,
+      id: block.id,
+      label: `${block.label || row.label} (${block.units} units)`,
+      units: block.units,
+      crit: block.unavailability_criticality,
+    };
+    seen.set(block.id, merged);
+    out.push(merged);
+  }
+  out.sort((a, b) => (b.crit ?? -1) - (a.crit ?? -1) || String(a.label).localeCompare(String(b.label)));
+  return out;
 }

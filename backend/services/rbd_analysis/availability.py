@@ -20,6 +20,7 @@ from backend.services.rbd_analysis.repairable import (
 from backend.services.rbd_analysis.simulation import (
     _availability_curve, _availability_horizon, _availability_tolerance, _precision, _quick_simulation,
     _run_to_precision, _simulate, _simulated_criticality, _size_simulation, _steady_importance, chosen_horizon,
+    count_block_shares, system_downtime_shares,
 )
 from backend.services.rbd_analysis.exact import _window_exact
 from backend.optional import left_out
@@ -159,8 +160,8 @@ def analyze_availability(
             "failure_frequency": _f(getattr(res, "failure_frequency", None)),
         }
         downtime = getattr(res, "node_downtime", None) or {}
-        # Exclude synthetic voting gates (they never fail); share is over real
-        # components only.
+        # Exclude synthetic voting gates (they never fail). ``share`` here is of the blocks' own
+        # downtime; it becomes the share of the system's below (system_downtime_shares).
         real = {nid: dt for nid, dt in downtime.items() if nid not in gate_ids}
         total_dt = sum(v for v in real.values() if v) or 1.0
         for nid, dt in real.items():
@@ -179,6 +180,9 @@ def analyze_availability(
         except Exception:  # noqa: BLE001
             left_out("rbd_analysis.availability.analyze_availability")
             criticality = {}
+        # Each block's share of the system's downtime, not of the blocks' own (#1137).
+        system_downtime_shares(per_node, criticality)
+        per_node.sort(key=lambda r: (r["share"] or 0.0, r["own_share"] or 0.0), reverse=True)
     except Exception:  # noqa: BLE001 - the steady-state figure still stands
         left_out("rbd_analysis.availability.analyze_availability#2")
         pass
@@ -207,6 +211,10 @@ def analyze_availability(
         importance = {}
     if common_cause and common_cause.get("frequency_left_out"):
         _importance_gaps(common_cause, importance)
+    try:
+        count_block_shares(rbd, graph, overrides, steady, importance)
+    except Exception:  # noqa: BLE001
+        left_out("rbd_analysis.availability.analyze_availability#count")
 
     # Cost of ownership (#99) and the failures/maintenance downtime split
     # (#100) — only for diagrams that price or maintain something.

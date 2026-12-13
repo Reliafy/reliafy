@@ -90,8 +90,12 @@ def _identical(nodes: list, edges: list, node: dict) -> tuple[list, list]:
     label = _label(node)
     n = _count(node, f"“{label}”")
     data = {k: v for k, v in (node.get("data") or {}).items() if k not in ("kind", "n", "label")}
+    # ``unit_of`` names the drawn block each unit came from, so a result can give the block's own
+    # figure (its share of system downtime) once rather than repeat a unit's per unit.
+    unit_of = {"id": nid, "label": label, "n": n}
     units = [{"id": f"{nid}/{i}", "type": "component",
-              "data": {**copy.deepcopy(data), "label": f"{label} {i}"}} for i in range(1, n + 1)]
+              "data": {**copy.deepcopy(data), "label": f"{label} {i}", "unit_of": dict(unit_of)}}
+             for i in range(1, n + 1)]
     ins = [e["source"] for e in edges if e["target"] == nid]
     outs = [e["target"] for e in edges if e["source"] == nid]
     kept = [e for e in edges if nid not in (e["source"], e["target"])]
