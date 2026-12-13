@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  bestFitSentence, boundSideFor, boundWords, checkTime, compareRows, exponentialMean, perUnit, precisePercent, startingTime, stretchTo,
+  bestFitSentence, boundSideFor, boundWords, checkTime, compareRows, exponentialMean, medianLife, perUnit, precisePercent, startingTime, stretchTo,
   timeAtValue, timeInWords,
 } from "./lifeResults.js";
 
@@ -245,4 +245,13 @@ test("exponentialMean: an offset exponential's mean is γ + 1/λ, not 1/λ", () 
   assert.equal(Math.round(exponentialMean({ params, extras: { gamma: 1764 } })), 3574);
   assert.equal(Math.round(exponentialMean({ params })), 1810);
   assert.equal(exponentialMean({ params: [] }), null);
+});
+
+test("medianLife: the model's own B50, an inspection interval, never the drawn curve when B-lives exist", () => {
+  const curve = () => 5020;  // a line through the grid
+  assert.deepEqual(medianLife({ life: { b_lives: [{ label: "B50", value: 278 }] } }, () => 277.29), { value: 278 });
+  assert.deepEqual(medianLife({ life: { b_lives: [{ label: "B50", value: null, between: [4000, 5000] }] } }, curve),
+    { between: [4000, 5000] });
+  assert.equal(medianLife({ life: { b_lives: [{ label: "B50", value: null }] } }, curve), null);
+  assert.deepEqual(medianLife({}, curve), { value: 5020 });  // no B-lives at all: the curve is all there is
 });
