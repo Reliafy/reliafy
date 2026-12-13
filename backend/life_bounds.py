@@ -51,6 +51,11 @@ HR_MEAN_NOTE = ("No bound on the mean life: SurPyval doesn't give one for a mode
 LR_NOTE = ("Some B-life bounds are likelihood-ratio bounds: the Fisher-matrix bound isn't defined this far into "
            "the distribution's tail.")
 WRONG_SIDE_NOTE = ("No bound on some B-lives: the bound came out on the wrong side of the value, so it isn't shown.")
+# An offset (3-parameter) fit: γ is a threshold with no standard error, so SurPyval's Fisher-matrix
+# bounds hold it at its estimate, and its likelihood-ratio bound is often undefined (the region
+# reaches the first failure). Said in words, not left silent.
+OFFSET_NOTE = ("These bounds hold the offset γ at its estimate (Fisher matrix): γ's own uncertainty isn't in them, "
+               "so they are narrower than bounds with γ free, most of all for the early B-lives.")
 EXACT_NOTES = tuple(exact_exponential.NOTE.values())  # a constant rate's exact bounds: notes, not refusals
 CREDIBLE_NOTE = ("The bounds are credible intervals from a Bayesian update: the level shown is the chance, given "
                  "the baseline and the data, that the value lies within the bound. They aren't confidence bounds.")
@@ -75,6 +80,16 @@ def is_bayesian(model) -> bool:
     """A SurPyval Bayesian fit (``fit_bayes``): its intervals are credible ones, from ``cri``,
     ``quantile_cri`` and ``mean_cri``; its ``cb`` refuses."""
     return hasattr(model, "posterior") and hasattr(model, "quantile_cri") and hasattr(model, "cri")
+
+
+def _has_offset(model) -> bool:
+    """A parametric fit with an offset γ other than 0 (not a Bayesian update or an empirical curve)."""
+    if is_bayesian(model) or _is_nonparametric(model):
+        return False
+    try:
+        return float(getattr(model, "gamma", 0.0) or 0.0) != 0.0
+    except (TypeError, ValueError):
+        return False
 
 
 def _no_bounds_reason(model) -> Optional[str]:
@@ -340,6 +355,8 @@ def time_at_reliability(model, reliability, confidence: float = DEFAULT_CONFIDEN
                 note = CREDIBLE_NOTE
             elif (exact := exact_exponential.life_data(model)):
                 note = exact_exponential.NOTE[exact["terminated"]]
+            elif _has_offset(model):
+                note = OFFSET_NOTE
     if lo is not None or hi is not None:
         lo, hi, fixed = _right_side(model, probs, times, lo, hi, 1.0 - confidence, bound)
         if fixed:
@@ -411,7 +428,7 @@ def _bounds_kept(note: Optional[str]) -> bool:
     """Whether a B-life note leaves the model's bounds standing (so its MTTF is bounded too):
     no note, or only notes that describe bounds rather than refuse them."""
     rest = note or ""
-    for kept in (CREDIBLE_NOTE, *EXACT_NOTES, LR_NOTE, WRONG_SIDE_NOTE):
+    for kept in (CREDIBLE_NOTE, *EXACT_NOTES, OFFSET_NOTE, LR_NOTE, WRONG_SIDE_NOTE):
         rest = rest.replace(kept, "")
     return not rest.strip()
 
