@@ -541,6 +541,36 @@ def _twin(merged: dict, covs: dict) -> dict:
     return g
 
 
+def twin_two_clock_ages(twin: dict, state: Optional[dict], resolve_model) -> tuple[Optional[dict], set]:
+    """``(state, the blocks moved)``: each two-clock block's age now (``{age: hours, count: starts}``) on
+    the twin's clock, where its life is its model at a usage rate r, SurPyval's ``at_usage(r)``: t hours
+    there wear it t x (1 + k r) on the combined clock (hours + k x starts). So its age there is
+    (hours + k x count) / (1 + k r), the count kept (#1128: the count was dropped and the hours alone
+    taken, 2,985 combined hours where 3,688 was right). Blocks without a count are left as they are."""
+    from backend import two_clocks
+
+    if not state:
+        return state, set()
+    nodes = {n.get("id"): n for n in twin.get("nodes") or [] if isinstance(n, dict)}
+    out, moved = dict(state), set()
+    for nid, st in state.items():
+        if not isinstance(st, dict) or st.get("count") is None or st.get("age") is None:
+            continue
+        model = ((nodes.get(nid) or {}).get("data") or {}).get("model")
+        if not (isinstance(model, dict) and model.get("kind") == two_clocks.KIND):
+            continue
+        model_id = model.get("modelId") or model.get("model_id")
+        live = ((resolve_model(model_id) if resolve_model and model_id else None) or {}).get("model")
+        try:
+            k, rate = float(live.k), float(model.get("usage_rate") or 0.0)
+        except (AttributeError, TypeError, ValueError):
+            continue
+        combined = float(st["age"]) + k * float(st["count"])
+        out[nid] = {key: v for key, v in st.items() if key != "count"} | {"age": combined / (1.0 + k * rate)}
+        moved.add(nid)
+    return out, moved
+
+
 def expected_failures(twin: dict, resolve_model, length: float, state: Optional[dict], simulate: bool) -> dict:
     """{expected, system, method, range: {lower, upper, level, side} | None, note}: the part failures
     over ``length`` with each failed block replaced at once with a like new one (``system``: how
@@ -768,13 +798,16 @@ def answers(db, owner_id, graph: dict, mission: dict, *, m=None, position_id: Op
             # Phase behaviour sets a block's share; a counted block keeps the rate its phases' counts give.
             twin, _idle = _on_shares(twin, {k: v for k, v in shares.items() if k not in rates})
             duties = {k: v for k, v in shares.items() if k not in rates and v > 0}
+            # A two-clock block's age now is its hours with its count beside it: on the twin's clock (its life
+            # at a usage rate) it's its combined age over the rate's hours (#1128).
+            start_state, combined = twin_two_clock_ages(twin, start_state, resolve_model)
             if start_state and (rates or duties):
                 # A counted block's age now is in its own measure (900 starts): on the twin's clock at its rate.
-                # A two-clock block's age is its hours already, with its count beside it. A block run part of
-                # the mission has its age in running time: on the mission's clock over its share.
+                # A block run part of the mission has its age in running time: on the mission's clock over its
+                # share.
                 by = {**{k: v for k, v in duties.items()}, **rates}
                 start_state = {nid: ({**st, "age": float(st["age"]) / by[nid]}
-                                     if nid in by and st.get("count") is None and st.get("age") is not None else st)
+                                     if nid in by and nid not in combined and st.get("age") is not None else st)
                                for nid, st in start_state.items()}
             fails = expected_failures(twin, resolve_model, total, start_state, simulate)
             _share_from_chance(fails, chance.get("reliability"))
