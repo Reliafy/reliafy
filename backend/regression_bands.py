@@ -109,6 +109,8 @@ def band_reason(model, fields: list, values: Optional[dict], cb: np.ndarray) -> 
     """Why a regression's band (from :func:`band`) is withheld, or None. Only
     a cure regression's: its row at the share's limit or a singular
     covariance, or a band that came back nan anywhere."""
+    if getattr(model, "app_bounds_reason", None):
+        return model.app_bounds_reason  # set at fit time (late entry: fitting.regression.LATE_ENTRY_NOTE)
     if not _is_cure_model(model):
         return None
     reason = cure_bounds_reason(model, covariate_row(fields, values))
@@ -298,7 +300,7 @@ class AtCovariates:
         self._model = model
         self._Z = Z
         # Read by backend.life_bounds: a cure fit that can't carry its uncertainty has no bounds.
-        self.app_bounds_reason = cure_bounds_reason(model, Z)
+        self.app_bounds_reason = cure_bounds_reason(model, Z) or getattr(model, "app_bounds_reason", None)
 
     def qf(self, p):
         return self._model.qf(np.atleast_1d(np.asarray(p, dtype=float)), self._Z)
