@@ -15,9 +15,10 @@ What's counted, in one place:
   takes the place of at most one event.
 
 Each group's **operating hours** over the window come from each position's running time,
-on one stated basis (Derryn, 21 Nov 2026): its duty (the operating plan's hours a day,
-``running_clock``), else its hours counter's recent rate, else running all the time (24 h
-a day). The rate a group has is ``failures / hours``, with a **90% two-sided** range from
+on one stated basis (Derryn, 21 Nov 2026): its duty (the operating plan's own hours over the
+window's days; before its first plan, that plan's general pattern), else its hours counter's
+recent rate, else running all the time (24 h a day); each position from when it first had an
+item fitted (or the window's start, if earlier is unknown). The rate a group has is ``failures / hours``, with a **90% two-sided** range from
 the exact Poisson (chi-square) limits. Its **expected** count is what it would have at the
 pooled rate of every group here given its hours, and the p-value is the exact Poisson
 chance of this many or more (or this few or fewer) by chance alone. No verdicts: the
@@ -155,6 +156,44 @@ class _Hours:
 
     def hours(self, pid: str, days: float) -> float:
         return self.rate(pid)[0] * max(0.0, days)
+
+    def between(self, pid: str, a: date, b: date) -> float:
+        """The position's operating hours from ``a`` to ``b`` (days, both included). On a duty: the
+        plan's own hours over those days (a run booked next year adds nothing to last year; PLN-J06:
+        HLP-03's 1 Dec to 1 Mar run had inflated every past year to about 1,980 h), and before its
+        first plan began, that plan's general pattern (its background, without set runs). Else
+        the rate (readings, or 24 h a day) over the days."""
+        from datetime import datetime
+
+        from backend.maintenance import schedule
+
+        days = (b - a).days + 1
+        if days <= 0:
+            return 0.0
+        if self.rate(pid)[1] != "duty":
+            return self.hours(pid, days)
+        try:
+            duty = self.m.duty_of(pid, self.root)
+        except Exception:  # noqa: BLE001 - no plan to read now: the clock's rate, as before
+            duty = None
+        if not duty or not duty.get("records"):
+            return self.hours(pid, days)
+        def run(plan, x: date, y: date) -> float:
+            t0, t1 = datetime.combine(x, datetime.min.time()), datetime.combine(y, datetime.min.time())
+            usage = plan.forecast(t0, t1)
+            return float(usage.at(t1)["hours"]) - float(usage.at(t0)["hours"])
+
+        first_rec = duty["records"][0]
+        first = date.fromisoformat(first_rec["from"][:10])
+        total = 0.0
+        if a < first:
+            bg = first_rec["plan"]["background"]
+            if bg["kind"] != "runs":
+                part = schedule.background_part(bg, utilisation=first_rec["plan"].get("utilisation"))
+                total += run(schedule.DutyPlan(part), a, min(b + timedelta(days=1), first))
+        if max(a, first) <= b:
+            total += run(duty["plan"], max(a, first), b + timedelta(days=1))
+        return max(0.0, total)
 
 
 def _window(m: Maintenance, window, since, until) -> dict:
@@ -300,6 +339,25 @@ def failure_ranking(m: Maintenance, position_id, group_by="position", rank_by="f
     lo, hi = win["since"].isoformat(), win["until"].isoformat()
     days = (win["until"] - win["since"]).days + 1
 
+    # Each position's hours run from when it's first known to have had an item (its own earliest
+    # fitting, or one inside it), not from the window's start: an item fitted today has a day's hours
+    # in every window (SUP-J06: "All" gave 197 h and "Last 12 months" 72,000 h for the same units).
+    first_fit: dict[str, str] = {}
+    for pid in positions:
+        froms = [f["from"][:10] for f in m._fitments_at(pid) if f.get("from") and not f.get("voided")]
+        if froms:
+            first_fit[pid] = min(froms)
+    if not design:
+        for pid in list(first_fit):
+            up = parent.get(pid)
+            while up is not None and up != position_id and up in parent:
+                first_fit[up] = min(first_fit.get(up, first_fit[pid]), first_fit[pid])
+                up = parent.get(up)
+
+    def exposure(pid: str) -> float:
+        start = max(win["since"], date.fromisoformat(first_fit[pid])) if pid in first_fit else win["since"]
+        return hours.between(pid, start, win["until"])
+
     def inside(day: str) -> bool:
         return lo <= day[:10] <= hi
 
@@ -376,12 +434,12 @@ def failure_ranking(m: Maintenance, position_id, group_by="position", rank_by="f
             serial = next((u["serial"] for u in unit_of.values() if u["top_position_id"] == top), None) if design \
                 else None
             group("pos:" + top, f"{name} (serial {serial})" if serial else name, {"kind": "position", "id": top},
-                  {"position_id": top}, hours.hours(top, days))
+                  {"position_id": top}, exposure(top))
         if not tops or any(position_group(f["position_id"]) == position_id for f in failures):
             # At the position opened itself; its hours are its children's when it has any.
             group("pos:" + position_id, f"{root['name']} itself" if tops else root["name"],
                   {"kind": "position", "id": position_id}, {"position_id": position_id, "below": False},
-                  None if tops else hours.hours(position_id, days))
+                  None if tops else exposure(position_id))
     elif group_by == "failure_mode":
         for pid in positions:
             for fm in m._modes_on(pid):
@@ -392,7 +450,7 @@ def failure_ranking(m: Maintenance, position_id, group_by="position", rank_by="f
                     g["filter"]["failure_mode_id"] = ",".join(ids + [fm["id"]])
                 if pid not in g["positions"]:
                     g["positions"].add(pid)
-                    g["hours"] += hours.hours(pid, days)
+                    g["hours"] += exposure(pid)
     else:
         for pid in positions:
             fitments = sorted(m._fitments_at(pid), key=lambda f: f["from"])
@@ -401,15 +459,15 @@ def failure_ranking(m: Maintenance, position_id, group_by="position", rank_by="f
                 part = _part_key(m, item[0] if item else None)
                 if not part:
                     continue
-                # The first item known here is taken to have been there since the window began.
-                a = win["since"] if k == 0 else max(win["since"], date.fromisoformat(f["from"][:10]))
+                # Each item from when it was fitted (or the window's start) to its removal (or the end).
+                a = max(win["since"], date.fromisoformat(f["from"][:10]))
                 b = min(win["until"], date.fromisoformat(f["to"][:10]) if f.get("to") else win["until"])
                 span = (b - a).days + (0 if f.get("to") else 1)
                 if span <= 0:
                     continue
                 g = group(part[0], part[1], {"kind": "part", "id": part[2]} if part[2] else None,
                           {"part_id": part[2]} if part[2] else {}, 0.0)
-                g["hours"] = (g["hours"] or 0.0) + hours.hours(pid, span)
+                g["hours"] = (g["hours"] or 0.0) + hours.between(pid, a, a + timedelta(days=span - 1))
                 g["positions"].add(pid)
 
     for f in failures:
@@ -539,8 +597,8 @@ def failure_ranking(m: Maintenance, position_id, group_by="position", rank_by="f
         "typed on the report" + (f"; {_plural(missing_cost, 'failure')} had no cost set." if missing_cost else "."),
     ]
     if group_by == "part":
-        notes.append("A part's hours are the hours of the positions it was fitted at; the first item known at a "
-                     "position is taken to have been there since the window began.")
+        notes.append("A part's hours are the hours of the positions it was fitted at, from each item's fitting "
+                     "to its removal.")
     return {
         "scope": {"id": position_id, "name": root["name"], "kind": "design" if design else "position",
                   "positions": len(positions)},
