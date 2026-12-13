@@ -164,6 +164,7 @@ export function planFromForm(form) {
     if (!(Number.isInteger(Number(r.off)) && Number(r.off) >= 0)) return { problem: "Days off is a whole number, 0 or more." };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(r.anchor || "")) return { problem: "Say the first day on." };
     if (!CLOCK.test(r.start) || !CLOCK.test(r.stop)) return { problem: "Times are like 07:00." };
+    if (r.start === r.stop) return { problem: "The start and stop are the same: give each day on a length, like 07:00 to 19:00 (00:00 to 23:59 for nearly all day)." };
     background = { kind: "roster", on: Number(r.on), off: Number(r.off), anchor: r.anchor, start: r.start, stop: r.stop };
   } else if (form.kind === "rate") {
     const n = Number(form.rate.amount);

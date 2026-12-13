@@ -159,6 +159,12 @@ def _background(bg) -> dict:
             raise PlanError("A roster's anchor is the first day on, like 2026-11-16.") from None
         start = _clock(bg.get("start", "00:00"), "the roster's start")
         stop = _clock(bg.get("stop", "00:00"), "the roster's stop")
+        if start == stop:
+            # The scheduling library refuses a run that starts and stops at the same time, and
+            # the forecasts then read the position as running all the time (Dec 2026: 8,760 h
+            # a year for a week on, week off).
+            raise PlanError("The roster's start and stop are the same: give each day on a length, "
+                            "like 07:00 to 19:00 (00:00 to 23:59 for nearly all day).")
         return {"kind": "roster", "on": on, "off": off, "anchor": anchor, "start": start, "stop": stop}
     if kind == "rate":
         per = bg.get("per")
@@ -332,16 +338,20 @@ def hours_by_day(plan: dict, start: date, days: int = 14) -> list[dict]:
 
 def typical_week(plan: dict) -> float | None:
     """The background's hours in an ordinary week, from the library (four weeks from a
-    Monday, divided by four; utilisation applied). None for a background of runs only."""
+    Monday, divided by four; utilisation applied). A roster is averaged over whole cycles
+    and whole weeks (7 cycles from its first day on, divided by its cycle length), so the
+    figure doesn't depend on where the anchor falls. None for a background of runs only."""
     from backend.maintenance import schedule
 
     bg = plan["background"]
     if bg["kind"] == "runs":
         return None
     part = schedule.background_part(bg, utilisation=plan.get("utilisation"))
-    start = datetime(2024, 1, 1)  # a Monday, outside any daylight-saving question (no zone)
-    usage = schedule.DutyPlan(part).forecast(start, start + timedelta(days=28))
-    return float(usage.at(start + timedelta(days=28))["hours"]) / 4
+    start, weeks = datetime(2024, 1, 1), 4  # a Monday, outside any daylight-saving question (no zone)
+    if bg["kind"] == "roster" and bg["off"]:
+        start, weeks = datetime.combine(date.fromisoformat(bg["anchor"]), time()), bg["on"] + bg["off"]
+    usage = schedule.DutyPlan(part).forecast(start, start + timedelta(days=7 * weeks))
+    return float(usage.at(start + timedelta(days=7 * weeks))["hours"]) / weeks
 
 
 def describe(plan: dict) -> str:
