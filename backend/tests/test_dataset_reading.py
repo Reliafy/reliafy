@@ -353,3 +353,17 @@ def test_a_flag_named_like_an_end_of_record_is_the_status_not_a_time():
         f"M-{k // 5:02d},{(k % 5 + 1) * 100.0 + k},{1 if k % 5 == 4 else 0}" for k in range(30))
     r = dr.guess_for_bytes(rows.encode())
     assert (r["c"], r["tr"], r["c_invert"], r["x"]) == ("end_of_record", "", False, "hours")
+
+
+def test_mcp_fit_counts_status_words_the_fit_reads_itself(env):
+    """#1173 (MED-J01): a status column of words with no saved map. The fit reads
+    "failed" as 0 and "running" as 1 itself, so the counts must too. Before, the
+    words were coerced to numbers (NaN) and the answer said 0 failed, 0 running.
+    Hand count: 24 rows "failed" and 16 "running" -> 24 / 16."""
+    rows = [f"{100 + 7 * i},failed" for i in range(24)] + [f"{300 + 5 * i},running" for i in range(16)]
+    csv = "Hours,State\n" + "\n".join(rows) + "\n"
+    up = _ok(_call(env.token[A], "change", {"action": "dataset_upload", "name": "words only", "csv": csv}))
+    fit = _ok(_call(env.token[A], "analyse", {"action": "fit", "dataset_id": up["id"], "time_column": "Hours",
+                                              "censor_column": "State", "distribution": "weibull",
+                                              "unit": "hours"}))
+    assert fit["censoring"]["n_failed"] == 24 and fit["censoring"]["n_right_censored"] == 16
