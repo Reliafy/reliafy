@@ -64,6 +64,7 @@ def analyze_phases(
     varying: frozenset = frozenset(),
     weakest: bool = False,
     current_state: Optional[dict] = None,
+    unaged: Optional[dict] = None,
 ) -> dict:
     """The mission's reliability, its reliability over the mission's clock (one curve), each
     phase's chance of being where the mission fails, the reliability at the end of each phase, the
@@ -73,7 +74,9 @@ def analyze_phases(
     :class:`rbd_standby.SimulationNeedsPro`; a mission too large to work out exactly is simulated
     (with an interval). The result says which. ``phases``: these instead of the diagram's own;
     ``varying``: the blocks whose covariates change by phase (for the notes); ``current_state``:
-    the blocks' states now (as analyse rbd takes them), so the mission flies from their ages."""
+    the blocks' states now (as analyse rbd takes them), so the mission flies from their ages;
+    ``unaged``: the aged blocks before their age moved their phase values on ({nodes, covs}), for
+    the "if renewed" what-ifs."""
     from backend.services import rbd_analysis as ra
     from backend.services import rbd_standby
 
@@ -257,7 +260,8 @@ def analyze_phases(
     if weakest:
         _add_weakest(out, mission, graph, built, labels, drivers, skip=frozenset(guessed))
     if state and method == "exact":
-        renewals = _renewals(graph, resolve_subsystem, resolve_model, covariates, phases, raw_built, state, labels)
+        renewals = _renewals(graph, resolve_subsystem, resolve_model, covariates, phases, raw_built, state, labels,
+                             unaged)
         if renewals:
             out["renewals"] = renewals
             out["renewals_note"] = RENEWALS_NOTE

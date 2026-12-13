@@ -238,15 +238,20 @@ def _analyze(db, owner_id, graph: dict, phases, covariates: Optional[dict] = Non
                             "so it can't also take a life model of a phase's own. Give it one or the other.")
     resolve_subsystem, resolve_model = rbds_service.resolvers(db, owner_id)
     applied, left = [], []
+    combined, combined_covs = merged, dict(merged_covs or {})
     if past:
         labels = {n.get("id"): (n.get("data") or {}).get("label") or n.get("id") for n in graph.get("nodes") or []}
         rows = gather(rbd_phases.mission_graph(graph), inputs_for)["rows"]
         bound_past = past_bound(rbd_phases.mission_graph(graph), clean[0], rows, inputs_for, covariates, past, labels)
         merged, merged_covs, applied, left = with_past(merged, merged_covs, current_state, bound_past, labels)
     merged, aged = from_ages(merged, varying, current_state, skip=frozenset(a["block"] for a in applied))
+    # The aged blocks as the phases bound them, for "if renewed": a block renewed flies from new (#1126).
+    moved = {a["block"] for a in applied} | (set(varying) if aged else set())
+    unaged = {"nodes": {n.get("id"): n for n in combined.get("nodes") or [] if n.get("id") in moved},
+              "covs": {k: v for k, v in combined_covs.items() if k in moved}} if moved else None
     out = rbd_phases.analyze_phases(merged, resolve_subsystem, resolve_model, merged_covs or None,
                                     phases=clean[:gap], varying=varying, weakest=weakest,
-                                    current_state=current_state)
+                                    current_state=current_state, unaged=unaged)
     if aged:
         out["notes"] = [*(out.get("notes") or []), AGED_VARYING_NOTE]
     if applied or left:

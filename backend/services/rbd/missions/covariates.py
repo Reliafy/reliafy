@@ -78,6 +78,11 @@ def gather(graph: dict, inputs_for: Callable[[dict], list]) -> dict:
                     # A temperature fitted in kelvin: typed in °C, K or °F (covariate_binding.temperature_kelvin).
                     **({"temperature": True, "units": inp.get("units"), "entered_unit": inp.get("entered_unit")}
                        if inp.get("temperature") else {})}
+            # Every name the row is known by: a phase's value saved under the input's own name still
+            # reaches it once a diagram value of another name is matched to it (#1126).
+            for alias in (name, mapping.get(key), inp.get("label"), inp.get("name"), inp.get("symbol"), key):
+                if alias not in (None, "") and alias not in row.setdefault("aliases", []):
+                    row["aliases"].append(alias)
             value = own.get(key)
             row["blocks"].append({"id": nid, "label": label, "key": key,
                                   "own": None if value in (None, "") else value, "default": inp.get("default")})
@@ -128,30 +133,39 @@ def regression_values(rows: list[dict]) -> dict:
     return out
 
 
-def _phase_value(phase: dict, name: str):
+def _phase_value(phase: dict, row):
+    """The phase's value for a covariate row (or a name): under the row's name, else under any other
+    name the row is known by (``aliases``)."""
     values = phase.get("values") or {}
-    want = _norm(name)
-    return next((v for k, v in values.items() if _norm(k) == want), None)
+    names = [row] if isinstance(row, str) else [row.get("name"), *(row.get("aliases") or [])]
+    for name in names:
+        want = _norm(name)
+        got = next((v for k, v in values.items() if _norm(k) == want and v not in (None, "")), None)
+        if got is not None:
+            return got
+    return None
 
 
 def phase_rows(rows: list[dict], phase: dict) -> list[dict]:
     """``rows`` for one phase: each with the phase's value (``value``), and each block with this
     phase's own value for it (``override``), the value it uses and where that comes from
     (``used``, ``source``: override, own, phase, diagram, default), or ``missing``; a row's
-    ``missing`` lists the blocks still without a value."""
+    ``missing`` lists the blocks still without a value. The phase's value is set once for every block
+    it feeds, so it comes before a block's own value in the RBD (#1126): only a block's own value in
+    this phase (``override``) beats it."""
     out = []
     block_values = phase.get("block_values") or {}
     for row in rows:
-        value = _phase_value(phase, row["name"])
+        value = _phase_value(phase, row)
         blocks, missing = [], []
         for b in row["blocks"]:
             override = (block_values.get(b["id"]) or {}).get(b["key"])
             if override is not None:
                 used, source = override, "override"
-            elif b["own"] is not None:
-                used, source = b["own"], "own"
             elif value is not None:
                 used, source = value, "phase"
+            elif b["own"] is not None:
+                used, source = b["own"], "own"
             elif row.get("diagram") not in (None, ""):
                 used, source = row["diagram"], "diagram"
             elif b.get("default") is not None:
@@ -169,8 +183,10 @@ def phase_graph(graph: dict, phase: dict, rows: list[dict]) -> dict:
     """The diagram as one phase sees it: the phase's values as the diagram's Use and Environment
     values (over the diagram's own), and each block's values for the phase over its own."""
     conditions = [dict(c) for c in (graph or {}).get("conditions") or [] if isinstance(c, dict)]
+    # The phase's value over a block's own value in the RBD (#1126): {block id: {key: value}}.
+    phase_own: dict = {}
     for row in rows:
-        value = _phase_value(phase, row["name"])
+        value = _phase_value(phase, row)
         if value is None:
             continue
         hit = next((c for c in conditions if _norm(c.get("name")) == _norm(row["name"])), None)
@@ -178,10 +194,18 @@ def phase_graph(graph: dict, phase: dict, rows: list[dict]) -> dict:
             hit["value"] = value
         else:
             conditions.append({"name": row["name"], "role": row["role"], "unit": row["unit"], "value": value})
+        for b in row["blocks"]:
+            if b.get("own") is None:
+                continue  # it takes the phase's value through the diagram's, as matched
+            v = value
+            if row.get("temperature") and isinstance(v, (int, float)) and not isinstance(v, bool) \
+                    and cb._is_temperature_unit(row.get("unit")):
+                v = f"{v} {row['unit']}"  # read in the row's unit, as the diagram's value is
+            phase_own.setdefault(b["id"], {})[b["key"]] = v
     block_values = phase.get("block_values") or {}
     nodes = []
     for n in (graph or {}).get("nodes") or []:
-        own = block_values.get(n.get("id"))
+        own = {**(phase_own.get(n.get("id")) or {}), **(block_values.get(n.get("id")) or {})}
         if own:
             data = dict(n.get("data") or {})
             data["covariate_values"] = {**(data.get("covariate_values") or {}), **own}
