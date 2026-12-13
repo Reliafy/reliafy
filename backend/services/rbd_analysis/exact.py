@@ -393,13 +393,38 @@ def _test_times(graph: dict, until: float) -> list[float]:
     return sorted(times)
 
 
+def _longest_test_cycle(graph: dict) -> float:
+    """The longest time after which every block's proof tests repeat: its test interval, or its
+    full-test interval when a test finds only part of the failures (``coverage`` below 1), as
+    the failures a partial test misses build up until the full test finds them."""
+    longest = 0.0
+    for n in graph.get("nodes") or []:
+        spec = (n.get("data") or {}).get("inspection") or {}
+        try:
+            cycle = float(spec.get("interval"))
+        except (TypeError, ValueError):
+            continue
+        try:
+            coverage = float(spec.get("coverage")) if spec.get("coverage") not in (None, "") else 1.0
+            full = float(spec.get("full_test")) if spec.get("full_test") not in (None, "") else 0.0
+        except (TypeError, ValueError):
+            coverage, full = 1.0, 0.0
+        if coverage < 1.0 and np.isfinite(full):
+            cycle = max(cycle, full)
+        if np.isfinite(cycle):
+            longest = max(longest, cycle)
+    return longest
+
+
 def _safety_pfd_at(rbd, graph: dict, ts: list, rows: list, overrides: dict, state_kw: dict) -> dict:
     """``pfd`` on each row (PFD(t), the chance the safety function is down at
     ``t``) and ``peak_pfd``: the highest PFD(t) from 0 to the latest time
-    asked about (at least the longest test interval), reached just before a
-    proof test. PFD(t) climbs between tests and drops at each, so its peak
-    is at one of the instants just before a test. A time at a test reads
-    just after it, as A(t) does."""
+    asked about (at least the longest test cycle: the full-test interval of
+    a test that finds only part of the failures), reached just before a
+    proof test or at the window's end. PFD(t) climbs between tests and drops
+    at each, so its peak is at one of the instants just before a test, or
+    at the end of the window. A time at a test reads just after it, as A(t)
+    does."""
     out: dict[str, Any] = {}
 
     def down(x):
@@ -417,19 +442,18 @@ def _safety_pfd_at(rbd, graph: dict, ts: list, rows: list, overrides: dict, stat
             for r in rows:
                 if r.get("t") is not None and r["t"] <= 0:
                     r["pfd"] = None if r.get("availability") is None else _f(1.0 - r["availability"])
-            longest = 0.0
-            for n in graph.get("nodes") or []:
-                try:
-                    longest = max(longest, float(((n.get("data") or {}).get("inspection") or {}).get("interval")))
-                except (TypeError, ValueError):
-                    pass
-            until = max([*ts, longest, 0.0])
+            until = max([*ts, _longest_test_cycle(graph), 0.0])
             tests = _test_times(graph, until)
             if tests:
-                before = np.array([t * (1 - 1e-9) for t in tests])
-                values = down(before)
+                # Just before each test, and the window's end itself (PFD still climbing there when
+                # the latest time asked falls between tests).
+                at = [t * (1 - 1e-9) for t in tests]
+                if until > tests[-1] * (1 + 1e-12):
+                    at.append(until)
+                values = down(np.array(at))
                 i = int(np.nanargmax(values))
-                out["peak_pfd"] = {"value": _f(values[i]), "t": float(tests[i]), "until": float(until)}
+                peak_t = float(tests[i]) if i < len(tests) else float(until)
+                out["peak_pfd"] = {"value": _f(values[i]), "t": peak_t, "until": float(until)}
     except (NotImplementedError, ValueError) as exc:
         out["peak_pfd_reason"] = client_message(exc)
     return out

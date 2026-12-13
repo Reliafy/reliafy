@@ -140,6 +140,60 @@ def test_peak_pfd_two_yearly_and_in_the_exact_block():
     assert exact["peak_pfd"]["value"] == pytest.approx(0.01352, abs=1e-5)
 
 
+def _partly_tested_valve():
+    """One valve (1e-6 /h) proof-tested yearly finding 90% of its failures, fully tested every 5 years."""
+    node = _node("v", model=_exp(1e-6), instant_repair=True,
+                 inspection={"interval": T, "coverage": 0.9, "full_test": 5 * T})
+    return {"repairable": True, "unit": "hours", "nodes": [*_io(), node], "safety_function": True,
+            "edges": [{"id": "e0", "source": "input", "target": "v"}, {"id": "e1", "source": "v", "target": "output"}]}
+
+
+def _valve_pfd(t):
+    """By hand: q = 1 - exp(-lambda T) fails in a year; a yearly test finds a failure 90% of the time
+    and renews the valve, so after k yearly tests it is up with chance (1 - 0.1 q)^k; PFD(t) =
+    1 - (1 - 0.1 q)^k exp(-lambda (t - k T)) with k the yearly tests before t."""
+    lam, k = 1e-6, int(t // T)
+    q = 1 - np.exp(-lam * T)
+    return 1 - (1 - 0.1 * q) ** k * np.exp(-lam * (t - k * T))
+
+
+def test_peak_pfd_runs_to_the_full_test_when_a_test_finds_only_part():
+    # The misses build up until the 5-yearly full test, so the peak is just before 43,800 h:
+    # 1 - (1 - 0.1 q)^4 (1 - q) = 0.012175. It was 0.008722 (q, the first year's peak only).
+    out = ra.availability_at_times(_partly_tested_valve(), [4000.0])
+    peak = out["peak_pfd"]
+    assert peak["t"] == 5 * T and peak["until"] == 5 * T
+    assert peak["value"] == pytest.approx(_valve_pfd(5 * T - 1e-6), rel=1e-7)
+    assert peak["value"] == pytest.approx(0.012175, abs=1e-6)
+    exact = ra.exact_availability(_partly_tested_valve())
+    assert exact["peak_pfd"]["value"] == pytest.approx(0.012175, abs=1e-6)
+
+
+def test_peak_pfd_includes_the_end_of_the_window():
+    # A 1oo2 pair (1e-5 /h each, no common cause) tested every 8,760 h and every 13,140 h. Asked up
+    # to 26,000 h, the tests before it are at 8,760, 13,140 and 17,520 h; by hand (F(x) = 1 - e^(-lam x))
+    # the PFD just before them is F(8760)F(8760) = 0.00703, F(4380)F(13140) = 0.00527 and
+    # F(8760)F(4380) = 0.00359. At the window's end A is 8,480 h past its 17,520 h test and B
+    # 12,860 h past its 13,140 h one: F(8480)F(12860) = 0.00981, the peak. It was 0.00703.
+    lam = 1e-5
+
+    def f(x):
+        return 1 - np.exp(-lam * x)
+
+    nodes = [_node("a", model=_exp(lam), instant_repair=True, inspection={"interval": T}),
+             _node("b", model=_exp(lam), instant_repair=True, inspection={"interval": 1.5 * T})]
+    g = {"repairable": True, "unit": "hours", "nodes": [*_io(), *nodes], "safety_function": True,
+         "edges": [{"id": "e0", "source": "input", "target": "a"}, {"id": "e1", "source": "input", "target": "b"},
+                   {"id": "e2", "source": "a", "target": "output"}, {"id": "e3", "source": "b", "target": "output"}]}
+    out = ra.availability_at_times(g, [26000.0])
+    peak = out["peak_pfd"]
+    assert peak["t"] == 26000.0 and peak["until"] == 26000.0
+    assert peak["value"] == pytest.approx(f(26000 - 2 * T) * f(26000 - 1.5 * T), rel=1e-6)
+    assert peak["value"] == pytest.approx(0.009811, abs=1e-6)
+    assert peak["value"] == pytest.approx(out["rows"][0]["pfd"], rel=1e-9)
+    assert peak["value"] > f(T) * f(T)
+
+
 def test_no_peak_pfd_off_a_safety_function():
     g = _trip()
     g.pop("safety_function")
