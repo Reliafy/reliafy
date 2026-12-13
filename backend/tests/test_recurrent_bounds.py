@@ -404,3 +404,27 @@ def test_mcp_get_model_reports_the_evidence(env):
     assert out["gof"]["bic"] == float(f"{ref.bic():.4g}")
     assert out["gof_test"]["test"] == "Cramér-von Mises" and out["gof_test"]["n_boot"] == 200
     assert out["systems_vs_model"][0]["system"] == "C"
+
+
+def test_system_residuals_with_observation_windows_are_per_system():
+    """ANA-RCE-12: with observation windows SurPyval's martingale residuals are one per window, and
+    zipping them with the system ids shifted every system after one with a gap. Each system's
+    expected count is now N(end) - N(start) summed over its own windows: by hand from the fitted
+    Crow-AMSAA N(t) = (t / alpha) ** beta. For a Crow-AMSAA fit the expected counts add up to the
+    failures (the score equation for alpha)."""
+    from backend import recurrent as rec
+
+    df = pd.DataFrame({"system": ["C", "C", "C", "B", "B", "A", "A", "A"],
+                       "time": [10, 50, 90, 20, 80, 30, 60, 95]})
+    windows = {"C": [[0, 100]], "B": [[0, 40], [60, 100]], "A": [[5, 100]]}
+    r, _ = rec.fit(df, {"i": "system", "x": "time"}, "crow_amsaa", "hours", windows=windows)
+    alpha, beta = (p["value"] for p in r["params"])
+    N = lambda t: (t / alpha) ** beta  # noqa: E731
+    want = {"A": N(100) - N(5), "B": (N(40) - N(0)) + (N(100) - N(60)), "C": N(100) - N(0)}
+    got = {row["system"]: row for row in r["system_residuals"]}
+    assert set(got) == {"A", "B", "C"}
+    for s, expected in want.items():
+        assert got[s]["expected"] == pytest.approx(expected, rel=1e-9)
+        assert got[s]["failures"] == {"A": 3, "B": 2, "C": 3}[s]
+        assert got[s]["excess"] == pytest.approx(got[s]["failures"] - expected, rel=1e-9)
+    assert sum(row["expected"] for row in got.values()) == pytest.approx(8, rel=1e-4)

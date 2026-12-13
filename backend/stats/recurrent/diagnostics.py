@@ -70,11 +70,19 @@ def cramer_von_mises(model, n_events: int) -> dict | None:
             "adequate": bool(p >= 0.05)}
 
 
-def system_residuals(model) -> list | None:
+def system_residuals(model, windows: dict | None = None, inputs: dict | None = None) -> list | None:
     """Each system's failures against the model's expectation over its own
     observation window — SurPyval's martingale residuals (observed minus
     expected) — most excess failures first, capped at the top 50: the
-    systems failing more (or less) than the fleet model explains."""
+    systems failing more (or less) than the fleet model explains.
+
+    With observation ``windows`` ({system: [(start, end), ...]}, the gapped
+    fit's ``inputs``), SurPyval's residuals are one per window, not per
+    system, so each system's expected count is summed over its own windows
+    here (ANA-RCE-12): N(end) - N(start) for each, against its failures in
+    ``inputs``."""
+    if windows:
+        return _windowed_residuals(model, windows, inputs or {})
     try:
         with ignore_warnings(), np.errstate(all="ignore"):
             res = np.asarray(model.residuals("martingale"), dtype=float)
@@ -91,6 +99,29 @@ def system_residuals(model) -> list | None:
         observed = float(n[(ids == item) & (c == 0)].sum())
         rows.append({"system": str(item), "failures": observed, "expected": observed - float(r),
                      "excess": float(r)})
+    rows.sort(key=lambda row: -row["excess"])
+    return rows[:_RESIDUAL_ROWS]
+
+
+def _windowed_residuals(model, windows: dict, inputs: dict) -> list | None:
+    x = np.asarray(inputs.get("x", []), dtype=float)
+    ids = np.asarray(inputs.get("i", [])).astype(str)
+    n = np.asarray(inputs["n"], dtype=float) if inputs.get("n") is not None else np.ones(x.size)
+    rows = []
+    try:
+        for system, spans in windows.items():
+            ends = np.asarray([float(v) for span in spans for v in span], dtype=float)
+            with ignore_warnings(), np.errstate(all="ignore"):
+                cif = np.asarray(model.cif(ends), dtype=float).ravel()
+            expected = float(np.sum(cif[1::2] - cif[0::2]))
+            observed = float(n[ids == str(system)].sum())
+            if not np.isfinite(expected):
+                return None
+            rows.append({"system": str(system), "failures": observed, "expected": expected,
+                         "excess": observed - expected})
+    except Exception:  # noqa: BLE001 - no curve to read
+        left_out("recurrent._windowed_residuals")
+        return None
     rows.sort(key=lambda row: -row["excess"])
     return rows[:_RESIDUAL_ROWS]
 
