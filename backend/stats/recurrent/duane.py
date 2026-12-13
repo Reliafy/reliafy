@@ -39,14 +39,15 @@ def duane_needs_twin() -> bool:
     return parts < _DUANE_FIXED_IN
 
 
-def _attach_crow_twin(para, inputs: dict) -> None:
+def _attach_crow_twin(para, inputs: dict, attr: str = "_reliafy_crow_twin") -> None:
     """Keep the Crow-AMSAA fit to the same data on a Duane fit, for its
-    intervals (see above). Nothing is attached if that fit fails."""
+    intervals (see above), or (``attr`` "_reliafy_crow_bounds") for its rate
+    and MTBF bounds only. Nothing is attached if that fit fails."""
     try:
         with ignore_warnings(), np.errstate(all="ignore"):
             twin = CrowAMSAA.fit(**inputs)
         if np.all(np.isfinite(np.asarray(twin.params, dtype=float))):
-            para._reliafy_crow_twin = twin
+            setattr(para, attr, twin)
     except Exception:  # noqa: BLE001 - keep SurPyval's own intervals
         left_out("recurrent._attach_crow_twin")
         pass
@@ -55,6 +56,14 @@ def _attach_crow_twin(para, inputs: dict) -> None:
 def crow_twin(model):
     """The Crow-AMSAA twin of a Duane fit on SurPyval 0.26, else None."""
     return getattr(model, "_reliafy_crow_twin", None)
+
+
+def crow_bounds_twin(model):
+    """The Crow-AMSAA fit to a Duane fit's data, for the rate and MTBF bounds at
+    the end of observation (ANA-RCE-04): Duane is the same power law and
+    likelihood, so it takes Crow's exact bounds where they apply, as Crow-AMSAA
+    does. The 0.26 twin serves too; None for a model with neither."""
+    return crow_twin(model) or getattr(model, "_reliafy_crow_bounds", None)
 
 
 def duane_cov_from_twin(twin) -> np.ndarray:

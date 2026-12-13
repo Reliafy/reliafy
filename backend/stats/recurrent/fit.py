@@ -417,6 +417,8 @@ def _fit_nhpp(model_id: str, inputs: dict, unit: str | None = None):
         para = fitter.fit(**inputs, unit=u)
         if duane_needs_twin():
             _attach_crow_twin(para, inputs)
+        else:  # the rate and MTBF bounds: Crow's exact ones where they apply, as Crow-AMSAA gets
+            _attach_crow_twin(para, inputs, attr="_reliafy_crow_bounds")
         return para
     if model_id in SOFTWARE_GROWTH:
         try:
