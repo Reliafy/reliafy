@@ -58,17 +58,23 @@ export function periodRange(startIso, label, from, to = from) {
 }
 
 // The chart's label for each period: "Jul 2027", "Jul – Sep 2027" for a quarter from
-// the 1st, else the period's first day ("6 Dec"; with its year when it changes).
+// the 1st, else the period's first day ("6 Dec"; with its year when it changes, and
+// whenever the same day and month came earlier, so every label is different: the
+// chart's axis is by category, and two periods with one label would share a bar).
 // Null without dates (the chart keeps 1, 2, 3 …).
 export function periodLabels(startIso, label, n) {
   const step = periodStep(label);
   if (!parse(startIso) || !step || !n) return null;
+  const seen = new Set();
   return Array.from({ length: n }, (_, k) => {
     const a = periodStart(startIso, label, k);
     if (step.months === 1 && a.getUTCDate() === 1) return monthText(a);
     if (step.months && a.getUTCDate() === 1) return periodRange(startIso, label, k + 1);
     const prev = k > 0 ? periodStart(startIso, label, k - 1) : null;
-    return dayText(a, k === 0 || prev.getUTCFullYear() !== a.getUTCFullYear());
+    const short = dayText(a, false);
+    const year = k === 0 || prev.getUTCFullYear() !== a.getUTCFullYear() || seen.has(short);
+    seen.add(short);
+    return dayText(a, year);
   });
 }
 
