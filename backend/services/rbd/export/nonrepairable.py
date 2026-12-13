@@ -301,7 +301,11 @@ def main():
 
     # System reliability R(t) over the time axis.
     t_max = system_horizon(rbd, T_MAX_CEILING, **overrides)
-    times = np.linspace(0.0, t_max, GRID_POINTS)
+    # The time the answer is given at (EVALUATE_AT, else half the axis to
+    # 4 significant figures) is a point of the curve, as in Reliafy.
+    answer_t = (EVALUATE_AT if EVALUATE_AT is not None
+                else float(f"{t_max / 2:.4g}"))
+    times = np.union1d(np.linspace(0.0, t_max, GRID_POINTS), [answer_t])
     system_sf = np.asarray(rbd.sf(times, **overrides), dtype=float)
 
     mttf = mean_time_to_failure(rbd, t_max, **overrides)

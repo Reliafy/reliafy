@@ -19,6 +19,7 @@ from backend.services.rbd_analysis.graph_checks import all_must_work_notes
 from backend.services.rbd_analysis.ccf import _CCF_WARNING, _ccf_warning, ccf_basis, is_shock_node, shock_label
 from backend.services.rbd_analysis.time_grid import (
     _conditional_sf, _system_horizon, _time_grid, default_evaluation_time, parse_evaluate_at,
+    with_answer_time,
 )
 from backend.services.rbd_analysis.structure import (
     _LISTED_SETS, _LOW_ORDER_CUT_MAX, _ccf_importance, _fussell_vesely, _joint_mttf, _structure_sets, _system_mttf,
@@ -173,11 +174,9 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
             # axis to show it, with a little room after it.
             hi = asked_at * 1.1
         grid = np.linspace(0.0, hi, _GRID_POINTS)
-    if asked_at is not None:
-        # The time asked about is always a point on the grid, so the answer at
-        # it is the exact value, not read between two points (or missing when
-        # it lies past a typed axis end).
-        grid = np.union1d(grid, [asked_at])
+    # The time asked about (else half the axis) is always a point on the grid, so the answer at it
+    # is the exact value, not read between two points.
+    grid, answer_time = with_answer_time(grid, asked_at)
     system_sf = _conditional_sf(system, grid, s, **overrides)
 
     # Per-node reliability over the same grid (skip pure voting gates, which
@@ -427,6 +426,8 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
     result = {
         "unit": (graph.get("unit") or "").strip(),
         "time": grid.tolist(),
+        # The time the answer is given at (the one asked, else half the axis), a point on ``time``.
+        "answer_time": answer_time,
         "system": {"sf": _clean(system_sf), "ff": _clean(1.0 - system_sf)},
         **({"at": at} if at is not None else {}),
         "mttf": mttf,

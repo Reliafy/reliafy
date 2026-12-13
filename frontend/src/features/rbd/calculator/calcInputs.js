@@ -88,3 +88,15 @@ export function windowLabelOf(t, hpu, unit) {
   const p = presetAt(t, hpu);
   return p ? p.label : `${formatNumber(t)}${unit ? ` ${unitInText(unit)}` : ""}`;
 }
+
+// y at xq when xq is a point of the (x, y) grid itself (the result's exact value there), else null:
+// a figure stated as the answer at t is never read between two grid points (NEW-J19).
+export function exactAt(x, y, xq) {
+  if (!x || !y || xq == null || !Number.isFinite(Number(xq))) return null;
+  const q = Number(xq);
+  const tol = 1e-9 * Math.max(1, Math.abs(q));
+  for (let i = 0; i < x.length; i++) {
+    if (Math.abs(x[i] - q) <= tol) return y[i] == null ? null : y[i];
+  }
+  return null;
+}

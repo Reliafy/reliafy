@@ -303,7 +303,8 @@ export default function RbdCalculator({
         }
         // A "Rank at" run made the box's time a typed one: it stays.
         if (evaluateAt === undefined && (evalT === "" || evalTAuto)) {
-          setEvalT(roundSig(limit / 2, 4));
+          // Half the axis, as the result worked it out (a point on its grid, so its answer is exact).
+          setEvalT(res.answer_time ?? roundSig(limit / 2, 4));
           setEvalTAuto(true);
         }
       }
