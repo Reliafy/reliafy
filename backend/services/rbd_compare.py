@@ -12,7 +12,8 @@ all for a copy of a diagram with one change, where every other block pairs up.
 
 Like the availability analysis, the comparison runs to a precision target on
 the difference (in batches, until its confidence interval is within the
-tolerance) inside the same time budget. The exact long-run availabilities of
+tolerance, and at least 30 paired simulations differ, so a rare-event
+difference isn't judged on a handful) inside the same time budget. The exact long-run availabilities of
 both designs, and their difference, come alongside; they don't depend on the
 simulation.
 
@@ -55,6 +56,15 @@ _PILOT_BATCH = 2**31 - 1
 # typically moves the unavailability by a few percent, and common random
 # numbers make that precision cheap — usually one batch.
 _TOLERANCE_FRACTION = 0.2
+# A paired difference is only as well known as the simulations in which the
+# designs differ at all. Where that is rare (a second crew that matters only
+# when two blocks are down together, an extra spare), nearly every paired
+# difference is 0 and, after one batch of 500, a handful of non-zero ones
+# set the standard error: the interval is then far too narrow (ANA-SYS-03:
+# +0.000031 points, with an interval excluding the hand estimate). The run
+# goes on until at least this many simulations differ, as the normal
+# interval needs, or to its cap, where the precision isn't reached.
+_MIN_DIFFERING = 30
 
 
 def _design(graph: dict, resolve_model) -> dict:
@@ -292,6 +302,8 @@ def compare_availability(
         est, se = _difference(np.asarray(fa), np.asarray(fb), paired)
         # Batches that saw no downtime in either design say nothing yet.
         evidence = not expect_downtime or min(min(fa), min(fb)) < 1.0
+        if paired and evidence:
+            evidence = _differing(fa, fb) >= min(_MIN_DIFFERING, len(fa))
         reached = bool(np.isfinite(se) and z_stop * se <= tolerance and evidence)
         if reached and not n_simulations:
             break
@@ -302,6 +314,7 @@ def compare_availability(
             **_interval(est, se, z),
             "tolerance": tolerance,
             "reached": reached,
+            **({"differing": _differing(fa, fb)} if paired else {}),
             "values": (ra._f(np.mean(fa_arr)), ra._f(np.mean(fb_arr))),
         },
     }
@@ -318,6 +331,11 @@ def compare_availability(
         "shortened": shortened,
     }
     return _result(a, b, graph_a, t_sim, capped, exacts, run)
+
+
+def _differing(fa: list, fb: list) -> int:
+    """How many paired simulations gave the two designs different availabilities."""
+    return int(np.count_nonzero(np.asarray(fb) != np.asarray(fa)))
 
 
 def _interval(est: float, se: float, z: float) -> dict:
