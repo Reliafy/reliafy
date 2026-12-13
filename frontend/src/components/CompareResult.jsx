@@ -20,6 +20,18 @@ const METRICS = [
   { id: "mttf", label: "MTTF" },
 ];
 
+// The window of the non-parametric restricted means ("5,076 hours"; each side's when they differ).
+export function restrictedTo(result, unit) {
+  const us = unit ? ` ${unit}` : "";
+  const taus = ["a", "b"].filter((k) => result[k].metrics.mttf_tau != null)
+    .map((k) => ({ label: result[k].label, tau: result[k].metrics.mttf_tau }));
+  if (!taus.length) return "the last observed time";
+  if (taus.length === 2 && taus[0].tau !== taus[1].tau) {
+    return taus.map((t) => `${fmt(t.tau)}${us} (${t.label})`).join(" and ");
+  }
+  return `${fmt(taus[0].tau)}${us}`;
+}
+
 const fmtP = (p) => (p == null ? "—" : p < 1e-4 ? p.toExponential(2) : formatDecimals(p, { min: 4, max: 4 }));
 
 // Presentational renderer for a two-model comparison result — used by the live
@@ -92,13 +104,18 @@ export default function CompareResult({ result, name = null, actions = null }) {
           </table>
         </div>
         {(result.a.lower || result.b.lower) && (
-          <p className="text-muted sm mt-1 mb-0">Lower bounds come from the saved model&apos;s own fit.</p>
+          <p className="text-muted sm mt-1 mb-0">
+            Lower bounds (90% one-sided) come from the saved model&apos;s own fit.
+            {["a", "b"].filter((k) => result[k].credible).map((k) => (
+              ` ${result[k].label}: credible bounds and posterior values from its Bayesian update.`
+            )).join("")}
+          </p>
         )}
         {restricted && (
           <p className="text-muted sm mt-1 mb-0">
-            * MTTF from non-parametric data is a restricted mean (area under the
-            Kaplan–Meier curve) and can understate the true mean when the data
-            is censored.
+            * MTTF from non-parametric data is a restricted mean: the area under the
+            Kaplan–Meier curve from 0 to {restrictedTo(result, unit)}. It can understate
+            the true mean when the data is censored.
           </p>
         )}
 

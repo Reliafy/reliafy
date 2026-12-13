@@ -19,7 +19,6 @@ from backend.optional import left_out
 from backend.services.decisions.strategy.common import (
     StrategyError,
     _GRID_POINTS,
-    _TRAPZ,
     _clean,
     _life_metrics,
     _model_from_params,
@@ -55,8 +54,23 @@ def _side_hi(spec: dict) -> Optional[float]:
         return None  # LFP models have no quantile function; grid falls back.
 
 
-def _eval_side(spec: dict, grid: np.ndarray) -> dict:
-    """Evaluate one side of a comparison (parametric model or KM of raw data)."""
+def _km_quantile(km, p: float) -> Optional[float]:
+    """The Kaplan-Meier step curve's own quantile: the first observed time at which
+    the share failed reaches ``p`` (never a line drawn between two steps)."""
+    with np.errstate(all="ignore"):
+        try:
+            q = float(np.ravel(np.asarray(km.qf(np.array([p])), dtype=float))[0])
+        except Exception:  # noqa: BLE001 - not reached in the data: shown as a dash
+            left_out("strategy._km_quantile")
+            return None
+    return q if np.isfinite(q) else None
+
+
+def _eval_side(spec: dict, grid: np.ndarray, tau: Optional[float] = None) -> dict:
+    """Evaluate one side of a comparison (parametric model or KM of raw data).
+
+    A Kaplan-Meier side's MTTF is its restricted mean: the area under the step
+    curve from 0 to ``tau`` (default its own last time), stated as ``mttf_tau``."""
     label = spec.get("label") or "Model"
     if spec.get("kind") == "nonparametric":
         raw = np.asarray(spec.get("x") or [], dtype=float)
@@ -82,18 +96,20 @@ def _eval_side(spec: dict, grid: np.ndarray) -> dict:
             raise StrategyError(f"{label}: {exc}") from exc
         with np.errstate(all="ignore"):
             sf = np.clip(np.asarray(km.sf(grid), dtype=float), 0.0, 1.0)
-        xs = np.asarray(km.x, dtype=float)
-        Rs = np.asarray(km.R, dtype=float)
+        horizon = float(tau) if tau else float(np.max(x))
+        with np.errstate(all="ignore"):
+            rmst = float(km.mean(tau=horizon))
         return {
             "label": label,
             "kind": "nonparametric",
             "n": int(x.size),
             "sf": _clean(sf),
             "metrics": {
-                "b10": _crossing(grid, sf, 0.9),
-                "median": _crossing(grid, sf, 0.5),
-                "mttf": float(_TRAPZ(Rs, xs)),
+                "b10": _km_quantile(km, 0.10),
+                "median": _km_quantile(km, 0.50),
+                "mttf": rmst if np.isfinite(rmst) else None,
                 "mttf_restricted": True,
+                "mttf_tau": horizon,
             },
         }
     model, name = _model_from_params(spec.get("distribution_id"), spec.get("params"), spec.get("extras"))
@@ -124,14 +140,18 @@ def compare_two(spec_a: dict, spec_b: dict, unit: Optional[str] = None) -> dict:
     his = [h for h in (_side_hi(spec_a), _side_hi(spec_b)) if h]
     hi = max(his) if his else 1.0
     grid = np.linspace(0.0, hi, _GRID_POINTS)
-    a = _eval_side(spec_a, grid)
-    b = _eval_side(spec_b, grid)
+    # Two sets of raw data: both restricted means to the same window, the shorter record's
+    # last time, so the two areas measure the same span.
+    ends = [_side_hi(s) for s in (spec_a, spec_b) if s.get("kind") == "nonparametric"]
+    tau = min(ends) if len(ends) == 2 and all(ends) else None
+    a = _eval_side(spec_a, grid, tau)
+    b = _eval_side(spec_b, grid, tau)
     out = {
         "unit": target,
         "time": grid.tolist(),
         "a": a,
         "b": b,
-        "verdict": _reliability_verdict(grid, a, b, target),
+        "verdict": _reliability_verdict(grid, a, b, target, (spec_a, spec_b)),
         "tests": _difference_tests(spec_a, spec_b, a["label"], b["label"]),
     }
     notes = [f"{side['label']}: {model_units.used_note(conv, 'comparison')}."
@@ -154,15 +174,24 @@ def _side_in_unit(spec: dict, unit: str) -> tuple[dict, Optional[dict]]:
 
 
 def with_life_bounds(result: dict, bounds: dict) -> dict:
-    """``compare_two``'s result with each side's B10 and median 90% one-sided
-    lower bounds (``bounds``: ``{"a": {"b10": lo, "median": lo, "note"}, ...}``,
-    from the saved models' own fits) and one sentence on whether the B10s are
-    clearly apart: the longer one's lower bound above the other's estimate."""
+    """``compare_two``'s result with each saved side's own B10, median and MTTF
+    and their 90% one-sided lower bounds (``bounds``: ``{"a": {"b10": lo,
+    "median": lo, "mttf": lo, "values": {...}, "credible", "note"}, ...}``, from
+    the saved models' own fits), and one sentence on whether the B10s are
+    clearly apart: the longer one's lower bound above the other's estimate.
+
+    ``values`` replaces the numbers worked out from the side's parameters: a
+    Bayesian update's B10 is the posterior median of B10, not the B10 of the
+    posterior-median parameters, and its mean is the posterior mean life."""
     out = dict(result)
     for k in ("a", "b"):
         if bounds.get(k):
-            out[k] = {**out[k], "lower": {m: bounds[k].get(m) for m in ("b10", "median")},
-                      **({"bounds_note": bounds[k]["note"]} if bounds[k].get("note") else {})}
+            got = bounds[k]
+            metrics = {**out[k]["metrics"], **{m: v for m, v in (got.get("values") or {}).items() if v is not None}}
+            out[k] = {**out[k], "metrics": metrics,
+                      "lower": {m: got.get(m) for m in ("b10", "median", "mttf")},
+                      **({"credible": True} if got.get("credible") else {}),
+                      **({"bounds_note": got["note"]} if got.get("note") else {})}
     a, b = out["a"], out["b"]
     ea, eb = a["metrics"].get("b10"), b["metrics"].get("b10")
     la, lb = (a.get("lower") or {}).get("b10"), (b.get("lower") or {}).get("b10")
@@ -174,7 +203,8 @@ def with_life_bounds(result: dict, bounds: dict) -> dict:
         other = f"{short_['label']}'s B10 estimate ({fmt_num(short_['metrics']['b10'])}{us})"
         if lo is not None:
             side = "above" if lo > short_["metrics"]["b10"] else "below"
-            text = (f"{long_['label']}'s B10 lower bound (90% one-sided): {fmt_num(lo)}{us}, {side} {other}.")
+            kind = "credible bound" if long_.get("credible") else "lower bound"
+            text = (f"{long_['label']}'s B10 {kind} (90% one-sided): {fmt_num(lo)}{us}, {side} {other}.")
         else:
             text = (f"{long_['label']}'s B10 estimate: {fmt_num(long_['metrics']['b10'])}{us}, no bound; "
                     f"{other}.")
@@ -326,7 +356,31 @@ def compare_headline(results: dict) -> Optional[str]:
                          results.get("unit"))
 
 
-def _reliability_verdict(grid: np.ndarray, a: dict, b: dict, unit) -> dict:
+def _refine_crossing(specs, t0: float, t1: float) -> Optional[float]:
+    """Where two parametric curves cross between grid times ``t0`` and ``t1``, by a
+    root-finder on the difference of their survival functions; None when either side
+    is a step curve (raw data) or the root can't be bracketed."""
+    if not specs or any(s.get("kind") == "nonparametric" for s in specs):
+        return None
+    from scipy.optimize import brentq
+
+    try:
+        ma, _ = _model_from_params(specs[0].get("distribution_id"), specs[0].get("params"), specs[0].get("extras"))
+        mb, _ = _model_from_params(specs[1].get("distribution_id"), specs[1].get("params"), specs[1].get("extras"))
+
+        def diff(t: float) -> float:
+            with np.errstate(all="ignore"):
+                return float(np.ravel(ma.sf(np.array([t])))[0] - np.ravel(mb.sf(np.array([t])))[0])
+
+        if diff(t0) * diff(t1) > 0:
+            return None
+        return float(brentq(diff, t0, t1, xtol=1e-9 * max(1.0, abs(t1))))
+    except Exception:  # noqa: BLE001 - the grid's estimate stands
+        left_out("strategy._refine_crossing")
+        return None
+
+
+def _reliability_verdict(grid: np.ndarray, a: dict, b: dict, unit, specs=None) -> dict:
     sfa = np.array([np.nan if v is None else v for v in a["sf"]])
     sfb = np.array([np.nan if v is None else v for v in b["sf"]])
     diff = sfa - sfb
@@ -353,7 +407,7 @@ def _reliability_verdict(grid: np.ndarray, a: dict, b: dict, unit) -> dict:
         flips = np.where(s[:-1] * s[1:] < 0)[0]
         if flips.size:
             k = int(flips[0])
-            cross = (
+            cross = _refine_crossing(specs, float(g[k]), float(g[k + 1])) or (
                 float(np.interp(0.0, [d[k + 1], d[k]], [g[k + 1], g[k]]))
                 if d[k] != d[k + 1]
                 else float(g[k])

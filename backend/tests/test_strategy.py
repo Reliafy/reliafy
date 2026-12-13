@@ -319,3 +319,105 @@ def test_failure_finding_says_when_a_rate_looks_like_an_mtbf():
     assert "e-" not in r["note"]
     ok = failure_finding("exponential", [{"name": "failure_rate", "value": 0.00002}], 0.99, "hours")
     assert ok["warnings"] == [] and ok["mttf"] == pytest.approx(50000)
+
+
+def test_compare_two_raw_data_mttf_is_the_restricted_mean_from_zero_over_a_common_window():
+    # Hand check. A: failures at 10, 20, 30 and a suspension at 40 (4 at risk).
+    # KM: R = 1 on [0,10), 3/4 on [10,20), 2/4 on [20,30), 1/4 on [30,40].
+    # B: failures at 5 and 50 (2 at risk): R = 1 on [0,5), 1/2 on [5,50).
+    # Common window = the shorter record's last time = 40.
+    # A's area 0→40: 10·1 + 10·0.75 + 10·0.5 + 10·0.25 = 25 (the old trapezoid from the
+    # first failure gave 0.5·10·(0.75+0.5) + … = 10·(0.75+0.5)/2 + 10·(0.5+0.25)/2 + 10·0.25 = 12.5).
+    # B's area 0→40: 5·1 + 35·0.5 = 22.5.
+    a = {"label": "A", "kind": "nonparametric", "x": [10, 20, 30, 40], "c": [0, 0, 0, 1]}
+    b = {"label": "B", "kind": "nonparametric", "x": [5, 50], "c": [0, 0]}
+    res = st.compare_two(a, b)
+    assert res["a"]["metrics"]["mttf"] == pytest.approx(25.0)
+    assert res["b"]["metrics"]["mttf"] == pytest.approx(22.5)
+    assert res["a"]["metrics"]["mttf_tau"] == res["b"]["metrics"]["mttf_tau"] == 40.0
+    # B-lives off the step curve, not a line through a 200-point grid: A's R first
+    # reaches ≤ 0.9 at 10 and ≤ 0.5 at 20.
+    assert res["a"]["metrics"]["b10"] == pytest.approx(10.0)
+    assert res["a"]["metrics"]["median"] == pytest.approx(20.0)
+
+
+def test_compare_two_with_suspensions_reads_the_step_curve():
+    # Suspensions between failures: the KM step B10 and restricted mean to the common window.
+    north_x = [1692, 1060, 4888, 2813, 1146]
+    north_c = [1, 0, 0, 1, 1]
+    a = {"label": "N", "kind": "nonparametric", "x": north_x, "c": north_c}
+    b = {"label": "S", "kind": "nonparametric", "x": [500, 1500, 2500], "c": [0, 0, 0]}
+    res = st.compare_two(a, b)
+    # North: failures 1,060 (5 at risk → 0.8) and 4,888 (1 at risk → 0); last time 4,888.
+    # South last time 2,500 → window 2,500. North's area: 1,060·1 + (2,500−1,060)·0.8 = 2,212.
+    assert res["a"]["metrics"]["mttf"] == pytest.approx(2212.0)
+    assert res["a"]["metrics"]["b10"] == pytest.approx(1060.0)
+
+
+def test_compare_two_crossing_is_exact_for_two_parametric_models():
+    # Two Weibulls cross where (t/80)^1 = (t/100)^3 → t = 100^1.5 / 80^0.5 = 111.80…
+    a = {"label": "A", "distribution_id": "weibull",
+         "params": [{"name": "alpha", "value": 80}, {"name": "beta", "value": 1.0}]}
+    b = {"label": "B", "distribution_id": "weibull",
+         "params": [{"name": "alpha", "value": 100}, {"name": "beta", "value": 3.0}]}
+    res = st.compare_two(a, b)
+    assert res["verdict"]["more_reliable"] == "mixed"
+    assert res["verdict"]["crossover_time"] == pytest.approx(100 ** 1.5 / 80 ** 0.5, rel=1e-6)
+
+
+def test_compare_two_saved_side_takes_the_saved_models_own_values():
+    # A saved Bayesian model's B10 is the posterior median of B10, not the B10 of the
+    # posterior-median parameters; its mean is the posterior mean life. The saved values win.
+    a = {"label": "Bayes", "distribution_id": "weibull",
+         "params": [{"name": "alpha", "value": 30000}, {"name": "beta", "value": 2.0}]}
+    b = {"label": "Other", "distribution_id": "weibull",
+         "params": [{"name": "alpha", "value": 20000}, {"name": "beta", "value": 2.0}]}
+    res = st.compare_two(a, b)
+    out = st.with_life_bounds(res, {"a": {"b10": 7650, "median": 20000, "mttf": 24000, "credible": True,
+                                          "values": {"b10": 10100, "median": 25100, "mttf": 27600}}})
+    assert out["a"]["metrics"]["b10"] == 10100 and out["a"]["metrics"]["mttf"] == 27600
+    assert out["a"]["lower"]["mttf"] == 24000 and out["a"]["credible"] is True
+    assert "B10 credible bound (90% one-sided): 7,650" in out["b10_reading"]
+
+
+@pytest.fixture
+def client(monkeypatch):
+    import mongomock
+    from fastapi.testclient import TestClient
+
+    from backend import config, db
+    from backend.auth import get_current_user
+    from backend.main import app
+
+    monkeypatch.setattr(config, "AUTH_DISABLED", False)
+    monkeypatch.setattr(config, "BILLING_ENABLED", False)
+    monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_test"])
+    monkeypatch.setattr(db, "_simulated", True)
+    app.dependency_overrides[get_current_user] = lambda: {"uid": "user-cmp", "email": "a@x.com", "name": "A"}
+    try:
+        yield TestClient(app)
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_compare_two_route_reads_a_saved_models_values_and_bounds(client):
+    import io
+
+    import pandas as pd
+
+    rng = np.random.default_rng(9)
+    csv = io.BytesIO(pd.DataFrame({"t": rng.weibull(2.0, 15) * 800}).to_csv(index=False).encode())
+    r = client.post("/api/models", data={"name": "Seal fit", "distribution": "weibull", "x": "t", "unit": "hours"},
+                    files={"file": ("d.csv", csv, "text/csv")})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    side = {"label": "Seal", "model_id": body["id"], "distribution_id": body["results"]["distribution_id"],
+            "params": body["results"]["params"], "unit": "hours"}
+    other = {"label": "Spec", "distribution_id": "weibull",
+             "params": [{"name": "alpha", "value": 900}, {"name": "beta", "value": 2.0}]}
+    life = client.post(f"/api/models/{body['id']}/life", json={"confidence": 0.9}).json()
+    out = client.post("/api/strategy/compare-two", json={"a": side, "b": other, "unit": "hours"}).json()
+    b10 = next(b for b in life["b_lives"] if b["label"] == "B10")
+    assert out["a"]["metrics"]["b10"] == pytest.approx(b10["value"])
+    assert out["a"]["lower"]["b10"] == pytest.approx(b10["lower"])
+    assert out["a"]["lower"]["mttf"] == pytest.approx(life["mttf"]["lower"])
