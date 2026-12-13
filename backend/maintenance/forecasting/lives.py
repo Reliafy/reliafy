@@ -89,6 +89,15 @@ def _lives_served(m: Maintenance, pos: dict, lives, served: set):
     return out
 
 
+#: A task with no RCM outcome whose name starts with one of these is taken as a planned replacement.
+REPLACING_WORDS = ("replace", "renew", "exchange")
+
+
+def _replaces_by_name(task: dict) -> bool:
+    words = str(task.get("name") or "").strip().lower().split()
+    return bool(words) and words[0].strip(",.:;") in REPLACING_WORDS
+
+
 def _mode_tasks(m: Maintenance, pos: dict, mode_ids) -> list[dict]:
     """The live tasks serving the failure modes (``mode_ids``, None: every mode on the
     position), each with its outcome in the mode's decision and the evidence behind it:
@@ -104,8 +113,14 @@ def _mode_tasks(m: Maintenance, pos: dict, mode_ids) -> list[dict]:
                 continue
             member = members.get(task["id"]) or {}
             outcome = member.get("outcome") or fm.get("outcome") or task.get("outcome")
+            assumed = False
+            if outcome is None and _replaces_by_name(task):
+                # No RCM decision says what it does: a task named "Replace …" on the mode is taken as
+                # its planned replacement, and the forecast says so (MGR-J07: a 182-day seal change
+                # left out gave 18.6 failures in 5 years for about 2.1).
+                outcome, assumed = "fixed_interval", True
             evidence = member.get("evidence") or fm.get("evidence")
-            out.append({"task": task, "outcome": outcome, "evidence": evidence, "mode": fm})
+            out.append({"task": task, "outcome": outcome, "evidence": evidence, "mode": fm, "assumed": assumed})
     return sorted(out, key=lambda x: (x["task"].get("name") or "", x["task"]["id"], x["mode"]["id"]))
 
 
@@ -159,6 +174,7 @@ def _task_effects(m: Maintenance, fetch, pos: dict, mode_ids, life_unit: str, us
 
     credited, not_credited = [], []
     renew: list[tuple[float, dict]] = []
+    named: set = set()
     miss = 1.0
     seen = set()
     for x in _mode_tasks(m, pos, mode_ids):
@@ -206,6 +222,8 @@ def _task_effects(m: Maintenance, fetch, pos: dict, mode_ids, life_unit: str, us
                                                               f"{life_unit}: not counted in the forecast yet"})
                 continue
             renew.append((every, task))
+            if x.get("assumed"):
+                named.add(task["id"])
         elif outcome == "on_condition":
             pf = _pf_of(fetch, x["evidence"])
             if pf is None:
@@ -265,6 +283,8 @@ def _task_effects(m: Maintenance, fetch, pos: dict, mode_ids, life_unit: str, us
             credited.insert(0, {"task": {"id": task["id"], "name": task.get("name") or ""},
                                 "effect": f"a planned replacement every {_num(every, 4):g} {life_unit} of "
                                           + ("age, restarting after a failure (age replacement)" if resets else
-                                             "the schedule, kept after a failure (block replacement)")})
+                                             "the schedule, kept after a failure (block replacement)")
+                                          + ("; taken as a replacement from its name, as no RCM decision says what "
+                                             "it does" if task["id"] in named else "")})
     return {"every": every, "since_renewal": since, "miss": miss, "credited": credited,
             "not_credited": not_credited, "resets": resets, "renew_task": renew_task if every is not None else None}

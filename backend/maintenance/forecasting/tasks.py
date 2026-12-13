@@ -90,6 +90,27 @@ def _outside(spans, visits, anchor: str):
     return Recurrence.from_dict(data)
 
 
+def _package_visits(m: Maintenance, task: dict, start: date, end: date):
+    """The visits of the active calendar package a task is in that it's done on (its visit rule:
+    every visit, or every Nth), from ``start`` to ``end``, as a library Recurrence; None when the
+    package's visits aren't on a fixed calendar (by hours, or floating from the last one done)."""
+    from backend.maintenance.schedule import Recurrence
+
+    entry = m._package_index().get(task["id"])
+    if not entry or not entry["active"]:
+        return None
+    pkg, root, member = entry["package"], entry["root"], entry["member"]
+    if root.get("unit") == "hours" or (pkg["id"] == root["id"] and root.get("timing") != "fixed"):
+        return None
+    try:
+        cad = m._cadence(pkg)
+        nth = int(member.get("every_nth") or 1) if member.get("visit_rule") == "nth" else 1
+        days = [d for d in cad.dates(start, end + timedelta(days=366), 4000) if (cad.number(d) - 1) % nth == 0]
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return None
+    return Recurrence.on([d.isoformat() for d in days]) if days else None
+
+
 def _lib_task(m: Maintenance, task: dict, hours_map, end: date, name: str | None = None, hours_only: bool = False,
               start: date | None = None):
     """One task as the library's Task: ((lib, view, basis, first, by_use), None), or (None, why it
@@ -131,6 +152,15 @@ def _lib_task(m: Maintenance, task: dict, hours_map, end: date, name: str | None
     # As the task view counts it: an interval from when it was last done, else from when it was made;
     # a date it was set to fall due (its start, or rescheduled) comes first, then its limits from there.
     first = svc._first_due(task)
+    if not by_use and view.get("due_by") == "package":
+        # In an active work package on the calendar: done on the package's visits, from the next
+        # visit it's due on, as its Next due says (PLN-J10: the Cost forecast put a seal change a
+        # year on, 23 Nov 2027, though its shutdown package does it on 12 Dec 2026).
+        pkg_visits = _package_visits(m, task, start or date.fromisoformat(m.today()), end)
+        if pkg_visits is not None and visits is None:
+            visits = pkg_visits
+        if view.get("next_due") and not first:
+            first = view["next_due"]
     spans = [] if by_use else _out_of_service_spans(m, task)
     if spans:
         day0 = (start or date.fromisoformat(m.today())).isoformat()
