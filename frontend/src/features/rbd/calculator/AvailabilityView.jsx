@@ -21,7 +21,7 @@ import { importanceRows } from "../../../rbdImportance.js";
 import { intervalWords } from "../../../levels.js";
 import ColumnTip from "../../../components/ui/ColumnTip.jsx";
 import Card from "../../../components/ui/Card.jsx";
-import { pctOf, hoursText, weakestLink, methodLine, windowWords, startChanceText } from "./availabilityText.js";
+import { pctOf, hoursText, weakestLink, methodLine, windowWords, startChanceText, downPerYear } from "./availabilityText.js";
 import { DowntimeBars, AvailabilityChart, SimulatedChart } from "./AvailabilityCharts.jsx";
 import { AnswerCard, SifAnswer, AtTimeAnswer } from "./AvailabilityAnswers.jsx";
 import { SimulationActions, QuickTag } from "./SimulationActions.jsx";
@@ -39,7 +39,7 @@ const IMP_COLS = [
   { key: "birnbaum", label: "Birnbaum", fmt: formatNumber,
     help: "How much system availability changes per unit change in this block's availability." },
   { key: "crit", label: "Share of downtime", fmt: (v) => formatChanceSig(v),
-    help: "Long-run share of system downtime caused by this block (failure-oriented criticality: Birnbaum × block unavailability ÷ system unavailability). Exact, at the long-run availabilities." },
+    help: "Long-run share of system downtime caused by this block (failure-oriented criticality: Birnbaum × block unavailability ÷ system unavailability). Exact, at the long-run availabilities. Blocks that fail together (a redundant pair) each count the same downtime, so the column can add to more than 100%; a block of identical units is one row, with the whole block's share." },
   { key: "risk_achievement_worth", label: "RAW", fmt: formatNumber,
     help: "Risk achievement worth: how many times worse system unavailability gets while this block is down." },
   { key: "structural", label: "Structural", fmt: formatNumber,
@@ -49,6 +49,11 @@ const IMP_COLS = [
   { key: "restoration_criticality", label: "Drives restoration", fmt: (v) => formatChanceSig(v),
     help: "Share of simulated system restorations this block's repair completed." },
 ];
+
+// What the simulated shares are (#1137): of the system's downtime, overlapping.
+const SIM_SHARE_NOTE =
+  "The share of the system's simulated downtime during which each block was down. Blocks down " +
+  "together (a redundant pair) each count that time, so the shares can add to more than 100%.";
 
 // The columns only the simulation fills.
 const SIM_COLS = new Set(["failure_criticality", "restoration_criticality"]);
@@ -123,7 +128,10 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
     a = steady;
     over = "in the long run";
   }
-  const downYear = a != null && hpu ? hoursText((1 - a) * 8760) : null;
+  // Down per year from the long-run availability, never a short window's (#1139).
+  const downHours = downPerYear({ steady, windowAvailability: a, simulatedOnly, fromNow, hpu });
+  const downYear = downHours != null ? hoursText(downHours) : null;
+  const downYearWords = steady != null && over !== "in the long run" ? " in the long run" : "";
   // A horizon was asked for and its figures are exact: failures, downtime and uptime go in the answer.
   const horizonOn = !simulatedOnly && !!windowLabel && exactOk && exact.mission_availability != null;
   const noStop = exact?.no_stoppage || null;
@@ -184,7 +192,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
             <span className="rbd-answer-big cluster inline-flex items-baseline">
               <b>{pctOf(a)}</b>
               <span className="text-muted sm">
-                {over}{simRange && <> · {simRange}</>}{downYear && <> · ≈ {downYear} down per year</>}
+                {over}{simRange && <> · {simRange}</>}{downYear && <> · ≈ {downYear} down per year{downYearWords}</>}
               </span>
               {result.quick && <QuickTag />}
             </span>
@@ -407,7 +415,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
             }
           />
         )}
-        {!exactOk && <DowntimeBars rows={simPer} title="Simulated share of downtime" />}
+        {!exactOk && <DowntimeBars rows={simPer} title="Simulated share of system downtime" note={SIM_SHARE_NOTE} />}
         {exactOk && (
           <p className="rbd-details-p text-muted sm">
             Figures over time are computed {fromNow ? "from the blocks' states now" : "with every block new at the start"}
@@ -433,7 +441,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
               Simulation{result.current_state ? " from now" : ""}
             </div>
             <RbdNextFailure result={result} unit={unit} />
-            {exactOk && <DowntimeBars rows={simPer} title="Simulated share of downtime" />}
+            {exactOk && <DowntimeBars rows={simPer} title="Simulated share of system downtime" note={SIM_SHARE_NOTE} />}
             {/* With no exact curve the simulated one is the chart above. */}
             {chartOk && !sameWindow && <SimulatedChart curve={curve} unit={unit} />}
             <p className="rbd-details-p text-muted sm">

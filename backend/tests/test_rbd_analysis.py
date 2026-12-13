@@ -69,8 +69,10 @@ def test_repairable_rbd_reports_availability_and_downtime_split():
     # Every component contributes downtime; the redundant pumps dominate.
     ids = {n["id"] for n in res["per_node"]}
     assert ids == {"ctrl", "pumpA", "pumpB"}
-    assert sum(n["share"] for n in res["per_node"]) == pytest.approx(1.0, abs=1e-6)
-    assert res["per_node"][0]["id"] in ("pumpA", "pumpB")  # sorted by share desc
+    # own_share is of the blocks' own downtime (adds to 1); share is of the system's (#1137).
+    assert sum(n["own_share"] for n in res["per_node"]) == pytest.approx(1.0, abs=1e-6)
+    assert all(0.0 <= n["share"] <= 1.0 for n in res["per_node"])
+    assert res["per_node"][0]["share"] == max(n["share"] for n in res["per_node"])  # sorted by share desc
 
 
 def test_repairable_requires_repair_time_on_components():

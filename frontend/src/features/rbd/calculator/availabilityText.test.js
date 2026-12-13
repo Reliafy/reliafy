@@ -1,0 +1,29 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { downPerYear, weakestLink } from "./availabilityText.js";
+
+test("down per year comes from the long-run availability, not a short window (#1139)", () => {
+  // ANA-CVR-08: a from-now week at 99.8676% read "≈ 11.6 h down per year"; the long run is
+  // 99.94600%, so (1 − 0.99946) × 8,760 = 4.73 h a year.
+  const hours = downPerYear({ steady: 0.99946, windowAvailability: 0.998676, fromNow: true, hpu: 1 });
+  assert.ok(Math.abs(hours - 4.7304) < 1e-9);
+  assert.ok(Math.abs((1 - 0.998676) * 8760 - 11.6) < 0.01); // the old figure, for the record
+});
+
+test("with no long-run value, a window from new stands in and a window from now gives none", () => {
+  assert.ok(Math.abs(downPerYear({ steady: null, windowAvailability: 0.999, simulatedOnly: true, hpu: 1 }) - 8.76) < 1e-9);
+  assert.equal(downPerYear({ steady: null, windowAvailability: 0.999, simulatedOnly: true, fromNow: true, hpu: 1 }), null);
+  assert.equal(downPerYear({ steady: 0.99, hpu: null }), null);
+});
+
+test("the weakest link counts a block of identical units as the block (#1137)", () => {
+  const ctrl = { id: "ctrl", label: "Controller", units: 2, unavailability_criticality: 0.9174 };
+  const w = weakestLink({
+    importance: {
+      "ctrl/1": { label: "Controller 1", unavailability_criticality: 0.4585, block: ctrl },
+      "ctrl/2": { label: "Controller 2", unavailability_criticality: 0.4585, block: ctrl },
+      pump: { label: "Pump", unavailability_criticality: 0.6 },
+    },
+  });
+  assert.deepEqual(w, { id: "ctrl", label: "Controller (2 units)", share: 0.9174 });
+});

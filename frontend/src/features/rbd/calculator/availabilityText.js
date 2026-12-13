@@ -26,13 +26,17 @@ export const hoursText = downtimeText;
 export function weakestLink(result) {
   let best = null;
   for (const [id, i] of Object.entries(result.importance || {})) {
-    const share = i?.unavailability_criticality;
+    // A unit of an n-identical block counts as the block, with the block's share (#1137).
+    const block = i?.block?.units > 1 ? i.block : null;
+    const share = block ? block.unavailability_criticality : i?.unavailability_criticality;
     if (share == null || !Number.isFinite(share) || share <= 0) continue;
-    if (!best || share > best.share) best = { id, label: i.label || id, share };
+    if (!best || share > best.share) {
+      best = block ? { id: block.id, label: `${block.label} (${block.units} units)`, share } : { id, label: i.label || id, share };
+    }
   }
   if (best || result.has_simulation === false) return best;
   // No exact importance (a simulation-only diagram): the block with the
-  // largest simulated share of downtime.
+  // largest simulated share of the system's downtime.
   for (const n of result.per_node || []) {
     const share = n?.share;
     if (share == null || !Number.isFinite(share) || share <= 0) continue;
@@ -102,4 +106,16 @@ export function savedOn(iso) {
   const d = iso ? new Date(iso) : null;
   if (!d || Number.isNaN(d.getTime())) return "Saved result";
   return `Saved result from ${formatDate(d)}`;
+}
+
+// The hours down a year (#1139), from the long-run availability: a short window's availability
+// (from now, or the first weeks from new) isn't a year's. With no long-run value (a
+// simulation-only diagram) the simulated window from new stands in, and from now there's none.
+// Null when the unit isn't a time.
+export function downPerYear({ steady, windowAvailability = null, simulatedOnly = false, fromNow = false, hpu }) {
+  if (!hpu) return null;
+  let a = steady;
+  if (a == null && simulatedOnly && !fromNow) a = windowAvailability;
+  if (a == null || !Number.isFinite(a)) return null;
+  return Math.max(0, 1 - a) * 8760;
 }
