@@ -203,6 +203,15 @@ def _use_age(m: Maintenance, position_id: str, fitment: dict, unit: str, horizon
     if ahead is None:
         ahead = max(0, (date.fromisoformat(m.today()) - date.fromisoformat(last["on"])).days) * (per_day or 0.0)
         by = "plan" if basis == "plan" else "rate"
+    fitted_on = str(fitment.get("from") or "")[:10]
+    if zero is None and ahead > 0 and fitted_on > last["on"]:
+        # Fitted after the latest reading: only the use since it was fitted is its own, not the use
+        # carried on from the reading (#1129: a part fitted yesterday, read 11 days ago, was 8.04 h old
+        # where 0.73 h was right). The use between the reading and today is shared out by day.
+        whole = (date.fromisoformat(m.today()) - date.fromisoformat(last["on"])).days
+        mine = max(0, (date.fromisoformat(m.today()) - date.fromisoformat(fitted_on)).days)
+        start = float(last["value"])
+        ahead = ahead * mine / whole if whole > 0 else 0.0
     # Said beside the age: what was added since the reading, and how (its operating plan, or its rate).
     projected = {"added": ahead, "by": by} if ahead > 0 else None
     return {"age": max(0.0, float(last["value"]) - float(start) + ahead), "per_day": per_day, "basis": basis,
