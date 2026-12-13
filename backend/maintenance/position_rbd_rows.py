@@ -387,7 +387,10 @@ def _tree_parts(m, db, owners, hidden, position_id: str, with_self: bool = False
                 if _open_covariates_below(m, child["id"]):
                     return None, (f"{child['name']}'s parts have models with covariates left open, which a "
                                   "sub-system's blocks can't take from this diagram yet: it has no model in this diagram yet.")
-                sub = build_rbd(m, db, owners, hidden, child["id"], owner_id, _unit=unit, _depth=depth + 1)
+                # Its diagram built before is brought up to date in place (its edits kept), so a model in use
+                # changed inside it since reaches this diagram too (SYS-J16).
+                sub = build_rbd(m, db, owners, hidden, child["id"], owner_id, _unit=unit, _depth=depth + 1,
+                                _refresh=True)
                 nested_placeholders.extend(f"{child['name']} › {ph}" for ph in sub.get("placeholders") or [])
                 if sub.get("existing"):
                     nested_placeholders.extend(f"{child['name']} › {ph}" for ph in
@@ -404,6 +407,13 @@ def _tree_parts(m, db, owners, hidden, position_id: str, with_self: bool = False
         if bound is not None:  # covariates left open at the position: set on the block or the diagram
             return bound, None
         if x["model_type"] == "rbd":
+            if (inline is None and not for_mission and owner_id is not None and depth < MAX_NEST and child["id"] != position_id
+                    and (x.get("source") or {}).get("built_from") is not None):
+                # Its own diagram, built from what's inside it: brought up to date in place first (its
+                # edits kept), so a model in use changed inside it since reaches this diagram (SYS-J16).
+                sub = build_rbd(m, db, owners, hidden, child["id"], owner_id, _unit=unit, _depth=depth + 1,
+                                replace_link_id=x["id"], _refresh=True)
+                nested_placeholders.extend(f"{child['name']} › {ph}" for ph in sub.get("placeholders") or [])
             return {"data": {"rbd": {"id": d.id, "name": d.name}, "model_source": f"Its RBD in use ({d.name})"}}, None
         if x["model_type"] == "alt_model":
             # An accelerated-life model linked as it is: every stress left open, so the block takes each
@@ -482,7 +492,8 @@ def _tree_graph(m, db, owners, hidden, position_id: str, inline: bool = False):
 
 def build_rbd(m, db, owners, hidden, position_id: str, owner_id: str | None = None,
               replace_link_id: str | None = None, note: str = "", _unit: str | None = None,
-              _depth: int = 0, name: str | None = None, arrangements=None, check: bool = False) -> dict:
+              _depth: int = 0, name: str | None = None, arrangements=None, check: bool = False,
+              _refresh: bool = False) -> dict:
     """"Build an RBD from what's inside": a new diagram whose blocks are the positions one level
     inside (each block the child's model in use: a saved model, or its own RBD as a sub-system;
     else a placeholder, flagged, never invented), wired by their connections and redundancy
@@ -500,6 +511,12 @@ def build_rbd(m, db, owners, hidden, position_id: str, owner_id: str | None = No
     parts') is named after its position and marked on its block as a sub-diagram, so the RBD list
     shows it under this one.
 
+    Rebuilt, a block whose position's model in use changed since (the block still on a model linked
+    to its position, the position now using another) takes the model in use now, and the notes say
+    which; a block given a model by hand that isn't one of its position's stays as it is.
+    ``_refresh`` (a sub-assembly's own diagram, built for its parent's): one built before is
+    rebuilt in place like that rather than handed back as it is.
+
     ``check``: only what to ask first ({ask}: positions inside that look alike and are in no
     redundancy set), nothing saved. ``arrangements``: the answers (rbd_derive.apply_arrangements:
     parallel or standby become redundancy sets on the tree; series is left as it is)."""
@@ -516,7 +533,10 @@ def build_rbd(m, db, owners, hidden, position_id: str, owner_id: str | None = No
     if not replace_link_id:
         had = built_rbd_link(m.position_models(position_id))
         if had is not None and fetch("rbd", had["model_id"]) is not None:
-            return {**had, "existing": True, "notes": [], "placeholders": []}
+            if not _refresh:
+                return {**had, "existing": True, "notes": [], "placeholders": []}
+            replace_link_id = had["id"]  # brought up to date in place, its edits kept
+            had = None
         if had is not None:  # its diagram is gone: built again into the same row
             replace_link_id = had["id"]
     if replace_link_id:
@@ -539,7 +559,13 @@ def build_rbd(m, db, owners, hidden, position_id: str, owner_id: str | None = No
                 built["notes"].insert(0, "Rewired from the redundancy sets marked in the tree ("
                                       + ", ".join(g["name"] for g in built["redundancy"]) + ").")
             elif existing is not None:
-                graph = _add_new_blocks(existing.graph or {}, built["graph"], resolve)
+                stale = _stale_blocks(m, existing.graph or {}, built["graph"], children)
+                graph = _add_new_blocks(existing.graph or {}, built["graph"], resolve, refresh=stale)
+                if stale:
+                    labels = [((n.get("data") or {}).get("label") or n.get("label") or n["id"])
+                              for n in (existing.graph or {}).get("nodes") or [] if n.get("id") in stale]
+                    built["notes"].insert(0, "Brought up to date with the model each position uses now: "
+                                          + ", ".join(labels[:8]) + (" …" if len(labels) > 8 else "") + ".")
             if existing is not None:
                 # Blocks for positions deleted or moved out since: kept (every edit is), but said.
                 from backend.maintenance import rbd_tree_plan
@@ -556,9 +582,16 @@ def build_rbd(m, db, owners, hidden, position_id: str, owner_id: str | None = No
             name = p["name"]  # a sub-diagram: named after its position, listed under its parent
         else:
             name = (str(name or "").strip() or f"{p['name']} (from the tree)")[:200]
-        rbd = rbds_service.save_rbd(db, name, graph, owner_id or m.org, rbd_id=existing.id if existing else None)
+        if existing is not None and graph is existing.graph:
+            rbd = existing  # nothing new or out of date: left as it is (not saved again)
+        else:
+            rbd = rbds_service.save_rbd(db, name, graph, owner_id or m.org, rbd_id=existing.id if existing else None)
     except GraphError as err:
         raise _errors.Invalid(f"The diagram couldn't be made: {err}") from None
+    if existing is not None and graph is existing.graph and old_link is not None and _depth > 0:
+        # A sub-assembly's diagram already up to date: its row is left as it is too (nothing written).
+        return {**old_link, "notes": built["notes"], "placeholders": built["placeholders"] + nested,
+                "ask": built["ask"]}
     # Positions gone since but whose blocks the diagram still has stay listed, so the plan keeps naming them.
     source = {"built_from": len(children), "position_ids": [c["id"] for c in children] + kept_gone,
               "notes": built["notes"][:20]}
@@ -655,9 +688,43 @@ def _rewired(old: dict, fresh: dict, resolve) -> dict:
     return out
 
 
-def _add_new_blocks(old: dict, fresh: dict, resolve) -> dict:
+def _model_ref(node: dict) -> str | None:
+    """The saved model or RBD a block is on (a built block's ``model``/``data.rbd``, or a saved one's
+    ``data.model``), or None."""
+    d = node.get("data") or {}
+    model = node.get("model") or d.get("model") or {}
+    return (model.get("modelId") or model.get("model_id") or model.get("saved_model_id")
+            or (d.get("rbd") or {}).get("id") or None)
+
+
+def _stale_blocks(m, old: dict, fresh: dict, children: list) -> set:
+    """The blocks of a built diagram (``old``) whose position's model in use changed since: the block
+    is still on a model linked to its position (or the sub-diagram built for it), and the position
+    now gives another (``fresh``, the diagram built again). A model set on a block by hand that
+    isn't one of its position's is never taken for out of date."""
+    from backend.maintenance import rbd_derive
+
+    position_of = {rbd_derive._bid(c["id"]): c["id"] for c in children}
+    now = {n.get("id"): n for n in fresh.get("nodes") or []}
+    out: set = set()
+    for n in old.get("nodes") or []:
+        pid, f = position_of.get(n.get("id")), now.get(n.get("id"))
+        if pid is None or f is None or n.get("type") not in ("component", "subsystem"):
+            continue
+        was, then = _model_ref(n), _model_ref(f)
+        if not was or not then or was == then:
+            continue
+        linked = {x.get("model_id") for x in m.position_models(pid)}
+        if was in linked or (n.get("data") or {}).get("sub_diagram"):
+            out.add(n["id"])
+    return out
+
+
+def _add_new_blocks(old: dict, fresh: dict, resolve, refresh=()) -> dict:
     """The diagram as it was, with the positions inside that aren't blocks yet added in series
-    before the output (their models as built); every edit to the rest is kept."""
+    before the output (their models as built); every edit to the rest is kept. ``refresh``: blocks
+    whose position's model in use changed (:func:`_stale_blocks`), which take the model it has now
+    (nothing else about them changes)."""
     from backend.services.rbd_graph import normalize_graph, wrap_layout
 
     have = {n.get("id") for n in old.get("nodes") or []}
@@ -672,10 +739,10 @@ def _add_new_blocks(old: dict, fresh: dict, resolve) -> dict:
         d = n.get("data") or {}
         f = found.get(n.get("id"))
         bare = not d.get("model") and not d.get("rbd") and d.get("state") not in ("working", "failed")
-        if f is None or not (bare or (d.get("model") or {}).get("placeholder")):
+        if f is None or not (bare or (d.get("model") or {}).get("placeholder") or n.get("id") in refresh):
             filled.append(n)
             continue
-        d = {k: v for k, v in d.items() if k not in ("model", "rbd")}
+        d = {k: v for k, v in d.items() if k not in ("model", "rbd", "sub_diagram", "model_source")}
         if f.get("model") is not None:
             d["model"] = f["model"]
         d.update((f.get("data") or {}))
