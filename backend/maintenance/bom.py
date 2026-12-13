@@ -32,7 +32,8 @@ Parts are matched by part number (case and spacing aside). One not in the catalo
 created, named by its nomenclature (else its number). One already there only gains what
 it lacks (a level, a manufacturer); a different value is left alone and reported as a
 conflict. The same parent and child on two rows make one line: their quantities add up
-and their refs join. A line already in the structure takes the file's quantity and ref.
+and their refs join; two rows with the same ref (an LCN, a position) are one row twice, an
+error naming both, never a doubled quantity. A line already in the structure takes the file's quantity and ref.
 Lines the file doesn't name are left as they are. An indenture level that isn't on the
 workspace's list is added to the end of it.
 
@@ -506,6 +507,15 @@ def plan(m: Maintenance, header: list[str], rows: list[dict], mapping: dict | No
         key = (_key(ln["parent"]), _key(ln["number"]), ln["occurrence"])
         if key in placed:
             c = placed[key]
+            refs = {_key(x) for x in c["ref"].split(",") if x.strip()}
+            if ln["ref"] and _key(ln["ref"]) in refs:
+                # The same part in the same parent under the same ref (an LCN, a position) is that
+                # row again, not a second one: adding its quantity would double the part.
+                errors.append({"row": ln["row"], "error": (
+                    f"Row {ln['row']} repeats row {c['rows'][0]}: {parts[key[1]]['number']} in "
+                    f"{parts[key[0]]['number']} with the same ref ({ln['ref']}). Remove the duplicate, or give "
+                    "each its own ref if there really are two.")})
+                continue
             c["qty"] = round(c["qty"] + ln["qty"], 9)
             c["ref"] = ", ".join(x for x in (c["ref"], ln["ref"]) if x)
             c["rows"].append(ln["row"])
