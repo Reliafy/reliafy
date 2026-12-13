@@ -243,15 +243,40 @@ class OperatingPlanOps:
         return holder, None, None
 
     def _outages_of(self, position_id: str) -> list:
-        """The position's (and those above it) current out-of-service spans as (start, end)
-        wall-clock moments: no running then (open-ended: to the calendar's end)."""
+        """The position's (and those above it) current out-of-service spans, and the planned
+        shutdowns that take it off-line (operations.py: their windows from two years back to ten
+        on), as (start, end) wall-clock moments, overlaps merged: no running then (open-ended: to
+        the calendar's end). Before Dec 2026 a shutdown's hours were still counted as running
+        (PLN-J03: 24 h on the day of a 36 h shut)."""
         out = []
         for node_id in [position_id] + self._ancestor_ids(position_id):
             entry = (self.s.node(self.org, node_id) or {}).get("out_of_service")
             if entry and entry.get("from"):
                 end = entry.get("until") or LATEST_DAY
                 out.append((datetime.fromisoformat(entry["from"][:10]), datetime.fromisoformat(end[:10])))
-        return out
+        out += self._shutdown_spans(position_id)
+        merged: list = []
+        for a, b in sorted(out):
+            if merged and a <= merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], b))
+            elif b > a:
+                merged.append((a, b))
+        return merged
+
+    def _shutdown_spans(self, position_id: str) -> list:
+        """The planned shutdown windows that take the position off-line, as (start, end) moments."""
+        if getattr(self, "_reading_shutdowns", False):
+            return []  # a shutdown package by operating hours reads the duty to date its visits
+        today = date.fromisoformat(self.today())
+        self._reading_shutdowns = True
+        try:
+            entries = self._ops_shutdown_packages(today - timedelta(days=731), today + timedelta(days=3653 + 366))
+        except (ValueError, TypeError, KeyError, NotFound, Invalid):
+            return []
+        finally:
+            self._reading_shutdowns = False
+        return [(datetime.fromisoformat(w["start"]), datetime.fromisoformat(w["end"]))
+                for e in entries if position_id in e["covers"] for w in e["windows"]]
 
     def duty_of(self, node_id: str, root: str | None = None) -> dict | None:
         """The library's duty plan a position (or the item on one) runs to: {plan (DutyPlan),

@@ -55,6 +55,7 @@ def _limit_next(task: dict, lim: dict, unit) -> dict:
             return _blank(NO_RECORD)
         basis = ("Set to fall due on this date" if first and not done
                  else f"On its pattern: {lim['limit']}" if pattern and not done
+                 else f"{lim['limit']} after the item there was fitted" if task.get("fitted_on")
                  else f"{lim['limit']} after it was last done")
         return {"on": lim["next_due"], "at_reading": None, "unit": None, "basis": basis, "why": None, "overdue": False}
     # By use: from the reading it was last done at.
@@ -74,6 +75,13 @@ def _limit_next(task: dict, lim: dict, unit) -> dict:
             "overdue": False}
 
 
+def _limits_next(task: dict, view: dict) -> list[dict]:
+    """Each limit of a task, known or blank."""
+    units = [task.get("unit"), task.get("also_unit")]
+    return [_limit_next(task, lim, units[i] if i < len(units) else None)
+            for i, lim in enumerate(view.get("limits") or [])]
+
+
 def task_next(task: dict, view: dict, today: str, overdue_shown: bool = True) -> dict:
     """A task's next due, known or blank (``view``: the task view, its limits and next_due worked
     out). ``overdue_shown``: False when work management is off (a plan is never late)."""
@@ -87,6 +95,14 @@ def task_next(task: dict, view: dict, today: str, overdue_shown: bool = True) ->
     held = view.get("out_of_service")
     if held:
         if held.get("until"):
+            # Due when it's back, unless its first limit falls later than that: a limit by use
+            # counts only the hours run (the duty plan stops them while it's out), so it can fall
+            # well after the return (PLN-J03: HLP-02's 2,000 h check is 15 May 2027, not 1 Mar).
+            dated = [x for x in _limits_next(task, view) if x["on"]]
+            if dated and not view.get("first_due"):
+                best = min(dated, key=lambda x: x["on"])
+                if best["on"] > held["until"]:
+                    return {**best, "overdue": False}
             return {"on": held["until"], "at_reading": None, "unit": None,
                     "basis": f"Out of service until then{': ' + held['reason'] if held.get('reason') else ''}",
                     "why": None, "overdue": False}
@@ -107,6 +123,10 @@ def task_next(task: dict, view: dict, today: str, overdue_shown: bool = True) ->
                "basis": f"On a visit of {name}" if on else None,
                "why": None if on else f"On a visit of {name}: no duty or measured readings to put a date on it"}
         return {**out, "overdue": bool(on and view.get("overdue")) and overdue_shown}
+    restarted_on = (view.get("on_replace") or {}).get("restarted_on")
+    if restarted_on and not task.get("last_done") and task.get("last_done_reading") is None:
+        # Never done, counted from when the item there was fitted (restart.py): that's its record.
+        task = {**task, "last_done": restarted_on, "fitted_on": restarted_on}
     units = [task.get("unit"), task.get("also_unit")]
     found = [_limit_next(task, lim, units[i] if i < len(units) else None) for i, lim in enumerate(view.get("limits") or [])]
     dated = [x for x in found if x["on"]]

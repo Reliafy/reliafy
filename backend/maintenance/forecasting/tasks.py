@@ -3,7 +3,7 @@ and the rows of due dates for one position."""
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 from backend.maintenance import service as svc
 from backend.maintenance.service import Maintenance
@@ -59,10 +59,44 @@ def _limit_of(m: Maintenance, task: dict, interval, unit, rule, hours_map) -> tu
     return schedule.Usage(float(interval), "hours"), None
 
 
-def _lib_task(m: Maintenance, task: dict, hours_map, end: date, name: str | None = None, hours_only: bool = False):
+def _out_of_service_spans(m: Maintenance, task: dict) -> list[tuple[str, str | None]]:
+    """The out-of-service spans on the task's position and those above it: [(from, until or None)],
+    ISO days, ``until`` the day it's back (None: no return date)."""
+    subject = svc._subject(m.s, m.org, task)
+    if not subject or subject.get("label") != "Position":
+        return []
+    out = []
+    for node_id in [subject["id"]] + m._ancestor_ids(subject["id"]):
+        entry = (m.s.node(m.org, node_id) or {}).get("out_of_service")
+        if entry and entry.get("from"):
+            out.append((entry["from"][:10], (entry.get("until") or "")[:10] or None))
+    return out
+
+
+def _outside(spans, visits, anchor: str):
+    """The days a calendar task can be done on with its position out of service in ``spans``: the
+    shutdown visits it has (``visits``) outside them, or every day outside them. A due date inside
+    one waits for the return, as Next due says (ops/tasks.py)."""
+    from backend.maintenance.core.limits import LATEST_DAY
+    from backend.maintenance.schedule import Recurrence
+
+    if visits is not None:
+        keep = [d for d in visits.dates(anchor, LATEST_DAY)
+                if not any(a <= d.isoformat() and (b is None or d.isoformat() < b) for a, b in spans)]
+        return Recurrence.on([d.isoformat() for d in keep]) if keep else None
+    data = Recurrence.every(1, "days", anchor).to_dict()
+    data["excluding"] = [[a, (date.fromisoformat(b) - timedelta(days=1)).isoformat() if b else LATEST_DAY]
+                         for a, b in spans if not b or b > a]
+    return Recurrence.from_dict(data)
+
+
+def _lib_task(m: Maintenance, task: dict, hours_map, end: date, name: str | None = None, hours_only: bool = False,
+              start: date | None = None):
     """One task as the library's Task: ((lib, view, basis, first, by_use), None), or (None, why it
     can't be put on dates). ``hours_only`` (by operating hours with no duty): a calendar limit
-    beside a limit by use is left out, as nothing turns it into hours."""
+    beside a limit by use is left out, as nothing turns it into hours. A calendar task on a position
+    out of service isn't done while it's out: a date then waits for the return (from ``start``,
+    default today); by use, the duty plan already stops the hours."""
     from backend.maintenance import schedule
 
     view = m._task_view(task)
@@ -97,6 +131,20 @@ def _lib_task(m: Maintenance, task: dict, hours_map, end: date, name: str | None
     # As the task view counts it: an interval from when it was last done, else from when it was made;
     # a date it was set to fall due (its start, or rescheduled) comes first, then its limits from there.
     first = svc._first_due(task)
+    spans = [] if by_use else _out_of_service_spans(m, task)
+    if spans:
+        day0 = (start or date.fromisoformat(m.today())).isoformat()
+        for a, b in spans:
+            if a <= day0 and (b is None or day0 < b):
+                if b is None:
+                    return None, "out of service, with no return date: not done until it's back"
+                # Out now: due when it's back, unless its own date comes later (PLN-J09).
+                own = [lim["next_due"] for lim in view.get("limits") or [] if lim.get("next_due")]
+                if first and first < b or not first and (not own or min(own) < b):
+                    first = b
+        visits = _outside(spans, visits, min([day0] + [a for a, _b in spans]))
+        if visits is None:
+            return None, "at shutdowns: no planned shutdown here while it's in service"
     on_pattern = bool(task.get("rule")) and task["rule"]["kind"] != "shutdowns"
     last_done = first or task.get("last_done") or (None if on_pattern else task["start"])
     if last_done and last_done > end.isoformat():
@@ -130,7 +178,7 @@ def _task_rows(m: Maintenance, pos: dict, hours_map, start: date, end: date,
         if plan and plan.get("interval"):
             task = {**task, "interval": plan["interval"], "rule": None}
         name = task["name"] if task["name"] not in names else f"{task['name']} ({task['id'][:6]})"
-        found, why = _lib_task(m, task, hours_map, end, name, hours_only=hours_only)
+        found, why = _lib_task(m, task, hours_map, end, name, hours_only=hours_only, start=start)
         if why:
             skipped.append({"task": {"id": task["id"], "name": task["name"]}, "reason": why})
             continue
