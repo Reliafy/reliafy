@@ -1344,13 +1344,20 @@ def _change_index(changes: list, t: float, down: bool) -> Optional[int]:
     return None
 
 
+#: Fewer failures (or repairs) than this and a two-parameter fit's shape is pinned down by almost nothing
+#: (2 failures a few hours apart gave a Weibull beta of 254): the block gets a one-parameter exponential.
+MIN_SHAPE_FAILURES = 5
+
+
 def fit_models(graph: dict, log: dict, distribution: str = "weibull",
                repair_distribution: str = "lognormal") -> dict:
     """Fit a non-repairable model (times between failures) and a repair model (repair
     durations) per block with Reliafy's fitting, from the log. Blocks with
     fewer than two failures (or repairs) aren't fitted and say why. Each
     fitted model comes back in the builder's block-model shape, ready to put
-    on the block."""
+    on the block, with its parameters' 90% two-sided bounds. With fewer than
+    ``MIN_SHAPE_FAILURES`` the block gets an exponential (one parameter) in
+    place of the two-parameter model asked for, and a warning says so."""
     from backend import fitting
     from backend.services import rbd_graph
 
@@ -1370,6 +1377,13 @@ def fit_models(graph: dict, log: dict, distribution: str = "weibull",
                 info["error"] = f"{failures} {what} in the window — at least 2 are needed to fit."
                 entry[key] = info
                 continue
+            warnings = []
+            if failures < MIN_SHAPE_FAILURES and dist != "exponential":
+                what = "failures" if key == "life" else "completed repairs"
+                warnings.append(f"Only {failures} {what}: too few to estimate a {dist} shape, so this is an "
+                                f"exponential (a constant rate). It needs {MIN_SHAPE_FAILURES} or more for a "
+                                f"{dist}.")
+                dist = "exponential"
             try:
                 result = fitting.fit(dist, pd.DataFrame({"x": x, "c": c}), {"x": "x", "c": "c"}, unit=unit)
             except fitting.FitError as exc:
@@ -1379,10 +1393,16 @@ def fit_models(graph: dict, log: dict, distribution: str = "weibull",
             params = [{"name": p.get("name"), "value": p.get("value")} for p in result.get("params") or []]
             model = rbd_graph.normalize_model({"distribution_id": result.get("distribution_id") or dist,
                                                "params": params}, d["label"])
+            # The bounds go with the numbers shown; the block takes the point values.
+            shown = [{**p, **({"ci": list(q["ci"])} if q.get("ci") else {})}
+                     for p, q in zip(params, result.get("params") or [])]
             info.update(distribution=result.get("distribution"), distribution_id=result.get("distribution_id"),
-                        params=params, model=model, fit_ok=result.get("fit_ok", True))
+                        params=shown, model=model, fit_ok=result.get("fit_ok", True),
+                        ci_level=float(result.get("ci_level") or 0.9))
             if result.get("fit_warning"):
-                info["warning"] = result["fit_warning"]
+                warnings.append(result["fit_warning"])
+            if warnings:
+                info["warning"] = " ".join(warnings)
             entry[key] = info
         results.append(entry)
     return {
