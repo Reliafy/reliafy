@@ -202,7 +202,11 @@ does in that phase:
   A block on standby with nothing to back up (in series) is needed at once, so
   it runs.
 - **Not needed**: the phase works without it. Its clock keeps running, so if it
-  fails then, a later phase that needs it finds it failed.
+  fails then, a later phase that needs it finds it failed. An input of a vote
+  node that's Not needed is out of the vote for the phase: with Cooler 2 Not
+  needed in a 1-of-2 vote, the vote counts Cooler 1 alone. On parallel paths
+  that don't meet at a vote node, a Not needed path is taken as working, and
+  the result's notes say so.
 
 Change a cell in place; **Calculate** works the mission out with what's on
 screen, and **Save** keeps it. Two pumps in parallel, one running by day with
