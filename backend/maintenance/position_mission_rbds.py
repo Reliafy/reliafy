@@ -133,7 +133,10 @@ def _mission_blocks(db, owners, hidden, graph: dict) -> tuple[dict, list[str]]:
     fetch = fetcher(db, owners, hidden)
     notes: list[str] = []
     try:
-        graph, expanded = rbd_flatten.expand(graph, lambda sid: getattr(fetch("rbd", sid), "graph", None))
+        # Each inner block named for its sub-system ("HLP-02 › Motor"), so per-block rows (As of now,
+        # importance, a phase's settings) say whose block it is (#1125).
+        graph, expanded = rbd_flatten.expand(graph, lambda sid: getattr(fetch("rbd", sid), "graph", None),
+                                             name_inner=True)
         if expanded:
             notes.append(f"{', '.join(expanded)} {'is' if len(expanded) == 1 else 'are'} drawn block by block, "
                          "wired as inside, so each phase can set the blocks inside "

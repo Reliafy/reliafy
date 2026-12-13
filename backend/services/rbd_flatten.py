@@ -68,7 +68,8 @@ def _runs_share(node: dict, share: float | None) -> dict:
 
 def expand(graph: dict, resolve_subsystem: Callable[[str], Optional[dict]], _depth: int = 0,
            _seen: frozenset = frozenset(), qualify: bool = False,
-           check: Optional[Callable[[dict, str], None]] = None) -> tuple[dict, list[str]]:
+           check: Optional[Callable[[dict, str], None]] = None,
+           name_inner: bool = False) -> tuple[dict, list[str]]:
     """``(graph, expanded labels)``: ``graph`` with every sub-system block replaced by its own
     blocks (nested ones too), positions dropped so it is laid out afresh. Raises
     :class:`FlattenError` for a sub-system that can't be read, refers to itself, is in another
@@ -77,7 +78,11 @@ def expand(graph: dict, resolve_subsystem: Callable[[str], Optional[dict]], _dep
     ``qualify`` (a repairable analysis, :mod:`.rbd_repairable_expand`): every inner block's id is
     "<sub-system block id>/<its id>" and its label "<sub-system> › <its label>", so a sub-system
     used twice gives two sets of units, each named for where it is. ``check(sub graph, label)`` is
-    called on each sub-system's graph before it is put in."""
+    called on each sub-system's graph before it is put in.
+
+    ``name_inner`` (a mission's diagram built from the tree): ids are kept as without ``qualify``, but
+    every inner block's label is "<sub-system> › <its label>", so four pumps' "Motor" blocks say whose
+    motor each is."""
     nodes = [dict(n) for n in graph.get("nodes") or [] if isinstance(n, dict)]
     edges = [{"source": e.get("source"), "target": e.get("target")} for e in graph.get("edges") or []
              if isinstance(e, dict)]
@@ -101,7 +106,8 @@ def expand(graph: dict, resolve_subsystem: Callable[[str], Optional[dict]], _dep
                                "can't be put in this diagram as they are.")
         if check is not None:
             check(sub, label)
-        sub, inner_expanded = expand(sub, resolve_subsystem, _depth + 1, _seen | {sub_id}, qualify, check)
+        sub, inner_expanded = expand(sub, resolve_subsystem, _depth + 1, _seen | {sub_id}, qualify, check,
+                                     name_inner)
         expanded += inner_expanded
         s_in, s_out = _io(sub)
         taken = {n["id"] for n in nodes}
@@ -111,12 +117,13 @@ def expand(graph: dict, resolve_subsystem: Callable[[str], Optional[dict]], _dep
         for n in sub.get("nodes") or []:
             if n.get("id") in s_in or n.get("id") in s_out:
                 continue
-            if qualify:
-                new = f"{node['id']}/{n['id']}"
+            if qualify or name_inner:
                 inner_label = (n.get("data") or {}).get("label") or n.get("label")
                 if inner_label or n.get("type") != "knode":  # an unnamed junction stays unnamed
                     n = {**n, "data": {**(n.get("data") or {}),
                                        "label": f"{label} › {inner_label or n['id']}"}}
+            if qualify:
+                new = f"{node['id']}/{n['id']}"
             else:
                 new = n["id"] if n["id"] not in taken else f"{node['id']}-{n['id']}"
             rename[n["id"]] = new

@@ -576,13 +576,22 @@ def _other_measure(m: Maintenance, position_id: str, unit: str) -> str:
     return ""
 
 
+def _mission_position(m: Maintenance, graph: dict) -> list[dict]:
+    """A mission's own RBD isn't linked as a position model: it stands for the position its mission is
+    on (``mission_of``), as the mission's own answers read it (#1124). [{id, name}] or []."""
+    owner = (graph or {}).get("mission_of")
+    pid = str(owner.get("position_id") or "") if isinstance(owner, dict) else ""
+    p = m.s.node(m.org, pid, "Position") if pid else None
+    return [{"id": pid, "name": p.get("name") or ""}] if p else []
+
+
 def ages_for_graph(m: Maintenance, rbd_id: str, graph: dict) -> dict:
     """{position, unit, blocks: {block id: block_age}} for the diagram's blocks that stand for a
     position (the diagram built from, or linked to, a position), and ``unlinked``: the blocks that
     stand for none, so the Calculator can say which have no age to read."""
     unit = (graph or {}).get("unit") or ""
     blocks = _component_blocks(graph)
-    positions = positions_of_rbd(m, rbd_id)
+    positions = positions_of_rbd(m, rbd_id) or _mission_position(m, graph)
     if not positions:
         return {"position": None, "unit": unit, "blocks": {}, "unlinked": [b["id"] for b in blocks]}
     top = positions[0]
