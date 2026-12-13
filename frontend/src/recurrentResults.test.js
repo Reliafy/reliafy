@@ -333,3 +333,18 @@ test("a covariate model's curve keeps the chosen values' ratio past the last fai
   assert.equal(covariateScale({ expected: { value: 6 } }, null), 1);
   assert.equal(covariateScale(null, 4), 1);
 });
+
+test("the growth projection labels the demonstrated MTBF by its basis and marks upper limits (TQE-J09)", async () => {
+  const { projectionStats } = await import("./recurrentResults.js");
+  const f = (v) => String(v);
+  const crow = projectionStats({ demonstrated_basis: "crow_amsaa", demonstrated: { mtbf: 313.6 },
+    projected: { mtbf: 736, at_most: true }, growth_potential: { mtbf: 888.9, at_most: true } }, "hours", f);
+  assert.equal(crow[0].label, "Demonstrated at T (hours)");
+  assert.match(crow[0].hint, /Crow-AMSAA at T/);
+  assert.equal(crow[1].label, "Projected MTBF, at most (hours)");
+  assert.equal(crow[2].label, "Growth potential, at most (hours)");
+  const plain = projectionStats({ demonstrated_basis: "average", demonstrated: { mtbf: 36.36 },
+    projected: { mtbf: 62.8 }, growth_potential: { mtbf: 78.43 } }, "", f);
+  assert.deepEqual(plain.map((s) => s.label), ["Average over the test", "Projected MTBF", "Growth potential"]);
+  assert.equal(plain[0].hint, "Test time ÷ failures");
+});

@@ -268,6 +268,27 @@ def projection_payload(ins: dict, fef: dict, bc: list, unit: str = "", test_end=
 
     bd_total = float(table["intensity"].sum()) if len(table) else 0.0
     unseen = gp.projected_intensity - gp.growth_potential_intensity
+    bd_residual = float(table["projected"].sum()) if len(table) else 0.0
+    unfixed = gp.demonstrated_intensity - bd_total
+    projected_i, potential_i, limit = gp.projected_intensity, gp.growth_potential_intensity, None
+    if unfixed < 0:
+        # TQE-J09: with strong growth during the test, Crow-AMSAA's intensity at T can be below
+        # the BD modes' own average rate, and the A and BC term (their difference) comes out
+        # negative: the extended model doesn't hold for this data, and subtracting it would
+        # inflate the projected MTBF past what the BD fixes allow. Taken as 0, the projected
+        # MTBF and the growth potential are the most the model allows: upper limits.
+        limit = {"unfixed": unfixed, "demonstrated_intensity": gp.demonstrated_intensity, "bd_intensity": bd_total,
+                 "text": (f"The A and BC term came out negative ({unfixed:.3g}): the Crow-AMSAA intensity at T "
+                          f"({gp.demonstrated_intensity:.3g}) is below the BD modes' own average rate "
+                          f"({bd_total:.3g}), so the extended model's assumptions don't hold for this data. "
+                          "It is taken as 0, so the projected MTBF and the growth potential are upper limits.")}
+        unfixed = 0.0
+        potential_i = bd_residual
+        projected_i = bd_residual + unseen
+
+    def _mtbf(rate: float):
+        return 1.0 / rate if rate > 0 else None
+
     return _json_safe({
         "T": gp.T,
         "systems": gp.systems,
@@ -276,8 +297,12 @@ def projection_payload(ins: dict, fef: dict, bc: list, unit: str = "", test_end=
         "failures": dict(gp.failures),
         "n_bd_modes": int(len(table)),
         "demonstrated": {"intensity": gp.demonstrated_intensity, "mtbf": gp.demonstrated_mtbf},
-        "projected": {"intensity": gp.projected_intensity, "mtbf": gp.projected_mtbf},
-        "growth_potential": {"intensity": gp.growth_potential_intensity, "mtbf": gp.growth_potential_mtbf},
+        "projected": ({"intensity": gp.projected_intensity, "mtbf": gp.projected_mtbf} if limit is None
+                      else {"intensity": projected_i, "mtbf": _mtbf(projected_i), "at_most": True}),
+        "growth_potential": ({"intensity": gp.growth_potential_intensity, "mtbf": gp.growth_potential_mtbf}
+                             if limit is None
+                             else {"intensity": potential_i, "mtbf": _mtbf(potential_i), "at_most": True}),
+        "limit": limit,
         "demonstrated_basis": "crow_amsaa" if gp.failures.get("BC") else "average",
         "mean_fef": gp.mean_fef,
         "beta_bd": gp.beta,
@@ -286,8 +311,8 @@ def projection_payload(ins: dict, fef: dict, bc: list, unit: str = "", test_end=
         # demonstrated), what the BD fixes leave, and the new BD modes still
         # expected (mean FEF × h(T)).
         "components": {
-            "unfixed": gp.demonstrated_intensity - bd_total,
-            "bd_residual": float(table["projected"].sum()) if len(table) else 0.0,
+            "unfixed": unfixed,
+            "bd_residual": bd_residual,
             "unseen_bd": unseen,
         },
         "modes": modes,

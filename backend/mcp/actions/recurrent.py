@@ -54,6 +54,7 @@ def _projection_brief(p: dict, saved_model: str | None = None) -> dict:
         "growth_potential_mtbf": _sig((p.get("growth_potential") or {}).get("mtbf")),
         "new_mode_intensity": _sig(p.get("new_mode_intensity")), "mean_fef": _sig(p.get("mean_fef")),
         "unit": p.get("unit", ""),
+        **({"limit": (p.get("limit") or {}).get("text")} if p.get("limit") else {}),
     }
 
 
@@ -69,7 +70,11 @@ def _projection_out(payload: dict) -> dict:
     if note:
         # #232: lead with it, so it isn't missed under the numbers.
         out = {"note": note, **out}
-    if d and p:
+    if d and p and payload.get("limit"):
+        out["summary"] = ((f"{note} " if note else "") + payload["limit"]["text"]
+                          + f" Projected MTBF at most {p:.4g}{u}; growth potential at most "
+                          + (f"{g:.4g}{u}." if g else "unbounded."))
+    elif d and p:
         out["summary"] = ((f"{note} " if note else "")
                           + f"The test demonstrates an MTBF of {d:.4g}{u}; once the delayed (BD) fixes are in it is "
                           f"projected to be {p:.4g}{u}" + (f", short of the {g:.4g}{u} growth potential "
