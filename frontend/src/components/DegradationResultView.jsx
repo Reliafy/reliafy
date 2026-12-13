@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 import Plot from "./Plot.jsx";
-import Select from "./Select.jsx";
 import { Link } from "react-router-dom";
 import { COLORWAY, DANGER, DATA_INK, bandPair, dataPoints, fitLine, optimumMarker, referenceShape } from "../plotTheme.js";
 import { degradationReliability } from "../api.js";
 import { unitInText } from "./unitText.js";
 import { paramView } from "./LifeSummary.jsx";
 import { formatBound, formatCount, formatDecimals, formatNumber, formatPercent, formatRange } from "../format.js";
-import { meanLevels } from "../meanLife.js";
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { CheckCard, ChecksGrid, NumbersSheet, PlotCard, PlotPanel, ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import ChartPair from "./model/ChartPair.jsx";
@@ -16,13 +14,11 @@ import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { InducedLifeCard, InducedLifeCheck, useInducedLife } from "./DegradationInducedLife.jsx";
 import {
-  PATH_FORMULAS, POPULATION_METHODS, bLives, bandLowerOf, pathChosenText, bandLevel, degradationTabs, lifeBoundLevel, meanAnswer, pathParams, pathRanking,
+  PATH_FORMULAS, POPULATION_METHODS, bLives, pathChosenText, bandLevel, degradationTabs, lifeBoundLevel, meanAnswer, pathParams, pathRanking,
   reliabilityAt, resolveDegradationTab, scatterCheck, thresholdText, timeAtReliability,
 } from "../degradationFrame.js";
 import WearProcessView from "./WearProcessView.jsx";
 import "./DegradationResultView.css";
-import Loading from "./ui/Loading.jsx";
-import { InlineError } from "./ui/Callout.jsx";
 
 // What a crossing time is (CMA-J01): a point on the item's own fitted line, from every reading of it in the
 // dataset. A tracked item's remaining life (Condition monitoring) is a different figure: from the readings
@@ -38,7 +34,7 @@ export const CROSSING_BASIS = "where each item's own fitted line, from all its r
 //   Calculator             the population's reliability curve with its band:
 //                          the time at a reliability (the design life) and
 //                          the reliability at a time
-//   Model characteristics  the mean life and the B-lives with their band
+//   Model characteristics  the mean life and the B-lives with their one-sided bounds
 //   Diagnostics            do the two routes to a life agree (the induced
 //                          life), does the path shape suit the readings
 //                          (residuals): one chart at a time where two would
@@ -131,8 +127,6 @@ function relTraces(curves, xTitle, rel, life, atTime) {
 
 // "3,210–3,950 hours" (or "—").
 const spanText = (lo, hi, u) => (lo != null && hi != null ? `${formatRange(lo, hi)}${u}` : "—");
-// A band as a Panel bound: "1,200–1,900 h · 90% two-sided"; null with no band.
-const bandBound = (lo, hi, u, level) => formatBound(null, { lower: lo, upper: hi }, { level, unit: u.trim() }) || null;
 
 // The model's life model, parameters by their plain names (shape before scale).
 function lifeParams(r) {
@@ -318,16 +312,6 @@ function CharsTab({ r, curves, band, onCalc }) {
   const b10 = rows.find((b) => b.label === "B10");
   const level = bandLevel(curves);
   const os = lifeBoundLevel(curves);
-  const chooser = band.can ? (
-    <Select
-      value={band.level}
-      onChange={(v) => band.set(Number(v))}
-      className="model-chars-conf"
-      ariaLabel="Confidence of the band"
-      title="The confidence of the band (two-sided), shared with the Calculator"
-      options={meanLevels(band.level).map((l) => ({ value: l, label: `${l}% band` }))}
-    />
-  ) : null;
   return (
     <NumbersSheet className="model-chars">
       <Panel mode="inline" compact className="model-chars-card" title="Mean and design life"
@@ -341,7 +325,7 @@ function CharsTab({ r, curves, band, onCalc }) {
                },
                median?.value != null && {
                  key: "median", label: "Median (B50)", value: `${formatNumber(median.value)}${u}`,
-                 bound: bandLowerOf(median) != null ? bandBound(bandLowerOf(median), median.upper, "", level) : null,
+                 bound: formatBound(null, { lower: median.lower }, { side: "lower", level: os, unit: u.trim() }) || null,
                },
              ]}>
         <div className="model-chars-what text-muted sm">
@@ -352,19 +336,19 @@ function CharsTab({ r, curves, band, onCalc }) {
           {mean.caveat && <p className="text-muted">{mean.caveat}</p>}
         </div>
       </Panel>
-      <Panel mode="inline" compact className="model-chars-card" title="B-lives" aside={chooser}
+      <Panel mode="inline" compact className="model-chars-card" title="B-lives"
              facts={rows.map((b) => ({
                key: b.label, label: b.label === "B50" ? "B50 (median)" : b.label,
                value: b.value != null ? `${formatNumber(b.value)}${u}` : "—",
-               bound: bandBound(bandLowerOf(b), b.upper, "", level),
+               // Each B-life with its one-sided lower bound (the app's rule for life bounds), the
+               // same figure the design life and the answer line give.
+               bound: formatBound(null, { lower: b.lower }, { side: "lower", level: os, unit: u.trim() }) || null,
                title: `${b.label}: the time by which ${Math.round(b.p * 100)}% have reached the threshold`,
              }))}>
         {!rows.length && <p className="text-muted sm mf-pad">This model gives no reliability curve.</p>}
-        {band.busy && <Loading inline as="p" label="Calculating…" className="mf-pad" />}
-        {band.error && <InlineError className="mf-pad">{band.error}</InlineError>}
         <p className="text-muted sm mf-pad">
-          B10 is the time by which 10% have reached the threshold (90% still in service). The band's lower end is the
-          design life. {!band.can && SIGN_IN}
+          B10 is the time by which 10% have reached the threshold (90% still in service). Each lower bound is
+          one-sided {pct(os)}%; B10's is the design life. {!band.can && SIGN_IN}
         </p>
         {onCalc && (
           <button type="button" className="link model-chars-blives" onClick={onCalc}>
