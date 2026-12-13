@@ -33,6 +33,18 @@ def carry(graph: dict, out: dict) -> None:
         out[SETUP_KEY] = setup
 
 
+def keep_setup(old_graph: Optional[dict], graph: dict) -> dict:
+    """``graph`` (a mission's own RBD saved from the builder) with the start, clock and starting state
+    the stored diagram had, where ``graph`` leaves them out: they're set on the Missions tab, and a
+    diagram saved without them would reset the mission to New (#1123). Only for the same mission's
+    RBD; any other graph is returned as it is."""
+    old_owner, owner = mission_of(old_graph or {}), mission_of(graph or {})
+    if not old_owner or not owner or old_owner.get("position_id") != owner.get("position_id"):
+        return graph
+    kept = {k: old_graph[k] for k in (SETUP_KEY, START_KEY) if k not in graph and old_graph.get(k)}
+    return {**graph, **kept} if kept else graph
+
+
 def missions_of(graph: dict) -> list[dict]:
     """Every mission of a diagram: its own (``phases``) first, then its named ones. Each {id, name,
     phases, own (the diagram's own)}; a setting that can't be read is left out."""

@@ -19,7 +19,10 @@ import { blockName, isJunction, junctionLabels } from "./rbdBuilderOps.js";
 //   (explorerMissions.js) and carried through the builder untouched.
 //   mission_of: { position_id } on a mission's own RBD (one RBD per mission): its own mission is
 //   that mission, named by mission_name even before it has phases.
-export const MISSION_KEYS = ["phases", "network", "missions", "mission_name", "mission_of"];
+//   mission_setup / mission_start: that mission's start, clock, starting state (New or As today) and
+//   a plain mission's starting age, set on the Missions tab. The builder has no control for them but
+//   must carry them, or saving the diagram resets the mission to New.
+export const MISSION_KEYS = ["phases", "network", "missions", "mission_name", "mission_of", "mission_setup", "mission_start"];
 
 // A mission's own RBD in the RBD list (GET /api/rbds: `mission` {name, position_id, position}): the
 // line under its name, "Mission “Lift” on Pump station"; "" for any other diagram.
@@ -36,6 +39,11 @@ export function missionFields(graph) {
   if (Array.isArray(graph?.missions) && graph.missions.length) out.missions = graph.missions;
   if (graph?.mission_of && typeof graph.mission_of === "object") out.mission_of = graph.mission_of;
   if (graph?.mission_name && (out.phases || out.mission_of)) out.mission_name = graph.mission_name;
+  if (out.mission_of) {
+    for (const k of ["mission_setup", "mission_start"]) {
+      if (graph?.[k] && typeof graph[k] === "object") out[k] = graph[k];
+    }
+  }
   if (graph?.network && typeof graph.network === "object") out.network = graph.network;
   return out;
 }

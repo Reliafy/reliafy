@@ -32,6 +32,14 @@ test("the mission keys ride with the graph only when set", () => {
   // A mission's own RBD keeps its link and its mission's name, phases or not.
   assert.deepEqual(missionFields({ mission_of: { position_id: "p1" }, mission_name: "Lift" }),
     { mission_of: { position_id: "p1" }, mission_name: "Lift" });
+  // ... and its start, clock and starting state (As today), so saving the diagram in the builder
+  // doesn't reset the mission to New (#1123).
+  const setup = { start: "now", calendar: { linked: true }, from: "today", clock: "operating", label: "flight hours" };
+  assert.deepEqual(missionFields({ mission_of: { position_id: "p1" }, mission_name: "Lift", mission_setup: setup,
+    mission_start: { now: true } }),
+  { mission_of: { position_id: "p1" }, mission_name: "Lift", mission_setup: setup, mission_start: { now: true } });
+  // Only on a mission's own RBD.
+  assert.deepEqual(missionFields({ mission_setup: setup }), {});
 });
 
 test("editing phases in the builder keeps the values the Missions tab set", () => {
