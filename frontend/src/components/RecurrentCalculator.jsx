@@ -8,7 +8,7 @@ import { formatBound, formatCount, formatNumber, roundSig } from "../format.js";
 import { unitInText } from "./unitText.js";
 import { calculateRecurrent, recurrentFromNow, recurrentNextFailure } from "../api.js";
 import { nextFailureLines } from "../recurrentNextFailure.js";
-import { growthCurve, rateWords } from "../recurrentResults.js";
+import { covariateScale, growthCurve, rateWords } from "../recurrentResults.js";
 import { LEVEL_TEXT } from "../levels.js";
 import { SERVICE_LEVELS } from "../sparesPlan.js";
 import { csvFileName } from "../csv.js";
@@ -104,10 +104,9 @@ export default function RecurrentCalculator({ r, name = null, modelId = null }) 
   };
   const mtbfAt = (tv) => { const rr = rocofAt(tv); return rr && Number.isFinite(rr) && rr > 0 ? 1 / rr : null; };
   // A covariate model's curve at the chosen values is the average-covariate
-  // curve times a constant (proportional intensity): the server's N(t) over
-  // the curve's gives it.
-  const avgAtT = regression ? mcfAt(nt) : null;
-  const scale = regression && server?.expected?.value > 0 && avgAtT > 0 ? server.expected.value / avgAtT : 1;
+  // curve times a constant (proportional intensity): the server gives it
+  // (``curve_ratio``), at any t, past the curve's last point too (ANA-RCE-10).
+  const scale = regression ? covariateScale(server, mcfAt(nt)) : 1;
   const valAt = (id, tv) => {
     const v = id === "N" ? mcfAt(tv) : id === "rocof" ? rocofAt(tv) : mtbfAt(tv);
     if (v == null || scale === 1) return v;

@@ -321,3 +321,15 @@ test("an unsaved Goel-Okumoto fit offers Plan ahead › Release time, asking for
   // The save opens the saved model at that view: ?tab=release.
   assert.deepEqual(resolveRecurrentTab(recurrentTabs(go, { modelId: "m1" }), "release"), { tab: "plan", view: "release" });
 });
+
+test("a covariate model's curve keeps the chosen values' ratio past the last failure (ANA-RCE-10)", async () => {
+  const { covariateScale } = await import("./recurrentResults.js");
+  // Inland at t = 7,000 h: N = 18.336 against the fleet average's 14.02 (exp(0.5 γ) apart). The
+  // saved curve ends at 6,990 h, so the average at 7,000 isn't on it (null): the server's ratio
+  // 18.336 / 14.02 = 1.3078 still scales the whole curve, never 1 (the fleet average).
+  assert.ok(Math.abs(covariateScale({ curve_ratio: 18.336 / 14.02, expected: { value: 18.336 } }, null) - 1.3078) < 1e-4);
+  // A server answer without the ratio: N(t) over the curve's own value at t, inside the curve.
+  assert.equal(covariateScale({ expected: { value: 6 } }, 4), 1.5);
+  assert.equal(covariateScale({ expected: { value: 6 } }, null), 1);
+  assert.equal(covariateScale(null, 4), 1);
+});
