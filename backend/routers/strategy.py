@@ -247,19 +247,32 @@ def replacement_options_endpoint(
 
 
 def _saved_bounds(session, model_id, ctx: AccessCtx) -> dict | None:
-    """A saved model's B10 and median lower bounds (90% one-sided), or None
-    when it can't be read or bounded (the comparison stands without them)."""
+    """A saved model's own B10, median and mean life with their lower bounds (90% one-sided),
+    as its model page shows them (a Bayesian update's are posterior quantiles and credible
+    bounds), or None when it can't be read (the comparison stands without them)."""
+    from backend import life_bounds
     from backend.services import models as models_service
 
     try:
-        out = models_service.life(session, str(model_id), {"reliability": [0.9, 0.5], "confidence": 0.9},
-                                  ctx.read_owners)
+        out = models_service.life(session, str(model_id), {"confidence": 0.9}, ctx.read_owners)
     except Exception:  # noqa: BLE001 - the comparison doesn't depend on its bounds
         return None
-    pts = out.get("points") or []
-    if len(pts) < 2:
+    lives = {b.get("label"): b for b in out.get("b_lives") or []}
+    if "B10" not in lives or "B50" not in lives:
         return None
-    return {"b10": pts[0].get("lower"), "median": pts[1].get("lower"), "note": out.get("bounds_note")}
+    b10, b50, mean = lives["B10"], lives["B50"], out.get("mttf") or {}
+    return {"b10": b10.get("lower"), "median": b50.get("lower"), "mttf": mean.get("lower"),
+            "values": {"b10": b10.get("value"), "median": b50.get("value"), "mttf": mean.get("value")},
+            "credible": out.get("bounds_note") == life_bounds.CREDIBLE_NOTE,
+            "note": out.get("bounds_note")}
+
+
+def _scaled(side: dict, factor: float) -> dict:
+    """A saved side's numbers converted to the comparison's unit."""
+    def times(d: dict) -> dict:
+        return {m: (d[m] * factor if d.get(m) is not None else None) for m in ("b10", "median", "mttf")}
+
+    return {**side, **times(side), **({"values": times(side["values"])} if side.get("values") else {})}
 
 
 @router.post("/compare-two")
@@ -281,8 +294,7 @@ def compare_two_endpoint(
         # A side converted to the comparison's unit: its saved fit's bounds are converted too.
         for k, factor in (result.get("factors") or {}).items():
             if bounds.get(k):
-                bounds[k] = {**bounds[k], **{m: (bounds[k][m] * factor if bounds[k].get(m) is not None else None)
-                                             for m in ("b10", "median")}}
+                bounds[k] = _scaled(bounds[k], factor)
         if any(bounds.values()):
             result = strategy_service.with_life_bounds(result, bounds)
         return JSONResponse(content=result)
