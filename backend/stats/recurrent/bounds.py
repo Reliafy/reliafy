@@ -11,7 +11,7 @@ import numpy as np
 
 from backend.fitting import FitError, _json_safe
 from backend.optional import left_out
-from backend.stats.recurrent.duane import _duane_intervals, crow_twin
+from backend.stats.recurrent.duane import _duane_intervals, crow_bounds_twin, crow_twin
 from backend.stats.recurrent.live import _is_regression, _is_renewal
 from backend.stats.recurrent.models import CI_LEVEL, DEMONSTRATED_LEVEL, MODELS, SOFTWARE_GROWTH, _param_names
 from backend.warn_capture import ignore_warnings
@@ -191,10 +191,12 @@ def rate_bounds(model_id: str, model, t_end: float) -> dict:
     if not t_end or t_end <= 0:
         return out
     t = np.array([float(t_end)])
-    methods = ("crow", "wald") if model_id == "crow_amsaa" else ("wald",)
-    # A Duane fit on SurPyval 0.26 takes its bounds from its Crow-AMSAA twin:
-    # the same curve, with the right covariance (see duane_needs_twin).
-    model = crow_twin(model) or model
+    # A Duane fit takes its bounds from the Crow-AMSAA fit to the same data: the same
+    # power law and likelihood, so Crow's exact bounds where they apply, as Crow-AMSAA
+    # gets (ANA-RCE-04; on SurPyval 0.26 also for the right covariance, duane_needs_twin).
+    twin = crow_bounds_twin(model) if model_id == "duane" else None
+    own, model = model, twin or model  # the point estimate stays the model's own
+    methods = ("crow", "wald") if model_id == "crow_amsaa" or twin is not None else ("wald",)
     for method in methods:
         try:
             with ignore_warnings(), np.errstate(all="ignore"):
@@ -204,7 +206,7 @@ def rate_bounds(model_id: str, model, t_end: float) -> dict:
         except Exception:  # noqa: BLE001 - Crow's bounds don't apply here (or no likelihood): next method
             left_out("recurrent.rate_bounds")
             continue
-        point = _rates_at(model, t_end)[1]
+        point = _rates_at(own, t_end)[1]
         return {
             "rocof_ci": [float(rocof_ci[0]), float(rocof_ci[1])],
             "mtbf_ci": [float(mtbf_ci[0]), float(mtbf_ci[1])],

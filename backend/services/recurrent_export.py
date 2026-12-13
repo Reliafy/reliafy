@@ -178,7 +178,7 @@ def _nhpp_script(doc, df: pd.DataFrame) -> str:
         notes[1] = ("Each row is one inspection: the failures found (count) between the system's previous "
                     "inspection (start, 0 at its first) and this one (end). The failure times aren't known, so "
                     "each count is interval-censored (c = 2).")
-    imports = [cls] + (["CrowAMSAA"] if (model_id == "crow_amsaa" or twin) else [])
+    imports = [cls] + (["CrowAMSAA"] if model_id in ("crow_amsaa", "duane") else [])
     lines = _common_head(doc, "a repairable-system model (failures over time)", notes, imports)
     if panel:
         frame = pd.DataFrame({"system": np.asarray(data["i"]).astype(str),
@@ -205,8 +205,10 @@ def _nhpp_script(doc, df: pd.DataFrame) -> str:
                   f"    model = {cls}.fit(**data, unit=MODEL_UNIT)"]
     if twin:
         lines += _DUANE_TWIN
+    elif model_id == "duane":
+        lines += _DUANE_BOUNDS
     else:
-        lines += ["bounds_model = model"]
+        lines += ["bounds_model = rate_model = model"]
     lines += ["", f"MODEL_ID = {model_id!r}", f"FITTER = {cls}", *_NHPP_REPORT]
     if model_id in rec.FINITE_FAULTS:
         lines += [*_FAULTS_REPORT]
@@ -312,7 +314,22 @@ if tuple(int(p) for p in surpyval.__version__.split(".")[:2]) < (0, 27):
             twin = None
     except Exception:
         twin = None
-bounds_model = twin if twin is not None else model'''.strip("\n").splitlines()
+bounds_model = rate_model = twin if twin is not None else model'''.strip("\n").splitlines()
+
+_DUANE_BOUNDS = '''
+# Duane is the same power law and likelihood as Crow-AMSAA (Duane's alpha is
+# Crow-AMSAA's beta), so its rate and MTBF bounds come from the Crow-AMSAA fit
+# to the same data: Crow's exact bounds where they apply, as for Crow-AMSAA.
+# Its parameter intervals are its own.
+bounds_model = rate_model = model
+try:
+    with warnings.catch_warnings(), np.errstate(all="ignore"):
+        warnings.simplefilter("ignore")
+        crow = CrowAMSAA.fit(**data, unit=MODEL_UNIT)
+    if np.all(np.isfinite(np.asarray(crow.params, dtype=float))):
+        rate_model = crow
+except Exception:
+    pass'''.strip("\n").splitlines()
 
 
 _NHPP_REPORT = '''
@@ -390,23 +407,23 @@ if MODEL_ID in GROWTH:
 
 # The failure rate (ROCOF) and the MTBF (its reciprocal) at the end of
 # observation, with 90% two-sided intervals, and the demonstrated MTBF: the
-# MTBF we can be 90% sure is at least this. Crow-AMSAA uses Crow's exact
-# bounds where they apply (every system watched over the same time), else
-# the Wald (delta-method) bounds.
+# MTBF we can be 90% sure is at least this. Crow-AMSAA and Duane use Crow's
+# exact bounds where they apply (every system watched over the same time),
+# else the Wald (delta-method) bounds.
 t = np.array([float(END)])
 with np.errstate(all="ignore"):
     rocof = float(np.ravel(np.asarray(model.iif(t), dtype=float))[0])
 mtbf = 1.0 / rocof if np.isfinite(rocof) and rocof > 0 else None
 rocof_ci = mtbf_ci = demonstrated = None
-for method in (("crow", "wald") if MODEL_ID == "crow_amsaa" else ("wald",)):
+for method in (("crow", "wald") if MODEL_ID in ("crow_amsaa", "duane") else ("wald",)):
     try:
         with warnings.catch_warnings(), np.errstate(all="ignore"):
             warnings.simplefilter("ignore")
-            mtbf_ci = np.ravel(np.asarray(bounds_model.mtbf_cb(t, alpha_ci=1 - LEVEL, method=method), dtype=float))
-            rocof_ci = np.ravel(np.asarray(bounds_model.iif_cb(t, alpha_ci=1 - LEVEL, method=method), dtype=float))
-            lower = float(np.ravel(np.asarray(bounds_model.mtbf_cb(t, alpha_ci=1 - LEVEL, bound="lower",
+            mtbf_ci = np.ravel(np.asarray(rate_model.mtbf_cb(t, alpha_ci=1 - LEVEL, method=method), dtype=float))
+            rocof_ci = np.ravel(np.asarray(rate_model.iif_cb(t, alpha_ci=1 - LEVEL, method=method), dtype=float))
+            lower = float(np.ravel(np.asarray(rate_model.mtbf_cb(t, alpha_ci=1 - LEVEL, bound="lower",
                                                                    method=method), dtype=float))[0])
-            point = float(np.ravel(np.asarray(bounds_model.iif(t), dtype=float))[0])
+            point = rocof  # the model's own rate; only the bounds come from rate_model
     except Exception:
         rocof_ci = mtbf_ci = None
         continue

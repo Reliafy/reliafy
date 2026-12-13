@@ -139,6 +139,41 @@ def test_time_terminated_crow_amsaa_gets_crow_exact_bounds():
     assert dm["lower"] < r["mtbf"]
 
 
+def test_duane_gets_crow_amsaa_exact_bounds():
+    """ANA-RCE-04: Duane is the same power law and likelihood as Crow-AMSAA (its α is Crow's β), and
+    the page says its bounds match Crow-AMSAA's. On a time-terminated test it got Wald bounds instead:
+    demonstrated MTBF >= 123 h against Crow's exact >= 121 h on the reviewed growth test, optimistic.
+    It now takes Crow's exact bounds, the same numbers as the Crow-AMSAA fit, in both test designs."""
+    duane, _ = _fit("duane")
+    crow, _ = _fit("crow_amsaa")
+    assert duane["bounds_method"] == "crow" and duane["demonstrated_mtbf"]["method"] == "crow"
+    for key in ("mtbf", "rocof"):
+        assert duane[key] == pytest.approx(crow[key], rel=1e-5)
+    for key in ("mtbf_ci", "rocof_ci"):
+        assert duane[key] == pytest.approx(crow[key], rel=1e-5)
+    assert duane["demonstrated_mtbf"]["lower"] == pytest.approx(crow["demonstrated_mtbf"]["lower"], rel=1e-5)
+    # Unequal windows: no exact bounds for either; both Wald, and the same.
+    df = _frame()
+    df.loc[df.system == "B", "obs_end"] = 280.0
+    duane, _ = _fit("duane", df=df)
+    crow, _ = _fit("crow_amsaa", df=df)
+    assert duane["bounds_method"] == crow["bounds_method"] == "wald"
+    assert duane["demonstrated_mtbf"]["lower"] == pytest.approx(crow["demonstrated_mtbf"]["lower"], rel=1e-5)
+
+
+def test_duane_single_system_failure_terminated_matches_crow():
+    """The MIL-HDBK-189C single-system test (stopped at the 10th failure, 2000 h) fitted as Duane:
+    Crow's exact demonstrated MTBF, as for Crow-AMSAA."""
+    x = [40, 110, 210, 340, 500, 690, 920, 1180, 1480, 1800, 2000]
+    c = [0] * 10 + [1]
+    df = pd.DataFrame({"system": "P1", "time": x, "c": c})
+    r, _ = _fit("duane", df=df, mapping={"i": "system", "x": "time", "c": "c"})
+    ref = CrowAMSAA.fit(x, c=c)
+    assert r["bounds_method"] == "crow"
+    assert r["demonstrated_mtbf"]["lower"] == pytest.approx(
+        float(ref.mtbf_cb(2000.0, alpha_ci=0.10, bound="lower", method="crow")), rel=1e-6)
+
+
 def test_mil_hdbk_189c_single_system_example():
     """SurPyval's documented growth test: one prototype stopped at 2000 h
     (a c = 1 end-of-test row), demonstrated MTBF 300 h."""
