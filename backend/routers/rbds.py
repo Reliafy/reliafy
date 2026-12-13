@@ -179,6 +179,11 @@ def save_rbd(
         access_service.check_references(session, ctx, access_service.graph_refs(graph), keep=kept)
     except access_service.UnreadableReference as exc:
         return JSONResponse(status_code=exc.status, content={"detail": client_message(exc), "code": "unreadable_reference"})
+    if not creating:
+        # A mission's own RBD keeps its Missions-tab setup when a client saves it without (#1123).
+        from backend.services import rbd_missions
+
+        graph = rbd_missions.keep_setup(existing.graph, graph)
     try:
         rbd = rbds_service.save_rbd(
             session, name, graph, ctx.write_owner, rbd_id=id,

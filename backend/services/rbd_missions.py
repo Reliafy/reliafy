@@ -34,7 +34,7 @@ from backend.services.rbd.missions.wiring import (  # noqa: F401
     all_in_series, said_all_needed, series_warning, tree_wiring_note, standby_starts, standby_note
 )
 from backend.services.rbd.missions.store import (  # noqa: F401
-    carry, missions_of, find, _new_id, _UNSET, save, rbd_name_after, remove
+    carry, keep_setup, missions_of, find, _new_id, _UNSET, save, rbd_name_after, remove
 )
 from backend.services.rbd.missions.results import (  # noqa: F401
     signature, summary, _saved_models, _without_saved_numbers, models_changed, result_record
