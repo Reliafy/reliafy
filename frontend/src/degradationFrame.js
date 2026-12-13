@@ -334,6 +334,3 @@ export function pathChosenText(r) {
   return lowest && lowest.id === r.path_model?.id ? "the lowest AICc of the path shapes" : "chosen when fitting";
 }
 
-// A B-life's two-sided band's lower end (CMA-J03): never the 90% one-sided bound, which the answer line
-// and the design life give, so one number never carries two labels.
-export const bandLowerOf = (b) => (b ? (b.bandLower !== undefined ? b.bandLower : b.lower) : null);

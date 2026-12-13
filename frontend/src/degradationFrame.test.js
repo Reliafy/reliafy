@@ -203,13 +203,30 @@ test("unfitted path shapes aren't ranked as 0, and Best's rule is said (CMA-J01,
   assert.match(pathChosenText(walls), /^the lowest AICc of the path shapes whose paths keep heading to the threshold \(Quadratic left out: its path turns back before the threshold for S0\)$/);
 });
 
-test("the B-lives band shows the two-sided band's own lower end, not the one-sided bound (CMA-J03)", async () => {
-  const { bandLowerOf } = await import("./degradationFrame.js");
-  // B10 12.4 months: at least 6.82 (90% one-sided, the answer line); the 90% two-sided band 5.02–17.67.
-  const b10 = { value: 12.4, lower: 6.82, bandLower: 5.02, upper: 17.67 };
-  assert.equal(bandLowerOf(b10), 5.02);
-  assert.equal(bandLowerOf({ value: 1, lower: 0.5, upper: 2 }), 0.5); // curves saved before: the band's own end
-  assert.equal(bandLowerOf(null), null);
+test("each B-life's lower bound is the 90% one-sided one, the same as the design life (REN-J02, MNE-J03)", () => {
+  // Straight-line curves on 0..200: the estimate falls 1 → 0, the two-sided band's lower end
+  // 1 → 0 by 100, the one-sided 90% curve 1 → 0 by 125. R = 0.9 (B10): estimate 20,
+  // band's lower end 10, one-sided 12.5. The B-lives table gives 12.5 (≥ 12.5 · 90% one-sided),
+  // never the band's 10, so B10 carries one lower bound on the whole page.
+  const x = [0, 100, 125, 200];
+  const c = {
+    x, sf: x.map((t) => 1 - t / 200), lower: x.map((t) => Math.max(0, 1 - t / 100)),
+    upper: x.map(() => 1), life_lower: x.map((t) => Math.max(0, 1 - t / 125)), life_level: 0.9, alpha_ci: 0.1,
+  };
+  const b10 = bLives(c).find((b) => b.label === "B10");
+  assert.ok(Math.abs(b10.value - 20) < 1e-9);
+  assert.ok(Math.abs(b10.lower - 12.5) < 1e-9);
+  assert.ok(Math.abs(b10.bandLower - 10) < 1e-9);
+  assert.equal(lifeBoundLevel(c), 90);
+  assert.equal(lowerBoundWords(b10, lifeBoundLevel(c)), "≥ 12.5 · 90% one-sided");
+});
+
+test("the Model characteristics tab shows no two-sided B-life band", async () => {
+  const { readFileSync } = await import("node:fs");
+  const view = readFileSync(new URL("./components/DegradationResultView.jsx", import.meta.url), "utf8");
+  const chars = view.slice(view.indexOf("function CharsTab"), view.indexOf("// ---- Diagnostics"));
+  assert.doesNotMatch(chars, /bandLower|band's lower end is the/);
+  assert.match(chars, /side: "lower", level: os/);
 });
 
 test("the two crossing figures say what each is based on (CMA-J01)", async () => {
