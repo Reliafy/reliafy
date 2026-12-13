@@ -538,6 +538,14 @@ def _model(model, where: str, resolve_saved_model) -> dict:
         # The MCP spelling of a block linked to a saved wear-process model (gamma or Wiener).
         model = {**{k: v for k, v in model.items() if k != "wear_model_id"}, "kind": "wear",
                  "saved_model_id": str(model["wear_model_id"])}
+    if model.get("kind") == "subsystem" or model.get("subsystem_rbd_id"):
+        # A standby block's unit that is a whole saved diagram (duty/standby pump sets).
+        ref = model.get("rbd") if isinstance(model.get("rbd"), dict) else {}
+        sub_id = str(model.get("subsystem_rbd_id") or ref.get("id") or "").strip()
+        if not sub_id:
+            raise GraphError(f"{where}: a sub-system unit needs subsystem_rbd_id (the saved RBD it is).")
+        name = model.get("name") or ref.get("name")
+        return {"kind": "subsystem", "rbd": {"id": sub_id, **({"name": str(name)} if name else {})}}
     if model.get("kind") == "bound":
         # A covariate model with some covariates left open at its position (covariate_binding.py):
         # the binding as given; the block's and the diagram's values fill the rest at calculation.
@@ -760,6 +768,9 @@ def normalize_node(raw, resolve_saved_model: Optional[Callable[[str], object]] =
             raise GraphError(f"{where}: {key} must be a list of models (null keeps the block's model).")
         data[key] = [normalize_model(m, f"{where} {what} {i + 1}", resolve_saved_model) if m is not None else None
                      for i, m in enumerate(data[key])]
+    if ntype != "standby" and (data.get("model") or {}).get("kind") == "subsystem":
+        raise GraphError(f"{where}: a whole saved RBD is a sub-system block (type subsystem, subsystem_rbd_id); "
+                         "only a standby block takes one as a unit's model.")
     if data.get("simulate") is not None:
         data["simulate"] = bool(data["simulate"]) or None
         if data["simulate"] is None:
@@ -942,6 +953,8 @@ def _compact_model(m: dict) -> dict:
         cm = {"saved_model_id": m.get("modelId"), "joint_unit": m.get("joint_unit")}
     if m.get("kind") == "bound":  # covariates left open at its position
         cm = {"kind": "bound", "binding": m.get("binding")}
+    if m.get("kind") == "subsystem":  # a standby unit that is a saved diagram
+        cm = {"kind": "subsystem", "subsystem_rbd_id": (m.get("rbd") or {}).get("id")}
     if m.get("kind") == "repairable":  # a fitted repairable model (#367)
         cm = {"repairable_form": m.get("form"), "params": m.get("params")}
         if m.get("options"):

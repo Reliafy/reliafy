@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextvars import ContextVar
 from typing import Any, Callable, Optional
 
 import numpy as np
@@ -68,49 +69,79 @@ def _node_reliability(
         return _ReducedModel([base] * max(count, 1), ntype), None
 
     if ntype == "standby":
-        return _standby_model(data, label, resolve_model, cov_values), None
+        # Its units may be whole saved diagrams (subsystem_unit): built as this diagram's sub-systems are.
+        token = _SUB_CONTEXT.set((resolve_subsystem, visited or set(), covariates))
+        try:
+            return _standby_model(data, label, resolve_model, cov_values), None
+        finally:
+            _SUB_CONTEXT.reset(token)
 
     if ntype == "loadshare":
         return _loadshare_model(data, label, resolve_model), None
 
     if ntype == "subsystem":
-        ref = data.get("rbd")
-        if not ref or not ref.get("id"):
-            raise AnalysisError(f"{label}: no sub-system RBD selected.")
-        if resolve_subsystem is None:
-            raise AnalysisError(
-                f"{label}: sub-systems can't be resolved in this context."
-            )
-        sub_id = ref["id"]
-        if sub_id in visited:
-            raise AnalysisError(
-                f"{label}: sub-system '{ref.get('name', sub_id)}' refers to "
-                "itself (cycle)."
-            )
-        sub_graph = resolve_subsystem(sub_id)
-        if sub_graph is None:
-            raise AnalysisError(
-                f"{label}: sub-system '{ref.get('name', sub_id)}' was not found."
-            )
-        from backend.services.rbd_graph import NO_BLOCKS, diagram_gap
-
-        gap = diagram_gap(sub_graph)
-        if gap:
-            name = ref.get("name", sub_id)
-            raise AnalysisError(
-                f"{label}: sub-system '{name}' has no blocks yet." if gap == NO_BLOCKS else
-                f"{label}: sub-system '{name}' has no blocks connected from its Input to its Output yet."
-            )
-        rbd, *_ = _build_rbd(
-            sub_graph,
-            resolve_subsystem,
-            visited | {sub_id},
-            resolve_model,
-            covariates,
-        )
-        return rbd, None
+        return _subsystem_rbd(data.get("rbd"), label, resolve_subsystem, visited, resolve_model, covariates), None
 
     raise AnalysisError(f"{label}: unsupported node type '{ntype}'.")
+
+
+#: While a diagram's blocks are built: (resolve_subsystem, visited, covariates), so a standby
+#: block's sub-system units (``{"kind": "subsystem", "rbd": {...}}``) are built as its
+#: sub-system blocks are.
+_SUB_CONTEXT: ContextVar = ContextVar("rbd_sub_context", default=None)
+
+
+def _subsystem_rbd(ref, label, resolve_subsystem, visited, resolve_model, covariates):
+    """A saved diagram used as one block (a sub-system block, or a standby block's unit): its
+    non-repairable RBD, on the diagram's clock."""
+    if not isinstance(ref, dict) or not ref.get("id"):
+        raise AnalysisError(f"{label}: no sub-system RBD selected.")
+    if resolve_subsystem is None:
+        raise AnalysisError(
+            f"{label}: sub-systems can't be resolved in this context."
+        )
+    sub_id = ref["id"]
+    if sub_id in visited:
+        raise AnalysisError(
+            f"{label}: sub-system '{ref.get('name', sub_id)}' refers to "
+            "itself (cycle)."
+        )
+    sub_graph = resolve_subsystem(sub_id)
+    if sub_graph is None:
+        raise AnalysisError(
+            f"{label}: sub-system '{ref.get('name', sub_id)}' was not found."
+        )
+    from backend.services.rbd_graph import NO_BLOCKS, diagram_gap
+
+    gap = diagram_gap(sub_graph)
+    if gap:
+        name = ref.get("name", sub_id)
+        raise AnalysisError(
+            f"{label}: sub-system '{name}' has no blocks yet." if gap == NO_BLOCKS else
+            f"{label}: sub-system '{name}' has no blocks connected from its Input to its Output yet."
+        )
+    rbd, *_ = _build_rbd(
+        sub_graph,
+        resolve_subsystem,
+        visited | {sub_id},
+        resolve_model,
+        covariates,
+    )
+    return rbd
+
+
+def subsystem_unit(model: dict, where: str, resolve_model=None):
+    """A standby unit that is a saved diagram (``{"kind": "subsystem", "rbd": {"id", "name"}}``,
+    e.g. duty/standby pump sets from the product structure): its non-repairable RBD, so the
+    standby block switches whole sub-systems in. Outside a diagram being built, the sub-system is
+    read through ``resolve_model`` (``"rbd:<id>"``)."""
+    resolve_subsystem, visited, covariates = _SUB_CONTEXT.get() or (None, set(), None)
+    if resolve_subsystem is None:
+        from backend.services import rbd_repairable_expand
+
+        resolve_subsystem = model_units.subsystem_resolver(
+            rbd_repairable_expand.subsystem_resolver(resolve_model), _DIAGRAM_UNIT.get())
+    return _subsystem_rbd(model.get("rbd"), where, resolve_subsystem, visited, resolve_model, covariates)
 
 
 ONE_SHOT_MTTF_NOTE = ("No mean life: the system's one-shot blocks fail only when called on, so a system that gets "

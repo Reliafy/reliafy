@@ -63,3 +63,7 @@ test("the block dialog and the canvas use one name for the mean life", async () 
     assert.match(src, /Mean life, \$\{meanLifeName\(/, f);
   }
 });
+
+test("a standby unit that is a whole saved diagram is named as a sub-system", () => {
+  assert.equal(lifeLine({ kind: "subsystem", rbd: { id: "a", name: "Pump set A" } }, "hours"), "Sub-system · Pump set A");
+});

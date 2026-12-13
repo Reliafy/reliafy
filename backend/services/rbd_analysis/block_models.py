@@ -581,6 +581,11 @@ def _build_distribution(
                 model, where, lambda m, w: _build_distribution(m, w, resolve_model, cov_values))
         except rbd_degrading.DegradingError as exc:
             raise AnalysisError(str(exc)) from None
+    if model.get("kind") == "subsystem":
+        # A standby block's unit that is a whole saved diagram (a pump set: motor, pump, coupling).
+        from backend.services.rbd_analysis.build import subsystem_unit
+
+        return subsystem_unit(model, where, resolve_model)
     if model.get("kind") == "regression":
         # A model in another unit of the same kind is read on the diagram's clock (model_units).
         return model_units.wrap(_ph_reliability(model, where, resolve_model, cov_values), model)

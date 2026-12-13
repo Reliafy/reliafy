@@ -334,7 +334,7 @@ class _Script:
             return var
 
         if ntype == "standby":
-            return self._standby(data, label, var)
+            return self._standby(data, label, var, visited)
 
         if ntype == "loadshare":
             return self.missing(var, (
@@ -352,7 +352,7 @@ class _Script:
             f"Block '{label}' is an unsupported block type ('{ntype}')."
         ), label)
 
-    def _standby(self, data, label, var):
+    def _standby(self, data, label, var, visited=frozenset()):
         from backend.services import rbd_standby
 
         errors = rbd_standby.own_errors(data, label)
@@ -369,7 +369,11 @@ class _Script:
         distinct = len({rbd_standby._spec_key(sp) for sp in specs})
         for i, (spec, where) in enumerate(zip(specs, names)):
             key = rbd_standby._spec_key(spec)
-            if key not in made:
+            if key not in made and (spec or {}).get("kind") == "subsystem":
+                # A unit that is a whole saved diagram (duty/standby pump sets): its nested diagram.
+                made[key] = self._subsystem({"rbd": spec.get("rbd") or {}}, where,
+                                            self.names.make(f"{var}_unit{i + 1}"), visited)
+            elif key not in made:
                 if distinct == 1:
                     made[key] = self.dist(spec, f"{label} (each unit)", self.names.make(f"{var}_unit"))
                 elif i == 0:

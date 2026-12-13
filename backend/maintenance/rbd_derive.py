@@ -9,10 +9,11 @@ k of n is enough.
   never invented for it).
 * A connection from A to B is an edge A -> B.
 * A redundancy group (k of its n members needed) becomes a vote node: each
-  member feeds it, and it feeds whatever the members fed. A standby group of
-  identical single blocks becomes one standby block instead (cold, warm or hot,
-  with its switch-start chance); any other standby group is a vote whose members
-  each run k/n of the time (redundancy_units).
+  member feeds it, and it feeds whatever the members fed. A standby group whose
+  members each have a model (single blocks, or sub-systems switched in whole)
+  becomes one standby block instead (cold, warm or hot, with its switch-start
+  chance); any other standby group is a vote whose members each run k/n of the
+  time (redundancy_units).
 * Blocks with nothing upstream start from the input; blocks with nothing
   downstream end at the output. With no connections at all, the blocks are
   taken to be in series (every one needed), and the notes say so; a block not
@@ -322,6 +323,20 @@ def _same_model(a: dict, b: dict) -> bool:
         and not (b.get("data") or {}).get("rbd")
 
 
+def _unit_spec(block: dict) -> dict | None:
+    """What a standby block's unit fails by when ``block`` is folded into it: a single block's life
+    model, or a sub-system block's whole diagram (``{"kind": "subsystem", "rbd": {...}}``, switched
+    in whole); None when it has neither."""
+    data = block.get("data") or {}
+    if block.get("type") == "subsystem":
+        sub_id = block.get("subsystem_rbd_id") or (data.get("rbd") or {}).get("id")
+        return {"kind": "subsystem", "rbd": {"id": str(sub_id), "name": block.get("label") or str(sub_id)}} \
+            if sub_id else None
+    if block.get("type") == "component" and block.get("model") and not data.get("rbd"):
+        return block["model"]
+    return None
+
+
 def _pct(x: float) -> str:
     return f"{x * 100:.3g}%"
 
@@ -331,11 +346,11 @@ def redundancy_units(m: Maintenance, children: list[dict], nodes: list[dict], no
     ``nodes``: ([{id, kind: vote | standby, members: [block ids]}], [the groups used, in brief]).
 
     * Active (k of n needed): the members, each its own block, into a k-of-n vote.
-    * Standby whose members are single blocks (none a sub-system; with different life models,
-      up to rbd_standby.MAX_OWN_UNITS, each unit keeping its own): one standby block, k running
-      and the rest waiting: cold, warm (ageing at its dormancy) or hot, with the chance a waiting
-      one starts when switched in. The members' own blocks go.
-    * Any other standby set (sub-systems, or too many different models): the members into a k-of-n vote,
+    * Standby whose members each have a model (single blocks, or sub-systems switched in whole;
+      with different models, up to rbd_standby.MAX_OWN_UNITS, each unit keeping its own): one
+      standby block, k running and the rest waiting: cold, warm (ageing at its dormancy) or hot,
+      with the chance a waiting one starts when switched in. The members' own blocks go.
+    * Any other standby set (a member with no model, or too many different models): the members into a k-of-n vote,
       each running k/n of the time (they take turns; a repairable diagram's "Runs" share).
       Nothing about switching or ageing while waiting can be drawn on separate blocks, so the
       notes say what's counted."""
@@ -368,19 +383,22 @@ def redundancy_units(m: Maintenance, children: list[dict], nodes: list[dict], no
             first = blocks[0]
             from backend.services.rbd_standby import MAX_OWN_UNITS, own_from_units
 
+            specs = [_unit_spec(b) for b in blocks]
+            subs = sum(1 for b in blocks if b.get("type") == "subsystem")
             identical = all(b.get("type") == "component" for b in blocks) and all(
                 _same_model(first, b) for b in blocks[1:])
-            # Single blocks with models that differ (an older duty pump, a smaller spare):
-            # one standby block too, each unit on its own model (#363).
-            differing = not identical and n <= MAX_OWN_UNITS and all(
-                b.get("type") == "component" and b.get("model") and not (b.get("data") or {}).get("rbd")
-                for b in blocks)
+            # Units with models that differ (an older duty pump, a smaller spare), or sub-systems
+            # (pump sets, each a diagram of its own, switched in whole): one standby block too, each
+            # unit on its own model (#363).
+            differing = not identical and n <= MAX_OWN_UNITS and all(sp is not None for sp in specs)
+            if subs and all(sp is not None for sp in specs) and all(sp == specs[0] for sp in specs):
+                identical, differing = True, False  # the same saved diagram for every unit
             dormancy = _WAIT.get(g["standby"], g.get("dormancy"))
             if (identical or differing) and dormancy is not None:
                 sid = "s" + g["id"][:10]
                 spb = g.get("start_probability")
                 node = {"id": sid, "type": "standby", "label": f"{g['name']} ({need} running, {n - need} standby)",
-                        "model": first["model"], "k": need, "spares": n - need, "dormancy": dormancy,
+                        "model": specs[0], "k": need, "spares": n - need, "dormancy": dormancy,
                         "cold": dormancy == 0.0,
                         "data": {"redundancy_group": g["id"], "positions": [mm["id"] for mm in members],
                                  **({"model_source": (first.get("data") or {}).get("model_source")}
@@ -388,19 +406,23 @@ def redundancy_units(m: Maintenance, children: list[dict], nodes: list[dict], no
                 if spb is not None:  # cold, warm or hot: a spare that fails to start is skipped
                     node["startProb"] = spb
                 if differing:  # the members in order: the first `need` running, then the spares
-                    node.update(own_from_units([b["model"] for b in blocks], need))
+                    node.update(own_from_units(specs, need))
                 nodes[:] = [x for x in nodes if x["id"] not in set(bids)] + [node]
                 units.append({"id": sid, "kind": "standby", "members": bids})
                 words = {0.0: "cold"}.get(dormancy, "hot" if dormancy == 1.0 else f"warm, ageing at {_pct(dormancy)}")
                 start = (f", each starting when switched in with a {_pct(spb)} chance" if spb is not None
                          else "")
-                own = " Its units have different models, each kept on its own unit." if differing else ""
+                own = (" Its units are sub-systems, each switched in whole." if subs == n else
+                       " Its units are sub-systems or single blocks, each switched in whole." if subs else
+                       " Its units have different models, each kept on its own unit." if differing else "")
+                if subs:  # what a repairable diagram can take of it (rbd_repairable_expand.standby_as_turns)
+                    own += (f" On an availability (repairable) diagram they're worked out taking turns: {need} of {n}, "
+                            f"each running {_pct(need / n)} of the time.")
                 notes.append(f"{g['name']} is one standby block ({words}): {need} of {', '.join(brief['members'])} "
                              f"running, the other{'s' if n - need > 1 else ''} waiting{start}.{own}")
                 used.append({**brief, "drawn": "standby"})
                 continue
-            why = ("its members are sub-systems" if any(b.get("type") != "component" for b in blocks) else
-                   f"its members have different models and there are more than {MAX_OWN_UNITS}"
+            why = (f"its members have different models and there are more than {MAX_OWN_UNITS}"
                    if not identical and n > MAX_OWN_UNITS else
                    "a member has no model" if not identical and not differing else
                    "a warm standby needs how fast a waiting one ages (set it on the set)")
