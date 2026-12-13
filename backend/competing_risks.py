@@ -247,6 +247,10 @@ def _all_cause_upper_one(prep: dict, grid: np.ndarray, everything: np.ndarray) -
     return cb
 
 
+GAIN_REASON = ("No gain shown: this B10 is below the Weibull fitted to every mode's failures, so that single "
+               "Weibull doesn't describe the modes together (their shapes differ) and the difference isn't a gain.")
+
+
 def _weibull_b10(prep: dict, keep: np.ndarray) -> dict:
     """A Weibull fitted to the failures in ``keep`` (every other row counted as still running at its
     time): ``{"alpha", "beta", "b_life", "lower", "confidence"}``, or ``{"reason"}``."""
@@ -301,7 +305,13 @@ def eliminated(prep: dict, cause: str, now: dict | None = None) -> dict:
     out.update(_weibull_b10(prep, keep))
     base = (now or {}).get("b_life")
     if out.get("b_life") is not None and base is not None:
-        out["gain"] = out["b_life"] - base
+        gain = out["b_life"] - base
+        if gain >= 0:
+            out["gain"] = gain
+        else:
+            # Taking a mode out can't shorten life: below the all-mode Weibull means one Weibull doesn't
+            # describe every mode's failures together (ANA-NRP-12: −42 h), so no gain is given.
+            out["gain_reason"] = GAIN_REASON
     return out
 
 

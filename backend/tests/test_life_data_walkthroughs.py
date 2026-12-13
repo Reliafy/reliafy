@@ -371,3 +371,12 @@ def test_a_saved_non_mle_fit_reads_without_its_old_intervals():
     assert all(p["ci"] is None and p["se"] is None for p in out["params"]) and "ci_note" not in out
     mle = {**saved, "options": {}}
     assert param_intervals.corrected_results(mle)["params"][0]["ci"] is not None
+
+
+def test_an_elimination_below_the_all_mode_weibull_gives_no_gain():
+    # ANA-NRP-12's shape: a mode's own Weibull B10 below the Weibull fitted to every mode's failures.
+    # Removing a mode can't shorten life, so that difference (−42 h there) isn't shown as a gain.
+    prep = {"x": np.arange(1.0, 21.0), "e": np.array(["A", "B"] * 10, dtype=object),
+            "c": np.zeros(20, dtype=int), "n": np.ones(20), "causes": ["A", "B"]}
+    out = cr.eliminated(prep, "A", {"b_life": 1e9})  # an all-mode B10 above any one mode's
+    assert "gain" not in out and out["gain_reason"] == cr.GAIN_REASON
