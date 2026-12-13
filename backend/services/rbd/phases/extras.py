@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from backend.services import rbd_repeats
+from backend.services import rbd_repeats, rbd_tvc
 from backend.services.rbd_analysis import AnalysisError
 from backend.warn_capture import ignore_warnings
 from backend.services.rbd.phases.notes import PhaseError
@@ -38,15 +38,51 @@ RENEWALS_NOTE = ("The mission's chance with that one part new (or repaired as go
                  "as new) and every other part as it is now, best first.")
 
 
-def _renewals(graph, resolve_subsystem, resolve_model, covariates, phases, raw_built, state, labels) -> list:
+#: What ageing a block in a mission changes on it (missions/analysis.py from_ages and with_past): its
+#: phase steps moved on by its age, and its stress so far put before them.
+_AGED_KEYS = ("covariate_schedules", rbd_tvc.MISSION_STEPS)
+
+
+def _renewed(graph: dict, covariates, nid: str, unaged: dict) -> tuple[dict, Optional[dict]]:
+    """``(graph, covariates)`` with block ``nid`` as it is new: its phase values from the mission's
+    start (not moved on by its age) and no stress so far (#1126). ``unaged``: {nodes: {id: node},
+    covs: {id: covariates}}, the blocks as the phases bound them before they were aged."""
+    fresh = (unaged.get("nodes") or {}).get(nid)
+    if fresh is None:
+        return graph, covariates
+    fd = fresh.get("data") or {}
+    nodes = []
+    for n in graph.get("nodes") or []:
+        if n.get("id") == nid:
+            data = {k: v for k, v in (n.get("data") or {}).items() if k not in _AGED_KEYS}
+            data.update({k: fd[k] for k in _AGED_KEYS if k in fd})
+            if (data.get("model") or {}).get("kind") in ("alt_stress", "phase_rates") and "model" in fd:
+                data["model"] = fd["model"]
+            n = {**n, "data": data}
+        nodes.append(n)
+    covs = dict(covariates or {})
+    if nid in (unaged.get("covs") or {}):
+        covs[nid] = unaged["covs"][nid]
+    return {**graph, "nodes": nodes}, covs or None
+
+
+def _renewals(graph, resolve_subsystem, resolve_model, covariates, phases, raw_built, state, labels,
+              unaged: Optional[dict] = None) -> list:
     """For each part with an age or failed now, the mission's chance with that one part renewed (new),
-    every other part as it is: which single replacement helps most. Exact missions only."""
+    every other part as it is: which single replacement helps most. Exact missions only. ``unaged``
+    (:func:`_renewed`): a renewed block flies the phases from new, not from where its age put them."""
+    from backend.services import rbd_analysis as ra
+
     out = []
     for nid in list(state)[:MAX_RENEWALS]:
         rest = {k: v for k, v in state.items() if k != nid}
         try:
-            mission, *_ = build_mission(graph, resolve_subsystem, resolve_model, covariates, phases=phases,
-                                        built=with_state(raw_built, rest or None), state=rest or None)
+            g, covs, raw = graph, covariates, raw_built
+            if unaged and nid in (unaged.get("nodes") or {}):
+                g, covs = _renewed(graph, covariates, nid, unaged)
+                raw = ra._build_rbd(g, resolve_subsystem, None, resolve_model, covs)
+            mission, *_ = build_mission(g, resolve_subsystem, resolve_model, covs, phases=phases,
+                                        built=with_state(raw, rest or None), state=rest or None)
             with ignore_warnings():
                 r = float(mission.reliability())
         except Exception:  # noqa: BLE001 - a what-if that can't be worked out is left out

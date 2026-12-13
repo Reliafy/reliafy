@@ -152,6 +152,13 @@ test("a value set once for the phase reaches every block; a block can override i
   assert.deepEqual(speed.blocks.map((b) => [b.used, b.source]), [[1800, "diagram"], [900, "own"]]);
   assert.deepEqual(temp.blocks.map((b) => b.source), ["default"]);
   assert.equal(feedsText(radial), "Feeds Input bearing and Output bearing (2 blocks)");
+  // The phase's value beats a block's own value in the RBD (#1126); only a phase override beats it.
+  const [, fast] = phaseCovariates(ROWS, withValue({ name: "Climb" }, "Operating speed", "3600"));
+  assert.deepEqual(fast.blocks.map((b) => [b.used, b.source]), [["3600", "phase"], ["3600", "phase"]]);
+  // A value saved under another name the row is known by still counts.
+  const [renamed] = phaseCovariates([{ ...ROWS[0], name: "F_R", aliases: ["F_R", "Radial load"] }],
+    withValue({ name: "Climb" }, "Radial load", "800"));
+  assert.equal(renamed.value, "800");
 });
 
 test("a missing value says which blocks need it", () => {

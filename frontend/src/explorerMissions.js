@@ -849,17 +849,23 @@ export function phaseCovariates(rows = [], phase = {}) {
   const values = phase.values || {};
   const bv = phase.block_values || {};
   return rows.map((row) => {
-    const hit = Object.keys(values).find((k) => norm(k) === norm(row.name));
-    const raw = hit != null ? values[hit] : null;
-    const value = String(raw ?? "").trim() === "" ? null : raw;
+    // Under the row's name, else any other name it's known by (a diagram value named for the input
+    // renames the row; the phase's value saved under the earlier name still counts).
+    const names = [row.name, ...(row.aliases || [])].map(norm);
+    let value = null;
+    for (const n of names) {
+      const hit = Object.keys(values).find((k) => norm(k) === n && String(values[k] ?? "").trim() !== "");
+      if (hit != null) { value = values[hit]; break; }
+    }
     const blocks = (row.blocks || []).map((b) => {
       const o = (bv[b.id] || {})[b.key];
       const override = String(o ?? "").trim() === "" ? null : o;
       let used = null;
       let source = null;
+      // The phase's value is set once for every block it feeds: it beats a block's own in the RBD.
       if (override != null) [used, source] = [override, "override"];
-      else if (b.own != null) [used, source] = [b.own, "own"];
       else if (value != null) [used, source] = [value, "phase"];
+      else if (b.own != null) [used, source] = [b.own, "own"];
       else if (row.diagram != null && row.diagram !== "") [used, source] = [row.diagram, "diagram"];
       else if (b.default != null) [used, source] = [b.default, "default"];
       return { ...b, override, used, source, missing: source == null };
