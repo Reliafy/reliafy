@@ -484,7 +484,8 @@ distribution_id + params) and the planned and unplanned costs. beneficial=false:
 optimal_time_interval: the best age's 90% two-sided interval from the fit's parameter uncertainty (a saved \
 model_id; an end can be run to failure); quote it with its method. optimal_time_range is only a sensitivity check \
 (each parameter at its bounds, one at a time): never call it a confidence interval. block: block (group) replacement at fixed \
-times, the usual alternative. use_per_year (+ units) adds yearly: the saving a year per unit and for the fleet.
+times, the usual alternative. use_per_year (+ units) adds yearly: the saving a year per unit and for the fleet. current_interval (the age in \
+use now, model units) adds current: its cost_rate and above_minimum, the share above the lowest cost rate.
 - analyse failure_finding_interval: the proof-test interval keeping a hidden protective function (relief valve, trip, \
 standby unit) at a target availability, from the model's curve (not 2(1-A)MTTF, which holds only for a constant \
 rate). renewed_at_test (default true: each test overhauls or replaces it); test_duration and test_cost optional. \

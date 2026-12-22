@@ -49,13 +49,15 @@ def optimal_replacement_endpoint(
     extras: dict | None = Body(default=None),
     use_per_year: float | None = Body(default=None),
     units: float | None = Body(default=None),
+    current_interval: float | None = Body(default=None),
     position_id: str | None = Body(default=None, max_length=200),
     model_id: str | None = Body(default=None, max_length=200),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
     """Compute the cost-optimal preventive-replacement interval (and the
-    saving a year with ``use_per_year``). With ``model_id`` (the saved model the parameters are from),
+    saving a year with ``use_per_year``). ``current_interval``: the replacement age in use now, in the
+    model's unit; ``current`` then gives its cost rate and how far that is above the lowest. With ``model_id`` (the saved model the parameters are from),
     the best age gets its 90% two-sided interval from that fit's covariance. With
     ``position_id`` and a model in running hours, ``calendar`` gives the interval in days at
     the position's duty (else running all the time)."""
@@ -64,7 +66,8 @@ def optimal_replacement_endpoint(
             content=strategy_store.compute("optimal_replacement", {
                 "distribution_id": distribution_id, "params": params, "planned_cost": planned_cost,
                 "unplanned_cost": unplanned_cost, "unit": unit, "extras": extras, "use_per_year": use_per_year,
-                "units": units, **_covariance(session, ctx, model_id, distribution_id, params),
+                "units": units, "current_interval": current_interval,
+                **_covariance(session, ctx, model_id, distribution_id, params),
                 **running_clock.position_clock(ctx, position_id, unit)})
         )
     except StrategyError as exc:

@@ -32,6 +32,74 @@ def test_optimal_replacement_validates_costs():
         st.optimal_replacement("weibull", params, 5000, 30)  # cp >= cu
 
 
+def _weibull_rate(alpha, beta, cp, cu, age):
+    """The long-run cost rate at a replacement age by its definition: (cp R + cu F) / the mean time in service."""
+    from scipy.integrate import quad
+
+    def rel(t):
+        return math.exp(-((t / alpha) ** beta))
+
+    return (cp * rel(age) + cu * (1 - rel(age))) / quad(rel, 0, age)[0]
+
+
+@pytest.mark.parametrize("alpha, beta, cp, cu, now, best_age, best, rate, above", [
+    (1370.5, 1.86, 300, 2400, 1000, 530, 1.26, 1.434, 0.14),
+    (11.54, 3.149, 350, 2600, 6, 5.03, 102.9, 106.4, 0.034),
+    (11.54, 3.149, 350, 2600, 5, 5.03, 102.9, 102.9, 0.0),
+])
+def test_the_interval_in_use_now_is_priced_beside_the_optimum(alpha, beta, cp, cu, now, best_age, best, rate, above):
+    params = [{"name": "alpha", "value": alpha}, {"name": "beta", "value": beta}]
+    res = st.optimal_replacement("weibull", params, cp, cu, unit="hours", current_interval=now)
+    assert res["optimal_time"] == pytest.approx(best_age, rel=0.01)
+    assert res["optimal_cost_rate"] == pytest.approx(best, rel=0.005)
+    got = res["current"]
+    assert (got["interval"], got["minimum"]) == (now, "optimum")
+    assert got["cost_rate"] == pytest.approx(rate, rel=0.001)
+    assert got["cost_rate"] == pytest.approx(_weibull_rate(alpha, beta, cp, cu, now), rel=1e-6)
+    assert got["above_minimum"] == pytest.approx(above, abs=0.005)
+    assert "cost_per_year" not in got
+
+
+def test_without_an_interval_now_every_number_is_as_before():
+    params = [{"name": "alpha", "value": 1370.5}, {"name": "beta", "value": 1.86}]
+    plain = st.optimal_replacement("weibull", params, 300, 2400, unit="hours", use_per_year=6000)
+    assert "current" not in plain
+    for blank in (None, ""):
+        assert st.optimal_replacement("weibull", params, 300, 2400, unit="hours", use_per_year=6000,
+                                      current_interval=blank) == plain
+    # One inside the curve adds its own figures and changes nothing else.
+    inside = st.optimal_replacement("weibull", params, 300, 2400, unit="hours", use_per_year=6000, current_interval=1000)
+    current = inside.pop("current")
+    assert inside == plain
+    assert current["cost_per_year"] == pytest.approx(current["cost_rate"] * 6000)
+    # One past the end of the curve is reached by it.
+    far = st.optimal_replacement("weibull", params, 300, 2400, unit="hours", current_interval=9000)
+    assert far["curve"]["t"][-1] > 9000 and far["optimal_time"] == plain["optimal_time"]
+    assert far["current"]["cost_rate"] == pytest.approx(plain["run_to_failure_cost_rate"], rel=1e-3)
+
+
+def test_the_interval_now_is_set_against_run_to_failure_where_no_age_pays():
+    params = [{"name": "failure_rate", "value": 0.01}]
+    got = st.optimal_replacement("exponential", params, 30, 5000, current_interval=50)["current"]
+    # Memoryless: replacing at 50 costs run to failure's 50 a unit of time, plus the planned replacements.
+    survive = math.exp(-0.5)
+    by_hand = (30 * survive + 5000 * (1 - survive)) / ((1 - survive) / 0.01)
+    assert got["minimum"] == "run_to_failure"
+    assert got["cost_rate"] == pytest.approx(by_hand, rel=1e-6)
+    assert got["above_minimum"] == pytest.approx(by_hand / 50 - 1, rel=1e-6)
+    # Some units never fail: run to failure's long-run rate is 0, so there is no percentage of it.
+    never = st.optimal_replacement("weibull", [{"name": "alpha", "value": 100}, {"name": "beta", "value": 2}], 30, 500,
+                                   extras={"p": 0.5}, current_interval=80)["current"]
+    assert never["above_minimum"] is None and never["cost_rate"] > 0
+
+
+@pytest.mark.parametrize("bad", [0, -5, "soon", float("inf")])
+def test_the_interval_now_must_be_a_number_above_zero(bad):
+    params = [{"name": "alpha", "value": 100}, {"name": "beta", "value": 2}]
+    with pytest.raises(StrategyError, match="The interval now must be"):
+        st.optimal_replacement("weibull", params, 30, 500, current_interval=bad)
+
+
 def test_compare_two_dominance_and_metrics():
     a = {
         "label": "Conveyor A",

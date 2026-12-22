@@ -4,6 +4,13 @@
 
 Needs a server on the same release.
 
+- **The replacement interval in use now** (server change): `analyse optimal_replacement`, `change
+  optimal_replacement_save` and `POST /api/v1/strategy/optimal-replacement` take `current_interval` (in the
+  model's unit) and answer `current`: its `cost_rate` and `above_minimum`, the share above the lowest cost rate
+  (`minimum` says whether that is the optimum's or run to failure's), with `cost_per_year` when `use_per_year` is
+  given. `reliafy.strategy.optimal_replacement(…, current_interval=…)` and `--current-interval` on the command
+  line. Without it the answer is as before.
+
 - **Past failure reports in the history import** (server change, operators): `maintenance
   workspace.import_history` takes `sheet: "failure_reports"`, one row per report with its dates, investigation,
   up to five corrective actions, verification and closure (a dry run by default; with any error nothing is

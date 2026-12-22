@@ -94,6 +94,25 @@ def test_save_an_optimal_replacement_analysis(env):  # noqa: F811
     assert missing.status_code >= 400 and "model_id" in missing.text
 
 
+def test_the_interval_in_use_now_reaches_the_api_the_tool_and_what_is_saved(env):  # noqa: F811
+    inputs = {"distribution_id": "weibull", "params": WEIBULL, "planned_cost": 200, "unplanned_cost": 1500,
+              "unit": "hours"}
+    plain = env.post("/api/v1/analyse/optimal_replacement", inputs).json()
+    assert "current" not in plain
+    now = {**inputs, "current_interval": 2 * plain["optimal_time"]}
+    answers = [env.post(path, now).json() for path in ("/api/v1/analyse/optimal_replacement",
+                                                       "/api/v1/strategy/optimal-replacement")]
+    saved = env.post("/api/v1/change/optimal_replacement_save", {"name": "Bearings now", **now}).json()
+    for current in [a["current"] for a in answers] + [saved["results"]["current"]]:
+        assert current["interval"] == pytest.approx(2 * plain["optimal_time"])
+        assert current["cost_rate"] > plain["optimal_cost_rate"]
+        assert current["above_minimum"] == pytest.approx(current["cost_rate"] / plain["optimal_cost_rate"] - 1)
+    doc = env.db.strategy_analyses.find_one({"_id": saved["id"]})
+    assert doc["inputs"]["current_interval"] == pytest.approx(2 * plain["optimal_time"])
+    refused = env.post("/api/v1/analyse/optimal_replacement", {**inputs, "current_interval": 0})
+    assert refused.status_code >= 400 and "current_interval" in refused.text
+
+
 SHEET = ("Function,Functional failure,Failure mode,Task type,Proposed task,Interval,Unit\n"
          "Move grain,Moves no grain,Belt torn,On-condition,Walk the belt,1,weeks\n"
          ",,Drive bearing seizes,Fixed interval,Replace bearings,12,months\n")

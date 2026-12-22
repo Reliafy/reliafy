@@ -93,6 +93,7 @@ def compute(kind: str, inputs: dict) -> dict:
             use_per_year=inputs.get("use_per_year"),
             units=inputs.get("units"),
             covariance=inputs.get("covariance"),
+            current_interval=inputs.get("current_interval"),
         )
     if kind == "compare_two":
         return strategy_service.compare_two(

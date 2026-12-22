@@ -186,6 +186,8 @@ def optimal_replacement(
     use_per_year: Annotated[Optional[float], Field(gt=0, description="Use a unit runs a year (model units): adds "
                                                                      "yearly, the saving a year.")] = None,
     units: Annotated[Optional[float], Field(gt=0, description="Units in the fleet: the saving a year for all.")] = None,
+    current_interval: Annotated[Optional[float], Field(gt=0, description="The replacement age in use now (model units): "
+                                                       "adds current, its cost rate and the share above the lowest.")] = None,
     position_id: _POSITION_ID = None,
 ) -> dict[str, Any]:
     """The cost-optimal age-replacement interval for a component with a known life
@@ -196,7 +198,8 @@ def optimal_replacement(
     converted = inputs.pop("unit_conversion", None)
     costs = {"planned_cost": planned_cost, "unplanned_cost": unplanned_cost}
     out = strategy_store.compute("optimal_replacement", {**inputs, **costs, "use_per_year": use_per_year,
-                                                         "units": units, **_fit_covariance(db, user["uid"], model_id, inputs),
+                                                         "units": units, "current_interval": current_interval,
+                                                         **_fit_covariance(db, user["uid"], model_id, inputs),
                                                          **_position_clock(user, position_id, inputs["unit"])})
     out.update(_shape_uncertainty(db, user["uid"], model_id, inputs, costs, out))
     return _with_conversion(_maybe_curve(out, include_curve), converted)
@@ -265,6 +268,8 @@ def save_optimal_replacement(
     unit: _UNIT = None,
     use_per_year: Annotated[Optional[float], Field(gt=0, description="Use a unit runs a year (model units).")] = None,
     units: Annotated[Optional[float], Field(gt=0, description="Units in the fleet.")] = None,
+    current_interval: Annotated[Optional[float], Field(gt=0, description="The replacement age in use now (model units): "
+                                                       "adds current, its cost rate and the share above the lowest.")] = None,
     position_id: _POSITION_ID = None,
 ) -> dict[str, Any]:
     """Save an optimal-replacement analysis (Strategy > Replacement's Save analysis), worked out
@@ -276,7 +281,7 @@ def save_optimal_replacement(
     inputs = _dist_inputs(db, user["uid"], model_id, distribution_id, params, unit)
     inputs.pop("unit_conversion", None)
     inputs = {**inputs, "planned_cost": planned_cost, "unplanned_cost": unplanned_cost,
-              "use_per_year": use_per_year, "units": units}
+              "use_per_year": use_per_year, "units": units, "current_interval": current_interval}
     if model_id:
         m = models_service.get_model(db, model_id, _auth._owners(user["uid"]))
         inputs.update(model_id=model_id, model_name=m.name if m is not None else "")

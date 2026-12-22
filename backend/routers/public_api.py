@@ -282,7 +282,9 @@ def api_optimal_replacement(
     """Cost-optimal preventive-replacement interval.
 
     Body: ``distribution_id``, ``params``, ``planned_cost``,
-    ``unplanned_cost``, optional ``unit``.
+    ``unplanned_cost``, optional ``unit`` and ``current_interval`` (the
+    replacement age in use now, in the model's unit: ``current`` then gives its
+    cost rate and how far that is above the lowest).
     """
     return _strategy("optimal_replacement", body, user["uid"])
 

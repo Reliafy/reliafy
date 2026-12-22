@@ -308,11 +308,16 @@ def fleet_forecast(fleet_id: str) -> dict:
 
 
 def optimal_replacement(distribution: str, params, planned_cost: float,
-                        unplanned_cost: float, *, unit: str | None = None) -> dict:
-    """Cost-optimal preventive-replacement interval from a distribution + params."""
+                        unplanned_cost: float, *, unit: str | None = None,
+                        current_interval: float | None = None) -> dict:
+    """Cost-optimal preventive-replacement interval from a distribution + params.
+
+    ``current_interval``: the replacement age in use now, in the same unit; ``current`` then
+    gives its cost rate and how far that is above the lowest one."""
     return _request("POST", "/api/v1/strategy/optimal-replacement", {
         "distribution_id": distribution, "params": list(params),
         "planned_cost": planned_cost, "unplanned_cost": unplanned_cost, "unit": unit,
+        **({} if current_interval is None else {"current_interval": current_interval}),
     })
 
 

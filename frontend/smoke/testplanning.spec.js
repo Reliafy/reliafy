@@ -104,3 +104,33 @@ test("Settings: the currency symbol labels replacement costs", async ({ page, pr
   await expect(form.getByText("Saved.")).toBeVisible();
   await expectHealthy(page, problems, { label: "currency symbol" });
 });
+
+// The interval in use now, priced beside the optimum. By hand: Weibull 1,370.5 h, 1.86, $300 planned and
+// $2,400 a failure: the lowest cost rate is $1.26 an hour at 530 h; at 1,000 h it is $1.43, 14% above it.
+test("Replacement: the interval in use now is priced, marked on the curve and saved", async ({ page, problems }) => {
+  await open(page, "/strategy/replacement");
+  await page.getByRole("radio", { name: "Type parameters" }).click();
+  await page.getByLabel(/Scale η/).fill("1370.5");
+  await page.getByLabel(/Shape β/).fill("1.86");
+  await page.getByRole("textbox", { name: "Unit of the model's times" }).fill("hours");
+  await page.getByLabel(/^Planned replacement cost/).fill("300");
+  await page.getByLabel(/^Unplanned \(failure\) cost/).fill("2400");
+  const calculate = page.getByRole("button", { name: "Calculate", exact: true });
+  await calculate.click();
+  const result = page.locator(".result-summary:visible").first();
+  await expect(result).toContainText(/Optimal replacement age\s*530 hours/, { timeout: 20_000 });
+  await expect(result).not.toContainText("now");
+  await page.getByRole("spinbutton", { name: "Interval now" }).fill("1000");
+  await page.getByRole("button", { name: "Calculate again" }).click();
+  // Either symbol: the currency test above, which can run beside this one, switches the account to € for a moment.
+  await expect(result).toContainText(/Cost rate now vs the optimum\s*\+14%\s*[$€]1\.43 per hour at 1,000 hours/);
+  await expect(page.locator(".js-plotly-plot:visible").first()).toContainText("Now 1,000");
+  await expectHealthy(page, problems, { label: "replacement with the interval now", chart: true });
+  // Saved, it reads back with its interval, and the tool opens again with it.
+  await page.getByRole("button", { name: "Save analysis" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("link", { name: "Open analysis" }).click();
+  await expect(page.getByText("Interval now").first()).toBeVisible();
+  await expect(page.getByText("Cost rate now vs the optimum").first()).toBeVisible();
+  await expectHealthy(page, problems, { label: "saved replacement with the interval now", chart: true });
+});

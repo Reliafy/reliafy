@@ -294,7 +294,7 @@ rf.push_lives(dataset_id, file="new_failures.csv")      # appends, then refits i
       <h3>reliafy.strategy</h3>
       <ClientFn
         fold
-        sig="strategy.optimal_replacement(distribution, params, planned_cost, unplanned_cost, *, unit=None)"
+        sig="strategy.optimal_replacement(distribution, params, planned_cost, unplanned_cost, *, unit=None, current_interval=None)"
         endpoint="POST /api/v1/strategy/optimal-replacement"
         desc="Cost-optimal preventive-replacement interval."
         params={[
@@ -303,6 +303,7 @@ rf.push_lives(dataset_id, file="new_failures.csv")      # appends, then refits i
           { name: "planned_cost", type: "number", req: true, desc: "Cost of a planned replacement." },
           { name: "unplanned_cost", type: "number", req: true, desc: "Cost of a failure." },
           { name: "unit", type: "str", req: false, desc: "Time unit." },
+          { name: "current_interval", type: "number", req: false, desc: "The replacement interval in use now: adds current." },
         ]}
         returns={`{ "optimal_time": 580.5, "optimal_cost_rate": 0.51, "beneficial": true, "mttf": 1272.4 }`}
       />
@@ -504,6 +505,7 @@ function HttpDocs({ base }) {
           { name: "planned_cost", type: "number", req: true, desc: "Cost of a planned replacement." },
           { name: "unplanned_cost", type: "number", req: true, desc: "Cost of a failure." },
           { name: "unit", type: "string", req: false, desc: "Time unit for display." },
+          { name: "current_interval", type: "number", req: false, desc: "The replacement interval in use now, in the same unit: adds current, its cost_rate and above_minimum (the share above the lowest cost rate)." },
         ]}
         returns={`{ "distribution": "Weibull", "unit": "hours", "mttf": 1272.4,
   "beneficial": true, "optimal_time": 580.5, "optimal_cost_rate": 0.51,

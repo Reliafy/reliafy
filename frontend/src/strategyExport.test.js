@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ffiCsvRows, optimumInterval, pythonBody, replacementCsvRows, sensitivityRange } from "./strategyExport.js";
+import { currentInterval, ffiCsvRows, optimumInterval, pythonBody, replacementCsvRows, sensitivityRange } from "./strategyExport.js";
 
 test("the optimum's interval reads as a 90% two-sided range, with run to failure at an end", () => {
   assert.equal(optimumInterval({ lower: 317.2, upper: 438.9 }, "hours"), "317–439 hours · 90% two-sided");
@@ -32,6 +32,22 @@ test("the failure-finding CSV lists its figures with the interval's ends", () =>
 
 test("the Python download takes only the fields its route knows", () => {
   assert.deepEqual(pythonBody("optimal-replacement", { distribution_id: "weibull", params: [], planned_cost: 1,
-    unplanned_cost: 2, position_id: "p", model_id: "m", extras: null }),
-  { distribution_id: "weibull", params: [], planned_cost: 1, unplanned_cost: 2, model_id: "m" });
+    unplanned_cost: 2, current_interval: 1000, position_id: "p", model_id: "m", extras: null }),
+  { distribution_id: "weibull", params: [], planned_cost: 1, unplanned_cost: 2, current_interval: 1000, model_id: "m" });
+});
+
+test("the interval in use now reads as its cost rate and its share above the lowest", () => {
+  const at1000 = { interval: 1000, cost_rate: 1.4338, minimum: "optimum", above_minimum: 0.1399 };
+  const now = currentInterval(at1000, "hours", "$");
+  assert.deepEqual(now.stat, { label: "Cost rate now vs the optimum", value: "+14%", hint: "$1.43 per hour at 1,000 hours" });
+  assert.deepEqual(now.row, { label: "Cost rate now, at 1,000 hours", value: "$1.434 per hour" });
+  // A task planned in days on a model in hours: as it's planned, then as it's read.
+  assert.equal(currentInterval({ ...at1000, interval: 240, task_interval: 10, task_unit: "days" }, "hours", "$").stat.hint,
+    "$1.43 per hour at 10 days (240 hours)");
+  assert.equal(currentInterval({ ...at1000, task_interval: 1000, task_unit: "hours" }, "hours", "$").stat.hint, "$1.43 per hour at 1,000 hours");
+  // Where no age pays, the lowest cost rate is run to failure's; where that is 0 there is no share of it.
+  assert.equal(currentInterval({ ...at1000, minimum: "run_to_failure" }, "hours", "$").stat.label, "Cost rate now vs run to failure");
+  assert.deepEqual(currentInterval({ ...at1000, above_minimum: null }, "hours", "€").stat,
+    { label: "Cost rate now", value: "€1.43 per hour", hint: "at 1,000 hours" });
+  assert.equal(currentInterval(undefined), null);
 });

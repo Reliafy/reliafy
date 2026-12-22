@@ -4,12 +4,26 @@ analysis as the mode's evidence, supported), both places (the model's row says w
 the task says which model it rests on), a refit flagged without changing the interval, and the
 MCP action."""
 
+import math
+
+import pytest
+
 from backend.tests.test_maintenance_rcm_api import api  # noqa: F401 - fixture
 from backend.tests.test_rcm_intervals import _decision_in, _mode
 
 M = "/api/maintenance"
 # The TR-48 mower's spark plug: 24 plug lives, Weibull, $49 a planned change, $900 a failure.
 PLUG = [{"name": "alpha", "value": 345.8092446733276}, {"name": "beta", "value": 2.5808620343628226}]
+
+
+def _rate_at(alpha, beta, cp, cu, age):
+    """The long-run cost rate at a replacement age, by its definition."""
+    from scipy.integrate import quad
+
+    def rel(t):
+        return math.exp(-((t / alpha) ** beta))
+
+    return (cp * rel(age) + cu * (1 - rel(age))) / quad(rel, 0, age)[0]
 
 
 def _plug(api, outcome="fixed_interval", task="Replace spark plugs", interval=100, unit="hours"):
@@ -70,6 +84,32 @@ def test_the_plug_is_optimised_at_96_hours_and_used_as_supported_evidence(api):
     assert d["interval"] == 96 and "optimum may have moved" in d["summary"] and d["refitted"]
     assert api.get(f"{M}/tasks/{task_id}/interval-basis").json()["rests_on"][0]["moved"] is True
     assert api.post(f"{M}/tasks/{task_id}/optimise", json={}).json()["modes"][0]["moved"] is True
+
+
+def test_a_replacement_shows_the_cost_rate_at_the_tasks_own_interval(api):
+    """The task's interval now, in the model's unit, priced beside the optimum: the figure P-F and failure
+    finding already give."""
+    mode_id, task_id, position_id, _model = _plug(api, interval=200)
+    row = api.post(f"{M}/tasks/{task_id}/optimise", json={"unplanned_cost": 900}).json()["modes"][0]
+    now = row["result"]["current"]
+    assert (now["interval"], now["task_interval"], now["task_unit"]) == (200, 200, "hours")
+    assert now["cost_rate"] == pytest.approx(_rate_at(345.8092446733276, 2.5808620343628226, 49, 900, 200), rel=1e-6)
+    assert now["above_minimum"] == pytest.approx(now["cost_rate"] / row["result"]["optimal_cost_rate"] - 1)
+    # Used: the analysis saved as the evidence keeps the interval it was compared with.
+    used = api.post(f"{M}/tasks/{task_id}/optimise/use", json={"unplanned_cost": 900}).json()
+    saved = api.get(f"/api/strategy/analyses/{used['analysis']['id']}").json()
+    assert saved["inputs"]["current_interval"] == 200 and saved["results"]["current"]["interval"] == 200
+    # The task now runs at the optimum, rounded down: next to nothing above it.
+    row = api.post(f"{M}/tasks/{task_id}/optimise", json={}).json()["modes"][0]
+    assert row["result"]["current"]["interval"] == 96
+    assert 0 <= row["result"]["current"]["above_minimum"] < 0.001
+
+
+@pytest.mark.parametrize("unit, interval, hours", [("days", 10, 240), ("weeks", 1, 168)])
+def test_the_interval_now_is_read_in_the_models_unit(api, unit, interval, hours):
+    _mode_id, task_id, _position, _model = _plug(api, interval=interval, unit=unit)
+    now = api.post(f"{M}/tasks/{task_id}/optimise", json={"unplanned_cost": 900}).json()["modes"][0]["result"]["current"]
+    assert now["interval"] == pytest.approx(hours) and (now["task_interval"], now["task_unit"]) == (interval, unit)
 
 
 def test_a_check_takes_half_the_pf_interval(api):

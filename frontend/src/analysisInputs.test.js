@@ -71,3 +71,12 @@ test("a saved comparison plan lists its inputs, with the confidence's side", () 
   assert.equal(by["Stopping boundary"], "O'Brien-Fleming type");
   assert.equal(by["Also stop early for futility"], "No");
 });
+
+test("the interval in use now is listed with the inputs and carried back to the tool", () => {
+  const inputs = { model_id: "m1", unit: "Hours", planned_cost: 300, unplanned_cost: 2400, current_interval: 1000 };
+  assert.deepEqual(inputRows("optimal_replacement", inputs).find((r) => r.label === "Interval now"), { label: "Interval now", value: "1,000 hours" });
+  assert.equal(new URL(reopenLink("optimal_replacement", inputs).to, "https://x").searchParams.get("now"), "1000");
+  const without = { ...inputs, current_interval: null };
+  assert.equal(inputRows("optimal_replacement", without).some((r) => r.label === "Interval now"), false);
+  assert.doesNotMatch(reopenLink("optimal_replacement", without).to, /now=/);
+});

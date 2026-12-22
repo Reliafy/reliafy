@@ -20,7 +20,7 @@ import { QuantityInput } from "./ui/QuantityInput.jsx";
 // Optimal preventive-replacement tool: the age that minimises the long-run
 // cost rate given planned vs. unplanned costs.
 //
-// A link can preset it: ?model=<saved model id>&planned=<cost>&unplanned=<cost>
+// A link can preset it: ?model=<saved model id>&planned=<cost>&unplanned=<cost>&now=<interval in use>
 // (the guided walkthrough opens it on the bearing sample this way; "Use this
 // model" passes ?model= alone).
 // In the Explorer's table pane (a model's Strategy on a position): `modelId` the position's saved model,
@@ -31,6 +31,8 @@ export default function OptimalReplacement({ modelId = null, planned = null, unp
   const [cp, setCp] = useState(() => (planned ?? params.get("planned") ?? "") + "");
   const [cu, setCu] = useState(() => (unplanned ?? params.get("unplanned") ?? "") + "");
   const [unit, setUnit] = useState("");
+  // Optional: the interval in use now, priced beside the optimum.
+  const [now, setNow] = useState(() => params.get("now") || "");
   // Optional: the use a unit runs a year, and how many units, for the saving a year.
   const [useYear, setUseYear] = useState(() => params.get("use") || "");
   const [units, setUnits] = useState(() => params.get("units") || "");
@@ -56,7 +58,7 @@ export default function OptimalReplacement({ modelId = null, planned = null, unp
   const numOrNull = (v) => (String(v ?? "").trim() === "" ? null : Number(v));
   const stale = !!inputs && (ranWith !== model || inputs.planned_cost !== Number(cp)
     || inputs.unplanned_cost !== Number(cu) || inputs.unit !== strategyUnit(model, unit)
-    || inputs.use_per_year !== numOrNull(useYear) || inputs.units !== numOrNull(units));
+    || inputs.current_interval !== numOrNull(now) || inputs.use_per_year !== numOrNull(useYear) || inputs.units !== numOrNull(units));
 
   const run = async () => {
     setLoading(true);
@@ -70,13 +72,14 @@ export default function OptimalReplacement({ modelId = null, planned = null, unp
         unplanned_cost: Number(cu),
         unit: strategyUnit(model, unit),
         extras: model.extras || null,
+        current_interval: num(now),
         use_per_year: num(useYear),
         units: num(units),
         ...savedInputs(model),
       };
       const res = await optimalReplacement(
         body.distribution_id, body.params, body.planned_cost, body.unplanned_cost, body.unit, body.extras,
-        { use_per_year: body.use_per_year, units: body.units, position_id: extraInputs?.position_id, model_id: body.model_id },
+        { use_per_year: body.use_per_year, units: body.units, current_interval: body.current_interval, position_id: extraInputs?.position_id, model_id: body.model_id },
       );
       setResult(res);
       setInputs(body);
@@ -111,6 +114,10 @@ export default function OptimalReplacement({ modelId = null, planned = null, unp
               onChange={(e) => setCu(e.target.value)} />
           </Field>
           <StrategyUnit model={model} unit={unit} onUnit={setUnit} />
+          <Field label="Interval now">
+            <QuantityInput label="Interval now" value={now} min="0" placeholder="optional" chars={8}
+              unit={strategyUnit(model, unit) ? unitInText(strategyUnit(model, unit)) : undefined} onChange={setNow} />
+          </Field>
           <Field label="Use a year, per unit">
             <QuantityInput label="Use a year, per unit" value={useYear} min="0" placeholder="optional" chars={8}
               unit={strategyUnit(model, unit) ? unitInText(strategyUnit(model, unit)) : undefined} onChange={setUseYear} />

@@ -309,7 +309,7 @@ export function makeExecutor({ navigate, onChange, confirm }) {
       case "optimal_replacement": {
         return await optimalReplacement(
           input.distribution_id, input.params,
-          input.planned_cost, input.unplanned_cost, input.unit
+          input.planned_cost, input.unplanned_cost, input.unit, null, { current_interval: input.current_interval }
         );
       }
       case "compare_two_models": {

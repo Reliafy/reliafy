@@ -45,6 +45,7 @@ export function inputRows(kind, inputs, currency = "$") {
     add("Time unit", i.unit);
     add("Planned replacement cost", blank(i.planned_cost) ? null : formatCost(i.planned_cost, currency));
     add("Unplanned (failure) cost", blank(i.unplanned_cost) ? null : formatCost(i.unplanned_cost, currency));
+    add("Interval now", withUnit(i.current_interval, unit));
     add("Use a year, per unit", withUnit(i.use_per_year, unit));
     add("Units", blank(i.units) ? null : formatNumber(i.units, { sig: 6 }));
   } else if (kind === "failure_finding") {
@@ -122,6 +123,7 @@ export function reopenLink(kind, inputs) {
   if (kind === "optimal_replacement") {
     if (!blank(i.planned_cost)) q.set("planned", String(i.planned_cost));
     if (!blank(i.unplanned_cost)) q.set("unplanned", String(i.unplanned_cost));
+    if (!blank(i.current_interval)) q.set("now", String(i.current_interval));
     if (!blank(i.use_per_year)) q.set("use", String(i.use_per_year));
     if (!blank(i.units)) q.set("units", String(i.units));
     return { to: `/strategy/replacement?${q}`, label: "Open in Optimal replacement" };
