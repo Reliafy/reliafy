@@ -103,6 +103,7 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
 
   return (
     <div className="rbd-design rbd-cheapest">
+      <div className="ds-section-h">Copies of each block</div>
       <p className="text-muted mt-0">
         The cheapest design: how many copies of each block with a purchase price own this system at the
         lowest total cost — buying the copies, running them (repairs, parts, maintenance, tests), and the
@@ -111,8 +112,8 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
       {priced.length === 0 && (
         <Card className="note" role="status">
           Give at least one block a <b>purchase price</b> (double-click it on the Builder tab →
-          Costs), and set the <b>system downtime cost</b> under Costs, so extra copies can be
-          weighed against the downtime they save.
+          Costs){Number(graph.costs?.downtime_rate) > 0 ? "" : <>, and set the <b>system downtime cost</b> under Costs</>}, so
+          extra copies can be weighed against the downtime they save.
         </Card>
       )}
       {priced.length > 0 && (

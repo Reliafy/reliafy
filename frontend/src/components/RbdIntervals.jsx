@@ -3,12 +3,13 @@ import { analyzeRbd, getRbdJob, optimiseIntervals } from "../api.js";
 import { waitForJob } from "../jobPolling.js";
 import { graphSignature } from "./RbdValidation.jsx";
 import { fmtMoney } from "./AvailabilityCosts.jsx";
+import { workspaceCurrency } from "../money.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import Chip from "./ui/Chip.jsx";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { intervalBasis } from "../rbdMaintenancePlan.js";
-import { applyIntervals, drawnApart, maintainedBlocks, setElsewhere, unitCount } from "../rbdIntervals.js";
+import { applyIntervals, drawnApart, maintainedBlocks, savedOn, setElsewhere, unitCount, unplannedBlocks, withPlannedJobs } from "../rbdIntervals.js";
 import "./RbdIntervals.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import ProTag from "./ProTag.jsx";
@@ -16,6 +17,7 @@ import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
 import { formatCount, formatDecimals, formatNumber, formatPercentDecimals, roundSig } from "../format.js";
 import Callout from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import ProPrompt from "./ui/ProPrompt.jsx";
 
 import Card from "./ui/Card.jsx";
@@ -48,6 +50,8 @@ function calendar(unit) {
   return perYear ? MONTHS.map((m) => roundSig((m * perYear) / 12, 6)) : null;
 }
 
+const names = (blocks) => blocks.map((n) => n.data?.label || n.id).join(", ");
+
 // A test coverage below 1, or null.
 const partialCoverage = (n) => {
   const c = n.data?.inspection?.coverage;
@@ -70,12 +74,50 @@ function Interval({ row, unit, schedule, basis = row.basis }) {
   );
 }
 
-export default function RbdIntervals({ graph, onApply, onView }) {
-  const found = useMemo(() => maintainedBlocks(graph), [graph]);
-  const kinds = ["proof_test", "replacement"].filter((k) => found[k].length);
+// The planned job of each block that has none: its time and cost are all the choice needs, so nobody
+// has to type an age to be told one.
+function PlannedJobs({ blocks, jobs, onChange, unit }) {
+  const set = (id, key) => (v) => onChange({ ...jobs, [id]: { ...jobs[id], [key]: v } });
+  const time = unit ? unit.toLowerCase() : null;
+  return (
+    <div className="rbd-intervals-blocks">
+      <span className="rbd-intervals-blocks-label" id="rbd-intervals-jobs">Blocks with no planned work</span>
+      <p className="text-muted sm m-0">
+        Fill in what replacing a block before it fails would take and cost, and its age is chosen. A row left blank runs to
+        failure.
+      </p>
+      <ScrollCue className="rbd-avail-imp-scroll">
+        <table className="table" aria-labelledby="rbd-intervals-jobs">
+          <thead><tr><th scope="col">Block</th><th scope="col">Planned job takes</th><th scope="col">Planned job costs</th></tr></thead>
+          <tbody>
+            {blocks.map((n) => {
+              const name = n.data?.label || n.id;
+              return (
+                <tr key={n.id}>
+                  <td>{name}{unitCount(n) > 1 && <div className="text-muted xs">each of its {unitCount(n)} units</div>}</td>
+                  <td><QuantityInput label={`What replacing ${name} takes`} unit={time} min="0" chars={6}
+                                     value={jobs[n.id]?.duration ?? ""} onChange={set(n.id, "duration")} /></td>
+                  <td><QuantityInput label={`What replacing ${name} costs`} unit={workspaceCurrency()} min="0" chars={6}
+                                     value={jobs[n.id]?.cost ?? ""} onChange={set(n.id, "cost")} /></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </ScrollCue>
+    </div>
+  );
+}
+
+export default function RbdIntervals({ graph: drawn, onApply, onView }) {
+  const [jobs, setJobs] = useState({}); // {id: {duration, cost}}, for the blocks with no planned work
+  const unplanned = useMemo(() => unplannedBlocks(drawn), [drawn]);
+  const { graph, ids: starting } = useMemo(() => withPlannedJobs(drawn, jobs), [drawn, jobs]);
+  const found = useMemo(() => maintainedBlocks(drawn), [drawn]);
+  const kinds = ["proof_test", "replacement"].filter((k) => found[k].length || (k === "replacement" && unplanned.length));
   const safety = !!graph.safety_function;
   const [schedule, setSchedule] = useState(null);
-  const kind = schedule && found[schedule].length ? schedule : kinds[0];
+  const kind = schedule && kinds.includes(schedule) ? schedule : kinds[0];
   const [target, setTarget] = useState(safety ? (graph.target_sil ? "sil" : "pfd") : "cost"); // cost | availability | pfd | sil | budget
   const [value, setValue] = useState(safety ? (graph.target_sil ? String(graph.target_sil) : "0.001") : "");
   const [allowedText, setAllowedText] = useState("");
@@ -93,6 +135,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
   const cal = calendar(unit);
   const candidates = kind ? found[kind] : [];
   const picked = candidates.filter((n) => !unticked.has(n.id));
+  const started = kind === "replacement" ? starting : [];
   const tested = (kind === "proof_test" ? picked : found.proof_test).reduce((n, b) => n + unitCount(b), 0);
   const toggle = (id) => setUnticked((prev) => {
     const next = new Set(prev);
@@ -102,7 +145,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
 
   if (!kinds.length) {
     return (
-      <div className="rbd-design rbd-intervals">
+      <div className="rbd-design rbd-intervals stack">
         <div className="ds-section-h">Maintenance and proof-test intervals</div>
         <p className="text-muted m-0">
           Give blocks <b>age replacement</b> or <b>proof tests</b> (double-click a block on the Builder tab → Cost
@@ -135,9 +178,9 @@ export default function RbdIntervals({ graph, onApply, onView }) {
         ? allowedText.split(/[\s,;]+/).filter(Boolean).map(Number)
         : null;
       let res = await optimiseIntervals({
-        graph,
+        graph: kind === "replacement" ? graph : drawn,
         schedule: kind,
-        blocks: picked.length < candidates.length ? picked.map((n) => n.id) : null,
+        blocks: picked.length < candidates.length ? [...picked.map((n) => n.id), ...started] : null,
         ...targetBody(),
         allowed: kind === "proof_test" ? allowed : null,
         stagger: kind === "proof_test" && stagger && tested > 1,
@@ -174,13 +217,15 @@ export default function RbdIntervals({ graph, onApply, onView }) {
   const together = result?.together;
 
   const apply = () => {
-    const prev = { nodes: graph.nodes, edges: graph.edges };
+    const prev = { nodes: drawn.nodes, edges: drawn.edges };
     const next = applyIntervals(graph, rows);
     onApply(next);
-    setApplied({ prev, sig: graphSignature(next) });
+    setApplied({ prev, jobs, sig: graphSignature(next) });
+    setJobs({}); // on the blocks now
   };
   const undo = () => {
     onApply(applied.prev);
+    setJobs(applied.jobs);
     setApplied(null);
   };
 
@@ -231,21 +276,23 @@ export default function RbdIntervals({ graph, onApply, onView }) {
   };
   const showTogether = together && kind === "proof_test";
   const perYear = UNITS_PER_YEAR[String(unit).trim().toLowerCase()];
+  // Nothing drawn has an age: as drawn is run to failure, one column.
+  const bare = rows.length > 0 && rows.every((r) => r.never_now) && !fixedRows.length;
   const cols = [
     ...(result?.run_to_failure ? [{ key: "never", label: "Run to failure", fig: result.run_to_failure }] : []),
-    { key: "now", label: "As drawn", fig: result?.current },
+    ...(bare ? [] : [{ key: "now", label: "As drawn", fig: result?.current }]),
     ...(showTogether ? [{ key: "together", label: "Best, tests together", fig: together.met ? together : null }] : []),
     { key: "plan", label: result?.stagger ? "Best, staggered" : "Chosen", fig: result?.plan },
   ];
   const waits = crews?.waits;
 
   return (
-    <div className="rbd-design rbd-intervals">
+    <div className="rbd-design rbd-intervals stack">
       <div className="ds-section-h">Maintenance and proof-test intervals</div>
       <p className="text-muted mt-0">
-        Every block's interval chosen together — a block whose failure stops the system is worth maintaining
-        sooner than one with a standby. Each candidate plan is scored by the diagram's exact long-run cost and
-        availability{safety ? " (PFDavg, with its common-cause groups)" : ""}.
+        Every block's interval chosen together. Each depends on how the block wears out, what its failures cost and
+        whether another block covers for it. Plans are compared by the diagram's long-run cost and
+        availability{safety ? " (PFDavg, with its common-cause groups)" : ""}, calculated rather than simulated.
       </p>
 
       {kinds.length > 1 && (
@@ -276,6 +323,10 @@ export default function RbdIntervals({ graph, onApply, onView }) {
             })}
           </div>
         </div>
+      )}
+
+      {kind === "replacement" && unplanned.length > 0 && (
+        <PlannedJobs blocks={unplanned} jobs={jobs} onChange={setJobs} unit={unit} />
       )}
 
       <div className="param-fields rbd-cheapest-inputs">
@@ -329,15 +380,15 @@ export default function RbdIntervals({ graph, onApply, onView }) {
       )}
       <div className="rbd-calc-actions">
         <button type="button" onClick={choose}
-                disabled={phase === "working" || picked.length === 0 || (target !== "cost" && value === "") || (target === "availability" && !availPct.ready) || (kind === "proof_test" && !cal && !allowedText.trim() && tested > 1)}>
+                disabled={phase === "working" || picked.length + started.length === 0 || (target !== "cost" && value === "") || (target === "availability" && !availPct.ready) || (kind === "proof_test" && !cal && !allowedText.trim() && tested > 1)}>
           {phase === "working" ? "Choosing…" : "Choose intervals"}
         </button>
         <span className="text-muted">
-          {picked.length === 0
-            ? "Tick at least one block."
-            : candidates.length > 1
-            ? `${picked.length} of ${candidates.length} blocks${picked.length < candidates.length ? "; the rest keep their intervals" : ""}`
-            : `${candidates[0].data?.label || candidates[0].id}`}
+          {picked.length + started.length === 0
+            ? (candidates.length ? "Tick at least one block." : "Fill in a planned job for at least one block.")
+            : picked.length + started.length === 1
+            ? names([...picked, ...unplanned.filter((n) => started.includes(n.id))])
+            : `${picked.length + started.length} blocks${picked.length < candidates.length ? "; the others drawn with an interval keep it" : ""}`}
         </span>
       </div>
       {job && (
@@ -399,7 +450,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                         {r.inside && <div className="text-muted xs">in the sub-system {r.inside}</div>}
                         {r.coverage != null && <div className="text-muted xs">tests find {Math.round(r.coverage * 100)}%</div>}
                       </td>
-                      <td><Interval row={{ interval: r.interval_now, offset: r.offset_now }} unit={unit} schedule={kind} basis={r.basis} /></td>
+                      <td><Interval row={{ never: r.never_now, interval: r.interval_now, offset: r.offset_now }} unit={unit} schedule={kind} basis={r.basis} /></td>
                       {showTogether && <td>{t ? <Interval row={t} unit={unit} schedule={kind} basis={r.basis} /> : "—"}</td>}
                       <td><Interval row={r} unit={unit} schedule={kind} /></td>
                     </tr>
@@ -436,6 +487,20 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                     <td>Running cost /year</td>
                     {cols.map((c) => <td key={c.key}>{c.fig?.cost_rate != null ? fmtMoney(c.fig.cost_rate * perYear) : "—"}</td>)}
                     {waits && <td>{simFig?.cost != null ? fmtMoney(simFig.cost * perYear) : "—"}</td>}
+                  </tr>
+                )}
+                {result.run_to_failure && cols.some((c) => c.key !== "never" && savedOn(result.run_to_failure, c.fig)) && (
+                  <tr>
+                    <td>Saved on running to failure{perYear > 1 ? " /year" : per(unit)}</td>
+                    {cols.map((c) => {
+                      const saved = c.key === "never" ? null : savedOn(result.run_to_failure, c.fig);
+                      return (
+                        <td key={c.key}>
+                          {saved ? <>{fmtMoney(saved.rate * (perYear > 1 ? perYear : 1))}<div className="text-muted xs">{formatPercentDecimals(saved.share, { decimals: 0 })}</div></> : "—"}
+                        </td>
+                      );
+                    })}
+                    {waits && <td>—</td>}
                   </tr>
                 )}
                 {safety ? (

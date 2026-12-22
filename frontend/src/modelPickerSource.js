@@ -87,6 +87,14 @@ export function readEntry(text, unit = "", kind = null) {
   return rate > 0 ? { value: 1 / rate, note: `${t} = a mean life of ${formatNumber(1 / rate, { sig: 5 })} ${u}` } : null;
 }
 
+// A lognormal's log-mean box from a median typed (24, or "1 day"), "" while it isn't one; and the
+// median a log-mean gives, as the box shows it.
+export function logMeanOf(median, unit = "") {
+  const m = readEntry(median, unit, "time")?.value;
+  return m > 0 ? String(roundSig(Math.log(m), 8)) : "";
+}
+export const medianOf = (mu) => (mu == null || !Number.isFinite(mu) ? "" : String(roundSig(Math.exp(mu), 6)));
+
 // Why a typed number box isn't a number, else null (blank is "not given yet", not an error).
 export function numberEntryError(text, unit = "", kind = null) {
   if (!String(text ?? "").trim() || readEntry(text, unit, kind)) return null;

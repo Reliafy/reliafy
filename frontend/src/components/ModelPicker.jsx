@@ -13,7 +13,7 @@ import { blockConversion } from "../unitConvert.js";
 import { formatNumber, formatPlain, roundSig } from "../format.js";
 import Button from "./ui/Button.jsx";
 import { rateLooksLikeMean } from "../rateCheck.js";
-import { exponentialMean, meanLooksLikeRate, numberEntryError, pickerStartSource, readEntry, smallRateText, stillToEnter } from "../modelPickerSource.js";
+import { exponentialMean, logMeanOf, meanLooksLikeRate, medianOf, numberEntryError, pickerStartSource, readEntry, smallRateText, stillToEnter } from "../modelPickerSource.js";
 import ExponentialLifeField from "./ExponentialLifeField.jsx";
 import { exponentialRate } from "../explorerModels.js";
 import { DEG, degradationLifeRef, latestOnly, savedModelRef, twoClockAt } from "../modelNext.js";
@@ -178,6 +178,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
   };
 
   // What a parameter's box takes: a time or a rate also with its unit ("12 years", "35 per million hours").
+  const [medianText, setMedianText] = useState(null); // a lognormal's median as typed, else null
   const boxKind = (id, p) => PARAMS[id]?.[p]?.[1] || null;
   const boxValue = (id, p, text) => readEntry(text, unit, boxKind(id, p))?.value ?? null;
 
@@ -341,6 +342,19 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
     const l = paramLabel(distId, p, unit);
     return repairEntry ? l.replace(/^Failure rate/, "Repair rate") : l;
   };
+  // A lognormal's log-mean from the median people have ("half are back within 24 h"): typed here, it
+  // fills the log-mean in, and a log-mean typed shows its median.
+  const medianBox = (
+    <Field key="median" label={`Median${u ? ` (${u})` : ""}`} size={grid ? undefined : "compact"} optional
+           error={numberEntryError(medianText, unit, "time")} help={readEntry(medianText, unit, "time")?.note || "Fills in the log-mean."}>
+      <TextInput type="text" inputMode="decimal" value={medianText ?? medianOf(boxValue("lognormal", "mu", pvals.mu))} onChange={(e) => {
+        setMedianText(e.target.value);
+        const next = { ...pvals, mu: logMeanOf(e.target.value, unit) };
+        setPvals(next);
+        emitParams("lognormal", next);
+      }} />
+    </Field>
+  );
   // What's still blank of a half-typed entry, for the dialog's line beside its greyed Save.
   const missing = source === "mean"
     ? stillToEnter([{ label: meanEntry, value: readEntry(meanVal, unit, "mean")?.value ?? null },
@@ -459,6 +473,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
           {distSelect(dists, distId, (id) => {
             setDistId(id);
             setPvals({});
+            setMedianText(null);
             setExpEntry({ value: "", as: "mtbf" });
             onChange(null);
           })}
@@ -470,16 +485,18 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
               setPvals(next);
               emitParams("exponential", next);
             }} />
-          ) : grid ? (dist?.params || []).map((p) => (
+          ) : grid ? [...(distId === "lognormal" ? [medianBox] : []), ...(dist?.params || []).map((p) => (
             <Field key={p} label={paramFieldLabel(p)} error={numberEntryError(pvals[p], unit, boxKind(distId, p))}
                    help={readEntry(pvals[p], unit, boxKind(distId, p))?.note}>
               <TextInput inputMode="decimal" value={pvals[p] ?? ""} onChange={(e) => {
                 const next = { ...pvals, [p]: e.target.value };
                 setPvals(next);
+                if (p === "mu") setMedianText(null);
                 emitParams(distId, next);
               }} />
             </Field>
-          )) : <div className="param-fields">
+          ))] : <div className="param-fields">
+            {distId === "lognormal" && medianBox}
             {(dist?.params || []).map((p) => (
               <Field label={paramFieldLabel(p)} key={p} size="compact" error={numberEntryError(pvals[p], unit, boxKind(distId, p))}
                      help={readEntry(pvals[p], unit, boxKind(distId, p))?.note}>
@@ -489,6 +506,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
                   onChange={(e) => {
                     const next = { ...pvals, [p]: e.target.value };
                     setPvals(next);
+                    if (p === "mu") setMedianText(null);
                     emitParams(distId, next);
                   }}
                 />

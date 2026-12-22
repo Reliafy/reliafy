@@ -5,7 +5,7 @@ import { applyRbdDesign, designRbd } from "../api.js";
 import { formatDecimals, formatNumber, formatPercent, roundSig } from "../format.js";
 import RbdCheapestDesign from "./RbdCheapestDesign.jsx";
 import RbdIntervals from "./RbdIntervals.jsx";
-import { maintainedBlocks } from "../rbdIntervals.js";
+import { maintainedBlocks, unplannedBlocks } from "../rbdIntervals.js";
 import RbdEmptyState from "./RbdEmptyState.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import { diagramGap } from "../rbdReadiness.js";
@@ -191,15 +191,15 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
   }
 
   if (graph.repairable) {
-    // Nothing to design with yet — no purchase price, no scheduled
-    // maintenance: one line on what the tab does, one on what it needs, and
-    // the way there (a sample is read-only: a copy of it can be edited).
+    // Nothing to design with yet — no purchase price, no scheduled maintenance and no
+    // block with a life and a repair to plan for: one line on what the tab does, one on what it
+    // needs, and the way there (a sample is read-only: a copy of it can be edited).
     const maintained = maintainedBlocks(graph);
     const priced = (graph.nodes || []).some((n) => ["component", "series", "parallel"].includes(n.type) && Number(n.data?.costs?.acquisition) > 0);
-    if (!priced && !maintained.replacement.length && !maintained.proof_test.length) {
+    if (!priced && !maintained.replacement.length && !maintained.proof_test.length && !unplannedBlocks(graph).length) {
       return (
         <EmptyState status className="rbd-gap" title="Design: the cheapest copies of each block, and the best maintenance intervals"
-          body="It needs a purchase price, age replacement or proof tests on a block (double-click it → Maintenance or Costs)."
+          body="It needs a block with a life and a repair, or a purchase price (double-click a block)."
           actions={readOnly
             ? (onSaveCopy ? [{ id: "save-copy", label: "Save a copy to edit", onSelect: onSaveCopy }] : [])
             : (onBuild ? [{ id: "rbd-builder", label: "Go to the Builder", onSelect: onBuild }] : [])} />
@@ -207,12 +207,12 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
     }
     // Repairable diagrams: the copies with the lowest total cost of ownership
     // (#99), and the maintenance and proof-test intervals chosen together (#228).
-    return (
-      <>
-        <RbdCheapestDesign graph={graph} onApply={onApply} onView={onView} />
-        <RbdIntervals graph={graph} onApply={onApply} onView={onView} />
-      </>
-    );
+    // The one that has something to work on comes first.
+    const parts = [
+      <RbdCheapestDesign key="copies" graph={graph} onApply={onApply} onView={onView} />,
+      <RbdIntervals key="intervals" graph={graph} onApply={onApply} onView={onView} />,
+    ];
+    return <>{priced ? parts : parts.reverse()}</>;
   }
 
   const payloadBlocks = () =>

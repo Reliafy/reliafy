@@ -18,6 +18,37 @@ export function maintainedBlocks(graph) {
   return out;
 }
 
+// The blocks that fail, are repaired and have no planned work yet: an age can be chosen for them once
+// their planned job's time or cost is known.
+export function unplannedBlocks(graph) {
+  return (graph.nodes || []).filter((n) => KINDS.has(n.type) && !n.data?.repeat_of && n.data?.model && n.data?.repair
+    && !n.data.preventive && !n.data.inspection);
+}
+
+const amount = (v) => (String(v ?? "").trim() !== "" && Number(v) > 0 ? Number(v) : null);
+const hasJob = (job) => amount(job?.duration) != null || amount(job?.cost) != null;
+
+// The diagram with the planned jobs typed for its unplanned blocks ({id: {duration, cost}}), each an
+// age replacement with its age left blank for the search to choose; and the ids of those blocks.
+export function withPlannedJobs(graph, jobs) {
+  const ids = unplannedBlocks(graph).filter((n) => hasJob(jobs[n.id])).map((n) => n.id);
+  if (!ids.length) return { graph, ids };
+  const nodes = graph.nodes.map((n) => {
+    if (!ids.includes(n.id)) return n;
+    const duration = amount(jobs[n.id].duration);
+    const cost = amount(jobs[n.id].cost);
+    return { ...n, data: { ...n.data, preventive: { policy: "age", interval: "", ...(duration != null ? { duration } : {}), ...(cost != null ? { cost } : {}) } } };
+  });
+  return { graph: { ...graph, nodes }, ids };
+}
+
+// What a plan's running cost saves on running to failure: {rate, share}, or null without both.
+export function savedOn(never, fig) {
+  if (!(never?.cost_rate > 0) || fig?.cost_rate == null) return null;
+  const rate = never.cost_rate - fig.cost_rate;
+  return { rate, share: rate / never.cost_rate };
+}
+
 // How many units a block stands for (n of an n-identical block, else 1).
 export const unitCount = (n) => (n.type === "component" ? 1 : unitsOf(n.data));
 

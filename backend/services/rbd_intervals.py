@@ -6,7 +6,8 @@
   interval of each block under age replacement, chosen together (a block whose
   failure stops the system is worth replacing sooner than one with a standby),
   by a gradient search over the exact long-run values. An interval may come
-  out as "never" (run to failure).
+  out as "never" (run to failure). A block's age may be left blank
+  (:func:`start_ages`): it runs to failure as drawn, and its age is chosen.
 * **Proof tests** (``schedule="proof_test"``): the test interval of each block
   with hidden failures, from a calendar (``allowed``: monthly, quarterly, …,
   in the diagram's unit, and the block's own interval), every combination
@@ -421,8 +422,9 @@ def plan(graph: dict, resolve_model=None, **raw) -> dict:
     """What a request will do, from the graph alone: ``{schedule, n_blocks,
     evaluations, inline}`` (``inline``: answered in the request rather than
     as a job). Raises :class:`AnalysisError` for bad input."""
-    graph = _expand(graph, resolve_model)
-    opts = _by_unit(options(**raw), _units(graph))
+    given = options(**raw)
+    graph = _expand(start_ages(graph, given.get("blocks"))[0], resolve_model)
+    opts = _by_unit(given, _units(graph))
     found = maintained(graph)
     schedule = _schedule(opts, found)
     rows = _chosen(opts, found, schedule)
@@ -432,6 +434,36 @@ def plan(graph: dict, resolve_model=None, **raw) -> dict:
     every = len(rows) == len(found["proof_test"])
     n = _evaluations(rows, allowed, bool(opts.get("stagger")) and len(rows) > 1, every)
     return {"schedule": schedule, "n_blocks": len(rows), "evaluations": n, "inline": n <= INLINE_EVALUATIONS}
+
+
+#: The age an age replacement with none set stands at until one is chosen. The search starts from the
+#: blocks' lives, so what this is changes nothing.
+_NO_AGE = 1000.0
+
+
+def start_ages(graph: dict, blocks=None) -> tuple[dict, set]:
+    """The diagram ready to choose ages for the blocks whose age replacement has none yet (its
+    planned job's time and cost are what the choice needs), and those blocks' ids. One that isn't
+    among ``blocks``, when they're given, runs to failure. Raises :class:`AnalysisError` for a
+    planned job that takes nothing and costs nothing."""
+    nodes, started = [], set()
+    for node in (graph or {}).get("nodes") or []:
+        data = node.get("data") or {}
+        pm = data.get("preventive")
+        if not (isinstance(pm, dict) and (pm.get("policy") or "age") == "age" and _blank(pm.get("interval"))):
+            nodes.append(node)
+            continue
+        if blocks and node.get("id") not in blocks:
+            nodes.append({**node, "data": {k: v for k, v in data.items() if k != "preventive"}})
+            continue
+        paid = [_float(pm.get(k), f"planned {k} of {_label(node)}") for k in ("duration", "cost")
+                if not _blank(pm.get(k)) and not isinstance(pm.get(k), dict)]
+        if not any(v > 0 for v in paid) and not isinstance(pm.get("duration"), dict):
+            raise AnalysisError(f"Give what a planned replacement of {_label(node)} takes or costs: free and "
+                                "instant, it would be done all the time.")
+        started.add(node.get("id"))
+        nodes.append({**node, "data": {**data, "preventive": {**pm, "interval": _NO_AGE}}})
+    return ({**graph, "nodes": nodes} if nodes else graph), started
 
 
 # ---------------------------------------------------------------------------
@@ -598,6 +630,8 @@ def optimise(graph: dict, resolve_model=None, **raw) -> dict:
     crews are limited and ``assume_unlimited_crews`` wasn't given. Raises
     :class:`AnalysisError`."""
     as_saved = graph or {}
+    given = options(**raw)
+    graph, started = start_ages(graph, given.get("blocks"))
     graph = _expand(graph, resolve_model)
     ra.require_blocks(graph)
     if not (graph or {}).get("repairable"):
@@ -606,11 +640,13 @@ def optimise(graph: dict, resolve_model=None, **raw) -> dict:
 
     drawn = _as_drawn(graph)
     units = _units(drawn)
-    opts = _by_unit(options(**raw), units)
+    opts = _by_unit(given, units)
     found = maintained(drawn)
     schedule = _schedule(opts, found)
     chosen = _chosen(opts, found, schedule)
     ids = [r["id"] for r in chosen]
+    # The units (an n-identical block's are its own) that run to failure as the diagram is drawn.
+    unset = {i for i in ids if (units.get(i) or {"id": i})["id"] in started}
     safety = bool(graph.get("safety_function"))
     unit = (graph.get("unit") or "").strip()
     min_av, max_cost, target = _target(opts, safety)
@@ -637,13 +673,13 @@ def optimise(graph: dict, resolve_model=None, **raw) -> dict:
     partial = found["partial"] if schedule == "proof_test" else []
     try:
         result = _choose(drawn, resolve_model, with_ccf, schedule, ids, allowed, stagger, min_av, max_cost,
-                         opts, safety, unit, partial)
+                         opts, safety, unit, partial, unset)
     except NotImplementedError as exc:
         if not (with_ccf and str(exc).startswith(("Common-cause", "Node(s)"))):
             raise
         common_cause = left_out(ra._component_message(client_message(exc), labels))
         result = _choose(drawn, resolve_model, False, schedule, ids, allowed, stagger, min_av, max_cost, opts,
-                         safety, unit, partial)
+                         safety, unit, partial, unset)
     if groups and common_cause is None:
         status = result.pop("common_cause_status", None) or {}
         common_cause = ({"groups": groups, "included": True, "note": None} if status.get("included")
@@ -655,6 +691,8 @@ def optimise(graph: dict, resolve_model=None, **raw) -> dict:
     intervals, offsets = result.pop("intervals"), result.pop("offsets")
     rows = _rows(chosen, intervals, offsets, schedule)
     for row in rows:
+        if row["id"] in unset:
+            row.update(interval_now=None, never_now=True, changed=not row["never"])
         own = next((p for p in partial if p["id"] == row["id"]), None)
         if own is not None:
             row["coverage"], row["full_test"] = own["coverage"], _full_test(own)
@@ -735,7 +773,7 @@ def _untested(planned, partial: list, safety: bool, cost, availability) -> list:
 
 
 def _choose(drawn: dict, resolve_model, with_ccf: bool, schedule: str, ids: list, allowed: Optional[dict],
-            stagger: bool, min_av, max_cost, opts: dict, safety: bool, unit: str, partial=()) -> dict:
+            stagger: bool, min_av, max_cost, opts: dict, safety: bool, unit: str, partial=(), unset=frozenset()) -> dict:
     """The library's choice on the diagram (with or without its common-cause
     groups), and the figures as drawn and with the plan, exactly (as if every
     repair started at once where the crews are limited)."""
@@ -809,7 +847,7 @@ def _choose(drawn: dict, resolve_model, with_ccf: bool, schedule: str, ids: list
             never = _figures(cost0, av0, safety, min_av, max_cost) if av0 is not None else None
         except (ValueError, NotImplementedError):
             never = None
-    now_cost, now_av, now_reason = _exact(twin)
+    now_cost, now_av, now_reason = _exact(twin.with_intervals({n: math.inf for n in unset}) if unset else twin)
     current = _figures(now_cost, now_av, safety, min_av, max_cost) if now_av is not None else None
     try:
         basis = planned.analysis_routes()["mean_availability"].route

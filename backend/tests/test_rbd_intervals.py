@@ -7,6 +7,7 @@ Checked against RePyability directly (the same choice and figures, its own
 documented examples), the applied diagram against the plan (in the app's
 analysis and in Download as Python), and through the app, the queue and MCP."""
 
+import copy
 import json
 
 import matplotlib
@@ -231,6 +232,36 @@ def test_replacement_says_what_running_to_failure_costs():
     assert out["run_to_failure"]["cost_rate"] == pytest.approx(never.expected_cost_rate(), rel=1e-12)
     assert out["run_to_failure"]["availability"] == pytest.approx(never.mean_availability(), rel=1e-12)
     assert ri.optimise(_sif(), allowed=CAL)["run_to_failure"] is None  # proof tests: no such thing
+
+
+def test_an_age_left_blank_is_chosen_and_counts_as_run_to_failure_until_then():
+    """The age is what's being looked for: asking for one first turned people away."""
+    whole = _plant_of_two()
+    blank = copy.deepcopy(whole)
+    for n in blank["nodes"]:
+        if (n.get("data") or {}).get("preventive"):
+            n["data"]["preventive"]["interval"] = ""
+    given, out = ri.optimise(whole), ri.optimise(blank)
+    assert out["plan"] == given["plan"] and out["run_to_failure"] == given["run_to_failure"]
+    assert {n: r["interval"] for n, r in _rows(out).items()} == {"a": 589.6, "b": 497.0}
+    assert all(r["interval_now"] is None and r["never_now"] and r["changed"] for r in out["blocks"])
+    assert out["current"]["cost_rate"] == pytest.approx(out["run_to_failure"]["cost_rate"], rel=1e-9)
+    assert ri.apply_plan(blank, out["blocks"]) == ri.apply_plan(whole, given["blocks"])
+    # Chosen for one block, the other runs to failure; and one that's drawn with an age keeps it.
+    alone = ri.optimise(blank, blocks=["a"])
+    assert list(_rows(alone)) == ["a"] and alone["fixed"] == []
+    mixed = copy.deepcopy(blank)
+    next(n for n in mixed["nodes"] if n["id"] == "b")["data"]["preventive"]["interval"] = 497.0
+    now = ri.optimise(mixed)
+    assert now["run_to_failure"]["cost_rate"] > now["current"]["cost_rate"] > now["plan"]["cost_rate"]
+    assert ri.plan(blank)["n_blocks"] == ri.plan(whole)["n_blocks"]
+
+
+def test_a_planned_job_that_takes_and_costs_nothing_is_asked_about():
+    g = _plant_of_two()
+    g["nodes"][2]["data"]["preventive"] = {"policy": "age", "interval": None}
+    with pytest.raises(ra.AnalysisError, match="takes or costs"):
+        ri.optimise(g)
 
 
 def test_identical_units_tested_at_different_times_are_drawn_apart():

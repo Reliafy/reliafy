@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyIntervals, drawnApart, maintainedBlocks, unitCount } from "./rbdIntervals.js";
+import { applyIntervals, drawnApart, maintainedBlocks, savedOn, unitCount, unplannedBlocks, withPlannedJobs } from "./rbdIntervals.js";
 
 const age = (interval) => ({ policy: "age", interval, cost: 2000 });
 const graph = (task) => ({
@@ -38,4 +38,27 @@ test("units tested at different times: the block is drawn as its units, each wit
   assert.equal(new Set(out.nodes.map((n) => n.id)).size, out.nodes.length);
   // Fed by the pump before them, joined into what came after.
   assert.deepEqual(out.edges.filter((e) => e.source === "c1").map((e) => e.target), units.map((n) => n.id));
+});
+
+test("a block with a life and a repair can have its age chosen from its planned job alone", () => {
+  const g = graph({ model: { distribution_id: "weibull" }, repair: { distribution_id: "lognormal" } });
+  assert.deepEqual(unplannedBlocks(g).map((n) => n.id), ["c1", "pl2"]);
+  assert.deepEqual(withPlannedJobs(g, {}), { graph: g, ids: [] });
+  // A row with nothing in it, or a 0, isn't a planned job.
+  const { graph: asked, ids } = withPlannedJobs(g, { c1: { duration: "6.25", cost: "2000" }, pl2: { duration: "", cost: "0" } });
+  assert.deepEqual(ids, ["c1"]);
+  assert.deepEqual(data(asked, "c1").preventive, { policy: "age", interval: "", duration: 6.25, cost: 2000 });
+  assert.equal(data(asked, "pl2").preventive, undefined);
+  // The chosen age goes on it; "never" leaves the block as it was.
+  assert.equal(data(applyIntervals(asked, [{ id: "c1", interval: 3353 }]), "c1").preventive.interval, 3353);
+  assert.equal(data(applyIntervals(asked, [{ id: "c1", interval: null, never: true }]), "c1").preventive, undefined);
+  // One with planned work already, or with no repair, isn't asked about.
+  assert.equal(unplannedBlocks(graph({ model: {}, repair: {}, preventive: age(100) })).length, 0);
+  assert.equal(unplannedBlocks(graph({ model: {} })).length, 0);
+});
+
+test("what a plan saves on running to failure", () => {
+  assert.deepEqual(savedOn({ cost_rate: 10 }, { cost_rate: 7 }), { rate: 3, share: 0.3 });
+  assert.equal(savedOn(null, { cost_rate: 7 }), null);
+  assert.equal(savedOn({ cost_rate: 10 }, { cost_rate: null }), null);
 });

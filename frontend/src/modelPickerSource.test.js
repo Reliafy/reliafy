@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { exponentialMean, meanLooksLikeRate, numberEntryError, pickerStartSource, smallRateText, sourceLikeOthers, readEntry, typicalLife } from "./modelPickerSource.js";
-import { stillToEnter } from "./modelPickerSource.js";
+import { logMeanOf, medianOf, stillToEnter } from "./modelPickerSource.js";
 
 test("the picker reopens on the tab the user chose, not Mean (NET-J04)", () => {
   // A new RBD block: Mean first, as before.
@@ -109,4 +109,14 @@ test("a half-typed distribution names its blank box; an untouched one says nothi
   assert.equal(stillToEnter([mean, spread]), "Spread σ (log-std)");
   assert.equal(stillToEnter([{ ...mean, value: null }, spread]), null);
   assert.equal(stillToEnter([mean, { ...spread, value: 1 }]), null);
+});
+
+test("a lognormal's log-mean from the median people have, and back", () => {
+  assert.equal(logMeanOf("24", "Hours"), "3.1780538");
+  assert.equal(logMeanOf("1 day", "Hours"), "3.1780538");
+  assert.equal(logMeanOf("", "Hours"), "");
+  assert.equal(logMeanOf("0", "Hours"), "");
+  assert.equal(logMeanOf("soon", "Hours"), "");
+  assert.equal(medianOf(3.1780538), "24");
+  assert.equal(medianOf(null), "");
 });
