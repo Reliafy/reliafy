@@ -39,14 +39,30 @@ def in_use(store, org: str, kind: str) -> int:
     return sum(1 for label in labels for n in store.nodes(org, label) if _live(n))
 
 
+def cap_of(m, kind: str) -> int | None:
+    """The cap this caller has on ``kind``, or None: no cap."""
+    return (getattr(m, "free_caps", None) or {}).get(kind)
+
+
+def room(m, kind: str, adding: int) -> dict | None:
+    """How a change that adds many at once (an import) sits against the cap: {now, adding,
+    max, room, fits}, or None without one. Asked before anything is written, so a change that
+    doesn't fit writes nothing."""
+    cap = cap_of(m, kind)
+    if cap is None:
+        return None
+    now = in_use(m.s, m.org, kind)
+    left = max(0, cap - now)
+    return {"now": now, "adding": adding, "max": cap, "room": left, "fits": adding <= left}
+
+
 def check(m, label: str, adding: int = 1) -> None:
     """Refuse a change that would take a Free workspace past its cap for
     ``label``'s kind; nothing for anyone without caps."""
-    caps = getattr(m, "free_caps", None)
     kind = KIND_OF.get(label)
-    if not caps or kind is None or caps.get(kind) is None or adding <= 0:
+    cap = cap_of(m, kind) if kind else None
+    if cap is None or adding <= 0:
         return
-    cap = caps[kind]
     if in_use(m.s, m.org, kind) + adding <= cap:
         return
     one, many = _NOUNS[kind]

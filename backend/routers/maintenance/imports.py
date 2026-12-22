@@ -8,7 +8,9 @@ from starlette.concurrency import run_in_threadpool
 
 from backend.maintenance.service import Invalid, Maintenance, NotFound
 from backend.errors import client_message
-from backend.routers.maintenance._base import maintenance, maintenance_write, router, _run
+from backend.routers.maintenance._base import (
+    maintenance, maintenance_write, router, tree_maintenance, tree_maintenance_write, _run,
+)
 
 
 @router.get("/proposals")
@@ -59,7 +61,7 @@ async def import_sheet(file: UploadFile = File(...), dry_run: bool = Form(False)
 
 @router.get("/hierarchy/export")
 def export_hierarchy(position_id: str | None = None, format: str = "xlsx",
-                     m: Maintenance = Depends(maintenance)) -> Response:
+                     m: Maintenance = Depends(tree_maintenance)) -> Response:
     """The asset tree (or the branch at position_id) as the Excel workbook (Hierarchy,
     Locations, Classes, Read me) or a CSV of the Hierarchy sheet (see hierarchy.py)."""
     from backend.maintenance import hierarchy
@@ -82,9 +84,10 @@ def export_hierarchy(position_id: str | None = None, format: str = "xlsx",
 
 @router.post("/hierarchy/import")
 async def import_hierarchy(file: UploadFile = File(...), dry_run: bool = Form(True),
-                           m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+                           m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """The asset tree from the export's workbook or CSV (or a sheet made by hand with
-    its columns): every row checked, then all of it or nothing (see hierarchy.py)."""
+    its columns): every row checked, then all of it or nothing (see hierarchy.py). A file past
+    the Free plan's limit on the tree's lines is refused whole (402)."""
     from backend.maintenance import hierarchy
 
     data = await file.read(10 * 1024 * 1024 + 1)

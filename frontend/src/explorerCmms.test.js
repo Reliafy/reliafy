@@ -19,7 +19,7 @@ test("without the rest of Maintenance: Summary and Failure reports only", () => 
     assert.equal(arrangementOf("classes", null), "positions");
     const ids = summaryActions(pos, { mode: "positions" }).map((a) => a.id);
     assert.ok(ids.includes("report-new") && ids.includes("tree-new"));
-    assert.ok(!ids.includes("event-log") && !ids.includes("tree-export"));
+    assert.ok(!ids.includes("event-log") && ids.includes("tree-export"));
   } finally {
     setExplorerCmms(true);
   }

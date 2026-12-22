@@ -9,6 +9,9 @@ import "../views/Maintenance.css";
 import "./TreeSheetPane.css";
 import { Radio } from "./ui/Controls.jsx";
 import { CardHeader } from "./ui/Card.jsx";
+import ProPrompt from "./ui/ProPrompt.jsx";
+import { CapRefusal } from "./StorageCap.jsx";
+import { isCapRefusal } from "../plan.js";
 import Fold from "./ui/Fold.jsx";
 
 // The asset tree in a spreadsheet, in the Explorer's table area beside the tree (no modal):
@@ -63,7 +66,7 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
       if (input.current) input.current.value = "";
       onChanged?.(doneText(out));
     } catch (e) {
-      setFailed(saveErrorText(e, { what: "import it", offline: navigator.onLine === false }));
+      setFailed(isCapRefusal(e) ? e : saveErrorText(e, { what: "import it", offline: navigator.onLine === false }));
     } finally {
       setImporting(false);
     }
@@ -100,7 +103,7 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
                onChange={(e) => pick(e.target.files?.[0])} />
       </label>
       {checking && <p className="text-muted sm wrap-anywhere m-0" role="status">Checking every row…</p>}
-      {failed && <p className="field-error" role="alert">{failed}</p>}
+      {failed && (isCapRefusal(failed) ? <CapRefusal error={failed} /> : <p className="field-error" role="alert">{failed}</p>)}
       {done && (
         <div className="ts-done" role="status">
           <p><strong>Imported.</strong> {done.summary}</p>
@@ -117,6 +120,7 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
             </Fold>
           )}
           {notInFileText(report) && <p className="text-muted sm wrap-anywhere m-0">{notInFileText(report)}</p>}
+          {report.cap && <ProPrompt role="alert">{report.cap}</ProPrompt>}
           {roomText(report) && <p className="text-muted sm wrap-anywhere m-0">{roomText(report)}</p>}
           {problems.length > 0 && (
             <>

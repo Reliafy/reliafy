@@ -39,7 +39,14 @@ export function notInFileText(r) {
 }
 
 // How many lines fit in the workspace: "Room for 19,694 more positions." (the limit a problem when not).
+// On Free, its own limit on the tree's lines (positions, items and locations together) is the one that
+// counts; past it, the Pro prompt (r.cap) says so instead.
 export function roomText(r) {
+  const free = r?.limits?.tree_lines;
+  if (free) {
+    if (!free.adding || !free.fits) return null;
+    return `Fits: adds ${n(free.adding, "line")}, with room for ${formatCount(free.room - free.adding)} more on the Free plan.`;
+  }
   const lim = r?.limits?.positions;
   if (!lim) return null;
   const adding = lim.adding || 0;
@@ -66,6 +73,7 @@ export function importBlocker(r, { viewOnly = null } = {}) {
   if (viewOnly) return viewOnly;
   if (!r) return "Check the file first.";
   if (r.problem_count || (r.problems || []).length) return "Fix the problems in the file, then check it again.";
+  if (r.cap) return "The file is too big for the Free plan.";
   const changes = ["positions_created", "positions_updated", "positions_moved", "locations_created", "classes_created",
     "items_created", "items_updated", "locations_updated", "classes_updated", "counters_created", "readings_added"].some((k) => r[k]);
   if (!changes) return "Nothing to import: the tree already matches the file.";

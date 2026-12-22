@@ -173,3 +173,104 @@ def test_no_caps_in_a_team_or_for_maintenance_users(api, monkeypatch):
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"plain@example.org"})
     for k in range(7):
         assert api["client"].post(f"{M}/positions", json={"name": f"Q{k}"}).status_code == 200
+
+
+# -- the tree in Excel, both ways (22 Dec 2026)
+
+def _import(client, rows, dry_run=False, header=("Path",)):
+    """The tree sheet as a CSV of ``rows`` (a path alone, or one cell per ``header``)."""
+    import csv
+    import io
+
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(header)
+    for row in rows:
+        w.writerow([row] if isinstance(row, str) else row)
+    return client.post(f"{M}/hierarchy/import", files={"file": ("tree.csv", out.getvalue().encode(), "text/csv")},
+                       data={"dry_run": str(dry_run).lower()})
+
+
+def test_the_tree_exports_and_imports_again(api):
+    client = api["client"]
+    header = ("Path", "Location", "Item", "Installed on")
+    done = _import(client, [("Plant", "Site", "", ""), ("Plant > Pump", "Site", "Pump set", "2025-03-15")], header=header)
+    assert done.status_code == 200, done.text
+    assert done.json()["positions_created"] == 2 and done.json()["items_created"] == 1
+    assert "tree_lines" not in done.json()["limits"]  # no Free limit with billing off
+    book = client.get(f"{M}/hierarchy/export")
+    assert book.status_code == 200 and "spreadsheetml" in book.headers["content-type"]
+    again = client.post(f"{M}/hierarchy/import", files={"file": ("tree.xlsx", book.content)}, data={"dry_run": "true"})
+    assert again.status_code == 200, again.text
+    assert again.json()["ok"] and again.json()["positions_unchanged"] == 2 and not again.json()["positions_created"]
+
+
+def test_an_import_past_the_free_limit_writes_nothing(api, monkeypatch):
+    from backend import config
+
+    monkeypatch.setattr(config, "BILLING_ENABLED", True)
+    client, store = api["client"], api["store"]
+    assert client.post(f"{M}/positions", json={"name": "Plant"}).status_code == 200
+    before, events = store.snapshot(), store.event_count(UID)
+    # Three positions, an item and a location: 5 more lines beside the one there.
+    header = ("Path", "Location", "Item", "Installed on")
+    rows = [("Pump", "Site", "Pump set", "2025-03"), ("Motor", "", "", ""), ("Valve", "", "", "")]
+    preview = _import(client, rows, dry_run=True, header=header).json()
+    assert preview["limits"]["tree_lines"] == {"now": 1, "adding": 5, "max": 5, "room": 4, "fits": False}
+    assert not preview["ok"] and "5 lines" in preview["cap"] and "nothing is imported" in preview["summary"]
+    refused = _import(client, rows, header=header)
+    assert refused.status_code == 402
+    assert refused.json()["code"] == "cap" and refused.json()["upgrade"] and refused.json()["detail"] == preview["cap"]
+    assert store.snapshot() == before and store.event_count(UID) == events
+    # One line fewer fits, exactly to the limit; the same file again adds nothing, so it's never over.
+    done = _import(client, rows[:2], header=header)
+    assert done.status_code == 200, done.text
+    assert client.get("/api/billing").json()["usage"]["tree_lines"] == 5
+    assert _import(client, rows[:2], dry_run=True, header=header).json()["ok"]
+
+
+def test_no_import_limit_on_pro_or_in_a_team(api, monkeypatch):
+    from backend import config
+    from backend.services import billing as billing_service
+
+    monkeypatch.setattr(config, "BILLING_ENABLED", True)
+    rows = [f"P{k}" for k in range(9)]
+    real = billing_service.account
+    monkeypatch.setattr(billing_service, "account", lambda db, uid: {**real(db, uid), "active_plan": "pro"})
+    assert _import(api["client"], rows).status_code == 200
+    monkeypatch.setattr(billing_service, "account", real)
+    _in_team(api)
+    assert _import(api["client"], rows).status_code == 200
+
+
+def test_an_import_leaves_out_what_the_account_cant_set_by_hand(api):
+    header = ("Path", "Item", "Installed on", "Item class", "Counter", "Reading")
+    out = _import(api["client"], [("Pump", "Pump set", "2025-03", "Rotating > Pumps", "hours", "1200")],
+                  header=header).json()
+    assert out["positions_created"] == 1 and not out["classes_created"] and not out["counters_created"]
+    assert {n["text"].split(" is left out")[0] for n in out["notes"]} == {"Item class", "Counter"}
+    store = api["store"]
+    assert not store.nodes(UID, "ItemClass") and not store.nodes(UID, "MeasurementPoint")
+
+
+def test_an_export_leaves_out_what_the_account_cant_read(api, monkeypatch):
+    from backend import config
+
+    header = ("Path", "Item", "Installed on", "Item class", "Counter", "Reading")
+    row = [("Pump", "Pump set", "2025-03", "Rotating", "hours", "1200")]
+    monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"plain@example.org"})
+    assert _import(api["client"], row, header=header).json()["counters_created"] == 1
+    full = api["client"].get(f"{M}/hierarchy/export", params={"format": "csv"}).text
+    assert "1200" in full and "Rotating" in full
+    monkeypatch.setattr(config, "MAINTENANCE_EMAILS", set())
+    plain = api["client"].get(f"{M}/hierarchy/export", params={"format": "csv"}).text
+    assert "Pump set" in plain and "1200" not in plain and "Rotating" not in plain
+
+
+def test_a_view_only_member_can_export_and_not_import(api, monkeypatch):
+    from backend.services import access as access_service
+
+    assert _import(api["client"], ["Pump"]).status_code == 200
+    monkeypatch.setattr(access_service, "workspace_write_denial", lambda ctx: (403, {"detail": "View only."}))
+    assert api["client"].get(f"{M}/hierarchy/export").status_code == 200
+    assert _import(api["client"], ["Motor"]).status_code == 403

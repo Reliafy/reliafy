@@ -40,7 +40,10 @@ How a row finds its place and its match (the same rules the Read me sheet gives)
   last; the same reading again changes nothing, and an earlier one is left alone with a note.
 
 Every row is checked before anything is written; with any problem nothing is
-written. ``dry_run`` reports what would happen. Redundancy sets, RCM, tasks and
+written. ``dry_run`` reports what would happen. A Free account's limit on the tree's lines is
+part of that check: a file that doesn't fit is refused whole (FreeCapReached), never cut short.
+An account with the asset tree alone (``cmms`` off, access.py) exports and imports it without
+counters and item classes, which it can't set by hand either. Redundancy sets, RCM, tasks and
 measurements other than a counter's reading aren't in the file (export leaves them where they are; import
 never touches them).
 """
@@ -51,6 +54,7 @@ import csv
 import io
 import re
 
+from backend.maintenance.core import free_caps
 from backend.maintenance.service import (
     MAX_ITEM_CLASSES, MAX_ITEMS, MAX_POSITIONS, USAGE_UNITS, Invalid, Maintenance, NotFound, _is_calendar,
     _norm_unit, _readings, _text, dated,
@@ -366,14 +370,15 @@ def export(m: Maintenance, position_id: str | None = None) -> dict:
         if fitted:
             item, f = fitted
             cid = reg.item_class.get(item["id"])
-            cid = cid if cid in reg.classes else None
+            cid = cid if cid in reg.classes and m.cmms else None
             if cid:
                 used_classes.add(cid)
             row |= {"item_id": item["id"], "item": item.get("name", ""), "serial": item.get("serial", ""),
                     "part_number": item.get("part_number", ""), "manufacturer": item.get("manufacturer", ""),
                     "model": item.get("model", ""), "item_class": SEP.join(reg.class_path(cid)) if cid else "",
                     "installed_on": _installed(f)}
-        row |= _counter_export(m, pid)
+        if m.cmms:
+            row |= _counter_export(m, pid)
         rows.append({field: row.get(field, "") for field, _, _ in COLUMNS})
 
     def tree(parent_of, ids, path_of, wanted=None):
@@ -387,7 +392,8 @@ def export(m: Maintenance, position_id: str | None = None) -> dict:
         return sorted(ids, key=lambda x: [s.lower() for s in path_of(x)] + [x])
 
     loc_ids = tree(reg.loc_parent, list(reg.locations), reg.loc_path, used_locs if position_id else None)
-    class_ids = tree(reg.class_parent, list(reg.classes), reg.class_path, used_classes if position_id else None)
+    class_ids = tree(reg.class_parent, list(reg.classes) if m.cmms else [], reg.class_path,
+                     used_classes if position_id else None)
     locations = [{"id": lid, "path": SEP.join(reg.loc_path(lid)),
                   "description": reg.locations[lid].get("description", "")} for lid in loc_ids]
     classes = [{"id": cid, "path": SEP.join(reg.class_path(cid)), "code": reg.classes[cid].get("code", ""),
@@ -627,6 +633,7 @@ class _Plan:
         self.class_update: dict[str, dict] = {}
         self.cols: dict[str, str] = {}
         self.matched: dict[str, _Row] = {}
+        self.left_out: dict[str, int] = {}  # column -> rows that filled it in, for an account without it
 
     def problem(self, sheet: str, n: int | None, text: str) -> None:
         self.n_problems += 1
@@ -682,6 +689,9 @@ class _Plan:
                                     (CLASSES, sheets.get("classes") or [], False)):
             if not rows:
                 continue
+            if not is_loc and not self.m.cmms:
+                self.note(sheet, None, "Left out: this account's asset tree has no item classes.")
+                continue
             cols = _columns(list(rows[0][1].keys()), SIDE_ALIASES)
             if "path" not in cols:
                 self.problem(sheet, None, f"The {sheet} sheet has no Path column.")
@@ -723,6 +733,16 @@ class _Plan:
                 else:
                     self.item_class(parts, n, sheet, code, desc)
 
+    def _leave_out(self, r: _Row) -> None:
+        """What an account with the asset tree alone can't set by hand, an import doesn't either:
+        a row's item class and its counter go unread, each said once (report)."""
+        if r.item["class"]:
+            r.item["class"] = []
+            self.left_out["Item class"] = self.left_out.get("Item class", 0) + 1
+        if any(str(v or "").strip() for v in r.counter.values()):
+            r.counter = dict.fromkeys(r.counter, "")
+            self.left_out["Counter"] = self.left_out.get("Counter", 0) + 1
+
     # -- the hierarchy rows
 
     def hierarchy(self, rows: list[tuple[int, dict]]) -> None:
@@ -753,6 +773,8 @@ class _Plan:
                                          "installed_on")}
             r.item["class"] = split_path(get("item_class"))
             r.counter = {f: get(f) for f in ("counter", "reading", "read_on")}
+            if not m.cmms:
+                self._leave_out(r)
             try:
                 if not r.name:
                     raise Invalid("The position's name is blank: give a Path or a Name.")
@@ -1158,6 +1180,18 @@ class _Plan:
                 self.problem(HIERARCHY, None, f"This workspace can hold {lim['max']:,} {what}; it has "
                                               f"{lim['now']:,}, so there's room for {lim['room']:,} and the file "
                                               f"adds {lim['adding']:,}.")
+        # The Free plan's limit on the tree's lines, on its own (``cap``): Pro lifts it, or a smaller file.
+        lines = free_caps.room(m, "tree_lines", len(created) + items_new + len(self.loc_new))
+        cap = None
+        if lines is not None:
+            limits["tree_lines"] = lines
+            if not lines["fits"]:
+                cap = (f"The Free plan holds {lines['max']:,} lines in the asset tree (positions, items and "
+                       f"locations together). You have {lines['now']:,} and the file adds {lines['adding']:,}, so "
+                       "nothing is imported. Upgrade to Pro for unlimited lines, or import a smaller file.")
+        for column, rows in self.left_out.items():
+            self.note(HIERARCHY, None, f"{column} is left out ({_n(rows, 'row')}): this account's asset tree has "
+                                       f"no {'item classes' if column == 'Item class' else 'counters'}.")
         if defaulted:
             self.note(HIERARCHY, None, f"{defaulted} item{'s' if defaulted != 1 else ''} with Installed on unknown "
                                        f"go in as fitted on or before today ({m.today()}): "
@@ -1172,11 +1206,11 @@ class _Plan:
             "items_created": items_new, "items_fitted": items_fitted, "items_updated": items_updated,
             "counters_created": counters_new, "readings_added": readings_new,
         }
-        out = {"dry_run": dry_run, "ok": self.n_problems == 0, **counts,
+        out = {"dry_run": dry_run, "ok": self.n_problems == 0 and cap is None, "cap": cap, **counts,
                "problems": self.problems, "problem_count": self.n_problems, "notes": self.notes,
                "limits": limits, "moves": [{"row": r.n, "name": r.name, "from": SEP.join(reg.path(r.match)),
                                             "to": SEP.join(self.final_path(r))} for r in moved[:50]],
-               "summary": summary_text(counts, self.n_problems, dry_run)}
+               "summary": summary_text(counts, self.n_problems, dry_run, fits=cap is None)}
         return out
 
     def final_path(self, r: _Row) -> list[str]:
@@ -1372,7 +1406,7 @@ def _n(count: int, one: str, many: str | None = None) -> str:
     return f"{count:,} {one if count == 1 else many or one + 's'}"
 
 
-def summary_text(c: dict, problems: int, dry_run: bool) -> str:
+def summary_text(c: dict, problems: int, dry_run: bool, fits: bool = True) -> str:
     """One line: 'Will create 312 positions, 40 locations, 18 classes and 290 items; 3 problems.'"""
     made = [_n(c[k], one, many) for k, one, many in (
         ("positions_created", "position", None), ("locations_created", "location", None),
@@ -1393,6 +1427,8 @@ def summary_text(c: dict, problems: int, dry_run: bool) -> str:
         line = line[0].upper() + line[1:]
     if problems:
         return f"Fix {_n(problems, 'problem')} first: nothing is imported until then."
+    if not fits:
+        return "Too big for the Free plan: nothing is imported."
     return line + "."
 
 
@@ -1413,6 +1449,8 @@ def run(m: Maintenance, sheets: dict, dry_run: bool = True) -> dict:
     if plan.n_problems:
         first = "; ".join((f"Row {p['row']}: " if p["row"] else "") + p["text"] for p in plan.problems[:5])
         raise Invalid(f"Nothing imported: {_n(plan.n_problems, 'problem')} to fix first. {first}")
+    if out["cap"]:
+        raise free_caps.FreeCapReached(out["cap"])
     plan.apply()
     out["dry_run"] = False
     out["summary"] = summary_text({k: out[k] for k in out if isinstance(out[k], int)}, 0, False)

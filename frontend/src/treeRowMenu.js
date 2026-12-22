@@ -84,11 +84,11 @@ export function summaryActions(r, { mode, viewOnly = null } = {}) {
   } else if (r.type === "item") {
     out.push(write({ id: "tree-rename", label: "Rename…" }, viewOnly));
   }
-  // With the tree and failure reports alone (explorerTabs.js explorerCmms): no event log or export,
-  // the rest of Maintenance's.
+  // With the tree and failure reports alone (explorerTabs.js explorerCmms): no event log, the rest of
+  // Maintenance's. Export comes with the tree (22 Dec 2026).
   return explorerCmms() ? out : out.filter((a) => !CMMS_ACTIONS.has(a.id));
 }
-const CMMS_ACTIONS = new Set(["event-log", TREE_EXPORT.id]);
+const CMMS_ACTIONS = new Set(["event-log"]);
 
 // A tab's own adds first, then a line, then the rest (the rest alone with no adds).
 export function addsFirst(adds, rest) {

@@ -27,6 +27,10 @@ test("what isn't in the file, and what fits", () => {
   assert.equal(roomText(PREVIEW), "Fits: adds 312 positions, with room for 19,588 more.");
   assert.equal(roomText({ limits: { positions: { adding: 5, room: 2, fits: false } } }), "Doesn't fit: adds 5 positions, and there's room for 2.");
   assert.equal(roomText({ limits: { positions: { adding: 0, room: 2, fits: true } } }), null);
+  // On Free, its own limit on the tree's lines is the one that counts.
+  const free = (adding, room, fits) => ({ limits: { positions: { adding, room: 19900, fits: true }, tree_lines: { adding, room, max: 5, fits } } });
+  assert.equal(roomText(free(3, 5, true)), "Fits: adds 3 lines, with room for 2 more on the Free plan.");
+  assert.equal(roomText(free(8, 5, false)), null); // the Pro prompt says it
 });
 
 test("problems are listed by sheet, then row, with where they are", () => {
@@ -41,6 +45,7 @@ test("Import waits for a clean check with something to change", () => {
   assert.equal(importBlocker({ ...PREVIEW, problems: [], problem_count: 0 }), null);
   assert.match(importBlocker({ positions_unchanged: 3, problems: [] }), /already matches/);
   assert.equal(importBlocker(PREVIEW, { viewOnly: "View only" }), "View only");
+  assert.match(importBlocker({ positions_created: 8, problems: [], cap: "The Free plan holds 5 lines…" }), /too big for the Free plan/);
   assert.equal(doneText({ summary: "Created 3 positions." }), "Imported. Created 3 positions.");
 });
 

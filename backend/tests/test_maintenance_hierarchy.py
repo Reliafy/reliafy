@@ -366,9 +366,11 @@ def test_rest_export_preview_import_and_again(api):
     bad = up(b"Path\nNowhere > X\n", "bad.csv", dry_run="false")
     assert bad.status_code == 422 and "Nothing imported" in bad.json()["detail"]
     assert up(b"\x00\x01garbage", "x.xlsx").status_code == 422
-    api["who"]["uid"] = OTHER  # Maintenance isn't on for them: the routes aren't there
-    assert c.get("/api/maintenance/hierarchy/export").status_code == 404
-    assert up(new, "more.csv").status_code == 404
+    # Open to every account with the tree (22 Dec 2026), each on its own: theirs is empty.
+    api["who"]["uid"] = OTHER
+    theirs = c.get("/api/maintenance/hierarchy/export", params={"format": "csv"})
+    assert theirs.status_code == 200 and "Pump" not in theirs.text
+    assert not up(new, "more.csv").json()["ok"]  # its parent, Plant 1, is the first account's, not theirs
 
 
 def test_mcp_list_tree_and_import_history_sheet_tree(env_mcp=None):
