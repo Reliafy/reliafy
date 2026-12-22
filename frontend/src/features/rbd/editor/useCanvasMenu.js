@@ -1,6 +1,6 @@
 // The RBD canvas's right-click menus (a block's, a line's, the canvas's own), to the menu standard
 // (menuStandard.js), and renaming a block in place.
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { buildMenu } from "../../../menuStandard.js";
 import { blockName, connectMenuItems, connectTargets, splitIdentical } from "../../../rbdBuilderOps.js";
 import { isRepeat, originalId } from "../../../rbdRepeats.js";
@@ -14,21 +14,6 @@ export default function useCanvasMenu({
   askCount, autoLayout, deleteNode, deleteEdge, connectTo, setConnectFrom, setNodeState, repeatNode, cloneNode,
   setModal, setModalNodeId, setKnodeCtx, setCountCtx, setStandbyCtx, setLoadshareCtx, setSubsystemNodeId,
 }) {
-  // Keep the right-click menu on screen: after it mounts we know its size, so
-  // clamp it into the viewport — which flips it up when it would run off the
-  // bottom (and left when it would run off the right edge).
-  const menuRef = useRef(null);
-  useLayoutEffect(() => {
-    const el = menuRef.current;
-    if (!menu || !el) return;
-    const gap = 8;
-    const { width, height } = el.getBoundingClientRect();
-    const left = Math.max(gap, Math.min(menu.x, window.innerWidth - width - gap));
-    const top = Math.max(gap, Math.min(menu.y, window.innerHeight - height - gap));
-    el.style.left = `${left}px`;
-    el.style.top = `${top}px`;
-  }, [menu]);
-
   // The canvas's menus, to the standard (menuStandard.js), drawn by the shared RowMenu: a block's
   // Open in the tree and Rename… on top, its edits in the middle, Delete… last after a line; the
   // canvas's adds; a link's Delete….
