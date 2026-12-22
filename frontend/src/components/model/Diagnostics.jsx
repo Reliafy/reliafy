@@ -86,11 +86,10 @@ function useComparison(result, compare, key) {
 
 // Optional, for other model families (a repairable Fit best): ``currentId``
 // names this model's row among the candidates (no "this model" row is
-// added); ``showParams`` adds each candidate's parameter count k;
-// ``showReasons`` gives why each failed candidate couldn't be fitted, and
+// added); ``showReasons`` gives why each failed candidate couldn't be fitted, and
 // lists ``selection.left_out`` with why each was left out.
 export function CompareCheck({ result, compare, onPick, cacheKey, question = "Would another distribution fit better?",
-  currentId = null, showParams = false, showReasons = false }) {
+  currentId = null, showReasons = false }) {
   const aic = (result.gof || []).find((g) => g.id === "aic")?.value;
   // Kept per model and fit: an edited fit compares again.
   const { selection, busy, error } = useComparison(result, compare, cacheKey ? `${cacheKey}:${result.n}:${aic}` : null);
@@ -114,8 +113,9 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
       : error ? `Couldn't compare: ${error}`
       : "Comparing needs the model's data, which isn't here.";
   } else if (rows.length) {
-    finding = `Lowest ${label}: ${rows[0].name}`
-      + (mine && mine.delta > 0 ? ` · this model Δ${label}: +${formatDecimals(mine.delta, { min: 1, max: 1 })}` : "");
+    const score = (r) => formatDecimals(r.value, { min: 1, max: 1 });
+    finding = `Lowest ${label}: ${rows[0].name}, ${score(rows[0])}`
+      + (mine && mine.delta > 0 ? ` · this model: ${score(mine)}` : "");
   }
   return (
     <CheckCard question={question} term={`${label} ranking`} finding={finding} className="mf-check-compare"
@@ -127,7 +127,7 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
                )}>
       {rows.length > 0 && (
         <table className="table table-compact table-numbers">
-          <thead><tr><th>Model</th>{showParams && <th>k <ColumnTip about="k">Number of parameters</ColumnTip></th>}<th>Δ{label}</th>
+          <thead><tr><th>Model</th><th>k <ColumnTip about="k">Number of parameters</ColumnTip></th><th>Δ{label}</th>
             {hasAd && <th>A-D <ColumnTip about="A-D">Anderson-Darling statistic: how far the data sit from each curve, tails weighted. Lower is closer.</ColumnTip></th>}</tr></thead>
           <tbody>
             {rows.map((r) => {
@@ -141,7 +141,7 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
                     ) : r.name}
                     {r.current && r.id !== "self" && <span className="text-muted xs"> · this model</span>}
                   </td>
-                  {showParams && <td>{r.k ?? "—"}</td>}
+                  <td>{r.k ?? "—"}</td>
                   <td>{r.delta === 0 ? "0 (lowest)" : `+${formatDecimals(r.delta, { min: 1, max: 1 })}`}</td>
                   {hasAd && <td>{formatAd(adOf[r.id])}</td>}
                 </tr>
@@ -342,7 +342,7 @@ function DiscreteDiagnostics({ result, name }) {
       <WarningCard result={result} />
       {/* Best fit for counts: the ranking of every discrete model on the same counts. */}
       {(result.selection?.candidates?.length || 0) > 1 && (
-        <CompareCheck result={result} currentId={result.distribution_id} showParams showReasons
+        <CompareCheck result={result} currentId={result.distribution_id} showReasons
                       question="Would another count model fit better?" />
       )}
       <FitStatsCard gof={result.gof} n={result.n} />

@@ -729,3 +729,41 @@ test("Maintenance at 400 px: a long task name wraps in its row, nothing scrolls 
   await expectHealthy(page, problems, { label: "maintenance on a phone" });
   await postOk(request, `/api/maintenance/positions/${p.id}/retire`, { reason: "smoke test" });
 });
+
+// "Saved" belongs to the inputs it was saved with: calculated again with another cost, the answer isn't
+// saved yet (it kept the old tick, MGR-J03).
+test("a replacement interval calculated again offers to be saved again", async ({ page, request, problems }) => {
+  await open(page, "/strategy/replacement");
+  await page.getByRole("radio", { name: "Type parameters" }).click();
+  await page.getByLabel(/Scale η/).fill("365");
+  await page.getByLabel(/Shape β/).fill("2");
+  await page.getByLabel(/^Planned replacement cost/).fill("100");
+  await page.getByLabel(/^Unplanned/).fill("400");
+  await page.getByLabel("Unit of the model's times").fill("days");
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  await page.getByRole("button", { name: "Save analysis" }).click();
+  const name = `Saved again ${Date.now()}`;
+  await page.getByRole("dialog").getByLabel("Name").fill(name);
+  await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Open analysis" })).toBeVisible();
+  await page.getByLabel(/^Unplanned/).fill("900");
+  await page.getByRole("button", { name: "Calculate again" }).click();
+  await expect(page.getByRole("button", { name: "Save analysis" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("link", { name: "Open analysis" })).toHaveCount(0);
+  await expectHealthy(page, problems, { label: "saved, then calculated again" });
+  const all = await (await request.get("/api/strategy/analyses")).json();
+  for (const a of (all.analyses || all).filter((x) => x.name === name)) await request.delete(`/api/strategy/analyses/${a.id}`);
+});
+
+// The ranking of other distributions shows what the guide says it does: each one's number of
+// parameters, and the scores.
+test("the ranking of distributions gives each one's parameters and the scores", async ({ page, request, problems }) => {
+  const { models } = await (await request.get("/api/models")).json();
+  const m = models.find((x) => /Bearing life/.test(x.name));
+  await open(page, `/models/m/${m.id}?tab=diagnostics`);
+  const card = page.locator(".mf-check-compare");
+  await expect(card.getByText(/^Lowest AIC: .+, [\d.]+/)).toBeVisible({ timeout: 30_000 });
+  await expect(card.getByRole("columnheader", { name: /^k/ })).toBeVisible();
+  await expect(card.getByRole("row", { name: /^Weibull/ }).first().getByRole("cell").nth(1)).toHaveText("2");
+  await expectHealthy(page, problems, { label: "the ranking", chart: true });
+});

@@ -202,7 +202,7 @@ export default function RecurrentDiagnostics({ r, name, modelId = null }) {
                        finding={cvm.words} />
           )}
           {r.selection?.candidates?.length > 0 && (
-            <CompareCheck result={r} question="Which repairable model fits best?" showParams showReasons
+            <CompareCheck result={r} question="Which repairable model fits best?" showReasons
                           currentId={r.selection.winner?.id ?? r.selection.candidates[0].id} />
           )}
           <PredictionCheck r={r} modelId={modelId} />
