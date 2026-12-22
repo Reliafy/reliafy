@@ -388,15 +388,22 @@ export function StructureNode({ id, data: nodeData, type }) {
   const meta = BLOCK_TYPES[data.kind] || {};
   const rbdUnit = useContext(RbdUnitContext);
   const counted = useContext(RbdCountedContext);
-  const repairable = useContext(RbdRepairableContext) && data.kind === "standby";
+  const repairs = useContext(RbdRepairableContext);
+  const repairable = repairs && data.kind === "standby";
   // Series/parallel/standby carry a non-repairable model whose unit can be checked.
   const warn = unitWarning(data.model, rbdUnit, counted);
   const converted = BLOCK_HAS_MODEL(data.kind) || data.kind === "standby" ? blockConversion(data.model, rbdUnit) : null;
-  const mismatch = mismatchChip(data.model, rbdUnit, counted);
 
   let body;
   if (BLOCK_HAS_MODEL(data.kind)) {
-    body = data.model ? (
+    const rep = !repairs ? "" : data.instant_repair ? "instant repair" : data.repair ? repairLine(data.repair, rbdUnit) : "";
+    body = data.model && repairs ? (
+      // On a repairable diagram, as a single block: a unit's life, then its repair.
+      <>
+        <div className="rbd-block-model one-line">{lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: true, repairable: true })}</div>
+        {rep ? <div className="rbd-block-model one-line">{rep}</div> : <div className="rbd-comp-empty warn">No repair time — double-click</div>}
+      </>
+    ) : data.model ? (
       <div className="rbd-block-model">{lifeLine(data.model, lineUnit(data.model, rbdUnit))}</div>
     ) : data.state === "working" ? (
       <div className="rbd-block-sub">Never fails</div>
@@ -474,16 +481,12 @@ export function StructureNode({ id, data: nodeData, type }) {
       {warn && <UnitWarn title={warn} />}
       {placeholder && <PlaceholderBadge />}
       <NodeTitle nodeId={id} label={data.label} className="rbd-block-title">
+        {/* Before the name: after it, a long name's ellipsis hid how many there are. */}
+        {count ? <span className="rbd-block-count">{count} ×</span> : null}
         {data.label}
-        {count ? <span className="rbd-block-count">×{count}</span> : null}
       </NodeTitle>
       {body}
-      {(converted || mismatch) && (
-        <div className="rbd-chips">
-          {mismatch && <span className="rbd-chip is-warn" title={mismatch.title}>{mismatch.text}</span>}
-          {converted && <span className="rbd-chip" title={conversionChip(converted).title}>{converted.text}</span>}
-        </div>
-      )}
+      <BlockChips data={data} unit={rbdUnit} maintenance={repairs && BLOCK_HAS_MODEL(data.kind)} converted={converted} />
       <Handle type="source" position={Position.Right} />
     </div>
   );

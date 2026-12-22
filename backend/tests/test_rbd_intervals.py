@@ -192,6 +192,61 @@ def test_replacement_intervals_match_repyability():
     assert out["schedule"] == "replacement" and out["basis"] == "numerical" and out["crews"] is None
 
 
+def _identical(node, n=2, kind="parallel"):
+    """``node`` as one block of ``n`` identical units."""
+    return {**node, "type": kind, "data": {**node["data"], "n": n}}
+
+
+def _plant_of_two(**graph):
+    """:func:`_plant` with its two parallel pumps drawn as one block of 2."""
+    return {"repairable": True, "unit": "hours", "nodes": [*_io(), _pump("a", 200), _identical(_pump("b", 400))],
+            "edges": [{"source": s, "target": t} for s, t in (("input", "a"), ("a", "b"), ("b", "output"))],
+            "costs": {"downtime_rate": 500}, **graph}
+
+
+def test_a_block_of_identical_units_is_chosen_for_and_written_as_one_block():
+    """Its row was named by its units ("b/1"), so applying the plan left the block as it was."""
+    g = _plant_of_two()
+    out = ri.optimise(g)
+    drawn_out = ri.optimise(_plant())
+    rows = _rows(out)
+    assert {n: r["interval"] for n, r in rows.items()} == {"a": 589.6, "b": 497.0}
+    assert rows["b"]["label"] == "B" and rows["b"]["n"] == 2 and "n" not in rows["a"]
+    assert out["plan"] == drawn_out["plan"] and out["current"] == drawn_out["current"]
+    # Written on the diagram, the plan is what it says: nothing left to change, at the plan's cost.
+    again = ri.optimise(ri.apply_plan(g, out["blocks"]))
+    assert again["current"]["cost_rate"] == pytest.approx(out["plan"]["cost_rate"], rel=1e-12)
+    # Chosen or kept by the block's own id, and a diagram with nothing else to choose for.
+    alone = ri.optimise(g, blocks=["b"])
+    assert list(_rows(alone)) == ["b"] and [r["id"] for r in alone["fixed"]] == ["a"]
+    assert [(r["id"], r["n"]) for r in ri.optimise(g, blocks=["a"])["fixed"]] == [("b", 2)]
+    only = {**g, "nodes": [n for n in g["nodes"] if n["id"] != "a"],
+            "edges": [{"source": "input", "target": "b"}, {"source": "b", "target": "output"}]}
+    assert ri.plan(only)["n_blocks"] == 2
+
+
+def test_replacement_says_what_running_to_failure_costs():
+    out = ri.optimise(_plant())
+    never = _direct_plant().with_intervals({n: float("inf") for n in ("a", "b1", "b2")})
+    assert out["run_to_failure"]["cost_rate"] == pytest.approx(never.expected_cost_rate(), rel=1e-12)
+    assert out["run_to_failure"]["availability"] == pytest.approx(never.mean_availability(), rel=1e-12)
+    assert ri.optimise(_sif(), allowed=CAL)["run_to_failure"] is None  # proof tests: no such thing
+
+
+def test_identical_units_tested_at_different_times_are_drawn_apart():
+    g = _parallel(_identical(_valve("v")), safety_function=True)
+    together = ri.optimise(g, allowed=CAL)
+    assert [(r["id"], r["interval"], r["offset"]) for r in together["blocks"]] == [("v", 17520.0, 0.0)]
+    out = ri.optimise(g, allowed={"v": CAL}, stagger=True)
+    rows = _rows(out)
+    assert set(rows) == {"v/1", "v/2"} and rows["v/2"]["unit_of"] == {"id": "v", "label": "V", "n": 2}
+    assert [r["id"] for r in out["together"]["blocks"]] == ["v/1", "v/2"]
+    applied = ri.apply_plan(g, out["blocks"])
+    assert "v" not in {n["id"] for n in applied["nodes"]}
+    assert ra.analyze_availability(applied, simulate=False)["safety"]["pfd_avg"] == pytest.approx(
+        out["plan"]["pfd_avg"], rel=1e-9)
+
+
 def test_limited_crews_need_the_assumption_and_say_so():
     g = _plant(repair_crews={"crews": 1})
     out = ri.optimise(g)
@@ -415,6 +470,22 @@ def test_mcp_optimise_maintenance_intervals(mcp):
         "rbd_id": sif.id, "max_pfd": 5e-4, "allowed_intervals": CAL, "stagger_tests": True}))
     assert again["changed"] is False
     assert again["as_drawn"]["pfd_avg"] == pytest.approx(out["plan"]["pfd_avg"], rel=1e-12)
+
+
+def test_mcp_ops_reach_a_block_of_identical_units(mcp):
+    from backend.services import rbds as rbds_service
+    from backend.tests.test_mcp import A, _call, _ok
+
+    test_db, token = mcp
+    g = _parallel(_identical(_valve("v")), safety_function=True)
+    sif = rbds_service.save_rbd(test_db, "One block of 2", g, A)
+    ask = {"action": "rbd_optimise_intervals", "rbd_id": sif.id, "allowed_intervals": CAL}
+    out = _ok(_call(token, "analyse", ask))
+    assert out["edit_rbd_ops"] == [{"op": "update_node", "id": "v", "inspection": {"interval": 17520.0, "cost": 500}}]
+    apart = _ok(_call(token, "analyse", {**ask, "stagger_tests": True}))
+    assert apart["edit_rbd_ops"] == [] and "draws them as separate blocks" in apart["edit_rbd_note"]
+    _ok(_call(token, "change", {"action": "rbd_edit", "rbd_id": sif.id, "ops": out["edit_rbd_ops"]}))
+    assert _ok(_call(token, "analyse", ask))["changed"] is False
 
 
 def test_mcp_limited_crews_and_the_simulation_with_them(mcp):

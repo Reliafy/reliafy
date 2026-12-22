@@ -35,7 +35,7 @@ const pct = (v) =>
   v == null || !Number.isFinite(v) ? "—" : v > HIGH_AVAILABILITY ? `${availabilityPct(v)} (down ${downPct(v)})` : availabilityPct(v);
 
 export default function RbdCheapestDesign({ graph, onApply, onView }) {
-  const priced = (graph.nodes || []).filter((n) => n.type === "component" && Number(n.data?.costs?.acquisition) > 0);
+  const priced = (graph.nodes || []).filter((n) => ["component", "series", "parallel"].includes(n.type) && Number(n.data?.costs?.acquisition) > 0);
   const components = (graph.nodes || []).filter((n) => n.type === "component");
   const componentIds = new Set(components.map((n) => n.id));
   const [trainsDraft, setTrains] = useState([]); // [{name, blocks: [ids]}]
@@ -220,9 +220,9 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
                   </tr>
                 ))}
                 {result.design.blocks.map((b) => (
-                  <tr key={b.id} className={b.copies !== 1 ? "changed" : ""}>
+                  <tr key={b.id} className={b.copies !== (b.now ?? 1) ? "changed" : ""}>
                     <td>{b.label}</td>
-                    <td>1</td>
+                    <td>{b.now ?? 1}</td>
                     <td>{b.copies}</td>
                     <td>{fmtMoney(b.price)}</td>
                   </tr>

@@ -4,7 +4,8 @@ import { ACCENT, DATA_INK, SURFACE, fitLine, optimumMarker, referenceShape } fro
 import { applyRbdDesign, designRbd } from "../api.js";
 import { formatDecimals, formatNumber, formatPercent, roundSig } from "../format.js";
 import RbdCheapestDesign from "./RbdCheapestDesign.jsx";
-import RbdIntervals, { maintainedBlocks } from "./RbdIntervals.jsx";
+import RbdIntervals from "./RbdIntervals.jsx";
+import { maintainedBlocks } from "../rbdIntervals.js";
 import RbdEmptyState from "./RbdEmptyState.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import { diagramGap } from "../rbdReadiness.js";
@@ -194,7 +195,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
     // maintenance: one line on what the tab does, one on what it needs, and
     // the way there (a sample is read-only: a copy of it can be edited).
     const maintained = maintainedBlocks(graph);
-    const priced = (graph.nodes || []).some((n) => n.type === "component" && Number(n.data?.costs?.acquisition) > 0);
+    const priced = (graph.nodes || []).some((n) => ["component", "series", "parallel"].includes(n.type) && Number(n.data?.costs?.acquisition) > 0);
     if (!priced && !maintained.replacement.length && !maintained.proof_test.length) {
       return (
         <EmptyState status className="rbd-gap" title="Design: the cheapest copies of each block, and the best maintenance intervals"

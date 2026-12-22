@@ -65,7 +65,7 @@ export function planRows(nodes = []) {
 }
 
 // An n-identical block's number of units (2 when it isn't set, as the analysis reads it).
-function unitsOf(data = {}) {
+export function unitsOf(data = {}) {
   const n = Number(data?.n ?? 2);
   return Number.isInteger(n) && n > 0 ? n : 2;
 }

@@ -302,7 +302,7 @@
 }
 
 .rbd-block-count {
-  margin-left: var(--space-1-5);
+  margin-right: var(--space-1);
   font-size: calc(var(--fs-13) * var(--node-scale));
   font-weight: 600;
   color: var(--text-secondary);

@@ -7,7 +7,8 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import Chip from "./ui/Chip.jsx";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
-import { intervalBasis, withTaskBasis } from "../rbdMaintenancePlan.js";
+import { intervalBasis } from "../rbdMaintenancePlan.js";
+import { applyIntervals, drawnApart, maintainedBlocks, setElsewhere, unitCount } from "../rbdIntervals.js";
 import "./RbdIntervals.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import ProTag from "./ProTag.jsx";
@@ -45,42 +46,6 @@ const per = (unit) => (unit ? ` /${unit.toLowerCase().replace(/s$/, "")}` : " pe
 function calendar(unit) {
   const perYear = UNITS_PER_YEAR[String(unit || "").trim().toLowerCase()];
   return perYear ? MONTHS.map((m) => roundSig((m * perYear) / 12, 6)) : null;
-}
-
-// The diagram with a plan's rows on its blocks (as rbd_intervals.apply_plan):
-// each interval, a proof test's first test, and "never" removing the schedule.
-export function applyIntervals(graph, rows) {
-  const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
-  const nodes = (graph.nodes || []).map((n) => {
-    const r = byId[n.id];
-    if (!r) return n;
-    const data = { ...n.data };
-    if (data.preventive) {
-      if (r.never) delete data.preventive;
-      // In the task's own unit, as the plan answers: a running-hours task stays one (#365).
-      else data.preventive = { ...withTaskBasis(data).preventive, interval: r.interval };
-    } else if (data.inspection) {
-      const test = { ...data.inspection, interval: r.interval };
-      if (r.offset) test.offset = r.offset;
-      else delete test.offset;
-      data.inspection = test;
-    }
-    return { ...n, data };
-  });
-  return { ...graph, nodes };
-}
-
-// The blocks with age replacement and with proof tests (tests that miss some
-// failures included, #323).
-export function maintainedBlocks(graph) {
-  const out = { replacement: [], proof_test: [] };
-  for (const n of graph.nodes || []) {
-    if (n.type !== "component") continue;
-    const d = n.data || {};
-    if (d.preventive && (d.preventive.policy || "age") === "age") out.replacement.push(n);
-    else if (d.inspection) out.proof_test.push(n);
-  }
-  return out;
 }
 
 // A test coverage below 1, or null.
@@ -128,7 +93,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
   const cal = calendar(unit);
   const candidates = kind ? found[kind] : [];
   const picked = candidates.filter((n) => !unticked.has(n.id));
-  const tested = kind === "proof_test" ? picked.length : found.proof_test.length;
+  const tested = (kind === "proof_test" ? picked : found.proof_test).reduce((n, b) => n + unitCount(b), 0);
   const toggle = (id) => setUnticked((prev) => {
     const next = new Set(prev);
     if (next.has(id)) next.delete(id); else next.add(id);
@@ -202,6 +167,9 @@ export default function RbdIntervals({ graph, onApply, onView }) {
   const appliedCurrent = applied && applied.sig === sig;
   const stale = run != null && run.sig !== sig && !appliedCurrent;
   const rows = result?.blocks || [];
+  const elsewhere = setElsewhere(rows);
+  const apart = drawnApart(rows);
+  const canWrite = result?.changed && rows.some((r) => r.changed && !r.inside);
   const crews = result?.crews;
   const together = result?.together;
 
@@ -262,7 +230,9 @@ export default function RbdIntervals({ graph, onApply, onView }) {
     cost: sim.costs?.cost_rate,
   };
   const showTogether = together && kind === "proof_test";
+  const perYear = UNITS_PER_YEAR[String(unit).trim().toLowerCase()];
   const cols = [
+    ...(result?.run_to_failure ? [{ key: "never", label: "Run to failure", fig: result.run_to_failure }] : []),
     { key: "now", label: "As drawn", fig: result?.current },
     ...(showTogether ? [{ key: "together", label: "Best, tests together", fig: together.met ? together : null }] : []),
     { key: "plan", label: result?.stagger ? "Best, staggered" : "Chosen", fig: result?.plan },
@@ -300,7 +270,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
               return (
                 <Chip key={n.id} tone={on ? "accent" : "neutral"} onClick={() => toggle(n.id)} aria-pressed={on}
                       title={on ? "Chosen: click to keep its interval as drawn" : "Kept as drawn: click to choose it"}>
-                  {on ? "✓ " : ""}{n.data?.label || n.id}{cov != null ? ` · finds ${Math.round(cov * 100)}%` : ""}
+                  {on ? "✓ " : ""}{n.data?.label || n.id}{unitCount(n) > 1 ? ` · ${unitCount(n)} units` : ""}{cov != null ? ` · finds ${Math.round(cov * 100)}%` : ""}
                 </Chip>
               );
             })}
@@ -425,6 +395,8 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                     <tr key={r.id} className={r.changed ? "changed" : ""}>
                       <td>
                         {r.label}
+                        {r.n > 1 && <div className="text-muted xs">each of its {r.n} units</div>}
+                        {r.inside && <div className="text-muted xs">in the sub-system {r.inside}</div>}
                         {r.coverage != null && <div className="text-muted xs">tests find {Math.round(r.coverage * 100)}%</div>}
                       </td>
                       <td><Interval row={{ interval: r.interval_now, offset: r.offset_now }} unit={unit} schedule={kind} basis={r.basis} /></td>
@@ -435,7 +407,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                 })}
                 {fixedRows.map((r) => (
                   <tr key={r.id} className="is-fixed">
-                    <td>{r.label}<div className="text-muted xs">kept as drawn</div></td>
+                    <td>{r.label}<div className="text-muted xs">{r.n > 1 ? `${r.n} units, ` : ""}kept as drawn</div></td>
                     <td><Interval row={r} unit={unit} schedule={kind} /></td>
                     {showTogether && <td className="text-muted sm">kept</td>}
                     <td className="text-muted sm">kept</td>
@@ -459,6 +431,13 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                   {cols.map((c) => <td key={c.key}>{c.fig?.cost_rate != null ? fmtMoney(c.fig.cost_rate) : "—"}</td>)}
                   {waits && <td>{simFig?.cost != null ? fmtMoney(simFig.cost) : "—"}</td>}
                 </tr>
+                {perYear > 1 && cols.some((c) => c.fig?.cost_rate > 0) && (
+                  <tr>
+                    <td>Running cost /year</td>
+                    {cols.map((c) => <td key={c.key}>{c.fig?.cost_rate != null ? fmtMoney(c.fig.cost_rate * perYear) : "—"}</td>)}
+                    {waits && <td>{simFig?.cost != null ? fmtMoney(simFig.cost * perYear) : "—"}</td>}
+                  </tr>
+                )}
                 {safety ? (
                   <>
                     <tr>
@@ -534,7 +513,13 @@ export default function RbdIntervals({ graph, onApply, onView }) {
           {result.common_cause?.note && <p className="text-muted m-0">{result.common_cause.note}</p>}
           {(result.notes || []).map((n) => <p key={n} className="text-muted m-0">{n}</p>)}
 
-          {result.changed && (!stale || appliedCurrent) && (
+          {elsewhere.some((r) => r.changed) && (
+            <p className="text-muted m-0">
+              {elsewhere.filter((r) => r.changed).map((r) => r.label).join(", ")}: set {elsewhere.length > 1 ? "these" : "this"} in
+              the sub-system's own diagram.
+            </p>
+          )}
+          {canWrite && (!stale || appliedCurrent) && (
             <div className="rbd-calc-actions">
               {appliedCurrent ? (
                 <>
@@ -547,7 +532,8 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                   <button type="button" onClick={apply} title="Write these intervals on the blocks — nothing is saved until you save">
                     Apply to diagram
                   </button>
-                  <span className="text-muted">Writes the intervals{kind === "proof_test" ? " and first tests" : ""} on the blocks; nothing is saved until you press Save.</span>
+                  <span className="text-muted">Writes the intervals{kind === "proof_test" ? " and first tests" : ""} on the blocks; nothing is saved until you press Save.{apart.length > 0
+                    ? ` ${apart.map((b) => b.label).join(", ")} ${apart.length > 1 ? "are" : "is"} drawn as separate units, tested at different times.` : ""}</span>
                 </>
               )}
             </div>

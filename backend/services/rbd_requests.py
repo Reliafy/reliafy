@@ -566,7 +566,7 @@ def intervals_payload(session, ctx: AccessCtx, graph: dict, rbd: Optional[Rbd], 
     def resolve_model(model_id: str):
         return models_service.get_live_model(session, model_id, resolve_owners)
 
-    plan = rbd_intervals.plan(graph, **opts)
+    plan = rbd_intervals.plan(graph, resolve_model, **opts)
     if plan["inline"]:
         return 200, rbd_intervals.optimise(graph, resolve_model, **opts)
     models = rbds_service.model_fingerprints(session, graph, resolve_owners)

@@ -56,8 +56,8 @@ _FIELD_TYPES = {
     # A repairable block's costs and maintenance (#99, #100, #156, #157).
     "instant_repair": ("component",),
     "costs": ("component", "standby"),
-    "preventive": ("component",),
-    "inspection": ("component",),
+    "preventive": ("component", "series", "parallel"),  # n identical: every unit's
+    "inspection": ("component", "series", "parallel"),
     "maintenance_group": ("component",),
     "crew_priority": ("component", "standby"),
     "repair_one_at_a_time": ("standby",),

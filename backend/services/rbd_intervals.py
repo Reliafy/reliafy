@@ -80,6 +80,73 @@ CALENDAR_MONTHS = (1, 3, 6, 12, 24, 36, 48)
 _TARGETS = ("min_availability", "max_cost_rate", "max_pfd", "target_sil")
 
 
+def _expand(graph: dict, resolve_model=None) -> dict:
+    """The diagram the intervals are chosen on: its sub-system and n-identical blocks drawn out."""
+    from backend.services import rbd_repairable_expand
+
+    return rbd_repairable_expand.expand(graph, resolve_model)
+
+
+def _units(graph: dict) -> dict:
+    """``{unit id: {id, label, n}}``: the drawn block each unit of an n-identical block came from."""
+    return {n["id"]: n["data"]["unit_of"] for n in graph.get("nodes") or []
+            if isinstance((n.get("data") or {}).get("unit_of"), dict)}
+
+
+def _by_unit(opts: dict, units: dict) -> dict:
+    """The options with an n-identical block named by its own id given as its units'."""
+    of: dict[str, list] = {}
+    for uid, block in units.items():
+        of.setdefault(block["id"], []).append(uid)
+    out = dict(opts)
+    if opts.get("blocks"):
+        out["blocks"] = [u for b in opts["blocks"] for u in of.get(b, [b])]
+    if isinstance(opts.get("allowed"), dict):
+        out["allowed"] = {u: v for b, v in opts["allowed"].items() for u in of.get(b, [b])}
+    return out
+
+
+def _as_blocks(units: dict, *tables: list) -> list[list[dict]]:
+    """Each table with an n-identical block's units as the one row it's drawn as (``n`` units, each
+    with the row's interval), so the plan can be written on the block. Units that differ (first
+    tests at different times) keep a row each, with ``unit_of``: written, the block is drawn as
+    its units (:func:`apply_plan`)."""
+    def same(rows: list[dict], n: int) -> bool:
+        keys = [(r.get("interval"), bool(r.get("never")), r.get("offset")) for r in rows]
+        return len(rows) == n and len(set(keys)) == 1
+
+    apart = set()
+    for table in tables:
+        for bid, block in {b["id"]: b for b in units.values()}.items():
+            rows = [r for r in table if (units.get(r["id"]) or {}).get("id") == bid]
+            if rows and not same(rows, block["n"]):
+                apart.add(bid)
+    out = []
+    for table in tables:
+        rows, seen = [], set()
+        for row in table:
+            block = units.get(row["id"])
+            if block is None:
+                rows.append(row)
+            elif block["id"] in apart:
+                rows.append({**row, "unit_of": dict(block)})
+            elif block["id"] not in seen:
+                seen.add(block["id"])
+                rows.append({**row, "id": block["id"], "label": block["label"], "n": block["n"]})
+        out.append(rows)
+    return out
+
+
+def _elsewhere(graph: dict, rows: list[dict]) -> None:
+    """Marks (``inside``) the rows whose block is in a sub-system's own diagram, where its interval
+    is set: the plan can't be written on this diagram's blocks for those."""
+    drawn = {n.get("id"): _label(n) for n in graph.get("nodes") or []}
+    for row in rows:
+        if row["id"] in drawn or (row.get("unit_of") or {}).get("id") in drawn:
+            continue
+        row["inside"] = drawn.get(str(row["id"]).split("/")[0], "a sub-system")
+
+
 def _blank(v) -> bool:
     return v is None or (isinstance(v, str) and not v.strip())
 
@@ -350,11 +417,12 @@ def _evaluations(rows: list[dict], allowed: Optional[dict], stagger: bool, every
     return min(count, 4 * EXHAUSTIVE) + (min(together, EXHAUSTIVE) if stagger else 0)
 
 
-def plan(graph: dict, **raw) -> dict:
+def plan(graph: dict, resolve_model=None, **raw) -> dict:
     """What a request will do, from the graph alone: ``{schedule, n_blocks,
     evaluations, inline}`` (``inline``: answered in the request rather than
     as a job). Raises :class:`AnalysisError` for bad input."""
-    opts = options(**raw)
+    graph = _expand(graph, resolve_model)
+    opts = _by_unit(options(**raw), _units(graph))
     found = maintained(graph)
     schedule = _schedule(opts, found)
     rows = _chosen(opts, found, schedule)
@@ -454,9 +522,17 @@ def apply_plan(graph: dict, rows: list[dict]) -> dict:
     """The diagram with a plan's block rows (a result's ``blocks``) on it:
     each block's interval, and a proof-tested block's first test; a
     replacement that is never made (``never``) removes the block's schedule,
-    as RePyability's ``with_intervals`` does. Nothing else changes. The app
-    does the same on the canvas (``applyIntervals`` in RbdIntervals.jsx)."""
+    as RePyability's ``with_intervals`` does. An n-identical block whose units
+    are tested at different times is drawn as its units. Nothing else changes.
+    The app does the same on the canvas (``applyIntervals`` in
+    rbdIntervals.js)."""
+    from backend.services import rbd_repairable_expand
+
     out = copy.deepcopy(graph)
+    for bid in dict.fromkeys(r["unit_of"]["id"] for r in rows if r.get("unit_of")):
+        node = next((n for n in out.get("nodes") or [] if n.get("id") == bid), None)
+        if node is not None:
+            out["nodes"], out["edges"] = rbd_repairable_expand.drawn_out(out["nodes"], out.get("edges") or [], node)
     by_id = {r["id"]: r for r in rows}
     for node in out.get("nodes") or []:
         row = by_id.get(node.get("id"))
@@ -521,15 +597,16 @@ def optimise(graph: dict, resolve_model=None, **raw) -> dict:
     the crews and common-cause notes; or ``status: "crews_limited"`` when the
     crews are limited and ``assume_unlimited_crews`` wasn't given. Raises
     :class:`AnalysisError`."""
-    from backend.services import rbd_repairable_expand
-    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks
+    as_saved = graph or {}
+    graph = _expand(graph, resolve_model)
     ra.require_blocks(graph)
     if not (graph or {}).get("repairable"):
         raise AnalysisError("Interval optimisation is for repairable (availability) diagrams.")
-    opts = options(**raw)
     from backend.services.rbd_costs import _as_drawn
 
     drawn = _as_drawn(graph)
+    units = _units(drawn)
+    opts = _by_unit(options(**raw), units)
     found = maintained(drawn)
     schedule = _schedule(opts, found)
     chosen = _chosen(opts, found, schedule)
@@ -581,6 +658,20 @@ def optimise(graph: dict, resolve_model=None, **raw) -> dict:
         own = next((p for p in partial if p["id"] == row["id"]), None)
         if own is not None:
             row["coverage"], row["full_test"] = own["coverage"], _full_test(own)
+    # The blocks with this schedule left out of the choice (#257): kept as drawn.
+    fixed = [{k: r[k] for k in ("id", "label", "interval", "offset", "coverage", "basis")
+              if r.get(k) is not None and not (k == "basis" and r[k] == "calendar")}
+             for r in found[schedule] if r["id"] not in ids]
+    together = result.pop("together", None)
+    best = []
+    if together is not None:
+        t_int, t_off = together.pop("intervals"), together.pop("offsets")
+        best = _rows(chosen, t_int, t_off, schedule) if together["met"] else []
+    # The units of an n-identical block as the block that's drawn, so the plan can be written on it.
+    rows, fixed, best = _as_blocks(units, rows, fixed, best)
+    if together is not None:
+        together["blocks"] = best
+    _elsewhere(as_saved, rows)
     for row in rows:
         if row.get("coverage") is not None and row.get("full_test"):
             notes.append(f"{row['label']}'s tests find {row['coverage']:.0%} of failures and a full test every "
@@ -591,15 +682,7 @@ def optimise(graph: dict, resolve_model=None, **raw) -> dict:
         if row["basis"] == "operating" and row.get("interval") is not None:
             notes.append(f"{row['label']}'s {'test' if schedule == 'proof_test' else 'replacement'} is counted in "
                          f"running hours: best every {row['interval']:,.4g}{unit_words(unit, 'operating')}.")
-    # The blocks with this schedule left out of the choice (#257): kept as drawn.
-    fixed = [{k: r[k] for k in ("id", "label", "interval", "offset", "coverage", "basis")
-              if r.get(k) is not None and not (k == "basis" and r[k] == "calendar")}
-             for r in found[schedule] if r["id"] not in ids]
     changed = any(r["changed"] for r in rows)
-    together = result.pop("together", None)
-    if together is not None:
-        t_int, t_off = together.pop("intervals"), together.pop("offsets")
-        together["blocks"] = _rows(chosen, t_int, t_off, schedule) if together["met"] else []
     out = {
         "kind": "maintenance_intervals",
         "status": "ok",
@@ -717,6 +800,15 @@ def _choose(drawn: dict, resolve_model, with_ccf: bool, schedule: str, ids: list
         raise _friendly(exc, labels, safety, min_av, max_cost, unit) from exc
     except ValueError as exc:
         raise _friendly(exc, labels, safety, min_av, max_cost, unit) from exc
+    never = None
+    if schedule == "replacement":
+        # What the planned replacements save, all told: the diagram with none of these.
+        try:
+            with np.errstate(all="ignore"):
+                cost0, av0, _ = _exact(twin.with_intervals({n: math.inf for n in ids}))
+            never = _figures(cost0, av0, safety, min_av, max_cost) if av0 is not None else None
+        except (ValueError, NotImplementedError):
+            never = None
     now_cost, now_av, now_reason = _exact(twin)
     current = _figures(now_cost, now_av, safety, min_av, max_cost) if now_av is not None else None
     try:
@@ -730,6 +822,7 @@ def _choose(drawn: dict, resolve_model, with_ccf: bool, schedule: str, ids: list
         "untested": _untested(planned, list(partial), safety, cost, availability),
         "current": current,
         "current_note": None if current is not None else now_reason,
+        "run_to_failure": never,
         "together": together,
         "basis": basis,
         "crews": crews,
