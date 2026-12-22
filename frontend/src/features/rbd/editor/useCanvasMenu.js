@@ -11,7 +11,7 @@ import { EDGE_OPTIONS, REPAIRABLE_GREYED } from "./constants.js";
 export default function useCanvasMenu({
   menu, setMenu, closeMenu, nodes, edges, setNodes, setEdges, getEdges, screenToFlowPosition, liveRef, newId,
   fitWhenMeasured, setConnectHint, network, repairable, treePlan, pane, navigate, addComponent, addKNode, addBlock,
-  askCount, autoLayout, deleteNode, deleteEdge, connectTo, setConnectFrom, setNodeState, repeatNode, cloneNode,
+  askCount, autoLayout, deleteNode, deleteEdge, connectTo, setConnectFrom, setNodeState, repeatNode, cloneNode, addInPlaceRef,
   setModal, setModalNodeId, setKnodeCtx, setCountCtx, setStandbyCtx, setLoadshareCtx, setSubsystemNodeId,
 }) {
   // The canvas's menus, to the standard (menuStandard.js), drawn by the shared RowMenu: a block's
@@ -119,7 +119,12 @@ export default function useCanvasMenu({
           { id: "node-failed", label: "Failed", checked: menu.state === "failed", onSelect: () => setNodeState(id, "failed") },
           { id: "node-clear", label: "Not set", checked: !menu.state, onSelect: () => setNodeState(id, null) },
         ] },
-        ...(t === "component" && !repairable && !network ? [{ id: "node-repeat", label: "Repeat block", onSelect: () => repeatNode(id),
+        // Worded as "+ Add block" does: a second unit like it, or the same one drawn again. "Repeat
+        // block" alone was taken for the first, and dropped an unwired block.
+        ...(t !== "knode" && !menu.repeat ? [{ id: "node-alongside", label: "Copy of it beside it (a separate unit, in parallel)",
+          title: "Another unit like it, with its own failures: two pumps where either is enough",
+          onSelect: () => addInPlaceRef.current?.("alongside", id) }] : []),
+        ...(t === "component" && !repairable && !network ? [{ id: "node-repeat", label: "Repeat it elsewhere (the same unit)", onSelect: () => repeatNode(id),
           title: "Draw the same component again elsewhere (e.g. one power supply feeding two trains): it works or fails in every place at once" }] : []),
         { id: "node-copy", label: "Copy (not wired in)", onSelect: () => cloneNode(id) },
       ],

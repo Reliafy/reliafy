@@ -150,7 +150,8 @@ function limitsInUse(blocks, opts, columns) {
 
 // ``needsLife``: the blocks with no life model yet ([{id, label}], the builder's own check). ``kept``
 // and ``onKeep``: the tab's settings as the diagram keeps them (tabSettings.js), and what changes them.
-export default function RbdTargets({ graph, onBuild, needsLife = [], kept = null, onKeep = null }) {
+// ``askedTime``: the time typed in the Calculator, which the mission time starts at.
+export default function RbdTargets({ graph, onBuild, needsLife = [], kept = null, onKeep = null, askedTime = null }) {
   const repairable = !!graph.repairable;
   const nodes = graph.nodes || [];
   const blocks = useMemo(
@@ -160,8 +161,8 @@ export default function RbdTargets({ graph, onBuild, needsLife = [], kept = null
   const methods = repairable ? REPAIRABLE_METHODS : NONREPAIRABLE_METHODS;
   const [own, setOwn] = useState(null);
   const keep = onKeep || setOwn;
-  const { method, apportion, levers, target, t, blocks: opts } = tabSettings(onKeep ? kept : own, "targets");
-  const set = (patch) => keep((k) => keepTab(k, "targets", patch));
+  const { method, apportion, levers, target, t, blocks: opts } = tabSettings(onKeep ? kept : own, "targets", askedTime);
+  const set = (patch) => keep((k) => keepTab(k, "targets", patch, null, askedTime));
   const [phase, setPhase] = useState("idle");
   const [error, setError] = useState(null); // {message, reachable?}
   const [run, setRun] = useState(null); // {result, sig}
@@ -191,7 +192,7 @@ export default function RbdTargets({ graph, onBuild, needsLife = [], kept = null
 
   const setOpt = (id, key, value) => keep((k) => {
     const rows = tabSettings(k, "targets").blocks;
-    return keepTab(k, "targets", { blocks: { ...rows, [id]: { ...rows[id], [key]: value } } }, new Set(nodes.map((n) => n.id)));
+    return keepTab(k, "targets", { blocks: { ...rows, [id]: { ...rows[id], [key]: value } } }, new Set(nodes.map((n) => n.id)), askedTime);
   });
   const needsTime = !repairable && !timeless && !STRUCTURE_METHODS.includes(chosen) && !(Number(tValue) > 0);
   const options = () => {

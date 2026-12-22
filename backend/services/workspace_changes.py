@@ -65,6 +65,7 @@ COLLECTIONS = {
     "alt_models": ("Accelerated test model", "/models/alt/"),
     "degradation_models": ("Degradation model", "/models/degradation/"),
     "datasets": ("Dataset", "/data/"),
+    "reports": ("Report", "/reports?open="),
     "rbds": ("RBD", "/systems/b/"),  # as the menu names them ("RBDs")
     "fleets": ("Failure forecast", "/forecasts/"),
     "tracked_fleets": ("Tracked fleet", "/risk/"),
@@ -390,9 +391,14 @@ def _items(db, owners, since, until, uid) -> tuple[list, list, dict]:
     for coll in COLLECTIONS:
         ids[coll] = {}
         for doc in db[coll].find({"owner_id": {"$in": owners}},
-                                 {"name": 1, "created_at": 1, "updated_at": 1, "updated_by": 1, "kind": 1}):
+                                 {"name": 1, "created_at": 1, "updated_at": 1, "updated_by": 1, "kind": 1, "edited": 1}):
             ids[coll][doc["_id"]] = doc
             label, prefix = _label_and_prefix(coll, doc)
+            if doc.get("edited"):  # a save that only kept a diagram's Design settings is no change to it
+                from backend.services.rbds import last_edited
+
+                at, by = last_edited(doc)
+                doc = {**doc, "updated_at": at, "updated_by": by}
             created, updated = _aware(doc.get("created_at")), _aware(doc.get("updated_at"))
             row = {"collection": coll, "type": label, "id": doc["_id"], "name": doc.get("name") or "Untitled",
                    "url": prefix + doc["_id"]}

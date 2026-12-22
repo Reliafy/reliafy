@@ -28,6 +28,7 @@ import { readPercents } from "../percentForms.js";
 import { sameAtAnyTime } from "../oneShot.js";
 import { decimalsBelow, keepTab, tabSettings } from "../tabSettings.js";
 import { pctNear1 } from "../rbdCapacity.js";
+import { NOT_BLOCKS } from "../rbdGraph.js";
 
 import Card from "./ui/Card.jsx";
 import Reason from "./ui/Reason.jsx";
@@ -45,7 +46,6 @@ const MAX_TYPES = 3; // alternatives next to the block's own model
 // A block's name, for its table inputs' accessible names.
 const blockName = (n) => n.data?.label || n.id;
 const KIND_NAMES = {
-  knode: "k-out-of-n",
   standby: "standby",
   loadshare: "load-sharing",
   series: "series",
@@ -109,9 +109,9 @@ export function spendWords(current, budget) {
 }
 
 // ``kept`` and ``onKeep``: the tab's settings as the diagram keeps them (tabSettings.js), and what
-// changes them; without ``onKeep`` they last as long as the tab.
+// changes them; without ``onKeep`` they last as long as the tab. ``askedTime``: the time typed in the Calculator.
 export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOnly = false, onSaveCopy = null,
-                                         kept = null, onKeep = null }) {
+                                         kept = null, onKeep = null, askedTime = null }) {
   const nodes = graph.nodes || [];
   // A component drawn in several places (a repeated block, #102) — the copy
   // or its original — can't be given copies; it stays as drawn.
@@ -123,15 +123,15 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
   const canDesign = (n) => DESIGNABLE.has(n.type) && n.data?.model && !repeated.has(n.id);
   const designable = useMemo(() => nodes.filter(canDesign), [nodes, repeated]); // eslint-disable-line react-hooks/exhaustive-deps
   const fixed = useMemo(
-    () => nodes.filter((n) => n.type !== "input" && n.type !== "output" && !canDesign(n)),
+    () => nodes.filter((n) => !NOT_BLOCKS.has(n.type) && !canDesign(n)), // a vote is where paths join, no block
     [nodes, repeated] // eslint-disable-line react-hooks/exhaustive-deps
   );
   const [own, setOwn] = useState(null);
   const keep = onKeep || setOwn;
   const { t, goal, budget, target, weight: useWeight, volume: useVolume, mixing, blocks: settings } =
-    tabSettings(onKeep ? kept : own, "design");
-  const set = (patch) => keep((k) => keepTab(k, "design", patch));
-  const setLimit = (key, v) => keep((k) => keepTab(k, "design", { budget: { ...tabSettings(k, "design").budget, [key]: v } }));
+    tabSettings(onKeep ? kept : own, "design", askedTime);
+  const set = (patch) => keep((k) => keepTab(k, "design", patch, null, askedTime));
+  const setLimit = (key, v) => keep((k) => keepTab(k, "design", { budget: { ...tabSettings(k, "design").budget, [key]: v } }, null, askedTime));
   const [phase, setPhase] = useState("idle"); // idle | working
   const [failed, setFailed] = useState(null); // { message, of }
   const [run, setRun] = useState(null); // { result, blocks, drawn, asked }
@@ -147,7 +147,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
       const rows = tabSettings(k, "design").blocks;
       const node = nodes.find((n) => n.id === id);
       return keepTab(k, "design", { blocks: { ...rows, [id]: { ...(rows[id] || defaults(node)), ...patch } } },
-                        new Set(nodes.map((n) => n.id)));
+                        new Set(nodes.map((n) => n.id)), askedTime);
     });
   const updateType = (id, index, patch) => {
     const node = nodes.find((n) => n.id === id);

@@ -64,6 +64,9 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   const [asOfState, setAsOfState] = useState(null);
   // The Calculator's "Running time" (null until it has one): the fault tree opens at the same time.
   const [calcTime, setCalcTime] = useState(null);
+  // That time when it was asked for, not worked out: Design and Targets start at it too.
+  const [askedTime, setAskedTime] = useState(null);
+  const onCalcTime = useCallback((t, typed) => { setCalcTime(t); setAskedTime(typed ? t : null); }, []);
   // ?tab=outages is the page's: in the Explorer, ?tab= is the Explorer's own.
   // The Maintenance plan (repairable): a table under the canvas, the one place planned work is edited.
   const [planOpen, setPlanOpen] = useState(false);
@@ -89,7 +92,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   const {
     nodes, setNodes, onNodesChange, edges, setEdges, onEdgesChange,
     savedRbdId, setSavedRbdId, savedRbdName, setSavedRbdName, savedRbdUpdatedAt, setSavedRbdUpdatedAt,
-    savedRbdUpdatedBy, setSavedRbdUpdatedBy, linkedModelNames, savedRbdReadOnly, setSavedRbdReadOnly,
+    savedRbdEdited, setSavedRbdEdited, savedCalcTime, linkedModelNames, savedRbdReadOnly, setSavedRbdReadOnly,
     rbdUnit, setRbdUnit, askUnit, setAskUnit, repairable, setRepairable, ccfGroups, setCcfGroups,
     diagramCosts, setDiagramCosts, policies, setPolicies, setProduction, mission, setMission,
     conditions, setConditions, tabKept, setTabKept, network, countedMeasures, costsField, setMode, setSafety,
@@ -145,7 +148,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     toggleAutosave, navigate,
   } = useSaving({
     embedded, saveGraphRef, snapNow, dirty, savedRbdId, savedRbdName, savedRbdUpdatedAt, savedRbdReadOnly,
-    savedRbdUpdatedBy, setSavedRbdUpdatedBy,
+    savedRbdEdited, setSavedRbdEdited, savedCalcTime, saveFromTab,
     setSavedRbdId, setSavedRbdName, setSavedRbdUpdatedAt, setSavedRbdReadOnly, setSavedSnap, setModal, setTab,
     setConnectHint, autosaveHeld, setAutosaveHeld, onSaved, onMeta, onDirty,
   });
@@ -153,10 +156,11 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     rbdId, imported, addModel, onModelAdded, onLoadError, loadGraph, applyGraph, saveGraph, liveRef, changedOnOpenRef,
     loadedRef, lastCalcRef, setModal,
   });
+  const addInPlaceRef = useRef(null);
   const { canvasMenuFor, onPaneContextMenu, onNodeContextMenu, onEdgeContextMenu, renaming, rename } = useCanvasMenu({
     menu, setMenu, closeMenu, nodes, edges, setNodes, setEdges, getEdges, screenToFlowPosition, liveRef, newId,
     fitWhenMeasured, setConnectHint, network, repairable, treePlan, pane, navigate, addComponent, addKNode, addBlock,
-    askCount, autoLayout, deleteNode, deleteEdge, connectTo, setConnectFrom, setNodeState, repeatNode, cloneNode,
+    askCount, autoLayout, deleteNode, deleteEdge, connectTo, setConnectFrom, setNodeState, repeatNode, cloneNode, addInPlaceRef,
     setModal, setModalNodeId, setKnodeCtx, setCountCtx, setStandbyCtx, setLoadshareCtx, setSubsystemNodeId,
   });
   useEditorKeys({
@@ -170,6 +174,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     wrapper, screenToFlowPosition, nodes, edges, setNodes, setEdges, repairable, network, idRef, newId,
     fitWhenMeasured, setConnectHint, dropBlock, makeBlock, placeNewRef, placeVoteRef, clickOrder, setCcfGroups,
   });
+  addInPlaceRef.current = addInPlace; // for a block's right-click menu (useCanvasMenu, above)
   const {
     ccfListOpen, setCcfListOpen, ccfCtx, setCcfCtx, ccfMap, selectedComponentIds, ccfOffered, ccfTip, labelFor,
     openCcfForSelection, submitCcf, editCcf, removeCcf,
@@ -342,7 +347,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
       rbdUnit={rbdUnit} repairable={repairable} ccfGroups={ccfGroups} costsField={costsField} tabKept={tabKept} setTabKept={setTabKept} setNodes={setNodes}
       setMission={setMission} setProduction={setProduction} setConditions={setConditions}
       setPhasesOpen={setPhasesOpen} asOfState={asOfState} setAsOfState={setAsOfState} calcTime={calcTime}
-      setCalcTime={setCalcTime} validation={validation} validationStale={validationStale} runValidate={runValidate}
+      setCalcTime={onCalcTime} askedTime={askedTime} savedCalcTime={savedCalcTime} validation={validation} validationStale={validationStale} runValidate={runValidate}
       savedRbdId={savedRbdId} savedRbdName={savedRbdName} savedRbdReadOnly={savedRbdReadOnly} toBuilder={toBuilder}
       saveFromTab={saveFromTab} openBlockModel={openBlockModel} fixVote={fixVote} applyDesign={applyDesign}
       quickSave={quickSave} fitView={fitView} wrapper={wrapper}

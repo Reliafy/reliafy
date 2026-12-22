@@ -34,8 +34,10 @@ export default function useAddBlock({
   const inPlace = useMemo(() => inPlaceItems(nodes, edges, { repeats: !repairable && !network }), [nodes, edges, repairable, network]);
   const gathering = useMemo(() => (network ? null : gatherable(nodes)), [nodes, network]);
   const unwired = useMemo(() => unwiredBlocks(nodes, edges), [nodes, edges]);
-  const addInPlace = useCallback((key) => {
-    const choice = inPlaceItems(nodes, edges, { repeats: !repairable && !network });
+  // ``at``: the block it's for (its right-click menu), else what's selected.
+  const addInPlace = useCallback((key, at = null) => {
+    const picked = at ? nodes.map((x) => ({ ...x, selected: x.id === at })) : nodes;
+    const choice = inPlaceItems(picked, edges, { repeats: !repairable && !network });
     const item = choice?.items.find((i) => i.key === key);
     if (!item || item.reason) return;
     if (key === "repeat") {
@@ -76,7 +78,7 @@ export default function useAddBlock({
       key === "after" ? `Added ${block.data.label} after ${name(choice.ids[0])}, in series. ${BESIDE_HINT}`
         : key === "split" ? `Added ${block.data.label} on the line, in series. ${BESIDE_HINT}`
         : key === "beside" ? `Added ${block.data.label} beside ${name(choice.ids[0])}, in parallel: either one is enough. Give it its model.`
-        : key === "alongside" ? `Added ${block.data.label}, a copy of ${name(choice.ids[0])}, beside it in parallel: a separate unit with its own failures. If it's the same unit drawn twice (one supply feeding two trains), use Repeat it elsewhere instead.`
+        : key === "alongside" ? `Added ${block.data.label}, a copy of ${name(choice.ids[0])}, in parallel: a separate unit. The same unit drawn twice? Use Repeat it elsewhere.`
         : `Added ${block.data.label} beside the ${choice.ids.length} selected blocks, in parallel.`
     );
   }, [nodes, edges, repairable, network, newId, setNodes, setEdges, fitWhenMeasured, idRef, setConnectHint]);

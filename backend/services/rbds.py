@@ -24,6 +24,23 @@ class RbdNotFound(KeyError):
     """Raised when an RBD id is unknown."""
 
 
+def _drawn(graph: dict | None) -> str:
+    """A diagram without what was typed on its Design and Targets tabs, to compare two."""
+    return json.dumps({k: v for k, v in (graph or {}).items() if k != "tab_settings"}, sort_keys=True, default=str)
+
+
+def last_edited(doc) -> tuple:
+    """(when, by whom) the diagram itself was last changed. Prices typed on its Design tab are kept
+    with it, and that save isn't an edit: a design looked changed after its review. ``doc``: the
+    stored document or an :class:`Rbd`."""
+    get = doc.get if isinstance(doc, dict) else lambda k: getattr(doc, k, None)
+    edited, saved = get("edited"), get("updated_at")
+    if edited and access.timestamps_match(saved, edited["saved_at"]):
+        at = edited["at"]  # MongoDB gives it back without its zone
+        return at.replace(tzinfo=timezone.utc) if at.tzinfo is None else at, edited.get("by")
+    return saved, get("updated_by")
+
+
 def save_rbd(db, name: str, graph: dict, owner_id: str, rbd_id: str | None = None,
              expected_updated_at: str | None = None) -> Rbd:
     """Create a new RBD or update an existing owned one (when ``rbd_id`` given).
@@ -54,8 +71,12 @@ def save_rbd(db, name: str, graph: dict, owner_id: str, rbd_id: str | None = Non
             rbd.name = name
             rbd.graph = graph
             rbd.updated_at = access.next_updated_at(existing.get("updated_at"))
+            rbd.edited = None
+            if name == existing.get("name") and _drawn(graph) == _drawn(existing.get("graph")):
+                at, by = last_edited(existing)
+                rbd.edited = {"at": at, "by": by, "saved_at": rbd.updated_at}
             result = db.rbds.update_one(
-                query, {"$set": {"name": name, "graph": graph, "updated_at": rbd.updated_at}},
+                query, {"$set": {"name": name, "graph": graph, "updated_at": rbd.updated_at, "edited": rbd.edited}},
             )
             if result.matched_count == 0:
                 raise access.EditConflict()

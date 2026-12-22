@@ -18,7 +18,7 @@ const OutageHistory = lazy(() => import("../../../components/OutageHistory.jsx")
 
 export default function ResultPanels({
   tab, setTab, embedded, network, nodes, calcNodes, edges, rbdUnit, repairable, ccfGroups, costsField, tabKept, setTabKept, setNodes,
-  setMission, setProduction, setConditions, setPhasesOpen, asOfState, setAsOfState, calcTime, setCalcTime,
+  savedCalcTime, setMission, setProduction, setConditions, setPhasesOpen, asOfState, setAsOfState, calcTime, setCalcTime, askedTime,
   validation, validationStale, runValidate, savedRbdId, savedRbdName, savedRbdReadOnly, toBuilder, saveFromTab,
   openBlockModel, fixVote, applyDesign, quickSave, fitView, wrapper,
 }) {
@@ -56,6 +56,7 @@ export default function ResultPanels({
         }
         onConditions={setConditions}
         onTime={setCalcTime}
+        savedTime={savedCalcTime}
       />
       )}
       <RbdPhasesResult
@@ -96,6 +97,7 @@ export default function ResultPanels({
       {network ? <NetworkOnlyNote what="Redundancy design" onCalc={() => setTab("calc")} /> : (
       <RbdDesignPanel
         kept={tabKept}
+        askedTime={askedTime}
         onKeep={setTabKept}
         graph={{ nodes: calcNodes, edges, unit: rbdUnit, repairable, ccf_groups: ccfGroups, ...costsField }}
         onApply={applyDesign}
@@ -117,6 +119,7 @@ export default function ResultPanels({
       {network ? <NetworkOnlyNote what="Target allocation" onCalc={() => setTab("calc")} /> : (
       <RbdTargets
         kept={tabKept}
+        askedTime={askedTime}
         onKeep={setTabKept}
         graph={{ nodes: calcNodes, edges, unit: rbdUnit, repairable, ccf_groups: ccfGroups, ...costsField }}
         onBuild={toBuilder}

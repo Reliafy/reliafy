@@ -128,6 +128,9 @@ class Rbd(BaseModel):
     updated_by: Optional[dict] = None
     created_at: datetime = Field(default_factory=_now)
     updated_at: datetime = Field(default_factory=_now)
+    # Who last changed the diagram itself, when the last save (at ``saved_at``) only kept what was
+    # typed on its Design or Targets tab: {at, by, saved_at} (services/rbds.py, last_edited).
+    edited: Optional[dict] = None
     graph: dict = Field(default_factory=dict)
 
 

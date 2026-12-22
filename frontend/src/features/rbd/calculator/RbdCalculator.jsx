@@ -52,7 +52,7 @@ const VIEWS = [
 
 export default function RbdCalculator({
   graph, validation, stale: checkStale, onValidate = null, rbdId = null, name = null, onBuild, onProduction = null,
-  onNodeData = null, onConditions = null, onCurrentState = null, onTime = null, onOpenBlock = null,
+  onNodeData = null, onConditions = null, onCurrentState = null, onTime = null, savedTime = null, onOpenBlock = null,
   onFixVote = null,
 }) {
   const [result, setResult] = useState(null);
@@ -85,8 +85,8 @@ export default function RbdCalculator({
   // The time the answer is read at, told to the editor so the fault tree opens at it too.
   useEffect(() => {
     const t = Number(evalT);
-    onTime?.(evalT !== "" && Number.isFinite(t) && t > 0 ? t : null);
-  }, [evalT]); // eslint-disable-line react-hooks/exhaustive-deps
+    onTime?.(evalT !== "" && Number.isFinite(t) && t > 0 ? t : null, !evalTAuto);
+  }, [evalT, evalTAuto]); // eslint-disable-line react-hooks/exhaustive-deps
   const [condAge, setCondAge] = useState(""); // conditional survival age s
   const [covValues, setCovValues] = useState({}); // {nodeId: {covName: value}}
   // The covariate values the shown result was calculated with (ANA-UNC-03).
@@ -123,6 +123,16 @@ export default function RbdCalculator({
     setTMax(kept);
     setTMaxAuto(false);
   }, [keptAs]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A non-repairable diagram opens at the time it was last calculated at (kept with it, and what
+  // its shared page is read at): 2,000 hours was typed again on every visit.
+  const timeFor = useRef(null);
+  useEffect(() => {
+    if (!rbdId || !savedTime || graph.repairable || timeFor.current === rbdId) return;
+    timeFor.current = rbdId;
+    if (evalT !== "") return;
+    setEvalT(String(savedTime));
+    setEvalTAuto(false);
+  }, [rbdId, savedTime]); // eslint-disable-line react-hooks/exhaustive-deps
   const [top, setTop] = useState({ pending: true }); // What to improve's top lever, for the answer card
   // A repairable diagram's view: its availability, or its reliability (the time to the first system
   // failure). A non-repairable diagram has the reliability only. Each view keeps its own result.
@@ -411,6 +421,7 @@ export default function RbdCalculator({
   const autoCalc = useRef(urlAsk("calc") === "1" || !!urlAsk("compare"));
   useEffect(() => {
     if (!autoCalc.current || !graph?.nodes?.length || diagramGap(graph)) return;
+    if (savedTime && !graph.repairable && evalT === "") return; // its kept time first (above)
     autoCalc.current = false;
     calculate(false);
   }); // eslint-disable-line react-hooks/exhaustive-deps

@@ -224,8 +224,11 @@ def test_rbd_link_reads_r_at_the_owners_calculated_time(client):
     assert client.get(f"/api/public/{token}").json()["artifact"]["evaluated_at"] is None  # none kept yet
 
     client.act_as(A)
+    assert client.get(f"/api/rbds/{rbd_id}").json()["calc_time"] is None
     r = client.post("/api/rbds/analyze", json={"graph": _rbd_graph(), "rbd_id": rbd_id, "evaluate_at": 400})
     assert r.status_code == 200, r.text
+    # The owner's own page opens at it too.
+    assert client.get(f"/api/rbds/{rbd_id}").json()["calc_time"] == 400
     # A changed, unsaved diagram calculated at another time doesn't replace it.
     other = _rbd_graph()
     other["nodes"][2]["data"]["model"]["params"][0]["value"] = 5000

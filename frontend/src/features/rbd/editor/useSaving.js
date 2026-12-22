@@ -7,7 +7,7 @@ import { useConfirm } from "../../../components/ConfirmProvider.jsx";
 import { saveEditorPrefs, useEditorPrefs } from "../../../editorPrefs.js";
 import { createAutosaver, leaveLosesChanges, savePending, unloadAction } from "../../../rbdAutosave.js";
 import { RBD_CALCULATED_EVENT } from "../../../rbdBuilderOps.js";
-import { autosaveActive, rbdSaveSnapshot, rbdSaveStatus } from "../../../rbdSaveState.js";
+import { autosaveActive, editedOf, rbdSaveSnapshot, rbdSaveStatus } from "../../../rbdSaveState.js";
 import { useUnsavedSignal } from "../../../useUnsavedSignal.js";
 
 const NO_OP = () => {};
@@ -16,7 +16,7 @@ const NO_OP = () => {};
 // (useDiagramHistory, useDiagramState). ``autosaveHeld``: a design was applied and not saved yet.
 export default function useSaving({
   embedded, saveGraphRef, snapNow, dirty, savedRbdId, savedRbdName, savedRbdUpdatedAt, savedRbdReadOnly,
-  savedRbdUpdatedBy = null, setSavedRbdUpdatedBy = NO_OP,
+  savedRbdEdited = null, setSavedRbdEdited = NO_OP, savedCalcTime = null, saveFromTab = null,
   setSavedRbdId, setSavedRbdName, setSavedRbdUpdatedAt, setSavedRbdReadOnly, setSavedSnap, setModal, setTab,
   setConnectHint, autosaveHeld, setAutosaveHeld, onSaved, onMeta, onDirty,
 }) {
@@ -48,14 +48,14 @@ export default function useSaving({
     async (name, asNew = false, { auto = false } = {}) => {
       const graph = saveGraphRef.current;
       const saved = await saveRbd(name, graph, asNew ? null : savedRbdId, asNew ? null : updatedAtRef.current,
-        { auto, calc: calcFor(savedRbdId) });
+        { auto, calc: calcFor(savedRbdId) || (asNew && savedCalcTime ? { evaluate_at: savedCalcTime } : null) });
       loadedRef.current = saved.id;
       updatedAtRef.current = saved.updated_at || null;
       setSavedSnap(rbdSaveSnapshot(graph));
       setSavedRbdId(saved.id);
       setSavedRbdName(name);
       setSavedRbdUpdatedAt(saved.updated_at || null);
-      setSavedRbdUpdatedBy(saved.updated_by || null);
+      setSavedRbdEdited(editedOf(saved));
       setSavedRbdReadOnly(false);
       if (!auto) setModal(null);
       // The first save: where the answer is (persona runs, Dec 2026).
@@ -63,7 +63,7 @@ export default function useSaving({
       if (!auto) setAutosaveHeld(false);
       onSaved?.(saved.id, { auto });
     },
-    [savedRbdId, onSaved, saveGraphRef, setSavedSnap, setSavedRbdId, setSavedRbdName, setSavedRbdUpdatedAt, setSavedRbdUpdatedBy, setSavedRbdReadOnly, setModal, setAutosaveHeld, embedded, setConnectHint]
+    [savedRbdId, savedCalcTime, onSaved, saveGraphRef, setSavedSnap, setSavedRbdId, setSavedRbdName, setSavedRbdUpdatedAt, setSavedRbdEdited, setSavedRbdReadOnly, setModal, setAutosaveHeld, embedded, setConnectHint]
   );
 
   // Rename… in the page's ⋯ menu (DES-J10): the name alone, as the RBDs list's Rename… does; the
@@ -73,14 +73,14 @@ export default function useSaving({
     const saved = await renameRbd(savedRbdId, name);
     updatedAtRef.current = saved.updated_at || updatedAtRef.current;
     setSavedRbdUpdatedAt(updatedAtRef.current);
-    if (saved.updated_by) setSavedRbdUpdatedBy(saved.updated_by);
+    setSavedRbdEdited(editedOf(saved));
     setSavedRbdName(saved.name || name);
-  }, [savedRbdId, setSavedRbdUpdatedAt, setSavedRbdUpdatedBy, setSavedRbdName]);
+  }, [savedRbdId, setSavedRbdUpdatedAt, setSavedRbdEdited, setSavedRbdName]);
   // The page header shows the diagram's name and holds Rename…, Share and Copy ID.
   useEffect(() => {
     onMeta?.({ id: savedRbdId, name: savedRbdName, readOnly: savedRbdReadOnly, rename: renameSaved,
-      updatedAt: savedRbdUpdatedAt, updatedBy: savedRbdUpdatedBy });
-  }, [onMeta, savedRbdId, savedRbdName, savedRbdReadOnly, renameSaved, savedRbdUpdatedAt, savedRbdUpdatedBy]);
+      saveAsNew: saveFromTab ? () => saveFromTab("saveasnew") : null, edited: savedRbdEdited });
+  }, [onMeta, savedRbdId, savedRbdName, savedRbdReadOnly, renameSaved, saveFromTab, savedRbdEdited]);
 
   // Save (#303): a diagram the user has named and can write saves straight
   // away; an unsaved one, or a shared sample (saved as a copy), asks for a

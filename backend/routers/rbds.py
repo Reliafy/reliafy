@@ -48,7 +48,10 @@ def block_count(graph: dict) -> int:
 
 
 def _summary(rbd, ctx: AccessCtx) -> dict:
+    """``updated_at`` is the last save (what the next save names); ``edited_at`` and ``edited_by``
+    are the last change to the diagram itself."""
     graph = rbd.graph or {}
+    edited_at, edited_by = rbds_service.last_edited(rbd)
     return {
         "id": rbd.id,
         "name": rbd.name,
@@ -61,6 +64,8 @@ def _summary(rbd, ctx: AccessCtx) -> dict:
         "is_sample": samples_service.is_sample(rbd.owner_id),
         "read_only": not access_service.can_write(ctx, rbd.owner_id),
         "updated_by": (rbd.updated_by or {}).get("name"),
+        "edited_at": edited_at.isoformat(),
+        "edited_by": (edited_by or {}).get("name"),
     }
 
 
@@ -312,8 +317,10 @@ def get_rbd(
     # Its unit in the one spelling the app shows (#265); the stored one is kept.
     # The saved models its blocks link to, by their names now (a block keeps the name it was linked with).
     names = rbds_service.linked_model_names(session, rbd.graph or {}, [*ctx.read_owners, rbd.owner_id])
+    # The time it was last calculated at (what its shared page is read at): the Calculator opens there.
+    calc = rbds_service.saved_calc(session.rbds.find_one({"_id": rbd.id}, {"calc": 1}))
     return JSONResponse(content={**_summary(rbd, ctx), "graph": rbds_service.display_graph(rbd.graph),
-                                 "model_names": names})
+                                 "model_names": names, "calc_time": calc["evaluate_at"]})
 
 
 @router.patch("/rbds/{rbd_id}")

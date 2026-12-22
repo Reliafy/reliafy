@@ -135,13 +135,14 @@ export default function RbdBuilder() {
         title={(meta.name || "").replace(SAMPLE_SUFFIX, "") || (id ? "" : "Untitled RBD")}
         badges={SAMPLE_SUFFIX.test(meta.name || "") && <Chip>Sample</Chip>}
         id={meta.id || id}
-        meta={meta.id ? lastEditedText(meta.updatedAt, meta.updatedBy) || null : null}
+        meta={meta.id ? lastEditedText(meta.edited?.at, meta.edited?.by) || null : null}
         actions={meta.id && (
           <ShareButton collection="rbds" artifactId={meta.id} name={meta.name || "Untitled RBD"} readOnly={meta.readOnly} />
         )}
         menu={meta.id && (
           <>
             {!meta.readOnly && <button type="button" className="ovm-item" onClick={onRename}>Rename…</button>}
+            {meta.saveAsNew && <button type="button" className="ovm-item" onClick={meta.saveAsNew}>Save as new…</button>}
             <button type="button" className="ovm-item danger" onClick={onDelete} disabled={deleting}>{rbdDeleteLabel(meta)}</button>
           </>
         )}

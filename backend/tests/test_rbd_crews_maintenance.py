@@ -587,8 +587,9 @@ def test_mcp_edit_rbd_sets_and_clears_the_new_fields(env):
 def test_mcp_edit_rbd_errors(env):
     rid = _ok(_call(env.token[A], "change", {"action": "rbd_create", "name": "SIF", "unit": "Hours", "repairable": True,
                                                  **_mcp_graph()}))["id"]
-    assert "only component nodes" in _err(_edit(env, rid, {"op": "update_node", "id": "bank",
-                                                           "preventive": {"interval": 10}}))
+    # A component takes planned work, and so does a block of identical units; a standby group doesn't.
+    assert "only component, series, parallel nodes do" in _err(_edit(env, rid, {"op": "update_node", "id": "bank",
+                                                                                "preventive": {"interval": 10}}))
     assert "set safety_function true" in _err(_edit(env, rid, {"op": "set", "target_sil": 2}))
     # A setting RePyability would refuse fails validation, and nothing is saved.
     msg = _err(_edit(env, rid, {"op": "update_node", "id": "a", "maintenance_group": "north"}))

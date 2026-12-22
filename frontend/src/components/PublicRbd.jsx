@@ -10,6 +10,7 @@ import { RbdDiagramCanvas } from "./RbdDiagramView.jsx";
 import useFullScreen from "./useFullScreen.js";
 import FullScreenButton from "./FullScreenButton.jsx";
 import { publicEvalTime } from "../rbdCalcText.js";
+import { NOT_BLOCKS } from "../rbdGraph.js";
 
 import Card from "./ui/Card.jsx";
 // Read-only rendering of a publicly linked RBD: the diagram on a non-editable
@@ -36,9 +37,7 @@ export default function PublicRbd({ a }) {
     return out;
   }, [graph.ccf_groups]);
 
-  const nComponents = (graph.nodes || []).filter(
-    (n) => n.type !== "input" && n.type !== "output"
-  ).length;
+  const nComponents = (graph.nodes || []).filter((n) => !NOT_BLOCKS.has(n.type)).length;
 
   // Read R(t) off at the time the owner calculated the diagram at (``evaluated_at``), else at
   // the middle of the computed grid, as the builder prefills. Either way the figure says its time.

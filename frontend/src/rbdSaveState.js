@@ -96,6 +96,11 @@ export function rbdSaveStatus({ savedId, readOnly, dirty, autosave = false, save
     : { text: "Saved", tone: "ok", icon: "saved", title: "No changes since the last save." };
 }
 
+// When and by whom a saved diagram itself was last changed ({at, by}), from the server's row: a save
+// that only kept what was typed on its Design or Targets tab isn't an edit.
+export const editedOf = (saved) => ({ at: saved?.edited_at || saved?.updated_at || null,
+  by: (saved?.edited_at ? saved.edited_by : saved?.updated_by) || null });
+
 // The diagram's page header: "Last edited 11 Dec 2026, 09:30 by Sam", as fleets
 // and RCM studies say who edited them last. "" for a diagram not saved yet.
 export function lastEditedText(updatedAt, updatedBy = null) {

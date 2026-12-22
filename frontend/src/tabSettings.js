@@ -27,19 +27,32 @@ export const TAB_DEFAULTS = Object.freeze({
 
 const isMap = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 
-// A tab's settings to show: what the diagram keeps (``kept``, the whole of tab_settings) over the defaults.
-export function tabSettings(kept, tab) {
+// The target and its time are the diagram's one requirement: until a tab has its own, it opens
+// with what was typed on the other (90% at 2,000 hours was typed on each), then with the time the
+// Calculator was asked for (``asked``, a number or null).
+const SHARED = ["t", "target"];
+const OTHER = { design: "targets", targets: "design" };
+
+function startOf(kept, tab, asked) {
+  const other = isMap(kept?.[OTHER[tab]]) ? kept[OTHER[tab]] : {};
+  return { ...TAB_DEFAULTS[tab], ...(asked ? { t: String(asked) } : {}), ...Object.fromEntries(SHARED.filter((k) => other[k]).map((k) => [k, other[k]])) };
+}
+
+// A tab's settings to show: what the diagram keeps (``kept``, the whole of tab_settings) over what
+// the tab starts with.
+export function tabSettings(kept, tab, asked = null) {
   const saved = isMap(kept?.[tab]) ? kept[tab] : {};
-  return Object.fromEntries(Object.entries(TAB_DEFAULTS[tab]).map(([k, d]) =>
+  return Object.fromEntries(Object.entries(startOf(kept, tab, asked)).map(([k, d]) =>
     [k, saved[k] === undefined ? d : isMap(d) ? { ...d, ...saved[k] } : saved[k]]));
 }
 
-// ``kept`` with ``patch`` made to a tab: only what differs from the defaults, and only the rows of
+// ``kept`` with ``patch`` made to a tab: only what differs from what it starts with, and only the rows of
 // blocks still in the diagram (``ids``). null when nothing does.
-export function keepTab(kept, tab, patch, ids = null) {
-  const next = { ...tabSettings(kept, tab), ...patch };
+export function keepTab(kept, tab, patch, ids = null, asked = null) {
+  const next = { ...tabSettings(kept, tab, asked), ...patch };
   if (ids) next.blocks = Object.fromEntries(Object.entries(next.blocks).filter(([id]) => ids.has(id)));
-  const changed = Object.entries(next).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(TAB_DEFAULTS[tab][k]));
+  const start = startOf(kept, tab, asked);
+  const changed = Object.entries(next).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(start[k]));
   const { [tab]: _was, ...others } = kept || {};
   const out = changed.length ? { ...others, [tab]: Object.fromEntries(changed) } : others;
   return Object.keys(out).length ? out : null;

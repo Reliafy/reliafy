@@ -6,7 +6,7 @@ import {
   pickerRows, removeSection, renameItem, reportBody, setNote,
 } from "./reportComposer.js";
 import { parseAdd, reportHref } from "./reportComposer.js";
-import { printZoom } from "./printFit.js";
+import { printStrip, printZoom } from "./printFit.js";
 
 const item = (id, extra = {}) => ({ collection: "models", artifact_id: id, name: `M${id}`, kind: "Non-repairable model", ...extra });
 
@@ -55,6 +55,14 @@ test("print zoom shrinks a drawing to its room and never enlarges it", () => {
   assert.equal(printZoom(0, 640), 1);
   assert.equal(printZoom(1000, 0), 1);
   assert.ok(printZoom(683, 655) * 683 <= 655);
+});
+
+test("a printed diagram keeps the strip its blocks are in, not the blank box around them", () => {
+  const row = [{ top: 200, bottom: 240 }, { top: 210, bottom: 290 }];
+  assert.deepEqual(printStrip(row, 500, 20), { top: 180, height: 130 });
+  // Panned so a block is cut off: as it is on the screen.
+  assert.equal(printStrip([...row, { top: -10, bottom: 30 }], 500), null);
+  assert.equal(printStrip([], 500), null);
 });
 
 test("the picker finds items by words in their name or kind, of one kind, own first", () => {

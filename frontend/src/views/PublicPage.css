@@ -51,24 +51,25 @@
 /* ---- Print -------------------------------------------------------------- */
 /* Layout for paper. printFit.js turns this on just before printing (and
    measures under it, to scale each chart to fit), and off afterwards. The
-   column is A4's printable width, which also fits Letter. */
+   column is A4's printable width, which also fits Letter. A report read in the
+   app (.rc-view, ReportPreview.jsx) prints by the same rules as its share page. */
 
-html.print-layout .public-page {
+html.print-layout :is(.public-page, .rc-view) {
   width: 186mm;
   min-height: 0;
   background: var(--neutral-0); /* paper: white in either theme */
 }
 html.print-layout .public-artifact { min-height: 0; padding: var(--space-4) 0 0; }
 html.print-layout .public-app { max-width: none; margin: 0; padding: 0; }
-html.print-layout .public-page .card { box-shadow: none; }
+html.print-layout :is(.public-page, .rc-view) .card { box-shadow: none; }
 
 @media print {
   @page { margin: 14mm 12mm; }
 
   html,
   body,
-  .public-page { background: var(--neutral-0) !important; }
-  .public-page {
+  :is(.public-page, .rc-view) { background: var(--neutral-0) !important; }
+  :is(.public-page, .rc-view) {
     min-height: 0;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
@@ -81,58 +82,68 @@ html.print-layout .public-page .card { box-shadow: none; }
     background: none;
   }
   .public-page .share-bar .cta,
-  .public-page .plot-dl,
-  .public-page .modebar-container,
-  .public-page .react-flow__controls,
-  .public-page .share-gate { display: none !important; }
+  :is(.public-page, .rc-view) .plot-dl,
+  :is(.public-page, .rc-view) .modebar-container,
+  :is(.public-page, .rc-view) .react-flow__controls,
+  :is(.public-page, .rc-view) .full-screen-btn,
+  :is(.public-page, .rc-view) .share-gate { display: none !important; }
 
   /* Controls that only make sense on screen: tab bars, chart toggles, help
      links, closed "Details"; a chosen option prints as plain text. */
-  .public-page .tabs,
-  .public-page .seg,
-  .public-page .life-help,
-  .public-page details:not([open]) { display: none !important; }
-  .public-page .sel-trigger { border: 0; background: none; padding: 0; box-shadow: none; }
-  .public-page .sel-trigger svg { display: none; }
+  :is(.public-page, .rc-view) .tabs,
+  :is(.public-page, .rc-view) .seg,
+  :is(.public-page, .rc-view) .life-help,
+  :is(.public-page, .rc-view) .tip-btn,
+  :is(.public-page, .rc-view) .fold:not(.is-open),
+  :is(.public-page, .rc-view) details:not([open]) { display: none !important; }
+  :is(.public-page, .rc-view) .sel-trigger { border: 0; background: none; padding: 0; box-shadow: none; }
+  :is(.public-page, .rc-view) .sel-trigger svg { display: none; }
 
-  .public-page a { color: inherit; text-decoration: none; }
-  .public-page .card { box-shadow: none; }
+  :is(.public-page, .rc-view) a { color: inherit; text-decoration: none; }
+  :is(.public-page, .rc-view) .card { box-shadow: none; }
 
   /* Page breaks: headings stay with what follows; charts, diagrams, tiles
      and table rows are never split across pages. */
-  .public-page h1,
-  .public-page h2,
-  .public-page h3,
-  .public-page .report-section-head,
-  .public-page .ds-section-h { break-after: avoid; page-break-after: avoid; }
-  .public-page .js-plotly-plot,
-  .public-page .plot-frame,
-  .public-page .public-rbd-canvas,
-  .public-page .stats,
-  .public-page .stat,
-  .public-page tr,
-  .public-page .report-head,
-  .public-page .report-section-head { break-inside: avoid; page-break-inside: avoid; }
-  .public-page thead { display: table-header-group; }
+  :is(.public-page, .rc-view) h1,
+  :is(.public-page, .rc-view) h2,
+  :is(.public-page, .rc-view) h3,
+  :is(.public-page, .rc-view) h4,
+  :is(.public-page, .rc-view) .rbd-section-head,
+  :is(.public-page, .rc-view) .public-rbd-canvas-wrap,
+  :is(.public-page, .rc-view) .report-section-head,
+  :is(.public-page, .rc-view) .ds-section-h { break-after: avoid; page-break-after: avoid; }
+  :is(.public-page, .rc-view) .js-plotly-plot,
+  :is(.public-page, .rc-view) .plot-frame,
+  :is(.public-page, .rc-view) .public-rbd-canvas,
+  :is(.public-page, .rc-view) .stats,
+  :is(.public-page, .rc-view) .stat,
+  :is(.public-page, .rc-view) tr,
+  :is(.public-page, .rc-view) .report-head,
+  :is(.public-page, .rc-view) .report-section-head { break-inside: avoid; page-break-inside: avoid; }
+  :is(.public-page, .rc-view) thead { display: table-header-group; }
+  /* Drawn as one piece: a diagram pushed to the next page otherwise has its blocks cut at the
+     height the break was. */
+  :is(.public-page, .rc-view) .public-rbd-canvas { contain: size layout paint; }
 
   /* Sideways-scrolling strips (#301) print whole: no fade, no arrows, no
      scrolling; a wide table narrows its type to fit the page. */
-  .public-page .scroll-cue-arrow { display: none !important; }
-  .public-page .scroll-cue-body {
+  :is(.public-page, .rc-view) .scroll-cue-arrow { display: none !important; }
+  :is(.public-page, .rc-view) .scroll-cue-body {
     overflow: visible !important;
     -webkit-mask-image: none !important;
     mask-image: none !important;
   }
-  .public-page .scroll-cue-body > table { min-width: 0 !important; width: 100%; }
-  .public-page .scroll-cue-body > table th,
-  .public-page .scroll-cue-body > table td {
+  :is(.public-page, .rc-view) .scroll-cue-body > table { min-width: 0 !important; width: 100%; }
+  :is(.public-page, .rc-view) .scroll-cue-body > table :is(th, td):first-child { min-width: 0 !important; }
+  :is(.public-page, .rc-view) .scroll-cue-body > table th,
+  :is(.public-page, .rc-view) .scroll-cue-body > table td {
     font-size: var(--fs-12) !important;
     line-height: var(--lh-12) !important;
     padding-left: var(--space-1-5) !important;
     padding-right: var(--space-1-5) !important;
     white-space: normal !important;
   }
-  .public-page .report-text p { orphans: 3; widows: 3; }
+  :is(.public-page, .rc-view) .report-text p { orphans: 3; widows: 3; }
 }
 
 /* A shared dataset carries its rows (up to 1,000): taller than the 8-row preview, scrolling inside the card. */
