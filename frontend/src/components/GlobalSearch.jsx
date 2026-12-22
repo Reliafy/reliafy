@@ -134,7 +134,8 @@ function SearchDialog({ onClose }) {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder={has.maintenance ? "Assets, parts, models, pages, guides…" : "Data, models, diagrams, pages, guides…"}
+          placeholder={has.maintenance ? "Assets, parts, models, pages, guides…"
+            : has.tree ? "Assets, data, models, diagrams, guides…" : "Data, models, diagrams, pages, guides…"}
           aria-label="Search everything"
           role="combobox"
           aria-expanded={flat.length > 0}
@@ -148,7 +149,7 @@ function SearchDialog({ onClose }) {
       <div className="gsearch-results" ref={listRef}>
         {!words && (
           <p className="gsearch-hint text-muted sm">
-            {has.maintenance ? "Type a name, tag, serial or part number" : "Type a name"}, or what you want to do
+            {has.maintenance ? "Type a name, tag, serial or part number" : has.tree ? "Type a name, tag or serial" : "Type a name"}, or what you want to do
             (“test planning”, “availability”).
             Use ↑ ↓ to move, Tab to jump a group, Enter to open.
           </p>

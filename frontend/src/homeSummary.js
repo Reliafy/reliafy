@@ -6,7 +6,9 @@
 //   access       whether this viewer has Reliafy Maintenance (null: unknown)
 //   maintenance  the Maintenance overview (undefined without Maintenance; null: couldn't be read)
 //   rcm          the RCM rollup (as maintenance)
-//   maintenanceRecent  the packages and tasks this viewer changed lately ([] without Maintenance)
+//   maintenanceRecent  the packages and tasks this viewer changed lately; with the asset tree alone,
+//                      the assets and failure reports
+//   openReports  that account's open failure reports ([] with all of Maintenance; null: couldn't be read)
 //   failedParts  the names of the parts that failed (cardFailed says which lists they spoil)
 // `summary` null: the request itself failed, so every section says it couldn't load.
 import { modelRows } from "./modelRows.js";
@@ -36,7 +38,7 @@ export function homeFromSummary(summary) {
     return {
       lists: { models: [], datasets: [], rbds: [], forecasts: [], analyses: [], tracked: [], failed: true,
         trackedFailed: true },
-      changes: null, access: null, maintenance: null, rcm: null, failedParts: LIST_PARTS,
+      changes: null, access: null, maintenance: null, rcm: null, openReports: null, failedParts: LIST_PARTS,
     };
   }
   const s = summary.sections || {};
@@ -63,8 +65,9 @@ export function homeFromSummary(summary) {
     access,
     maintenance: access ? part("maintenance_overview") : undefined,
     rcm: access ? part("rcm_rollup") : undefined,
-    // The packages and tasks this viewer changed lately (operators only), for Recent.
-    maintenanceRecent: access ? part("maintenance_recent") || [] : [],
+    // What this viewer changed lately, for Recent: packages and tasks, or (the asset tree alone) assets and reports.
+    maintenanceRecent: part("maintenance_recent") || [],
+    openReports: "open_reports" in errors ? null : s.open_reports || [],
     failedParts: Object.keys(errors),
     // The lists the first-run starts are worked out from (firstRun.js firstRunFrom).
     firstRunLists: {

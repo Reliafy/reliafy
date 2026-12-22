@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { trackEvent } from "../telemetry.js";
 import { MCP_CONTACT } from "../appConfig.js";
 import { useAppConfig } from "../ConfigProvider.jsx";
+import { useRoles } from "../RolesProvider.jsx";
 import { PasteIcon, RbdIcon, UploadIcon, WaveIcon } from "./icons.jsx";
 import { SAMPLE_MODEL } from "../firstRun.js";
 import { ShowMeHow } from "./Walkthrough.jsx";
@@ -89,6 +90,7 @@ function AgentLine() {
 // empty workspace, or false once the user has work of their own — then the
 // starts stay, without the first-run line and the agent line.
 export function StartHere({ info, sampleModelId = null }) {
+  const { has } = useRoles();
   if (info === null) return null;
   const first = !!info;
   const ids = first ? info : { sampleModelId };
@@ -112,6 +114,12 @@ export function StartHere({ info, sampleModelId = null }) {
         Equipment that fails, is repaired and runs again?{" "}
         <Link to="/models/recurrent/new">Repairable models</Link> give its MTBF, and whether failures are coming faster or slower.
       </p>
+      {(has.tree || has.maintenance) && (
+        <p className="first-run-more text-muted sm">
+          An equipment list, or a failure to record? <Link to="/asset-register">Assets</Link> holds the equipment, what's
+          fitted where, and its failure reports.
+        </p>
+      )}
       <p className="first-run-more text-muted sm">
         Other models:{" "}
         <Link to="/models/alt/new">Accelerated life</Link> ·{" "}

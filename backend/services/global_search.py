@@ -16,8 +16,9 @@ same way, best first:
 
 Access is the active workspace's, as its list pages have it: its own records, the shared
 samples (in a personal workspace, minus the ones the viewer hid) and items shared with the
-viewer; never another workspace's names. Reliafy Maintenance's records come only for a
-viewer who may use it, from that workspace's own register, and work orders only with work
+viewer; never another workspace's names. The asset tree and its failure reports come for
+everyone who can open them, from that workspace's own register; the rest of Reliafy
+Maintenance's records only for a viewer who may use it, and work orders only with work
 management on. The app's own pages and the how-to guides are searched in the browser
 (``frontend/src/globalSearch.js``): they're part of the bundle.
 """
@@ -133,12 +134,14 @@ def ranked(hits: list[dict]) -> list[dict]:
 # Each kind's group, in the order groups show on a tie (a better match puts its group first).
 KINDS = {
     "asset": "Assets", "position": "Positions", "location": "Locations", "item": "Items",
+    "failure_report": "Failure reports",
     "part": "Parts", "product": "Products", "work_order": "Work orders", "package": "Maintenance packages",
     "dataset": "Data", "model": "Models", "rbd": "RBDs", "fault_tree": "Fault trees",
     "analysis": "Saved analyses", "report": "Reports", "library": "Libraries",
     "library_record": "Library records",
 }
-MAINTENANCE_KINDS = ("asset", "position", "location", "item", "part", "product", "work_order", "package")
+MAINTENANCE_KINDS = ("asset", "position", "location", "item", "failure_report", "part", "product", "work_order",
+                     "package")
 
 STRATEGY_LABELS = {
     "optimal_replacement": "Optimal replacement", "compare_two": "Two-model comparison",

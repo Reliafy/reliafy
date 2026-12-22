@@ -14,7 +14,8 @@ a fresh server hasn't seen.
 failed, with a sentence, so Home shows that card's error (with Try again) and
 draws the rest: one part failing is never a 500. ``maintenance`` says whether
 this viewer has Reliafy Maintenance (the menu's check); without it the
-Maintenance parts aren't read at all.
+Maintenance parts aren't read at all, only what an account with the asset tree
+alone has: the assets and failure reports it changed, and its open reports.
 """
 
 from __future__ import annotations
@@ -27,8 +28,8 @@ from concurrent.futures import ThreadPoolExecutor
 from fastapi import APIRouter, Depends, Response
 
 from backend.db import get_session
-from backend.maintenance.access import allowed
-from backend.maintenance.recent_work import recent_work
+from backend.maintenance.access import allowed, tree_allowed
+from backend.maintenance.recent_work import open_reports, recent_assets, recent_work
 from backend.routers import alt, degradation, fleet, joint, models, rbds, recurrent, strategy
 from backend.routers import maintenance as maintenance_router
 from backend.routers import workspace_changes as changes_router
@@ -48,6 +49,7 @@ FAILED = {
     "maintenance_overview": "Couldn't load your maintenance work.",
     "rcm_rollup": "Couldn't load the RCM.",
     "maintenance_recent": "Couldn't load your recent maintenance work.",
+    "open_reports": "Couldn't load your open failure reports.",
 }
 
 
@@ -78,6 +80,9 @@ def _parts(session, ctx: AccessCtx, maintenance_on: bool, rcm=None, horizon_days
             session, ctx, maintenance_router.maintenance(ctx), rcm=rcm_read())
         # The packages and tasks this viewer changed lately, for Recent.
         parts["maintenance_recent"] = lambda: recent_work(maintenance_router.maintenance(ctx), ctx.uid)
+    elif tree_allowed(ctx.user):
+        parts["maintenance_recent"] = lambda: recent_assets(maintenance_router.tree_maintenance(ctx), ctx.uid)
+        parts["open_reports"] = lambda: open_reports(maintenance_router.tree_maintenance(ctx))
     return parts
 
 

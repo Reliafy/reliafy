@@ -346,8 +346,39 @@ def test_maintenance_records_only_for_its_users_and_work_orders_only_with_work_m
     assert _names(_search(client, "replace seal"), "work_order") == ["Replace seal"]
     monkeypatch.setattr(config, "WORK_MANAGEMENT", False)
     assert "work_order" not in _search(client, "replace seal")
-    client.act_as(A)  # not one of Maintenance's users
+    client.act_as(A)  # not one of Maintenance's users: its parts stay out
     assert not set(_search(client, "oil filter")) & set(global_search.MAINTENANCE_KINDS)
+
+
+def test_every_account_finds_its_own_asset_tree_and_failure_reports(client, monkeypatch):
+    # An ordinary account's tag, serial and report number gave "Nothing matches", though it has the tree.
+    from backend import config
+
+    m = Maintenance(client.store, A, A)
+    ids = _plant(m)
+    fr = m.file_failure_report(ids["p1"], "Seal leaking onto the floor", occurred_on="2026-01-05", consequence="operational")
+    m.add_corrective_action(fr["id"], "Order a seal")
+    client.act_as(A)
+    before = _search(client, "P-101")
+    assert [r["id"] for r in before["position"]["results"]][0] == ids["p1"]
+    tag = m.s.node(A, ids["p1"])
+    assert _names(before, "position")[0] == f"{tag['tag']} · {tag['name']}"
+    [hit] = _search(client, "FR-1")["failure_report"]["results"]
+    assert hit["name"] == "FR-1 · Seal leaking onto the floor"
+    assert hit["context"] == "Filter pump · 5 Jan 2026 · Reported · 1 open action"
+    assert f"report={fr['id']}" in hit["path"] and "tab=reports" in hit["path"]
+    # The rest of Maintenance's records stay out of it: its parts, products (and their design), and work orders.
+    m.open_work_order(ids["p1"], "Replace seal")
+    for q in ("oil filter", "replace seal"):
+        assert not set(_search(client, q)) & {"part", "product", "work_order", "package"}
+    assert set(_search(client, "pump")) & set(global_search.MAINTENANCE_KINDS) <= {
+        "asset", "location", "position", "item", "failure_report"}
+    # Nobody else's: B's search doesn't have them, and with Maintenance off nor does A's.
+    client.act_as(B)
+    assert not set(_search(client, "P-101")) & set(global_search.MAINTENANCE_KINDS)
+    client.act_as(A)
+    monkeypatch.setattr(config, "MAINTENANCE_ENABLED", False)
+    assert not set(_search(client, "P-101")) & set(global_search.MAINTENANCE_KINDS)
 
 
 def test_the_mcp_and_rest_twin(client, monkeypatch, mcp_on):

@@ -124,8 +124,45 @@ def test_without_maintenance_its_parts_are_not_read(client, monkeypatch):
     out = client.get("/api/home/summary").json()
     assert out["maintenance"] is False
     assert "maintenance_overview" not in out["sections"] and "rcm_rollup" not in out["sections"]
-    assert "maintenance_recent" not in out["sections"]
+    # The asset tree is every account's: what they changed in it, and their open failure reports.
+    assert out["sections"]["maintenance_recent"] == [] and out["sections"]["open_reports"] == []
     assert out["errors"] == {}
+    monkeypatch.setattr(config, "MAINTENANCE_ENABLED", False)
+    off = client.get("/api/home/summary").json()
+    assert "maintenance_recent" not in off["sections"] and "open_reports" not in off["sections"]
+
+
+def test_an_account_with_the_asset_tree_alone_sees_its_assets_and_open_reports(client, monkeypatch):
+    """Home said "Nothing saved yet" and "Nothing needs you right now" to an account with an asset, an open
+    failure report and two open actions."""
+    from backend import config
+    from backend.maintenance.service import Maintenance
+
+    monkeypatch.setattr(config, "MAINTENANCE_EMAILS", set())
+    monkeypatch.setattr(config, "AUTH_DISABLED", False)
+    skid = client.post("/api/maintenance/positions", json={"name": "Dosing skid"}).json()["id"]
+    pump = client.post("/api/maintenance/positions", json={"name": "Dosing pump A", "parent_id": skid}).json()["id"]
+    r = client.post("/api/maintenance/failure-reports", json={"position_id": pump, "title": "Diaphragm split",
+                                                              "occurred_on": "2026-01-05"})
+    assert r.status_code == 200, r.text
+    report = r.json()["id"]
+    m = Maintenance(maintenance_runtime._store, ORG, ORG)
+    m.add_corrective_action(report, "Fit a new diaphragm", due="2026-01-20")
+    m.add_corrective_action(report, "Change pump B's as well")
+    out = client.get("/api/home/summary").json()
+    assert out["maintenance"] is False and out["errors"] == {}
+    [row] = out["sections"]["open_reports"]
+    assert row["name"] == "FR-1 · Diaphragm split" and row["position"] == "Dosing pump A"
+    assert (row["actions"], row["overdue"], row["next_due"]) == (2, 1, "2026-01-20")
+    assert f"root={skid}" in row["path"] and f"sel={pump}" in row["path"] and f"report={report}" in row["path"]
+    recent = out["sections"]["maintenance_recent"]
+    # Each once: the pump's own change is the skid's, the asset it's in.
+    assert [(x["kind"], x["name"]) for x in recent] == [("failure_report", "FR-1 · Diaphragm split"),
+                                                        ("asset", "Dosing skid")]
+    assert recent[1]["path"] == f"/asset-register/explorer?arrange=positions&root={skid}&sel={skid}"
+    # A closed report waits for nobody.
+    m.set_failure_report_status(report, "rejected", note="Not a failure")
+    assert client.get("/api/home/summary").json()["sections"]["open_reports"] == []
 
 
 def test_a_team_workspace_reads_the_teams_lists(client):

@@ -8,6 +8,7 @@ import { formatNumber } from "./format.js";
 import { datasetPath } from "./navigation.js";
 
 import { partsPath, partsShown } from "./redirects.js";
+import { statusLabel } from "./failureReports.js";
 import { ORDERS_PATH, PACKAGES_PATH, daysLate, lateText, lateWorkText, ordersPath, workOrderPath } from "./maintenanceOrders.js";
 
 // A saved diagram in the Recent list, named as the menu names them ("RBDs").
@@ -85,9 +86,10 @@ export const lateSummary = (maintenance) => lateWorkText(maintenance?.late);
 // for replacement (the tracked fleets' health), and — for Maintenance
 // operators — critical spares short today (sparesRows), readings past their
 // alarm limit (alarmRows), every open work order and the tasks due with no
-// work order yet (maintenanceRows). Worst first: danger, then warning, then the rest; within
+// work order yet (maintenanceRows). For an account with the asset tree alone, its open failure
+// reports (reportRows). Worst first: danger, then warning, then the rest; within
 // each, in the order given (the maintenance rows oldest due first).
-export function attentionRows({ changes = null, tracked = [], maintenance = null } = {}) {
+export function attentionRows({ changes = null, tracked = [], maintenance = null, reports = [] } = {}) {
   const rows = [];
   for (const a of changes?.alerts || []) {
     rows.push({ key: `alert-${a.fleet_id}-${a.at}`, kind: "Fleet alert", tone: "warning", name: a.fleet,
@@ -107,12 +109,28 @@ export function attentionRows({ changes = null, tracked = [], maintenance = null
         url: `/risk/${f.id}`, detail: `${plural(t.plan, "item")} past the plan threshold`, at: null });
     }
   }
-  rows.push(...sparesRows(maintenance), ...alarmRows(maintenance), ...maintenanceRows(maintenance));
+  rows.push(...sparesRows(maintenance), ...alarmRows(maintenance), ...maintenanceRows(maintenance), ...reportRows(reports));
   const rank = { danger: 0, warning: 1 };
   return rows
     .map((r, i) => ({ r, i }))
     .sort((a, b) => (rank[a.r.tone] ?? 2) - (rank[b.r.tone] ?? 2) || a.i - b.i)
     .map(({ r }) => r);
+}
+
+// Open failure reports (GET /api/home/summary open_reports): where, how far each has got, and its open
+// actions with the next date, in warning colours once one is past it.
+export function reportRows(reports) {
+  return (reports || []).map((r) => ({
+    key: `report-${r.id}`,
+    kind: "Failure report",
+    tone: r.overdue > 0 ? "warning" : null,
+    name: r.name,
+    url: r.path,
+    detail: [r.position, statusLabel(r.status), r.actions > 0 && plural(r.actions, "open action"),
+      r.overdue > 0 ? `${r.overdue} past ${r.overdue === 1 ? "its date" : "their dates"}`
+        : r.next_due && `next due ${dayText(r.next_due)}`].filter(Boolean).join(" · "),
+    at: null,
+  }));
 }
 
 // Whether everything "Needs attention" reads has answered, so "nothing" is
@@ -131,8 +149,9 @@ export function attentionReady({ changes, tracked, access, maintenance } = {}) {
 // answered: then Home says it couldn't load what needs you, with Try again,
 // never "Nothing needs you" nor the new-account welcome (an empty answer that
 // would be a guess).
-export function attentionFailed({ changes, tracked, access, maintenance } = {}) {
-  return changes === null || tracked === null || access === null || (access === true && maintenance === null);
+export function attentionFailed({ changes, tracked, access, maintenance, reports } = {}) {
+  return changes === null || tracked === null || access === null || reports === null
+    || (access === true && maintenance === null);
 }
 
 // The page that lists every row of a kind, by the row key's prefix.
@@ -181,7 +200,8 @@ export function maintenanceRecent(changed = [], opened = []) {
   return [...latest.values()];
 }
 
-const MAINTENANCE_KIND = { package: "Maintenance package", task: "Maintenance task" };
+const MAINTENANCE_KIND = { package: "Maintenance package", task: "Maintenance task", asset: "Asset",
+  failure_report: "Failure report" };
 
 export function recentRows({
   models = [], datasets = [], rbds = [], forecasts = [], analyses = [], tracked = [], maintenance = [],
@@ -200,7 +220,7 @@ export function recentRows({
       url: `/strategy/analyses/${a.id}`, detail: a.headline || null, at: when(a) })),
     ...own(tracked).map((f) => ({ key: `track-${f.id}`, kind: "Tracked fleet", name: f.name,
       url: `/risk/${f.id}`, detail: f.model_name || null, at: when(f) })),
-    // Operators only: Home passes these only to a viewer with Maintenance.
+    // Packages and tasks for a viewer with Maintenance, assets and failure reports with the tree alone.
     ...(maintenance || []).filter((r) => MAINTENANCE_KIND[r.kind]).map((r) => ({
       key: `mnt-${r.kind}-${r.id}`, kind: MAINTENANCE_KIND[r.kind], name: r.name, url: r.path,
       detail: r.detail || null, at: r.at })),

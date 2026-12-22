@@ -299,8 +299,8 @@ export default function HomePage() {
   useActivation(lists?.models);
 
   const { workspace } = useWorkspace() || {};
-  // Maintenance packages and tasks changed or opened lately: operators only.
-  const recentMaintenance = access ? maintenanceRecent(home?.maintenanceRecent, openedRecently(workspace)) : [];
+  // Maintenance packages and tasks changed or opened lately; with the asset tree alone, the assets and reports changed.
+  const recentMaintenance = maintenanceRecent(home?.maintenanceRecent, access ? openedRecently(workspace) : []);
   const recent = lists
     ? recentRows({ ...lists, models: lists.models.map((m) => ({ ...m, kind: TYPE_LABEL[m.type] })), maintenance: recentMaintenance })
     : [];
@@ -312,10 +312,11 @@ export default function HomePage() {
   const lifeSamples = (lists?.models || []).filter((r) => r.is_sample && r.type === "life");
   const sampleModelId = (lifeSamples.find((r) => r.id === SAMPLE_MODEL) || lifeSamples[0])?.id || null;
   const tracked = lists ? (lists.trackedFailed ? null : lists.tracked) : undefined;
-  const attention = attentionRows({ changes, tracked, maintenance });
+  const reports = home?.openReports;
+  const attention = attentionRows({ changes, tracked, maintenance, reports });
   const attentionIn = attentionReady({ changes, tracked, access, maintenance });
   // Something it reads failed (or the lists Home is built from): say so, with Try again.
-  const attentionError = attentionIn && (attentionFailed({ changes, tracked, access, maintenance }) || lists?.failed);
+  const attentionError = attentionIn && (attentionFailed({ changes, tracked, access, maintenance, reports }) || lists?.failed);
   const late = maintenance ? lateSummary(maintenance) : "";
 
   // The roles' cards, and what they already show (left out of the lists below).
@@ -387,7 +388,7 @@ export default function HomePage() {
             <HomeList id="home-recent" title={rest.length < recent.length ? "Other recent work" : "Recent"}
                       rows={rest.slice(0, RECENT_ROWS)}
                       failed={cardFailed("recent", failedParts) ? { text: "Couldn't load all of your work.", onRetry: retry } : null}
-                      note={recentMaintenance.length ? "Your work, most recently saved, edited or opened first" : "Your work, most recently saved or edited first"} />
+                      note={access && recentMaintenance.length ? "Your work, most recently saved, edited or opened first" : "Your work, most recently saved or edited first"} />
           )}
 
           {place === "last" && <StartHereCompact sampleModelId={sampleModelId} />}
