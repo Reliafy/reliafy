@@ -289,7 +289,11 @@ _TVC_ID = re.compile(r"\b(id|ids|item|unit|serial|sn|asset|tag|equipment|pump|mo
                      r"|subject|system|no|number)\b")
 _TVC_START = re.compile(r"\b(start|starts|from|begin|begins|entry|t0|tstart|xl)\b")
 _TVC_STOP = re.compile(r"\b(stop|stops|end|ends|until|exit|t1|tstop|xr)\b|^to$")
-_DATE_VALUE = re.compile(r"^\d{4}-\d{1,2}-\d{1,2}([ T]\d{1,2}:\d{2}.*)?$|^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}$")
+# A cell that is a date: the same shapes as the browser's DATE_VALUES (frontend/src/datasetGuess.js).
+_DATE_VALUE = re.compile(
+    r"^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}([ T]\d{1,2}:\d{2}.*)?$|^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}([ T]\d{1,2}:\d{2}.*)?$"
+    r"|^\d{1,2}[ -](jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[ ,-]+\d{2,4}$"
+    r"|^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2},? \d{4}$", re.IGNORECASE)
 
 
 def guess_unit(name) -> str:

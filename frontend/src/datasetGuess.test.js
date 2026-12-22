@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  censorInverted, guessSplit, guessCompareColumns, dtypeLabel, nameSaysDistribution, parsePreview, fileStem,
+  columnTypeLabel, looksLikeDate, censorInverted, guessSplit, guessCompareColumns, dtypeLabel, nameSaysDistribution, parsePreview, fileStem,
   guessLifeColumns, guessStatusMeaning, guessUnit, firstRowIsData, withGenericHeader, splitCells, sizeLines,
 } from "./datasetGuess.js";
 
@@ -290,4 +290,14 @@ test("A trial-number column isn't guessed as x; the measure is", async () => {
   assert.equal(guessLifeColumns([{ name: "Run no", dtype: "int64", values: null }, { name: "load_kN", dtype: "float64", values: null }]).x, "load_kN");
   // Only a counter is: a column named like a time still wins first.
   assert.equal(guessLifeColumns([{ name: "trial", dtype: "int64", values: null }, { name: "hours", dtype: "float64", values: null }]).x, "hours");
+});
+
+test("dates read as text are called dates", () => {
+  for (const d of ["2024-03-14", "2024-03-14 08:00", "2024/03/14", "14/03/2024", "14/03/2024 08:00", "14.3.24", "14 Mar 2024", "14-Mar-24", "March 14, 2024"]) {
+    assert.equal(looksLikeDate(d), true, d);
+  }
+  for (const t of ["P-102", "1200", "1,200.5", "12-34", "may fail 2024", "", null]) assert.equal(looksLikeDate(t), false, String(t));
+  assert.equal(columnTypeLabel({ dtype: "str", sample: "2024-03-14" }), "date");
+  assert.equal(columnTypeLabel({ dtype: "str", sample: "P-102" }), "text");
+  assert.equal(columnTypeLabel({ dtype: "int64", sample: 20240314 }), "integer");
 });

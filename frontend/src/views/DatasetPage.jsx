@@ -16,7 +16,7 @@ import { distColor, relativeTime } from "../instrument.js";
 import Chip from "../components/ui/Chip.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import { itemName } from "../components/LibRows.jsx";
-import { dtypeLabel, nameSaysDistribution } from "../datasetGuess.js";
+import { columnTypeLabel, nameSaysDistribution } from "../datasetGuess.js";
 import { datasetActions, datasetMeta, datasetParts, splitText } from "../datasetFit.js";
 import "../components/Datasets.css";
 import Panel from "../components/Panel.jsx";
@@ -181,7 +181,9 @@ export default function DatasetPage() {
   const writable = ds && !ds.read_only;
   const split = ds && writable && !keepOne && ds.profile?.split;
   const shown = parts[part];
-  const types = shown ? Object.fromEntries(Object.entries(shown.types).map(([c, t]) => [c, dtypeLabel(t)])) : {};
+  // A column's first value: dates are stored as text, and the preview calls them dates.
+  const sampleOf = (table, c) => table.preview.map((r) => r[table.columns.indexOf(c)]).find((v) => v != null && v !== "");
+  const types = shown ? Object.fromEntries(Object.entries(shown.types).map(([c, t]) => [c, columnTypeLabel({ dtype: t, sample: sampleOf(shown, c) })])) : {};
   const modelPath = (m) => (m.kind === "joint" ? `/models/joint/${m.id}` : `/models/m/${m.id}`);
 
   return (

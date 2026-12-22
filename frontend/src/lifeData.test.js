@@ -5,7 +5,7 @@ import {
   EMPTY_MAPPING, columnFacts, guessMapping, statusMeaning, setStatusMeaning, encodeStatus,
   statusSummary, summaryParts, dataStepProblems, isSimplePaste, dataSplit,
   countProblem, setMappingField, flagsLookSwapped, flagNameContradicts,
-  unitIssue, unitSettled, UNITLESS, UNIT_MISSING, codeReading, dataStepIssues, readCounts,
+  unitIssue, unitSettled, UNITLESS, UNIT_MISSING, codeReading, dataStepIssues, readCounts, parsePastedValues,
 } from "./lifeData.js";
 
 // A CMMS export: id, hours, a text status, a site.
@@ -367,4 +367,19 @@ test("With a count column and ranges, the status is counted in units and a bare 
   assert.deepEqual(flagsLookSwapped(m, statusSummary(m, facts, 27)), { code: "1" });
   // A count column with no totals (an older preview) still says nothing rather than counting rows.
   assert.equal(statusSummary(m, columnFacts({ ...csv, value_totals: undefined }), 27), null);
+});
+
+test("a column of dates says what to work out, not only that it isn't numbers", () => {
+  const f = columnFacts({ columns: ["fitted", "Hours"], preview: [["14/03/2024", 120]], dtypes: ["str", "int64"], n_rows: 9 });
+  const say = (m) => dataStepIssues({ ...EMPTY_MAPPING, ...m }, f, 9).map((i) => i.text);
+  assert.deepEqual(say({ x: "fitted" }), ["“fitted” holds dates (e.g. “14/03/2024”), not numbers. Reliafy needs the time from fitting to failure "
+    + "(or to today, if it's still running) as a number of hours or days: work it out in the spreadsheet, then pick that column."]);
+  // The same wherever a time goes: a range, late entry.
+  assert.match(say({ x: "Hours", tl: "fitted" })[0], /holds dates/);
+  // Pasted dates say it too, with the item's tag beside them or not.
+  assert.throws(() => parsePastedValues("2024-01-05\n2024-02-01"), /This paste holds dates \(e\.g\. “2024-01-05”\).*then paste that column/);
+  assert.throws(() => parsePastedValues("item\tfailed on\nP-102\t2024-01-05"), /holds dates/);
+  assert.throws(() => parsePastedValues("14 Mar 2024\n2 Apr 2024"), /holds dates/);
+  // A table with other columns points at the upload.
+  assert.throws(() => parsePastedValues("P-102 seal 120\nP-103 seal 300"), /"P-102" isn't a number\..*choose Upload a file/);
 });

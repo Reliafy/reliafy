@@ -4,7 +4,7 @@ import { LibraryChoice, libraryChoiceReady, resolveLibraryChoice } from "./Libra
 import Modal from "./Modal.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import Button from "./ui/Button.jsx";
-import { ErrorNotice } from "./StorageCap.jsx";
+import { ErrorNotice, UploadCapNotice } from "./StorageCap.jsx";
 import PreviewTable from "./PreviewTable.jsx";
 import { useSpreadsheet } from "./ExcelSheetPicker.jsx";
 import {
@@ -20,7 +20,7 @@ import { useDatasetSplit } from "./DatasetSplit.jsx";
 import { sourceStem, withoutBlankRows, withoutValueRows } from "../datasetSplit.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import DatasetPartInput, { EMPTY_PART, PART_WORDS, partHasData, submitPart } from "./DatasetPartInput.jsx";
-import { dtypeLabel, fileStem, firstRowIsData, parsePreview } from "../datasetGuess.js";
+import { columnTypeLabel, fileStem, firstRowIsData, parsePreview } from "../datasetGuess.js";
 import ReadingEditor, { readingWaiting } from "./ReadingEditor.jsx";
 import { useUploadReading } from "../useUploadReading.js";
 import { emptyReading, readingPayload, withoutColumn } from "../datasetReading.js";
@@ -65,7 +65,7 @@ function serverPreview(up) {
   // A column of numbers held back by a few cells that aren't numbers says so, not "text".
   const typeOf = (c) => {
     const bad = up.facts?.[c]?.badNumbers;
-    return bad ? `number · ${bad.n} to fix` : dtypeLabel(up.facts?.[c]?.dtype);
+    return bad ? `number · ${bad.n} to fix` : columnTypeLabel(up.facts?.[c]);
   };
   const types = Object.fromEntries(cols.columns.map((c) => [c, typeOf(c)]));
   // Number columns written with thousands separators or decimal commas: read as numbers, and said.
@@ -515,6 +515,8 @@ export default function NewDatasetModal({
   return (
     <FormModal title={title} className="ds-new" onClose={onClose} {...submit}>
       {({ busy }) => (<>
+      {/* A fit's page has said it already, beside the file drop this dialog came from. */}
+      {!initialFile && <UploadCapNotice />}
       {step === "upload" && (
         <div className="fit-step">
           {!picked ? (

@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { getBilling } from "../api.js";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import Callout, { InlineError } from "./ui/Callout.jsx";
@@ -10,8 +11,9 @@ import { errorText, isCapRefusal, storageCapReached } from "../plan.js";
 // A list page's note when the Free plan's storage limit for ``kind`` is used
 // up: what the limit is, that Pro removes it, and the Pro link (ProPrompt). ``one`` and
 // ``many`` name the item ("saved reliability prediction"). ``refreshKey``
-// re-reads the count (after a delete). Shows nothing on Pro or self-hosted.
-export function StorageCapNotice({ kind, one, many, refreshKey = 0 }) {
+// re-reads the count (after a delete). ``children``: what to do about it here, in place of the usual
+// "Pro has unlimited…, or delete one". Shows nothing on Pro or self-hosted.
+export function StorageCapNotice({ kind, one, many, refreshKey = 0, children = null }) {
   const config = useAppConfig();
   const [hit, setHit] = useState(null);
   useEffect(() => {
@@ -23,9 +25,26 @@ export function StorageCapNotice({ kind, one, many, refreshKey = 0 }) {
   if (!hit) return null;
   return (
     <ProPrompt>
-      You've reached the free-plan limit of {hit.cap} {hit.cap === 1 ? one : many}. Pro has unlimited{" "}
-      {many.replace(/^saved /, "")}, or delete one you no longer need to save another. Shared samples don't count.
+      You've reached the free-plan limit of {hit.cap} {hit.cap === 1 ? one : many}.{" "}
+      {children || <>
+        Pro has unlimited {many.replace(/^saved /, "")}, or delete one you no longer need to save another. Shared
+        samples don't count.
+      </>}
     </ProPrompt>
+  );
+}
+
+// The same limit where a file or pasted values are about to be saved as a dataset (a fit's source
+// step, the New dataset dialog): said before a file is picked and its columns are set, not after.
+// ``fit``: on a fit's page, where a saved dataset still works.
+export function UploadCapNotice({ fit = false }) {
+  return (
+    <StorageCapNotice kind="datasets" one="saved dataset" many="saved datasets">
+      {fit ? "A file or pasted values are saved as a dataset first, so a new one can't be added now. You can still fit "
+        + "a dataset under Saved data. To add a new one, delete one you no longer need in "
+        : "To add a new one, delete one you no longer need in "}
+      <Link to="/data">your datasets</Link>, or see Pro, which has no limit on them.
+    </StorageCapNotice>
   );
 }
 

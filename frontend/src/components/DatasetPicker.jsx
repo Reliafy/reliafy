@@ -12,6 +12,7 @@ import ListSearch from "./ListSearch.jsx";
 import Callout from "./ui/Callout.jsx";
 import Card from "./ui/Card.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import { UploadCapNotice } from "./StorageCap.jsx";
 
 // Pick one saved dataset for a fit: a searchable list (yours, then samples),
 // each row its name, rows, tags and the date it was added, beside a pane for
@@ -171,7 +172,12 @@ export function DataSourceStep({ kind, datasets, onUse, upload, extra = null, pa
             </DatasetGlance>
           )}
         </DatasetPicker>
-      ) : upload}
+      ) : (
+        <>
+          <UploadCapNotice fit />
+          {upload}
+        </>
+      )}
     </>
   );
 }

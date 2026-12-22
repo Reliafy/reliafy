@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ZeroFailureBound from "./ZeroFailureBound.jsx";
 import { Link } from "react-router-dom";
-import { ErrorNotice } from "./StorageCap.jsx";
+import { ErrorNotice, UploadCapNotice } from "./StorageCap.jsx";
 import {
   getDistributions,
   fitModel,
@@ -813,6 +813,8 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
               )}
             </DatasetPicker>
           )}
+
+          {source !== "saved" && <UploadCapNotice fit />}
 
           {source === "paste" && (
             <div className="paste-source stack gap-3">

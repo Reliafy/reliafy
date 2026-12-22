@@ -3,7 +3,8 @@
 // with a mapping, in plain words. Pure, so `node --test src/` covers it.
 import {
   CONVERTIBLE_UNITS, flagHeaderMeaning, guessIntervalPair, guessLateEntry, guessLifeColumns,
-  guessStatusMeaning, guessUnit, guessUnitColumn, isNumeric, likelyStatusColumns, timeUnitOf, unitlessTimeName,
+  guessStatusMeaning, guessUnit, guessUnitColumn, holdsDates, isNumeric, likelyStatusColumns, looksLikeDate, timeUnitOf,
+  unitlessTimeName,
 } from "./datasetGuess.js";
 import { formatCount, formatDecimals } from "./format.js";
 
@@ -584,11 +585,18 @@ export function badNumberIssue(col, bad) {
 // Column names that say which item a row is about (a tag, a serial, a gearbox).
 const ITEM_LIKE = /\b(id|tag|serial|sn|asset|equipment|unit|item|pump|motor|gearbox|machine|vehicle|truck|engine|compressor|component|system|specimen|sample)\b/i;
 
+// Dates where a time goes: what to do now (Reliafy fits lengths of time, not dates).
+// ``to``: what the time runs to; ``then``: how to come back with it.
+export const dateInsteadOfTime = (what, { to = "failure (or to today, if it's still running)", then = "pick that column" } = {}) => (
+  `${what}, not numbers. Reliafy needs the time from fitting to ${to} as a number of hours or days: work it out in the spreadsheet, then ${then}.`
+);
+
 // The same, each with the column it comes from (``col``; null when it is
 // about no one column, such as a missing x), so the Data step can show it
 // beside the selector it concerns (issueRow): [{ col, text }]. The words
 // never assume time: x may be hours, cycles, km, volts…
-export function dataStepIssues(mapping, facts, nRows, unit = undefined) {
+// ``readings``: x is when each reading was taken, not a life.
+export function dataStepIssues(mapping, facts, nRows, unit = undefined, { readings = false } = {}) {
   const out = [];
   const add = (col, text) => out.push({ col: col || null, text });
   const perRow = unit === undefined ? null : unitColumnWords(mapping, facts, unit);
@@ -600,9 +608,16 @@ export function dataStepIssues(mapping, facts, nRows, unit = undefined) {
   // or its repeated values), so the fix is named, not only the mistake (persona runs, Dec 2026).
   const itemLike = (col) => ITEM_LIKE.test(String(col).replace(/[_\-.]+/g, " "))
     || (f(col).n_unique != null && nRows > 0 && f(col).n_unique < nRows);
+  // ``short``: the same problem in a line, for the footer (the whole note is beside the selector).
+  const dates = (col) => ({
+    col, short: `“${col}” holds dates, not numbers`,
+    text: dateInsteadOfTime(`“${col}” holds dates${sample(col)}`, readings ? { to: "each reading" } : {}),
+  });
   const numericCol = (col, what) => {
     if (col && !isNumeric(f(col).dtype) && f(col).badNumbers) {
       out.push(badNumberIssue(col, f(col).badNumbers));
+    } else if (col && holdsDates(f(col))) {
+      out.push(dates(col));
     } else if (col && !isNumeric(f(col).dtype)) {
       add(col, `“${col}” holds text${sample(col)}, not ${what}. ${itemLike(col) && col !== mapping.i
         ? "It looks like the item column: give it i (which item each row is) instead." : "Pick another column."}`);
@@ -620,6 +635,8 @@ export function dataStepIssues(mapping, facts, nRows, unit = undefined) {
     add(null, "Pick x: the column with the value when each unit failed or was removed.");
   } else if (mapping.x && !isNumeric(f(mapping.x).dtype) && f(mapping.x).badNumbers) {
     out.push(badNumberIssue(mapping.x, f(mapping.x).badNumbers));
+  } else if (mapping.x && holdsDates(f(mapping.x))) {
+    out.push(dates(mapping.x));
   } else if (mapping.x && !isNumeric(f(mapping.x).dtype)) {
     add(mapping.x, `“${mapping.x}” holds text${sample(mapping.x)}, not numbers. Pick the column with the values (hours, cycles, km…).`);
   } else if (mapping.x && !range && f(mapping.x).blanks) {
@@ -808,6 +825,10 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export function parsePastedValues(text) {
   const lines = pastedLines(text);
   if (!lines.length) throw new Error("Paste at least a few values first.");
+  // Dates, on their own or in a table copied with its other columns: say what to paste instead, not
+  // that the first cell of the row (an item's tag) isn't a number.
+  const date = lines.flatMap((l) => [...l.cells, l.cells.join(" ")]).find(looksLikeDate);
+  if (date) throw new Error(dateInsteadOfTime(`This paste holds dates (e.g. “${date}”)`, { then: "paste that column" }));
   const rows = lines.map((l) => l.cells);
   if (rows.every((r) => r.length === 2)) {
     const out = [];
@@ -844,7 +865,10 @@ export function parsePastedValues(text) {
   const out = [];
   for (const t of rows.flat()) {
     const tv = pastedNumber(t);
-    if (tv === null) throw new Error(`"${t}" isn't a number.`);
+    if (tv === null) {
+      throw new Error(`"${t}" isn't a number. Paste the times alone, or each with its 0 or 1.`
+        + (lines[0].cells.length > 2 ? " For a table with more columns, choose Upload a file." : ""));
+    }
     out.push(String(tv));
   }
   if (out.length < 2) throw new Error("Paste at least two values.");

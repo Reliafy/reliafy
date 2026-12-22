@@ -313,6 +313,32 @@ export function sizeLines(summary) {
   return { head: parts.slice(0, 2).join(" · "), rest: parts.slice(2).join(" · ") };
 }
 
+// Dates: a column's name when it holds text ("Failure date", "Installed on"), and a cell's shape
+// ("2024-03-14", "14/03/2024", "14 Mar 2024", "March 14, 2024"). The same patterns as the server's
+// (_DATE_NAMES, _DATE_VALUE in backend/services/dataset_reading.py).
+const DATE_VALUES = [
+  /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}([ T]\d{1,2}:\d{2}.*)?$/,
+  /^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}([ T]\d{1,2}:\d{2}.*)?$/,
+  /^\d{1,2}[ -](jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[ ,-]+\d{2,4}$/i,
+  /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2},? \d{4}$/i,
+];
+export const looksLikeDate = (cell) => DATE_VALUES.some((rx) => rx.test(String(cell ?? "").trim()));
+
+// A column of dates: by its type, its name (as text) or its values. ``fact``: lifeData.columnFacts'.
+export function isDateColumn(name, fact = {}) {
+  const text = !isNumeric(fact?.dtype);
+  return holdsDates(fact) || (text && DATE_NAMES.test(words(name)));
+}
+
+// Whether the cells themselves are dates, whatever the column is called.
+export function holdsDates(fact = {}) {
+  const dtype = String(fact?.dtype || "");
+  return /date|time/.test(dtype) || (!isNumeric(dtype) && fact?.sample != null && looksLikeDate(fact.sample));
+}
+
+// A column's type in a preview: a date where it holds dates, though they were read as text.
+export const columnTypeLabel = (fact = {}) => (holdsDates(fact) ? "date" : dtypeLabel(fact?.dtype));
+
 // A pandas dtype in plain words, for a preview's column heads.
 export function dtypeLabel(dtype) {
   const d = String(dtype || "");

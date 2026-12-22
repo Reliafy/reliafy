@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import Select from "./Select.jsx";
 import { ResultDetails } from "./ui/ResultSummary.jsx";
 import StatusMeanings from "./StatusMeanings.jsx";
@@ -85,8 +86,19 @@ export default function ColumnMapper({
   // The life rules (status meanings guessed, issueRow) unless a flow says otherwise.
   const lifeKeys = lifeRules ?? !Object.keys(keys).length;
 
+  // A column picked and refused: the note under its row comes into view (on a phone it can sit
+  // behind the dialog's footer). Only after a pick, never while the form is being read or typed in.
+  const rootRef = useRef(null);
+  const pickedRow = useRef(null);
+  useEffect(() => {
+    const row = pickedRow.current;
+    pickedRow.current = null;
+    if (row) rootRef.current?.querySelector(`[data-xcn-row="${row}"] .xcn-issue:not(.xcn-note)`)?.scrollIntoView?.({ block: "nearest" });
+  }, [mapping]);
+
   const setField = (role, value) => {
     const field = k(role);
+    pickedRow.current = role === "xl" || role === "xr" || timeVarying && role === "i" ? "x" : role;
     // Life mappings: status meanings guessed afresh, no groups without modes (lifeData).
     const next = lifeKeys ? setMappingField(mapping, field, value, facts) : { ...mapping, [field]: value };
     // A unit guessed from the old value column follows the new one.
@@ -126,7 +138,7 @@ export default function ColumnMapper({
       out.push(<p key={`n${n.text}`} className="xcn-issue xcn-note" role="status">{n.text}</p>);
     }
     for (const a of asides[row] || []) out.push(a);
-    return out.length ? <div className="xcn-below">{out}</div> : null;
+    return out.length ? <div className="xcn-below" data-xcn-row={row}>{out}</div> : null;
   };
 
   const unitBox = (value, onSet, id, aria, placeholder) => onSet && (
@@ -194,7 +206,7 @@ export default function ColumnMapper({
   if (timeVarying) {
     // Covariates that change over time (#60): the item, each row's times, the status.
     return (
-      <div className="xcn">
+      <div className="xcn" ref={rootRef}>
         <div className="xcn-row">
           {key("i", "the pump, motor or unit each row belongs to")}
           <div className="xcn-fields">{pick("i", "— pick a column —", "Item")}{xUnit}</div>
@@ -352,7 +364,7 @@ export default function ColumnMapper({
     </div>
   );
   return (
-    <div className="xcn">
+    <div className="xcn" ref={rootRef}>
       {shown.map((r) => ROW[r]())}
       {more.length > 0 && (
         <ResultDetails open={moreInUse}

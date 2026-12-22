@@ -236,6 +236,15 @@ test("Save waits with the note itself, beside the selector it sits by", () => {
     "Say whether “Removed - wiring fault” means failed or still running (beside c).");
   const settled = { ...r, c_map: { ...r.c_map, "Removed - wiring fault": 1 } };
   assert.equal(readingWaiting(settled, f, LIVES.n_rows), null);
+  // A problem with a column already picked comes before asking for the next one: the
+  // date picked as x is what the user is looking at, not c.
+  const dates = columnFacts({ columns: ["item", "failure_date"], n_rows: 7, dtypes: ["str", "str"], blanks: [0, 0],
+    preview: [["P-101", "2024-03-14"]], values: [null, null], n_unique: [7, 7], whole: [null, null] });
+  const picked = { ...emptyReading(), x: "failure_date", unit: "Hours" };
+  assert.deepEqual(readingIssues(picked, dates, 7).map((i) => i.row), ["c", "x"]);
+  assert.equal(readingWaiting(picked, dates, 7), "“failure_date” holds dates, not numbers (beside x; 1 more note above).");
+  // A table of readings says it of each reading, not of a failure.
+  assert.match(readingIssues({ ...picked, i: "item", m: "wear" }, dates, 7, { readings: true })[0].text, /from fitting to each reading/);
   // Two notes: the first, and how many more.
   assert.match(readingWaiting({ ...r, x: "", all_failed: false }, f, LIVES.n_rows), /^Pick x: .* \(beside x\)\.$/);
 });

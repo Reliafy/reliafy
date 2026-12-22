@@ -19,7 +19,7 @@
 import {
   EMPTY_MAPPING, dataStepIssues, guessMapping, guessStatus, issueRow, savedMapping, startingMapping,
 } from "./lifeData.js";
-import { isNumeric } from "./datasetGuess.js";
+import { isDateColumn, isNumeric } from "./datasetGuess.js";
 import { guessTvc, tvcUnit } from "./tvcData.js";
 import { cleanUnit, defaultSecondUnit } from "./twoClocks.js";
 import { formatPlain } from "./format.js";
@@ -53,25 +53,15 @@ const BARE_ID = /\b(id|ids|no|number)\b/i;
 const CATEGORY = /\b(class|classes|family|families|type|types|category|group|site|location|area|make|model|supplier|vendor|manufacturer|kind|service|duty)\b/i;
 const VALUE_NAMES = /\b(value|reading|readings|measure|measured|measurement|marker|vib|vibration|wear|thickness|depth|crack|debris|level|degradation|y)\b/i;
 const FREE_TEXT_NAMES = /\b(notes?|remarks?|comments?|description|desc|details?|narrative|text)\b/i;
-const DATE_NAMES = /\b(date|dated|dates|timestamp|datetime|when|commissioned|installed on)\b/i;
 // The end of each row's observation: tr ("Observed until", "Records end", "Trial end").
 const END_NAMES = /^(tr|t end)$|\b(observed to|observed until|observation end|end of (record|records|observation|test|trial|history|data)|records? end|record end|records? to|trial end|test end|window end|last seen|censor(ed)? (time|at)|cutoff|cut off|horizon)\b/i;
 const MODE_NAMES = /\b(mode|modes|cause|causes)\b/i;
 const STATUS_NAMES = /\b(status|state|fail|failed|failure|failures|censor|censored|censoring|cens|event|events|suspend|suspended|suspension|running|survived|alive|dead)\b/i;
 const CODES = new Set(["0", "1", "-1", "2"]);
 const TIME_UNIT_VALUES = /^(min|mins|minutes?|h|hr|hrs|hours?|d|days?|wk|wks|w|weeks?|mo|mth|mths|months?|y|yr|yrs|years?)\.?$/i;
-const DATE_VALUE = /^\d{4}-\d{1,2}-\d{1,2}([ T]\d{1,2}:\d{2}.*)?$|^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}$/;
 
 // The columns a reading gives a role (never also covariates).
 export const usedColumns = (r) => new Set(ROLES.map((k) => r?.[k]).filter((v) => typeof v === "string" && v));
-
-// A column of dates: by its type, its name (as text) or its values.
-function isDateColumn(name, fact = {}) {
-  const dtype = String(fact?.dtype || "");
-  const text = !isNumeric(dtype);
-  return /date|time/.test(dtype) || (DATE_NAMES.test(words(name)) && text)
-    || (text && fact?.sample != null && DATE_VALUE.test(String(fact.sample).trim()));
-}
 
 // A column of 0/1 codes only (a flag), by its few values.
 function isCodeColumn(fact = {}) {
@@ -284,7 +274,7 @@ export function readingIssues(r, facts, nRows, { readings = false, need = [] } =
   }
   if (r.x || range) {
     const mapping = lifeMapping(r);
-    for (const i of dataStepIssues(mapping, facts, nRows, r.unit)) {
+    for (const i of dataStepIssues(mapping, facts, nRows, r.unit, { readings: readings || !!r.m })) {
       if (/^Pick x:/.test(i.text)) continue;
       // A dataset keeps its failure modes beside ranges and an end of record:
       // only a fit by failure mode needs exact values, and its own step says so.
@@ -297,16 +287,18 @@ export function readingIssues(r, facts, nRows, { readings = false, need = [] } =
 
 // Why Save waits, in one line, or null when the reading is complete: the
 // first note itself (so nobody hunts for it), with where it sits and how many
-// more there are: "Say whether “Removed” means failed or still running
+// more there are. A problem with a column already picked comes before asking for
+// the next one: someone who has just picked a date as x is told about that date,
+// not about c. "Say whether “Removed” means failed or still running
 // (beside c)." / "… (beside c; 1 more note above)".
 const ROW_NAMES = { e: "failure mode", x2: "second clock", xl: "x", xr: "x", u: "x" };
 export function readingWaiting(reading, facts, nRows, opts = {}) {
   const issues = readingIssues(reading, facts, nRows, opts);
   if (!issues.length) return null;
-  const first = issues[0];
+  const first = issues.find((i) => i.col) || issues[0];
   const row = ROW_NAMES[first.row] || first.row || "x";
   const more = issues.length - 1;
-  const text = String(first.text).replace(/\.\s*$/, "");
+  const text = String(first.short || first.text).replace(/\.\s*$/, "");
   // A row folded under More columns is said to be there, so nobody looks for it among x, c and n.
   const where = READING_MORE.includes(first.row) && !(opts.need || []).includes(first.row) ? `at ${row}, under More columns` : `beside ${row}`;
   return `${text} (${where}${more ? `; ${more} more note${more === 1 ? "" : "s"} above` : ""}).`;
