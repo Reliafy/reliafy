@@ -80,3 +80,11 @@ test("a refit that only changed its failure pattern starts with a capital", () =
   assert.equal(refitDetail({ moved: [{ measure: "Failure pattern", before: "random", after: "wear-out" }] }),
     "Failure pattern random → wear-out");
 });
+
+test("a teammate's new item says who made it, or who saved it last", () => {
+  const n = DATA.new[0];
+  const detail = (extra) => changeRows({ ...DATA, new: [{ ...n, ...extra }] }).find((r) => r.kind === "New RBD").detail;
+  assert.equal(detail({}), null);
+  assert.equal(detail({ by: "Tom", saved_again: false }), "by Tom");
+  assert.equal(detail({ by: "Tom", saved_again: true }), "last saved by Tom");
+});

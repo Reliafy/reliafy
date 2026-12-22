@@ -122,7 +122,7 @@ export function changeRows(data) {
   }
   for (const n of data.new || []) {
     rows.push({ key: `new-${n.collection}-${n.id}`, kind: `New ${kindInText(n.type)}`, tone: null,
-      name: n.name, url: n.url, detail: null, at: n.at });
+      name: n.name, url: n.url, detail: n.by ? `${n.saved_again ? "last saved " : ""}by ${n.by}` : null, at: n.at });
   }
   for (const c of data.changed || []) {
     rows.push({ key: `changed-${c.collection}-${c.id}`, kind: `${c.type} changed`, tone: null, name: c.name,

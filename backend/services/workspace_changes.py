@@ -402,10 +402,12 @@ def _items(db, owners, since, until, uid) -> tuple[list, list, dict]:
             created, updated = _aware(doc.get("created_at")), _aware(doc.get("updated_at"))
             row = {"collection": coll, "type": label, "id": doc["_id"], "name": doc.get("name") or "Untitled",
                    "url": prefix + doc["_id"]}
+            who = _who(doc, uid)
             if created and since <= created <= until:
-                new.append({**row, "at": created.isoformat()})
+                # Whoever saved it last: its maker, unless it's been saved again since.
+                new.append({**row, "at": created.isoformat(),
+                            **({"by": who, "saved_again": bool(updated and updated > created)} if who else {})})
             elif updated and since <= updated <= until and (created is None or updated > created):
-                who = _who(doc, uid)
                 changed.append({**row, "at": updated.isoformat(), **({"by": who} if who else {})})
     # Tracked fleets change when readings arrive on their items.
     tracked = ids["tracked_fleets"]

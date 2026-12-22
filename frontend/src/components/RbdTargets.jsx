@@ -3,7 +3,8 @@ import Fold from "./ui/Fold.jsx";
 import { allocateRbd } from "../api.js";
 import { diagramGap } from "../rbdReadiness.js";
 import { pctNear1 } from "../rbdCapacity.js";
-import { formatNumber } from "../format.js";
+import { furthestFirst, toGain } from "../rbdTargets.js";
+import { formatNumber, roundSig } from "../format.js";
 import { keepTab, tabSettings } from "../tabSettings.js";
 import { sameAtAnyTime } from "../oneShot.js";
 import { csvFileName } from "../csv.js";
@@ -399,7 +400,7 @@ export default function RbdTargets({ graph, onBuild, needsLife = [], kept = null
 function TargetResult({ result, method, stale, changed, unit, timeless, unweighted }) {
   const repairable = result.kind === "availability";
   const measure = repairable ? "availability" : "reliability";
-  const rows = result.blocks;
+  const rows = furthestFirst(result.blocks);
   // A block with no life yet has no "now": nothing to compare its target with.
   const compared = rows.filter((b) => b.current != null);
   const raise = compared.filter((b) => b.required > b.current * (1 + 1e-9) + 1e-12);
@@ -412,9 +413,9 @@ function TargetResult({ result, method, stale, changed, unit, timeless, unweight
   const inUnit = unit.trim() ? ` (${unit.trim()})` : "";
   // The table as a file, at full precision: what to send a supplier.
   const csv = () => [
-    ["Block", compared.length > 0 && `${measure} now`, `${measure} needed`, showMeans && `Mean life needed${inUnit}`,
+    ["Block", compared.length > 0 && `${measure} now`, `${measure} needed`, compared.length > 0 && `${measure} to gain`, showMeans && `Mean life needed${inUnit}`,
       showLevers && `Mean life to give it${inUnit}`, showLevers && `Repair time to give it${inUnit}`],
-    ...rows.map((b) => [b.label, compared.length > 0 && (b.current ?? ""), b.required, showMeans && (b.required_mttf ?? ""),
+    ...rows.map((b) => [b.label, compared.length > 0 && (b.current ?? ""), b.required, compared.length > 0 && (b.current == null ? "" : roundSig(b.required - b.current, 6)), showMeans && (b.required_mttf ?? ""),
       showLevers && (b.mttf ?? ""), showLevers && (b.mttr ?? "")]),
   ].map((r) => r.filter((v) => v !== false));
 
@@ -441,6 +442,7 @@ function TargetResult({ result, method, stale, changed, unit, timeless, unweight
               <th>Block</th>
               {compared.length > 0 && <th>Now</th>}
               <th>Needs</th>
+              {compared.length > 0 && <th>To gain <ColumnTip about="To gain">{`What it needs less what it has now, in percentage points of ${measure}. The largest first.`}</ColumnTip></th>}
               {showMeans && <th>As a mean life{unit && ` (${unit.trim()})`} <ColumnTip about="As a mean life">The mean life (MTTF or MTBF) at a constant failure rate that gives it over the mission time: what to ask a supplier for</ColumnTip></th>}
               {showLevers && <th>Mean life <ColumnTip about="Mean life">The mean life that gives it, at today's repair time</ColumnTip></th>}
               {showLevers && <th>Repair time <ColumnTip about="Repair time">The repair time that gives it, at today's mean life</ColumnTip></th>}
@@ -463,6 +465,7 @@ function TargetResult({ result, method, stale, changed, unit, timeless, unweight
                     {pctNear1(b.required)}
                     {down && <span className="text-muted sm"> (can fall)</span>}
                   </td>
+                  {compared.length > 0 && <td>{toGain(b)}</td>}
                   {showMeans && <td>{b.required_mttf == null ? "—" : formatNumber(b.required_mttf)}</td>}
                   {showLevers && (
                     <td>{b.mttf == null ? "—" : result.method === "mttf_mttr" || Math.abs(b.mttf - b.current_mttf) > 1e-9 * b.current_mttf

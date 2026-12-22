@@ -77,7 +77,7 @@ WEIBULL_RESULTS = {"kind": "distribution", "distribution_id": "weibull", "distri
 
 def test_new_and_changed_items_are_the_workspaces_own(client):
     db = client.db
-    put(db, "models", "pump-model", A, ago(days=5), results=WEIBULL_RESULTS)
+    put(db, "models", "pump-model", A, ago(days=5), results=WEIBULL_RESULTS, updated_by={"uid": B, "name": "Bob"})
     put(db, "rbds", "skid-diagram", A, ago(days=60), ago(days=3), updated_by={"uid": B, "name": "Bob"})
     put(db, "datasets", "old-data", A, ago(days=60))
     put(db, "models", "someone-elses", C, ago(days=1))
@@ -85,6 +85,8 @@ def test_new_and_changed_items_are_the_workspaces_own(client):
     out = changes(client)
     assert [(r["collection"], r["id"], r["url"]) for r in out["new"]] == [
         ("models", "pump-model", "/models/m/pump-model")]
+    # Who made it, for a teammate's item; one's own says nothing.
+    assert [(r["by"], r["saved_again"]) for r in out["new"]] == [("Bob", False)]
     assert [(r["id"], r.get("by")) for r in out["changed"]] == [("skid-diagram", "Bob")]
     assert out["counts"]["items"] == 3
     assert out["sentence"] == "In the last 30 days: 1 item was added and 1 changed."
