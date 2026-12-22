@@ -312,6 +312,9 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
         </>
   );
 
+  // Editing a report: nothing to type into until it's in, or its own words would replace what was typed.
+  if (openId && !reportId && (reports === null || reports.some((r) => r.id === openId))) return <Loading card />;
+
   return (
     <Card as="section" className="report-composer" aria-labelledby="rc-heading">
       <h2 id="rc-heading" className="sr-only">{reportId ? "Edit the report" : "New report"}</h2>
