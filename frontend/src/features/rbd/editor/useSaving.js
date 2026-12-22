@@ -58,10 +58,12 @@ export default function useSaving({
       setSavedRbdUpdatedBy(saved.updated_by || null);
       setSavedRbdReadOnly(false);
       if (!auto) setModal(null);
+      // The first save: where the answer is (persona runs, Dec 2026).
+      if (!auto && !savedRbdId && !embedded) setConnectHint("Saved. Its reliability is on the Calculator tab.");
       if (!auto) setAutosaveHeld(false);
       onSaved?.(saved.id, { auto });
     },
-    [savedRbdId, onSaved, saveGraphRef, setSavedSnap, setSavedRbdId, setSavedRbdName, setSavedRbdUpdatedAt, setSavedRbdUpdatedBy, setSavedRbdReadOnly, setModal, setAutosaveHeld]
+    [savedRbdId, onSaved, saveGraphRef, setSavedSnap, setSavedRbdId, setSavedRbdName, setSavedRbdUpdatedAt, setSavedRbdUpdatedBy, setSavedRbdReadOnly, setModal, setAutosaveHeld, embedded, setConnectHint]
   );
 
   // Rename… in the page's ⋯ menu (DES-J10): the name alone, as the RBDs list's Rename… does; the
@@ -89,17 +91,22 @@ export default function useSaving({
     if (!savedRbdId || savedRbdReadOnly || !savedRbdName.trim()) {
       setTab("builder");
       setModal("saverbd");
-      return;
+      return false;
     }
     try {
       await onSaveRbd(savedRbdName);
       setConnectHint("Saved.");
+      return true;
     } catch (e) {
       setSaveError(e);
       setTab("builder");
       setModal("saverbd");
+      return false;
     }
   }, [savedRbdId, savedRbdReadOnly, savedRbdName, onSaveRbd, setTab, setModal, setConnectHint]);
+  // What the question asked on leaving saves with: true once it's saved.
+  const saveNow = useRef(null);
+  saveNow.current = { save: quickSave, named: !!savedRbdId && !savedRbdReadOnly && !!savedRbdName.trim() };
 
   // Autosave (rbdAutosave.js): a diagram the user can write, once it has a name, saves itself a
   // moment after each change, unless they turned autosave off (Settings, or ⋯ here). A sample,
@@ -184,10 +191,16 @@ export default function useSaving({
       e.stopPropagation();
       const ask = () => confirm({
         title: "Leave without saving?",
-        body: "Your changes to this diagram aren't saved. Leave and lose them, or stay and Save.",
+        body: "Your changes to this diagram aren't saved.",
         confirmLabel: "Leave without saving",
         cancelLabel: "Stay",
-      }).then((ok) => { if (ok) leave(url); });
+        // One with a name saves and goes; one without asks for its name first.
+        other: { label: saveNow.current.named ? "Save and leave" : "Save…", value: "save" },
+      }).then(async (ok) => {
+        if (ok === "save") {
+          if (await saveNow.current.save()) leave(url);
+        } else if (ok) leave(url);
+      });
       // Autosave on: save what waits first, then go; ask only if that save fails.
       if (losesChanges) { ask(); return; }
       const saver = saverRef.current;

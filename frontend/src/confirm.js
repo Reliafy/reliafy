@@ -28,6 +28,8 @@ export function normaliseConfirm(opts = {}) {
     ...confirmDetails(opts),
     confirmLabel,
     cancelLabel: String(opts.cancelLabel || "Cancel"),
+    // A third way out ("Save…" beside "Leave without saving"): the dialog then answers with `value`.
+    ...(opts.other?.label ? { other: { label: String(opts.other.label), value: opts.other.value ?? "other" } } : {}),
     destructive: opts.destructive !== false,
     // What goes is asked first (a dry run): `load()` resolves to the details
     // ({title, body, lines, note, warning, confirmLabel, blocked}); meanwhile the

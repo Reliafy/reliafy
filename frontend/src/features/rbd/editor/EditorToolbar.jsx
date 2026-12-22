@@ -82,7 +82,7 @@ export default function EditorToolbar({
         ))}
       </datalist>
       {/* What an action just did: the toolbar's Toast, gone after a moment. */}
-      <Toast placement="toolbar" message={connectHint} duration={2600} onClose={() => setConnectHint("")} />
+      <Toast placement="toolbar" message={connectHint} duration={connectHint.startsWith("Saved. ") ? 8000 : 2600} onClose={() => setConnectHint("")} />
       <div className="rbd-toolbar-actions">
         {/* In full screen the page's title is out of sight: the diagram's name shows here. */}
         {full && <span className="rbd-full-name">{(savedRbdName || "").replace(SAMPLE_SUFFIX, "") || "Untitled RBD"}</span>}
