@@ -10,8 +10,8 @@ import "./RecurrentAside.css";
 import Swatch from "./ui/Swatch.jsx";
 import {
   endNumber,
-  ciText, clippedPct, dataText, faultsReading, familyOf, growthReading, pct, perUnit, ratioText, restoresRange,
-  scaledParam,
+  ciText, clippedPct, dataText, faultsReading, familyOf, growthReading, pct, ratioText, restoresRange,
+  rateWords, scaledParam,
 } from "../recurrentResults.js";
 
 const sig = (v, n = 3) => formatNumber(v, { sig: n });
@@ -95,6 +95,7 @@ export default function RecurrentAside({ r, onStats = null, onData = null, onNex
 function NowCard({ r, unit }) {
   const at = r.end_of_observation ?? r.horizon;
   const dm = r.demonstrated_mtbf;
+  const rate = Number.isFinite(r.rocof) ? rateWords(r.rocof, unit, 3) : null;
   const level = Math.round((dm?.confidence || 0.9) * 100);
   const fmtT = (v) => `${formatNumber(v)}${unit ? ` ${unit}` : ""}`;
   const mtbfTitle = [
@@ -116,8 +117,9 @@ function NowCard({ r, unit }) {
                bound: dm?.lower != null ? boundText({ lo: sig(dm.lower), level, side: "lower" }) : twoSided(r.mtbf_ci, r),
              },
              {
-               key: "rate", label: "Failure rate", value: `${sig(r.rocof)}${unit ? ` per ${perUnit(unit)}` : ""}`,
-               bound: twoSided(r.rocof_ci, r),
+               // Per 1,000 (or more) where it's small, as the Calculator shows it: never 3.4e-5.
+               key: "rate", label: "Failure rate", value: rate ? `${rate.value}${rate.per ? ` ${rate.per}` : ""}` : sig(r.rocof),
+               bound: twoSided(rate ? r.rocof_ci?.map((c) => (c == null ? c : c * rate.k)) : r.rocof_ci, r),
              },
            ]} />
   );
