@@ -2,7 +2,7 @@
 // costs, warranties, document links) honestly, and reading them from forms.
 
 import { MONTHS } from "./dates.js";
-import { formatCount, formatDecimals } from "./format.js";
+import { formatCount, formatDecimals, formatFixed } from "./format.js";
 
 export const PRECISIONS = [
   { id: "exact", label: "Exact day" },
