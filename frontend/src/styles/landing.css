@@ -482,6 +482,8 @@
   padding-top: var(--space-3);
   border-top: 1px solid var(--border);
 }
+/* First in its dialog (a report's Share): nothing above it to divide from. */
+.pl-section:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .modal.modal-sm.share-modal { max-width: 520px; }
 .pl-link {
   margin-top: var(--space-2);

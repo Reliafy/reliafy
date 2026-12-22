@@ -56,7 +56,6 @@
 .rc-section-acts { display: flex; flex: none; gap: var(--space-0-5); }
 .rc-section-acts button { padding: var(--space-1-5); min-width: 30px; justify-content: center; }
 
-.rc-publish .pl-section { margin-top: 0; }
 .rc-hint { margin: 0 0 var(--space-2); }
 
 .rc-foot-actions { margin-left: auto; }

@@ -114,8 +114,8 @@ function LinkRow({ link, phrase, busy, onCopy, copied, onChange, onRevoke, onDis
 
 // Public links: anyone with the URL can view, no account needed. An
 // artifact can have several (one per recipient), each with an optional
-// label, expiry and password, each revocable on its own. The report
-// composer uses it too (`openable` adds an "Open page" link to each).
+// label, expiry and password, each revocable on its own. A report's Share
+// uses it too (`openable` adds an "Open page" link to each).
 export function PublicLinks({ collection, artifactId, onError, openable = false }) {
   const [links, setLinks] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -354,6 +354,20 @@ export default function ShareDialog({ collection, artifactId, name, onClose }) {
       )}
 
       {linkable && <PublicLinks collection={collection} artifactId={artifactId} onError={setError} />}
+    </Modal>
+  );
+}
+
+// A report's Share: its public links alone (a report has no sharing by email). Beside Print on the report
+// and in its row's ⋯ on Reports.
+export function ReportShareDialog({ reportId, title, unsaved = false, onClose }) {
+  const [error, setError] = useState(null);
+  return (
+    <Modal title={`Share — ${title || "Untitled report"}`} className="modal-sm share-modal" onClose={onClose}
+           footer={<><span /><Button variant="secondary" onClick={onClose}>Done</Button></>}>
+      {unsaved && <Callout tone="warning">Your last changes aren't saved, so a link doesn't show them yet.</Callout>}
+      {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
+      <PublicLinks collection="reports" artifactId={reportId} onError={setError} openable />
     </Modal>
   );
 }

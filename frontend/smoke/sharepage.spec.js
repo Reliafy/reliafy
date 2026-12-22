@@ -75,6 +75,27 @@ test("a shared report opens with every kind it holds", async ({ page, problems }
   await expectHealthy(page, problems, { label: "/p/<report>", root: "#root" });
 });
 
+test("a report is shared from its own page and from its row", async ({ page, problems }) => {
+  await open(page, "/reports");
+  const row = page.getByRole("row", { name: /Smoke share — November review/ }).first();
+  await row.getByRole("button", { name: "Actions for Smoke share — November review" }).click();
+  await page.getByRole("menuitem", { name: "Share…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Share — Smoke share — November review" });
+  await expect(dialog.getByRole("textbox", { name: "Link URL" }).first()).toHaveValue(new RegExp(`/p/${reportToken}$`));
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await row.getByRole("link", { name: "Smoke share — November review" }).click();
+  // Beside Print, whether it's being read or edited.
+  await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Create another link" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("radio", { name: "Edit" }).click();
+  await page.getByLabel("Title").fill("Smoke share — November review, edited");
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await expect(dialog.getByText("Your last changes aren't saved, so a link doesn't show them yet.")).toBeVisible();
+  await expectHealthy(page, problems, { label: "a report's Share", root: "#root" });
+});
+
 test("the guides open with sign-in off", async ({ page, problems }) => {
   await open(page, "/guides");
   expect(new URL(page.url()).pathname).toBe("/guides");

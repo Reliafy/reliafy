@@ -10,11 +10,13 @@ import { matches } from "../components/ListSearch.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import { PlusIcon, RowActions, RowLink, SampleGroups, itemName, rowOpen } from "../components/LibRows.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
+import Button from "../components/ui/Button.jsx";
 import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import { parseAdd, reportHref } from "../reportComposer.js";
 import Loading from "../components/ui/Loading.jsx";
 import Section from "../components/ui/Section.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import { ReportShareDialog } from "../components/ShareDialog.jsx";
 
 const ReportComposer = lazy(() => import("../components/ReportComposer.jsx"));
 const ReportPreview = lazy(() => import("../components/ReportPreview.jsx"));
@@ -64,7 +66,7 @@ function ReportsSection({ title, all, children }) {
 // A team's reports are the team's: every member sees them.
 // Reports have no samples, so this is SectionList's bar and table without its "Samples hidden?"
 // empty state: the workspace's own words for an empty list instead.
-function YourReports({ rows, error, onRetry, onNew, team }) {
+function YourReports({ rows, error, onRetry, onNew, onShare, team }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const pathOf = (r) => reportHref({ open: r.id });
@@ -102,7 +104,10 @@ function YourReports({ rows, error, onRetry, onNew, team }) {
                 <td className="text-muted sm">{plural((r.sections || []).length, "item")}</td>
                 <td className="text-muted sm lib-opt">{relativeTime(r.updated_at || r.created_at)}</td>
                 <RowActions item={r} name={r.title || "Untitled report"} to={pathOf(r)}
-                            actions={r.read_only ? [] : [{ id: "edit", label: "Edit", onSelect: () => navigate(reportHref({ open: r.id, edit: true })) }]} />
+                            actions={r.read_only ? [] : [
+                              { id: "edit", label: "Edit", onSelect: () => navigate(reportHref({ open: r.id, edit: true })) },
+                              !team && { id: "share", label: "Share…", onSelect: () => onShare(r) },
+                            ].filter(Boolean)} />
               </tr>
             ))}
           </tbody>
@@ -244,11 +249,13 @@ function SharedLinks({ reports, inTeam }) {
 // (and prints it); Edit is the composer. ``?open=<id>`` views it (an RCM
 // decision's evidence links here), ``&edit=1`` edits it, ``?new=1`` (with
 // ``&add=<collection>:<id>`` from an item's Share) starts a new one.
-function OneReport({ reports, openId, editing, add, onBack, onChanged }) {
+function OneReport({ reports, openId, editing, add, inTeam, onBack, onChanged }) {
   const navigate = useNavigate();
   const report = openId ? (reports || []).find((r) => r.id === openId) : null;
   const title = openId ? report?.title || "Report" : "New report";
   const go = (href) => navigate(href, { replace: true });
+  const [sharing, setSharing] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
   return (
     <div className="rc-page">
       <div className="rc-bar">
@@ -265,6 +272,9 @@ function OneReport({ reports, openId, editing, add, onBack, onChanged }) {
                 { value: "edit", label: report?.read_only ? "Details" : "Edit" },
               ]}
             />
+            {report && !report.read_only && !inTeam && (
+              <Button variant="secondary" size="sm" onClick={() => setSharing(true)}>Share</Button>
+            )}
             {!editing && <button type="button" className="secondary sm" onClick={() => window.print()}>Print</button>}
           </div>
         )}
@@ -280,9 +290,13 @@ function OneReport({ reports, openId, editing, add, onBack, onChanged }) {
             onClose={onBack}
             onSaved={(id) => { onChanged(); if (id !== openId) go(reportHref({ open: id, edit: true })); }}
             onDeleted={() => { onChanged(); onBack(); }}
+            onDirty={setUnsaved}
           />
         )}
       </Suspense>
+      {sharing && report && (
+        <ReportShareDialog reportId={report.id} title={report.title} unsaved={editing && unsaved} onClose={() => setSharing(false)} />
+      )}
     </div>
   );
 }
@@ -297,6 +311,8 @@ export default function ReportsPage() {
   const navigate = useNavigate();
   const [reports, setReports] = useState(null);
   const [error, setError] = useState(null);
+  const [sharing, setSharing] = useState(null); // the report whose row's Share… is open
+  const [linksRead, setLinksRead] = useState(0); // read Shared links again once the dialog may have changed them
   const load = useCallback(() => {
     setError(null);
     listReports().then((d) => setReports(d.reports || [])).catch(setError);
@@ -309,7 +325,7 @@ export default function ReportsPage() {
   if (openId || adding) {
     return (
       <div className="app">
-        <OneReport reports={reports} openId={openId} editing={!openId || params.get("edit") === "1"} add={add}
+        <OneReport reports={reports} openId={openId} editing={!openId || params.get("edit") === "1"} add={add} inTeam={inTeam}
                    onBack={back} onChanged={load} />
       </div>
     );
@@ -325,9 +341,13 @@ export default function ReportsPage() {
         primary={<button onClick={() => navigate(reportHref())}><PlusIcon /> New report</button>}
       />
       <YourReports rows={reports} error={error} onRetry={load}
-                   onNew={() => navigate(reportHref())} team={inTeam ? activeTeam?.name || "This team" : null} />
+                   onNew={() => navigate(reportHref())} onShare={setSharing} team={inTeam ? activeTeam?.name || "This team" : null} />
       <SavedAnalyses />
-      <SharedLinks reports={reports} inTeam={inTeam} />
+      <SharedLinks key={linksRead} reports={reports} inTeam={inTeam} />
+      {sharing && (
+        <ReportShareDialog reportId={sharing.id} title={sharing.title}
+                           onClose={() => { setSharing(null); setLinksRead((n) => n + 1); }} />
+      )}
     </div>
   );
 }

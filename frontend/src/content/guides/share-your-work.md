@@ -57,16 +57,16 @@ datasets. Give each an optional note, reorder them with the arrows, then
 **Save report**. On the shared page a model leads with its answer line: its
 figures and bounds, labelled.
 
-Nothing is public until you create a link: once the report is saved, the same
-**Create public link** controls appear under it, and the page is laid out ready
-to print. **Draft notes** has the assistant word the introduction from the
+Nothing is public until you create a link: once the report is saved, **Share**
+beside its title (or **Share…** in its **⋯** on Reports) makes a public link the
+same way, and the page is laid out ready to print. **Draft notes** has the assistant word the introduction from the
 items' saved figures (it uses AI credits); read it through before publishing,
 and it flags any figure it can't find in the saved results.
 
 ### Everything you've shared, in one place
 
 [Reports](/reports) in the menu lists your reports (open one to read it as its
-readers will, with **Print**, or switch to **Edit** to change it; **New report**
+readers will, with **Share** and **Print**, or switch to **Edit** to change it; **New report**
 starts one there), your saved analyses, and every live
 share link with what it shows, so you can see at a glance what's out there.
 Reading a report here, each section has **Open ›** beside its kind: it opens

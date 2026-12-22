@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Chip from "./ui/Chip.jsx";
-import { PublicLinks } from "./ShareDialog.jsx";
 import { useAskText, useConfirm } from "./ConfirmProvider.jsx";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
@@ -111,10 +110,11 @@ function ItemPicker({ items, sections, full, onAdd, onRename, disabled }) {
 // The report composer (#30): a section of the Reports page (not a dialog),
 // opened by New report, a report's Edit, or an item's Share › "Add to a
 // report…": pick saved items, give the report a title, an author line and
-// notes, save it, then publish it with a public link like any other share.
+// notes, save it, then publish it with a public link: Share, beside Print on
+// the report's page (ReportsPage), which hears of unsaved changes by `onDirty`.
 // "Draft notes" (#41) asks the assistant to word the items' saved figures;
 // the draft only fills the boxes, for the owner to edit. Saving publishes
-// nothing: the link is a separate step below the form.
+// nothing: the link is a separate step.
 
 const ArrowIcon = ({ up }) => (
   <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6"
@@ -144,7 +144,7 @@ function fromReport(r) {
 // a report of the workspace's to edit. `onClose` goes back (asking first if
 // there are unsaved changes), `onSaved(id)` hears each save and `onDeleted`
 // the delete.
-export default function ReportComposer({ initial = null, openId = "", onClose, onSaved = null, onDeleted = null }) {
+export default function ReportComposer({ initial = null, openId = "", onClose, onSaved = null, onDeleted = null, onDirty = null }) {
   const { ai } = useAppConfig();
   const { workspace, activeTeam } = useWorkspace() || {};
   const inTeam = Boolean(workspace && workspace !== "personal");
@@ -164,6 +164,8 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
     listReports().then((d) => setReports(d.reports || [])).catch(() => setReports([]));
     listReportItems().then((d) => setItems(d.items || [])).catch((e) => setError(e.message));
   }, []);
+
+  useEffect(() => { onDirty?.(Boolean(reportId) && dirty); }, [onDirty, reportId, dirty]);
 
   const change = (patch) => {
     setForm((f) => ({ ...f, ...patch }));
@@ -435,10 +437,9 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
       )}
 
       {reportId && !inTeam && (
-        <div className="rc-publish">
-          {dirty && <p className="text-muted sm rc-hint">Save your changes to update the published page.</p>}
-          <PublicLinks collection="reports" artifactId={reportId} onError={setError} openable />
-        </div>
+        <p className="text-muted sm rc-hint">
+          {dirty ? "Save your changes to update the shared page." : "Saved. Use Share above to make a link anyone can open."}
+        </p>
       )}
       {reportId && inTeam && (
         <p className="text-muted sm rc-hint">
