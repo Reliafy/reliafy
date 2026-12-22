@@ -190,7 +190,7 @@ export function readingWithRecurrentMapping(r, kept, facts = {}, nRows = 0) {
 }
 
 // A column named like the times between failures (gap, interval, between, TBF).
-export const GAP_WORDS = /gap|interval|between|tbf|inter.?arrival|since.?(the.?)?(last|prev|one.before)/i;
+export const GAP_WORDS = /gap|interval|between|tbf|inter.?arrival|since.?(the.?)?(last|prev|one.before|failure.before)/i;
 
 const cellOf = (row, k, col) => (Array.isArray(row) ? row[k] : row?.[col]);
 

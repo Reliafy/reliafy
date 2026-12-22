@@ -946,6 +946,17 @@ export function parsePastedValues(text) {
   return { csv: `time\n${out.join("\n")}\n`, rows: out.length, cols: 1, unit };
 }
 
+// The lines of a paste that weren't values, said once it's read (NEW-J20: were the heading and the
+// gaps counted?), or null when every line was.
+export function pasteLeftOut(text) {
+  const { header } = pastedTable(text);
+  const all = String(text || "").trimEnd().split(/\r?\n/);
+  const blank = all.filter((l) => !l.trim()).length;
+  const out = [header && `line ${header.n} (“${all[header.n - 1].trim().replace(/\s+/g, " ")}”) as the heading`,
+    blank > 0 && `${blank} blank ${blank === 1 ? "line" : "lines"}`].filter(Boolean);
+  return out.length ? `Not counted as values: ${out.join(", and ")}.` : null;
+}
+
 // The paste with " 0" (failed) added to every line that holds a single time,
 // for the "Add 0 (failed) to lines without a flag" button. Other lines, blank
 // lines and a header line are kept as they were.

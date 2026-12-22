@@ -15,6 +15,7 @@ import { compareModel, getModel, deleteModel, downloadModelPython, renameModel }
 import DownloadPythonItem from "../components/model/DownloadPythonItem.jsx";
 import { relativeTime } from "../instrument.js";
 import Chip from "../components/ui/Chip.jsx";
+import SameItemsNote from "../components/SameItemsNote.jsx";
 import ModelFrame from "../components/model/ModelFrame.jsx";
 import useTabParam from "../components/model/useTabParam.js";
 import { itemName } from "../components/LibRows.jsx";
@@ -142,6 +143,7 @@ export default function ModelPage() {
       )}
       notice={(
         <>
+          {model && <SameItemsNote datasetId={model.dataset_id} after />}
           {model && <ModelSetsInterval modelId={model.id} />}
           {model && <ModelUsedIn modelId={model.id} />}
           {model?.from_library && <FromLibrary from={model.from_library} className="mf-notice" />}

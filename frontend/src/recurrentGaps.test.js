@@ -13,7 +13,7 @@ test("a gaps column that falls within a system is spotted", () => {
   assert.equal(looksLikeGaps("hours", "", ["failure", "hours"], [[1, 5], [2, 3]]), false);
   // not named like gaps, but the whole table is known not to run on (the dataset's same_items): asked
   assert.equal(looksLikeGaps("hours", "", ["failure", "hours"], [[1, 5], [2, 3]], true), true);
-  assert.equal(looksLikeGaps("Days since the one before", "", ["failure", "Days since the one before"], [[1, 5], [2, 3]]), true);
+  assert.equal(looksLikeGaps("Days since the failure before", "", ["failure", "Days since the failure before"], [[1, 5], [2, 3]]), true);
   // per system: rising within each system, falling only across systems
   const fleet = [["A", 10], ["A", 20], ["B", 5], ["B", 9]];
   assert.equal(looksLikeGaps("tbf", "unit", ["unit", "tbf"], fleet), false);

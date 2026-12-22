@@ -95,20 +95,58 @@ test("days since the one before: the life fit says they're all one machine, and 
   const dialog = page.getByRole("dialog");
   const days = panel(dialog);
   await days.getByRole("combobox", { name: "Counted from" }).click({ timeout: 20_000 });
-  await page.getByRole("option", { name: "The one before, for the same Item" }).click();
+  await page.getByRole("option", { name: "The failure before it, for the same Item" }).click();
   await days.getByRole("button", { name: "Add the days" }).click();
   await expect(dialog.getByText("1 row with nothing to count from is left out.")).toBeVisible({ timeout: 20_000 });
   const name = `Gaps ${Date.now()}`;
   await dialog.getByLabel("Dataset name").fill(name);
   await dialog.getByRole("button", { name: "Create dataset" }).click();
-  await expect(page.getByText("All 5 rows are K-101")).toBeVisible({ timeout: 20_000 });
+  const note = page.getByText("All 5 rows are K-101");
+  await expect(note).toBeVisible({ timeout: 20_000 });
+  // The note stays on the result, and its button carries the data across (leaving a fit asks first
+  // only for a link away; this is the way on).
+  await page.getByRole("button", { name: "Fit Weibull" }).click();
+  await expect(page.getByText("This fit isn't saved yet.")).toBeVisible({ timeout: 30_000 });
+  await expect(note).toBeVisible();
   await page.getByRole("button", { name: "Fit a repairable model" }).click();
   await expect(page).toHaveURL(/\/models\/recurrent\/new\?dataset=/);
   await page.getByRole("button", { name: "Sum the gaps" }).click();
-  await expect(page.getByText("Days since the one before summed")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Days since the failure before summed").first()).toBeVisible({ timeout: 20_000 });
+  // The dates run beside the days, so the end of the record can be given as a date.
+  await page.getByLabel("Or the date it ended").fill("31 Mar 2025");
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("When the record ended", { exact: true })).toHaveValue("399");
+  await page.getByRole("button", { name: /^Fit Crow/ }).click();
+  await expect(page.getByLabel("Model name")).toBeVisible({ timeout: 30_000 });
+  // A fit not saved: the menu asks before leaving.
+  await page.getByRole("link", { name: "Home", exact: true }).first().click();
+  const ask = page.getByRole("alertdialog", { name: "Leave without saving this fit?" });
+  await ask.getByRole("button", { name: "Keep fitting" }).click();
+  await expect(page).toHaveURL(/\/models\/recurrent\/new/);
   await expectHealthy(page, problems, { label: "one machine's gaps" });
   const sets = await (await request.get("/api/datasets")).json();
   for (const d of (sets.datasets || sets).filter((x) => x.name.startsWith(name))) await request.delete(`/api/datasets/${d.id}`);
+});
+
+test("three columns to read: the item is in the open, and what a date list doesn't need stays folded", async ({ page, problems }) => {
+  await open(page, "/models/new?mode=data");
+  await page.getByText("Upload a file", { exact: true }).first().click();
+  await page.locator('input[type="file"]').first().setInputFiles(DATED);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("combobox", { name: /\(i\)$/ })).toBeVisible({ timeout: 20_000 });
+  await expect(dialog.getByRole("button", { name: /^More columns/ })).toHaveAttribute("aria-expanded", "false");
+  await expect(dialog.getByRole("button", { name: /^Or (a range|each row)/ })).toHaveAttribute("aria-expanded", "false");
+  await expectHealthy(page, problems, { label: "three columns" });
+});
+
+test("pasted values: the heading and blank lines are said to be left out", async ({ page, request }) => {
+  await open(page, "/models/new?mode=data");
+  await page.getByText("Paste or type", { exact: true }).first().click();
+  await page.getByRole("textbox").last().fill("Hours\n120\n340\n\n560\n610");
+  await page.getByRole("button", { name: /^Use these values|^Use/ }).first().click();
+  await expect(page.getByText("Not counted as values: line 1 (“Hours”) as the heading, and 1 blank line.")).toBeVisible({ timeout: 20_000 });
+  const sets = await (await request.get("/api/datasets")).json();
+  for (const d of (sets.datasets || sets).filter((x) => /^Pasted/i.test(x.name))) await request.delete(`/api/datasets/${d.id}`);
 });
 
 test("Escape asks before a chosen file is thrown away, and closes at once with nothing chosen", async ({ page }) => {

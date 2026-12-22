@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  pasteLeftOut,
   parsePastedValues, addMissingFlags, lineRanges, isUnitless, UNITLESS,
   columnFacts, guessMapping, unitIssue, unitSettled, UNIT_MISSING,
 } from "./lifeData.js";
@@ -81,4 +82,10 @@ test("a paste of plain times has no unit to guess, so the fit asks for one; no u
   assert.equal(unitSettled(UNITLESS), true);
   assert.equal(unitIssue(UNITLESS), null);
   assert.equal(unitIssue("Cycles"), null);
+});
+
+test("what a paste's other lines were: the heading and the blank lines", () => {
+  assert.equal(pasteLeftOut("Hours\n120\n\n340\n\n560\n"), "Not counted as values: line 1 (“Hours”) as the heading, and 2 blank lines.");
+  assert.equal(pasteLeftOut("120\n\n340"), "Not counted as values: 1 blank line.");
+  assert.equal(pasteLeftOut("120\n340\n\n"), null);
 });

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ZeroFailureBound from "./ZeroFailureBound.jsx";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { ErrorNotice, UploadCapNotice } from "./StorageCap.jsx";
 import {
   getDistributions,
@@ -31,7 +31,7 @@ import { tvcProblems } from "../tvcData.js";
 import Covariates from "./Covariates.jsx";
 import {
   EMPTY_MAPPING, columnFacts, statusSummary, summaryParts, flagNameContradicts,
-  dataStepIssues, dataSplit, parsePastedValues, addMissingFlags, dropThousands, mappingColumns, unitSettled, UNIT_MISSING,
+  dataStepIssues, dataSplit, parsePastedValues, pasteLeftOut, addMissingFlags, dropThousands, mappingColumns, unitSettled, UNIT_MISSING,
 } from "../lifeData.js";
 import Units from "./Units.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
@@ -54,9 +54,8 @@ import { useDatasetReading } from "../useDatasetReading.js";
 import { datasetReading, detailColumns, fitFromReading, otherLives, pastedReading, readingIssues, valueKind } from "../datasetReading.js";
 
 import { formatDecimals } from "../format.js";
-import Button from "./ui/Button.jsx";
-import Callout, { InlineError } from "./ui/Callout.jsx";
-import { sameItemsText } from "../datasetFit.js";
+import { InlineError } from "./ui/Callout.jsx";
+import SameItemsNote from "./SameItemsNote.jsx";
 import Reason from "./ui/Reason.jsx";
 import Card from "./ui/Card.jsx";
 // The steps shown (``n``: the flow's own step; 2, the old column step, is gone:
@@ -104,6 +103,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   // A paste mixing bare times with "time flag" lines: the lines to offer
   // "Add 0 (failed)" for, shown with the error and applied only on a click.
   const [pasteFix, setPasteFix] = useState(null);
+  const [pasteNote, setPasteNote] = useState(null); // { id, text }: what the paste's other lines were
   const pastedId = useRef(null); // the dataset made from the paste, until its model is named
   const [file, setFile] = useState(null);
   // A CSV whose first row is all numbers has no header (#434): it's read as
@@ -112,7 +112,6 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   const [datasetId, setDatasetId] = useState(null);
   // The saved dataset being fitted (its detail): its reading says which column is which.
   const [detail, setDetail] = useState(null);
-  const navigate = useNavigate();
   // A file just saved as a new dataset whose exact rows the user already has
   // under another name or reading ({ id, name }): said once on the Model step.
   const [sameRows, setSameRows] = useState(null);
@@ -436,6 +435,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
       const file = new File([parsed.csv], PASTED, { type: "text/csv" });
       const ds = await uploadDataset(file, dataName({ fileName: PASTED }), null, null, pastedReading(parsed));
       pastedId.current = ds.id;
+      setPasteNote({ id: ds.id, text: pasteLeftOut(pasted) });
       onDatasetSaved(ds);
     } catch (err) {
       setError(err);
@@ -959,14 +959,8 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
             readOnly={rd.readOnly}
           />
           <ReadingChange name={sourceName} rd={rd} />
-          {!rd.editing && !itemLives && sameItemsText(detail) && (
-            <Callout tone="info" title={sameItemsText(detail)}
-                     actions={<Button variant="secondary" size="sm" onClick={() => navigate(`/models/recurrent/new?dataset=${encodeURIComponent(detail.id)}`)}>Fit a repairable model</Button>}>
-              This fit reads each row as a unit of its own, as if every repair left it as new. A repairable model follows
-              the failures of the same {detail.same_items.items === 1 ? "item" : "items"} through its repairs, and shows
-              whether they&rsquo;re coming faster or slower.
-            </Callout>
-          )}
+          {!rd.editing && pasteNote?.text && pasteNote.id === datasetId && <p className="text-muted sm" role="status">{pasteNote.text}</p>}
+          {!rd.editing && !itemLives && <SameItemsNote dataset={detail} />}
           {!rd.editing && sameRows && (
             <p className="text-muted fit-same-rows" role="status">
               You already have these rows as <a href={`/data/${sameRows.id}`} target="_blank" rel="noreferrer">“{sameRows.name}”</a>.
@@ -1173,6 +1167,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                 : !name.trim() && <Reason>Name the model beside Save first</Reason>}
             </div>
           </div>
+          {detail && !itemLives && <SameItemsNote dataset={detail} after />}
           {priorResult ? (
             // A fit with a prior: the prior's curve dashed under the fitted one with its credible
             // band, as the Explorer shows it (PriorFit.jsx).

@@ -125,7 +125,7 @@ export function addDays(text, { date, from, until = "", end = "", order = "dmy",
     } else {
       const k = from.item ? col(from.item) : -1;
       const last = new Map();
-      name = "Days since the one before";
+      name = "Days since the failure before";
       rows.forEach((x) => {
         const who = k < 0 ? "" : val(x.r[k]);
         x.days = last.has(who) ? x.d - last.get(who) : null;

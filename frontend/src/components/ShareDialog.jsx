@@ -334,43 +334,45 @@ export default function ShareDialog({ collection, artifactId, name, onClose }) {
         </>
       }
     >
-      <p className="text-muted mt-0">
-        Recipients get a read-only view — including any linked analyses this
-        one relies on. They need a Reliafy account. You can revoke at any time.
-      </p>
-      <div className="row" style={{ gap: "0.6rem", alignItems: "flex-end" }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <Field label="Share with (email)">
-            <TextInput
-              type="email"
-              autoFocus
-              value={email}
-              placeholder="colleague@company.com"
-              onChange={(e) => setEmail(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && onShare()}
-            />
-          </Field>
-        </div>
-        <Button onClick={onShare} disabled={busy || !email.trim()} aria-busy={busy || undefined}>
-          {busy ? "Sharing…" : "Share"}
-        </Button>
-      </div>
+      {/* The link first: it needs no account, and is what most people come for (NEW-J19). */}
       {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
-      {note && <p className="text-muted mb-0">{note}</p>}
-
-      {shares && shares.length > 0 && (
-        <div className="mt-3">
-          <label className="field-label">Shared with</label>
-          {shares.map((s) => (
-            <div key={s.id} className="share-row">
-              <span>{s.email}</span>
-              <RowMore name={s.email} deleteLabel="Stop sharing…" onDelete={() => onRevoke(s)} />
-            </div>
-          ))}
-        </div>
-      )}
-
       {linkable && <PublicLinks collection={collection} artifactId={artifactId} onError={setError} />}
+      <div className="pl-section">
+        <label className="field-label">By email</label>
+        <p className="text-muted mt-0">
+          Someone with a Reliafy account sees it in their own lists, read-only, with any linked
+          analyses this one relies on. You can stop at any time.
+        </p>
+        <div className="row" style={{ gap: "0.6rem", alignItems: "flex-end" }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Field label="Share with (email)">
+              <TextInput
+                type="email"
+                value={email}
+                placeholder="colleague@company.com"
+                onChange={(e) => setEmail(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && onShare()}
+              />
+            </Field>
+          </div>
+          <Button onClick={onShare} disabled={busy || !email.trim()} aria-busy={busy || undefined}>
+            {busy ? "Sharing…" : "Share"}
+          </Button>
+        </div>
+        {note && <p className="text-muted mb-0">{note}</p>}
+
+        {shares && shares.length > 0 && (
+          <div className="mt-3">
+            <label className="field-label">Shared with</label>
+            {shares.map((s) => (
+              <div key={s.id} className="share-row">
+                <span>{s.email}</span>
+                <RowMore name={s.email} deleteLabel="Stop sharing…" onDelete={() => onRevoke(s)} />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </Modal>
   );
 }

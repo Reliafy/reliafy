@@ -46,10 +46,13 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
   // Decided for the file in hand, and kept: a row never moves while its column is being picked.
   const file = columns.join("\n");
   const showCount = !!reading.n || maybeCounts.length > 0;
-  const [count, setCount] = useState({ file, shown: showCount });
-  if (count.file !== file || (maybeCounts.length > 0 && !count.shown)) setCount({ file, shown: showCount });
+  // The item read from the file is in the open too, so it alone doesn't open every row folded with it;
+  // a repairable reading keeps it beside where the record ends.
+  const showItem = !!reading.i && kind !== "events";
+  const [kept, setKept] = useState({ file, count: showCount, item: showItem });
+  if (kept.file !== file || (maybeCounts.length > 0 && !kept.count)) setKept({ file, count: showCount, item: showItem });
   const promoted = need.filter((r) => moreRows.includes(r));
-  const first = !readings && count.shown && !promoted.includes("n") ? ["n"] : [];
+  const first = readings ? [] : [kept.count && "n", kept.item && "i"].filter((r) => r && !promoted.includes(r));
   const issues = readingIssues(reading, facts, nRows, { readings, need, events, dates: onDates }).map((i) => (
     (i.kind === "blank-x" || (i.kind === "bad-number" && i.values?.length)) && onLeaveOut && !disabled
       ? { ...i, action: { label: `Leave out ${i.n === 1 ? "that row" : `those ${formatCount(i.n)} rows`}`, onClick: () => onLeaveOut(i.col, i) } }

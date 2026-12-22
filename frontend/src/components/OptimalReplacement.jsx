@@ -7,6 +7,9 @@ import SaveAnalysisButton from "./SaveAnalysisButton.jsx";
 import { replacementMissing, strategyUnit } from "../strategyTools.js";
 import { optimalReplacement } from "../api.js";
 import { analysisName, modelFromSearch } from "../modelNext.js";
+import { usableFor } from "../datasetFit.js";
+import { useModelData } from "../useModelData.js";
+import SameItemsNote from "./SameItemsNote.jsx";
 import StrategyUnit from "./StrategyUnit.jsx";
 import { unitInText } from "./unitText.js";
 import { useCurrency } from "../WorkspaceProvider.jsx";
@@ -53,6 +56,9 @@ export default function OptimalReplacement({ modelId = null, planned = null, unp
   const pickModel = (m) => setModel(m);
 
   const isRegression = model?.kind === "regression";
+  // The rows behind a saved model, when a repairable fit can take them (one compressor's gaps, NEW-J18).
+  const data = useModelData({ modelId: model?.source === "saved" && !String(model.modelId).includes(":") ? model.modelId : null });
+  const repairData = data && usableFor("repairable", data) ? data : null;
   // Why Compute is greyed out, said beside it (null when ready).
   const missing = replacementMissing({ model, planned: cp, unplanned: cu, unit, source });
   const canRun = !missing;
@@ -132,9 +138,12 @@ export default function OptimalReplacement({ modelId = null, planned = null, unp
         <RunButton data-wt="repl-run" onClick={run} busy={loading} stale={!!result && stale} disabled={!canRun} reason={missing} />
       </div>
 
+      {!error && <SameItemsNote dataset={repairData} after />}
       {error && (
         <Callout tone="danger" actions={Number(cp) > 0 && Number(cp) >= Number(cu)
-          ? <Button variant="secondary" size="sm" onClick={() => navigate("/models/recurrent")}>Repairable models</Button> : null}>
+          ? (repairData
+            ? <Button variant="secondary" size="sm" onClick={() => navigate(`/models/recurrent/new?dataset=${encodeURIComponent(repairData.id)}`)}>Fit a repairable model</Button>
+            : <Button variant="secondary" size="sm" onClick={() => navigate("/models/recurrent")}>Repairable models</Button>) : null}>
           {error}
         </Callout>
       )}

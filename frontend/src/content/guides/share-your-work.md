@@ -26,7 +26,7 @@ model and the page shows the new numbers. So a shared model gives the date at th
 top too, *Figures last changed 22 Dec 2026*. A new name doesn't move it. A model
 saved before Reliafy kept that date shows the day it was saved.
 
-![The Share dialog: share with a colleague by email, or create a public link](/guides/img/share-01-dialog.png)
+![The Share dialog: create a public link, or share with a colleague by email](/guides/img/share-01-dialog.png)
 
 This is the right choice for a contractor, a vendor, a regulator, or a manager
 who is never going to create an account. It's also the answer to "can you send me
@@ -82,7 +82,7 @@ model), so the person you share it with can rerun it without an account.
 
 ## Sharing with a named person — for a specific colleague
 
-In the same dialog, **Share with (email)** shares that one artifact with someone
+In the same dialog, under **By email**, **Share with (email)** shares that one artifact with someone
 by email address. They see it, view-only, inside their own Reliafy account.
 
 This suits the one-off: a colleague who needs to review your bearing model, but

@@ -39,6 +39,12 @@ import { ErrorNotice } from "../components/StorageCap.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import { guessCostColumns, systemIds, toggleSystem } from "../recurrentSystems.js";
 import { formatDecimals } from "../format.js";
+import { formatDate } from "../dates.js";
+import { countStart, dayOfTime, timeOfDay } from "../recordDates.js";
+import { DateInput } from "../components/ui/DateTimeInput.jsx";
+import { useConfirm } from "../components/ConfirmProvider.jsx";
+import { useLeaveGuard } from "../useLeaveGuard.js";
+import { FIT_LEAVE_CONFIRM, fitLeaveDirty } from "../fitLeave.js";
 import Loading from "../components/ui/Loading.jsx";
 import Callout, { InlineError } from "../components/ui/Callout.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
@@ -371,6 +377,8 @@ export default function RecurrentNewPage() {
   // offered only when none is mapped.
   const askEnd = !map.tr && !panel;
   const endTyped = askEnd ? recordEnd : "";
+  // The day the times count from, where the data's dates run beside them: the end as a date (NEW-J18).
+  const countsFrom = askEnd && detail ? countStart(detail.preview_columns || detail.columns, detail.preview, map.x, unit) : null;
   const endIssue = recordEndIssue(endTyped);
   // The dataset's own end of record (its reading) is the fit's end of test when none is typed here.
   const datasetEnd = askEnd && reading?.record_end > 0 ? reading.record_end : null;
@@ -418,12 +426,19 @@ export default function RecurrentNewPage() {
         recordEnd: endTyped,
         systems: chosen,
       });
+      leave.current.kept = result;
       navigate(`/models/recurrent/${saved.id}${typeof view === "string" ? `?tab=${encodeURIComponent(view)}` : ""}`);
     } catch (err) {
       setError(err);
       setSaving(false);
     }
   };
+
+  // Leaving for another page with a fit not saved, or options chosen, asks first, as the life fit does.
+  const confirmLeave = useConfirm();
+  const leave = useRef({ kept: null });
+  leave.current = { ...leave.current, step: step + 1, result, fitOpts: options };
+  useLeaveGuard(() => fitLeaveDirty(leave.current), () => confirmLeave(FIT_LEAVE_CONFIRM));
 
   // Back from step 1 returns to the build-mode choice; from Result to Model.
   const goBack = () => {
@@ -611,6 +626,11 @@ export default function RecurrentNewPage() {
                   {unit && <Addon>{String(unit).toLowerCase()}</Addon>}
                 </InputGroup>
               </Field>
+              {countsFrom != null && (
+                <Field label="Or the date it ended" optional help={`Counted from ${formatDate(dayOfTime(0, countsFrom))}, as the times in “${map.x}” are.`}>
+                  <DateInput value={dayOfTime(recordEnd, countsFrom)} onChange={(e) => setRecordEnd(timeOfDay(e.target.value, countsFrom))} />
+                </Field>
+              )}
               </div>
             )}
             <Field label="Which systems" as="fieldset"

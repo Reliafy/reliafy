@@ -1,3 +1,4 @@
+import { isNumeric } from "../datasetGuess.js";
 import { useEffect, useRef } from "react";
 import Select from "./Select.jsx";
 import { ResultDetails } from "./ui/ResultSummary.jsx";
@@ -48,7 +49,7 @@ import Button from "./ui/Button.jsx";
 // folded under "More columns" after ``rows`` (the less common roles); the fold
 // opens by itself while any of them has a column or a note. ``foldRange``: false where the range
 // always shows; otherwise it's a line on the x row, opened by itself while it's in use, while x has
-// no column, and while some rows of x are blank (a range can stand in for those). ``x2Unit`` /
+// no column in a file that has numbers, and while some rows of x are blank (a range can stand in for those). ``x2Unit`` /
 // ``onX2UnitChange``: the second clock's unit, typed beside its column.
 export const LIFE_ROWS = ["x", "c", "n", "tl", "tr", "e"];
 
@@ -258,7 +259,9 @@ export default function ColumnMapper({
 
   // The range: two more columns, read on the rows where x is blank. Most files have none.
   // A repairable fit takes each failure's own time, so no range is suggested there.
-  const rangeOpen = hasRange || (names !== "events" && (!val("x") || facts[val("x")]?.blanks > 0));
+  // With no time column yet it's opened only when the file has numbers: a list of dates has none to give.
+  const numbers = columns.some((c) => isNumeric(facts[c]?.dtype));
+  const rangeOpen = hasRange || (names !== "events" && (val("x") ? facts[val("x")]?.blanks > 0 : numbers));
   const rangePickers = (
     <div className="xcn-pairs">
       <Field label={label("xl")} className="xcn-pair">{pick("xl", "— none —")}</Field>

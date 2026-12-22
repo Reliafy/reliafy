@@ -62,7 +62,7 @@ export default function DatesToDays({ text, noHeader = false, dates, picked = ""
           <Select value={source} disabled={disabled} onChange={(e) => set(setFrom)(e.target.value)}>
             {others.map((d) => <option key={d.name} value={FROM_COLUMN + d.name}>{d.name}, on the same row</option>)}
             <option value="start">One start date</option>
-            <option value="previous">{item ? `The one before, for the same ${item.column}` : "The one before"}</option>
+            <option value="previous">{item ? `The failure before it, for the same ${item.column}` : "The failure before it"}</option>
           </Select>
         </Field>
         {kind === "start" && (
