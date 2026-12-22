@@ -92,6 +92,10 @@ test("a feature is found by the words people use for it", () => {
   for (const q of ["MTBF", "failure rate", "keeps failing"]) assert.equal(top(q).path, "/models/recurrent", q);
   // The reliability prediction keeps its own way in.
   assert.ok(searchFeatures(features, "MTBF").results.some((r) => r.path === "/predictions"));
+  // Methods, by the name an engineer types (persona runs, Dec 2026).
+  for (const [q, path] of [["stress-strength", "/models/life"], ["Kaplan-Meier", "/models/life"], ["cox", "/models/life"],
+    ["standby", "/systems/rbds"], ["2oo3", "/systems/rbds"], ["common cause", "/systems/rbds"], ["upgrade", "/billing"],
+    ["import readings", "/data"], ["warranty table", "/data"]]) assert.equal(top(q)?.path, path, q);
   assert.equal(top("tset planning").path, "/strategy/test-planning"); // a typo
   assert.equal(searchFeatures(features, "zzzz").results.length, 0);
 });
@@ -106,6 +110,9 @@ test("guides: the drawer's filter, near spellings of a title, title matches firs
   assert.deepEqual(searchGuides(guides, "wiebull").results.map((g) => g.slug), ["a"]);
   assert.deepEqual(searchGuides(guides, "shape").results.map((g) => g.slug), ["a"]);
   assert.equal(searchGuides(guides, "nothing like it").results.length, 0);
+  // Only mentioned: the one that says most about it comes first.
+  const said = [{ slug: "once", title: "A", body: "a cox model" }, { slug: "often", title: "B", body: "cox, then cox again" }];
+  assert.deepEqual(searchGuides(said, "cox").results.map((g) => g.slug), ["often", "once"]);
 });
 
 const g = (kind, tiers) => ({ kind, label: kind, total: tiers.length, results: tiers.map((tier, i) => ({ id: `${kind}${i}`, tier })) });

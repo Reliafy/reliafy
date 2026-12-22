@@ -83,9 +83,12 @@ export const SYNONYMS = {
   "/maintenance/work-orders": ["work orders", "jobs", "due work", "overdue"],
   "/maintenance/packages": ["work packages", "maintenance plan", "planned maintenance", "pm"],
   "/maintenance/rcm": ["rcm", "reliability centred maintenance", "reliability centered maintenance", "maintenance strategy"],
-  "/data": ["datasets", "upload", "csv", "excel", "import data", "life data"],
+  "/data": ["datasets", "upload", "csv", "excel", "import data", "life data", "import readings", "warranty table", "nevada chart",
+    "censored data", "suspensions"],
   "/models": ["all models", "fit"],
-  "/models/life": ["non-repairable models", "life models", "weibull", "fit a distribution", "b10", "b-life"],
+  "/models/life": ["non-repairable models", "life models", "weibull", "fit a distribution", "b10", "b-life",
+    "lognormal", "exponential", "best fit", "kaplan-meier", "survival curve", "regression", "covariates", "cox", "proportional hazards",
+    "competing risks", "stress-strength", "adjust for conditions", "time to failure", "warranty"],
   "/models/recurrent": ["repairable models", "recurrent", "crow-amsaa", "reliability growth", "mcf", "repeat failures",
     "mtbf", "mean time between failures", "failure rate", "keeps failing", "failure log", "breakdowns"],
   "/models/alt": ["accelerated life testing", "alt", "stress", "arrhenius"],
@@ -93,18 +96,20 @@ export const SYNONYMS = {
   "/models/joint": ["condition and life", "joint model", "condition monitoring", "readings and failures"],
   "/predictions": ["parts count", "handbook", "217f", "failure rate prediction", "mtbf"],
   "/maintainability": ["mttr", "repair time", "availability"],
-  "/systems/rbds": ["rbd", "reliability block diagram", "availability", "system reliability", "redundancy", "missions", "phases"],
+  "/systems/rbds": ["rbd", "reliability block diagram", "availability", "system reliability", "redundancy", "missions", "phases",
+    "standby", "k of n", "k-out-of-n", "2oo3", "common cause", "beta factor", "safety function", "sil", "pfd", "block diagram"],
   "/systems/fault-trees": ["fault tree", "fta", "top event", "cut sets"],
   "/systems/runs": ["simulation", "monte carlo", "simulation runs"],
   "/libraries": ["library", "handbooks", "generic failure rates", "published rates"],
   "/strategy": ["saved analyses", "decisions"],
-  "/strategy/replacement": ["preventive replacement", "replacement interval", "age replacement", "pm interval"],
-  "/strategy/compare": ["compare models"],
+  "/strategy/replacement": ["preventive replacement", "replacement interval", "age replacement", "block replacement", "pm interval",
+    "when to replace", "cost of failure"],
+  "/strategy/compare": ["compare models", "which supplier", "a or b"],
   "/strategy/failure-finding": ["hidden failures", "proof test", "test interval"],
   "/strategy/overhaul-replace": ["overhaul"],
   [TEST_PLANNING_PATH]: ["test planning", "test plan", "demonstration test", "zero-failure test", "success run",
     "sample size", "reliability test"],
-  "/forecasts": ["fleet forecast", "forecast", "spares", "spare parts", "demand", "how many failures"],
+  "/forecasts": ["fleet forecast", "forecast", "spares", "spare parts", "demand", "how many failures", "warranty returns"],
   "/risk": ["condition monitoring", "remaining life", "rul", "alarms", "tracked items"],
   "/reports": ["report", "share", "export"],
   "/agent": ["ai", "assistant", "chat"],
@@ -114,6 +119,7 @@ export const SYNONYMS = {
   "/api-docs/cli": ["cli", "command line"],
   "/api-docs/mcp": ["mcp", "claude", "agent tools"],
   "/changes": ["history", "activity", "audit"],
+  "/billing": ["upgrade", "price", "pricing", "plan", "pro", "invoice", "subscription"],
   "tab:rcm": ["rcm", "failure modes", "functions", "decisions"],
   "tab:fmea": ["fmea", "fmeca", "criticality", "rpn", "failure modes"],
   "tab:maintenance": ["maintenance tasks", "tasks", "pm", "work packages", "packages", "lsa", "logistic support analysis", "consumables", "spares for the year", "maintenance forecast"],
@@ -223,7 +229,8 @@ export function featureHref(feature, pathname = "", search = "") {
 // ---- the guides -----------------------------------------------------------------------------
 
 // The how-to guides matching `q` (guideFilter.js's match: every word in the title, task or
-// text), plus near spellings of a title's words; those named in their title first.
+// text), plus near spellings of a title's words; those named in their title first, then those that say
+// most about it.
 export function searchGuides(guides, q, limit = 4) {
   const matched = filterGuideGroups([{ category: "", items: guides }], q)[0]?.items || [];
   const inFilter = new Set(matched.map((g) => g.slug));
@@ -232,11 +239,13 @@ export function searchGuides(guides, q, limit = 4) {
     let tier = matchTier(q, [g.title], [g.task]);
     if (tier == null && inFilter.has(g.slug)) tier = 3;
     if (tier != null) {
-      hits.push({ kind: "guide", id: g.slug, slug: g.slug, name: g.title, context: g.task || "Guide", tier, i,
+      // Among guides that only mention it, the one that says most about it.
+      const said = queryWords(q).length ? Math.min(...queryWords(q).map((w) => norm(g.body).split(w).length - 1)) : 0;
+      hits.push({ said, kind: "guide", id: g.slug, slug: g.slug, name: g.title, context: g.task || "Guide", tier, i,
         body: !inFilter.has(g.slug) || matchTier(q, [g.title], [g.task]) == null });
     }
   });
-  hits.sort((a, b) => a.tier - b.tier || Number(a.body) - Number(b.body) || a.i - b.i);
+  hits.sort((a, b) => a.tier - b.tier || Number(a.body) - Number(b.body) || (a.body ? b.said - a.said : 0) || a.i - b.i);
   return { kind: "guide", label: "Guides", total: hits.length, results: hits.slice(0, limit) };
 }
 
