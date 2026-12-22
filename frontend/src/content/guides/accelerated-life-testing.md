@@ -51,10 +51,11 @@ dataset under **Saved data** (those with times to failure and a stress column co
 file under **Upload a file** (saved as a dataset first, where you say how its columns are read).
 
 The fit reads the life columns from the dataset's reading, shown in one line at
-the top of the **Model** step with **Change**: **x** (*the value when it failed
-or was removed*) with its unit or, for failures found at an inspection, a range
-**xl to xr**; **c**, **n**, **tl** and **tr**. This fit reads **c** as codes (0 =
-failed, 1 = still running): when the reading's c is words ("Failed",
+the top of the **Model** step with **Change**: **Time to failure (x)** with its unit or, for
+failures found at an inspection, a range (**Last seen working** to **Found failed**);
+**Failed or still running (c)**; and, if your data has them, **How many units (n)**,
+**Observed from (tl)** and **Observed up to (tr)**. This fit reads the status as codes (0 =
+failed, 1 = still running): when the reading's status is words ("Failed",
 "Suspended") and the dataset has a 0/1 column saying the same row for row, that
 column is used and the line says so; otherwise change the reading.
 
@@ -78,7 +79,7 @@ Match the relationship to the physics:
   power** for two stresses together.
 
 Then its fixed inputs: **Stress 1** (and **Stress 2** for a two-stress model),
-each picked from the reading's covariates (**Z**), with its **unit** (°C, K, °F, V, kV,
+each picked from the reading's **Covariates (Z)**, with its **unit** (°C, K, °F, V, kV,
 MPa, or type your own) and, if you know it, the **use stress** in that unit:
 the saved model opens at it. Reliafy picks the stress columns from their names
 to start with. Then fit.

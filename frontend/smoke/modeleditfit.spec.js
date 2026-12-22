@@ -41,9 +41,9 @@ for (const width of [1280, 400]) {
       await page.evaluate(() => { window.__editFitLoad = "kept"; });
 
       const pane = await openEditFit(page);
-      // The x / c / n rows keep their words.
-      await expect(pane).toContainText("the value when it failed or was removed");
-      await expect(pane).toContainText("failed or still running");
+      // The rows are named as on the upload.
+      await expect(pane).toContainText("Time to failure (x)");
+      await expect(pane).toContainText("Failed or still running (c)");
       if (width > 720) {
         // Beside the plot, not over it.
         const plot = await page.locator(".mf-split-main").boundingBox();
@@ -55,7 +55,7 @@ for (const width of [1280, 400]) {
       }
       expect(await sideways(page)).toBeLessThanOrEqual(0);
 
-      await choose(pane.getByRole("combobox", { name: "x", exact: true }), "cycles");
+      await choose(pane.getByRole("combobox", { name: "Time to failure (x)" }), "cycles");
       await pane.getByLabel("Unit of the values").fill("cycles");
       await pane.getByRole("button", { name: "Refit & update" }).click();
       await expect(pane).toContainText("Refitted. The page shows the new fit.", { timeout: 30_000 });
@@ -71,7 +71,7 @@ for (const width of [1280, 400]) {
 
       // A change not yet refitted asks first.
       const again = await openEditFit(page);
-      await choose(again.getByRole("combobox", { name: "x", exact: true }), "hours");
+      await choose(again.getByRole("combobox", { name: "Time to failure (x)" }), "hours");
       await again.getByRole("heading", { name: /^Edit fit · / }).focus();
       await page.keyboard.press("Escape");
       const ask = page.getByRole("dialog").or(page.getByRole("alertdialog"));

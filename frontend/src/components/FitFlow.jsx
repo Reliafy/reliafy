@@ -49,7 +49,7 @@ import { rowFromDetail } from "../libraryPicker.js";
 import NewDatasetModal from "./NewDatasetModal.jsx";
 import ReadingSummary, { ReadingChange } from "./ReadingSummary.jsx";
 import { useDatasetReading } from "../useDatasetReading.js";
-import { datasetReading, detailColumns, fitFromReading, otherLives, pastedReading, readingIssues } from "../datasetReading.js";
+import { datasetReading, detailColumns, fitFromReading, otherLives, pastedReading, readingIssues, valueKind } from "../datasetReading.js";
 
 import { formatDecimals } from "../format.js";
 import { InlineError } from "./ui/Callout.jsx";
@@ -330,6 +330,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
     return {
       reading: r.reading,
       source: r.source,
+      kind: valueKind(r.reading, facts, cols.n_rows),
       problems: readingIssues(r.reading, facts, cols.n_rows).map((i) => i.text),
       summary: status ? summaryParts(status) : [],
     };
@@ -782,7 +783,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                 <DatasetGlance summary={picked.summary} detail={picked.detail} error={picked.error}>
                   {pickedGuess && (
                     <>
-                      <ReadingSummary reading={pickedGuess.reading} source={pickedGuess.source} />
+                      <ReadingSummary reading={pickedGuess.reading} source={pickedGuess.source} kind={pickedGuess.kind} />
                       {pickedGuess.problems.length > 0 ? (
                         <ul className="ds-problems" role="status">
                           {pickedGuess.problems.map((p) => <li key={p}>{p}</li>)}
@@ -920,6 +921,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
           <ReadingSummary
             name={sourceName}
             reading={rd.reading}
+            kind={rd.kind}
             source={rd.source}
             use={["x", "c", "n", "tl", "tr", "u", ...(itemTimeline ? ["i"] : []), ...(useZ ? ["z"] : []), ...(mapping.e ? ["e"] : [])]}
             note={itemLives

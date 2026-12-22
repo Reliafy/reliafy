@@ -8,6 +8,7 @@
 // changing. Pure, so `node --test src/` covers it.
 import { notUsedReason } from "./datasetReading.js";
 import { censorInverted } from "./datasetGuess.js";
+import { roleName } from "./roleNames.js";
 
 const key = (v) => String(v ?? "").trim().toLowerCase();
 
@@ -56,21 +57,21 @@ export function codedStatus(r, facts = {}, nRows = 0, codes = "0 = failed, 1 = s
     c,
     from: null,
     problem: words
-      ? `This model reads the status as codes (${codes}), and “${c}” holds words. Change the reading so c is a column of those codes.`
-      : `“${c}” uses 1 for a failure, and this model reads ${codes}. Change the reading so c is a column coded that way.`,
+      ? `This model reads the status as codes (${codes}), and “${c}” holds words. Change the reading so ${roleName("c")} is a column of those codes.`
+      : `“${c}” uses 1 for a failure, and this model reads ${codes}. Change the reading so ${roleName("c")} is a column coded that way.`,
   };
 }
 
 // The note when another column stands in for the reading's c.
 export function codedStatusNote(s) {
   return s?.from
-    ? `This model reads the status as 0/1 codes, so it uses “${s.c}” for c, which says the same as “${s.from}” row for row.`
+    ? `This model reads the status as 0/1 codes, so it uses “${s.c}” for ${roleName("c")}, which says the same as “${s.from}” row for row.`
     : null;
 }
 
-// A per-row unit column (u) can't be read by these fits: every row's x must be in one unit.
+// A per-row unit column (u) can't be read by these fits: every row's time must be in one unit.
 export function unitColumnProblem(r) {
   return r?.u
-    ? `This model needs every x in one unit, and the reading converts “${r.u}” row by row. Change the reading to a column in one unit.`
+    ? `This model needs every time in one unit, and the reading converts “${r.u}” row by row. Change the reading to a column in one unit.`
     : null;
 }

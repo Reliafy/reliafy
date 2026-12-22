@@ -3,6 +3,7 @@
 // initialFit, bodyOf, problem), so both places ask for a prior the same way; the class's history
 // is a prior only on a position, so it isn't offered here.
 import { PRIOR_CHOICES, bodyOf, problem } from "./fitDialog.js";
+import { roleName } from "./roleNames.js";
 
 export const DATASET_PRIOR_CHOICES = PRIOR_CHOICES.filter((p) => p.value !== "class");
 
@@ -15,7 +16,7 @@ export function priorBlocked(mapping = {}, { hasCovariates = false, tvc = null }
   if (mapping.n) return "A fit with a prior takes one row per unit, not a count column.";
   if (mapping.tl || mapping.tr) return "A fit with a prior doesn't take truncation (observed from / until) yet.";
   if (mapping.u) return "A fit with a prior reads every time in one unit and can't convert each row's unit yet: fit without a prior, or put the times in one unit in your sheet.";
-  if (!mapping.x) return "Change the reading: it has no x (the time column).";
+  if (!mapping.x) return `Change the reading: it has no ${roleName("x")}.`;
   return null;
 }
 

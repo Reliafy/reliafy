@@ -58,8 +58,8 @@ its version number goes up by one. Nothing is ever added to a library for you.
 
 On a library's page each entry opens in place to show more:
 
-- a **dataset** shows how its columns are read (for example *x = Age (hours) ·
-  c = Status*), how many rows it has, and a preview of its first rows;
+- a **dataset** shows how its columns are read (for example *Time to
+  failure (x) = Age (hours) · Failed or still running (c) = Status*), how many rows it has, and a preview of its first rows;
 - a **model** shows its headline (for example a B10 life with its 90% lower
   bound), its parameters, and where it came from: **Fitted on ↑** the dataset,
   when that dataset is in the same library, or words such as *From parameters*

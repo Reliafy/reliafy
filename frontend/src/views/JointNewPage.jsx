@@ -21,6 +21,7 @@ import Field from "../components/ui/Field.jsx";
 import InputGroup, { Addon } from "../components/ui/InputGroup.jsx";
 import { Checkbox, TextInput } from "../components/ui/Controls.jsx";
 import { emptyReading } from "../datasetReading.js";
+import { roleName } from "../roleNames.js";
 import { useDatasetReading } from "../useDatasetReading.js";
 import ReadingSummary, { ReadingChange } from "../components/ReadingSummary.jsx";
 import MeasurementsReadingChange from "../components/MeasurementsReadingChange.jsx";
@@ -313,6 +314,7 @@ export default function JointNewPage() {
             <ReadingSummary
               name={dataset.name}
               reading={rd.reading}
+              kind={rd.kind}
               source={rd.source}
               use={["i", "x", "c", "tl", "z"]}
               onChange={startChange}
@@ -325,10 +327,10 @@ export default function JointNewPage() {
           <ReadingChange name={dataset.name} rd={rd} need={["i"]} />
 
           <CardHeader level={3} spaced title="Measurements" />
-          <p className="text-muted m-0">m is what was measured on each item over time: readings, not covariates.</p>
+          <p className="text-muted m-0">The value measured on each item over time: readings, not covariates.</p>
           {!editing && (dataset.combined ? (
             <p className="text-muted m-0">
-              From the same table: i = {rmap.id || "—"} · x = {rmap.age || "—"} · m = {rmap.value || "—"}
+              From the same table: {roleName("i")} = {rmap.id || "—"} · {roleName("x", "readings")} = {rmap.age || "—"} · {roleName("m")} = {rmap.value || "—"}
             </p>
           ) : (
             <ReadingSummary

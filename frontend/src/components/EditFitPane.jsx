@@ -15,6 +15,7 @@ import DistributionStep from "./DistributionStep.jsx";
 import CoxOptions from "./CoxOptions.jsx";
 import { getDataReading, getDataset, getDistributions, updateModelFit } from "../api.js";
 import { EMPTY_MAPPING, columnFacts, dataStepIssues, dataStepNotes, unitIssue } from "../lifeData.js";
+import { valueKind } from "../datasetReading.js";
 import { TvcToggle } from "./TvcColumns.jsx";
 import { tvcMapping, tvcProblems } from "../tvcData.js";
 import { frailtyFitOptions, groupProblem, withGroup } from "../moreModels.js";
@@ -95,11 +96,12 @@ export default function EditFitPane({ model, phone = false, onClose, onUpdated }
   // A shared-frailty model's Group by column (#179) is saved in the mapping.
   const selectedOpt = distributions.find((d) => d.id === distribution);
   const groupBlock = groupProblem(selectedOpt, mapping.group);
-  // The Data step's checks, in plain words (#291).
+  // The Data step's checks, in plain words (#291), each row by the name of what the model's rows hold.
+  const kind = valueKind({ ...mapping, unit }, facts, nRows);
   // A refit settles its unit too: said by the unit box (x's row) until it has one.
   const issues = !columns ? [] : [
     ...(tvc ? tvcProblems(mapping, facts, tvc, hasCovariates ? 1 : 0).map((text) => ({ col: null, text }))
-      : dataStepIssues(mapping, facts, nRows, unit)),
+      : dataStepIssues(mapping, facts, nRows, unit, { kind })),
     ...[unitIssue(unit)].filter(Boolean),
   ];
   const problems = issues.map((i) => i.text);
@@ -210,6 +212,7 @@ export default function EditFitPane({ model, phone = false, onClose, onUpdated }
               unit={unit}
               onUnitChange={touch(setUnit)}
               facts={facts}
+              kind={kind}
               timeVarying={tvc}
               issues={issues}
               notes={tvc ? [] : dataStepNotes(mapping, facts)}

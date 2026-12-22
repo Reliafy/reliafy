@@ -7,6 +7,7 @@ import {
   unitlessTimeName,
 } from "./datasetGuess.js";
 import { formatCount, formatDecimals } from "./format.js";
+import { roleName, roleNames } from "./roleNames.js";
 
 // ``e`` names each failure's mode and ``g`` the groups to compare (#177):
 // competing risks only. ``u``: a column giving each row's time unit (sent as
@@ -555,7 +556,7 @@ export function dataStepNotes(mapping, facts) {
       col,
       text: `${rowsPhrase(low.zero_rows, low.zero)} ${one ? "has" : "have"} 0 in “${col}”. A unit still running at 0 is fine, but no model `
         + `can use a failure at 0. If 0 stands for a missing value, correct or remove ${one ? "that row" : "those rows"}; if a unit was `
-        + "dead on arrival, give it a range from 0 to its first check (xl to xr).",
+        + `dead on arrival, give it a range from 0 to its first check: ${roleNames(["xl", "xr"])}.`,
     }];
   }
   // An older response: only the count of values at or below 0.
@@ -591,12 +592,28 @@ export const dateInsteadOfTime = (what, { to = "failure (or to today, if it's st
   `${what}, not numbers. Reliafy needs the time from fitting to ${to} as a number of hours or days: work it out in the spreadsheet, then ${then}.`
 );
 
+// The note while no time column is picked, naming its row and what goes in it.
+export function pickValue(kind = "life") {
+  const what = {
+    readings: "when each reading was taken (hours, cycles, days…)",
+    events: "the hours, cycles or km each system had run at each failure, counted from new",
+    items: "the hours, cycles or km each item had run at each row",
+    value: "the value each unit failed at",
+  }[kind] || "the hours, cycles or km each unit had run when it failed, or has run so far";
+  return `Pick a column for ${roleName("x", kind)}: ${what}.`;
+}
+
+// What to give instead where there's no exact value: the range, on the same row of the form.
+export const pickRange = (kind = "life") => (["life", "value"].includes(kind)
+  ? " If you only know it was found failed at an inspection, give a range instead." : "");
+
 // The same, each with the column it comes from (``col``; null when it is
 // about no one column, such as a missing x), so the Data step can show it
 // beside the selector it concerns (issueRow): [{ col, text }]. The words
 // never assume time: x may be hours, cycles, km, volts…
-// ``readings``: x is when each reading was taken, not a life.
-export function dataStepIssues(mapping, facts, nRows, unit = undefined, { readings = false } = {}) {
+// ``kind``: what the rows hold (roleNames.js), so each note names a row as the form does.
+export function dataStepIssues(mapping, facts, nRows, unit = undefined, { kind = "life" } = {}) {
+  const name = (role) => roleName(role, kind);
   const out = [];
   const add = (col, text) => out.push({ col: col || null, text });
   const perRow = unit === undefined ? null : unitColumnWords(mapping, facts, unit);
@@ -611,7 +628,7 @@ export function dataStepIssues(mapping, facts, nRows, unit = undefined, { readin
   // ``short``: the same problem in a line, for the footer (the whole note is beside the selector).
   const dates = (col) => ({
     col, short: `“${col}” holds dates, not numbers`,
-    text: dateInsteadOfTime(`“${col}” holds dates${sample(col)}`, readings ? { to: "each reading" } : {}),
+    text: dateInsteadOfTime(`“${col}” holds dates${sample(col)}`, kind === "readings" ? { to: "each reading" } : {}),
   });
   const numericCol = (col, what) => {
     if (col && !isNumeric(f(col).dtype) && f(col).badNumbers) {
@@ -620,19 +637,19 @@ export function dataStepIssues(mapping, facts, nRows, unit = undefined, { readin
       out.push(dates(col));
     } else if (col && !isNumeric(f(col).dtype)) {
       add(col, `“${col}” holds text${sample(col)}, not ${what}. ${itemLike(col) && col !== mapping.i
-        ? "It looks like the item column: give it i (which item each row is) instead." : "Pick another column."}`);
+        ? `It looks like the item column: give it ${name("i")} instead.` : "Pick another column."}`);
     }
   };
   // x and a range (xl to xr) are read per row: x where it is filled, the
   // range where x is blank. Either alone works too.
   const range = !!(mapping.xl || mapping.xr);
   if (range && (!mapping.xl || !mapping.xr)) {
-    add(null, "Pick both xl and xr for the range, or neither.");
+    add(null, `Pick both ${name("xl")} and ${name("xr")} for the range, or neither.`);
   }
   numericCol(mapping.xl, "numbers");
   numericCol(mapping.xr, "numbers");
   if (!mapping.x && !range) {
-    add(null, "Pick x: the column with the value when each unit failed or was removed.");
+    out.push({ col: null, kind: "no-x", text: pickValue(kind) + pickRange(kind), short: pickValue(kind) });
   } else if (mapping.x && !isNumeric(f(mapping.x).dtype) && f(mapping.x).badNumbers) {
     out.push(badNumberIssue(mapping.x, f(mapping.x).badNumbers));
   } else if (mapping.x && holdsDates(f(mapping.x))) {
@@ -643,7 +660,7 @@ export function dataStepIssues(mapping, facts, nRows, unit = undefined, { readin
     // ``kind``/``n``: the new-dataset dialog offers to leave those rows out (one click).
     const n = f(mapping.x).blanks;
     out.push({ col: mapping.x, kind: "blank-x", n,
-      text: `${rows(n)} no value in “${mapping.x}”. Fill them in, give those rows a range (xl to xr), or delete them.` });
+      text: `${rows(n)} no value in “${mapping.x}”. Fill ${n === 1 ? "it" : "them"} in, give ${n === 1 ? "that row" : "those rows"} a range (${roleNames(["xl", "xr"], kind)}), or delete ${n === 1 ? "it" : "them"}.` });
   }
   if (mapping.c) {
     const values = f(mapping.c).values;
@@ -662,18 +679,17 @@ export function dataStepIssues(mapping, facts, nRows, unit = undefined, { readin
   }
   if (mapping.e && (mapping.xl || mapping.xr || mapping.tl || mapping.tr)) {
     // ``kind``: a saved dataset keeps the two together (datasetReading.readingIssues skips it).
-    const what = [mapping.xl || mapping.xr ? "a range (xl to xr)" : "", mapping.tl ? "late entry (tl)" : "", mapping.tr ? "an end of observation (tr)" : ""]
-      .filter(Boolean).join(" and ");
+    const what = [...(mapping.xl || mapping.xr ? ["xl", "xr"] : []), ...(mapping.tl ? ["tl"] : []), ...(mapping.tr ? ["tr"] : [])];
     out.push({
       col: mapping.e, kind: "mode-exact",
-      text: `A fit by failure mode needs one exact value per unit, and this reading also has ${what}. To fit every failure as one, `
+      text: `A fit by failure mode needs one exact value per unit, and this reading also has ${roleNames(what, kind)}. To fit every failure as one, `
         + "set the failure mode to none for this fit; to fit by failure mode, set those to none instead.",
     });
   }
   numericCol(mapping.n, "counts");
   if (mapping.n && countProblem(f(mapping.n)) === "decimals") {
     const eg = f(mapping.n).decimal != null ? ` (e.g. “${f(mapping.n).decimal}”)` : "";
-    add(mapping.n, `“${mapping.n}” holds decimals${eg}, so it can't be a count: a count says how many units share each row, in whole numbers. Set n to none, or pick a column of whole numbers.`);
+    add(mapping.n, `“${mapping.n}” holds decimals${eg}, so it can't be a count: a count says how many units share each row, in whole numbers. Set ${name("n")} to none, or pick a column of whole numbers.`);
   }
   numericCol(mapping.tl, "numbers");
   numericCol(mapping.tr, "numbers");

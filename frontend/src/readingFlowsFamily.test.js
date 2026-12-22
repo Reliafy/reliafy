@@ -57,7 +57,7 @@ test("repairable: the reading's covariates go only to the covariate models", () 
 test("repairable: no i in the reading says so plainly instead of fitting", () => {
   const { sheet, facts, guessed } = read("w16");
   const d = recurrentMappingFromReading({ ...guessed, i: "" }, facts, sheet.n_rows);
-  assert.match(d.missing, /needs i: the column that says which system/);
+  assert.match(d.missing, /needs Item \(i\): the column that says which system/);
   assert.equal(d.mapping.i, "");
   // A per-row unit column can't be read by this fit either.
   assert.match(recurrentMappingFromReading({ ...guessed, u: "unit_col" }, facts, sheet.n_rows).missing, /one unit/);
@@ -89,7 +89,7 @@ test("accelerated life from the reading: the same request as the flow's own gues
     // The reading's c is "status" (words); this fit reads 0/1 codes, so the
     // "censored" column, which says the same row for row, stands in.
     assert.deepEqual(d.status, { c: "censored", from: "status", problem: null }, how);
-    assert.match(codedStatusNote(d.status), /uses “censored” for c/);
+    assert.match(codedStatusNote(d.status), /uses “censored” for Failed or still running \(c\)/);
     const stress = altStressFromReading(sheet, r, { nStress: 1, lifeModel: "arrhenius", c: d.status.c });
     assert.deepEqual(altFields(altMapping(d.map), stress), before, how);
     assert.deepEqual(altDataIssues(d.map), [], how);
@@ -107,7 +107,7 @@ test("accelerated life: stresses offered from Z, else the numeric columns with n
   const two = altStressFromReading(sheet, guessed, { nStress: 2, lifeModel: "arrhenius", c: "censored" });
   assert.equal(two[0].col, "temp_K");
   // No x: said plainly.
-  assert.match(altMappingFromReading({ ...guessed, x: "" }, facts, sheet.n_rows).missing, /no x/);
+  assert.match(altMappingFromReading({ ...guessed, x: "" }, facts, sheet.n_rows).missing, /has no Time to failure \(x\)/);
 });
 
 test("a status in words or 1 = failed, with no 0/1 column saying the same, stops the fit with the fix", () => {

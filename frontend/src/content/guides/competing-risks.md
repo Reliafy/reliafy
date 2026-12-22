@@ -40,15 +40,15 @@ modes and 22 still running.
 Go to **Modelling → Models → Non-repairable**, start a new model and choose **Fit to data**.
 Pick your file or dataset. Reliafy reads the dataset's columns and shows how in
 one line on the **Model** step; a blank mode is a unit still running. If the
-mode column isn't named as **failure mode**, press **Change** and choose it
-there (*optional, competing risks*).
+mode column isn't shown as **Failure mode**, press **Change** and choose it
+under **More columns**.
 
 When the file has no status column and some rows have no mode, the reading says
-so: *c = none: a blank failure mode is still running*. To treat every row as a
+so: *Failed or still running (c) = none: a blank failure mode is still running*. To treat every row as a
 failure instead, press **Change**, set the failure mode to none and use it for
 this fit only.
 
-You can still choose a column for **c** (*failed or still running*) under **Change** if your file has a status column
+You can still choose a column for **Failed or still running (c)** under **Change** if your file has a status column
 as well. Otherwise the blank modes say which units are running.
 
 The **Model** step reads *Failure modes from "failure_mode"

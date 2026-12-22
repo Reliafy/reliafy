@@ -315,7 +315,7 @@ export default function AltNewPage() {
 
         {step === 2 && csv && rd.reading && (
           <div className="fit-step">
-            <ReadingSummary name={sourceName} reading={rd.reading} source={rd.source} use={USES}
+            <ReadingSummary name={sourceName} reading={rd.reading} source={rd.source} use={USES} kind={rd.kind}
                             note={codedStatusNote(derived?.status)}
                             onChange={rd.editing ? null : rd.startChange}
                             onConfirm={rd.confirm} confirming={rd.saving} readOnly={rd.readOnly} />

@@ -13,7 +13,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { setDatasetMeasurementsReading, setDatasetReading } from "./api.js";
 import { columnFacts } from "./lifeData.js";
-import { datasetReading, detailColumns, readingPayload } from "./datasetReading.js";
+import { datasetReading, detailColumns, readingPayload, valueKind } from "./datasetReading.js";
 
 export function useDatasetReading(detail) {
   const cols = useMemo(() => (detail ? detailColumns(detail) : null), [detail]);
@@ -76,6 +76,8 @@ export function useDatasetReading(detail) {
 
   return {
     keepMeasurements,
+    // What its rows hold, so the time column is called what it is (roleNames.js).
+    kind: valueKind(reading, facts, cols?.n_rows || 0),
     cols, facts, nRows: cols?.n_rows || 0, reading, source, from: start?.from || null, readOnly,
     draft, setDraft, editing: draft !== null, saving, error,
     startChange: () => setDraft(reading),

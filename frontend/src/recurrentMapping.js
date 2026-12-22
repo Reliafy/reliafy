@@ -13,6 +13,8 @@ import { guessUnit } from "./datasetGuess.js";
 import { ROLES, missingFor, withZ } from "./datasetReading.js";
 import { codedStatus, unitColumnProblem } from "./readingCodes.js";
 import { roundSig } from "./format.js";
+import { pickValue } from "./lifeData.js";
+import { roleName, roleNames } from "./roleNames.js";
 
 const words = (name) => String(name ?? "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_\-.()/#:]+/g, " ")
   .replace(/\s+/g, " ").trim().toLowerCase();
@@ -98,12 +100,12 @@ export const RECURRENT_NONE = {
 // [{ row, text, note? }] (``note``: said, but doesn't stop Next).
 export function recurrentIssues(map, windows = "", recordEnd = "", datasetEnd = null) {
   const out = [];
-  if (!map.i && !map.one_stream) out.push({ row: "i", text: "Pick i: the column saying which item each row belongs to." });
-  if (!map.x) out.push({ row: "x", text: "Pick x: the column with the value at each failure." });
-  if (map.i && map.x && map.i === map.x) out.push({ row: "x", text: "x and i are the same column: pick a different one for each." });
+  if (!map.i && !map.one_stream) out.push({ row: "i", text: `Pick a column for ${roleName("i")}: which item each row belongs to.` });
+  if (!map.x) out.push({ row: "x", text: pickValue("events") });
+  if (map.i && map.x && map.i === map.x) out.push({ row: "x", text: `${roleNames(["x", "i"], "events")} are the same column: pick a different one for each.` });
   // Counts at inspections: x is each inspection's time, n the failures it found; no status or record ends.
   if (map.panel) {
-    if (!map.n) out.push({ row: "n", text: "Pick n: the failures each inspection found since the one before." });
+    if (!map.n) out.push({ row: "n", text: `Pick a column for ${roleName("n", "events")}: the failures each inspection found since the one before.` });
     if (map.c || map.tr || map.tl) out.push({ row: map.c ? "c" : map.tr ? "tr" : "tl", text: "Counts at inspections take no status, start or end of record: each system is watched to its last inspection. Leave them out of the reading." });
     return out;
   }

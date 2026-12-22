@@ -36,8 +36,8 @@ tested at 60, 80 and 100 °C and at two loads.
 ## Add the covariates
 
 The covariates are part of the dataset's reading: when you upload it under
-[Data](/data) → **New dataset**, every column that isn't x, c or another role
-is a covariate (**Z**), apart from ids, dates and free text, which start as
+[Data](/data) → **New dataset**, every column that isn't the time, the status or another role
+is one of its **Covariates (Z)**, apart from ids, dates and free text, which start as
 *not used* (one tap includes one). See
 [fit your first non-repairable model](/guides/fit-your-first-model).
 

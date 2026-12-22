@@ -81,8 +81,8 @@ test("a column given a role leaves Z, and comes back by the guard when it's free
   const tagAsX = setRole(r, "tl", "Equipment Tag", f, 40);
   assert.equal(tagAsX.i, "");
   assert.equal(readingText({ ...s, z: ["Site"] }),
-    "x = Cumulative Operating Age at Failure or End (h) · c = Life Record Status (Failed / Right-censored) · "
-    + "i = Equipment Tag · failure mode = Failure Mode · s = Duty · Z: Site");
+    "Time to failure (x) = Cumulative Operating Age at Failure or End (h) · Failed or still running (c) = Life Record Status (Failed / Right-censored) · "
+    + "Item (i) = Equipment Tag · Failure mode = Failure Mode · State (s) = Duty · Covariates (Z): Site");
 });
 
 test("x and c are required, each said beside its selector", () => {
@@ -92,7 +92,7 @@ test("x and c are required, each said beside its selector", () => {
   // A failure-mode column with no status column says it itself (a blank mode is still running).
   const modesOnly = { ...guess(PLANT), c: "", c_map: null };
   assert.deepEqual(readingIssues(modesOnly, f, 40), []);
-  assert.match(readingText(modesOnly), /c = none: a blank failure mode is still running/);
+  assert.match(readingText(modesOnly), /Failed or still running \(c\) = none: a blank failure mode is still running/);
   const noC = { ...modesOnly, e: "" };
   const issues = readingIssues(noC, f, 40);
   assert.deepEqual(issues.map((i) => i.row), ["c"]);
@@ -190,8 +190,8 @@ test("start and stop rows: one life per item for a plain life model, the item ke
 test("a model kind that needs a role the reading lacks says so", () => {
   const r = guess(PLANT);
   assert.equal(missingFor("life", r), null);
-  assert.match(missingFor("repairable", { ...r, i: "" }), /needs i/);
-  assert.match(missingFor("degradation", { ...r, m: "" }), /m \(the measured value\)/);
+  assert.match(missingFor("repairable", { ...r, i: "" }), /needs Item \(i\)/);
+  assert.match(missingFor("degradation", { ...r, m: "" }), /Reading \(m\), the measured value/);
   assert.deepEqual(readingParts({ ...emptyReading(), x: "Age", unit: "Hours", c: "Status", z: ["Load"] })
     .map((p) => p.key), ["x", "c", "z"]);
 });
@@ -233,7 +233,7 @@ test("Save waits with the note itself, beside the selector it sits by", () => {
   assert.deepEqual(issues.map((i) => i.row), ["c"]);
   // Not "the note beside x": the status column's own note, named in full.
   assert.equal(readingWaiting(r, f, LIVES.n_rows),
-    "Say whether “Removed - wiring fault” means failed or still running (beside c).");
+    "Failed or still running (c): say whether “Removed - wiring fault” means failed or still running.");
   const settled = { ...r, c_map: { ...r.c_map, "Removed - wiring fault": 1 } };
   assert.equal(readingWaiting(settled, f, LIVES.n_rows), null);
   // A problem with a column already picked comes before asking for the next one: the
@@ -242,11 +242,11 @@ test("Save waits with the note itself, beside the selector it sits by", () => {
     preview: [["P-101", "2024-03-14"]], values: [null, null], n_unique: [7, 7], whole: [null, null] });
   const picked = { ...emptyReading(), x: "failure_date", unit: "Hours" };
   assert.deepEqual(readingIssues(picked, dates, 7).map((i) => i.row), ["c", "x"]);
-  assert.equal(readingWaiting(picked, dates, 7), "“failure_date” holds dates, not numbers (beside x; 1 more note above).");
+  assert.equal(readingWaiting(picked, dates, 7), "Time to failure (x): “failure_date” holds dates, not numbers. 1 more note above.");
   // A table of readings says it of each reading, not of a failure.
   assert.match(readingIssues({ ...picked, i: "item", m: "wear" }, dates, 7, { readings: true })[0].text, /from fitting to each reading/);
   // Two notes: the first, and how many more.
-  assert.match(readingWaiting({ ...r, x: "", all_failed: false }, f, LIVES.n_rows), /^Pick x: .* \(beside x\)\.$/);
+  assert.match(readingWaiting({ ...r, x: "", all_failed: false }, f, LIVES.n_rows), /^Pick a column for Time to failure \(x\): .*or has run so far\.$/);
 });
 
 // Inspection data (a range on some rows) with a failure-mode column.
@@ -295,7 +295,7 @@ test("every row as one stream: said on purpose, cleared by picking an item", () 
   const r = { ...guess(FLEET_LOG), one_stream: true };
   assert.equal(missingFor("repairable", r), null);
   assert.match(missingFor("repairable", { ...r, one_stream: false }), /one stream/);
-  assert.deepEqual(readingParts(r).find((p) => p.key === "i"), { key: "i", label: "i", value: "none: every row is one stream" });
+  assert.deepEqual(readingParts(r).find((p) => p.key === "i"), { key: "i", label: "Item", letter: "i", value: "none: every row is one stream" });
   assert.equal(setRole(r, "i", "genset", facts, FLEET_LOG.n_rows).one_stream, false);
   assert.equal(readingPayload(r).one_stream, true);
 });
@@ -304,9 +304,9 @@ test("the end of record is kept on the reading and shown on its summary", () => 
   assert.equal(emptyReading().record_end, null);
   const r = { ...emptyReading(), x: "fleet_hours", all_failed: true, one_stream: true, unit: "Hours", record_end: 216000 };
   const part = readingParts(r).find((p) => p.key === "record_end");
-  assert.equal(part.label, "record ends at");
+  assert.equal(part.label, "Record ends at");
   assert.match(part.value, /216,000 hours/);
-  assert.ok(readingText(r).includes("record ends at = 216,000 hours"));
+  assert.ok(readingText(r).includes("Record ends at = 216,000 hours"));
   // A column of ends (tr) says it instead; with none, nothing is shown.
   assert.equal(readingParts({ ...r, tr: "ends" }).some((p) => p.key === "record_end"), false);
   assert.equal(readingParts({ ...r, record_end: null }).some((p) => p.key === "record_end"), false);
@@ -335,9 +335,9 @@ test("a fit that needs i says so beside i, and a folded row's note says where it
   assert.equal(issuesOf(r, facts, 4).some((i) => i.row === "i"), false);
   const need = issuesOf(r, facts, 4, { need: ["i"] });
   assert.equal(need[0].row, "i");
-  assert.match(waitingOf(r, facts, 4, { need: ["i"] }), /^Pick i: .* \(beside i\)\.$/);
+  assert.match(waitingOf(r, facts, 4, { need: ["i"] }), /^Pick a column for Item \(i\): which item each row is\.$/);
   // Folded under More columns: said to be there.
-  assert.match(waitingOf({ ...r, tr: "gearbox" }, facts, 4), /give it i .*\(at tr, under More columns\)\.$/);
+  assert.match(waitingOf({ ...r, tr: "gearbox" }, facts, 4), /^Observed up to \(tr\), under More columns: .*give it Item \(i\) instead\.$/);
 });
 
 // SWR-J05: "end_of_record" (a 0/1 flag) was guessed as tr, a time, and c was left empty.
@@ -373,4 +373,36 @@ test("a second life column is not a covariate; the fit suggests Correlated lives
   assert.deepEqual(otherLives(r), ["nde_hours"]);
   // A covariate not named like a life stays in Z.
   assert.deepEqual(otherLives({ x: "de_hours", not_used: ["Commissioning date"] }), []);
+});
+
+test("the form asks for the time and how it ended first; the count waits under More columns", async () => {
+  const { READING_MAIN, READING_MORE } = await import("./datasetReading.js");
+  assert.deepEqual(READING_MAIN, ["x", "c"]);
+  assert.equal(READING_MORE[0], "n");
+});
+
+test("a covariate that may be a count is offered as one, and the reading itself doesn't change", async () => {
+  const { likelyCounts } = await import("./datasetReading.js");
+  const sheet = (name, over = {}) => ({
+    columns: ["hours", "status", name], dtypes: ["float64", "str", "int64"], n_rows: 8, n_unique: [8, 2, 4], whole: [true, null, true],
+    nonpositive: [0, null, 0], blanks: [0, 0, 0], values: [null, { Failed: 5, Running: 3 }, null], preview: [[120, "Failed", 3]], ...over,
+  });
+  const hint = (name, over) => {
+    const csv = sheet(name, over), f = columnFacts(csv);
+    const r = guessReading(csv.columns, f, csv.n_rows);
+    assert.deepEqual([r.n, r.z.includes(name) || r.not_used.includes(name)], ["", true], name);
+    return likelyCounts(r, f, csv.n_rows);
+  };
+  for (const name of ["parts", "Fleet returned", "demands"]) assert.deepEqual(hint(name), [name]);
+  // What was measured, a unit, a group or an order: never offered.
+  for (const name of ["Load", "oven_C", "kV", "Speed (rpm)", "Site", "Batch type", "Set", "Severity"]) assert.deepEqual(hint(name), [], name);
+  // Not a count of units: decimals, a 0 or a negative, a blank, a different number on every row.
+  assert.deepEqual(hint("parts", { whole: [true, null, false] }), []);
+  assert.deepEqual(hint("parts", { nonpositive: [0, null, 1] }), []);
+  assert.deepEqual(hint("parts", { blanks: [0, 0, 1] }), []);
+  assert.deepEqual(hint("parts", { n_unique: [8, 2, 8] }), []);
+  // A file with its count already picked, or a table of readings, has nothing to ask.
+  const csv = sheet("parts"), f = columnFacts(csv), r = guessReading(csv.columns, f, 8);
+  assert.deepEqual(likelyCounts({ ...r, n: "qty" }, f, 8), []);
+  assert.deepEqual(likelyCounts({ ...r, m: "wear" }, f, 8), []);
 });

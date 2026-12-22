@@ -561,12 +561,12 @@ export default function RecurrentNewPage() {
 
         {step === 2 && detail && reading && (
           <div className="fit-step">
-            <ReadingSummary name={sourceName} reading={reading} source={rd.source}
+            <ReadingSummary name={sourceName} reading={reading} source={rd.source} kind="events"
                             use={family === "regression" ? [...USES, "z"] : USES}
                             note={codedStatusNote(derived?.status)}
                             onChange={rd.editing ? null : () => rd.setDraft(reading)}
                             onConfirm={() => rd.keep(reading)} confirming={rd.saving} readOnly={rd.readOnly} />
-            <ReadingChange name={sourceName} rd={rd} need={["i"]} />
+            <ReadingChange name={sourceName} rd={rd} need={["i"]} events />
             {!rd.editing && <ErrorNotice error={rd.error} />}
             {missing ? (
               <div className="xcn-below" role="status">

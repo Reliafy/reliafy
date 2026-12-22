@@ -1,5 +1,8 @@
 // Pure helpers for the degradation wizard (no React, so `node --test` runs them).
 
+import { pickValue } from "./lifeData.js";
+import { roleName, roleNames } from "./roleNames.js";
+
 // Distinct values in `column`, counted over every row: the server's count
 // (`n_unique`, from /api/columns or a dataset's detail) when it sent one,
 // otherwise the preview's own rows, but only when the preview holds every row.
@@ -133,11 +136,11 @@ export const DEGRADATION_WORDS = {
 // What stops the Data step, beside its selector: [{ row, text }].
 export function degradationIssues(csv, mapping) {
   const out = [];
-  if (!mapping.i) out.push({ row: "i", text: "Pick i: the column saying which item each reading belongs to." });
-  if (!mapping.x) out.push({ row: "x", text: "Pick x: the column saying when each reading was taken." });
-  if (!mapping.y) out.push({ row: "m", text: "Pick m: the column with the measured value." });
+  if (!mapping.i) out.push({ row: "i", text: `Pick a column for ${roleName("i")}: which item each reading belongs to.` });
+  if (!mapping.x) out.push({ row: "x", text: pickValue("readings") });
+  if (!mapping.y) out.push({ row: "m", text: `Pick a column for ${roleName("m")}: the measured value.` });
   const cols = [mapping.i, mapping.x, mapping.y].filter(Boolean);
-  if (new Set(cols).size < cols.length) out.push({ row: "m", text: "i, x and m must be three different columns." });
+  if (new Set(cols).size < cols.length) out.push({ row: "m", text: `${roleNames(["i", "x", "m"], "readings")} must be three different columns.` });
   const items = distinctCount(csv, mapping.i);
   if (mapping.i && items !== null && items < 2) {
     out.push({ row: "i", text: `“${mapping.i}” has ${items === 1 ? "only 1 item" : "no values"}: the fit needs at least 2 items.` });
@@ -186,8 +189,7 @@ export function thresholdProblem(csv, mapping, threshold, direction, unit = "") 
 export function degradationMappingFromReading(r) {
   const src = (r?.measurements ? r.measurements : r) || {};
   const mapping = { i: src.i || "", x: src.x || "", y: src.m || "" };
-  const lacks = [!mapping.i && "i (which item each reading belongs to)", !mapping.x && "x (when each reading was taken)",
-    !mapping.y && "m (the measured value)"].filter(Boolean);
+  const lacks = [!mapping.i && "i", !mapping.x && "x", !mapping.y && "m"].filter(Boolean);
   const where = r?.measurements ? "The dataset's measurements are" : "This dataset is";
   return {
     mapping,
@@ -195,7 +197,7 @@ export function degradationMappingFromReading(r) {
     measurementUnit: src.m_unit || guessMeasurementUnit(mapping.y),
     readings: { i: mapping.i, x: mapping.x, m: mapping.y, unit: src.unit || "", m_unit: src.m_unit || "" },
     missing: lacks.length
-      ? `A degradation model follows each item's readings, so it needs ${lacks.join(lacks.length > 2 ? ", " : " and ").replace(/, ([^,]*)$/, " and $1")}. ${where} read without ${lacks.length === 1 ? "it" : "them"}: change the reading to pick ${lacks.length === 1 ? "it" : "them"}.`
+      ? `A degradation model follows each item's readings, so it needs ${roleNames(lacks, "readings")}. ${where} read without ${lacks.length === 1 ? "it" : "them"}: change the reading to pick ${lacks.length === 1 ? "it" : "them"}.`
       : null,
   };
 }

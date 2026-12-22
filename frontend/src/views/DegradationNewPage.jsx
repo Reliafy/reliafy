@@ -346,12 +346,12 @@ export default function DegradationNewPage() {
               <div className="xcn-row">
                 <span className="xcn-key"><span className="xcn-name">Fixed inputs</span><span className="text-muted sm">when an item counts as failed</span></span>
                 <div className="xcn-fields">
-                  <span className="text-muted sm">Fails when <code>m</code></span>
-                  <SegmentedControl size="sm" label="Which way m goes to failure" value={way} onChange={setDirection}
+                  <span className="text-muted sm">Fails when the reading</span>
+                  <SegmentedControl size="sm" label="Which way the reading goes to failure" value={way} onChange={setDirection}
                                     options={[{ value: "falls", label: "falls to" }, { value: "rises", label: "rises to" }]} />
                   <QuantityInput label="Failure threshold" placeholder="e.g. 3" suffix={measurementUnit || null}
                                  value={threshold} onChange={setThreshold} />
-                  {!measurementUnit && <span className="text-muted sm">(in m's unit)</span>}
+                  {!measurementUnit && <span className="text-muted sm">(in the reading's unit)</span>}
                 </div>
                 {thresholdWhy && <div className="xcn-below"><p className="xcn-issue" role="status">{thresholdWhy}</p></div>}
               </div>
@@ -378,7 +378,7 @@ export default function DegradationNewPage() {
                     <QuantityInput label="A new part's reading" placeholder="e.g. 0" suffix={measurementUnit || null}
                                    value={y0} onChange={setY0} />
                     <span className="text-muted sm">
-                      {measurementUnit ? "Every" : "(in m's unit): every"} item then starts there at
+                      {measurementUnit ? "Every" : "(in the reading's unit): every"} item then starts there at
                       time 0, so that first step counts too. Blank: estimated from the readings.
                     </span>
                   </div>

@@ -10,7 +10,7 @@ test("fit and save a Weibull model from a sample dataset", async ({ page, proble
   await page.getByRole("button", { name: "Fit a model" }).click();
   await expect(page).toHaveURL(/\/models\/new\?dataset=sample-ds-bearings/);
   // No column step: the dataset's reading in one line, then the model.
-  await expect(page.locator('[data-wt="reading-summary"]')).toContainText("x = ");
+  await expect(page.locator('[data-wt="reading-summary"]')).toContainText("Time to failure (x) = ");
   await page.getByRole("button", { name: "Fit Weibull" }).click();
   await expect(page.getByText("Shape β").first()).toBeVisible({ timeout: 30_000 });
   await expectHealthy(page, problems, { label: "fitted model", chart: true });
@@ -34,7 +34,7 @@ test("data with covariates that change over time fits a covariate model", async 
   // The reading has the start and stop rows; a life model reads one life per item,
   // a regression on Z fits the covariates over time.
   const summary = page.locator('[data-wt="reading-summary"]');
-  await expect(summary).toContainText("range = start_h to stop_h");
+  await expect(summary).toContainText("Start of the row (xl) = start_h · End of the row (xr) = stop_h");
   await expect(summary).toContainText("a life model reads one life per item");
   await page.getByRole("radio", { name: /Regression on Z/ }).click();
   await expect(page.getByText(/Covariates change over time/)).toBeVisible();
@@ -62,7 +62,7 @@ test("fit a new model from a saved dataset picked in the list", async ({ page, p
     await expect(page.getByRole("radio", { name: "Saved data" })).toHaveAttribute("aria-checked", "true");
     await page.getByRole("searchbox", { name: "Search datasets" }).fill("smoke saved");
     await page.getByRole("radio", { name: /Smoke saved lives/ }).click();
-    await expect(page.locator('[data-wt="reading-summary"]')).toContainText("c = censored");
+    await expect(page.locator('[data-wt="reading-summary"]')).toContainText("Failed or still running (c) = censored");
     await expect(page.getByText(/3\s+failures, 2 still running/)).toBeVisible();
     // A repairable sample is listed, greyed, with what to fit it with instead.
     await page.getByRole("searchbox", { name: "Search datasets" }).fill("compressor fleet");
@@ -248,16 +248,17 @@ async function uploadAndFit(page) {
   // A new file is saved as a dataset first, through New dataset's reading screen.
   const dialog = page.getByRole("dialog", { name: "Save the data as a dataset" });
   await expect(dialog.getByText("Your first row looks like data, so we've treated it as data.")).toBeVisible();
-  // One selector per input, labelled x, c, n…: col 1 is read as x.
-  await expect(dialog.getByRole("combobox", { name: "x", exact: true })).toContainText("col 1");
+  // One selector per input, by its plain name with its letter after it: col 1 is read as the time.
+  await expect(dialog.getByRole("combobox", { name: "Time to failure (x)" })).toContainText("col 1");
 
   // The column of decimals is offered as n (a count) only with the reason, and can't be picked.
+  await dialog.getByRole("button", { name: /^More columns/ }).click();
   const count = page.getByRole("option", { name: /^col 2/ });
   // Open the list once the dialog has read the file (CI can be slower than the click),
   // and check the option while it's open: the list closes on any scroll or re-render,
   // and a second click on its button would close it, so it's opened only when shut.
   await expect(async () => {
-    if (!(await count.isVisible())) await dialog.getByRole("combobox", { name: "n", exact: true }).click();
+    if (!(await count.isVisible())) await dialog.getByRole("combobox", { name: "How many units (n)" }).click();
     await expect(count).toBeVisible({ timeout: 2_000 });
     await expect(count).toBeDisabled({ timeout: 1_000 });
     await expect(count).toContainText("has decimals", { timeout: 1_000 });
@@ -268,12 +269,12 @@ async function uploadAndFit(page) {
 
   // c is required: a status column, or "every row failed" said on purpose.
   await expect(dialog.getByRole("button", { name: "Create dataset" })).toBeDisabled();
-  await expect(dialog.getByText(/beside c/)).toBeVisible();
+  await expect(dialog.getByText(/^Pick a column for Failed or still running \(c\).*still running\.$/).last()).toBeVisible();
   await dialog.getByLabel("No status column: every row failed").check();
   // No unit can be guessed from "col 1": the unit box is empty, but nothing is blocked.
   await expectChosen(dialog.getByRole("combobox", { name: "Unit of the values" }), "");
   await dialog.getByRole("button", { name: "Create dataset" }).click();
-  await expect(page.locator('[data-wt="reading-summary"]')).toContainText("c = every row failed");
+  await expect(page.locator('[data-wt="reading-summary"]')).toContainText("Failed or still running (c) = every row failed");
   // The unit is one required choice on the Model step: these numbers have none.
   await expect(page.getByRole("button", { name: "Fit Weibull" })).toBeDisabled();
   await page.getByLabel("No unit (just numbers)").check();

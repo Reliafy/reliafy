@@ -54,7 +54,7 @@ test("a text time column is refused before the fit, not with 'cannot contain NaN
   const blank = columnFacts({ ...PUMPS, blanks: [0, 2, 1, 0] });
   const { mapping } = guessMapping(PUMPS.columns, blank);
   assert.deepEqual(dataStepProblems(mapping, blank, 21), [
-    "2 rows have no value in “Operating Hours”. Fill them in, give those rows a range (xl to xr), or delete them.",
+    "2 rows have no value in “Operating Hours”. Fill them in, give those rows a range (Last seen working (xl) and Found failed (xr)), or delete them.",
     "1 row has no value in “Status”. Say what a blank means (failed or still running) beside the column, or fill them in.",
   ]);
 });
@@ -110,10 +110,10 @@ test("no status column: every row is a failure; a count column defers to the fil
 
 test("the range must come as a pair; x alone, the range alone or both are fine", () => {
   const m = { ...EMPTY_MAPPING, xl: "Operating Hours" };
-  assert.equal(dataStepProblems(m, facts, 21)[0], "Pick both xl and xr for the range, or neither.");
-  assert.equal(dataStepProblems({ ...m, x: "Operating Hours" }, facts, 21)[0], "Pick both xl and xr for the range, or neither.");
+  assert.equal(dataStepProblems(m, facts, 21)[0], "Pick both Last seen working (xl) and Found failed (xr) for the range, or neither.");
+  assert.equal(dataStepProblems({ ...m, x: "Operating Hours" }, facts, 21)[0], "Pick both Last seen working (xl) and Found failed (xr) for the range, or neither.");
   assert.equal(dataStepProblems(EMPTY_MAPPING, facts, 21)[0],
-    "Pick x: the column with the value when each unit failed or was removed.");
+    "Pick a column for Time to failure (x): the hours, cycles or km each unit had run when it failed, or has run so far. If you only know it was found failed at an inspection, give a range instead.");
   // Blanks in x are the rows read from the range: no problem when there is one.
   const blank = columnFacts({ ...PUMPS, blanks: [0, 2, 0, 0] });
   const both = { ...EMPTY_MAPPING, x: "Operating Hours", xl: "Operating Hours", xr: "Operating Hours" };
@@ -305,7 +305,7 @@ test("a fit by failure mode with a range says what to do, for this fit", () => {
   const issues = dataStepIssues({ ...EMPTY_MAPPING, x: "t", xl: "lo", xr: "hi", e: "m" }, facts, 10);
   const mode = issues.find((i) => i.kind === "mode-exact");
   assert.equal(mode.col, "m");
-  assert.match(mode.text, /also has a range \(xl to xr\)/);
+  assert.match(mode.text, /also has Last seen working \(xl\) and Found failed \(xr\)\./);
   assert.match(mode.text, /set the failure mode to none for this fit/);
 });
 

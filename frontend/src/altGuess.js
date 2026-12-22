@@ -6,6 +6,8 @@
 import { censorInverted, guessUnit, isNumeric } from "./datasetGuess.js";
 import { missingFor } from "./datasetReading.js";
 import { codedStatus, unitColumnProblem } from "./readingCodes.js";
+import { pickValue } from "./lifeData.js";
+import { roleName } from "./roleNames.js";
 
 // A column name as words: "temp_C" → "temp C", "TempK" → "Temp K".
 const words = (name) =>
@@ -160,8 +162,8 @@ export function altFields(mapping, stress = []) {
 export function altDataIssues(map) {
   const out = [];
   const range = !!(map.xl || map.xr);
-  if (range && !(map.xl && map.xr)) out.push({ row: "x", text: "Pick both xl and xr for the range, or neither." });
-  if (!map.x && !range) out.push({ row: "x", text: "Pick x: the column with the value when each unit failed or was removed." });
+  if (range && !(map.xl && map.xr)) out.push({ row: "x", text: `Pick both ${roleName("xl")} and ${roleName("xr")} for the range, or neither.` });
+  if (!map.x && !range) out.push({ row: "x", text: pickValue() });
   return out;
 }
 export function altStressIssues(stress, nStress, lifeModel, map) {

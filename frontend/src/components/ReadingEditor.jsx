@@ -1,7 +1,8 @@
+import { useState } from "react";
 import ColumnMapper from "./ColumnMapper.jsx";
 import { dataStepNotes } from "../lifeData.js";
 import {
-  ROLES, lifeMapping, readingIssues, readingNotes, readingWaiting, setRole, toggleZ, withZ, zLine, notUsedReason,
+  ROLES, lifeMapping, likelyCounts, readingIssues, readingNotes, readingWaiting, setRole, toggleZ, valueKind, withZ, zLine, notUsedReason,
 } from "../datasetReading.js";
 import { READING_MAIN, READING_MORE, READINGS_MAIN, READINGS_MORE } from "../datasetReading.js";
 import { defaultSecondUnit } from "../twoClocks.js";
@@ -12,11 +13,13 @@ import { recordEndIssue } from "../recurrentMapping.js";
 import { formatCount } from "../format.js";
 
 // How a dataset's columns are read for modelling (datasetReading.js): the
-// shared Data-step selectors (ColumnMapper) for x (with its range xl to xr),
-// c (with what each value means) and n, then under "More columns" tl, tr, i, m,
+// shared Data-step selectors (ColumnMapper) for x (with its range xl to xr, folded until it's
+// needed) and c (with what each value means), then under "More columns" n, tl, tr, i, m,
 // the failure mode, the state and the second clock (with its unit), then
 // Z, the covariates: every column not given a role, less the ones guarded as
 // "not used" (an id, a date, free text, one value), each one tap to include.
+// n is shown with the first rows, not folded, when the file has a count, or a covariate that may be
+// one (likelyCounts): a count left unnoticed would make each row one unit.
 // Used by New dataset (Data) and by every fit flow's Change.
 //
 //   <ReadingEditor columns={cols} facts={facts} nRows={n} reading={r} onChange={setR} />
@@ -32,17 +35,37 @@ import { formatCount } from "../format.js";
 // beside that note.
 // ``need``: roles the fit in hand needs that are usually folded under More columns (i, for a
 // condition-and-life fit): shown first, not folded, and not marked optional.
-export default function ReadingEditor({ columns, facts, nRows, reading, onChange, disabled = false, readings = false, onLeaveOut = null, need = [] }) {
+// ``events``: the fit in hand is repairable, so the times are each failure's.
+export default function ReadingEditor({ columns, facts, nRows, reading, onChange, disabled = false, readings = false, onLeaveOut = null, need = [], events = false }) {
+  // What the rows hold (a life, a failure of a system that keeps failing, a reading, a strength): names the time column.
+  const kind = valueKind(reading, facts, nRows, { readings, events });
   const mainRows = readings ? READINGS_MAIN : READING_MAIN;
   const moreRows = readings ? READINGS_MORE : READING_MORE;
+  const maybeCounts = readings ? [] : likelyCounts(reading, facts, nRows);
+  // Decided for the file in hand, and kept: a row never moves while its column is being picked.
+  const file = columns.join("\n");
+  const showCount = !!reading.n || maybeCounts.length > 0;
+  const [count, setCount] = useState({ file, shown: showCount });
+  if (count.file !== file || (maybeCounts.length > 0 && !count.shown)) setCount({ file, shown: showCount });
   const promoted = need.filter((r) => moreRows.includes(r));
-  const issues = readingIssues(reading, facts, nRows, { readings, need }).map((i) => (
+  const first = !readings && count.shown && !promoted.includes("n") ? ["n"] : [];
+  const issues = readingIssues(reading, facts, nRows, { readings, need, events }).map((i) => (
     (i.kind === "blank-x" || (i.kind === "bad-number" && i.values?.length)) && onLeaveOut && !disabled
       ? { ...i, action: { label: `Leave out ${i.n === 1 ? "that row" : `those ${formatCount(i.n)} rows`}`, onClick: () => onLeaveOut(i.col, i) } }
       : i));
   // A 0 in x, named (a failure there can't be fitted). Readings (m) start at 0 as a matter of course.
-  const notes = [...(reading.x && !reading.m ? dataStepNotes(lifeMapping(reading), facts) : []), ...readingNotes(reading)];
   const update = (fn) => onChange((cur) => fn(cur || reading));
+  const stands = `how many ${kind === "events" ? "failures" : "units"} each row stands for`;
+  const countNote = maybeCounts.length > 0 && {
+    col: maybeCounts[0], row: "n",
+    text: maybeCounts.length === 1
+      ? `“${maybeCounts[0]}” holds whole numbers and is used as a covariate. If it says ${stands}, use it as the count.`
+      : `${maybeCounts.map((c) => `“${c}”`).join(", ")} hold whole numbers and are used as covariates. If one of them says ${stands}, pick it here.`,
+    ...(maybeCounts.length === 1 && !disabled
+      ? { action: { label: "Use it as the count", onClick: () => update((cur) => setRole(cur, "n", maybeCounts[0], facts, nRows)) } } : {}),
+  };
+  const notes = [...(reading.x && !reading.m ? dataStepNotes(lifeMapping(reading), facts) : []), ...readingNotes(reading),
+    ...(countNote ? [countNote] : [])];
   const range = !!(reading.xl || reading.xr);
   // A failure-mode column with no status column says it itself: a blank mode is a unit still running.
   const cMissing = !readings && !reading.c && !range && !reading.m && !reading.e;
@@ -103,11 +126,13 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
         x2Unit={reading.x2_unit}
         onX2UnitChange={(u) => update((cur) => ({ ...cur, x2_unit: u }))}
         facts={facts}
-        rows={[...promoted, ...mainRows]}
-        more={moreRows.filter((r) => !promoted.includes(r))}
+        rows={[...promoted, ...mainRows, ...first]}
+        more={moreRows.filter((r) => !promoted.includes(r) && !first.includes(r))}
+        foldRange={!readings}
         lifeRules
+        kind={kind}
         words={{
-          ...(readings ? { x: "when each reading was taken", c: "optional: failed or still running, where known" } : {}),
+          ...(readings ? { c: "optional, where known" } : {}),
           i: readings ? "which item (unit, pump, tag) each reading belongs to"
             : `${promoted.includes("i") ? "" : "optional: "}which item (unit, pump, tag) each row belongs to`,
           m: readings ? "each reading's value" : "optional: a measured value, for readings",
@@ -126,8 +151,8 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
       />
       <section className="reading-z" aria-label="Covariates (Z)">
         <div className="reading-z-head cluster items-baseline">
-          <code>Z</code>
-          <span className="text-muted sm">covariates: every column not used above. A plain life model ignores them; a regression offers them.</span>
+          <span className="xcn-name">Covariates <code className="xcn-letter text-muted">(Z)</code></span>
+          <span className="text-muted sm">Every column not used above. A plain life model ignores them; a regression offers them.</span>
         </div>
         {zCols.length + off.length === 0 ? (
           <p className="text-muted sm m-0">Every column has a role.</p>

@@ -17,18 +17,20 @@
 //     not_used: [col],                      // columns read as nothing
 //   }
 import {
-  EMPTY_MAPPING, dataStepIssues, guessMapping, guessStatus, issueRow, savedMapping, startingMapping,
+  EMPTY_MAPPING, dataStepIssues, guessMapping, guessStatus, issueRow, pickRange, pickValue, savedMapping, startingMapping,
 } from "./lifeData.js";
-import { isDateColumn, isNumeric } from "./datasetGuess.js";
+import { guessUnit, isDateColumn, isNumeric } from "./datasetGuess.js";
 import { guessTvc, tvcUnit } from "./tvcData.js";
 import { cleanUnit, defaultSecondUnit } from "./twoClocks.js";
+import { roleLetter, roleName, rolePlainName } from "./roleNames.js";
 import { formatPlain } from "./format.js";
 
 export const ROLES = ["x", "xl", "xr", "c", "n", "tl", "tr", "i", "m", "e", "s", "u", "x2"];
-// The selectors the upload shows, in order (x carries its range xl to xr): x, c and n
-// first, then the less common roles folded under "More columns" (READING_MORE).
-export const READING_MAIN = ["x", "c", "n"];
-export const READING_MORE = ["tl", "tr", "i", "m", "e", "s", "x2"];
+// The selectors the upload shows, in order (x carries its range xl to xr, folded until it's
+// needed): x and c first, then the less common roles folded under "More columns" (READING_MORE).
+// n comes out of the fold when the file has a count, or a column that may be one (likelyCounts).
+export const READING_MAIN = ["x", "c"];
+export const READING_MORE = ["n", "tl", "tr", "i", "m", "e", "s", "x2"];
 export const READING_ROWS = [...READING_MAIN, ...READING_MORE];
 // Readings (Measurements: degradation paths, condition readings): which item, when, and the
 // value first; a failure status is optional, so it waits under "More columns" with the rest.
@@ -36,7 +38,6 @@ export const READINGS_MAIN = ["i", "x", "m"];
 export const READINGS_MORE = ["c", "n", "tl", "tr", "e", "s", "x2"];
 // x2: a second clock beside x (a second measure of use: starts, cycles, landings), for a
 // life worn by both; x2_unit its unit.
-const LABEL = { e: "failure mode", x2: "second clock" };
 
 export const emptyReading = () => ({
   ...Object.fromEntries(ROLES.map((r) => [r, ""])),
@@ -240,6 +241,43 @@ export function itemRows(r, facts, nRows) {
   return nu != null && nRows > 0 && nu < nRows;
 }
 
+// What a reading's rows hold (roleNames.js), so its time column is called what it is: a reading's
+// time, a failure of a system that keeps failing, one of an item's several rows, a strength or a load, or else a time to failure.
+// ``events``: the fit in hand is a repairable one, whatever the item column says.
+const VALUE_WORDS = /\b(strength|stress|load|force|pressure|torque|voltage|breakdown)\b/i;
+const VALUE_UNITS = /^(g|m|k)?(pa|n|v)$|^(psi|ksi|bar|lbf|kgf|n·?m|j|volts?|kilovolts?|newtons?)$/i;
+export function valueKind(r, facts, nRows, { readings = false, events = false } = {}) {
+  if (readings || r?.m) return "readings";
+  if (events || r?.one_stream) return "events";
+  if (itemRows(r, facts, nRows)) return "items";
+  const unit = String(r?.unit || "").trim();
+  if (r?.x && (unit ? VALUE_UNITS.test(unit) : VALUE_WORDS.test(words(r.x)))) return "value";
+  return "life";
+}
+
+// The covariates that may really be a count: whole numbers, all 1 or more, with a name that says
+// neither what was measured nor which group a row is in. Left in Z, each row would count as one
+// unit, so the form says so and offers to use the column as the count. A hint only: the reading
+// is never changed by it. The names a count is recognised by are datasetGuess's COUNT_NAMES.
+const MEASURE_NAMES = new RegExp("\\b(temp|temperature|volts?|voltage|amps?|current|loads?|stress|force|pressure|torque|speed|rpm|rates?|"
+  + "ratio|weight|mass|size|length|width|thickness|diameter|height|depth|gap|power|rating|humidity|flow|level|frequency|viscosity|"
+  + "hardness|age|years?|months?|weeks?|days?|dates?|hours?|hrs?|minutes?|time|cycles?|starts?|km|kms|miles?|score|cost|price|percent|pct|"
+  // An order or a code: which one, never how many.
+  + "set|trial|run|test|period|step|order|seq|sequence|index|rank|codes?|version|series|floor|row|col|severity|occurrence|detection|rpn)\\b", "i");
+// A name that ends in a unit: "oven_C", "Load (kN)", "kV".
+const UNIT_ENDING = /(^|[\s_(\[\-/])(°?[CFK]|[kmM]?V|m?A|[kM]?W|[kMG]?Hz|[kMG]?Pa|bar|psi|k?N|N·?m|mm|cm|m|µm|um|k?g|t|L|dB|ppm|%)[)\]]?$/;
+export function likelyCounts(r, facts = {}, nRows = 0) {
+  if (!r || r.n || r.m) return [];
+  return (r.z || []).filter((c) => {
+    const f = facts[c];
+    const w = words(c);
+    // A different number on every row of a longer file is a row number, not a count.
+    const everyRow = f?.nUnique != null && nRows > 5 && f.nUnique >= nRows;
+    return f && isNumeric(f.dtype) && f.whole === true && !f.blanks && !f.nonpositive && !everyRow
+      && !guessUnit(c) && !UNIT_ENDING.test(c) && !MEASURE_NAMES.test(w) && !CATEGORY.test(w);
+  });
+}
+
 // What stops a reading being saved, each beside the selector it concerns:
 // [{ col, row, text }]. x and c are required (c: a status column, or "every
 // row failed" ticked; a range or a readings table needs none); the rest are
@@ -248,34 +286,36 @@ export function itemRows(r, facts, nRows) {
 // reading's value (m) is what's needed.
 // ``need``: roles the fit in hand needs that a dataset can do without (a condition-and-life fit
 // needs i, the item each row is): each missing one is a note beside its selector.
-export function readingIssues(r, facts, nRows, { readings = false, need = [] } = {}) {
+export function readingIssues(r, facts, nRows, { readings = false, need = [], events = false } = {}) {
   const out = [];
+  const kind = valueKind(r, facts, nRows, { readings, events });
+  const name = (role) => roleName(role, kind);
   if (need.includes("i") && !r.i && !r.one_stream) {
-    out.push({ col: null, row: "i", text: "Pick i: the column saying which item each row is." });
+    out.push({ col: null, row: "i", text: `Pick a column for ${name("i")}: which item each row is.` });
   }
   const range = !!(r.xl || r.xr);
   if (!r.x && !range) {
-    out.push({ col: null, row: "x", text: readings
-      ? "Pick x: the column with when each reading was taken (hours, cycles, days…)."
-      : "Pick x: the column with the value when each unit failed or was removed (hours, cycles, km…). Every model is built on it, so the dataset can't be saved without it." });
+    const text = pickValue(kind);
+    out.push(readings ? { col: null, row: "x", text } : { col: null, row: "x", short: text,
+      text: `${text}${pickRange(kind)} Every model is built on it, so the dataset can't be saved without it.` });
   }
   if (readings && !r.m) {
-    out.push({ col: null, row: "m", text: "Pick m: the column with each reading's value (wear, vibration, crack length…). Readings need no failure status." });
+    out.push({ col: null, row: "m", text: `Pick a column for ${name("m")}: each reading's value (wear, vibration, crack length…). Readings need no failure status.` });
   }
   if (!readings && !r.c && !r.all_failed && !range && !r.m && !r.e && (r.x || range)) {
-    out.push({ col: null, row: "c", text: "Pick c: the column that says failed or still running, or tick “No status column: every row failed”. Without it a model can't tell failures from units still running." });
+    out.push({ col: null, row: "c", text: `Pick a column for ${name("c")}, or tick “No status column: every row failed”. Without it a model can't tell failures from units still running.` });
   }
   const used = {};
   for (const k of ROLES) {
     const col = r[k];
     if (!col) continue;
-    if (used[col]) out.push({ col, row: k === "u" ? "x" : k === "xl" || k === "xr" ? "x" : k, text: `“${col}” is already ${LABEL[used[col]] || used[col]}: a column can have one role.` });
+    if (used[col]) out.push({ col, row: k === "u" ? "x" : k === "xl" || k === "xr" ? "x" : k, text: `“${col}” is already ${name(used[col])}: a column can have one role.` });
     else used[col] = k;
   }
   if (r.x || range) {
     const mapping = lifeMapping(r);
-    for (const i of dataStepIssues(mapping, facts, nRows, r.unit, { readings: readings || !!r.m })) {
-      if (/^Pick x:/.test(i.text)) continue;
+    for (const i of dataStepIssues(mapping, facts, nRows, r.unit, { kind })) {
+      if (i.kind === "no-x") continue;
       // A dataset keeps its failure modes beside ranges and an end of record:
       // only a fit by failure mode needs exact values, and its own step says so.
       if (i.kind === "mode-exact") continue;
@@ -285,23 +325,24 @@ export function readingIssues(r, facts, nRows, { readings = false, need = [] } =
   return out;
 }
 
-// Why Save waits, in one line, or null when the reading is complete: the
-// first note itself (so nobody hunts for it), with where it sits and how many
-// more there are. A problem with a column already picked comes before asking for
-// the next one: someone who has just picked a date as x is told about that date,
-// not about c. "Say whether “Removed” means failed or still running
-// (beside c)." / "… (beside c; 1 more note above)".
-const ROW_NAMES = { e: "failure mode", x2: "second clock", xl: "x", xr: "x", u: "x" };
+// Why Save waits, in one line, or null when the reading is complete: the first note itself (so
+// nobody hunts for it), led by the name of its row, and how many more there are. A problem with a
+// column already picked comes before asking for the next one: someone who has just picked a date as
+// the time is told about that date, not about the status.
+// "Failed or still running (c): say whether “Removed” means failed or still running. 1 more note above."
 export function readingWaiting(reading, facts, nRows, opts = {}) {
   const issues = readingIssues(reading, facts, nRows, opts);
   if (!issues.length) return null;
   const first = issues.find((i) => i.col) || issues[0];
-  const row = ROW_NAMES[first.row] || first.row || "x";
-  const more = issues.length - 1;
+  const name = roleName(first.row || "x", valueKind(reading, facts, nRows, opts));
   const text = String(first.short || first.text).replace(/\.\s*$/, "");
-  // A row folded under More columns is said to be there, so nobody looks for it among x, c and n.
-  const where = READING_MORE.includes(first.row) && !(opts.need || []).includes(first.row) ? `at ${row}, under More columns` : `beside ${row}`;
-  return `${text} (${where}${more ? `; ${more} more note${more === 1 ? "" : "s"} above` : ""}).`;
+  // A row folded under More columns is said to be there, so nobody looks for it among the first rows
+  // (n may be among them: ReadingEditor shows it there when the file has a count).
+  const folded = READING_MORE.includes(first.row) && first.row !== "n" && !(opts.need || []).includes(first.row);
+  const more = issues.length - 1;
+  return (text.includes(name) ? `${text}${folded ? ", under More columns" : ""}`
+    : `${name}${folded ? ", under More columns" : ""}: ${text.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}`)
+    + `.${more ? ` ${more} more note${more === 1 ? "" : "s"} above.` : ""}`;
 }
 
 // What the reading notes without stopping the save: [{ col, row, text }].
@@ -321,34 +362,37 @@ export function readingNotes(r) {
   }];
 }
 
-// The one-line summary: [{ key, label, value }] —
-// "x = Age (hours) · c = Status · i = Tag · failure mode = Mode · Z: Load, Site".
-export function readingParts(r) {
+// The one-line summary: [{ key, label, letter, value }], each role by its name with its letter after it:
+// "Time to failure (x) = Age (hours) · Failed or still running (c) = Status · Item (i) = Tag ·
+// Failure mode = Mode · Covariates (Z): Load, Site". ``kind``: valueKind's answer.
+export function readingParts(r, kind = valueKind(r, {}, 0)) {
   if (!r) return [];
   const out = [];
-  if (r.x) out.push({ key: "x", label: "x", value: r.x + (r.unit && r.unit !== "units" && !/\([^()]*\)\s*$/.test(r.x) ? ` (${r.unit.toLowerCase()})` : "") });
-  if (r.xl) out.push({ key: "range", label: "range", value: `${r.xl} to ${r.xr}` });
-  if (r.c) out.push({ key: "c", label: "c", value: r.c });
-  else if (r.e && !r.xl && !r.m) out.push({ key: "c", label: "c", value: `none: a blank ${LABEL.e} is still running` });
-  else if (r.all_failed) out.push({ key: "c", label: "c", value: "every row failed" });
-  if (r.one_stream && !r.i) out.push({ key: "i", label: "i", value: "none: every row is one stream" });
+  const add = (key, value, extra = {}) => out.push({ key, label: rolePlainName(key, kind), letter: roleLetter(key), value, ...extra });
+  if (r.x) add("x", r.x + (r.unit && r.unit !== "units" && !/\([^()]*\)\s*$/.test(r.x) ? ` (${r.unit.toLowerCase()})` : ""));
+  if (r.xl) add("xl", r.xl);
+  if (r.xr) add("xr", r.xr);
+  if (r.c) add("c", r.c);
+  else if (r.e && !r.xl && !r.m) add("c", "none: a blank failure mode is still running");
+  else if (r.all_failed) add("c", "every row failed");
+  if (r.one_stream && !r.i) add("i", "none: every row is one stream");
   for (const k of ["n", "tl", "tr", "i", "m", "e", "s"]) {
     if (k === "i" && r.record_end > 0 && !r.tr) {
-      out.push({ key: "record_end", label: "record ends at", value: `${formatPlain(r.record_end, { sig: 10 })}${r.unit && r.unit !== "units" ? ` ${r.unit.toLowerCase()}` : ""}` });
+      out.push({ key: "record_end", label: "Record ends at", letter: "", value: `${formatPlain(r.record_end, { sig: 10 })}${r.unit && r.unit !== "units" ? ` ${r.unit.toLowerCase()}` : ""}` });
     }
-    if (r[k]) out.push({ key: k, label: LABEL[k] || k, value: r[k] + (k === "m" && r.m_unit ? ` (${r.m_unit})` : "") });
+    if (r[k]) add(k, r[k] + (k === "m" && r.m_unit ? ` (${r.m_unit})` : ""));
   }
   if (r.x2) {
     // Its unit when the column's name doesn't already say it ("lnd (landings)", not "landings (landings)").
     const u = secondClockUnit(r);
-    out.push({ key: "x2", label: LABEL.x2, value: r.x2 + (u.toLowerCase() === r.x2.toLowerCase() ? "" : ` (${u})`) });
+    add("x2", r.x2 + (u.toLowerCase() === r.x2.toLowerCase() ? "" : ` (${u})`));
   }
-  if (r.z?.length) out.push({ key: "z", label: "Z", value: r.z.join(", "), list: true });
+  if (r.z?.length) add("z", r.z.join(", "), { list: true });
   return out;
 }
 
-export function readingText(r) {
-  return readingParts(r).map((p) => (p.list ? `${p.label}: ${p.value}` : `${p.label} = ${p.value}`)).join(" · ");
+export function readingText(r, kind) {
+  return readingParts(r, kind).map((p) => `${p.label}${p.letter ? ` (${p.letter})` : ""}${p.list ? ": " : " = "}${p.value}`).join(" · ");
 }
 
 // "Z: Load, Site, Duty (3 covariates) · not used: Remarks, Commissioning date".
@@ -416,10 +460,18 @@ export function readingPayload(r) {
 export function missingFor(kind, r) {
   if (!r) return null;
   const x = r.x || r.xl;
-  if (kind === "repairable" && !r.i && !r.one_stream) return "A repairable model follows each system's failures, so it needs i: the column that says which system each row belongs to, or, with no such column, tick “every row is one stream” under More columns › i (Change). This dataset’s reading has neither.";
-  if (kind === "degradation" && !x) return "A degradation model follows each item's readings over x (the age or time of each reading), and this dataset's reading has no x.";
-  if (kind === "degradation" && (!r.i || !r.m)) return `A degradation model follows each item's readings, so it needs ${!r.i ? "i (which item each row belongs to)" : ""}${!r.i && !r.m ? " and " : ""}${!r.m ? "m (the measured value)" : ""}. This dataset's reading has ${!r.i && !r.m ? "neither" : "none"}.`;
-  if (!x) return "This dataset's reading has no x: the value when each unit failed or was removed.";
+  if (kind === "repairable" && !r.i && !r.one_stream) {
+    return `A repairable model follows each system's failures, so it needs ${roleName("i")}: the column that says which system each row belongs to. `
+      + "Pick it with Change, or, with no such column, tick “No item column: every row is one stream of events” there.";
+  }
+  if (kind === "degradation" && !x) {
+    return `A degradation model follows each item's readings over time, so it needs ${roleName("x", "readings")}: the age or time of each reading. This dataset's reading has none.`;
+  }
+  if (kind === "degradation" && (!r.i || !r.m)) {
+    const need = [...(r.i ? [] : [`${roleName("i")}, which item each row belongs to`]), ...(r.m ? [] : [`${roleName("m")}, the measured value`])];
+    return `A degradation model follows each item's readings, so it needs ${need.join(", and ")}. This dataset's reading has ${need.length > 1 ? "neither" : "none"}.`;
+  }
+  if (!x) return `This dataset's reading has no ${roleName("x", kind === "repairable" ? "events" : "life")}: ${kind === "repairable" ? "the use at each failure" : "how long each unit ran before it failed, or has run so far"}.`;
   return null;
 }
 

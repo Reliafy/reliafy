@@ -34,27 +34,26 @@ CMP-2,1400,5000
 
 Each dataset keeps how its columns are read, set when it is saved, so the fit
 asks no column questions: it shows that reading in one line at the top of the
-**Model** step, with **Change** to read the columns differently. The key columns are **i** (*which item each
-row belongs to*: this is what groups events into per-machine histories) and
-**x** (*the value at each failure, counted from new*: hours, cycles or
+**Model** step, with **Change** to read the columns differently. The key columns are **Item (i)**
+(which item each row belongs to: this is what groups events into per-machine histories) and
+**Time of each failure (x)** (counted from new: hours, cycles or
 kilometres from that system's start, not a calendar date). With no item
 column, because every row is an event of one stream (one fleet's replacements
 against cumulative fleet hours, one system's failures), tick **No item column:
-every row is one stream of events** under i: it fits as one system, with no
-column to add. The dataset page shows the same reading, with **Change**. **c** (a failure, 0,
-or the end of the record, 1), **n** (how many failures the row stands for) and
-**tl** (start of record) are there if your data has them. There is no range
-(xl to xr): a repairable fit takes each failure's own value.
+every row is one stream of events** under **Item (i)**: it fits as one system, with no
+column to add. The dataset page shows the same reading, with **Change**. **Failed or still running (c)** (a failure, 0,
+or the end of the record, 1), **How many failures (n)** (the row stands for) and
+**Observed from (tl)** (start of record) are there if your data has them. There is no
+inspection range: a repairable fit takes each failure's own value.
 
-You should also give each system's **tr** (*end of record: observed only up to
-this value*) — how long you watched
+You should also give each system's end of record, **Observed up to (tr)** — how long you watched
 it, whether or not it failed again. Without it the analysis
 can't tell the difference between a machine that stopped failing and a machine
 you stopped watching, and it will quietly read the gap as a fleet whose failures are slowing.
 The upload guesses it from names like "observed to", "records end" or "end
 of record", and the Model step says so while the reading has none. With no
 such column, enter the time in **Where the record ends** when you set the
-dataset's reading (More columns, under i), so the dataset itself carries it,
+dataset's reading (under **Item (i)**), so the dataset itself carries it,
 for example 216,000 fleet hours, and says so on its page. Every fit then
 starts from it; **When did the test end?** on the Model step can still give
 another end for one fit. Either way it is one value for every system (a growth
@@ -63,13 +62,13 @@ the test stopped at the last failure. The
 result says which it is: *time-terminated at 1,000 hours*, or
 *failure-terminated: ended at the last failure*. A dataset
 saved before it kept a reading starts from the columns and unit its last
-repairable model used. With no **i** in the reading, the Model step says so and
+repairable model used. With no **Item (i)** in the reading, the Model step says so and
 offers **Change the reading** instead of fitting.
 
 ### Times between failures
 
-The fit reads **x** as each failure's time counted from the start, not the gap
-since the one before. When **x** is named like gaps (gap, interval, between,
+The fit reads **Time of each failure (x)** as counted from the start, not the gap
+since the one before. When that column is named like gaps (gap, interval, between,
 TBF) and its values fall within a system, the Model step asks whether it holds
 the times between failures. **Sum the gaps** saves a new dataset with the gaps
 added up within each system, in row order, and fits from it; the dataset you
@@ -80,7 +79,7 @@ uploaded stays as it is. A fit on such a column also carries a warning.
 Sometimes you never see when each failure happened, only how many were found
 at each inspection: a pump checked every few hundred hours, a fleet surveyed
 each quarter. That's **panel-count data**. Lay it out one row per inspection:
-the system (**i**), the time of the inspection (**x**) and how many failures it
+the item (**i**), the time of the inspection (**x**) and how many failures it
 found since the one before (**n**, with 0 when it found none: those rows count).
 
 ```
@@ -91,7 +90,7 @@ P02,180,1
 ```
 
 On the Model step, **How the failures are recorded** starts at **Counts at
-inspections** when the dataset's **n** has a 0 count or is named like counts
+inspections** when the dataset's **How many failures (n)** has a 0 count or is named like counts
 found (crashes, defects, found since the last one) and there's no status or end
 of record; otherwise set it yourself. Each count then covers the time since that system's previous
 inspection (from 0 at its first), and each system is watched to its last
@@ -108,7 +107,7 @@ Three optional columns add more:
   failure mode isn't a failure (the system is still running, as the dataset reads
   it), and the result says how many rows that left out.
 - **Covariates** (site, duty, operating condition), constant for each system: what
-  drives the repair rate. They are the reading's **Z**, used by the **Covariates** models.
+  drives the repair rate. They are the reading's **Covariates (Z)**, used by the **Covariates** models.
 - **Observation windows**, under **Gaps in the records (optional)** on the Model step,
   when a system wasn't watched for a while (mothballed, records lost): a
   window-start and window-end column, or type them in as `system, start, end`,

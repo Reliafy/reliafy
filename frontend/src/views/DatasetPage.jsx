@@ -305,7 +305,7 @@ export default function DatasetPage() {
                 {part === "life" && parts.life && rd.reading && (
                   <div className="ds-reading">
                     {!rd.editing && (
-                      <ReadingSummary name={itemName(ds)} reading={rd.reading} source={rd.source}
+                      <ReadingSummary name={itemName(ds)} reading={rd.reading} source={rd.source} kind={rd.kind}
                                       onChange={writable && !ds.is_sample ? rd.startChange : undefined}
                                       onConfirm={writable && !ds.is_sample ? async () => { if (await rd.confirm()) reload(); } : undefined}
                                       confirming={rd.saving} readOnly={!writable || ds.is_sample} />

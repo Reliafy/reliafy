@@ -42,7 +42,7 @@ for (const width of [1440, 400]) {
     await page.setViewportSize({ width, height: 900 });
     await open(page, `/models/new?dataset=${ds.id}`);
     const reading = page.locator('[data-wt="reading-summary"]');
-    await expect(reading).toContainText("second clock = landings");
+    await expect(reading).toContainText("Second clock = landings");
     // The second clock lives under "More columns", open because it's in use, its unit from the column's name.
     await reading.getByRole("button", { name: "Change" }).click();
     const change = page.getByRole("region", { name: "Change how the columns are read" });

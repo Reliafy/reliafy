@@ -74,7 +74,8 @@ table, numbered from 1, a couple of hundred at a time, to find a single value
 (a time ten times the others, say) before you fit.
 
 The dataset's **Life data** tab also shows how its columns are read, in one
-line (*How “Bearings” is read: x = Age (hours) · c = Status*). If it's wrong,
+line (*How “Bearings” is read: Time to failure (x) = Age (hours) · Failed or
+still running (c) = Status*). If it's wrong,
 press **Change** beside it, fix the selectors and press **Save the reading**:
 later models use the new reading, models already made keep the one they were
 fitted with, and the rows themselves never change. You don't need to delete
@@ -177,41 +178,56 @@ is always of every unit. On a phone the chart scrolls inside its card.
 
 ### How the columns are read
 
-One selector for each thing a model can use, labelled with SurPyval's name for
-it and a few plain words. Reliafy fills them in from the column names and
-values, so for most files you only check them.
+Most files need three things: the **time**, its **unit**, and whether each row
+**failed or is still running**. Reliafy fills them in from the column names and
+values, so you usually only check them. The letter after each name is SurPyval's
+own, the one the API uses.
 
-- **x**: *the value when it failed or was removed*. Required: every model is
-  built on it. It needn't be time: days, operating hours, cycles, kilometres,
-  volts or a load all work. Beside it, the **unit** (pick one or type your
-  own; guessed from the column name where it can be), or **no unit** if the
-  values really have none. The unit flows through to every chart and result.
-- **where x is blank, a range: xl to xr**: for failures found at an
-  inspection. **xl** is the last value the unit was seen working, **xr** the
-  value it was found failed (blank **xr**: still running). Map only the range
-  when every row is one. Map **x** as well when some rows have an exact value
+- **Time to failure (x)**: how long each unit ran before it failed, or has run
+  so far if it's still running. Required: every model is built on it. It needn't
+  be time: operating hours, cycles or kilometres all work, and so does a
+  strength or a load, which the form then calls **Value at failure (x)**.
+  A column of dates can't be used as it is: work out the time from fitting to
+  failure in your sheet first (*failure date − install date*, in days).
+- **Unit**: pick one or type your own (guessed from the column name where it
+  can be), or tick **no unit** if the values really have none. It flows
+  through to every chart and result.
+- **Or a range, if found at an inspection**: one line under the time, open by
+  itself when your file has a range or some times are blank. **Last seen working
+  (xl)** is the last value the unit was seen working, **Found failed (xr)** the
+  value it was found failed (blank: still running). Pick only the range when
+  every row is one. Pick the time as well when some rows have an exact value
   and others only a range: each row is read on its own.
-- **c**: *failed or still running*, `0` = failed and `1` = still running.
+- **Failed or still running (c)**: `0` = failed and `1` = still running.
   Required too: pick the column, or tick **No status column: every row
   failed**, because without it a model can't tell failures from units still
   running. If your column uses `1` for a failure, tick **my column uses 1 =
   failed**. A column of words (*Failed*, *Running*) is read for you, and the
-  line under **c** shows how (*Failed → 0, Running → 1*), with a switch to
+  line under it shows how (*Failed → 0, Running → 1*), with a switch to
   flip any one.
-- **n**: *how many units the row stands for*, if one row represents several
-  identical units.
-- **tl**: *late entry, observed only from this value*, for units already in
-  service when records began (*Entered at (h)*).
-- **tr**: *observed only up to this value*, when records stop (*Observed
-  until*). Same unit as **x**; a blank cell is no limit on that row.
-- **i**: *which item each row belongs to* (a tag, a serial). Optional: a
+
+The rest wait under **More columns**, which opens by itself when your file uses
+one of them:
+
+- **How many units (n)**: how many units the row stands for, if one row
+  represents several identical units. It moves up beside the time and status when
+  your file has a count. When another column of whole numbers might be one, the
+  form says it's used as a covariate, and **Use it as the count** changes that.
+- **Observed from (tl)**: late entry, for units already in service when records
+  began (*Entered at (h)*).
+- **Observed up to (tr)**: when records stop (*Observed until*). Same unit as
+  the time; a blank cell is no limit on that row.
+- **Item (i)**: which item each row belongs to (a tag, a serial). Optional: a
   repairable model, readings and rows that follow an item over time need it.
-- **m**: *a measured value*, for readings (wear, vibration), with its unit.
-- **failure mode**: when units fail in more than one way, each mode is a
+- **Reading (m)**: a measured value (wear, vibration), with its unit.
+- **Failure mode**: when units fail in more than one way, each mode is a
   competing risk (see [competing risks](/guides/competing-risks)).
-- **s**: *the state the unit was in during this row*, for data that moves
+- **State (s)**: the state the unit was in during this row, for data that moves
   between several states. Optional; it is kept with the dataset for later.
-- **Z**, the covariates: every column not used above, such as a load, a site
+- **Second clock**: a second measure of use, such as starts beside hours (see
+  [two clocks](/guides/two-clocks)).
+
+Last come the **Covariates (Z)**: every column not used above, such as a load, a site
   or a duty. A plain life model ignores them; a regression offers them. Columns
   that are rarely covariates start as **not used**, greyed, each with why (*an
   id*, *a date*, *free text*, *one value*), and one tap includes any of them.
@@ -275,7 +291,8 @@ first, through the same **New dataset** screen, so it's read the same way.
 ![The new-model flow: pick a saved dataset, see its first rows and how its columns are read](/guides/img/fit-01-new.png)
 
 The **Model** step opens with the dataset's reading in one line, for example
-*x = Age (hours) · c = Status · i = Tag · failure mode = Mode · Z: Load, Site*,
+*Time to failure (x) = Age (hours) · Failed or still running (c) = Status ·
+Covariates (Z): Load, Site*,
 with the failures and units still running counted under it. Roles this model
 doesn't use are shown quieter. **Change** opens the same selectors as the
 upload: what you keep there is saved with the dataset and used by every later

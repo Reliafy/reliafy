@@ -4,6 +4,8 @@
 // table's words and a block's one line. `node --test src/` covers them.
 import { censorInverted, guessLifeColumns, guessUnit, isNumeric } from "./datasetGuess.js";
 import { formatCount, formatDecimals, formatNumber, formatPercent, formatPercentDecimals } from "./format.js";
+import { pickValue } from "./lifeData.js";
+import { roleName, roleNames } from "./roleNames.js";
 
 // A column name as words: "unit_id" → "unit id".
 const words = (name) =>
@@ -332,14 +334,14 @@ export function jointIssues(map, rmap) {
   const out = [];
   const add = (table, row, text) => out.push({ table, row, text });
   const range = !!(map.xl || map.xr);
-  if (!map.id) add("life", "i", "Pick i: the column saying which item each row is.");
-  if (map.x && range) add("life", "x", "Condition and life takes x or a range (xl to xr), not both: clear one.");
-  else if (range && !(map.xl && map.xr)) add("life", "x", "Pick both xl and xr for the range, or neither.");
-  else if (!map.x && !range) add("life", "x", "Pick x: the column with the value when each item failed or was last seen.");
-  if (!map.c) add("life", "c", "Pick c: the column saying whether each item failed or is still running.");
-  if (!rmap.id) add("reads", "i", "Pick i: the column saying which item each reading belongs to.");
-  if (!rmap.age) add("reads", "x", "Pick x: the column saying when each reading was taken.");
-  if (!rmap.value) add("reads", "m", "Pick m: the column with the measured value.");
+  if (!map.id) add("life", "i", `Pick a column for ${roleName("i")}: which item each row is.`);
+  if (map.x && range) add("life", "x", `Condition and life takes ${roleName("x")} or a range (${roleNames(["xl", "xr"])}), not both: clear one.`);
+  else if (range && !(map.xl && map.xr)) add("life", "x", `Pick both ${roleName("xl")} and ${roleName("xr")} for the range, or neither.`);
+  else if (!map.x && !range) add("life", "x", pickValue());
+  if (!map.c) add("life", "c", `Pick a column for ${roleName("c")}.`);
+  if (!rmap.id) add("reads", "i", `Pick a column for ${roleName("i")}: which item each reading belongs to.`);
+  if (!rmap.age) add("reads", "x", pickValue("readings"));
+  if (!rmap.value) add("reads", "m", `Pick a column for ${roleName("m")}: the measured value.`);
   return out;
 }
 
@@ -372,7 +374,7 @@ export function jointMappingsFromReading(r, { combined = false, lifeFacts = {} }
       // Words ("failed", "running"): sent as the reading reads them (CMA-J05), not refused.
       cMap = Object.fromEntries(entries.map(([k, v]) => [k, Number(v)]));
     } else {
-      statusIssue = `c (“${life.c}”) reads some values as neither failed nor still running; condition and life `
+      statusIssue = `${roleName("c")}, “${life.c}”, reads some values as neither failed nor still running; condition and life `
         + "takes failed (0) or still running (1) only. Change the reading of c.";
     }
   }
