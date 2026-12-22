@@ -122,7 +122,7 @@ export function explorerLayout(scope) {
           // Excel in and out: the asset opened (never a product's design). An asset that's a
           // position exports as its branch; one that's a place exports a branch from a row's ⋯ menu.
           menuActions: [...(data && (!root || assetTree) && mode !== "locations" ? [
-            { id: "tree-import", label: "Import from Excel…", onSelect: () => openSheet("import") },
+            { id: "tree-import", label: fmeaOn ? "Import assets from Excel…" : "Import from Excel…", onSelect: () => openSheet("import") },
             ...(!root || unitBranch ? [{ id: "tree-export", label: "Export to Excel…", onSelect: () => openSheet("export", unitBranch) }] : []),
             { id: "import", label: "Import a fitment history…", onSelect: () => setModal("import") },
           ] : []), ],

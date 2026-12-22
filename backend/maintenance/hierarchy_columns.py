@@ -111,10 +111,12 @@ def hierarchy_columns(header) -> dict[str, str]:
 
 def columns_read(header: list[str], cols: dict[str, str]) -> dict:
     """How the Hierarchy sheet's headings were taken, for the preview: ``read`` (a heading of the
-    file's own and the column it was read as), ``unused``, and ``flat`` (nothing says what sits
+    file's own and the column it was read as), ``named`` (headings taken under their own name),
+    ``unused``, and ``flat`` (nothing says what sits
     inside what, so every new position is an asset of its own at the top)."""
     names = {field: h for field, h, _ in COLUMNS}
     used = {h: names[f] for f, h in cols.items()}
     return {"read": [{"heading": h, "as": used[h]} for h in header if h in used and _norm(h) != _norm(used[h])],
+            "named": [h for h in header if h in used and _norm(h) == _norm(used[h])],
             "unused": [h for h in header if h not in used and str(h).strip()],
             "flat": not any(f in cols for f in ("path", "parent_id"))}

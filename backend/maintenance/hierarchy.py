@@ -54,7 +54,7 @@ import csv
 import io
 import re
 
-from backend.codes import code_key
+from backend.codes import code_key, near_name
 from backend.maintenance.core import free_caps
 from backend.maintenance.hierarchy_columns import (
     CLASS_COLUMNS, COLUMNS, HEADINGS, LOCATION_COLUMNS, SIDE_ALIASES, _columns, _norm, columns_read, hierarchy_columns,
@@ -835,8 +835,12 @@ class _Plan:
                     # row wasn't edited): its Parent ID says where it sits.
                     r.parent = ref
                 elif not options:
-                    self.problem(HIERARCHY, r.n, f"Its parent {SEP.join(up)} isn't in the file or in Reliafy: add a "
-                                                 "row for it, or correct the path.")
+                    # The names there are: a slip in the last one is the likeliest reason.
+                    beside = [x.parts for x in self.rows if x.parts and not x.bad] + [reg.path(p) for p in reg.positions]
+                    near = near_name(up[-1], [b[-1] for b in beside if b and _key(b[:-1]) == _key(up[:-1])])
+                    self.problem(HIERARCHY, r.n, f"Its parent {SEP.join(up)} isn't in the file or in Reliafy" + (
+                        f". Did you mean {SEP.join([*up[:-1], near])}? Correct the path, or add a row for it." if near
+                        else ": add a row for it, or correct the path."))
                     r.bad = True
                 else:
                     self.problem(HIERARCHY, r.n, f"More than one position is {SEP.join(up)}: give this row a Parent "

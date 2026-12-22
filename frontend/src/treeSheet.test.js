@@ -74,6 +74,11 @@ test("columnLines: how a sheet's own headings were read, what wasn't used, and a
   assert.equal(lines[0].text, "Columns read as: Equipment → Name, Fitted on → Installed on.");
   assert.equal(lines[1].text, "Not used: No.");
   assert.match(lines[2].text, /goes in at the top, as an asset of its own/);
+  // Headings under their own names are listed too, and a failure mode sheet's are said not to be read.
+  const fmea = columnLines({ positions_created: 1, columns: { read: [{ heading: "Type", as: "Position class" }],
+    named: ["Installed on"], unused: ["Failure mode", "Severity"], flat: false } });
+  assert.match(fmea[0].text, /Under their own names: Installed on\./);
+  assert.match(fmea[2].text, /not failure modes/);
   // One position has nothing to sit inside: not said.
   assert.equal(columnLines({ positions_created: 1, columns: { read: [], unused: [], flat: true } }).length, 0);
 });

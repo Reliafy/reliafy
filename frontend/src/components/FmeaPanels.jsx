@@ -78,7 +78,7 @@ export function FmeaGroup({ r, opts, readOnly, saved = {}, onCommit, consequence
         <p className="fm-preview" role="status" aria-live="polite">
           <span>RPN <b>{rpn ?? "—"}</b></span>
           <span>Action priority {ap ? <Chip tone={AP_TONE[ap]} className="rw-ap">{AP_LABEL[ap]}</Chip> : <b>—</b>}</span>
-          {bands && <span className="rw-fhelp text-muted xs">({bands})</span>}
+          {bands && <span className="rw-fhelp text-muted xs">Looked up at {bands}</span>}
           {rpn == null && <span className="rw-fhelp text-muted xs">Score all three to get them.</span>}
         </p>
         {text("Recommended action", "action", { area: true })}

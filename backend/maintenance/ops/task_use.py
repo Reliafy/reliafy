@@ -1092,5 +1092,7 @@ class TaskUseOps:
         for pid, depth in order[:limit]:
             out.append({"id": pid, "name": names[pid], "depth": depth,
                         "description": descriptions.get(pid, ""), **self._position_rcm(index, pid)})
-        return {"position": {"id": root["id"], "name": root["name"]}, "scope": scope, "positions": out,
+        return {"position": {"id": root["id"], "name": root["name"], "tag": root.get("tag") or "",
+                             "inside": [a["name"] for a in self._position_path(position_id) if a["kind"] == "Position"]},
+                "today": self.today(), "scope": scope, "positions": out,
                 "truncated": truncated, "total_positions": len(order)}

@@ -1,6 +1,6 @@
 """Tags and serials compared however they were typed (backend/codes.py)."""
 
-from backend.codes import code_in, code_key, is_code
+from backend.codes import code_in, code_key, is_code, near_name
 
 
 def test_a_tag_is_the_same_with_or_without_its_dashes():
@@ -17,3 +17,11 @@ def test_code_in_looks_inside_each_text_alone():
     assert code_in("dp1a", "Dosing pump", "DP-1A")
     assert not code_in("dp1a", "DP-1", "A")  # not across two of them
     assert not code_in("dosing", "Dosing pump")
+
+
+def test_near_name_offers_a_slip_and_never_another_number():
+    names = ["Pump set 1", "Pump set 2", "Inlet screen"]
+    assert near_name("Pumpset 2", names) == "Pump set 2"
+    assert near_name("Inlet scren", names) == "Inlet screen"
+    assert near_name("Pump set 3", names) is None
+    assert near_name("Chlorine store", names) is None

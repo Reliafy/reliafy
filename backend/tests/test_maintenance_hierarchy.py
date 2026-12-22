@@ -244,6 +244,15 @@ def test_items_already_fitted_are_left_alone_with_a_note(m):
 
 # ---- problems ----------------------------------------------------------------------------------
 
+def test_a_slip_in_a_parents_name_is_offered_back(m):
+    text = ("Path\nKarri Flat\nKarri Flat > Pump set 1\nKarri Flat > Pump set 2\n"
+            "Karri Flat > Pumpset 2 > Pump\nKarri Flat > Pump set 3 > Pump\n")
+    out = hierarchy.run(m, hierarchy.read_file(text.encode(), "slip.csv"), dry_run=True)
+    said = {p["row"]: p["text"] for p in out["problems"]}
+    assert "Did you mean Karri Flat > Pump set 2?" in said[5]
+    assert "Did you mean" not in said[6]  # a third pump set nobody listed, not a slip for the second
+
+
 def test_problems_are_listed_by_row_and_nothing_is_written(m):
     _seed(m)
     text = ("Path,Name,Installed on,Fitted item,Item class\n"
@@ -259,6 +268,7 @@ def test_problems_are_listed_by_row_and_nothing_is_written(m):
     by_row = {p["row"]: p["text"] for p in dry["problems"]}
     assert set(by_row) == {2, 4, 5, 6}
     assert "Plant 9 isn't in the file or in Reliafy" in by_row[2]
+    assert "Did you mean" not in by_row[2]  # Plant 1 is another plant, not a slip
     assert "Same path as row 3" in by_row[4]
     assert "in the future" in by_row[5] and "isn't a date" in by_row[6]
     assert dry["classes_created"] == 1 and not dry["ok"]
@@ -552,7 +562,7 @@ def test_a_plain_equipment_list_goes_in_as_it_is(m):
     assert dry["columns"] == {
         "read": [{"heading": "Equipment", "as": "Name"}, {"heading": "Unit fitted", "as": "Fitted item"},
                  {"heading": "Serial", "as": "Item serial"}, {"heading": "Fitted on", "as": "Installed on"}],
-        "unused": ["No"], "flat": True}
+        "named": ["Tag"], "unused": ["No"], "flat": True}
     # One pump listed twice: its serial is on two rows, and its tag is written two ways.
     assert {(n["row"], n["text"]) for n in dry["notes"]} >= {
         (5, "The tag DP1A is on row 3 too, as DP-1A."),

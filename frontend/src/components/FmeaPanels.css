@@ -101,11 +101,14 @@
 .fm-print tr.fm-fn td { background: var(--bg-subtle); font-weight: 600; }
 .fm-print-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-3); }
 .fm-print-head h1 { margin: 0; font-size: var(--fs-20); line-height: var(--lh-20); }
-.fm-print-head .fm-print-acts { display: flex; gap: var(--space-2); }
+.fm-print-head .fm-print-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 @media print {
   .fm-print-acts, .nav, .sidebar, header, nav, .nav-help-btn { display: none !important; }
   .fm-print { padding: 0; }
   .fm-print table { font-size: var(--fs-12); line-height: var(--lh-12); }
-  .fm-print thead th { position: static; }
+  .fm-print thead th { position: static; white-space: normal; }
+  .fm-print th, .fm-print td { padding: var(--space-1) var(--space-1-5); min-width: 0 !important; }
+  .fm-print tr { break-inside: avoid; }
+  .fm-print .maint-scroll { overflow: visible; }
   @page { size: landscape; margin: 12mm; }
 }

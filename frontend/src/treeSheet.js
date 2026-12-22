@@ -31,13 +31,22 @@ export function previewLines(r) {
   return out;
 }
 
+// Headings of a failure mode worksheet, which this import doesn't read.
+const FMEA_WORDS = /^\s*(failure modes?|severity|occurrence|detection|rpn|recommended actions?)\s*$/i;
+
 // How the file's own headings were read, when they aren't the export's: [{key, text}].
 export function columnLines(r) {
   const c = r?.columns;
   if (!c) return [];
   const out = [];
-  if (c.read?.length) out.push({ key: "read", text: `Columns read as: ${c.read.map((x) => `${x.heading} → ${x.as}`).join(", ")}.` });
+  if (c.read?.length) {
+    const named = c.named?.length ? ` Under their own names: ${c.named.join(", ")}.` : "";
+    out.push({ key: "read", text: `Columns read as: ${c.read.map((x) => `${x.heading} → ${x.as}`).join(", ")}.${named}` });
+  }
   if (c.unused?.length) out.push({ key: "unused", text: `Not used: ${c.unused.join(", ")}.` });
+  if (c.unused?.some((h) => FMEA_WORDS.test(h))) {
+    out.push({ key: "fmea", text: "This brings in positions and the items fitted, not failure modes: add those on the FME(C)A tab." });
+  }
   if (c.flat && r.positions_created > 1) {
     out.push({ key: "flat", text: "Nothing in the file says what sits inside what, so each new position goes in at the top, as an asset of its own. To put them inside each other, add a Path column (Dosing skid > Pump A), or move them afterwards." });
   }

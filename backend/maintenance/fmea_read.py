@@ -45,7 +45,7 @@ def fmea_only(worksheet: dict) -> dict:
         positions.append({"id": p["id"], "name": p["name"], "depth": p["depth"],
                           **({"description": p["description"]} if "description" in p else {}),
                           "functions": functions, "unassigned": unassigned, "fmea": fmea.position_summary(views)})
-    kept = {k: worksheet[k] for k in ("position", "scope", "truncated", "total_positions", "parents", "names")
+    kept = {k: worksheet[k] for k in ("position", "today", "scope", "truncated", "total_positions", "parents", "names")
             if k in worksheet}
     return {**kept, "positions": positions, "fmea_only": True}
 
