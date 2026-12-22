@@ -25,8 +25,8 @@ const median = (vals) => {
   return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2;
 };
 
-// { duplicates, scale } for the file's text: ``duplicates`` the rows (data
-// rows counted from 1) that repeat an earlier row exactly; ``scale`` the
+// { duplicates, repeated, scale } for the file's text: ``duplicates`` the rows (data
+// rows counted from 1) that repeat an earlier row exactly, ``repeated`` the items (``i``) on them; ``scale`` the
 // readings of ``m`` more than SCALE_FACTOR times off the median of their
 // item's (``i``; none: every row one item) other readings: [{ row, item,
 // value, typical, factor, inches }] (``inches``: the value × 25.4 is in line,
@@ -42,6 +42,7 @@ export function suspectReadings(text, { noHeader = false, i = "", m = "" } = {})
   });
   const scale = [];
   const ki = i ? sheet.header.indexOf(i) : -1;
+  const repeated = ki < 0 ? [] : [...new Set(duplicates.map((k) => String(sheet.rows[k - 1][ki] ?? "").trim()).filter(Boolean))];
   const km = m ? sheet.header.indexOf(m) : -1;
   if (km >= 0) {
     const byItem = new Map();
@@ -65,7 +66,7 @@ export function suspectReadings(text, { noHeader = false, i = "", m = "" } = {})
       }
     }
   }
-  return { duplicates, scale };
+  return { duplicates, repeated, scale };
 }
 
 // Whether a life table's exact repeated rows are checked on upload (NEW-J14): life data (x, or a range
@@ -79,6 +80,15 @@ export function lifeRepeatsChecked(reading) {
 // Quoted only where a cell needs it (never the export's formula guard).
 const cell = (v) => (/[",\n\r]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v);
 export const writeCsv = (header, rows) => [header, ...rows].map((r) => r.map((v) => cell(String(v ?? ""))).join(",")).join("\n");
+
+// Values pasted as a table, as the CSV the upload form reads: a spreadsheet's copy comes in tabs. Text
+// that has none is CSV already, or one column.
+export function pastedAsCsv(text) {
+  const lines = String(text || "").split(/\r?\n/).filter((l) => l.trim());
+  if (!lines.some((l) => l.includes("\t"))) return lines.join("\n");
+  const [header, ...rows] = lines.map((l) => l.split("\t").map((v) => v.trim()));
+  return writeCsv(header, rows);
+}
 
 // A saved dataset's table (its columns and rows, as GET /api/datasets/:id/rows gives them) as CSV
 // text without the rows that repeat an earlier row exactly: { text, left }. For the dataset page's

@@ -377,7 +377,8 @@ test("a column of dates says what to work out, not only that it isn't numbers", 
   // The same wherever a time goes: a range, late entry.
   assert.match(say({ x: "Hours", tl: "fitted" })[0], /holds dates/);
   // Pasted dates say it too, with the item's tag beside them or not.
-  assert.throws(() => parsePastedValues("2024-01-05\n2024-02-01"), /This paste holds dates \(e\.g\. “2024-01-05”\).*then paste that column/);
+  assert.throws(() => parsePastedValues("2024-01-05\n2024-02-01"), /This paste holds dates \(e\.g\. “2024-01-05”\).*the hours or days from one date to another/);
+  assert.throws(() => parsePastedValues("2024-01-05\n2024-02-01"), (e) => e.fix === "dates"); // the upload form works them out
   assert.throws(() => parsePastedValues("item\tfailed on\nP-102\t2024-01-05"), /holds dates/);
   assert.throws(() => parsePastedValues("14 Mar 2024\n2 Apr 2024"), /holds dates/);
   // A table with other columns points at the upload.

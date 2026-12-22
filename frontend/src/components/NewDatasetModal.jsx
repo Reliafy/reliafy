@@ -330,6 +330,8 @@ export default function NewDatasetModal({
     : up.error ? "The columns couldn't be read." : readingSource ? "Reading the columns…" : null;
   const readingBox = (busy) => (readingSource || up.reading) && (
     <section className="ds-reading" aria-label="How the columns are read">
+      {/* Under the table, not after the columns, where it was below the fold and the form's button. */}
+      {suspectBox(busy)}
       <div className="ds-section-h">How the columns are read for modelling</div>
       <p className="text-muted m-0">
         Checked once, here: every model built from this dataset reads it this way. You can change it later.
@@ -348,7 +350,6 @@ export default function NewDatasetModal({
                        onLeaveOut={readings ? null : leaveOutBlank} onDates={dateCols.length > 0} />
         </>
       )}
-      {suspectBox(busy)}
       {leftOut && (
         <p className="text-muted" role="status">
           ✓ Left out {leftOut.n === 1 ? "1 row" : `${formatCount(leftOut.n)} rows`} with {leftOut.bad ? (leftOut.n === 1 ? "a cell that isn't a number" : "cells that aren't numbers") : "no value"} in “{leftOut.col}”. The dataset is saved without {leftOut.n === 1 ? "it" : "them"}.

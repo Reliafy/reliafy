@@ -44,7 +44,8 @@ import { METHOD_CHOICES, METHOD_LINE, initialFit, refusalWords, showsTrust } fro
 import {
   DATASET_PRIOR_CHOICES, priorAsksDistribution, priorBlocked, priorProblem, priorRequest,
 } from "../priorFit.js";
-import { fitDatasetWithPrior, getDataReading, getLibraryRecord, getLibrarySources, listModels, uploadDataset } from "../api.js";
+import { fitDatasetWithPrior, getDataReading, getLibraryRecord, getLibrarySources, listModels, renameDataset, uploadDataset } from "../api.js";
+import { pastedAsCsv } from "../readingChecks.js";
 import { rowFromDetail } from "../libraryPicker.js";
 import NewDatasetModal from "./NewDatasetModal.jsx";
 import ReadingSummary, { ReadingChange } from "./ReadingSummary.jsx";
@@ -102,6 +103,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   // A paste mixing bare times with "time flag" lines: the lines to offer
   // "Add 0 (failed)" for, shown with the error and applied only on a click.
   const [pasteFix, setPasteFix] = useState(null);
+  const pastedId = useRef(null); // the dataset made from the paste, until its model is named
   const [file, setFile] = useState(null);
   // A CSV whose first row is all numbers has no header (#434): it's read as
   // data (col 1, col 2, …) and said so, with Undo. { original, kept }:
@@ -422,6 +424,8 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
         setPasteFix({ apply: addMissingFlags, label: `Add 0 (failed) to the ${err.lines.length} line${err.lines.length === 1 ? "" : "s"} without a flag` });
       } else if (err.fix === "thousands") {
         setPasteFix({ apply: dropThousands, label: `Read “${err.example}” as ${dropThousands(err.example)}` });
+      } else if (err.fix === "dates") {
+        setPasteFix({ open: true, label: "Get the days from the dates" });
       }
       return;
     }
@@ -429,7 +433,9 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
     setLoading(true);
     try {
       const file = new File([parsed.csv], PASTED, { type: "text/csv" });
-      onDatasetSaved(await uploadDataset(file, dataName({ fileName: PASTED }), null, null, pastedReading(parsed)));
+      const ds = await uploadDataset(file, dataName({ fileName: PASTED }), null, null, pastedReading(parsed));
+      pastedId.current = ds.id;
+      onDatasetSaved(ds);
     } catch (err) {
       setError(err);
     } finally {
@@ -629,6 +635,12 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
     });
     forgetUnsavedFit(fitScope);
     leave.current.kept = result;
+    // The paste's dataset was named for the day: now it has a model's name to go by. The model is saved
+    // whatever comes of it.
+    if (datasetId && datasetId === pastedId.current) {
+      pastedId.current = null;
+      renameDataset(datasetId, `${as.trim()}, pasted values`).catch(() => {});
+    }
     return model;
   };
 
@@ -852,7 +864,11 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
               {pasteFix && (
                 <div className="row m-0">
                   <button type="button" className="secondary"
-                          onClick={() => { setPasted(pasteFix.apply(pasted)); setPasteFix(null); setError(null); }}>
+                          onClick={() => {
+                            if (pasteFix.open) pickFile(new File([pastedAsCsv(pasted)], PASTED, { type: "text/csv" }));
+                            else setPasted(pasteFix.apply(pasted));
+                            setPasteFix(null); setError(null);
+                          }}>
                     {pasteFix.label}
                   </button>
                 </div>

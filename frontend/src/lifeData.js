@@ -892,7 +892,12 @@ export function parsePastedValues(text) {
   // Dates, on their own or in a table copied with its other columns: say what to paste instead, not
   // that the first cell of the row (an item's tag) isn't a number.
   const date = lines.flatMap((l) => [...l.cells, l.cells.join(" ")]).find(looksLikeDate);
-  if (date) throw new Error(dateInsteadOfTime(`This paste holds dates (e.g. “${date}”)`, { then: "paste that column" }));
+  if (date) {
+    // ``fix``: the upload form works the days out from the dates, so the paste box offers it.
+    const err = new Error(`This paste holds dates (e.g. “${date}”). A fit needs lengths of time: the hours or days from one date to another.`);
+    err.fix = "dates";
+    throw err;
+  }
   const rows = lines.map((l) => l.cells);
   if (rows.every((r) => r.length === 2)) {
     const out = [];
