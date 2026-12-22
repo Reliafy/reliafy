@@ -486,7 +486,7 @@ export default function RecurrentNewPage() {
         title={mode === "data" ? "Fit to event data"
           : mode === "params" ? "From parameters"
           : "New repairable model"}
-        meta={mode === "data" ? "Pick a repairable fleet's event history, fit a growth model, then review and save."
+        meta={mode === "data" ? "Pick the failure log of one machine or a fleet, fit a growth model, then review and save."
           : mode === "params" ? "Build a simple model from known parameters — for repair-vs-replace decisions."
           : "How do you want to build the model?"}
       />
@@ -496,8 +496,9 @@ export default function RecurrentNewPage() {
           <ChoiceTile label="How do you want to build the model?" columns={2} moveOnly value={null} onChange={setMode}
                       options={[
                         { value: "data", title: "Fit to event data",
-                          body: "Upload or pick a saved dataset of a repairable fleet's failure history — fit an MCF and a growth "
-                            + "model with confidence bounds, trend tests and a goodness-of-fit test." },
+                          body: "Get the MTBF of equipment that is repaired and runs again, and whether its failures are coming "
+                            + "faster or slower. Upload its failure log or pick a saved dataset: it fits an MCF and a growth "
+                            + "model, with confidence bounds, trend tests and a goodness-of-fit test." },
                         { value: "params", title: "From parameters",
                           body: "No data — enter a growth model's parameters (α, β) directly. A simple model for "
                             + "reliability-growth planning and repair-vs-replace decisions." },

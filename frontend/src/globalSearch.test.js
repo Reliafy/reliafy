@@ -88,6 +88,10 @@ test("a feature is found by the words people use for it", () => {
   assert.equal(top("bom import").path, "/products");
   assert.equal(top("api keys").path, "/settings?tab=api");
   assert.equal(top("availability").tier, 0);
+  // One machine's failure log: the repairable fit, by the words its owner uses.
+  for (const q of ["MTBF", "failure rate", "keeps failing"]) assert.equal(top(q).path, "/models/recurrent", q);
+  // The reliability prediction keeps its own way in.
+  assert.ok(searchFeatures(features, "MTBF").results.some((r) => r.path === "/predictions"));
   assert.equal(top("tset planning").path, "/strategy/test-planning"); // a typo
   assert.equal(searchFeatures(features, "zzzz").results.length, 0);
 });

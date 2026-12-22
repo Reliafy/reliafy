@@ -128,3 +128,13 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     await expect(page.getByText(/No guide matches/)).toBeVisible();
   });
 }
+
+test("One machine's failure log: MTBF finds the repairable fit, which says what it gives", async ({ page }) => {
+  await open(page, "/home");
+  await page.keyboard.press("ControlOrMeta+k");
+  const dialog = page.getByRole("dialog", { name: "Search" });
+  await dialog.getByRole("combobox", { name: "Search everything" }).fill("MTBF");
+  await expect(dialog.getByRole("option", { name: /^Repairable/ }).first()).toBeVisible();
+  await open(page, "/models/recurrent/new");
+  await expect(page.getByRole("radio", { name: /Fit to event data/ })).toContainText(/MTBF.*coming faster or slower/s);
+});

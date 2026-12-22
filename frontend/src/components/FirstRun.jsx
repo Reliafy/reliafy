@@ -111,8 +111,11 @@ export function StartHere({ info, sampleModelId = null }) {
         ))}
       </div>
       <p className="first-run-more text-muted sm">
+        Equipment that fails, is repaired and runs again?{" "}
+        <Link to="/models/recurrent/new">Repairable models</Link> give its MTBF, and whether failures are coming faster or slower.
+      </p>
+      <p className="first-run-more text-muted sm">
         Other models:{" "}
-        <Link to="/models/recurrent/new">Repairable models</Link> ·{" "}
         <Link to="/models/alt/new">Accelerated life</Link> ·{" "}
         <Link to="/models/degradation">Degradation</Link> ·{" "}
         <Link to="/models/joint/new">Condition and life</Link>
