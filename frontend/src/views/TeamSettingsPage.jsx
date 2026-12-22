@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthProvider.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import {
@@ -225,6 +225,12 @@ export default function TeamSettingsPage() {
           </div>
         )}
         {inviteNote && <p className="text-muted">{inviteNote}</p>}
+        <p className="text-muted sm">
+          {isOwner && "Invite sends an email, and they join when they accept it. "}
+          Free accounts can view. With their own Pro plan, members can also edit and delete anything in this workspace, and
+          there's no bin to restore from. Items in your personal workspace stay there.{" "}
+          <Link className="link" to="/guides/work-as-a-team">Work as a team</Link>
+        </p>
 
         <table className="table">
           <thead>

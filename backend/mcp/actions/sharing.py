@@ -150,6 +150,9 @@ class ReportItem(BaseModel):
     id: str = Field(description="The id of one of the user's own items of that kind, or of a shared sample.")
     note: Optional[str] = Field(default=None, max_length=reports_service.MAX_NOTE,
                                 description="A short note shown above this item's section (plain text).")
+    at: Optional[float] = Field(default=None, gt=0,
+                                description="A non-repairable rbd only: the time its reliability is shown at, in the "
+                                            "diagram's unit. Omit for the time it was last calculated at.")
 
 
 def create_report(
@@ -177,7 +180,7 @@ def create_report(
     introduction and a note per item, each item as its share page shows it. Same password, expiry and revoke as
     create_link. Write notes from the items' results, quoting their figures as returned. Confirm first."""
     user, db = _auth._caller(ctx), _db()
-    sections = [{"collection": _REPORT_KINDS[it.kind], "artifact_id": it.id, "note": it.note or ""}
+    sections = [{"collection": _REPORT_KINDS[it.kind], "artifact_id": it.id, "note": it.note or "", "at": it.at}
                 for it in items]
     try:
         report = reports_service.create(db, user["uid"], {
