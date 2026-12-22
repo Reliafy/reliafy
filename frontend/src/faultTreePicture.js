@@ -4,7 +4,7 @@
 // faultTreePicture.test.js.
 import { saveBlob } from "./download.js";
 import { formatProbability } from "./format.js";
-import { AXIS, INK, MUTED, REFERENCE, SURFACE, chartFileName } from "./plotTheme.js";
+import { AXIS, CATEGORY, INK, MUTED, REFERENCE, SURFACE, chartFileName } from "./plotTheme.js";
 import { AND_PATH, LEVEL_H, NODE_W, OR_PATH } from "./faultTreeLayout.js";
 
 const FONT = "Arial, Helvetica, sans-serif";
@@ -13,7 +13,7 @@ const SMALL = 13.5;
 const LINE = 20;
 const MARGIN = 24;
 const HEAD = 64;
-const PINK = "#a7416b"; // a common-cause group's shared cause, as on the page
+const PINK = CATEGORY.pink; // a common-cause group's shared cause, as on the page
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 

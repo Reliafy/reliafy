@@ -35,10 +35,7 @@
 }
 
 /* The picture's PNG and SVG, at the right of the tools. */
-.ft-dl {
-  margin-left: auto;
-  color: var(--text-secondary);
-}
+.ft-dl { margin-left: auto; }
 
 .ft-canvas {
   position: relative;

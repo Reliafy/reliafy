@@ -279,7 +279,7 @@ export function TreeCanvas({ result, name, active }) {
           Collapse all
         </button>
         <span className="text-muted sm">Click a gate to fold it; drag to pan.</span>
-        <span className="ft-dl cluster gap-1" role="group" aria-label={`Download the ${title}`}>
+        <span className="ft-dl text-muted cluster gap-1" role="group" aria-label={`Download the ${title}`}>
           <DownloadIcon />
           {["png", "svg"].map((format) => (
             <button key={format} type="button" className="plot-dl-btn" onClick={() => picture(format)}
