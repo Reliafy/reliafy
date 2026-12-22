@@ -124,10 +124,10 @@ export function AsOfPanel({ blocks, states, onChange, unitLabel, repairable, sou
 
 // The reliability view's settings: one component for both kinds of diagram, a non-repairable
 // diagram's reliability and a repairable one's Reliability view (the time to its first system
-// failure). The horizon (``horizon``: the x-axis limit, or a repairable diagram's presets and
-// Custom), the time the answer is read at, the system's age (non-repairable only: ``ageNow``),
-// the design life, the confidence band and "As of now"; then the action.
-export function ReliabilityInputs({ horizon, unitLabel, unitWords = null, evalT, onEvalT, evalLabel, tMax, ageNow = null, targetPct, onTargetPct,
+// failure). A repairable diagram's presets and Custom (``horizon``), the time the answer is read at,
+// the system's age (non-repairable only: ``ageNow``), the design life, the confidence band, how far
+// a non-repairable diagram's chart runs (``chartTo``) and "As of now"; then the action.
+export function ReliabilityInputs({ horizon = null, chartTo = null, unitLabel, unitWords = null, evalT, onEvalT, evalLabel, tMax, ageNow = null, targetPct, onTargetPct,
                              targetCheck, band, onBand, asOf, onAsOf, action, className = "" }) {
   return (
     <div className={"calc-controls rbd-calc-inputs" + (className ? ` ${className}` : "")}>
@@ -145,6 +145,7 @@ export function ReliabilityInputs({ horizon, unitLabel, unitWords = null, evalT,
       <PercentField label="Design life at R" title="The design life: how long system reliability stays at or above this"
         value={targetPct} onChange={onTargetPct} check={targetCheck} placeholder="90" />
       <BandControls value={band} onChange={onBand} />
+      {chartTo}
       <AsOfToggle checked={asOf} onChange={onAsOf} />
       {!asOf && action}
     </div>

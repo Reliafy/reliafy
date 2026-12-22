@@ -1,7 +1,7 @@
 // Reliability results of a diagram: the answer at a time, the curves, the design life and bounds,
 // the importance measures and the notes that say what the figures are from.
 import Fold from "../../../components/ui/Fold.jsx";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Plot from "../../../components/Plot.jsx";
 import { COLORWAY, DATA_INK, fitLine, pointMarker, referenceShape } from "../../../plotTheme.js";
 import { takenAsNew } from "../../../rbdAgesNow.js";
@@ -175,6 +175,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
                           covUsed = null }) {
   const x = result.time;
   const [active, setActive] = useState("sf");
+  const answered = useRef({ result: null, t: null }); // the last time this result answered at
   const unit = result.unit;
   const cond = conditionalAge > 0;
   // As of now (#173): the curves, MTTF and B-lives run from now.
@@ -260,13 +261,17 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   // the lives; the rest under Details below the chart.
   const tAsked = t == null || t === "" ? null : Number(t);
   // Exact at the time asked: a point of the result's grid (the backend puts it there). A time typed
-  // since the result was worked out isn't on it, so no answer is stated for it until Calculate.
-  const rAtT = tAsked == null ? null : exactAt(x, result.system.sf, tAsked);
+  // since the result was worked out isn't on it: the answer stays the last one, which says its own
+  // time, until Calculate.
+  const tExact = tAsked != null && exactAt(x, result.system.sf, tAsked) != null;
+  if (tExact) answered.current = { result, t: tAsked };
+  const tTold = tExact ? tAsked : answered.current.result === result ? answered.current.t : null;
+  const rAtT = tTold == null ? null : exactAt(x, result.system.sf, tTold);
   const figures = rbdKeyFigures({
-    kind: result.kind, unit, now, survived: cond ? conditionalAge : 0, t: tAsked, r: rAtT,
-    bound: hasBand(band) && rAtT != null ? reliabilityBoundOf(band, (ys) => exactAt(x, ys, tAsked)) : null,
+    kind: result.kind, unit, now, survived: cond ? conditionalAge : 0, t: tTold, r: rAtT,
+    bound: hasBand(band) && rAtT != null ? reliabilityBoundOf(band, (ys) => exactAt(x, ys, tTold)) : null,
     ccf: result.ccf, mttf: result.mttf, blife: result.blife, band, designLife: result.design_life, counts,
-    shot: shot?.sf_lower && rAtT != null ? { low: exactAt(x, shot.sf_lower, tAsked), blocks: shot.blocks || [], level: shot.level } : null,
+    shot: shot?.sf_lower && rAtT != null ? { low: exactAt(x, shot.sf_lower, tTold), blocks: shot.blocks || [], level: shot.level } : null,
   });
 
   return (

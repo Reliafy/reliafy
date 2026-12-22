@@ -444,11 +444,12 @@ export default function RbdCalculator({
     />
   );
 
-  // The horizon of a non-repairable diagram: the x-axis limit.
+  // How far a non-repairable diagram's chart runs. After the questions: first in the row, it was
+  // taken for the time asked about.
   const toInput = (
-    <Field label="To — x-axis limit">
+    <Field label="Chart runs to">
       <QuantityInput
-        label={`To${unitLabel} — x-axis limit`} unit={unitWords} chars={8}
+        label={`Chart runs to${unitLabel}`} unit={unitWords} chars={8}
         min="0"
         placeholder="auto"
         value={tMax}
@@ -515,7 +516,8 @@ export default function RbdCalculator({
 
       {relView && (
         <ReliabilityInputs
-          horizon={graph.repairable ? windowControl : toInput}
+          horizon={graph.repairable ? windowControl : null}
+          chartTo={graph.repairable ? null : toInput}
           className={graph.repairable ? "rbd-window" : ""}
           unitLabel={unitLabel}
           unitWords={unitWords}
