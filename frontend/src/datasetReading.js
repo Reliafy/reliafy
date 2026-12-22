@@ -183,7 +183,7 @@ function complete(mapping, unit, columns, facts, nRows, timeVarying = false) {
 // The app's first reading of a sheet: lifeData's guessMapping for the life
 // roles, then the item, readings and Z. ``facts``: lifeData.columnFacts.
 export function guessReading(columns, facts, nRows) {
-  const g = guessMapping(columns, facts);
+  const g = guessMapping(columns, facts, nRows);
   // Start and stop rows of items (covariates over time, #60), as the Data step reads them.
   const tvc = guessTvc(columns, facts, nRows);
   if (tvc) {

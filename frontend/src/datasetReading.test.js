@@ -8,11 +8,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { SHEETS } from "./dataStepSheets.js";
 import { FAMILY_SHEETS } from "./dataStepFamilySheets.js";
-import { columnFacts, mappingFields, startingMapping } from "./lifeData.js";
+import { columnFacts, dataStepIssues, mappingFields, startingMapping } from "./lifeData.js";
 import {
   datasetReading, emptyReading, fitFromReading, guessReading, itemRows, missingFor, notUsedReason, otherLives, readingIssues,
   readingNotes, readingParts, readingPayload, readingText, readingWaiting, setRole, toggleZ, withoutColumn, zLine,
-  READINGS_MAIN, READINGS_MORE, failedValues } from "./datasetReading.js";
+  READINGS_MAIN, READINGS_MORE, failedValues, lifeMapping,
+} from "./datasetReading.js";
 
 const CASES = JSON.parse(readFileSync(new URL("./readingGuessCases.json", import.meta.url), "utf8"));
 const guess = (sheet) => guessReading(sheet.columns, columnFacts(sheet), sheet.n_rows);
@@ -415,4 +416,22 @@ test("the status says which of its values counted as failed", () => {
   assert.equal(failedValues({ c_map: { a: 1 } }), "");
   assert.equal(failedValues({ c_map: { Failed: 0, Running: 1 } }), "");
   assert.equal(failedValues(undefined), "");
+});
+
+// ANL-J01: 586 of 606 rows had an age and no inspection window; the window was read as every row's time.
+test("a time column beside a mostly blank inspection range is the time, and the range fills its gaps", () => {
+  const facts = {
+    serial: { dtype: "str", blanks: 0, nUnique: 600, values: null },
+    age_months: { dtype: "float64", blanks: 20, nUnique: 40, values: null },
+    last_ok_months: { dtype: "float64", blanks: 586, nUnique: 9, values: null },
+    found_failed_months: { dtype: "float64", blanks: 580, nUnique: 11, values: null },
+    status: { dtype: "str", blanks: 0, nUnique: 2, values: { Running: 501, Failed: 99 } },
+  };
+  const r = guessReading(Object.keys(facts), facts, 600);
+  assert.deepEqual([r.x, r.xl, r.xr, r.c], ["age_months", "last_ok_months", "found_failed_months", "status"]);
+  assert.deepEqual(r.z, []);
+  // With no other time to read them from, the rows with neither end are said, and stop the save.
+  const issues = dataStepIssues(lifeMapping({ ...r, x: "" }), facts, 600, "Months").map((i) => i.text);
+  assert.ok(issues.some((t) => /^At least 566 rows have neither “last_ok_months” nor “found_failed_months”/.test(t)), issues.join("\n"));
+  assert.ok(!dataStepIssues(lifeMapping(r), facts, 600, "Months").some((i) => /neither/.test(i.text)));
 });

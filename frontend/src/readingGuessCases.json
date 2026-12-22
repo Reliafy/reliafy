@@ -256,7 +256,7 @@
   "not_used": []
  },
  "mixed": {
-  "x": "",
+  "x": "Cycles",
   "xl": "Last good (cycles)",
   "xr": "Found failed (cycles)",
   "c": "Status",
@@ -280,9 +280,7 @@
   "unit": "Cycles",
   "m_unit": "",
   "x2_unit": "",
-  "z": [
-   "Cycles"
-  ],
+  "z": [],
   "z_units": {},
   "not_used": []
  },

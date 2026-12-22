@@ -434,6 +434,18 @@ def _interval_pair(cols: list[dict], exclude: list[str]) -> dict | None:
     return None
 
 
+def _beside_a_range(cols: list[dict], pair: dict, n_rows: int) -> str:
+    """The one-time column read beside a range ("age_months" beside "last_ok_months" and
+    "found_failed_months"): only when some rows have neither end of the range, so their time must be
+    somewhere else, and only one with a value on some of them. "" otherwise. A row is read from x where
+    it is filled and from its range where it's blank."""
+    blanks = {c["name"]: c.get("blanks") or 0 for c in cols}
+    if blanks[pair["xl"]] + blanks[pair["xr"]] <= n_rows:
+        return ""
+    x = _life_columns([c for c in cols if c["name"] not in pair.values()])["x"]
+    return x if x and blanks[x] < min(blanks[pair["xl"]], blanks[pair["xr"]]) else ""
+
+
 def _unit_column(cols: list[dict], exclude: list[str]) -> dict | None:
     for c in cols:
         if c["name"] in exclude or _numeric(c.get("dtype")) or not c.get("values"):
@@ -568,7 +580,7 @@ def guess(preview: dict) -> dict:
     cols = [facts[c] for c in columns]
     g = _life_columns(cols)
     pair = _interval_pair(cols, [v for v in (g["c"], g["n"]) if v])
-    times = {"x": "", **pair} if pair else {"x": g["x"]}
+    times = {"x": _beside_a_range(cols, pair, n_rows), **pair} if pair else {"x": g["x"]}
     # A column of per-row units belongs to another time column when x names its own unit.
     anothers = bool(g["x"] and guess_unit(g["x"])) and any(
         c["name"] != g["x"] and _numeric(c.get("dtype")) and _TIME_WORDS.search(_words(c["name"]))

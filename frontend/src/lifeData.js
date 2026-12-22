@@ -185,14 +185,24 @@ export function savedMapping(saved, columns) {
   };
 }
 
+// The one-time column read beside a range ("age_months" beside "last_ok_months" and "found_failed_months"):
+// only when some rows have neither end of the range, so their time must be somewhere else, and only one with
+// a value on some of them; else "". The server's _beside_a_range (dataset_reading.py) says the same.
+function besideARange(cols, pair, nRows) {
+  const blanks = Object.fromEntries(cols.map((c) => [c.name, c.blanks || 0]));
+  if (!nRows || blanks[pair.xl] + blanks[pair.xr] <= nRows) return "";
+  const { x } = guessLifeColumns(cols.filter((c) => c.name !== pair.xl && c.name !== pair.xr));
+  return x && blanks[x] < Math.min(blanks[pair.xl], blanks[pair.xr]) ? x : "";
+}
+
 // A first mapping from the column facts, and its unit.
 // Two inspection times ("last ok", "found failed") are read as the interval
 // the failure lies in, in place of a single time.
-export function guessMapping(columns, facts) {
+export function guessMapping(columns, facts, nRows = 0) {
   const cols = columns.map((name) => ({ name, ...facts[name] }));
   const g = guessLifeColumns(cols);
   const pair = guessIntervalPair(cols, [g.c, g.n].filter(Boolean));
-  const times = pair ? { x: "", ...pair } : { x: g.x };
+  const times = pair ? { x: besideARange(cols, pair, nRows), ...pair } : { x: g.x };
   // A column of per-row units ("hrs" / "days"): converted to the most common.
   const mixed = !pair && unitColumnIsAnothers(g.x, columns, facts) ? null : guessUnitColumn(cols, [g.c, g.n, g.x, pair?.xl, pair?.xr].filter(Boolean));
   // A text column named for the failure mode or cause ("Failure mode") beside
@@ -218,7 +228,7 @@ export function guessMapping(columns, facts) {
 // status, say, without the meanings that went with it. Returns
 // { mapping, unit, from } (``from``: the model it was kept from, or null).
 export function startingMapping(saved, columns, facts, nRows) {
-  const guess = guessMapping(columns, facts);
+  const guess = guessMapping(columns, facts, nRows);
   const kept = savedMapping(saved, columns);
   if (!kept) return { ...guess, from: null };
   const unsettled = (m, unit) => dataStepIssues(m, facts, nRows, unit).length
@@ -648,6 +658,11 @@ export function dataStepIssues(mapping, facts, nRows, unit = undefined, { kind =
   }
   numericCol(mapping.xl, "numbers");
   numericCol(mapping.xr, "numbers");
+  // Rows with neither end of the range and no time of their own: at least this many (ANL-J01: 586 of 606).
+  const neither = !mapping.x && mapping.xl && mapping.xr ? (f(mapping.xl).blanks || 0) + (f(mapping.xr).blanks || 0) - nRows : 0;
+  if (nRows && neither > 0) {
+    add(mapping.xl, `At least ${rows(neither)} neither “${mapping.xl}” nor “${mapping.xr}”. Pick ${neither === 1 ? "its" : "their"} time under ${name("x")}: a row is read from it where the range is blank.`);
+  }
   if (!mapping.x && !range) {
     out.push({ col: null, kind: "no-x", text: pickValue(kind) + pickRange(kind), short: pickValue(kind) });
   } else if (mapping.x && !isNumeric(f(mapping.x).dtype) && f(mapping.x).badNumbers) {
