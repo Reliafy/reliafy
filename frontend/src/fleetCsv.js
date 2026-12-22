@@ -5,7 +5,7 @@ import { csvNumber, toCsv } from "./csv.js";
 import { periodBounds } from "./fleetPeriods.js";
 
 export function fleetForecastCsv({ items = [], perItem = {}, fields = [], defaultRate, covariateDefault = () => "",
-                                   forecast = {}, repairable = false, name = "", warranty = null, exportedAt = new Date() }) {
+                                   forecast = {}, repairable = false, name = "", unit = "", currency = "", warranty = null, exportedAt = new Date() }) {
   const n = csvNumber;
   // A Units column only when an item stands for many identical units.
   const counted = items.some((it) => Number(it.count) > 1);
@@ -71,6 +71,9 @@ export function fleetForecastCsv({ items = [], perItem = {}, fields = [], defaul
   rows.push(["forecast", name || ""]);
   rows.push(["model", forecast.model_name || "", "model_id", forecast.model_id || ""]);
   rows.push(["start_date", forecast.start_date || "", "periods", forecast.periods ?? "", "period", label]);
+  // What the figures above are in: use, the rate it builds up at, and money.
+  if (unit) rows.push(["use_unit", unit, "rate_unit", `${unit} per ${label.replace(/s$/i, "")}`]);
+  if (st?.total?.cost && currency) rows.push(["cost_unit", currency]);
   if (dated) rows.push(["horizon", ...dates(1, forecast.periods || 1)]);
   rows.push(["counting", forecast.method || (repairable ? "repairable" : ""), "interval_level", forecast.interval_level ?? ""]);
   rows.push(["exported_at", exportedAt instanceof Date ? exportedAt.toISOString() : String(exportedAt)]);

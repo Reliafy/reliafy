@@ -387,6 +387,15 @@ def _remember_calc(session, ctx: AccessCtx, rbd_id: str, graph: dict, evaluate_a
         logger.exception("Couldn't keep the RBD's calculation settings")
 
 
+def _shared_graph(session, ctx: AccessCtx, rbd: Rbd) -> tuple[dict, dict]:
+    """An availability diagram as its shared page reads it (with the planned work of the positions its
+    blocks come from), and its models: what its saved figures are looked up by."""
+    from backend.maintenance import rbd_tree_plan
+
+    graph = rbd_tree_plan.for_shared_rbd(session, ctx.uid, rbd.owner_id, rbd.id, rbd.graph)
+    return graph, rbds_service.model_fingerprints(session, graph, [*ctx.read_owners, rbd.owner_id])
+
+
 @router.get("/rbds/{rbd_id}/calc")
 def get_rbd_calc(rbd_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
     """The time (and band) the diagram's shared pages and report sections show it at, and who kept
@@ -399,13 +408,16 @@ def get_rbd_calc(rbd_id: str, session=Depends(get_session), ctx: AccessCtx = Dep
     doc = session.rbds.find_one({"_id": rbd_id})
     kept = rbds_service.saved_calc(doc)
     if (rbd.graph or {}).get("repairable"):
-        from backend.maintenance import rbd_tree_plan
-
-        # As its shared page reads it: with the planned work of the positions its blocks come from.
-        graph = rbd_tree_plan.for_shared_rbd(session, ctx.uid, rbd.owner_id, rbd_id, rbd.graph)
-        models = rbds_service.model_fingerprints(session, graph, [*ctx.read_owners, rbd.owner_id])
+        graph, models = _shared_graph(session, ctx, rbd)
         kept = {**kept, "availability": rbds_service.availability_kept(doc, graph, models)}
     return JSONResponse(content=kept)
+
+
+def _last_window(session, ctx: AccessCtx, rbd: Rbd) -> float | None:
+    if not (rbd.graph or {}).get("repairable"):
+        return None
+    graph, models = _shared_graph(session, ctx, rbd)
+    return rbds_service.last_window(session.rbds.find_one({"_id": rbd.id}), graph, models)
 
 
 @router.put("/rbds/{rbd_id}/calc")
@@ -660,9 +672,11 @@ def analyze_rbd(
 
 
 def python_download(filename: str, source: str) -> Response:
-    """A generated script as a file download."""
+    """A generated script as a file download, its run line naming the file."""
+    from backend.services import python_export
+
     return Response(
-        content=source,
+        content=python_export.with_name(source, filename),
         media_type="text/x-python; charset=utf-8",
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
@@ -680,14 +694,16 @@ def export_rbd_python(
     Free for anyone who can view the diagram (owner, team, share recipient,
     samples) — not metered and not plan-gated. Sub-systems and saved models
     resolve in the same scope as the diagram's analysis. ``t`` (the
-    Calculator's "Running time") is the time the script ranks importance at.
+    Calculator's "Running time") is the time the script ranks importance at; an availability diagram's
+    script covers the window it was last calculated over.
     """
     rbd, _ = access_service.fetch_readable(session, "rbds", Rbd, rbd_id, ctx)
     if rbd is None or rbd.id in ctx.hidden:
         return JSONResponse(status_code=404, content={"detail": "RBD not found."})
     try:
         filename, source = rbds_service.export_python(
-            session, rbd.name, rbd.graph or {}, [*ctx.read_owners, rbd.owner_id], evaluate_at=t
+            session, rbd.name, rbd.graph or {}, [*ctx.read_owners, rbd.owner_id], evaluate_at=t,
+            window=_last_window(session, ctx, rbd),
         )
     except Exception:  # pragma: no cover - defensive
         logger.exception("Failed to export RBD %s as Python", rbd_id)

@@ -400,7 +400,7 @@ def export_json(db, name: str, graph: dict, owner_id) -> tuple[str, str]:
     return rbd_json.filename(name), rbd_json.to_json(doc)
 
 
-def export_python(db, name: str, graph: dict, owner_id, evaluate_at=None) -> tuple[str, str]:
+def export_python(db, name: str, graph: dict, owner_id, evaluate_at=None, window=None) -> tuple[str, str]:
     """Render a diagram as a standalone SurPyval + RePyability script.
 
     Returns ``(filename, source)``. Sub-systems and saved-model references
@@ -408,7 +408,8 @@ def export_python(db, name: str, graph: dict, owner_id, evaluate_at=None) -> tup
     ``owner_id`` — so the script rebuilds what the viewer's analysis uses.
     Saved models are read from their stored fit summary (no re-fit): the
     block's own stored parameters are what the analysis uses, and the summary
-    only fills in what a block lacks.
+    only fills in what a block lacks. ``window`` is the one an availability diagram's figures cover
+    (:func:`last_window`).
     """
     from backend.services import rbd_export
 
@@ -419,6 +420,7 @@ def export_python(db, name: str, graph: dict, owner_id, evaluate_at=None) -> tup
         resolve_model=resolve_model,
         resolve_subsystem=resolve_subsystem,
         evaluate_at=evaluate_at,
+        window=window,
     )
     return rbd_export.filename(name), source
 
@@ -828,23 +830,43 @@ def _saved_windows(doc: dict | None) -> list:
 def saved_availability(doc: dict | None, graph: dict, models: dict | None = None) -> tuple:
     """``(simulation, exact)``: the owner's saved availability result and exact figures for ``graph``
     as saved, each None when there is none, over whichever window they were worked out over (a
-    shared page or report reads them; it never computes). The simulation's window is preferred for
-    the exact figures, so both are over the same window."""
+    shared page or report reads them; it never computes). The exact figures are the simulation's
+    window's, so both are over the same one; with no simulation, the last ones calculated."""
     sim, sim_window = None, None
     for t in _saved_windows(doc):
         sim = cached_availability(doc, availability_cache_keys(doc, graph, t, models=models))
         if sim is not None:
             sim_window = t
             break
-    windows = _saved_windows(doc)
-    if sim is not None:
-        windows = [sim_window, _t_sim(sim.get("t_simulation")), *windows]
-    exact = None
-    for t in windows:
+    if sim is None:
+        return None, _last_exact(doc, graph, models)
+    for t in [sim_window, _t_sim(sim.get("t_simulation")), *_saved_windows(doc)]:
         exact = cached_exact(doc, exact_cache_keys(doc, graph, t, None, models))
         if exact is not None:
-            break
-    return sim, exact
+            return sim, exact
+    return sim, None
+
+
+def _last_exact(doc: dict | None, graph: dict, models: dict | None) -> dict | None:
+    """The exact figures last calculated for ``graph`` as saved, whichever window they cover: the
+    default window's hid the year the owner had just asked about."""
+    entries = [(k, e) for k, e in ((doc or {}).get("exact_cache") or {}).items()
+               if isinstance(e, dict) and isinstance(e.get("result"), dict)]
+    default = set(exact_cache_keys(doc, graph, None, None, models)) if entries else set()
+    for key, entry in sorted(entries, key=lambda kv: kv[1].get("computed_at") or "", reverse=True):
+        window = _t_sim(((entry["result"].get("exact")) or {}).get("window"))
+        if key in default or (window is not None and key in exact_cache_keys(doc, graph, window, None, models)):
+            return entry["result"]
+    return None
+
+
+def last_window(doc: dict | None, graph: dict, models: dict | None = None) -> float | None:
+    """The window an availability diagram's figures were last calculated over, for ``graph`` as saved
+    (what its downloaded script runs over), or None when nothing has been calculated for it."""
+    exact = _last_exact(doc, graph, models)
+    if exact is not None:
+        return _t_sim((exact.get("exact") or {}).get("window"))
+    return _t_sim((saved_availability(doc, graph, models)[0] or {}).get("t_simulation"))
 
 
 def availability_kept(doc: dict | None, graph: dict, models: dict | None = None) -> str:
@@ -971,6 +993,13 @@ def cached_exact(doc: dict | None, key, owner_id=None) -> dict | None:
         if hit is not None:
             _exact_lru.move_to_end((_scope(owner_id), key))
         return hit
+
+
+def is_last_exact(doc: dict | None, keys: list) -> bool:
+    """Whether the exact figures kept under one of ``keys`` are the last the diagram had calculated."""
+    entries = (doc or {}).get("exact_cache") or {}
+    last = max(entries, key=lambda k: (entries[k] or {}).get("computed_at") or "", default=None)
+    return last is not None and last in keys
 
 
 def remember_exact(key: str, result: dict, owner_id=None) -> None:

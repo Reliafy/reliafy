@@ -37,7 +37,7 @@ import { rangeLevelText } from "../levels.js";
 import "./Predictions.css";
 import "./PublicPage.css";
 import Loading from "../components/ui/Loading.jsx";
-import { formatChance, formatCount, formatNumber, formatRange } from "../format.js";
+import { formatCount, formatFailureChance, formatNumber, formatRange } from "../format.js";
 import { forecastAssumptions } from "../fleetAssumptions.js";
 import { periodAxis, periodLabels } from "../fleetPeriods.js";
 import { workspaceToday } from "../workspaceDate.js";
@@ -147,7 +147,7 @@ function FleetView({ a }) {
                   <tr key={it.id} className="is-clickable">
                     <td>{it.name}</td>
                     <td className="lib-n">{formatCount(it.current_use)}</td>
-                    <td className="lib-n">{formatChance(r.prob_any)}</td>
+                    <td className="lib-n">{formatFailureChance(r.prob_any)}</td>
                     <td className="lib-n">{formatNumber(r.expected)}</td>
                   </tr>
                 );

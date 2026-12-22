@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatCell, formatChance, formatChanceSig, formatDecimals, formatNumber, formatPercent, formatWithUnit, roundSig, singularUnit } from "./format.js";
+import { formatCell, formatChance, formatChanceSig, formatDecimals, formatNumber, formatPercent, formatWithUnit, roundSig, singularUnit, formatFailureChance } from "./format.js";
 
 test("formatNumber: three significant figures with separators", () => {
   assert.equal(formatNumber(4573.2), "4,570");
@@ -367,4 +367,13 @@ test("the tracked item card and the demonstration plan use the one-sided roundin
   const demo = readFileSync(new URL("./components/DemoTestResult.jsx", import.meta.url), "utf8");
   assert.equal((demo.match(/formatWithUnit\(result\.total_test_time, unit, REQUIRED\)/g) || []).length, 2);
   assert.match(demo, /formatWithUnit\(result\.test_time_per_unit, unit, REQUIRED\)/);
+});
+
+test("a chance of failing never reads as certain, whichever item it's for", () => {
+  assert.equal(formatFailureChance(0.9999997), ">99%");
+  assert.equal(formatFailureChance(1), ">99%"); // 1 only because the rest is too small to store
+  assert.equal(formatFailureChance(0.994), "99%");
+  assert.equal(formatFailureChance(0.123), "12%");
+  assert.equal(formatFailureChance(0.0123), "1.2%");
+  assert.equal(formatFailureChance(null), "—");
 });

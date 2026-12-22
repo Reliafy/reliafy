@@ -228,6 +228,42 @@ def test_figures_worked_out_before_the_save_are_kept_for_the_shared_page(client)
     assert kept() == "changed" and "has changed since" in shared()["analysis_note"]
 
 
+def test_the_shared_page_and_the_script_cover_the_window_last_calculated(client):
+    """The default window first, then the year asked about: the page and the downloaded script are
+    over that year, and the script says so (it ran Reliafy's own 64 years without a word). A saved
+    simulation's window is still the page's."""
+    client.act_as(FREE)
+    graph = _rbd_graph(repairable=True)
+    graph["phases"] = [{"name": "Full load", "duration": 10}]
+    rbd_id = _save(client, graph)
+    token = client.post("/api/public-links", json={"collection": "rbds", "artifact_id": rbd_id}).json()["token"]
+    script = lambda: " ".join(client.get(f"/api/rbds/{rbd_id}/export.py").text.split())  # noqa: E731
+
+    default = script()
+    assert "Reliafy's own window for this diagram" in default and "no window had been calculated" in default
+    assert "The diagram's phased mission is not in this script." in default
+    first = _analyze(client, graph, rbd_id).json()["exact"]["window"]
+    year = client.post("/api/rbds/analyze", json={"graph": graph, "rbd_id": rbd_id, "t_max": 8760})
+    assert year.json()["exact"]["window"] == 8760 and first != 8760
+    shared = client.get(f"/api/public/{token}").json()["artifact"]["analysis"]["exact"]
+    assert shared["window"] == 8760  # as the owner last asked
+    now = script()
+    assert "cover 8,760 hours, the window last calculated in Reliafy." in now
+    assert "T_SIMULATION = 8760" in now
+    # Asked about the default again (from the figures kept): that's the last one now.
+    assert _analyze(client, graph, rbd_id).json()["exact"]["cached"] is True
+    assert client.get(f"/api/public/{token}").json()["artifact"]["analysis"]["exact"]["window"] == first
+
+    client.act_as(PRO)
+    own = _save(client, graph)
+    link = client.post("/api/public-links", json={"collection": "rbds", "artifact_id": own}).json()["token"]
+    assert _analyze(client, graph, own).json()["has_simulation"] is True
+    client.post("/api/rbds/analyze", json={"graph": graph, "rbd_id": own, "t_max": 8760, "simulate": False})
+    page = client.get(f"/api/public/{link}").json()["artifact"]["analysis"]
+    assert page["t_simulation"] == page["exact"]["window"] == first
+    assert "cover 8,760 hours" in " ".join(client.get(f"/api/rbds/{own}/export.py").text.split())
+
+
 def test_large_diagrams_compute_on_request(client, monkeypatch):
     calls = {"n": 0}
     real = ra.exact_availability

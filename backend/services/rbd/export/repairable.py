@@ -82,7 +82,7 @@ def _scheduled_life(script: _Script, data: dict, label: str, var: str) -> tuple[
     return life_var, sched_var
 
 
-def _repairable_body(script: _Script, graph) -> str:
+def _repairable_body(script: _Script, graph, window=None) -> str:
     from backend.services import rbd_export_costs, rbd_maintenance
 
     L = script.lines
@@ -206,7 +206,7 @@ def _repairable_body(script: _Script, graph) -> str:
         L.append(line)
         comps.append((nid, var, label))
 
-    horizon = rbd_analysis._availability_horizon(graph)
+    horizon = window or rbd_analysis._availability_horizon(graph)
 
     out = list(L)
     out.append("")
@@ -279,9 +279,12 @@ def _repairable_body(script: _Script, graph) -> str:
     out.append("# " + "-" * 75)
     out.append(f"UNIT = {_lit(script.unit)}")
     out.append(f"UNIT_TEXT = {_lit(unit_in_text(script.unit))}  # the unit in sentences")
-    out.append("# Reliafy's default simulation length: 10x the largest "
-               "parameter in the")
-    out.append("# diagram, long enough to reach steady state.")
+    if window:
+        out.append("# The window the availability was last calculated over in Reliafy.")
+    else:
+        out.append("# Reliafy's default simulation length: 10x the largest "
+                   "parameter in the")
+        out.append("# diagram, long enough to reach steady state.")
     out.append(f"T_SIMULATION = {_num(horizon)}")
     out.append("# Reliafy runs the simulation to a precision target: antithetic "
                "pairs of")

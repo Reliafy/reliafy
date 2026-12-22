@@ -12,12 +12,13 @@ import { useLeaveGuard } from "../useLeaveGuard.js";
 import { deleteFleet, duplicateFleet, getFleet, putFleetItems, renameFleet } from "../api.js";
 import { fleetForecastCsv } from "../fleetCsv.js";
 import { saveBlob } from "../download.js";
+import { workspaceCurrency } from "../money.js";
 import { rangeLevelText } from "../levels.js";
 import Chip from "../components/ui/Chip.jsx";
 import Card, { CardHeader } from "../components/ui/Card.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import ResultSummary, { ResultDetails } from "../components/ui/ResultSummary.jsx";
-import { formatCount, formatNumber, formatPercent } from "../format.js";
+import { formatCount, formatFailureChance, formatNumber, formatPercent } from "../format.js";
 import { PlusIcon, itemName } from "../components/LibRows.jsx";
 import { unitInText } from "../components/unitText.js";
 import { convertPeriod, horizonCheck, itemsWithoutUsage, periodDays, periodsText, periodWord as periodName, usageInputValue } from "../fleetUsage.js";
@@ -340,8 +341,10 @@ export default function FleetForecastPage() {
   const exportCsv = () => {
     const text = fleetForecastCsv({ items, perItem, fields, defaultRate: settings.default_rate,
                                     covariateDefault: fleetDefault, forecast, repairable, name: fleet.name,
+                                    unit, currency: workspaceCurrency(),
                                     warranty: warrantyOn ? { periods: settings.warranty_periods, use: settings.warranty_use, unit } : null });
-    const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
+    // The byte-order mark, as downloadCsv: Excel reads "—" and "°C" right with it.
+    const blob = new Blob(["\ufeff" + text], { type: "text/csv;charset=utf-8" });
     saveBlob(blob, `${fleet.name.replace(/[^\w\- ]+/g, "").trim() || "fleet-forecast"}.csv`, { append: false, revokeAfterMs: null });
   };
 
@@ -841,7 +844,7 @@ export default function FleetForecastPage() {
                       </td>
                       {!hideProb && (
                         <td className="num">
-                          {r.prob_any === undefined || itemFiguresStale ? "—" : formatPercent(r.prob_any)}
+                          {r.prob_any === undefined || itemFiguresStale ? "—" : formatFailureChance(r.prob_any)}
                           {Number(it.count) > 1 && r.prob_any !== undefined && !itemFiguresStale && <div className="text-muted">each unit</div>}
                         </td>
                       )}
@@ -949,7 +952,7 @@ export default function FleetForecastPage() {
             {atRisk.map((r) => (
               <li key={r.id}>
                 <span className="fleet-risk-name">{nameById[r.id] || r.id}</span>
-                <span className="fleet-risk-p">{formatPercent(r.prob_any)}</span>
+                <span className="fleet-risk-p">{formatFailureChance(r.prob_any)}</span>
                 {r.covariates && Object.keys(r.covariates).length > 0 && (
                   <span className="text-muted fleet-risk-cond">
                     {fields.map((f) => `${fieldLabel(f)} ${r.covariates[f.name]}`).join(" · ")}

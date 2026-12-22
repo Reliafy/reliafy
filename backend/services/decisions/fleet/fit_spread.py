@@ -185,13 +185,32 @@ def widen(mean, interval, r: np.ndarray, rng, poisson_counts: bool = False) -> l
     return [float(min(a, lo)), float(max(b, hi))]
 
 
-def _widen_block(block: dict, r, rng, failure_cost, poisson_counts: bool = False) -> None:
+class _Widened:
+    """The widened range of each count, worked out once: the total, a year that covers every period and
+    the strategy's own total are the same count, and drawing each again gave 34–46 beside 33–46."""
+
+    def __init__(self, r, rng, poisson_counts: bool):
+        self._args = (r, rng, poisson_counts)
+        self._seen: dict = {}
+
+    def __call__(self, mean, interval) -> list | None:
+        try:
+            key = (f"{float(mean):.9g}", *(f"{float(v):.9g}" for v in interval))
+        except (TypeError, ValueError):
+            return widen(mean, interval, *self._args)
+        if key not in self._seen:
+            self._seen[key] = widen(mean, interval, *self._args)
+        new = self._seen[key]
+        return None if new is None else list(new)
+
+
+def _widen_block(block: dict, widened: _Widened, failure_cost) -> None:
     """A strategy block ({failures, planned, parts, cost?}): its failures widened, and its parts and
     cost moved by the same amount at each end (a failure is a part and the failure cost)."""
     f = block.get("failures")
     if not isinstance(f, dict) or not f.get("interval"):
         return
-    new = widen(f.get("expected"), f["interval"], r, rng, poisson_counts)
+    new = widened(f.get("expected"), f["interval"])
     if new is None:
         return
     d_lo, d_hi = new[0] - float(f["interval"][0]), new[1] - float(f["interval"][1])
@@ -209,21 +228,21 @@ def apply(out: dict, r: np.ndarray, failure_cost=None, poisson_counts: bool = Fa
     """Every range in a plain-life forecast widened for the fit's uncertainty, in place, and the
     forecast marked so (``fit_uncertainty``). ``poisson_counts``: a constant rate's exact
     forecast, whose ranges stay exact (a Poisson mixture over the draws, not sampled)."""
-    rng = np.random.default_rng(SEED + 1)
-    new = widen(out.get("expected"), out.get("interval"), r, rng, poisson_counts)
+    widened = _Widened(r, np.random.default_rng(SEED + 1), poisson_counts)
+    new = widened(out.get("expected"), out.get("interval"))
     if new is not None:
         out["interval"] = new
     if out.get("per_period_interval") and out.get("per_period"):
-        out["per_period_interval"] = [widen(m, iv, r, rng, poisson_counts) or iv
+        out["per_period_interval"] = [widened(m, iv) or iv
                                       for m, iv in zip(out["per_period"], out["per_period_interval"])]
     st = out.get("strategy")
     if isinstance(st, dict):
         for key in ("total",):
             if isinstance(st.get(key), dict):
-                _widen_block(st[key], r, rng, failure_cost, poisson_counts)
+                _widen_block(st[key], widened, failure_cost)
         for key in ("per_period", "yearly"):
             for block in st.get(key) or []:
                 if isinstance(block, dict):
-                    _widen_block(block, r, rng, failure_cost, poisson_counts)
+                    _widen_block(block, widened, failure_cost)
     out["fit_uncertainty"] = True
     out["fit_draws"] = int(r.size)

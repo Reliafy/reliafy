@@ -186,6 +186,20 @@ def test_a_model_from_parameters_and_a_per_demand_model(client, tmp_path):
     close(rel["bound"], d["reliability_lower"])
 
 
+def test_a_filed_script_says_when_it_was_made_and_how_to_run_it(client, monkeypatch):
+    """Neither was there: no date, and a run line for "this_file.py"."""
+    from datetime import datetime, timezone
+
+    from backend import clock
+
+    monkeypatch.setattr(clock, "utc_now", lambda: datetime(2027, 3, 4, 23, tzinfo=timezone.utc))
+    model = _save(client, PUMPS, distribution="weibull", x="months", c="censored", unit="months")
+    res = client.get(f"/api/models/{model['id']}/export.py")
+    name = res.headers["content-disposition"].split('filename="')[1].rstrip('"')
+    assert "Made on 2027-03-04 (UTC) with SurPyval " in res.text
+    assert f"    python {name}\n" in res.text and "this_file.py" not in res.text
+
+
 def test_only_viewers_can_download(client):
     model = _save(client, PUMPS, distribution="weibull", x="months", c="censored", unit="months")
     client.act_as(B)

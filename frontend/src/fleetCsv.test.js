@@ -83,3 +83,13 @@ test("a warranty forecast's CSV says the limit its failures were counted up to",
   assert.ok(fleetForecastCsv({ forecast, warranty: { periods: null, use: 20000, unit: "km" } }).split("\n").includes("warranty_limit_use,20000,km"));
   assert.ok(!fleetForecastCsv({ forecast }).includes("warranty"));
 });
+
+test("the export says what its use, rates and costs are in", () => {
+  const cost = { failures: { expected: 1, interval: [0, 3] }, cost: { expected: 100, interval: [0, 300] } };
+  const forecast = { expected: 1, interval: [0, 3], period_label: "months", strategy: { kind: "first_failures", total: cost, per_period: [] } };
+  const lines = fleetForecastCsv({ forecast, unit: "Hours", currency: "€" }).split("\n");
+  assert.ok(lines.includes("use_unit,Hours,rate_unit,Hours per month"));
+  assert.ok(lines.includes("cost_unit,€"));
+  const bare = fleetForecastCsv({ forecast: { expected: 1, interval: [0, 3] } });
+  assert.ok(!/use_unit|cost_unit/.test(bare));
+});

@@ -19,7 +19,7 @@ import ModelPicker from "../components/ModelPicker.jsx";
 import FleetSparesCard from "../components/FleetSparesCard.jsx";
 import Plot from "../components/Plot.jsx";
 import { ACCENT, INK } from "../plotTheme.js";
-import { formatCost, workspaceCurrency } from "../money.js";
+import { costLabel, formatCost, workspaceCurrency } from "../money.js";
 import { downloadCsv } from "../csv.js";
 import { unitInText } from "../components/unitText.js";
 import { VIEWS, fromParam, parseAges, sparesShown, sparesTyped, viewOf, whenNext, whenText } from "../sparesForecast.js";
@@ -36,7 +36,7 @@ import { formFromPlan, planFromForm } from "../operatingPlan.js";
 import { PlanKind, SetRunsFirst } from "../components/OperatingPlanPane.jsx";
 import "./ForecastTool.css";
 import { typedNumber } from "../typedNumber.js";
-import { LEVEL_TEXT } from "../levels.js";
+import { LEVEL, LEVEL_TEXT } from "../levels.js";
 import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
@@ -94,7 +94,8 @@ function Chart({ out, view }) {
   if (!y.some((v) => v > 0)) return null;
   const label = String(out.period_label).replace(/s$/, "");
   const key = viewKey(view);
-  const what = key === "hours" ? "Labour hours" : key === "cost" ? "Cost" : "Spares used";
+  const per = `a ${label}`;
+  const what = key === "hours" ? `Labour hours ${per}` : key === "cost" ? costLabel(`Cost ${per}`, workspaceCurrency()) : `Spares used ${per}`;
   return (
     <>
       <Plot
@@ -106,7 +107,7 @@ function Chart({ out, view }) {
         }]}
         layout={{ height: 220, bargap: 0.35,
           xaxis: { title: { text: label[0].toUpperCase() + label.slice(1) }, tick0: 1, dtick: Math.max(1, Math.ceil(y.length / 12)) },
-          yaxis: { title: { text: `${what} a ${label}` }, rangemode: "tozero" } }}
+          yaxis: { title: { text: what }, rangemode: "tozero" } }}
       />
       {out.part && <p className="text-muted sm mt-1 mb-0">Whiskers: each {label}’s likely range ({LEVEL_TEXT} two-sided).</p>}
     </>
@@ -141,7 +142,14 @@ function csvOf(out, view) {
   const s = seriesOf(out, view);
   const n4 = (v) => (v == null || !Number.isFinite(Number(v)) ? "" : roundSig(Number(v), 4));
   return [[String(out.period_label).replace(/s$/, ""), "times_done", "failures", key, `${key}_p5`, `${key}_p95`],
-    ...s.map((r) => [r.period, n4(r.work), n4(r.failures), n4(r.value), n4(r.low), n4(r.high)])];
+    ...s.map((r) => [r.period, n4(r.work), n4(r.failures), n4(r.value), n4(r.low), n4(r.high)]),
+    // What the file is, so it stands on its own.
+    [],
+    ...(key === "cost" ? [["cost_unit", workspaceCurrency()]] : []),
+    ["units_forecast", out.units],
+    ["window", windowWords(out)],
+    ["interval_level", LEVEL],
+    ["exported_at", new Date().toISOString()]];
 }
 
 function Answer({ out, view, money }) {

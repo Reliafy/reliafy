@@ -147,8 +147,9 @@ def exact_payload(session, graph: dict, t_max, state, doc, writable: bool, resol
     hit = rbds_service.cached_exact(doc, keys, resolve_owners)
     if hit is not None:
         # Worked out in this process before the diagram was saved, or for one just like it (a copy of a
-        # sample): kept on this one too, or its shared page said nothing had been calculated.
-        if keep and rbds_service.cached_exact(doc, keys) is None:
+        # sample): kept on this one too, or its shared page said nothing had been calculated. Asked about
+        # again, it's the last one calculated, which is the one a shared page and the script read.
+        if keep and not rbds_service.is_last_exact(doc, keys):
             rbds_service.store_exact(session, doc["_id"], key, hit)
         return {**hit, "exact": {**(hit.get("exact") or {}), "cached": True}}
     result = rbds_service.analyze_exact(session, graph, resolve_owners, t_max, state)

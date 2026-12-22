@@ -215,6 +215,13 @@ export function formatChance(fraction) {
   return `${r}%`;
 }
 
+// The chance an item fails, from its life model: as formatPercent, except that a model is never sure, so
+// what would round to 100% (or is 1 only because the rest is too small to store) reads ">99%".
+export function formatFailureChance(fraction) {
+  if (fraction == null || fraction === "") return MISSING;
+  return Number(fraction) >= 0.995 ? ">99%" : formatPercent(fraction);
+}
+
 // A target percentage as it was typed: 0.995 → "99.5%", 0.9999 → "99.99%"
 // (formatPercent rounds 99.5 to "100%", which restates the target).
 export function formatTarget(fraction) {
