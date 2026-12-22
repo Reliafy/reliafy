@@ -20,6 +20,7 @@ from backend.services.rbd_analysis import limits as _limits
 from backend.services.rbd_analysis.limits import (  # noqa: F401  (the old path of these names)
     EXACT_AUTO_MAX_BLOCKS, EXACT_MAX_BLOCKS, EXACT_WINDOW_MEAN_MAX_BLOCKS,
 )
+from backend.services.rbd_analysis.planned_times import planned_work, with_planned_times
 from backend.services.rbd_analysis.reasons import _with_labels
 from backend.services.rbd_analysis.current_state import _node_states, _start_mixed, _start_summary
 from backend.services.rbd_analysis.repairable import _build_repairable_rbd, common_cause_status
@@ -525,7 +526,8 @@ def exact_availability(graph: dict, resolve_model=None, horizon: Optional[float]
         if route.get("route") not in _OVER_TIME_OK:
             return simulation_only(route.get("reason") or "RePyability has no exact route for it.")
 
-    grid = _exact_grid(window)
+    work = planned_work(graph, node_states, resolve_model)
+    grid = with_planned_times(_exact_grid(window), work, window)
     state_kw = {"state": node_states} if node_states else {}
     cost = None
     cost_note = None
@@ -590,6 +592,8 @@ def exact_availability(graph: dict, resolve_model=None, horizon: Optional[float]
         "message": None,
         "curve": {"t": _clean(grid), "availability": _clean(curve),
                   **({"unavailability": pfd["unavailability"]} if pfd else {})},
+        # Whether the curve has the short dips of planned work that takes time.
+        "planned_dips": any(first <= window for first, _, _ in work),
         **({"mission_unavailability": pfd["mission_unavailability"]} if pfd else {}),
         # A safety function's highest PFD(t), just before a proof test (FSE-J01).
         **(_safety_pfd_at(rbd, graph, [], [], overrides, state_kw) if pfd else {}),

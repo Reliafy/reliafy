@@ -3,7 +3,7 @@
 // Also used by the public read-only view.
 import Fold from "../../../components/ui/Fold.jsx";
 import { Link } from "react-router-dom";
-import AvailabilityCosts, { DowntimeRisk, DowntimeSplit, PlanEffect } from "../../../components/AvailabilityCosts.jsx";
+import AvailabilityCosts, { DowntimeRisk, DowntimeSplit, PlanEffect, fmtMoney, per } from "../../../components/AvailabilityCosts.jsx";
 import AvailabilityPolicies, { SafetyNotes } from "../../../components/AvailabilityPolicies.jsx";
 import RbdSafetyShares from "../../../components/RbdSafetyShares.jsx";
 import { availabilityPct, precisionNote } from "../../../components/availabilityPrecision.js";
@@ -22,7 +22,7 @@ import { intervalWords } from "../../../levels.js";
 import ColumnTip from "../../../components/ui/ColumnTip.jsx";
 import Card from "../../../components/ui/Card.jsx";
 import MethodTag from "../../../components/MethodTag.jsx";
-import { pctOf, headlineMethod, hoursText, weakestLink, methodLine, noDowntimeText, simulatedWindow, windowDownUp, windowWords, startChanceText, downPerYear } from "./availabilityText.js";
+import { pctOf, headlineMethod, hoursText, weakestLink, methodLine, noDowntimeText, simulatedWindow, windowDownUp, windowWords, startChanceText, downPerYear, runningCost } from "./availabilityText.js";
 import { DowntimeBars, AvailabilityChart, SimulatedChart } from "./AvailabilityCharts.jsx";
 import { AnswerCard, SifAnswer, AtTimeAnswer } from "./AvailabilityAnswers.jsx";
 import { SimulationActions, QuickTag } from "./SimulationActions.jsx";
@@ -151,6 +151,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
   const noDown = hasSim ? noDowntimeText(result.downtime_risk) : null;
   const split = horizonOn && exact.downtime != null ? windowDownUp(exact.window, exact.downtime, unit) : null;
   const weakest = weakestLink(result);
+  const spend = runningCost(result.costs, hpu);
   let best = null;
   if (top && top.lever) {
     const d = top.lever.effect?.availability;
@@ -259,6 +260,20 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
         horizonOn && steady != null && {
           label: "In the long run",
           value: <><b>{pctOf(steady)}</b><span className="text-muted sm"> available once it has settled</span></>,
+        },
+        spend && {
+          label: "Running cost",
+          value: (
+            <>
+              <b>{fmtMoney(spend.rate)}{per(unit)}</b>
+              <span className="text-muted sm">
+                {spend.year != null && ` · ≈ ${fmtMoney(spend.year)} a year`}
+                {spend.lost != null
+                  ? ` · lost production at ${fmtMoney(spend.lost)}${per(unit)} down`
+                  : ` · lost production not priced${onSimulate ? ": set it in the diagram's settings on the Builder tab" : ""}`}
+              </span>
+            </>
+          ),
         },
         weakest && {
           label: "Weakest link",

@@ -7,6 +7,7 @@ import Switch from "../../../components/ui/Switch.jsx";
 import Field from "../../../components/ui/Field.jsx";
 import { TextInput } from "../../../components/ui/Controls.jsx";
 import ChoiceChips from "../../../components/ui/ChoiceChips.jsx";
+import { fmtMoney, per } from "../../../components/AvailabilityCosts.jsx";
 import { Caret, SlidersIcon } from "./icons.jsx";
 import { useKeepOnScreen } from "./ToolbarMenu.jsx";
 
@@ -23,8 +24,8 @@ const KIND_HELP = {
 
 // The diagram's own settings (its properties, not actions), in one popover off the toolbar:
 // the time unit, the kind, Safety function and, on a repairable diagram, the Maintenance plan
-// table. The trigger says what they are now ("Hours · Repairable").
-export default function DiagramSettings({ unit, onUnit, kind, onKind, network, safety, onSafety, sil, onSil, repairable, planOpen, onPlan }) {
+// table and what lost production costs. The trigger says what they are now ("Hours · Repairable").
+export default function DiagramSettings({ unit, onUnit, kind, onKind, network, safety, onSafety, sil, onSil, repairable, planOpen, onPlan, downtimeRate = null, onCosts }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const popRef = useRef(null);
@@ -81,6 +82,16 @@ export default function DiagramSettings({ unit, onUnit, kind, onKind, network, s
               label="Show the maintenance plan"
               title="Every block's planned work and running share in one table, under the diagram"
             />
+          </div>
+        )}
+        {repairable && onCosts && (
+          <div className="cluster">
+            <Chip onClick={() => { setOpen(false); onCosts(); }}
+                  title="What lost production costs while the whole system is down, how long it's owned, and an availability contract. Each block's own costs are on the block.">
+              {downtimeRate != null
+                ? `Lost production: ${fmtMoney(downtimeRate)}${per(unit)} down`
+                : "Set what lost production costs"}
+            </Chip>
           </div>
         )}
       </div>

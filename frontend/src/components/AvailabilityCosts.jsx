@@ -29,7 +29,7 @@ const CATEGORY_LABELS = {
 // A thousand or more in whole units ("$12,345"), smaller amounts at three figures ("$255").
 export const fmtMoney = (v) =>
   v == null || !Number.isFinite(v) ? "—" : prefixCurrency(Math.abs(v) >= 1000 ? formatCount(v) : formatNumber(v));
-const per = (unit) => (unit ? ` /${unitInText(unit).replace(/s$/, "")}` : " per unit time");
+export const per = (unit) => (unit ? ` /${unitInText(unit).replace(/s$/, "")}` : " per unit time");
 const basisTag = (basis) => (
   <span className={"rbd-basis " + (basis || "")}>{basis === "simulation" ? "simulated" : "exact"}</span>
 );
@@ -311,7 +311,7 @@ export default function AvailabilityCosts({ result, unit }) {
               <tr>
                 <th>Block</th>
                 <th>Cost{per(unit)} <ColumnTip about="Cost">The block's own running cost: its repairs, parts, scheduled replacements, proof tests and own downtime (lost production is the system's)</ColumnTip></th>
-                <th>Share of cost <ColumnTip about="Share of cost">Its share of the blocks' running cost</ColumnTip></th>
+                <th>Share of the blocks' cost <ColumnTip about="Share of the blocks' cost">Its share of what the blocks themselves cost to run. Lost production isn't in it: that is the system's, and follows the share of downtime.</ColumnTip></th>
                 <th>Share of downtime <ColumnTip about="Share of downtime">Its share of the system's downtime (exact failure-oriented criticality where available, else simulated)</ColumnTip></th>
                 {hasAcq && <th>Purchase</th>}
               </tr>

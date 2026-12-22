@@ -243,7 +243,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
       }
       history={history} undo={undo} redo={redo} dirtySinceStep={dirtySinceStep} rbdUnit={rbdUnit} setRbdUnit={setRbdUnit}
       repairable={repairable} network={network} setMode={setMode} policies={policies} setSafety={setSafety}
-      setModal={setModal} planOpen={planOpen} togglePlan={togglePlan} ccfGroups={ccfGroups} ccfListOpen={ccfListOpen}
+      setModal={setModal} diagramCosts={diagramCosts} planOpen={planOpen} togglePlan={togglePlan} ccfGroups={ccfGroups} ccfListOpen={ccfListOpen}
       setCcfListOpen={setCcfListOpen} labelFor={labelFor} editCcf={editCcf} removeCcf={removeCcf}
       connectHint={connectHint} setConnectHint={setConnectHint} full={full} savedRbdName={savedRbdName}
       savedRbdId={savedRbdId} savedRbdReadOnly={savedRbdReadOnly} saveStatus={saveStatus} saverRef={saverRef}

@@ -20,7 +20,7 @@ import ValidationStatus from "./ValidationStatus.jsx";
 // ``addMenu`` and ``moreMenu``: the + Add block and ⋯ menus (AddBlockMenu.jsx, MoreMenu.jsx).
 export default function EditorToolbar({
   addMenu, moreMenu, history, undo, redo, dirtySinceStep, rbdUnit, setRbdUnit, repairable, network, setMode, policies,
-  setSafety, setModal, planOpen, togglePlan, ccfGroups, ccfListOpen, setCcfListOpen, labelFor, editCcf, removeCcf,
+  setSafety, setModal, diagramCosts, planOpen, togglePlan, ccfGroups, ccfListOpen, setCcfListOpen, labelFor, editCcf, removeCcf,
   connectHint, setConnectHint, full, savedRbdName, savedRbdId, savedRbdReadOnly, saveStatus, saverRef, validation,
   validationStale, validating, runValidate, openBlockModel, makeRepeatOf, keepSeparate, keepAllNeeded, autosave,
   quickSave, fullBtnRef, toggleFull, pane,
@@ -48,6 +48,8 @@ export default function EditorToolbar({
         repairable={repairable}
         planOpen={planOpen}
         onPlan={togglePlan}
+        downtimeRate={diagramCosts?.downtime_rate ?? null}
+        onCosts={() => setModal("costs")}
       />
         {/* Common-cause groups: a chip that drops the list beneath it. */}
         {ccfGroups.length > 0 && (

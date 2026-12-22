@@ -159,6 +159,17 @@ export function savedOn(iso) {
 // (from now, or the first weeks from new) isn't a year's. With no long-run value (a
 // simulation-only diagram) the simulated window from new stands in, and from now there's none.
 // Null when the unit isn't a time.
+// The running cost in the answer: per unit of time and a year of it, and whether an hour of the
+// system down is in it. Null when nothing is priced.
+export function runningCost(costs, hpu) {
+  if (!costs?.priced || costs.cost_rate == null) return null;
+  return {
+    rate: costs.cost_rate,
+    year: hpu && hpu !== 8760 ? (costs.cost_rate * 8760) / hpu : null,
+    lost: costs.downtime_cost_rate > 0 ? costs.downtime_cost_rate : null,
+  };
+}
+
 export function downPerYear({ steady, windowAvailability = null, simulatedOnly = false, fromNow = false, hpu }) {
   if (!hpu) return null;
   let a = steady;

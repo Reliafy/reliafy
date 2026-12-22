@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { downPerYear, firstFailureStartsText, headlineMethod, noDowntimeText, simulatedWindow, startChanceText, weakestLink, windowDownUp, windowWords } from "./availabilityText.js";
+import { downPerYear, runningCost, firstFailureStartsText, headlineMethod, noDowntimeText, simulatedWindow, startChanceText, weakestLink, windowDownUp, windowWords } from "./availabilityText.js";
 
 test("down per year comes from the long-run availability, not a short window (#1139)", () => {
   // ANA-CVR-08: a from-now week at 99.8676% read "≈ 11.6 h down per year"; the long run is
@@ -82,4 +82,14 @@ test("windows with no downtime are counted, and none is said as none", () => {
   assert.equal(some.value, "90.48%");
   assert.equal(some.detail, "of 8,000 simulated windows (at least 90%, 90% one-sided)");
   assert.equal(noDowntimeText({ n_simulations: 10 }), null); // a run from before it was counted
+});
+
+test("runningCost: per unit and a year of it, with what an hour down costs", () => {
+  assert.deepEqual(runningCost({ priced: true, cost_rate: 11.9, downtime_cost_rate: 1200 }, 1), { rate: 11.9, year: 11.9 * 8760, lost: 1200 });
+  // Nothing set for lost production: said, as the engineer read a first cost without it.
+  assert.equal(runningCost({ priced: true, cost_rate: 5.96, downtime_cost_rate: 0 }, 1).lost, null);
+  assert.equal(runningCost({ priced: true, cost_rate: 100 }, 8760).year, null); // already per year
+  assert.equal(runningCost({ priced: true, cost_rate: 100 }, null).year, null); // cycles
+  assert.equal(runningCost({ priced: false, cost_rate: 0 }, 1), null);
+  assert.equal(runningCost(null, 1), null);
 });
