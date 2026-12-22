@@ -644,11 +644,11 @@ export function bridgeEdges(edges, removedIds) {
   return added.filter((e) => !gone.has(e.source) && !gone.has(e.target));
 }
 
-// The Calculator's "Evaluate at t" (a number, or null), told to the builder so
+// The Calculator's "Running time" (a number, or null), told to the builder so
 // Download as Python ranks importance at the same time.
 export const RBD_EVALUATE_AT_EVENT = "reliafy:rbd-evaluate-at";
 
-// A non-repairable calculation at a typed "Evaluate at t" ({ rbdId, evaluate_at, band }), told to
+// A non-repairable calculation at a typed "Running time" ({ rbdId, evaluate_at, band }), told to
 // the builder so its next save keeps that time and band as the diagram's calculation settings (its
 // shared page and report sections read it there), even when it was calculated just before the save.
 export const RBD_CALCULATED_EVENT = "reliafy:rbd-calculated";

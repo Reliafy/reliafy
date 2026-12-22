@@ -88,7 +88,7 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null, covar
       <div className="ds-section-h">Compare with other designs</div>
       <p className="text-muted m-0">
         Put this diagram beside other saved non-repairable designs: each one&rsquo;s reliability
-        {hasT ? ` over ${timeInWords(time, unit)}` : " at Evaluate at t"}, MTTF and B-lives, worked out exactly.
+        {hasT ? ` over ${timeInWords(time, unit)}` : " at the Running time"}, MTTF and B-lives, worked out exactly.
       </p>
       <div className="rbd-compare-bar cluster">
         <Select
@@ -105,7 +105,7 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null, covar
         <button type="button" onClick={run} disabled={!chosen.length || !hasT || busy}>
           {busy ? "Comparing…" : "Compare"}
         </button>
-        {!hasT && <Reason>Type a time in Evaluate at t first</Reason>}
+        {!hasT && <Reason>Type a Running time first</Reason>}
       </div>
       {chosen.length > 0 && (
         <ul className="rbd-compare-chosen">
@@ -117,7 +117,7 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null, covar
           ))}
         </ul>
       )}
-      {!hasT && <p className="text-muted m-0">Type a time in Evaluate at t to compare at it.</p>}
+      {!hasT && <p className="text-muted m-0">Type a Running time to compare at it.</p>}
       {error && <Callout tone="danger">{error}</Callout>}
       {rows && (
         <div className="stack">

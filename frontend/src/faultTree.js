@@ -398,7 +398,7 @@ export function gateSummary(node) {
 }
 
 // The time the tree is evaluated at, saved with it (SYS-FTA-01): a positive number typed in
-// "Evaluate at t" is kept on the tree; blank (or not a positive number) leaves it to the default,
+// "Running time" is kept on the tree; blank (or not a positive number) leaves it to the default,
 // where the top event reaches about 10%.
 export function withEvaluateAt(tree, text) {
   const v = Number(String(text ?? "").trim());

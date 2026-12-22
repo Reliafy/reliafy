@@ -240,7 +240,7 @@ def test_rbd_link_reads_r_at_the_owners_calculated_time(client):
 
 def test_rbd_link_keeps_the_typed_time_when_reopened_and_calculated_with_no_time(client):
     # Calculated at 4,000 h with its band, then reopened: the page's own Calculate (and a plain one
-    # with "Evaluate at t" left automatic) sends no time. The shared page stays at 4,000 h, band and all.
+    # with "Running time" left automatic) sends no time. The shared page stays at 4,000 h, band and all.
     client.act_as(A)
     rbd_id = _save_rbd(client)
     token = _link_rbd(client, rbd_id)

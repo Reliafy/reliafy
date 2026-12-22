@@ -676,7 +676,7 @@ export function ImportanceTable({ result }) {
   );
 }
 
-// `calcTime`: the Calculator's "Evaluate at t" (null until it has one). With nothing typed here the
+// `calcTime`: the Calculator's "Running time" (null until it has one). With nothing typed here the
 // tree is worked out at that time, the one the user is working at; with neither, at the design point
 // (system reliability about 90%), and it says so.
 export default function RbdFaultTree({ graph, validation, stale, active, name, onBuild, calcTime = null }) {
@@ -753,7 +753,7 @@ export default function RbdFaultTree({ graph, validation, stale, active, name, o
                 load(tInput);
               }}
             >
-              <Field label="Evaluate at t">
+              <Field label="Running time">
                 <QuantityInput
                   unit={unit || null} min="0" chars={8}
                   placeholder={fallbackT != null ? timeText(fallbackT) : result?.t_default != null ? timeText(result.t_default) : "auto"}

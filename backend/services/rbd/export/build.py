@@ -39,7 +39,7 @@ def to_python(
     ``None``); without it sub-system blocks become explanatory placeholders.
     ``versions`` overrides :func:`detect_versions` and ``exported_at`` the
     export timestamp (both mainly for tests). ``evaluate_at`` (a
-    non-repairable diagram) is the Calculator's "Evaluate at t": the script
+    non-repairable diagram) is the Calculator's "Running time": the script
     reads the importance measures at it, as the page does.
     """
     graph = graph or {}

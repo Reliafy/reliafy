@@ -11,7 +11,7 @@ import { unitInText } from "../../../components/unitText.js";
 import SegmentedControl from "../../../components/ui/SegmentedControl.jsx";
 import ResultSummary, { ResultDetails } from "../../../components/ui/ResultSummary.jsx";
 import { formatBound, formatChanceSig, formatCount, formatNumber, roundSig } from "../../../format.js";
-import { blockCounts, boundsStatement, importanceHeading, importanceOutOfDate, rbdKeyFigures, reliabilityBoundOf, reliabilityMethod, reliabilityPct, timeInWords } from "../../../rbdCalcText.js";
+import { blockCounts, boundsStatement, importanceHeading, importanceOrder, importanceOutOfDate, rbdKeyFigures, reliabilityBoundOf, reliabilityMethod, reliabilityPct, timeInWords } from "../../../rbdCalcText.js";
 import { VoteFix } from "../../../components/RbdValidation.jsx";
 import ScrollCue from "../../../components/ui/ScrollCue.jsx";
 import CovariateMethod from "../../../components/CovariateMethod.jsx";
@@ -75,7 +75,9 @@ function ImportanceHelp({ structural }) {
         <dt>Risk reduction</dt>
         <dd>How many times less likely the system is to fail if this block never failed.</dd>
         <dt>Criticality</dt>
-        <dd>The share of system failures this block accounts for.</dd>
+        <dd>If the system has failed by this time: the chance that mending this block alone would bring it back.
+          Sometimes more than one block has failed by then, or either of two would do, so the column needn't add
+          up to 100%.</dd>
         <dt>Improvement potential</dt>
         <dd>How much the system's reliability would rise if this block never failed. To choose what to improve
           first, read it at the time that matters to you (a mission or a service life): the ranking can change
@@ -239,7 +241,9 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   };
 
   const importance = result.importance || {};
-  const impNodes = Object.keys(importance.birnbaum || {});
+  // The block to improve first on top (improvement potential, which criticality ranks the same way);
+  // equal ones keep the diagram's order.
+  const impNodes = importanceOrder(importance);
   // A shared page has no Evaluate box: the heading says the time, and nothing asks for another.
   const sharedPage = bandReason === "shared";
   const impHead = importanceHeading(importance, unit, sharedPage);
@@ -330,7 +334,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
             <div className="rbd-importance-stale" role="status">
               <span>
                 <span aria-hidden="true">! </span>
-                These are at {impHead ? impHead.at : formatNumber(importance.time, { sig: 4 })}, not at the {tWords} in Evaluate at t.
+                These are at {impHead ? impHead.at : formatNumber(importance.time, { sig: 4 })}, not at the {tWords} in Running time.
               </span>
               {onRankAt && (
                 <button type="button" className="secondary sm" disabled={ranking} onClick={() => onRankAt(Number(t))}>
@@ -352,7 +356,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
                 <ColumnTip about="Fussell-Vesely">{`Fussell-Vesely — fraction of system unreliability this component contributes to${importance.fussell_vesely_basis ? ` (from ${importance.fussell_vesely_basis}; this diagram has too many cut sets to derive them all)` : ""}`}</ColumnTip></th>
                 <th>Risk achievement <ColumnTip about="Risk achievement">Risk achievement worth (RAW) — how much worse the system gets if this component fails</ColumnTip></th>
                 <th>Risk reduction <ColumnTip about="Risk reduction">Risk reduction worth (RRW) — how much better the system gets if this component were perfect</ColumnTip></th>
-                <th>Criticality <ColumnTip about="Criticality">Criticality importance (failure-oriented) — the share of system failures this component accounts for</ColumnTip></th>
+                <th>Criticality <ColumnTip about="Criticality">Criticality importance (failure-oriented) — if the system has failed by this time, the chance that mending this component alone would bring it back</ColumnTip></th>
                 <th>Improvement potential <ColumnTip about="Improvement potential">Improvement potential — gain available from perfecting this component</ColumnTip></th>
                 {importance.structural && (
                   <th>Structural <ColumnTip about="Structural">Structural importance — from the diagram's structure alone, the share of the other components' working/failed states in which this one decides whether the system works. Needs no failure data.</ColumnTip></th>

@@ -12,7 +12,7 @@ export default function useExport({ savedRbdId, setConnectHint }) {
   // RePyability's to_json document, which Reliafy's Import also reads back.
   const [exporting, setExporting] = useState(null); // "python" | "json" while downloading
   const exportingRef = useRef(false);
-  const evaluateAtRef = useRef(null); // the Calculator's "Evaluate at t"
+  const evaluateAtRef = useRef(null); // the Calculator's "Running time"
   useEffect(() => {
     const onAt = (e) => { evaluateAtRef.current = e.detail ?? null; };
     window.addEventListener(RBD_EVALUATE_AT_EVENT, onAt);

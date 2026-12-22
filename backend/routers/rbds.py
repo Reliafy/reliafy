@@ -662,7 +662,7 @@ def export_rbd_python(
     Free for anyone who can view the diagram (owner, team, share recipient,
     samples) — not metered and not plan-gated. Sub-systems and saved models
     resolve in the same scope as the diagram's analysis. ``t`` (the
-    Calculator's "Evaluate at t") is the time the script ranks importance at.
+    Calculator's "Running time") is the time the script ranks importance at.
     """
     rbd, _ = access_service.fetch_readable(session, "rbds", Rbd, rbd_id, ctx)
     if rbd is None or rbd.id in ctx.hidden:

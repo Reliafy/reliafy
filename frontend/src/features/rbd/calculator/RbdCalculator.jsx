@@ -73,7 +73,7 @@ export default function RbdCalculator({
   const [tMax, setTMax] = useState(""); // x-axis 'to' limit (blank = auto)
   const [atT, setAtT] = useState(""); // repairable: the time A(t) is read at ("Availability at")
   const [evalT, setEvalT] = useState(""); // time at which R(t)/F(t) is read off
-  // Whether "To" / "Evaluate at" hold the values a calculation filled in
+  // Whether "To" / "Running time" hold the values a calculation filled in
   // (auto) rather than ones the user typed. An auto "To" isn't sent back, so
   // the next calculation sizes its own axis — as of now, to the remaining
   // life rather than the from-new range. A typed value always wins.
@@ -181,7 +181,7 @@ export default function RbdCalculator({
   const bandSig = bandOn ? JSON.stringify([band.level, band.b_lives, band.times]) : null;
   const tSent = tMax === "" || tMaxAuto ? null : Number(tMax); // null: the backend sizes the axis
   // The importance measures are ranked at the time the user typed in
-  // "Evaluate at t" (non-repairable); none typed, the backend's default (the
+  // "Running time" (non-repairable); none typed, the backend's default (the
   // 90%-reliability time). An automatic value filled in by a calculation isn't sent.
   const atSent = relView && !evalTAuto && evalT !== "" && Number(evalT) > 0 ? Number(evalT) : null;
   // Download as Python (in the builder's ⋯ menu) uses the same time.
@@ -461,7 +461,7 @@ export default function RbdCalculator({
     </Field>
   );
   // A horizon typed or picked in the Reliability view is also the time the answer is read at
-  // ("the chance it runs 1 year without a stoppage"); Evaluate at t can still be changed.
+  // ("the chance it runs 1 year without a stoppage"); Running time can still be changed.
   const answerAtHorizon = (value) => {
     if (!relView) return;
     setEvalT(value);
@@ -526,7 +526,7 @@ export default function RbdCalculator({
             setEvalT(v);
             setEvalTAuto(v === "");
           }}
-          evalLabel={!asOf && Number(condAge) > 0 ? "Further time" : "Evaluate at t"}
+          evalLabel={!asOf && Number(condAge) > 0 ? "Further time" : "Running time"}
           tMax={tMax}
           ageNow={!asOf && !graph.repairable ? { value: condAge, onChange: setCondAge } : null}
           targetPct={targetPct}

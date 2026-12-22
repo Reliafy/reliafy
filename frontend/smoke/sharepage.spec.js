@@ -100,7 +100,7 @@ test("a shared diagram leads with its answer, and its Share says the time a link
   await expect(page.getByLabel("The answer")).toBeInViewport();
   await expect(page.getByText("Importance at 500 hours")).toBeVisible();
   // No box to type a time in here, so nothing asks for one.
-  await expect(page.getByText(/Evaluate at t/)).toHaveCount(0);
+  await expect(page.getByText(/Running time/)).toHaveCount(0);
   await expectHealthy(page, problems, { label: "/p/<diagram>", root: "#root", chart: true });
 });
 

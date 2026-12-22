@@ -62,7 +62,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   const startsNew = !rbdId && !imported?.graph && !addModel;
   // The calculator's As of now (blocks' states), for the phased mission beside it.
   const [asOfState, setAsOfState] = useState(null);
-  // The Calculator's "Evaluate at t" (null until it has one): the fault tree opens at the same time.
+  // The Calculator's "Running time" (null until it has one): the fault tree opens at the same time.
   const [calcTime, setCalcTime] = useState(null);
   // ?tab=outages is the page's: in the Explorer, ?tab= is the Explorer's own.
   // The Maintenance plan (repairable): a table under the canvas, the one place planned work is edited.

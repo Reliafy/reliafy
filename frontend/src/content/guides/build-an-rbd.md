@@ -366,8 +366,8 @@ the equipment you have today](/guides/rbd-as-it-is-today).
 You get the system reliability curve over time, the **MTTF**, and system
 **B-lives** (B10 is the time by which 10% of systems have failed) — the same
 quantities you'd get from a single fitted model, but for the whole assembly.
-Up to four of them lead as tiles (the reliability over the time in **Evaluate
-at t** first); the rest, with the failure probability and the block count, are
+Up to four of them lead as tiles (the reliability over the time in **Running
+time** first); the rest, with the failure probability and the block count, are
 under **Details** below the chart.
 The B-lives are solved exactly, so B10 is also the design life at 90%
 reliability; at that default target it's shown once, as B10.
@@ -384,16 +384,16 @@ mediocre one sitting alone in series. Importance tells you where an improvement
 would actually move the system, which is the question you're usually trying to
 answer. The ranking can change with time — wear-out blocks overtake
 constant-rate ones later on — so it's worked out at the time you type in
-**Evaluate at t** (a one-year mission, say), or, with none typed, where the
+**Running time** (a one-year mission, say), or, with none typed, where the
 system reliability falls to 90%. The table's heading says which. When the
-time in **Evaluate at t** isn't the one the table is at (you changed it, or
+time in **Running time** isn't the one the table is at (you changed it, or
 the box holds the automatic time), a note above the table says so, with a
 **Rank at** button that ranks the components at the time in the box.
 
 A saved diagram's shared pages and report sections show it at one time, kept
 with the diagram. Under the result, a line says which time that is and who
 kept it ("Shared pages and reports show this diagram at 2,000 hours"). The
-first time you calculate at a typed **Evaluate at t** sets it; after that a
+first time you calculate at a typed **Running time** sets it; after that a
 Calculate never moves it on its own, so a colleague's look at another time
 doesn't change a report a customer already has. To move it, press **Use …
 for shared pages and reports** on that line.
@@ -401,7 +401,7 @@ for shared pages and reports** on that line.
 With **Confidence band** on, the MTTF, B-lives and design life each get a
 one-sided lower bound under the value ("≥ 1,880 hours · 90% one-sided": at
 least that long, 90% sure), as on a model's page. So does the reliability
-over the time in **Evaluate at t**, a chance of surviving: the **Reliability over
+over the time in **Running time**, a chance of surviving: the **Reliability over
 the first 2,000 hours** tile shows 93.59% with "≥ 89.21% · 90% one-sided" under
 it, and **Details** gives the failure probability with its upper bound
 ("≤ 11% · 90% one-sided", the cautious side of a chance of failing). The shaded band on the curve is
@@ -444,7 +444,7 @@ band (or "confidence and credible" when the diagram has both kinds of block),
 and the note under the chart says so.
 
 **Compare with other designs**, under the results, puts this diagram beside
-other saved non-repairable designs: the reliability at your **Evaluate at t**,
+other saved non-repairable designs: the reliability at your **Running time**,
 MTTF, B10, B50 and single points of failure for each, side by side.
 
 **Minimal cut sets** are the smallest groups of components whose combined failure

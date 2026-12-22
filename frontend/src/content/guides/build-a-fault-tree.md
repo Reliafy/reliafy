@@ -88,7 +88,7 @@ the reliability, the number of minimal cut sets and the largest cut set's share)
 - **Top event probability**: the chance the top event has happened by the
   time shown, with the **reliability** (the chance it hasn't) beside it.
   Reliafy picks the time where it reaches about 10% (reliability about 90%);
-  type another time in **Evaluate at t** and press **Evaluate**. The time you
+  type another time in **Running time** and press **Evaluate**. The time you
   type is saved with the tree when you **Save**, so it opens at that time next
   time; clear the box to go back to the 10% time. When every
   event is a fixed probability, time doesn't matter and there's one number.

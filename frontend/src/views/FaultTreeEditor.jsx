@@ -642,7 +642,7 @@ export default function FaultTreeEditor() {
               <div className={stale ? "ft-stale" : undefined}>
                 {timed && (
                   <form className="ft-controls" onSubmit={(e) => { e.preventDefault(); runAnalysis(tInput); }}>
-                    <Field label="Evaluate at t">
+                    <Field label="Running time">
                       <QuantityInput unit={result.unit || null} min="0" chars={8} value={tInput}
                                      placeholder={result.t_default != null ? String(roundSig(result.t_default, 4)) : "auto"}
                                      onChange={(v) => { setTInput(v); edit(withEvaluateAt(tree, v)); }} />

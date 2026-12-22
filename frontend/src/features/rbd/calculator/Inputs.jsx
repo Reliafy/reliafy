@@ -142,7 +142,7 @@ export function ReliabilityInputs({ horizon = null, chartTo = null, unitLabel, u
                          value={ageNow.value} onChange={ageNow.onChange} />
         </Field>
       )}
-      <PercentField label="Design life at R" title="The design life: how long system reliability stays at or above this"
+      <PercentField label="Design life at reliability" title="The design life: how long system reliability stays at or above this"
         value={targetPct} onChange={onTargetPct} check={targetCheck} placeholder="90" />
       <BandControls value={band} onChange={onBand} />
       {chartTo}

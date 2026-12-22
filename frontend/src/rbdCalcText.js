@@ -150,8 +150,8 @@ export function reliabilityRow(b, fn = "sf") {
     : formatBound(null, { upper: 1 - b.value }, { side: "upper", level: b.level });
 }
 
-// Is the importance table at a different time from the one in "Evaluate at
-// t"? Compared at the four figures both are shown to, so a time typed as
+// Is the importance table at a different time from the one in "Running
+// time"? Compared at the four figures both are shown to, so a time typed as
 // shown never counts as different.
 export function importanceOutOfDate(impTime, evalT) {
   const a = Number(impTime);
@@ -160,8 +160,17 @@ export function importanceOutOfDate(impTime, evalT) {
   return roundSig(a, 4) !== roundSig(b, 4);
 }
 
+// The importance table's rows: the most to gain first, by improvement potential (Birnbaum where a
+// diagram has none); equal ones keep the diagram's order.
+export function importanceOrder(importance) {
+  const ids = Object.keys(importance?.birnbaum || {});
+  const by = importance?.improvement_potential || importance?.birnbaum || {};
+  const v = (id) => (Number.isFinite(by[id]) ? by[id] : -Infinity);
+  return ids.map((id, i) => [id, i]).sort((a, b) => (v(b[0]) - v(a[0]) || 0) || a[1] - b[1]).map(([id]) => id);
+}
+
 // The importance table's heading: the time it's at, and why that time —
-// the "Evaluate at t" asked for, or (none typed) where the system
+// the "Running time" asked for, or (none typed) where the system
 // reliability falls to 90%. ``shared``: on a page with no Evaluate box (a shared link), so it isn't
 // told to type in one.
 export function importanceHeading(importance, unit, shared = false) {
@@ -170,11 +179,11 @@ export function importanceHeading(importance, unit, shared = false) {
   if (shared) {
     return { at, why: importance.time_basis === "reliability_90" ? "where the system reliability falls to 90%" : null };
   }
-  if (importance.time_basis === "given") return { at, why: "the time you asked about (Evaluate at t)" };
+  if (importance.time_basis === "given") return { at, why: "the time you asked about (Running time)" };
   if (importance.time_basis === "reliability_90") {
-    return { at, why: "where the system reliability falls to 90%: type an Evaluate at t to rank at another time" };
+    return { at, why: "where the system reliability falls to 90%: type a Running time to rank at another time" };
   }
-  return { at, why: "type an Evaluate at t to rank at another time" };
+  return { at, why: "type a Running time to rank at another time" };
 }
 
 // The confidence band's default: on where every block with a life model uses a saved one
@@ -237,7 +246,7 @@ function bandBoundsStatement({ band, asked, reason = null }) {
       if (!parts.length) parts.push(`no block has a fit's uncertainty to draw from (${why[0]})`);
       return { bounds: false, text: `No bounds: ${parts.join("; ")}.` };
     }
-    return { bounds: false, text: "No bounds: every block's model was entered by hand, so there is no fit uncertainty to carry through. Pick saved, fitted models for the blocks to get them." };
+    return { bounds: false, text: "No bounds: they come from blocks with a model fitted to data, and every block here was typed in." };
   }
   if (asked) {
     return { bounds: false, text: "No bounds: the confidence band isn't worked out for this diagram (see the notes)." };
@@ -246,7 +255,7 @@ function bandBoundsStatement({ band, asked, reason = null }) {
     return { bounds: false, text: "No bounds: this result was worked out without the confidence band, so it shows point values only." };
   }
   if (reason === "hand") {
-    return { bounds: false, text: `No bounds: the blocks' models were entered by hand, so there is no fit uncertainty to carry through. Pick saved, fitted models for a ${LEVEL_TEXT} one-sided lower bound on lives and on reliability.` };
+    return { bounds: false, text: `No bounds: they come from blocks with a model fitted to data, and every block here was typed in. With fitted models, lives and reliability get a ${LEVEL_TEXT} one-sided lower bound.` };
   }
   const why = reason === "mixed" ? "some blocks' models were entered by hand, so the band is off"
     : reason === "big" ? `the band is off by default on a diagram this size (over ${BAND_AUTO_MAX_BLOCKS} blocks), as it takes a while`
@@ -352,7 +361,7 @@ export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 
   // Beside the with/without reliabilities, the lives say which they are: all with common cause.
   const withCc = hasCcf ? ", with common cause" : "";
   const mttfLabel = kind === "first_failure" ? `Mean time to first failure${from}`
-    : now ? "Mean remaining life" : survived > 0 ? "Mean residual life" : "MTTF";
+    : now ? "Mean remaining life" : survived > 0 ? "Mean residual life" : "Mean life (MTTF)";
   if (mttf != null && Number.isFinite(Number(mttf))) {
     cands.push({ key: "mttf", label: `${mttfLabel}${withCc}`, value: time(mttf), hint: lifeHint(band?.mttf) });
   }
@@ -360,7 +369,7 @@ export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 
   // At 90% the design life is the B10 life: shown once.
   const dl = designLife;
   if (dl && !(dl.time != null && blife?.b10 != null && Math.abs(dl.target - 0.9) < 1e-9)) {
-    const label = `Design life at R = ${formatTarget(dl.target)}${dl.from === "now" ? ", from now" : dl.from === "age" ? ", past the age survived" : ""}${withCc}`;
+    const label = `Design life at ${formatTarget(dl.target)} reliability${dl.from === "now" ? ", from now" : dl.from === "age" ? ", past the age survived" : ""}${withCc}`;
     if (dl.time != null) cands.push({ key: "design", label, value: time(dl.time), hint: lifeHint(band?.design_life) });
     else if (dl.message) rows.push({ label, value: dl.message });
   }
@@ -442,7 +451,7 @@ export function reliabilityMethod(result) {
     };
   }
   return { method: "exact", text: "R(t) from each block's exact reliability; MTTF and B-lives worked out from that "
-    + "curve. No simulation. Free." };
+    + "curve. No simulation. Free. Nothing is repaired: a failed block stays failed." };
 }
 
 // "106 h", "17.3 min": a downtime per year (or a gain in it) to three

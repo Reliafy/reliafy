@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answerAtTime, formatProbability, formatReliability, oneIn, timeInWords, importanceOutOfDate, publicEvalTime } from "./rbdCalcText.js";
+import { answerAtTime, formatProbability, formatReliability, oneIn, timeInWords, importanceOrder, importanceOutOfDate, publicEvalTime } from "./rbdCalcText.js";
 
 test("a reliability near 1 keeps the digits that show its gap to 1", () => {
   assert.equal(formatReliability(0.99994), "0.99994");
@@ -70,7 +70,7 @@ test("the importance heading says which time it ranks at", async () => {
   const { importanceHeading } = await import("./rbdCalcText.js");
   const given = importanceHeading({ time: 8760, time_basis: "given" }, "Hours");
   assert.equal(given.at, "8,760 hours");
-  assert.match(given.why, /Evaluate at t/);
+  assert.match(given.why, /Running time/);
   assert.match(importanceHeading({ time: 1727.09, time_basis: "reliability_90" }, "Hours").why, /falls to 90%/);
   assert.equal(importanceHeading({}, "Hours"), null);
   // A shared page has no Evaluate box to type in.
@@ -78,7 +78,7 @@ test("the importance heading says which time it ranks at", async () => {
   assert.equal(importanceHeading({ time: 500, time_basis: "given" }, "Hours", true).why, null);
 });
 
-test("the importance table is out of date when Evaluate at t says another time", () => {
+test("the importance table is out of date when Running time says another time", () => {
   // Ranked where reliability falls to 90%; the box holds the automatic half-window.
   assert.equal(importanceOutOfDate(3398.6, 11940), true);
   // A time typed as the table shows it (four figures) is the same time.
@@ -114,13 +114,13 @@ test("every result states its bounds, or why it has none", async () => {
   assert.match(on.text, /chance of surviving get a 90% one-sided lower bound/);
   assert.match(on.text, /shaded band is 90% two-sided/);
   assert.match(boundsStatement({ band: null, asked: false }).text, /90% one-sided lower bound on lives and on reliability/);
-  assert.match(boundsStatement({ band: { level: 0.9, uncertain: [] }, asked: true }).text, /^No bounds: every block's model was entered by hand/);
+  assert.match(boundsStatement({ band: { level: 0.9, uncertain: [] }, asked: true }).text, /^No bounds: they come from blocks with a model fitted to data/);
   // A saved, fitted AFT block isn't hand-entered.
   const aft = boundsStatement({ band: { level: 0.9, uncertain: [], fixed: [{ id: "b", label: "Seal", reason: "regression (covariate) model — kept at its fitted curve" }] }, asked: true });
   assert.equal(aft.text, "No bounds: regression (covariate) blocks are kept at their fitted curve, so no band yet.");
   assert.doesNotMatch(aft.text, /by hand/);
   assert.match(boundsStatement({ band: null, asked: false, reason: "mixed" }).text, /^No bounds: some blocks' models were entered by hand, so the band is off\. Turn on/);
-  assert.match(boundsStatement({ band: null, asked: false, reason: "hand" }).text, /^No bounds: the blocks' models were entered by hand, so there is no fit uncertainty/);
+  assert.match(boundsStatement({ band: null, asked: false, reason: "hand" }).text, /^No bounds: they come from blocks with a model fitted to data, and every block here was typed in/);
   assert.match(boundsStatement({ band: null, asked: false }).text, /^No bounds: the confidence band is off\. Turn on Confidence band/);
   assert.match(boundsStatement({ band: null, asked: false, reason: "big" }).text, /diagram this size/);
   // With no band bound, a one-shot block's test counts still bound the chance of surviving: never "No bounds" (ANA-OSD-02).
@@ -195,7 +195,7 @@ test("a non-repairable result's key figures: at most four tiles, the rest in Det
   const f = rbdKeyFigures(base);
   assert.deepEqual(f.tiles.map((x) => [x.label, x.value]), [
     ["Reliability over the first 11,940 hours", "22.05%"],
-    ["MTTF", "8,737 hours"],
+    ["Mean life (MTTF)", "8,737 hours"],
     ["B10 life", "3,399 hours"],
     ["B50 life", "8,286 hours"],
   ]);
@@ -217,13 +217,13 @@ test("common cause: with and without as two tiles, at the time asked about or at
   assert.deepEqual(at.tiles.map((x) => [x.label, x.value]), [
     ["Reliability over the first 3,399 hours, with common cause", "90%"],
     ["Reliability over the first 3,399 hours, without common cause", "90.5%"],
-    ["MTTF, with common cause", "8,737 hours"],
+    ["Mean life (MTTF), with common cause", "8,737 hours"],
     ["B10 life, with common cause", "3,399 hours"],
   ]);
   // The lives are all with common cause; the mean life without it is a Details row.
   assert.deepEqual(at.rows.slice(1), [
     { label: "B50 life, with common cause", value: "8,286 hours" },
-    { label: "MTTF, without common cause", value: "9,100 hours" },
+    { label: "Mean life (MTTF), without common cause", value: "9,100 hours" },
     { label: "Common-cause groups", value: "A & B & C: β 10%" },
   ]);
   // Another time typed: both common-cause figures at their own time, after the answer.
@@ -232,11 +232,11 @@ test("common cause: with and without as two tiles, at the time asked about or at
     "Reliability over the first 11,940 hours",
     "Reliability over the first 3,399 hours, with common cause",
     "Reliability over the first 3,399 hours, without common cause",
-    "MTTF, with common cause",
+    "Mean life (MTTF), with common cause",
   ]);
   assert.equal(other.tiles.length, 4);
   // No common-cause group: the lives are plain.
-  assert.deepEqual(rbdKeyFigures({ ...base, ccf: null }).tiles.map((x) => x.label), ["MTTF", "B10 life", "B50 life"]);
+  assert.deepEqual(rbdKeyFigures({ ...base, ccf: null }).tiles.map((x) => x.label), ["Mean life (MTTF)", "B10 life", "B50 life"]);
 });
 
 test("key figures carry their one-sided bounds as hints; a design life at a set target is a tile", async () => {
@@ -246,11 +246,11 @@ test("key figures carry their one-sided bounds as hints; a design life at a set 
                             blife: { b10: 318, b50: 900 }, band, designLife: { time: 500, target: 0.95, from: "new" } });
   assert.equal(f.tiles[0].hint, "≥ 89.21% · 90% one-sided");
   assert.equal(f.tiles[1].hint, "≥ 950 hours · 90% one-sided");
-  assert.deepEqual(f.tiles.map((x) => x.label), ["Reliability over the first 100 hours", "MTTF", "B10 life", "Design life at R = 95%"]);
+  assert.deepEqual(f.tiles.map((x) => x.label), ["Reliability over the first 100 hours", "Mean life (MTTF)", "B10 life", "Design life at 95% reliability"]);
   assert.equal(f.rows[0].value, "6.4% · ≤ 11% · 90% one-sided");
   // At 90% the design life is the B10 life: once.
   const same = rbdKeyFigures({ unit: "Hours", mttf: 1000, blife: { b10: 318, b50: 900 }, designLife: { time: 318, target: 0.9 } });
-  assert.deepEqual(same.tiles.map((x) => x.label), ["MTTF", "B10 life", "B50 life"]);
+  assert.deepEqual(same.tiles.map((x) => x.label), ["Mean life (MTTF)", "B10 life", "B50 life"]);
   // A repairable diagram's time to first stoppage.
   const ff = rbdKeyFigures({ kind: "first_failure", unit: "Hours", t: 200, r: 0.1353, mttf: 100 });
   assert.deepEqual(ff.tiles.map((x) => [x.label, x.value]), [["Chance of no stoppage over the first 200 hours", "13.53%"], ["Mean time to first failure", "100 hours"]]);
@@ -290,8 +290,15 @@ test("a shared diagram's answer line: at the owner's time, then the lives", asyn
   const { publicRbdAnswer } = await import("./rbdCalcText.js");
   const analysis = { unit: "Hours", time: [0, 500, 1000], system: { sf: [1, 0.9, 0.7] }, mttf: 1500, blife: { b10: 500, b50: 1400 } };
   assert.deepEqual(publicRbdAnswer({ evaluated_at: 1000, analysis }),
-    ["Reliability over the first 1,000 hours 70%", "MTTF 1,500 hours", "B10 life 500 hours"]);
+    ["Reliability over the first 1,000 hours 70%", "Mean life (MTTF) 1,500 hours", "B10 life 500 hours"]);
   assert.equal(publicRbdAnswer({ evaluated_at: null, analysis })[0], "Reliability over the first 500 hours 90%");
   assert.deepEqual(publicRbdAnswer({ analysis: { ...analysis, kind: "repairable" } }), []);
   assert.deepEqual(publicRbdAnswer({ analysis: null }), []);
+});
+
+test("the importance table ranks by what there is to gain, equal blocks in the diagram's order", () => {
+  const imp = { birnbaum: { motor: 0.6, drive: 0.795, gearbox: 0.65 }, improvement_potential: { motor: 0.05, drive: 0.21, gearbox: 0.092 } };
+  assert.deepEqual(importanceOrder(imp), ["drive", "gearbox", "motor"]);
+  assert.deepEqual(importanceOrder({ birnbaum: { a: 1, b: 1, c: null } }), ["a", "b", "c"]);
+  assert.deepEqual(importanceOrder(null), []);
 });

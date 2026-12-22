@@ -220,6 +220,13 @@ test("autosave keeps each change, Undo takes it back, and off it asks before lea
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(status).toContainText("Saved");
     expect(await blocksSaved()).toBe(opened + 2);
+    // Saved from the question itself, then on to the page asked for.
+    await addComponent(page);
+    await expect(status).toContainText("Unsaved changes");
+    await page.getByRole("link", { name: "Home" }).first().click();
+    await ask.getByRole("button", { name: "Save and leave" }).click();
+    await expect(page).toHaveURL(/\/home$/);
+    expect(await blocksSaved()).toBe(opened + 3);
   } finally {
     // The preference is the account's: put it back for the other tests.
     await request.put("/api/me/editor-preferences", { data: { autosave: true } });
@@ -545,4 +552,32 @@ test("a standby block as plants run it: words, units that differ, refusal and si
   await expect(page.locator(".react-flow__node", { hasText: "simulated" })).toBeVisible();
   await expectHealthy(page, problems, { label: "standby as plants run it" });
   await request.delete(`/api/rbds/${id}`);
+});
+
+// A new diagram never saved: the box takes a figure as quoted, the first save says where the answer
+// is, and the importance table has the block to improve first on top (persona runs, Dec 2026).
+test("a new diagram: figures as quoted, Save from the leaving question, the weakest block first", async ({ page, problems }) => {
+  await open(page, "/systems/b");
+  for (const [name, life] of [["Steady", "12 years"], ["Weak", "35 per million hours"]]) {
+    await page.getByRole("button", { name: "Add block" }).click();
+    await page.locator(".ovm-item", { hasText: /^Component/ }).click();
+    await page.locator(".react-flow__node", { hasText: /Component \d/ }).dblclick();
+    const dlg = page.getByRole("dialog");
+    await expect(dlg.getByText("As quoted: 60,000, 12 years or 35 per million hours.")).toBeVisible();
+    await dlg.getByLabel("Block name").fill(name);
+    await dlg.getByLabel(/^Mean life/).fill(life);
+    await dlg.getByRole("button", { name: "Save block" }).click();
+    await expect(dlg).toHaveCount(0);
+  }
+  await page.getByRole("tab", { name: "Calculator" }).click();
+  await page.getByRole("spinbutton", { name: /^Running time/ }).first().fill("8760");
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  await expect(page.locator(".rbd-importance tbody tr").first()).toContainText("Weak");
+  await page.getByRole("link", { name: "Home" }).first().click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Save…" }).click();
+  const save = page.getByRole("dialog");
+  await save.getByRole("textbox").first().fill("Smoke quoted figures");
+  await save.getByRole("button", { name: /^Save/ }).click();
+  await expect(page.getByText("Saved. Its reliability is on the Calculator tab.")).toBeVisible();
+  await expectHealthy(page, problems, { label: "a new diagram from quoted figures" });
 });

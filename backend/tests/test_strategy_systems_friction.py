@@ -5,7 +5,7 @@ friction fixes that live in the backend.
 - A constant-rate (exponential) forecast is exact: Poisson, mean use / MTBF.
 - Open as RBD names blocks for the part that works, not the failure.
 - The Open-PSA download keeps the tree's name.
-- The RBD script ranks importance at the Calculator's "Evaluate at t" and
+- The RBD script ranks importance at the Calculator's "Running time" and
   never waits on a plot window.
 - A saved report can be read inside the app (Reports › View).
 """
