@@ -161,6 +161,10 @@ GET_KINDS: Table = {
         k-th (deep_task_id), the cost a year now, the best interval and k, and running both to failure."""),
     "package_strategy": ("id", "", """id = a position. Every live top package on its asset, longest interval
         first: cadence, window and links (packages.set_overlap), with flags on the links. No dates."""),
+    "package_strategy_visits": ("id", "start months", """id = a position. Its asset's active top packages read
+        together, from start (today) for months (12, up to 36): stops (held, covered with by whom and days,
+        tasks, cost, labour h, out of use h), totals against each package on its own, each package's counts
+        and longest gap, by month, what isn't counted, notes. Nothing saved."""),
     "class_life_data": ("id", "unit", """id = a position class's name. Every fitment at every position of the
         class, pooled: x = days in service, c = 0 failed or 1 censored; rough dates add xl / xr (a failure is
         then c = 2, interval censored). unit = a counter's unit (hours, km) for lives by use; excluded lists

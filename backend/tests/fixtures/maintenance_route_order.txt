@@ -277,6 +277,7 @@ GET /api/maintenance/packages
 GET /api/maintenance/task-table
 GET /api/maintenance/packages/propose
 GET /api/maintenance/packages/strategy
+GET /api/maintenance/packages/strategy/visits
 POST /api/maintenance/packages/batch
 GET /api/maintenance/packages/{package_id}
 POST /api/maintenance/packages
