@@ -92,7 +92,7 @@ const noFullscreenApi = () => {
 };
 const addComponent = async (page) => {
   await page.getByRole("button", { name: "Add block" }).click();
-  await page.locator(".ovm-item", { hasText: /^Component$/ }).click();
+  await page.locator(".ovm-item").and(page.getByRole("button", { name: "Component", exact: true })).click();
 };
 
 test("full screen: edit, open dialogs and save without leaving it", async ({ page, problems }) => {
@@ -334,7 +334,7 @@ test("a new diagram built with Add block is connected from Input to Output", asy
   const nodes = page.locator(".react-flow__node");
   const menuItem = async (name) => {
     await page.getByRole("button", { name: "Add block" }).click();
-    await page.locator(".ovm-item", { hasText: name }).click();
+    await page.locator(".ovm-item").and(page.getByRole("button", { name })).click();
   };
   await menuItem(/^Component$/);
   await expect(nodes.filter({ hasText: "Component 1" })).toHaveCount(1);
@@ -355,7 +355,7 @@ test("a new diagram built with Add block is connected from Input to Output", asy
 
   // The check runs by itself: the blocks have no models yet, but nothing is left unconnected.
   const status = page.locator(".rbd-valid-menu .rbd-valid-toggle");
-  await expect(status).toContainText(/Valid|problem|warning/, { timeout: 15_000 });
+  await expect(status).toContainText("3 models to add", { timeout: 15_000 });
   await expect(status).not.toContainText("Nothing to check");
   await status.click();
   const check = page.locator(".rbd-check").first();
@@ -370,7 +370,7 @@ test("a new diagram built with Add block is connected from Input to Output", asy
 test("the maintenance plan edits planned work and duty in place", async ({ page, problems }) => {
   await open(page, "/systems/b");
   await page.getByRole("button", { name: "Add block" }).click();
-  await page.locator(".ovm-item", { hasText: /^Component$/ }).click();
+  await page.locator(".ovm-item").and(page.getByRole("button", { name: "Component", exact: true })).click();
   await page.getByRole("button", { name: /^Diagram settings/ }).click();
   const settings = page.getByRole("dialog", { name: "Diagram settings" });
   await settings.getByRole("radio", { name: /^Repairable/ }).click();

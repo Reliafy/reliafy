@@ -398,7 +398,7 @@ test("an RBD row opens in the table area: reload, edit and save, unsaved changes
   const savedBlocks = async () => ((await (await request.get(`/api/rbds/${built.model_id}`)).json()).graph.nodes || []).length;
   const addBlock = async () => {
     await pane.getByRole("button", { name: "Add block" }).click();
-    await pane.locator(".ovm-item", { hasText: /^Component$/ }).click();
+    await pane.locator(".ovm-item").and(page.getByRole("button", { name: "Component", exact: true })).click();
   };
   // An edit saves itself (autosave), so × closes without asking.
   await addBlock();

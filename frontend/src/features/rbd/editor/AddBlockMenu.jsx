@@ -4,6 +4,9 @@ import { BLOCK_TYPES } from "../../../components/RbdNodes.jsx";
 import { REPAIRABLE_GREYED } from "./constants.js";
 import ToolbarMenu from "./ToolbarMenu.jsx";
 
+// What a block is, under its name (the button's name stays the block's).
+const What = ({ children }) => <span className="ovm-why" aria-hidden="true">{children}</span>;
+
 export default function AddBlockMenu({
   inPlace, gathering, standbyWraps, network, repairable, addInPlace, addComponentFromMenu, addStandbyFromMenu,
   addPairFromMenu, placeNew, makeKNode, makeBlock, askCount, setKnodeCtx, setModal,
@@ -25,13 +28,14 @@ export default function AddBlockMenu({
           <div className="rbd-menu-sep" role="separator" />
         </>
       )}
-      <button className="ovm-item" onClick={addComponentFromMenu}>Component</button>
+      <button className="ovm-item" onClick={addComponentFromMenu}>Component<What>One part, with its own life</What></button>
       {/* With two or more blocks selected, a junction or vote gathers them as its branches. */}
       <button className="ovm-item" onClick={() => placeNew(makeKNode(1, gathering ? gathering.length : 2), "a junction")}
               title={network ? "A point where lines meet: every line connected to it is joined, and it never fails"
                 : gathering ? `The ${gathering.length} selected blocks become branches into it, side by side: any one is enough`
                 : "Merge parallel branches back into one — any branch is enough"}>
         {gathering ? `Junction joining the ${gathering.length} selected` : "Junction"}
+        {!gathering && <What>{network ? "Joins the lines that meet there" : "Joins side-by-side branches: any one is enough"}</What>}
       </button>
       {/* A vote has no meaning in a network (any working path joins the terminals), so it isn't offered there. */}
       {!network && <button className="ovm-item" onClick={() => {
@@ -40,28 +44,33 @@ export default function AddBlockMenu({
       }} title={gathering ? `The ${gathering.length} selected blocks become its branches, side by side; you set how many must work`
         : "A k-of-n vote: select the blocks that vote first, and they're wired into it"}>
         {gathering ? `Voting node over the ${gathering.length} selected…` : "Voting node (MooN)…"}
+        {!gathering && <What>Some number of its branches must work: 2 of 3, say</What>}
       </button>}
       <button className="ovm-item" onClick={addStandbyFromMenu}
               title={standbyWraps ? `The ${standbyWraps.count} selected become one standby block in their place: the first on duty, the rest its spares`
                 : "A duty unit with spares that start when it fails"}>
         {standbyWraps ? `Standby group of the ${standbyWraps.count} selected` : "Standby group"}
+        {!standbyWraps && <What>A duty unit, and spares that start when it fails</What>}
       </button>
       {repairable && (
         <button className="ovm-item" onClick={addPairFromMenu}
                 title="Two components side by side through a junction: either one keeps the system up. Each is repaired on its own">
           Parallel (two units, 1 of 2)
+          <What>Side by side: either one is enough</What>
         </button>
       )}
       {/* On a repairable diagram load-sharing is shown greyed, with why, rather than vanishing. */}
-      {[["loadshare", "Load-sharing"], ["series", "Series (n identical)"], ["parallel", "Parallel (n identical)"],
-        ["subsystem", "Sub-system"]].map(([kind, text]) => {
+      {[["loadshare", "Load-sharing", "Units sharing a load: when one fails, the rest carry more"],
+        ["series", "Series (n identical)", "In a line: every one must work"],
+        ["parallel", "Parallel (n identical)", "Side by side: any one is enough, or the number you set"],
+        ["subsystem", "Sub-system", "Another saved diagram, as one block"]].map(([kind, text, what]) => {
         const greyed = repairable && kind === "loadshare";
         return (
           <button key={kind} className="ovm-item" disabled={greyed}
                   onClick={() => (BLOCK_TYPES[kind]?.count ? askCount(kind)
                     : placeNew(makeBlock(kind), `a ${text.toLowerCase().replace(/ \(.*\)$/, "")} block`))}>
             {BLOCK_TYPES[kind]?.count ? `${text}…` : text}
-            {greyed && <span className="ovm-why">{REPAIRABLE_GREYED}</span>}
+            {greyed ? <span className="ovm-why">{REPAIRABLE_GREYED}</span> : <What>{what}</What>}
           </button>
         );
       })}

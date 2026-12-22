@@ -250,6 +250,8 @@ button.rbd-icon-btn { width: var(--control-sm); padding-left: 0; padding-right: 
 /* The primary + Add block: its caret is the fill's text colour. */
 .rbd-add-menu .rbd-tb-trigger:not(.secondary) .rbd-tb-caret { color: inherit; }
 .rbd-tb-menu .ovm-menu { min-width: 200px; }
+/* Each block with what it is under it: wide enough that most take one line. */
+.rbd-tb-menu.rbd-add-menu .ovm-menu { width: 340px; max-width: calc(100vw - var(--space-8)); }
 .rbd-tb-menu .ovm-item:disabled { color: var(--text-tertiary); cursor: not-allowed; }
 /* Diagram settings: the trigger says what they are now; the popover holds the fields. */
 .rbd-settings-trigger { max-width: 280px; }

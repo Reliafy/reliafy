@@ -1,5 +1,5 @@
 // Shared RBD validation feedback, used on both the Builder and Calculator tabs.
-import { NO_BLOCKS } from "../rbdReadiness.js";
+import { NO_BLOCKS, modelsToAdd } from "../rbdReadiness.js";
 import Fold from "./ui/Fold.jsx";
 import "./RbdValidation.css";
 import { allNeededFor, foldWarnings } from "../rbdWarnings.js";
@@ -273,15 +273,16 @@ function routesSentence(routes) {
   // needing a usage rate likewise (their sentence is the last error).
   const needs = validation.needs_model || [];
   const rates = validation.needs_rate || [];
+  const toAdd = modelsToAdd(validation) > 0;
   const others = (needs.length ? (errors || []).slice(1) : errors || []).slice(0, rates.length ? -1 : undefined);
   return (
-    <div className="rbd-check rbd-check-bad">
-      <span className="rbd-check-icon">✕</span>
+    <div className={"rbd-check " + (toAdd ? "rbd-check-todo" : "rbd-check-bad")}>
+      <span className="rbd-check-icon">{toAdd ? "+" : "✕"}</span>
       <div>
         {!valid && (
           <>
             <strong>
-              {needs.length && !rates.length && others.length === 0
+              {toAdd
                 ? "Not calculated yet: some blocks have no life model."
                 : rates.length && !needs.length && others.length === 0
                   ? "Not calculated yet: a model counts in another unit."

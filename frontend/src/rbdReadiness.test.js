@@ -1,7 +1,7 @@
 // Run with: node --test src/
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NO_BLOCKS, NOT_CONNECTED, diagramGap } from "./rbdReadiness.js";
+import { NO_BLOCKS, NOT_CONNECTED, diagramGap, modelsToAdd } from "./rbdReadiness.js";
 
 const io = [
   { id: "input", type: "input" },
@@ -48,4 +48,15 @@ test("one block on a path is enough", () => {
 
 test("without one Input and one Output, validation explains it", () => {
   assert.equal(diagramGap({ nodes: [block("a")], edges: [] }), null);
+});
+
+test("a diagram only waiting for life models counts them as a next step; any other error keeps it an error", () => {
+  const needs = [{ id: "a", label: "Pump A" }, { id: "b", label: "Pump B" }];
+  const base = { valid: false, needs_model: needs, errors: ["Pump A and Pump B have no life model."] };
+  assert.equal(modelsToAdd(base), 2);
+  assert.equal(modelsToAdd({ ...base, errors: [...base.errors, "Pump C isn't connected."] }), 0);
+  assert.equal(modelsToAdd({ ...base, needs_rate: [{ id: "c" }] }), 0);
+  assert.equal(modelsToAdd({ ...base, valid: true }), 0);
+  assert.equal(modelsToAdd({ valid: false, errors: ["Pump C isn't connected."] }), 0);
+  assert.equal(modelsToAdd(null), 0);
 });
