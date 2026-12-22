@@ -199,6 +199,8 @@ want the calculator — handy for growth planning before you have data.
 
 ![Mapping a repair history and choosing a growth model](/guides/img/recurrent-01-new.png)
 
+<a id="reading-the-result"></a>
+
 ## Reading the result
 
 A saved model opens on its page: the name, then one line with the answer (the

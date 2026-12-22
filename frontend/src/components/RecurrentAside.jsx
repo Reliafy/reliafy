@@ -1,4 +1,5 @@
-import { openGuide } from "./HelpButton.jsx";
+import { Meanings, MeaningsButton, useMeanings } from "./FigureMeanings.jsx";
+import { repairableMeanings } from "../figureMeanings.js";
 import { formatNumber } from "../format.js";
 import { boundWords } from "../lifeResults.js";
 import { COLORWAY } from "../plotTheme.js";
@@ -31,6 +32,7 @@ const twoSided = (ci, r, n = 3) => (ciText(ci, n)
 // links to its fit statistics (Diagnostics) and every parameter (Data).
 export default function RecurrentAside({ r, onStats = null, onData = null, onNext = null }) {
   const fam = familyOf(r);
+  const meanings = useMeanings();
   const unit = String(r.unit || "").trim().toLowerCase();
   const aic = (r.gof || []).find((g) => g.id === "aic");
   const data = dataText(r);
@@ -66,7 +68,7 @@ export default function RecurrentAside({ r, onStats = null, onData = null, onNex
       )}
 
       <Panel mode="inline" compact title="Model"
-             aside={<button type="button" className="link life-help" onClick={() => openGuide("recurrent-events")}>What does this mean?</button>}
+             aside={<MeaningsButton state={meanings} />}
              facts={[
                { key: "model", label: "Model", value: fam === "regression" && r.baseline ? `${r.baseline.name} baseline` : r.model?.name || "—" },
                shape && fam !== "renewal" && (() => {
@@ -78,7 +80,12 @@ export default function RecurrentAside({ r, onStats = null, onData = null, onNex
                             onClick: onStats, ariaLabel: `Fit statistics: ${aic ? `AIC ${formatNumber(aic.value, { sig: 5 })}` : "checks"}. Open Diagnostics` },
                onData && { key: "params", label: "Every parameter", value: String((r.params || []).length + (r.coefficients || []).length),
                            onClick: onData, ariaLabel: "Every parameter. Open Data" },
-             ]} />
+             ]}>
+        {meanings.open && (
+          <Meanings state={meanings} guide="recurrent-events" anchor="reading-the-result"
+                    terms={repairableMeanings({ powerLaw: fam === "nhpp" && shape?.name === "beta", intervals: !r.from_params })} />
+        )}
+      </Panel>
     </>
   );
 }

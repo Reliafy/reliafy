@@ -3,7 +3,8 @@ import Modal from "./Modal.jsx";
 import GoodnessOfFit from "./GoodnessOfFit.jsx";
 import Panel from "./Panel.jsx";
 import ModelNextSteps from "./ModelNextSteps.jsx";
-import { openGuide } from "./HelpButton.jsx";
+import { Meanings, MeaningsButton, useMeanings } from "./FigureMeanings.jsx";
+import { lifeMeanings } from "../figureMeanings.js";
 import { formatCount, formatDecimals, formatNumber } from "../format.js";
 import { bestFitSentence, compareRows, criterionLabel, exponentialMean, medianLife, timeAtValue } from "../lifeResults.js";
 import { unitInText } from "./unitText.js";
@@ -273,6 +274,7 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
   const method = result.options?.how && result.options.how !== "MLE" && result.method !== "bayesian_update" ? result.options.how : null;
   const caveat = result.fit_warning && !result.no_finite_maximum;
   const nonparametric = result.kind === "nonparametric";
+  const meanings = useMeanings();
   return (
     <div className="aside">
       {/* The side column's card: a compact inline Panel, its figures as ruled rows (label left,
@@ -281,10 +283,8 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
              headingLevel={3}
              aside={nonparametric ? null : (
                <span className="life-head-actions actions inline-flex justify-end gap-1">
-                 {/* #292: the guide to reading a fit, in the help drawer. */}
-                 <button type="button" className="link life-help" onClick={() => openGuide("fit-your-first-model")}>
-                   What do these mean?
-                 </button>
+                 {/* #292: each figure in a line, then the guide to reading a fit. */}
+                 <MeaningsButton state={meanings} />
                  {params.length > 0 && (
                    <CsvButton what="the parameters" filename={csvFileName(name || result.distribution, "parameters")}
                               rows={() => paramsCsvRows({
@@ -329,6 +329,10 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
                         onClick: () => (onStats ? onStats() : setStatsOpen(true)),
                         ariaLabel: onStats ? `Fit statistics: ${aic.label || "AIC"} ${formatNumber(aic.value, { sig: 5 })}. Open Diagnostics` : undefined },
              ]}>
+        {meanings.open && (
+          <Meanings state={meanings} terms={lifeMeanings(id, { intervals: params.some((p) => p.ci) })}
+                    guide="fit-your-first-model" anchor="reading-the-fit" />
+        )}
       </Panel>
       {caveat && <div className="life-reading caveat">{result.fit_warning}</div>}
       {/* Warnings about the fit itself (a whole-line distribution's chance of failing before 0, data with

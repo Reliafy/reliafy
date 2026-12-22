@@ -419,6 +419,8 @@ ran the same time, the reliability over that time is the success run,
 (1 − confidence)^(1/units), whatever the shape. **Download as Python** gives
 the same numbers from SurPyval.
 
+<a id="reading-the-fit"></a>
+
 ## Reading the fit
 
 The figures come first, in one line under the model's name: the distribution,
@@ -522,7 +524,7 @@ distribution by that method, and **Would another distribution fit better?** on
 Diagnostics compares with fits by the same method as the model.
 
 For the sample bearing model, 30 failures fit a Weibull with shape **β = 2.50**
-(90% 1.96–3.17) and scale **α = 1,440 hours**. For a Weibull fit, **β is the
+(90% 1.96–3.17) and scale **η = 1,440 hours**. For a Weibull fit, **β is the
 number worth understanding**:
 
 - **β < 1** — failures are *decreasing* over time. Infant mortality: bad
@@ -533,10 +535,11 @@ number worth understanding**:
 - **β > 1** — wear-out. Risk rises with age, and preventive replacement starts
   to make sense.
 
-**α, the scale**, says how long lives are: it is the *characteristic life*, the
-age by which about 63% of units have failed, whatever β is. Double α and every
+**η, the scale**, says how long lives are: it is the *characteristic life*, the
+age by which about 63% of units have failed, whatever β is. Double η and every
 life doubles; the shape stays the same. For the bearings, about 63% have failed
-by 1,440 hours. **What do these mean?** beside the parameters opens this guide.
+by 1,440 hours. **What do these mean?** beside the parameters says each
+figure in a line, on a shared page too.
 
 That single parameter, β, often changes the maintenance decision more than anything
 else on the page. Read it with its interval: the bearings' whole 90% interval
@@ -662,7 +665,7 @@ which Reliafy turns into the hazard ratio that does exactly that for the model's
 other distributions a life scale isn't a fixed hazard ratio, so only the hazard ratio is taken,
 and the form says so.
 
-Before you save, it shows the B10 life and mean life now and adjusted. A Weibull with α 1,000 h
+Before you save, it shows the B10 life and mean life now and adjusted. A Weibull with η 1,000 h
 and β 2 has a B10 of 325 h; at 1.5 times the hazard its B10 is 265 h
 (1,000 × (−ln 0.9 ÷ 1.5)^½), 18% sooner. It assumes the conditions multiply the hazard by the
 same factor at every age, so the shape stays the same.
