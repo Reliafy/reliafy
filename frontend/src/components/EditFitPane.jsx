@@ -5,6 +5,7 @@ import Button from "./ui/Button.jsx";
 import { useSendOnce } from "./ui/useSendOnce.js";
 import { formModalFooter } from "./ui/formModalFooter.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
+import { usePaneGuard } from "../useLeaveGuard.js";
 import { isCapRefusal } from "../plan.js";
 import "./EditFitPane.css";
 import ColumnMapper from "./ColumnMapper.jsx";
@@ -174,6 +175,7 @@ export default function EditFitPane({ model, phone = false, onClose, onUpdated }
     if (dirty && !(await confirm(DISCARD_EDIT_FIT))) return;
     onClose();
   };
+  usePaneGuard({ isDirty: () => dirty, ask: () => confirm(DISCARD_EDIT_FIT), close, phone });
 
   return (
     <Panel

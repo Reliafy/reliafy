@@ -438,7 +438,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
       const file = new File([parsed.csv], PASTED, { type: "text/csv" });
       const ds = await uploadDataset(file, dataName({ fileName: PASTED }), null, null, pastedReading(parsed));
       pastedId.current = ds.id;
-      setPasteNote({ id: ds.id, text: pasteLeftOut(pasted) });
+      setPasteNote({ id: ds.id, name: ds.name, text: pasteLeftOut(pasted) });
       onDatasetSaved(ds);
     } catch (err) {
       setError(err);
@@ -654,7 +654,8 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   // chosen before fitting, asks first (persona runs, Dec 2026: typed input was lost with no warning).
   const confirmLeave = useConfirm();
   const leave = useRef({ kept: null });
-  leave.current = { ...leave.current, step, result: priorResult || result, fitOpts, pasted: source === "paste" ? pasted : "" };
+  leave.current = { ...leave.current, step, result: priorResult || result, fitOpts, pasted: source === "paste" ? pasted : "",
+    unit: askUnit && unit !== knownUnit(detail) ? unit : "" };
   useLeaveGuard(() => fitLeaveDirty(leave.current), () => confirmLeave(FIT_LEAVE_CONFIRM));
 
   useEffect(() => {
@@ -964,7 +965,11 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
             readOnly={rd.readOnly}
           />
           <ReadingChange name={sourceName} rd={rd} />
-          {!rd.editing && pasteNote?.text && pasteNote.id === datasetId && <p className="text-muted sm" role="status">{pasteNote.text}</p>}
+          {!rd.editing && pasteNote && pasteNote.id === datasetId && (
+            <p className="text-muted sm" role="status">
+              {pasteNote.text && `${pasteNote.text} `}Your values are kept under Data as “{pasteNote.name}”.
+            </p>
+          )}
           {!rd.editing && !itemLives && <SameItemsNote dataset={detail} />}
           {!rd.editing && sameRows && (
             <p className="text-muted fit-same-rows" role="status">

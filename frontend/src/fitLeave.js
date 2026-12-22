@@ -1,12 +1,13 @@
 // Whether leaving the fit flow loses work (useLeaveGuard): a fit on the Result step not saved yet, or
 // fit options chosen (Advanced fit options, a fit method, the lives of a correlated-lives fit) before
-// fitting, or values pasted and not read yet. ``state``: { step, result, kept, fitOpts, pasted };
-// ``kept`` is the result last saved, ``pasted`` the text in the paste box while it's the source.
+// fitting, or values pasted and not read yet, or the unit typed for data that has none. ``state``:
+// { step, result, kept, fitOpts, pasted, unit }; ``kept`` is the result last saved, ``pasted`` the text
+// in the paste box while it's the source, ``unit`` the unit typed.
 export function fitLeaveDirty(state) {
   const s = state || {};
   if (s.result && s.kept !== s.result) return true;
   if ((s.step || 1) === 1 && String(s.pasted || "").trim()) return true;
-  return (s.step || 1) < 4 && chosen(s.fitOpts);
+  return (s.step || 1) < 4 && (chosen(s.fitOpts) || !!String(s.unit || "").trim());
 }
 
 // An option counts once it holds something: true, a number, text, or an object or list with content.

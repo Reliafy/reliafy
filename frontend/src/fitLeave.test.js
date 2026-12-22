@@ -14,6 +14,8 @@ test("a fit not saved, or options chosen before fitting, holds the page; a saved
   assert.equal(fitLeaveDirty({ step: 1, result: null, kept: null, fitOpts: {}, pasted: "120\n340" }), true);
   assert.equal(fitLeaveDirty({ step: 1, result: null, kept: null, fitOpts: {}, pasted: "  \n" }), false);
   assert.equal(fitLeaveDirty({ step: 2, result: null, kept: null, fitOpts: {}, pasted: "120\n340" }), false); // a dataset by now
+  // The unit typed for data that has none isn't kept until the fit is saved.
+  assert.equal(fitLeaveDirty({ step: 3, result: null, kept: null, fitOpts: {}, unit: "hours" }), true);
   // Nothing chosen yet: leaving loses nothing.
   assert.equal(fitLeaveDirty({ step: 2, result: null, kept: null, fitOpts: {} }), false);
   assert.equal(fitLeaveDirty({ step: 3, result: null, kept: null, fitOpts: { offset: false, fixed: {}, how: "" } }), false);

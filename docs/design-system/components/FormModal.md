@@ -4,7 +4,7 @@ The one form in a dialog: a [`Modal`](Modal.md) with the form, Cancel and the su
 
 ## What it gives
 
-- **Cancel, then the submit, primary last.** Both are the shared `Button`. `danger` makes the submit the danger button (a destructive form, such as retiring with a reason).
+- **Cancel, then the submit, primary last.** Both are the shared `Button`. They sit together at the footer's end, with or without a note before them, so they don't move as it comes and goes. `danger` makes the submit the danger button (a destructive form, such as retiring with a reason).
 - **Busy wording.** While `onSubmit`'s promise runs, the submit says `pendingLabel` ("Saving…" by default; "Creating…", "Moving…", "Deleting…"), is `aria-busy`, and both buttons wait.
 - **Sent once.** A second click, a double-click or Enter sends nothing more (a ref set before React draws again).
 - **`locked` while busy.** Escape, × and an overlay click don't close it mid-save.

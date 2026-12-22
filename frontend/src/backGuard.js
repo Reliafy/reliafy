@@ -13,7 +13,8 @@ export function stepsMoved(from, to) {
 }
 
 // `hold(guard)` adds a guard and returns what takes it off. A guard: `at()`, { pathname, idx } of the
-// entry it's on; `isDirty()` and `ask()` as useLeaveGuard's (ask resolves true to leave).
+// entry it's on; `isDirty()` and `ask()` as useLeaveGuard's (ask resolves true to leave); `anyMove()`
+// true to hold a move within the page too (another of its tabs), as a pane over the whole screen does.
 export function createBackGuard(win) {
   const guards = new Set();
   let restored = null; // what to do once the address is back where it was
@@ -40,7 +41,7 @@ export function createBackGuard(win) {
       next();
       return;
     }
-    const dirty = [...guards].reverse().filter((g) => g.isDirty() && g.at().pathname !== win.location.pathname);
+    const dirty = [...guards].reverse().filter((g) => g.isDirty() && (g.anyMove?.() || g.at().pathname !== win.location.pathname));
     if (!dirty.length) return;
     e.stopImmediatePropagation();
     const steps = stepsMoved(dirty[0].at().idx, win.history.state?.idx);

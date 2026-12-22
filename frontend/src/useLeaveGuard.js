@@ -8,8 +8,13 @@ import { backGuard } from "./backGuard.js";
 // moment (a ref's current); `ask()` resolves true to leave (the app's confirm dialog). The app runs
 // on a plain BrowserRouter, which has no route blocker, so links are caught as they're clicked.
 export function useLeaveGuard(isDirty, ask) {
-  const navigate = useNavigate();
   useBackGuard(isDirty, ask);
+  useLinkGuard(isDirty, ask);
+}
+
+// Links and closing the tab, without Back.
+function useLinkGuard(isDirty, ask) {
+  const navigate = useNavigate();
   const latest = useRef({ isDirty, ask });
   latest.current = { isDirty, ask };
   useEffect(() => {
@@ -53,15 +58,24 @@ export function opensBeside(a, e, win = globalThis.window) {
 // The question, once: Back pressed while it's up for a link or an Escape doesn't ask it again.
 export const askOnce = (ask) => (backGuard ? backGuard.question(ask) : Promise.resolve(ask()));
 
+// useLeaveGuard for a pane beside a page (Edit fit). On a phone the pane is the whole screen, so the
+// phone's Back closes it, as ‹ Back does, and the page under it stays; `close()` is the pane's own
+// close, which asks first when something would be lost.
+export function usePaneGuard({ isDirty, ask, close, phone = false }) {
+  useBackGuard(() => phone || isDirty(), phone ? async () => { await close(); return false; } : ask, () => phone);
+  useLinkGuard(isDirty, ask);
+}
+
 // Back and Forward alone, for a page that holds its links itself (the RBD editor).
-export function useBackGuard(isDirty, ask) {
+export function useBackGuard(isDirty, ask, anyMove = null) {
   const location = useLocation();
-  const latest = useRef({ isDirty, ask });
-  latest.current = { isDirty, ask };
+  const latest = useRef({ isDirty, ask, anyMove });
+  latest.current = { isDirty, ask, anyMove };
   const at = useRef({ pathname: location.pathname });
   useEffect(() => { at.current = { pathname: window.location.pathname, idx: window.history.state?.idx }; }, [location]);
   useEffect(() => backGuard?.hold({
     at: () => at.current, isDirty: () => latest.current.isDirty(), ask: () => latest.current.ask(),
+    anyMove: () => !!latest.current.anyMove?.(),
   }), []);
 }
 
