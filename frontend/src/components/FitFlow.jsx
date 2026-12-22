@@ -15,6 +15,7 @@ import { useAskText, useConfirm } from "./ConfirmProvider.jsx";
 import { useLeaveGuard } from "../useLeaveGuard.js";
 import { fitLeaveDirty, FIT_LEAVE_CONFIRM } from "../fitLeave.js";
 import { PASTED_FILE, dataName, defaultFitName } from "../fitName.js";
+import { keepHeld } from "../calcMemory.js";
 import { forgetUnsavedFit, rememberUnsavedFit, unsavedFitRecord } from "../unsavedFit.js";
 import CoxOptions from "./CoxOptions.jsx";
 import DistributionStep from "./DistributionStep.jsx";
@@ -692,10 +693,13 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
         const saved = await askPrior({ save: true, name: as });
         if (saved.refused) throw new Error(refusalWords(saved.refused));
         leave.current.kept = priorResult;
+        keepHeld(saved.id);
         onSaved?.(saved);
         return;
       }
-      onSaved?.(await persist(as));
+      const saved = await persist(as);
+      keepHeld(saved.id); // the time asked in the Calculator goes with it
+      onSaved?.(saved);
     } catch (err) {
       setError(err);
       setSaving(false);

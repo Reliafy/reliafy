@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { askedOf, keepAsked } from "./calcMemory.js";
+import { askedOf, keepAsked, keepHeld } from "./calcMemory.js";
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 const start = { mode: "value", active: "sf", t: 2200, condAge: "", rTarget: 90 };
@@ -23,6 +23,15 @@ test("an unsaved fit, a shared page and a broken or full store keep nothing", ()
   assert.equal(s.getItem("reliafy.calc.asked"), null);
   assert.deepEqual(askedOf("m1", "hours", { getItem: () => "{broken" }), {});
   assert.doesNotThrow(() => keepAsked("m1", "", { t: 1 }, start, { getItem: () => "[]", setItem: () => { throw new Error("full"); } }));
+});
+
+test("the time asked of a fit before it's saved is kept with the saved model", () => {
+  const s = store();
+  keepAsked(null, "hours", { ...start, t: "2000" }, start, s);
+  keepHeld("new", s);
+  assert.equal(askedOf("new", "hours", s).t, "2000");
+  keepHeld("other", s); // only once
+  assert.deepEqual(askedOf("other", "hours", s), {});
 });
 
 test("the newest 50 models are kept", () => {

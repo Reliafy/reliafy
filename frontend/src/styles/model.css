@@ -113,7 +113,7 @@
 .life-bayes { font-size: var(--fs-13); line-height: var(--lh-13); margin: 0 0 var(--space-1-5); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .detail-panel .life-help { font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 400; }
 /* What each figure means, under them ("What do these mean?"). */
-.figure-meanings { font-size: var(--fs-12); line-height: var(--lh-12); }
+.figure-meanings { padding: var(--space-3) var(--space-4) var(--space-4); font-size: var(--fs-12); line-height: var(--lh-12); }
 .figure-meanings dt { font-weight: 600; }
 .figure-meanings dd { margin: 0; }
 .figure-meanings > .link { align-self: flex-start; }

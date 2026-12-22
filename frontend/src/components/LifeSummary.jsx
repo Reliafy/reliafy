@@ -5,7 +5,7 @@ import Panel from "./Panel.jsx";
 import ModelNextSteps from "./ModelNextSteps.jsx";
 import { Meanings, MeaningsButton, useMeanings } from "./FigureMeanings.jsx";
 import { lifeMeanings } from "../figureMeanings.js";
-import { formatCount, formatDecimals, formatNumber } from "../format.js";
+import { formatBound, formatCount, formatDecimals, formatNumber } from "../format.js";
 import { bestFitSentence, compareRows, criterionLabel, exponentialMean, medianLife, timeAtValue } from "../lifeResults.js";
 import { unitInText } from "./unitText.js";
 import { PARAMS, extraParamView, paramLabel } from "../paramLabels.js";
@@ -128,6 +128,20 @@ function lifeFigureText(result, friendly) {
              text: <>Median life (B50, e<sup>μ</sup>): <b>{life}</b>. μ and σ are the mean and standard deviation of log(time).</> };
   }
   return { title: "Median life (B50)", short: life, text: <>Median life (B50): <b>{life}</b></> };
+}
+
+// The B10 life with its lower bound as a row of the panel: the figure most people come for, beside
+// the parameters rather than only in the line above the tabs (persona runs, Dec 2026).
+export function b10Fact(result) {
+  const life = result.life;
+  const b = (life?.b_lives || []).find((x) => x.label === "B10");
+  if (!b || (!b.between && !Number.isFinite(Number(b.value)))) return null;
+  const unit = unitInText(result.unit);
+  const row = { key: "b10", label: `B10 life${unit ? ` (${unit})` : ""}` };
+  if (b.between) return { ...row, value: `${formatNumber(b.between[0])}–${formatNumber(b.between[1])}`, bound: "between inspections" };
+  const lower = b.lower != null && life.confidence
+    ? formatBound(null, { lower: b.lower }, { side: "lower", level: life.confidence, credible: intervalLevel(result).credible }) : null;
+  return { ...row, value: formatNumber(b.value), bound: lower || (life.bounds_note ? "no bound with this fit" : null) };
 }
 
 // The data in words: failed and still running when the caller counted them,
@@ -319,6 +333,7 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
                  return { key: p.name, label: v.label, value: v.value,
                    bound: v.ci ? `${v.ci} · ${boundWords(result)}` : null, title: v.ci ? result.ci_note || HOW_CI : undefined };
                }),
+               b10Fact(result),
                // One labelled figure the parameters don't show; its detail opens on click.
                reading && { key: "reading", label: reading.label, value: reading.short, onClick: () => setReadingOpen(true),
                             ariaHaspopup: "dialog", ariaLabel: `${reading.label}: ${reading.short}. Details` },

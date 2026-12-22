@@ -13,6 +13,14 @@ const read = (store) => {
 };
 const local = () => { try { return globalThis.localStorage || null; } catch { return null; } };
 
+// The question asked of a fit not saved yet: kept with the model once it's saved (keepHeld).
+let held = null;
+export function keepHeld(modelId, store = local()) {
+  const h = held;
+  held = null;
+  if (modelId && h) keepAsked(modelId, h.unit, h.state, h.start, store);
+}
+
 // What was asked of this model, as fields for the calculator's state; {} when nothing was, or the
 // model's unit has changed since (2,000 hours isn't 2,000 days).
 export function askedOf(modelId, unit = "", store = local()) {
@@ -23,6 +31,7 @@ export function askedOf(modelId, unit = "", store = local()) {
 
 // Keep ``state``'s question, or forget it when it's the one the page starts on (``start``).
 export function keepAsked(modelId, unit, state, start = {}, store = local()) {
+  if (!modelId) held = state ? { unit, state: { ...state }, start: { ...start } } : null;
   if (!modelId || !store || !state) return;
   const id = String(modelId);
   const rest = read(store).filter((e) => e?.id !== id);
