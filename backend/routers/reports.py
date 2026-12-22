@@ -98,7 +98,7 @@ def draft_notes(
         return _refuse(exc)
     items = []
     for s in cleaned:
-        payload = report_view.item_payload(session, s["collection"], s["artifact_id"], ctx.write_owner)
+        payload = report_view.item_payload(session, s["collection"], s["artifact_id"], ctx.write_owner, at=s.get("at"))
         items.append({
             "kind": reports_service.ITEM_KINDS.get(s["collection"]),
             "name": (payload or {}).get("name"),

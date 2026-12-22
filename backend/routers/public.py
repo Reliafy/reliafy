@@ -129,7 +129,7 @@ def _detail_handler(collection: str):
 AVAILABILITY_NOT_RUN = "The owner hasn't run the availability simulation for this diagram yet."
 
 
-def _with_rbd_analysis(session, payload: dict, rbd_id: str, owner_id: str, ctx) -> dict:
+def _with_rbd_analysis(session, payload: dict, rbd_id: str, owner_id: str, ctx, at: float | None = None) -> dict:
     """Attach the server-side analysis to a public RBD payload.
 
     The graph is analysed under the grantor's read scope (plus the diagram's
@@ -176,11 +176,12 @@ def _with_rbd_analysis(session, payload: dict, rbd_id: str, owner_id: str, ctx) 
                 analysis = rbd_policies.safety_notes(graph, analysis)
         else:
             # At the time the owner calculated it with, with its band when that was on; none
-            # kept, the analysis' own default and the page reads it mid-axis.
+            # kept, the analysis' own default and the page reads it mid-axis. ``at``: a report
+            # section's own time, whatever the diagram's.
             calc = rbds_service.saved_calc(session.rbds.find_one({"_id": rbd_id}, {"calc": 1}))
             analysis = rbds_service.analyze_graph(session, graph, [*ctx.read_owners, owner_id],
-                                                  band=calc["band"], evaluate_at=calc["evaluate_at"])
-            evaluated_at = calc["evaluate_at"]
+                                                  band=calc["band"], evaluate_at=at or calc["evaluate_at"])
+            evaluated_at = at or calc["evaluate_at"]
         error = None
     except AnalysisError as exc:
         analysis, error = None, client_message(exc)

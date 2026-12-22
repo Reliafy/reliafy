@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   MAX_SECTIONS, addSection, applyDraft, duplicateNames, isDuplicate, moveSection, pickerGroups, pickerKinds,
-  pickerRows, removeSection, renameItem, reportBody, setNote,
+  pickerRows, readAtHint, removeSection, renameItem, reportBody, setAt, setNote,
 } from "./reportComposer.js";
 import { parseAdd, reportHref } from "./reportComposer.js";
 import { printStrip, printZoom } from "./printFit.js";
@@ -40,6 +40,15 @@ test("the API body carries only what the server takes", () => {
   const body = reportBody({ title: " T ", author: " A ", introduction: "I", sections: [item("a", { note: "n" })] });
   assert.deepEqual(body, { title: "T", author: "A", introduction: "I",
     sections: [{ collection: "models", artifact_id: "a", note: "n" }] });
+});
+
+test("a section's own time goes with it, and an empty one is left to the diagram", () => {
+  const s = setAt([item("a"), item("b")], 1, "2000");
+  assert.equal(s[0].at, undefined);
+  assert.equal(reportBody({ sections: s }).sections[1].at, 2000);
+  assert.equal("at" in reportBody({ sections: setAt(s, 1, "") }).sections[1], false);
+  assert.match(readAtHint({ unit: "Hours", t: 28430 }, "hours"), /28,430 hours/);
+  assert.match(readAtHint({ unit: "Hours", t: null }, "hours"), /middle of its time axis/);
 });
 
 test("the picker groups own items by kind, then samples, without chosen items", () => {

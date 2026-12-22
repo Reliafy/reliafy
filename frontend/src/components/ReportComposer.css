@@ -42,6 +42,7 @@
 .rc-section-head {
   margin-bottom: var(--space-2);
 }
+.rc-section > .field + .field { margin-top: var(--space-2); }
 .rc-section-name {
   display: flex;
   flex-wrap: wrap;

@@ -14,11 +14,12 @@ import { formatDate, formatDateTime } from "../dates.js";
 import { relativeTime } from "../instrument.js";
 import {
   MAX_SECTIONS, RENAMABLE, addSection, applyDraft, duplicateNames, isDuplicate, moveSection, pickerKinds,
-  pickerRows, removeSection, renameItem, reportBody, setNote,
+  pickerRows, readAtHint, removeSection, renameItem, reportBody, setAt, setNote,
 } from "../reportComposer.js";
 import "./ReportComposer.css";
 import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import Loading from "./ui/Loading.jsx";
 import ListSearch from "./ListSearch.jsx";
 import Callout from "./ui/Callout.jsx";
@@ -128,6 +129,8 @@ const CloseIcon = () => (
     <path d="M4 4l8 8M12 4l-8 8" />
   </svg>
 );
+
+const unitWords = (item) => (item.reads_at?.unit || "time units").toLowerCase();
 
 const EMPTY = { title: "", author: "", introduction: "", sections: [] };
 
@@ -418,6 +421,12 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
                     placeholder="Note (optional)"
                     onChange={(e) => setSections((x) => setNote(x, i, e.target.value))} />
                 </Field>
+                {known?.reads_at && (
+                  <Field label="Show its reliability at" optional help={readAtHint(known.reads_at, unitWords(known))}>
+                    <QuantityInput label={`Time ${s.name} is shown at`} unit={unitWords(known)} min="0" chars={8} value={s.at ?? ""}
+                      onChange={(v) => setSections((x) => setAt(x, i, v))} disabled={readOnly} />
+                  </Field>
+                )}
               </li>
             );
           })}

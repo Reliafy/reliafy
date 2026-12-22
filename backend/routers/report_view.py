@@ -23,10 +23,11 @@ logger = logging.getLogger(__name__)
 UNAVAILABLE = "This item is no longer available."
 
 
-def item_payload(session, collection: str, artifact_id: str, grantor: str) -> dict | None:
+def item_payload(session, collection: str, artifact_id: str, grantor: str, at: float | None = None) -> dict | None:
     """One item's public payload, read as a share link of ``grantor`` (the
     report's workspace: a uid, or ``team:<id>`` for the notes' draft in a
-    team) would read it; None when the item isn't the grantor's (any more)."""
+    team) would read it; None when the item isn't the grantor's (any more). ``at``: the time a
+    diagram's section is read at, else the diagram's own."""
     from backend.routers import public as public_router
 
     doc = session[collection].find_one({"_id": artifact_id})
@@ -42,7 +43,7 @@ def item_payload(session, collection: str, artifact_id: str, grantor: str) -> di
         return None
     payload = json.loads(response.body)
     if collection == "rbds":
-        payload = public_router._with_rbd_analysis(session, payload, artifact_id, doc["owner_id"], ctx)
+        payload = public_router._with_rbd_analysis(session, payload, artifact_id, doc["owner_id"], ctx, at=at)
     if collection == "datasets":
         # The same rows as the dataset's own share page, not the 8-row preview.
         payload = public_router._with_dataset_rows(session, payload, artifact_id, doc["owner_id"])
@@ -77,7 +78,7 @@ def build(session, report: dict, grantor_uid: str, with_ids: bool = False) -> di
     each available section's item id, so the section can open its item."""
     sections = []
     for s in report.get("sections") or []:
-        payload = item_payload(session, s["collection"], s["artifact_id"], grantor_uid)
+        payload = item_payload(session, s["collection"], s["artifact_id"], grantor_uid, at=s.get("at"))
         section = {
             "collection": s["collection"],
             "kind": reports_service.ITEM_KINDS.get(s["collection"], ""),

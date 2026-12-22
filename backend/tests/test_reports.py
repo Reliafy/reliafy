@@ -14,6 +14,7 @@ matplotlib.use("Agg")
 import copy
 import io
 import json
+import math
 
 import mongomock
 import numpy as np
@@ -364,6 +365,37 @@ def test_report_only_kinds_render_in_a_report(client):
     client.act_as(A)
     r = client.post("/api/public-links", json={"collection": "fault_trees", "artifact_id": ids["fault_trees"]})
     assert r.status_code == 400
+
+
+def test_a_section_shows_its_diagram_at_the_time_set_for_it(client):
+    """A pack led with the middle of the diagram's axis; the time asked for is set on the section,
+    and the diagram's own (what its share page reads at) isn't touched."""
+    client.act_as(A)
+    life = {"source": "params", "distribution": "Exponential", "distribution_id": "exponential",
+            "params": [{"name": "failure_rate", "value": 1 / 10_000}]}
+    here = {"position": {"x": 0, "y": 0}}
+    graph = {"unit": "Hours", "nodes": [{"id": "in", "type": "input", "data": {"label": "Input"}, **here},
+                                        {"id": "out", "type": "output", "data": {"label": "Output"}, **here},
+                                        {"id": "a", "type": "component", "data": {"label": "Seal", "model": life}, **here}],
+             "edges": [{"id": "e1", "source": "in", "target": "a"}, {"id": "e2", "source": "a", "target": "out"}]}
+    saved = client.post("/api/rbds", json={"name": "Skid", "graph": graph})
+    assert saved.status_code == 200, saved.text
+    rid = saved.json()["id"]
+    (pick,) = [i for i in client.get("/api/reports/items").json()["items"] if i["artifact_id"] == rid]
+    assert pick["reads_at"] == {"unit": "Hours", "t": None}
+    section = {"collection": "rbds", "artifact_id": rid, "at": 2000}
+    rep = _report(client, [section]).json()
+    assert rep["sections"][0]["at"] == 2000
+    (shown,) = client.get(f"/api/reports/{rep['id']}/view").json()["sections"]
+    assert shown["artifact"]["evaluated_at"] == 2000
+    assert shown["artifact"]["analysis"]["importance"]["reliability"] == pytest.approx(math.exp(-0.2))
+    assert client.get(f"/api/rbds/{rid}").json()["calc_time"] is None
+    # None set: the diagram's own.
+    plain = _report(client, [{**section, "at": ""}]).json()
+    assert "at" not in plain["sections"][0]
+    for bad in (0, -5, "soon", float("1e999")):
+        body = json.dumps({"title": "x", "sections": [{**section, "at": bad}]})
+        assert client.post("/api/reports", content=body, headers={"content-type": "application/json"}).status_code == 400, bad
 
 
 def test_a_repairable_diagram_in_a_report_shows_only_the_saved_result(client):

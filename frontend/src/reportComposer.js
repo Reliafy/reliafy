@@ -1,5 +1,8 @@
 // The report composer's state changes (#30, #41), kept free of React so they
-// can be tested: sections are [{ collection, artifact_id, name, kind, note }].
+// can be tested: sections are [{ collection, artifact_id, name, kind, note, at }]
+// (`at`: the time a diagram's section is read at, "" for the diagram's own).
+
+import { formatCount } from "./format.js";
 
 export const MAX_SECTIONS = 12;
 
@@ -39,13 +42,24 @@ export function applyDraft(introduction, sections, draft) {
   };
 }
 
+export function setAt(sections, index, at) {
+  return sections.map((s, i) => (i === index ? { ...s, at } : s));
+}
+
+// What the time box beside a diagram's section says when it's empty: the time it's read at then.
+export function readAtHint(readsAt, unitWords) {
+  return readsAt?.t ? `Blank: ${formatCount(readsAt.t)} ${unitWords}, as last calculated.`
+    : "Blank: the middle of its time axis, as it hasn't been calculated at a time yet.";
+}
+
 // The body the API takes.
 export function reportBody({ title, author, introduction, sections }) {
   return {
     title: (title || "").trim(),
     author: (author || "").trim(),
     introduction: introduction || "",
-    sections: sections.map(({ collection, artifact_id, note }) => ({ collection, artifact_id, note: note || "" })),
+    sections: sections.map(({ collection, artifact_id, note, at }) => ({ collection, artifact_id, note: note || "",
+      ...(String(at ?? "").trim() ? { at: Number(at) } : {}) })),
   };
 }
 
