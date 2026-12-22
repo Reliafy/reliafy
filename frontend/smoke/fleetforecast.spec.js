@@ -90,3 +90,44 @@ test("forecast: a model typed from parameters has no running units and logs no e
   await expect(page.getByText(/1 year ·|· 1 year\b/).first()).toBeVisible();
   await expectHealthy(page, problems, { label: "fleet forecast, typed model" });
 });
+
+// ANL-J01: returns where a few hidden failures are known only between two inspections, and two failure modes
+// in one population. The file's ages are read as the time without being asked, a two-group life drives the
+// forecast, and the warranty limit is on the form (not under Advanced) and on the shared copy.
+test("forecast: warranty returns from a two-group life, and what its shared copy says", async ({ page, request, problems }) => {
+  const rows = ["serial,age_months,last_ok_months,found_failed_months,status"];
+  let k = 0;
+  const add = (n, line) => { for (let i = 0; i < n; i += 1) { k += 1; rows.push(`S${k},${line}`); } };
+  for (let m = 1; m <= 24; m += 1) add(18, `${m + 0.5},,,Running`); // 11 ages (198 units) are still inside 12 months
+  for (const m of [0.5, 1, 2, 3, 5, 8, 12, 16]) add(4, `${m},,,Failed`);
+  for (const m of [18, 20, 21, 22, 23, 23.5, 24]) add(6, `${m},,,Failed`);
+  add(6, ",18,24,Failed");
+  const up = await request.post("/api/datasets", { multipart: { name: `Returns ${Date.now()}`,
+    file: { name: "returns.csv", mimeType: "text/csv", buffer: Buffer.from(rows.join("\n")) } } });
+  expect(up.ok(), await up.text()).toBeTruthy();
+  const ds = await up.json();
+  expect([ds.reading.x, ds.reading.xl, ds.reading.xr]).toEqual(["age_months", "last_ok_months", "found_failed_months"]);
+  const fit = await request.post("/api/models", { multipart: { name: "Returns, two groups", distribution: "mixture", dataset_id: ds.id,
+    x: "age_months", xl: "last_ok_months", xr: "found_failed_months", c: "status", c_map: JSON.stringify({ Failed: 0, Running: 1 }),
+    unit: "Months", mixture: "2", mixture_distribution: "weibull" } });
+  expect(fit.ok(), await fit.text()).toBeTruthy();
+  const model = await fit.json();
+  await open(page, `/forecasts?new=1&model=${model.id}`);
+  await page.getByRole("dialog").getByRole("button", { name: "Create forecast" }).click();
+  await page.waitForURL(/\/forecasts\/\w+$/);
+  await expect(page.getByLabel(/^Usage per month/)).toHaveValue("1"); // months of life pass by themselves
+  await page.getByRole("combobox", { name: "Counting method" }).click();
+  await page.getByRole("option", { name: /^First failures only/ }).click();
+  await page.getByLabel(/^Warranty: months in service/).fill("12");
+  await page.getByRole("button", { name: /^Use the 432 still-running units/ }).first().click();
+  await page.getByRole("button", { name: /^Save & forecast/ }).first().click();
+  await expect(page.locator('[data-wt="fleet-answer"]')).toBeVisible({ timeout: 30_000 });
+  const line = page.locator('[data-wt="fleet-assume"]');
+  await expect(line).toContainText("first failures only · warranty 12 months in service");
+  await expect(page.getByText(/isn't a supported/)).toHaveCount(0);
+  const fid = page.url().match(/forecasts\/(\w+)/)[1];
+  const link = await (await request.post("/api/public-links", { data: { collection: "fleets", artifact_id: fid } })).json();
+  await open(page, link.path);
+  await expect(page.getByText(/first failures only · warranty 12 months in service/)).toBeVisible();
+  await expectHealthy(page, problems, { label: "shared warranty forecast", chart: true });
+});

@@ -125,7 +125,9 @@ def _compute(db, fleet: Fleet, owners, *, item_periods: bool = False, spares_opt
     # The rest is a pure function of these inputs (seeded draws, no clock, no reads), so a
     # forecast already worked out for exactly them is handed back, not simulated again.
     life_results = {k: results.get(k) for k in _LIFE_RESULT_KEYS}
-    cov = _fit_covariance(db, model, owners, len(results.get("params") or []))
+    # A mixture's parameters have no covariance: its ranges are chance only, given the model.
+    cov = None if results.get("distribution_id") == "mixture" else _fit_covariance(
+        db, model, owners, len(results.get("params") or []))
     if cov is not None:
         life_results["covariance"] = cov  # the ranges allow for the fit's uncertainty (fit_spread.py)
     inputs = _LifeInputs(model.id, model.name, life_results,

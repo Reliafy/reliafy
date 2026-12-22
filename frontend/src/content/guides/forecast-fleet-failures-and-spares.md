@@ -174,7 +174,8 @@ date, horizon and period, how failures were counted, and when it was exported.
 3. Set the **Usage per month** for the fleet, the **Horizon** (12, a whole
    number of periods: for 10 weeks, set the Period to weeks) and the
    **Period** (months, weeks, years…, or a unit of use such as shifts; a date or a
-   number isn't taken). Changing the period converts what you
+   number isn't taken). A model in days, weeks, months or years starts with the
+   usage filled in: a month of life passes each month. Changing the period converts what you
    typed: 730 hours a month becomes 2,190 hours a quarter, a 12-month horizon
    becomes 4 quarters, and the items' own rates, the lead time and the review
    interval follow, so the forecast covers the same time at the same use.
@@ -201,20 +202,33 @@ and the last figure beside today's. **Fleet forecasts** lists each forecast
 with the figure it was last worked out to and when; one changed since (its
 items, settings or model) reads **Open it to work it out**.
 
-Under **Advanced**:
+Under **What's counted**:
 
 - **Counting method** — **Failures with replacement** (the default) for
   spares demand; **First failures only** to ask *which items are at risk*. With
   first failures only, a **Most at risk** list ranks the items by their chance
   of failing within the horizon.
-- **Warranty: use** and **Warranty: time in service** — failures after an
+- **Warranty: time in service** and **Warranty: use** — failures after an
   item's warranty ends (whichever limit comes first) aren't counted. With
   failures with replacement, a replacement is covered for the rest of the
   original item's term. The limits are greyed, with the reason beside them, under
   planned replacement or a later **Starts** date.
+
+For a warranty accrual, choose **First failures only**, set the warranty and
+take the units from the model's data: each return is counted once.
+
+Under **Advanced**:
+
 - **Usage rate** — **Manual** (the usage typed here) or **Estimated from API
   readings**: each item's rate learned from meter readings sent through the API,
   so the forecast follows how the fleet is actually being used.
+
+The model can be one life distribution or **two groups** (a two-mode mixture,
+for data with an S-bend on its probability plot). A model fitted by failure
+mode has no single life to age each item along, so it isn't in the list, and
+the form says so. When a tenth or more of the expected first failures fall at
+ages past the oldest unit in the model's data, the forecast says how many: past
+there it rests on the fitted curve alone.
 
 For **Repairable** equipment each failure is repaired and the item runs on, so
 every repeat failure is counted from the item's age. Name an item as one of the

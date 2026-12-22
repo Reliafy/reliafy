@@ -38,6 +38,10 @@ import "./Predictions.css";
 import "./PublicPage.css";
 import Loading from "../components/ui/Loading.jsx";
 import { formatChance, formatCount, formatNumber, formatRange } from "../format.js";
+import { forecastAssumptions } from "../fleetAssumptions.js";
+import { periodLabels } from "../fleetPeriods.js";
+import { workspaceToday } from "../workspaceDate.js";
+import { formatDate } from "../dates.js";
 import Callout from "../components/ui/Callout.jsx";
 import Field from "../components/ui/Field.jsx";
 import { TextInput } from "../components/ui/Controls.jsx";
@@ -81,6 +85,8 @@ const art = (data) => data.artifact || {};
 function FleetView({ a }) {
   const f = a.forecast || {};
   const unit = f.unit || "";
+  const today = workspaceToday();
+  const dated = periodLabels(f.start_date, f.period_label, f.periods || 0);
   return (
     <>
       {f.status === "stale" && (
@@ -91,8 +97,36 @@ function FleetView({ a }) {
           <div className="stat"><div className="k">Expected failures</div><div className="v">{formatNumber(f.expected)}</div></div>
           <div className="stat"><div className="k">Likely range ({rangeLevelText(f.interval_level ?? "P10–P90")} two-sided)</div><div className="v sm">{formatRange(f.interval?.[0], f.interval?.[1])}</div></div>
           <div className="stat"><div className="k">Horizon</div><div className="v sm">{f.periods} {f.period_label}</div></div>
-          <div className="stat"><div className="k">Counting</div><div className="v sm">{f.method === "renewals" ? "with replacement" : "first failures"}</div></div>
         </div>
+      )}
+      {f.status === "ok" && (
+        <p className="text-muted">
+          {f.model_name ? `Model: ${f.model_name}. ` : ""}
+          Assumes {forecastAssumptions({ settings: a.settings, items: a.items, repairable: a.model_kind === "recurrent", unit, today }).join(" · ")}
+          {f.start_date ? `. From ${formatDate(f.start_date)}` : ""}
+        </p>
+      )}
+      {f.status === "ok" && (f.warnings || []).map((w) => <Callout key={w} tone="warning" role={null}>{w}</Callout>)}
+      {f.status === "ok" && (f.per_period || []).some((v) => v > 0) && (
+        <Card className="mt-4">
+          <h2>Expected failures per {String(f.period_label || "period").replace(/s$/, "")}</h2>
+          <Plot
+            data={[{
+              type: "bar",
+              x: dated || Array.from({ length: f.periods || 0 }, (_, i) => i + 1),
+              y: f.per_period,
+              marker: { color: ACCENT },
+            }]}
+            layout={{
+              height: 300,
+              bargap: 0.35,
+              xaxis: dated
+                ? { type: "category", title: { text: sentence(f.period_label || "period") }, nticks: 12, automargin: true }
+                : { title: { text: sentence(f.period_label || "period") }, tick0: 1, dtick: Math.max(1, Math.ceil((f.periods || 0) / 12)) },
+              yaxis: { title: { text: "Expected failures" }, rangemode: "tozero" },
+            }}
+          />
+        </Card>
       )}
       {(a.items || []).length > 0 && (
         <Card className="mt-4">
@@ -120,28 +154,6 @@ function FleetView({ a }) {
               })}
             </tbody>
           </table>
-        </Card>
-      )}
-      {f.status === "ok" && (f.per_period || []).some((v) => v > 0) && (
-        <Card className="mt-4">
-          <h2>Expected failures per {String(f.period_label || "period").replace(/s$/, "")}</h2>
-          <Plot
-            data={[{
-              type: "bar",
-              x: Array.from({ length: f.periods || 0 }, (_, i) => i + 1),
-              y: f.per_period,
-              marker: { color: ACCENT },
-            }]}
-            layout={{
-              height: 300,
-              bargap: 0.35,
-              xaxis: {
-                title: { text: sentence(f.period_label || "period") },
-                tick0: 1, dtick: Math.max(1, Math.ceil((f.periods || 0) / 12)),
-              },
-              yaxis: { title: { text: "Expected failures" }, rangemode: "tozero" },
-            }}
-          />
         </Card>
       )}
     </>
@@ -368,7 +380,7 @@ export default function PublicArtifact() {
           <Link className="cta cta-solid" to="/login?signup">Create free account</Link>
         )}
       </header>
-      <div className="public-artifact">
+      <main className="public-artifact">
         {error && (
           <EmptyState level={2} title="Link unavailable" body={error} style={{ margin: "3rem auto", maxWidth: 520 }} />
         )}
@@ -433,7 +445,7 @@ export default function PublicArtifact() {
             <Body collection={data.collection} a={data.artifact} />
           </div>
         )}
-      </div>
+      </main>
     </div>
   );
 }

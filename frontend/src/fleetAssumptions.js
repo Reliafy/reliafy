@@ -1,0 +1,68 @@
+// What a fleet forecast rests on, one phrase each: the use, the horizon and its start, what counts as a
+// failure, any warranty limit. The forecast's own page and its shared copy (a public link, a report) say it
+// with these words. Also why some saved models aren't in a new forecast's list. Pure functions.
+import { formatDate } from "./dates.js";
+import { formatNumber } from "./format.js";
+import { itemsWithoutUsage, laterStart, periodsText } from "./fleetUsage.js";
+import { unitInText } from "./components/unitText.js";
+
+const blank = (v) => v === null || v === undefined || v === "";
+const typed = (v) => formatNumber(v, { sig: 6 });
+// "4,500 hours", "1 month".
+const inUnit = (v, unit) => {
+  const u = unit ? unitInText(unit) : "";
+  return `${typed(v)}${u ? ` ${Number(v) === 1 ? u.replace(/s$/i, "") : u}` : ""}`;
+};
+
+export function countingText({ settings = {}, repairable = false, unit = "" }) {
+  if (repairable) return "every failure counted (repairable)";
+  if ((settings.method || "renewals") === "single") return "first failures only";
+  return settings.strategy === "age" && !blank(settings.replace_at)
+    ? `replaced at ${inUnit(settings.replace_at, unit)} or on failure`
+    : "failed items replaced";
+}
+
+// "warranty 12 months in service or 20,000 km": whichever limit comes first. Null without one, or where
+// the forecast doesn't apply it (planned replacement, a later start with replacements, repairable items).
+export function warrantyText({ settings = {}, repairable = false, unit = "", today }) {
+  const single = (settings.method || "renewals") === "single";
+  if (repairable || (!single && (settings.strategy === "age" || laterStart(settings.start_date, today)))) return null;
+  const limits = [
+    !blank(settings.warranty_periods) && `${periodsText(settings.warranty_periods, settings.period_label || "periods")} in service`,
+    !blank(settings.warranty_use) && inUnit(settings.warranty_use, unit),
+  ].filter(Boolean);
+  return limits.length ? `warranty ${limits.join(" or ")}` : null;
+}
+
+export function forecastAssumptions({ settings = {}, items = [], repairable = false, unit = "", today }) {
+  const period = String(settings.period_label || "periods");
+  const word = period.replace(/s$/i, "");
+  const start = laterStart(settings.start_date, today);
+  return [
+    Number(settings.default_rate) > 0
+      ? `${inUnit(settings.default_rate, unit)} of use a ${word} per item`
+      : items.length > 0 && itemsWithoutUsage(settings, items) === 0 ? "each item at its own rate" : `no usage per ${word} yet`,
+    periodsText(settings.periods ?? 12, period),
+    start ? `starting ${formatDate(settings.start_date)}` : null,
+    countingText({ settings, repairable, unit }),
+    settings.rate_source === "estimated" ? "rates from API readings" : null,
+    warrantyText({ settings, repairable, unit, today }),
+  ].filter(Boolean);
+}
+
+// The saved models a forecast can't run on, counted by why, as a sentence for the new forecast's form
+// ("Not listed: 1 fitted by failure mode, 2 with no distribution…"), or "" when every one is listed.
+const NOT_LISTED = [
+  ["competing_risks", "fitted by failure mode"],
+  ["nonparametric", "with no distribution (Kaplan-Meier and the like)"],
+  ["flexible", "a spline"],
+  ["discrete", "of whole counts"],
+  ["per_demand", "per demand"],
+];
+export function notListedText(models) {
+  const parts = NOT_LISTED.map(([kind, words]) => [models.filter((m) => m.kind === kind).length, words])
+    .filter(([n]) => n).map(([n, words]) => `${n} ${words}`);
+  if (!parts.length) return "";
+  return `Not listed: ${parts.join(", ")}. A forecast ages each item along one life distribution (two groups included), `
+    + "so fit every failure as one to forecast with it.";
+}

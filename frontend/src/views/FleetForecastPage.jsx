@@ -36,6 +36,7 @@ import Reason from "../components/ui/Reason.jsx";
 import ColumnTip from "../components/ui/ColumnTip.jsx";
 import { formatDate } from "../dates.js";
 import { modelChangedText } from "../modelChanged.js";
+import { forecastAssumptions } from "../fleetAssumptions.js";
 import { workspaceToday } from "../workspaceDate.js";
 import { laterStart } from "../fleetUsage.js";
 import { periodLabelError, periodLabels as datedPeriodLabels } from "../fleetPeriods.js";
@@ -352,7 +353,8 @@ export default function FleetForecastPage() {
   // The day the horizon starts: today unless one is set (a calendar-year budget from 1 Jan).
   const today = workspaceToday();
   const startsLater = laterStart(forecast.start_date, today);
-  const settingsStart = laterStart(settings.start_date, today);
+  // A start day already gone: the forecast starts today, said beside the box.
+  const startPassed = !blank(settings.start_date) && settings.start_date < today;
   const windowText = startsLater ? `${horizon} from ${formatDate(forecast.start_date)}` : `next ${horizon}`;
 
   // Settings, items, then the answer (#311). The answer, Export CSV and the
@@ -378,23 +380,7 @@ export default function FleetForecastPage() {
   // One line of assumptions under the header; "Change settings" opens the form (#311).
   // Missing usage keeps the form open: it's the next step.
   const formOpen = !readOnly && (editing || noUsage > 0);
-  const methodText = repairable
-    ? "every failure counted (repairable)"
-    : single ? "first failures only"
-    : settings.strategy === "age" && !blank(settings.replace_at)
-      ? `replaced at ${formatNumber(settings.replace_at, { sig: 6 })}${unit ? ` ${unitInText(unit)}` : ""} or on failure`
-      : "failed items replaced";
-  const assumptions = [
-    Number(settings.default_rate) > 0
-      ? `${formatNumber(settings.default_rate, { sig: 6 })}${unit ? ` ${unitInText(unit)}` : ""} of use a ${settingsWord} per item`
-      : items.length > 0 && noUsage === 0 ? "each item at its own rate" : `no usage per ${settingsWord} yet`,
-    periodsText(settings.periods ?? 12, settingsPeriod),
-    settingsStart ? `starting ${formatDate(settings.start_date)}` : null,
-    methodText,
-    settings.rate_source === "estimated" ? "rates from API readings" : null,
-    (single && !repairable && (!blank(settings.warranty_use) || !blank(settings.warranty_periods))) || warrantyOn
-      ? "warranty limits" : null,
-  ].filter(Boolean);
+  const assumptions = forecastAssumptions({ settings, items, repairable, unit, today });
   // The per-item figures are blank while they're out of date: unsaved edits,
   // or a forecast saved without usage (every item at 0).
   const itemFiguresStale = dirty || savedNoUsage > 0;
@@ -512,7 +498,8 @@ export default function FleetForecastPage() {
                              onChange={(text) => setSetting("periods", text)} />
             </Field>
             <Field label="Starts" title="The day the horizon starts: 1 Jan for a calendar-year budget. Items keep running, failing and being replaced from today until then.">
-              <TextInput type="date" value={settings.start_date || today} min={today}
+              <TextInput type="date" value={settings.start_date || today}
+                         aria-describedby={startPassed ? "fleet-start-passed" : undefined}
                          onChange={(e) => setSetting("start_date", e.target.value && e.target.value !== today ? e.target.value : null)} />
             </Field>
             <Field label="Period" className="fleet-fld-period">
@@ -525,12 +512,54 @@ export default function FleetForecastPage() {
               </datalist>
             </Field>
           </div>
+          {startPassed && (
+            <p className="text-muted mb-0" id="fleet-start-passed">
+              {formatDate(settings.start_date)} has passed: the forecast starts today, with each item’s use carried on to today.
+            </p>
+          )}
           {periodNote && <p className="text-muted mb-0" data-testid="fleet-period-note">{periodNote}</p>}
           {noUsage > 0 && (
             <Callout tone="warning" id="fleet-usage-missing" role={null} className="mb-0">
               Set the usage per {settingsWord}: {noUsage === items.length ? "the items have" : `${noUsage} item${noUsage === 1 ? " has" : "s have"}`} no
               own rate, so without it they don’t age and the forecast can’t count any failures.
             </Callout>
+          )}
+
+          {/* A warranty count is first failures up to a limit: both are asked here, not under Advanced. */}
+          {!repairable && (
+            <>
+              <CardHeader level={3} spaced title="What’s counted" />
+              <div className="row fleet-warranty">
+                <Field label="Counting method" className="fleet-fld-select">
+                  <Select value={settings.method || "renewals"} onChange={(v) => setSetting("method", v)}
+                          options={byConditions
+                            ? METHOD_OPTIONS.map((o) => (o.value === "renewals"
+                              ? { ...o, disabled: true, hint: "Each item is forecast at its own conditions: first failures only." }
+                              : o))
+                            : METHOD_OPTIONS} />
+                </Field>
+                <Field label="Warranty: time in service">
+                  <QuantityInput label={`Warranty: ${settings.period_label || "periods"} in service`} suffix={settings.period_label || "periods"}
+                                 min="0" value={settings.warranty_periods ?? ""} placeholder="no limit" disabled={!!warrantyBlocked}
+                                 onChange={(text) => setSetting("warranty_periods", text === "" ? null : text)} />
+                </Field>
+                <Field label="Warranty: use">
+                  <QuantityInput label={`Warranty: use${unit ? ` (${unit})` : ""}`} suffix={unit || null} min="0"
+                                 value={settings.warranty_use ?? ""} placeholder="no limit" disabled={!!warrantyBlocked}
+                                 onChange={(text) => setSetting("warranty_use", text === "" ? null : text)} />
+                </Field>
+              </div>
+              {warrantyBlocked ? <Reason>{warrantyBlocked}</Reason> : (
+                <p className="text-muted mt-1 mb-0">
+                  {single
+                    ? "Failures after an item's warranty ends (whichever limit comes first) aren't counted."
+                    : "Failures after an item's warranty ends (whichever limit comes first) aren't counted; a replacement is covered for the rest of the original item's term."}
+                  {forecast.out_of_warranty
+                    ? ` ${forecast.out_of_warranty} item${forecast.out_of_warranty === 1 ? " is" : "s are"} already out of warranty.`
+                    : ""}
+                </p>
+              )}
+            </>
           )}
 
           {!repairable && !byConditions && !single && (
@@ -566,16 +595,6 @@ export default function FleetForecastPage() {
 
           <ResultDetails summary="Advanced">
             <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap" }}>
-              {!repairable && (
-                <Field label="Counting method" className="fleet-fld-select">
-                  <Select value={settings.method || "renewals"} onChange={(v) => setSetting("method", v)}
-                          options={byConditions
-                            ? METHOD_OPTIONS.map((o) => (o.value === "renewals"
-                              ? { ...o, disabled: true, hint: "Each item is forecast at its own conditions: first failures only." }
-                              : o))
-                            : METHOD_OPTIONS} />
-                </Field>
-              )}
               <Field label="Usage rate" className="fleet-fld-select">
                 <Select value={settings.rate_source || "manual"} onChange={(v) => setSetting("rate_source", v)}
                         options={RATE_SOURCE_OPTIONS} />
@@ -587,29 +606,6 @@ export default function FleetForecastPage() {
                 from the item’s age (time since new) under the repairable model. An item named as one of the model’s
                 systems uses that system’s own history.
               </p>
-            )}
-            {!repairable && (
-              <div className="row fleet-warranty">
-                <Field label="Warranty: use">
-                  <QuantityInput label={`Warranty: use${unit ? ` (${unit})` : ""}`} suffix={unit || null} min="0"
-                                 value={settings.warranty_use ?? ""} placeholder="no limit" disabled={!!warrantyBlocked}
-                                 onChange={(text) => setSetting("warranty_use", text === "" ? null : text)} />
-                </Field>
-                <Field label="Warranty: time in service">
-                  <QuantityInput label={`Warranty: ${settings.period_label || "periods"} in service`} suffix={settings.period_label || "periods"}
-                                 min="0" value={settings.warranty_periods ?? ""} placeholder="no limit" disabled={!!warrantyBlocked}
-                                 onChange={(text) => setSetting("warranty_periods", text === "" ? null : text)} />
-                </Field>
-                {warrantyBlocked && <Reason>{warrantyBlocked}</Reason>}
-                <p className="text-muted">
-                  {single
-                    ? "Failures after an item's warranty ends (whichever limit comes first) aren't counted."
-                    : "Failures after an item's warranty ends (whichever limit comes first) aren't counted; a replacement is covered for the rest of the original item's term."}
-                  {!warrantyBlocked && forecast.out_of_warranty
-                    ? ` ${forecast.out_of_warranty} item${forecast.out_of_warranty === 1 ? " is" : "s are"} already out of warranty.`
-                    : ""}
-                </p>
-              </div>
             )}
             <p className="text-muted sm mt-1 mb-0">
               {settings.rate_source === "estimated"
@@ -643,7 +639,7 @@ export default function FleetForecastPage() {
               range && { label: `Likely range (${rangeLevelText(forecast.interval_level)} two-sided)`, value: range, hint: rangeHint },
               forecast.periods > 1 && {
                 label: `Average a ${periodWord}`,
-                value: `≈ ${formatNumber(forecast.expected / forecast.periods, { sig: 2 })}`,
+                value: `≈ ${formatNumber(forecast.expected / forecast.periods)}`,
               },
             ]}
           >

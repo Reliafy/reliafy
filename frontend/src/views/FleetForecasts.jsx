@@ -13,6 +13,7 @@ import Chip from "../components/ui/Chip.jsx";
 import { SectionHeader, SectionList } from "../components/SectionPage.jsx";
 import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/LibRows.jsx";
 import { formatNumber } from "../format.js";
+import { notListedText } from "../fleetAssumptions.js";
 import { modelFromSearch, plainName } from "../modelNext.js";
 import ClassForecastList from "../components/ClassForecastList.jsx";
 import { useRoles } from "../RolesProvider.jsx";
@@ -117,6 +118,7 @@ export default function FleetForecasts() {
   const [modelKind, setModelKind] = useState("life");
   const [recurrentModels, setRecurrentModels] = useState([]);
   const [hiddenCovariate, setHiddenCovariate] = useState(0);
+  const [notListed, setNotListed] = useState(""); // the saved models a forecast can't use, and why
   // Forecasts ticked to compare (ids, in the order ticked), and whether the pane is open.
   const [ticked, setTicked] = useState([]);
   const [comparing, setComparing] = useState(false);
@@ -161,6 +163,7 @@ export default function FleetForecasts() {
       ...(alt.length ? [{ heading: "ALT models — each item at its own stress" }] : []),
       ...alt.map((m) => asOpt(m, `alt:${m.id}`, [m.distribution, m.life_model].filter(Boolean).join(" · "))),
     ]);
+    setNotListed(notListedText(life));
     // Covariate (proportional intensity) models can't drive a forecast yet: the
     // items carry no covariate values. They're left out, and the dialog says why.
     setRecurrentModels(rec.filter((m) => m.family !== "regression").map((m) => asOpt(m, m.id, m.model)));
@@ -267,7 +270,7 @@ export default function FleetForecasts() {
           help={HELP}
           empty={{
             title: "No failure forecasts yet",
-            body: "Create one from a saved non-repairable model and list the items you have in service.",
+            body: "Create one from a saved model, for items replaced or repaired when they fail, and list the items you have in service.",
             action: newForecast,
           }}
           head={[
@@ -341,7 +344,7 @@ export default function FleetForecasts() {
           <p className="text-muted m-0">
             {modelKind === "recurrent"
               ? `The forecast counts each item's repeat failures from its age (time since new) under this model — fit one under Modelling › Models › Repairable first if you don't have one yet.${hiddenCovariate ? ` ${hiddenCovariate} covariate model${hiddenCovariate === 1 ? " isn't" : "s aren't"} listed: a forecast can't use one yet, as items carry no covariate values.` : ""} Name items as the model's systems to use each one's own history.`
-              : "The forecast evaluates this model at each item's age (and, for a regression or ALT model, at each item's own conditions) — fit one under Models first if you don't have one yet."}
+              : `The forecast evaluates this model at each item's age (and, for a regression or ALT model, at each item's own conditions) — fit one under Models first if you don't have one yet.${notListed ? ` ${notListed}` : ""}`}
           </p>
         </FormModal>
       )}

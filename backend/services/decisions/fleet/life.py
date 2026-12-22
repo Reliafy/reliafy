@@ -9,8 +9,9 @@ import json
 
 import numpy as np
 
-from backend.services import fleet_strategy
-from backend.services.strategy import _model_from_params, StrategyError
+from backend.services import fleet_strategy, rbd_mixture
+from backend.services.strategy import _model_from_params, StrategyError, fmt_num
+from backend.units import unit_in_text
 from backend.fitting import surpyval_extras
 from backend.errors import client_message
 from backend.warn_capture import ignore_warnings
@@ -21,6 +22,7 @@ from backend.services.decisions.fleet.start import _lead
 from backend.services.decisions.fleet.methods import (
     INTERVAL_LEVEL,
     _forecast_renewals,
+    _cond_prob,
     _forecast_single,
     _period_limits,
     _poisson_interval,
@@ -30,7 +32,41 @@ from backend.services.decisions.fleet.memo import _Memo
 
 
 # The saved results a plain-life forecast reads; nothing else of the model is used.
-_LIFE_RESULT_KEYS = ("params", "distribution_id", "extras", "unit")
+_LIFE_RESULT_KEYS = ("params", "distribution_id", "extras", "unit", "base_distribution_id", "options", "data_range")
+
+#: The share of the expected first failures at ages past the model's data from which the forecast says so.
+PAST_DATA_SHARE = 0.1
+
+
+def _life_model(results: dict):
+    """The model's life: one distribution, or a mixture of two or more groups (built as a diagram's
+    blocks build one, ``rbd_mixture``). Raises ``StrategyError`` for anything else."""
+    if results.get("distribution_id") == rbd_mixture.MIXTURE_ID:
+        try:
+            return rbd_mixture.build(results, "The linked model")
+        except rbd_mixture.MixtureError as exc:
+            raise StrategyError(str(exc)) from None
+    dist, _name = _model_from_params(results.get("distribution_id"), results.get("params"), results.get("extras"))
+    return dist
+
+
+def _past_data(dist, ages, uses, data_range, unit: str) -> str | None:
+    """What to say when much of the forecast's first failures fall at ages no unit in the model's data
+    reached (``data_range.last_seen``): how many of them, and the age the data stop at."""
+    last = (data_range or {}).get("last_seen")
+    if last is None or not np.isfinite(float(last)) or float(last) <= 0:
+        return None
+    last = float(last)
+    ages, uses = np.asarray(ages, dtype=float), np.asarray(uses, dtype=float)
+    with np.errstate(all="ignore"), ignore_warnings():
+        total = float(np.sum(_cond_prob(dist, ages, uses)))
+        inside = float(np.sum(_cond_prob(dist, ages, np.clip(last - ages, 0.0, uses))))
+    past = total - inside
+    if not total > 0 or past / total < PAST_DATA_SHARE:
+        return None
+    u = f" {unit_in_text(unit)}" if unit else ""
+    return (f"{fmt_num(past)} of the {fmt_num(total)} expected first failures are at ages past the oldest in the "
+            f"model's data ({fmt_num(last)}{u}). Past there the forecast rests on the fitted curve alone.")
 
 
 class _LifeInputs:
@@ -58,9 +94,7 @@ def _compute_life(inputs: _LifeInputs) -> dict:
         return {"status": "stale",
                 "reason": "The linked model can't be evaluated as a plain distribution."}
     try:
-        dist, _name = _model_from_params(
-            results.get("distribution_id"), results.get("params"), results.get("extras")
-        )
+        dist = _life_model(results)
     except StrategyError as exc:
         return {"status": "stale", "reason": client_message(exc)}
 
@@ -141,6 +175,9 @@ def _compute_life(inputs: _LifeInputs) -> dict:
     for row, (rate, basis) in zip(out["per_item"], chosen):
         row["rate_used"] = rate
         row["rate_basis"] = basis  # "estimated" | "manual" | "default"
+    past = _past_data(dist, ages, uses, results.get("data_range"), base["unit"])
+    if past:
+        out["warnings"] = [*(out.get("warnings") or []), past]
     if results.get("covariance"):
         # A fitted model: its ranges allow for the fit's own uncertainty too (fit_spread.py).
         from backend.services.decisions.fleet import fit_spread

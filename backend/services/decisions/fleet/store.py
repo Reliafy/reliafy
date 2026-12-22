@@ -26,9 +26,17 @@ from backend.services.decisions.fleet.validation import (
     MODEL_KINDS,
     _clean_items,
     _clean_settings,
+    period_days,
     unit_count,
 )
 from backend.services.decisions.fleet.repairable import REPAIRABLE_FAMILIES
+
+
+NOT_ONE_LIFE_KINDS = ("competing_risks", "nonparametric", "per_demand", "joint", "two_clock", "correlated_lives")
+#: Why a saved model that isn't one life distribution can't drive a forecast (its form's list says so too).
+NOT_ONE_LIFE = ("A forecast needs a life distribution (or a regression, accelerated life or repairable model). A "
+                "model by failure mode, a curve with no distribution, or a count of demands has no life to age each "
+                "item along: fit every failure as one life, or as two groups, and forecast with that.")
 
 
 def create_fleet(db, name: str, model_id: str, owner_id: str, model_kind: str | None = None) -> Fleet:
@@ -43,6 +51,7 @@ def create_fleet(db, name: str, model_id: str, owner_id: str, model_kind: str | 
         raise FleetValidationError(
             f"Unknown model kind '{model_kind}' (life, regression, alt or recurrent).")
     settings = _clean_settings(None)
+    unit = None
     if model_kind == "recurrent":
         doc = recurrent_service.get_model(db, model_id, owner_id)
         if doc is None:
@@ -50,6 +59,7 @@ def create_fleet(db, name: str, model_id: str, owner_id: str, model_kind: str | 
         if (doc.results or {}).get("family", "nhpp") == "regression":
             # Covariate models have no fleet forecast yet: items carry no covariates here.
             raise FleetValidationError(REPAIRABLE_FAMILIES)
+        unit = (doc.results or {}).get("unit")
     elif model_kind == "alt":
         if alt_service.get_model(db, model_id, owner_id) is None:
             raise FleetValidationError("ALT model not found.")
@@ -59,11 +69,18 @@ def create_fleet(db, name: str, model_id: str, owner_id: str, model_kind: str | 
         model = models_service.get_model(db, model_id, owner_id)
         if model is None:
             raise FleetValidationError("Non-repairable model not found.")
-        if (model.results or {}).get("kind") == "regression":
+        kind = (model.results or {}).get("kind")
+        unit = (model.results or {}).get("unit")
+        if kind in NOT_ONE_LIFE_KINDS:
+            raise FleetValidationError(NOT_ONE_LIFE)
+        if kind == "regression":
             model_kind = "regression"
             settings["method"] = "single"
         else:
             model_kind = "life"
+    # A life in calendar time (months in service) passes by itself: a month of it a month.
+    if period_days(unit):
+        settings["default_rate"] = round(period_days(settings["period_label"]) / period_days(unit), 6)
     fleet = Fleet(
         id=uuid.uuid4().hex,
         name=name.strip(),
