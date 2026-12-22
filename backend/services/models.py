@@ -290,12 +290,13 @@ def update_params(db, model_id: str, owner_id: str, distribution: str, params: l
                 version=was + 1, versions=kept[-MAX_VERSIONS:], edited_at=now.isoformat())
     db.models.update_one({"_id": model_id, "owner_id": owner_id}, {"$set": {
         "results": result, "distribution_id": distribution_id, "spec": spec, "updated_at": now,
-        "surpyval_version": getattr(surpyval, "__version__", None)}})
+        "figures_changed_at": now, "surpyval_version": getattr(surpyval, "__version__", None)}})
     _forget_live(model_id)
     from backend.services import workspace_changes
 
     workspace_changes.record_refit(db, model_id, owner_id, before, result)
     model.results, model.spec, model.distribution_id, model.updated_at = result, spec, distribution_id, now
+    model.figures_changed_at = now
     return model
 
 
@@ -441,7 +442,7 @@ def update_fit(
         "options": result.get("options") or None,
         **({"covariate_units": result["covariate_units"]} if result.get("covariate_units") else {}),
     }
-    model.updated_at = datetime.now(timezone.utc)
+    model.updated_at = model.figures_changed_at = datetime.now(timezone.utc)
     fcache = (result.get("functions") or {}).get("model_id")
     model.serialized = fitting.serialize_live(fcache) if (fcache and result.get("kind") != "regression") else None
     db.models.update_one(
@@ -454,6 +455,7 @@ def update_fit(
             "serialized": model.serialized,
             "surpyval_version": getattr(surpyval, "__version__", None),
             "updated_at": model.updated_at,
+            "figures_changed_at": model.figures_changed_at,
         }},
     )
     # The cached live model is stale now: this refit's takes its place.
@@ -464,6 +466,21 @@ def update_fit(
 
     workspace_changes.record_refit(db, model_id, owner_id, before_results, result)
     return model
+
+
+def figures_changed_at(db, model: Model) -> str | None:
+    """When the model's figures last changed (ISO), or None when that isn't known. For a model saved before
+    the date was recorded: its last change of parameters (``spec.edited_at``) or the last refit logged."""
+    if model.figures_changed_at is not None:
+        return model.figures_changed_at.isoformat()
+    edited = (model.spec or {}).get("edited_at")
+    if edited:
+        return str(edited)
+    row = db.model_refits.find_one({"model_id": model.id}, {"at": 1}, sort=[("at", -1)])
+    if row is None or not isinstance(row.get("at"), datetime):
+        return None
+    at = row["at"]
+    return (at if at.tzinfo else at.replace(tzinfo=timezone.utc)).isoformat()
 
 
 def rename_model(db, model_id: str, name: str, owner_id: str) -> Model:

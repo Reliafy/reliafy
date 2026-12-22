@@ -26,7 +26,7 @@ import { SequentialResult } from "../components/SequentialTestPlan.jsx";
 import { ComparisonResult } from "../components/ComparisonPlan.jsx";
 import IntervalAnalysisResult from "../components/IntervalAnalysisResult.jsx";
 import PreviewTable from "../components/PreviewTable.jsx";
-import { shareExpiryText, sharedRowsHeading } from "../sharedRows.js";
+import { figuresDateText, shareExpiryText, sharedRowsHeading } from "../sharedRows.js";
 import PublicRbd from "../components/PublicRbd.jsx";
 import ReportView from "./PublicReport.jsx";
 import { downloadPublicModelPython, getPublicArtifact, unlockPublicLink } from "../api.js";
@@ -353,6 +353,8 @@ export default function PublicArtifact() {
     };
   }, [data]);
 
+  const dates = data ? [figuresDateText(data.collection, data.artifact), shareExpiryText(data.expires_at)].filter(Boolean) : [];
+
   return (
     <div className="landing public-page">
       <header className="landing-nav share-bar">
@@ -373,9 +375,7 @@ export default function PublicArtifact() {
         {!error && !locked && !data && (
           <div style={{ margin: "3rem auto", maxWidth: 520 }}><Loading card /></div>
         )}
-        {data && shareExpiryText(data.expires_at) && (
-          <p className="text-muted sm public-app share-expiry">{shareExpiryText(data.expires_at)}</p>
-        )}
+        {dates.length > 0 && <p className="text-muted sm public-app share-dates">{dates.join(" · ")}</p>}
         {data?.collection === "reports" && (
           <div className="app public-app">
             <ReportView report={data.artifact} sharedBy={data.shared_by} Item={Body} />

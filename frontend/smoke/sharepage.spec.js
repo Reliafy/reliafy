@@ -56,6 +56,8 @@ test("a shared model opens its page, figures first", async ({ page, problems }) 
   await open(page, `/p/${modelToken}`);
   expect(new URL(page.url()).pathname).toBe(`/p/${modelToken}`);
   await expect(page.getByRole("heading", { name: "Smoke share — booster pump seals" })).toBeVisible();
+  // The page shows the model as it is now, so it dates its figures.
+  await expect(page.getByText(/^Figures last changed \d{1,2} \w{3} \d{4}$/)).toBeVisible();
   await expect(page.getByTestId("plain-answer")).toHaveCount(0);
   await bare(page);
   await expectHealthy(page, problems, { label: "/p/<model>", root: "#root", chart: true });

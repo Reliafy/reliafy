@@ -409,11 +409,12 @@ def save_projection(db, doc: RecurrentModelDoc, payload: dict, mode_column: str 
     now = _now()
     db.recurrent_models.update_one(
         {"_id": doc.id, "owner_id": owner_id},
-        {"$set": {"spec.projection": settings, "results.projection": payload, "updated_at": now}},
+        {"$set": {"spec.projection": settings, "results.projection": payload, "updated_at": now,
+                  "figures_changed_at": now}},
     )
     doc.spec = {**(doc.spec or {}), "projection": settings}
     doc.results = {**(doc.results or {}), "projection": payload}
-    doc.updated_at = now
+    doc.updated_at = doc.figures_changed_at = now
 
 
 def prediction_check(db, doc: RecurrentModelDoc) -> dict:

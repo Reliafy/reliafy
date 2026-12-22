@@ -747,7 +747,7 @@ def copy_model(db, lib: dict, doc: dict, owner_id: str, name: Optional[str] = No
                            "(Use as a model…).")
     now = _now()
     body = {**snap["doc"], "id": uuid.uuid4().hex, "owner_id": owner_id, "dataset_id": dataset_id or "",
-            "created_at": now, "updated_at": now, "from_library": provenance(lib, doc)}
+            "created_at": now, "updated_at": now, "figures_changed_at": now, "from_library": provenance(lib, doc)}
     if name:
         body["name"] = _text(name, "a name", user_lib.MAX_NAME, required=True)
     model = _model_cls(coll)(**{k: v for k, v in body.items() if k != "_id"})

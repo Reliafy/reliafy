@@ -37,6 +37,7 @@ def get_model(
 
         model.results = competing_risks.refreshed(session, model)
     detail = _model_detail(model, ctx)
+    detail["figures_changed_at"] = models_service.figures_changed_at(session, model)
     # "5 failed, 7 running" (#303), for a model saved before fits recorded it.
     split = model_split.split_for_model(session, model)
     if split is not None:

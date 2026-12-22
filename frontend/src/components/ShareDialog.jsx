@@ -190,7 +190,8 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
       <label className="field-label">Public links</label>
       <p className="text-muted" style={{ margin: "0.2rem 0 0.5rem" }}>
         Anyone with a link can view it — no account needed. Read-only,
-        revocable, and it includes the linked analyses this one relies on.
+        revocable, and it includes the linked analyses this one relies on. A link
+        shows it as it is now: changes you make later will show.
       </p>
 
       {(links || []).map((link) => (

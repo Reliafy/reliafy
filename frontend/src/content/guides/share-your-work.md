@@ -21,6 +21,11 @@ link**. You get a URL that anyone can open, with no account and no sign-in,
 showing a read-only view of the result, with the analyses it relies on. A link
 that expires says so at the top of the page: *Link expires on 13 Dec 2026*.
 
+A link shows the result as it is now, not as it was when you sent it: refit the
+model and the page shows the new numbers. So a shared model gives the date at the
+top too, *Figures last changed 22 Dec 2026*. A new name doesn't move it. A model
+saved before Reliafy kept that date shows the day it was saved.
+
 ![The Share dialog: share with a colleague by email, or create a public link](/guides/img/share-01-dialog.png)
 
 This is the right choice for a contractor, a vendor, a regulator, or a manager

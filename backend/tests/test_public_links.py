@@ -5,6 +5,7 @@ import matplotlib
 matplotlib.use("Agg")
 
 import io
+from datetime import datetime, timezone
 
 import mongomock
 import numpy as np
@@ -103,6 +104,94 @@ def test_the_public_page_says_when_its_link_expires(client):
     client.act_as(None)
     data = client.get(f"/api/public/{made['token']}").json()
     assert made["expires_at"] and data["expires_at"][:10] == str(made["expires_at"])[:10]
+
+
+def _shared(client, collection, model_id):
+    """The artifact on a new public link's page, read signed out; signed in again after."""
+    client.act_as(A)
+    token = client.post("/api/public-links", json={"collection": collection, "artifact_id": model_id}).json()["token"]
+    client.act_as(None)
+    page = client.get(f"/api/public/{token}")
+    assert page.status_code == 200, page.text
+    client.act_as(A)
+    return page.json()["artifact"]
+
+
+def _backdate(client, collection, model_id, day=3):
+    """As if the model had been saved on a November day, with every date it keeps."""
+    then = datetime(2026, 11, day, 9, 0, tzinfo=timezone.utc)
+    client.db[collection].update_one({"_id": model_id}, {"$set": {
+        "created_at": then, "updated_at": then, "figures_changed_at": then}})
+
+
+def test_a_shared_model_says_when_its_figures_last_changed(client):
+    """A link shows the model as it is now: a refit moves the date its page gives, a rename doesn't."""
+    client.act_as(A)
+    model_id = _save_model(client)
+    first = _shared(client, "models", model_id)
+    assert first["figures_changed_at"] and first["figures_changed_at"][:16] == first["created_at"][:16]
+    _backdate(client, "models", model_id)
+
+    client.act_as(A)
+    assert client.patch(f"/api/models/{model_id}", json={"name": "Pump bearings, site A"}).status_code == 200
+    renamed = _shared(client, "models", model_id)
+    assert renamed["name"] == "Pump bearings, site A" and renamed["updated_at"][:10] != "2026-11-03"
+    assert renamed["figures_changed_at"][:10] == "2026-11-03"
+
+    refit = client.put(f"/api/models/{model_id}/fit", json={"distribution": "exponential", "mapping": {"x": "hours"}})
+    assert refit.status_code == 200, refit.text
+    assert _shared(client, "models", model_id)["figures_changed_at"][:10] != "2026-11-03"
+
+
+def test_a_change_of_parameters_moves_the_figures_date(client):
+    client.act_as(A)
+    body = {"name": "Seal life", "distribution": "weibull", "unit": "hours",
+            "params": [{"name": "alpha", "value": 1000}, {"name": "beta", "value": 2}]}
+    model_id = client.post("/api/models/from-params", json=body).json()["id"]
+    _backdate(client, "models", model_id)
+    edit = {k: v for k, v in body.items() if k != "name"}
+    edit["params"] = [{"name": "alpha", "value": 1200}, {"name": "beta", "value": 2}]
+    assert client.put(f"/api/models/{model_id}/params", json=edit).status_code == 200
+    changed = client.db.models.find_one({"_id": model_id})
+    assert _shared(client, "models", model_id)["figures_changed_at"][:10] != "2026-11-03"
+    # One edited before the date was kept: its last version's own date.
+    client.db.models.update_one({"_id": model_id}, {"$unset": {"figures_changed_at": ""}})
+    assert _shared(client, "models", model_id)["figures_changed_at"] == changed["spec"]["edited_at"]
+
+
+def test_a_model_saved_before_the_date_was_kept_gives_its_last_logged_refit_or_none(client):
+    client.act_as(A)
+    model_id = _save_model(client)
+    client.db.models.update_one({"_id": model_id}, {"$unset": {"figures_changed_at": ""}})
+    page = _shared(client, "models", model_id)
+    assert page["figures_changed_at"] is None and page["created_at"]  # the page says when it was saved
+    for day in (5, 9, 7):
+        client.db.model_refits.insert_one({"_id": f"r{day}", "model_id": model_id, "owner_id": A,
+                                           "at": datetime(2026, 11, day, tzinfo=timezone.utc)})
+    assert _shared(client, "models", model_id)["figures_changed_at"][:10] == "2026-11-09"
+
+
+def test_repairable_and_degradation_models_carry_the_date_too(client):
+    client.act_as(A)
+    rep = client.post("/api/recurrent/from-params", data={"name": "Compressor", "model": "crow_amsaa", "alpha": 100,
+                                                          "beta": 0.8, "horizon": 500, "unit": "hours"})
+    assert rep.status_code == 200, rep.text
+    rows = "unit,h,wear\n" + "\n".join(f"{u},{h},{h * (0.01 + 0.001 * i)}" for i, u in enumerate("abcd")
+                                       for h in (100, 200, 300, 400))
+    deg = client.post("/api/degradation/models", data={"name": "Liner wear", "i": "unit", "x": "h", "y": "wear",
+                                                       "threshold": 8, "path_model": "linear", "unit": "hours"},
+                      files={"file": ("wear.csv", io.BytesIO(rows.encode()), "text/csv")})
+    assert deg.status_code == 200, deg.text
+    for collection, url, model_id in (("recurrent_models", "/api/recurrent/models", rep.json()["id"]),
+                                      ("degradation_models", "/api/degradation/models", deg.json()["id"])):
+        assert _shared(client, collection, model_id)["figures_changed_at"]
+        _backdate(client, collection, model_id)
+        assert client.patch(f"{url}/{model_id}", json={"name": "Renamed"}).status_code == 200
+        page = _shared(client, collection, model_id)
+        assert page["name"] == "Renamed" and page["figures_changed_at"][:10] == "2026-11-03"
+        client.db[collection].update_one({"_id": model_id}, {"$unset": {"figures_changed_at": ""}})
+        page = _shared(client, collection, model_id)
+        assert page["figures_changed_at"] is None and page["created_at"][:10] == "2026-11-03"
 
 
 def test_public_payload_has_no_identities(client):

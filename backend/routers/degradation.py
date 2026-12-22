@@ -45,6 +45,7 @@ def _model_summary(doc, ctx: AccessCtx, n_items: int = 0) -> dict:
         "updated_by": (doc.updated_by or {}).get("name"),
         "created_at": doc.created_at.isoformat(),
         "updated_at": doc.updated_at.isoformat(),
+        "figures_changed_at": doc.figures_changed_at.isoformat() if doc.figures_changed_at else None,
     }
 
 
