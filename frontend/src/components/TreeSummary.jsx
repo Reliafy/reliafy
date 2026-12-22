@@ -7,6 +7,7 @@ import ClampLines from "./ui/ClampLines.jsx";
 import { fmtDate, fmtDated } from "./MaintenanceParts.jsx";
 import { RowIcon } from "./TreePane.jsx";
 import { FailedLine, OpenReports } from "./ReportedFailure.jsx";
+import { TreeCapNotice } from "./StorageCap.jsx";
 import OperatingContextCard from "./OperatingContextCard.jsx";
 import ForecastLinks from "./ForecastLinks.jsx";
 import { byName, insideWords, summaryStatus } from "../assetTree.js";
@@ -486,7 +487,7 @@ function insideChips(k) {
   );
 }
 
-function Inside({ r, display, onSelect, add, here = null, design = false, more = [], redundancy = null }) {
+function Inside({ r, display, onSelect, version = 0, add, here = null, design = false, more = [], redundancy = null }) {
   const [sort, setSort] = useState("tree");
   // Work management off (workManagement.js): no sort by overdue or open work.
   const workOrders = useWorkManagementOn();
@@ -511,6 +512,7 @@ function Inside({ r, display, onSelect, add, here = null, design = false, more =
     const s = k.sum;
     if (design) return [k.ref.position_class, s.positions ? `${n(s.positions, "position")} inside` : null].filter(Boolean).join(" · ");
     return [
+      k.ref.tag,
       k.ref.item?.name || (k.type === "pos" && k.ref.position_class ? "Nothing fitted" : null),
       s.positions ? `${n(s.positions, "position")} inside` : null,
       s.next_due ? `next due ${fmtDate(s.next_due)}` : null,
@@ -550,6 +552,7 @@ function Inside({ r, display, onSelect, add, here = null, design = false, more =
       {kids.length > SHOWN_INSIDE && (
         <p className="text-muted sm m-0">Showing the first {SHOWN_INSIDE} of {formatCount(kids.length)}. Filter the tree to find the rest.</p>
       )}
+      {(add || here) && !design && <TreeCapNotice refreshKey={version} />}
       {here && (
         <AddRow onClick={here.onSelect} disabled={here.disabled}>
           {here.label}{here.disabled && here.reason ? <span className="sr-only">: {here.reason}</span> : null}
@@ -915,7 +918,7 @@ export default function TreeSummary({
       {cmms && row.type === "pos" && (
         <OperatingContextCard positionId={row.key} state={position} onSaved={onContextSaved} />
       )}
-      <Inside r={row} display={display} onSelect={onSelect} add={add} here={here} design={design} more={more} redundancy={redundancy} />
+      <Inside r={row} display={display} onSelect={onSelect} version={version} add={add} here={here} design={design} more={more} redundancy={redundancy} />
       {bulkKind === "several" && (
         <AddSeveral key={`${row.key}:several`} parent={{ id: row.key, name: row.ref.name || "this position" }}
                     onChanged={bulkChanged} onClose={bulkClose} />

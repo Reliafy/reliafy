@@ -537,3 +537,38 @@ def test_counter_cells_are_checked_by_row(m):
     assert "isn't a unit of use" in texts[3]
     assert "isn't a number" in texts[4]
     assert "in the future" in texts[5]
+
+
+def test_a_plain_equipment_list_goes_in_as_it_is(m):
+    """Equipment, Tag, Unit fitted, Serial, Fitted on: refused for having no Path column, though
+    every column says what it is."""
+    text = ("No,Equipment,Tag,Unit fitted,Serial,Fitted on\n1,Dosing skid,,,,\n"
+            "2,Dosing pump A,DP-1A,Diaphragm pump,GD41505,2024-08-19\n"
+            "3,Dosing pump B,DP-1B,Diaphragm pump,GD41939,2025-03-04\n"
+            "4,Dosing pump 1 A,DP1A,Diaphragm pump,GD41505,2024-08-19\n")
+    sheets = hierarchy.read_file(text.encode(), "list.csv")
+    dry = hierarchy.run(m, sheets, dry_run=True)
+    assert dry["ok"], dry["problems"]
+    assert dry["columns"] == {
+        "read": [{"heading": "Equipment", "as": "Name"}, {"heading": "Unit fitted", "as": "Fitted item"},
+                 {"heading": "Serial", "as": "Item serial"}, {"heading": "Fitted on", "as": "Installed on"}],
+        "unused": ["No"], "flat": True}
+    # One pump listed twice: its serial is on two rows, and its tag is written two ways.
+    assert {(n["row"], n["text"]) for n in dry["notes"]} >= {
+        (5, "The tag DP1A is on row 3 too, as DP-1A."),
+        (5, "Serial GD41505 is on row 3 too: importing both makes two items with that serial. If it's one item, "
+            "remove a row.")}
+    hierarchy.run(m, sheets, dry_run=False)
+    pump = next(p for p in m.tree() if p["name"] == "Dosing pump A")
+    assert m.position(pump["id"])["fitted"]["item"]["serial"] == "GD41505"
+    # Another position with that serial: noted against the one that's there.
+    more = hierarchy.read_file(b"Name,Fitted item,Serial,Installed on\nSpare skid,Pump,GD41505,2026-01-05\n", "more.csv")
+    notes = [n["text"] for n in hierarchy.run(m, more, dry_run=True)["notes"]]
+    assert any(x.startswith("Diaphragm pump in Reliafy has the serial GD41505 already") for x in notes)
+
+
+def test_a_paths_own_equipment_column_is_still_the_item(m):
+    sheets = hierarchy.read_file(b"Path,Equipment,Installed on\nPlant > Pump,Seal kit,2026-01-05\n", "a.csv")
+    assert hierarchy.run(m, sheets, dry_run=True)["columns"]["read"] == [{"heading": "Equipment", "as": "Fitted item"}]
+    none = hierarchy.run(m, hierarchy.read_file(b"Colour,Size\nred,2\n", "b.csv"), dry_run=True)
+    assert "call it Path" in none["problems"][0]["text"]

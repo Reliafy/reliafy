@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import { createMaintenancePosition, importMaintenanceSheet, setTeamTimeZone } from "../api.js";
 import { Field, PositionPicker } from "../components/MaintenanceParts.jsx";
 import FormModal from "../components/ui/FormModal.jsx";
+import { TreeCapNotice } from "../components/StorageCap.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { browserTimeZone, shouldSuggestTimeZone } from "../workspaceDate.js";
 import { itemAtText, subjectBadge, subjectPath } from "../maintenanceSubjects.js";
@@ -97,6 +98,7 @@ export function NewPositionModal({ positions, parentId = null, parentName = "", 
         name, tag, position_class: positionClass, parent_id: parent, ...(location ? { location_id: location } : {}),
       }), { parentId: parent || null, locationId: location || null })}
     >
+      <TreeCapNotice />
       <Field label="Name" text={name} hint={DESCRIPTION_HINT} help="What it does, such as Hot water system or Pump A.">
         <TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} />
       </Field>

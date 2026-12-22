@@ -75,6 +75,7 @@ import { typedNumber } from "../typedNumber.js";
 import { firstReading } from "../addCounter.js";
 import Panel from "../components/Panel.jsx";
 import { FailedLine, OpenReports } from "../components/ReportedFailure.jsx";
+import { TreeCapNotice } from "../components/StorageCap.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 
@@ -328,6 +329,7 @@ function FitModal({ positionId, position = null, onClose, onDone }) {
                  new_item: { name, serial, part_number: partNumber, manufacturer },
                  ...(unknown ? { date_unknown: true } : { on: onText, from_precision: on.precision }),
                }))}>
+      <TreeCapNotice />
       {/* The target named (a pump's Fit an item was taken for its impeller's): a part inside goes in at its own position. */}
       {fitInsideNote(position) && <p className="text-muted">{fitInsideNote(position)}</p>}
       {/* Item vs serial (a serial typed into Item became the item's name, with no serial). */}

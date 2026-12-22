@@ -31,6 +31,19 @@ export function previewLines(r) {
   return out;
 }
 
+// How the file's own headings were read, when they aren't the export's: [{key, text}].
+export function columnLines(r) {
+  const c = r?.columns;
+  if (!c) return [];
+  const out = [];
+  if (c.read?.length) out.push({ key: "read", text: `Columns read as: ${c.read.map((x) => `${x.heading} → ${x.as}`).join(", ")}.` });
+  if (c.unused?.length) out.push({ key: "unused", text: `Not used: ${c.unused.join(", ")}.` });
+  if (c.flat && r.positions_created > 1) {
+    out.push({ key: "flat", text: "Nothing in the file says what sits inside what, so each new position goes in at the top, as an asset of its own. To put them inside each other, add a Path column (Dosing skid > Pump A), or move them afterwards." });
+  }
+  return out;
+}
+
 // Positions under the file's top rows that the file leaves out: never deleted.
 export function notInFileText(r) {
   const count = r?.not_in_file || 0;
@@ -72,7 +85,7 @@ export function sortedByRow(list) {
 export function importBlocker(r, { viewOnly = null } = {}) {
   if (viewOnly) return viewOnly;
   if (!r) return "Check the file first.";
-  if (r.problem_count || (r.problems || []).length) return "Fix the problems in the file, then check it again.";
+  if (r.problem_count || (r.problems || []).length) return "Fix the problems in the file, then choose it again.";
   if (r.cap) return "The file is too big for the Free plan.";
   const changes = ["positions_created", "positions_updated", "positions_moved", "locations_created", "classes_created",
     "items_created", "items_updated", "locations_updated", "classes_updated", "counters_created", "readings_added"].some((k) => r[k]);

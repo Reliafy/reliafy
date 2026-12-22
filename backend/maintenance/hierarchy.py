@@ -5,7 +5,7 @@ a sheet made by hand.
 One file format for both directions. The workbook's sheets:
 
 * ``Hierarchy``: one row per position (the functional tree), with the item fitted
-  there now. Columns: COLUMNS.
+  there now. Columns: COLUMNS (hierarchy_columns.py).
 * ``Locations`` (optional): the physical tree, one row per location: ID, Path,
   Description. Locations no position names still come across.
 * ``Classes`` (optional): the item class taxonomy: ID, Path, Code, Description.
@@ -55,6 +55,9 @@ import io
 import re
 
 from backend.maintenance.core import free_caps
+from backend.maintenance.hierarchy_columns import (
+    CLASS_COLUMNS, COLUMNS, HEADINGS, LOCATION_COLUMNS, SIDE_ALIASES, _columns, _norm, columns_read, hierarchy_columns,
+)
 from backend.maintenance.service import (
     MAX_ITEM_CLASSES, MAX_ITEMS, MAX_POSITIONS, USAGE_UNITS, Invalid, Maintenance, NotFound, _is_calendar,
     _norm_unit, _readings, _text, dated,
@@ -66,80 +69,6 @@ MAX_ROWS = 20_000  # a whole register's positions (MAX_POSITIONS) in one file
 MAX_COLS = 50
 MAX_CELL = 2000
 MAX_PROBLEMS = 200  # listed; the count says how many in all
-
-# The Hierarchy sheet's columns, in order: (field, heading, what it is).
-COLUMNS = [
-    ("id", "ID", "Reliafy's id for the position. Leave it as exported: it's how a row finds its position again "
-                 "when a name or path changes. Blank for a new position (or your own codes: an ID only needs to "
-                 "be unique in the file, for Parent ID)."),
-    ("parent_id", "Parent ID", "The ID of the position it sits inside. Used only when Path is blank; written for "
-                               "reference and for sheets from systems that list a parent rather than a path."),
-    ("path", "Path", "Where it sits: every level from the top, separated by ' > ' (Plant 1 > Unit 2 > Feed pump A). "
-                     "Change it to move a position. Its parent must be in the file or already in Reliafy."),
-    ("name", "Name", "The position's name. Blank: the last part of the Path. Change it to rename (keep the Path "
-                     "as it was, or change both)."),
-    ("tag", "Tag", "Its tag or functional location code (P-101)."),
-    ("position_class", "Position class", "What kind of position it is, to compare like with like "
-                                         "(Centrifugal pump)."),
-    ("description", "Description", "A short line on what it is."),
-    ("location", "Location", "Where it physically is, as a path (Site A > Pump house), when set on the position "
-                             "itself; positions inside it are there too. Made if it doesn't exist."),
-    ("item_id", "Item ID", "Reliafy's id for the item fitted there now (as exported)."),
-    ("item", "Fitted item", "The item fitted there now (its name)."),
-    ("serial", "Item serial", "The item's serial number."),
-    ("part_number", "Item part number", "The item's part number."),
-    ("manufacturer", "Item manufacturer", "Who made it."),
-    ("model", "Item model", "Its model."),
-    ("item_class", "Item class", "The item's class, as a path in the class taxonomy (Rotating > Pump). Made if "
-                                 "it doesn't exist."),
-    ("installed_on", "Installed on", "When the item went in: a date (2024-03-15), or a month (2024-03) or year "
-                                     "(2024) when that's all that's known, or unknown when nobody knows (its age is then counted "
-                                     "from the import, the least it can be, and results say so). Required "
-                                     "for a newly fitted item."),
-    ("counter", "Counter", "Optional: what the position's counter counts, its unit (hours, cycles, km, starts). "
-                           "With a Reading, a counter read by hand is added where the position has none in "
-                           "that unit."),
-    ("reading", "Reading", "The counter's reading, a number (3000). Counters only go up: one earlier than the "
-                           "counter's last reading is left alone."),
-    ("read_on", "Read on", "When it was read: a date (2026-12-06). Blank: the day of the import."),
-]
-HEADINGS = [h for _, h, _ in COLUMNS]
-LOCATION_COLUMNS = [("id", "ID", "Reliafy's id for the location."),
-                    ("path", "Path", "Where it sits, every level from the top (Site A > Pump house)."),
-                    ("description", "Description", "A short line on what it is.")]
-CLASS_COLUMNS = [("id", "ID", "Reliafy's id for the item class."),
-                 ("path", "Path", "Its place in the taxonomy (Rotating > Pump > Centrifugal)."),
-                 ("code", "Code", "Your own code for it (to map to a standard you hold)."),
-                 ("description", "Description", "A short line on what it is.")]
-
-# Other names a column may go by in a sheet made elsewhere (matched without case or punctuation).
-ALIASES = {
-    "id": ("id", "position id", "floc id", "key"),
-    "parent_id": ("parent id", "parent", "parent key", "superior", "superior floc"),
-    "path": ("path", "position path", "position", "functional location", "floc", "hierarchy"),
-    "name": ("name", "position name", "position name only", "title"),
-    "tag": ("tag", "tag number", "floc code", "code"),
-    "position_class": ("position class", "class", "equipment class", "type"),
-    "description": ("description", "notes", "note"),
-    "location": ("location", "location path", "site", "physical location"),
-    "item_id": ("item id",),
-    "item": ("fitted item", "item", "equipment", "item name"),
-    "serial": ("item serial", "serial", "serial number", "serial no", "sn"),
-    "part_number": ("item part number", "part number", "part no", "pn"),
-    "manufacturer": ("item manufacturer", "manufacturer", "make", "oem"),
-    "model": ("item model", "model", "model number"),
-    "item_class": ("item class",),
-    "installed_on": ("installed on", "installed", "install date", "fitted", "fitted on", "in service"),
-    "counter": ("counter", "counter unit", "meter", "meter unit"),
-    "reading": ("reading", "counter reading", "meter reading"),
-    "read_on": ("read on", "reading date", "read date", "reading on"),
-}
-SIDE_ALIASES = {"id": ("id",), "path": ("path", "location", "class", "name"), "code": ("code",),
-                "description": ("description", "notes")}
-
-
-def _norm(text) -> str:
-    return re.sub(r"[^a-z0-9]+", " ", str(text or "").lower()).strip()
 
 
 def split_path(value) -> list[str]:
@@ -157,23 +86,6 @@ def _squash(text) -> str:
 
 def _key(parts) -> str:
     return "\x1f".join(_norm(p) or p.lower() for p in parts)
-
-
-def _columns(header, aliases) -> dict[str, str]:
-    """Which sheet column feeds each field: the exact heading first, then an alias."""
-    normed: dict[str, str] = {}
-    for h in header:
-        normed.setdefault(_norm(h), h)
-    out: dict[str, str] = {}
-    taken: set[str] = set()
-    for field, names in aliases.items():
-        for name in names:
-            h = normed.get(_norm(name))
-            if h is not None and h not in taken:
-                out[field] = h
-                taken.add(h)
-                break
-    return out
 
 
 # ---- the workspace as the sheet sees it -------------------------------------------------
@@ -632,6 +544,7 @@ class _Plan:
         self.class_new: dict[str, dict] = {}
         self.class_update: dict[str, dict] = {}
         self.cols: dict[str, str] = {}
+        self.header: list[str] = []
         self.matched: dict[str, _Row] = {}
         self.left_out: dict[str, int] = {}  # column -> rows that filled it in, for an account without it
 
@@ -753,11 +666,12 @@ class _Plan:
         header: dict[str, None] = {}
         for _, raw in rows:  # rows given directly may each name a few columns
             header.update(dict.fromkeys(raw))
-        cols = _columns(list(header), ALIASES)
+        cols = hierarchy_columns(list(header))
         self.cols = cols
+        self.header = list(header)
         if "path" not in cols and "name" not in cols:
-            self.problem(HIERARCHY, None, "There's no Path column (Plant 1 > Unit 2 > Feed pump A), or Name with "
-                                          "Parent ID.")
+            self.problem(HIERARCHY, None, "There's no column with the positions' names: call it Path (Plant 1 > "
+                                          "Unit 2 > Feed pump A), Name or Equipment.")
             return
         for n, raw in rows:
             r = _Row(n, raw)
@@ -1096,15 +1010,17 @@ class _Plan:
 
     def tag_notes(self) -> None:
         """A tag on two rows, or on a position the file doesn't name: noted, not stopped (a tag
-        needn't be unique, but two usually means a typing slip)."""
+        needn't be unique, but two usually means a typing slip). DP-1A and DP1A are one tag."""
         reg = self.reg
         first: dict[str, _Row] = {}
         for r in self.rows:
-            tag = _norm(r.fields["tag"])
+            tag = _norm(r.fields["tag"]).replace(" ", "")
             if not tag:
                 continue
             if tag in first:
-                self.note(HIERARCHY, r.n, f"The tag {r.fields['tag']} is on row {first[tag].n} too.")
+                other = first[tag].fields["tag"]
+                self.note(HIERARCHY, r.n, f"The tag {r.fields['tag']} is on row {first[tag].n} too"
+                                          f"{'' if other == r.fields['tag'] else f', as {other}'}.")
             else:
                 first[tag] = r
         if not first:
@@ -1112,11 +1028,28 @@ class _Plan:
         in_file = {r.id for r in self.rows if r.id} | {pid for r in self.rows if r.path for pid in
                                                         reg.by_key.get(_key(r.path), [])}
         for pid, p in reg.positions.items():
-            tag = _norm(p.get("tag"))
+            tag = _norm(p.get("tag")).replace(" ", "")
             if tag in first and pid not in in_file:
                 r = first.pop(tag)
                 self.note(HIERARCHY, r.n, f"The tag {r.fields['tag']} is on {SEP.join(reg.path(pid))} in Reliafy "
                                           "already.")
+
+    def serial_notes(self) -> None:
+        """One serial fitted twice: on two rows, or on an item in Reliafy already. Noted, not
+        stopped (two makers can use one number), but it's usually the same item listed twice."""
+        first: dict[str, _Row] = {}
+        known = {_norm(i.get("serial")): i for i in self.reg.items.values() if i.get("serial") and not i.get("retired")}
+        for r in self.rows:
+            serial = _norm(r.item["serial"])
+            if r.bad or not serial or (r.item.get("action") or ("",))[0] != "fit" or r.item["action"][1]:
+                continue
+            if serial in first:
+                self.note(HIERARCHY, r.n, f"Serial {r.item['serial']} is on row {first[serial].n} too: importing both "
+                                          "makes two items with that serial. If it's one item, remove a row.")
+            elif serial in known:
+                self.note(HIERARCHY, r.n, f"{known[serial].get('name')} in Reliafy has the serial {r.item['serial']} "
+                                          "already: importing this makes a second item with it.")
+            first.setdefault(serial, r)
 
     def updates(self, r: _Row) -> dict:
         """What changes on a matched position (blank cells change nothing)."""
@@ -1208,7 +1141,7 @@ class _Plan:
         }
         out = {"dry_run": dry_run, "ok": self.n_problems == 0 and cap is None, "cap": cap, **counts,
                "problems": self.problems, "problem_count": self.n_problems, "notes": self.notes,
-               "limits": limits, "moves": [{"row": r.n, "name": r.name, "from": SEP.join(reg.path(r.match)),
+               "limits": limits, "columns": columns_read(self.header, self.cols), "moves": [{"row": r.n, "name": r.name, "from": SEP.join(reg.path(r.match)),
                                             "to": SEP.join(self.final_path(r))} for r in moved[:50]],
                "summary": summary_text(counts, self.n_problems, dry_run, fits=cap is None)}
         return out
@@ -1443,6 +1376,7 @@ def run(m: Maintenance, sheets: dict, dry_run: bool = True) -> dict:
     plan.side_sheets(sheets)
     plan.hierarchy(sheets.get("hierarchy") or [])
     plan.counters()
+    plan.serial_notes()
     out = plan.report(dry_run)
     if dry_run:
         return out

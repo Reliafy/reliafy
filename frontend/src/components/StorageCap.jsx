@@ -8,12 +8,9 @@ import Button from "./ui/Button.jsx";
 import { isRetryable, plainLoadError } from "./loadFailed.js";
 import { errorText, isCapRefusal, storageCapReached } from "../plan.js";
 
-// A list page's note when the Free plan's storage limit for ``kind`` is used
-// up: what the limit is, that Pro removes it, and the Pro link (ProPrompt). ``one`` and
-// ``many`` name the item ("saved reliability prediction"). ``refreshKey``
-// re-reads the count (after a delete). ``children``: what to do about it here, in place of the usual
-// "Pro has unlimited…, or delete one". Shows nothing on Pro or self-hosted.
-export function StorageCapNotice({ kind, one, many, refreshKey = 0, children = null }) {
+// {used, cap} when the plan's storage limit for ``kind`` is used up, else null (Pro, self-hosted, or
+// not read yet).
+export function useCapReached(kind, refreshKey = 0) {
   const config = useAppConfig();
   const [hit, setHit] = useState(null);
   useEffect(() => {
@@ -22,6 +19,31 @@ export function StorageCapNotice({ kind, one, many, refreshKey = 0, children = n
     getBilling().then((b) => { if (alive) setHit(storageCapReached(b, kind)); }).catch(() => {});
     return () => { alive = false; };
   }, [config.billing, kind, refreshKey]);
+  return hit;
+}
+
+// The asset tree's limit, where a line would be added (a position, an item to fit, a location): said
+// before the form is filled in, not after. ``hit``: useCapReached("tree_lines"), when the caller has
+// it (to grey its button); else it's read here.
+export function TreeCapNotice({ hit = undefined, refreshKey = 0 }) {
+  return hit === undefined ? <ReadTreeCap refreshKey={refreshKey} /> : hit ? (
+    <ProPrompt>
+      The Free plan keeps {hit.cap} lines in the asset tree (positions, items and locations together), and you have{" "}
+      {hit.used}. Pro has no limit on them, or delete one you no longer need to add another.
+    </ProPrompt>
+  ) : null;
+}
+function ReadTreeCap({ refreshKey }) {
+  return <TreeCapNotice hit={useCapReached("tree_lines", refreshKey)} />;
+}
+
+// A list page's note when the Free plan's storage limit for ``kind`` is used
+// up: what the limit is, that Pro removes it, and the Pro link (ProPrompt). ``one`` and
+// ``many`` name the item ("saved reliability prediction"). ``refreshKey``
+// re-reads the count (after a delete). ``children``: what to do about it here, in place of the usual
+// "Pro has unlimited…, or delete one". Shows nothing on Pro or self-hosted.
+export function StorageCapNotice({ kind, one, many, refreshKey = 0, children = null }) {
+  const hit = useCapReached(kind, refreshKey);
   if (!hit) return null;
   return (
     <ProPrompt>

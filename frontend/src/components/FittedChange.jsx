@@ -10,6 +10,7 @@ import { FailureModePicker, fmtDate } from "./MaintenanceParts.jsx";
 import { failureModeBody, failureModeReady } from "../maintenanceModes.js";
 import { saveErrorText } from "../confirm.js";
 import { fitInsideNote } from "../fittingRequest.js";
+import { TreeCapNotice, useCapReached } from "./StorageCap.jsx";
 
 // What's fitted at a position, changed from the Explorer's Summary (#989): Replace (a renewal: the
 // old item out with how it ended, the new one in the same day), Remove, or Fit an item. Shown in the
@@ -51,9 +52,12 @@ export default function FittedChange({ kind, position, today = "", onDone, onCan
   const [error, setError] = useState(null);
   useEffect(() => { setError(null); }, [kind]);
 
+  // A new item is a line of the tree: a full Free tree says so before the form is filled in.
+  const hit = useCapReached("tree_lines");
+  const full = kind !== "remove" ? hit : null;
   const ending = kind !== "fit";
   const dated = unknown || !!on;
-  const ready = dated && (!ending || why !== "failure" || failureModeReady(mode)) && (kind !== "fit" || !!name.trim());
+  const ready = !full && dated && (!ending || why !== "failure" || failureModeReady(mode)) && (kind !== "fit" || !!name.trim());
   const ends = why === "failure" ? failureModeBody(mode) : {};
   const submit = async (e) => {
     e.preventDefault();
@@ -94,6 +98,7 @@ export default function FittedChange({ kind, position, today = "", onDone, onCan
               : "The item doing this job, with the date it went in: a new item counts as a renewal."}
           {kind === "fit" && fitInsideNote(position) ? ` ${fitInsideNote(position)}` : ""}
         </p>
+        <TreeCapNotice hit={full} />
         {!unknown && (
           <Field label={kind === "fit" ? "Fitted on" : kind === "replace" ? "Replaced on" : "Removed on"}>
             <TextInput type="date" value={on} max={today || undefined} onChange={(e) => setOn(e.target.value)} disabled={busy} />

@@ -1,3 +1,4 @@
+import Button from "../components/ui/Button.jsx";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { listItemsOfProducts, listMaintenancePlaces } from "../api.js";
@@ -199,7 +200,8 @@ export default function MaintenanceAssets() {
         ]}
         empty={{
           title: "No assets yet",
-          text: "An asset is a place you look after: a house, a site, a plant. Add one, then add the rooms or areas inside it and say where each position is.",
+          text: "An asset is a place you look after: a house, a site, a plant. Add one, then add the rooms or areas inside it and say where each position is. Have an equipment list already? Import it from Excel or CSV.",
+          sample: <Button variant="secondary" onClick={() => openSheet("import")}>Import from Excel…</Button>,
           guide: "How the asset tree works",
         }}
       />

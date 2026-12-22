@@ -57,7 +57,7 @@ export const CAPPED_KINDS = [
   ["fault_trees", "Fault trees", "fault tree", "fault trees"],
   ["reliability_predictions", "Reliability predictions", "reliability prediction", "reliability predictions"],
   ["maintainability_predictions", "Maintainability predictions", "maintainability prediction", "maintainability predictions"],
-  ["tree_lines", "Asset tree", "line in the asset tree", "lines in the asset tree"],
+  ["tree_lines", "Asset tree (positions, items and locations)", "line in the asset tree", "lines in the asset tree"],
   ["failure_reports", "Failure reports", "failure report", "failure reports"],
 ];
 

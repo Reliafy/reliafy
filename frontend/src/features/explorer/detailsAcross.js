@@ -165,6 +165,15 @@ export function useDetailsAcross(scope) {
   useEffect(() => { if (!tasksOn) setTfilters((f) => (Object.keys(f).length ? {} : f)); }, [tasksOn, setTfilters]);
   // Esc with Excel import and export open: back to the row's details (a dialog or menu over it first).
   const sheetOpen = !!sheet;
+  // Another row or another tab picked: its page takes the place of Excel import and export (it stayed
+  // over whatever was picked next). Not while the picked row is still being found.
+  const at = `${focus}|${params.get("tab") || ""}`;
+  const sheetAt = useRef(null);
+  useEffect(() => {
+    if (!sheetOpen) { sheetAt.current = null; return; }
+    if (sheetAt.current == null) sheetAt.current = at;
+    else if (sheetAt.current !== at) setSheet(null);
+  }, [sheetOpen, at, setSheet]);
   useEffect(() => {
     if (!sheetOpen) return undefined;
     const onKey = (e) => {
