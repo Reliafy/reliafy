@@ -90,7 +90,7 @@ export default function OneShotFields({ value, onChange, unit = "" }) {
           + "carried into the system's answer." : "Type it, or pick a per-demand model fitted from test counts."}>
           <Select value={savedId} onChange={pickSaved} ariaLabel="Chance from"
                   options={[{ value: TYPED, label: "Typed here" },
-                    ...savedList.map((m) => ({ value: m.id, label: m.name, hint: "Per demand" }))]} />
+                    ...savedList.map((m) => ({ value: m.id, label: m.name, hint: "Per demand", savedAt: m.created_at }))]} />
         </Field>
       )}
       {!saved && (

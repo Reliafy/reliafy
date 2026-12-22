@@ -559,6 +559,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
               ...saved.map((m) => ({
                 value: m.id,
                 label: m.name,
+                savedAt: m.created_at,
                 // The unit too: a class's model fitted from maintenance records is in days.
                 hint: m.distribution + (m.kind === "regression" ? ", covariates" : "")
                   + (m.unit ? ` · ${unitInText(m.unit)}` : ""),
@@ -567,12 +568,14 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
               ...degradations.map((m) => ({
                 value: m.id,
                 label: m.name,
+                savedAt: m.created_at,
                 hint: (m.path_model ? `${m.path_model} path` : "Degradation") + (m.unit ? ` · ${unitInText(m.unit)}` : ""),
               })),
               ...(repairables.length ? [{ heading: "Repairable models" }] : []),
               ...repairables.map((m) => ({
                 value: REP + m.id,
                 label: m.name,
+                savedAt: m.created_at,
                 hint: (m.model || "Repairable") + (m.unit ? ` · ${unitInText(m.unit)}` : ""),
               })),
             ]}

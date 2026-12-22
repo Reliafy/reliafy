@@ -4,7 +4,8 @@ One value from a list, as a styled drop-down: a trigger button (`role="combobox"
 
 ## Props
 
-- `options`: `[{value, label, hint?, disabled?}]`, or plain strings. `{heading}` is a group title that can't be chosen. `hint` is a quiet second line under the label.
+- `options`: `[{value, label, hint?, disabled?, savedAt?}]`, or plain strings. `{heading}` is a group title that can't be chosen. `hint` is a quiet second line under the label.
+  - `savedAt`: when a saved thing was saved. Pass it in every list of saved models: rows that would otherwise read the same (one name, one hint) then end their hint with the date, "Weibull · hours · saved 1 Dec 2026", with the time where the day is the same too. No other row changes.
 - Or the rows as `<option>` and `<optgroup>` children, written as for a native `<select>` (`selectOptions.js`). Then every value is a string, and when `value` matches no row the first row that isn't disabled shows, as a browser does.
 - `value`, `onChange(value)`: `onChange` runs only when the value changes.
 - `placeholder`: what the trigger says with nothing chosen.

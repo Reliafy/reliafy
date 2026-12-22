@@ -143,8 +143,8 @@ function ModeOptimise({ task, start, many, onUsed }) {
     let live = true;
     Promise.all([listModels().catch(() => ({ models: [] })), listDegradationModels().catch(() => [])]).then(([a, b]) => {
       if (!live) return;
-      const life = (a.models || []).filter((m) => m.kind === "distribution").map((m) => ({ type: "model", id: m.id, name: m.name, unit: m.unit }));
-      const deg = (Array.isArray(b) ? b : b.models || []).map((m) => ({ type: "degradation_model", id: m.id, name: m.name, unit: m.unit }));
+      const life = (a.models || []).filter((m) => m.kind === "distribution").map((m) => ({ type: "model", id: m.id, name: m.name, unit: m.unit, savedAt: m.created_at }));
+      const deg = (Array.isArray(b) ? b : b.models || []).map((m) => ({ type: "degradation_model", id: m.id, name: m.name, unit: m.unit, savedAt: m.created_at }));
       setLibrary([...life, ...deg]);
     });
     return () => { live = false; };
@@ -308,7 +308,7 @@ function modelOptions(row, library) {
   const mine = (library || []).filter((x) => !seen.has(x.id));
   if (mine.length) {
     out.push({ heading: "Your models" });
-    for (const x of mine) out.push({ value: `${x.type}:${x.id}`, label: x.name, hint: [x.type === "degradation_model" ? "Degradation, time to the limit" : "Non-repairable", x.unit].filter(Boolean).join(" · ") });
+    for (const x of mine) out.push({ value: `${x.type}:${x.id}`, label: x.name, hint: [x.type === "degradation_model" ? "Degradation, time to the limit" : "Non-repairable", x.unit].filter(Boolean).join(" · "), savedAt: x.savedAt });
   }
   if (row.model?.id && !seen.has(row.model.id) && !mine.some((x) => x.id === row.model.id)) {
     out.unshift({ value: `${row.model.type}:${row.model.id}`, label: row.model.name });

@@ -44,7 +44,7 @@ export default function LoadShareModal({ initial, onClose, onSubmit }) {
         <Select
           value={modelId}
           onChange={setModelId}
-          options={models.map((m) => ({ value: m.id, label: `${m.name} · ${m.distribution}` }))}
+          options={models.map((m) => ({ value: m.id, label: `${m.name} · ${m.distribution}`, savedAt: m.created_at }))}
           placeholder={models.length ? "Pick a saved model…" : "No saved covariate models"}
         />
       </Field>

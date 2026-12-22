@@ -1,4 +1,5 @@
 import { Children, isValidElement } from "react";
+import { formatDate, formatDateTime } from "./dates.js";
 
 // Select's rows from <option> and <optgroup> children, so a form that wrote a
 // native <select> keeps its markup: <Select value onChange><option …/></Select>.
@@ -45,6 +46,22 @@ export function nativeSelected(rows, value) {
   const want = value == null ? null : String(value);
   const usable = rows.filter((o) => o.heading == null && !o._header);
   return (want != null && usable.find((o) => o.value === want)) || usable.find((o) => !o.disabled) || null;
+}
+
+// Two saved models can share a name, a distribution and a unit. Rows that would read the same say when
+// each was saved (`savedAt`), the time too where the day is the same. Every other row is untouched.
+export function tellApart(rows) {
+  const dated = rows.filter((o) => o.savedAt && o.heading == null && !o._header);
+  const count = (key) => dated.reduce((m, o) => m.set(key(o), (m.get(key(o)) || 0) + 1), new Map());
+  const words = (o) => `${o.label}\n${o.hint || ""}`.toLowerCase();
+  const day = (o) => `${words(o)}\n${formatDate(o.savedAt)}`;
+  const alike = count(words);
+  const sameDay = count(day);
+  return rows.map((o) => {
+    if (!dated.includes(o) || alike.get(words(o)) < 2) return o;
+    const when = sameDay.get(day(o)) > 1 ? formatDateTime(o.savedAt) : formatDate(o.savedAt);
+    return when ? { ...o, hint: [o.hint, `saved ${when}`].filter(Boolean).join(" · ") } : o;
+  });
 }
 
 // About 15 rows and up: the list gets its "Find…" box (the design system).

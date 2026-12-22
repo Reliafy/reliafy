@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createElement as h, Fragment } from "react";
-import { longList, nativeSelected, optionsFromChildren, textOf } from "./selectOptions.js";
+import { longList, nativeSelected, optionsFromChildren, tellApart, textOf } from "./selectOptions.js";
 
 test("<option> children become rows with string values, like a native list", () => {
   const rows = optionsFromChildren([
@@ -46,4 +46,25 @@ test("text of nested labels, and long lists get the search box", () => {
   assert.equal(textOf(["P-", 101, h("b", null, " pump")]), "P-101 pump");
   assert.equal(longList(Array.from({ length: 15 }, (_, i) => ({ value: String(i) }))), false);
   assert.equal(longList(Array.from({ length: 16 }, (_, i) => ({ value: String(i) }))), true);
+});
+
+test("saved things that would read the same say when each was saved, and no others do", () => {
+  const seal = (value, savedAt, hint = "Weibull · hours") => ({ value, label: "Seal life", hint, savedAt });
+  const rows = tellApart([
+    { value: "", label: "— choose —" },
+    { heading: "Models", _header: true },
+    seal("a", "2026-12-01T10:14:00"), seal("b", "2026-12-03T08:00:00"),
+    seal("c", "2026-12-03T09:30:00", "Lognormal · hours"),
+  ]);
+  assert.equal(rows[0].hint, undefined);
+  assert.equal(rows[2].hint, "Weibull · hours · saved 1 Dec 2026");
+  assert.equal(rows[3].hint, "Weibull · hours · saved 3 Dec 2026");
+  assert.equal(rows[4].hint, "Lognormal · hours");
+  // The same day: the time too. No hint of its own: the date alone.
+  const same = tellApart([seal("a", "2026-12-03T08:00:00", undefined), seal("b", "2026-12-03T09:30:00", undefined)]);
+  assert.match(same[0].hint, /^Weibull · hours · saved 3 Dec 2026, \d\d:\d\d$/);
+  assert.notEqual(same[0].hint, same[1].hint);
+  // A list that doesn't say when (or a save with no date) is left as it was.
+  const bare = [{ value: "a", label: "X" }, { value: "b", label: "X" }];
+  assert.deepEqual(tellApart(bare), bare);
 });

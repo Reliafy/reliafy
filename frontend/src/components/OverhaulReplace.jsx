@@ -121,7 +121,7 @@ export default function OverhaulReplace({ modelId = null, lockModel = false, pre
           <Field label="Repairable model (minimal repair)" className="or-model">
             <Select value={savedId} onChange={setSavedId} searchable ariaLabel="Repairable model"
               placeholder={saved && !saved.length ? "No saved repairable models yet" : "— choose —"}
-              options={(saved || []).map((m) => ({ value: m.id, label: m.name, hint: [m.model, m.unit].filter(Boolean).join(" · ") }))} />
+              options={(saved || []).map((m) => ({ value: m.id, label: m.name, hint: [m.model, m.unit].filter(Boolean).join(" · "), savedAt: m.created_at }))} />
           </Field>
         )}
         {lockModel && model && (

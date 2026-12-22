@@ -154,7 +154,7 @@ export default function FleetForecasts() {
     ]);
     const plain = life.filter((m) => m.kind === "distribution" && m.distribution);
     const regression = life.filter((m) => m.kind === "regression");
-    const asOpt = (m, value, hint) => ({ value, label: m.name, hint });
+    const asOpt = (m, value, hint) => ({ value, label: m.name, hint, savedAt: m.created_at });
     setModels([
       ...(plain.length ? [{ heading: "Life distributions" }] : []),
       ...plain.map((m) => asOpt(m, m.id, m.distribution)),
