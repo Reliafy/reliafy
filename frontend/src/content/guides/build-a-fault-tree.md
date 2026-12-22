@@ -93,11 +93,15 @@ the reliability, the number of minimal cut sets and the largest cut set's share)
   time; clear the box to go back to the 10% time. When every
   event is a fixed probability, time doesn't matter and there's one number.
 - **Top event probability over time**: the same, as a curve.
-- **The tree, drawn**: the gates and events with each one's probability.
+- **The tree, drawn**: the gates and events with each one's probability. **PNG**
+  and **SVG** save it as a picture for a report, as it's drawn (folded gates stay
+  folded). **CSV** beside the cut sets saves that table.
 - **Cut sets**: each smallest group of basic events that, failing together,
   cause the top event. A cut set of one event is a single point of failure.
   They're listed most likely first, with each one's share of the top event.
-  Cut sets overlap, so the shares can add to more than 100%.
+  Cut sets overlap, so the shares can add to more than 100%, and the cut sets
+  added up come to a little more than the top event. Both figures are under the
+  table.
 - **Importance**: how much each basic event matters. **Criticality** is the
   share of the top event it accounts for; it's the place to start improving.
   Birnbaum, Fussell–Vesely, RAW and RRW are the standard measures, explained

@@ -233,6 +233,9 @@ Then say how often it's **Called on**:
   can still set its own demands for the block, and with nothing counting starts
   it is called on once.
 
+When every block is one-shot there is no running time to set: the Calculator
+gives one reliability, with no chart and no mean life.
+
 A one-shot block's chance doesn't change with the mission's length, so it is
 never turned into a failure rate. A block in series with a one-shot never fails
 for ever, so the Calculator shows no mean life (MTTF) for a system that could
@@ -482,7 +485,8 @@ achieved availability, with repairs alone (the inherent figure) beside it.
 
 The other tabs ask other questions of the same diagram: **Fault tree** draws it
 as a fault tree (a Series or Parallel (n identical) block is drawn as its *n*
-units under an OR or AND gate), **Design** works out how many copies of each block give the most
+units under an OR or AND gate) and saves the picture (PNG or SVG) and the cut sets (CSV), with
+nothing saved first, **Design** works out how many copies of each block give the most
 reliability within a budget (the total cost of the whole design; it shows what
 the diagram as drawn costs and how much more the budget allows) or reach a
 target at the least cost, **Targets** sets a reliability target for the

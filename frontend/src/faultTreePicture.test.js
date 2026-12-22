@@ -1,0 +1,51 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { buildTree, gateText, layout } from "./faultTreeLayout.js";
+import { faultTreeSvg, pngScale, wrapWords } from "./faultTreePicture.js";
+
+const event = (id, probability) => ({ id, label: id === "a" ? "Valve <A> & seat" : `Pump ${id}`, probability });
+const result = {
+  top: "G1",
+  gates: [
+    { id: "G1", kind: "or", role: "top", probability: 0.0298, inputs: [{ kind: "event", id: "a" }, { kind: "gate", id: "G2" }] },
+    { id: "G2", kind: "vote", role: "gate", k: 2, probability: 0.01, inputs: ["b", "c", "d"].map((id) => ({ kind: "event", id })) },
+  ],
+  events: [event("a", 0.02), event("b", 0.1), event("c", 0.1), event("d", 0.1)],
+};
+const picture = (collapsed = new Set()) => {
+  const tree = buildTree(result, collapsed, new Set());
+  return faultTreeSvg(layout(tree.root), { textOf: (g) => gateText(g, tree.events, tree.gates, "Loop"), heading: "Loop fault tree", answer: "Top event: probability 0.0298" });
+};
+
+test("the picture holds every box, its probability and the answer, with names made safe", () => {
+  const { svg, width, height } = picture();
+  for (const words of ["Loop fault tree", "Top event: probability 0.0298", "Loop fails", "2 of 3 inputs", "P = 0.02", "2/3", "Pump b", "Pump d"]) {
+    assert.ok(svg.includes(words), words);
+  }
+  assert.ok(svg.includes("Valve &lt;A&gt; &amp;") && !svg.includes("<A>"));
+  assert.equal((svg.match(/<rect x=/g) || []).length, 6); // two gates and four events
+  // Everything is drawn inside the picture.
+  for (const [, x, y] of svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)"/g)) assert.ok(Number(x) + 184 <= width && Number(y) + 62 <= height);
+  assert.ok(!/NaN|undefined|null/.test(svg));
+});
+
+test("a folded gate stays folded in the picture and says what's under it", () => {
+  const { svg } = picture(new Set(["TOP/gate:G2"]));
+  assert.ok(svg.includes("+3 below") && !svg.includes("Pump b"));
+});
+
+test("names wrap over up to three lines, and a longer one says there's more", () => {
+  assert.deepEqual(wrapWords("Main feed pump", 18), ["Main feed pump"]);
+  assert.deepEqual(wrapWords("Raw water pumping lost", 18), ["Raw water pumping", "lost"]);
+  assert.deepEqual(wrapWords("A".repeat(20), 18), ["A".repeat(18), "AA"]);
+  const long = wrapWords("one two three four five six seven eight nine ten eleven twelve", 10);
+  assert.equal(long.length, 3);
+  assert.ok(long[2].endsWith("…"));
+});
+
+test("a PNG is drawn at twice the size, less for a tree a browser couldn't hold", () => {
+  assert.equal(pngScale(1000, 600), 2);
+  assert.ok(pngScale(20000, 800) <= 0.8);
+  const s = pngScale(12000, 12000);
+  assert.ok(12000 * s * 12000 * s <= 1.0001e8);
+});

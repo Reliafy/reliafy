@@ -13,6 +13,7 @@ Every trace takes its colour and style from the role helpers in `plotTheme.js`; 
 - A download icon then PNG, SVG (and CSV when given), over the chart's top right corner. They show on hover or keyboard focus, and always on a touch screen.
 - When legend text reaches that corner, or on a narrow or touch screen, they take a slim row of their own above the chart; the chart gives up that height, so the frame is no taller.
 - The saved image is on white, 1000 px wide, titled with the chart's name.
+- The drawn fault tree isn't a chart, but it takes the same icon and quiet PNG and SVG buttons, always shown, at the right of its tools. Its picture is built from the tree's own layout (`faultTreePicture.js`).
 
 ## Zoom and reset
 

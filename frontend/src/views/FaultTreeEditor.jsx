@@ -670,7 +670,7 @@ export default function FaultTreeEditor() {
                     <TreeCanvas key={analysis.sig} result={result} name={name} active />
                   </ReactFlowProvider>
                 </div>
-                <CutSetTable result={result} />
+                <CutSetTable result={result} name={name} />
                 <ImportanceTable result={result} />
               </div>
             )}

@@ -87,7 +87,7 @@ export default function FaultTreeResult({ result, name }) {
           <TreeCanvas result={result} name={name} active />
         </ReactFlowProvider>
       </div>
-      <CutSetTable result={result} />
+      <CutSetTable result={result} name={name} />
     </div>
   );
 }

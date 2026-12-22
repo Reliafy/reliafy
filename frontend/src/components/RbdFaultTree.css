@@ -34,6 +34,12 @@
   margin: 0 0 0 var(--space-2);
 }
 
+/* The picture's PNG and SVG, at the right of the tools. */
+.ft-dl {
+  margin-left: auto;
+  color: var(--text-secondary);
+}
+
 .ft-canvas {
   position: relative;
   /* Until the tree is framed; then as tall as it (RbdFaultTree's TreeCanvas). */
@@ -136,7 +142,8 @@
 
 .ft-tag {
   position: absolute;
-  top: -8px;
+  /* On the box's top edge, clear of a three-line name. */
+  top: -14px;
   right: 8px;
   font-size: calc(var(--fs-12) * var(--ft-scale));
   font-weight: 500;

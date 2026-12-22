@@ -603,3 +603,43 @@ test("targets for a diagram with no block data", async ({ page, problems }) => {
   await expect(page.getByText(/these have no life yet: Component 1, Component 2\./)).toBeVisible();
   await expectHealthy(page, problems, { label: "targets with no block data" });
 });
+
+// One-shot blocks alone (SYS-DSN-01): no running time is asked for or shown, and a design's target
+// is a percentage. Changing the target takes the old answer, and its Apply, away.
+test("a diagram of one-shot blocks: no time asked, a target typed as 98", async ({ page, problems }) => {
+  await open(page, "/systems/b");
+  for (const chance of ["95%", "90%"]) {
+    await page.getByRole("button", { name: "Add block" }).click();
+    await page.locator(".ovm-item", { hasText: /^Component/ }).click();
+    await page.locator(".react-flow__node-component").last().dblclick();
+    await page.getByRole("dialog").getByText("One-shot", { exact: true }).click();
+    await page.getByRole("textbox", { name: /^Chance it works/ }).fill(chance);
+    await page.getByRole("dialog").getByRole("button", { name: "Save block" }).click();
+  }
+  await page.getByRole("tab", { name: "Calculator" }).click();
+  await expect(page.getByRole("spinbutton", { name: /^Running time/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  const calculator = page.locator(".rbd-calc-panel").first();
+  await expect(calculator).toContainText("85.5%");
+  await expect(calculator).not.toContainText("No mean life");
+  await page.getByRole("tab", { name: "Design" }).click();
+  const design = page.locator(".rbd-design");
+  await expect(design.getByLabel(/^Mission time/)).toHaveCount(0);
+  await design.getByText("Cheapest to reach a target").click();
+  await design.getByLabel("Target reliability").fill("98");
+  await design.getByRole("button", { name: "Find design" }).click();
+  await expect(design).toContainText("Cheapest design reaching 98");
+  await expect(design.getByRole("button", { name: "Apply to diagram" })).toBeVisible();
+  await design.getByLabel("Target reliability").fill("0.97");
+  await expect(design).toContainText("Did you mean 97%?");
+  await expect(design.getByRole("button", { name: "Apply to diagram" })).toHaveCount(0);
+  // The fault tree says the same thing, and leaves the page as a picture and a table with nothing saved.
+  await page.getByRole("tab", { name: "Fault tree" }).click();
+  const tree = page.locator(".rbd-fault-tree");
+  await expect(tree).toContainText("Added up, the cut sets come to 0.15; the top event is 0.145.");
+  for (const [button, file] of [[/fault tree as PNG$/, /fault-tree\.png$/], [/fault tree as SVG$/, /fault-tree\.svg$/], [/cut sets as CSV$/, /cut sets\.csv$/]]) {
+    const [saved] = await Promise.all([page.waitForEvent("download"), tree.getByRole("button", { name: button }).click()]);
+    expect(saved.suggestedFilename()).toMatch(file);
+  }
+  await expectHealthy(page, problems, { label: "a diagram of one-shot blocks" });
+});
