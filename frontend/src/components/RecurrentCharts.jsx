@@ -1,6 +1,6 @@
 import Plot from "./Plot.jsx";
 import Panel from "./Panel.jsx";
-import { COLORWAY, DATA_INK, NEUTRAL_BAND_FILL, band, dataLine, dataPoints, fitLine, legendBg, withAlpha } from "../plotTheme.js";
+import { COLORWAY, DATA_INK, NEUTRAL_BAND_FILL, band, dataLine, dataPoints, fitLine, legendBg, withAlpha, lineDash } from "../plotTheme.js";
 import { formatBound, formatNumber } from "../format.js";
 import { ciText, familyOf, ratioText } from "../recurrentResults.js";
 import { ForestChart } from "./model/Effects.jsx";
@@ -49,7 +49,7 @@ export function McfPlot({ r, name }) {
     }));
   }
   if (fam === "regression" && groups.length) {
-    groups.forEach((g, k) => traces.push(fitLine({ x: g.x, y: g.mcf, name: g.label, line: { color: COLORWAY[k % COLORWAY.length] } })));
+    groups.forEach((g, k) => traces.push(fitLine({ x: g.x, y: g.mcf, name: g.label, line: { color: COLORWAY[k % COLORWAY.length], dash: lineDash(k) } })));
   } else if (fit.x) {
     const label = fit.simulated ? `${r.model?.name || "Fitted"} (simulated)` : r.model?.name || "Fitted";
     traces.push(fitLine({ x: fit.x, y: fit.mcf, name: label }));
@@ -80,7 +80,7 @@ export function CausesPlot({ r, name, chosen }) {
     }
     traces.push(dataLine({
       x: c.mcf.x, y: c.mcf.mcf, name: c.label,
-      line: { color, width: c.label === pick ? 2.25 : 1.5, shape: "hv" },
+      line: { color, width: c.label === pick ? 2.25 : 1.5, shape: "hv", dash: lineDash(k) },
     }));
   });
   const layout = {
@@ -155,7 +155,7 @@ export function NextFailureView({ r, name }) {
   const nf = r.next_failure || {};
   const unit = String(r.unit || "").trim().toLowerCase();
   const traces = (nf.curves || []).map((c, k) => fitLine({
-    x: nf.x, y: c.sf, name: c.system, line: { color: COLORWAY[k % COLORWAY.length], width: 1.75 },
+    x: nf.x, y: c.sf, name: c.system, line: { color: COLORWAY[k % COLORWAY.length], width: 1.75, dash: lineDash(k) },
   }));
   const layout = {
     margin: MARGIN,

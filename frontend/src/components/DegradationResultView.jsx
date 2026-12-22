@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import Plot from "./Plot.jsx";
 import { Link } from "react-router-dom";
-import { COLORWAY, DANGER, DATA_INK, bandPair, dataPoints, fitLine, optimumMarker, referenceShape } from "../plotTheme.js";
+import { COLORWAY, DANGER, DATA_INK, bandPair, dataPoints, fitLine, optimumMarker, referenceShape, lineDash, seriesSymbol } from "../plotTheme.js";
 import { degradationReliability } from "../api.js";
 import { unitInText } from "./unitText.js";
 import { paramView } from "./LifeSummary.jsx";
@@ -45,9 +45,10 @@ export const CROSSING_BASIS = "where each item's own fitted line, from all its r
 // ``modelId`` (a saved model the viewer can ask) fetches the band at another
 // confidence and the induced life; a shared page shows the saved figures.
 
-// Per-item colours: the theme's series colours while each item can have its
-// own; past that, every item is plain ink (colours are never reused). Items
-// are named on hover, not in a legend.
+// Per-item colours: the theme's series colours while each item can have its own, with a dash and a
+// marker of its own and its name in the legend; past that, every item is plain ink (colours are never
+// reused) and named on hover.
+const fewItems = (n) => n <= COLORWAY.length;
 const itemColour = (n) => (i) => (n <= COLORWAY.length ? COLORWAY[i] : DATA_INK);
 const SIGN_IN = "Sign in to a copy of this model to change the confidence.";
 const SMALL = { margin: { t: 6, r: 10, b: 40, l: 56 } };
@@ -59,22 +60,24 @@ const pctOf = (v) => formatPercent(v, { sig: 3 });
 function pathTraces(r, xTitle, yTitle, tUnit, mUnit) {
   const units = r.units || [];
   const colour = itemColour(units.length);
+  const few = fewItems(units.length);
   const data = [];
   units.forEach((u, idx) => {
     const color = colour(idx);
     data.push({
       x: u.line.x, y: u.line.y, mode: "lines", type: "scatter",
-      line: { color, width: 1.5 }, opacity: units.length <= COLORWAY.length ? 1 : 0.6, name: u.id,
+      line: { color, width: 1.5, dash: few ? lineDash(idx) : "solid" }, opacity: few ? 1 : 0.6, name: u.id,
       hoverinfo: "skip", showlegend: false,
     });
     data.push(dataPoints({
-      x: u.scatter.x, y: u.scatter.y, marker: { color }, name: u.id, showlegend: false,
+      x: u.scatter.x, y: u.scatter.y, marker: { color, symbol: few ? seriesSymbol(idx) : "circle" }, name: u.id,
+      showlegend: few,
       hovertemplate: `<b>%{fullData.name}</b><br>%{x:,}${tUnit}<br>%{y}${mUnit}<extra></extra>`,
     }));
   });
   const layout = {
-    showlegend: false,
-    margin: { t: 24 },
+    showlegend: few,
+    ...(few ? {} : { margin: { t: 24 } }),
     xaxis: { title: { text: xTitle } },
     yaxis: { title: { text: yTitle } },
     // The failure threshold: red, it is where an item has failed.
@@ -189,7 +192,7 @@ function PathsTab({ r, name, design, onDiag, onCalc }) {
           <BoundsCaveat r={r} />
           <p className="life-method text-muted xs">
             Each item's path is extended to the threshold; the {r.life_model?.distribution || "life"} model is fitted
-            to those crossing times. Hover a point for its item.
+            to those crossing times.{!fewItems(units.length) && " Hover a point for its item."}
           </p>
         </>
       }
@@ -384,7 +387,8 @@ function ResidualsCheck({ r, name }) {
   const colour = itemColour(units.length);
   const mUnit = r.measurement_unit ? ` ${r.measurement_unit}` : "";
   const traces = units.map((u, i) => dataPoints({
-    x: u.scatter.x, y: u.residuals, name: u.id, marker: { color: colour(i), size: 6 },
+    x: u.scatter.x, y: u.residuals, name: u.id,
+    marker: { color: colour(i), size: 6, symbol: fewItems(units.length) ? seriesSymbol(i) : "circle" },
     hovertemplate: `<b>%{fullData.name}</b><br>%{x:,}${r.unit ? ` ${unitInText(r.unit)}` : ""}: %{y:+.3~g}${mUnit}<extra></extra>`,
   }));
   const shapes = [referenceShape({ y: 0, line: { dash: "solid" } })];
@@ -396,7 +400,7 @@ function ResidualsCheck({ r, name }) {
                finding={s?.words}
                footer={<p className="text-muted">Each reading less its item's path; dashed: ±2.5 σ. A curve or a funnel says the path shape doesn't suit the readings.</p>}>
       <Plot fill data={traces} download={`${name || "Degradation model"} — residuals`}
-            layout={{ ...SMALL, showlegend: false, shapes,
+            layout={{ ...(fewItems(units.length) ? {} : SMALL), showlegend: fewItems(units.length), shapes,
                       xaxis: { title: { text: r.unit ? `Time (${r.unit})` : "Time" } },
                       yaxis: { title: { text: `Reading − path${r.measurement_unit ? ` (${r.measurement_unit})` : ""}` }, zeroline: false } }} />
     </CheckCard>

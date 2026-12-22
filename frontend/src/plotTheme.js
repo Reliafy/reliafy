@@ -236,9 +236,16 @@ export const dataPoints = role({
 const DASHES = ["dot", "dash", "dashdot", "longdash", "longdashdot"];
 export const seriesDash = (i) => DASHES[i % DASHES.length];
 
+// Several lines of equal standing (stress levels, groups, items): the first solid, the rest each with a
+// dash, and each one's points a shape of their own.
+export const lineDash = (i) => (i % (DASHES.length + 1) === 0 ? "solid" : seriesDash((i % (DASHES.length + 1)) - 1));
+const SYMBOLS = ["circle", "square", "diamond", "triangle-up", "cross", "x", "triangle-down", "star"];
+export const seriesSymbol = (i) => SYMBOLS[i % SYMBOLS.length];
+
 // What a chart is, in words, for a screen reader: its name (else its axes), then its lines.
 export function chartName(name, layout = {}, data = []) {
-  const title = (ax) => String(ax?.title?.text ?? ax?.title ?? "").replace(/<[^>]+>/g, " ").trim();
+  const words = (t) => (typeof t === "string" ? t : t?.text) || ""; // an axis with no title has only its font
+  const title = (ax) => words(ax?.title).replace(/<[^>]+>/g, " ").trim();
   const y = title(layout?.yaxis);
   const x = title(layout?.xaxis);
   const what = name || (y && x ? `${y} against ${x}` : y || x);

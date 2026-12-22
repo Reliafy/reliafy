@@ -355,6 +355,7 @@ function TimelineChart({ history, labels }) {
   return (
     <div className="outage-chart">
       <Plot
+        label="Outages by block over time, with the system up or down"
         data={data}
         layout={{
           height,
@@ -746,9 +747,8 @@ export default function OutageHistory({ rbdId, graph, readOnly, onApplyModels, o
   return (
     <div className="outage-history">
       <p className="text-muted">
-        The diagram's <b>observed</b> availability: real outages of its blocks, merged through its structure
-        (series, parallel, k-of-n) by RePyability's timelines, with every system outage traced to the block that
-        took it down. It works for any diagram, repairable or not, and uses the diagram as last saved.
+        The diagram's <b>observed</b> availability: real outages of its blocks, put together as the
+        diagram is (series, parallel, k-of-n), with every system outage traced to the block that took it down. It works for any diagram, repairable or not, and uses the diagram as last saved.
       </p>
       {!readOnly && (logs.length === 0 || importing) && (
         <ImportPanel

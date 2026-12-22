@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import Plot from "./Plot.jsx";
-import { COLORWAY, DATA_INK, bandPair, dataPoints, fitLine, referenceShape } from "../plotTheme.js";
+import { COLORWAY, DATA_INK, bandPair, dataPoints, fitLine, referenceShape, lineDash, seriesSymbol } from "../plotTheme.js";
 import { unitInText } from "./unitText.js";
 import { formatBound, formatCount, formatNumber, formatPlain } from "../format.js";
 import { LEVEL, levelPct } from "../levels.js";
@@ -56,16 +56,18 @@ function paramFacts(r) {
 function WearTab({ r, name }) {
   const units = r.units || [];
   const colour = itemColour(units.length);
+  const named = units.length <= COLORWAY.length; // few enough to tell apart: named in the legend
   const data = units.map((u, i) => dataPoints({
     x: u.scatter.x, y: u.scatter.y, name: u.id, mode: "lines+markers",
-    line: { color: colour(i), width: 1 }, marker: { color: colour(i), size: 5 },
+    line: { color: colour(i), width: 1, dash: named ? lineDash(i) : "solid" },
+    marker: { color: colour(i), size: named ? 7 : 5, symbol: named ? seriesSymbol(i) : "circle" },
     hovertemplate: `${u.id}<br>%{x}, %{y}<extra></extra>`,
   }));
   if (r.mean_path) data.push(fitLine({ x: r.mean_path.x, y: r.mean_path.y, name: "Mean wear" }));
   const tUnit = r.unit ? ` (${unitInText(r.unit)})` : "";
   const layout = {
-    showlegend: false,
-    margin: { t: 16 },
+    showlegend: named,
+    ...(named ? {} : { margin: { t: 16 } }),
     xaxis: { title: { text: `Time${tUnit}` } },
     yaxis: { title: { text: r.measurement_unit ? `Reading (${r.measurement_unit})` : "Reading" } },
     shapes: [referenceShape({ y: r.threshold })],

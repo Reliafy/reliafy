@@ -107,7 +107,7 @@ Series carry a role, not a colour of their own:
 - Observed data is `chart-data-ink`; a band around it is `chart-band-neutral`.
 - Reference lines are dashed `chart-reference`. An optimum is a `text` marker with a label.
 - Several comparable series take `chart-1` … `chart-8` **in order, never by rank**. Series 2–8 are unchanged from the app: they were checked for colour-vision deficiency on adjacent pairs.
-- Colour is never the only cue. Lines a reader has to tell apart beside a solid one differ in dash too (`seriesDash`), and two kinds of bar on one chart differ in fill: one solid, one hatched (planned outages).
+- Colour is never the only cue. Lines a reader has to tell apart beside a solid one differ in dash too (`seriesDash`), lines of equal standing (stress levels, groups, items) each take a dash and a marker (`lineDash`, `seriesSymbol`) and a name in the legend, and two kinds of bar on one chart differ in fill: one solid, one hatched (planned outages).
 - Use a transparent background with `chart-grid` on the y-axis only. Axis lines and ticks are `chart-axis`, axis titles use the `small` style in `text-secondary`, and the legend sits top-left above the plot. Bars get `radius-sm` corners.
 - Write numbers in full ("12,000") and dates day first ("1 Nov 2026").
 

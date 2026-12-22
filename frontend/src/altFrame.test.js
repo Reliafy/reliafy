@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   plotInEnteredUnits,
-  seriesLabel,
+  levelKey, seriesLabel,
   accelerationRows, altAnswerParts, altTabs, compareCheck, defaultUse, distanceCheck, distanceWords,
   failureWords, levelWords, lifeCheck, parseUse, pWords, resolveAltTab, shapeCheck, shapeParam, shapeWords,
 } from "./altFrame.js";
@@ -227,4 +227,13 @@ test("a temperature typed in °C reads in °C on the charts, not kelvin", () => 
   assert.equal(seriesLabel({ label: "Temperature (K)=387.15", stress: [387.15] }, k), "Temperature (K)=387.15");
   const same = { x_label: "Temperature (K)", lines: [] };
   assert.equal(plotInEnteredUnits(same, k, 0), same);
+});
+
+test("the tested levels' key names the stresses once, over each level's values", () => {
+  assert.deepEqual(levelKey(["Temperature (°C)=60 · Load=0.5", "Temperature (°C)=80 · Load=0.9"]),
+    { title: "Temperature (°C) · Load", labels: ["60 · 0.5", "80 · 0.9"] });
+  assert.deepEqual(levelKey(["Voltage=5"]), { title: "Voltage", labels: ["5"] });
+  assert.deepEqual(levelKey(["Voltage=5", "Load=5"]), { title: null, labels: ["Voltage=5", "Load=5"] });
+  assert.deepEqual(levelKey(["Bench A"]), { title: null, labels: ["Bench A"] });
+  assert.deepEqual(levelKey([]), { title: null, labels: [] });
 });

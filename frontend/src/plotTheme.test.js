@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readStyles } from "./styles/chain.js";
 import {
-  DOWNLOAD_OVER, DOWNLOAD_ROW, MIN_PLOT_AREA, PLOTLY_HEIGHT, chartName, downloadCorner, logTicks, minPlotSize, ownHeight, probabilityHoverText, reachesCorner, seriesDash, shorterBy, themedLayout,
+  DOWNLOAD_OVER, DOWNLOAD_ROW, MIN_PLOT_AREA, PLOTLY_HEIGHT, chartName, downloadCorner, logTicks, minPlotSize, ownHeight, probabilityHoverText, lineDash, reachesCorner, seriesDash, seriesSymbol, shorterBy, themedLayout,
 } from "./plotTheme.js";
 
 const box = (left, top, width, height = 14) => ({ left, top, right: left + width, bottom: top + height });
@@ -232,8 +232,17 @@ test("a chart says what it is: its name, else its axes, then its lines", () => {
     "Reliability, R(t) against t (Hours): System, Pump");
   assert.match(chartName("", layout, Array.from({ length: 10 }, (_, i) => ({ name: `B${i}` }))), /B7 and 2 more$/);
   assert.equal(chartName(null, undefined, undefined), "Chart");
+  // An axis left without a title (dates speak for themselves) still has the theme's title object.
+  assert.equal(chartName("", { xaxis: { title: { font: {} } }, yaxis: { title: {} } }, [{ name: "Up" }]), "Chart");
 });
 
 test("neighbouring blocks' lines never share a dash", () => {
   for (let i = 0; i < 12; i += 1) assert.notEqual(seriesDash(i), seriesDash(i + 1));
+});
+
+test("lines of equal standing: the first solid, and no two of eight share both dash and marker", () => {
+  assert.equal(lineDash(0), "solid");
+  const looks = Array.from({ length: 8 }, (_, i) => `${lineDash(i)} ${seriesSymbol(i)}`);
+  assert.equal(new Set(looks).size, 8);
+  assert.equal(new Set(looks.slice(0, 6).map((l) => l.split(" ")[0])).size, 6);
 });

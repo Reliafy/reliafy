@@ -1,5 +1,5 @@
 import Plot from "./Plot.jsx";
-import { COLORWAY, DATA_INK, NEUTRAL_BAND_FILL, bandPair, withAlpha } from "../plotTheme.js";
+import { COLORWAY, DATA_INK, NEUTRAL_BAND_FILL, bandPair, withAlpha, lineDash } from "../plotTheme.js";
 import { ciPct } from "../levels.js";
 import { valueAxisTitle } from "../lifeData.js";
 
@@ -49,7 +49,7 @@ export default function CompetingRisksPlot({ result, unit, stacked = true, downl
       }));
       traces.push({
         type: "scatter", mode: "lines", x, y: c.cif?.[name], name, legendgroup: name,
-        line: { color: causeColor(i), width: 2, shape: "hv" },
+        line: { color: causeColor(i), width: 2, shape: "hv", dash: lineDash(i) },
         hovertemplate: `${name}: %{y:.1%}<extra></extra>`,
       });
     });

@@ -3,7 +3,7 @@ import Fold from "./ui/Fold.jsx";
 import { getRbdJob, rbdMeasures } from "../api.js";
 import { pollJob } from "../jobPolling.js";
 import Plot from "./Plot.jsx";
-import { CATEGORY, COLORWAY, DATA_INK } from "../plotTheme.js";
+import { CATEGORY, COLORWAY, DATA_INK, lineDash } from "../plotTheme.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { formatCount, formatDecimals, formatNumber, formatPercentDecimals } from "../format.js";
@@ -216,9 +216,9 @@ function MeasureBody({ data, unit, colorOf, onUseSteps = null }) {
 const xTitle = (unit) => `Time from new${unit ? ` (${unit})` : ""}`;
 
 function lineChart({ x, series, colorOf, yTitle, unit, yRange, tickformat, name }) {
-  const traces = series.map((s) => ({
+  const traces = series.map((s, i) => ({
     x, y: s.values, mode: "lines", type: "scatter", name: s.label,
-    line: { color: colorOf(s.id), width: 2 },
+    line: { color: colorOf(s.id), width: 2, dash: lineDash(i) },
     hovertemplate: `${s.label}: %{y${tickformat ? `:${tickformat}` : ""}}<extra></extra>`,
   }));
   const layout = {

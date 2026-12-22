@@ -5,7 +5,7 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import ResultSummary from "../components/ui/ResultSummary.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import Plot from "../components/Plot.jsx";
-import { COLORWAY, bandPair, fitLine, withAlpha } from "../plotTheme.js";
+import { COLORWAY, bandPair, fitLine, withAlpha, lineDash } from "../plotTheme.js";
 import { rollingMean } from "../components/RbdCalculator.jsx";
 import { unitInText } from "../components/unitText.js";
 import { formatCount, formatNumber } from "../format.js";
@@ -49,7 +49,7 @@ function OverlayChart({ runs, unit }) {
     }
     if (band) traces.push(...bandPair(c.t, lower, upper, { fillcolor: tint(color, 0.1) }));
     traces.push(fitLine({
-      x: c.t, y: mid, name: `Run ${i + 1}`, line: { color },
+      x: c.t, y: mid, name: `Run ${i + 1}`, line: { color, dash: lineDash(i) },
       hovertemplate: `Run ${i + 1}<br>t = %{x:,.4~g}${unit ? ` ${unitInText(unit)}` : ""}<br>A(t) = %{y:.5f}<extra></extra>`,
     }));
   });
