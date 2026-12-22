@@ -143,12 +143,17 @@ def exact_payload(session, graph: dict, t_max, state, doc, writable: bool, resol
     models = rbds_service.model_fingerprints(session, graph, resolve_owners, state)
     keys = rbds_service.exact_cache_keys(doc, graph, t_max, state, models)
     key = keys[0]
+    keep = writable and state is None and matches_saved(doc, graph)
     hit = rbds_service.cached_exact(doc, keys, resolve_owners)
     if hit is not None:
+        # Worked out in this process before the diagram was saved, or for one just like it (a copy of a
+        # sample): kept on this one too, or its shared page said nothing had been calculated.
+        if keep and rbds_service.cached_exact(doc, keys) is None:
+            rbds_service.store_exact(session, doc["_id"], key, hit)
         return {**hit, "exact": {**(hit.get("exact") or {}), "cached": True}}
     result = rbds_service.analyze_exact(session, graph, resolve_owners, t_max, state)
     rbds_service.remember_exact(key, result, resolve_owners)
-    if writable and state is None and matches_saved(doc, graph):
+    if keep:
         rbds_service.store_exact(session, doc["_id"], key, result)
     return {**result, "exact": {**result["exact"], "cached": False}}
 

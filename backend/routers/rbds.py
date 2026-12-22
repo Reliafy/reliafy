@@ -390,11 +390,22 @@ def _remember_calc(session, ctx: AccessCtx, rbd_id: str, graph: dict, evaluate_a
 @router.get("/rbds/{rbd_id}/calc")
 def get_rbd_calc(rbd_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
     """The time (and band) the diagram's shared pages and report sections show it at, and who kept
-    it: ``{"evaluate_at", "band", "set_by", "set_at"}`` (None each when not kept)."""
+    it: ``{"evaluate_at", "band", "set_by", "set_at"}`` (None each when not kept). An availability
+    diagram has no time to keep: ``availability`` says whether its page has figures to show ("kept",
+    "changed" since they were calculated, or "none")."""
     rbd, _ = access_service.fetch_readable(session, "rbds", Rbd, rbd_id, ctx)
     if rbd is None or rbd.id in ctx.hidden:
         return JSONResponse(status_code=404, content={"detail": "RBD not found."})
-    return JSONResponse(content=rbds_service.saved_calc(session.rbds.find_one({"_id": rbd_id}, {"calc": 1})))
+    doc = session.rbds.find_one({"_id": rbd_id})
+    kept = rbds_service.saved_calc(doc)
+    if (rbd.graph or {}).get("repairable"):
+        from backend.maintenance import rbd_tree_plan
+
+        # As its shared page reads it: with the planned work of the positions its blocks come from.
+        graph = rbd_tree_plan.for_shared_rbd(session, ctx.uid, rbd.owner_id, rbd_id, rbd.graph)
+        models = rbds_service.model_fingerprints(session, graph, [*ctx.read_owners, rbd.owner_id])
+        kept = {**kept, "availability": rbds_service.availability_kept(doc, graph, models)}
+    return JSONResponse(content=kept)
 
 
 @router.put("/rbds/{rbd_id}/calc")

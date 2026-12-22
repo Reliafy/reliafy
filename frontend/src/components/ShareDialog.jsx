@@ -114,18 +114,25 @@ function LinkRow({ link, phrase, busy, onCopy, copied, onChange, onRevoke, onDis
 }
 
 // A diagram's shared page reads its reliability at one time (features/rbd/calculator/ReportTime.jsx keeps
-// it): which one, said before the link is sent. Nothing for an availability diagram, which has none.
+// it): which one, said before the link is sent. An availability diagram has none: its page shows the
+// figures last calculated for it, so with none that match it as it is now, that's said here too.
+const NO_FIGURES = {
+  none: "The page shows the diagram without results: its availability hasn't been calculated yet.",
+  changed: "The page shows the diagram without results: it has changed since its availability was last calculated.",
+};
 function DiagramTime({ rbdId }) {
   const [text, setText] = useState(null);
   useEffect(() => {
     let live = true;
     Promise.all([getRbd(rbdId), getRbdCalc(rbdId)]).then(([rbd, kept]) => {
       const graph = rbd.graph || {};
-      if (live && !graph.repairable) setText(reportTimeText(kept, graph.unit, formatDate));
+      if (!live) return;
+      if (!graph.repairable) setText(`${reportTimeText(kept, graph.unit, formatDate)} To change it, calculate at another time on the Calculator tab.`);
+      else if (NO_FIGURES[kept.availability]) setText(`${NO_FIGURES[kept.availability]} Press Calculate on the Calculator tab and the page shows them.`);
     }).catch(() => {});
     return () => { live = false; };
   }, [rbdId]);
-  return text && <p className="text-muted">{text} To change it, calculate at another time on the Calculator tab.</p>;
+  return text && <p className="text-muted">{text}</p>;
 }
 
 // Public links: anyone with the URL can view, no account needed. An

@@ -428,7 +428,7 @@ def test_a_repairable_diagram_in_a_report_shows_only_the_saved_result(client):
             assert a["t"] == b["t"] and a["t"][0] == 0 and a["t"][-1] > 1000
             compared += 1
     assert compared
-    assert without["artifact"]["analysis_note"] == "The owner hasn't run the availability simulation for this diagram yet."
+    assert without["artifact"]["analysis_note"] == "The owner hasn't calculated this diagram's availability yet."
 
 
 # ---- drafting the notes (#41) -----------------------------------------------------

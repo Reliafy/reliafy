@@ -847,6 +847,15 @@ def saved_availability(doc: dict | None, graph: dict, models: dict | None = None
     return sim, exact
 
 
+def availability_kept(doc: dict | None, graph: dict, models: dict | None = None) -> str:
+    """Whether a shared page has figures to show for ``graph`` as saved: ``"kept"``, ``"changed"``
+    (some were worked out, for the diagram as it was then) or ``"none"``."""
+    if any(found is not None for found in saved_availability(doc, graph, models)):
+        return "kept"
+    doc = doc or {}
+    return "changed" if doc.get("exact_cache") or doc.get("availability_cache") else "none"
+
+
 def availability_outdated_by(doc: dict | None, old_graph: dict, new_graph: dict,
                              db=None, owner_id=None) -> bool:
     """Whether changing a diagram from ``old_graph`` to ``new_graph`` puts its

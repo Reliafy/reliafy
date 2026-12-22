@@ -202,6 +202,32 @@ def test_exact_results_are_cached_by_graph_and_window(client, monkeypatch):
     assert "availability_cache" not in client.db.rbds.find_one({"_id": rbd_id})
 
 
+def test_figures_worked_out_before_the_save_are_kept_for_the_shared_page(client):
+    """Calculated first and saved after (or a copy of a sample already calculated): the answer came
+    from the process's cache, was never kept with the diagram, and its shared page said nobody had
+    calculated it. Changed since, the page says that instead."""
+    client.act_as(PRO)
+    graph = _rbd_graph(repairable=True)
+    assert _analyze(client, graph).json()["exact"]["cached"] is False  # not saved yet
+    rbd_id = _save(client, graph)
+    token = client.post("/api/public-links", json={"collection": "rbds", "artifact_id": rbd_id}).json()["token"]
+
+    def shared():
+        return client.get(f"/api/public/{token}").json()["artifact"]
+
+    kept = lambda: client.get(f"/api/rbds/{rbd_id}/calc").json()["availability"]  # noqa: E731
+    assert kept() == "none" and shared()["analysis"] is None
+    assert "hasn't calculated" in shared()["analysis_note"]
+    assert _analyze(client, graph, rbd_id).json()["exact"]["cached"] is True
+    assert kept() == "kept" and shared()["analysis"]["exact"]["mission_availability"] > 0.99
+
+    changed = copy.deepcopy(graph)
+    changed["nodes"][2]["data"]["model"]["params"][0]["value"] = 2500
+    r = client.post("/api/rbds", json={"id": rbd_id, "name": "Loop", "graph": changed})
+    assert r.status_code == 200, r.text
+    assert kept() == "changed" and "has changed since" in shared()["analysis_note"]
+
+
 def test_large_diagrams_compute_on_request(client, monkeypatch):
     calls = {"n": 0}
     real = ra.exact_availability

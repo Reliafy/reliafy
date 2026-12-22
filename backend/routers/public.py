@@ -126,7 +126,11 @@ def _detail_handler(collection: str):
     }[collection]
 
 
-AVAILABILITY_NOT_RUN = "The owner hasn't run the availability simulation for this diagram yet."
+# Why a repairable diagram's page has no figures (rbds_service.availability_kept).
+AVAILABILITY_NOTES = {
+    "none": "The owner hasn't calculated this diagram's availability yet.",
+    "changed": "This diagram has changed since its availability was last calculated, so the earlier figures aren't shown.",
+}
 
 
 def _with_rbd_analysis(session, payload: dict, rbd_id: str, owner_id: str, ctx, at: float | None = None) -> dict:
@@ -168,7 +172,7 @@ def _with_rbd_analysis(session, payload: dict, rbd_id: str, owner_id: str, ctx, 
             elif exact is not None:
                 analysis = {**exact, "has_simulation": False, "cached": False, "computed_at": None}
             else:
-                note = AVAILABILITY_NOT_RUN
+                note = AVAILABILITY_NOTES.get(rbds_service.availability_kept(doc, graph, models))
             if analysis is not None:
                 from backend.services import rbd_policies
 

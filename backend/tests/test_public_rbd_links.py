@@ -135,7 +135,7 @@ def test_rbd_repairable_public_read_reports_availability(client, monkeypatch):
     client.act_as(None)
     a = client.get(f"/api/public/{token}").json()["artifact"]
     assert a["analysis"] is None
-    assert "hasn't run the availability simulation" in a["analysis_note"]
+    assert "hasn't calculated this diagram's availability" in a["analysis_note"]
     # The owner (entitled: billing is off) runs it once; the link serves that.
     client.act_as(A)
     r = client.get(f"/api/rbds/{rbd_id}/analyze")
