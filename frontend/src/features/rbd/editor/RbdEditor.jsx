@@ -311,6 +311,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           edges={edges}
           unit={rbdUnit}
           conditions={conditions}
+          ccfGroups={ccfGroups}
           name={(savedRbdName || "").replace(SAMPLE_SUFFIX, "")}
           phone={phone}
           onClose={() => setPhasesOpen(false)}

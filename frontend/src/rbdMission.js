@@ -138,6 +138,15 @@ export function phaseBlocks(nodes) {
     .map((n) => ({ id: n.id, label: nodeLabel(n) }));
 }
 
+// Said when the phases are opened, not after five are typed: a phased mission takes no common-cause
+// groups (the server refuses it, services/rbd/phases/build.py). "" with none.
+export function phasesCcfNote(groups) {
+  const n = (groups || []).filter((g) => (g?.members || []).length >= 2).length;
+  if (!n) return "";
+  return `This diagram has ${n} common-cause group${n === 1 ? "" : "s"}, which a phased mission doesn't take in yet. `
+    + `The mission isn't calculated while ${n === 1 ? "it's" : "they're"} there; the phases are kept.`;
+}
+
 // The vote nodes, with how many branches feed each and the n drawn on it.
 export function voteNodes(nodes, edges) {
   const feeding = new Map();

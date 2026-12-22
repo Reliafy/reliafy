@@ -7,7 +7,8 @@ import Select from "../components/Select.jsx";
 import FleetAlertsCard from "../components/FleetAlertsCard.jsx";
 import { ShareButton } from "../components/ShareDialog.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
-import { afterRename, changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
+import { afterRename, changedText, deleteOrRemoveConfirm, leaveConfirm, renamePrompt } from "../confirm.js";
+import { useLeaveGuard } from "../useLeaveGuard.js";
 import { deleteFleet, duplicateFleet, getFleet, putFleetItems, renameFleet } from "../api.js";
 import { fleetForecastCsv } from "../fleetCsv.js";
 import { saveBlob } from "../download.js";
@@ -110,14 +111,9 @@ export default function FleetForecastPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [conflict, setConflict] = useState(false);
-  // Items and settings live only on this page until Save & forecast: closing or
-  // reloading the tab with them unsaved asks first (the browser's own prompt).
-  useEffect(() => {
-    if (!dirty) return undefined;
-    const ask = (e) => { e.preventDefault(); e.returnValue = ""; };
-    window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
-  }, [dirty]);
+  // Items and settings live only on this page until Save & forecast: a link, Back, and closing or
+  // reloading the tab with them unsaved ask first.
+  useLeaveGuard(() => dirty, () => confirm(leaveConfirm("forecast")));
   const askText = useAskText();
   // The assumptions line opens into its form (#311); a new forecast starts open.
   const [editing, setEditing] = useState(false);

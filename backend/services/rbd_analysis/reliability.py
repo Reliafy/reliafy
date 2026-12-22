@@ -133,6 +133,12 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
         graph, resolve_subsystem, None, resolve_model, covariates
     )
     refuse_counts(state, labels)
+    if (working_nodes or broken_nodes) and getattr(rbd, "ccf_groups", None):
+        from backend.services import rbd_ccf_models
+
+        held = rbd_ccf_models.held_errors(graph, labels)
+        if held:
+            raise AnalysisError(held[0])
     from backend.services import rbd_tvc  # #52: where a schedule leaves the fitted range
 
     notes.extend(rbd_tvc.notes_of(reliabilities))

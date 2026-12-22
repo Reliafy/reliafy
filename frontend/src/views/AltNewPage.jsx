@@ -27,6 +27,9 @@ import { InlineError } from "../components/ui/Callout.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 
 import Card from "../components/ui/Card.jsx";
+import { useConfirm } from "../components/ConfirmProvider.jsx";
+import { FIT_LEAVE_CONFIRM, fitLeaveDirty } from "../fitLeave.js";
+import { useLeaveGuard } from "../useLeaveGuard.js";
 // A thermal model's temperature must be absolute: the unit is asked, and °C or
 // °F are converted to kelvin before the fit.
 const TEMPERATURE_OPTIONS = [
@@ -85,6 +88,9 @@ export default function AltNewPage() {
   const [result, setResult] = useState(null);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
+  // A fit not saved: leaving asks first, as the life fit does.
+  const confirmLeave = useConfirm();
+  useLeaveGuard(() => fitLeaveDirty({ step: result ? 4 : 1, result, kept: null }), () => confirmLeave(FIT_LEAVE_CONFIRM));
 
   useEffect(() => {
     getAltOptions().then((o) => { setLifeModels(o.life_models || []); setDists(o.distributions || []); }).catch(() => {});

@@ -652,7 +652,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   // chosen before fitting, asks first (persona runs, Dec 2026: typed input was lost with no warning).
   const confirmLeave = useConfirm();
   const leave = useRef({ kept: null });
-  leave.current = { ...leave.current, step, result: priorResult || result, fitOpts };
+  leave.current = { ...leave.current, step, result: priorResult || result, fitOpts, pasted: source === "paste" ? pasted : "" };
   useLeaveGuard(() => fitLeaveDirty(leave.current), () => confirmLeave(FIT_LEAVE_CONFIRM));
 
   useEffect(() => {

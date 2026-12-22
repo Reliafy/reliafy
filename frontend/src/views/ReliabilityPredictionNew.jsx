@@ -19,6 +19,8 @@ import { conditionsLabel, isCovariateLine } from "../predictionPane.js";
 import PredictionResult from "../components/PredictionResult.jsx";
 import { ShowMe } from "../components/SectionPage.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
+import { leaveConfirm } from "../confirm.js";
+import { useTypedLeaveGuard } from "../useLeaveGuard.js";
 import { itemName } from "../components/LibRows.jsx";
 import {
   DEFAULT_ENVIRONMENT, DEFAULT_MISSION_HOURS, PREDICTIONS_GUIDE, PREDICTIONS_LABEL, PREDICTIONS_PATH, blankLine,
@@ -48,6 +50,7 @@ export default function ReliabilityPredictionNew() {
   const productId = params.get("product");
   const { maintenance } = useAppConfig();
   const confirm = useConfirm();
+  const touched = useTypedLeaveGuard(".pred-new", () => confirm(leaveConfirm("prediction"))); // lines typed and not saved
 
   const [name, setName] = useState("");
   const [environment, setEnvironment] = useState(DEFAULT_ENVIRONMENT);
@@ -177,6 +180,7 @@ export default function ReliabilityPredictionNew() {
       const doc = editing
         ? await updatePrediction(editing.id, { name: name.trim(), inputs })
         : await savePrediction(name.trim(), inputs);
+      touched.current = false;
       navigate(predictionPath(doc.id));
     } catch (e) {
       if (e.code === "cap") setCapError(e);

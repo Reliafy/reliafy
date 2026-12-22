@@ -1,12 +1,15 @@
 import { useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { backGuard } from "./backGuard.js";
 
 // Asks before leaving with changes not yet kept: a click on a link to another page (the menu, a
-// breadcrumb, a link in the text) and closing or reloading the tab. `isDirty()` is read at the
+// breadcrumb, a link in the text), the browser's Back and Forward (a swipe on a phone), and closing
+// or reloading the tab. `isDirty()` is read at the
 // moment (a ref's current); `ask()` resolves true to leave (the app's confirm dialog). The app runs
 // on a plain BrowserRouter, which has no route blocker, so links are caught as they're clicked.
 export function useLeaveGuard(isDirty, ask) {
   const navigate = useNavigate();
+  useBackGuard(isDirty, ask);
   const latest = useRef({ isDirty, ask });
   latest.current = { isDirty, ask };
   useEffect(() => {
@@ -35,6 +38,18 @@ export function useLeaveGuard(isDirty, ask) {
       window.removeEventListener("beforeunload", onUnload);
     };
   }, [navigate]);
+}
+
+// Back and Forward alone, for a page that holds its links itself (the RBD editor).
+export function useBackGuard(isDirty, ask) {
+  const location = useLocation();
+  const latest = useRef({ isDirty, ask });
+  latest.current = { isDirty, ask };
+  const at = useRef({ pathname: location.pathname });
+  useEffect(() => { at.current = { pathname: window.location.pathname, idx: window.history.state?.idx }; }, [location]);
+  useEffect(() => backGuard?.hold({
+    at: () => at.current, isDirty: () => latest.current.isDirty(), ask: () => latest.current.ask(),
+  }), []);
 }
 
 // useLeaveGuard for a dialog: asks once anything has been typed or changed inside the element

@@ -19,7 +19,8 @@ import { PageTitle } from "../components/usePageTitle.js";
 import { CutSetTable, ImportanceTable, TreeCanvas } from "../components/RbdFaultTree.jsx";
 import { methodText, topEventAnswer, UnitConversions } from "../components/FaultTreeResult.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
-import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
+import { changedText, deleteOrRemoveConfirm, leaveConfirm, renamePrompt } from "../confirm.js";
+import { useLeaveGuard } from "../useLeaveGuard.js";
 import RowMenu from "../components/RowMenu.jsx";
 import { buildMenu } from "../menuStandard.js";
 import { bandPair, fitLine } from "../plotTheme.js";
@@ -343,6 +344,7 @@ export default function FaultTreeEditor() {
   const [tree, setTree] = useState(() => imported?.tree || emptyTree());
   const [notes, setNotes] = useState(imported?.notes || []);
   const [dirty, setDirty] = useState(!!imported);
+  useLeaveGuard(() => dirty, () => confirm(leaveConfirm("fault tree")));
   const [loadError, setLoadError] = useState(null);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);

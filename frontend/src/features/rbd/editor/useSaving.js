@@ -8,6 +8,8 @@ import { saveEditorPrefs, useEditorPrefs } from "../../../editorPrefs.js";
 import { createAutosaver, leaveLosesChanges, savePending, unloadAction } from "../../../rbdAutosave.js";
 import { RBD_CALCULATED_EVENT } from "../../../rbdBuilderOps.js";
 import { autosaveActive, editedOf, rbdSaveSnapshot, rbdSaveStatus } from "../../../rbdSaveState.js";
+import { leaveConfirm } from "../../../confirm.js";
+import { useBackGuard } from "../../../useLeaveGuard.js";
 import { useUnsavedSignal } from "../../../useUnsavedSignal.js";
 
 const NO_OP = () => {};
@@ -177,6 +179,16 @@ export default function useSaving({
   }, [watchUnload]);
   const confirm = useConfirm();
   const navigate = useNavigate();
+  // Whether to leave: yes, or saved first ("save": one with a name saves and goes; one without asks for
+  // its name, and stays until it has one).
+  const askLeave = () => confirm({
+    ...leaveConfirm("diagram"),
+    other: { label: saveNow.current.named ? "Save and leave" : "Save…", value: "save" },
+  }).then((ok) => (ok === "save" ? saveNow.current.save() : ok));
+  const askRef = useRef(null);
+  askRef.current = askLeave;
+  // The browser's Back too, only when changes would be lost: a save that's waiting goes out as the page goes.
+  useBackGuard(() => !embedded && losesChanges, askLeave);
   useEffect(() => {
     // In the Explorer the pane asks itself (onDirty).
     if (embedded || !watchUnload) return undefined;
@@ -189,18 +201,7 @@ export default function useSaving({
       if (url.origin !== window.location.origin || url.pathname === window.location.pathname) return;
       e.preventDefault();
       e.stopPropagation();
-      const ask = () => confirm({
-        title: "Leave without saving?",
-        body: "Your changes to this diagram aren't saved.",
-        confirmLabel: "Leave without saving",
-        cancelLabel: "Stay",
-        // One with a name saves and goes; one without asks for its name first.
-        other: { label: saveNow.current.named ? "Save and leave" : "Save…", value: "save" },
-      }).then(async (ok) => {
-        if (ok === "save") {
-          if (await saveNow.current.save()) leave(url);
-        } else if (ok) leave(url);
-      });
+      const ask = () => askRef.current().then((ok) => { if (ok) leave(url); });
       // Autosave on: save what waits first, then go; ask only if that save fails.
       if (losesChanges) { ask(); return; }
       const saver = saverRef.current;
@@ -208,7 +209,7 @@ export default function useSaving({
     };
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
-  }, [embedded, watchUnload, losesChanges, confirm, navigate]);
+  }, [embedded, watchUnload, losesChanges, navigate]);
   const toggleAutosave = useCallback(() => {
     saveEditorPrefs({ autosave: !autosavePref }).catch(() => setConnectHint("Couldn't change autosave. Try again in a moment."));
   }, [autosavePref, setConnectHint]);

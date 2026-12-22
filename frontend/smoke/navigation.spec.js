@@ -437,3 +437,26 @@ test("Skip to content is the first Tab stop and moves focus to the page", async 
   await expect(page.locator("#main-content")).toBeFocused();
   await expect(page).toHaveURL(/\/home$/);
 });
+
+for (const width of [1280, 400]) {
+  test(`the browser's Back asks before typed work is lost at ${width} px`, async ({ page, problems }) => {
+    await page.setViewportSize({ width, height: 860 });
+    await open(page, "/models/life");
+    await page.getByRole("main").getByText("New model").first().click();
+    await page.getByText("Fit to data", { exact: true }).first().click();
+    await page.getByRole("radio", { name: "Paste or type" }).click();
+    const box = page.getByRole("textbox", { name: /values|data/i }).last();
+    await box.fill("120\n340\n560");
+    const ask = page.getByRole("alertdialog", { name: "Leave without saving this fit?" });
+    await page.evaluate(() => window.history.back());
+    await expect(ask).toBeVisible();
+    await expect(page).toHaveURL(/\/models\/new/); // the address is back where it was
+    await ask.getByRole("button", { name: "Keep fitting" }).click();
+    await expect(box).toHaveValue("120\n340\n560");
+    await page.evaluate(() => window.history.back());
+    await ask.getByRole("button", { name: "Leave without saving" }).click();
+    await expect(page).toHaveURL(/\/models\/life$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Non-repairable models" })).toBeVisible();
+    await expectHealthy(page, problems, { label: `Back at ${width}` });
+  });
+}

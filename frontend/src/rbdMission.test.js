@@ -1,7 +1,7 @@
 // Run with: node --test src/
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { missionRbdLine,
+import { missionRbdLine, phasesCcfNote,
   cleanPhases, missionFields, networkGap, phaseBlocks, reliabilityPercent, terminals, topBlocks,
   undirectedEdges, voteNodes,
 } from "./rbdMission.js";
@@ -248,4 +248,11 @@ test("a diagram counted only by its missions asks for no answer over time", asyn
   assert.equal(missionOnly({ valid: true, can_calculate: true, needs_rate: [] }), "");
   assert.equal(missionOnly({ valid: true, mission_counts: ["landings"] }), "");
   assert.equal(missionOnly(null), "");
+});
+
+test("the phases pane says a common-cause group stops the mission before any phase is typed", () => {
+  assert.equal(phasesCcfNote([]), "");
+  assert.equal(phasesCcfNote([{ members: ["a"] }]), "");
+  assert.match(phasesCcfNote([{ members: ["a", "b"] }]), /^This diagram has 1 common-cause group, .* while it's there; the phases are kept\.$/);
+  assert.match(phasesCcfNote([{ members: ["a", "b"] }, { members: ["c", "d"] }]), /^This diagram has 2 common-cause groups, .* while they're there/);
 });

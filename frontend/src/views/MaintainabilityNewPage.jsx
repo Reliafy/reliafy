@@ -19,6 +19,9 @@ import {
   ELEMENTS, MAINTAINABILITY_GUIDE, MAINTAINABILITY_PATH, RATE_UNITS, UNITS, emptyForm, emptyLine, formProblem,
   fromInputs, hasElements, isBlank, lineColumns, lineMttr, mttrIsSum, linesFromProduct, parsePartsList, rateUnitText, toInputs,
 } from "../maintainability.js";
+import { useConfirm } from "../components/ConfirmProvider.jsx";
+import { leaveConfirm } from "../confirm.js";
+import { useTypedLeaveGuard } from "../useLeaveGuard.js";
 import "./Maintainability.css";
 import Callout from "../components/ui/Callout.jsx";
 import Reason from "../components/ui/Reason.jsx";
@@ -42,6 +45,8 @@ export default function MaintainabilityNewPage() {
   const [productNote, setProductNote] = useState(null);
   const [saving, setSaving] = useState(null); // { name } while the save dialog is open
   const [savedId, setSavedId] = useState(null);
+  const confirm = useConfirm();
+  const typed = useTypedLeaveGuard(".mp-new", () => confirm(leaveConfirm("prediction"))); // lines typed and not saved
   // The five element columns show only when asked for (or when a line has
   // them): the common case is one repair time per line, in a short table.
   const [split, setSplit] = useState(() => (state?.inputs?.lines || []).some((l) => l.elements && Object.keys(l.elements).length));
@@ -114,6 +119,7 @@ export default function MaintainabilityNewPage() {
   const onSave = async () => {
     const doc = await saveMaintainabilityPrediction(saving.name.trim(), ranWith);
     setSavedId(doc.id);
+    typed.current = false;
     setSaving(null);
   };
 
@@ -178,6 +184,7 @@ export default function MaintainabilityNewPage() {
   return (
     <ToolPage
       section="maintainability"
+      className="mp-new"
       title="New maintainability prediction"
       purpose="List what can fail and how long each repair takes; Reliafy works out the mean repair time, the time most repairs are done by, availability and what drives them."
       help={HELP}
