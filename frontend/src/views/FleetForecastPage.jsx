@@ -424,10 +424,15 @@ export default function FleetForecastPage() {
             {fleet.updated_by ? ` · last edited by ${fleet.updated_by}` : ""}
           </span>
         }
-        actions={computed && savedNoUsage === 0 && (
-          // Greyed until the figures are the settings' own (it gave the last forecast's under the new name).
-          <button className="secondary" disabled={saving || dirty} onClick={exportCsv}>Export CSV</button>
-        )}
+        actions={
+          <>
+            <ShareButton collection="fleets" artifactId={fleet.id} name={fleet.name} readOnly={readOnly} />
+            {/* Greyed until the figures are the settings' own (it gave the last forecast's under the new name). */}
+            {computed && savedNoUsage === 0 && (
+              <button className="secondary" disabled={saving || dirty} onClick={exportCsv}>Export CSV</button>
+            )}
+          </>
+        }
         // With no items yet, "Add item" is the next step, not saving.
         primary={!readOnly && (items.length > 0 || dirty) && (
           <>
@@ -440,7 +445,6 @@ export default function FleetForecastPage() {
         id={fleet.id}
         menu={
           <>
-            <ShareButton collection="fleets" artifactId={fleet.id} name={fleet.name} readOnly={readOnly} className="ovm-item" />
             {!readOnly && <button className="ovm-item" onClick={onRename}>Rename</button>}
             {(!readOnly || fleet.is_sample) && (
               <button className="ovm-item" onClick={onDuplicate} disabled={dirty}

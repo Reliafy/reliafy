@@ -54,6 +54,9 @@ test("forecast: every still-running unit in the model's data is forecast", async
   const n = Number((await answer.innerText()).match(/≈ ([\d,]+)/)[1].replace(/,/g, ""));
   expect(n).toBeGreaterThan(680);
   expect(n).toBeLessThan(780);
+  // Share is a button on the page, as on a model's and a diagram's.
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: `Share — Warranty fleet ${tag}` })).toBeVisible();
   await expectHealthy(page, problems, { label: "fleet forecast, every unit" });
 });
 
