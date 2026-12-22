@@ -14,6 +14,7 @@
 import { modeSums, blankSums, addSums } from "./fmeaWorksheet.js";
 import { byCriticality, crOf, matrixOf } from "./fmea.js";
 import { withPositionDelete } from "./rcmDelete.js";
+import { explorerCmms } from "./explorerTabs.js";
 
 const noStatus = () => ({ overdue: 0, open_work: 0, alarms: 0, next_due: null, not_analysed: 0, positions: 0, empty: 0 });
 
@@ -84,7 +85,8 @@ export function rowActions(r, { canRename = true, viewOnly = null } = {}) {
   if (r.type === "pos") {
     return withPositionDelete([
       { id: "add-fn", label: "Add function" },
-      { id: "import-sheet", label: "Import worksheet…" },
+      // It brings in the RCM's decisions too: with the rest of Maintenance only.
+      ...(explorerCmms() ? [{ id: "import-sheet", label: "Import worksheet…" }] : []),
       { id: "export-csv", label: "Export CSV" },
       { id: "print", label: "Print view" },
     ], { viewOnly });

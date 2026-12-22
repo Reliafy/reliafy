@@ -5,9 +5,10 @@ import { ColumnChooser, EDITABLE } from "../../components/RcmWorksheet.jsx";
 import { tableCols, usualCols, withTableCols } from "../../explorerRcm.js";
 import { COLUMN, tasksOf } from "../../rcmWorksheet.js";
 import {
-  COLUMN as FMEA_COLUMN, COLUMNS as FMEA_COLUMNS, TREE_HEAD as FMEA_TREE_HEAD, nextSort, phoneLine as fmeaPhoneLine, scoredWords,
+  TREE_HEAD as FMEA_TREE_HEAD, columnOffered as fmeaColumn, columnsOffered as fmeaColumns, nextSort, phoneLine as fmeaPhoneLine, scoredWords,
   tableCols as fmeaTableCols, usualCols as fmeaUsualCols, withTableCols as withFmeaCols,
 } from "../../fmeaWorksheet.js";
+import { explorerCmms } from "../../explorerTabs.js";
 import { openGuide } from "../../components/HelpButton.jsx";
 import { HELP_FMEA, FMEA_ROLLUP_COLS } from "./pieces.js";
 
@@ -26,7 +27,7 @@ export function buildColumns(scope) {
   // fits beside the tree; its columns narrow to fit too (TreePane).
   // The FME(C)A tab: the worksheet's columns (fmeaWorksheet.js), remembered apart from the RCM's.
   const shownCols = fmeaOn ? fmeaTableCols(fprefs, { narrow, wide }) : tableCols(rprefs, linkedEvidence, { narrow });
-  const colMap = fmeaOn ? FMEA_COLUMN : COLUMN;
+  const colMap = fmeaOn ? fmeaColumn() : COLUMN;
   const prefsW = fmeaOn ? fprefs.widths : rprefs.widths;
   // The details expanded (a wide screen, the details shown): only the tree column beside them.
   // The fit or the prediction open (a wide screen): the same, it in the table's room.
@@ -107,7 +108,8 @@ export function useExplorerTable(scope) {
   // view and guide. Adding a function is the position's row menu (and the RCM
   // position panel's button).
   const rcmMenu = rcmOn && posRow?.type === "pos" ? [
-    { id: "import-sheet", label: "Import worksheet…", onSelect: () => setSheetFor({ id: posRow.key, name: posRow.ref.name }) },
+    // The worksheet's import brings in the RCM's decisions too: with the rest of Maintenance only.
+    explorerCmms() && { id: "import-sheet", label: "Import worksheet…", onSelect: () => setSheetFor({ id: posRow.key, name: posRow.ref.name }) },
     { id: "export-csv", label: "Export CSV", onSelect: () => exportRcm(posRow) },
     fmeaOn && excel && { id: "export-excel", label: "Export Excel", onSelect: () => exportExcel(posRow) },
     !phone && { id: "columns", label: "Columns…", onSelect: () => setColsOpen(true) },
@@ -116,7 +118,7 @@ export function useExplorerTable(scope) {
   ].filter(Boolean) : [];
   const moreButton = () => frame.current?.querySelector(".tt-headslot .ovm-trigger");
   const columns = colsOpen && !phone && (fmeaOn ? (
-    <ColumnChooser open cols={shownCols} usual={fmeaUsualCols({ narrow, wide })} columns={FMEA_COLUMNS}
+    <ColumnChooser open cols={shownCols} usual={fmeaUsualCols({ narrow, wide })} columns={fmeaColumns()}
                    onCols={(next, o) => setFprefs((p) => withFmeaCols(p, next, o))}
                    onClose={() => setColsOpen(false)} returnFocus={moreButton} />
   ) : (

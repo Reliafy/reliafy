@@ -96,9 +96,26 @@ def _interval_cells(x: dict, unit) -> list:
     return [x.get("interval") if x.get("interval") is not None else "", (unit or "") if x.get("interval") else ""]
 
 
+# The columns that are the RCM's, left out for an account with the FME(C)A alone (fmea_read.py).
+RCM_COLUMNS = frozenset((
+    "Function notes", "Performance standard", "Standard notes", "Standard working", "Functional failure notes",
+    "Caused by (below)", "Consequence", "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit",
+    "On found", "Evidence check", "Failure mode notes",
+))
+
+
 def rows(worksheet: dict) -> list[list]:
     """The header and one row per failure mode of a resolved RCM read
-    (rcm_graph.resolve over Maintenance.rcm_worksheet)."""
+    (rcm_graph.resolve over Maintenance.rcm_worksheet); of the FME(C)A alone
+    (fmea_read.fmea_only), without the RCM's columns."""
+    out = _rows(worksheet)
+    if not worksheet.get("fmea_only"):
+        return out
+    kept = [i for i, h in enumerate(HEADER) if h not in RCM_COLUMNS]
+    return [[row[i] for i in kept] for row in out]
+
+
+def _rows(worksheet: dict) -> list[list]:
     out = [list(HEADER)]
     blank_scores = [""] * len(_scores({}))
     path: list[str] = []

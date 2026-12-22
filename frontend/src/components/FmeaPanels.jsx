@@ -12,6 +12,7 @@ import {
   AP_LABEL, AP_TONE, CLASS_LABEL, RATE_FROM_LABEL, SCORES, SCORE_ENDS, SOURCE_LABEL, STATUS_LABEL, apOf, bandOf, bandWords, cmOf, cmWords, fmt3, rateOf, rateWords, rpnOf,
 } from "../fmea.js";
 import "./FmeaPanels.css";
+import { explorerCmms } from "../explorerTabs.js";
 import { Select } from "./ui/Controls.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import Legend from "./ui/Legend.jsx";
@@ -63,7 +64,7 @@ export function FmeaGroup({ r, opts, readOnly, saved = {}, onCommit, consequence
         {text("Cause", "cause", { area: true })}
         {text("Local effect", "effect_local", { area: true })}
         {text("Next higher effect", "effect_next", { area: true })}
-        {text("End effect", "effects", { area: true, help: "The RCM tab's Failure effects: the same field" })}
+        {text("End effect", "effects", { area: true, help: explorerCmms() ? "The RCM tab's Failure effects: the same field" : "What happens to the whole system or mission" })}
         {consequence}
         {text("Detection method", "detection_method", { area: true, help: "The current controls: how the failure or its cause would be noticed first" })}
         <div className="fm-scores">

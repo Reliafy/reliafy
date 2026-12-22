@@ -993,7 +993,7 @@ export default function TreePane({ pane, tree, rows, tools, arrange, pin, slots 
   const search = (
     <div className="tp-search-row">
       <ListSearch value={query} onChange={onQuery} className="tp-search" size="sm"
-                  placeholder={table ? (table.tab === "measurements" ? "Filter: name, tag, kind, state" : table.tab === "models" ? "Filter: model, kind, source" : "Filter: name, tag, failures, tasks") : "Filter: name, tag, item, serial"}
+                  placeholder={table ? (table.tab === "measurements" ? "Filter: name, tag, kind, state" : table.tab === "models" ? "Filter: model, kind, source" : table.fmea ? "Filter: name, tag, failure modes" : "Filter: name, tag, failures, tasks") : "Filter: name, tag, item, serial"}
                   label={table ? `Filter the tree and its ${table.what || "RCM"}` : "Filter the tree"} />
       <TreeControlsMenu
         pinned={branch ? { name: branch.name, onUnpin: branch.onUnpin } : null}

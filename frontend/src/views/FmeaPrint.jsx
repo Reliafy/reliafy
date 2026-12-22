@@ -42,7 +42,9 @@ export default function FmeaPrint() {
   const rows = sheet ? positionRcmRows(sheet).slice(1) : [];
   const at = (row, h) => row[EXPORT_HEADER.indexOf(h)];
   // Only rows with a failure mode are the worksheet's; a function with none
-  // is still listed, so the gap shows.
+  // is still listed, so the gap shows. An account with the FME(C)A alone writes no
+  // functional failures (the RCM's level), so there's no column for them.
+  const columns = sheet?.fmea_only ? SHOWN.filter((h) => h !== "Functional failure") : SHOWN;
   const shown = rows.filter((r) => at(r, "Failure mode") || at(r, "Function"));
   return (
     <div className="app fm-print">
@@ -66,12 +68,12 @@ export default function FmeaPrint() {
         <div className="maint-scroll">
           <table className="table table-compact table-sticky">
             <thead>
-              <tr>{SHOWN.map((h) => <th key={h} scope="col" className={NUMERIC.has(h) ? "num" : undefined}>{h}</th>)}</tr>
+              <tr>{columns.map((h) => <th key={h} scope="col" className={NUMERIC.has(h) ? "num" : undefined}>{h}</th>)}</tr>
             </thead>
             <tbody>
               {shown.map((r, i) => (
                 <tr key={i} className={at(r, "Failure mode") ? undefined : "fm-fn"}>
-                  {SHOWN.map((h) => {
+                  {columns.map((h) => {
                     const v = at(r, h);
                     // A failure mode with no criticality (a figure missing): a dash, as on the tab, never a number.
                     const none = h === "Mode criticality" && at(r, "Failure mode") ? "–" : "";

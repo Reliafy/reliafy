@@ -77,13 +77,14 @@ export const EXPLORER_SIGNALS_TAB = false;
 // (maintenanceRedirect turns its ?package=, ?task= and ?mview= into the table's own).
 export const EXPLORER_LSA_TAB = false;
 
-// The asset tree and failure reports are open to every account (Derryn, 12 Dec 2026); the rest of
-// Maintenance (tasks, packages, strategy, RCM, measurements, models, operations, stock) stays with
-// the accounts allowed it. Without it, a row has Summary and Failure reports alone. Set once the
+// The asset tree and failure reports are open to every account (Derryn, 12 Dec 2026), and FME(C)A
+// scoring (22 Dec 2026); the rest of Maintenance (tasks, packages, strategy, RCM, measurements,
+// models, operations, stock) stays with the accounts allowed it. Without it, a row has Summary,
+// FME(C)A and Failure reports alone, and the FME(C)A tab nothing of the RCM's. Set once the
 // app knows (RolesProvider, from GET /api/maintenance/access); until then nothing is hidden, so an
 // address naming another tab isn't turned to Summary before the answer.
 let cmmsOn = true;
-export const TREE_ONLY_TABS = new Set(["summary", "reports"]);
+export const TREE_ONLY_TABS = new Set(["summary", "fmea", "reports"]);
 export function setExplorerCmms(on) {
   cmmsOn = on !== false;
 }

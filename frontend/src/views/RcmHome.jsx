@@ -31,11 +31,12 @@ export default function RcmHome() {
   const [description, setDescription] = useState("");
 
   // The RCM done on the asset tree (where a study's decisions drive the tasks): one row per
-  // asset, opening its RCM tab. Not offered where the asset tree isn't (the read is refused).
+  // asset, opening its RCM tab. Not offered where the asset tree isn't (the read is refused), nor
+  // where the tree has its FME(C)A alone (that account has no RCM tab).
   const [onTree, setOnTree] = useState(null);
   useEffect(() => {
     let on = true;
-    getWorkspaceRcm().then((d) => { if (on) setOnTree(rcmTreeRoots(d)); }, () => {});
+    getWorkspaceRcm().then((d) => { if (on && !d.fmea_only) setOnTree(rcmTreeRoots(d)); }, () => {});
     return () => { on = false; };
   }, []);
 

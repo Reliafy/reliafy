@@ -222,8 +222,16 @@ export function positionRcmRows(worksheet) {
 }
 
 export function positionRcmCsv(worksheet) {
-  return toCsv(positionRcmRows(worksheet));
+  const rows = positionRcmRows(worksheet);
+  if (!worksheet?.fmea_only) return toCsv(rows);
+  // An account with the FME(C)A alone: without the RCM's columns, as its Excel file is.
+  const kept = EXPORT_HEADER.map((h, i) => [h, i]).filter(([h]) => !RCM_HEADER.has(h)).map(([, i]) => i);
+  return toCsv(rows.map((row) => kept.map((i) => row[i])));
 }
+// The export's columns that are the RCM's (backend fmea_sheet.py RCM_COLUMNS).
+const RCM_HEADER = new Set(["Function notes", "Performance standard", "Standard notes", "Standard working", "Functional failure notes",
+  "Caused by (below)", "Consequence", "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found", "Evidence check",
+  "Failure mode notes"]);
 
 // "Conveyor C-2 RCM.csv": the position's name, without characters a file name
 // can't have; the FME(C)A tab's file is "… FMECA.csv" (or .xlsx).

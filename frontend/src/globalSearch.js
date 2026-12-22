@@ -13,7 +13,7 @@
 // Pure functions (no React), tested in globalSearch.test.js.
 import { filterGuideGroups } from "./guideFilter.js";
 import { flatEntries } from "./navigation.js";
-import { OFFERED_TABS } from "./explorerTabs.js";
+import { OFFERED_TABS, TREE_ONLY_TABS } from "./explorerTabs.js";
 import { explorerPath } from "./assetTree.js";
 import { TEST_PLAN_TABS, TEST_PLANNING_PATH } from "./testPlanning.js";
 import { formatDate } from "./dates.js";
@@ -179,9 +179,10 @@ export function featureList({ live = [], has = {}, billing = false, team = false
   }
   const ok = { billing, team, dataModel: !!(has.graph && has.preview) };
   for (const p of OTHER_PAGES) if (!p.needs || ok[p.needs]) add({ ...p, context: p.context ? `Page in ${p.context}` : "Page" });
-  if (has.maintenance) {
+  // With the asset tree alone: its own tabs (explorerTabs.js TREE_ONLY_TABS).
+  if (has.maintenance || has.tree) {
     for (const t of OFFERED_TABS) {
-      if (t.id === "summary") continue;
+      if (t.id === "summary" || (!has.maintenance && !TREE_ONLY_TABS.has(t.id))) continue;
       const arrange = t.kinds.includes("pos") ? "positions" : "classes";
       out.push({
         kind: "feature", id: `tab:${t.id}`, label: t.label, tab: t.id, path: explorerPath(arrange, { tab: t.id }),

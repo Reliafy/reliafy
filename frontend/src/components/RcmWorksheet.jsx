@@ -43,7 +43,8 @@ import { saveErrorText } from "../confirm.js";
 import { CausedBySection, CausesSection } from "./FailureLinks.jsx";
 import { failureRows, failureStatusWords, failureSummary, taskServes } from "../explorerRcm.js";
 import { AP_LABEL, AP_TONE } from "../fmea.js";
-import { apWords } from "../fmeaWorksheet.js";
+import { apWords, phoneLine as fmeaPhoneLine } from "../fmeaWorksheet.js";
+import { explorerCmms } from "../explorerTabs.js";
 import { CriticalityGroup, FmeaGroup } from "./FmeaPanels.jsx";
 import { PanelField } from "./PanelField.jsx";
 import "./RcmWorksheet.css";
@@ -458,6 +459,9 @@ export function Details({
   options = null, workings = [],
 }) {
   const level = LEVEL_OF[r.type];
+  // With the asset tree alone (explorerTabs.js), the FME(C)A tab's rows are the FME(C)A's: no
+  // decision, task, evidence, consequence or notes, which are the rest of Maintenance's.
+  const cmms = explorerCmms();
   const d = r.ref.decision;
   const up = ancestorsOf(display, r.key).map((k) => display.rows.get(k)).filter(Boolean);
   // A task's row: its failure mode's row holds the decision, and every save goes through it.
@@ -556,6 +560,7 @@ export function Details({
       taskSharedText(r.ref.task) ? { text: taskSharedText(r.ref.task), tone: "neutral", title: taskServesTip(r.ref.task) } : null,
       r.ref.task?.package ? { text: `In: ${r.ref.task.package.name}`, tone: "neutral", title: "Done on this work package's visits" } : null,
     ].filter(Boolean)
+    : !cmms ? (r.type === "mode" ? [] : [{ text: r.sum.modes ? n(r.sum.modes, "failure mode") : "No failure modes yet", tone: "neutral" }])
     : r.type === "mode"
     ? [
       consequenceText(r.ref) ? { text: consequenceText(r.ref), tone: "neutral" } : null,
@@ -689,7 +694,7 @@ export function Details({
   const fmeaGroups = r.type === "mode" && fmea && (
     <>
       <FmeaGroup key={`${r.key}:fmea`} r={r} opts={fmea.opts} readOnly={readOnly} saved={saved}
-                 onCommit={(col, raw) => keep(col, onCommit(r, col, raw))} consequence={fmea.on ? consequenceField : null} />
+                 onCommit={(col, raw) => keep(col, onCommit(r, col, raw))} consequence={fmea.on && cmms ? consequenceField : null} />
       <CriticalityGroup key={`${r.key}:crit`} r={r} opts={fmea.opts} readOnly={readOnly} saved={saved}
                         onCommit={(col, raw) => keep(col, onCommit(r, col, raw))} />
     </>
@@ -725,7 +730,7 @@ export function Details({
              {d?.status && shownStatus(d.status) && <RcmStatusBadge status={d.status} kind={d.evidence_kind} />}
              <SavedMark saved={saved.name} />
            </> : null}>
-      {((r.type === "mode" && (r.ref.advice || ops)) || (hasNotesField(r) && r.type !== "mode")) && <Panel.Section className="rw-lead">
+      {((r.type === "mode" && (r.ref.advice || ops)) || (cmms && hasNotesField(r) && r.type !== "mode")) && <Panel.Section className="rw-lead">
         {/* The note the guide promises on a decision the rules wouldn't make now (and a hidden
             mode's missing category): kept as saved, with what to look at. */}
         {r.type === "mode" && r.ref.advice && (
@@ -734,7 +739,7 @@ export function Details({
         {r.type === "mode" && ops && <ModeFailureReports modeId={r.ref.id} positionId={r.ref.position_id} />}
         {/* Notes and rationale come first among the sections, directly below the chips, the
             same section at every level: a failure mode's are its notes. */}
-        {hasNotesField(r) && r.type !== "mode" && (
+        {cmms && hasNotesField(r) && r.type !== "mode" && (
           <RcmNotes key={`${r.key}:notes`} r={r} readOnly={readOnly} onSave={(value) => keep("notes", onCommit(r, "notes", value))}
                     openToken={r.type === "fn" ? ops?.notesView?.token(r) ?? null : null}>
             {/* A function's notes hold the working behind its standards: its PDFs close the section. */}
@@ -794,7 +799,7 @@ export function Details({
                           onClose={() => setLinkingEvidence(null)}
                           onDone={() => { setLinkingEvidence(null); said("Saved the evidence."); }} />
         )}
-        {r.type === "mode" && (
+        {r.type === "mode" && cmms && (
           <section className={"rw-sgwrap" + (fmea?.on ? " rw-steps-first" : "")} aria-label="Proactive task or default action">
             <RcmModeTasks key={`${r.key}:tasks`} r={r} ops={ops} readOnly={readOnly} addStart={startOf("task")} onSaid={said}
                           options={options} own={ownBlock} onPick={onSelect ? (k) => onSelect(k) : null}
@@ -803,7 +808,7 @@ export function Details({
         )}
         {/* The foot of a failure mode's grid: its rationale, based on its evidence (Derryn,
             9 Nov 2026), in place of the notes over the steps and the separate Evidence row. */}
-        {r.type === "mode" && (
+        {r.type === "mode" && cmms && (
           <section className="rw-sg rw-rationale" aria-label="Rationale">
             <StepLabel>Rationale</StepLabel>
             <div className="rw-sc">
@@ -960,9 +965,11 @@ function InsideList({ r, kids, ops, readOnly, addLabel, addStart, status = null,
                         title={`Show the ${LEVEL_OF[k.type].label.toLowerCase()}`}>
                   {nameOf(k) || `(${LEVEL_OF[k.type].label.toLowerCase()})`}
                 </button>
-                <span className={"rw-fhelp text-muted xs" + (k.type === "mode" && !k.ref.decision ? " rw-todo" : "")}>
-                  {k.type === "fail" ? failureSummary(k) : k.ref.decision ? decisionText(k.ref.decision) : "To decide"}
-                </span>
+                {explorerCmms() ? (
+                  <span className={"rw-fhelp text-muted xs" + (k.type === "mode" && !k.ref.decision ? " rw-todo" : "")}>
+                    {k.type === "fail" ? failureSummary(k) : k.ref.decision ? decisionText(k.ref.decision) : "To decide"}
+                  </span>
+                ) : <span className="rw-fhelp text-muted xs">{fmeaPhoneLine(k)}</span>}
               </span>
             </li>
           ))}

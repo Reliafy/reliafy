@@ -1,12 +1,13 @@
 ---
 title: "Score failure modes as an FMEA or FMECA on your asset tree"
-task: "How do I score severity, occurrence and detection for each failure mode, get an action priority and RPN, and work out criticality, on the same tree as my RCM?"
+task: "How do I build an FMEA or FMECA on my equipment: score severity, occurrence and detection for each failure mode, get an action priority and RPN, and work out criticality?"
 category: "Maintenance strategy"
-prerequisites: "A position in your asset tree with failure modes."
+prerequisites: "An asset with at least one position in it."
+related_href: "/asset-register"
+related_label: "Open Assets"
 order: 26
-# Reliafy Maintenance is operators-only for now: this guide is linked from the
-# FME(C)A tab itself and stays out of the index until Maintenance opens.
-hidden: true
+# FME(C)A scoring is open to every account (22 Dec 2026). The RCM tab isn't yet: whatever needs
+# it goes in "If you also have the RCM tab", at the end, never in the steps.
 ---
 
 A failure mode effects analysis (FMEA) asks three questions about every
@@ -16,32 +17,37 @@ the design or maintenance effort goes where it matters. An FMECA adds the
 *C*, criticality: a number built from the failure rate, so modes can be ranked
 by how much loss they are expected to cause, not only by opinion.
 
-In Reliafy, the FMEA sits on the same failure modes as your RCM. The
-**FME(C)A** tab and the **RCM** tab of the Explorer are two views of one set of
-records: a failure mode written on either tab is there on the other, and a
-score or an effect edited on one shows on the other at once. Nothing is copied.
+In Reliafy, the FMEA sits on your asset tree, so each failure mode belongs to
+the pump, motor or valve it happens to.
 
 ## Open the FME(C)A tab
 
-Open **Assets → Explorer** and pick the **FME(C)A** tab (on a narrow screen it
-may be under **⋯** at the end of the tabs). If your tree is empty,
-add a position, or bring your hierarchy in with **Import from Excel**. Everything below
-works the same on a product's design (its **Functional structure** tab is the
-same Explorer, scoped to the design) and on your asset tree. The **RCM** tab
-holds the same failure modes as an RCM, each with its decision.
+Open **Assets**, open an asset, and pick the **FME(C)A** tab (on a narrow screen it
+may be under **⋯** at the end of the tabs). If you have no assets yet, add one, or
+bring your hierarchy in with **Import from Excel**.
 
-The tree of positions is the first column, as on the RCM tab. Under each
+The tree of positions is the first column. Under each
 position sit its functions, and under each function its failure modes, one
-row each, the way an FMEA worksheet reads. The columns beside the tree are the
-worksheet:
+row each, the way an FMEA worksheet reads.
 
-- **Functional failure** — the RCM's middle level, shown for information when
-  the mode sits under one. A mode written on this tab has none yet.
+## Add a function, then its failure modes
+
+1. Open the row menu of a position (**⋯** on the row, or right-click) and choose
+   **Add function**. Say what the position must do: *Pump 500 litres a minute to the
+   header tank*.
+2. In the function's row menu choose **Add failure mode**, and say what goes wrong:
+   *Seal leaks*, *Bearing seizes*. The function's **Details** lists its failure modes
+   too, with an add row at the end of the list.
+3. Open a failure mode to fill in the rest beside the table, or double-click a cell to
+   edit it in place.
+
+The columns beside the tree are the worksheet:
+
 - **Cause** — what brings the failure mode about: *bearing wear from dust
   ingress*.
 - **Local effect**, **Next higher effect**, **End effect** — what happens at the
   position itself, at the assembly above it, and to the whole system or
-  mission. *End effect* is the same field as the RCM tab's *Failure effects*.
+  mission.
 - **Detection method** — how the failure, or its cause, would be noticed before
   it matters: a check, a telemetry alarm, a self-test.
 - **S**, **O**, **D** — severity, occurrence and detection, each 1 to 10.
@@ -54,9 +60,7 @@ worksheet:
   (Open, In progress, Done).
 
 **Columns…**, in the **⋯** menu at the top right of the panel, adds the figures behind the criticality (failure rate, mode ratio, loss
-probability, operating time, severity class) and the RCM's
-own (Consequence, Decision, Task). Double-click a cell to edit it in place;
-click a row to open its **Details** beside the table, where the same fields
+probability, operating time, severity class). Click a row to open its **Details** beside the table, where the same fields
 sit in two groups, **FME(C)A** and **Criticality**, and the RPN and action
 priority update as you type.
 
@@ -133,69 +137,55 @@ position's failure modes (and those of the positions inside it) fall there,
 shaded by the worst action priority among them. Under it, the modes are
 listed by criticality, highest first.
 
-Leave a mode's failure rate blank and its criticality uses the position's own
-rate: its model in use when that has a constant rate, or else its parts count.
-The **Rate source** column says which. A rate you type on the mode replaces
-the position's rate for that mode only. If there's no rate, or a mode is
+If a mode has no failure rate, or is
 missing its mode ratio, loss probability or operating time, the
 **Criticality** cell shows a dash and names the missing figure. Reliafy never
 fills in a figure for you.
-
-## Start from a function, finish the RCM later
-
-An FMEA worksheet goes straight from a function to its failure modes. An RCM
-puts two levels between them: the performance standard the function is held
-to, and the functional failure that is the loss of it. You don't have to
-choose first.
-
-On the FME(C)A tab, **Add failure mode** in a function's row menu (or the
-**+ Add** row in its Details) writes the mode directly under the function. On
-the RCM tab the same mode shows under that function in a grey **No functional
-failure yet** row, with the quiet reminder that the RCM isn't finished there:
-a function with modes but no functional failure counts as not analysed. When
-you are ready, add the performance standard and the functional failure on the
-RCM tab, then choose the functional failure in the mode's **Under** field, or
-pick **Assign to a functional failure…** in the grey row's menu to move every
-mode under it at once. It is the same record throughout: the scores, effects,
-criticality and any decision stay with it.
-
-Modes written on the RCM tab under a functional failure show on the FME(C)A
-tab too, with the functional failure named in its own column.
 
 ## Delete a row
 
 **Delete…** is last in every row's menu on the FME(C)A tab, and it deletes the
 row with everything under it. A position takes the positions inside it and
-their analysis (as it does on the Summary tab; items fitted there are kept).
-A function takes its failure modes, including those written directly under
-it, with their tasks; a failure mode takes its tasks. A task that also serves
-a failure mode elsewhere stays with that one. The dialog counts what will go
+their failure modes (as it does on the Summary tab; items fitted there are kept).
+A function takes its failure modes. The dialog counts what will go
 before you confirm, and **Undo** in the message that follows (or Ctrl+Z, Cmd+Z
 on a Mac) brings it all back as it was, scores and all.
 
-## Bring in a worksheet, take one out
-
-**Import worksheet…** in a position's row menu (or the panel's **⋯** menu)
-reads an FMEA worksheet the
-same way it reads an RCM one, one row per failure mode, and now maps
-**Severity**, **Occurrence**, **Detection**, **Cause**, **Local effect**,
-**Next higher effect**, **Detection method**, **Recommended action**,
-**Owner** and **Due date** columns onto the fields above. A score outside 1 to
-10 stops the import with the row named. An **RPN** column is read only to
-check: a value that doesn't equal S × O × D is reported, and Reliafy's own
-RPN is used. Rows with no functional failure go directly under their
-function, as on this tab. A worksheet imported before this scoring existed
-kept its scores in each mode's notes; they are still there, and the fields
-are blank until you fill them.
+## Take the worksheet out
 
 **Export CSV** and **Export Excel**, in the panel's **⋯** menu, write the position's worksheet (it and
-everything inside it) one row per failure mode, with every column above, in
-the layout the import reads back. **Print view** opens the same worksheet as
-one plain page for printing or a PDF.
+everything inside it) one row per failure mode, with every column above.
+**Print view** opens the same worksheet as one plain page for printing or a PDF.
+
+## If you also have the RCM tab
+
+Accounts with all of Reliafy Maintenance have an **RCM** tab beside this one. The two
+are views of one set of records: a failure mode, a score or an effect written on
+either is on the other at once, and nothing is copied.
+
+- **More levels.** An RCM puts two levels between a function and its failure modes: the
+  performance standard the function is held to, and the functional failure that is the
+  loss of it. A mode added on the FME(C)A tab shows there in a grey **No functional failure
+  yet** row. When you're ready, add the functional failure on the RCM tab, then pick
+  **Assign to a functional failure…** in the grey row's menu to move every mode under
+  it at once. Scores, effects and any decision stay with each mode, and this tab names
+  the functional failure in a column of its own.
+- **Decisions and tasks.** What to do about each failure mode is decided on the RCM tab.
+  The Consequence, Decision and Task columns can be added here with **Columns…**, and
+  deleting a failure mode deletes the tasks that serve it alone.
+- **The position's own failure rate.** Leave a mode's failure rate blank and its criticality
+  uses the position's: its model in use when that has a constant rate, or else its parts
+  count. **Rate source** says which. A rate typed on the mode replaces it for that mode.
+- **Bringing a worksheet in.** **Import worksheet…** in a position's row menu reads an FMEA
+  worksheet, one row per failure mode. A score outside 1 to 10 stops the import with the row
+  named. An **RPN** column is only checked: a value that isn't S × O × D is reported, and
+  Reliafy's own is used. Both exports read back in.
+- **Product designs.** Everything here works the same on a product's design (its
+  **Functional structure** tab is the same Explorer).
 
 ## Where to go next
 
-The decisions an FMEA leads to are the RCM's, on the **RCM** tab. An occurrence score that should come
+An occurrence score that should come
 from data starts with [fitting a model](/guides/fit-your-first-model); a
 detection score that depends on an inspection interval leads to the
 [failure-finding interval](/guides/failure-finding-interval).
