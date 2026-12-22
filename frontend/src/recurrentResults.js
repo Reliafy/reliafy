@@ -237,7 +237,9 @@ export function boundsWords(r) {
 export function beyondDataWords(beyond, unit = "") {
   if (!beyond?.data_end) return null;
   const end = `${formatNumber(beyond.data_end)}${unit ? ` ${unit}` : ""}`;
-  return `This is ${formatNumber(beyond.times, { sig: 2 })}× the longest record in the data (${end}). The data stop `
+  // Not "1×": an answer a little past the end is said to be just that.
+  const past = beyond.times < 1.05 ? "just past" : `${formatNumber(beyond.times, { sig: 2 })}×`;
+  return `This is ${past} the longest record in the data (${end}). The data stop `
     + "there, so the answer assumes the fitted trend carries on unchanged past them.";
 }
 
@@ -287,8 +289,8 @@ export const endNumber = (v) => formatNumber(v, { sig: 10 });
 export const endWords = (v, r) => `${endNumber(v)}${unitWord(r) ? ` ${unitWord(r)}` : ""}`;
 
 // How the record ends, said on every fit to data: "time-terminated at 1,000
-// hours" (an end of test or end of record was given) or "failure-terminated:
-// ended at the last failure (940 hours)". A fit saved before this was said
+// hours" (an end of test or end of record was given) or "record ends at the
+// last failure (940 hours): failure-terminated". A fit saved before this was said
 // shows it only when its warning tells (null otherwise).
 export function terminationText(r) {
   if (!r || r.from_params) return null;
@@ -306,8 +308,8 @@ export function terminationText(r) {
     if (!at) return "time-terminated";
     return one ? `time-terminated at ${at}` : `time-terminated: each system to its end of record (the latest ${at})`;
   }
-  if (one) return `failure-terminated: ended at the last failure${at ? ` (${at})` : ""}`;
-  return "failure-terminated: each system ends at its last failure";
+  if (one) return `record ends at the last failure${at ? ` (${at})` : ""}: failure-terminated`;
+  return "each system's record ends at its last failure: failure-terminated";
 }
 
 // ---- The model frame (components/model/) ------------------------------------

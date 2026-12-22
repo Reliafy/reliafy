@@ -87,6 +87,30 @@ test("fitted and failed dates become each unit's life, and no failure date is st
   await expectHealthy(page, problems, { label: "lives from dates" });
 });
 
+test("days since the one before: the life fit says they're all one machine, and the repairable fit adds them up", async ({ page, request, problems }) => {
+  await open(page, "/models/new?mode=data");
+  await page.getByText("Upload a file", { exact: true }).first().click();
+  await page.locator('input[type="file"]').first().setInputFiles(csv("k101.csv", "Item,Failure date\n"
+    + ["2024-02-26", "2024-07-20", "2024-08-21", "2024-11-14", "2024-11-15", "2025-01-30"].map((d) => `K-101,${d}`).join("\n")));
+  const dialog = page.getByRole("dialog");
+  const days = panel(dialog);
+  await days.getByRole("combobox", { name: "Counted from" }).click({ timeout: 20_000 });
+  await page.getByRole("option", { name: "The one before, for the same Item" }).click();
+  await days.getByRole("button", { name: "Add the days" }).click();
+  await expect(dialog.getByText("1 row with nothing to count from is left out.")).toBeVisible({ timeout: 20_000 });
+  const name = `Gaps ${Date.now()}`;
+  await dialog.getByLabel("Dataset name").fill(name);
+  await dialog.getByRole("button", { name: "Create dataset" }).click();
+  await expect(page.getByText("All 5 rows are K-101")).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Fit a repairable model" }).click();
+  await expect(page).toHaveURL(/\/models\/recurrent\/new\?dataset=/);
+  await page.getByRole("button", { name: "Sum the gaps" }).click();
+  await expect(page.getByText("Days since the one before summed")).toBeVisible({ timeout: 20_000 });
+  await expectHealthy(page, problems, { label: "one machine's gaps" });
+  const sets = await (await request.get("/api/datasets")).json();
+  for (const d of (sets.datasets || sets).filter((x) => x.name.startsWith(name))) await request.delete(`/api/datasets/${d.id}`);
+});
+
 test("Escape asks before a chosen file is thrown away, and closes at once with nothing chosen", async ({ page }) => {
   await open(page, "/data");
   await page.getByRole("button", { name: /New dataset/ }).first().click();

@@ -367,8 +367,8 @@ def _per_system(payload: dict, df: pd.DataFrame, mapping: dict, windows, chosen:
 
 RECORD_END_NOTE = ("No end of record is given, so each system's record is taken to end at its last failure "
                    "(failure-terminated). That makes failures look closer together at the end than they were if "
-                   "the test ran on: enter when the test ended, or map the column that says how far each "
-                   "system's records go (End of record), for a fair trend and MTBF.")
+                   "it ran on: enter when the record ended (for equipment still in service, its age today), or "
+                   "pick the column that says how far each system's record goes, for a fair trend and MTBF.")
 
 
 def _termination(payload: dict, mapping: dict, record_end) -> None:

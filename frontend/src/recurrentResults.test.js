@@ -218,18 +218,18 @@ test("terminationText: says how the record ends", () => {
   const one = { unit: "hours", n_systems: 1, n_events: 12 };
   assert.equal(terminationText({ ...one, termination: { kind: "time", end: 1000 } }), "time-terminated at 1,000 hours");
   assert.equal(terminationText({ ...one, termination: { kind: "failure", end: 940 } }),
-    "failure-terminated: ended at the last failure (940 hours)");
+    "record ends at the last failure (940 hours): failure-terminated");
   assert.equal(terminationText({ ...one, n_systems: 4, termination: { kind: "failure", end: 940 } }),
-    "failure-terminated: each system ends at its last failure");
+    "each system's record ends at its last failure: failure-terminated");
   assert.equal(terminationText({ ...one, n_systems: 4, termination: { kind: "time", end: 1000 } }),
     "time-terminated: each system to its end of record (the latest 1,000 hours)");
   // A fit saved before: from its warning, else nothing.
   assert.equal(terminationText({ ...one, end_of_observation: 940, warnings: [{ id: "no_record_end" }] }),
-    "failure-terminated: ended at the last failure (940 hours)");
+    "record ends at the last failure (940 hours): failure-terminated");
   assert.equal(terminationText(one), null);
   // Never rounded to before the last event: 215,270 stays 215,270, not "215,000".
   assert.equal(terminationText({ ...one, termination: { kind: "failure", end: 215270 } }),
-    "failure-terminated: ended at the last failure (215,270 hours)");
+    "record ends at the last failure (215,270 hours): failure-terminated");
   assert.equal(terminationText({ ...one, termination: { kind: "time", end: 216000.5 } }), "time-terminated at 216,000.5 hours");
   assert.equal(terminationText({ ...one, unit: "hours", n_systems: 2, termination: { kind: "time", end: 1234567, ends: [{ end: 1234567, systems: ["A", "B"] }] } }),
     "time-terminated: every system to 1,234,567 hours");
@@ -264,6 +264,7 @@ test("beyondDataWords: an answer past the longest record says how far past", () 
   assert.equal(beyondDataWords({ data_end: 11800, times: 1.711 }, "hours"),
     "This is 1.7× the longest record in the data (11,800 hours). The data stop there, so the answer assumes the "
     + "fitted trend carries on unchanged past them.");
+  assert.match(beyondDataWords({ data_end: 1040, times: 1.038 }, "days"), /^This is just past the longest record in the data \(1,040 days\)\./);
   assert.equal(beyondDataWords(null), null);
 });
 

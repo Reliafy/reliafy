@@ -66,7 +66,9 @@ export function datasetActions(ds, parts = datasetParts(ds)) {
 //               table holding both)
 const USABLE = {
   life: (t) => t.includes("Non-repairable"),
-  repairable: (t) => t.includes("Repairable"),
+  // Several rows for the same item, with times that don't run on (each since the one before): the
+  // repairable fit offers to add them up (recurrentMapping.looksLikeGaps).
+  repairable: (t, d) => t.includes("Repairable") || !!d.same_items,
   accelerated: (t) => t.includes("Non-repairable") && t.includes("Covariates"),
   degradation: (t) => t.includes("Measurements"),
   joint: (t) => t.includes("Measurements") && t.includes("Non-repairable"),
@@ -75,7 +77,7 @@ const USABLE = {
 export function usableFor(kind, d) {
   if (!Array.isArray(d?.tags)) return true;
   const rule = USABLE[kind];
-  return rule ? rule(d.tags) : true;
+  return rule ? rule(d.tags, d) : true;
 }
 
 export const usableDatasets = (kind, datasets) => (datasets || []).filter((d) => usableFor(kind, d));
@@ -137,4 +139,12 @@ export function splitText(plan) {
     text += ` ${n(plan.n_without_outcome)} unit${plan.n_without_outcome === 1 ? " has" : "s have"} no outcome flag and would be left out of the life data.`;
   }
   return text;
+}
+
+// A life fit from rows about the same item (the server's same_items): what the rows are, in a line,
+// or null. Each row is read as a unit of its own, which is right only when every repair is as new.
+export function sameItemsText(d) {
+  const s = d?.same_items;
+  if (!s) return null;
+  return s.item ? `All ${formatCount(s.rows)} rows are ${s.item}` : `${formatCount(s.rows)} rows are about ${formatCount(s.items)} items`;
 }

@@ -138,6 +138,7 @@ def _detect_with_reading(df: pd.DataFrame, reading: dict, roles: dict) -> dict:
         # are still repeat failures of that unit: the time never goes back.
         repeat = bool(len(steps)) and bool((steps >= 0).all()) and float((steps > 0).mean()) >= 0.8
     repeat = repeat or stream  # said on purpose, in whatever order the rows are
+    same = None if repeat or not unit or interval or roles["m"] or start_stop else _same_items(df[unit])
     if repeat:
         tags.add("Repairable")
     elif roles["c"] or reading.get("all_failed") or not roles["m"]:
@@ -169,7 +170,20 @@ def _detect_with_reading(df: pd.DataFrame, reading: dict, roles: dict) -> dict:
     summary = _periods_summary(df, reading, roles) if start_stop and unit and not repeat else None
     return {"tags": out_tags, "use_for": use_for,
             "summary": summary or _reading_summary(df, reading, roles, out_tags),
-            "time_unit": _time_unit(times)}
+            "time_unit": _time_unit(times),
+            **({"same_items": same} if same else {})}
+
+
+def _same_items(items: pd.Series) -> dict | None:
+    """Several rows about each item, whose times don't run on along its rows (time since the failure
+    before, a compressor's 23 gaps): ``{"column", "items", "rows", "item"}`` (``item`` the only one's
+    name). Read as lives they're one unit each; the page says so, and a repairable fit can add them up."""
+    named = items.dropna().astype(str).str.strip()
+    named = named[named != ""]
+    n = int(named.nunique())
+    if not n or len(named) < 2 * n:
+        return None
+    return {"column": str(items.name), "items": n, "rows": int(len(named)), "item": named.iloc[0] if n == 1 else None}
 
 
 def _periods_summary(df: pd.DataFrame, reading: dict, roles: dict) -> str | None:

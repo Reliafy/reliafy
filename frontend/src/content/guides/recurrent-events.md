@@ -60,7 +60,7 @@ another end for one fit. Either way it is one value for every system (a growth
 test on one prototype that ran to 1,000 hours, say). Leave it empty only if
 the test stopped at the last failure. The
 result says which it is: *time-terminated at 1,000 hours*, or
-*failure-terminated: ended at the last failure*. A dataset
+*record ends at the last failure: failure-terminated*. A dataset
 saved before it kept a reading starts from the columns and unit its last
 repairable model used. With no **Item (i)** in the reading, the Model step says so and
 offers **Change the reading** instead of fitting.

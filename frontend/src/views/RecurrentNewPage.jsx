@@ -331,7 +331,7 @@ export default function RecurrentNewPage() {
   // x named like gaps and falling within a system: probably the times between
   // failures (SWR-J04). Asked, never changed silently: "Sum the gaps" saves a
   // new dataset with the gaps summed within each system, and fits from it.
-  const gapsLikely = !panel && !!detail && looksLikeGaps(map.x, map.i, detail.preview_columns, detail.preview);
+  const gapsLikely = !panel && !!detail && looksLikeGaps(map.x, map.i, detail.preview_columns, detail.preview, !!detail.same_items);
   const [summing, setSumming] = useState(false);
   const [sumError, setSumError] = useState(null);
   const sumGaps = async () => {
@@ -590,7 +590,7 @@ export default function RecurrentNewPage() {
               <Callout tone="warning" role={null} title={`Does x (“${map.x}”) hold the times between failures?`}
                        actions={<button type="button" className="secondary" onClick={sumGaps} disabled={summing}>
                          {summing ? "Summing…" : "Sum the gaps"}</button>}>
-                Its values aren&rsquo;t increasing within a system, and its name says gaps. A repairable fit reads x as
+                Its values go up and down within a system. A repairable fit reads x as
                 each failure&rsquo;s time, counted from the start. If the column holds gaps, Sum the gaps saves a new
                 dataset with them added up within each system, and fits from it; this dataset stays as it is.
                 {sumError && <ErrorNotice error={sumError} inline />}

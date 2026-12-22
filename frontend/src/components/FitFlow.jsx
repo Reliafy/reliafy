@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ZeroFailureBound from "./ZeroFailureBound.jsx";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ErrorNotice, UploadCapNotice } from "./StorageCap.jsx";
 import {
   getDistributions,
@@ -52,7 +52,9 @@ import { useDatasetReading } from "../useDatasetReading.js";
 import { datasetReading, detailColumns, fitFromReading, otherLives, pastedReading, readingIssues, valueKind } from "../datasetReading.js";
 
 import { formatDecimals } from "../format.js";
-import { InlineError } from "./ui/Callout.jsx";
+import Button from "./ui/Button.jsx";
+import Callout, { InlineError } from "./ui/Callout.jsx";
+import { sameItemsText } from "../datasetFit.js";
 import Reason from "./ui/Reason.jsx";
 import Card from "./ui/Card.jsx";
 // The steps shown (``n``: the flow's own step; 2, the old column step, is gone:
@@ -107,6 +109,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   const [datasetId, setDatasetId] = useState(null);
   // The saved dataset being fitted (its detail): its reading says which column is which.
   const [detail, setDetail] = useState(null);
+  const navigate = useNavigate();
   // A file just saved as a new dataset whose exact rows the user already has
   // under another name or reading ({ id, name }): said once on the Model step.
   const [sameRows, setSameRows] = useState(null);
@@ -936,6 +939,14 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
             readOnly={rd.readOnly}
           />
           <ReadingChange name={sourceName} rd={rd} />
+          {!rd.editing && !itemLives && sameItemsText(detail) && (
+            <Callout tone="info" title={sameItemsText(detail)}
+                     actions={<Button variant="secondary" size="sm" onClick={() => navigate(`/models/recurrent/new?dataset=${encodeURIComponent(detail.id)}`)}>Fit a repairable model</Button>}>
+              This fit reads each row as a unit of its own, as if every repair left it as new. A repairable model follows
+              the failures of the same {detail.same_items.items === 1 ? "item" : "items"} through its repairs, and shows
+              whether they&rsquo;re coming faster or slower.
+            </Callout>
+          )}
           {!rd.editing && sameRows && (
             <p className="text-muted fit-same-rows" role="status">
               You already have these rows as <a href={`/data/${sameRows.id}`} target="_blank" rel="noreferrer">“{sameRows.name}”</a>.

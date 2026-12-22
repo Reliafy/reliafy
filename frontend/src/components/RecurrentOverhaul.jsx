@@ -16,6 +16,7 @@ import { costLabel, formatCost, workspaceCurrency } from "../money.js";
 import { beyondDataWords } from "../recurrentResults.js";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import useShowAnswer from "../useShowAnswer.js";
 
 // Optimal overhaul interval for a saved recurrent model: minimal repair between
 // overhauls, an overhaul renews the system. Minimises the long-run cost rate
@@ -56,6 +57,7 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
   }, [modelId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const opt = result?.optimal;
+  const answerRef = useShowAnswer(result);
   const beyond = result?.beyond_data;
   const none = result?.never_overhaul;
   let plot = null;
@@ -115,7 +117,7 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
             />
           )}
           {opt && (
-            <>
+            <div className="stack gap-3" ref={answerRef}>
               <ResultSummary
                 tone={beyond ? "caveat" : "neutral"}
                 stats={[
@@ -150,7 +152,7 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null 
               >
                 <p className="text-muted sm mt-1 mb-0">Cost rates are long-run costs per {ut ? ut.replace(/s$/, "") : "unit of time"}.</p>
               </ResultDetails>
-            </>
+            </div>
           )}
         </>
       }

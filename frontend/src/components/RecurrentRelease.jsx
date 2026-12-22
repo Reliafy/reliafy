@@ -1,4 +1,5 @@
 import { useState } from "react";
+import useShowAnswer from "../useShowAnswer.js";
 import { runLabel } from "./ToolPage.jsx";
 import Plot from "./Plot.jsx";
 import { fitLine, optimumMarker, referenceShape } from "../plotTheme.js";
@@ -34,6 +35,7 @@ export default function RecurrentRelease({ modelId, unit: rawUnit, name = null, 
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+  const answerRef = useShowAnswer(result);
   const cur = workspaceCurrency();
 
   const canRun = Number(test) > 0 && Number(fix) >= 0 && fix !== "" && Number(field) > 0 && (!needsLife || Number(life) > 0);
@@ -130,7 +132,7 @@ export default function RecurrentRelease({ modelId, unit: rawUnit, name = null, 
           {error && <Callout tone="danger">{error}</Callout>}
 
           {result && (
-            <>
+            <div className="stack gap-3" ref={answerRef}>
               <ResultSummary
                 stats={[
                   { label: "Release at", value: formatWithUnit(result.time, ut), hint: "testing time from the start" },
@@ -155,7 +157,7 @@ export default function RecurrentRelease({ modelId, unit: rawUnit, name = null, 
                   {(result.assumptions || []).map((a) => <li key={a}>{a}</li>)}
                 </ul>
               </ResultDetails>
-            </>
+            </div>
           )}
         </>
       }

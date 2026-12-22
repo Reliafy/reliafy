@@ -190,15 +190,16 @@ export function readingWithRecurrentMapping(r, kept, facts = {}, nRows = 0) {
 }
 
 // A column named like the times between failures (gap, interval, between, TBF).
-export const GAP_WORDS = /gap|interval|between|tbf|inter.?arrival|since.?(last|prev)/i;
+export const GAP_WORDS = /gap|interval|between|tbf|inter.?arrival|since.?(the.?)?(last|prev|one.before)/i;
 
 const cellOf = (row, k, col) => (Array.isArray(row) ? row[k] : row?.[col]);
 
 // SWR-J04: does x look like the times between failures? Its name says so and,
 // in row order, its values fall within a system (``i``; none: one stream).
-// Read as failure times, gaps give a confident wrong answer.
-export function looksLikeGaps(x, i, columns, rows) {
-  if (!x || !GAP_WORDS.test(String(x))) return false;
+// Read as failure times, gaps give a confident wrong answer. ``known``: the whole table's times are
+// known not to run on (the dataset's same_items), so the name needn't say so.
+export function looksLikeGaps(x, i, columns, rows, known = false) {
+  if (!x || !(known || GAP_WORDS.test(String(x)))) return false;
   const cols = columns || [];
   const kx = cols.indexOf(x);
   const ki = i ? cols.indexOf(i) : -1;
