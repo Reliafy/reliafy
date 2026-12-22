@@ -67,6 +67,57 @@ test("the repairable calculator's Reliability view gives the time to the first f
     await shot(page, `rbd-first-failure-${width}`);
     expect(await sideways(page)).toBeLessThanOrEqual(1);
   }
+  // The horizon kept from last time is also the time the Reliability answer is read at, untouched.
+  await open(page, `/systems/b/${id}`);
+  await page.getByRole("tab", { name: "Calculator" }).click();
+  await page.getByRole("radio", { name: "Reliability" }).click();
+  await page.getByRole("button", { name: /^Calculate/ }).first().click();
+  await expect(page.locator(".rbd-key-figures").first()).toContainText("Chance of no stoppage over the first 200", { timeout: 30_000 });
   await expectHealthy(page, problems, { label: "repairable calculator reliability" });
   await request.delete(`/api/rbds/${id}`);
 });
+
+// SYS-SIM-01: a quick run was started, its reader went Home, and coming back there was nothing: the
+// horizon was on Long run, Home's row opened the Builder, the run's page led with the long run, and
+// "only the simulation gives it" was never given. Two feeders, a wear-out crusher with a lognormal
+// repair, a conveyor.
+for (const width of [1440, 400]) {
+  test(`a quick simulation is found again and answers for the window it ran, at ${width} px`, async ({ page, request, problems }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const exp = (mean) => ({ source: "params", distribution_id: "exponential", params: [{ name: "failure_rate", value: 1 / mean }] });
+    const wear = { source: "params", distribution_id: "weibull", params: [{ name: "alpha", value: 5641.9 }, { name: "beta", value: 2 }] };
+    const spread = { source: "params", distribution_id: "lognormal", params: [{ name: "mu", value: Math.log(48) - 0.5 }, { name: "sigma", value: 1 }] };
+    const block = (id, label, model, repair, x, y) => ({ id, type: "component", position: { x, y }, data: { label, model, repair } });
+    const name = `Crushing line ${width} ${Date.now()}`;
+    const saved = await (await request.post("/api/rbds", { data: { name, graph: { unit: "Hours", repairable: true,
+      nodes: [{ id: "in", type: "input", position: { x: 0, y: 100 }, data: { label: "Input" } },
+        { id: "out", type: "output", position: { x: 900, y: 100 }, data: { label: "Output" } },
+        block("fa", "Feeder A", exp(2000), exp(24), 200, 40), block("fb", "Feeder B", exp(2000), exp(24), 200, 160),
+        block("cr", "Crusher", wear, spread, 450, 100), block("cv", "Conveyor", exp(800), exp(8), 650, 100)],
+      edges: [["in", "fa"], ["in", "fb"], ["fa", "cr"], ["fb", "cr"], ["cr", "cv"], ["cv", "out"]]
+        .map(([source, target], i) => ({ id: `e${i}`, source, target })) } } })).json();
+    const calculator = async () => {
+      await open(page, `/systems/b/${saved.id}`);
+      await page.getByRole("tab", { name: "Calculator" }).click();
+    };
+    const year = () => page.getByRole("radio", { name: /^1 y/ });
+    await calculator();
+    await year().click();
+    await page.getByRole("button", { name: "Calculate", exact: true }).click();
+    const answer = page.locator(".rbd-answer").first();
+    await expect(answer).toContainText("the life or repair of “Crusher” isn't exponential", { timeout: 20_000 });
+    await answer.getByRole("button", { name: /^Run (quick )?simulation/ }).click();
+    await expect(answer).toContainText(/Simulated over the first year\s*98\.\d+% \(98\.\d+% to 98\.\d+%, 90% two-sided\)/, { timeout: 30_000 });
+    await expect(answer).toContainText("No downtime at all over the first year");
+    // Away and back: the year is still asked, and the run is one click away.
+    await open(page, "/");
+    await calculator();
+    await expect(year()).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByText(/^Last simulation: .*, over 1 year\.$/)).toBeVisible();
+    await page.getByRole("link", { name: "Open it" }).click();
+    await expect(page).toHaveURL(/\/systems\/runs\/[^/?]+$/);
+    await expect(page.locator(".rbd-answer").first()).toContainText("over the first year");
+    await expect(page.locator(".rbd-answer").first()).toContainText("In the long run");
+    await expectHealthy(page, problems, { label: `simulation run at ${width}` });
+  });
+}

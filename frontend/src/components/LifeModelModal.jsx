@@ -110,6 +110,9 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   const [model, setModel] = useState(initial?.model ?? null);
   const [repair, setRepair] = useState(initial?.repair ?? null);
   const [instant, setInstant] = useState(!!initial?.instant_repair);
+  // What a half-typed life or repair still needs, in its boxes' words.
+  const [lifeMissing, setLifeMissing] = useState(null);
+  const [repairMissing, setRepairMissing] = useState(null);
   // Its chance of starting when the window starts with a demand (a generator set 98% to start), in %:
   // blank is "always starts". Counted once, at the start of the window (rbd_start_chance on the server).
   const [startPct, setStartPct] = useState(initial?.start_chance != null ? String(roundSig(initial.start_chance * 100, 6)) : "");
@@ -212,8 +215,8 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   const u = unit ? ` ${unitAbbr(unit) || unit}` : "";
   // Why Save block is greyed, beside it.
   const why = valid ? null : !countOk ? "Fix the count above."
-    : !model ? "Enter a mean or parameters, or pick a saved model."
-      : repairable && !repair && !instant ? "Give it a mean repair time (MTTR)."
+    : !model ? (lifeMissing ? `Still to enter: ${lifeMissing}.` : "Enter a mean or parameters, or pick a saved model.")
+      : repairable && !repair && !instant ? (repairMissing ? `Still to enter, under Repair: ${repairMissing}.` : "Give it a mean repair time (MTTR).")
         : "Settle the notes above to save the block.";
 
   const hasCosts = !!Object.keys(initial?.costs || {}).length;
@@ -324,7 +327,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
                          oneShot={!repairable && !safety}
                          wear={!safety}
                          joint={jointBlock && !safety ? { repairable } : null}
-                         otherLives={otherLives}
+                         otherLives={otherLives} onMissing={setLifeMissing}
                          meanEntry={safety ? "Mean time to a dangerous failure" : `Mean life, ${meanLifeName(repairable)}${repairable ? "" : " or MTBF"}`} />
             {needsUsageRate(model, unit, { withRate: true }) && (
               <UsageRateField key={model.modelId || model.name || "rate"} model={model} unit={unit} onChange={setModel} />
@@ -352,6 +355,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
                 label="Repair-time distribution (time to repair)"
                 value={initial?.repair}
                 onChange={setRepair}
+                onMissing={setRepairMissing}
                 rbdBlock
                 unit={unit}
                 meanEntry="Mean repair time, MTTR"

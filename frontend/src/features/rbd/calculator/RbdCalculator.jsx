@@ -39,6 +39,8 @@ import { AvailabilityView } from "./AvailabilityView.jsx";
 import { CovariatesUsed, Results } from "./Results.jsx";
 import { AsOfToggle, AsOfPanel, CalculateAction, ReliabilityInputs, WindowControl } from "./Inputs.jsx";
 import { autoWindowText, covNodesOf, currentStatePayload, presetAt, stateBlocksOf, windowLabelOf } from "./calcInputs.js";
+import LastRun from "./LastRun.jsx";
+import { askedOf, keepAsked } from "../../../calcMemory.js";
 import { useBoundNeeds, usePlaceholderNote, useSimulationJob, useTreeAges } from "./hooks.js";
 
 // A repairable diagram's two answers (inner views of the Calculator tab): the availability, and the
@@ -109,6 +111,18 @@ export default function RbdCalculator({
   const [busy, setBusy] = useState(null); // null | "exact" | "simulate": what the running request adds
   const [checking, setChecking] = useState(false); // validating before a calculation
   const [customWindow, setCustomWindow] = useState(false); // "Custom" chosen: its number input shows
+  // The horizon a saved repairable diagram was last calculated over, kept in this browser
+  // (calcMemory.js): the page came back on Long run after a year was asked for (SYS-SIM-01).
+  const keptAs = rbdId && graph.repairable ? `rbd:${rbdId}` : null;
+  const horizonFor = useRef(null);
+  useEffect(() => {
+    if (!keptAs || horizonFor.current === keptAs) return;
+    horizonFor.current = keptAs;
+    const kept = askedOf(keptAs, graph.unit).t;
+    if (!kept || tMax !== "") return;
+    setTMax(kept);
+    setTMaxAuto(false);
+  }, [keptAs]); // eslint-disable-line react-hooks/exhaustive-deps
   const [top, setTop] = useState({ pending: true }); // What to improve's top lever, for the answer card
   // A repairable diagram's view: its availability, or its reliability (the time to the first system
   // failure). A non-repairable diagram has the reliability only. Each view keeps its own result.
@@ -311,6 +325,7 @@ export default function RbdCalculator({
         }
       }
       setCovUsed(covariatesInUse(covNodes, covValues));
+      if (keptAs) keepAsked(keptAs, graph.unit, { t: tSent == null ? "" : String(tSent) });
       setCalcSig(JSON.stringify({ t: tSent, ts: atTimeSent, s: sInput, cov, band: relView ? bandSig : null, now, target, at: atUsed, ff: firstFailure }));
       if (!res.job) {
         setPhase("idle");
@@ -414,6 +429,11 @@ export default function RbdCalculator({
     setNeedsPro(false);
     setCapMessage(null);
     if (phase === "calculating" && !job) setPhase("idle");
+    // The Reliability answer is read at the horizon shown, one set in the other view or kept from last time included.
+    if (v === "reliability" && evalTAuto && tMax !== "" && !tMaxAuto) {
+      setEvalT(tMax);
+      setEvalTAuto(false);
+    }
     setView(v);
   };
 
@@ -603,6 +623,8 @@ export default function RbdCalculator({
       {validation && !checkStale && (!validation.can_calculate || validation.warnings?.length > 0) && (
         <ValidationPanel validation={validation} stale={false} onOpenBlock={onOpenBlock} onFixVote={onFixVote} />
       )}
+
+      {!result && !relView && rbdId && phase === "idle" && !checking && !job && <LastRun rbdId={rbdId} />}
 
       {result && stale && phase !== "calculating" && !checking && (
         <p className="text-muted">The diagram has changed since these results: recalculate to update them.</p>

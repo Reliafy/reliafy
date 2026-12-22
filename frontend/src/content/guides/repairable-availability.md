@@ -183,7 +183,10 @@ be 91.79%. A block that's down now in a series diagram makes it 0.
 
 Wear-out lives or other repair-time models in a redundant arrangement, standby
 groups, planned work and common-cause groups have no exact answer. The answer then
-says why, and the simulation (Pro) estimates it.
+says why, naming the blocks, and offers the simulation beside it (a quick one is
+free a few times a day; the full one is Pro). Once it has run, the answer gives the
+share of simulated windows with **no downtime at all**, which counts planned work
+too, and the simulated availability on a line of its own beside the exact one.
 
 ### A block that may not start
 
@@ -271,15 +274,17 @@ elsewhere, however satisfying they feel.
 The figures behind the headline (mean up and down time, failure frequency
 per hour with the stops a year beside it,
 expected failures and downtime over the window, and each block's importance) are
-under **Details**. There, **Run simulation** (Pro) adds the spread of outcomes:
+under **Details and simulation**. There, **Run simulation** (Pro) adds the spread of outcomes:
 **Downtime risk** (the median downtime per window with its 5th to 95th
 percentile band, and the downtime in the worst 1 year in 10), a confidence band,
-and the chance of no outage where it isn't exact. The range given beside the
+and the chance of a window with no downtime. The range given beside the
 simulated availability is the precision of the average, not the spread from one
 year to the next. On the Free plan,
 **Run quick simulation** gives a shorter, time-capped estimate a few times a
 day. Each run on a saved diagram is kept under **Run history** (7 days on Free,
-90 on Pro), where you can compare two runs side by side.
+90 on Pro), where you can compare two runs side by side. Coming back to the
+diagram, the Calculator opens on the horizon you last used and links to its last
+simulation.
 
 ## Where to go next
 

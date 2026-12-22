@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { downPerYear, firstFailureStartsText, headlineMethod, startChanceText, weakestLink } from "./availabilityText.js";
+import { downPerYear, firstFailureStartsText, headlineMethod, noDowntimeText, simulatedWindow, startChanceText, weakestLink, windowDownUp, windowWords } from "./availabilityText.js";
 
 test("down per year comes from the long-run availability, not a short window (#1139)", () => {
   // ANA-CVR-08: a from-now week at 99.8676% read "≈ 11.6 h down per year"; the long run is
@@ -54,4 +54,32 @@ test("the headline says how it was found: exact, numerical or simulated", () => 
   assert.equal(headlineMethod({ availability_basis: "simulation" }), "simulated");
   // Over a horizon, the horizon's own figure is the headline.
   assert.equal(headlineMethod({ long_run_method: { route: "exact" }, exact: { method: { mission_availability: "numerical" } } }, { horizonOn: true }), "numerical");
+});
+
+test("a short window keeps its number and a small downtime its unit (SYS-SIM-01: \"6.25e-4 hours down\")", () => {
+  assert.equal(windowWords(1, "Hours", "1 hour"), "hour");
+  assert.equal(windowWords(8760, "Hours"), "year");
+  assert.equal(windowWords(17520, "Hours"), "2 years");
+  assert.deepEqual(windowDownUp(1, 6.25e-4, "Hours"), { down: "2.25 s", up: "0.9994 hours" });
+  assert.deepEqual(windowDownUp(8760, 153, "Hours"), { down: "153 hours", up: "8,607 hours" });
+  assert.deepEqual(windowDownUp(1000, 0.5, "Cycles"), { down: "0.5 cycles", up: "999.5 cycles" });
+});
+
+test("the simulation's own estimate is a figure beside the exact one, with its range", () => {
+  const precision = { simulated_window_availability: 0.98282, lower: 0.98255, upper: 0.98309, confidence: 0.9 };
+  const s = simulatedWindow({ has_simulation: true, n_simulations: 2000, precision });
+  assert.equal(s.value, "98.28%");
+  assert.match(s.range, /^\(98\.2\d% to 98\.31%, 90% two-sided\)$/);
+  assert.equal(s.runs, "2,000 simulated windows");
+  assert.equal(simulatedWindow({ has_simulation: false, precision }), null);
+  assert.equal(simulatedWindow({ precision: {} }), null);
+});
+
+test("windows with no downtime are counted, and none is said as none", () => {
+  assert.deepEqual(noDowntimeText({ n_simulations: 2000, none: { probability: 0, count: 0, lower: 0, level: 0.9 } }),
+    { value: "None", detail: "of 2,000 simulated windows" });
+  const some = noDowntimeText({ n_simulations: 8000, none: { probability: 0.9048, count: 7238, lower: 0.9, level: 0.9 } });
+  assert.equal(some.value, "90.48%");
+  assert.equal(some.detail, "of 8,000 simulated windows (at least 90%, 90% one-sided)");
+  assert.equal(noDowntimeText({ n_simulations: 10 }), null); // a run from before it was counted
 });

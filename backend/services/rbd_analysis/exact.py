@@ -102,11 +102,16 @@ _EXACT_ROUTE_KEYS = (
 )
 _OVER_TIME_OK = ("exact", "numerical")
 
-#: Why a redundant diagram whose lives or repairs aren't exponential has no exact first failure in the
-#: app: RePyability 0.21 can follow it as phases, which the app doesn't take yet (simulated as before).
-PHASES_HELD = ("The exact time to the first stoppage is worked out for blocks in series, or for a redundant "
-               "structure whose lives and repairs are all exponential. Here some lives or repairs in a redundant "
-               "part aren't exponential, so only the simulation gives it.")
+def phases_held(rbd, labels: dict) -> str:
+    """Why a diagram with a redundant part and a life or repair that isn't exponential has no exact
+    first failure in the app, naming those blocks: RePyability 0.21 can follow it as phases, which the
+    app doesn't take yet (simulated as before). The blocks may well be in series themselves."""
+    names = [labels.get(n, str(n)) for n in repy_compat.not_exponential(rbd)]
+    shown = ", ".join(f"“{n}”" for n in names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
+    here = (f"Here part of the diagram is redundant, and the life or repair of {shown} isn't exponential."
+            if names else "Here part of the diagram is redundant, and a life or repair isn't exponential.")
+    return ("The exact chance needs every block in series, or every life and repair exponential. "
+            f"{here} The simulation gives it.")
 
 
 def count_blocks(graph: dict) -> int:
@@ -266,7 +271,7 @@ def no_stoppage(rbd, window: float, labels: dict, node_states: Optional[dict] = 
     route = rbd.analysis_routes().get("first_failure_sf")
     reason = _stoppage_reason(route_reason(route), labels) if route is not None else None
     if route is not None and route.route in _OVER_TIME_OK and repy_compat.first_failure_by_phases(rbd):
-        return {**base, "status": "simulation_only", "value": None, "method": None, "reason": PHASES_HELD}
+        return {**base, "status": "simulation_only", "value": None, "method": None, "reason": phases_held(rbd, labels)}
     if route is None or route.route not in _OVER_TIME_OK:
         return {**base, "status": "simulation_only", "value": None, "method": None,
                 "reason": reason or "RePyability has no exact route for it."}

@@ -39,6 +39,10 @@ def test_downtime_spread_and_the_chance_above_a_threshold_match_a_hand_calculati
     assert risk["above"]["probability"] < risk["above"]["upper"] < risk["above"]["probability"] + 0.02
     assert risk["downtime"]["upper"] == pytest.approx(100 + math.log(0.95) / LAM, abs=4)
     assert risk["downtime"]["median"] == 0 and risk["downtime"]["lower"] == 0
+    # No downtime at all: the pump outlasts the window, e^(-0.1) = 0.9048, with a lower bound.
+    assert risk["none"]["probability"] == pytest.approx(math.exp(-0.1), abs=0.01)
+    assert risk["none"]["side"] == "lower" and risk["none"]["lower"] < risk["none"]["probability"]
+    assert risk["none"]["count"] == round(risk["none"]["probability"] * N)
     # Mean downtime: E[(100 - T)+] = 100 - (1 - e^(-0.1)) / 0.001 = 4.837 h.
     assert risk["downtime"]["mean"] == pytest.approx(100 - (1 - math.exp(-0.1)) / LAM, rel=0.08)
     # Its cost is the downtime at 200 an hour, run by run.

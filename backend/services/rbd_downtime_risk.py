@@ -3,8 +3,8 @@ builder's **Costs…** and shown in the Calculator's results beside the cost of 
 
 * :func:`downtime_risk`: the spread of the system's downtime over the simulated window, and its
   cost at the diagram's system downtime cost: the mean, the median and the 90% band (5th to 95th
-  percentile of the simulated windows), and, with a threshold, the chance a window's downtime is
-  above it (with its 90% one-sided upper bound). Read straight off the availability run's own
+  percentile of the simulated windows), the chance of a window with no downtime at all, and, with a
+  threshold, the chance a window's downtime is above it (with its 90% one-sided upper bound). Read straight off the availability run's own
   per-simulation up times (RePyability's ``AvailabilityResult.uptimes``, and its
   ``unplanned_downtimes`` for the unplanned part), so it costs no extra simulation.
 * :func:`contract_risk`: an availability contract's terms (a target availability over a period,
@@ -131,6 +131,9 @@ def downtime_risk(res, t_sim: float, downtime_rate: Optional[float], threshold: 
     out: dict[str, Any] = {
         "window": t_sim, "n_simulations": int(down.size), "level": LEVEL, "basis": "simulation",
         "downtime": _spread(down),
+        # The chance of a window with no downtime at all (rounding in the up times aside).
+        "none": {**_share(down <= 1e-9 * t_sim, antithetic, "lower"),
+                 "count": int(np.count_nonzero(down <= 1e-9 * t_sim))},
     }
     unplanned = getattr(res, "unplanned_downtimes", None)
     if unplanned is not None and len(unplanned) == down.size:

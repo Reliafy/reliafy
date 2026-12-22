@@ -14,7 +14,7 @@ import { ResultDetails } from "../../../components/ui/ResultSummary.jsx";
 import { expectedTitle, formatBound, formatChanceSig, formatCount, formatExpected, formatNumber } from "../../../format.js";
 import { peakPfdText } from "../../../rbdAtTime.js";
 import { hoursPerUnit } from "../../../components/rbdModelText.js";
-import { failureFrequencyText, upDownSplit } from "../../../rbdCalcText.js";
+import { failureFrequencyText } from "../../../rbdCalcText.js";
 import { VoteFix } from "../../../components/RbdValidation.jsx";
 import ScrollCue from "../../../components/ui/ScrollCue.jsx";
 import { importanceRows } from "../../../rbdImportance.js";
@@ -22,10 +22,11 @@ import { intervalWords } from "../../../levels.js";
 import ColumnTip from "../../../components/ui/ColumnTip.jsx";
 import Card from "../../../components/ui/Card.jsx";
 import MethodTag from "../../../components/MethodTag.jsx";
-import { pctOf, headlineMethod, hoursText, weakestLink, methodLine, windowWords, startChanceText, downPerYear } from "./availabilityText.js";
+import { pctOf, headlineMethod, hoursText, weakestLink, methodLine, noDowntimeText, simulatedWindow, windowDownUp, windowWords, startChanceText, downPerYear } from "./availabilityText.js";
 import { DowntimeBars, AvailabilityChart, SimulatedChart } from "./AvailabilityCharts.jsx";
 import { AnswerCard, SifAnswer, AtTimeAnswer } from "./AvailabilityAnswers.jsx";
 import { SimulationActions, QuickTag } from "./SimulationActions.jsx";
+import { meanMovesText } from "../../../rbdImportance.js";
 
 // Per-block importance columns for a repairable diagram. Birnbaum / share of
 // downtime / RAW are exact, at the blocks' long-run availabilities; the two
@@ -144,6 +145,11 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
     ? formatBound(null, { lower: prec.lower, upper: prec.upper }, { level: prec.confidence || 0.9, fmt: availabilityPct }) || null
     : null;
 
+  // The simulation's own estimate, a row of its own beside an exact headline: never its tag on that figure.
+  const simRow = simulatedOnly ? null : simulatedWindow(result);
+  const simOver = `over the ${fromNow ? "next" : "first"} ${windowWords(result.t_simulation, unit, sameWindow ? windowLabel : null)}`;
+  const noDown = hasSim ? noDowntimeText(result.downtime_risk) : null;
+  const split = horizonOn && exact.downtime != null ? windowDownUp(exact.window, exact.downtime, unit) : null;
   const weakest = weakestLink(result);
   let best = null;
   if (top && top.lever) {
@@ -153,7 +159,8 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
       const yearGain = hpu ? hoursText(Math.abs(d) * 8760) : null;
       best = (
         <>
-          <b>{top.lever.block}</b>: {top.lever.change || top.lever.name}{" "}
+          <b>{top.lever.block}</b>: {top.lever.change || top.lever.name}
+          {top.lever.mean_moves && `, mean ${meanMovesText(top.lever, unit)}`}{" "}
           <span className="rbd-answer-gain text-muted">
             {d >= 0 ? "+" : "−"}{formatNumber(Math.abs(d) * 100, { sig: 2 })} pp
             {base != null && ` (${pctOf(base, d)} → ${pctOf(base + d, d)}${windowLabel && top.of !== "window" ? " in the long run" : ""})`}
@@ -187,19 +194,29 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
     />
   ) : (
     <AnswerCard
-      tone={caveats.length || result.quick ? "caveat" : "neutral"}
+      tone={caveats.length || (result.quick && simulatedOnly) ? "caveat" : "neutral"}
       rows={[
         {
           label: "Availability",
           value: (
             <span className="rbd-answer-big cluster inline-flex items-baseline">
               <b>{pctOf(a)}</b>
-              {!result.quick && <MethodTag method={headlineMethod(result, { simulatedOnly, horizonOn })} />}
+              {!(result.quick && simulatedOnly) && <MethodTag method={headlineMethod(result, { simulatedOnly, horizonOn })} />}
               <span className="text-muted sm">
                 {over}{simRange && <> · {simRange}</>}{downYear && <> · ≈ {downYear} down per year{downYearWords}</>}
               </span>
-              {result.quick && <QuickTag />}
+              {result.quick && simulatedOnly && <QuickTag />}
             </span>
+          ),
+        },
+        simRow && {
+          label: `Simulated ${simOver}`,
+          value: (
+            <>
+              <b>{simRow.value}</b>
+              <span className="text-muted sm">{simRow.range && ` ${simRow.range}`}{simRow.runs && ` · ${simRow.runs}`}</span>
+              {result.quick && <QuickTag />}
+            </>
           ),
         },
         // Out to the horizon: what the window holds besides its average (exact, so no range).
@@ -217,21 +234,27 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
             </>
           ),
         },
-        horizonOn && noStop && noStop.status !== "ok" && {
+        // The simulation counts the windows with no downtime; without one, why it's needed and the way to run it.
+        horizonOn && noStop && noStop.status !== "ok" && !noDown && {
           label: `No stoppage ${over}`,
-          value: <span className="text-muted">Only the simulation gives it here. {noStop.reason}</span>,
+          value: (
+            <>
+              <span className="text-muted">{noStop.reason}</span>
+              {!hasSim && <SimulationActions {...simulateProps} />}
+            </>
+          ),
+        },
+        noDown && noStop?.status !== "ok" && {
+          label: `No downtime at all ${simOver}`,
+          value: <><b>{noDown.value}</b><span className="text-muted sm"> {noDown.detail}</span></>,
         },
         starts && {
           label: "Starts on demand",
           value: <>{starts.blocks}<span className="text-muted sm"> · {starts.rule}</span></>,
         },
-        horizonOn && exact.downtime != null && {
+        split && {
           label: `Downtime ${over}`,
-          value: (
-            <>
-              <b>{upDownSplit(exact.window, exact.downtime).down}{u}</b> down, <b>{upDownSplit(exact.window, exact.downtime).up}{u}</b> up
-            </>
-          ),
+          value: <><b>{split.down}</b> down, <b>{split.up}</b> up</>,
         },
         horizonOn && steady != null && {
           label: "In the long run",
@@ -292,7 +315,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
     noStop?.status === "ok" && { label: `Chance of no stoppage (${fromNow ? "next" : "first"} ${span})`, value: pctOf(noStop.value) },
     { label: "Expected failures", value: formatExpected(exact.expected_failures), title: expectedTitle(exact.expected_failures) },
     { label: "Expected outages", value: formatExpected(exact.expected_outages), title: expectedTitle(exact.expected_outages) },
-    { label: "Expected downtime", value: `${formatNumber(exact.downtime)}${u}` },
+    { label: "Expected downtime", value: windowDownUp(exact.window, exact.downtime, unit).down },
     exact.cost && { label: "Expected cost", value: formatNumber(exact.cost.mean) },
   ].filter(Boolean) : [];
   const routes = Object.entries(exact?.routes || {});
@@ -338,7 +361,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
       {/* Compare with another design, in view rather than at the foot of Details. */}
       {more}
 
-      <ResultDetails>
+      <ResultDetails summary={!hasSim && !needsSim && onSimulate ? "Details and simulation" : undefined}>
         {(kpis.length > 0 || windowKpis.length > 0) && <ResultDetailsRows rows={[...kpis, ...windowKpis]} />}
         {/* The method, said once (#313), with the figures it found. */}
         {!needsSim && <p className="rbd-details-p text-muted sm">{methodLine(result, exactOk, hasSim)}</p>}
@@ -471,7 +494,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           <div className="rbd-sim">
             <div className="ds-section-h">Simulation</div>
             <p className="rbd-details-p text-muted sm">
-              A Monte-Carlo simulation adds the spread of outcomes: {noStop?.status === "ok" ? "" : "the chance of no outage, "}downtime per window (its percentiles and the worst 1 in 10),
+              A Monte-Carlo simulation adds the spread of outcomes: the chance of a window with no downtime, downtime per window (its percentiles and the worst 1 in 10),
               criticality indices (which block trips the system, which restores it) and a confidence band.
               {fromNow && " From now, it also gives the time to the next system failure, its mean residual life and its likely cause."}
             </p>

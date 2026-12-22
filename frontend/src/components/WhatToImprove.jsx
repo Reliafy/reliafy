@@ -7,6 +7,7 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import { prefixCurrency, workspaceCurrency } from "../money.js";
 import { formatBound, formatCount, formatNumber } from "../format.js";
 import { intervalWords } from "../levels.js";
+import { meanMovesText } from "../rbdImportance.js";
 import Callout from "./ui/Callout.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
@@ -372,6 +373,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
                         <div className="text-muted xs">
                           {r.change[0].toUpperCase() + r.change.slice(1)}
                           {span(r, unit) ? ` (${span(r, unit)})` : ""}
+                          {r.mean_moves && `, which takes the mean ${meanMovesText(r, unit)}`}
                         </div>
                       )}
                       {r.unranked && <div className="text-muted xs">{r.unranked}</div>}

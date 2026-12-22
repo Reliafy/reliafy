@@ -3,7 +3,7 @@
 // presets and words.
 import { needsUsageRate } from "../../../unitConvert.js";
 import { unitInText } from "../../../components/unitText.js";
-import { formatNumber } from "../../../format.js";
+import { formatNumber, formatWithUnit } from "../../../format.js";
 
 // Window presets for a repairable diagram (#311), in hours.
 // ``chip`` says the length it uses (FLT-J07: a contract month of 720 h isn't the app's 730 h).
@@ -86,7 +86,7 @@ export function autoWindowText(result, hpu, auto) {
 export function windowLabelOf(t, hpu, unit) {
   if (t == null) return null;
   const p = presetAt(t, hpu);
-  return p ? p.label : `${formatNumber(t)}${unit ? ` ${unitInText(unit)}` : ""}`;
+  return p ? p.label : formatWithUnit(t, unit ? unitInText(unit) : "");
 }
 
 // y at xq when xq is a point of the (x, y) grid itself (the result's exact value there), else null:

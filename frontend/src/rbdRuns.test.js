@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   availabilityText, byText, compareSummary, jobStatusLine, keptLine, runsPath, runtimeText, runtimeVsQuote, statusChip, viaText,
 } from "./rbdRuns.js";
+import { lastRunText } from "./rbdRuns.js";
 
 test("runtimes read in seconds, then minutes", () => {
   assert.equal(runtimeText(0.42), "0.4 s");
@@ -115,4 +116,12 @@ test("how long runs are kept: free with an upgrade link, Pro plainly", () => {
     { text: "Runs are kept for 90 days.", upgrade: false });
   // An older server: the days alone.
   assert.deepEqual(keptLine({ kept_days: 7 }), { text: "Runs are kept for 7 days.", upgrade: false });
+});
+
+test("a diagram's last run: when and over what, no figure (the diagram may have changed)", () => {
+  const run = { status: "done", created_at: new Date().toISOString() };
+  assert.equal(lastRunText(run, "1 year"), "Last simulation: just now, over 1 year.");
+  assert.equal(lastRunText({ ...run, status: "running" }), "A simulation of this diagram is running.");
+  assert.equal(lastRunText({ ...run, status: "failed" }), null);
+  assert.equal(lastRunText(null), null);
 });

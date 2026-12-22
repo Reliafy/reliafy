@@ -57,6 +57,7 @@ test("the horizon's presets and words", () => {
   assert.equal(windowLabelOf(730, 1, "Hours"), "1 month");
   assert.equal(windowLabelOf(200, 1, ""), "200");
   assert.match(windowLabelOf(200, 1, "Hours"), /^200 /);
+  assert.equal(windowLabelOf(1, 1, "Hours"), "1 hour");
   // The automatic window, in years, only while the horizon is automatic.
   const result = { kind: "repairable", exact: { window: 17520 } };
   assert.equal(autoWindowText(result, 1, true), "≈ 2 years");

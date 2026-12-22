@@ -340,6 +340,19 @@ class _Lever:
         trial[self.index] = raw
         return _mean(self.spec, trial)
 
+    def means(self, raw: Optional[float]) -> Optional[list]:
+        """The mean life or repair time before and after a step of a shape or spread: the model's other
+        parameters are held, so its mean moves too (a lognormal σ from 1 to 0.9 takes a mean repair of
+        48 h to 43.7 h). None for any other lever, or a mean that stays put."""
+        if self.kind != "shape" or raw is None or self.spec is None or self.index is None or self.params is None:
+            return None
+        trial = list(self.params)
+        trial[self.index] = raw
+        before, after = _mean(self.spec, self.params), _mean(self.spec, trial)
+        if not before or not after or abs(after / before - 1.0) < 1e-6:
+            return None
+        return [before, after]
+
     def raw_per_shown(self) -> Optional[float]:
         """d(raw parameter) / d(shown value): turns RePyability's derivative
         into one per unit of the mean (per hour of mean repair time)."""
@@ -1043,6 +1056,7 @@ def _with_step(lv: _Lever, step: float, up: bool, effect: dict, basis: str, quan
         **({"limited": lv.clamped} if lv.clamped else {}),
         "change": lv.change_words(step, up),
         "to": target,
+        **({"mean_moves": means} if (means := lv.means(target)) else {}),
         "shown_to": lv.shown(target),
         "effect": {q: _fin(effect.get(q)) for q in quantities},
         "effect_basis": basis,

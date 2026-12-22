@@ -3,10 +3,10 @@
 import { availabilityPct, downPct, HIGH_AVAILABILITY, pctAt, pctDigits } from "../../../components/availabilityPrecision.js";
 import { jobStatusLine } from "../../../rbdRuns.js";
 import { unitInText } from "../../../components/unitText.js";
-import { formatCount, formatNumber, roundSig } from "../../../format.js";
+import { formatBound, formatChanceSig, formatCount, formatNumber, roundSig } from "../../../format.js";
 import { formatDate } from "../../../dates.js";
 import { hoursPerUnit } from "../../../components/rbdModelText.js";
-import { downtimeText } from "../../../rbdCalcText.js";
+import { downtimeText, upDownSplit } from "../../../rbdCalcText.js";
 
 // "95.12%", "99.97% (down 0.0314%)": an availability to about four significant
 // figures, with the downtime above 99.9%; more decimals only when `spread` (a
@@ -87,15 +87,48 @@ export const jobStatusText = jobStatusLine;
 // "~3 s" from a quick-run offer's seconds.
 export const quickSeconds = (offer) => (offer ? roundSig(Number(offer.seconds), 2) : 3);
 
-// "1 year", "5 years", "730 hours": the window, in words.
+// "year", "5 years", "730 hours": the window, in words, after "the first" or "the simulated".
 export function windowWords(window, unit, label = null) {
   if (label) return label.replace(/^1 /, "");
   const hpu = hoursPerUnit(unit);
   if (hpu) {
     const years = (window * hpu) / 8760;
-    if (years >= 1) return `${formatNumber(years, { sig: 2 })} year${years === 1 ? "" : "s"}`;
+    if (years === 1) return "year";
+    if (years > 1) return `${formatNumber(years, { sig: 2 })} years`;
   }
   return `${formatNumber(window)}${unit ? ` ${unitInText(unit)}` : ""}`;
+}
+
+// A window's downtime and up time: "153 hours" and "8,607 hours", or, for a downtime under an hour,
+// "3.75 min" (the 1-hour window once read "6.25e-4 hours down").
+export function windowDownUp(window, downtime, unit) {
+  const split = upDownSplit(window, downtime);
+  const hpu = hoursPerUnit(unit);
+  const u = unit ? ` ${unitInText(unit)}` : "";
+  const h = hpu ? downtime * hpu : null;
+  return { down: h != null && h > 0 && h < 1 ? downtimeText(h) : `${split.down}${u}`, up: `${split.up}${u}` };
+}
+
+// The simulation beside an exact headline: its own estimate of the window's availability with its range.
+// Null without one (a simulated-only diagram leads with it already).
+export function simulatedWindow(result) {
+  const p = result?.has_simulation === false ? null : result?.precision;
+  const a = p?.simulated_window_availability;
+  if (a == null || !Number.isFinite(a)) return null;
+  const range = p.lower != null && p.upper != null
+    ? formatBound(null, { lower: p.lower, upper: p.upper }, { level: p.confidence || 0.9, fmt: availabilityPct, form: "bracket" }) || null : null;
+  return { value: pctOf(a), range, runs: result.n_simulations ? `${formatCount(result.n_simulations)} simulated windows` : null };
+}
+
+// How often a simulated window had no downtime at all: "12.4% of 2,000 simulated windows" with its
+// lower bound, "none of 2,000 simulated windows"; null for a result from before this was counted.
+export function noDowntimeText(risk) {
+  const none = risk?.none;
+  if (none?.probability == null) return null;
+  const of = `of ${formatCount(risk.n_simulations)} simulated windows`;
+  if (!none.count) return { value: "None", detail: of };
+  const pct = (v) => formatChanceSig(v, { sig: 3 });
+  return { value: pct(none.probability), detail: `${of} ${formatBound(null, { lower: none.lower }, { side: "lower", level: none.level, fmt: pct, form: "bracket" })}` };
 }
 
 // The blocks' start chances in words (rbd_start_chance on the server): "A 98%" and when they count.

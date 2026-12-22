@@ -66,6 +66,8 @@ test("simulations and evidence read plainly", async () => {
     "2 runs; availability 96.21% → 94.87%");
   assert.equal(rcmDetail({ mode: "Seal leaks", evidence: "Seal life", status_before: "supported", status: "contradicted",
     status_changed: true }), "“Seal leaks”: Seal life was refitted; evidence supported → contradicted");
+  // Home's row opens the run itself, not the diagram it was run on (SYS-SIM-01).
+  assert.equal(changeRows({ simulations: [{ id: "d", run_id: "r1", name: "Skid", url: "/systems/b/d", runs: 1, after: {} }] })[0].url, "/systems/runs/r1");
   const rows = changeRows({ rcm_evidence: [{ position_id: "p", position: "Pump A",
     url: "/asset-register/explorer?arrange=positions&tab=rcm&sel=p", mode: "Seal leaks",
     evidence: "Seal life", evidence_url: "/models/m/x", status: "contradicted" }] });

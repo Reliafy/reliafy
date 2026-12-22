@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import {
   CAPPED_KINDS, FREE_CAPS, capPhrase, errorText, freeStorageLines, isCapRefusal, showProTags,
 } from "./plan.js";
+import { noSubsystemNote } from "./plan.js";
 
 test("Free users see Pro tags", () => {
   assert.equal(showProTags({ billing_enabled: true, plan: "free", admin: false }), true);
@@ -96,4 +97,12 @@ test("isCapRefusal and errorText", () => {
   assert.equal(errorText(cap), cap.message);
   assert.equal(errorText("plain"), "plain");
   assert.equal(errorText(null), "");
+});
+
+test("the sub-system picker says when the plan keeps only the diagram being edited (SYS-DSN-01)", () => {
+  const free = { billing_enabled: true, plan_caps: { rbds: 1 } };
+  assert.match(noSubsystemNote(free, 0), /^The Free plan keeps 1 RBD, this one, so only the samples/);
+  assert.equal(noSubsystemNote(free, 1), null);
+  assert.equal(noSubsystemNote({ billing_enabled: true, plan_caps: {} }, 0), null);
+  assert.equal(noSubsystemNote({ billing_enabled: false, plan_caps: { rbds: 1 } }, 0), null);
 });

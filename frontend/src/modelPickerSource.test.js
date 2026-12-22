@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { exponentialMean, meanLooksLikeRate, numberEntryError, pickerStartSource, smallRateText, sourceLikeOthers, readEntry, typicalLife } from "./modelPickerSource.js";
+import { stillToEnter } from "./modelPickerSource.js";
 
 test("the picker reopens on the tab the user chose, not Mean (NET-J04)", () => {
   // A new RBD block: Mean first, as before.
@@ -100,4 +101,12 @@ test("a new block starts on the form the diagram's last one used (SYS-DSN-01)", 
   // Its own model, or nothing to go by: as before.
   assert.equal(sourceLikeOthers([block("a", shot), block("b", weibull)], "b", "mean"), null);
   assert.equal(sourceLikeOthers([block("b")], "b", "mean"), null);
+});
+
+test("a half-typed distribution names its blank box; an untouched one says nothing", () => {
+  const mean = { label: "Mean repair time, MTTR", value: 48 };
+  const spread = { label: "Spread σ (log-std)", value: null };
+  assert.equal(stillToEnter([mean, spread]), "Spread σ (log-std)");
+  assert.equal(stillToEnter([{ ...mean, value: null }, spread]), null);
+  assert.equal(stillToEnter([mean, { ...spread, value: 1 }]), null);
 });

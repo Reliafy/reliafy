@@ -6,6 +6,8 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import { ResultDetails } from "../components/ui/ResultSummary.jsx";
 import { AvailabilityView } from "../components/RbdCalculator.jsx";
+import { hoursPerUnit } from "../components/rbdModelText.js";
+import { windowLabelOf } from "../features/rbd/calculator/calcInputs.js";
 import { pctDigits } from "../components/availabilityPrecision.js";
 import { unitInText } from "../components/unitText.js";
 import { formatCount, formatDecimals, formatNumber } from "../format.js";
@@ -181,7 +183,8 @@ export default function RbdRunsDetail() {
 
       {done && run.result ? (
         <Card>
-          <AvailabilityView result={run.result} unit={unit} />
+          <AvailabilityView result={run.result} unit={unit}
+                            windowLabel={inputs.window_chosen ? windowLabelOf(inputs.window, hoursPerUnit(unit), unit) : null} />
           <ResultDetails summary="This run" rows={rows} />
         </Card>
       ) : (

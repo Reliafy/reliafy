@@ -471,6 +471,7 @@ export function reliabilityMethod(result) {
 // 106.4 h; the house rule is 3–4 significant figures).
 export function downtimeText(h) {
   if (h == null || !Number.isFinite(h)) return null;
+  if (h > 0 && h * 60 < 1) return `${formatNumber(h * 3600, { sig: 3 })} s`;
   if (h > 0 && h < 1) return `${formatNumber(h * 60, { sig: 3 })} min`;
   return `${formatNumber(h, { sig: 3 })} h`;
 }

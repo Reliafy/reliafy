@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import Modal from "./Modal.jsx";
-import { listRbds } from "../api.js";
+import { getBilling, listRbds } from "../api.js";
 import { formatDate } from "../dates.js";
 import { parseTimestamp } from "../instrument.js";
 import Loading from "./ui/Loading.jsx";
@@ -11,6 +11,7 @@ import { moveHighlight } from "../libraryPicker.js";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import Reason from "./ui/Reason.jsx";
+import { noSubsystemNote } from "../plan.js";
 
 const SORTS = [
   { value: "updated", label: "Last changed" },
@@ -35,6 +36,15 @@ export default function SubsystemModal({ onClose, onPick, exclude = null, repair
       .then((d) => setRbds(d.rbds))
       .catch((e) => setError(e.message));
   }, []);
+
+  // The Free plan's one diagram is the one being edited: said here, not at the next save.
+  const [billing, setBilling] = useState(null);
+  useEffect(() => {
+    let live = true;
+    getBilling().then((b) => live && setBilling(b)).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  const planNote = rbds ? noSubsystemNote(billing, rbds.filter((r) => !r.is_sample && r.id !== exclude).length) : null;
 
   const rows = rbds ? subsystemRows(rbds, { query, sort, exclude, repairable }) : [];
   const at = Math.min(hi, Math.max(rows.length - 1, 0));
@@ -61,6 +71,7 @@ export default function SubsystemModal({ onClose, onPick, exclude = null, repair
   return (
     <Modal title="Select a saved RBD" onClose={onClose}>
       {error && <Callout tone="danger">{error}</Callout>}
+      {planNote && <p className="text-muted sm">{planNote}</p>}
       {rbds === null ? (
         <Loading />
       ) : rbds.length === 0 ? (

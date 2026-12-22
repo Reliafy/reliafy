@@ -5,6 +5,7 @@ Checked against RePyability directly (the same derivatives, its own
 ``unit_costs`` ranking), by a finite difference and the closed form of one
 block, and through the app, the queue and MCP."""
 
+import math
 import json
 
 import matplotlib
@@ -199,6 +200,20 @@ def test_ranked_by_benefit_with_plain_words():
     assert all((r["effect"]["cost_rate"] or 0) <= 0 for r in by_cost["levers"] if r.get("effect"))
     with pytest.raises(AnalysisError, match="no costs"):
         rs.analyze_sensitivity(_one(), rank_by="cost")
+
+
+def test_a_shape_or_spread_step_says_how_it_moves_the_mean():
+    """The model's other parameters are held: a lognormal's mean is exp(mu + sigma²/2), so sigma from 1
+    to 0.9 takes a 48 h mean repair to 48 e^((0.81 - 1)/2) = 43.65 h (SYS-SIM-01 read it as a gain from
+    steadier repairs alone)."""
+    mu = math.log(48) - 0.5
+    repair = {"source": "params", "distribution_id": "lognormal",
+              "params": [{"name": "mu", "value": mu}, {"name": "sigma", "value": 1.0}]}
+    out = rs.analyze_sensitivity(_parallel(_node("a", model=_exp(1e-3), repair=repair),
+                                           _node("b", model=_exp(1e-3), repair=_exp(0.05))))
+    rows = _rows(out)
+    assert rows["a|repairability.sigma"]["mean_moves"] == pytest.approx([48.0, 48 * math.exp((0.81 - 1) / 2)])
+    assert "mean_moves" not in rows["a|repairability.mu"]
 
 
 def test_a_bigger_step_and_counts():

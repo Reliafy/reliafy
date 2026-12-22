@@ -95,6 +95,14 @@ export function numberEntryError(text, unit = "", kind = null) {
     : "Type a number (like 105120), or one with its unit (like 12 years).";
 }
 
+// What a half-typed distribution still needs, in its boxes' own words ("Spread σ (log-std)"), or null
+// when nothing is typed yet or nothing is missing. ``boxes``: [{ label, text, value }].
+export function stillToEnter(boxes) {
+  const blank = (boxes || []).filter((b) => b.value == null);
+  if (!blank.length || blank.length === boxes.length) return null;
+  return blank.map((b) => b.label).join(", ");
+}
+
 // About how long a typed model lasts (an exponential's mean, a Weibull's scale), else null.
 export function typicalLife(model) {
   if (model?.source !== "params") return null;

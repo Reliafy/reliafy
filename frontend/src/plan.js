@@ -79,6 +79,13 @@ export function lastPlaceNote(billing, kind) {
   return `The Free plan keeps ${capPhrase(kind, billing.plan_caps)}${cap === 1 ? ": this one" : ", and this is the last of them"}. Delete ${cap === 1 ? "it" : "one"} or go Pro to save another.`;
 }
 
+// On the sub-system picker of an account whose plan keeps one diagram, the one being edited: none of
+// its own can be saved to use here (SYS-DSN-01). Null otherwise. ``own``: its other saved diagrams.
+export function noSubsystemNote(billing, own) {
+  if (!billing?.billing_enabled || billing.admin || own > 0 || billing.plan_caps?.rbds !== 1) return null;
+  return `The Free plan keeps ${capPhrase("rbds", billing.plan_caps)}, this one, so only the samples can go in it as a sub-system. Go Pro to save another of your own.`;
+}
+
 const joinAnd = (parts) =>
   parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 

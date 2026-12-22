@@ -13,7 +13,7 @@ import { blockConversion } from "../unitConvert.js";
 import { formatNumber, formatPlain, roundSig } from "../format.js";
 import Button from "./ui/Button.jsx";
 import { rateLooksLikeMean } from "../rateCheck.js";
-import { exponentialMean, meanLooksLikeRate, numberEntryError, pickerStartSource, readEntry, smallRateText } from "../modelPickerSource.js";
+import { exponentialMean, meanLooksLikeRate, numberEntryError, pickerStartSource, readEntry, smallRateText, stillToEnter } from "../modelPickerSource.js";
 import ExponentialLifeField from "./ExponentialLifeField.jsx";
 import { exponentialRate } from "../explorerModels.js";
 import { DEG, degradationLifeRef, latestOnly, savedModelRef, twoClockAt } from "../modelNext.js";
@@ -88,7 +88,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
                                       joint = null, onSource = null, repairableModels = false,
                                       degradationModels = false, typeEntry = false, layout = "stack",
                                       children = null, initialSource = null,
-                                      oneShot = false, wear = false, otherLives = null }) {
+                                      oneShot = false, wear = false, otherLives = null, onMissing = null }) {
   const [source, setSource] = useState(() => pickerStartSource({ value, initialSource, oneShot, wear, joint, initialSavedId, preferSaved, meanEntry }));
 
   const [dists, setDists] = useState([]);
@@ -203,6 +203,10 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
       return;
     }
     onChange(null);
+    if (meanValue === 0) {
+      setMeanOut({ error: repairEntry ? "Must be above 0. For a repair that takes no time, tick “Repaired instantly”." : "Must be above 0." });
+      return;
+    }
     rbdBlockModel({
       distribution_id: id,
       mean: meanValue,
@@ -337,6 +341,12 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
     const l = paramLabel(distId, p, unit);
     return repairEntry ? l.replace(/^Failure rate/, "Repair rate") : l;
   };
+  // What's still blank of a half-typed entry, for the dialog's line beside its greyed Save.
+  const missing = source === "mean"
+    ? stillToEnter([{ label: meanEntry, value: readEntry(meanVal, unit, "mean")?.value ?? null },
+      ...(forms?.[meanDistId]?.given || []).map((g) => ({ label: GIVEN_LABEL[meanDistId]?.[g] || paramLabel(meanDistId, g, unit), value: boxValue(meanDistId, g, given[g]) }))])
+    : source === "params" ? stillToEnter((dist?.params || []).map((p) => ({ label: paramFieldLabel(p), value: boxValue(distId, p, pvals[p]) }))) : null;
+  useEffect(() => { onMissing?.(missing); }, [missing]); // eslint-disable-line react-hooks/exhaustive-deps
   const distSelect = (options, valueId, onPick) => (grid ? (
     <Field label="Distribution">
       <Select value={valueId} onChange={onPick} options={options.map((d) => ({ value: d.id, label: d.name }))} />
