@@ -3,6 +3,8 @@ import Fold from "./ui/Fold.jsx";
 import { LibraryChoice, libraryChoiceReady, resolveLibraryChoice } from "./LibraryParts.jsx";
 import Modal from "./Modal.jsx";
 import FormModal from "./ui/FormModal.jsx";
+import { useConfirm } from "./ConfirmProvider.jsx";
+import { guardedClose, useTypedLeaveGuard } from "../useLeaveGuard.js";
 import Button from "./ui/Button.jsx";
 import { ErrorNotice, UploadCapNotice } from "./StorageCap.jsx";
 import PreviewTable from "./PreviewTable.jsx";
@@ -121,6 +123,14 @@ export default function NewDatasetModal({
   // Opens on the dropzone; "paste or type" switches to entering data.
   const [step, setStep] = useState("upload"); // upload | enter
   // paste | notation (typed text) | warranty (a warranty table, a Nevada chart) | form (by column)
+  // A file chosen and read, or rows typed, is work: Escape, Cancel, × and a link away ask first.
+  const confirm = useConfirm();
+  const askLeave = () => confirm({
+    title: "Discard this dataset?", body: "What you've entered here isn't saved yet.",
+    confirmLabel: "Discard", cancelLabel: "Keep editing",
+  });
+  const typedIn = useTypedLeaveGuard(".ds-new", askLeave);
+  const close = guardedClose(typedIn, askLeave, onClose);
   const [enterMode, setEnterMode] = useState("paste");
   const [name, setName] = useState(initialName);
   // No header row: the user's choice, or null to guess from the data (#434:
@@ -513,7 +523,7 @@ export default function NewDatasetModal({
   // Saved as several datasets: the list of them (links to each), and Done.
   if (split.saved) return <SplitSavedDialog title={title} list={split.savedList} onClose={onClose} />;
   return (
-    <FormModal title={title} className="ds-new" onClose={onClose} {...submit}>
+    <FormModal title={title} className="ds-new" onClose={close} {...submit}>
       {({ busy }) => (<>
       {/* A fit's page has said it already, beside the file drop this dialog came from. */}
       {!initialFile && <UploadCapNotice />}
@@ -529,7 +539,7 @@ export default function NewDatasetModal({
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileRef.current?.click(); } }}
                 onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
                 onDragLeave={() => setDragging(false)}
-                onDrop={(e) => { e.preventDefault(); setDragging(false); onFile(e.dataTransfer.files?.[0]); }}
+                onDrop={(e) => { e.preventDefault(); setDragging(false); typedIn.current = true; onFile(e.dataTransfer.files?.[0]); }}
               >
                 <span className="dz-ic">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -540,6 +550,7 @@ export default function NewDatasetModal({
               </div>
               <p className="ds-new-alt text-muted">
                 No file? <button className="link" onClick={() => { setEnterMode("paste"); go("enter"); }}>Paste the data</button>
+  if (split.saved) typedIn.current = false; // saved: its links and Done just go
                 {" · "}
                 <button className="link" onClick={() => { setEnterMode("notation"); go("enter"); }}>Type it in</button>
                 {!readings && (<>

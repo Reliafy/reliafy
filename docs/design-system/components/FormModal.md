@@ -19,6 +19,7 @@ The one form in a dialog: a [`Modal`](Modal.md) with the form, Cancel and the su
 - The error scrolls into view when it shows, so a long form's refusal isn't missed.
 - **Fields that wait.** Pass the children as a function, `({ busy }) => …`, to disable a field or a link in the body while the request runs.
 - Focus, Escape and the focus trap are the Modal's.
+- **A long form asks before it's thrown away.** Where closing would lose real work (the block dialog, New dataset), pass `onClose` through `guardedClose` with `useTypedLeaveGuard` (`useLeaveGuard.js`): nothing typed, it closes at once; otherwise one question, Discard or Keep editing.
 
 ## Props
 
