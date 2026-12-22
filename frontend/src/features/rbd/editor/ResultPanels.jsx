@@ -116,6 +116,7 @@ export default function ResultPanels({
       <RbdTargets
         graph={{ nodes: calcNodes, edges, unit: rbdUnit, repairable, ccf_groups: ccfGroups, ...costsField }}
         onBuild={toBuilder}
+        needsLife={validation?.needs_model || undefined}
       />
       )}
     </div>

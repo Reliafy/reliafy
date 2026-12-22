@@ -51,6 +51,12 @@ compare** under the form explains each one; in short:
   data. A weight makes a block take more or less of the change.
 - **Equal** gives every block the same reliability: a quick first budget.
 
+**Equal** and **Simple (weighted)** need no life on any block and no mission
+time, so you can split a target as soon as the diagram is drawn. With a
+mission time, each target is also given as a mean life at a constant failure
+rate: 99.75% over 500 hours is a mean life of about 199,000 hours, a figure a
+supplier can quote against.
+
 **Advanced: per-block settings** lets you **Fix** a block you can't change
 (a bought-in unit, say), give it a weight, cap how good it can get (**Best
 (%)**) or say how easily it improves (**Feasibility**, 0 to 0.99). Which

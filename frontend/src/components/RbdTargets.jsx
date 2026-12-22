@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Fold from "./ui/Fold.jsx";
 import { allocateRbd } from "../api.js";
 import { diagramGap } from "../rbdReadiness.js";
@@ -21,6 +21,7 @@ import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import Callout from "./ui/Callout.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
+import Reason from "./ui/Reason.jsx";
 
 // The Targets tab (#53): design to a system target. Enter a target — a
 // reliability at a mission time, or a repairable diagram's long-run
@@ -66,6 +67,9 @@ export const NONREPAIRABLE_METHODS = [
     limits: "Asks as much of a simple, reliable block as of a complex, weak one.",
   },
 ];
+
+// These read the diagram alone: they run before any block has a life.
+const STRUCTURE_METHODS = ["equal", "simple"];
 
 export const REPAIRABLE_METHODS = [
   {
@@ -142,7 +146,8 @@ function MethodHelp({ methods }) {
   );
 }
 
-export default function RbdTargets({ graph, onBuild }) {
+// ``needsLife``: the blocks with no life model yet ([{id, label}], the builder's own check).
+export default function RbdTargets({ graph, onBuild, needsLife = [] }) {
   const repairable = !!graph.repairable;
   const nodes = graph.nodes || [];
   const blocks = useMemo(
@@ -160,7 +165,11 @@ export default function RbdTargets({ graph, onBuild }) {
   const [error, setError] = useState(null); // {message, reachable?}
   const [run, setRun] = useState(null); // {result, sig}
 
-  const chosen = methods.some((m) => m.value === method) ? method : methods[0].value;
+  // Before the blocks have lives, Equal: the methods that start from today's figures can't run yet.
+  const bare = repairable ? [] : needsLife;
+  const first = bare.length ? "equal" : methods[0].value;
+  const chosen = methods.some((m) => m.value === method) ? method : first;
+  const needsLives = bare.length > 0 && !STRUCTURE_METHODS.includes(chosen);
   const about = methods.find((m) => m.value === chosen);
   const targetValue = target ?? (repairable ? "99.9" : "99");
   const tValue = t ?? suggestTime(blocks);
@@ -169,6 +178,10 @@ export default function RbdTargets({ graph, onBuild }) {
   const u = unitAbbr(unit) ? ` ${unitAbbr(unit)}` : unit ? ` ${unit.toLowerCase()}` : "";
   const columnKey = chosen === "availability" && COLUMNS[`availability:${apportion}`] ? `availability:${apportion}` : chosen;
   const columns = COLUMNS[columnKey] || [];
+
+  // A refusal goes once what it refused has changed.
+  const asked = `${chosen}|${targetValue}|${tValue}|${sig}`;
+  useEffect(() => { setError(null); }, [asked]);
 
   const gap = diagramGap(graph);
   if (gap) return <RbdEmptyState gap={gap} goal="set a target for it" onBuild={onBuild} />;
@@ -244,7 +257,7 @@ export default function RbdTargets({ graph, onBuild }) {
         <PercentField label={`Target ${repairable ? "availability" : "reliability"}`} value={targetValue}
           onChange={setTarget} check={targetCheck.checks.target} />
         {!repairable && (
-          <Field label="Mission time">
+          <Field label="Mission time" optional={STRUCTURE_METHODS.includes(chosen)}>
             <QuantityInput label={`Mission time${unit ? ` (${unit.toLowerCase()})` : ""}`} unit={unit ? unit.toLowerCase() : null}
                            min="0" chars={8} value={tValue} onChange={setT} />
           </Field>
@@ -272,9 +285,13 @@ export default function RbdTargets({ graph, onBuild }) {
             />
           </div>
         )}
-        <button type="button" onClick={() => allocate()} disabled={phase === "working" || !blocks.length || !targetCheck.ready}>
+        <button type="button" onClick={() => allocate()} disabled={phase === "working" || !blocks.length || !targetCheck.ready || needsLives}>
           {phase === "working" ? "Allocating…" : "Allocate"}
         </button>
+        {needsLives && (
+          <Reason>{about.label} starts from how reliable each block is now, and {bare.length === 1 ? "this one has" : "these have"} no
+            life yet: {bare.map((b) => b.label).join(", ")}. Equal and Simple (weighted) need none.</Reason>
+        )}
       </div>
       <p className="rbd-targets-about">{about.what} <span className="text-muted">{about.limits}</span></p>
       <MethodHelp methods={methods} />
@@ -364,9 +381,13 @@ function TargetResult({ result, stale, unit }) {
   const repairable = result.kind === "availability";
   const measure = repairable ? "availability" : "reliability";
   const rows = result.blocks;
-  const raise = rows.filter((b) => b.required > b.current * (1 + 1e-9) + 1e-12);
-  const met = result.system.current >= result.target - 1e-12;
-  const at = repairable ? "" : ` at ${formatNumber(result.t)}${unit}`;
+  // A block with no life yet has no "now": nothing to compare its target with.
+  const compared = rows.filter((b) => b.current != null);
+  const raise = compared.filter((b) => b.required > b.current * (1 + 1e-9) + 1e-12);
+  const known = result.system.current != null;
+  const met = known && result.system.current >= result.target - 1e-12;
+  const at = repairable || result.t == null ? "" : ` at ${formatNumber(result.t)}${unit}`;
+  const showMeans = rows.some((b) => b.required_mttf != null);
   const showLevers = repairable && rows.some((b) => b.mttf != null);
   const life = (v) => (v == null ? "—" : `${formatNumber(v)}${unit}`);
 
@@ -375,28 +396,29 @@ function TargetResult({ result, stale, unit }) {
       {stale && <Callout tone="warning">The diagram has changed since: allocate again to update.</Callout>}
       <ResultSummary
         stats={[
-          { label: `Target ${measure}${at}`, value: pctNear1(result.target), hint: met ? "met now" : "not met now",
-            tone: met ? "good" : "bad" },
-          { label: "System now", value: pctNear1(result.system.current) },
+          { label: `Target ${measure}${at}`, value: pctNear1(result.target),
+            ...(known ? { hint: met ? "met now" : "not met now", tone: met ? "good" : "bad" } : {}) },
+          known && { label: "System now", value: pctNear1(result.system.current) },
           { label: "With these targets", value: pctNear1(result.system.allocated) },
-          { label: "Blocks to improve", value: `${raise.length} of ${rows.length}` },
-        ]}
+          compared.length > 0 && { label: "Blocks to improve", value: `${raise.length} of ${compared.length}` },
+        ].filter(Boolean)}
       />
       <ScrollCue className="rbd-design-scroll rbd-targets-grid">
         <table className="table table-numbers">
           <thead>
             <tr>
               <th>Block</th>
-              <th>Now</th>
+              {compared.length > 0 && <th>Now</th>}
               <th>Needs</th>
+              {showMeans && <th>As a mean life{unit && ` (${unit.trim()})`} <ColumnTip about="As a mean life">The mean life (MTTF or MTBF) at a constant failure rate that gives it over the mission time: what to ask a supplier for</ColumnTip></th>}
               {showLevers && <th>Mean life <ColumnTip about="Mean life">The mean life that gives it, at today's repair time</ColumnTip></th>}
               {showLevers && <th>Repair time <ColumnTip about="Repair time">The repair time that gives it, at today's mean life</ColumnTip></th>}
             </tr>
           </thead>
           <tbody>
             {rows.map((b) => {
-              const up = b.required > b.current * (1 + 1e-9) + 1e-12;
-              const down = b.required < b.current * (1 - 1e-9) - 1e-12;
+              const up = b.current != null && b.required > b.current * (1 + 1e-9) + 1e-12;
+              const down = b.current != null && b.required < b.current * (1 - 1e-9) - 1e-12;
               return (
                 <tr key={b.id}>
                   <td className="rbd-design-block">
@@ -404,11 +426,12 @@ function TargetResult({ result, stale, unit }) {
                     {b.fixed && <span className="text-muted sm"> · fixed</span>}
                     {b.kept && !b.fixed && <span className="text-muted sm"> · keeps its own</span>}
                   </td>
-                  <td>{pctNear1(b.current)}</td>
+                  {compared.length > 0 && <td>{pctNear1(b.current)}</td>}
                   <td className={up ? "rbd-targets-up" : ""}>
                     {pctNear1(b.required)}
                     {down && <span className="text-muted sm"> (can fall)</span>}
                   </td>
+                  {showMeans && <td>{b.required_mttf == null ? "—" : formatNumber(b.required_mttf)}</td>}
                   {showLevers && (
                     <td>{b.mttf == null ? "—" : result.method === "mttf_mttr" || Math.abs(b.mttf - b.current_mttf) > 1e-9 * b.current_mttf
                       ? <>{life(b.current_mttf)} → <b>{life(b.mttf)}</b></> : life(b.current_mttf)}</td>

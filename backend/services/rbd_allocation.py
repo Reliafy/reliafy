@@ -38,8 +38,9 @@ from typing import Any, Callable, Optional
 
 import numpy as np
 
-from backend.services import rbd_analysis, repy_compat
+from backend.services import rbd_analysis, rbd_one_shot, repy_compat
 from backend.services.rbd_analysis import AnalysisError
+from backend.services.rbd_analysis.block_models import blocks_needing_models
 from backend.warn_capture import collect_warnings
 
 NONREPAIRABLE_METHODS = ("equal", "simple", "minimum_effort", "improvement", "cost_based")
@@ -47,6 +48,8 @@ REPAIRABLE_METHODS = ("availability", "mttf_mttr")
 #: ``availability_allocation``'s own methods (its ``method`` argument).
 AVAILABILITY_METHODS = ("cost_based", "improvement", "minimum_effort", "equal")
 LEVERS = ("both", "mttf", "mttr")
+#: Methods that read the diagram's structure alone: they run before any block has data.
+STRUCTURE_METHODS = ("equal", "simple")
 
 #: Plain names, for messages and the MCP tool.
 METHOD_NAMES = {
@@ -210,14 +213,58 @@ def _allocated_probabilities(rbd, t: float, allocated: dict) -> dict:
     return probs
 
 
+#: Stands in for a block with no life yet, so the diagram's structure can be built. Its own
+#: reliability is never shown or used.
+_STAND_IN = {"source": "params", "distribution": "Exponential", "distribution_id": "exponential",
+             "params": [{"name": "failure_rate", "value": 1.0}]}
+
+
+def _with_stand_ins(graph: dict, missing: set) -> dict:
+    """The diagram with a stand-in life on the blocks named (every unit of a standby group)."""
+    out = copy.deepcopy(graph)
+    for node in out.get("nodes") or []:
+        if node.get("id") in missing:
+            data = node.setdefault("data", {})
+            data["model"] = copy.deepcopy(_STAND_IN)
+            for unit in data.get("units") or []:
+                if isinstance(unit, dict):
+                    unit["model"] = copy.deepcopy(_STAND_IN)
+    return out
+
+
+def _same_at_any_time(graph: dict, missing: set) -> bool:
+    """Every block with data works or doesn't however long the mission: one-shot, over a number of
+    demands. No mission time changes such a diagram's figures."""
+    counted = {b["id"] for b in rbd_one_shot.blocks(graph) if rbd_one_shot.demand_count(b["model"]) is not None}
+    blocks = {n.get("id") for n in graph.get("nodes") or [] if n.get("type") not in ("input", "output", "knode")}
+    return bool(blocks) and blocks <= counted | missing
+
+
+def _constant_rate_mean(reliability: float, t: float) -> Optional[float]:
+    """The mean life that gives ``reliability`` at ``t`` at a constant failure rate."""
+    return -t / math.log(reliability) if 0.0 < reliability < 1.0 else None
+
+
 def _nonrepairable(graph, target, method, t, options, resolve_model, resolve_subsystem) -> dict:
-    if t is None:
-        raise AllocationError("Give the mission time the target reliability is for.")
-    t = _number(t, "The mission time", 0.0, math.inf, low_open=True, high_open=True)
     if method not in NONREPAIRABLE_METHODS:
         raise AllocationError(
             "For a non-repairable diagram, the method must be one of: "
             + ", ".join(METHOD_NAMES[m].lower() for m in NONREPAIRABLE_METHODS) + ".")
+    needs = blocks_needing_models(graph)
+    if needs and method not in STRUCTURE_METHODS:
+        names = ", ".join(str(b["label"]) for b in needs)
+        raise AllocationError(
+            f"{METHOD_NAMES[method]} starts from how reliable each block is now, and "
+            f"{'this one has' if len(needs) == 1 else 'these have'} no life model yet: {names}. "
+            "Equal and Simple (weighted) need none.")
+    missing = {b["id"] for b in needs}
+    timeless = _same_at_any_time(graph, missing)
+    given = t is not None
+    if not given and not timeless and method not in STRUCTURE_METHODS:
+        raise AllocationError("Give the mission time the target reliability is for.")
+    t = _number(t, "The mission time", 0.0, math.inf, low_open=True, high_open=True) if given else 1.0
+    if missing:
+        graph = _with_stand_ins(graph, missing)
     if graph.get("ccf_groups"):
         raise AllocationError(
             "Allocation treats the blocks as independent, so it can't meet a target for a diagram with "
@@ -229,7 +276,10 @@ def _nonrepairable(graph, target, method, t, options, resolve_model, resolve_sub
         raise AllocationError(str(exc)) from None
     blocks = {nid: labels[nid] for nid in labels if node_types.get(nid) != "knode" and nid in rbd.nodes}
     current = {nid: float(np.ravel(v)[0]) for nid, v in rbd.node_sf(t).items() if nid in blocks}
-    system_now = float(np.ravel(rbd.sf(t))[0])
+    # With no mission time, what a block is now is known only where time doesn't matter to it.
+    known = {nid for nid in blocks if nid not in missing and (given or timeless)}
+    system_now = float(np.ravel(rbd.sf(t))[0]) if len(known) == len(blocks) else None
+    once = {b["id"] for b in rbd_one_shot.blocks(graph)}
     weights = _per_block(options.get("weights"), "The weights", blocks, 0.0, 1e6)
     fixed = _fixed(options.get("fixed"), blocks)
     notes: list[str] = []
@@ -263,11 +313,16 @@ def _nonrepairable(graph, target, method, t, options, resolve_model, resolve_sub
     for nid, label in blocks.items():
         need = float(allocated.get(nid, current[nid]))
         rows.append({
-            "id": nid, "label": label, "current": current[nid], "required": need,
+            "id": nid, "label": label, "current": current[nid] if nid in known else None, "required": need,
             "fixed": nid in fixed,
+            # What a supplier is asked for: the mean life at a constant rate that gives it.
+            "required_mttf": _constant_rate_mean(need, t) if given and nid not in once else None,
         })
+    if missing:
+        notes.append("No life model yet, so nothing to compare with: "
+                     + ", ".join(str(b["label"]) for b in needs) + ".")
     return {
-        "kind": "reliability", "method": method, "target": target, "t": t,
+        "kind": "reliability", "method": method, "target": target, "t": t if given else None,
         "system": {"current": system_now, "allocated": achieved},
         "blocks": rows, "notes": notes,
     }
@@ -395,7 +450,7 @@ def allocate(
 ) -> dict:
     """What each block needs for the system to meet ``target``: a reliability
     at ``t`` (non-repairable) or a long-run availability (repairable), by
-    ``method``. ``options``: ``weights``, ``fixed``, ``max``, ``feasibility``
+    ``method``. ``equal`` and ``simple`` need no block data and no ``t``. ``options``: ``weights``, ``fixed``, ``max``, ``feasibility``
     (``{block id: value}``; ``fixed`` a list), and for repairable diagrams
     ``availability_method``, ``levers``, ``max_mttf``, ``min_mttr``,
     ``mttf_feasibility`` and ``mttr_feasibility``. Raises

@@ -129,9 +129,56 @@ def test_an_unreachable_target_gives_the_reachable_range():
     assert reach["high_reached"] is False and reach["low"] == pytest.approx(0.981084, rel=1e-5)
 
 
+def _bare(*ids, graph=None):
+    """A diagram whose named blocks have no life model yet."""
+    graph = graph or _series()[0]
+    for node in graph["nodes"]:
+        if node["id"] in ids:
+            node["data"].pop("model")
+    return graph
+
+
+def test_equal_and_simple_need_no_block_data():
+    """SYS-ALC-01: the first budget of a design, before any block has a life (or a mission time)."""
+    out = ra.allocate(_bare("a", "b", "c", "d"), 0.99, "equal")
+    assert [b["required"] for b in out["blocks"]] == pytest.approx([0.99 ** 0.25] * 4)
+    assert out["t"] is None and out["system"] == {"current": None, "allocated": pytest.approx(0.99)}
+    assert all(b["current"] is None and b["required_mttf"] is None for b in out["blocks"])
+    assert "A, B, C, D" in out["notes"][0]
+    # With the mission time, what a supplier is asked for as a mean life too: -t / ln(R).
+    timed = ra.allocate(_bare("a", "b", "c", "d"), 0.99, "equal", t=500.0)
+    assert timed["blocks"][0]["required_mttf"] == pytest.approx(500 / -math.log(0.99 ** 0.25))
+    # The parallel pair, by its structure: the same answer as with lives, which these methods never read.
+    for method in ("equal", "simple"):
+        bare = ra.allocate(_bare("a", "b", "c", graph=_pumps()), 0.99, method, t=T)
+        full = ra.allocate(_pumps(), 0.99, method, t=T)
+        assert [b["required"] for b in bare["blocks"]] == pytest.approx([b["required"] for b in full["blocks"]])
+        assert full["system"]["current"] is not None and full["notes"] == []
+    # One block with no life: the others still say what they have now; the system can't.
+    some = {b["id"]: b["current"] for b in ra.allocate(_bare("a"), 0.99, "equal", t=T)["blocks"]}
+    assert some["a"] is None and some["b"] == pytest.approx(math.exp(-0.2))
+
+
+def test_methods_that_start_from_today_name_every_block_without_data():
+    with pytest.raises(AllocationError, match=r"these have no life model yet: A, C\. Equal and Simple"):
+        ra.allocate(_bare("a", "c"), 0.99, "cost_based", t=T)
+    with pytest.raises(AllocationError, match="this one has no life model yet: B"):
+        ra.allocate(_bare("b"), 0.99, "improvement", t=T)
+
+
+def test_one_shot_blocks_need_no_mission_time():
+    graph = _series()[0]
+    for node in graph["nodes"]:
+        if node["type"] == "component":
+            node["data"]["model"] = {"kind": "per_demand", "reliability": 0.95, "demands": 1}
+    out = ra.allocate(graph, 0.99, "cost_based")
+    assert out["t"] is None and out["system"]["current"] == pytest.approx(0.95 ** 4)
+    assert [b["current"] for b in out["blocks"]] == pytest.approx([0.95] * 4)
+
+
 def test_inputs_are_checked():
     with pytest.raises(AllocationError, match="mission time"):
-        ra.allocate(_pumps(), 0.99, "equal")
+        ra.allocate(_pumps(), 0.99, "cost_based")
     with pytest.raises(AllocationError, match="target reliability"):
         ra.allocate(_pumps(), 1.0, "equal", t=T)
     with pytest.raises(AllocationError, match="method must be one of"):

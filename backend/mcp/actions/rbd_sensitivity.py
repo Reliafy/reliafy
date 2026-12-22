@@ -141,7 +141,8 @@ def allocate_targets(
         "Repairable: availability (each block's availability, and the MTTF or MTTR that gives it; the default) or "
         "mttf_mttr (the cheapest MTTF and MTTR pair per block)."))] = None,
     t: Annotated[Optional[float], Field(gt=0, description=(
-        "Non-repairable: the mission time (diagram unit) the target reliability is for. Required there."))] = None,
+        "Non-repairable: the mission time (diagram unit) the target reliability is for. Required there, except for "
+        "equal and simple, which read the structure alone (no block models needed)."))] = None,
     availability_method: Annotated[Optional[Literal["cost_based", "improvement", "minimum_effort", "equal"]],
                                    Field(description=(
         "method=availability: how to apportion it (default cost_based)."))] = None,

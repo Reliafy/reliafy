@@ -581,3 +581,25 @@ test("a new diagram: figures as quoted, Save from the leaving question, the weak
   await expect(page.getByText("Saved. Its reliability is on the Calculator tab.")).toBeVisible();
   await expectHealthy(page, problems, { label: "a new diagram from quoted figures" });
 });
+
+// A target split before any block has a life: Equal runs at once, and the methods that need lives
+// say which blocks have none (SYS-ALC-01).
+test("targets for a diagram with no block data", async ({ page, problems }) => {
+  await open(page, "/systems/b");
+  for (let i = 0; i < 2; i += 1) {
+    await page.getByRole("button", { name: "Add block" }).click();
+    await page.locator(".ovm-item", { hasText: /^Component/ }).click();
+  }
+  await expect(page.getByRole("button", { name: "2 models to add" })).toBeVisible();
+  await page.getByRole("tab", { name: "Targets" }).click();
+  await page.getByRole("button", { name: "Allocate" }).click();
+  await expect(page.locator(".rbd-targets-result tbody tr")).toHaveText([/Component 1\s*99\.5\d*%/, /Component 2\s*99\.5\d*%/]);
+  await page.getByRole("spinbutton", { name: /^Mission time/ }).fill("500");
+  await page.getByRole("button", { name: "Allocate" }).click();
+  await expect(page.locator(".rbd-targets-result")).toContainText("As a mean life (h)");
+  await page.getByRole("combobox", { name: "Method" }).click();
+  await page.getByRole("option", { name: "Cost-based" }).click();
+  await expect(page.getByRole("button", { name: "Allocate" })).toBeDisabled();
+  await expect(page.getByText(/these have no life yet: Component 1, Component 2\./)).toBeVisible();
+  await expectHealthy(page, problems, { label: "targets with no block data" });
+});
