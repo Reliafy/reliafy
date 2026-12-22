@@ -7,7 +7,7 @@
 import { Link } from "react-router-dom";
 import { formatDate } from "../dates.js";
 import { formatNumber } from "../format.js";
-import { publicEvalTime } from "../rbdCalcText.js";
+import { publicEvalTime, timeWasChosen } from "../rbdCalcText.js";
 
 import Card from "../components/ui/Card.jsx";
 const fmtDate = (iso) => (iso && formatDate(iso, { long: true })) || null;
@@ -22,16 +22,16 @@ export function Paragraphs({ text, className }) {
   );
 }
 
-// Read in the app, a diagram with no time set here and none of its own says which time its figures
-// are at, and where to change it: a pack led with "over the first 28,430 hours".
+// Read in the app, a diagram with no time set here and none of its own says so, and where to set it:
+// its reader sees the lives first, and a reliability at a time nobody chose after them.
 function ReadAt({ s }) {
   const a = s.artifact;
-  if (s.collection !== "rbds" || a?.evaluated_at || !a?.analysis?.system?.sf || a.analysis.kind === "repairable" || a.analysis.any_time) return null;
+  if (s.collection !== "rbds" || timeWasChosen(a?.evaluated_at) || !a?.analysis?.system?.sf || a.analysis.kind === "repairable" || a.analysis.any_time) return null;
   const t = publicEvalTime(null, a.analysis.time);
   return (
     <p className="text-muted sm mt-2 mb-0 report-open">
-      Its figures are at {formatNumber(t)} {String(a.graph?.unit || "").toLowerCase()}, the middle of its time axis.
-      Set the time you need under Edit.
+      No time was chosen for its reliability, so the lives come first and the reliability is
+      at {formatNumber(t)} {String(a.graph?.unit || "").toLowerCase()}, the middle of its chart. Set the time your reader needs under Edit.
     </p>
   );
 }

@@ -40,7 +40,7 @@ import { modelChangedText } from "../modelChanged.js";
 import { forecastAssumptions } from "../fleetAssumptions.js";
 import { workspaceToday } from "../workspaceDate.js";
 import { laterStart } from "../fleetUsage.js";
-import { periodLabelError, periodLabels as datedPeriodLabels } from "../fleetPeriods.js";
+import { periodAxis, periodLabelError, periodLabels as datedPeriodLabels } from "../fleetPeriods.js";
 
 const METHOD_OPTIONS = [
   { value: "renewals", label: "Failures with replacement", hint: "Failed items are replaced and can fail again — spares demand." },
@@ -679,7 +679,7 @@ export default function FleetForecastPage() {
                   bargap: 0.35,
                   // Whole periods, at most about a dozen labels.
                   xaxis: dated
-                    ? { type: "category", title: { text: sentence(forecast.period_label || "period") }, nticks: 12, automargin: true }
+                    ? periodAxis(periodLabels, sentence(forecast.period_label || "period"))
                     : { title: { text: sentence(forecast.period_label || "period") }, tick0: 1, dtick: Math.max(1, Math.ceil(periodLabels.length / 12)) },
                   yaxis: { title: { text: `Expected failures a ${periodWord}` }, rangemode: "tozero" },
                 }}

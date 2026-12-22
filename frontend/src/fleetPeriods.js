@@ -78,6 +78,17 @@ export function periodLabels(startIso, label, n) {
   });
 }
 
+// The chart's axis for those labels: about a dozen of them, and four on a phone, where twelve ran
+// into each other (plotTheme.js thins a list of ticks there; a category axis ignores nticks).
+export function periodAxis(labels, title) {
+  const step = Math.max(1, Math.ceil(labels.length / 12));
+  const shown = labels.filter((_, i) => i % step === 0);
+  return { type: "category", title: { text: title }, automargin: true,
+    tickmode: "array", tickvals: shown,
+    // The year on a line of its own: "22 Dec 2026" ran into the next label.
+    ticktext: shown.map((l) => l.replace(/^(\d+ \w+) (\d{4})$/, "$1<br>$2")) };
+}
+
 // The forecast's horizon in a label: "next 12 months" from today, "12 months
 // from 1 Jul 2027" from a later start (``today`` an ISO day).
 export function horizonWords(forecast, today) {

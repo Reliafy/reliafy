@@ -94,13 +94,18 @@ html.print-layout :is(.public-page, .rc-view) .card { box-shadow: none; }
   :is(.public-page, .rc-view) .seg,
   :is(.public-page, .rc-view) .life-help,
   :is(.public-page, .rc-view) .tip-btn,
+  :is(.public-page, .rc-view) .csv-btn,
+  :is(.public-page, .rc-view) .screen-only,
+  :is(.public-page, .rc-view) .plot-option-row,
+  :is(.public-page, .rc-view) .sign-in-note,
   :is(.public-page, .rc-view) .fold:not(.is-open),
   :is(.public-page, .rc-view) details:not([open]) { display: none !important; }
   :is(.public-page, .rc-view) .sel-trigger { border: 0; background: none; padding: 0; box-shadow: none; }
   :is(.public-page, .rc-view) .sel-trigger svg { display: none; }
 
   :is(.public-page, .rc-view) a { color: inherit; text-decoration: none; }
-  :is(.public-page, .rc-view) .card { box-shadow: none; }
+  /* No card frames on paper: one split over two pages prints as an empty box. */
+  :is(.public-page, .rc-view) .card { box-shadow: none; border-color: transparent; padding-left: 0; padding-right: 0; }
 
   /* Page breaks: headings stay with what follows; charts, diagrams, tiles
      and table rows are never split across pages. */
@@ -143,6 +148,8 @@ html.print-layout :is(.public-page, .rc-view) .card { box-shadow: none; }
     padding-right: var(--space-1-5) !important;
     white-space: normal !important;
   }
+  /* An item that fits on a page isn't started at the foot of the one before, its title alone. */
+  .report-section + .report-section { break-inside: avoid; page-break-inside: avoid; }
   :is(.public-page, .rc-view) .report-text p { orphans: 3; widows: 3; }
 }
 

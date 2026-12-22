@@ -173,7 +173,7 @@ function FirstFailureMethod({ result }) {
 // the diagram's blocks, for the Blocks card's units. ``voteNodes`` / ``onFixVote``: the check's
 // vote nodes and the builder's fix, for "Make it 1 of 2" beside a 2-of-2 warning.
 export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBandTargets = null, onRankAt = null, ranking = false,
-                          bandAsked = null, bandReason = null, graphNodes = null, voteNodes = null, onFixVote = null,
+                          bandAsked = null, bandReason = null, timeChosen = true, graphNodes = null, voteNodes = null, onFixVote = null,
                           covUsed = null }) {
   const x = result.time;
   const [active, setActive] = useState("sf");
@@ -247,7 +247,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   // equal ones keep the diagram's order.
   const impNodes = importanceOrder(importance);
   // A shared page has no Evaluate box: the heading says the time, and nothing asks for another.
-  const sharedPage = bandReason === "shared";
+  const sharedPage = String(bandReason).startsWith("shared");
   const impHead = importanceHeading(importance, unit, sharedPage, anyTime);
   // The system's reliability at the time the importances are for.
   const impR = importance.time == null ? null
@@ -278,7 +278,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   const figures = rbdKeyFigures({
     kind: result.kind, unit, now, survived: cond ? conditionalAge : 0, t: tTold, r: rAtT,
     bound: hasBand(band) && rAtT != null ? reliabilityBoundOf(band, (ys) => (anyTime ? ys[0] : exactAt(x, ys, tTold))) : null,
-    ccf: result.ccf, mttf: result.mttf, blife: result.blife, band, designLife: result.design_life, counts, anyTime,
+    ccf: result.ccf, mttf: result.mttf, blife: result.blife, band, designLife: result.design_life, counts, anyTime, timeChosen,
     shot: shot?.sf_lower && rAtT != null ? { low: anyTime ? shot.sf_lower[0] : exactAt(x, shot.sf_lower, tTold), blocks: shot.blocks || [], level: shot.level } : null,
   });
 

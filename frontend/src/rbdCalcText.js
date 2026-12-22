@@ -251,6 +251,9 @@ function bandBoundsStatement({ band, asked, reason = null }) {
   if (asked) {
     return { bounds: false, text: "No bounds: the confidence band isn't worked out for this diagram (see the notes)." };
   }
+  if (reason === "shared-hand") {
+    return { bounds: false, text: "No bounds: they come from blocks with a model fitted to data, and every block here was typed in." };
+  }
   if (reason === "shared") {
     return { bounds: false, text: "No bounds: this result was worked out without the confidence band, so it shows point values only." };
   }
@@ -330,11 +333,12 @@ const KEY_FIGURES = 4;
 //                    ({ value, level }, reliabilityBoundOf)
 //   ccf         result.ccf ({ time, reliability_with, reliability_without, groups, mttf_without? }); with
 //               one, every life is labelled "with common cause" and the one without goes to Details
+//   timeChosen  false: ``t`` is a default nobody chose (a shared page), so the lives lead
 //   mttf, blife, band, designLife, counts, shot ({ low, blocks, level }) as on the result
 // Returns { tiles: [{ key, label, value, hint? }], rows: [{ label, value }] }.
 export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 0, t = null, r = null, bound = null,
                                 ccf = null, mttf = null, blife = null, band = null, designLife = null,
-                                counts = null, shot = null, anyTime = false } = {}) {
+                                counts = null, shot = null, anyTime = false, timeChosen = true } = {}) {
   const u = unitInText(unit || "");
   const time = (v) => `${formatNumber(v, { sig: 4 })}${u ? ` ${u}` : ""}`;
   const level = band?.level;
@@ -383,6 +387,13 @@ export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 
   }
   if (blife?.b50 != null) cands.push({ key: "b50", label: `B50 life${from}${withCc}`, value: time(blife.b50), hint: lifeHint(band?.blife?.b50) });
 
+  // Nobody chose the time (a shared page of a diagram not calculated at one): the lives, which need
+  // none, come first, and the reliability says how its time came about. A customer's page led with
+  // "Reliability over the first 28,430 hours 6.876%".
+  if (!timeChosen && cands[0]?.key === "answer" && cands.length > 1) {
+    const answer = cands.shift();
+    cands.push({ ...answer, hint: ["no time was chosen: this is the middle of the chart", answer.hint].filter(Boolean).join(" · ") });
+  }
   const tiles = cands.slice(0, KEY_FIGURES);
   const more = cands.slice(KEY_FIGURES).map((c) => ({ label: c.label, value: c.hint ? `${c.value} (${c.hint})` : c.value }));
   if (a) {
@@ -419,15 +430,17 @@ export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 
 
 // The time a shared diagram's R(t) is read at (PublicRbd): the time its owner calculated it at
 // (``evaluated_at`` from the server), else the middle of the computed axis, as the builder
-// prefills. Either way the figure is labelled with its time.
+// prefills. Either way the figure is labelled with its time; one nobody chose doesn't lead.
+export const timeWasChosen = (evaluatedAt) => Number.isFinite(evaluatedAt) && evaluatedAt > 0;
 export function publicEvalTime(evaluatedAt, time) {
-  if (Number.isFinite(evaluatedAt) && evaluatedAt > 0) return evaluatedAt;
+  if (timeWasChosen(evaluatedAt)) return evaluatedAt;
   if (!time?.length) return null;
   return roundSig(time[time.length - 1] / 2, 4);
 }
 
 // A shared diagram's answer line under its name (views/PublicArtifact.jsx), as a shared model's: the
-// reliability at the time it's read at, then its mean life and B10 life. Empty for a repairable
+// reliability at the time it's read at, then its mean life and B10 life (the lives alone when nobody
+// chose a time). Empty for a repairable
 // diagram (its availability leads its own card) and where nothing could be calculated.
 export function publicRbdAnswer(a) {
   const r = a?.analysis;
@@ -437,7 +450,7 @@ export function publicRbdAnswer(a) {
   const { tiles } = rbdKeyFigures({
     kind: r.kind, unit: r.unit, now: !!r.current_state, survived: r.conditional_age || 0,
     t: i < 0 ? null : t, r: r.any_time ? r.system.sf[0] : i < 0 ? null : r.system.sf[i], ccf: r.ccf, mttf: r.mttf, blife: r.blife,
-    anyTime: !!r.any_time,
+    anyTime: !!r.any_time, timeChosen: timeWasChosen(a.evaluated_at),
   });
   return tiles.slice(0, 3).map((f) => `${f.label} ${f.value}`);
 }

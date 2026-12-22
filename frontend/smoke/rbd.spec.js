@@ -206,7 +206,8 @@ test("autosave keeps each change, Undo takes it back, and off it asks before lea
   await expect.poll(blocksSaved, { timeout: 10_000 }).toBe(opened + 1);
 
   // Off: Save is back, the status says what's unsaved, and a link away asks first.
-  await page.getByRole("button", { name: "More", exact: true }).click();
+  // (The diagram's own menu: the side menu has a More too.)
+  await page.getByRole("main").getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("menuitemcheckbox", { name: /Autosave/ }).click();
   try {
     await addComponent(page);

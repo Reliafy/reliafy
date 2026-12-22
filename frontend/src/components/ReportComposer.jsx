@@ -393,37 +393,38 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
         <ol>
           {form.sections.map((s, i) => {
             const known = byKey.get(`${s.collection}:${s.artifact_id}`);
+            const title = s.name || known?.name || "this item";
             return (
               <li key={`${s.collection}:${s.artifact_id}`} className="rc-section">
                 <div className="rc-section-head cluster flex-nowrap justify-between">
                   <span className="rc-section-name">
-                    {s.name || known?.name}
+                    {title}
                     <span className="text-muted xs">{s.kind || known?.kind}</span>
                   </span>
                   <span className="rc-section-acts">
-                    <button type="button" className="ghost sm" aria-label={`Move ${s.name} up`}
+                    <button type="button" className="ghost sm" aria-label={`Move ${title} up`}
                       disabled={i === 0} onClick={() => setSections((x) => moveSection(x, i, -1))}>
                       <ArrowIcon up />
                     </button>
-                    <button type="button" className="ghost sm" aria-label={`Move ${s.name} down`}
+                    <button type="button" className="ghost sm" aria-label={`Move ${title} down`}
                       disabled={i === form.sections.length - 1}
                       onClick={() => setSections((x) => moveSection(x, i, 1))}>
                       <ArrowIcon />
                     </button>
-                    <button type="button" className="ghost sm" aria-label={`Remove ${s.name}`}
+                    <button type="button" className="ghost sm" aria-label={`Remove ${title}`}
                       onClick={() => setSections((x) => removeSection(x, i))}>
                       <CloseIcon />
                     </button>
                   </span>
                 </div>
-                <Field label={`Note for ${s.name}`} labelHidden>
+                <Field label={`Note for ${title}`} labelHidden>
                   <TextArea rows={2} value={s.note} maxLength={3000}
                     placeholder="Note (optional)"
                     onChange={(e) => setSections((x) => setNote(x, i, e.target.value))} />
                 </Field>
                 {known?.reads_at && (
-                  <Field label="Show its reliability at" optional help={readAtHint(known.reads_at, unitWords(known))}>
-                    <QuantityInput label={`Time ${s.name} is shown at`} unit={unitWords(known)} min="0" chars={8} value={s.at ?? ""}
+                  <Field label="Show its reliability at" optional={!!known.reads_at.t} help={readAtHint(known.reads_at, unitWords(known))}>
+                    <QuantityInput label={`Time ${title} is shown at`} unit={unitWords(known)} min="0" chars={8} value={s.at ?? ""}
                       onChange={(v) => setSections((x) => setAt(x, i, v))} disabled={readOnly} />
                   </Field>
                 )}

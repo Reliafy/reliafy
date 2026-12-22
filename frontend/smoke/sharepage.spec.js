@@ -148,3 +148,52 @@ test("the guides open with sign-in off", async ({ page, problems }) => {
   await expect(page.getByRole("link", { name: "Open the app" })).toBeVisible();
   await expectHealthy(page, problems, { label: "/guides/share-your-work", root: "#root" });
 });
+
+test("a shared report leads with the lives when nobody chose a time, and prints without cut tables or empty boxes", async ({ page, request }) => {
+  const exp = (hours) => ({ source: "params", distribution: "Exponential", distribution_id: "exponential", params: [{ name: "failure_rate", value: 1 / hours }] });
+  const rbd = await (await request.post("/api/rbds", { data: { name: `Printed ${Date.now()}`, graph: { unit: "Hours",
+    nodes: [
+      { id: "input", type: "input", position: { x: 0, y: 0 }, data: {} },
+      { id: "a", type: "component", position: { x: 240, y: 0 }, data: { label: "Pump", model: exp(60000) } },
+      { id: "b", type: "component", position: { x: 480, y: 0 }, data: { label: "Motor", model: exp(25000) } },
+      { id: "output", type: "output", position: { x: 720, y: 0 }, data: {} },
+    ],
+    edges: [["input", "a"], ["a", "b"], ["b", "output"]].map(([source, target], i) => ({ id: `e${i}`, source, target })) } } })).json();
+  const { items } = await (await request.get("/api/reports/items")).json();
+  const joint = items.find((i) => /condition and life/i.test(i.name));
+  const fit = items.find((i) => /Pump life — Weibull/i.test(i.name));
+  const sections = [{ collection: "rbds", artifact_id: rbd.id }, joint, fit].map((i) => ({ collection: i.collection, artifact_id: i.artifact_id, note: "" }));
+  const report = await (await request.post("/api/reports", { data: { title: "Printed", author: "", introduction: "", sections } })).json();
+  const link = await (await request.post("/api/public-links", { data: { collection: "reports", artifact_id: report.id } })).json();
+  try {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(link.path);
+    const first = page.locator(".rbd-calc .stat").first();
+    await expect(first).toContainText("Mean life (MTTF)");
+    await expect(page.locator(".rbd-calc .stat", { hasText: "no time was chosen" })).toContainText("Reliability over the first");
+    await expect(page.locator(".plot-fill .js-plotly-plot").first()).toBeVisible();
+
+    await page.emulateMedia({ media: "print" });
+    // Every chart inside its frame, and every table as wide as the box it's in.
+    const over = () => page.evaluate(() => {
+      const out = [];
+      for (const f of document.querySelectorAll(".plot-fill")) {
+        const p = f.querySelector(".js-plotly-plot")?.getBoundingClientRect();
+        if (p && p.bottom > f.getBoundingClientRect().bottom + 2) out.push("a chart runs out of its frame");
+      }
+      for (const t of document.querySelectorAll("table")) {
+        if (t.offsetWidth && t.getBoundingClientRect().right > t.closest(".card").getBoundingClientRect().right + 1) out.push(`cut: ${t.innerText.slice(0, 40)}`);
+      }
+      return out;
+    });
+    await expect.poll(over).toEqual([]);
+
+    // Back on screen the chart fills its frame again.
+    await page.emulateMedia({ media: "screen" });
+    await expect.poll(() => page.locator(".plot-fill").evaluateAll((els) => els.filter((e) => e.style.height).length)).toBe(0);
+  } finally {
+    await request.delete(`/api/public-links/${link.token}`);
+    await request.delete(`/api/reports/${report.id}`);
+    await request.delete(`/api/rbds/${rbd.id}`);
+  }
+});

@@ -358,15 +358,6 @@ button.use-model-primary { white-space: nowrap; }
   .mf-standalone { height: clamp(540px, 80vh, 780px); }
 }
 
-/* Print (a share page): the open tab, whole, on paper. */
-@media print {
-  .app.model-frame, .app.model-frame:not(.mf-embedded) { height: auto !important; overflow: visible !important; }
-  .model-frame > .mf-content, .mf-result, .mf-body, .mf-l1, .mf-l3, .mf-l5, .mf-l6 { height: auto !important; overflow: visible !important; }
-  .mf-scroll, .mf-side, .mf-l3-side, .mf-l5-side { overflow: visible !important; max-height: none !important; }
-  .plot-fill { height: 420px; flex: none; }
-}
-html.print-layout .app.model-frame { height: auto !important; overflow: visible !important; }
-
 /* ---- A narrow frame (721px and up) ----------------------------------------
    Breakpoints measure the window, but the frame is what's left beside the
    menu: 632px in a 768px window. Under 680px of its own width the tab body
@@ -424,3 +415,17 @@ tr.risk-row > td.joint-risk-why { white-space: normal; min-width: 240px; }
    phone the pane is a sheet over the page instead. */
 .mf-split { flex: 1 1 auto; min-height: 0; display: flex; gap: var(--space-4); }
 .mf-split-main { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+
+/* Print (a share page, a report): the open tab, whole, on paper, stacked as in a narrow frame
+   (above): side by side, a table of units lost its last columns. The printed column is a little
+   wider than the narrow frame's 680px, so the frame is held to it. */
+html.print-layout .mf-result { max-width: 680px; }
+html.print-layout .mf-result .plot-fill { min-height: 0; flex: none; }
+html.print-layout .app.model-frame { height: auto !important; overflow: visible !important; }
+@media print {
+  .app.model-frame, .app.model-frame:not(.mf-embedded) { height: auto !important; overflow: visible !important; }
+  .model-frame > .mf-content, .mf-result, .mf-body, .mf-l1, .mf-l3, .mf-l5, .mf-l6 { height: auto !important; overflow: visible !important; }
+  .mf-scroll, .mf-side, .mf-l3-side, .mf-l5-side { overflow: visible !important; max-height: none !important; }
+  .mf-standalone { height: auto !important; display: block; }
+  .detail-panel .aside { width: 100% !important; }
+}

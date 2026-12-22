@@ -39,7 +39,7 @@ import "./PublicPage.css";
 import Loading from "../components/ui/Loading.jsx";
 import { formatChance, formatCount, formatNumber, formatRange } from "../format.js";
 import { forecastAssumptions } from "../fleetAssumptions.js";
-import { periodLabels } from "../fleetPeriods.js";
+import { periodAxis, periodLabels } from "../fleetPeriods.js";
 import { workspaceToday } from "../workspaceDate.js";
 import { formatDate } from "../dates.js";
 import Callout from "../components/ui/Callout.jsx";
@@ -121,7 +121,7 @@ function FleetView({ a }) {
               height: 300,
               bargap: 0.35,
               xaxis: dated
-                ? { type: "category", title: { text: sentence(f.period_label || "period") }, nticks: 12, automargin: true }
+                ? periodAxis(dated, sentence(f.period_label || "period"))
                 : { title: { text: sentence(f.period_label || "period") }, tick0: 1, dtick: Math.max(1, Math.ceil((f.periods || 0) / 12)) },
               yaxis: { title: { text: "Expected failures" }, rangemode: "tozero" },
             }}

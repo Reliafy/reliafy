@@ -136,7 +136,7 @@ export function RiskTable({
               )}
               <td>
                 {r.risk && (
-                  <button type="button" className="link" aria-pressed={selected === r.id}
+                  <button type="button" className="link screen-only" aria-pressed={selected === r.id}
                           onClick={(e) => { e.stopPropagation(); onPick(r.id); }}>
                     {selected === r.id && live ? "Shown" : "View"}
                   </button>

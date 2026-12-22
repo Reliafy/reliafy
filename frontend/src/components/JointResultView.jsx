@@ -141,7 +141,7 @@ function RiskNow({ modelId, results, name, unitId, onUnitId, onEnter }) {
             {" "}“&gt; 99.9%” means very likely, not certain.
           </p>
           {riskBoundNote(results.risk) && <p className="text-muted">{riskBoundNote(results.risk)}</p>}
-          {!modelId && <p className="text-muted">{SIGN_IN}</p>}
+          {!modelId && <p className="sign-in-note text-muted">{SIGN_IN}</p>}
           {error && <Callout tone="danger">{error}</Callout>}
           {busy && !shown && <p className="text-muted">Calculating…</p>}
           {!unitId && modelId && <p className="text-muted">Choose a unit in the table to see its prediction.</p>}
@@ -199,7 +199,7 @@ function JointCalculator({ modelId, results, name, entered, setEntered }) {
           <div>
             <button type="button" onClick={onPredict} disabled={busy || !modelId}>{busy ? "Working…" : "Predict"}</button>
           </div>
-          {!modelId && <p className="text-muted m-0">{SIGN_IN}</p>}
+          {!modelId && <p className="sign-in-note text-muted m-0">{SIGN_IN}</p>}
           {error && <Callout tone="danger">{error}</Callout>}
         </div>
       </Panel>

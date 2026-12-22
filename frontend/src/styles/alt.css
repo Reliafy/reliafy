@@ -74,6 +74,11 @@
 .rbd-avail-imp-scroll .table th { white-space: nowrap; cursor: help; }
 /* The importance table: block names get room (they wrapped a word a line); the table scrolls sideways when the window is narrow. */
 .rbd-avail-imp-scroll.rbd-imp-names .table :is(th, td):first-child { min-width: 12rem; }
+@media (max-width: 720px) {
+  /* A phone showed the names alone: they take less, so the first measures are in view. */
+  .rbd-avail-imp-scroll.rbd-imp-names .table :is(th, td):first-child { min-width: 7rem; }
+  .rbd-avail-imp-scroll.rbd-imp-names .table :is(th, td) { padding-left: var(--space-1); padding-right: var(--space-1); }
+}
 .rbd-avail-pin { margin-left: var(--space-1-5); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 500; color: var(--text-secondary); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 0 var(--space-1); }
 .rbd-avail-legend { margin: 0; padding-left: var(--space-4); display: flex; flex-direction: column; gap: var(--space-0-5); }
 .rbd-avail-legend b { color: var(--text); font-weight: 600; }

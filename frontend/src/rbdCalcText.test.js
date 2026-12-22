@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answerAtTime, formatProbability, formatReliability, oneIn, timeInWords, importanceHeading, importanceOrder, importanceOutOfDate, publicEvalTime, publicRbdAnswer, rbdKeyFigures, reliabilityMethod, reliabilityPct } from "./rbdCalcText.js";
+import { answerAtTime, boundsStatement, formatProbability, formatReliability, oneIn, timeInWords, importanceHeading, importanceOrder, importanceOutOfDate, publicEvalTime, publicRbdAnswer, rbdKeyFigures, reliabilityMethod, reliabilityPct } from "./rbdCalcText.js";
 
 test("a reliability near 1 keeps the digits that show its gap to 1", () => {
   assert.equal(formatReliability(0.99994), "0.99994");
@@ -291,9 +291,20 @@ test("a shared diagram's answer line: at the owner's time, then the lives", asyn
   const analysis = { unit: "Hours", time: [0, 500, 1000], system: { sf: [1, 0.9, 0.7] }, mttf: 1500, blife: { b10: 500, b50: 1400 } };
   assert.deepEqual(publicRbdAnswer({ evaluated_at: 1000, analysis }),
     ["Reliability over the first 1,000 hours 70%", "Mean life (MTTF) 1,500 hours", "B10 life 500 hours"]);
-  assert.equal(publicRbdAnswer({ evaluated_at: null, analysis })[0], "Reliability over the first 500 hours 90%");
+  // Nobody chose a time: the lives, never a reliability at the middle of the chart, lead.
+  assert.deepEqual(publicRbdAnswer({ evaluated_at: null, analysis }),
+    ["Mean life (MTTF) 1,500 hours", "B10 life 500 hours", "B50 life 1,400 hours"]);
   assert.deepEqual(publicRbdAnswer({ analysis: { ...analysis, kind: "repairable" } }), []);
   assert.deepEqual(publicRbdAnswer({ analysis: null }), []);
+});
+
+test("a shared page's tiles: a reliability at a time nobody chose comes last and says so", () => {
+  const given = { unit: "Hours", t: 28430, r: 0.06876, mttf: 11200, blife: { b10: 1610 } };
+  assert.equal(rbdKeyFigures(given).tiles[0].label, "Reliability over the first 28,430 hours");
+  const { tiles } = rbdKeyFigures({ ...given, timeChosen: false });
+  assert.deepEqual(tiles.map((f) => f.key), ["mttf", "b10", "answer"]);
+  assert.match(tiles[2].hint, /^no time was chosen: this is the middle of the chart/);
+  assert.match(boundsStatement({ band: null, asked: false, reason: "shared-hand" }).text, /every block here was typed in\.$/);
 });
 
 test("the importance table ranks by what there is to gain, equal blocks in the diagram's order", () => {

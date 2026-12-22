@@ -9,7 +9,7 @@ import { AvailabilityView, Results, savedOn } from "./RbdCalculator.jsx";
 import { RbdDiagramCanvas } from "./RbdDiagramView.jsx";
 import useFullScreen from "./useFullScreen.js";
 import FullScreenButton from "./FullScreenButton.jsx";
-import { publicEvalTime } from "../rbdCalcText.js";
+import { bandDefault, publicEvalTime, timeWasChosen } from "../rbdCalcText.js";
 import { NOT_BLOCKS } from "../rbdGraph.js";
 
 import Card from "./ui/Card.jsx";
@@ -40,7 +40,8 @@ export default function PublicRbd({ a }) {
   const nComponents = (graph.nodes || []).filter((n) => !NOT_BLOCKS.has(n.type)).length;
 
   // Read R(t) off at the time the owner calculated the diagram at (``evaluated_at``), else at
-  // the middle of the computed grid, as the builder prefills. Either way the figure says its time.
+  // the middle of the computed grid, as the builder prefills. Either way the figure says its time, and
+  // one nobody chose comes after the lives.
   const evalT = useMemo(() => publicEvalTime(a.evaluated_at, analysis?.time), [a.evaluated_at, analysis]);
 
   return (
@@ -90,7 +91,8 @@ export default function PublicRbd({ a }) {
             <Card className="rbd-calc mt-4">
               <h2>System reliability</h2>
               <Results result={analysis} t={evalT} tMax={null} conditionalAge={analysis.conditional_age || 0}
-                       bandAsked={!!analysis.band} bandReason="shared" graphNodes={graph.nodes} />
+                       bandAsked={!!analysis.band} timeChosen={timeWasChosen(a.evaluated_at)} graphNodes={graph.nodes}
+                       bandReason={bandDefault(graph.nodes).reason === "hand" ? "shared-hand" : "shared"} />
             </Card>
           )}
         </RbdCcfContext.Provider>

@@ -311,7 +311,7 @@ function BandInput({ band }) {
                        onChange={setText} onBlur={commit}
                        onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />
       </Field>
-      {!band.can && <span className="life-method text-muted xs">{SIGN_IN}</span>}
+      {!band.can && <span className="life-method sign-in-note text-muted xs">{SIGN_IN}</span>}
       {band.busy && <span className="life-method text-muted xs">Calculating…</span>}
     </>
   );
@@ -364,7 +364,7 @@ function CharsTab({ r, curves, band, onCalc }) {
         <BoundsCaveat r={r} />
         <p className="text-muted sm mf-pad">
           B10 is the time by which 10% have reached the threshold (90% still in service). Each lower bound is
-          one-sided {pct(os)}%; B10's is the design life. {!band.can && SIGN_IN}
+          one-sided {pct(os)}%; B10's is the design life. {!band.can && <span className="sign-in-note">{SIGN_IN}</span>}
         </p>
         {onCalc && (
           <button type="button" className="link model-chars-blives" onClick={onCalc}>

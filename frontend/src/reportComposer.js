@@ -46,10 +46,11 @@ export function setAt(sections, index, at) {
   return sections.map((s, i) => (i === index ? { ...s, at } : s));
 }
 
-// What the time box beside a diagram's section says when it's empty: the time it's read at then.
+// What the time box beside a diagram's section says when it's empty: the time it's read at then, or
+// that nobody has chosen one, so the page leads with the lives.
 export function readAtHint(readsAt, unitWords) {
   return readsAt?.t ? `Blank: ${formatCount(readsAt.t)} ${unitWords}, as last calculated.`
-    : "Blank: the middle of its time axis, as it hasn't been calculated at a time yet.";
+    : "This diagram hasn't been calculated at a time yet, so type the one your reader needs. Blank, the page leads with its lives.";
 }
 
 // The body the API takes.

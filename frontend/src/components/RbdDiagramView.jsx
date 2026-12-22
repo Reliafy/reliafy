@@ -16,6 +16,10 @@ import { normalizeUnit } from "../unitConvert.js";
 //   dim     block ids drawn faded: a mission phase's blocks it doesn't need
 //   label   the canvas's name for screen readers
 
+// The whole diagram, filling the box: a third of its width was left blank, so on a phone and on
+// paper the block text was under 4 px. A small diagram isn't blown up past its own size.
+const FIT = { padding: 0.04, minZoom: 0.1, maxZoom: 1 };
+
 const hasPosition = (n) => n.position && Number.isFinite(n.position.x) && Number.isFinite(n.position.y);
 
 // The persisted graph already carries the owner's layout; keep it when every node is placed,
@@ -40,7 +44,7 @@ function Canvas({ graph, full, dim }) {
     if (seen.current === full) return undefined;
     seen.current = full;
     let id = window.requestAnimationFrame(() => {
-      id = window.requestAnimationFrame(() => fitView({ padding: 0.3, duration: 200 }));
+      id = window.requestAnimationFrame(() => fitView({ ...FIT, duration: 200 }));
     });
     return () => window.cancelAnimationFrame(id);
   }, [full, fitView]);
@@ -48,7 +52,7 @@ function Canvas({ graph, full, dim }) {
   const shown = useMemo(() => (isNetwork(graph) ? undirectedEdges(edges) : edges), [graph, edges]);
   return (
     <ReactFlow nodes={shownNodes} edges={shown} nodeTypes={RBD_NODE_TYPES} nodesDraggable={false} nodesConnectable={false}
-               elementsSelectable={false} zoomOnDoubleClick={false} fitView fitViewOptions={{ padding: 0.3 }} minZoom={0.2}
+               elementsSelectable={false} zoomOnDoubleClick={false} fitView fitViewOptions={FIT} minZoom={0.1}
                proOptions={{ hideAttribution: true }}>
       <Background gap={22} />
       <Controls showInteractive={false} />

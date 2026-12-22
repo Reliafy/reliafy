@@ -48,7 +48,7 @@ test("a section's own time goes with it, and an empty one is left to the diagram
   assert.equal(reportBody({ sections: s }).sections[1].at, 2000);
   assert.equal("at" in reportBody({ sections: setAt(s, 1, "") }).sections[1], false);
   assert.match(readAtHint({ unit: "Hours", t: 28430 }, "hours"), /28,430 hours/);
-  assert.match(readAtHint({ unit: "Hours", t: null }, "hours"), /middle of its time axis/);
+  assert.match(readAtHint({ unit: "Hours", t: null }, "hours"), /hasn't been calculated at a time yet, so type the one your reader needs/);
 });
 
 test("the picker groups own items by kind, then samples, without chosen items", () => {

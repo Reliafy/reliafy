@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { periodLabels, periodRange, periodStart, periodStep } from "./fleetPeriods.js";
+import { themedLayout } from "./plotTheme.js";
+import { periodAxis, periodLabels, periodRange, periodStart, periodStep } from "./fleetPeriods.js";
 
 test("a forecast from 1 Jul 2027 names its months, quarters and years", () => {
   assert.deepEqual(periodStep("months"), { months: 1 });
@@ -55,4 +56,13 @@ test("every period has its own label, so no two share a bar (#1180)", () => {
   // 24 months from the 12th: 24 labels, 24 bars.
   assert.equal(new Set(periodLabels("2026-12-12", "months", 24)).size, 24);
   assert.equal(new Set(periodLabels("2026-12-12", "weeks", 110)).size, 110);
+});
+
+test("the months' axis names about a dozen of them, and four on a phone", () => {
+  const months = periodLabels("2026-12-22", "months", 12);
+  assert.deepEqual(periodAxis(months, "Months").tickvals, months);
+  assert.equal(periodAxis(periodLabels("2026-12-22", "months", 60), "Months").tickvals.length, 12);
+  const phone = themedLayout({ xaxis: periodAxis(months, "Months") }, { narrow: true });
+  assert.deepEqual(phone.xaxis.tickvals, [months[0], months[3], months[6], months[9]]);
+  assert.deepEqual(phone.xaxis.ticktext, ["22 Dec<br>2026", "22 Mar", "22 Jun", "22 Sep"]);
 });
