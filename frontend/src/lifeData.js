@@ -542,12 +542,23 @@ function negativeTimeIssues(mapping, facts) {
     if (!low?.negative || out.some((o) => o.col === col)) continue;
     const one = low.negative === 1;
     out.push({
-      col,
+      // ``kind``/``n``: the new-dataset dialog offers to leave those rows out (one click).
+      col, kind: "below-zero", n: low.negative,
       text: `${rowsPhrase(low.negative_rows, low.negative, low.negative_values)} ${one ? "has a value" : "have values"} below 0 in “${col}”. `
         + `No unit fails, or is removed, before it starts, so no model can use ${one ? "it" : "them"}: correct or remove ${one ? "that row" : "those rows"}.`,
     });
   }
   return out;
+}
+
+// Rows with nothing in the time or its range, named: ``rows`` are data rows from 1 under the header.
+export function noTimeIssue([x, xl, xr], rows) {
+  const one = rows.length === 1;
+  return {
+    col: x, kind: "no-time", n: rows.length, rows,
+    text: `${rowsPhrase(rows.slice(0, 6), rows.length)} ${one ? "has" : "have"} no time: “${x}”, “${xl}” and “${xr}” are all blank. `
+      + `Fill ${one ? "it" : "them"} in in the file, or leave ${one ? "that row" : "those rows"} out.`,
+  };
 }
 
 // What may stop some fits without stopping all, said on its column: a 0 in
@@ -712,7 +723,7 @@ export function dataStepIssues(mapping, facts, nRows, unit = undefined, { kind =
   }
   numericCol(mapping.tl, "numbers");
   numericCol(mapping.tr, "numbers");
-  for (const i of negativeTimeIssues(mapping, facts)) add(i.col, i.text);
+  for (const i of negativeTimeIssues(mapping, facts)) out.push(i);
   const s = statusSummary(mapping, facts, nRows);
   if (!out.length && s && s.failed + s.left + s.interval === 0 && s.running > 0) {
     add(mapping.c || null, "No row is marked failed, so there is nothing to fit. Check what each status means.");

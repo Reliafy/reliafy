@@ -3,7 +3,7 @@
 // Aalen's 90% bounds); these helpers only look a step function up and word
 // it. Pure, so `node --test` covers them.
 import { formatNumber, formatPercent } from "./format.js";
-import { LEVEL_TEXT, ciPct } from "./levels.js";
+import { LEVEL_TEXT, ciPct, levelPct } from "./levels.js";
 
 // The value of a right-continuous step curve at ``t``: the last point at or
 // before it (the curve's first value before its first point).
@@ -235,4 +235,25 @@ export function eliminatedRows(result) {
     now && { ...now, label: "As now", cause: null },
     ...(result?.eliminated || []).map((r) => ({ ...r, label: `No ${r.cause.toLowerCase()}` })),
   ].filter((r) => r && r.b_life != null).sort((a, b) => b.b_life - a.b_life);
+}
+
+// "Life by mode" as a table to download: each mode's own Weibull, every mode together as now, then
+// each mode eliminated: its scale, shape and B10, with the bounds the page gives them.
+export function livesCsv(result) {
+  const u = result?.unit ? ` (${result.unit})` : "";
+  const two = `${levelPct(0.9)} two-sided`;
+  const bound = result?.own_lives?.find((r) => r.confidence)?.confidence ?? 0.9;
+  const header = ["Life", "Failures", `Scale${u}`, `Scale: lower, ${two}`, `Scale: upper, ${two}`, "Shape", `Shape: lower, ${two}`,
+    `Shape: upper, ${two}`, `B10${u}`, `B10: lower, ${levelPct(bound)} one-sided`, "Note"];
+  const line = (label, r) => {
+    const p = (name) => (r.params || []).find((x) => x.name === name);
+    const cells = (name) => [p(name)?.value ?? r[name] ?? "", p(name)?.ci?.[0] ?? "", p(name)?.ci?.[1] ?? ""];
+    return [label, r.failures ?? "", ...cells("alpha"), ...cells("beta"), r.b_life ?? "", r.lower ?? "", r.reason || r.gain_reason || ""];
+  };
+  return [
+    header,
+    ...(result?.own_lives || []).map((r) => line(`${cap(r.cause)}, as if the only mode`, r)),
+    ...(result?.eliminated_now ? [line("As now, every mode", result.eliminated_now)] : []),
+    ...(result?.eliminated || []).map((r) => line(`No ${r.cause.toLowerCase()}`, r)),
+  ];
 }

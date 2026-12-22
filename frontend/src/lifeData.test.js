@@ -5,7 +5,7 @@ import {
   EMPTY_MAPPING, columnFacts, guessMapping, statusMeaning, setStatusMeaning, encodeStatus,
   statusSummary, summaryParts, dataStepProblems, isSimplePaste, dataSplit,
   countProblem, setMappingField, flagsLookSwapped, flagNameContradicts,
-  unitIssue, unitSettled, UNITLESS, UNIT_MISSING, codeReading, dataStepIssues, readCounts, parsePastedValues,
+  noTimeIssue, unitIssue, unitSettled, UNITLESS, UNIT_MISSING, codeReading, dataStepIssues, readCounts, parsePastedValues,
 } from "./lifeData.js";
 
 // A CMMS export: id, hours, a text status, a site.
@@ -414,4 +414,16 @@ test("a comma that could be thousands or a separator is asked about, with the fi
     assert.equal(parsePastedValues(dropThousands(text)).rows, 3);
   }
   assert.equal(dropThousands("370\n3,845\n1,234,567.5 x"), "370\n3845\n1234567.5 x");
+});
+
+test("rows below 0, and rows with no time at all, are named and can be left out in one click", () => {
+  const facts = columnFacts({ columns: ["age", "ok", "bad", "status"], dtypes: ["float64", "float64", "float64", "object"], n_rows: 6,
+    blanks: [1, 5, 5, 0], values: [null, null, null, [["Running", 5], ["Failed", 1]]],
+    low_rows: [{ negative: 2, negative_rows: [1, 2], negative_values: [-3, -11], zero: 0, zero_rows: [] }, null, null, null] });
+  const issue = dataStepIssues({ ...EMPTY_MAPPING, x: "age", c: "status", c_map: { failed: 0, running: 1 } }, facts, 6).find((i) => i.kind === "below-zero");
+  assert.equal(issue.n, 2);
+  assert.match(issue.text, /^Rows 1 and 2 \(-3 and -11\) have values below 0 in “age”/);
+  const none = noTimeIssue(["age", "ok", "bad"], [3]);
+  assert.deepEqual([none.kind, none.n, none.rows, none.col], ["no-time", 1, [3], "age"]);
+  assert.match(none.text, /^Row 3 has no time: “age”, “ok” and “bad” are all blank\./);
 });

@@ -22,9 +22,9 @@ import WarrantyTableEntry, { useWarrantyReading } from "./WarrantyTableEntry.jsx
 import Callout from "./ui/Callout.jsx";
 import { looksLikeWarrantyTable } from "../warrantyTable.js";
 import { wholeAges } from "../wholeAges.js";
-import { unitSettled } from "../lifeData.js";
+import { noTimeIssue, unitSettled } from "../lifeData.js";
 import { useDatasetSplit } from "./DatasetSplit.jsx";
-import { sourceStem, withoutBlankRows, withoutValueRows } from "../datasetSplit.js";
+import { emptyRows, sourceStem, withoutBlankRows, withoutRowsBelowZero, withoutValueRows } from "../datasetSplit.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import DatasetPartInput, { EMPTY_PART, PART_WORDS, partHasData, submitPart } from "./DatasetPartInput.jsx";
 import { columnTypeLabel, fileStem, firstRowIsData, parsePreview } from "../datasetGuess.js";
@@ -51,6 +51,13 @@ const FIELDS = {
   xr: { label: "Interval to", title: "Interval upper bounds (with Interval from)" },
   tl: { label: "Observed from", title: "Left truncation: a single value applies to every row" },
   tr: { label: "Observed until", title: "Right truncation: a single value applies to every row" },
+};
+// What the rows left out had, one and several, by the issue they were left out for.
+const LEFT_OUT = {
+  blank: ["no value", "no value"],
+  "bad-number": ["a cell that isn't a number", "cells that aren't numbers"],
+  "below-zero": ["a value below 0", "values below 0"],
+  "no-time": ["no time", "no time"],
 };
 const splitList = (s) => String(s || "").split(",").map((v) => v.trim());
 const listLen = (s) => {
@@ -257,7 +264,7 @@ export default function NewDatasetModal({
   // sheet as its CSV) or the paste is read again without them, the reading
   // kept, and the dialog says how many went.
   // Also rows whose cell in a number column isn't a number (``issue.kind`` "bad-number"), named by the server.
-  const [leftOut, setLeftOut] = useState(null); // { n, col, bad }
+  const [leftOut, setLeftOut] = useState([]); // [{ n, col, kind }], one a reason
   // The file or paste as CSV text, to work on: an Excel sheet as the CSV it's stored as.
   const putText = (next, pasted) => {
     setHeaderChoice(false);
@@ -265,21 +272,26 @@ export default function NewDatasetModal({
     else setPicked({ file: new File([next], `${fileStem(picked.file.name)}.csv`, { type: "text/csv" }), text: next });
   };
   const leaveOutBlank = async (col, issue = null) => {
-    const bad = issue?.kind === "bad-number";
+    const kind = issue?.kind === "bad-number" || issue?.kind === "below-zero" || issue?.kind === "no-time" ? issue.kind : "blank";
     setError(null);
     try {
       const pasted = step === "enter";
       const source = pasted ? text
         : picked.excel ? (sheetCsv?.text ?? await (await excelToCsvFile(picked.file, picked.excel.sheet, picked.excel.headerRow)).text())
           : picked.text;
-      const what = bad ? "a cell that isn't a number" : "no value";
+      const what = LEFT_OUT[kind][0];
       if (source == null) throw new Error(`This file can't be changed here. Delete the rows with ${what} in the file, then choose it again.`);
       const header = pasted || !picked.excel ? noHeader : false;
-      const out = bad ? withoutValueRows(source, col, issue.values, header) : withoutBlankRows(source, col, header);
+      const out = kind === "bad-number" ? withoutValueRows(source, col, issue.values, header)
+        : kind === "below-zero" ? withoutRowsBelowZero(source, col, header)
+          : kind === "no-time" ? withoutRows(source, issue.rows, header) : withoutBlankRows(source, col, header);
       if (!out.left) throw new Error(`No rows with ${what} in “${col}” could be found to leave out. Delete them in the file, then choose it again.`);
       setKeep(reading);
       putText(out.text, pasted);
-      setLeftOut((cur) => ({ col, bad, n: out.left + (cur?.col === col && !!cur?.bad === bad ? cur.n : 0) }));
+      setLeftOut((cur) => {
+        const same = (l) => l.col === col && l.kind === kind;
+        return [...cur.filter((l) => !same(l)), { col, kind, n: out.left + (cur.find(same)?.n || 0) }];
+      });
     } catch (e) { setError(e); }
   };
   // Readings that look wrong (CMA-J06): exact repeated rows and readings far out of scale for their item,
@@ -296,6 +308,12 @@ export default function NewDatasetModal({
       ? suspectReadings(checkText, { noHeader: checkNoHeader, i: reading.i || "", m: reading.m || "" }) : null),
     [checkText, checkNoHeader, reading?.i, reading?.m, reading?.x, reading?.xl],
   );
+  // Rows with a blank time and a blank range (ANL-J01: a running unit with no age, never mentioned).
+  const noTime = useMemo(() => {
+    const cols = reading?.x && reading.xl && reading.xr ? [reading.x, reading.xl, reading.xr] : null;
+    const rows = cols && checkText ? emptyRows(checkText, cols, checkNoHeader) : [];
+    return rows.length ? [noTimeIssue(cols, rows)] : [];
+  }, [checkText, checkNoHeader, reading?.x, reading?.xl, reading?.xr]);
   const [fixed, setFixed] = useState(null);
   const applyFix = (kind) => {
     const pasted = step === "enter";
@@ -358,15 +376,16 @@ export default function NewDatasetModal({
           <WholeAges text={checkText} noHeader={checkNoHeader} reading={reading} found={heaped} disabled={busy} onRead={onRanges} />
         )}
         {fixed && <p className="text-muted m-0" role="status">✓ {fixed}</p>}
+        {leftOut.map((l) => (
+          <p key={`${l.kind} ${l.col}`} className="text-muted m-0" role="status">
+            ✓ Left out {l.n === 1 ? "1 row" : `${formatCount(l.n)} rows`} with {LEFT_OUT[l.kind][l.n === 1 ? 0 : 1]} in “{l.col}”{l.kind === "no-time" ? " or its range" : ""}. The dataset is saved without {l.n === 1 ? "it" : "them"}.
+          </p>
+        ))}
         <ReadingEditor key={fixed || ""} columns={readingCols} facts={up.facts} nRows={up.nRows} reading={reading}
                        onChange={up.setReading} disabled={busy} readings={readings}
-                       onLeaveOut={readings ? null : leaveOutBlank} onDates={dateCols.length > 0} />
+                       onLeaveOut={readings ? null : leaveOutBlank} onDates={dateCols.length > 0}
+                       extra={readings ? [] : noTime} />
         </>
-      )}
-      {leftOut && (
-        <p className="text-muted" role="status">
-          ✓ Left out {leftOut.n === 1 ? "1 row" : `${formatCount(leftOut.n)} rows`} with {leftOut.bad ? (leftOut.n === 1 ? "a cell that isn't a number" : "cells that aren't numbers") : "no value"} in “{leftOut.col}”. The dataset is saved without {leftOut.n === 1 ? "it" : "them"}.
-        </p>
       )}
     </section>
   );
@@ -392,7 +411,7 @@ export default function NewDatasetModal({
     if (!file) return;
     setError(null);
     setKeep(null);
-    setLeftOut(null);
+    setLeftOut([]);
     setFixed(null);
     let next = { file };
     if (isSpreadsheetFile(file)) {
@@ -619,12 +638,12 @@ export default function NewDatasetModal({
                   <button className="link" disabled={busy}
                           onClick={async () => {
                             const excel = await chooseSheet(picked.file);
-                            if (excel) { setError(null); setKeep(null); setLeftOut(null); setPicked({ file: picked.file, excel }); }
+                            if (excel) { setError(null); setKeep(null); setLeftOut([]); setPicked({ file: picked.file, excel }); }
                           }}>
                     Change sheet
                   </button>
                 )}
-                <button className="link" onClick={() => { setPicked(null); setHeaderChoice(null); setError(null); setKeep(null); setLeftOut(null); }}
+                <button className="link" onClick={() => { setPicked(null); setHeaderChoice(null); setError(null); setKeep(null); setLeftOut([]); }}
                         disabled={busy}>
                   Choose another file
                 </button>
@@ -701,7 +720,7 @@ export default function NewDatasetModal({
               <Field label="Data">
                 <TextArea className="paste-area" value={text} spellCheck={false}
                           placeholder={"hours,failed\n1240,1\n980,1\n1500,0"}
-                          onChange={(e) => { setText(e.target.value); setKeep(null); setLeftOut(null); }} />
+                          onChange={(e) => { setText(e.target.value); setKeep(null); setLeftOut([]); }} />
               </Field>
               {preview ? (
                 <div>

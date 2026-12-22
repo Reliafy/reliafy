@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Plot from "../components/Plot.jsx";
@@ -103,6 +103,9 @@ export default function FleetForecastPage() {
   const confirm = useConfirm(); // before the early returns below: hooks run in the same order every render
   const [settings, setSettings] = useState(null);
   const [items, setItems] = useState([]);
+  // What's typed now, for a save still being calculated: anything changed meanwhile is kept.
+  const typed = useRef(null);
+  typed.current = { items, settings };
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -290,11 +293,15 @@ export default function FleetForecastPage() {
       // A blank usage per period (no item relies on it) is sent as 0.
       const sent = settings.default_rate === "" ? { ...settings, default_rate: 0 } : settings;
       const fresh = await putFleetItems(id, sent, items, fleet.updated_at);
-      setFleet(fresh);
-      setSettings(fresh.settings || {});
-      setItems(fresh.items || []);
-      setPeriodNote(null);
-      setDirty(false);
+      // Renamed while it calculated: the new name stays (it's already saved).
+      setFleet((cur) => (cur && cur.name !== fleet.name
+        ? { ...fresh, name: cur.name, updated_at: [cur.updated_at, fresh.updated_at].sort().pop() } : fresh));
+      if (typed.current.items === items && typed.current.settings === settings) {
+        setSettings(fresh.settings || {});
+        setItems(fresh.items || []);
+        setPeriodNote(null);
+        setDirty(false);
+      }
     } catch (err) {
       if (err.code === "conflict") { setError(err.message); setConflict(true); }
       else setError(err.message);
@@ -336,7 +343,8 @@ export default function FleetForecastPage() {
 
   const exportCsv = () => {
     const text = fleetForecastCsv({ items, perItem, fields, defaultRate: settings.default_rate,
-                                    covariateDefault: fleetDefault, forecast, repairable, name: fleet.name });
+                                    covariateDefault: fleetDefault, forecast, repairable, name: fleet.name,
+                                    warranty: warrantyOn ? { periods: settings.warranty_periods, use: settings.warranty_use, unit } : null });
     const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
     saveBlob(blob, `${fleet.name.replace(/[^\w\- ]+/g, "").trim() || "fleet-forecast"}.csv`, { append: false, revokeAfterMs: null });
   };
@@ -420,7 +428,10 @@ export default function FleetForecastPage() {
             {fleet.updated_by ? ` · last edited by ${fleet.updated_by}` : ""}
           </span>
         }
-        actions={computed && savedNoUsage === 0 && <button className="secondary" onClick={exportCsv}>Export CSV</button>}
+        actions={computed && savedNoUsage === 0 && (
+          // Greyed until the figures are the settings' own (it gave the last forecast's under the new name).
+          <button className="secondary" disabled={saving || dirty} onClick={exportCsv}>Export CSV</button>
+        )}
         // With no items yet, "Add item" is the next step, not saving.
         primary={!readOnly && (items.length > 0 || dirty) && (
           <>

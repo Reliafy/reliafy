@@ -143,6 +143,8 @@ test("an older dataset: its newest model's reading, else the guess, marked guess
   const cols = { ...sheet, facts: columnFacts(sheet) };
   const fresh = datasetReading({ reading: null, reading_source: "guessed", last_mapping: null }, cols);
   assert.equal(fresh.source, "guessed");
+  // A sample is ours: nobody using it is asked to check how it's read.
+  assert.equal(datasetReading({ reading: null, reading_source: "guessed", last_mapping: null, is_sample: true }, cols).source, "saved");
   assert.equal(fresh.reading.c, "Status");
   const last = {
     mapping: { x: "Hours", c: "Failure mode" }, options: { c_map: { Wear: 0, Installation: 1, "": 1 } },

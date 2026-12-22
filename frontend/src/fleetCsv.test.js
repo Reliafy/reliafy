@@ -74,3 +74,12 @@ test("the export stands on its own: start, period dates, model and when it was m
   assert.match(text, /horizon,2027-07-01,2028-06-30/);
   assert.match(text, /exported_at,2026-12-06T03:00:00\.000Z/);
 });
+
+test("a warranty forecast's CSV says the limit its failures were counted up to", () => {
+  const forecast = { expected: 6.5, interval: [3, 11], period_label: "months" };
+  const lines = fleetForecastCsv({ forecast, warranty: { periods: 12, use: "", unit: "Months" } }).split("\n");
+  assert.ok(lines.includes("warranty_limit,12,months"));
+  assert.ok(!lines.some((l) => l.startsWith("warranty_limit_use")));
+  assert.ok(fleetForecastCsv({ forecast, warranty: { periods: null, use: 20000, unit: "km" } }).split("\n").includes("warranty_limit_use,20000,km"));
+  assert.ok(!fleetForecastCsv({ forecast }).includes("warranty"));
+});

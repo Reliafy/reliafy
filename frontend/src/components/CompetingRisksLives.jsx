@@ -8,7 +8,8 @@ import { boundText } from "./panel.js";
 import { unitInText } from "./unitText.js";
 import { PlotCard, PlotPanel } from "./model/ModelLayouts.jsx";
 import Swatch from "./ui/Swatch.jsx";
-import { ANY_MODE, eliminatedRows, timeToChance } from "../competingRisks.js";
+import { ANY_MODE, eliminatedRows, livesCsv, timeToChance } from "../competingRisks.js";
+import { csvFileName } from "../csv.js";
 import { formatNumber } from "../format.js";
 import { levelPct } from "../levels.js";
 import { paramLabel } from "../paramLabels.js";
@@ -40,6 +41,7 @@ function EliminatedChart({ result, name }) {
   };
   return (
     <Plot fill data={[trace]} download={`${name || "Failure modes"} — B10 with each mode eliminated`}
+          csv={{ rows: () => livesCsv(result), filename: csvFileName(name || "Failure modes", "life by mode") }}
           layout={{
             showlegend: false, margin: { t: 8, r: 16, b: 46, l: 12 },
             // The life now, down the whole chart: how far each dot is past it is what fixing the mode gives.
@@ -57,7 +59,7 @@ function OwnLivesCard({ result }) {
   const level = levelPct(rows.find((r) => r.confidence)?.confidence ?? 0.9);
   return (
     <Panel mode="inline" compact className="cr-modes" title="Each mode on its own"
-           sub={`B10, with its ${level} one-sided lower bound`}
+           sub={`B10 as if it were the only mode, with its ${level} one-sided lower bound`}
            facts={rows.map((r) => ({
              key: r.cause,
              label: <>
@@ -66,6 +68,7 @@ function OwnLivesCard({ result }) {
                {(r.params || []).map((p) => (
                  <span className="cr-mode-sub text-muted xs" key={p.name}>
                    {paramLabel("weibull", p.name)} {p.name === "alpha" ? at(p.value, unit) : formatNumber(p.value)}
+                   {p.ci?.[0] != null ? ` (${formatNumber(p.ci[0])} to ${formatNumber(p.ci[1])}, ${levelPct(0.9)} two-sided)` : ""}
                  </span>
                ))}
                {r.reason && <span className="cr-mode-sub text-muted xs">{r.reason}</span>}

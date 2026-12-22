@@ -229,7 +229,8 @@ export function datasetReading(detail, cols) {
   if (!reading.c && !reading.xl && !reading.m) reading.all_failed = true;
   // The measurements part's own reading (the server's, kept or guessed) rides along.
   if (detail.reading?.measurements) reading.measurements = detail.reading.measurements;
-  return { reading, source: "guessed", from: start.from };
+  // A sample is ours, and nobody using it can confirm how it's read: nothing to check.
+  return { reading, source: detail.is_sample ? "saved" : "guessed", from: start.from };
 }
 
 // Whether a reading's rows follow items over time: an item column whose values

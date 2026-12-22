@@ -119,6 +119,7 @@ function ModesAside({ result, onGroups }) {
                  ariaLabel: `By ${gray.group_column}: ${grayMinP(gray)}. Open Diagnostics`,
                },
              ]}>
+        {causes.length > 1 && <p className="text-muted xs cr-note mf-pad">A mode&apos;s B10 here is with the other modes acting. Life by mode gives it as if it were the only mode.</p>}
         {gray && !gray.available && <p className="text-muted xs cr-note mf-pad">{gray.reason}</p>}
       </Panel>
       {lead && (
@@ -494,7 +495,7 @@ function CrDiagnostics({ result, name }) {
         </>
       )}
     >
-      <CheckCard question="Is there enough data for each mode?" term="failures per mode"
+      <CheckCard question="How many failures does each mode have?" term="failures per mode"
                  finding={support.words}>
         <table className="table table-compact table-numbers">
           <thead><tr><th>Failure mode</th><th>Failures</th><th>Share of failures by {at(result.horizon, unit)}</th></tr></thead>
