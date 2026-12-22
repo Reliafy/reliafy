@@ -5,6 +5,7 @@ import Modal from "./Modal.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import DatesToDays from "./DatesToDays.jsx";
+import WholeAges from "./WholeAges.jsx";
 import { dateColumns } from "../datesToDays.js";
 import { holdsDates } from "../datasetGuess.js";
 import { guardedClose, useTypedLeaveGuard } from "../useLeaveGuard.js";
@@ -20,6 +21,7 @@ import NotationEntry, { useNotationReading } from "./NotationEntry.jsx";
 import WarrantyTableEntry, { useWarrantyReading } from "./WarrantyTableEntry.jsx";
 import Callout from "./ui/Callout.jsx";
 import { looksLikeWarrantyTable } from "../warrantyTable.js";
+import { wholeAges } from "../wholeAges.js";
 import { unitSettled } from "../lifeData.js";
 import { useDatasetSplit } from "./DatasetSplit.jsx";
 import { sourceStem, withoutBlankRows, withoutValueRows } from "../datasetSplit.js";
@@ -325,6 +327,14 @@ export default function NewDatasetModal({
     setFixed(`Added “${out.column}” to ${formatCount(out.n)} rows${out.running ? `, ${formatCount(out.running)} of them still running` : ""}`
       + `${out.left ? `. ${out.left === 1 ? "1 row with nothing" : `${formatCount(out.left)} rows with nothing`} to count from ${out.left === 1 ? "is" : "are"} left out` : ""}.`);
   };
+  // Failures heaped on a few whole months (REL-03): exact ages, or "during that month"? Asked, not assumed.
+  const heaped = useMemo(() => (!readings && checkText && reading ? wholeAges(checkText, reading, checkNoHeader) : null),
+    [readings, checkText, reading, checkNoHeader]);
+  const onRanges = (out) => {
+    setKeep({ ...reading, x: "", xl: out.xl, xr: out.xr });
+    putText(out.text, step === "enter");
+    setFixed(`${formatCount(out.n)} failures are read as ranges, from “${out.xl}” to “${out.xr}”.`);
+  };
   const suspectBox = (busy) => <SuspectReadingsNotice suspects={suspects} m={reading?.m} busy={busy} onFix={applyFix} />;
   const readingWait = reading ? readingWaiting(reading, up.facts, up.nRows, { readings, dates: dateCols.length > 0 })
     : up.error ? "The columns couldn't be read." : readingSource ? "Reading the columns…" : null;
@@ -343,6 +353,9 @@ export default function NewDatasetModal({
         {dateCols.length > 0 && (
           <DatesToDays key={dateCols.map((d) => d.name).join("|")} text={checkText} noHeader={checkNoHeader} dates={dateCols}
                        picked={reading.x} items={itemCols} disabled={busy} onAdd={onDays} />
+        )}
+        {heaped && (
+          <WholeAges text={checkText} noHeader={checkNoHeader} reading={reading} found={heaped} disabled={busy} onRead={onRanges} />
         )}
         {fixed && <p className="text-muted m-0" role="status">✓ {fixed}</p>}
         <ReadingEditor key={fixed || ""} columns={readingCols} facts={up.facts} nRows={up.nRows} reading={reading}

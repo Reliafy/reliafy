@@ -362,3 +362,34 @@ test("a saved model's calculator opens on the time last asked about", async ({ p
   await expect(page.locator(".calc-answer")).toContainText("at 12 months");
   await expectHealthy(page, problems, { label: "the calculator reopened", chart: true });
 });
+
+// REL-03: 158 returns at six whole-month ages were read as exact ages and forecast 747, where the same
+// returns as "during that month" forecast 454. The form sees the heap and asks; the ranges are what's fitted.
+for (const width of [1440, 400]) {
+  test(`failures counted by the month: the form asks what an age means, at ${width} px`, async ({ page, request, problems }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, "/models/new?mode=data");
+    await page.getByText("Upload a file", { exact: true }).first().click();
+    const name = `returns-${width}-${Date.now()}`;
+    await page.locator('input[type="file"]').first().setInputFiles(csv(`${name}.csv`,
+      "age_months,status,units\n1,F,5\n2,F,8\n3,F,9\n4,F,12\n4,S,300\n5,S,280\n6,S,310"));
+    const box = page.getByRole("region", { name: "Whole months: exact ages, or ranges?" });
+    await expect(box).toContainText("34 failures at 4 whole ages, 1 to 4 months", { timeout: 20_000 });
+    await expect(box.getByRole("button", { name: "Read as ranges" })).toBeDisabled();
+    await box.getByRole("combobox", { name: "An age of 3 means" }).click();
+    await page.getByRole("option", { name: "During month 3: between 2 and 3 months" }).click();
+    await box.getByRole("button", { name: "Read as ranges" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("34 failures are read as ranges, from “age_months from” to “age_months to”.")).toBeVisible();
+    await expect(box).toHaveCount(0);
+    // The line under the statuses counts rows, since a row stands for many units.
+    await expect(dialog.getByText("Read as 4 rows failed · 3 rows still running")).toBeVisible();
+    await dialog.getByRole("button", { name: /^(Create|Save) (the )?dataset|^Continue|^Use/ }).first().click();
+    await expect.poll(async () => {
+      const all = (await (await request.get("/api/datasets")).json()).datasets;
+      const d = all.find((x) => x.name === name);
+      return d ? (await (await request.get(`/api/datasets/${d.id}`)).json()).reading : null;
+    }).toMatchObject({ x: "", xl: "age_months from", xr: "age_months to", c: "status", n: "units" });
+    await expectHealthy(page, problems, { label: `whole months at ${width}` });
+  });
+}

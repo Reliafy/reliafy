@@ -94,6 +94,17 @@ others. Pick all three columns and each row is read on its own. A
 row with a time *and* both range cells filled says two things at once, so it is
 left out of the fit, and the step says how many rows and which ones.
 
+### Failures counted by the month
+
+Returns are often logged by whole months in service: five failed in month 1,
+eight in month 2. Each one failed some time during its month, but an age of 3
+is read as exactly 3 months, which gives a different life. When a file's
+failures sit at a few whole weeks, months or years, the upload says so and asks
+what an age means: **Exactly 3 months**, **During month 3** (between 2 and 3)
+or **3 full months** (between 3 and 4). **Read as ranges** then adds two
+columns, from and to, and leaves your own as they were. Units still running
+keep the age they have reached.
+
 ### Units that passed their last inspection
 
 Most inspection records also hold units that never failed. Write them any of
