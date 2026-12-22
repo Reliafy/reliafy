@@ -226,3 +226,13 @@ export function bLives(result, p = 0.1) {
   const modes = [ANY_MODE, ...(result?.causes || []).map((k) => k.name)];
   return modes.map((mode) => ({ mode, ...timeToChance(result, mode, p) }));
 }
+
+// The B10 now and with each mode eliminated, the longest first: [{ label, cause (null for now), b_life,
+// lower, confidence }]. A row that couldn't be fitted is left out (the panel says why).
+export function eliminatedRows(result) {
+  const now = result?.eliminated_now;
+  return [
+    now && { ...now, label: "As now", cause: null },
+    ...(result?.eliminated || []).map((r) => ({ ...r, label: `No ${r.cause.toLowerCase()}` })),
+  ].filter((r) => r && r.b_life != null).sort((a, b) => b.b_life - a.b_life);
+}

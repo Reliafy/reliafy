@@ -19,6 +19,7 @@ export const TAB_LABELS = {
   survival: "Survival curve",
   chance: "Chance by count",
   modes: "Failure modes",
+  lives: "Life by mode",
   rate: "Life at a rate",
   together: "Joint reliability",
   effects: "Effects",
@@ -87,8 +88,9 @@ export function modelTabs(result) {
       return [];
     case "competing_risks":
       // Life data by failure mode: the curves, the regression by mode (with
-      // covariates), the calculator on the stored curves, the checks, the data.
-      ids = ["modes", r.regression?.coefficients?.length && "effects", r.curves?.x?.length && "calc", "diag", "data"];
+      // covariates), each mode's own life, the calculator on the stored curves, the checks, the data.
+      ids = ["modes", r.regression?.coefficients?.length && "effects", r.eliminated?.length && r.own_lives?.length && "lives",
+        r.curves?.x?.length && "calc", "diag", "data"];
       break;
     case "joint":
       ids = ["risk", "calc", "effects", "diag", "data"];

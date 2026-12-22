@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  ANY_MODE, anyAt, causesAt, effectSentence, effectsByMode, firstReach, incidenceRows, leadSentence, modeSupport, pct,
+  ANY_MODE, anyAt, causesAt, eliminatedRows, effectSentence, effectsByMode, firstReach, incidenceRows, leadSentence, modeSupport, pct,
   stepAt, timeToChance, widestBand, incidenceCsv, bLives,
 } from "./competingRisks.js";
 
@@ -169,4 +169,14 @@ test("B10 from any mode and from each, as the Calculator reads them", () => {
   assert.equal(lives[2].time, 1000);
   const low = bLives(withAll, 0.35);
   assert.equal(low[2].time, null); // seal leak never reaches 35%
+});
+
+test("the life with each mode eliminated, the longest first, beside the life now", () => {
+  const result = {
+    eliminated_now: { b_life: 900, lower: 700, confidence: 0.9 },
+    eliminated: [{ cause: "Bearing wear", b_life: 1000 }, { cause: "Seal leak", b_life: 2100 }, { cause: "Other", reason: "Fewer than two" }],
+  };
+  assert.deepEqual(eliminatedRows(result).map((r) => [r.label, r.cause, r.b_life]),
+    [["No seal leak", "Seal leak", 2100], ["No bearing wear", "Bearing wear", 1000], ["As now", null, 900]]);
+  assert.deepEqual(eliminatedRows({}), []);
 });

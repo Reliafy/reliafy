@@ -35,6 +35,11 @@ P-08,1960,seal leak,B
 The sample *Pump failures by mode* has 72 pumps like this: 50 failed from three
 modes and 22 still running.
 
+Each unit needs one time. Failures known only to lie between two inspections
+can't be split by mode yet: give each one a single time in the file (the middle
+of the range is the usual choice), or fit every failure as one, which reads the
+ranges as they are.
+
 ## Fit by failure mode
 
 Go to **Modelling → Models → Non-repairable**, start a new model and choose **Fit to data**.
@@ -62,8 +67,8 @@ blank for now. Press **Fit by failure mode**, then **Save this model**.
 
 ## Read the result
 
-The model page has tabs: **Failure modes**, **Calculator**, **Diagnostics** and
-**Data** (and **Effects** when the fit has covariates). The line under the
+The model page has tabs: **Failure modes**, **Life by mode**, **Calculator**,
+**Diagnostics** and **Data** (and **Effects** when the fit has covariates). The line under the
 model's name gives the answer: the number of modes, the leading mode's chance
 by a round time near the last failure, the chance of failing from any mode, and
 the data.
@@ -103,13 +108,21 @@ data, it says how far it gets by the last time in the data instead.
 
 ### Life if a mode were eliminated
 
-Under the reading, **If a mode were eliminated** answers "what does fixing one
-mode buy?". For each mode it fits a Weibull to the other modes' failures, with
+The **Life by mode** tab charts the B10 now and with each mode gone, the longest
+first, with a dotted line at the life now. It answers "what does fixing one
+mode buy?". **If a mode were eliminated** lists the figures: for each mode it fits a Weibull to the other modes' failures, with
 the eliminated mode's failures counted as still running when they failed, and
 gives that life's B10 with its 90% one-sided lower bound. **As now** is a
 Weibull fitted to every mode's failures, the same method, so each "+N on now"
 compares like with like (the curves' own B10 is shown beside it). It assumes the
 modes act independently: fixing one doesn't change how the others wear.
+
+**Each mode on its own** gives each mode's own Weibull: its scale, its shape
+and its B10, fitted to that mode's failures with the others counted as still
+running. A shape above 1 means the mode comes with age, below 1 that it comes
+early. It's the life if that were the only mode. The **Data** tab lists the same scales and shapes with their
+90% two-sided intervals, and **⋯ › Download as Python** writes a script that
+fits them all again from your data.
 
 ### Can you trust it?
 
@@ -124,7 +137,7 @@ every failure time, and how the model was fitted.
 
 A common shortcut fits a distribution to one mode and treats every other
 failure as "still running". That answers a different question: how long a unit
-would last if no other mode existed. Add those up and you over-count, because a
+would last if no other mode existed (the one **Each mode on its own** answers). Add those up and you over-count, because a
 unit can only fail once. Cumulative incidence counts each unit once, by the
 mode that actually ended its life.
 

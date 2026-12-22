@@ -695,10 +695,14 @@ export function dataStepIssues(mapping, facts, nRows, unit = undefined, { kind =
   if (mapping.e && (mapping.xl || mapping.xr || mapping.tl || mapping.tr)) {
     // ``kind``: a saved dataset keeps the two together (datasetReading.readingIssues skips it).
     const what = [...(mapping.xl || mapping.xr ? ["xl", "xr"] : []), ...(mapping.tl ? ["tl"] : []), ...(mapping.tr ? ["tr"] : [])];
+    const rangeOnly = mapping.xl || mapping.xr ? (mapping.x ? f(mapping.x).blanks || 0 : nRows || 0) : 0;
     out.push({
       col: mapping.e, kind: "mode-exact",
       text: `A fit by failure mode needs one exact value per unit, and this reading also has ${roleNames(what, kind)}. To fit every failure as one, `
-        + "set the failure mode to none for this fit; to fit by failure mode, set those to none instead.",
+        + `set the failure mode to none for this fit; to fit by failure mode, ${rangeOnly
+          // Setting the range to none would leave these rows with no time at all (ANL-J01: sent round in a circle).
+          ? `give ${rangeOnly === 1 ? "the row" : `the ${formatCount(rangeOnly)} rows`} known only to a range one time each in the file (the middle of the range, say).`
+          : "set those to none instead."}`,
     });
   }
   numericCol(mapping.n, "counts");

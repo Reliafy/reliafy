@@ -298,6 +298,12 @@ def _cr_summary(result: dict) -> dict:
                 + ("." if bounded else f", which has Kaplan-Meier {pct} bounds; a single mode's incidence comes "
                    "without an interval.")),
     }
+    if result.get("own_lives"):
+        # Each mode's own Weibull: the life if it were the only mode (the others' failures as running).
+        out["life_by_mode"] = [
+            {k: e.get(k) for k in ("cause", "failures", "params", "b_life", "lower", "reason")
+             if e.get(k) is not None} | {"distribution": "Weibull", "quantity": "B10", "bound": "90% one-sided lower"}
+            for e in result["own_lives"]]
     if result.get("eliminated"):
         # Life if each mode were eliminated: a Weibull on the other modes' failures, this one's as running.
         out["if_mode_eliminated"] = [

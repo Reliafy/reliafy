@@ -361,8 +361,11 @@ export function readingNotes(r) {
   if (!r?.e || !(r.xl || r.xr || r.tl)) return stream;
   return [...stream, {
     col: r.e, row: "e",
-    text: "Kept with the dataset as it is. A fit by failure mode needs one exact value per unit, so to fit by mode, "
-      + "or to fit every failure as one, its fit asks which to leave out (for that fit only).",
+    text: r.xl || r.xr
+      ? "Kept with the dataset as it is. Failure modes can't be fitted with inspection ranges yet: a fit reads every failure as one, "
+        + "or by mode once each unit has one time in the file."
+      : "Kept with the dataset as it is. A fit by failure mode needs one exact value per unit, so to fit by mode, "
+        + "or to fit every failure as one, its fit asks which to leave out (for that fit only).",
   }];
 }
 

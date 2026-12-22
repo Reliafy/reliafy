@@ -1017,7 +1017,8 @@ def source_for(db, model: Model) -> str:
         return _params_only_script(model)
     if model.kind in ("joint",):
         raise ExportError("Use the condition and life page's own download for this model.")
-    supported = ("distribution", "discrete", "nonparametric", "regression", "two_clock", "correlated_lives")
+    supported = ("distribution", "discrete", "nonparametric", "regression", "two_clock", "correlated_lives",
+                 "competing_risks")
     if model.kind not in supported:
         raise ExportError(f"Download as Python isn't available for {results.get('distribution') or model.kind} "
                           "models yet.")
@@ -1030,6 +1031,10 @@ def source_for(db, model: Model) -> str:
         from backend.services import regression_export
 
         return regression_export.script(model, df)
+    if model.kind == "competing_risks":
+        from backend.services import competing_risks_export
+
+        return competing_risks_export.script(model, df)
     if model.kind == "two_clock":
         return _two_clock_script(model, df)
     if model.kind == "correlated_lives":

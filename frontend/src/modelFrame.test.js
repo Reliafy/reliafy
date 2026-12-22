@@ -52,6 +52,10 @@ test("a tab that doesn't apply is left out, and a one-view model has none", () =
   assert.deepEqual(labels(modelTabs({ ...cr, regression: { coefficients: [{ cause: "a", covariate: "z" }] } })),
     ["Failure modes", "Effects", "Calculator", "Diagnostics", "Data"]);
   assert.deepEqual(labels(modelTabs({ kind: "competing_risks" })), ["Failure modes", "Diagnostics", "Data"]);
+  // Two modes or more: each mode's own life, and with one eliminated.
+  const lives = { ...cr, own_lives: [{ cause: "a" }, { cause: "b" }], eliminated: [{ cause: "a" }, { cause: "b" }] };
+  assert.deepEqual(labels(modelTabs(lives)), ["Failure modes", "Life by mode", "Calculator", "Diagnostics", "Data"]);
+  assert.deepEqual(labels(modelTabs({ ...lives, eliminated: [] })), ["Failure modes", "Calculator", "Diagnostics", "Data"]);
   // Its old tab ids still open the tab that holds them.
   assert.equal(resolveTab(modelTabs(cr), "cif"), "modes");
   assert.equal(resolveTab(modelTabs({ ...cr, regression: { coefficients: [{}] } }), "coef"), "effects");
