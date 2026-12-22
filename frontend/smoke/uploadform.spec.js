@@ -276,3 +276,51 @@ test("a saved count and range show when the reading is changed, and in Edit fit"
   }
   await expectHealthy(page, problems, { label: "Edit fit with a range" });
 });
+
+test("a paste of dates goes on to the form that works the days out, and its dataset takes the model's name", async ({ page, request, problems }) => {
+  await open(page, "/models/new?mode=data");
+  await page.getByText("Paste or type", { exact: true }).first().click();
+  await page.locator("textarea").first().fill(["Tag\tFitted\tFailed", "P-1\t14/03/2024\t02/06/2024", "P-2\t18/03/2024\t01/09/2024",
+    "P-3\t02/04/2024\t28/07/2024", "P-4\t11/04/2024\t30/12/2024", "P-5\t15/04/2024\t09/10/2024"].join("\n"));
+  await page.getByRole("button", { name: "Use these values" }).click();
+  await expect(page.getByText(/This paste holds dates/)).toBeVisible();
+  await page.getByRole("button", { name: "Get the days from the dates" }).click();
+  await expect(panel(page.getByRole("dialog"))).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  // The paste is still in its box: nothing's lost, so nothing is asked.
+  await expect(page.locator("textarea").first()).toHaveValue(/P-1/);
+  // Lengths of time: used as they are, saved for the day, then named after the model saved from them.
+  await page.locator("textarea").first().fill("80\n167\n117\n263\n177");
+  await page.getByRole("button", { name: "Use these values" }).click();
+  await page.getByRole("combobox", { name: "Unit of the times" }).fill("Days");
+  await page.getByRole("button", { name: /^Fit Weibull/ }).click();
+  const name = `Smoke paste ${Date.now()}`;
+  await page.getByRole("textbox", { name: /name/i }).first().fill(name, { timeout: 20_000 });
+  await page.getByRole("button", { name: "Save this model" }).click();
+  await expect.poll(async () => (await (await request.get("/api/datasets")).json()).datasets.some((d) => d.name === `${name}, pasted values`))
+    .toBe(true);
+  await expectHealthy(page, problems, { label: "a paste of dates" });
+});
+
+test("rows entered twice are named under the table, before the button", async ({ page, problems }) => {
+  await open(page, "/models/new?mode=data");
+  await page.getByText("Upload a file", { exact: true }).first().click();
+  await page.locator('input[type="file"]').first().setInputFiles(csv("seals.csv", ["Serial,Life,Status", "S07,1200,failed", "S08,3400,still fitted",
+    "S08,3400,still fitted", "S09,960,failed", "S10,2100,failed"].join("\n")));
+  const dialog = page.getByRole("dialog");
+  const note = dialog.getByText("Row 3 repeats an earlier row exactly (S08), so it is counted twice.");
+  await expect(note).toBeInViewport({ timeout: 20_000 });
+  await dialog.getByRole("button", { name: "Leave out the repeated rows" }).click();
+  await expect(note).toHaveCount(0);
+  await expect(dialog.getByText("Left out 1 row. The dataset is saved without it.")).toBeVisible();
+  await expectHealthy(page, problems, { label: "repeated rows on upload" });
+});
+
+test("a saved model's calculator opens on the time last asked about", async ({ page, problems }) => {
+  await open(page, "/models/m/sample-model-pumps-weibull?tab=calc");
+  await page.getByRole("textbox", { name: "At age", exact: true }).fill("12");
+  await expect(page.locator(".calc-answer")).toContainText("at 12 months");
+  await open(page, "/models/m/sample-model-pumps-weibull?tab=calc");
+  await expect(page.locator(".calc-answer")).toContainText("at 12 months");
+  await expectHealthy(page, problems, { label: "the calculator reopened", chart: true });
+});

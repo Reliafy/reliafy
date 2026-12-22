@@ -1,0 +1,34 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { askedOf, keepAsked } from "./calcMemory.js";
+
+const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
+const start = { mode: "value", active: "sf", t: 2200, condAge: "", rTarget: 90 };
+
+test("a saved model's calculator opens on the time last asked about", () => {
+  const s = store();
+  keepAsked("m1", "hours", { ...start, t: "2000", series: ["not kept"] }, start, s);
+  assert.deepEqual(askedOf("m1", "hours", s), { ...start, t: "2000" });
+  assert.deepEqual(askedOf("m2", "hours", s), {});
+  // Another unit since: 2,000 hours isn't 2,000 days.
+  assert.deepEqual(askedOf("m1", "days", s), {});
+  // Back to where the page starts: nothing to keep.
+  keepAsked("m1", "hours", start, start, s);
+  assert.deepEqual(askedOf("m1", "hours", s), {});
+});
+
+test("an unsaved fit, a shared page and a broken or full store keep nothing", () => {
+  const s = store();
+  keepAsked(null, "hours", { ...start, t: 5 }, start, s);
+  assert.equal(s.getItem("reliafy.calc.asked"), null);
+  assert.deepEqual(askedOf("m1", "hours", { getItem: () => "{broken" }), {});
+  assert.doesNotThrow(() => keepAsked("m1", "", { t: 1 }, start, { getItem: () => "[]", setItem: () => { throw new Error("full"); } }));
+});
+
+test("the newest 50 models are kept", () => {
+  const s = store();
+  for (let i = 0; i < 60; i++) keepAsked(`m${i}`, "", { ...start, t: i }, start, s);
+  assert.equal(JSON.parse(s.getItem("reliafy.calc.asked")).length, 50);
+  assert.deepEqual(askedOf("m0", "", s), {});
+  assert.equal(askedOf("m59", "", s).t, 59);
+});

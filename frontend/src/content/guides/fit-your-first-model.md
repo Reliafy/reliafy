@@ -553,10 +553,11 @@ by which a given fraction will have failed — the B-lives, with **B1**, **B5**,
 **B10** and **B50** one click each. **At a time** starts at the middle failure
 time in the data. A time can carry its unit: *1 year* on a model in hours is
 8,766 hours (a year is 365.25 days, running all the time). Every answer comes
-with its confidence bound.
+with its confidence bound. A saved model opens on what you last asked it, in the
+same browser.
 
 For a unit that is still running, type its age in **Age now**: the box below
-it becomes **Further time**, and the answer is the chance it survives that much
+it, **At age**, becomes **Further time**, and the answer is the chance it survives that much
 longer, with its bound. The ages it covers sit beside the answer, so a bearing
 that has run 1,000 hours, asked about another 500, shows *ages 1,000 → 1,500
 hours*; if you typed the end age as the further time by mistake, the window

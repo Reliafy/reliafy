@@ -1048,7 +1048,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
                     onChange={setCondAge}
                   />
                 </Field>
-                <Field size="compact" label={cond > 0 ? "Further time" : "Age"}
+                <Field size="compact" label={cond > 0 ? "Further time" : "At age"}
                        error={!tCheck.ok ? tCheck.message : null}
                        help={(() => {
                          // The ages it covers from the age now, where it started (until

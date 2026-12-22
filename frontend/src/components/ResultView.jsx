@@ -1,10 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { urlAsk } from "../urlAsks.js";
 import { rateSpread } from "../rateSpread.js";
 import Plot from "./Plot.jsx";
 import ProbabilityPlot from "./ProbabilityPlot.jsx";
 import SurvivalPlot from "./SurvivalPlot.jsx";
 import Calculator, { initCalcState } from "./Calculator.jsx";
+import { askedOf, keepAsked } from "../calcMemory.js";
 import NoMaximumNotice from "./NoMaximumNotice.jsx";
 import CompetingRisksResult from "./CompetingRisksResult.jsx";
 import TwoClockResult from "./TwoClockResult.jsx";
@@ -209,11 +210,20 @@ function LifeResult({ result, modelId = null, name = null, split = null, compare
   // and survive tab switches. When the result itself changes in place (e.g.
   // fitting another model in the workspace) reset them for the new model.
   // ?calc=time (urlAsks.js): the Calculator opens on Time at reliability (90%: the B10 life).
-  const [calc, setCalc] = useState(() => ({
+  // On a saved model it opens on what was last asked there (calcMemory.js).
+  const startCalc = () => ({
     ...initCalcState(result.functions, result.plot?.empirical?.x, baseLevels(result)),
+    ...(result.tvc ? {} : askedOf(modelId, result.unit)),
+  });
+  const [calc, setCalc] = useState(() => ({
+    ...startCalc(),
     ...(urlAsk("calc") === "time" && !result.tvc ? { mode: "time" } : {}),
   }));
   const calcNextId = useRef(1);
+  useEffect(() => {
+    if (!result.tvc) keepAsked(modelId, result.unit, calc, { mode: "value", active: "sf", t: calc.tStart, condAge: "", rTarget: 90 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modelId, result, calc.mode, calc.active, calc.t, calc.condAge, calc.rTarget]);
   // One confidence for the calculator's bounds and the mean life's (#288).
   const level = Number(calc.ci.level);
   const setLevel = (v) => setCalc((st) => ({ ...st, ci: { ...st.ci, level: v } }));
@@ -223,7 +233,7 @@ function LifeResult({ result, modelId = null, name = null, split = null, compare
   if (result !== prevResult) {
     setPrevResult(result);
     setTvcCalc(result.tvc ? initTvcState(result) : null);
-    setCalc(initCalcState(result.functions, result.plot?.empirical?.x, baseLevels(result)));
+    setCalc(startCalc());
     calcNextId.current = 1;
     setOwn(resolveTab(modelTabs(result) || [], null));
   }
