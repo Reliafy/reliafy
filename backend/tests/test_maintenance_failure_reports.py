@@ -94,6 +94,26 @@ def test_the_item_is_given_or_the_one_fitted_that_day_or_none(m):
         _file(m, ids["fan"], "Gone")
 
 
+def test_the_age_at_failure_is_on_the_report_the_item_and_the_position(m):
+    """The item stays fitted after its failure is reported: its page said "still fitted" and no
+    page said how long it had lasted."""
+    pump = m.create_position("Dosing pump A", tag="DP-1A")["id"]
+    m.fit(pump, new_item={"name": "Diaphragm pump", "serial": "GD41505"}, on="2024-08-19")
+    item = m.position(pump)["fitted"]["item"]["id"]
+    assert all("failed" not in h for h in m.item(item)["history"])
+    r = m.file_failure_report(pump, "Diaphragm split", occurred_on="2025-12-13")
+    assert r["life_data"]["life"] == {"x": 481, "from": "2024-08-19"}
+    (h,) = m.item(item)["history"]
+    assert h["to"] is None  # still fitted, and failed
+    assert h["failed"] == {"on": "2025-12-13", "x": 481, "from": "2024-08-19", "report": {"id": r["id"], "label": r["label"]}}
+    assert m.position(pump)["open_failure_reports"] == [
+        {"id": r["id"], "label": r["label"], "title": "Diaphragm split", "status": "reported", "occurred_on": "2025-12-13"}]
+    # Not a failure after all: the item's page and the position say so.
+    m.set_failure_report_status(r["id"], "rejected", note="A blocked strainer")
+    assert "failed" not in m.item(item)["history"][0]
+    assert m.position(pump)["open_failure_reports"] == []
+
+
 def test_the_item_snapshot_survives_a_later_fitment_change(m):
     ids = _plant(m)
     part = m.create_part("P-1234", "Etanorm 50-200", manufacturer="KSB")["id"]

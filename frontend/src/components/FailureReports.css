@@ -128,6 +128,13 @@ button.fr-step-btn:focus-visible {  }
   .fr-modal-row,
   .fr-row-3 { grid-template-columns: minmax(0, 1fr); }
   .fr-step-btn { line-height: 24px; }
+  /* A corrective action is a card, not a table to scroll sideways: Done was off the screen. */
+  .fr-actions thead { display: none; }
+  .fr-actions :is(table, tbody, tr, td) { display: block; }
+  .fr-actions tr { padding: var(--space-2) 0; border-bottom: 1px solid var(--border); }
+  .fr-actions td { padding: var(--space-0-5) 0; border: 0; overflow-wrap: anywhere; }
+  .fr-actions td[data-label]::before { content: attr(data-label) ": "; }
+  .fr-actions .fr-action-btns { padding-top: var(--space-1-5); }
 }
 
 /* ---- Ranking (FailureRanking): the failures below the row, ranked ------- */

@@ -2,7 +2,7 @@
 // costs, warranties, document links) honestly, and reading them from forms.
 
 import { MONTHS } from "./dates.js";
-import { formatDecimals } from "./format.js";
+import { formatCount, formatDecimals } from "./format.js";
 
 export const PRECISIONS = [
   { id: "exact", label: "Exact day" },
@@ -109,12 +109,22 @@ export function fileSizeText(bytes) {
 
 // A life-data row's outcome in words: how the failure is known when it's known another
 // way than a removal (a failure report, or a check that found it failed).
+// How long an item had been fitted when it failed: "after 846 days", "after 830 to 860 days" when
+// a date is known only roughly, "after at least 846 days" when it was fitted on an unknown day.
+export function lastedText(row) {
+  if (!row || row.x == null) return "";
+  const days = (n) => `${formatCount(n)} ${n === 1 ? "day" : "days"}`;
+  if (row.from_precision === "unknown") return `after at least ${days(row.x)}`;
+  if (row.xl != null && row.xr != null && row.xl !== row.xr) return `after ${formatCount(row.xl)} to ${days(row.xr)}`;
+  return `after ${days(row.x)}`;
+}
+
 export function lifeOutcomeText(row, fmt = (d) => d) {
   if (row?.found_failed) {
     const good = row.found_failed.last_good;
     return `found failed ${fmt(row.found_failed.on)}: failed ${good ? `after the good check of ${fmt(good)}` : "some time since it went in"}`;
   }
-  if (row?.report) return `failed ${fmt(row.failed_on)} (${row.report.label})`;
+  if (row?.report) return `failed ${fmt(row.failed_on)}`; // its report is linked beside it (LifeTable)
   return row?.status || "";
 }
 

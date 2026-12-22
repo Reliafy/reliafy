@@ -6,6 +6,7 @@ import Section, { AddRow } from "./ui/Section.jsx";
 import ClampLines from "./ui/ClampLines.jsx";
 import { fmtDate, fmtDated } from "./MaintenanceParts.jsx";
 import { RowIcon } from "./TreePane.jsx";
+import { FailedLine, OpenReports } from "./ReportedFailure.jsx";
 import OperatingContextCard from "./OperatingContextCard.jsx";
 import ForecastLinks from "./ForecastLinks.jsx";
 import { byName, insideWords, summaryStatus } from "../assetTree.js";
@@ -161,9 +162,11 @@ function Rollup({ r, design, state }) {
   );
 }
 
-function Facts({ r, display, fittedFrom, fitments = null, design = false, onFitting: openFitting = null, fitting = null }) {
+function Facts({ r, display, fittedFrom, fitments = null, lives = null, reports = null, design = false, onFitting: openFitting = null, fitting = null }) {
   const p = r.ref;
   const rows = [];
+  // The item fitted now, when a failure report says it has failed (it stays fitted until it's replaced).
+  const failure = (lives || []).find((x) => !x.to && x.report);
   if (r.type === "pos" && design) {
     // A design position is itself the class of every position built from it
     // ("Built as …" below), so its own free-text class isn't shown.
@@ -191,8 +194,14 @@ function Facts({ r, display, fittedFrom, fitments = null, design = false, onFitt
               fittedFrom?.from && `fitted since ${fmtDated(fittedFrom.from, fittedFrom.from_precision)}`].filter(Boolean).join(" · ")}
           </span>
         )}
+        {failure && <span className="td-sub maint-overdue"><FailedLine row={failure} positionId={r.key} capital /></span>}
       </>
     ) : quiet(p.position_class ? "Nothing fitted (an empty slot)" : "Nothing fitted")]);
+    if (reports?.open_failure_reports?.length) {
+      const open = reports.failure_reports.open;
+      rows.push([open === 1 ? "Open failure report" : "Open failure reports",
+        <OpenReports reports={reports.open_failure_reports} open={open} positionId={r.key} />]);
+    }
     // What was here before (a replacement's swap: the part that came out, and how it ended).
     const before = pastFitments(fitments);
     if (before.rows.length) {
@@ -876,6 +885,8 @@ export default function TreeSummary({
       )}
       {facts || <Facts r={row} display={display} design={design} fittedFrom={row.type === "pos" ? position.data?.fitted : null}
                        fitments={row.type === "pos" && !design ? position.data?.fitments : null}
+                       lives={row.type === "pos" && !design ? position.data?.life_data : null}
+                       reports={row.type === "pos" && !design ? position.data : null}
                        fitting={fitKind ? [] : fitKinds} onFitting={(kind) => setFitting({ key: row.key, kind })} />}
       {fitKind && (
         <FittedChange key={`${row.key}:${fitKind}`} kind={fitKind} position={fitData} today={today}

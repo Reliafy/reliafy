@@ -74,6 +74,7 @@ import { COUNTER_UNITS, UNIT_LABELS } from "../lifeUnits.js";
 import { typedNumber } from "../typedNumber.js";
 import { firstReading } from "../addCounter.js";
 import Panel from "../components/Panel.jsx";
+import { FailedLine, OpenReports } from "../components/ReportedFailure.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 
@@ -106,6 +107,9 @@ export default function MaintenancePosition() {
 
   if (error && !p) return <div className="app"><LoadFailed header onRetry={() => { setError(null); refresh(); }} error={error} notFound="Position not found." to="/asset-register" label="See all assets" /></div>;
   if (!p) return <div className="app"><Loading card /></div>;
+
+  // The item fitted now, when a failure report says it has failed.
+  const failure = (p.life_data || []).find((x) => !x.to && x.report);
 
   return (
     <div className="app">
@@ -155,9 +159,16 @@ export default function MaintenancePosition() {
             <strong>{p.fitted.item ? <Link to={`/asset-register/items/${p.fitted.item.id}`}>{p.fitted.item.name}</Link> : "?"}</strong>
             {p.fitted.item?.serial && <span className="text-muted"> · serial {p.fitted.item.serial}</span>}
             <span className="text-muted"> · since {fmtDated(p.fitted.from, p.fitted.from_precision)}</span>
+            {failure && <span className="maint-overdue"> · <FailedLine row={failure} positionId={p.id} /></span>}
           </p>
         ) : (
           <EmptyState inline>Nothing fitted. Fit the item doing this job, with the date it went in.</EmptyState>
+        )}
+        {p.open_failure_reports?.length > 0 && (
+          <>
+            <p className="text-muted m-0">{p.failure_reports.open === 1 ? "Open failure report" : "Open failure reports"}</p>
+            <OpenReports reports={p.open_failure_reports} open={p.failure_reports.open} positionId={p.id} />
+          </>
         )}
       </Panel.Section>
 
@@ -267,7 +278,7 @@ export default function MaintenancePosition() {
         {p.life_data.length === 0 ? (
           <EmptyState inline>No fitments yet.</EmptyState>
         ) : (
-          <LifeTable rows={p.life_data} onFix={(r) => setModal({ fix: r })} />
+          <LifeTable rows={p.life_data} positionId={p.id} onFix={(r) => setModal({ fix: r })} />
         )}
       </Panel.Section>
 

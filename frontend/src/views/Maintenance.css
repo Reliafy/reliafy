@@ -332,7 +332,8 @@
 .maint-line-readings { margin-left: var(--space-2); }
 
 /* A work package's work order: a line per task, answered Done, a problem or Not done. */
-.pkg-lines { list-style: none; margin: 0; padding: 0; }
+.pkg-lines,
+.fr-open { list-style: none; margin: 0; padding: 0; }
 .pkg-line { display: flex; flex-direction: column; gap: var(--space-1-5); padding: var(--space-2) 0; min-width: 0; }
 .pkg-line + .pkg-line { border-top: 1px solid var(--border-subtle); }
 .pkg-line-name { overflow-wrap: anywhere; }

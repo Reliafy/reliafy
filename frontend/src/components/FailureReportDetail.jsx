@@ -18,6 +18,7 @@ import { explorerCmms } from "../explorerTabs.js";
 import { Field, fmtDate } from "./MaintenanceParts.jsx";
 import NewFailureReportModal from "./NewFailureReportModal.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
+import Button from "./ui/Button.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Radio, Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
@@ -38,6 +39,11 @@ import LoadFailed from "./LoadFailed.jsx";
 // counts open reports, so it's read again when a report opens or closes.
 
 const CARD_OF_STAGE = { investigating: "investigation", corrective_action: "actions", verifying: "verification" };
+
+// What a save did, or why it failed: in the panel's head, or beside the button that was pressed.
+function Said({ message }) {
+  return <span className={`fr-msg ${message.tone}`} role="status">{message.text}</span>;
+}
 
 // What happened, in a few words, when a save fails.
 function failText(e) {
@@ -84,7 +90,7 @@ function Stepper({ status, onMove, busy }) {
   );
 }
 
-function Investigation({ report, editable, onSave, busy }) {
+function Investigation({ report, editable, onSave, busy, said, next }) {
   const inv = report.investigation;
   const [notes, setNotes] = useState(inv?.notes || "");
   const [category, setCategory] = useState(inv?.root_cause_category || "");
@@ -144,7 +150,9 @@ function Investigation({ report, editable, onSave, busy }) {
           <button type="button" className="secondary sm" onClick={() => setWhys((x) => [...x, ""])}>Add a why</button>
         )}
       </fieldset>
-      <div className="actions flex-nowrap items-stretch justify-end">
+      <div className="actions justify-end">
+        {said && <Said message={said} />}
+        {next && <Button variant="secondary" onClick={next} disabled={busy}>Mark as investigating</Button>}
         <button type="button" onClick={save} disabled={busy || tooLong(rootCause)}>{busy ? "Saving…" : "Save investigation"}</button>
       </div>
     </div>
@@ -176,7 +184,7 @@ function woText(w) {
   return `#${w.number} ${w.title}${w.status === "closed" ? " (closed)" : w.status === "cancelled" ? " (cancelled)" : ""}`;
 }
 
-function Actions({ report, editable, today, onAdd, onUpdate, onRaise, busy }) {
+function Actions({ report, editable, today, onAdd, onUpdate, onRaise, busy, said, next }) {
   const [what, setWhat] = useState("");
   const [owner, setOwner] = useState("");
   const [due, setDue] = useState("");
@@ -206,12 +214,12 @@ function Actions({ report, editable, today, onAdd, onUpdate, onRaise, busy }) {
             <tbody>
               {actions.map((a) => (
                 <tr key={a.id} className={a.status !== "open" ? "fr-action-done" : undefined}>
-                  <td>{a.what}</td>
-                  <td>{a.owner || <span className="text-muted sm">—</span>}</td>
-                  <td className={a.due && a.status === "open" && a.due < today ? "maint-overdue" : "text-muted sm"}>
+                  <td className="fr-action-what">{a.what}</td>
+                  <td data-label="Owner">{a.owner || <span className="text-muted sm">—</span>}</td>
+                  <td data-label="Due" className={a.due && a.status === "open" && a.due < today ? "maint-overdue" : "text-muted sm"}>
                     {a.due ? `${fmtDate(a.due)}${a.status === "open" && a.due < today ? " (overdue)" : ""}` : "—"}
                   </td>
-                  <td>
+                  <td data-label={workOrders ? "Work order" : "Reference"}>
                     {!workOrders ? (a.work_order_ref || <span className="text-muted sm">—</span>)
                       : a.work_order ? <Link to={workOrderPath(a.work_order.id)}>{woText(a.work_order)}</Link>
                       : a.work_order_ref || (editable && a.status === "open" ? (
@@ -220,7 +228,7 @@ function Actions({ report, editable, today, onAdd, onUpdate, onRaise, busy }) {
                       ) : <span className="text-muted sm">—</span>)}
                     {workOrders && a.work_order && a.work_order_ref && <div className="text-muted sm">{a.work_order_ref}</div>}
                   </td>
-                  <td>
+                  <td data-label="Status">
                     <span className={`td-pill act-${a.status}`}>{ACTION_STATUSES[a.status] || a.status}</span>
                     {actionWhoText(a, fmtDate) && <div className="text-muted sm">{actionWhoText(a, fmtDate)}</div>}
                   </td>
@@ -266,7 +274,9 @@ function Actions({ report, editable, today, onAdd, onUpdate, onRaise, busy }) {
           <Field label={workOrders ? "Or a reference kept elsewhere (optional)" : "A reference kept elsewhere (optional)"} text={ref} max={SHORT_TEXT}>
             <TextInput value={ref} placeholder="A number or link in another system" onChange={(e) => setRef(e.target.value)} />
           </Field>
-          <div className="actions flex-nowrap items-stretch justify-end">
+          <div className="actions justify-end">
+            {said && <Said message={said} />}
+            {next && <Button variant="secondary" onClick={next} disabled={busy}>Move to corrective action</Button>}
             <button type="button" onClick={add} disabled={busy || !what.trim() || tooLong(what) || tooLong(owner) || tooLong(ref)}>
               {busy ? "Adding…" : "Add action"}
             </button>
@@ -277,7 +287,7 @@ function Actions({ report, editable, today, onAdd, onUpdate, onRaise, busy }) {
   );
 }
 
-function Verification({ report, editable, today, onSave, busy }) {
+function Verification({ report, editable, today, onSave, busy, said }) {
   const v = report.verification;
   const [on, setOn] = useState(v?.verified_on || today || "");
   const [result, setResult] = useState(v?.result || "");
@@ -308,7 +318,8 @@ function Verification({ report, editable, today, onSave, busy }) {
               <TextInput value={notes} placeholder="What was checked, and how" onChange={(e) => setNotes(e.target.value)} />
             </Field>
           </div>
-          <div className="actions flex-nowrap items-stretch justify-end">
+          <div className="actions justify-end">
+            {said && <Said message={said} />}
             <button type="button" disabled={busy || !result || !on}
                     onClick={() => onSave({ result, notes: notes.trim(), verified_on: on })}>{busy ? "Saving…" : "Save verification"}</button>
           </div>
@@ -419,7 +430,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
     if (report && heading.current) heading.current.focus({ preventScroll: true });
   }, [report?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const say = (text, tone = "ok") => setMessage({ text, tone, at: Date.now() });
+  const say = (text, tone = "ok", card = null) => setMessage({ text, tone, card, at: Date.now() });
   useEffect(() => {
     if (!message || message.tone === "error") return undefined;
     const t = setTimeout(() => setMessage((m) => (m === message ? null : m)), 6000);
@@ -428,7 +439,9 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
 
   // A change: the server's view of the report comes back; the tree's roll-up
   // is read again when the status changed (it counts open reports).
-  const run = async (fn, text, { tree = false } = {}) => {
+  // `card`: whose button was pressed. Its message shows beside that button (the head can be a
+  // screen above it: "saving gave no sign").
+  const run = async (fn, text, { tree = false, card = null } = {}) => {
     if (busy) return false;
     setBusy(true);
     setMessage(null);
@@ -436,11 +449,11 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
       const before = report?.status;
       const view = await fn();
       setReport(view);
-      say(typeof text === "function" ? text(view) : text);
+      say(typeof text === "function" ? text(view) : text, "ok", card);
       if (tree || view.status !== before) onStatusChanged?.();
       return true;
     } catch (e) {
-      say(failText(e), "error");
+      say(failText(e), "error", card);
       return false;
     } finally {
       setBusy(false);
@@ -478,6 +491,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
   const editable = open && !viewOnly;
   const stage = stageOf(report);
   const stageCard = CARD_OF_STAGE[stage];
+  const saidBy = (card) => (message?.card === card ? message : null);
   const isFolded = (key) => !(folds[key] ?? (key === stageCard || (stage === "verifying" && key === "close")));
   const toggle = (key) => setFolds((f) => ({ ...f, [key]: isFolded(key) }));
   const actions = report.actions || [];
@@ -511,7 +525,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
     <Panel {...frame} busy={busy} ariaLabel={`Failure report ${report.label}`} where={p.name || ""}
            title={<><span className="fr-label">{report.label}</span> {report.title}</>} headingRef={heading}
            status={<span className={`td-pill st-${report.status}`}>{statusLabel(report.status)}</span>}
-           sub={message ? <span className={`fr-msg ${message.tone}`} role="status">{message.text}</span> : null}
+           sub={message && !message.card ? <Said message={message} /> : null}
            answer={signoff}
            actions={editable ? <button type="button" className="secondary sm" onClick={() => setEditing(true)}>Edit…</button> : null}
            facts={[
@@ -533,19 +547,21 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
       )}
 
       <Fold id="investigation" title="Investigation" summary={invSummary} open={!isFolded("investigation")} onToggle={toggle}>
-        <Investigation report={report} editable={editable} busy={busy}
-                       onSave={(body) => run(() => saveFailureReportInvestigation(report.id, body), "Investigation saved.")} />
+        <Investigation report={report} editable={editable} busy={busy} said={saidBy("investigation")}
+                       next={editable && report.status === "reported" && inv ? () => move("investigating") : null}
+                       onSave={(body) => run(() => saveFailureReportInvestigation(report.id, body), "Investigation saved.", { card: "investigation" })} />
       </Fold>
       <Fold id="actions" title="Corrective actions" summary={actSummary} open={!isFolded("actions")} onToggle={toggle}>
-        <Actions report={report} editable={editable} today={today} busy={busy}
-                 onAdd={(body) => run(() => addCorrectiveAction(report.id, body), "Action added.")}
-                 onUpdate={(aid, body, text) => run(() => updateCorrectiveAction(report.id, aid, body), text)}
+        <Actions report={report} editable={editable} today={today} busy={busy} said={saidBy("actions")}
+                 next={editable && ["reported", "investigating"].includes(report.status) && actions.length ? () => move("corrective_action") : null}
+                 onAdd={(body) => run(() => addCorrectiveAction(report.id, body), "Action added.", { card: "actions" })}
+                 onUpdate={(aid, body, text) => run(() => updateCorrectiveAction(report.id, aid, body), text, { card: "actions" })}
                  onRaise={(aid) => run(() => raiseActionWorkOrder(report.id, aid),
-                   (view) => `Raised work order #${view.actions.find((x) => x.id === aid)?.work_order?.number ?? ""}, linked to this action.`)} />
+                   (view) => `Raised work order #${view.actions.find((x) => x.id === aid)?.work_order?.number ?? ""}, linked to this action.`, { card: "actions" })} />
       </Fold>
       <Fold id="verification" title="Verification" summary={verSummary} open={!isFolded("verification")} onToggle={toggle}>
-        <Verification report={report} editable={editable} today={today} busy={busy}
-                      onSave={(body) => run(() => verifyFailureReport(report.id, body), "Verification saved.")} />
+        <Verification report={report} editable={editable} today={today} busy={busy} said={saidBy("verification")}
+                      onSave={(body) => run(() => verifyFailureReport(report.id, body), "Verification saved.", { card: "verification" })} />
       </Fold>
       {open && (
         <Fold id="close" title="Close" summary={closeSummary} open={!isFolded("close")} onToggle={toggle}>

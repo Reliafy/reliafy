@@ -171,7 +171,10 @@ test("a history line's time reads day first on a 24-hour clock", () => {
 test("a report says what it does to the life data, and opens from a work order", () => {
   assert.equal(lifeDataText({ counts: true, on: "2026-11-09", item: { name: "Diaphragm", serial: "D2" }, replaced: false }),
     "In the life data: Diaphragm (D2) counts as failed on 2026-11-09. If it's replaced later for this failure, that ends the same life: not a second failure.");
-  assert.match(lifeDataText({ counts: true, on: "2026-11-09", item: null, replaced: true }), /^In the life data: The item counts as failed on 2026-11-09, the day/);
+  assert.match(lifeDataText({ counts: true, on: "2026-11-09", item: null, replaced: true }), /^In the life data: The item counts as failed on 2026-11-09\. Its replacement ends the same life/);
+  // The age it failed at was in no part of the app the report could be read from.
+  assert.match(lifeDataText({ counts: true, on: "2026-12-13", item: { name: "Pump" }, life: { x: 846, from: "2024-08-19" } }),
+    /counts as failed on 2026-12-13, after 846 days fitted here\. If/);
   assert.equal(lifeDataText({ counts: false, why: "rejected: not counted as a failure" }), "Not in the life data: rejected: not counted as a failure.");
   assert.equal(lifeDataText(null), "");
   assert.equal(reportLink({ id: "r1", position_id: "p1" }), "/asset-register/explorer?arrange=positions&tab=reports&sel=p1&report=r1");

@@ -10,6 +10,7 @@
 
 import { formatDateTime } from "./dates.js";
 import { formatCount } from "./format.js";
+import { lastedText } from "./maintenanceFields.js";
 
 // The loop in flow order, then the one outside it.
 export const STATUSES = ["reported", "investigating", "corrective_action", "verifying", "closed"];
@@ -370,7 +371,8 @@ export function lifeDataText(life, fmt = (d) => d) {
   if (!life) return "";
   if (!life.counts) return life.why ? `Not in the life data: ${life.why}.` : "";
   const item = life.item?.name ? `${life.item.name}${life.item.serial ? ` (${life.item.serial})` : ""}` : "The item";
-  return `In the life data: ${item} counts as failed on ${fmt(life.on)}` +
-    (life.replaced ? ", the day this report gives (its replacement ends the same life: not a second failure)."
+  const lasted = lastedText(life.life);
+  return `In the life data: ${item} counts as failed on ${fmt(life.on)}${lasted ? `, ${lasted} fitted here` : ""}` +
+    (life.replaced ? ". Its replacement ends the same life: not a second failure."
       : ". If it's replaced later for this failure, that ends the same life: not a second failure.");
 }

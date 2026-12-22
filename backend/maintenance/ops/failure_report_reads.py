@@ -15,6 +15,9 @@ from backend.maintenance.core.terms import (
     REPORT_STATUS_WORDS,
 )
 
+# What a life row (life_data) says of how long a fitment lasted.
+LIFE_KEYS = ("x", "xl", "xr", "from", "from_precision")
+
 
 class FailureReportReadOps:
     """Mixed into :class:`~backend.maintenance.service.Maintenance`:
@@ -118,7 +121,10 @@ class FailureReportReadOps:
             if rep["id"] == r["id"]:
                 f = next(x for x in fitments if x["id"] == fid)
                 item = self.s.inn(self.org, fid, "IN")
+                life = next((x for x in self.life_data(r["position_id"]) if x["fitment_id"] == fid), None)
                 return {"counts": True, "on": r["occurred_on"], "fitment_id": fid,
+                        # How long it had been fitted when it failed (days; xl to xr when a date is rough).
+                        "life": life and {k: life[k] for k in LIFE_KEYS if k in life},
                         "item": self._item_brief(item[0]) if item else None,
                         "replaced": bool(f.get("to")), "found_failed": bool(f.get("found_failed"))}
         others = [x for x in self.s.inn(self.org, r["position_id"], "REPORTED_AT")
@@ -324,6 +330,28 @@ class FailureReportReadOps:
         own = [r for r in self.s.inn(self.org, position_id, "REPORTED_AT") if r["label"] == "FailureReport"]
         return {"open": sum(1 for r in own if r["status"] in OPEN_REPORT_STATUSES), "total": len(own),
                 "latest_on": max((r["occurred_on"] for r in own), default=None)}
+
+    def _open_reports_here(self, position_id: str, limit: int = 3) -> list[dict]:
+        """The newest few of a position's own open failure reports, for its page and Summary."""
+        still = [r for r in self.s.inn(self.org, position_id, "REPORTED_AT")
+                 if r["label"] == "FailureReport" and r["status"] in OPEN_REPORT_STATUSES]
+        still.sort(key=lambda r: (r["occurred_on"], r["number"]), reverse=True)
+        return [{"id": r["id"], "label": self._report_label(r),
+                 **{k: r.get(k) for k in ("title", "status", "occurred_on")}} for r in still[:limit]]
+
+    def _reported_failures(self, fitments: list[dict]) -> dict[str, dict]:
+        """The fitments a failure report ended (:meth:`life_data`), each with the day it
+        failed, how long it had been fitted and the report: {fitment_id: row}. For an
+        item's page, whose fitments are at several positions."""
+        places = {at[0]["id"] for f in fitments if (at := self.s.out(self.org, f["id"], "AT"))}
+        wanted = {f["id"] for f in fitments}
+        out: dict[str, dict] = {}
+        for pid in sorted(places):
+            if any(r["label"] == "FailureReport" for r in self.s.inn(self.org, pid, "REPORTED_AT")):
+                out |= {row["fitment_id"]: {"on": row["failed_on"], "report": row["report"],
+                                            **{k: row[k] for k in LIFE_KEYS if k in row}}
+                        for row in self.life_data(pid) if row.get("report") and row["fitment_id"] in wanted}
+        return out
 
     def items(self, item_class_id=None, manufacturer_id=None) -> list[dict]:
         """Every item, by name, with where it is, its item class and its manufacturer in

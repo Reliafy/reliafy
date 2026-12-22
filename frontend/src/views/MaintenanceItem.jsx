@@ -37,6 +37,7 @@ import { DateInput } from "../components/ui/DateTimeInput.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, TextArea, TextInput } from "../components/ui/Controls.jsx";
 import Panel from "../components/Panel.jsx";
+import { FailedLine } from "../components/ReportedFailure.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 
@@ -81,6 +82,8 @@ export default function MaintenanceItem() {
 
   const plate = Object.entries(item.nameplate || {});
   const where = itemWhere(item, fmtDate);
+  // Where it's fitted now, when a failure report says it has failed there.
+  const now = (item.history || []).find((h) => !h.to && h.failed)?.failed;
   return (
     <div className="app">
       <PageTitle name={item?.name} />
@@ -125,7 +128,8 @@ export default function MaintenanceItem() {
       <Panel.Section title="Details" headingLevel={2} page>
         <dl className="maint-plate">
           <dt>Fitted to</dt>
-          <dd>{item.fitted_to ? <Link to={`/asset-register/positions/${item.fitted_to.id}`}>{item.fitted_to.name}</Link> : "Not fitted"}</dd>
+          <dd>{item.fitted_to ? <Link to={`/asset-register/positions/${item.fitted_to.id}`}>{item.fitted_to.name}</Link> : "Not fitted"}
+            {now && <span className="maint-overdue"> · <FailedLine row={now} positionId={item.fitted_to?.id} /></span>}</dd>
           {/* #1011: a life model is the position's (the job it does), not the item's: said where people look. */}
           {cmms && <><dt>Life model and costs</dt>
           <dd>{item.fitted_to ? <>
@@ -196,14 +200,14 @@ export default function MaintenanceItem() {
       <Panel.Section title="Where it has been" headingLevel={2} page>
         {item.history.length === 0 ? <EmptyState inline>Never fitted.</EmptyState> : (
           <table className="table">
-            <thead><tr><th>Position</th><th>In</th><th>Out</th><th>Why it came out</th></tr></thead>
+            <thead><tr><th>Position</th><th>In</th><th>Out</th><th>Outcome</th></tr></thead>
             <tbody>
               {item.history.map((h) => (
                 <tr key={h.id}>
                   <td>{h.position && <Link to={`/asset-register/positions/${h.position.id}`}>{h.position.name}</Link>}</td>
                   <td className="text-muted sm">{fmtDated(h.from, h.from_precision)}</td>
                   <td className="text-muted sm">{h.to ? fmtDated(h.to, h.to_precision) : "still fitted"}</td>
-                  <td className="text-muted sm">{h.end_reason === "failure"
+                  <td className="text-muted sm">{h.failed ? <FailedLine row={h.failed} positionId={h.position?.id} /> : h.end_reason === "failure"
                     ? `failed${h.failure_mode ? `: ${h.failure_mode.text}` : ""}` : h.end_reason || "—"}</td>
                 </tr>
               ))}
