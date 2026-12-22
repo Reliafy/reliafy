@@ -1,4 +1,5 @@
 // The calculator's inputs: the reliability inputs row, the "As of now" tick and each block's state now.
+import usePhone from "../../../usePhone.js";
 import { Fragment } from "react";
 import JointBlockSource from "../../../components/JointBlockSource.jsx";
 import { BandControls } from "../../../components/RbdBand.jsx";
@@ -203,6 +204,8 @@ export function CalculateAction({ result, stale, dirty, blocked, countedOnly, ch
 // ``answerAtHorizon`` also reads the answer at a horizon picked in the Reliability view.
 export function WindowControl({ asOf, relView, windowPreset, hpu, unitLabel, unitWords, autoWindow, tMax, tMaxAuto,
                                 setCustomWindow, setTMax, setTMaxAuto, answerAtHorizon }) {
+  // On a phone the hours go in the title: with them the five options broke in the middle of "Custom".
+  const phone = usePhone();
   return (
     <>
       <SegmentedControl
@@ -222,7 +225,7 @@ export function WindowControl({ asOf, relView, windowPreset, hpu, unitLabel, uni
           if (p) answerAtHorizon(value);
         }}
         options={[
-          ...(hpu ? WINDOW_PRESETS.map((w) => ({ value: w.id, label: w.chip })) : []),
+          ...(hpu ? WINDOW_PRESETS.map((w) => ({ value: w.id, label: phone ? w.short : w.chip, title: phone ? w.chip : undefined })) : []),
           relView
             ? { value: "long", label: "Auto", title: "An automatic horizon, sized to the system" }
             : { value: "long", label: "Long run", title: "The long-run (steady-state) availability; figures over time use an automatic horizon" },

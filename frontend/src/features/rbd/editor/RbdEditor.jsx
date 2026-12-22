@@ -10,7 +10,7 @@ import {
   RbdCcfContext, RbdCountedContext, RbdRenameContext, RbdRepairableContext, RbdUnitContext, RbdVoteFixContext, RbdModelNamesContext,
   RbdCalcDataContext,
 } from "../../../components/RbdNodes.jsx";
-import { unitInText } from "../../../components/unitText.js";
+import SegmentedControl from "../../../components/ui/SegmentedControl.jsx";
 import { cardClass } from "../../../components/ui/Card.jsx";
 import Tabs from "../../../components/ui/Tabs.jsx";
 import { builderWidthClass } from "../../../rbdEditorLayout.js";
@@ -253,14 +253,23 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
       toggleFull={toggleFull} pane={pane}
     />
     {askUnit && !savedRbdId && (
-      <div className="rbd-unit-ask" role="group" aria-label="Time unit for this diagram">
-        <span>Times in this diagram are in</span>
+      <div className="rbd-unit-ask" role="group" aria-label="Time unit and repairs for this diagram">
+        <span>Times are in</span>
         <Select className="rbd-unit-ask-select" ariaLabel="Time unit" value={TIME_UNITS.includes(rbdUnit) ? rbdUnit : ""}
                 placeholder={rbdUnit || "Choose a unit"}
                 options={TIME_UNITS} searchable={false}
-                onChange={(v) => { setRbdUnit(v); setAskUnit(false); setConnectHint(`Times are in ${v.toLowerCase()}. Change it any time in Diagram settings.`); }} />
-        <span className="text-muted sm">Every block's times use it; change it any time in Diagram settings.</span>
-        <button type="button" className="ghost sm" onClick={() => setAskUnit(false)}>Keep {unitInText(rbdUnit) || "it"}</button>
+                onChange={setRbdUnit} />
+        {/* Repairs decide what the diagram answers, and only Diagram settings said so (SYS-SIM-01). */}
+        {!network && (
+          <>
+            <span>A block that fails</span>
+            <SegmentedControl size="sm" label="A block that fails" value={repairable ? "repairable" : "non"} onChange={setMode}
+                              options={[{ value: "non", label: "Stays failed", title: "Non-repairable: reliability over time" },
+                                { value: "repairable", label: "Is repaired", title: "Repairable: availability, with a repair time on each block" }]} />
+          </>
+        )}
+        <span className="text-muted sm">Change either any time in Diagram settings.</span>
+        <button type="button" className="ghost sm" onClick={() => setAskUnit(false)}>Done</button>
       </div>
     )}
     {/* The canvas, and beside it the Phased mission pane while it's open (RbdMission.css: without

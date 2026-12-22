@@ -82,7 +82,7 @@ export default function SubsystemModal({ onClose, onPick, exclude = null, repair
                   <tr>
                     <th>Name</th>
                     <th>Kind</th>
-                    <th>Nodes</th>
+                    <th>Blocks</th>
                     <th>Last changed</th>
                   </tr>
                 </thead>
@@ -110,7 +110,7 @@ export default function SubsystemModal({ onClose, onPick, exclude = null, repair
                         {r.reason && <Reason under>{r.reason}</Reason>}
                       </td>
                       <td className="text-muted sm">{r.kind}</td>
-                      <td className={r.reason ? "text-muted" : undefined}>{r.n_nodes}</td>
+                      <td className={r.reason ? "text-muted" : undefined}>{r.n_blocks ?? r.n_nodes}</td>
                       <td className="text-muted sm">
                         {formatDate(parseTimestamp(r.updated_at || r.created_at))}
                       </td>

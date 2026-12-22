@@ -8,7 +8,7 @@ import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { relativeTime } from "../instrument.js";
 import Chip from "../components/ui/Chip.jsx";
 import { missionRbdLine } from "../rbdMission.js";
-import { nestRbds, rbdNames } from "../rbdList.js";
+import { blocksIn, nestRbds, rbdNames } from "../rbdList.js";
 import { SectionHeader, SectionList } from "../components/SectionPage.jsx";
 import SafetyStarterCard from "../components/RbdSafetyStarter.jsx";
 import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/LibRows.jsx";
@@ -196,7 +196,7 @@ export default function RbdHome() {
               {imported.diagrams.map((d, i) => (
                 <tr key={i} className={d.graph ? "is-clickable" : undefined} onClick={d.graph ? () => openImported(d) : undefined}>
                   <td><div className="lib-name">{d.name}</div></td>
-                  <td className="lib-n">{d.graph ? `${d.n_nodes} nodes` : ""}</td>
+                  <td className="lib-n">{d.graph ? `${blocksIn(d.graph)} block${blocksIn(d.graph) === 1 ? "" : "s"}` : ""}</td>
                   <td className="text-muted sm">
                     {d.error ? d.error : d.warnings?.length ? `${d.warnings.length} note${d.warnings.length > 1 ? "s" : ""}` : ""}
                   </td>
@@ -243,7 +243,7 @@ export default function RbdHome() {
               {r.mission && <div className="text-muted sm lib-mission wrap-anywhere">{missionRbdLine(r)}</div>}
               {r.depth > 0 && !r.mission && <div className="text-muted sm lib-mission wrap-anywhere">Part of {parentName(r)}</div>}
             </td>
-            <td className="lib-n lib-opt">{formatCount(r.n_nodes ?? 0)}</td>
+            <td className="lib-n lib-opt">{formatCount(r.n_blocks ?? r.n_nodes ?? 0)}</td>
             <td className="lib-n lib-opt">{formatCount(r.n_edges ?? 0)}</td>
             <td className="text-muted sm lib-opt">{relativeTime(r.updated_at || r.created_at)}</td>
             <RowActions item={r} to={pathOf(r.id)} onDelete={() => onDelete(r)} actions={[

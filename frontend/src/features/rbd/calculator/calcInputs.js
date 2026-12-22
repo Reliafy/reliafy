@@ -8,9 +8,9 @@ import { formatNumber } from "../../../format.js";
 // Window presets for a repairable diagram (#311), in hours.
 // ``chip`` says the length it uses (FLT-J07: a contract month of 720 h isn't the app's 730 h).
 export const WINDOW_PRESETS = [
-  { id: "month", label: "1 month", chip: "1 month (730 h)", hours: 730 },
-  { id: "year", label: "1 year", chip: "1 year (8,760 h)", hours: 8760 },
-  { id: "5y", label: "5 years", chip: "5 years (43,800 h)", hours: 43800 },
+  { id: "month", label: "1 month", short: "1 mo", chip: "1 month (730 h)", hours: 730 },
+  { id: "year", label: "1 year", short: "1 y", chip: "1 year (8,760 h)", hours: 8760 },
+  { id: "5y", label: "5 years", short: "5 y", chip: "5 years (43,800 h)", hours: 43800 },
 ];
 
 // Nodes backed by a proportional-hazards model need covariate values before

@@ -24,9 +24,9 @@ time) or **repairable** (analysed for availability). It's a single choice for
 the whole diagram, because it changes what each block needs and what the results
 mean — you can't mix the two in one diagram.
 
-Open **Modelling → System models → RBDs → New diagram**, open the diagram's settings in the toolbar (the
-button that reads "Hours · Non-repairable") and set **Kind** to
-*Repairable*. (Non-repairable diagrams give you reliability over time; repairable
+Open **Modelling → System models → RBDs → New diagram**. A new diagram asks what happens to a block
+that fails: choose **Is repaired**. On a diagram you already have, open its settings in the toolbar
+(the button that reads "Hours · Non-repairable") and set **Kind** to *Repairable*. (Non-repairable diagrams give you reliability over time; repairable
 ones give you availability — hover the menu for the reminder.)
 
 ![The diagram settings, with Kind set to Repairable](/guides/img/availability-02-system.png)

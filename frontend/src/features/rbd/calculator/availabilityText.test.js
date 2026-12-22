@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { downPerYear, firstFailureStartsText, startChanceText, weakestLink } from "./availabilityText.js";
+import { downPerYear, firstFailureStartsText, headlineMethod, startChanceText, weakestLink } from "./availabilityText.js";
 
 test("down per year comes from the long-run availability, not a short window (#1139)", () => {
   // ANA-CVR-08: a from-now week at 99.8676% read "≈ 11.6 h down per year"; the long run is
@@ -45,4 +45,13 @@ test("the Reliability result says a failed start is a failure at 0 (#1138)", () 
   assert.equal(firstFailureStartsText(starts),
     "Set A 98%, counted once, at the start: a block that fails to start is down from 0, and where that stops the system its first failure is at 0");
   assert.equal(firstFailureStartsText(undefined), null);
+});
+
+test("the headline says how it was found: exact, numerical or simulated", () => {
+  assert.equal(headlineMethod({ long_run_method: { route: "exact" } }), "exact");
+  assert.equal(headlineMethod({ long_run_method: { route: "numerical" } }), "numerical");
+  assert.equal(headlineMethod({ long_run_method: { route: "exact" } }, { simulatedOnly: true }), "simulated");
+  assert.equal(headlineMethod({ availability_basis: "simulation" }), "simulated");
+  // Over a horizon, the horizon's own figure is the headline.
+  assert.equal(headlineMethod({ long_run_method: { route: "exact" }, exact: { method: { mission_availability: "numerical" } } }, { horizonOn: true }), "numerical");
 });

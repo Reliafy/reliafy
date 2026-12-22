@@ -677,3 +677,30 @@ test("two of three added in one step, with a chance of failing", async ({ page, 
   await expect(page.locator(".rbd-fault-tree")).toContainText("0.00725");
   await expectHealthy(page, problems, { label: "two of three in one step" });
 });
+
+// A new diagram asks whether its blocks are repaired, and an availability says how it was found and
+// what the other blocks do while one is down (SYS-SIM-01).
+test("a new diagram with repairs: asked at the start, exact said beside the figure", async ({ page, problems }) => {
+  await open(page, "/systems/b");
+  await page.getByRole("radio", { name: "Is repaired" }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Diagram settings: Hours · Repairable/ })).toBeVisible();
+  for (const [name, life, repair] of [["Feeder", "2000", "24"], ["Crusher", "5000", "48"]]) {
+    await page.getByRole("button", { name: "Add block" }).click();
+    await page.locator(".ovm-item", { hasText: /^Component/ }).click();
+    await page.locator(".react-flow__node-component").last().dblclick();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Block name").fill(name);
+    await dialog.getByLabel(/^Mean life/).first().fill(life);
+    await dialog.getByLabel(/^Mean repair time/).first().fill(repair);
+    await dialog.getByRole("button", { name: "Save block" }).click();
+  }
+  await page.getByRole("tab", { name: "Calculator" }).click();
+  await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  // 2000/2024 × 5000/5048 = 97.87%
+  const answer = page.locator(".rbd-answer").first();
+  await expect(answer).toContainText("97.87%");
+  await expect(answer).toContainText("Exact");
+  await expect(answer).toContainText("While one block is down the others keep running");
+  await expectHealthy(page, problems, { label: "a new repairable diagram" });
+});

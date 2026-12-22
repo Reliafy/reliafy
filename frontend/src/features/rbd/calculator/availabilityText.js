@@ -45,6 +45,13 @@ export function weakestLink(result) {
   return best;
 }
 
+// How the headline availability was found, for the tag beside it: "exact", "numerical" or "simulated".
+export function headlineMethod(result, { simulatedOnly = false, horizonOn = false } = {}) {
+  const route = horizonOn ? result.exact?.method?.mission_availability : result.long_run_method?.route;
+  if (simulatedOnly || result.availability_basis === "simulation" || ["simulated", "simulation", "refused"].includes(route)) return "simulated";
+  return route === "numerical" ? "numerical" : "exact";
+}
+
 // The method, said once (#313): how the figures on the page were found.
 export function methodLine(result, exactOk, hasSim) {
   const exact = result.exact || {};

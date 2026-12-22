@@ -21,7 +21,8 @@ import { importanceRows } from "../../../rbdImportance.js";
 import { intervalWords } from "../../../levels.js";
 import ColumnTip from "../../../components/ui/ColumnTip.jsx";
 import Card from "../../../components/ui/Card.jsx";
-import { pctOf, hoursText, weakestLink, methodLine, windowWords, startChanceText, downPerYear } from "./availabilityText.js";
+import MethodTag from "../../../components/MethodTag.jsx";
+import { pctOf, headlineMethod, hoursText, weakestLink, methodLine, windowWords, startChanceText, downPerYear } from "./availabilityText.js";
 import { DowntimeBars, AvailabilityChart, SimulatedChart } from "./AvailabilityCharts.jsx";
 import { AnswerCard, SifAnswer, AtTimeAnswer } from "./AvailabilityAnswers.jsx";
 import { SimulationActions, QuickTag } from "./SimulationActions.jsx";
@@ -163,6 +164,8 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
     }
   }
 
+  // How the blocks run beside each other changes the figure, so it's said with it.
+  const severalBlocks = Object.keys(result.importance || result.per_node || {}).length > 1;
   const caveats = [
     result.common_cause && !result.common_cause.included && result.common_cause.note
       && !(result.warnings || []).includes(result.common_cause.note) ? result.common_cause.note : null,
@@ -191,6 +194,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           value: (
             <span className="rbd-answer-big cluster inline-flex items-baseline">
               <b>{pctOf(a)}</b>
+              {!result.quick && <MethodTag method={headlineMethod(result, { simulatedOnly, horizonOn })} />}
               <span className="text-muted sm">
                 {over}{simRange && <> · {simRange}</>}{downYear && <> · ≈ {downYear} down per year{downYearWords}</>}
               </span>
@@ -246,7 +250,12 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           ? { label: "Largest single gain", value: <span className="text-muted">Calculating…</span> }
           : best && { label: "Largest single gain", value: best },
       ]}
-      note={caveats.length ? caveats.map((c) => <p key={c}>{c}</p>) : null}
+      note={(caveats.length > 0 || severalBlocks) && (
+        <>
+          {caveats.map((c) => <p key={c}>{c}</p>)}
+          {severalBlocks && <p>While one block is down the others keep running, so more than one can be down at once.</p>}
+        </>
+      )}
     />
   );
 

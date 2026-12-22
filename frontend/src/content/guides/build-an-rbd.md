@@ -116,7 +116,8 @@ diagram a phased mission and type each phase's landings or starts in its box (se
 Calculator, a block can instead have a **usage rate** as a fallback (open the
 block: for example "Cycles per hour: 30", so 3,000 cycles at 30 an hour is 100
 hours). Until one of these is set, the block is flagged ("! count cycles on
-phases") and no number is worked out: Reliafy never reads cycles as hours. **Kind** says what the diagram is: **Non-repairable** (reliability over
+phases") and no number is worked out: Reliafy never reads cycles as hours. A new diagram asks its unit, and whether a block that fails **Stays failed** or **Is
+repaired**, above the canvas. **Kind** says what the diagram is: **Non-repairable** (reliability over
 time, this guide), **Repairable** (availability) or **Network**. The **Safety
 function** switch is there too. The **⋯** menu at the right holds the rest,
 including **Auto-arrange** to tidy the layout.
