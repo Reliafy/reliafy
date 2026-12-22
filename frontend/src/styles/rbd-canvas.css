@@ -391,6 +391,8 @@
 }
 /* A row of a model's parameters (compact Fields): each about 150px, shrinking on a phone. */
 .param-fields > .field { flex: 0 1 150px; min-width: 0; }
+/* The mean, taken as quoted ("35 per million hours"): room for it and for the line that says so. */
+.param-fields > .field.param-mean { flex-basis: 320px; }
 
 /* Handles are quiet until a block is hovered or selected (then the accent:
    where to drag from). */

@@ -103,3 +103,11 @@ export function meanLooksLikeRate(text, others, unit) {
       + `If it's a failure rate, ${readEntry(use, unit, "mean").note}.`,
   };
 }
+
+// A small failure rate under the mean typed, as a datasheet gives it: "Failure rate λ 20 per million
+// hours", not "2e-5 per hour". Null for anything else (its own label and value are shown).
+export function smallRateText(param, unit) {
+  const v = Number(param?.value);
+  if (param?.name !== "failure_rate" || !(v > 0 && v < 1e-3)) return null;
+  return `Failure rate λ ${formatNumber(v * 1e6, { sig: 4 })} per million ${unitInText(unit) || "time units"}`;
+}

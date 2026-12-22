@@ -5,14 +5,13 @@ import { MCP_CONTACT } from "../appConfig.js";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import { PasteIcon, RbdIcon, UploadIcon, WaveIcon } from "./icons.jsx";
 import { SAMPLE_MODEL } from "../firstRun.js";
-import { withLaunch } from "../walkthroughs.js";
 import { ShowMeHow } from "./Walkthrough.jsx";
 import Card from "./ui/Card.jsx";
 
 // First-run starts (#194). Each start reports one client event (allowlisted in
 // backend/routers/telemetry.py), so first actions can be counted against
 // signups. ``upload`` (#312) is only on Home's "Start here".
-function starts({ sampleModelId, sampleRbdId }, { upload = false } = {}) {
+function starts({ sampleModelId }, { upload = false } = {}) {
   const list = [];
   if (upload) {
     list.push({
@@ -52,15 +51,14 @@ function starts({ sampleModelId, sampleRbdId }, { upload = false } = {}) {
   }
   list.push({
     key: "rbd",
-    // The sample diagram opens with its walkthrough, once per user (#32).
-    to: sampleRbdId ? withLaunch(`/systems/b/${sampleRbdId}`, "rbd", { auto: true }) : "/systems/b",
+    // A blank diagram, as the title says: the worked sample took people who wanted their own to one they
+    // couldn't change (persona runs, Dec 2026). It's the tour under the cards.
+    to: "/systems/b",
     onClick: () => trackEvent("first_run_rbd"),
     icon: <RbdIcon />,
     title: "Build a block diagram",
-    body: sampleRbdId
-      ? "Open a worked diagram, a controller and two pumps, then save a copy and change it to match your system."
-      : "Lay out blocks in series and parallel and get the system's reliability.",
-    cta: sampleRbdId ? "Open diagram" : "New diagram",
+    body: "Lay out blocks in series and parallel, each with its MTBF or a fitted model, and get the system's reliability.",
+    cta: "New diagram",
     short: "Build a block diagram",
   });
   return list;
@@ -93,7 +91,7 @@ function AgentLine() {
 export function StartHere({ info, sampleModelId = null }) {
   if (info === null) return null;
   const first = !!info;
-  const ids = first ? info : { sampleModelId, sampleRbdId: null };
+  const ids = first ? info : { sampleModelId };
   return (
     <Card as="section" className="first-run" aria-labelledby="first-run-title">
       <h2 id="first-run-title">Start here</h2>
@@ -142,7 +140,7 @@ export function StartHereCompact({ sampleModelId = null }) {
     <Card as="section" size="inner" pad="sm" className="first-run first-run-lite start-compact" aria-label="Start something new">
       <div className="cluster">
         <span className="first-run-lite-label">Start something new</span>
-        {starts({ sampleModelId, sampleRbdId: null }, { upload: true }).map((s) => (
+        {starts({ sampleModelId }, { upload: true }).map((s) => (
           <Link key={s.key} className="first-run-chip" to={s.to} onClick={s.onClick}>
             {s.icon}
             {s.short || s.title}

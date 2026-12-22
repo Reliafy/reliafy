@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { exponentialMean, meanLooksLikeRate, numberEntryError, pickerStartSource, readEntry, typicalLife } from "./modelPickerSource.js";
+import { exponentialMean, meanLooksLikeRate, numberEntryError, pickerStartSource, smallRateText, readEntry, typicalLife } from "./modelPickerSource.js";
 
 test("the picker reopens on the tab the user chose, not Mean (NET-J04)", () => {
   // A new RBD block: Mean first, as before.
@@ -81,4 +81,10 @@ test("the picker holds the block while a newly picked saved model loads, and has
   assert.ok(pick.indexOf("onChange(null);") > 0 && pick.indexOf("onChange(null);") < firstAwait);
   // NEW-J22: number boxes let a half-typed "12e" stand while the model kept the last number.
   assert.doesNotMatch(src, /type="number"/);
+});
+
+test("a small failure rate under the mean reads as a datasheet gives it, never 2e-5", () => {
+  assert.equal(smallRateText({ name: "failure_rate", value: 2e-5 }, "Hours"), "Failure rate λ 20 per million hours");
+  assert.equal(smallRateText({ name: "failure_rate", value: 0.5 }, "Hours"), null); // its own label says it
+  assert.equal(smallRateText({ name: "beta", value: 0.01 }, "Hours"), null);
 });

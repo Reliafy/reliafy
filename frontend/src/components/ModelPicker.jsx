@@ -13,7 +13,7 @@ import { blockConversion } from "../unitConvert.js";
 import { formatNumber, formatPlain, roundSig } from "../format.js";
 import Button from "./ui/Button.jsx";
 import { rateLooksLikeMean } from "../rateCheck.js";
-import { exponentialMean, meanLooksLikeRate, numberEntryError, pickerStartSource, readEntry } from "../modelPickerSource.js";
+import { exponentialMean, meanLooksLikeRate, numberEntryError, pickerStartSource, readEntry, smallRateText } from "../modelPickerSource.js";
 import ExponentialLifeField from "./ExponentialLifeField.jsx";
 import { exponentialRate } from "../explorerModels.js";
 import { DEG, degradationLifeRef, latestOnly, savedModelRef, twoClockAt } from "../modelNext.js";
@@ -394,8 +394,10 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
             emitMean(id, meanVal, nextGiven);
           })}
           <div className="param-fields">
-            <Field label={`${meanEntry}${u ? ` (${u})` : ""}`} size="compact" error={numberEntryError(meanVal, unit, "mean")}
-                   help={readEntry(meanVal, unit, "mean")?.note}>
+            <Field label={`${meanEntry}${u ? ` (${u})` : ""}`} size="compact" className="param-mean" error={numberEntryError(meanVal, unit, "mean")}
+                   // Before anything's typed: that it takes a figure as the supplier quotes it.
+                   help={readEntry(meanVal, unit, "mean")?.note || (String(meanVal).trim() ? null
+                     : repairEntry ? "As quoted: 8, 30 min or 2 days." : "As quoted: 60,000, 12 years or 35 per million hours.")}>
               <TextInput
                 type="text" inputMode="decimal"
                 value={meanVal}
@@ -432,7 +434,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
           {meanOut?.params && (
             <p className="rbd-dlg-echo text-muted sm">
               {meanOut.params
-                .map((p) => `${paramLabel(meanDistId, p.name, unit)} ${formatNumber(p.value, { sig: 4 })}`)
+                .map((p) => smallRateText(p, unit) || `${paramLabel(meanDistId, p.name, unit)} ${formatNumber(p.value, { sig: 4 })}`)
                 .join(" · ")}
             </p>
           )}
