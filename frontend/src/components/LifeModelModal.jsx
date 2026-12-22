@@ -81,7 +81,8 @@ export function BlockNameField({ value, onChange, placeholder = "e.g. Feed pump 
 export default function LifeModelModal({ initial, onClose, onSubmit, repairable = false, crews = false,
                                          safety = false, capacity = false, jointBlock = false, conditions = [],
                                          nodeId = null, onEditPlan = null, tree = null, onTreeLink = null,
-                                         canNeverFail = false, countKind = null, otherLives = null, units = null }) {
+                                         canNeverFail = false, countKind = null, otherLives = null, units = null,
+                                         startSource = null }) {
   // A Series or Parallel (n identical) block: its count is here as well as on its menu.
   const [count, setCount] = useState(String(initial?.n ?? 2));
   const countOk = !countKind || !countError(count);
@@ -126,7 +127,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   const [mixture, setMixture] = useState(isMixture(initial?.model) && initial?.model?.source !== "saved");
   // The picker's tab and its last model: ticking Two failure modes or Degrades in stages hides the
   // picker, and unticking shows it again on the tab and values the user had (NET-J04), never back on Mean.
-  const picked = useRef({ source: null, model: undefined });
+  const picked = useRef({ source: startSource?.("mean") ?? null, model: undefined });
   const onPickerSource = useCallback((src) => { picked.current.source = src; }, []);
   const onPickerModel = (m) => { picked.current.model = m; setModel(m); };
   const restorePick = () => (picked.current.model !== undefined ? picked.current.model : null);

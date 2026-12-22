@@ -145,7 +145,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
       // Fits by failure mode (#177) have no single life distribution to pick.
       .then((d) => setSaved(d.models.filter((m) => m.kind !== "competing_risks"
         && !(rbdBlock && m.kind === "nonparametric")
-        // A per-demand fit is a chance per demand, not a life: picked under One-shot.
+        // A per-demand fit is a chance per demand, not a life: picked under Fixed reliability.
         && !(rbdBlock && m.kind === "per_demand"))))
       .catch(() => {})
       .finally(() => setSavedLoaded(true));
@@ -372,7 +372,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
           { value: "params", label: "Type parameters" },
           ...(meanEntry ? [{ value: "mean", label: "Mean" }] : []),
           ...(wear ? [{ value: "wear", label: "Wear", title: "Wear that builds up to a limit (a liner worn to 12 mm): its life from the wear measured today" }] : []),
-          ...(oneShot ? [{ value: "oneshot", label: "One-shot", title: "A chance per demand: it works or fails each time it's called on (an igniter, a relay)" }] : []),
+          ...(oneShot ? [{ value: "oneshot", label: "Fixed reliability", title: "A chance of working that isn't a life: 98% for the mission, or one-shot, each time it's called on (an igniter, a relay)" }] : []),
           ...(joint ? [{ value: "joint", label: "Condition and life", title: "One unit of a condition and life model (remaining life from its readings)" }] : []),
         ]}
       />}

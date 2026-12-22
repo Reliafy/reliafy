@@ -5,7 +5,7 @@
 import { saveBlob } from "./download.js";
 import { formatProbability } from "./format.js";
 import { AXIS, CATEGORY, INK, MUTED, REFERENCE, SURFACE, chartFileName } from "./plotTheme.js";
-import { AND_PATH, LEVEL_H, NODE_W, OR_PATH } from "./faultTreeLayout.js";
+import { AND_PATH, LEVEL_H, NODE_W, OR_PATH, TITLE_LINES, TOP_TITLE_LINES, wrapWords } from "./faultTreeLayout.js";
 
 const FONT = "Arial, Helvetica, sans-serif";
 const TITLE = 16;
@@ -16,28 +16,6 @@ const HEAD = 64;
 const PINK = CATEGORY.pink; // a common-cause group's shared cause, as on the page
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-
-// A name over up to three lines of its box; a longer one ends in "…".
-export function wrapWords(text, chars = 18, lines = 3) {
-  const out = [""];
-  for (let word of String(text ?? "").trim().split(/\s+/)) {
-    while (word) {
-      const last = out[out.length - 1];
-      const room = chars - (last ? last.length + 1 : 0);
-      if (word.length <= room) {
-        out[out.length - 1] = last ? `${last} ${word}` : word;
-        word = "";
-      } else if (last) out.push("");
-      else {
-        out[out.length - 1] = word.slice(0, chars);
-        word = word.slice(chars);
-        if (word) out.push("");
-      }
-    }
-  }
-  if (out.length <= lines) return out;
-  return [...out.slice(0, lines - 1), `${out[lines - 1].slice(0, chars - 1)}…`];
-}
 
 const words = (x, y, text, { size = SMALL, weight = 400, fill = INK, anchor = "middle" } = {}) =>
   `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}">${esc(text)}</text>`;
@@ -66,7 +44,7 @@ function drawNode(n, x, y, textOf) {
   const gate = n.kind === "gate" ? n.gate : null;
   const shared = !gate && n.event.node_type === "ccf";
   const { title, sub } = gate ? textOf(gate) : { title: n.event.label, sub: null };
-  const lines = wrapWords(title);
+  const lines = wrapWords(title, 18, gate?.role === "top" ? TOP_TITLE_LINES : TITLE_LINES);
   const under = sub ? wrapWords(sub, 26, 2) : [];
   const h = Math.max(62, 14 + lines.length * LINE + under.length * 16 + 20);
   const p = formatProbability(gate ? gate.probability : n.event.probability);
@@ -92,10 +70,9 @@ function drawNode(n, x, y, textOf) {
 export function faultTreeSvg(placed, { textOf, heading, answer }) {
   const minX = Math.min(...placed.map((p) => p.x));
   const maxX = Math.max(...placed.map((p) => p.x + NODE_W));
-  const depth = Math.max(...placed.map((p) => p.y)) / LEVEL_H;
   const least = Math.max(maxX - minX, 9 * Math.max(String(heading).length, String(answer).length));
   const width = Math.ceil(least + 2 * MARGIN);
-  const height = Math.ceil(HEAD + (depth + 1) * LEVEL_H + 2 * MARGIN);
+  const height = Math.ceil(HEAD + Math.max(...placed.map((p) => p.y)) + LEVEL_H + 2 * MARGIN);
   const dx = MARGIN - minX;
   const dy = MARGIN + HEAD;
   const feet = new Map();

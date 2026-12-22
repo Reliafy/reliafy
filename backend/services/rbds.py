@@ -175,7 +175,8 @@ def public_graph(graph: dict) -> dict:
         if isinstance(data.get("rbd"), dict):
             data["rbd"] = {"name": data["rbd"].get("name")}
         nodes.append({**n, "data": data})
-    return {**graph, "nodes": nodes}
+    # The Design and Targets tabs' settings (prices, targets) stay with the diagram's own people.
+    return {**{k: v for k, v in graph.items() if k != "tab_settings"}, "nodes": nodes}
 
 
 def resolvers(db, owner_id):
@@ -473,6 +474,8 @@ _UI_ONLY_KEYS = frozenset({
     "position", "positionAbsolute", "selected", "dragging", "width", "height",
     "className", "measured", "style", "sourcePosition", "targetPosition",
     "deletable", "hidden", "zIndex",
+    # Whether a one-shot block's chance was typed as one of failing: how its dialog reopens.
+    "typed_as",
 })
 
 AVAILABILITY_CACHE_VERSION = 1

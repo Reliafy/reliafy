@@ -2,7 +2,7 @@
 // load-sharing, standby and sub-system; Connect to; the diagram's costs, crews and safety
 // function; Save and Save as new.
 import LifeModelModal from "../../../components/LifeModelModal.jsx";
-import { typicalLife } from "../../../modelPickerSource.js";
+import { sourceLikeOthers, typicalLife } from "../../../modelPickerSource.js";
 import CcfModal from "../../../components/CcfModal.jsx";
 import KNodeModal from "../../../components/KNodeModal.jsx";
 import CountModal from "../../../components/CountModal.jsx";
@@ -41,6 +41,7 @@ export default function EditorDialogs({
           canNeverFail={nodes.find((n) => n.id === modalNodeId)?.type === "component"}
           conditions={conditions}
           nodeId={modalNodeId}
+          startSource={(meanEntry) => sourceLikeOthers(nodes, modalNodeId, meanEntry)}
           otherLives={nodes.filter((n) => n.id !== modalNodeId).map((n) => typicalLife(n.data?.model)).filter(Boolean)}
           onClose={() => {
             setModal(null);

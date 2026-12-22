@@ -59,7 +59,7 @@ export default function EditorCanvas({
         multiSelectionKeyCode={["Meta", "Control", "Shift"]}
         defaultEdgeOptions={EDGE_OPTIONS}
         fitView
-        fitViewOptions={fitOptionsFor(typeof window !== "undefined" ? window.innerWidth : 0, embedded)}
+        fitViewOptions={{ ...fitOptionsFor(typeof window !== "undefined" ? window.innerWidth : 0, embedded), duration: 0 }}
         minZoom={0.2}
         proOptions={{ hideAttribution: true }}
       >

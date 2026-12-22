@@ -3,13 +3,17 @@ import Fold from "./ui/Fold.jsx";
 import { allocateRbd } from "../api.js";
 import { diagramGap } from "../rbdReadiness.js";
 import { pctNear1 } from "../rbdCapacity.js";
-import { formatNumber, roundSig } from "../format.js";
+import { formatNumber } from "../format.js";
+import { keepTab, tabSettings } from "../tabSettings.js";
+import { sameAtAnyTime } from "../oneShot.js";
+import { csvFileName } from "../csv.js";
+import CsvButton from "./CsvButton.jsx";
 import RbdEmptyState from "./RbdEmptyState.jsx";
 import Select from "./Select.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { graphSignature } from "./RbdValidation.jsx";
-import { modelMean, unitAbbr } from "./rbdModelText.js";
+import { unitAbbr } from "./rbdModelText.js";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { percentApiMessage } from "../percent.js";
@@ -110,18 +114,6 @@ const COLUMNS = {
 
 const num = (v) => (v === "" || v == null ? null : Number(v));
 
-// A starting mission time: a quarter of the shortest mean life (the block
-// dialogs' own mean, rbdModelText's).
-function suggestTime(nodes) {
-  const lives = [];
-  for (const n of nodes) {
-    const mean = modelMean(n.data?.model);
-    if (mean > 0) lives.push(mean);
-  }
-  if (!lives.length) return "";
-  return String(roundSig(Math.min(...lives) / 4, 2));
-}
-
 function MethodHelp({ methods }) {
   return (
     <Fold className="rbd-targets-help" title="How the methods compare">
@@ -146,8 +138,19 @@ function MethodHelp({ methods }) {
   );
 }
 
-// ``needsLife``: the blocks with no life model yet ([{id, label}], the builder's own check).
-export default function RbdTargets({ graph, onBuild, needsLife = [] }) {
+// The settings that can put a target out of reach, by the block that has them.
+function limitsInUse(blocks, opts, columns) {
+  const named = (test) => blocks.filter((n) => test(opts[n.id] || {})).map((n) => n.data?.label || n.id).join(", ");
+  const set = (o, k) => o[k] !== undefined && o[k] !== "";
+  const fixed = columns.includes("fixed") ? named((o) => o.fixed) : "";
+  const none = columns.includes("weight") ? named((o) => set(o, "weight") && Number(o.weight) === 0) : "";
+  const limit = named((o) => ["max", "max_mttf", "min_mttr"].some((k) => columns.includes(k) && set(o, k)));
+  return [fixed && `Fixed: ${fixed}.`, none && `Weight 0: ${none}.`, limit && `With a limit: ${limit}.`].filter(Boolean);
+}
+
+// ``needsLife``: the blocks with no life model yet ([{id, label}], the builder's own check). ``kept``
+// and ``onKeep``: the tab's settings as the diagram keeps them (tabSettings.js), and what changes them.
+export default function RbdTargets({ graph, onBuild, needsLife = [], kept = null, onKeep = null }) {
   const repairable = !!graph.repairable;
   const nodes = graph.nodes || [];
   const blocks = useMemo(
@@ -155,12 +158,10 @@ export default function RbdTargets({ graph, onBuild, needsLife = [] }) {
     [nodes]
   );
   const methods = repairable ? REPAIRABLE_METHODS : NONREPAIRABLE_METHODS;
-  const [method, setMethod] = useState(null); // null: the first of the diagram's kind
-  const [apportion, setApportion] = useState("cost_based");
-  const [levers, setLevers] = useState("both");
-  const [target, setTarget] = useState(null);
-  const [t, setT] = useState(null);
-  const [opts, setOpts] = useState({}); // {nodeId: {fixed, weight, max, …}}
+  const [own, setOwn] = useState(null);
+  const keep = onKeep || setOwn;
+  const { method, apportion, levers, target, t, blocks: opts } = tabSettings(onKeep ? kept : own, "targets");
+  const set = (patch) => keep((k) => keepTab(k, "targets", patch));
   const [phase, setPhase] = useState("idle");
   const [error, setError] = useState(null); // {message, reachable?}
   const [run, setRun] = useState(null); // {result, sig}
@@ -172,21 +173,27 @@ export default function RbdTargets({ graph, onBuild, needsLife = [] }) {
   const needsLives = bare.length > 0 && !STRUCTURE_METHODS.includes(chosen);
   const about = methods.find((m) => m.value === chosen);
   const targetValue = target ?? (repairable ? "99.9" : "99");
-  const tValue = t ?? suggestTime(blocks);
+  // Every block works or doesn't, whatever the time: none is asked for.
+  const timeless = !repairable && sameAtAnyTime(nodes);
+  const tValue = timeless ? "1" : t;
   const sig = graphSignature(graph);
   const unit = graph.unit || "";
   const u = unitAbbr(unit) ? ` ${unitAbbr(unit)}` : unit ? ` ${unit.toLowerCase()}` : "";
   const columnKey = chosen === "availability" && COLUMNS[`availability:${apportion}`] ? `availability:${apportion}` : chosen;
   const columns = COLUMNS[columnKey] || [];
 
-  // A refusal goes once what it refused has changed.
-  const asked = `${chosen}|${targetValue}|${tValue}|${sig}`;
+  // What an answer, or a refusal, is for: the diagram and every setting.
+  const asked = JSON.stringify([chosen, targetValue, tValue, sig, columns, opts, apportion, levers]);
   useEffect(() => { setError(null); }, [asked]);
 
   const gap = diagramGap(graph);
   if (gap) return <RbdEmptyState gap={gap} goal="set a target for it" onBuild={onBuild} />;
 
-  const setOpt = (id, key, value) => setOpts((o) => ({ ...o, [id]: { ...(o[id] || {}), [key]: value } }));
+  const setOpt = (id, key, value) => keep((k) => {
+    const rows = tabSettings(k, "targets").blocks;
+    return keepTab(k, "targets", { blocks: { ...rows, [id]: { ...rows[id], [key]: value } } }, new Set(nodes.map((n) => n.id)));
+  });
+  const needsTime = !repairable && !timeless && !STRUCTURE_METHODS.includes(chosen) && !(Number(tValue) > 0);
   const options = () => {
     const out = {};
     const pick = (key, scale = 1) => {
@@ -228,7 +235,9 @@ export default function RbdTargets({ graph, onBuild, needsLife = [] }) {
         t: repairable ? null : num(tValue),
         options: options(),
       });
-      setRun({ result, sig });
+      setRun({ result, sig, method: about.label,
+        unweighted: chosen === "simple" ? blocks.filter((n) => Number(opts[n.id]?.weight || 1) === 0).map((n) => n.id) : [],
+        asked: JSON.stringify([chosen, goal, tValue, sig, columns, opts, apportion, levers]) });
     } catch (e) {
       setRun(null);
       setError({ message: percentApiMessage(e.message), reachable: e.data?.reachable || null });
@@ -238,7 +247,7 @@ export default function RbdTargets({ graph, onBuild, needsLife = [] }) {
   };
 
   const result = run?.result;
-  const stale = run != null && run.sig !== sig;
+  const stale = run != null && run.asked !== asked;
   const measure = repairable ? "availability" : "reliability";
 
   // An unreachable target: the range, and one step to the most it can reach.
@@ -246,6 +255,9 @@ export default function RbdTargets({ graph, onBuild, needsLife = [] }) {
   const reachable = reach && reach.high > 0
     ? Number((Math.floor(reach.high * (reach.high_reached ? 1e5 : 1e5 - 1e-3)) / 1e3).toFixed(3))
     : null;
+
+  const canTry = reachable != null && reachable > 0 && reach.high_reached;
+  const limits = reach ? limitsInUse(blocks, opts, columns) : [];
 
   return (
     <div className="rbd-targets">
@@ -255,19 +267,19 @@ export default function RbdTargets({ graph, onBuild, needsLife = [] }) {
 
       <div className="calc-controls rbd-targets-controls">
         <PercentField label={`Target ${repairable ? "availability" : "reliability"}`} value={targetValue}
-          onChange={setTarget} check={targetCheck.checks.target} />
-        {!repairable && (
+          onChange={(v) => set({ target: v })} check={targetCheck.checks.target} />
+        {!repairable && !timeless && (
           <Field label="Mission time" optional={STRUCTURE_METHODS.includes(chosen)}>
             <QuantityInput label={`Mission time${unit ? ` (${unit.toLowerCase()})` : ""}`} unit={unit ? unit.toLowerCase() : null}
-                           min="0" chars={8} value={tValue} onChange={setT} />
+                           min="0" chars={8} value={tValue} onChange={(v) => set({ t: v })} />
           </Field>
         )}
         <Field label="Method" className="rbd-targets-method">
-          <Select value={chosen} onChange={setMethod} options={methods.map((m) => ({ value: m.value, label: m.label }))} />
+          <Select value={chosen} onChange={(v) => set({ method: v })} options={methods.map((m) => ({ value: m.value, label: m.label }))} />
         </Field>
         {chosen === "availability" && (
           <Field label="Apportion by" className="rbd-targets-method">
-            <Select value={apportion} onChange={setApportion} options={APPORTION} />
+            <Select value={apportion} onChange={(v) => set({ apportion: v })} options={APPORTION} />
           </Field>
         )}
         {chosen === "mttf_mttr" && (
@@ -276,7 +288,7 @@ export default function RbdTargets({ graph, onBuild, needsLife = [] }) {
             <SegmentedControl
               label="Change"
               value={levers}
-              onChange={setLevers}
+              onChange={(v) => set({ levers: v })}
               options={[
                 { value: "both", label: "Both" },
                 { value: "mttf", label: "Mean life" },
@@ -285,9 +297,10 @@ export default function RbdTargets({ graph, onBuild, needsLife = [] }) {
             />
           </div>
         )}
-        <button type="button" onClick={() => allocate()} disabled={phase === "working" || !blocks.length || !targetCheck.ready || needsLives}>
+        <button type="button" onClick={() => allocate()} disabled={phase === "working" || !blocks.length || !targetCheck.ready || needsLives || needsTime}>
           {phase === "working" ? "Allocating…" : "Allocate"}
         </button>
+        {needsTime && !needsLives && <Reason>Type a mission time first</Reason>}
         {needsLives && (
           <Reason>{about.label} starts from how reliable each block is now, and {bare.length === 1 ? "this one has" : "these have"} no
             life yet: {bare.map((b) => b.label).join(", ")}. Equal and Simple (weighted) need none.</Reason>
@@ -359,25 +372,30 @@ export default function RbdTargets({ graph, onBuild, needsLife = [] }) {
             { label: `Target ${measure}`, value: `${String(targetValue).trim()}%`, hint: "not reachable this way", tone: "bad" },
             { label: `Reachable ${measure}`,
               value: reach.low != null ? `${pctNear1(reach.low)} to ${pctNear1(reach.high)}` : pctNear1(reach.high),
-              hint: reach.high_reached ? undefined : "the upper end is approached, not reached" },
+              hint: reach.high_reached ? undefined : "the upper end only if every other block never fails" },
           ]}
         >
-          Lower the target, free fixed blocks or raise their limits.{" "}
-          {reachable != null && reachable > 0 && (
-            <button type="button" className="link" onClick={() => { setTarget(String(reachable)); allocate(String(reachable)); }}>
-              Try {reachable}%
-            </button>
+          {(limits.length > 0 || canTry) && (
+            <>
+              {limits.join(" ")}{" "}
+              {canTry && (
+                <button type="button" className="link" onClick={() => { set({ target: String(reachable) }); allocate(String(reachable)); }}>
+                  Try {reachable}%
+                </button>
+              )}
+            </>
           )}
         </ResultSummary>
       )}
       {error && !reach && <Callout tone="danger">{error.message}</Callout>}
 
-      {result && <TargetResult result={result} stale={stale} unit={u} />}
+      {result && <TargetResult result={result} method={run.method} unweighted={run.unweighted} stale={stale}
+                               changed={run.sig !== sig ? "diagram has" : "settings have"} unit={u} timeless={timeless} />}
     </div>
   );
 }
 
-function TargetResult({ result, stale, unit }) {
+function TargetResult({ result, method, stale, changed, unit, timeless, unweighted }) {
   const repairable = result.kind === "availability";
   const measure = repairable ? "availability" : "reliability";
   const rows = result.blocks;
@@ -386,14 +404,22 @@ function TargetResult({ result, stale, unit }) {
   const raise = compared.filter((b) => b.required > b.current * (1 + 1e-9) + 1e-12);
   const known = result.system.current != null;
   const met = known && result.system.current >= result.target - 1e-12;
-  const at = repairable || result.t == null ? "" : ` at ${formatNumber(result.t)}${unit}`;
+  const at = repairable || timeless || result.t == null ? "" : ` at ${formatNumber(result.t)}${unit}`;
   const showMeans = rows.some((b) => b.required_mttf != null);
   const showLevers = repairable && rows.some((b) => b.mttf != null);
   const life = (v) => (v == null ? "—" : `${formatNumber(v)}${unit}`);
+  const inUnit = unit.trim() ? ` (${unit.trim()})` : "";
+  // The table as a file, at full precision: what to send a supplier.
+  const csv = () => [
+    ["Block", compared.length > 0 && `${measure} now`, `${measure} needed`, showMeans && `Mean life needed${inUnit}`,
+      showLevers && `Mean life to give it${inUnit}`, showLevers && `Repair time to give it${inUnit}`],
+    ...rows.map((b) => [b.label, compared.length > 0 && (b.current ?? ""), b.required, showMeans && (b.required_mttf ?? ""),
+      showLevers && (b.mttf ?? ""), showLevers && (b.mttr ?? "")]),
+  ].map((r) => r.filter((v) => v !== false));
 
   return (
     <div className={"rbd-targets-result" + (stale ? " stale" : "")}>
-      {stale && <Callout tone="warning">The diagram has changed since: allocate again to update.</Callout>}
+      {stale && <Callout tone="warning">The {changed} changed since: allocate again to update.</Callout>}
       <ResultSummary
         stats={[
           { label: `Target ${measure}${at}`, value: pctNear1(result.target),
@@ -403,6 +429,10 @@ function TargetResult({ result, stale, unit }) {
           compared.length > 0 && { label: "Blocks to improve", value: `${raise.length} of ${compared.length}` },
         ].filter(Boolean)}
       />
+      <div className="cluster justify-between">
+        <div className="rbd-section-head">What each block needs · {method}</div>
+        <CsvButton rows={csv} filename={csvFileName(`${measure} targets`)} what="the targets" />
+      </div>
       <ScrollCue className="rbd-design-scroll rbd-targets-grid">
         <table className="table table-numbers">
           <thead>
@@ -424,6 +454,7 @@ function TargetResult({ result, stale, unit }) {
                   <td className="rbd-design-block">
                     {b.label}
                     {b.fixed && <span className="text-muted sm"> · fixed</span>}
+                    {unweighted.includes(b.id) && <span className="text-muted sm"> · weight 0: left where the method starts</span>}
                     {b.kept && !b.fixed && <span className="text-muted sm"> · keeps its own</span>}
                   </td>
                   {compared.length > 0 && <td>{pctNear1(b.current)}</td>}

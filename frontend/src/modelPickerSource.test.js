@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { exponentialMean, meanLooksLikeRate, numberEntryError, pickerStartSource, smallRateText, readEntry, typicalLife } from "./modelPickerSource.js";
+import { exponentialMean, meanLooksLikeRate, numberEntryError, pickerStartSource, smallRateText, sourceLikeOthers, readEntry, typicalLife } from "./modelPickerSource.js";
 
 test("the picker reopens on the tab the user chose, not Mean (NET-J04)", () => {
   // A new RBD block: Mean first, as before.
@@ -87,4 +87,17 @@ test("a small failure rate under the mean reads as a datasheet gives it, never 2
   assert.equal(smallRateText({ name: "failure_rate", value: 2e-5 }, "Hours"), "Failure rate λ 20 per million hours");
   assert.equal(smallRateText({ name: "failure_rate", value: 0.5 }, "Hours"), null); // its own label says it
   assert.equal(smallRateText({ name: "beta", value: 0.01 }, "Hours"), null);
+});
+
+test("a new block starts on the form the diagram's last one used (SYS-DSN-01)", () => {
+  const block = (id, model, type = "component") => ({ id, type, data: model ? { model } : {} });
+  const shot = { kind: "per_demand", source: "params", reliability: 0.95 };
+  const weibull = { source: "params", distribution_id: "weibull", params: [{ name: "alpha", value: 100 }, { name: "beta", value: 2 }] };
+  const mean = { source: "params", distribution_id: "exponential", params: [{ name: "failure_rate", value: 0.001 }] };
+  assert.equal(sourceLikeOthers([block("a", shot), block("b")], "b", "mean"), "oneshot");
+  assert.equal(sourceLikeOthers([block("a", shot), block("b", weibull), block("c")], "c", "mean"), "params");
+  assert.equal(sourceLikeOthers([block("a", mean), block("b")], "b", "mean"), "mean");
+  // Its own model, or nothing to go by: as before.
+  assert.equal(sourceLikeOthers([block("a", shot), block("b", weibull)], "b", "mean"), null);
+  assert.equal(sourceLikeOthers([block("b")], "b", "mean"), null);
 });

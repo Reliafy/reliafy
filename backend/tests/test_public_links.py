@@ -301,3 +301,24 @@ def test_recurrent_model_public_link(client):
     client.delete(f"/api/recurrent/models/{rm_id}")
     client.act_as(None)
     assert client.get(f"/api/public/{token}").status_code == 404
+
+
+def test_the_design_and_targets_settings_stay_off_the_shared_page():
+    """Prices and targets typed on a diagram's own tabs are kept with it, not shown with its link."""
+    from backend.services.rbds import public_graph
+
+    graph = {"nodes": [], "edges": [], "unit": "Hours",
+             "tab_settings": {"design": {"blocks": {"c1": {"cost": "6000"}}}, "targets": {"t": "500"}}}
+    assert public_graph(graph) == {"nodes": [], "edges": [], "unit": "Hours"}
+    assert "tab_settings" in graph  # the saved diagram is untouched
+
+
+def test_how_a_chance_was_typed_does_not_make_a_saved_result_out_of_date():
+    from backend.services.rbds import canonical_analysis_graph
+
+    def graph(**extra):
+        model = {"kind": "per_demand", "source": "params", "reliability": 0.9, **extra}
+        return {"nodes": [{"id": "a", "type": "component", "data": {"label": "A", "model": model}}], "edges": []}
+
+    assert canonical_analysis_graph(graph(typed_as="fails")) == canonical_analysis_graph(graph())
+    assert canonical_analysis_graph({**graph(), "tab_settings": {"targets": {"t": "5"}}}) == canonical_analysis_graph(graph())

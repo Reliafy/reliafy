@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildTree, gateText, layout } from "./faultTreeLayout.js";
-import { faultTreeSvg, pngScale, wrapWords } from "./faultTreePicture.js";
+import { buildTree, gateText, layout, wrapWords } from "./faultTreeLayout.js";
+import { faultTreeSvg, pngScale } from "./faultTreePicture.js";
 
 const event = (id, probability) => ({ id, label: id === "a" ? "Valve <A> & seat" : `Pump ${id}`, probability });
 const result = {
@@ -48,4 +48,20 @@ test("a PNG is drawn at twice the size, less for a tree a browser couldn't hold"
   assert.ok(pngScale(20000, 800) <= 0.8);
   const s = pngScale(12000, 12000);
   assert.ok(12000 * s * 12000 * s <= 1.0001e8);
+});
+
+test("a long diagram name shows whole in the top event and pushes the rest of the tree down", () => {
+  const tree = buildTree(result, new Set(), new Set());
+  const at = (name) => {
+    const placed = layout(tree.root, (g) => gateText(g, tree.events, tree.gates, name));
+    return (key) => placed.find((p) => p.n.key === key).y;
+  };
+  const long = "Cooling water supply to the main condenser, unit 2";
+  assert.ok(at(long)("TOP/gate:G2") > at("Loop")("TOP/gate:G2"));
+  assert.equal(at(long)("TOP"), 0);
+  const textOf = (g) => gateText(g, tree.events, tree.gates, long);
+  const { svg, height } = faultTreeSvg(layout(tree.root, textOf), { textOf, heading: "h", answer: "a" });
+  const drawn = [...svg.matchAll(/font-weight="600"[^>]*>([^<]*)</g)].map((m) => m[1]).join(" ");
+  assert.ok(drawn.includes(`${long} fails`) && !svg.includes("…"), drawn);
+  for (const [, y] of svg.matchAll(/<rect x="[\d.]+" y="([\d.]+)"/g)) assert.ok(Number(y) + 62 <= height);
 });

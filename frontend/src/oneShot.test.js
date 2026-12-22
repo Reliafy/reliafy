@@ -68,6 +68,14 @@ test("a diagram of one-shot blocks gives the same figures at any time; one with 
   assert.equal(sameAtAnyTime([...ends, shot("a"), shot("b", { demand_rate: 2 })]), false);
   assert.equal(sameAtAnyTime([...ends, shot("a"), { id: "b", type: "component", data: { model: { distribution_id: "weibull" } } }]), false);
   assert.equal(sameAtAnyTime(ends), false);
+  // A block still to be filled in, or a sub-system with no diagram chosen, says nothing about time.
+  assert.equal(sameAtAnyTime([...ends, shot("a"), { id: "s", type: "subsystem", data: { label: "Sub-system" } }]), true);
+  assert.equal(sameAtAnyTime([...ends, shot("a"), { id: "s", type: "subsystem", data: { rbd: { id: "r1" } } }]), false);
+});
+
+test("a figure typed as a chance of failing is kept as one", () => {
+  assert.equal(oneShotModel({ chance: "90", how: "once", fails: true }).typed_as, "fails");
+  assert.equal("typed_as" in oneShotModel({ chance: "90", how: "once" }), false);
 });
 
 test("a chance of failing is turned into a chance of working, without rounding noise", () => {

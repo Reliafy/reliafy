@@ -10,9 +10,11 @@ export const ONE_SHOT = "per_demand";
 export const isOneShot = (model) => model?.kind === ONE_SHOT;
 
 // Every block works or doesn't, however long the mission (one-shot, over a number of demands): no
-// time changes the diagram's figures, so none is asked for.
+// time changes the diagram's figures, so none is asked for. A block still to be filled in says nothing
+// about time either way.
 export function sameAtAnyTime(nodes) {
-  const blocks = (nodes || []).filter((n) => !["input", "output", "knode"].includes(n.type) && !n.data?.repeat_of);
+  const blocks = (nodes || []).filter((n) => !["input", "output", "knode"].includes(n.type) && !n.data?.repeat_of
+    && (n.data?.model || n.data?.rbd));
   return blocks.length > 0 && blocks.every((n) => isOneShot(n.data?.model)
     && (n.data.model.demand_rate == null || n.data.model.demand_rate === ""));
 }
@@ -56,14 +58,15 @@ export function parseCount(text) {
 }
 
 // The model for typed settings, or null when they aren't complete. ``how``: "once" | "count" | "rate" |
-// "per" (once per landing, start or cycle a mission's phase counts: ``per``).
-export function oneShotModel({ chance, how, count, rate, rateUnit, per, saved = null }) {
+// "per" (once per landing, start or cycle a mission's phase counts: ``per``). ``fails``: the figure was
+// typed as a chance of failing (``chance`` is the other way round by now), so it reopens as one.
+export function oneShotModel({ chance, how, count, rate, rateUnit, per, saved = null, fails = false }) {
   const r = saved ? saved.reliability : parseChance(chance);
   if (r == null) return null;
   const base = saved
     ? { kind: ONE_SHOT, source: "saved", modelId: saved.modelId, name: saved.name, reliability: r,
         ...(saved.bound ? { bound: saved.bound } : {}) }
-    : { kind: ONE_SHOT, source: "params", reliability: r };
+    : { kind: ONE_SHOT, source: "params", reliability: r, ...(fails ? { typed_as: "fails" } : {}) };
   if (how === "count") {
     const n = parseCount(count);
     return n == null ? null : { ...base, demands: n };

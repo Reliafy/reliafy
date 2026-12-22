@@ -20,7 +20,7 @@ import ColumnTip from "./ui/ColumnTip.jsx";
 
 const MAX_OTHERS = 4;
 
-export default function RbdCompareDesigns({ graph, rbdId = null, t = null, covariates = null, covariatesText = null }) {
+export default function RbdCompareDesigns({ graph, rbdId = null, t = null, anyTime = false, covariates = null, covariatesText = null }) {
   const [rbds, setRbds] = useState(null);
   const [pick, setPick] = useState("");
   const [chosen, setChosen] = useState([]); // [{id, name}]
@@ -41,7 +41,8 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null, covar
   const covKey = JSON.stringify(covariates || {});
   useEffect(() => { setRows(null); }, [t, graphKey, covKey]);
 
-  const time = Number(t);
+  // One-shot blocks alone: the same at any time, so the time the page works at isn't said.
+  const time = anyTime ? 1 : Number(t);
   const hasT = Number.isFinite(time) && time > 0;
   const options = (rbds || [])
     .filter((d) => !chosen.some((c) => c.id === d.id))
@@ -68,9 +69,9 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null, covar
         analyzeRbd(g, null, covariatesFor(current, covariates), null, { evaluateAt: time });
       const others = await Promise.all(chosen.map(async (c) => {
         const doc = await getRbd(c.id);
-        return designRow(doc.name || c.name, await analyse(doc.graph || {}), { id: c.id });
+        return designRow(doc.name || c.name, await analyse(doc.graph || {}), { id: c.id, anyTime });
       }));
-      const mine = designRow("This diagram", await analyse(graph, true), { id: "this", current: true });
+      const mine = designRow("This diagram", await analyse(graph, true), { id: "this", current: true, anyTime });
       setRows([mine, ...others]);
     } catch (err) {
       setRows(null);
@@ -88,7 +89,7 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null, covar
       <div className="ds-section-h">Compare with other designs</div>
       <p className="text-muted m-0">
         Put this diagram beside other saved non-repairable designs: each one&rsquo;s reliability
-        {hasT ? ` over ${timeInWords(time, unit)}` : " at the Running time"}, MTTF and B-lives, worked out exactly.
+        {anyTime ? "" : hasT ? ` over ${timeInWords(time, unit)}` : " at the Running time"}, MTTF and B-lives, worked out exactly.
       </p>
       <div className="rbd-compare-bar cluster">
         <Select
@@ -131,7 +132,8 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null, covar
               <thead>
                 <tr>
                   <th>Design</th>
-                  <th>R({timeInWords(time, unit)}) <ColumnTip about="R">System reliability over the time asked about</ColumnTip></th>
+                  {anyTime ? <th>Reliability</th>
+                    : <th>R({timeInWords(time, unit)}) <ColumnTip about="R">System reliability over the time asked about</ColumnTip></th>}
                   <th>MTTF{u}</th>
                   <th>B10{u}</th>
                   <th>B50{u}</th>
@@ -142,7 +144,8 @@ export default function RbdCompareDesigns({ graph, rbdId = null, t = null, covar
                 {rows.map((r) => (
                   <tr key={r.id}>
                     <td className="rbd-compare-name">{r.name}</td>
-                    <td>{r.id === best ? <b>{formatReliability(r.reliability)}</b> : formatReliability(r.reliability)}</td>
+                    <td>{r.needsTime ? <span className="text-muted">needs a running time</span>
+                      : r.id === best ? <b>{formatReliability(r.reliability)}</b> : formatReliability(r.reliability)}</td>
                     <td>{formatNumber(r.mttf, { sig: 4 })}</td>
                     <td>{formatNumber(r.b10, { sig: 4 })}</td>
                     <td>{formatNumber(r.b50, { sig: 4 })}</td>

@@ -14,9 +14,46 @@ export const INITIAL_BUDGET = 48;
 export const WIDE = 8;
 export const WIDE_SHOWN = 6;
 
+// A box's name shows over this many lines. The top event has its level to itself, so a long
+// diagram name shows whole there.
+export const TITLE_LINES = 3;
+export const TOP_TITLE_LINES = 6;
+
 // The AND and OR symbols, in a 46 by 36 box.
 export const AND_PATH = "M5 34 L5 18 A18 16 0 0 1 41 18 L41 34 Z";
 export const OR_PATH = "M5 34 Q23 24 41 34 Q40 13 23 2 Q6 13 5 34 Z";
+
+// A name over the lines of its box; one that needs more ends in "…".
+export function wrapWords(text, chars = 18, lines = TITLE_LINES) {
+  const out = [""];
+  for (let word of String(text ?? "").trim().split(/\s+/)) {
+    while (word) {
+      const last = out[out.length - 1];
+      const room = chars - (last ? last.length + 1 : 0);
+      if (word.length <= room) {
+        out[out.length - 1] = last ? `${last} ${word}` : word;
+        word = "";
+      } else if (last) out.push("");
+      else {
+        out[out.length - 1] = word.slice(0, chars);
+        word = word.slice(chars);
+        if (word) out.push("");
+      }
+    }
+  }
+  if (out.length <= lines) return out;
+  return [...out.slice(0, lines - 1), `${out[lines - 1].slice(0, chars - 1)}…`];
+}
+
+// How far a gate's box, stem and symbol reach past the space a level leaves for them (two lines of
+// name and no line under it fit), in the page's sizes (RbdFaultTree.css).
+function overhang(n, textOf) {
+  if (n.kind !== "gate") return 0;
+  const { title, sub } = textOf(n.gate);
+  const lines = wrapWords(title, 16, n.gate.role === "top" ? TOP_TITLE_LINES : TITLE_LINES).length;
+  const under = sub ? wrapWords(sub, 22, 4).length : 0;
+  return Math.max(0, 23 * (lines - 2) + 19 * under);
+}
 
 // What a gate means, in words: its own name for the top event, a sub-system
 // or a common-cause member; otherwise read off its inputs.
@@ -92,8 +129,9 @@ export function buildTree(result, collapsed, showAll) {
 }
 
 // A tidy layered layout: each subtree gets the width of its leaves, and a
-// parent sits centred over its children.
-export function layout(root) {
+// parent sits centred over its children. ``textOf(gate)``, the words in a gate's box: a level whose
+// words need more room pushes the ones below it down (a long name ran into the gate under it).
+export function layout(root, textOf = null) {
   const width = (n) => {
     n.w = n.children.length
       ? Math.max(NODE_W, n.children.reduce((s, c) => s + width(c), 0) + GAP_X * (n.children.length - 1))
@@ -101,9 +139,16 @@ export function layout(root) {
     return n.w;
   };
   width(root);
+  const over = [];
+  const measure = (n, depth) => {
+    over[depth] = Math.max(over[depth] || 0, textOf ? overhang(n, textOf) : 0);
+    for (const c of n.children) measure(c, depth + 1);
+  };
+  measure(root, 0);
+  const tops = over.map((_, d) => d * LEVEL_H + over.slice(0, d).reduce((s, x) => s + x, 0));
   const placed = [];
   const place = (n, x0, depth) => {
-    placed.push({ n, x: x0 + n.w / 2 - NODE_W / 2, y: depth * LEVEL_H });
+    placed.push({ n, x: x0 + n.w / 2 - NODE_W / 2, y: tops[depth] });
     const total = n.children.reduce((s, c) => s + c.w, 0) + GAP_X * Math.max(n.children.length - 1, 0);
     let x = x0 + (n.w - total) / 2;
     for (const c of n.children) {

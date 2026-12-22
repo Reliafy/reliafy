@@ -7,7 +7,7 @@ import { useEdgesState, useNodesState } from "reactflow";
 import { normalizeRbdGraph } from "../../../rbdGraph.js";
 import { normalizeUnit } from "../../../unitConvert.js";
 import { MISSION_KEYS, countedUnits, missionFields } from "../../../rbdMission.js";
-import { rbdSaveSnapshot } from "../../../rbdSaveState.js";
+import { rbdSaveSnapshot, rbdStepSnapshot } from "../../../rbdSaveState.js";
 import { INITIAL_NODES, POLICY_KEYS, TYPE_PREFIX, policyFields } from "./constants.js";
 
 // ``startsNew``: a new diagram (no id, nothing imported, no model to add). ``fitWhenMeasured``
@@ -46,6 +46,9 @@ export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosav
   // The diagram's Use and Environment values, which blocks with covariates left open at their
   // positions take (covariate_binding.py): [{name, role, unit, value}].
   const [conditions, setConditions] = useState([]);
+  // What was typed on the Design and Targets tabs (tabSettings.js): kept with the diagram, but no
+  // part of what it calculates, so not in costsField.
+  const [tabKept, setTabKept] = useState(null);
   const network = !!mission.network;
   // The measures (landings, starts) its phases or missions count: blocks in them need no usage rate.
   const countedMeasures = useMemo(() => countedUnits(mission, normalizeUnit), [mission]);
@@ -81,11 +84,12 @@ export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosav
     []
   );
   const saveGraph = useMemo(
-    () => ({ nodes, edges, unit: rbdUnit, repairable, ccf_groups: ccfGroups, ...costsField }),
-    [nodes, edges, rbdUnit, repairable, ccfGroups, costsField]
+    () => ({ nodes, edges, unit: rbdUnit, repairable, ccf_groups: ccfGroups, ...costsField, ...(tabKept ? { tab_settings: tabKept } : {}) }),
+    [nodes, edges, rbdUnit, repairable, ccfGroups, costsField, tabKept]
   );
   // The diagram as it is now, as a string to compare (what a save keeps).
-  const snapNow = useMemo(() => rbdSaveSnapshot(saveGraph), [saveGraph]);
+  // Trying a design on a sample or a view-only diagram isn't a change to it.
+  const snapNow = useMemo(() => (savedRbdReadOnly ? rbdStepSnapshot : rbdSaveSnapshot)(saveGraph), [saveGraph, savedRbdReadOnly]);
   const saveGraphRef = useRef(saveGraph);
   saveGraphRef.current = saveGraph;
   // A diagram opened with a change already made to it (a model's "Add to an RBD"): it counts as
@@ -124,6 +128,7 @@ export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosav
       setProduction(graph?.production || null);
       setMission(missionFields(graph));
       setConditions(graph?.conditions || []);
+      setTabKept(graph?.tab_settings || null);
       setSavedRbdId(id);
       setSavedRbdName(name);
       setSavedRbdUpdatedAt(updatedAt);
@@ -149,6 +154,7 @@ export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosav
     setProduction(null);
     setMission({});
     setConditions([]);
+    setTabKept(null);
     setSavedRbdId(null);
     setSavedRbdName("");
     setSavedRbdUpdatedAt(null);
@@ -177,6 +183,7 @@ export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosav
     if (POLICY_KEYS.some((k) => graph[k] !== undefined)) setPolicies(policyFields(graph));
     if (graph.production !== undefined) setProduction(graph.production || null);
     if (graph.conditions !== undefined) setConditions(graph.conditions || []);
+    if (graph.tab_settings !== undefined) setTabKept(graph.tab_settings || null);
     if (MISSION_KEYS.some((k) => graph[k] !== undefined)) setMission(missionFields(graph));
     fitWhenMeasured(norm.nodes);
   }, [setNodes, setEdges, fitWhenMeasured]);
@@ -232,7 +239,7 @@ export default function useDiagramState({ startsNew, fitWhenMeasured, setAutosav
     savedRbdReadOnly, setSavedRbdReadOnly,
     rbdUnit, setRbdUnit, askUnit, setAskUnit, repairable, setRepairable, ccfGroups, setCcfGroups,
     diagramCosts, setDiagramCosts, policies, setPolicies, production, setProduction, mission, setMission,
-    conditions, setConditions, network, countedMeasures, costsField, setMode, setSafety,
+    conditions, setConditions, tabKept, setTabKept, network, countedMeasures, costsField, setMode, setSafety,
     idRef, newId, rebaseRef, changedOnOpenRef, liveRef, saveGraph, snapNow, saveGraphRef,
     loadGraph, applyGraph, restoreGraph, applyDesign,
   };

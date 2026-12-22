@@ -181,7 +181,7 @@ export function TreeCanvas({ result, name, active }) {
     const timeless = noTime(result);
     const nodes = [];
     const edges = [];
-    for (const { n, x, y } of layout(root)) {
+    for (const { n, x, y } of layout(root, (g) => gateText(g, events, gates, name))) {
       if (n.kind === "gate") {
         const { title, sub } = gateText(n.gate, events, gates, name);
         nodes.push({
@@ -238,9 +238,9 @@ export function TreeCanvas({ result, name, active }) {
 
   // The tree as it's drawn now (folded gates stay folded), as a picture. Nothing needs saving first.
   const title = `${name || "System"} fault tree`;
-  const picture = (format) => savePicture(faultTreeSvg(layout(tree.root), {
-    heading: title, answer: topEventLine(result), textOf: (gate) => gateText(gate, tree.events, tree.gates, name),
-  }), title, format);
+  const textOf = (gate) => gateText(gate, tree.events, tree.gates, name);
+  const picture = (format) =>
+    savePicture(faultTreeSvg(layout(tree.root, textOf), { heading: title, answer: topEventLine(result), textOf }), title, format);
 
   const onNodeClick = (_, node) => {
     if (node.type === "gate" && node.id !== "TOP") {

@@ -22,6 +22,19 @@ export function pickerStartSource({ value = null, initialSource = null, oneShot 
   return hasParams || !meanEntry ? "params" : "mean";
 }
 
+// A block with no model yet starts on the form the diagram's last filled block used: a diagram of
+// one-shot chances asked for the same choice again on every block (SYS-DSN-01). null where no other
+// block says. ``nodes``: the diagram's, ``id``: the block being filled.
+export function sourceLikeOthers(nodes, id, meanEntry = null) {
+  const block = (nodes || []).find((n) => n.id === id);
+  if (!block || block.data?.model) return null;
+  const last = (nodes || []).filter((n) => n.id !== id && n.type === block.type && n.data?.model && !n.data?.repeat_of).at(-1);
+  const model = last?.data.model;
+  if (!model || !["params", "saved"].includes(model.source)) return null;
+  if (model.kind && !["distribution", "per_demand"].includes(model.kind)) return null;
+  return pickerStartSource({ value: model, oneShot: true, meanEntry });
+}
+
 // The mean (1/λ) of a typed exponential model, else null.
 export function exponentialMean(value) {
   if (value?.source !== "params" || value.distribution_id !== "exponential") return null;

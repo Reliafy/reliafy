@@ -22,14 +22,17 @@ export default function OneShotFields({ value, onChange, unit = "" }) {
   const [savedId, setSavedId] = useState(initial?.source === "saved" ? initial.modelId : TYPED);
   const [saved, setSaved] = useState(initial?.source === "saved"
     ? { modelId: initial.modelId, name: initial.name, reliability: initial.reliability, bound: initial.bound } : null);
+  // Typed as a chance of failing, it opens as one: 10 read back as "Works 90", and the next 20 typed
+  // there meant 80% failing (SYS-FTV-01).
+  const startsFails = initial?.typed_as === "fails" && initial.reliability < 1;
   // A chance of 1% or less keeps its % sign on reopening, so it isn't asked about as a fraction.
   const [chance, setChance] = useState(() => {
     if (!initial || initial.source === "saved") return "";
-    const t = chanceText(initial.reliability);
-    return initial.reliability > 0.01 ? t.replace("%", "") : t;
+    const r = startsFails ? otherChance(chanceText(initial.reliability)) : chanceText(initial.reliability);
+    return Number.parseFloat(r) > 1 ? r.replace("%", "") : r;
   });
   // Safety data gives a chance of failing (a PFD), a test a chance of working: either can be typed.
-  const [fails, setFails] = useState(false);
+  const [fails, setFails] = useState(startsFails);
   const [how, setHow] = useState(demandsHow(initial));
   const [count, setCount] = useState(initial?.demands != null ? String(initial.demands) : "");
   const [rate, setRate] = useState(initial?.demand_rate != null ? String(initial.demand_rate) : "");
@@ -74,7 +77,7 @@ export default function OneShotFields({ value, onChange, unit = "" }) {
     }
   };
 
-  const model = oneShotModel({ chance: usable(chance), how, count, rate, rateUnit, per, saved });
+  const model = oneShotModel({ chance: usable(chance), fails, how, count, rate, rateUnit, per, saved });
   const perOptions = PER_MEASURES.includes(per) ? PER_MEASURES : [per, ...PER_MEASURES];
 
   const units = RATE_UNITS.includes(unit) || !unit ? RATE_UNITS : [unit, ...RATE_UNITS];

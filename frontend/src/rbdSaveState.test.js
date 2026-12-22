@@ -2,7 +2,7 @@
 // Whether an RBD has changes to save, as the Explorer's pane is told.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { autosaveActive, lastEditedText, rbdDirty, rbdSaveSnapshot, rbdSaveStatus } from "./rbdSaveState.js";
+import { autosaveActive, lastEditedText, rbdDirty, rbdSaveSnapshot, rbdStepSnapshot, rbdSaveStatus } from "./rbdSaveState.js";
 import { setWorkspaceTimeZone } from "./workspaceDate.js";
 
 const io = [
@@ -60,4 +60,11 @@ test("the diagram says when it was last edited and by whom, as fleets and RCM do
   } finally {
     setWorkspaceTimeZone(null);
   }
+});
+
+test("the Design and Targets tabs' settings are saved, and no step for Undo", () => {
+  const g = { nodes: [], edges: [], unit: "Hours" };
+  const priced = { ...g, tab_settings: { design: { t: "500" } } };
+  assert.notEqual(rbdSaveSnapshot(priced), rbdSaveSnapshot(g));
+  assert.equal(rbdStepSnapshot(priced), rbdStepSnapshot(g));
 });

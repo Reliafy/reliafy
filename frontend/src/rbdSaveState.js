@@ -34,6 +34,13 @@ export function rbdSaveSnapshot({ nodes = [], edges = [], ...rest } = {}) {
   }
 }
 
+// The same without the Design and Targets tabs' settings: what Undo steps through. A price typed on
+// the Design tab is saved with the diagram, but an Undo on the canvas that took it back would show
+// nothing happening.
+export function rbdStepSnapshot({ tab_settings: _tabs, ...graph } = {}) {
+  return rbdSaveSnapshot(graph);
+}
+
 // Changed since it was opened or saved. `rebasing`: a diagram has just been
 // loaded and its snapshot is still to be taken (an effect after this render),
 // so the render in between compares the new diagram with the old snapshot and

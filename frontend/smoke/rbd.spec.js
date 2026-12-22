@@ -597,10 +597,14 @@ test("targets for a diagram with no block data", async ({ page, problems }) => {
   await page.getByRole("spinbutton", { name: /^Mission time/ }).fill("500");
   await page.getByRole("button", { name: "Allocate" }).click();
   await expect(page.locator(".rbd-targets-result")).toContainText("As a mean life (h)");
+  const [csv] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download the targets as CSV" }).click()]);
+  expect(csv.suggestedFilename()).toBe("reliability targets.csv");
   await page.getByRole("combobox", { name: "Method" }).click();
   await page.getByRole("option", { name: "Cost-based" }).click();
   await expect(page.getByRole("button", { name: "Allocate" })).toBeDisabled();
   await expect(page.getByText(/these have no life yet: Component 1, Component 2\./)).toBeVisible();
+  // The table on show was the other method's.
+  await expect(page.locator(".rbd-targets-result")).toContainText("The settings have changed since: allocate again to update.");
   await expectHealthy(page, problems, { label: "targets with no block data" });
 });
 
@@ -612,7 +616,8 @@ test("a diagram of one-shot blocks: no time asked, a target typed as 98", async 
     await page.getByRole("button", { name: "Add block" }).click();
     await page.locator(".ovm-item", { hasText: /^Component/ }).click();
     await page.locator(".react-flow__node-component").last().dblclick();
-    await page.getByRole("dialog").getByText("One-shot", { exact: true }).click();
+    // The second block opens on the form the first one used.
+    if (chance === "95%") await page.getByRole("dialog").getByText("Fixed reliability", { exact: true }).click();
     await page.getByRole("textbox", { name: /^Chance it works/ }).fill(chance);
     await page.getByRole("dialog").getByRole("button", { name: "Save block" }).click();
   }
@@ -622,6 +627,7 @@ test("a diagram of one-shot blocks: no time asked, a target typed as 98", async 
   const calculator = page.locator(".rbd-calc-panel").first();
   await expect(calculator).toContainText("85.5%");
   await expect(calculator).not.toContainText("No mean life");
+  await expect(calculator).toContainText("each one’s reliability, MTTF and B-lives"); // it named 0.15 hours, a time nobody typed
   await page.getByRole("tab", { name: "Design" }).click();
   const design = page.locator(".rbd-design");
   await expect(design.getByLabel(/^Mission time/)).toHaveCount(0);
@@ -644,6 +650,57 @@ test("a diagram of one-shot blocks: no time asked, a target typed as 98", async 
   await expectHealthy(page, problems, { label: "a diagram of one-shot blocks" });
 });
 
+// What was typed on the Design and Targets tabs stays with the diagram (SYS-DSN-01, SYS-ALC-01: prices
+// and targets were gone after a reload, and the mission time came back as another). Undo on the canvas
+// passes over it. Both tabs wait for a mission time rather than fill one in.
+test("the Design and Targets tabs' settings are saved with the diagram", async ({ page, request, problems }) => {
+  const block = (id, x) => ({ id, type: "component", position: { x, y: 100 }, data: { label: id,
+    model: { source: "params", distribution_id: "weibull", params: [{ name: "alpha", value: 10000 }, { name: "beta", value: 2 }] } } });
+  const graph = { unit: "Hours",
+    nodes: [{ id: "input", type: "input", position: { x: 0, y: 100 }, data: { label: "In" } }, block("Pump", 200), block("Motor", 400),
+      { id: "output", type: "output", position: { x: 600, y: 100 }, data: { label: "Out" } }],
+    edges: [["input", "Pump"], ["Pump", "Motor"], ["Motor", "output"]].map(([source, target]) => ({ id: `${source}-${target}`, source, target })) };
+  const made = await (await request.post("/api/rbds", { data: { name: `Kept settings ${Date.now()}`, graph } })).json();
+  await open(page, `/systems/b/${made.id}`);
+  await page.getByRole("tab", { name: "Design" }).click();
+  const design = page.locator(".rbd-design");
+  await expect(design.getByRole("button", { name: "Find design" })).toBeDisabled();
+  await expect(design.getByText("Type a mission time first")).toBeVisible();
+  await design.getByLabel(/^Mission time/).fill("1000");
+  await design.getByLabel("Pump: unit cost").fill("6000");
+  await design.getByLabel("Motor: unit cost").fill("2000");
+  await design.getByText("Cheapest to reach a target").click();
+  await design.getByLabel("Target reliability").fill("99.9999999");
+  await design.getByRole("button", { name: "Find design" }).click();
+  await expect(design.locator(".callout, [role=alert]").first()).toBeVisible({ timeout: 20_000 });
+  // The refusal goes with the question it was about.
+  await design.getByLabel("Target reliability").fill("99.9");
+  await expect(design.locator(".callout, [role=alert]")).toHaveCount(0);
+  await design.getByRole("button", { name: "Find design" }).click();
+  await expect(design.locator(".rbd-design-result")).toContainText("(target 0.999)", { timeout: 20_000 });
+  await page.getByRole("tab", { name: "Targets" }).click();
+  const targets = page.locator(".rbd-targets");
+  await targets.getByLabel(/^Mission time/).fill("800");
+  await targets.getByLabel("Target reliability").fill("99.5");
+  await targets.getByRole("button", { name: "Allocate" }).click();
+  await expect(targets.locator(".rbd-targets-result")).toContainText("Cost-based", { timeout: 20_000 });
+  await page.getByRole("tab", { name: "Builder" }).click();
+  await expect(page.getByRole("button", { name: /^Undo/ }).first()).toBeDisabled();
+  await expect.poll(async () => (await (await request.get(`/api/rbds/${made.id}`)).json()).graph.tab_settings?.targets?.target,
+                    { timeout: 20_000 }).toBe("99.5");
+  await page.reload();
+  await page.getByRole("tab", { name: "Design" }).click();
+  await expect(design.getByLabel("Pump: unit cost")).toHaveValue("6000");
+  await expect(design.getByLabel(/^Mission time/)).toHaveValue("1000");
+  await expect(design.getByLabel("Target reliability")).toHaveValue("99.9");
+  await page.getByRole("tab", { name: "Targets" }).click();
+  await expect(targets.getByLabel(/^Mission time/)).toHaveValue("800");
+  // The refusal asked for above was the answer (a 422): the browser logs it.
+  problems.splice(0, problems.length, ...problems.filter((x) => !/status of 422 .*\/rbds\/design/.test(x)));
+  await expectHealthy(page, problems, { label: "the tabs' settings after a reload" });
+  await request.delete(`/api/rbds/${made.id}`);
+});
+
 // "2 of 3" in one step (SYS-FTV-01): the count and how many must work, then one name and one model for
 // all three, typed as the chance they fail, as safety data gives it.
 test("two of three added in one step, with a chance of failing", async ({ page, problems }) => {
@@ -657,7 +714,7 @@ test("two of three added in one step, with a chance of failing", async ({ page, 
   await dialog.getByLabel("How many must work").fill("2");
   await dialog.getByRole("button", { name: "Add block" }).click();
   await dialog.getByLabel("Block name").fill("Sensor");
-  await dialog.getByText("One-shot", { exact: true }).click();
+  await dialog.getByText("Fixed reliability", { exact: true }).click();
   await dialog.getByText("Fails", { exact: true }).click();
   await dialog.getByRole("textbox", { name: /^Chance it fails/ }).fill("5");
   await dialog.getByRole("button", { name: "Save block" }).click();
@@ -672,6 +729,10 @@ test("two of three added in one step, with a chance of failing", async ({ page, 
   expect(await menu.boundingBox()).toEqual(opened);
   expect(opened.x).toBeGreaterThan(200);
   await page.keyboard.press("Escape");
+  // A figure typed as a chance of failing opens as one: it read back as "Works 95".
+  await page.locator(".react-flow__node-component").first().dblclick();
+  await expect(dialog.getByRole("textbox", { name: /^Chance it fails/ })).toHaveValue("5");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
   // 1 − (3 × 0.95² × 0.05 + 0.95³) = 0.00725
   await page.getByRole("tab", { name: "Fault tree" }).click();
   await expect(page.locator(".rbd-fault-tree")).toContainText("0.00725");

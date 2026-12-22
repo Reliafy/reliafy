@@ -1026,6 +1026,7 @@ async function main() {
     { file: "targets-03-design.png", url: `/systems/b/${fx.design?.train}`, settle: 1600,
       async act(page) {
         await rbdTab(page, "Design");
+        await page.getByLabel("Mission time (hours)").fill("500");
         await press(page, "Cheapest to reach a target"); await wait(300);
         const costs = page.locator(".rbd-design-grid tbody tr input.rbd-design-num:not(.sm)");
         for (const [i, v] of ["4000", "6000", "15000"].entries()) await costs.nth(i).fill(v);

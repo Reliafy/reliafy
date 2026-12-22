@@ -62,8 +62,13 @@ supplier can quote against.
 (%)**) or say how easily it improves (**Feasibility**, 0 to 0.99). Which
 columns appear depends on the method.
 
-If the target can't be reached that way, the answer says so and gives the
-range the system can reach, with a link to try the highest.
+If the target can't be reached that way, the answer says so, gives the
+range the system can reach and names the blocks you fixed, limited or gave a
+weight of 0. Where the highest can be reached, a link tries it.
+
+**CSV** by the table saves it as a file, to send a supplier. The target, the
+method and what you typed under **Advanced** are saved with the diagram, as are
+the prices and limits on the **Design** tab.
 
 ### A repairable diagram: availability targets
 

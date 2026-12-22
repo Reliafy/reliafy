@@ -92,7 +92,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     savedRbdUpdatedBy, setSavedRbdUpdatedBy, linkedModelNames, savedRbdReadOnly, setSavedRbdReadOnly,
     rbdUnit, setRbdUnit, askUnit, setAskUnit, repairable, setRepairable, ccfGroups, setCcfGroups,
     diagramCosts, setDiagramCosts, policies, setPolicies, setProduction, mission, setMission,
-    conditions, setConditions, network, countedMeasures, costsField, setMode, setSafety,
+    conditions, setConditions, tabKept, setTabKept, network, countedMeasures, costsField, setMode, setSafety,
     idRef, newId, rebaseRef, changedOnOpenRef, liveRef, saveGraph, snapNow, saveGraphRef,
     loadGraph, applyGraph, restoreGraph, applyDesign,
   } = useDiagramState({ startsNew, fitWhenMeasured, setAutosaveHeld });
@@ -339,7 +339,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     </div>
     <ResultPanels
       tab={tab} setTab={setTab} embedded={embedded} network={network} nodes={nodes} calcNodes={calcNodes} edges={edges}
-      rbdUnit={rbdUnit} repairable={repairable} ccfGroups={ccfGroups} costsField={costsField} setNodes={setNodes}
+      rbdUnit={rbdUnit} repairable={repairable} ccfGroups={ccfGroups} costsField={costsField} tabKept={tabKept} setTabKept={setTabKept} setNodes={setNodes}
       setMission={setMission} setProduction={setProduction} setConditions={setConditions}
       setPhasesOpen={setPhasesOpen} asOfState={asOfState} setAsOfState={setAsOfState} calcTime={calcTime}
       setCalcTime={setCalcTime} validation={validation} validationStale={validationStale} runValidate={runValidate}

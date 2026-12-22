@@ -82,7 +82,7 @@ come from genuinely different designs or duties, model them separately.
 
 ## Use it in a system
 
-In a block diagram, choose **One-shot** for a block's model and pick this model
+In a block diagram, choose **Fixed reliability** for a block's model and pick this model
 under **Chance from** (see
 [build an RBD](/guides/build-an-rbd)). The
 block uses the point chance, and the Calculator adds the system's 90% one-sided
