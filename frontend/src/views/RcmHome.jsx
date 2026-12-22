@@ -15,7 +15,8 @@ import { formatCount } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
 import { TextArea, TextInput } from "../components/ui/Controls.jsx";
 import Field from "../components/ui/Field.jsx";
-import ProPrompt from "../components/ui/ProPrompt.jsx";
+import { capReason } from "../plan.js";
+import { NewCapNotice, StorageCapNotice, useCapReached } from "../components/StorageCap.jsx";
 
 import Section from "../components/ui/Section.jsx";
 // The RCM section's landing page, its studies: rollup badge strip per study, create modal, free-plan cap
@@ -24,7 +25,6 @@ export default function RcmHome() {
   const navigate = useNavigate();
   const [studies, setStudies] = useState(null);
   const [error, setError] = useState(null);
-  const [capHit, setCapHit] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [name, setName] = useState("");
   const [system, setSystem] = useState("");
@@ -48,18 +48,12 @@ export default function RcmHome() {
       .catch(setLoadError);
   }, []);
   useEffect(() => refresh(), [refresh]);
+  const full = useCapReached("rcm_studies", studies); // the Free plan's place for one is taken
 
-  // FormModal sends it once, says "Creating…" and shows a refusal; the free plan's cap closes
-  // the dialog and says so on the page.
+  // FormModal sends it once, says "Creating…" and shows a refusal, the free plan's limit too.
   const onCreate = async () => {
-    try {
-      const study = await createRcmStudy(name.trim(), system.trim(), description.trim());
-      navigate(`/maintenance/rcm/${study.id}`);
-    } catch (err) {
-      if (err.code !== "cap") throw err;
-      setModalOpen(false);
-      setCapHit(true);
-    }
+    const study = await createRcmStudy(name.trim(), system.trim(), description.trim());
+    navigate(`/maintenance/rcm/${study.id}`);
   };
 
   const confirm = useConfirm();
@@ -87,9 +81,7 @@ export default function RcmHome() {
       />
 
       {error && <Callout tone="danger">{error}</Callout>}
-      {capHit && (
-        <ProPrompt role={null}>You've reached the free-plan limit of 1 RCM study. Pro has unlimited studies.</ProPrompt>
-      )}
+      <StorageCapNotice kind="rcm_studies" one="RCM study" many="RCM studies" refreshKey={studies} />
 
       <SectionList
         loadError={loadError}
@@ -175,11 +167,12 @@ export default function RcmHome() {
           onClose={() => setModalOpen(false)}
           submitLabel="Create study"
           pendingLabel="Creating…"
-          canSubmit={!!name.trim()}
-          missing={name.trim() ? "" : "Name the study to create it."}
+          canSubmit={!full && !!name.trim()}
+          missing={full ? capReason("rcm_studies", full) : name.trim() ? "" : "Name the study to create it."}
           submitOnEnter
           onSubmit={onCreate}
         >
+          <NewCapNotice kind="rcm_studies" hit={full} />
           {onTree !== null && (
             <p className="text-muted m-0">
               A study here stands on its own. To tie the RCM to your equipment (its tasks then go on the positions), start it on the

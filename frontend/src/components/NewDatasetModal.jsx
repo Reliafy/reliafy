@@ -10,7 +10,8 @@ import { dateColumns } from "../datesToDays.js";
 import { holdsDates } from "../datasetGuess.js";
 import { guardedClose, useTypedLeaveGuard } from "../useLeaveGuard.js";
 import Button from "./ui/Button.jsx";
-import { ErrorNotice, UploadCapNotice } from "./StorageCap.jsx";
+import { ErrorNotice, UploadCapNotice, useCapReached } from "./StorageCap.jsx";
+import { capReason } from "../plan.js";
 import PreviewTable from "./PreviewTable.jsx";
 import { useSpreadsheet } from "./ExcelSheetPicker.jsx";
 import {
@@ -140,6 +141,7 @@ export default function NewDatasetModal({
   });
   const typedIn = useTypedLeaveGuard(".ds-new", askLeave);
   const close = guardedClose(typedIn, askLeave, onClose);
+  const full = useCapReached("datasets"); // the Free plan's places are taken
   // Opens on the dropzone; "paste or type" switches to entering data.
   const [step, setStep] = useState("upload"); // upload | enter
   // paste | notation (typed text) | warranty (a warranty table, a Nevada chart) | form (by column)
@@ -586,10 +588,11 @@ export default function NewDatasetModal({
   if (split.saved) typedIn.current = false; // saved: its links and Done just go
   if (split.saved) return <SplitSavedDialog title={title} list={split.savedList} onClose={onClose} />;
   return (
-    <FormModal title={title} className="ds-new" onClose={close} {...submit}>
+    <FormModal title={title} className="ds-new" onClose={close} {...submit}
+               {...(full ? { canSubmit: false, missing: capReason("datasets", full) } : null)}>
       {({ busy }) => (<>
       {/* A fit's page has said it already, beside the file drop this dialog came from. */}
-      {!initialFile && <UploadCapNotice />}
+      {!initialFile && <UploadCapNotice onNavigate={close} />}
       {step === "upload" && (
         <div className="fit-step">
           {!picked ? (

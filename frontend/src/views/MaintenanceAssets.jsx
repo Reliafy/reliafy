@@ -2,6 +2,7 @@ import Button from "../components/ui/Button.jsx";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { listItemsOfProducts, listMaintenancePlaces } from "../api.js";
+import { TreeCapNotice } from "../components/StorageCap.jsx";
 import RegisterList, { CountCell } from "../components/RegisterList.jsx";
 import { ListFilter } from "../components/SectionToolbar.jsx";
 import { PlusIcon } from "../components/LibRows.jsx";
@@ -179,7 +180,7 @@ export default function MaintenanceAssets() {
         title="Assets"
         purpose={fromExplorer != null ? "Pick an asset to open it in the Explorer. Each asset opens on its own."
           : "The places and equipment you look after, and everything in each."}
-        help={HELP} primary={newAsset} menu={menu} pane={sheetPane}
+        help={HELP} primary={newAsset} menu={menu} pane={sheetPane} note={!sheet && <TreeCapNotice refreshKey={view} />}
         loadError={error} onRetry={reload} rows={all} noun={["asset", "assets"]} filter={filters}
         keep={type ? (p) => p.kind === type : null}
         count={assetsSummary(view)} search={(p) => [p.name, p.tag, p.description, p.kind === "unplaced" ? "not at a place yet" : ""]}

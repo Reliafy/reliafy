@@ -101,8 +101,11 @@ export default function BillingPage() {
     agentEnabled && { label: "Reliability Agent", free: "With purchased credits", pro: "Included" },
     {
       label: "Availability simulation (repairable RBDs)",
-      free: "View saved results; run locally via Download as Python",
-      pro: "Included",
+      free: `${data.free_sims_per_day > 0 ? `${num(data.free_sims_per_day)} quick runs a day; full runs` : "Run"} on your own computer via Download as Python`,
+      pro: "Full runs, here",
+    },
+    data.run_days && data.run_days.free !== data.run_days.pro && {
+      label: "Simulation runs kept for", free: `${num(data.run_days.free)} days`, pro: `${num(data.run_days.pro)} days`,
     },
     {
       label: mcpOn ? "Use Reliafy from AI agents (MCP)" : "Use Reliafy from AI agents (MCP connector, on request)",

@@ -24,7 +24,8 @@ import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, TextInput } from "../components/ui/Controls.jsx";
 import Field from "../components/ui/Field.jsx";
 import Callout from "../components/ui/Callout.jsx";
-import ProPrompt from "../components/ui/ProPrompt.jsx";
+import { capReason } from "../plan.js";
+import { NewCapNotice, StorageCapNotice, useCapReached } from "../components/StorageCap.jsx";
 
 // A forecast's row figure: "≈ 40.3 in 12 months" as last worked out (the list works nothing out:
 // opening a forecast does), or why there isn't one.
@@ -108,7 +109,6 @@ export default function FleetForecasts() {
   const { has } = useRoles();
   const [fleets, setFleets] = useState(null);
   const [error, setError] = useState(null);
-  const [capHit, setCapHit] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [name, setName] = useState("");
   const [modelId, setModelId] = useState("");
@@ -134,6 +134,7 @@ export default function FleetForecasts() {
       .catch(setLoadError);
   }, []);
   useEffect(() => refresh(), [refresh]);
+  const full = useCapReached("fleets", fleets); // the Free plan's place for one is taken
 
   // ``preset`` (a model's "Forecast a fleet", #294): that model chosen and
   // the forecast named after it.
@@ -187,19 +188,13 @@ export default function FleetForecasts() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
-  // FormModal sends it once, says "Creating…" and shows a refusal; the free plan's cap closes
-  // the dialog and says so on the page.
+  // FormModal sends it once, says "Creating…" and shows a refusal, the free plan's limit too, over
+  // the form as it was filled in.
   const onCreate = async () => {
-    try {
-      const alt = modelKind !== "recurrent" && modelId.startsWith("alt:");
-      const fleet = await createFleet(
-        name.trim(), alt ? modelId.slice(4) : modelId, modelKind === "recurrent" ? "recurrent" : alt ? "alt" : "life");
-      navigate(`/forecasts/${fleet.id}`);
-    } catch (err) {
-      if (err.code !== "cap") throw err;
-      setModalOpen(false);
-      setCapHit(true);
-    }
+    const alt = modelKind !== "recurrent" && modelId.startsWith("alt:");
+    const fleet = await createFleet(
+      name.trim(), alt ? modelId.slice(4) : modelId, modelKind === "recurrent" ? "recurrent" : alt ? "alt" : "life");
+    navigate(`/forecasts/${fleet.id}`);
   };
 
   const confirm = useConfirm();
@@ -241,9 +236,7 @@ export default function FleetForecasts() {
       />
 
       {error && <Callout tone="danger">{error}</Callout>}
-      {capHit && (
-        <ProPrompt role={null}>You've reached the free-plan limit of 1 failure forecast. Pro has unlimited fleets.</ProPrompt>
-      )}
+      <StorageCapNotice kind="fleets" one="failure forecast" many="failure forecasts" refreshKey={fleets} />
 
       {/* The fleets are the page's list, on the page (ListPage.md); with Maintenance the position
           classes follow as a second list, a Section of their own. */}
@@ -309,11 +302,12 @@ export default function FleetForecasts() {
           onClose={closeCreate}
           submitLabel="Create forecast"
           pendingLabel="Creating…"
-          canSubmit={!!name.trim() && !!modelId}
-          missing={!name.trim() ? "Name the forecast to create it." : !modelId ? "Choose the model to forecast with." : ""}
+          canSubmit={!full && !!name.trim() && !!modelId}
+          missing={full ? capReason("fleets", full) : !name.trim() ? "Name the forecast to create it." : !modelId ? "Choose the model to forecast with." : ""}
           submitOnEnter
           onSubmit={onCreate}
         >
+          <NewCapNotice kind="fleets" hit={full} />
           <Field label="Name">
             <TextInput
               autoFocus

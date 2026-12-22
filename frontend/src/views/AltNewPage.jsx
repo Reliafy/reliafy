@@ -16,7 +16,7 @@ import { altAnswerParts } from "../altFrame.js";
 import {
   getAltOptions, listDatasets, getDataset, fitAlt, saveAltModel, SPREADSHEET_ACCEPT,
 } from "../api.js";
-import { ErrorNotice } from "../components/StorageCap.jsx";
+import { ErrorNotice, NewCapNotice } from "../components/StorageCap.jsx";
 import {
   altDataIssues, altMapping, altMappingFromReading, altStressFromReading, altStressIssues, altStressPool, isThermal,
   stressLevelsWarning, suggestLifeModelFromReading,
@@ -274,6 +274,7 @@ export default function AltNewPage() {
         title="New accelerated-life model"
         meta="Pick data, choose a distribution, a life-stress relationship and its stresses, then fit and save."
       />
+      <NewCapNotice kind="models" can="fit one and see its results here" />
 
       <Card className="fit-flow">
         <div className="fit-flow-head">{stepper}</div>

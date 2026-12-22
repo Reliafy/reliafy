@@ -166,6 +166,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
         <button type="button" onClick={run} disabled={!otherId || phase === "running"}>
           {phase === "running" ? "Comparing…" : <>Compare<ProTag /></>}
         </button>
+        {!otherId && options.length > 0 && <Reason>Choose the diagram to compare with first</Reason>}
       </div>
       {!c && !error && !needsPro && (
         <p className="text-muted m-0">

@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import ToolPage, { RunButton } from "../components/ToolPage.jsx";
+import { NewCapNotice } from "../components/StorageCap.jsx";
 import Card from "../components/ui/Card.jsx";
 import Field from "../components/ui/Field.jsx";
 import InputGroup, { Addon } from "../components/ui/InputGroup.jsx";
@@ -181,6 +182,7 @@ export default function MaintainabilityNewPage() {
       purpose="List what can fail and how long each repair takes; Reliafy works out the mean repair time, the time most repairs are done by, availability and what drives them."
       help={HELP}
     >
+      <NewCapNotice kind="maintainability_predictions" can="work one out here" />
 
       <Card>
         <div className="mp-start cluster gap-3">

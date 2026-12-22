@@ -220,6 +220,28 @@ test("the condition and life page's upload dialog says it too, and under the lim
   await expectHealthy(page, problems, { label: "under the limit" });
 });
 
+// Said before the work: the page where a new model starts, and the dialog that would save a diagram.
+test("a new model and a new diagram say up front that they can't be saved at the limit", async ({ page, problems }) => {
+  await page.route("**/api/config", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), billing: true } });
+  });
+  const caps = { models: 3, rbds: 1 };
+  await page.route("**/api/billing", (route) => route.fulfill({ json: {
+    billing_enabled: true, admin: false, plan: "free", plan_caps: caps, caps, usage: { models: 3, rbds: 1 },
+  } }));
+  await open(page, "/models/new");
+  await expect(page.locator(".pro-prompt")).toContainText("limit of 3 models, so a new one can't be saved. You can still make one");
+  await open(page, "/systems/b");
+  await expect(page.locator(".pro-prompt")).toContainText("limit of 1 RBD, so a new one can't be saved");
+  await page.getByRole("button", { name: /^Save/ }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox").fill("Skid");
+  await expect(dialog.getByRole("button", { name: "Save RBD" })).toBeDisabled();
+  await expect(dialog).toContainText("The Free plan keeps 1 RBD, and you have 1");
+  await expectHealthy(page, problems, { label: "a new diagram at the limit" });
+});
+
 // Asked for less at once: the time, its unit and how each row ended; a count or an inspection range
 // shows when the file has one.
 const life = (extra = "", cells = []) => csv("lives.csv", `hours,status${extra}\n`

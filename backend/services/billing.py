@@ -512,7 +512,7 @@ def cap_message(db, uid: str, kind: str) -> str:
     which = "Agent plan" if plan == "agent" else "free-plan"
     return (
         f"You've reached the {which} limit of {cap} {one if cap == 1 else many}. "
-        f"Upgrade to Pro for unlimited {many.removeprefix('saved ')}."
+        f"Pro has unlimited {many.removeprefix('saved ')}, or delete one you no longer need."
     )
 
 
@@ -553,7 +553,7 @@ def cap_room_message(db, uid: str, kind: str, wanted: int) -> str:
     return (
         f"This would save {wanted} {many.removeprefix('saved ')}, but your {which} allows {cap} "
         f"{one if cap == 1 else many} and only {room} more fit{'s' if room == 1 else ''}. Nothing was saved. "
-        f"Upgrade to Pro for unlimited {many.removeprefix('saved ')}, or delete some you no longer need."
+        f"Pro has unlimited {many.removeprefix('saved ')}, or delete some you no longer need."
     )
 
 
@@ -773,6 +773,8 @@ def usage_summary(db, uid: str, admin: bool = False) -> dict:
     (operator accounts) reports MCP use without quotas, as they have none.
     ``mcp`` is the MCP tool-call quota: Free's monthly allowance or a
     grandfathered Agent subscriber's daily quota (``quota`` is None for Pro)."""
+    from backend.services import rbd_runs
+
     acct = account(db, uid)
     plan = acct["active_plan"]
     return {
@@ -791,6 +793,9 @@ def usage_summary(db, uid: str, admin: bool = False) -> dict:
         # Free's MCP allowance per UTC month, for the Free vs Pro comparison.
         "mcp_free_monthly_calls": config.MCP_FREE_MONTHLY_CALLS,
         "pro_monthly_credit_cents": config.PRO_MONTHLY_CREDIT_CENTS,
+        # Free's quick availability simulations a day, and how long each plan keeps finished runs.
+        "free_sims_per_day": config.FREE_SIMS_PER_DAY,
+        "run_days": {"free": rbd_runs.ttl_days(), "pro": rbd_runs.pro_ttl_days()},
         "usage": {kind: owned_count(db, uid, kind) for kind in CAPPED_KINDS},
         "packs": config.CREDIT_PACKS,
     }

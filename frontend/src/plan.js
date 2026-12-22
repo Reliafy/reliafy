@@ -52,7 +52,7 @@ export const CAPPED_KINDS = [
   ["degradation_models", "Degradation models", "degradation model", "degradation models"],
   ["tracked_items", "Tracked items", "tracked item", "tracked items"],
   ["rcm_studies", "RCM studies", "RCM study", "RCM studies"],
-  ["fleets", "Fleet forecasts", "fleet failure forecast", "fleet failure forecasts"],
+  ["fleets", "Failure forecasts", "failure forecast", "failure forecasts"],
   ["outage_logs", "Outage logs", "outage log", "outage logs"],
   ["fault_trees", "Fault trees", "fault tree", "fault trees"],
   ["reliability_predictions", "Reliability predictions", "reliability prediction", "reliability predictions"],
@@ -67,6 +67,11 @@ export function capPhrase(kind, caps = FREE_CAPS) {
   const n = caps?.[kind];
   if (!row || n == null) return null;
   return `${n} ${n === 1 ? row[2] : row[3]}`;
+}
+
+// Why a save is greyed at the limit (``hit``: storageCapReached), for the note beside it; "" with room.
+export function capReason(kind, hit) {
+  return hit ? `The Free plan keeps ${capPhrase(kind, { [kind]: hit.cap })}, and you have ${hit.used}` : "";
 }
 
 // Said before a save that takes the last place the Free plan has, not only once it's gone

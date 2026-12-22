@@ -1,20 +1,20 @@
-import { forwardRef, useEffect, useState } from "react";
+import { forwardRef, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { getBilling } from "../api.js";
+import { getBilling, getWorkspace } from "../api.js";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import Callout, { InlineError } from "./ui/Callout.jsx";
 import ProPrompt from "./ui/ProPrompt.jsx";
 import Button from "./ui/Button.jsx";
 import { isRetryable, plainLoadError } from "./loadFailed.js";
-import { errorText, isCapRefusal, storageCapReached } from "../plan.js";
+import { CAPPED_KINDS, capPhrase, errorText, isCapRefusal, storageCapReached } from "../plan.js";
 
 // {used, cap} when the plan's storage limit for ``kind`` is used up, else null (Pro, self-hosted, or
-// not read yet).
+// not read yet, or in a team's workspace, which has no limits).
 export function useCapReached(kind, refreshKey = 0) {
   const config = useAppConfig();
   const [hit, setHit] = useState(null);
   useEffect(() => {
-    if (!config.billing) return undefined;
+    if (!config.billing || getWorkspace() !== "personal") return undefined;
     let alive = true;
     getBilling().then((b) => { if (alive) setHit(storageCapReached(b, kind)); }).catch(() => {});
     return () => { alive = false; };
@@ -56,16 +56,38 @@ export function StorageCapNotice({ kind, one, many, refreshKey = 0, children = n
   );
 }
 
+// Where something new is started (New model, New diagram, New forecast): the limit said before the
+// work, not at the save. ``can``: what still works without saving ("fit one and see its results
+// here"); left out where saving is the whole of it. ``hit``: useCapReached, when the caller has it (a
+// dialog that greys its submit with capReason).
+export function NewCapNotice({ kind, can = null, hit = undefined }) {
+  return hit === undefined ? <ReadNewCap kind={kind} can={can} /> : <NewCapText kind={kind} can={can} hit={hit} />;
+}
+function ReadNewCap({ kind, can }) {
+  return <NewCapText kind={kind} can={can} hit={useCapReached(kind)} />;
+}
+function NewCapText({ kind, can, hit }) {
+  if (!hit) return null;
+  return (
+    <ProPrompt>
+      You've reached the free-plan limit of {capPhrase(kind, { [kind]: hit.cap })}, so a new one can't be saved.{" "}
+      {can && `You can still ${can}. `}
+      Pro has unlimited {CAPPED_KINDS.find(([k]) => k === kind)[3]}, or delete one you no longer need.
+    </ProPrompt>
+  );
+}
+
 // The same limit where a file or pasted values are about to be saved as a dataset (a fit's source
 // step, the New dataset dialog): said before a file is picked and its columns are set, not after.
-// ``fit``: on a fit's page, where a saved dataset still works.
-export function UploadCapNotice({ fit = false }) {
+// ``fit``: on a fit's page, where a saved dataset still works. ``onNavigate``: closes the dialog it's
+// in, which may be over that very list.
+export function UploadCapNotice({ fit = false, onNavigate = null }) {
   return (
     <StorageCapNotice kind="datasets" one="saved dataset" many="saved datasets">
       {fit ? "A file or pasted values are saved as a dataset first, so a new one can't be added now. You can still fit "
         + "a dataset under Saved data. To add a new one, delete one you no longer need in "
         : "To add a new one, delete one you no longer need in "}
-      <Link to="/data">your datasets</Link>, or see Pro, which has no limit on them.
+      <Link to="/data" onClick={onNavigate || undefined}>your datasets</Link>, or see Pro, which has no limit on them.
     </StorageCapNotice>
   );
 }
@@ -87,8 +109,11 @@ export const CapRefusal = forwardRef(function CapRefusal({ error, className = ""
 // plainLoadError gives and a Try again button that runs it again (greyed while ``busy``); a refusal
 // the server wrote for people is shown as it is, with no Try again (SWR-J08).
 export function ErrorNotice({ error, inline = false, className = "", style, onRetry = null, busy = false }) {
+  const refusal = useRef(null);
+  // A long page scrolls: a refused save that showed below the fold looked like a dead button.
+  useEffect(() => { if (isCapRefusal(error)) refusal.current?.scrollIntoView?.({ block: "nearest" }); }, [error]);
   if (!error) return null;
-  if (isCapRefusal(error)) return <CapRefusal error={error} />;
+  if (isCapRefusal(error)) return <CapRefusal ref={refusal} error={error} />;
   if (onRetry && isRetryable(error)) {
     return (
       <Callout tone="danger" className={className} style={style}

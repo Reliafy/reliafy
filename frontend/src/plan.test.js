@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  CAPPED_KINDS, FREE_CAPS, capPhrase, errorText, freeStorageLines, isCapRefusal, showProTags,
+  CAPPED_KINDS, FREE_CAPS, capPhrase, capReason, errorText, freeStorageLines, isCapRefusal, showProTags,
 } from "./plan.js";
 import { noSubsystemNote } from "./plan.js";
 
@@ -81,7 +81,7 @@ test("freeStorageLines names every capped kind once, in plain words", () => {
     "1 RBD, 1 fault tree and 1 outage log",
     "1 reliability prediction and 1 maintainability prediction",
     "Degradation tracking: 1 degradation model and 3 tracked items",
-    "1 fleet failure forecast and 1 RCM study",
+    "1 failure forecast and 1 RCM study",
     "5 lines in the asset tree and 5 failure reports",
   ]);
   // Follows a changed limit (the live caps from GET /api/billing).
@@ -105,4 +105,10 @@ test("the sub-system picker says when the plan keeps only the diagram being edit
   assert.equal(noSubsystemNote(free, 1), null);
   assert.equal(noSubsystemNote({ billing_enabled: true, plan_caps: {} }, 0), null);
   assert.equal(noSubsystemNote({ billing_enabled: false, plan_caps: { rbds: 1 } }, 0), null);
+});
+
+test("a save greyed at the limit says what the plan keeps and what's there", () => {
+  assert.equal(capReason("rbds", { used: 1, cap: 1 }), "The Free plan keeps 1 RBD, and you have 1");
+  assert.equal(capReason("models", { used: 4, cap: 3 }), "The Free plan keeps 3 models, and you have 4");
+  assert.equal(capReason("models", null), "");
 });

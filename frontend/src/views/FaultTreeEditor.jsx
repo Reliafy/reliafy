@@ -32,7 +32,8 @@ import {
   moveRow, nodeOf, outdentRow, outlineRows, plainUnit, removeRow, rename, setDormancy, setEventData, setGate,
   rbdBlocker, treeIssues, voteWarnings, withEvaluateAt,
 } from "../faultTree.js";
-import { ErrorNotice } from "../components/StorageCap.jsx";
+import { ErrorNotice, NewCapNotice } from "../components/StorageCap.jsx";
+import { isCapRefusal } from "../plan.js";
 import "../components/RbdFaultTree.css";
 import "./FaultTree.css";
 import Loading from "../components/ui/Loading.jsx";
@@ -461,6 +462,7 @@ export default function FaultTreeEditor() {
       });
       if (answer == null || !String(answer).trim()) return;
       saveName = String(answer).trim().slice(0, 200);
+      setName(saveName); // kept if the save is refused
     }
     setSaving(true);
     setError(null);
@@ -580,6 +582,7 @@ export default function FaultTreeEditor() {
       {doc?.rbd_id && (
         <p className="text-muted">An RBD was made from this tree: <a href={`/systems/b/${doc.rbd_id}`} onClick={(e) => { e.preventDefault(); navigate(`/systems/b/${doc.rbd_id}`); }}>open it</a>. It doesn't follow later edits to the tree.</p>
       )}
+      {isNew && !doc && !isCapRefusal(error) && <NewCapNotice kind="fault_trees" can="build one and see its results here" />}
       <ErrorNotice error={error} />
 
       <div className="ft-layout">

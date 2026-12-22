@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import ZeroFailureBound from "./ZeroFailureBound.jsx";
 import { Link } from "react-router-dom";
 import { ErrorNotice, UploadCapNotice } from "./StorageCap.jsx";
+import { isCapRefusal } from "../plan.js";
 import {
   getDistributions,
   fitModel,
@@ -1169,6 +1170,8 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                 : !name.trim() && <Reason>Name the model beside Save first</Reason>}
             </div>
           </div>
+          {/* A save past the plan's limit is refused here, beside Save: under the plot it was off the screen. */}
+          {isCapRefusal(error) && <ErrorNotice error={error} />}
           {detail && !itemLives && <SameItemsNote dataset={detail} after />}
           {priorResult ? (
             // A fit with a prior: the prior's curve dashed under the fitted one with its credible
@@ -1207,7 +1210,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
         </div>
       )}
 
-      {!(step === 1 && source === "paste") && <ErrorNotice error={error} onRetry={retry?.error === error ? onFit : null} busy={loading} />}
+      {!(step === 1 && source === "paste") && !(step === 4 && isCapRefusal(error)) && <ErrorNotice error={error} onRetry={retry?.error === error ? onFit : null} busy={loading} />}
 
       <div className="fit-flow-foot">
         <div className="row m-0">{nav}</div>

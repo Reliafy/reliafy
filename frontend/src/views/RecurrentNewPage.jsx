@@ -35,7 +35,7 @@ import {
   uploadDataset,
   SPREADSHEET_ACCEPT,
 } from "../api.js";
-import { ErrorNotice } from "../components/StorageCap.jsx";
+import { ErrorNotice, NewCapNotice } from "../components/StorageCap.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import { guessCostColumns, systemIds, toggleSystem } from "../recurrentSystems.js";
 import { formatDecimals } from "../format.js";
@@ -505,6 +505,7 @@ export default function RecurrentNewPage() {
           : mode === "params" ? "Build a simple model from known parameters — for repair-vs-replace decisions."
           : "How do you want to build the model?"}
       />
+      <NewCapNotice kind="models" can="make one and see its results here" />
 
       {mode === null && (
         <Card>

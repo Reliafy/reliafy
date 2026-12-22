@@ -28,7 +28,7 @@ import MeasurementsReadingChange from "../components/MeasurementsReadingChange.j
 import ProTag from "../components/ProTag.jsx";
 import { formatCount } from "../format.js";
 import { InlineError } from "../components/ui/Callout.jsx";
-import { ErrorNotice } from "../components/StorageCap.jsx";
+import { ErrorNotice, NewCapNotice } from "../components/StorageCap.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import Card, { CardHeader } from "../components/ui/Card.jsx";
 import ProPrompt from "../components/ui/ProPrompt.jsx";
@@ -259,6 +259,7 @@ export default function JointNewPage() {
         title="New condition and life model"
         meta="Fits how a reading drifts on each unit and how the risk of failing rises with it, together."
       />
+      <NewCapNotice kind="models" can="fit one and see its results here" />
 
       <Card>
         <h2>1. Your dataset</h2>

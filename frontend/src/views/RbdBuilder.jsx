@@ -17,6 +17,7 @@ import { lastEditedText } from "../rbdSaveState.js";
 
 import Card from "../components/ui/Card.jsx";
 import Callout from "../components/ui/Callout.jsx";
+import { NewCapNotice } from "../components/StorageCap.jsx";
 // Design › Systems › an RBD (/systems/b/:id, /systems/b for a new one): the page around the RBD
 // editor. The editor itself (components/RbdEditor.jsx) is the one the Explorer's table area shows
 // for a position's RBD, so a change to the builder is a change to both. This page adds what only
@@ -148,6 +149,7 @@ export default function RbdBuilder() {
         )}
       />
       {renameError && <Callout tone="danger">{renameError}</Callout>}
+      {!id && !meta.id && <NewCapNotice kind="rbds" can="draw one and calculate it here" />}
       {imported && !notesHidden && (
         <Card className="note rbd-import-note">
           {imported.starter ? (

@@ -67,4 +67,4 @@ def check(m, label: str, adding: int = 1) -> None:
         return
     one, many = _NOUNS[kind]
     raise FreeCapReached(f"You've reached the free-plan limit of {cap} {one if cap == 1 else many}. "
-                         f"Upgrade to Pro for unlimited {many}, or delete some you no longer need.")
+                         f"Pro has unlimited {many}, or delete one you no longer need.")

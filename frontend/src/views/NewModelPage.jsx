@@ -8,6 +8,7 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import ChoiceTile from "../components/ui/ChoiceTile.jsx";
 import { formatCount } from "../format.js";
 import Loading from "../components/ui/Loading.jsx";
+import { NewCapNotice } from "../components/StorageCap.jsx";
 
 import Card from "../components/ui/Card.jsx";
 // Built-in sample datasets worth putting in front of a first-time visitor,
@@ -95,6 +96,7 @@ export default function NewModelPage() {
         title={heading}
         meta={sub}
       />
+      <NewCapNotice kind="models" can="make one and see its results here" />
 
       {/* First question: choose how to build the model. Three equal entry
           points — none of them needs a file. */}

@@ -1126,7 +1126,7 @@ class _Plan:
             if not lines["fits"]:
                 cap = (f"The Free plan holds {lines['max']:,} lines in the asset tree (positions, items and "
                        f"locations together). You have {lines['now']:,} and the file adds {lines['adding']:,}, so "
-                       "nothing is imported. Upgrade to Pro for unlimited lines, or import a smaller file.")
+                       "nothing is imported. Pro has unlimited lines, or import a smaller file.")
         for column, rows in self.left_out.items():
             self.note(HIERARCHY, None, f"{column} is left out ({_n(rows, 'row')}): this account's asset tree has "
                                        f"no {'item classes' if column == 'Item class' else 'counters'}.")

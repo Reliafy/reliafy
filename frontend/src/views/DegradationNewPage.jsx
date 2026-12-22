@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Fold from "../components/ui/Fold.jsx";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { DataSourceStep } from "../components/DatasetPicker.jsx";
-import { ErrorNotice } from "../components/StorageCap.jsx";
+import { ErrorNotice, NewCapNotice } from "../components/StorageCap.jsx";
 import {
   getDataset,
   getDegradationOptions,
@@ -251,6 +251,7 @@ export default function DegradationNewPage() {
         title="Fit a degradation model"
         meta="Pick readings taken over time, say the level that counts as a failure, then fit and save."
       />
+      <NewCapNotice kind="degradation_models" can="fit one and see its results here" />
 
       <Card className="fit-flow">
         <div className="fit-flow-head">{stepper}</div>

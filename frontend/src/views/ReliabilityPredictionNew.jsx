@@ -7,7 +7,7 @@ import {
 } from "../api.js";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
-import { CapRefusal } from "../components/StorageCap.jsx";
+import { CapRefusal, NewCapNotice } from "../components/StorageCap.jsx";
 import Field from "../components/ui/Field.jsx";
 import { TextArea, TextInput } from "../components/ui/Controls.jsx";
 import InputGroup, { Addon } from "../components/ui/InputGroup.jsx";
@@ -211,6 +211,7 @@ export default function ReliabilityPredictionNew() {
         meta={<>A parts count: each line's handbook rate for the environment × a quality factor × its quantity, added up. <ShowMe help={HELP} /></>}
         primary={<button onClick={save} disabled={!canSave || saving}>{saving ? "Saving…" : editing ? "Save changes" : "Save prediction"}</button>}
       />
+      {!editing && <NewCapNotice kind="reliability_predictions" can="work one out here" />}
 
       <div className="pred-grid">
         <Card as="section" className="pred-setup stack gap-3">
