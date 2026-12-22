@@ -1,5 +1,5 @@
 import { chipValue } from "../ccfModels.js";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import {
   RbdCcfContext,
   RbdRepairableContext,
@@ -7,7 +7,6 @@ import {
 } from "./RbdNodes.jsx";
 import { AvailabilityView, Results, savedOn } from "./RbdCalculator.jsx";
 import { RbdDiagramCanvas } from "./RbdDiagramView.jsx";
-import { PYTHON_EXPORT_TIP, downloadPublicRbdPython } from "../api.js";
 import useFullScreen from "./useFullScreen.js";
 import FullScreenButton from "./FullScreenButton.jsx";
 import { publicEvalTime } from "../rbdCalcText.js";
@@ -18,32 +17,7 @@ import Card from "./ui/Card.jsx";
 // own node components (RbdDiagramView.jsx), followed by the analysis the server computed — the same
 // results panels the builder's Calculator tab shows.
 
-// "Download as Python" for a public RBD — free, no sign-in needed.
-function DownloadPython({ token, unlock }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-  const onClick = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await downloadPublicRbdPython(token, unlock);
-    } catch (e) {
-      setError(e.message || "Download failed.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <span className="public-rbd-download">
-      <button className="secondary sm" onClick={onClick} disabled={busy} title={PYTHON_EXPORT_TIP}>
-        {busy ? "Preparing…" : "Download as Python"}
-      </button>
-      {error && <span className="public-rbd-download-err" role="alert">{error}</span>}
-    </span>
-  );
-}
-
-export default function PublicRbd({ a, token, unlock }) {
+export default function PublicRbd({ a }) {
   const graph = a.graph || {};
   // The diagram alone, full screen, for a big one (read only, as here).
   const fullRef = useRef(null);
@@ -88,7 +62,6 @@ export default function PublicRbd({ a, token, unlock }) {
               {(graph.ccf_groups || []).length > 0 && (
                 <span><b>{graph.ccf_groups.length}</b> common-cause group{graph.ccf_groups.length === 1 ? "" : "s"}</span>
               )}
-              {token && <DownloadPython token={token} unlock={unlock} />}
             </div>
           </Card>
 

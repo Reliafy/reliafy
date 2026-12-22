@@ -240,13 +240,15 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
 
   const importance = result.importance || {};
   const impNodes = Object.keys(importance.birnbaum || {});
-  const impHead = importanceHeading(importance, unit);
+  // A shared page has no Evaluate box: the heading says the time, and nothing asks for another.
+  const sharedPage = bandReason === "shared";
+  const impHead = importanceHeading(importance, unit, sharedPage);
   // The system's reliability at the time the importances are for.
   const impR = importance.time == null ? null
     : importance.reliability ?? exactAt(x, result.system.sf, Number(importance.time));
   // The table is at one time; the Evaluate box may say another (a time
   // typed since, or the automatic half-window): say so, with the rerun.
-  const impOff = importanceOutOfDate(importance.time, t);
+  const impOff = !sharedPage && importanceOutOfDate(importance.time, t);
   const tWords = impOff ? timeInWords(roundSig(Number(t), 4), unit) : null;
   // One statement on bounds, on every result: what they are, or why there are none.
   // The band draws one-shot blocks from their test counts: when it carries them, its bound is the one
@@ -319,7 +321,11 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
             Importance at {impHead ? impHead.at : formatNumber(importance.time, { sig: 4 })}
             {impR != null && <span className="text-muted"> (system reliability {reliabilityPct(impR)} there)</span>}
           </div>
-          {impHead && <p className="text-muted rbd-importance-why">{impHead.why.charAt(0).toUpperCase() + impHead.why.slice(1)}. The ranking can change with time.</p>}
+          {impHead && (
+            <p className="text-muted rbd-importance-why">
+              {impHead.why ? `${impHead.why.charAt(0).toUpperCase()}${impHead.why.slice(1)}. ` : ""}The ranking can change with time.
+            </p>
+          )}
           {impOff && (
             <div className="rbd-importance-stale" role="status">
               <span>

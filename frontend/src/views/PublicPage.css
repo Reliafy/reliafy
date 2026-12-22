@@ -84,7 +84,6 @@ html.print-layout .public-page .card { box-shadow: none; }
   .public-page .plot-dl,
   .public-page .modebar-container,
   .public-page .react-flow__controls,
-  .public-page .public-rbd-download,
   .public-page .share-gate { display: none !important; }
 
   /* Controls that only make sense on screen: tab bars, chart toggles, help

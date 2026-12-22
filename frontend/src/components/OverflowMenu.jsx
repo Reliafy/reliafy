@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import useMenuDismiss from "./useMenuDismiss.js";
 
 // Compact overflow ("…") menu for a page's secondary actions (share, delete).
@@ -12,13 +12,22 @@ import useMenuDismiss from "./useMenuDismiss.js";
 // replaces the "…" button's look (the Explorer's panel heading draws it as
 // the tree pane's 30 × 30 icon buttons); ``disabled`` greys it, with
 // ``title`` saying why.
+//
+// It opens leftwards from the button; where that would run off the screen's left edge (a header's
+// actions wrapped to the left of a phone, as on a shared model's page), it opens rightwards.
 export default function OverflowMenu({ children, label, ariaLabel, triggerClass = "secondary", disabled = false, title = "More actions" }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const close = useCallback(() => setOpen(false), []);
   useMenuDismiss(open, close, ref);
+  const menu = useRef(null);
+  const [rightwards, setRightwards] = useState(false);
+  useLayoutEffect(() => {
+    if (!open) setRightwards(false);
+    else if (menu.current?.getBoundingClientRect().left < 0) setRightwards(true);
+  }, [open]);
   return (
-    <div className="ovm" ref={ref}>
+    <div className={"ovm" + (rightwards ? " is-rightwards" : "")} ref={ref}>
       {label ? (
         <button className="ovm-trigger ovm-label" aria-haspopup="menu" aria-expanded={open}
                 aria-label={ariaLabel} onClick={() => setOpen((o) => !o)}>
@@ -42,7 +51,7 @@ export default function OverflowMenu({ children, label, ariaLabel, triggerClass 
           </svg>
         </button>
       )}
-      <div className="ovm-menu" hidden={!open} onClick={() => setOpen(false)}>
+      <div className="ovm-menu" ref={menu} hidden={!open} onClick={() => setOpen(false)}>
         {children}
       </div>
     </div>

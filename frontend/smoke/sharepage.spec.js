@@ -63,6 +63,47 @@ test("a shared model opens its page, figures first", async ({ page, problems }) 
   await expectHealthy(page, problems, { label: "/p/<model>", root: "#root", chart: true });
 });
 
+test("a shared model explains its figures on the page, and its menu opens on a phone's screen", async ({ page, problems }) => {
+  await page.setViewportSize({ width: 400, height: 850 });
+  await open(page, `/p/${modelToken}`);
+  await expect(page.getByText(/shared by .+ · view only/)).toBeVisible();
+  // There's no Help drawer here: the meanings are in the panel, and the guide is a page of its own.
+  await page.getByRole("button", { name: "What do these mean?" }).first().click();
+  await expect(page.getByRole("term").filter({ hasText: /^Shape β$/ }).last()).toBeVisible();
+  await expect(page.getByText("The age by which 63% have failed.")).toBeVisible();
+  const guide = page.waitForEvent("popup");
+  await page.getByRole("button", { name: "Read the guide" }).click();
+  await expect((await guide)).toHaveURL(/\/guides\/fit-your-first-model#reading-the-fit$/);
+  await page.getByRole("button", { name: "More actions" }).click();
+  const item = await page.getByRole("button", { name: "Download as Python" }).boundingBox();
+  expect(item.x).toBeGreaterThanOrEqual(0);
+  expect(item.x + item.width).toBeLessThanOrEqual(400);
+  await expectHealthy(page, problems, { label: "/p/<model> on a phone", root: "#root", chart: true });
+});
+
+test("a shared diagram leads with its answer, and its Share says the time a link shows", async ({ page, problems, request }) => {
+  const sample = await (await request.get("/api/rbds/sample-rbd-pump-station")).json();
+  const made = await request.post("/api/rbds", { data: { name: "Smoke share — pump station", graph: sample.graph } });
+  expect(made.ok(), `diagram: ${await made.text()}`).toBeTruthy();
+  const { id } = await made.json();
+  expect((await request.put(`/api/rbds/${id}/calc`, { data: { evaluate_at: 500 } })).ok()).toBeTruthy();
+  // Share is a button on the diagram's page, as on a model's.
+  await open(page, `/systems/b/${id}`);
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Share — Smoke share — pump station" });
+  await expect(dialog.getByText(/Shared pages and reports show this diagram at 500 hours/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Create public link" }).click();
+  const url = await dialog.getByRole("textbox", { name: "Link URL" }).first().inputValue();
+  await page.setViewportSize({ width: 400, height: 850 });
+  await open(page, new URL(url).pathname);
+  await expect(page.getByLabel("The answer")).toContainText(/Reliability over the first 500 hours \d/);
+  await expect(page.getByLabel("The answer")).toBeInViewport();
+  await expect(page.getByText("Importance at 500 hours")).toBeVisible();
+  // No box to type a time in here, so nothing asks for one.
+  await expect(page.getByText(/Evaluate at t/)).toHaveCount(0);
+  await expectHealthy(page, problems, { label: "/p/<diagram>", root: "#root", chart: true });
+});
+
 test("a shared report opens with every kind it holds", async ({ page, problems }) => {
   await open(page, `/p/${reportToken}`);
   await expect(page.getByRole("heading", { name: "Smoke share — November review" })).toBeVisible();

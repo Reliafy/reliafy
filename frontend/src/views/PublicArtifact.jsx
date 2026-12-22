@@ -26,10 +26,11 @@ import { SequentialResult } from "../components/SequentialTestPlan.jsx";
 import { ComparisonResult } from "../components/ComparisonPlan.jsx";
 import IntervalAnalysisResult from "../components/IntervalAnalysisResult.jsx";
 import PreviewTable from "../components/PreviewTable.jsx";
+import { publicRbdAnswer } from "../rbdCalcText.js";
 import { figuresDateText, shareExpiryText, sharedRowsHeading } from "../sharedRows.js";
 import PublicRbd from "../components/PublicRbd.jsx";
 import ReportView from "./PublicReport.jsx";
-import { downloadPublicModelPython, getPublicArtifact, unlockPublicLink } from "../api.js";
+import { PYTHON_EXPORT_TIP, downloadPublicModelPython, downloadPublicRbdPython, getPublicArtifact, unlockPublicLink } from "../api.js";
 import DownloadPythonItem from "../components/model/DownloadPythonItem.jsx";
 import { installPrintFit } from "../printFit.js";
 import { rangeLevelText } from "../levels.js";
@@ -148,7 +149,7 @@ function FleetView({ a }) {
 }
 
 // Exported for Reports' View (a report read inside the app), which renders sections the same way.
-export function Body({ collection, a, token, unlock, framed = false }) {
+export function Body({ collection, a, framed = false }) {
   switch (collection) {
     case "models": {
       // A condition and life model is shared from the models collection too.
@@ -219,7 +220,7 @@ export function Body({ collection, a, token, unlock, framed = false }) {
     case "fleets":
       return <FleetView a={a} />;
     case "rbds":
-      return <PublicRbd a={a} token={token} unlock={unlock} />;
+      return <PublicRbd a={a} />;
     default:
       return <EmptyState body="This artifact type doesn't have a public view." />;
   }
@@ -385,46 +386,51 @@ export default function PublicArtifact() {
           // A shared model: the model page's frame, read-only (no actions).
           <ModelFrame
             className="public-app"
-            crumbs={[{ label: `${art(data).kind === "joint" ? "Condition and life model" : KIND_LABEL.models} · shared by ${data.shared_by}` }]}
+            crumbs={[{ label: `${art(data).kind === "joint" ? "Condition and life model" : KIND_LABEL.models} · shared by ${data.shared_by} · view only` }]}
             title={data.artifact.name}
             answer={<ModelAnswer result={art(data).kind === "joint" ? { ...art(data).results, kind: "joint" } : art(data).results}
                                  split={art(data).results?.split || null} />}
             menu={<DownloadPythonItem download={() => downloadPublicModelPython(token, unlock)} />}
           >
-            <Body collection={data.collection} a={data.artifact} token={token} unlock={unlock} framed />
+            <Body collection={data.collection} a={data.artifact} framed />
           </ModelFrame>
         )}
         {data && data.collection === "degradation_models" && (
           // A shared degradation model: the same frame, read-only.
           <ModelFrame
             className="public-app"
-            crumbs={[{ label: `${KIND_LABEL.degradation_models} · shared by ${data.shared_by}` }]}
+            crumbs={[{ label: `${KIND_LABEL.degradation_models} · shared by ${data.shared_by} · view only` }]}
             title={data.artifact.name}
             answer={degradationAnswer(data.artifact.results)}
             menu={<DownloadPythonItem download={() => downloadPublicModelPython(token, unlock)} />}
           >
-            <Body collection={data.collection} a={data.artifact} token={token} unlock={unlock} framed />
+            <Body collection={data.collection} a={data.artifact} framed />
           </ModelFrame>
         )}
         {data && data.collection === "recurrent_models" && (
           // A shared repairable model: the model page's frame, read-only.
           <ModelFrame
             className="public-app"
-            crumbs={[{ label: `${KIND_LABEL.recurrent_models} · shared by ${data.shared_by}` }]}
+            crumbs={[{ label: `${KIND_LABEL.recurrent_models} · shared by ${data.shared_by} · view only` }]}
             title={data.artifact.name}
             answer={recurrentAnswer(art(data).results || {})}
             menu={<DownloadPythonItem download={() => downloadPublicModelPython(token, unlock)} />}
           >
-            <Body collection={data.collection} a={data.artifact} token={token} unlock={unlock} framed />
+            <Body collection={data.collection} a={data.artifact} framed />
           </ModelFrame>
         )}
         {data && data.collection !== "reports" && data.collection !== "models" && data.collection !== "degradation_models" && data.collection !== "recurrent_models" && (
           <div className="app public-app">
             <PageHeader
               title={data.artifact.name}
-              meta={<>{KIND_LABEL[data.collection] || "Analysis"} · shared by {data.shared_by}</>}
-            />
-            <Body collection={data.collection} a={data.artifact} token={token} unlock={unlock} />
+              meta={<>{KIND_LABEL[data.collection] || "Analysis"} · shared by {data.shared_by} · view only</>}
+              menu={data.collection === "rbds" && (
+                <DownloadPythonItem download={() => downloadPublicRbdPython(token, unlock)} title={PYTHON_EXPORT_TIP} />
+              )}
+            >
+              {data.collection === "rbds" && <AnswerLine parts={publicRbdAnswer(data.artifact)} />}
+            </PageHeader>
+            <Body collection={data.collection} a={data.artifact} />
           </div>
         )}
       </div>

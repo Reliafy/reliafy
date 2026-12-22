@@ -58,7 +58,7 @@ function starts({ sampleModelId, sampleRbdId }, { upload = false } = {}) {
     icon: <RbdIcon />,
     title: "Build a block diagram",
     body: sampleRbdId
-      ? "Start from a worked diagram, a controller and two pumps, and edit it to match your system."
+      ? "Open a worked diagram, a controller and two pumps, then save a copy and change it to match your system."
       : "Lay out blocks in series and parallel and get the system's reliability.",
     cta: sampleRbdId ? "Open diagram" : "New diagram",
     short: "Build a block diagram",

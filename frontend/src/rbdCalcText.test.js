@@ -73,6 +73,9 @@ test("the importance heading says which time it ranks at", async () => {
   assert.match(given.why, /Evaluate at t/);
   assert.match(importanceHeading({ time: 1727.09, time_basis: "reliability_90" }, "Hours").why, /falls to 90%/);
   assert.equal(importanceHeading({}, "Hours"), null);
+  // A shared page has no Evaluate box to type in.
+  assert.equal(importanceHeading({ time: 1727.09, time_basis: "reliability_90" }, "Hours", true).why, "where the system reliability falls to 90%");
+  assert.equal(importanceHeading({ time: 500, time_basis: "given" }, "Hours", true).why, null);
 });
 
 test("the importance table is out of date when Evaluate at t says another time", () => {
@@ -281,4 +284,14 @@ test("hours down a year and stops a year keep 3–4 significant figures (ANA-RBD
   const freq = 1 / (658.0 + 8.09);
   assert.equal(failureFrequencyText(freq, "hours", 1), "0.001501 /hour (13.15 a year)");
   assert.equal(failureFrequencyText(freq, "cycles", null), "0.001501 /cycle");
+});
+
+test("a shared diagram's answer line: at the owner's time, then the lives", async () => {
+  const { publicRbdAnswer } = await import("./rbdCalcText.js");
+  const analysis = { unit: "Hours", time: [0, 500, 1000], system: { sf: [1, 0.9, 0.7] }, mttf: 1500, blife: { b10: 500, b50: 1400 } };
+  assert.deepEqual(publicRbdAnswer({ evaluated_at: 1000, analysis }),
+    ["Reliability over the first 1,000 hours 70%", "MTTF 1,500 hours", "B10 life 500 hours"]);
+  assert.equal(publicRbdAnswer({ evaluated_at: null, analysis })[0], "Reliability over the first 500 hours 90%");
+  assert.deepEqual(publicRbdAnswer({ analysis: { ...analysis, kind: "repairable" } }), []);
+  assert.deepEqual(publicRbdAnswer({ analysis: null }), []);
 });

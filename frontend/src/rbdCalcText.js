@@ -162,10 +162,14 @@ export function importanceOutOfDate(impTime, evalT) {
 
 // The importance table's heading: the time it's at, and why that time —
 // the "Evaluate at t" asked for, or (none typed) where the system
-// reliability falls to 90%.
-export function importanceHeading(importance, unit) {
+// reliability falls to 90%. ``shared``: on a page with no Evaluate box (a shared link), so it isn't
+// told to type in one.
+export function importanceHeading(importance, unit, shared = false) {
   if (!importance || importance.time == null) return null;
   const at = timeInWords(roundSig(Number(importance.time), 4), unit);
+  if (shared) {
+    return { at, why: importance.time_basis === "reliability_90" ? "where the system reliability falls to 90%" : null };
+  }
   if (importance.time_basis === "given") return { at, why: "the time you asked about (Evaluate at t)" };
   if (importance.time_basis === "reliability_90") {
     return { at, why: "where the system reliability falls to 90%: type an Evaluate at t to rank at another time" };
@@ -403,6 +407,21 @@ export function publicEvalTime(evaluatedAt, time) {
   if (Number.isFinite(evaluatedAt) && evaluatedAt > 0) return evaluatedAt;
   if (!time?.length) return null;
   return roundSig(time[time.length - 1] / 2, 4);
+}
+
+// A shared diagram's answer line under its name (views/PublicArtifact.jsx), as a shared model's: the
+// reliability at the time it's read at, then its mean life and B10 life. Empty for a repairable
+// diagram (its availability leads its own card) and where nothing could be calculated.
+export function publicRbdAnswer(a) {
+  const r = a?.analysis;
+  if (!r || r.kind === "repairable" || !r.system?.sf) return [];
+  const t = publicEvalTime(a.evaluated_at, r.time);
+  const i = (r.time || []).findIndex((x) => Math.abs(x - t) <= 1e-9 * Math.max(1, Math.abs(t)));
+  const { tiles } = rbdKeyFigures({
+    kind: r.kind, unit: r.unit, now: !!r.current_state, survived: r.conditional_age || 0,
+    t: i < 0 ? null : t, r: i < 0 ? null : r.system.sf[i], ccf: r.ccf, mttf: r.mttf, blife: r.blife,
+  });
+  return tiles.slice(0, 3).map((f) => `${f.label} ${f.value}`);
 }
 
 // A non-repairable diagram's result card: how its figures were found, and whether that's free, said

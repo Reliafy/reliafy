@@ -590,10 +590,11 @@
   margin: var(--space-2) 0 0;
 }
 .public-rbd-meta b { color: var(--text); font-weight: 600; }
-.public-rbd-download { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-2); }
-.public-rbd-download-err { color: var(--danger-text); }
 @media (max-width: 720px) {
-  .public-rbd-canvas { height: 46vh; min-height: 280px; }
+  /* A diagram is wide, so on a phone a tall box is mostly blank and pushes the figures off the screen. */
+  .public-rbd-canvas { height: 30vh; min-height: 220px; }
+  /* Its zoom buttons would cover the first block: pinch, or open it full screen. */
+  .public-rbd-canvas-wrap:not(.is-full) .react-flow__controls { display: none; }
 }
 
 /* SEO product pages reuse the landing sections plus a prose column. */

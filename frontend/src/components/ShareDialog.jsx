@@ -6,9 +6,10 @@ import Button from "./ui/Button.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import {
   createShare, listShares, revokeShare,
-  createPublicLink, listPublicLinks, updatePublicLink, revokePublicLink,
+  createPublicLink, listPublicLinks, updatePublicLink, revokePublicLink, getRbd, getRbdCalc,
 } from "../api.js";
 import Chip from "./ui/Chip.jsx";
+import { reportTimeText } from "../features/rbd/calculator/calcInputs.js";
 import { formatDate } from "../dates.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { RowMore } from "./LibRows.jsx";
@@ -112,6 +113,21 @@ function LinkRow({ link, phrase, busy, onCopy, copied, onChange, onRevoke, onDis
   );
 }
 
+// A diagram's shared page reads its reliability at one time (features/rbd/calculator/ReportTime.jsx keeps
+// it): which one, said before the link is sent. Nothing for an availability diagram, which has none.
+function DiagramTime({ rbdId }) {
+  const [text, setText] = useState(null);
+  useEffect(() => {
+    let live = true;
+    Promise.all([getRbd(rbdId), getRbdCalc(rbdId)]).then(([rbd, kept]) => {
+      const graph = rbd.graph || {};
+      if (live && !graph.repairable) setText(reportTimeText(kept, graph.unit, formatDate));
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [rbdId]);
+  return text && <p className="text-muted">{text} To change it, calculate at another time on the Calculator tab.</p>;
+}
+
 // Public links: anyone with the URL can view, no account needed. An
 // artifact can have several (one per recipient), each with an optional
 // label, expiry and password, each revocable on its own. A report's Share
@@ -189,10 +205,11 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
     <div className="pl-section">
       <label className="field-label">Public links</label>
       <p className="text-muted" style={{ margin: "0.2rem 0 0.5rem" }}>
-        Anyone with a link can view it — no account needed. Read-only,
-        revocable, and it includes the linked analyses this one relies on. A link
-        shows it as it is now: changes you make later will show.
+        Anyone with a link can view it, no account needed. They can't change it, and
+        you can revoke a link at any time. It shows the analyses this one relies on too,
+        and it always shows the latest version: your later changes appear on it.
       </p>
+      {collection === "rbds" && <DiagramTime rbdId={artifactId} />}
 
       {(links || []).map((link) => (
         <LinkRow
