@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from backend.codes import code_in, code_key, is_code
 from backend.maintenance.core import errors as _errors
 from backend.maintenance.core import terms as _terms
 
@@ -34,12 +35,14 @@ def _words(q) -> list[str]:
 
 
 def _rank(words: list[str], exact: list) -> int:
-    """0 for an exact tag or serial, 1 for one starting with the query, else 2."""
+    """0 for an exact tag or serial (however it's typed: dp1a is DP-1A), 1 for one starting with
+    the query, else 2."""
     whole = " ".join(words)
     keys = [str(x or "").lower() for x in exact if x]
-    if whole in keys:
+    codes = [code_key(k) for k in keys] if is_code(whole) else []
+    if whole in keys or code_key(whole) in codes:
         return 0
-    if any(k.startswith(whole) for k in keys):
+    if any(k.startswith(whole) for k in keys) or any(k.startswith(code_key(whole)) for k in codes):
         return 1
     return 2
 
@@ -91,7 +94,7 @@ class AssetSearchOps:
 
         def hit(*texts) -> bool:
             text = " ".join(str(t or "") for t in texts).lower()
-            return all(w in text for w in words)
+            return all(w in text or code_in(w, *texts) for w in words) or code_in(" ".join(words), *texts)
 
         found_pos = []
         for p in self.s.nodes(self.org, "Position"):

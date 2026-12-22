@@ -336,8 +336,15 @@ class FailureReportReadOps:
         still = [r for r in self.s.inn(self.org, position_id, "REPORTED_AT")
                  if r["label"] == "FailureReport" and r["status"] in OPEN_REPORT_STATUSES]
         still.sort(key=lambda r: (r["occurred_on"], r["number"]), reverse=True)
-        return [{"id": r["id"], "label": self._report_label(r),
-                 **{k: r.get(k) for k in ("title", "status", "occurred_on")}} for r in still[:limit]]
+        out = []
+        for r in still[:limit]:
+            row = {"id": r["id"], "label": self._report_label(r),
+                   **{k: r.get(k) for k in ("title", "status", "occurred_on")}}
+            mode = r.get("failure_mode_id") and self.s.node(self.org, r["failure_mode_id"], "FailureMode")
+            if mode:  # how it failed, already said: a replacement's form starts from it
+                row["failure_mode"] = {"id": mode["id"], "text": mode["text"]}
+            out.append(row)
+        return out
 
     def _reported_failures(self, fitments: list[dict]) -> dict[str, dict]:
         """The fitments a failure report ended (:meth:`life_data`), each with the day it

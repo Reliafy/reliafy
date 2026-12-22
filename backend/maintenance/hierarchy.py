@@ -54,6 +54,7 @@ import csv
 import io
 import re
 
+from backend.codes import code_key
 from backend.maintenance.core import free_caps
 from backend.maintenance.hierarchy_columns import (
     CLASS_COLUMNS, COLUMNS, HEADINGS, LOCATION_COLUMNS, SIDE_ALIASES, _columns, _norm, columns_read, hierarchy_columns,
@@ -1014,7 +1015,7 @@ class _Plan:
         reg = self.reg
         first: dict[str, _Row] = {}
         for r in self.rows:
-            tag = _norm(r.fields["tag"]).replace(" ", "")
+            tag = code_key(r.fields["tag"])
             if not tag:
                 continue
             if tag in first:
@@ -1028,7 +1029,7 @@ class _Plan:
         in_file = {r.id for r in self.rows if r.id} | {pid for r in self.rows if r.path for pid in
                                                         reg.by_key.get(_key(r.path), [])}
         for pid, p in reg.positions.items():
-            tag = _norm(p.get("tag")).replace(" ", "")
+            tag = code_key(p.get("tag"))
             if tag in first and pid not in in_file:
                 r = first.pop(tag)
                 self.note(HIERARCHY, r.n, f"The tag {r.fields['tag']} is on {SEP.join(reg.path(pid))} in Reliafy "

@@ -477,12 +477,13 @@ const where = (r) => r.ref.fitted_to?.name || (r.ref.place ? `At ${r.ref.place.n
 
 function insideChips(k) {
   const s = k.sum;
-  if (!s.overdue && !s.open_work && !s.alarms) return null;
+  if (!s.overdue && !s.open_work && !s.alarms && !s.open_reports) return null;
   return (
     <>
       {s.overdue > 0 && <Chip tone="danger">{formatCount(s.overdue)} overdue</Chip>}
       {s.open_work > 0 && <Chip tone="accent">{formatCount(s.open_work)} open</Chip>}
       {s.alarms > 0 && <Chip tone="danger">{n(s.alarms, "alarm")}</Chip>}
+      {s.open_reports > 0 && <Chip tone="warning">{n(s.open_reports, "open failure report")}</Chip>}
     </>
   );
 }

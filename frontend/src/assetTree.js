@@ -603,6 +603,15 @@ export function chipsFor({ tab = null, design = false } = {}) {
   return CHIPS.filter((c) => (!c.rcmOnly || (tab && (!c.tab || c.tab === tab))) && !(design && c.asset));
 }
 
+// A tag, serial or part number found however its dashes and spaces are typed: dp1a is DP-1A
+// (backend/codes.py, the same rule as the search).
+const codeKey = (text) => String(text || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+function hasCode(r, q) {
+  const code = codeKey(q);
+  if (code.length < 3 || !/\d/.test(code) || isRcmRow(r) || !r.ref) return false;
+  return [r.ref.tag, r.ref.item?.serial, r.ref.serial, r.ref.part_number].some((t) => t && codeKey(t).includes(code));
+}
+
 // The filter: the rows that match the text and every chip that's on (and the
 // extra test, if any), and every row on the way down to one (keep). null when
 // nothing filters.
@@ -610,7 +619,7 @@ export function computeFilter(display, { query = "", chips = [], extra = null } 
   const q = query.trim().toLowerCase();
   const tests = CHIPS.filter((c) => chips.includes(c.id));
   if (!q && !tests.length && !extra) return null;
-  return filterRows(display, (r) => (!q || rowText(r).includes(q))
+  return filterRows(display, (r) => (!q || rowText(r).includes(q) || hasCode(r, q))
     && (!tests.length || tests.every((c) => c.test(r)))
     && (!extra || extra(r)));
 }

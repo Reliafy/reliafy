@@ -33,6 +33,7 @@ MYPY_MODULES = [
     "backend/http_limits.py",
     "backend/levels.py",
     "backend/log_redaction.py",
+    "backend/codes.py",
     "backend/numbers.py",
     "backend/read_only.py",
     "backend/request_ip.py",

@@ -852,3 +852,14 @@ test("a place asset opens by Locations, where it's a row, not by Positions (#101
   assert.equal(assetOpenMode({ type: "loc", key: "p" }, "locations"), "locations");
   assert.equal(assetOpenMode({ type: "pos", key: "a" }, "positions"), "positions");
 });
+
+test("the filter finds a tag or a serial however its dashes are typed", () => {
+  const d = buildDisplay({ positions: [
+    { id: "skid", name: "Dosing skid", parent_id: null }, { id: "a", name: "Pump A", tag: "DP-1A", parent_id: "skid", item: { id: "i", name: "Diaphragm pump", serial: "GD 41505" } },
+    { id: "b", name: "Pump B", tag: "DP-1B", parent_id: "skid" }], locations: [], spares: [], unhomed: [] }, "positions");
+  const found = (query) => [...computeFilter(d, { query }).match].sort();
+  assert.deepEqual(found("dp1a"), ["a"]);
+  assert.deepEqual(found("gd41505"), ["a"]);
+  assert.deepEqual(found("p1"), []); // too short to be a code
+  assert.deepEqual(found("dosingskid"), []); // a name isn't squashed
+});

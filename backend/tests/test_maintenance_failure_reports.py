@@ -108,6 +108,10 @@ def test_the_age_at_failure_is_on_the_report_the_item_and_the_position(m):
     assert h["failed"] == {"on": "2025-12-13", "x": 481, "from": "2024-08-19", "report": {"id": r["id"], "label": r["label"]}}
     assert m.position(pump)["open_failure_reports"] == [
         {"id": r["id"], "label": r["label"], "title": "Diaphragm split", "status": "reported", "occurred_on": "2025-12-13"}]
+    # How it failed, once the report says: what a replacement's form starts from.
+    m.update_failure_report(r["id"], failure_mode_text="Diaphragm split")
+    mode = m.position(pump)["open_failure_reports"][0]["failure_mode"]
+    assert mode["text"] == "Diaphragm split" and mode["id"] in [x["id"] for x in m.position(pump)["failure_modes"]]
     # Not a failure after all: the item's page and the position say so.
     m.set_failure_report_status(r["id"], "rejected", note="A blocked strainer")
     assert "failed" not in m.item(item)["history"][0]

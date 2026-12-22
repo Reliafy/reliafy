@@ -41,6 +41,12 @@ def test_tiers_exact_prefix_word_inside_near():
     assert Matcher("P-101").tier(["Filter pump", "P-101"]) == 0  # a tag is a key
     assert Matcher("io-16").tier(["IO-16-A module"]) == 1
     assert Matcher("gs-1001").tier(["TP-1001 · Transfer pump"]) is None  # codes only as typed
+    # The same code with its dashes and spaces typed another way: the site's own list has both.
+    assert Matcher("dp1a").tier(["Dosing pump A", "DP-1A"]) == 1
+    assert Matcher("DP 1A").tier(["Dosing pump A", "DP-1A"]) == 1
+    assert Matcher("dosing dp1a").tier(["Dosing pump A", "DP-1A"]) == 3
+    assert Matcher("dp1b").tier(["Dosing pump A", "DP-1A"]) is None
+    assert Matcher("d1").tier(["Dosing pump A", "D-1"]) is None  # too short to be told from a word
     assert Matcher("pump").tier(["Valve"], ["notes about a pump"]) == 2  # extra words match, never exact
     assert Matcher("valve").tier(["Valve"], ["x"]) == 0
     assert not Matcher("   ") and Matcher("  ").tier(["x"]) is None

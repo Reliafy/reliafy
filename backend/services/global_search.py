@@ -14,6 +14,9 @@ same way, best first:
    TP-101 isn't GS-101, and "mower" isn't "lower" or "power". Near spellings are only
    offered when nothing matches as typed.
 
+A tag or a serial matches however its dashes and spaces are typed (backend/codes.py): dp1a and
+"dp 1a" both find DP-1A.
+
 Access is the active workspace's, as its list pages have it: its own records, the shared
 samples (in a personal workspace, minus the ones the viewer hid) and items shared with the
 viewer; never another workspace's names. The asset tree and its failure reports come for
@@ -31,6 +34,7 @@ from datetime import datetime
 from typing import Any, Callable, Iterable, Optional
 
 from backend.clock import utc_iso
+from backend.codes import code_in, code_key, is_code
 from backend.services import access
 
 MAX_QUERY = 200
@@ -113,10 +117,12 @@ class Matcher:
             return 0
         if any(k.startswith(self.q) for k in keys):
             return 1
+        if is_code(self.q) and any(code_key(k).startswith(code_key(self.q)) for k in keys):
+            return 1
         words = [w for w in _SPLIT.split(text) if w]
         if all(any(t.startswith(w) for t in words) for w in self.words):
             return 2
-        missing = [w for w in self.words if w not in text]
+        missing = [w for w in self.words if w not in text and not code_in(w, *words)]
         if not missing:
             return 3
         if self.near and all(any(self._is_near(w, t) for t in words) for w in missing):
