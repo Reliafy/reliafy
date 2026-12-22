@@ -367,3 +367,37 @@ def test_mcp_fit_counts_status_words_the_fit_reads_itself(env):
                                               "censor_column": "State", "distribution": "weibull",
                                               "unit": "hours"}))
     assert fit["censoring"]["n_failed"] == 24 and fit["censoring"]["n_right_censored"] == 16
+
+
+def test_a_reading_for_one_fit_never_becomes_the_datasets(web):
+    """REL-04: a sample read another way "for this fit only" went from 50 failed to 15 once that fit was saved."""
+    client, db = web
+    d = _upload(client, {"name": "Pumps"}).json()
+    db.datasets.update_one({"_id": d["id"]}, {"$unset": {"reading": ""}})
+
+    def fit(name, **form):
+        r = client.post("/api/models", data={"name": name, "distribution": "weibull", "dataset_id": d["id"], "x": "Age (h)",
+                                             "c": "Status", "c_map": json.dumps({"Failed": 0, "Running": 0}), **form})
+        assert r.status_code == 200, r.text
+
+    def source():
+        listed = next(x for x in client.get("/api/datasets").json()["datasets"] if x["id"] == d["id"])
+        return client.get(f"/api/datasets/{d['id']}").json()["reading_source"], listed["summary"]
+
+    before = source()
+    assert before[0] == "guessed"
+    fit("Once", reading_once="true")
+    assert source() == before
+    # Someone else's dataset (a sample, a view-only share): the reader's own models say nothing about it.
+    owner = db.datasets.find_one({"_id": d["id"]})["owner_id"]
+    fit("Theirs")
+    db.models.update_one({"name": "Theirs"}, {"$set": {"owner_id": "someone-else"}})
+    from backend.services import dataset_reading
+    from backend.services.data import datasets as datasets_service
+    ds = datasets_service.get_dataset(db, d["id"], owner_id=owner)
+    models = datasets_service.models_for_dataset(db, d["id"], [owner, "someone-else"])
+    assert {m.name for m in models} == {"Once", "Theirs"}
+    assert dataset_reading.last_model_mapping(models, ds.columns, owner) is None
+    # The owner's own fit, read as the dataset's: as before.
+    db.models.update_one({"name": "Theirs"}, {"$set": {"owner_id": owner}})
+    assert source()[0] == "last_model"

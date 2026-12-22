@@ -79,8 +79,11 @@ def save_model(
     owner_id: str = "",
     options: dict | None = None,
     covariate_units: dict | None = None,
+    reading_once: bool = False,
 ) -> Model:
     """Fit and persist a model. Raises ``fitting.FitError`` on a bad fit.
+    ``reading_once``: the columns were read this way for this fit only
+    (``dataset_reading.last_model_mapping``).
     ``covariate_units`` (optional, regression only: ``{column: unit}``) is
     kept in the spec, so a refit shows the same units (#265)."""
     df = datasets_service.load_dataframe(dataset)
@@ -115,6 +118,7 @@ def save_model(
             **({"covariate_units": result["covariate_units"]} if result.get("covariate_units") else {}),
             # How the dataset read its columns when this model was fitted.
             **({"reading": dict(dataset.reading)} if getattr(dataset, "reading", None) else {}),
+            **({"reading_once": True} if reading_once else {}),
         },
         results=result,
         serialized=serialized,

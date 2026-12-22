@@ -74,7 +74,8 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
   // A failure-mode column with no status column says it itself: a blank mode is a unit still running.
   const cMissing = !readings && !reading.c && !range && !reading.m && !reading.e;
 
-  const failedTick = (cMissing || reading.all_failed) && (
+  // Under a failure-mode column the tick would contradict it (a blank mode is still running), so it isn't shown.
+  const failedTick = (cMissing || (reading.all_failed && !reading.e)) && (
     <Checkbox className="xcn-tick" key="all-failed" checked={!!reading.all_failed} disabled={disabled}
               onChange={(e) => { const on = e.target.checked; update((cur) => ({ ...cur, all_failed: on })); }}
               label="No status column: every row failed" />

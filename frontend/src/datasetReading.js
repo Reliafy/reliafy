@@ -366,6 +366,16 @@ export function readingNotes(r) {
   }];
 }
 
+// Which values of the status column count as failed, where the reading says: "seal leak = failed"
+// (more than three: "5 values = failed"), "1 = failed" for a flag the other way round. "" for plain
+// 0/1 codes and for a word that says it itself ("Failed"). ``c_map``: {value: 0 failed | 1 still running}.
+export function failedValues({ c_map: map, c_invert: invert } = {}) {
+  const failed = Object.entries(map || {}).filter(([, code]) => Number(code) === 0).map(([v]) => v);
+  if (failed.length && failed.every((v) => /^\s*fail/i.test(v))) return "";
+  if (failed.length) return `${failed.length > 3 ? `${failed.length} values` : failed.join(", ")} = failed`;
+  return invert ? "1 = failed" : "";
+}
+
 // The one-line summary: [{ key, label, letter, value }], each role by its name with its letter after it:
 // "Time to failure (x) = Age (hours) · Failed or still running (c) = Status · Item (i) = Tag ·
 // Failure mode = Mode · Covariates (Z): Load, Site". ``kind``: valueKind's answer.
@@ -376,7 +386,7 @@ export function readingParts(r, kind = valueKind(r, {}, 0)) {
   if (r.x) add("x", r.x + (r.unit && r.unit !== "units" && !/\([^()]*\)\s*$/.test(r.x) ? ` (${r.unit.toLowerCase()})` : ""));
   if (r.xl) add("xl", r.xl);
   if (r.xr) add("xr", r.xr);
-  if (r.c) add("c", r.c);
+  if (r.c) add("c", r.c + (failedValues(r) ? ` (${failedValues(r)})` : ""));
   else if (r.e && !r.xl && !r.m) add("c", "none: a blank failure mode is still running");
   else if (r.all_failed) add("c", "every row failed");
   if (r.one_stream && !r.i) add("i", "none: every row is one stream");

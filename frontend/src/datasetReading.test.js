@@ -12,8 +12,7 @@ import { columnFacts, mappingFields, startingMapping } from "./lifeData.js";
 import {
   datasetReading, emptyReading, fitFromReading, guessReading, itemRows, missingFor, notUsedReason, otherLives, readingIssues,
   readingNotes, readingParts, readingPayload, readingText, readingWaiting, setRole, toggleZ, withoutColumn, zLine,
-  READINGS_MAIN, READINGS_MORE,
-} from "./datasetReading.js";
+  READINGS_MAIN, READINGS_MORE, failedValues } from "./datasetReading.js";
 
 const CASES = JSON.parse(readFileSync(new URL("./readingGuessCases.json", import.meta.url), "utf8"));
 const guess = (sheet) => guessReading(sheet.columns, columnFacts(sheet), sheet.n_rows);
@@ -405,4 +404,15 @@ test("a covariate that may be a count is offered as one, and the reading itself 
   const csv = sheet("parts"), f = columnFacts(csv), r = guessReading(csv.columns, f, 8);
   assert.deepEqual(likelyCounts({ ...r, n: "qty" }, f, 8), []);
   assert.deepEqual(likelyCounts({ ...r, m: "wear" }, f, 8), []);
+});
+
+test("the status says which of its values counted as failed", () => {
+  const read = (r) => readingText({ ...emptyReading(), x: "hours", c: "failure_mode", ...r });
+  assert.match(read({ c_map: { "seal leak": 0, "bearing wear": 1 } }), /\(c\) = failure_mode \(seal leak = failed\)/);
+  assert.match(read({ c_invert: true }), /failure_mode \(1 = failed\)/);
+  assert.match(read({}), /\(c\) = failure_mode$/);
+  assert.equal(failedValues({ c_map: { a: 0, b: 0, c: 0, d: 0, e: 1 } }), "4 values = failed");
+  assert.equal(failedValues({ c_map: { a: 1 } }), "");
+  assert.equal(failedValues({ c_map: { Failed: 0, Running: 1 } }), "");
+  assert.equal(failedValues(undefined), "");
 });

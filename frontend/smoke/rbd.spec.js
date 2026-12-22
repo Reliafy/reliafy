@@ -98,6 +98,7 @@ const addComponent = async (page) => {
 test("full screen: edit, open dialogs and save without leaving it", async ({ page, problems }) => {
   await open(page, "/systems/b");
   const nodes = page.locator(".react-flow__node");
+  await expect(nodes.first()).toBeVisible(); // counted once drawn
   const before = await nodes.count();
   await addComponent(page); // made before entering: still there after
   await expect(nodes).toHaveCount(before + 1);

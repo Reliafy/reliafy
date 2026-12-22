@@ -115,10 +115,10 @@ def _dataset_summary(dataset, ctx: AccessCtx, n_models: int = 0, last_mapping: d
     }
 
 
-def _last_mapping(models: list, columns: list) -> dict | None:
+def _last_mapping(models: list, columns: list, owner_id: str | None = None) -> dict | None:
     """How the newest model fitted from a dataset read its columns, so a new
     fit from the dataset starts there (dataset_reading.last_model_mapping)."""
-    return dataset_reading.last_model_mapping(models, columns)
+    return dataset_reading.last_model_mapping(models, columns, owner_id)
 
 
 def _dataset_detail(dataset, session, ctx: AccessCtx) -> dict:
@@ -126,7 +126,7 @@ def _dataset_detail(dataset, session, ctx: AccessCtx) -> dict:
     # a direct share of the dataset doesn't show those either.
     public = access_service.is_public_link(ctx)
     models = [] if public else datasets_service.models_for_dataset(session, dataset.id, ctx.read_owners, ctx.hidden)
-    last = _last_mapping(models, dataset.columns)
+    last = _last_mapping(models, dataset.columns, dataset.owner_id)
     summary = _dataset_summary(dataset, ctx, n_models=len(models), last_mapping=last)
     try:
         preview = datasets_service.preview_rows(dataset, distinct=True)

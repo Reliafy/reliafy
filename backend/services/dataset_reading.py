@@ -629,14 +629,20 @@ def guess(preview: dict) -> dict:
     return out
 
 
-def last_model_mapping(models: list, columns) -> dict | None:
+def last_model_mapping(models: list, columns, owner_id: str | None = None) -> dict | None:
     """How the newest model fitted from a dataset read its columns:
     ``{mapping, options, unit, model_name}``, or None. Only a mapping whose
     columns are all still in the dataset counts; options are the status
-    reading only."""
+    reading only. A reading used for one fit only never becomes the dataset's:
+    a model saved with one says so (``spec.reading_once``), and on a dataset
+    that is someone else's (``owner_id``, the dataset's: a sample, a view-only
+    share) only its owner's models count (REL-04: a seal-leak fit turned a
+    sample's "50 failed" into "15 failed")."""
     names = set(_names(columns))
     for m in models:
         spec = m.spec or {}
+        if spec.get("reading_once") or (owner_id and getattr(m, "owner_id", owner_id) != owner_id):
+            continue
         mapping = {k: v for k, v in (spec.get("mapping") or {}).items() if v}
         if not (mapping.get("x") or mapping.get("xl")) or not set(mapping.values()) <= names:
             continue
@@ -651,7 +657,7 @@ def for_dataset_db(db, dataset, owners, hidden=frozenset()) -> tuple[dict, str]:
     """``for_dataset`` with the dataset's newest model looked up."""
     models = datasets_service.models_for_dataset(db, dataset.id, owners, hidden) if not getattr(
         dataset, "reading", None) else []
-    return for_dataset(dataset, last_model_mapping(models, dataset.columns))
+    return for_dataset(dataset, last_model_mapping(models, dataset.columns, dataset.owner_id))
 
 
 def merged(base: dict, given: dict) -> dict:

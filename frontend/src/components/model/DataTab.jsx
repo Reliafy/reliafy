@@ -15,6 +15,7 @@ import { formatCount, formatNumber, formatPercent } from "../../format.js";
 import { bestFitSentence, compareRows } from "../../lifeResults.js";
 import { dataWords, intervalLevel, ratioSign } from "../../modelFrame.js";
 import { ciPct, levelPct } from "../../levels.js";
+import { failedValues } from "../../datasetReading.js";
 import { unitInText } from "../unitText.js";
 import { fmtP } from "../RegressionChecks.jsx";
 import Loading from "../ui/Loading.jsx";
@@ -108,6 +109,7 @@ function Counts({ result, split, datasetId }) {
            aside={datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
            facts={[
              ...rows.filter(([, v]) => v != null).map(([k, v]) => ({ key: k, label: k, value: formatCount(Number(v)) })),
+             failedValues(result.options) && { key: "failed-values", label: "Status read as", value: failedValues(result.options) },
              result.unit && { key: "unit", label: "Time unit", value: unitInText(result.unit) },
            ]}>
       {!rows.length && <p className="text-muted sm mf-pad">{result.params_only ? "No data: made from parameters." : dataWords(result, s) || "—"}</p>}

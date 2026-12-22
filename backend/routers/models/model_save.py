@@ -86,11 +86,14 @@ def save_model(
     item_lives: str | None = Form(default=None),
     covariate_units: str | None = Form(default=None),
     cox: str | None = Form(default=None),
+    reading_once: str | None = Form(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
     """Fit and persist a model from a fit spec and either an uploaded CSV
     (``file``) or an existing saved dataset (``dataset_id``).
+    ``reading_once``: "true" when the columns were read another way for this
+    fit only, so later fits from the dataset don't start from it.
     ``covariate_units`` (optional, regression): a JSON object of each
     covariate's unit, ``{"temp_C": "°C"}``."""
     denied = _creation_denied(session, ctx, "models")
@@ -133,6 +136,7 @@ def save_model(
             heuristic=heuristic, rr=rr, correlated=correlated,
             ), cox),
             covariate_units=covariate_units_from_form(covariate_units),
+            reading_once=str(reading_once or "").lower() in ("true", "1"),
         )
         access_service.stamp_editor(session, "models", model.id, ctx)
     except FitError as exc:

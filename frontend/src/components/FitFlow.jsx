@@ -622,6 +622,8 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   const saveOpts = {
     unit,
     ...(itemLives ? { itemLives: true } : {}),
+    // Read another way for this fit only: the dataset doesn't take it from the saved model.
+    ...(datasetId && rd.source === "once" ? { readingOnce: true } : {}),
     ...(hasCovariates
       ? { ...(advanced ? { formula } : { covariates, covariateUnits: covUnits }), ...coxFit }
       : byMode ? {} : { fitOptions: plainFitOpts }),

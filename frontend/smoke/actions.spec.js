@@ -90,6 +90,47 @@ test("fit a new model from a saved dataset picked in the list", async ({ page, p
   }
 });
 
+// A sample read another way for one fit (seal leaks failed, the rest running): the saved model says how it
+// was read, and the dataset keeps its own count.
+test("a reading for one fit stays with that fit, not the dataset", async ({ page, problems }) => {
+  const sample = async () => {
+    const got = await (await page.request.get("/api/datasets")).json();
+    return got.datasets.find((d) => d.name === "Pump failures by mode");
+  };
+  const before = await sample();
+  let model = null;
+  try {
+    await page.goto(`/models/new?dataset=${before.id}`);
+    await page.getByRole("button", { name: "Change", exact: true }).click();
+    const change = page.locator(".reading-change");
+    await expect(change).toContainText("used for this fit only");
+    await change.getByRole("combobox", { name: /^Failed or still running/ }).click();
+    await page.getByRole("option", { name: /^failure_mode/ }).click();
+    for (const [value, read] of [["bearing wear", "1 running"], ["impeller damage", "1 running"], ["(blank)", "1 running"], ["seal leak", "0 failed"]]) {
+      await change.getByRole("radiogroup", { name: `${value} is read as` }).getByText(read, { exact: true }).click();
+    }
+    await change.getByRole("button", { name: "Use this reading" }).click();
+    const line = page.locator('[data-wt="reading-summary"]');
+    await expect(line).toContainText("failure_mode (seal leak = failed)");
+    await expect(line).toContainText("this fit only");
+    await expect(line).not.toContainText("guessed");
+    await page.getByRole("button", { name: "Fit best model" }).click();
+    await page.getByRole("button", { name: "Save this model" }).click({ timeout: 60_000 });
+    await page.getByRole("dialog").getByRole("button", { name: "Save model" }).click();
+    await page.waitForURL(/\/models\/m\/[\w-]+/);
+    model = page.url().match(/\/m\/([\w-]+)/)[1];
+    // A failure rate in powers of ten isn't cut off beside its name.
+    const cut = await page.locator(".life-params .pnl-fact").evaluateAll((rows) => rows.filter((r) => r.scrollWidth > r.clientWidth).length);
+    expect(cut).toBe(0);
+    await page.getByRole("tab", { name: "Data" }).click();
+    await expect(page.locator("main")).toContainText("seal leak = failed");
+    expect((await sample()).summary).toBe(before.summary);
+    await expectHealthy(page, problems, { label: "a model with its own reading" });
+  } finally {
+    if (model) await page.request.delete(`/api/models/${model}`);
+  }
+});
+
 // New model › Model step › With a prior: the prior asked as the Explorer asks it, fitted through the
 // same prior path, the prior's curve under the fit, and saved as a Bayesian model keeping its prior.
 test("fit a new model with a prior and save it with its prior", async ({ page, problems }) => {

@@ -38,7 +38,7 @@ export function useDatasetReading(detail) {
     try {
       if (!readOnly) await setDatasetReading(detail.id, readingPayload(next));
       setReading(next);
-      setSource(readOnly ? source : "saved");
+      setSource(readOnly ? "once" : "saved");
       setDraft(null);
       return true;
     } catch (err) {

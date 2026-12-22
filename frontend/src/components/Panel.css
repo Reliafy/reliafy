@@ -166,6 +166,8 @@ button.pnl-danger:hover:not(:disabled), .pnl-foot button.rw-del:hover:not(:disab
 .pnl-compact > .pnl-facts { display: block; margin: 0; border: 0; border-radius: 0; }
 .pnl-compact > .pnl-facts > .pnl-fact { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--border-subtle); padding: var(--space-3) var(--space-4); align-items: center; }
 .pnl-compact > .pnl-facts > .pnl-fact:last-child { border-bottom: 0; }
+/* The name wraps before the figure is cut off ("3.53e-5–8.82e-5" beside "Failure rate λ (per hour)"). */
+.pnl-compact > .pnl-facts .pnl-fact-k { flex: 1 1 auto; }
 .pnl-compact > .pnl-facts .pnl-fact-v { align-items: flex-end; text-align: right; }
 .pnl-compact > .pnl-facts .pnl-v { font-size: var(--fs-13); line-height: var(--lh-13); }
 .pnl-compact > .pnl-body { padding: 0; gap: 0; }
