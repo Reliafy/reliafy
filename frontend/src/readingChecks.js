@@ -78,7 +78,7 @@ export function lifeRepeatsChecked(reading) {
 
 // Quoted only where a cell needs it (never the export's formula guard).
 const cell = (v) => (/[",\n\r]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v);
-const write = (header, rows) => [header, ...rows].map((r) => r.map((v) => cell(String(v ?? ""))).join(",")).join("\n");
+export const writeCsv = (header, rows) => [header, ...rows].map((r) => r.map((v) => cell(String(v ?? ""))).join(",")).join("\n");
 
 // A saved dataset's table (its columns and rows, as GET /api/datasets/:id/rows gives them) as CSV
 // text without the rows that repeat an earlier row exactly: { text, left }. For the dataset page's
@@ -92,7 +92,7 @@ export function csvWithoutRepeats(columns, rows) {
     seen.add(key);
     kept.push(r);
   }
-  return { text: write(columns, kept), left: (rows || []).length - kept.length };
+  return { text: writeCsv(columns, kept), left: (rows || []).length - kept.length };
 }
 
 // The text without the given data rows (counted from 1): { text, left }.
@@ -100,7 +100,7 @@ export function withoutRows(text, rows, noHeader = false) {
   const sheet = readSheet(text, noHeader);
   const drop = new Set(rows || []);
   const kept = sheet.rows.filter((_, k) => !drop.has(k + 1));
-  return { text: write(sheet.header, kept), left: sheet.rows.length - kept.length };
+  return { text: writeCsv(sheet.header, kept), left: sheet.rows.length - kept.length };
 }
 
 // The text with column ``m`` of the given data rows multiplied by 25.4 (inches to millimetres):
@@ -118,7 +118,7 @@ export function inchesToMm(text, rows, m, noHeader = false) {
     next[km] = String(roundSig(v * INCH, 12));
     return next;
   });
-  return { text: write(sheet.header, out), changed };
+  return { text: writeCsv(sheet.header, out), changed };
 }
 
 // A readings table with no reading yet (a dataset's measurements part: the unit's id, its age, the value

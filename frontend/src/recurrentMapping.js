@@ -53,9 +53,8 @@ export function guessRecurrentMapping(columns, { dtypes = null, preview = [] } =
 
 // The warning the Data step shows while no end of record is mapped.
 export const NO_RECORD_END = "No end of record is given, so each system's record will be taken to end at its "
-  + "last failure (failure-terminated), which makes failures look closer together at the end than they were if "
-  + "the test ran on. Enter when the test ended below, or map tr, the column that says how far each item's "
-  + "record goes, or add a row for each item's end of record, flagged 1 in c.";
+  + "last failure, which makes failures look closer together at the end than they were if it ran on. Enter when "
+  + "the record ended below, or pick the column that says how far each item's record goes (tr).";
 
 // A dataset's ``last_recurrent_mapping`` (how its newest repairable model read
 // the columns) as { mapping, unit, from }, or null when it doesn't fit these

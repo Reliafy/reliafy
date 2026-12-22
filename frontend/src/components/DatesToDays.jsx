@@ -1,0 +1,106 @@
+import { useMemo, useState } from "react";
+import { addDays, repeatedItem } from "../datesToDays.js";
+import { formatDate } from "../dates.js";
+import { parseDayText } from "../dateFields.js";
+import { workspaceToday } from "../workspaceDate.js";
+import Button from "./ui/Button.jsx";
+import Card, { CardHeader } from "./ui/Card.jsx";
+import { Select } from "./ui/Controls.jsx";
+import { DateInput } from "./ui/DateTimeInput.jsx";
+import Field from "./ui/Field.jsx";
+import { InlineError } from "./ui/Callout.jsx";
+
+const FROM_COLUMN = "col:";
+
+// New dataset, a file with dates and no lengths of time (NEW-J18): works out the days between them and
+// adds them as a column (datesToDays.js), rather than sending the person back to the spreadsheet.
+//   text, noHeader   the file or paste as CSV
+//   dates            its columns of dates (dateColumns)
+//   picked           the date column picked as the time, to start from; items: the columns that may name the unit
+//   onAdd(out, how)  the file with the days ({ text, column, status, ... }) and how: { item } for the reading
+export default function DatesToDays({ text, noHeader = false, dates, picked = "", items = [], disabled = false, onAdd }) {
+  const [date, setDate] = useState(picked || dates[dates.length - 1].name);
+  const shown = dates.some((d) => d.name === date) ? date : dates[dates.length - 1].name;
+  const others = dates.filter((d) => d.name !== shown);
+  const [from, setFrom] = useState("");
+  const source = from && (!from.startsWith(FROM_COLUMN) || others.some((d) => FROM_COLUMN + d.name === from)) ? from
+    : others.length ? FROM_COLUMN + others[0].name : "start";
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [until, setUntil] = useState(() => workspaceToday());
+  const [monthFirst, setMonthFirst] = useState(false);
+  const [problem, setProblem] = useState(null);
+  const item = useMemo(() => items.map((c) => repeatedItem(text, c, noHeader)).find(Boolean) || null, [text, noHeader, items]);
+  const col = dates.find((d) => d.name === shown);
+  const kind = source.startsWith(FROM_COLUMN) ? "column" : source;
+  const fromCol = kind === "column" ? dates.find((d) => FROM_COLUMN + d.name === source) : null;
+  const either = [col, fromCol].some((d) => d?.order === null);
+  const order = col.order || fromCol?.order || (monthFirst ? "mdy" : "dmy");
+  const set = (fn) => (v) => { setProblem(null); fn(v); };
+  const add = () => {
+    const out = addDays(text, {
+      date: shown, order, noHeader,
+      from: kind === "column" ? { kind, column: fromCol.name } : kind === "start" ? { kind, day: start } : { kind, item: item?.column || "" },
+      end: kind === "start" ? end : "",
+      until: kind === "column" && col.blanks > 0 ? until : "",
+    });
+    if (out.problem) setProblem(out.problem);
+    else onAdd(out, { item: item?.column || "", kind });
+  };
+  const which = item ? (item.one ? item.one : `each ${item.column}`) : "it";
+  return (
+    <Card as="section" size="inner" pad="sm" className="stack gap-3" aria-labelledby="d2d-title">
+      <CardHeader id="d2d-title" level={3} title="Get the days from the dates"
+                  subtitle="A model is built on how long something ran, and this file gives dates. The days are added as a column; your own columns stay as they are." />
+      <div className="cluster items-start gap-3">
+        <Field label="Days up to">
+          <Select value={shown} disabled={disabled} onChange={(e) => set(setDate)(e.target.value)}>
+            {dates.map((d) => <option key={d.name} value={d.name}>{d.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="Counted from">
+          <Select value={source} disabled={disabled} onChange={(e) => set(setFrom)(e.target.value)}>
+            {others.map((d) => <option key={d.name} value={FROM_COLUMN + d.name}>{d.name}, on the same row</option>)}
+            <option value="start">One start date</option>
+            <option value="previous">{item ? `The one before, for the same ${item.column}` : "The one before"}</option>
+          </Select>
+        </Field>
+        {kind === "start" && (
+          <Field label="Start date" help={`When ${which} went into service, or the record starts. The first date in the file is ${formatDate(col.first)}.`}>
+            <DateInput value={start} disabled={disabled} onChange={(e) => set(setStart)(e.target.value)} />
+          </Field>
+        )}
+        {kind === "start" && (
+          <Field label="Last day of the record" optional help={`If it ran on after the last failure (${formatDate(col.last)}): the day you stopped counting.`}>
+            <DateInput value={end} disabled={disabled} onChange={(e) => set(setEnd)(e.target.value)} />
+          </Field>
+        )}
+        {kind === "column" && col.blanks > 0 && (
+          <Field label="Still running on" help={`${col.blanks === 1 ? "1 row has" : `${col.blanks} rows have`} no ${col.name}: read as still running on this day.`}>
+            <DateInput value={until} disabled={disabled} onChange={(e) => set(setUntil)(e.target.value)} />
+          </Field>
+        )}
+      </div>
+      <p className="text-muted sm m-0">
+        {kind === "column" ? "For units that run once: each row is one unit's life (a non-repairable model)."
+          : kind === "start" ? "For something repaired and put back to work: its failures along one time line (a repairable model)."
+          : "Each gap between failures is read as a life of its own, as if every repair left it as new (a non-repairable model)."}
+      </p>
+      {either && (
+        <p className="text-muted sm m-0">
+          Dates are read {monthFirst ? "month first" : "day first"}: 03/04/2026 is {monthFirst ? "4 Mar" : "3 Apr"} 2026.{" "}
+          <Button variant="link" size="sm" disabled={disabled} onClick={() => set(setMonthFirst)(!monthFirst)}>
+            {monthFirst ? "Read them day first" : "Read them month first"}
+          </Button>
+        </p>
+      )}
+      {problem && <InlineError>{problem}</InlineError>}
+      <div>
+        <Button variant="secondary" onClick={add} disabled={disabled || (kind === "start" && !parseDayText(start))}
+                reason={kind === "start" && !start ? "Give the start date" : null}>
+          Add the days
+        </Button>
+      </div>
+    </Card>
+  );
+}

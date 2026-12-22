@@ -627,7 +627,7 @@ export function dataStepIssues(mapping, facts, nRows, unit = undefined, { kind =
     || (f(col).n_unique != null && nRows > 0 && f(col).n_unique < nRows);
   // ``short``: the same problem in a line, for the footer (the whole note is beside the selector).
   const dates = (col) => ({
-    col, short: `“${col}” holds dates, not numbers`,
+    col, kind: "dates", short: `“${col}” holds dates, not numbers`,
     text: dateInsteadOfTime(`“${col}” holds dates${sample(col)}`, kind === "readings" ? { to: "each reading" } : {}),
   });
   const numericCol = (col, what) => {

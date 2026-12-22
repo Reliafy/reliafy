@@ -117,7 +117,7 @@ export default function RecurrentNewPage() {
   // Observation gaps: window columns (ws, we) or windows typed in (#65).
   const [gaps, setGaps] = useState({ ws: "", we: "" });
   const [windows, setWindows] = useState("");
-  // When the test ended (one number for every system with no end of record
+  // When the record ended (one number for every system with no end of record
   // of its own); blank: each system ends at its last failure.
   const [recordEnd, setRecordEnd] = useState("");
   // Which systems: every one (the fleet), or only some, fitted by themselves.
@@ -380,7 +380,7 @@ export default function RecurrentNewPage() {
   const fitBlock = !readingValid
     ? "First fix how the columns are read: Change the reading."
     : rd.editing ? "First save or cancel the change to the reading."
-    : endIssue ? "First fix when the test ended, or leave it empty."
+    : endIssue ? "First fix when the record ended, or leave it empty."
     : someOnly && !systems.length ? "Pick the systems to fit, or choose Every system."
     : modelBlock;
 
@@ -600,13 +600,13 @@ export default function RecurrentNewPage() {
               <>
             {askEnd && (
               <div style={{ width: 360, maxWidth: "100%" }}>
-              <Field label="When did the test end?" optional error={endIssue} as="fieldset"
+              <Field label="When did the record end?" optional error={endIssue} as="fieldset"
                      help={datasetEnd
                        ? `The dataset's record ends at ${formatDecimals(datasetEnd, { max: 6 })}${unit ? ` ${String(unit).toLowerCase()}` : ""}; leave this empty to use that, or type another end for this fit.`
-                       : "The time the test or record stopped, for every system without an end of record of its own. Leave it empty if it stopped at the last failure."}>
-                <InputGroup label="When the test ended, and its unit">
+                       : "How far the record or test ran, for every system without an end of its own: for equipment still in service, its age today. Leave it empty if it stopped at the last failure."}>
+                <InputGroup label="When the record ended, and its unit">
                   <TextInput type="number" inputMode="decimal" min="0" step="any" value={recordEnd}
-                             onChange={(e) => setRecordEnd(e.target.value)} aria-label="When the test ended"
+                             onChange={(e) => setRecordEnd(e.target.value)} aria-label="When the record ended"
                              placeholder={datasetEnd ? String(datasetEnd) : "e.g. 1000"} />
                   {unit && <Addon>{String(unit).toLowerCase()}</Addon>}
                 </InputGroup>

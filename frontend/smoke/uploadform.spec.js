@@ -1,5 +1,5 @@
-// The upload form every fit and the Data section share: a date picked as the time says what to work
-// out instead, in view and first in the footer; and at the Free plan's limit of saved
+// The upload form every fit and the Data section share: a file of dates has its days worked out in
+// the form; closing it half done asks first; and at the Free plan's limit of saved
 // datasets each fit's source step says so before a file is picked.
 import { test, expect, open, expectHealthy } from "./health.js";
 
@@ -18,15 +18,95 @@ for (const width of [1440, 400]) {
     await page.getByRole("option", { name: "Failure date" }).click();
     // Beside the column, whole, and scrolled to; the footer names it before asking for the next column.
     const note = dialog.locator(".xcn-issue", { hasText: "holds dates" });
-    await expect(note).toContainText("Reliafy needs the time from fitting to failure");
+    await expect(note).toContainText("Add the days with “Get the days from the dates” above");
     await expect(note).toBeInViewport({ ratio: 0.9 });
-    await expect(dialog.getByText(/^Time .* \(x\): “Failure date” holds dates, not numbers\. 1 more note above\.$/)).toBeVisible();
+    await expect(dialog.getByText(/^Time .* \(x\): “Failure date” holds dates: add the days from them above\. 1 more note above\.$/)).toBeVisible();
     // The preview calls it a date, as the note does.
     await expect(dialog.getByRole("columnheader", { name: /Failure date/ })).toContainText("date");
     await expect(dialog.getByRole("columnheader", { name: /Work order/ })).toContainText("text");
     await expectHealthy(page, problems, { label: `a date as the time at ${width}` });
   });
 }
+
+const panel = (dialog) => dialog.getByRole("region", { name: "Get the days from the dates" });
+
+for (const width of [1440, 400]) {
+  test(`failure dates become days since a start date, and fit a repairable model, at ${width} px`, async ({ page, request, problems }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await open(page, "/models/recurrent/new");
+    await page.getByText("Fit to event data", { exact: true }).first().click();
+    await page.getByText("Upload a file", { exact: true }).first().click();
+    await page.locator('input[type="file"]').first().setInputFiles(DATED);
+    const dialog = page.getByRole("dialog");
+    const days = panel(dialog);
+    await expect(days.getByText("The first date in the file is 26 Feb 2024.")).toBeVisible({ timeout: 20_000 });
+    await expect(days.getByRole("button", { name: "Add the days" })).toBeDisabled();
+    // A record that ends before its last failure is refused by name, and nothing changes.
+    await days.getByLabel("Start date").fill("1/1/2024");
+    await days.getByLabel("Last day of the record").fill("1/8/2024");
+    await days.getByLabel("Last day of the record").press("Tab");
+    await days.getByRole("button", { name: "Add the days" }).click();
+    await expect(days.getByText("The last date, 14 Nov 2024, is after the end of the record.")).toBeVisible();
+    await days.getByLabel("Last day of the record").fill("31/12/2024");
+    await days.getByLabel("Last day of the record").press("Tab");
+    await days.getByRole("button", { name: "Add the days" }).click();
+    await expect(dialog.getByText("Added “Days since 1 Jan 2024” to 4 rows.")).toBeVisible({ timeout: 20_000 });
+    await expect(days).toHaveCount(0);
+    await expect(dialog.getByRole("columnheader", { name: /Days since 1 Jan 2024/ })).toBeVisible();
+    const name = `Dated ${width} ${Date.now()}`;
+    await dialog.getByLabel("Dataset name").fill(name);
+    await dialog.getByRole("button", { name: "Create dataset" }).click();
+    // The reading it leaves is a repairable one: one item, its days, the record's end.
+    await expect(page.getByText("Record ends at = 365 days")).toBeVisible({ timeout: 20_000 });
+    await expectHealthy(page, problems, { label: `days from dates at ${width}` });
+    const sets = await (await request.get("/api/datasets")).json();
+    const made = (sets.datasets || sets).find((d) => d.name === name);
+    expect(made.tags).toContain("Repairable");
+    await request.delete(`/api/datasets/${made.id}`);
+  });
+}
+
+test("fitted and failed dates become each unit's life, and no failure date is still running", async ({ page, problems }) => {
+  await open(page, "/models/new?mode=data");
+  await page.getByText("Upload a file", { exact: true }).first().click();
+  await page.locator('input[type="file"]').first().setInputFiles(csv("pumps.csv",
+    "Tag,Fitted,Failed\nP1,01/02/2024,03/04/2024\nP2,01/02/2024,\nP3,05/03/2024,06/07/2024"));
+  const dialog = page.getByRole("dialog");
+  const days = panel(dialog);
+  await expect(days.getByRole("combobox", { name: "Counted from" })).toContainText("on the same row", { timeout: 20_000 });
+  // Dates that read both ways say which way they're read, and can be turned round.
+  await expect(days.getByText("Dates are read day first: 03/04/2026 is 3 Apr 2026.")).toBeVisible();
+  await days.getByRole("combobox", { name: "Days up to" }).click();
+  await page.getByRole("option", { name: "Failed" }).click();
+  await days.getByLabel("Still running on").fill("1/6/2024");
+  await days.getByLabel("Still running on").press("Tab");
+  await days.getByRole("button", { name: "Add the days" }).click();
+  await expect(dialog.getByText("Added “Days from Fitted to Failed” to 3 rows, 1 of them still running.")).toBeVisible({ timeout: 20_000 });
+  await expect(dialog.getByRole("cell", { name: "running", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Create dataset" })).toBeEnabled();
+  await expectHealthy(page, problems, { label: "lives from dates" });
+});
+
+test("Escape asks before a chosen file is thrown away, and closes at once with nothing chosen", async ({ page }) => {
+  await open(page, "/data");
+  await page.getByRole("button", { name: /New dataset/ }).first().click();
+  const dialog = page.getByRole("dialog").first();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: /New dataset/ }).first().click();
+  await page.locator('input[type="file"]').first().setInputFiles(DATED);
+  await expect(dialog.getByText("failures.csv")).toBeVisible({ timeout: 20_000 });
+  await page.keyboard.press("Escape");
+  const ask = page.getByRole("alertdialog", { name: "Discard this dataset?" });
+  await expect(ask).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(ask).toHaveCount(0);
+  await expect(dialog.getByText("failures.csv")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await ask.getByRole("button", { name: /Discard/ }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
 
 // Each fit that saves an upload as a dataset, and how to reach its source step.
 const FITS = [

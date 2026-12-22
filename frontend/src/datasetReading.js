@@ -48,7 +48,7 @@ export const emptyReading = () => ({
 export const secondClockUnit = (r) => (r?.x2 ? cleanUnit(r.x2_unit) || defaultSecondUnit(r.x2) : "");
 
 const words = (name) => String(name || "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_\-./()[\]#:]+/g, " ").trim();
-const ITEM_NAMES = /\b(tag|serial|sn|asset|equipment|unit|item|pump|motor|machine|vehicle|truck|engine|compressor|component|system|subject|specimen|sample|pad|position)\b/i;
+export const ITEM_NAMES = /\b(tag|serial|sn|asset|equipment|unit|item|pump|motor|machine|vehicle|truck|engine|compressor|component|system|subject|specimen|sample|pad|position)\b/i;
 const BARE_ID = /\b(id|ids|no|number)\b/i;
 // A class, site or make is a covariate, never the item, however it repeats.
 const CATEGORY = /\b(class|classes|family|families|type|types|category|group|site|location|area|make|model|supplier|vendor|manufacturer|kind|service|duty)\b/i;
@@ -278,6 +278,8 @@ export function likelyCounts(r, facts = {}, nRows = 0) {
   });
 }
 
+const DAYS_ABOVE = "Add the days with “Get the days from the dates” above, or pick a column of hours, cycles or km.";
+
 // What stops a reading being saved, each beside the selector it concerns:
 // [{ col, row, text }]. x and c are required (c: a status column, or "every
 // row failed" ticked; a range or a readings table needs none); the rest are
@@ -286,7 +288,8 @@ export function likelyCounts(r, facts = {}, nRows = 0) {
 // reading's value (m) is what's needed.
 // ``need``: roles the fit in hand needs that a dataset can do without (a condition-and-life fit
 // needs i, the item each row is): each missing one is a note beside its selector.
-export function readingIssues(r, facts, nRows, { readings = false, need = [], events = false } = {}) {
+// ``dates``: the file has dates the days can be worked out from, in the box above (New dataset).
+export function readingIssues(r, facts, nRows, { readings = false, need = [], events = false, dates = false } = {}) {
   const out = [];
   const kind = valueKind(r, facts, nRows, { readings, events });
   const name = (role) => roleName(role, kind);
@@ -295,9 +298,9 @@ export function readingIssues(r, facts, nRows, { readings = false, need = [], ev
   }
   const range = !!(r.xl || r.xr);
   if (!r.x && !range) {
-    const text = pickValue(kind);
+    const text = dates ? DAYS_ABOVE : pickValue(kind);
     out.push(readings ? { col: null, row: "x", text } : { col: null, row: "x", short: text,
-      text: `${text}${pickRange(kind)} Every model is built on it, so the dataset can't be saved without it.` });
+      text: dates ? text : `${text}${pickRange(kind)} Every model is built on it, so the dataset can't be saved without it.` });
   }
   if (readings && !r.m) {
     out.push({ col: null, row: "m", text: `Pick a column for ${name("m")}: each reading's value (wear, vibration, crack length…). Readings need no failure status.` });
@@ -319,6 +322,7 @@ export function readingIssues(r, facts, nRows, { readings = false, need = [], ev
       // A dataset keeps its failure modes beside ranges and an end of record:
       // only a fit by failure mode needs exact values, and its own step says so.
       if (i.kind === "mode-exact") continue;
+      if (i.kind === "dates" && dates) { out.push({ ...i, row: "x", short: `“${i.col}” holds dates: add the days from them above`, text: `“${i.col}” holds dates, not numbers. ${DAYS_ABOVE}` }); continue; }
       out.push({ ...i, row: i.row || issueRow(i, mapping) });
     }
   }

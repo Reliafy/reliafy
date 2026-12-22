@@ -30,13 +30,14 @@ import { formatCount } from "../format.js";
 // a table of readings needs none): readingIssues says why beside the selector.
 // ``readings``: a table of readings (Measurements: degradation, condition): i, x and m first,
 // no failure status needed (c is optional, under More columns) and no "every row failed" tick.
+// ``onDates``: the days can be worked out beside it (New dataset), so a column of dates says where.
 // ``onLeaveOut(col, issue)``: leave out the rows with no value in x, or with a cell that isn't a
 // number in a number column (the new-dataset dialog reads its file again without them); offered
 // beside that note.
 // ``need``: roles the fit in hand needs that are usually folded under More columns (i, for a
 // condition-and-life fit): shown first, not folded, and not marked optional.
 // ``events``: the fit in hand is repairable, so the times are each failure's.
-export default function ReadingEditor({ columns, facts, nRows, reading, onChange, disabled = false, readings = false, onLeaveOut = null, need = [], events = false }) {
+export default function ReadingEditor({ columns, facts, nRows, reading, onChange, disabled = false, readings = false, onLeaveOut = null, onDates = false, need = [], events = false }) {
   // What the rows hold (a life, a failure of a system that keeps failing, a reading, a strength): names the time column.
   const kind = valueKind(reading, facts, nRows, { readings, events });
   const mainRows = readings ? READINGS_MAIN : READING_MAIN;
@@ -49,7 +50,7 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
   if (count.file !== file || (maybeCounts.length > 0 && !count.shown)) setCount({ file, shown: showCount });
   const promoted = need.filter((r) => moreRows.includes(r));
   const first = !readings && count.shown && !promoted.includes("n") ? ["n"] : [];
-  const issues = readingIssues(reading, facts, nRows, { readings, need, events }).map((i) => (
+  const issues = readingIssues(reading, facts, nRows, { readings, need, events, dates: onDates }).map((i) => (
     (i.kind === "blank-x" || (i.kind === "bad-number" && i.values?.length)) && onLeaveOut && !disabled
       ? { ...i, action: { label: `Leave out ${i.n === 1 ? "that row" : `those ${formatCount(i.n)} rows`}`, onClick: () => onLeaveOut(i.col, i) } }
       : i));

@@ -4,6 +4,9 @@ import { LibraryChoice, libraryChoiceReady, resolveLibraryChoice } from "./Libra
 import Modal from "./Modal.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
+import DatesToDays from "./DatesToDays.jsx";
+import { dateColumns } from "../datesToDays.js";
+import { holdsDates } from "../datasetGuess.js";
 import { guardedClose, useTypedLeaveGuard } from "../useLeaveGuard.js";
 import Button from "./ui/Button.jsx";
 import { ErrorNotice, UploadCapNotice } from "./StorageCap.jsx";
@@ -25,7 +28,7 @@ import DatasetPartInput, { EMPTY_PART, PART_WORDS, partHasData, submitPart } fro
 import { columnTypeLabel, fileStem, firstRowIsData, parsePreview } from "../datasetGuess.js";
 import ReadingEditor, { readingWaiting } from "./ReadingEditor.jsx";
 import { useUploadReading } from "../useUploadReading.js";
-import { emptyReading, readingPayload, withoutColumn } from "../datasetReading.js";
+import { ITEM_NAMES, emptyReading, readingPayload, withoutColumn } from "../datasetReading.js";
 import "./Datasets.css";
 import { Checkbox, TextArea, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
@@ -120,9 +123,6 @@ export default function NewDatasetModal({
   initialFile = null, initialName = "", title = "New dataset", libraryChoice = false, libraryId: presetLibrary = null,
   readings = false,
 }) {
-  // Opens on the dropzone; "paste or type" switches to entering data.
-  const [step, setStep] = useState("upload"); // upload | enter
-  // paste | notation (typed text) | warranty (a warranty table, a Nevada chart) | form (by column)
   // A file chosen and read, or rows typed, is work: Escape, Cancel, × and a link away ask first.
   const confirm = useConfirm();
   const askLeave = () => confirm({
@@ -131,6 +131,9 @@ export default function NewDatasetModal({
   });
   const typedIn = useTypedLeaveGuard(".ds-new", askLeave);
   const close = guardedClose(typedIn, askLeave, onClose);
+  // Opens on the dropzone; "paste or type" switches to entering data.
+  const [step, setStep] = useState("upload"); // upload | enter
+  // paste | notation (typed text) | warranty (a warranty table, a Nevada chart) | form (by column)
   const [enterMode, setEnterMode] = useState("paste");
   const [name, setName] = useState(initialName);
   // No header row: the user's choice, or null to guess from the data (#434:
@@ -176,18 +179,18 @@ export default function NewDatasetModal({
   // text for the preview; an Excel workbook its chosen sheet (the sheet picker
   // already showed its rows).
   const [picked, setPicked] = useState(null); // { file, text?, excel? }
-  // An Excel sheet as CSV, for the split's preview and save: { file, text }
-  // (read only when the split is offered; the plain upload sends the workbook).
+  // An Excel sheet as CSV, for the split's preview and save, the row checks and the days worked out
+  // from dates: { file, text } (the plain upload sends the workbook).
   const [sheetCsv, setSheetCsv] = useState(null);
   useEffect(() => {
     setSheetCsv(null);
-    if (!onSplit || !picked?.excel) return undefined;
+    if (!picked?.excel) return undefined;
     let live = true;
     excelToCsvFile(picked.file, picked.excel.sheet, picked.excel.headerRow)
       .then(async (file) => { const text = await file.text(); if (live) setSheetCsv({ file, text }); })
       .catch(() => {});
     return () => { live = false; };
-  }, [picked, onSplit]);
+  }, [picked]);
   // paste
   const [text, setText] = useState("");
   // typed in: SurPyval's notation, read live; the unit is needed, as for an upload
@@ -253,6 +256,12 @@ export default function NewDatasetModal({
   // kept, and the dialog says how many went.
   // Also rows whose cell in a number column isn't a number (``issue.kind`` "bad-number"), named by the server.
   const [leftOut, setLeftOut] = useState(null); // { n, col, bad }
+  // The file or paste as CSV text, to work on: an Excel sheet as the CSV it's stored as.
+  const putText = (next, pasted) => {
+    setHeaderChoice(false);
+    if (pasted) setText(next);
+    else setPicked({ file: new File([next], `${fileStem(picked.file.name)}.csv`, { type: "text/csv" }), text: next });
+  };
   const leaveOutBlank = async (col, issue = null) => {
     const bad = issue?.kind === "bad-number";
     setError(null);
@@ -267,9 +276,7 @@ export default function NewDatasetModal({
       const out = bad ? withoutValueRows(source, col, issue.values, header) : withoutBlankRows(source, col, header);
       if (!out.left) throw new Error(`No rows with ${what} in “${col}” could be found to leave out. Delete them in the file, then choose it again.`);
       setKeep(reading);
-      setHeaderChoice(false);
-      if (pasted) setText(out.text);
-      else setPicked({ file: new File([out.text], `${fileStem(picked.file.name)}.csv`, { type: "text/csv" }), text: out.text });
+      putText(out.text, pasted);
       setLeftOut((cur) => ({ col, bad, n: out.left + (cur?.col === col && !!cur?.bad === bad ? cur.n : 0) }));
     } catch (e) { setError(e); }
   };
@@ -295,15 +302,31 @@ export default function NewDatasetModal({
       ? inchesToMm(source, suspects.scale.map((x) => x.row), reading.m, checkNoHeader)
       : withoutRows(source, kind === "duplicates" ? suspects.duplicates : suspects.scale.map((x) => x.row), checkNoHeader);
     setKeep(reading);
-    setHeaderChoice(false);
-    if (pasted) setText(out.text);
-    else setPicked({ file: new File([out.text], `${fileStem(picked.file.name)}.csv`, { type: "text/csv" }), text: out.text });
+    putText(out.text, pasted);
     const n = out.left ?? out.changed;
     setFixed(kind === "inches" ? `Converted ${n === 1 ? "1 reading" : `${formatCount(n)} readings`} from inches (× 25.4).`
       : `Left out ${n === 1 ? "1 row" : `${formatCount(n)} rows`}. The dataset is saved without ${n === 1 ? "it" : "them"}.`);
   };
+  // Dates and no lengths of time (NEW-J18): the days are worked out here and added as a column.
+  const wantsDays = !readings && reading && !reading.xl && !reading.m && (!reading.x || holdsDates(up.facts[reading.x]));
+  const dateCols = useMemo(() => (wantsDays && checkText ? dateColumns(checkText, checkNoHeader) : []), [wantsDays, checkText, checkNoHeader]);
+  const itemCols = useMemo(() => (reading?.i ? [reading.i] : (up.cols?.columns || []).filter((c) => ITEM_NAMES.test(c.replace(/[_\-.]+/g, " ")) && !dateCols.some((d) => d.name === c))),
+    [reading?.i, up.cols, dateCols]);
+  const onDays = (out, { item, kind }) => {
+    setKeep({
+      ...reading, x: out.column, unit: "Days", i: item || reading.i,
+      // One line of failures with no column naming what failed is one stream of events.
+      one_stream: kind === "start" && !item && !reading.i,
+      ...(out.recordEnd != null ? { record_end: out.recordEnd } : {}),
+      ...(out.status ? { c: out.status, c_map: { failed: 0, running: 1 }, c_invert: false, all_failed: false }
+        : { all_failed: !reading.c }),
+    });
+    putText(out.text, step === "enter");
+    setFixed(`Added “${out.column}” to ${formatCount(out.n)} rows${out.running ? `, ${formatCount(out.running)} of them still running` : ""}`
+      + `${out.left ? `. ${out.left === 1 ? "1 row with nothing" : `${formatCount(out.left)} rows with nothing`} to count from ${out.left === 1 ? "is" : "are"} left out` : ""}.`);
+  };
   const suspectBox = (busy) => <SuspectReadingsNotice suspects={suspects} m={reading?.m} busy={busy} onFix={applyFix} />;
-  const readingWait = reading ? readingWaiting(reading, up.facts, up.nRows, { readings })
+  const readingWait = reading ? readingWaiting(reading, up.facts, up.nRows, { readings, dates: dateCols.length > 0 })
     : up.error ? "The columns couldn't be read." : readingSource ? "Reading the columns…" : null;
   const readingBox = (busy) => (readingSource || up.reading) && (
     <section className="ds-reading" aria-label="How the columns are read">
@@ -314,12 +337,18 @@ export default function NewDatasetModal({
       {up.loading && !reading && <Loading inline as="p" label="Reading the columns…" />}
       <ErrorNotice error={up.error} />
       {reading && (
-        <ReadingEditor columns={readingCols} facts={up.facts} nRows={up.nRows} reading={reading}
+        <>
+        {dateCols.length > 0 && (
+          <DatesToDays key={dateCols.map((d) => d.name).join("|")} text={checkText} noHeader={checkNoHeader} dates={dateCols}
+                       picked={reading.x} items={itemCols} disabled={busy} onAdd={onDays} />
+        )}
+        {fixed && <p className="text-muted m-0" role="status">✓ {fixed}</p>}
+        <ReadingEditor key={fixed || ""} columns={readingCols} facts={up.facts} nRows={up.nRows} reading={reading}
                        onChange={up.setReading} disabled={busy} readings={readings}
-                       onLeaveOut={readings ? null : leaveOutBlank} />
+                       onLeaveOut={readings ? null : leaveOutBlank} onDates={dateCols.length > 0} />
+        </>
       )}
       {suspectBox(busy)}
-      {fixed && <p className="text-muted" role="status">✓ {fixed}</p>}
       {leftOut && (
         <p className="text-muted" role="status">
           ✓ Left out {leftOut.n === 1 ? "1 row" : `${formatCount(leftOut.n)} rows`} with {leftOut.bad ? (leftOut.n === 1 ? "a cell that isn't a number" : "cells that aren't numbers") : "no value"} in “{leftOut.col}”. The dataset is saved without {leftOut.n === 1 ? "it" : "them"}.
@@ -521,6 +550,7 @@ export default function NewDatasetModal({
   );
 
   // Saved as several datasets: the list of them (links to each), and Done.
+  if (split.saved) typedIn.current = false; // saved: its links and Done just go
   if (split.saved) return <SplitSavedDialog title={title} list={split.savedList} onClose={onClose} />;
   return (
     <FormModal title={title} className="ds-new" onClose={close} {...submit}>
@@ -550,7 +580,6 @@ export default function NewDatasetModal({
               </div>
               <p className="ds-new-alt text-muted">
                 No file? <button className="link" onClick={() => { setEnterMode("paste"); go("enter"); }}>Paste the data</button>
-  if (split.saved) typedIn.current = false; // saved: its links and Done just go
                 {" · "}
                 <button className="link" onClick={() => { setEnterMode("notation"); go("enter"); }}>Type it in</button>
                 {!readings && (<>

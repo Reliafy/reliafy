@@ -55,7 +55,7 @@ of record", and the Model step says so while the reading has none. With no
 such column, enter the time in **Where the record ends** when you set the
 dataset's reading (under **Item (i)**), so the dataset itself carries it,
 for example 216,000 fleet hours, and says so on its page. Every fit then
-starts from it; **When did the test end?** on the Model step can still give
+starts from it; **When did the record end?** on the Model step can still give
 another end for one fit. Either way it is one value for every system (a growth
 test on one prototype that ran to 1,000 hours, say). Leave it empty only if
 the test stopped at the last failure. The
@@ -135,7 +135,7 @@ any new dataset, where you say how its columns are read. Then choose a model. Th
   inflection S-shaped and Musa-Okumoto (NHPP)** — for faults found in testing
   (software, firmware, or any test-fix programme working down a fixed stock of
   faults). The data is the same: one row per failure found, at its test time,
-  with **When did the test end?** set to the hours tested. Crow-AMSAA keeps
+  with **When did the record end?** set to the hours tested. Crow-AMSAA keeps
   predicting new failures for ever; Goel-Okumoto and the two S-shaped models
   expect a finite number of faults, so they say **how many are left**.
   Goel-Okumoto is the usual first choice (finds fastest at the start); the
