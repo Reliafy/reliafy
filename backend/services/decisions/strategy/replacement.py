@@ -266,7 +266,8 @@ def optimal_replacement(
     if cp >= cu:
         raise StrategyError(
             "The unplanned (failure) cost must be higher than the planned cost. If a failure "
-            "costs no more than a planned replacement, replacing early can't save anything."
+            "costs no more than a planned replacement, replacing early can't save anything. For equipment "
+            "that's repaired when it fails, a repairable model gives the best overhaul interval."
         )
 
     now = _positive_or_none(current_interval, "The interval now")

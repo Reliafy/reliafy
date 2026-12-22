@@ -1,6 +1,6 @@
 import { RunButton } from "./ToolPage.jsx";
 import { useState } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import ModelPicker from "./ModelPicker.jsx";
 import ReplacementResult from "./ReplacementResult.jsx";
 import SaveAnalysisButton from "./SaveAnalysisButton.jsx";
@@ -12,6 +12,7 @@ import { unitInText } from "./unitText.js";
 import { useCurrency } from "../WorkspaceProvider.jsx";
 import { costLabel } from "../money.js";
 import { savedInputs } from "../analysisInputs.js";
+import Button from "./ui/Button.jsx";
 import Callout from "./ui/Callout.jsx";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
@@ -39,6 +40,7 @@ export default function OptimalReplacement({ modelId = null, planned = null, unp
   const [result, setResult] = useState(null);
   const [inputs, setInputs] = useState(null); // what produced the result
   const [error, setError] = useState(null);
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [ranWith, setRanWith] = useState(null); // the model the result is for
   const [source, setSource] = useState("saved"); // what the model picker shows
@@ -130,7 +132,12 @@ export default function OptimalReplacement({ modelId = null, planned = null, unp
         <RunButton data-wt="repl-run" onClick={run} busy={loading} stale={!!result && stale} disabled={!canRun} reason={missing} />
       </div>
 
-      {error && <Callout tone="danger">{error}</Callout>}
+      {error && (
+        <Callout tone="danger" actions={Number(cp) > 0 && Number(cp) >= Number(cu)
+          ? <Button variant="secondary" size="sm" onClick={() => navigate("/models/recurrent")}>Repairable models</Button> : null}>
+          {error}
+        </Callout>
+      )}
 
       {result && stale && (
         <p className="text-muted" role="status">The inputs changed: Calculate again to update the answer below.</p>

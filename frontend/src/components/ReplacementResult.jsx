@@ -127,7 +127,7 @@ export default function ReplacementResult({ result, name = null, actions = null,
         <ResultSummary
           wt={wt}
           stats={[
-            { label: "Minimum cost rate", value: "Run to failure", hint: interval ? `Best age: ${interval}` : undefined },
+            { label: "Minimum cost rate", value: "Run to failure", hint: interval ? `Range of the best age: ${interval}` : undefined },
             { label: "Run-to-failure cost rate", value: formatCostRate(result.run_to_failure_cost_rate, currency, unit, { sig: 4 }) },
             now?.stat,
           ]}

@@ -5,7 +5,7 @@ import { currentInterval, ffiCsvRows, optimumInterval, pythonBody, replacementCs
 test("the optimum's interval reads as a 90% two-sided range, with run to failure at an end", () => {
   assert.equal(optimumInterval({ lower: 317.2, upper: 438.9 }, "hours"), "317–439 hours · 90% two-sided");
   assert.equal(optimumInterval({ lower: 3000, upper: null, upper_run_to_failure: true }, "h"),
-    "3,000 h – run to failure · 90% two-sided");
+    "3,000 h up to run to failure · 90% two-sided");
   assert.equal(optimumInterval({ lower: null, upper: null, lower_run_to_failure: true, upper_run_to_failure: true }),
     "run to failure at both ends · 90% two-sided");
   assert.equal(optimumInterval(null), "");

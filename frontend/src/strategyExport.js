@@ -15,7 +15,7 @@ export function optimumInterval(ci, unit = "") {
   const highRtf = !!ci.upper_run_to_failure || ci.upper == null;
   const u = (s) => (unit ? `${s} ${unit}` : s);
   if (lowRtf && highRtf) return `${RTF} at both ends · ${LEVEL_TEXT} two-sided`;
-  if (highRtf) return `${u(formatNumber(ci.lower))} – ${RTF} · ${LEVEL_TEXT} two-sided`;
+  if (highRtf) return `${u(formatNumber(ci.lower))} up to ${RTF} · ${LEVEL_TEXT} two-sided`;
   return formatBound(null, { lower: ci.lower, upper: ci.upper }, { unit });
 }
 
