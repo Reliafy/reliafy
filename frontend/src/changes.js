@@ -146,6 +146,13 @@ export function changeRows(data) {
 
 // The tool result the in-app assistant words its answer from: the computed
 // sentence, the counts, the rows (capped) and what couldn't be compared.
+// Home's rows: without the new items of one's own that its Recent list shows (`listed`, their
+// addresses): the same rows twice on one page. One saved by someone else is news, and stays.
+export function homeChangeRows(rows, listed = []) {
+  const shown = new Set(listed);
+  return rows.filter((r) => !(r.key.startsWith("new-") && !r.detail && shown.has(r.url)));
+}
+
 export function changesForAssistant(data, limit = 25) {
   const rows = changeRows(data);
   return {

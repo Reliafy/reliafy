@@ -182,8 +182,8 @@ export function attentionRest(rows = [], shown = ATTENTION_ROWS, parts = partsSh
 
 const when = (x) => x.updated_at || x.created_at || null;
 
-// The user's own items, most recently saved or edited first. Reliafy
-// doesn't record which items a user opened, so "recent" is by save time.
+// The user's own items, most recently opened, saved or edited first (`opened`: the records opened
+// on this device, recentOpened.js pagesOpened).
 // ``models`` are allModels.js rows; the rest are the API lists as returned.
 // The maintenance packages and tasks a user changed (`changed`, from the server)
 // or opened (`opened`, remembered on this device), each once at its latest.
@@ -204,7 +204,7 @@ const MAINTENANCE_KIND = { package: "Maintenance package", task: "Maintenance ta
   failure_report: "Failure report" };
 
 export function recentRows({
-  models = [], datasets = [], rbds = [], forecasts = [], analyses = [], tracked = [], maintenance = [],
+  models = [], datasets = [], rbds = [], forecasts = [], analyses = [], tracked = [], maintenance = [], opened = [],
 } = {}) {
   const own = (xs) => (xs || []).filter((x) => !x.is_sample);
   const rows = [
@@ -225,7 +225,10 @@ export function recentRows({
       key: `mnt-${r.kind}-${r.id}`, kind: MAINTENANCE_KIND[r.kind], name: r.name, url: r.path,
       detail: r.detail || null, at: r.at })),
   ];
-  return rows.map((r) => ({ ...r, tone: null })).sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
+  // Opened since it was last saved: at the time it was opened.
+  const openedAt = new Map((opened || []).map((r) => [r.path, r.at]));
+  const last = (r) => [r.at, openedAt.get(String(r.url).split("?")[0])].filter(Boolean).sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null;
+  return rows.map((r) => ({ ...r, at: last(r), tone: null })).sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
 }
 
 // ---- Role cards ---------------------------------------------------------------

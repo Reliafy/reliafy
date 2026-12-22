@@ -44,3 +44,24 @@ test("a part of Home that fails shows its error and the rest still draws", async
   await expect(page.getByText("Nothing needs you right now.")).toHaveCount(0);
   await expectHealthy(page, problems, { label: "/ with What changed failing" });
 });
+
+test("a record opened leads the search box before anything is typed, and goes when it's deleted", async ({ page, problems }) => {
+  await open(page, "/");
+  const made = await page.request.post("/api/datasets", { multipart: { name: "Opened lately check",
+    file: { name: "o.csv", mimeType: "text/csv", buffer: Buffer.from("Hours\n120\n340\n560\n") } } });
+  expect(made.ok()).toBeTruthy();
+  const { id } = await made.json();
+  await open(page, `/data/${id}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Opened lately check" })).toBeVisible();
+  await open(page, "/");
+  await page.keyboard.press("Control+k");
+  const first = page.getByRole("dialog", { name: "Search" }).getByRole("option").first();
+  await expect(first).toContainText("Opened lately check");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/data/${id}$`));
+  await expectHealthy(page, problems, { label: "Home, then the search box" });
+  // Gone from the server (by someone else): opening it once more says so, and it isn't offered again.
+  expect((await page.request.delete(`/api/datasets/${id}`)).ok()).toBeTruthy();
+  await page.goto(`/data/${id}`);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("reliafy.recentPages.personal") || "")).not.toContain(id);
+});

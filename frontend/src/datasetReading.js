@@ -536,6 +536,10 @@ export function withoutColumn(r, column, facts = {}, nRows = 0, back = "") {
   return out;
 }
 
+// The unit a dataset's page shows when its reading has none: the one its newest fit was given, or
+// its column names say ("hour"). The fit starts with it, still there to change, and not asked again.
+export const knownUnit = (detail) => (detail?.time_unit ? `${detail.time_unit}s` : "");
+
 // What a life fit takes from a dataset's reading (datasetReading.js):
 // { mapping, unit, itemTimeline, z }. ``mapping``: the life roles in the Data
 // step's shape (the same fit request as the Data step made for the same

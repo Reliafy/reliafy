@@ -8,14 +8,17 @@ import { useAppConfig } from "../ConfigProvider.jsx";
 import { useRoles } from "../RolesProvider.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import {
-  contextLine, featureHref, featureList, flatResults, highlight, mergeGroups, moveActive, searchFeatures, searchGuides,
+  contextLine, featureHref, featureList, flatResults, highlight, mergeGroups, moveActive, recentGroup, searchFeatures, searchGuides,
 } from "../globalSearch.js";
+import { placeOf } from "../pageTitle.js";
+import { pagesOpened } from "../recentOpened.js";
 
 // One search for everything (globalSearch.js): a box in the top bar, and ⌘K / Ctrl-K from
 // anywhere, open a search dialog over the page (the shared Modal: focus kept in, Escape closes
 // and returns focus; full screen on a phone). Results come grouped by kind, best match first;
 // ↑ ↓ move, Tab jumps a group, Enter opens. Records open where they live (a position in the
-// Explorer on its own asset), pages and tabs on themselves, guides in the help drawer.
+// Explorer on its own asset), pages and tabs on themselves, guides in the help drawer. Before
+// anything is typed it lists the records opened lately on this device.
 const SearchIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"
        strokeLinejoin="round" aria-hidden="true">
@@ -58,7 +61,7 @@ function SearchDialog({ onClose }) {
   const { pathname, search } = useLocation();
   const config = useAppConfig();
   const { live, has } = useRoles();
-  const { activeTeam } = useWorkspace();
+  const { activeTeam, workspace } = useWorkspace();
   const [q, setQ] = useState("");
   const [server, setServer] = useState({ q: "", groups: [], error: null });
   const [active, setActive] = useState(0);
@@ -88,9 +91,9 @@ function SearchDialog({ onClose }) {
   const words = q.trim();
   const waiting = !!words && server.q !== words;
   const groups = useMemo(() => {
-    if (!words) return [];
+    if (!words) return recentGroup(pagesOpened(workspace), pathname, placeOf);
     return mergeGroups(server.q === words ? server.groups : [], searchFeatures(features, words), searchGuides(guides, words));
-  }, [words, server, features]);
+  }, [words, server, features, workspace, pathname]);
   const flat = useMemo(() => flatResults(groups), [groups]);
   useEffect(() => setActive(0), [words]);
   const shown = Math.min(active, Math.max(flat.length - 1, 0));

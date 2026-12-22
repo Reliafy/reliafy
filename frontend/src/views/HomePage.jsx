@@ -14,7 +14,7 @@ import { RBDS_LABEL, RBDS_PATH, homeCards } from "../navigation.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { useRoles } from "../RolesProvider.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
-import { openedRecently } from "../recentOpened.js";
+import { openedRecently, pagesOpened } from "../recentOpened.js";
 import { SectionHeader } from "../components/SectionPage.jsx";
 import { RolesCard } from "../components/RolePicker.jsx";
 import { StartHere, StartHereCompact, useActivation } from "../components/FirstRun.jsx";
@@ -302,7 +302,8 @@ export default function HomePage() {
   // Maintenance packages and tasks changed or opened lately; with the asset tree alone, the assets and reports changed.
   const recentMaintenance = maintenanceRecent(home?.maintenanceRecent, access ? openedRecently(workspace) : []);
   const recent = lists
-    ? recentRows({ ...lists, models: lists.models.map((m) => ({ ...m, kind: TYPE_LABEL[m.type] })), maintenance: recentMaintenance })
+    ? recentRows({ ...lists, models: lists.models.map((m) => ({ ...m, kind: TYPE_LABEL[m.type] })), maintenance: recentMaintenance,
+        opened: pagesOpened(workspace) })
     : [];
   const ownCount = recent.length;
   // A list that failed makes the count a guess: no new-account welcome then.
@@ -371,7 +372,7 @@ export default function HomePage() {
             : changes === null
               ? <HomeList id="home-changes" title="What changed" rows={[]}
                           failed={{ text: "Couldn't load what changed.", onRetry: retry }} />
-              : <WhatChangedPanel data={changes} />}
+              : <WhatChangedPanel data={changes} listed={rest.slice(0, RECENT_ROWS).map((r) => r.url)} />}
 
           {/* "Nothing" before every source has answered would be a guess. */}
           <HomeList id="home-attention" title="Needs attention" rows={allAttention ? needs : needs.slice(0, ATTENTION_ROWS)}
@@ -388,7 +389,7 @@ export default function HomePage() {
             <HomeList id="home-recent" title={rest.length < recent.length ? "Other recent work" : "Recent"}
                       rows={rest.slice(0, RECENT_ROWS)}
                       failed={cardFailed("recent", failedParts) ? { text: "Couldn't load all of your work.", onRetry: retry } : null}
-                      note={access && recentMaintenance.length ? "Your work, most recently saved, edited or opened first" : "Your work, most recently saved or edited first"} />
+                      note="Your work, most recently opened or edited first" />
           )}
 
           {place === "last" && <StartHereCompact sampleModelId={sampleModelId} />}

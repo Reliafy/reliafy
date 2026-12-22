@@ -437,3 +437,10 @@ test("a time column beside a mostly blank inspection range is the time, and the 
   assert.ok(issues.some((t) => /^At least 566 rows have neither “last_ok_months” nor “found_failed_months”/.test(t)), issues.join("\n"));
   assert.ok(!dataStepIssues(lifeMapping(r), facts, 600, "Months").some((i) => /neither/.test(i.text)));
 });
+
+test("a fit starts with the unit the dataset's page shows, when its reading has none", async () => {
+  const { knownUnit } = await import("./datasetReading.js");
+  assert.equal(knownUnit({ time_unit: "hour" }), "hours");
+  assert.equal(knownUnit({ time_unit: null }), "");
+  assert.equal(knownUnit(null), "");
+});

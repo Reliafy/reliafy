@@ -52,7 +52,7 @@ import { rowFromDetail } from "../libraryPicker.js";
 import NewDatasetModal from "./NewDatasetModal.jsx";
 import ReadingSummary, { ReadingChange } from "./ReadingSummary.jsx";
 import { useDatasetReading } from "../useDatasetReading.js";
-import { datasetReading, detailColumns, fitFromReading, otherLives, pastedReading, readingIssues, valueKind } from "../datasetReading.js";
+import { datasetReading, detailColumns, fitFromReading, knownUnit, otherLives, pastedReading, readingIssues, valueKind } from "../datasetReading.js";
 
 import { formatDecimals } from "../format.js";
 import { InlineError } from "./ui/Callout.jsx";
@@ -265,7 +265,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
     if (!fromReading || rd.editing) return;
     setCsv(rd.cols);
     setMapping(fromReading.mapping);
-    setUnit(fromReading.unit);
+    setUnit(fromReading.unit || knownUnit(detail));
     setTvc(null);
     setCovariates([]);
     setUseZ(false);

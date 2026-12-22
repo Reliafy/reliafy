@@ -271,6 +271,14 @@ export function mergeGroups(server = [], features = null, guides = null) {
     .map(({ g }) => ({ ...g, results: [...g.results].sort(byTier) }));
 }
 
+// Before anything is typed: the records opened lately (recentOpened.js pagesOpened), newest first,
+// without the one on screen. ``place(path)``: where a record sits ("RBDs"), its second line.
+export function recentGroup(opened = [], pathname = "", place = () => "", limit = 6) {
+  const results = opened.filter((r) => r.path !== pathname).slice(0, limit)
+    .map((r) => ({ kind: "recent", id: r.path, name: r.name, path: r.path, context: place(r.path) }));
+  return results.length ? [{ kind: "recent", label: "Opened lately", results, total: results.length }] : [];
+}
+
 // Every result in panel order, each with its group's index ({group, result, index}).
 export function flatResults(groups) {
   const out = [];

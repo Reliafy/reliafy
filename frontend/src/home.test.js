@@ -333,3 +333,35 @@ test("Recent lists maintenance packages and tasks changed or opened, newest firs
   noteOpened("t1", { kind: "package", id: "x", name: "X", path: "/x" }, undefined, broken);
   assert.deepEqual(openedRecently("t1", broken), []);
 });
+
+test("Recent puts a record opened since at the top, and What changed leaves out one's own new items it lists", async () => {
+  const { forgetPages, forgetRecord, notePage, pagesOpened } = await import("./recentOpened.js");
+  const { changeRows, homeChangeRows } = await import("./changes.js");
+  const { recentGroup } = await import("./globalSearch.js");
+  // As localStorage: its keys are its own properties.
+  const storage = Object.create({ getItem(k) { return this[k] ?? null; }, setItem(k, v) { this[k] = v; }, removeItem(k) { delete this[k]; } });
+  notePage("personal", "/data/d1", "Pump lives", "2026-12-20T10:00:00.000Z", storage);
+  notePage("personal", "/systems/b/r1", "Skid", "2026-12-20T09:00:00.000Z", storage);
+  notePage("personal", "/libraries/generic", "Generic", undefined, storage); // no record's id
+  const items = {
+    datasets: [{ id: "d1", name: "Pump lives", n_rows: 9, created_at: "2026-12-01T00:00:00+00:00" }],
+    rbds: [{ id: "r1", name: "Skid rev B", n_blocks: 3, updated_at: "2026-12-19T00:00:00+00:00" }, { id: "r2", name: "Loop", updated_at: "2026-12-20T09:30:00+00:00" }],
+  };
+  assert.deepEqual(recentRows(items).map((r) => r.name), ["Loop", "Skid rev B", "Pump lives"]);
+  const rows = recentRows({ ...items, opened: pagesOpened("personal", storage) });
+  assert.deepEqual(rows.map((r) => r.name), ["Pump lives", "Loop", "Skid rev B"]);
+
+  const news = changeRows({ new: [{ collection: "rbds", id: "r2", type: "RBD", name: "Loop", url: "/systems/b/r2" },
+    { collection: "rbds", id: "r1", type: "RBD", name: "Skid rev B", url: "/systems/b/r1", by: "Ana" }] });
+  assert.deepEqual(homeChangeRows(news, rows.map((r) => r.url)).map((r) => r.name), ["Skid rev B"]);
+  assert.equal(homeChangeRows(news).length, 2);
+
+  // The search box, before anything is typed: not the page on screen.
+  const [group] = recentGroup(pagesOpened("personal", storage), "/data/d1", () => "RBDs");
+  assert.deepEqual(group.results.map((r) => [r.name, r.path, r.context]), [["Skid", "/systems/b/r1", "RBDs"]]);
+  forgetRecord("personal", "/api/rbds/r1?x=1", storage);
+  assert.deepEqual(pagesOpened("personal", storage).map((r) => r.name), ["Pump lives"]);
+  forgetPages(storage);
+  assert.deepEqual(pagesOpened("personal", storage), []);
+  assert.deepEqual(recentGroup([]), []);
+});

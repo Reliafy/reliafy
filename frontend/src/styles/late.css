@@ -113,6 +113,7 @@ a.ovm-item svg { width: 15px; height: 15px; flex: none; }
 .home-list .recent-models-head h2 { flex-shrink: 0; white-space: nowrap; }
 /* A line inside a Home list's card, inset like its rows (a note, or the list's EmptyState). */
 .home-note { margin: 0; padding: var(--space-3) var(--space-4); }
+.wc-card > .home-note { text-align: left; }
 /* Needs attention's count of late work, above its rows (the words Orders and Assets use). */
 .home-late { font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); font-weight: 500; border-bottom: 1px solid var(--border-subtle); }
 /* A list that couldn't be read (LoadFailed): the error card in place of the rows. */
