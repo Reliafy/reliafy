@@ -53,7 +53,7 @@ const VIEWS = [
 export default function RbdCalculator({
   graph, validation, stale: checkStale, onValidate = null, rbdId = null, name = null, onBuild, onProduction = null,
   onNodeData = null, onConditions = null, onCurrentState = null, onTime = null, savedTime = null, onOpenBlock = null,
-  onFixVote = null,
+  onFixVote = null, onCosts = null,
 }) {
   const [result, setResult] = useState(null);
   // The diagram the shown result is for. A result is never shown as current
@@ -707,6 +707,7 @@ export default function RbdCalculator({
           onCancel={cancelSimulation}
           voteNodes={validation?.vote_nodes}
           onFixVote={onFixVote}
+          onCosts={onCosts}
           windowLabel={sentWindowLabel}
           top={top}
           improve={<WhatToImprove graph={graph} rbdId={rbdId} result={result} onTop={setTop} />}

@@ -52,6 +52,14 @@ export function headlineMethod(result, { simulatedOnly = false, horizonOn = fals
   return route === "numerical" ? "numerical" : "exact";
 }
 
+// The word beside a cost or a downtime split: "simulated", or what the headline says of the same route
+// ("numerical" or "exact"), long-run or over the window from new.
+export function costBasis(basis, result, over = "long_run") {
+  if (basis === "simulation") return "simulated";
+  const route = over === "window" ? result?.exact?.method?.mission_availability : result?.long_run_method?.route;
+  return route === "numerical" ? "numerical" : "exact";
+}
+
 // The method, said once (#313): how the figures on the page were found.
 export function methodLine(result, exactOk, hasSim) {
   const exact = result.exact || {};

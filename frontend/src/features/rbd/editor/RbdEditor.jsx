@@ -351,6 +351,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
       savedRbdId={savedRbdId} savedRbdName={savedRbdName} savedRbdReadOnly={savedRbdReadOnly} toBuilder={toBuilder}
       saveFromTab={saveFromTab} openBlockModel={openBlockModel} fixVote={fixVote} applyDesign={applyDesign}
       quickSave={quickSave} fitView={fitView} wrapper={wrapper}
+      onCosts={savedRbdReadOnly ? null : () => setModal("costs")}
     />
     </div>
     </div>

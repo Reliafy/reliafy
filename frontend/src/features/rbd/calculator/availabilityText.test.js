@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { downPerYear, runningCost, firstFailureStartsText, headlineMethod, noDowntimeText, simulatedWindow, startChanceText, weakestLink, windowDownUp, windowWords } from "./availabilityText.js";
+import { costBasis, downPerYear, runningCost, firstFailureStartsText, headlineMethod, noDowntimeText, simulatedWindow, startChanceText, weakestLink, windowDownUp, windowWords } from "./availabilityText.js";
 
 test("down per year comes from the long-run availability, not a short window (#1139)", () => {
   // ANA-CVR-08: a from-now week at 99.8676% read "≈ 11.6 h down per year"; the long run is
@@ -92,4 +92,13 @@ test("runningCost: per unit and a year of it, with what an hour down costs", () 
   assert.equal(runningCost({ priced: true, cost_rate: 100 }, null).year, null); // cycles
   assert.equal(runningCost({ priced: false, cost_rate: 0 }, 1), null);
   assert.equal(runningCost(null, 1), null);
+});
+
+test("the costs name their method in the headline's word", () => {
+  const result = { long_run_method: { route: "numerical" }, exact: { method: { mission_availability: "exact" } } };
+  assert.equal(costBasis("exact", result), "numerical");
+  assert.equal(costBasis("exact", result, "window"), "exact");
+  assert.equal(costBasis("exact", { long_run_method: { route: "exact" } }), "exact");
+  assert.equal(costBasis("simulation", result), "simulated");
+  assert.equal(costBasis("exact", {}), "exact");
 });

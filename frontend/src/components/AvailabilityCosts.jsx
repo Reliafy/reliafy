@@ -7,6 +7,7 @@ import { levelPct } from "../levels.js";
 import { pointsAt } from "./availabilityPrecision.js";
 import ColumnTip from "./ui/ColumnTip.jsx";
 import ResultSummary from "./ui/ResultSummary.jsx";
+import { costBasis } from "../features/rbd/calculator/availabilityText.js";
 import { contractNote, contractStats, downtimeRiskNote, downtimeRiskStats, shareWithYearly } from "../rbdDowntimeRisk.js";
 
 // Cost of ownership (#99) and the failures/maintenance downtime split (#100)
@@ -30,8 +31,10 @@ const CATEGORY_LABELS = {
 export const fmtMoney = (v) =>
   v == null || !Number.isFinite(v) ? "—" : prefixCurrency(Math.abs(v) >= 1000 ? formatCount(v) : formatNumber(v));
 export const per = (unit) => (unit ? ` /${unitInText(unit).replace(/s$/, "")}` : " per unit time");
-const basisTag = (basis) => (
-  <span className={"rbd-basis " + (basis || "")}>{basis === "simulation" ? "simulated" : "exact"}</span>
+// How a figure was found, in the headline's word for the same diagram (costBasis): "numerical" at the top
+// and "exact" beside the costs read as two answers.
+const basisTag = (basis, result, over) => (
+  <span className={"rbd-basis " + (basis || "")}>{costBasis(basis, result, over)}</span>
 );
 
 // The cost of ownership over several horizons (#319): from new (RePyability's
@@ -99,14 +102,14 @@ export function DowntimeSplit({ result, unit }) {
   return (
     <div className="rbd-avail-nodes rbd-downtime-split">
       <div className="ds-section-h">
-        Planned vs unplanned {basisTag(d.basis)}
+        Planned vs unplanned {basisTag(d.basis, result)}
       </div>
       <div className="rbd-split-sub">Downtime</div>
       {bar("Unplanned", d.failures, total, "Failures, including the time a hidden failure lies undetected until a proof test.", false, shareWithYearly(d.failures, d.units_per_year, unit))}
       {bar("Planned", d.maintenance, total, "The time scheduled replacements and proof tests take blocks off-line, where that takes the system down.", true, shareWithYearly(d.maintenance, d.units_per_year, unit))}
       {cost && costTotal > 0 && (
         <>
-          <div className="rbd-split-sub">Running cost{per(unit)} {basisTag(cost.basis)}</div>
+          <div className="rbd-split-sub">Running cost{per(unit)} {basisTag(cost.basis, result)}</div>
           {bar("Unplanned", cost.unplanned, costTotal, "Repairs and parts at failures, and the lost production failures cause.", false, fmtMoney(cost.unplanned))}
           {bar("Planned", cost.planned, costTotal, "Scheduled replacements, proof tests and condition inspections, and the lost production planned outages cause.", true, fmtMoney(cost.planned))}
           {cost.not_split > 0 && bar("Not split", cost.not_split, costTotal, "Maintenance-group set-up costs (charged at failures and planned work alike) and blocks' own downtime costs.", false, fmtMoney(cost.not_split))}
@@ -149,7 +152,7 @@ export function PlanEffect({ result, unit }) {
   const c = e.cost_rate;
   return (
     <div className="rbd-avail-nodes rbd-plan-effect">
-      <div className="ds-section-h">What the plan buys {basisTag(e.basis)}</div>
+      <div className="ds-section-h">What the plan buys {basisTag(e.basis, result)}</div>
       <div className="rbd-avail-metrics">
         <div className="alt-metric" title={`Block failures${perTxt} with the scheduled replacements, against running every block to failure`}>
           <span className="k">Failures avoided{perTxt}</span>
@@ -261,8 +264,8 @@ export default function AvailabilityCosts({ result, unit }) {
       <div className="ds-section-h">Cost of ownership</div>
       <div className="rbd-avail-metrics">
         {c.priced && (
-          <div className="alt-metric" title={c.cost_rate_basis === "exact" ? "Exact long-run cost per unit time" : "Simulated mean cost per unit time over the window"}>
-            <span className="k">Running cost {basisTag(c.cost_rate_basis)}</span>
+          <div className="alt-metric" title={c.cost_rate_basis === "exact" ? `Long-run cost per unit time (${costBasis("exact", result)})` : "Simulated mean cost per unit time over the window"}>
+            <span className="k">Running cost {basisTag(c.cost_rate_basis, result)}</span>
             <span className="v">{fmtMoney(c.cost_rate)}{per(unit)}</span>
           </div>
         )}
@@ -281,8 +284,8 @@ export default function AvailabilityCosts({ result, unit }) {
           </div>
         )}
         {sim && (
-          <div className="alt-metric" title={`Cost of a ${formatNumber(sim.t_simulation, { sig: 5 })}${u} window from new: the mean (${simMeanExact ? "exact" : "simulated"}), and the simulated budget 9 windows in 10 stay under`}>
-            <span className="k">Window cost {basisTag(simMeanExact ? "exact" : "simulation")}</span>
+          <div className="alt-metric" title={`Cost of a ${formatNumber(sim.t_simulation, { sig: 5 })}${u} window from new: the mean (${costBasis(simMeanExact ? "exact" : "simulation", result, "window")}), and the simulated budget 9 windows in 10 stay under`}>
+            <span className="k">Window cost {basisTag(simMeanExact ? "exact" : "simulation", result, "window")}</span>
             <span className="v">{fmtMoney(sim.mean)} <small className="text-muted xs">P90 {fmtMoney(sim.percentiles?.["90"])}</small></span>
           </div>
         )}
@@ -334,7 +337,7 @@ export default function AvailabilityCosts({ result, unit }) {
       <p className="text-muted m-0">
         {c.priced
           ? c.cost_rate_basis === "exact"
-            ? "The running cost is RePyability's exact long-run rate"
+            ? `The running cost is RePyability's long-run rate (${costBasis("exact", result)})`
             : "The running cost is the simulated mean — this diagram has no exact long-run value (limited repair crews for wear-out lives, say)"
           : "Nothing is priced per failure or per hour"}
         {c.downtime_cost_rate > 0 && `; lost production is ${fmtMoney(c.downtime_cost_rate)}${per(unit)} of system downtime`}.{" "}

@@ -111,7 +111,7 @@ export function spendWords(current, budget) {
 // ``kept`` and ``onKeep``: the tab's settings as the diagram keeps them (tabSettings.js), and what
 // changes them; without ``onKeep`` they last as long as the tab. ``askedTime``: the time typed in the Calculator.
 export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOnly = false, onSaveCopy = null,
-                                         kept = null, onKeep = null, askedTime = null }) {
+                                         kept = null, onKeep = null, askedTime = null, onCosts = null }) {
   const nodes = graph.nodes || [];
   // A component drawn in several places (a repeated block, #102) — the copy
   // or its original — can't be given copies; it stays as drawn.
@@ -209,7 +209,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
     // (#99), and the maintenance and proof-test intervals chosen together (#228).
     // The one that has something to work on comes first.
     const parts = [
-      <RbdCheapestDesign key="copies" graph={graph} onApply={onApply} onView={onView} />,
+      <RbdCheapestDesign key="copies" graph={graph} onApply={onApply} onView={onView} onCosts={onCosts} />,
       <RbdIntervals key="intervals" graph={graph} onApply={onApply} onView={onView} />,
     ];
     return <>{priced ? parts : parts.reverse()}</>;

@@ -5,6 +5,7 @@ import { graphSignature } from "./RbdValidation.jsx";
 import { fmtMoney } from "./AvailabilityCosts.jsx";
 import { copiesText, horizonWords } from "../rbdOwnership.js";
 import { unitInText } from "./unitText.js";
+import Button from "./ui/Button.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import ProTag from "./ProTag.jsx";
 import PercentField from "./PercentField.jsx";
@@ -34,7 +35,7 @@ import ResultSummary from "./ui/ResultSummary.jsx";
 const pct = (v) =>
   v == null || !Number.isFinite(v) ? "—" : v > HIGH_AVAILABILITY ? `${availabilityPct(v)} (down ${downPct(v)})` : availabilityPct(v);
 
-export default function RbdCheapestDesign({ graph, onApply, onView }) {
+export default function RbdCheapestDesign({ graph, onApply, onView, onCosts = null }) {
   const priced = (graph.nodes || []).filter((n) => ["component", "series", "parallel"].includes(n.type) && Number(n.data?.costs?.acquisition) > 0);
   const components = (graph.nodes || []).filter((n) => n.type === "component");
   const componentIds = new Set(components.map((n) => n.id));
@@ -112,7 +113,7 @@ export default function RbdCheapestDesign({ graph, onApply, onView }) {
       {priced.length === 0 && (
         <Card className="note" role="status">
           Give at least one block a <b>purchase price</b> (double-click it on the Builder tab →
-          Costs){Number(graph.costs?.downtime_rate) > 0 ? "" : <>, and set the <b>system downtime cost</b> under Costs</>}, so
+          Costs){Number(graph.costs?.downtime_rate) > 0 ? "" : <>, and set the <b>system downtime cost</b>{onCosts ? <> (<Button variant="link" size="sm" onClick={onCosts}>under Costs</Button>)</> : " under Costs"}</>}, so
           extra copies can be weighed against the downtime they save.
         </Card>
       )}

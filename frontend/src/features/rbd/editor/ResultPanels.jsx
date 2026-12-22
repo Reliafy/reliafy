@@ -20,7 +20,7 @@ export default function ResultPanels({
   tab, setTab, embedded, network, nodes, calcNodes, edges, rbdUnit, repairable, ccfGroups, costsField, tabKept, setTabKept, setNodes,
   savedCalcTime, setMission, setProduction, setConditions, setPhasesOpen, asOfState, setAsOfState, calcTime, setCalcTime, askedTime,
   validation, validationStale, runValidate, savedRbdId, savedRbdName, savedRbdReadOnly, toBuilder, saveFromTab,
-  openBlockModel, fixVote, applyDesign, quickSave, fitView, wrapper,
+  openBlockModel, fixVote, applyDesign, quickSave, fitView, wrapper, onCosts,
 }) {
   return (
     <>
@@ -47,6 +47,7 @@ export default function ResultPanels({
         onBuild={toBuilder}
         onOpenBlock={openBlockModel}
         onFixVote={savedRbdReadOnly ? null : fixVote}
+        onCosts={onCosts}
         onProduction={setProduction}
         onCurrentState={setAsOfState}
         onNodeData={(updates) =>
@@ -102,6 +103,7 @@ export default function ResultPanels({
         graph={{ nodes: calcNodes, edges, unit: rbdUnit, repairable, ccf_groups: ccfGroups, ...costsField }}
         onApply={applyDesign}
         onBuild={toBuilder}
+        onCosts={onCosts}
         readOnly={savedRbdReadOnly}
         onSaveCopy={savedRbdId ? () => saveFromTab("saveasnew") : null}
         onView={() => {

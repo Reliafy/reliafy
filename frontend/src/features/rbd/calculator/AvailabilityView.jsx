@@ -21,6 +21,7 @@ import { importanceRows } from "../../../rbdImportance.js";
 import { intervalWords } from "../../../levels.js";
 import ColumnTip from "../../../components/ui/ColumnTip.jsx";
 import Card from "../../../components/ui/Card.jsx";
+import Button from "../../../components/ui/Button.jsx";
 import MethodTag from "../../../components/MethodTag.jsx";
 import { pctOf, headlineMethod, hoursText, weakestLink, methodLine, noDowntimeText, simulatedWindow, windowDownUp, windowWords, startChanceText, downPerYear, runningCost } from "./availabilityText.js";
 import { DowntimeBars, AvailabilityChart, SimulatedChart } from "./AvailabilityCharts.jsx";
@@ -73,7 +74,7 @@ const SIM_COLS = new Set(["failure_criticality", "restoration_criticality"]);
 export function AvailabilityView({ result, unit, graph = null, onSimulate = null, onCompute = null, busy = null,
                                   onQuick = null, capMessage = null, job = null, windowLabel = null, top = null,
                                   improve = null, more = null, production = null, tMax = null, currentState = null,
-                                  rbdId = null, onCancel = null, voteNodes = null, onFixVote = null }) {
+                                  rbdId = null, onCancel = null, voteNodes = null, onFixVote = null, onCosts = null }) {
   const u = unit ? ` ${unitInText(unit)}` : "";
   const hpu = hoursPerUnit(unit);
   // A result saved before #154 is a simulation result (no has_simulation flag).
@@ -270,7 +271,8 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
                 {spend.year != null && ` · ≈ ${fmtMoney(spend.year)} a year`}
                 {spend.lost != null
                   ? ` · lost production at ${fmtMoney(spend.lost)}${per(unit)} down`
-                  : ` · lost production not priced${onSimulate ? ": set it in the diagram's settings on the Builder tab" : ""}`}
+                  : " · lost production not priced"}
+                {spend.lost == null && onCosts && <> <Button variant="link" size="sm" onClick={onCosts}>Set what it costs</Button></>}
               </span>
             </>
           ),
