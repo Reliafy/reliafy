@@ -12,6 +12,7 @@ import {
   updateFailureMode,
   getMaintenanceOverview,
   getMaintenancePosition,
+  getMaintenanceTree,
   listMaintenanceLocations,
   addMeasurementPoint,
   addItemMeasurementPoint,
@@ -38,6 +39,7 @@ import { rowOpenProps } from "../rowLinks.js";
 import { DocumentsCard, FailureModePicker, Field, LifeTable, LocationPicker, OUTCOME_LABELS, PositionPicker, RoughDateField, flatten, fmtDate, fmtDated, roughDate, today } from "../components/MaintenanceParts.jsx";
 import FormModal from "../components/ui/FormModal.jsx";
 import { failureModeBody, failureModeReady } from "../maintenanceModes.js";
+import { positionChoices } from "../positionChoices.js";
 import { roughDateValue } from "../maintenanceFields.js";
 import { deviceClockDiffers, workspaceClock, workspaceMoment, workspaceZoneName } from "../workspaceDate.js";
 import { NewPositionModal } from "./MaintenanceHome.jsx";
@@ -63,6 +65,7 @@ import { ASSETS_LIST_PATH } from "../maintenanceAssets.js";
 import { NO_PARTS_TEXT, partsCatalogueLinked, partsPath } from "../redirects.js";
 import { classLabel, isDesignClass } from "../positionClass.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
+import { useCmms } from "../RolesProvider.jsx";
 import { DateInput, TimeInput } from "../components/ui/DateTimeInput.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, Select, TextInput } from "../components/ui/Controls.jsx";
@@ -77,8 +80,11 @@ import EmptyState from "../components/ui/EmptyState.jsx";
 // One position: what's fitted, its failure modes and tasks (from RCM or added
 // here), its work orders, and the life data its fitments give.
 export default function MaintenancePosition() {
+  // With the tree and failure reports alone (RolesProvider useCmms): what's fitted, where it is, its
+  // failure modes and its lives; no tasks, parts, measurements, connections, photos or documents.
+  const cmms = useCmms();
   // Work management off (workManagement.js): no work orders here; history comes from fitments.
-  const workOrders = useWorkManagementOn();
+  const workOrders = useWorkManagementOn() && cmms;
   const { id } = useParams();
   const navigate = useNavigate();
   const deleteTree = useDeleteTree();
@@ -94,7 +100,7 @@ export default function MaintenancePosition() {
 
   const openChild = () => {
     setPositions(null);
-    getMaintenanceOverview().then((d) => setPositions(flatten(d.tree))).catch(() => {});
+    getMaintenanceTree().then((d) => setPositions(positionChoices(d.positions))).catch(() => {});
     setModal("child");
   };
 
@@ -176,20 +182,22 @@ export default function MaintenancePosition() {
         )}
       </Panel.Section>
 
-      <ConditionsCard target={{ id: p.id, name: p.name, kind: "Position" }} view={p} onChanged={refresh} />
+      {cmms && <>
+        <ConditionsCard target={{ id: p.id, name: p.name, kind: "Position" }} view={p} onChanged={refresh} />
 
-      {p.fitted?.item && (
-        <MaintenancePhotos title={`Photos of the ${p.fitted.item.name}`} targetId={p.fitted.item.id} targetKind="Item"
-                           targetName={p.fitted.item.name} photos={p.item_photos} onChanged={refresh}
-                           related={[{ id: p.id, kind: "Position", name: p.name },
-                             p.location && { ...p.location, kind: "Location" }]} />
-      )}
-      <MaintenancePhotos title={p.fitted?.item ? `Photos of the ${p.name} position` : "Photos"} targetId={p.id} targetKind="Position"
-                         targetName={p.name} photos={p.photos} onChanged={refresh}
-                         related={[p.location && { ...p.location, kind: "Location" },
-                           p.fitted?.item && { ...p.fitted.item, kind: "Item" }]} />
-      <DocumentsCard documents={p.documents} target={{ target_id: p.id }} onChanged={refresh}
-                     title={p.fitted?.item ? `Documents for the ${p.name} position` : "Documents"} />
+        {p.fitted?.item && (
+          <MaintenancePhotos title={`Photos of the ${p.fitted.item.name}`} targetId={p.fitted.item.id} targetKind="Item"
+                             targetName={p.fitted.item.name} photos={p.item_photos} onChanged={refresh}
+                             related={[{ id: p.id, kind: "Position", name: p.name },
+                               p.location && { ...p.location, kind: "Location" }]} />
+        )}
+        <MaintenancePhotos title={p.fitted?.item ? `Photos of the ${p.name} position` : "Photos"} targetId={p.id} targetKind="Position"
+                           targetName={p.name} photos={p.photos} onChanged={refresh}
+                           related={[p.location && { ...p.location, kind: "Location" },
+                             p.fitted?.item && { ...p.fitted.item, kind: "Item" }]} />
+        <DocumentsCard documents={p.documents} target={{ target_id: p.id }} onChanged={refresh}
+                       title={p.fitted?.item ? `Documents for the ${p.name} position` : "Documents"} />
+      </>}
       {p.coordinates && (
         <p className="text-muted">
           Location: {p.coordinates.lat}, {p.coordinates.lon}
@@ -197,16 +205,18 @@ export default function MaintenancePosition() {
         </p>
       )}
 
-      <PartsListCard p={p} onChanged={refresh} />
+      {cmms && <>
+        <PartsListCard p={p} onChanged={refresh} />
 
-      <TasksCard subject={{ kind: "position", id: p.id, name: p.name }} tasks={p.tasks} itemTasks={p.item_tasks || []}
-                 modes={p.failure_modes} counters={p.measurements.filter((mp) => mp.kind === "counter")}
-                 onChanged={refresh}
-                 emptyText="No scheduled tasks. Add one (from the maker's manual, a regulation or your own practice), or decide the position's failure modes on the Explorer's RCM tab: a decision with an interval schedules its task." />
+        <TasksCard subject={{ kind: "position", id: p.id, name: p.name }} tasks={p.tasks} itemTasks={p.item_tasks || []}
+                   modes={p.failure_modes} counters={p.measurements.filter((mp) => mp.kind === "counter")}
+                   onChanged={refresh}
+                   emptyText="No scheduled tasks. Add one (from the maker's manual, a regulation or your own practice), or decide the position's failure modes on the Explorer's RCM tab: a decision with an interval schedules its task." />
 
-      <MeasurementsCard measurements={p.measurements} target={{ kind: "position", id: p.id }} onChanged={refresh} />
+        <MeasurementsCard measurements={p.measurements} target={{ kind: "position", id: p.id }} onChanged={refresh} />
 
-      <ConnectionsCard p={p} onChanged={refresh} />
+        <ConnectionsCard p={p} onChanged={refresh} />
+      </>}
 
       {workOrders && <Panel.Section title="Work orders" headingLevel={2} page>
         {p.work_orders.length === 0 ? (
@@ -230,18 +240,18 @@ export default function MaintenancePosition() {
 
       <Panel.Section title="Failure modes" headingLevel={2} page aside={<><button className="secondary" onClick={() => setModal({ mode: {} })}><PlusIcon /> Add failure mode</button></>}>
         {p.failure_modes.length === 0 ? (
-          <EmptyState inline>None yet. They are added here or on the Explorer's RCM tab, or are recorded when
+          <EmptyState inline>None yet. They are added here or on the Explorer's {cmms ? "RCM" : "FME(C)A"} tab, or are recorded when
             something fails.</EmptyState>
         ) : (
           <div className="maint-scroll"><table className="table">
-            <thead><tr><th>Failure mode</th><th>Functional failure</th><th>Consequence</th><th>Decision</th><th><span className="sr-only">Actions</span></th></tr></thead>
+            <thead><tr><th>Failure mode</th><th>Functional failure</th><th>Consequence</th>{cmms && <th>Decision</th>}<th><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>
               {p.failure_modes.map((m) => (
                 <tr key={m.id} {...rowOpenProps(() => setModal({ mode: m }))}>
-                  <td>{m.text}{m.ad_hoc && <> <span className="maint-badge" title="Recorded at a failure: confirm it or merge it into another">ad hoc</span></>}</td>
+                  <td>{m.text}{m.ad_hoc && <> <span className="maint-badge" title={cmms ? "Recorded at a failure: confirm it or merge it into another" : "Recorded at a failure: confirm it"}>ad hoc</span></>}</td>
                   <td className="text-muted sm">{m.failure || "—"}</td>
                   <td className="text-muted sm">{m.consequence || "—"}</td>
-                  <td className="text-muted sm">{(m.outcomes?.length > 1 ? m.outcomes : [m.outcome]).map((o) => OUTCOME_LABELS[o]).filter(Boolean).join(" + ") || "—"}</td>
+                  {cmms && <td className="text-muted sm">{(m.outcomes?.length > 1 ? m.outcomes : [m.outcome]).map((o) => OUTCOME_LABELS[o]).filter(Boolean).join(" + ") || "—"}</td>}
                   <RowActions name={m.text} actions={[{ id: "edit", label: "Edit…", onSelect: () => setModal({ mode: m }) }]} />
                 </tr>
               ))}
@@ -261,7 +271,7 @@ export default function MaintenancePosition() {
         )}
       </Panel.Section>
 
-      {p.children.length > 0 && <RbdCard p={p} onChanged={refresh} />}
+      {cmms && p.children.length > 0 && <RbdCard p={p} onChanged={refresh} />}
       {p.children.length > 0 && (
         <Panel.Section title="Positions inside" headingLevel={2} page>
           <ul className="maint-list">
@@ -292,6 +302,7 @@ export default function MaintenancePosition() {
 }
 
 function FitModal({ positionId, position = null, onClose, onDone }) {
+  const cmms = useCmms();
   const [name, setName] = useState("");
   const [serial, setSerial] = useState("");
   const [partNumber, setPartNumber] = useState("");
@@ -321,13 +332,14 @@ function FitModal({ positionId, position = null, onClose, onDone }) {
       <Checkbox label="Date unknown" checked={unknown} onChange={(e) => setUnknown(e.target.checked)} />
       <p className="text-muted">{unknown
         ? "Its age is counted from today, the least it can be, and every forecast says the fitted date is unknown. A fitted date can't be edited afterwards, so find it first if you can."
-        : "A new item counts as a renewal: this position's tasks count from the day it went in. Known only to the year or month? Say so: its life data becomes a range rather than a guessed day."}</p>
+        : `A new item counts as a renewal: ${cmms ? "this position's tasks count" : "its life counts"} from the day it went in. Known only to the year or month? Say so: its life data becomes a range rather than a guessed day.`}</p>
     </FormModal>
   );
 }
 
 function RemoveModal({ position, onClose, onDone }) {
-  const workOrders = useWorkManagementOn();
+  const cmms = useCmms();
+  const workOrders = useWorkManagementOn() && cmms;
   const [on, setOn] = useState(roughDate(today()));
   const [reason, setReason] = useState("planned");
   const [mode, setMode] = useState(null);
@@ -361,6 +373,8 @@ function RemoveModal({ position, onClose, onDone }) {
 // Add a failure mode, or edit one added here or recorded at a failure (and
 // merge it into another).
 function FailureModeModal({ p, mode, onClose, onDone }) {
+  // Merging two failure modes is the rest of Maintenance's (it moves their tasks too).
+  const cmms = useCmms();
   const adding = !mode.id;
   const [f, setF] = useState({ text: mode.text || "", failure: mode.failure || "", consequence: mode.consequence || "" });
   const [into, setInto] = useState("");
@@ -373,11 +387,11 @@ function FailureModeModal({ p, mode, onClose, onDone }) {
                onSubmit={async () => onDone(into ? await mergeFailureMode(mode.id, into)
                  : adding ? await addFailureMode(p.id, f) : await updateFailureMode(mode.id, f))}>
       {mode.ad_hoc && <p className="text-muted">Recorded when something failed. Confirm it (edit the words if
-        you like), or merge it into the failure mode it really is.</p>}
+        you like){cmms ? ", or merge it into the failure mode it really is" : ""}.</p>}
       <Field label="How it fails"><TextInput autoFocus value={f.text} placeholder="e.g. Bearing worn" onChange={set("text")} disabled={!!into} /></Field>
       <Field label="Functional failure (optional)"><TextInput value={f.failure} placeholder="e.g. No flow" onChange={set("failure")} disabled={!!into} /></Field>
       <Field label="Consequence (optional)"><TextInput value={f.consequence} placeholder="e.g. operational" onChange={set("consequence")} disabled={!!into} /></Field>
-      {!adding && others.length > 0 && (
+      {cmms && !adding && others.length > 0 && (
         <Field label="Or merge it into (its failures and tasks move across)">
           <Select value={into} onChange={(e) => setInto(e.target.value)}>
             <option value="">Don't merge</option>
@@ -391,6 +405,7 @@ function FailureModeModal({ p, mode, onClose, onDone }) {
 
 // An earlier item into the history: in and out, with why it came out.
 function PastFitmentModal({ p, onClose, onDone }) {
+  const cmms = useCmms();
   const [items, setItems] = useState(null);
   const [f, setF] = useState({ item_id: "", name: "", serial: "", reason: "planned" });
   const [start, setStart] = useState(roughDate(""));
@@ -412,7 +427,7 @@ function PastFitmentModal({ p, onClose, onDone }) {
                  ...(f.reason === "failure" ? failureModeBody(mode) : {}),
                }))}>
       <p className="text-muted">An item that was here before (from old records). It must not overlap another
-        fitment here; what's fitted now and the tasks stay as they are.</p>
+        fitment here; {cmms ? "what's fitted now and the tasks stay as they are" : "what's fitted now stays as it is"}.</p>
       {items?.length > 0 && (
         <Field label="Item">
           <Select value={f.item_id} onChange={set("item_id")}>

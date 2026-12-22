@@ -261,6 +261,8 @@ const EMPTY = {
     summary: { positions: 0, items: 0, tasks: 0 }, time_zone: null, today: "2026-10-16", due: [],
     open_work_orders: [], proposals: [], critical_spares: [],
   },
+  // Packages and tasks changed lately count as work of one's own (other specs make some on this server).
+  maintenance_recent: [],
 };
 
 test("Home for a user with no data, every role's cards", async ({ page, request, problems }) => {

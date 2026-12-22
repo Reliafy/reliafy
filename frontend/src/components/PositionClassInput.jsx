@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { getPositionClasses } from "../api.js";
+import { explorerCmms } from "../explorerTabs.js";
 import { classJoinText } from "../positionClass.js";
 import { TextInput } from "./ui/Controls.jsx";
 
@@ -22,6 +23,8 @@ export default function PositionClassInput({ value, onChange, disabled = false, 
   const id = `pc-${useId()}`;
   const [classes, setClasses] = useState([]);
   useEffect(() => {
+    // The list of classes is the rest of Maintenance's: with the asset tree alone, a class is typed.
+    if (!explorerCmms()) return undefined;
     let live = true;
     cached = cached || getPositionClasses().then((d) => d.classes || []).catch(() => { cached = null; return []; });
     cached.then((c) => live && setClasses(c));

@@ -37,6 +37,7 @@ import { ASSETS_LIST_PATH, openWorkPath } from "../maintenanceAssets.js";
 import { subjectBadge } from "../maintenanceSubjects.js";
 import { TasksCard, WorkOrdersCard } from "../components/MaintenanceTasks.jsx";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
+import { useCmms } from "../RolesProvider.jsx";
 import {
   ItemClassesSection, KindFilters, PartKindModal, useKinds,
 } from "../components/MaintenanceItemClasses.jsx";
@@ -155,7 +156,10 @@ export function NewLocationModal({ locations, parentId = null, asset = false, de
 }
 
 export function MaintenanceLocation() {
-  const workOrders = useWorkManagementOn();
+  // With the tree and failure reports alone (RolesProvider useCmms): the place, what's inside it, its
+  // positions and items; no work, conditions or photos.
+  const cmms = useCmms();
+  const workOrders = useWorkManagementOn() && cmms;
   const { id } = useParams();
   const navigate = useNavigate();
   const deleteTree = useDeleteTree();
@@ -247,13 +251,13 @@ export function MaintenanceLocation() {
           </ul>
         )}
       </Panel.Section>}
-      {!loc.design_of && <TasksCard subject={{ kind: "location", id: loc.id, name: loc.name }} tasks={loc.tasks || []} onChanged={refresh}
+      {!loc.design_of && cmms && <TasksCard subject={{ kind: "location", id: loc.id, name: loc.name }} tasks={loc.tasks || []} onChanged={refresh}
                  emptyText={"No tasks on this place. Add a round or walkdown, an Ex (hazardous-area) inspection, or a "
                    + (workOrders ? "building or area check: it raises one work order here, and can list every position here to check."
                      : "building or area check, in the plan for this place.")} />}
-      {(loc.work_orders || []).length > 0 && <WorkOrdersCard workOrders={loc.work_orders} />}
-      <ConditionsCard target={{ id: loc.id, name: loc.name, kind: "Location" }} view={loc} onChanged={refresh} />
-      <MaintenancePhotos targetId={loc.id} targetKind="Location" targetName={loc.name} photos={loc.photos} onChanged={refresh} />
+      {cmms && (loc.work_orders || []).length > 0 && <WorkOrdersCard workOrders={loc.work_orders} />}
+      {cmms && <ConditionsCard target={{ id: loc.id, name: loc.name, kind: "Location" }} view={loc} onChanged={refresh} />}
+      {cmms && <MaintenancePhotos targetId={loc.id} targetKind="Location" targetName={loc.name} photos={loc.photos} onChanged={refresh} />}
       {loc.coordinates && <p className="text-muted">Coordinates: {loc.coordinates.lat}, {loc.coordinates.lon}</p>}
       {modal === "child" && <NewLocationModal locations={all} parentId={loc.id} onClose={() => setModal(null)}
                                               onDone={(l) => { setModal(null); navigate(`/asset-register/locations/${l.id}`); }} />}
@@ -304,7 +308,8 @@ function OpenWorkHere({ loc }) {
 // The positions at a location (set on them or inherited, here or inside it), by the
 // system each belongs to, with what's fitted to each.
 function LocationPositions({ loc, onAdd = null }) {
-  const workOrders = useWorkManagementOn();
+  const cmms = useCmms();
+  const workOrders = useWorkManagementOn() && cmms;
   return (
     <Panel.Section title="Positions here" headingLevel={2} page aside={<>{onAdd && loc.systems.length > 0 && (
           <button type="button" className="secondary sm" onClick={onAdd}><PlusIcon /> Add a position here</button>

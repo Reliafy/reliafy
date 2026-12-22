@@ -1,7 +1,7 @@
 // The Explorer's Summary panel.
 import TreeDetail, { HeaderTabs } from "../../components/TreeDetail.jsx";
 import Tabs from "../../components/ui/Tabs.jsx";
-import { EXPLORER_PANEL_TABS, shownTab, tabsFor } from "../../explorerTabs.js";
+import { EXPLORER_PANEL_TABS, explorerCmms, shownTab, tabsFor } from "../../explorerTabs.js";
 import { summaryActions } from "../../treeRowMenu.js";
 import { designActions } from "../../products.js";
 import { classFields } from "../../positionClass.js";
@@ -60,8 +60,9 @@ export function buildSummary(scope) {
     // The Summary's Add a counter…: a position's, or an asset's that's a location (its counter ages
     // every part on it), its form in the panel.
     ...((r.type === "pos" || r.type === "loc") && !viewOnly ? [{ id: "counter-add" }] : []),
-    // Redundancy… (#1013): offered under Directly inside when like parts sit there.
-    ...(r.type === "pos" ? [{ id: "redundancy-open", onSelect: () => {
+    // Redundancy… (#1013): offered under Directly inside when like parts sit there (on the Models tab,
+    // the rest of Maintenance's).
+    ...(r.type === "pos" && explorerCmms() ? [{ id: "redundancy-open", onSelect: () => {
       const position = { id: r.key, name: r.ref.name || "(no name)", type: r.type, ...classFields(r.ref) };
       if (modelsOn) openRedundancy(position);
       else { redundancyNext.current = position; setTab("models"); }
