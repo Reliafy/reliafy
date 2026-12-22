@@ -7,13 +7,13 @@ import { TextInput } from "./ui/Controls.jsx";
 import JointBlockSource from "./JointBlockSource.jsx";
 import OneShotFields from "./OneShotFields.jsx";
 import WearFields from "./WearFields.jsx";
-import { paramLabel } from "../paramLabels.js";
+import { PARAMS, paramLabel } from "../paramLabels.js";
 import { unitInText } from "./unitText.js";
 import { blockConversion } from "../unitConvert.js";
 import { formatNumber, formatPlain, roundSig } from "../format.js";
 import Button from "./ui/Button.jsx";
 import { rateLooksLikeMean } from "../rateCheck.js";
-import { exponentialMean, numberEntryError, pickerStartSource } from "../modelPickerSource.js";
+import { exponentialMean, meanLooksLikeRate, numberEntryError, pickerStartSource, readEntry } from "../modelPickerSource.js";
 import ExponentialLifeField from "./ExponentialLifeField.jsx";
 import { exponentialRate } from "../explorerModels.js";
 import { DEG, degradationLifeRef, latestOnly, savedModelRef, twoClockAt } from "../modelNext.js";
@@ -88,7 +88,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
                                       joint = null, onSource = null, repairableModels = false,
                                       degradationModels = false, typeEntry = false, layout = "stack",
                                       children = null, initialSource = null,
-                                      oneShot = false, wear = false }) {
+                                      oneShot = false, wear = false, otherLives = null }) {
   const [source, setSource] = useState(() => pickerStartSource({ value, initialSource, oneShot, wear, joint, initialSavedId, preferSaved, meanEntry }));
 
   const [dists, setDists] = useState([]);
@@ -177,35 +177,36 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
     };
   };
 
+  // What a parameter's box takes: a time or a rate also with its unit ("12 years", "35 per million hours").
+  const boxKind = (id, p) => PARAMS[id]?.[p]?.[1] || null;
+  const boxValue = (id, p, text) => readEntry(text, unit, boxKind(id, p))?.value ?? null;
+
   const emitParams = (id, values, kept = keptRates) => {
     const d = dists.find((x) => x.id === id);
     const names = d?.params || [];
-    const ok =
-      names.length &&
-      names.every(
-        (p) => values[p] !== "" && values[p] !== undefined && !Number.isNaN(Number(values[p]))
-      );
+    const ok = names.length && names.every((p) => boxValue(id, p, values[p]) !== null);
     const held = meanEntry && names.some((p) => rateLooksLikeMean(id, p, values[p], unit)
       && kept[p] !== String(values[p]));
-    onChange(ok && !held ? modelOf(id, names.map((p) => ({ name: p, value: Number(values[p]) }))) : null);
+    onChange(ok && !held ? modelOf(id, names.map((p) => ({ name: p, value: boxValue(id, p, values[p]) }))) : null);
   };
 
   // A mean (and its shape/spread) to parameters, on the server: SurPyval's
   // own mean, solved for the parameter it leaves free. The latest typing wins.
   const emitMean = (id, mean, givenVals) => {
     const need = forms?.[id]?.given || [];
-    const blank = (v) => v === "" || v === undefined || Number.isNaN(Number(v));
-    if (blank(mean) || need.some((g) => blank(givenVals[g]))) {
+    const meanValue = readEntry(mean, unit, "mean")?.value ?? null;
+    // Counted for a blank or a word too: an answer still on its way (for the "12" of "12 years") is dropped.
+    const n = ++reqRef.current;
+    if (meanValue === null || need.some((g) => boxValue(id, g, givenVals[g]) === null)) {
       setMeanOut(null);
       onChange(null);
       return;
     }
-    const n = ++reqRef.current;
     onChange(null);
     rbdBlockModel({
       distribution_id: id,
-      mean: Number(mean),
-      given: Object.fromEntries(need.map((g) => [g, Number(givenVals[g])])),
+      mean: meanValue,
+      given: Object.fromEntries(need.map((g) => [g, boxValue(id, g, givenVals[g])])),
     })
       .then((out) => {
         if (n !== reqRef.current) return;
@@ -229,12 +230,12 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
     setDistId(id);
     setGiven(nextGiven);
     const names = dists.find((x) => x.id === id)?.params || [];
-    const complete = id === distId && names.length && names.every((p) => pvals[p] !== "" && pvals[p] != null);
+    const complete = id === distId && names.length && names.every((p) => boxValue(id, p, pvals[p]) !== null);
     if (!complete) {
       emitMean(id, meanVal, nextGiven);
       return;
     }
-    rbdBlockModel({ distribution_id: id, params: names.map((p) => ({ name: p, value: Number(pvals[p]) })) })
+    rbdBlockModel({ distribution_id: id, params: names.map((p) => ({ name: p, value: boxValue(id, p, pvals[p]) })) })
       .then((out) => {
         const m = out.mean != null ? String(roundSig(out.mean, 6)) : "";
         setMeanVal(m);
@@ -328,6 +329,8 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
   }, []);
 
   const u = unit ? unitInText(unit) : "";
+  // 35 beside blocks that last 60,000 hours: a rate per million hours in the mean's box, most likely.
+  const looksRate = meanEntry && !repairEntry ? meanLooksLikeRate(meanVal, otherLives, unit) : null;
   const grid = layout === "grid";
   // A repair time's exponential rate is a repair rate, not a failure rate (NET-J07).
   const paramFieldLabel = (p) => {
@@ -391,7 +394,8 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
             emitMean(id, meanVal, nextGiven);
           })}
           <div className="param-fields">
-            <Field label={`${meanEntry}${u ? ` (${u})` : ""}`} size="compact" error={numberEntryError(meanVal)}>
+            <Field label={`${meanEntry}${u ? ` (${u})` : ""}`} size="compact" error={numberEntryError(meanVal, unit, "mean")}
+                   help={readEntry(meanVal, unit, "mean")?.note}>
               <TextInput
                 type="text" inputMode="decimal"
                 value={meanVal}
@@ -403,7 +407,7 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
             </Field>
             {(forms?.[meanDistId]?.given || []).map((g) => (
               <Field label={GIVEN_LABEL[meanDistId]?.[g] || paramLabel(meanDistId, g, unit)} key={g} size="compact"
-                     error={numberEntryError(given[g])}>
+                     error={numberEntryError(given[g], unit, boxKind(meanDistId, g))} help={readEntry(given[g], unit, boxKind(meanDistId, g))?.note}>
                 <TextInput
                   type="text" inputMode="decimal"
                   value={given[g] ?? ""}
@@ -416,6 +420,14 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
               </Field>
             ))}
           </div>
+          {looksRate && (
+            <InlineError warning className="rbd-dlg-echo" data-testid="mean-looks-like-rate">
+              {looksRate.text}{" "}
+              <Button variant="link" size="sm" onClick={() => { setMeanVal(looksRate.use); emitMean(meanDistId, looksRate.use, given); }}>
+                Use {looksRate.use}
+              </Button>
+            </InlineError>
+          )}
           {meanOut?.error && <InlineError>{meanOut.error}</InlineError>}
           {meanOut?.params && (
             <p className="rbd-dlg-echo text-muted sm">
@@ -447,7 +459,8 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
               emitParams("exponential", next);
             }} />
           ) : grid ? (dist?.params || []).map((p) => (
-            <Field key={p} label={paramFieldLabel(p)} error={numberEntryError(pvals[p])}>
+            <Field key={p} label={paramFieldLabel(p)} error={numberEntryError(pvals[p], unit, boxKind(distId, p))}
+                   help={readEntry(pvals[p], unit, boxKind(distId, p))?.note}>
               <TextInput inputMode="decimal" value={pvals[p] ?? ""} onChange={(e) => {
                 const next = { ...pvals, [p]: e.target.value };
                 setPvals(next);
@@ -456,7 +469,8 @@ export default function ModelPicker({ label, value, onChange, rbdBlock = false, 
             </Field>
           )) : <div className="param-fields">
             {(dist?.params || []).map((p) => (
-              <Field label={paramFieldLabel(p)} key={p} size="compact" error={numberEntryError(pvals[p])}>
+              <Field label={paramFieldLabel(p)} key={p} size="compact" error={numberEntryError(pvals[p], unit, boxKind(distId, p))}
+                     help={readEntry(pvals[p], unit, boxKind(distId, p))?.note}>
                 <TextInput
                   type="text" inputMode="decimal"
                   value={pvals[p] ?? ""}

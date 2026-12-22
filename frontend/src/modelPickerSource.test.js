@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { exponentialMean, pickerStartSource } from "./modelPickerSource.js";
+import { exponentialMean, meanLooksLikeRate, numberEntryError, pickerStartSource, readEntry, typicalLife } from "./modelPickerSource.js";
 
 test("the picker reopens on the tab the user chose, not Mean (NET-J04)", () => {
   // A new RBD block: Mean first, as before.
@@ -28,13 +28,48 @@ test("a typed exponential reopens as its mean where Mean is offered (NET-J07)", 
   assert.equal(exponentialMean({ source: "params", distribution_id: "exponential", params: [{ name: "failure_rate", value: 0 }] }), null);
 });
 
-test("a half-typed or worded number is refused, never read as the last number (NEW-J22)", async () => {
-  const { numberEntryError } = await import("./modelPickerSource.js");
+test("a half-typed number is refused, never read as the last number (NEW-J22)", () => {
   // "12 years" typed into the Mean box: "12e" stood there while the model kept 12 hours.
-  for (const bad of ["12e", "12 years", "1,000", "12e+", "abc"]) assert.ok(numberEntryError(bad), bad);
-  for (const ok of ["", "  ", "105120", "1.2e5", "0.000035", " 42 "]) assert.equal(numberEntryError(ok), null, ok);
-  // What the picker emits for it: nothing (Number("12e") is NaN), so the block can't be saved.
-  assert.ok(Number.isNaN(Number("12e")));
+  for (const bad of ["12e", "12e+", "abc", "12 y ears", "1,00"]) {
+    assert.equal(readEntry(bad, "hours", "mean"), null, bad);
+    assert.match(numberEntryError(bad, "hours", "mean"), /or one with its unit \(like 12 years\)/);
+  }
+  for (const ok of ["", "  ", "105120", "105,120", "1.2e5", "0.000035", " 42 "]) assert.equal(numberEntryError(ok), null, ok);
+  // A box that isn't a time or a rate (a shape), or a unit that isn't calendar time, takes the number alone.
+  assert.match(numberEntryError("2 years"), /Type a number only/);
+  assert.match(numberEntryError("2 years", "cycles", "mean"), /Type a number only/);
+});
+
+test("a supplier's figure goes in as quoted: years, per million hours, FIT", () => {
+  const mean = (t, u = "hours") => readEntry(t, u, "mean");
+  assert.deepEqual(mean("60000"), { value: 60000, note: null });
+  assert.equal(mean("12 years").value, 12 * 365.25 * 24);
+  assert.equal(mean("12 years").note, "12 years = 105,192 hours");
+  assert.equal(mean("6mo", "days").value, 6 * 365.25 / 12);
+  for (const t of ["35 per million hours", "35 FPMH", "35 failures per million hours", "35/10^6 h", "35e-6 per hour", "35,000 FIT"]) {
+    assert.ok(Math.abs(mean(t).value - 1e6 / 35) < 1e-6, t);
+  }
+  assert.equal(mean("35 per million hours").note, "35 per million hours = a mean life of 28,571 hours");
+  const rate = readEntry("35 per million hours", "hours", "rate");
+  assert.ok(Math.abs(rate.value - 35e-6) < 1e-15);
+  assert.equal(rate.note, "35 per million hours = 0.000035 per hour");
+  assert.ok(Math.abs(readEntry("0.5 per year", "days", "rate").value - 0.5 / 365.25) < 1e-15);
+  // A scale is a time, not a rate.
+  assert.equal(readEntry("35 per million hours", "hours", "time"), null);
+  assert.equal(readEntry("2 years", "hours", "time").value, 2 * 365.25 * 24);
+});
+
+test("35 beside 60,000-hour blocks is asked about; ordinary spreads aren't", () => {
+  const r = meanLooksLikeRate("35", [105192, 60000], "hours");
+  assert.equal(r.use, "35 per million hours");
+  assert.equal(r.text, "35 hours is over 1,000 times shorter than any other block here. If it's a failure rate, 35 per million hours = a mean life of 28,571 hours.");
+  assert.equal(meanLooksLikeRate("350", [105192, 60000], "hours"), null);
+  assert.equal(meanLooksLikeRate("35", [], "hours"), null);
+  assert.equal(meanLooksLikeRate("35", [60000], "days"), null);
+  assert.equal(meanLooksLikeRate("35 per million hours", [60000], "hours"), null);
+  assert.equal(typicalLife({ source: "params", distribution_id: "exponential", params: [{ name: "failure_rate", value: 0.001 }] }), 1000);
+  assert.equal(typicalLife({ source: "params", distribution_id: "weibull", params: [{ name: "alpha", value: 900 }, { name: "beta", value: 1.4 }] }), 900);
+  assert.equal(typicalLife({ source: "saved", modelId: "x" }), null);
 });
 
 test("the picker holds the block while a newly picked saved model loads, and has no number boxes", async () => {

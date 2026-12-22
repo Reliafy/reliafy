@@ -81,7 +81,7 @@ export function BlockNameField({ value, onChange, placeholder = "e.g. Feed pump 
 export default function LifeModelModal({ initial, onClose, onSubmit, repairable = false, crews = false,
                                          safety = false, capacity = false, jointBlock = false, conditions = [],
                                          nodeId = null, onEditPlan = null, tree = null, onTreeLink = null,
-                                         canNeverFail = false, countKind = null }) {
+                                         canNeverFail = false, countKind = null, otherLives = null }) {
   // A Series or Parallel (n identical) block: its count is here as well as on its menu.
   const [count, setCount] = useState(String(initial?.n ?? 2));
   const countOk = !countKind || !countError(count);
@@ -321,7 +321,8 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
                          oneShot={!repairable && !safety}
                          wear={!safety}
                          joint={jointBlock && !safety ? { repairable } : null}
-                         meanEntry={safety ? "Mean time to a dangerous failure" : `Mean life, ${meanLifeName(repairable)}`} />
+                         otherLives={otherLives}
+                         meanEntry={safety ? "Mean time to a dangerous failure" : `Mean life, ${meanLifeName(repairable)}${repairable ? "" : " or MTBF"}`} />
             {needsUsageRate(model, unit, { withRate: true }) && (
               <UsageRateField key={model.modelId || model.name || "rate"} model={model} unit={unit} onChange={setModel} />
             )}

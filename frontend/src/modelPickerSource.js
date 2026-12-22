@@ -1,3 +1,8 @@
+import { formatCount, formatNumber, formatPlain, roundSig } from "./format.js";
+import { calendarUnit, convertTime } from "./friendlyTime.js";
+import { singular } from "./paramLabels.js";
+import { unitInText } from "./components/unitText.js";
+
 // Which source a ModelPicker opens on (Saved model, Type parameters, Mean, ...). Pure, tested in
 // modelPickerSource.test.js. ``initialSource`` wins: a dialog that hides the picker and shows it
 // again (an RBD block's Two failure modes ticked, then unticked) keeps the tab the user chose
@@ -26,12 +31,75 @@ export function exponentialMean(value) {
   return rate > 0 && Number.isFinite(rate) ? 1 / rate : null;
 }
 
-// Why a typed number box isn't a number, else null (blank is "not given yet", not an error). The
-// boxes are plain text: a number box let "12e" (half of "12 years") stand while the model kept 12,
-// and Save stayed on (NEW-J22). The same rule as the picker's own reading, Number(text).
-export function numberEntryError(text) {
+// A number box's text as a number in ``unit``, with what was converted. The boxes are plain text: a
+// number box let "12e" (half of "12 years") stand while the model kept 12, and Save stayed on
+// (NEW-J22). A supplier's figure goes in as quoted: "105,120", "12 years", and where a rate or its
+// mean is asked for, "35 per million hours" (or FPMH, or FIT).
+//   kind: "time" (a life in the unit), "mean" (a mean life: a time, or the rate it's 1 over),
+//         "rate" (per unit of time), null (a plain number)
+// Returns { value, note } (note: "12 years = 105,192 hours", null when nothing was converted), or
+// null for what isn't a number yet.
+const GROUPED = /^-?\d{1,3}(,\d{3})+(\.\d+)?$/;
+const plainNumber = (text) => {
+  const t = GROUPED.test(text) ? text.replace(/,/g, "") : text;
+  return t !== "" && Number.isFinite(Number(t)) ? Number(t) : null;
+};
+const MILLION = /^(?:fpmh|(?:failures? )?(?:per|\/) ?(?:a )?(?:million|10\^?6|1e6) ?(?:h|hrs?|hours?)?)$/;
+const BILLION = /^(?:fits?|(?:failures? )?(?:per|\/) ?(?:a )?(?:billion|10\^?9|1e9) ?(?:h|hrs?|hours?)?)$/;
+const PER = /^(?:failures? )?(?:per|\/|a|an) ?(?:a )?([a-z]+)$/;
+
+// Words after a number as a rate per ``unit``, or null: 35 "per million hours" in hours is 0.000035.
+function wordedRate(n, words, unit) {
+  const [per, time] = MILLION.test(words) ? [1e-6, "hours"] : BILLION.test(words) ? [1e-9, "hours"] : [1, PER.exec(words)?.[1]];
+  const inUnit = time ? convertTime(1, unit, time) : null;
+  return inUnit == null ? null : n * per * inUnit;
+}
+
+export function readEntry(text, unit = "", kind = null) {
   const t = String(text ?? "").trim();
-  if (!t) return null;
-  return Number.isFinite(Number(t)) ? null
-    : "Type a number only (like 105120 or 1.2e5), in the unit shown: no words or commas.";
+  const plain = plainNumber(t);
+  if (plain !== null) return { value: plain, note: null };
+  const m = kind && /^(-?[\d.,]*\d(?:e[+-]?\d+)?) ?([a-z/][a-z\d ^/]*)\.?$/i.exec(t);
+  const n = m ? plainNumber(m[1]) : null;
+  if (n === null) return null;
+  const words = m[2].toLowerCase().replace(/\s+/g, " ").trim();
+  const u = unitInText(unit || "");
+  if (kind !== "rate") {
+    const time = convertTime(n, words, unit);
+    if (time != null) return { value: time, note: `${t} = ${formatNumber(time, { sig: 6 })} ${u}` };
+  }
+  const rate = kind === "time" ? null : wordedRate(n, words, unit);
+  if (rate == null) return null;
+  if (kind === "rate") return { value: rate, note: `${t} = ${formatPlain(roundSig(rate, 4))} per ${singular(unit)}` };
+  return rate > 0 ? { value: 1 / rate, note: `${t} = a mean life of ${formatNumber(1 / rate, { sig: 5 })} ${u}` } : null;
+}
+
+// Why a typed number box isn't a number, else null (blank is "not given yet", not an error).
+export function numberEntryError(text, unit = "", kind = null) {
+  if (!String(text ?? "").trim() || readEntry(text, unit, kind)) return null;
+  if (!kind || !calendarUnit(unit)) return "Type a number only (like 105120 or 1.2e5), in the unit shown.";
+  return kind === "rate" ? "Type a number (like 0.000035), or one with its unit (like 35 per million hours)."
+    : "Type a number (like 105120), or one with its unit (like 12 years).";
+}
+
+// About how long a typed model lasts (an exponential's mean, a Weibull's scale), else null.
+export function typicalLife(model) {
+  if (model?.source !== "params") return null;
+  const value = model.distribution_id === "weibull" ? Number((model.params || []).find((p) => p.name === "alpha")?.value) : exponentialMean(model);
+  return value > 0 && Number.isFinite(value) ? value : null;
+}
+
+// A mean life a thousand times shorter than any other block's: likely a rate per million hours typed
+// into the mean's box (35 for a drive beside 60,000-hour parts, NEW-J22). Asked, never changed.
+// { text, use } (use: the text to enter instead), or null.
+export function meanLooksLikeRate(text, others, unit) {
+  const n = plainNumber(String(text ?? "").trim());
+  const shortest = Math.min(...(others || []));
+  if (calendarUnit(unit) !== "hours" || !(n > 0) || !others?.length || shortest / n < 1000) return null;
+  const use = `${String(text).trim()} per million hours`;
+  return {
+    use,
+    text: `${formatPlain(n, { sig: 6 })} hours is over ${formatCount(1000 * Math.floor(shortest / n / 1000))} times shorter than any other block here. `
+      + `If it's a failure rate, ${readEntry(use, unit, "mean").note}.`,
+  };
 }
