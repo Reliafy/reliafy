@@ -180,6 +180,8 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   const answered = useRef({ result: null, t: null }); // the last time this result answered at
   const unit = result.unit;
   const cond = conditionalAge > 0;
+  // One-shot blocks alone: one chance, whatever the running time, so no time, chart or life is shown.
+  const anyTime = !!result.any_time;
   // As of now (#173): the curves, MTTF and B-lives run from now.
   const now = !!result.current_state;
   const sLabel = `${conditionalAge}${unit ? ` ${unit}` : ""}`;
@@ -246,13 +248,13 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   const impNodes = importanceOrder(importance);
   // A shared page has no Evaluate box: the heading says the time, and nothing asks for another.
   const sharedPage = bandReason === "shared";
-  const impHead = importanceHeading(importance, unit, sharedPage);
+  const impHead = importanceHeading(importance, unit, sharedPage, anyTime);
   // The system's reliability at the time the importances are for.
   const impR = importance.time == null ? null
     : importance.reliability ?? exactAt(x, result.system.sf, Number(importance.time));
   // The table is at one time; the Evaluate box may say another (a time
   // typed since, or the automatic half-window): say so, with the rerun.
-  const impOff = !sharedPage && importanceOutOfDate(importance.time, t);
+  const impOff = !sharedPage && !anyTime && importanceOutOfDate(importance.time, t);
   const tWords = impOff ? timeInWords(roundSig(Number(t), 4), unit) : null;
   // One statement on bounds, on every result: what they are, or why there are none.
   // The band draws one-shot blocks from their test counts: when it carries them, its bound is the one
@@ -272,17 +274,17 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   const tExact = tAsked != null && exactAt(x, result.system.sf, tAsked) != null;
   if (tExact) answered.current = { result, t: tAsked };
   const tTold = tExact ? tAsked : answered.current.result === result ? answered.current.t : null;
-  const rAtT = tTold == null ? null : exactAt(x, result.system.sf, tTold);
+  const rAtT = anyTime ? result.system.sf[0] : tTold == null ? null : exactAt(x, result.system.sf, tTold);
   const figures = rbdKeyFigures({
     kind: result.kind, unit, now, survived: cond ? conditionalAge : 0, t: tTold, r: rAtT,
-    bound: hasBand(band) && rAtT != null ? reliabilityBoundOf(band, (ys) => exactAt(x, ys, tTold)) : null,
-    ccf: result.ccf, mttf: result.mttf, blife: result.blife, band, designLife: result.design_life, counts,
-    shot: shot?.sf_lower && rAtT != null ? { low: exactAt(x, shot.sf_lower, tTold), blocks: shot.blocks || [], level: shot.level } : null,
+    bound: hasBand(band) && rAtT != null ? reliabilityBoundOf(band, (ys) => (anyTime ? ys[0] : exactAt(x, ys, tTold))) : null,
+    ccf: result.ccf, mttf: result.mttf, blife: result.blife, band, designLife: result.design_life, counts, anyTime,
+    shot: shot?.sf_lower && rAtT != null ? { low: anyTime ? shot.sf_lower[0] : exactAt(x, shot.sf_lower, tTold), blocks: shot.blocks || [], level: shot.level } : null,
   });
 
   return (
     <div className="calc">
-      {(result.warnings || []).filter((w) => t == null || t === "" || !heldBesideAnswer(w, result)).map((w) => (
+      {(result.warnings || []).filter((w) => !(anyTime && w.startsWith("No mean life")) && (t == null || t === "" || !heldBesideAnswer(w, result))).map((w) => (
         <p className="text-muted" key={w}>⚠ {w} <VoteFix message={w} voteNodes={voteNodes} onFix={onFixVote} /></p>
       ))}
       {/* Blocks fitted in another unit of the diagram's kind, converted before the analysis. */}
@@ -305,16 +307,16 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
       )}
       <FirstFailureMethod result={result} />
 
-      <div className="calc-controls">
+      {!anyTime && <div className="calc-controls">
         <SegmentedControl
           label="Function"
           value={active}
           onChange={setActive}
           options={FUNCS.map((f) => ({ value: f.id, label: f.id === "sf" ? "R(t)" : "F(t)", title: f.label }))}
         />
-      </div>
+      </div>}
 
-      <Plot data={traces} layout={layout} download={`${name || "System"} — ${activeLabel}`} />
+      {!anyTime && <Plot data={traces} layout={layout} download={`${name || "System"} — ${activeLabel}`} />}
       {figures.rows.length > 0 && <ResultDetails rows={figures.rows} />}
       <BandNote band={band} />
       <BandTargets band={band} unit={unit} onChange={onBandTargets} />
@@ -322,8 +324,8 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
       {impNodes.length > 0 && (
         <div className="rbd-importance">
           <div className="rbd-section-head">
-            Importance at {impHead ? impHead.at : formatNumber(importance.time, { sig: 4 })}
-            {impR != null && <span className="text-muted"> (system reliability {reliabilityPct(impR)} there)</span>}
+            Importance{anyTime ? "" : ` at ${impHead ? impHead.at : formatNumber(importance.time, { sig: 4 })}`}
+            {impR != null && !anyTime && <span className="text-muted"> (system reliability {reliabilityPct(impR)} there)</span>}
           </div>
           {impHead && (
             <p className="text-muted rbd-importance-why">

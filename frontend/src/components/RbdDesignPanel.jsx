@@ -22,6 +22,10 @@ import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import Callout from "./ui/Callout.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
+import PercentField from "./PercentField.jsx";
+import { readPercents } from "../percentForms.js";
+import { sameAtAnyTime } from "../oneShot.js";
+import { pctNear1 } from "../rbdCapacity.js";
 
 import Card from "./ui/Card.jsx";
 // "Design for a target" (redundancy allocation, #98): how many copies of each
@@ -129,19 +133,19 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
   const [t, setT] = useState(null); // null = not yet touched (use the suggestion)
   const [goal, setGoal] = useState("budget"); // budget | target
   const [budget, setBudget] = useState({ cost: "", weight: "", volume: "" });
-  const [target, setTarget] = useState("0.99");
+  const [target, setTarget] = useState("99");
   const [useWeight, setUseWeight] = useState(false);
   const [useVolume, setUseVolume] = useState(false);
   const [mixing, setMixing] = useState(true);
   const [phase, setPhase] = useState("idle"); // idle | working
   const [error, setError] = useState(null);
-  const [run, setRun] = useState(null); // { result, blocks, sig }
+  const [run, setRun] = useState(null); // { result, blocks, drawn, asked }
   const [picked, setPicked] = useState(null); // index into result.front, or null = the answer
   const [applied, setApplied] = useState(null); // { prev, reliability, sig }
   const [modelFor, setModelFor] = useState(null); // { id, index } of a type being edited
 
-  const sig = graphSignature(graph);
-  const tValue = t ?? suggestTime(designable);
+  const timeless = sameAtAnyTime(nodes);
+  const tValue = timeless ? "1" : t ?? suggestTime(designable);
   const row = (n) => settings[n.id] || defaults(n);
   const update = (id, patch) =>
     setSettings((s) => {
@@ -160,7 +164,16 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
     (sum, n) => sum + (Number(row(n).cost) || 0) * (n.type === "parallel" ? Math.max(Number(n.data?.n) || 1, 1) : 1),
     0
   );
+  // Nobody has typed a price yet: each unit counts as 1.
+  const unpriced = included.length > 0 && included.every((n) => row(n).cost === "1" && !row(n).types.length);
   const budgetCost = budget.cost === "" ? String(roundSig(2 * currentCost, 4)) : budget.cost;
+
+  const targetCheck = readPercents("rbdDesign", { target });
+  // What an answer is for: the diagram and every setting. Change one and the answer goes, with its
+  // Apply (persona runs, Dec 2026: a design for the question before was still on offer).
+  const drawn = graphSignature(graph);
+  const asked = JSON.stringify([tValue, goal, goal === "budget" ? budgetCost : target, useWeight && budget.weight,
+    useVolume && budget.volume, mixing, included.map((n) => [n.id, row(n)])]);
 
   // Nothing to design yet (#271) — nor, on a repairable diagram, any
   // intervals to choose: one next step for the whole tab.
@@ -221,6 +234,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
     });
 
   const find = async () => {
+    if (goal === "target" && !targetCheck.ready) return;
     setPhase("working");
     setError(null);
     const blocks = payloadBlocks();
@@ -235,12 +249,13 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
         t: num(tValue),
         blocks,
         budget: Object.keys(limits).length ? limits : null,
-        target: goal === "target" ? num(target) : null,
+        target: goal === "target" ? targetCheck.fractions.target : null,
         mixing,
       });
-      setRun({ result, blocks, sig });
+      setRun({ result, blocks, drawn, asked });
       setPicked(null);
     } catch (e) {
+      setRun(null); // the design before was for another question
       setError(e.message);
     } finally {
       setPhase("idle");
@@ -248,7 +263,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
   };
 
   const result = run?.result;
-  const stale = run != null && run.sig !== sig;
+  const stale = run != null && (run.drawn !== drawn || run.asked !== asked);
   const shown = result ? (picked == null ? result.design : result.front[picked]) : null;
   const unit = graph.unit ? ` ${graph.unit}` : "";
   const hasTypes = included.some((n) => row(n).types.length > 0);
@@ -279,7 +294,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
     onApply(applied.prev);
     setApplied(null);
   };
-  const appliedCurrent = applied && applied.sig === sig;
+  const appliedCurrent = applied && applied.sig === drawn;
 
   return (
     <div className="rbd-design">
@@ -289,10 +304,12 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
       </p>
 
       <div className="calc-controls rbd-design-goal">
-        <Field label="Mission time t">
-          <QuantityInput label={`Mission time t${graph.unit ? ` (${graph.unit})` : ""}`} unit={graph.unit ? unitInText(graph.unit) : null} chars={8}
-                         min="0" value={tValue} onChange={setT} />
-        </Field>
+        {!timeless && (
+          <Field label="Mission time">
+            <QuantityInput label={`Mission time${graph.unit ? ` (${graph.unit})` : ""}`} unit={graph.unit ? unitInText(graph.unit) : null} chars={8}
+                           min="0" value={tValue} onChange={setT} />
+          </Field>
+        )}
         <div className="calc-t">
           <span>Goal</span>
           <SegmentedControl
@@ -314,9 +331,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
             />
           </Field>
         ) : (
-          <Field label="Target R(t)">
-            <TextInput type="number" inputMode="decimal" min="0" max="1" step="any" value={target} onChange={(e) => setTarget(e.target.value)} />
-          </Field>
+          <PercentField label="Target reliability" value={target} onChange={setTarget} check={targetCheck.checks.target} />
         )}
         {useWeight && (
           <Field label="Weight limit">
@@ -480,10 +495,13 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
       )}
 
       <div className="rbd-calc-actions">
-        <button type="button" onClick={find} disabled={phase === "working" || included.length === 0}>
+        <button type="button" onClick={find} disabled={phase === "working" || included.length === 0 || (goal === "target" && !targetCheck.ready)}>
           {phase === "working" ? "Finding design…" : result && !stale ? "Find again" : "Find design"}
         </button>
-        {stale && !appliedCurrent && <span className="text-muted">The diagram has changed — find the design again.</span>}
+        {stale && !appliedCurrent && (
+          <span className="text-muted">{run.drawn !== drawn ? "The diagram has changed" : "The settings have changed"}: find the design again.</span>
+        )}
+        {unpriced && <span className="text-muted sm">Every unit costs 1 until you type its Unit cost, so the cost here counts units.</span>}
       </div>
 
       {error && <Callout tone="danger">{error}</Callout>}
@@ -491,8 +509,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
       {appliedCurrent && (
         <Card className="note rbd-design-applied cluster justify-between gap-3" role="status">
           <p>
-            <b>Drawn on the diagram — not saved.</b> Its reliability at t = {formatNumber(result.t, { sig: 6 })}
-            {unit && ` ${unitInText(unit)}`} is {fmtR(applied.reliability)}. Review it on the Builder tab, then Save RBD to keep it.
+            <b>Drawn on the diagram — not saved.</b> Its reliability{!timeless && ` at t = ${formatNumber(result.t, { sig: 6 })}${unit && ` ${unitInText(unit)}`}`} is {fmtR(applied.reliability)}. Review it on the Builder tab, then Save RBD to keep it.
           </p>
           {applied.notes.map((note) => <p key={note}>{note}</p>)}
           <div className="actions flex-nowrap items-stretch">
@@ -509,6 +526,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
           picked={picked}
           onPick={setPicked}
           unit={unit}
+          timeless={timeless}
           hasTypes={hasTypes}
           designable={designable}
           onApply={apply}
@@ -535,12 +553,14 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
   );
 }
 
-function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designable, onApply }) {
+function DesignResult({ result, shown, picked, onPick, unit, timeless = false, hasTypes, designable, onApply }) {
   const extra = result.resources.filter((r) => r !== "cost");
   const nowCopies = Object.fromEntries(
     designable.map((n) => [n.id, n.type === "parallel" ? Math.max(Number(n.data.n) || 1, 1) : 1])
   );
   const front = result.front || [];
+  // No time to say where every block is one-shot.
+  const R = timeless ? "Reliability" : `R(t = ${formatNumber(result.t, { sig: 6 })}${unit})`;
   const traces = [
     fitLine({
       x: front.map((d) => d.cost),
@@ -578,7 +598,7 @@ function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designabl
       <div className="params">
         <div className="stat">
           <div className="value">{fmtR(result.current.reliability)} → {fmtR(shown.reliability)}</div>
-          <div className="name">R(t = {formatNumber(result.t, { sig: 6 })}{unit}), as drawn → design</div>
+          <div className="name">{R}, as drawn → design</div>
         </div>
         <div className="stat">
           <div className="value">{formatNumber(result.current.cost, { sig: 6 })} → {formatNumber(shown.cost, { sig: 6 })}</div>
@@ -619,7 +639,7 @@ function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designabl
         <div className="rbd-section-head">
           {picked == null
             ? result.mode === "target"
-              ? `Cheapest design reaching R(t) ≥ ${result.target}`
+              ? `Cheapest design reaching ${pctNear1(result.target)}`
               : "Most reliable design within the budget"
             : "Selected from the trade-off curve"}
         </div>
@@ -670,7 +690,7 @@ function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designabl
             layout={{
               height: 380,
               xaxis: { title: { text: "Cost" } },
-              yaxis: { title: { text: `R(t = ${formatNumber(result.t, { sig: 6 })}${unit})` } },
+              yaxis: { title: { text: R } },
               shapes,
               hovermode: "closest",
             }}

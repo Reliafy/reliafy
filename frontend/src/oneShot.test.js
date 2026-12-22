@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chanceText, demandsHow, oneShotEcho, oneShotLine, oneShotModel, parseChance, parseCount, savedOneShot } from "./oneShot.js";
+import { chanceText, demandsHow, oneShotEcho, oneShotLine, oneShotModel, parseChance, parseCount, sameAtAnyTime, savedOneShot } from "./oneShot.js";
 
 test("a chance is read as a percentage above 1, a fraction at or below", () => {
   assert.equal(parseChance("99.95"), 0.9995);
@@ -59,4 +59,13 @@ test("once per landing: the model, its line and its echo", () => {
   assert.equal(oneShotLine(m), "One-shot · 98% · once per start");
   assert.match(oneShotEcho(m), /each phase's starts are its demands/);
   assert.equal(oneShotModel({ chance: "98", how: "per", per: "" }), null);
+});
+
+test("a diagram of one-shot blocks gives the same figures at any time; one with a life or a demand rate doesn't", () => {
+  const shot = (id, more = {}) => ({ id, type: "component", data: { model: { kind: "per_demand", reliability: 0.95, demands: 1, ...more } } });
+  const ends = [{ id: "input", type: "input" }, { id: "output", type: "output" }];
+  assert.equal(sameAtAnyTime([...ends, shot("a"), { id: "k", type: "knode", data: {} }, { id: "a2", type: "component", data: { repeat_of: "a" } }]), true);
+  assert.equal(sameAtAnyTime([...ends, shot("a"), shot("b", { demand_rate: 2 })]), false);
+  assert.equal(sameAtAnyTime([...ends, shot("a"), { id: "b", type: "component", data: { model: { distribution_id: "weibull" } } }]), false);
+  assert.equal(sameAtAnyTime(ends), false);
 });

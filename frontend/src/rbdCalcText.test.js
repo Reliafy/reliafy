@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answerAtTime, formatProbability, formatReliability, oneIn, timeInWords, importanceOrder, importanceOutOfDate, publicEvalTime } from "./rbdCalcText.js";
+import { answerAtTime, formatProbability, formatReliability, oneIn, timeInWords, importanceHeading, importanceOrder, importanceOutOfDate, publicEvalTime, publicRbdAnswer, rbdKeyFigures, reliabilityMethod, reliabilityPct } from "./rbdCalcText.js";
 
 test("a reliability near 1 keeps the digits that show its gap to 1", () => {
   assert.equal(formatReliability(0.99994), "0.99994");
@@ -301,4 +301,14 @@ test("the importance table ranks by what there is to gain, equal blocks in the d
   assert.deepEqual(importanceOrder(imp), ["drive", "gearbox", "motor"]);
   assert.deepEqual(importanceOrder({ birnbaum: { a: 1, b: 1, c: null } }), ["a", "b", "c"]);
   assert.deepEqual(importanceOrder(null), []);
+});
+
+test("a diagram of one-shot blocks alone: one chance, no time and no life", () => {
+  const { tiles, rows } = rbdKeyFigures({ unit: "Hours", r: 0.84645, blife: { b10: 0, b50: null }, anyTime: true });
+  assert.deepEqual(tiles.map((f) => [f.label, f.value]), [["Reliability", reliabilityPct(0.84645)]]);
+  assert.deepEqual(rows.map((f) => f.label), ["Failure probability"]);
+  assert.equal(importanceHeading({ time: 0.15 }, "Hours", false, true), null);
+  assert.match(reliabilityMethod({ any_time: true }).text, /the running time doesn't change it/);
+  const shared = publicRbdAnswer({ analysis: { any_time: true, time: [0, 1], system: { sf: [0.9, 0.9] }, mttf: null, blife: {} } });
+  assert.deepEqual(shared, [`Reliability ${reliabilityPct(0.9)}`]);
 });

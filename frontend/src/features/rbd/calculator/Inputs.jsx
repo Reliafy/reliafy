@@ -126,26 +126,27 @@ export function AsOfPanel({ blocks, states, onChange, unitLabel, repairable, sou
 // diagram's reliability and a repairable one's Reliability view (the time to its first system
 // failure). A repairable diagram's presets and Custom (``horizon``), the time the answer is read at,
 // the system's age (non-repairable only: ``ageNow``), the design life, the confidence band, how far
-// a non-repairable diagram's chart runs (``chartTo``) and "As of now"; then the action.
+// a non-repairable diagram's chart runs (``chartTo``) and "As of now"; then the action. ``anyTime``
+// (one-shot blocks alone): nothing about time is asked.
 export function ReliabilityInputs({ horizon = null, chartTo = null, unitLabel, unitWords = null, evalT, onEvalT, evalLabel, tMax, ageNow = null, targetPct, onTargetPct,
-                             targetCheck, band, onBand, asOf, onAsOf, action, className = "" }) {
+                             targetCheck, band, onBand, asOf, onAsOf, action, className = "", anyTime = false }) {
   return (
     <div className={"calc-controls rbd-calc-inputs" + (className ? ` ${className}` : "")}>
       {horizon}
-      <Field label={evalLabel}>
+      {!anyTime && <Field label={evalLabel}>
         <QuantityInput label={`${evalLabel}${unitLabel}`} unit={unitWords} chars={8} min="0" max={tMax || undefined}
                        value={evalT} onChange={onEvalT} />
-      </Field>
-      {ageNow && (
+      </Field>}
+      {ageNow && !anyTime && (
         <Field label="Age now">
           <QuantityInput label={`Age now${unitLabel}`} unit={unitWords} chars={8} min="0" placeholder="0"
                          value={ageNow.value} onChange={ageNow.onChange} />
         </Field>
       )}
-      <PercentField label="Design life at reliability" title="The design life: how long system reliability stays at or above this"
-        value={targetPct} onChange={onTargetPct} check={targetCheck} placeholder="90" />
+      {!anyTime && <PercentField label="Design life at reliability" title="The design life: how long system reliability stays at or above this"
+        value={targetPct} onChange={onTargetPct} check={targetCheck} placeholder="90" />}
       <BandControls value={band} onChange={onBand} />
-      {chartTo}
+      {!anyTime && chartTo}
       <AsOfToggle checked={asOf} onChange={onAsOf} />
       {!asOf && action}
     </div>

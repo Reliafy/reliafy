@@ -173,8 +173,8 @@ export function importanceOrder(importance) {
 // the "Running time" asked for, or (none typed) where the system
 // reliability falls to 90%. ``shared``: on a page with no Evaluate box (a shared link), so it isn't
 // told to type in one.
-export function importanceHeading(importance, unit, shared = false) {
-  if (!importance || importance.time == null) return null;
+export function importanceHeading(importance, unit, shared = false, anyTime = false) {
+  if (anyTime || !importance || importance.time == null) return null;
   const at = timeInWords(roundSig(Number(importance.time), 4), unit);
   if (shared) {
     return { at, why: importance.time_basis === "reliability_90" ? "where the system reliability falls to 90%" : null };
@@ -334,7 +334,7 @@ const KEY_FIGURES = 4;
 // Returns { tiles: [{ key, label, value, hint? }], rows: [{ label, value }] }.
 export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 0, t = null, r = null, bound = null,
                                 ccf = null, mttf = null, blife = null, band = null, designLife = null,
-                                counts = null, shot = null } = {}) {
+                                counts = null, shot = null, anyTime = false } = {}) {
   const u = unitInText(unit || "");
   const time = (v) => `${formatNumber(v, { sig: 4 })}${u ? ` ${u}` : ""}`;
   const level = band?.level;
@@ -351,6 +351,14 @@ export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 
   // The common-cause figures are at the time the importances are for: the time asked about when
   // one was typed, so the answer is already the "with" figure.
   const ccfAtT = hasCcf && a && !importanceOutOfDate(ccf.time, t);
+  // One-shot blocks alone: one chance, whatever the running time, and no life to read.
+  if (anyTime) {
+    const both = relBound(bound) || (shot?.low != null ? relBound({ value: shot.low, level: shot.level }) : null);
+    const tiles = [{ key: "answer", label: "Reliability", value: reliabilityPct(r), hint: both }];
+    if (hasCcf) tiles[0].label += ", with common cause";
+    if (hasCcf) tiles.push({ key: "ccf-without", label: "Reliability, without common cause", value: reliabilityPct(ccf.reliability_without) });
+    return { tiles, rows: [{ label: "Failure probability", value: formatChanceSig(1 - r) }] };
+  }
   if (a) {
     cands.push({ key: "answer", label: `${chance} over ${a.over}${ccfAtT ? ", with common cause" : ""}`, value: reliabilityPct(r), hint: relBound(bound) });
   }
@@ -428,7 +436,8 @@ export function publicRbdAnswer(a) {
   const i = (r.time || []).findIndex((x) => Math.abs(x - t) <= 1e-9 * Math.max(1, Math.abs(t)));
   const { tiles } = rbdKeyFigures({
     kind: r.kind, unit: r.unit, now: !!r.current_state, survived: r.conditional_age || 0,
-    t: i < 0 ? null : t, r: i < 0 ? null : r.system.sf[i], ccf: r.ccf, mttf: r.mttf, blife: r.blife,
+    t: i < 0 ? null : t, r: r.any_time ? r.system.sf[0] : i < 0 ? null : r.system.sf[i], ccf: r.ccf, mttf: r.mttf, blife: r.blife,
+    anyTime: !!r.any_time,
   });
   return tiles.slice(0, 3).map((f) => `${f.label} ${f.value}`);
 }
@@ -440,6 +449,9 @@ export function publicRbdAnswer(a) {
 // (a repairable diagram's first failure).
 export function reliabilityMethod(result) {
   if (!result || result.first_failure) return null;
+  if (result.any_time) {
+    return { method: "exact", text: "From each block's chance of working. Every block is one-shot, so the running time doesn't change it. No simulation. Free." };
+  }
   const runs = result.simulated?.blocks || [];
   if (runs.length) {
     const names = runs.map((b) => `“${b.label}”`).join(", ");

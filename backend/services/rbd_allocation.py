@@ -232,14 +232,6 @@ def _with_stand_ins(graph: dict, missing: set) -> dict:
     return out
 
 
-def _same_at_any_time(graph: dict, missing: set) -> bool:
-    """Every block with data works or doesn't however long the mission: one-shot, over a number of
-    demands. No mission time changes such a diagram's figures."""
-    counted = {b["id"] for b in rbd_one_shot.blocks(graph) if rbd_one_shot.demand_count(b["model"]) is not None}
-    blocks = {n.get("id") for n in graph.get("nodes") or [] if n.get("type") not in ("input", "output", "knode")}
-    return bool(blocks) and blocks <= counted | missing
-
-
 def _constant_rate_mean(reliability: float, t: float) -> Optional[float]:
     """The mean life that gives ``reliability`` at ``t`` at a constant failure rate."""
     return -t / math.log(reliability) if 0.0 < reliability < 1.0 else None
@@ -258,7 +250,7 @@ def _nonrepairable(graph, target, method, t, options, resolve_model, resolve_sub
             f"{'this one has' if len(needs) == 1 else 'these have'} no life model yet: {names}. "
             "Equal and Simple (weighted) need none.")
     missing = {b["id"] for b in needs}
-    timeless = _same_at_any_time(graph, missing)
+    timeless = rbd_one_shot.same_at_any_time(graph, missing)
     given = t is not None
     if not given and not timeless and method not in STRUCTURE_METHODS:
         raise AllocationError("Give the mission time the target reliability is for.")

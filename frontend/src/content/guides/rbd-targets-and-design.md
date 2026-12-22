@@ -89,12 +89,13 @@ life and repair time can't describe them.
 Targets assumes the structure stays as drawn. Often the cheaper answer is a
 second unit. On a non-repairable diagram the **Design** tab works this out.
 
-1. Set the **Mission time**.
+1. Set the **Mission time**. A diagram whose blocks are all one-shot has none
+   to set.
 2. Choose a **Goal**: **Most reliable within a budget** (and the **Total
    cost of the design**: the blocks as drawn plus any copies, so to spend
    $120,000 more on a design that costs $265,000 now, enter 385,000; the
-   field shows both), or **Cheapest to reach a target** (and a **Target R(t)**, as
-   a fraction such as 0.99).
+   field shows both), or **Cheapest to reach a target** (and a **Target reliability**,
+   such as 99%).
 3. In the table, give each block its **Unit cost**, the **Max copies** to
    consider and how many copies **Must work** (2 for a 2-out-of-3).
    **Redundancy** chooses **Active** copies, **Cold standby** (with the
@@ -102,10 +103,10 @@ second unit. On a non-repairable diagram the **Design** tab works this out.
    leave it as drawn. Tick **Weight** or **Volume** to add those limits.
 4. Press **Find design**.
 
-![The cheapest design reaching 0.99 at 500 hours, and the cost–reliability trade-off](/guides/img/targets-03-design.png)
+![The cheapest design reaching 99% at 500 hours, and the cost–reliability trade-off](/guides/img/targets-03-design.png)
 
 With unit costs of 4,000 for the controller, 6,000 for a pump and 15,000
-for the heat exchanger, the cheapest design that reaches 0.99 adds a second
+for the heat exchanger, the cheapest design that reaches 99% adds a second
 controller and a third pump. Reliability at 500 hours goes from 0.9388 to
 0.9947, and the cost from 31,000 to 41,000. The heat exchanger is already
 good enough on its own.

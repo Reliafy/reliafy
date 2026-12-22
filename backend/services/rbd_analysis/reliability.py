@@ -7,7 +7,7 @@ from typing import Callable, Optional
 
 import numpy as np
 
-from backend.services import model_units
+from backend.services import model_units, rbd_one_shot
 from repyability.utils.wrappers import conditional_survival
 from backend.warn_capture import collect_warnings
 
@@ -441,6 +441,8 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
     }
     if scheduled:
         result["covariate_schedules"] = scheduled
+    if not state and rbd_one_shot.same_at_any_time(graph):
+        result["any_time"] = True  # one-shot blocks alone: one chance, whatever the running time
     low = _one_shot_bound(graph, resolve_subsystem, resolve_model, covariates, grid, s, state, at)
     if low:
         result["one_shot_bound"] = low

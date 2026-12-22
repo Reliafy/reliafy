@@ -9,6 +9,14 @@ export const ONE_SHOT = "per_demand";
 
 export const isOneShot = (model) => model?.kind === ONE_SHOT;
 
+// Every block works or doesn't, however long the mission (one-shot, over a number of demands): no
+// time changes the diagram's figures, so none is asked for.
+export function sameAtAnyTime(nodes) {
+  const blocks = (nodes || []).filter((n) => !["input", "output", "knode"].includes(n.type) && !n.data?.repeat_of);
+  return blocks.length > 0 && blocks.every((n) => isOneShot(n.data?.model)
+    && (n.data.model.demand_rate == null || n.data.model.demand_rate === ""));
+}
+
 // The measures a phase counts that a one-shot block can be called on once per ("once per landing").
 export const PER_MEASURES = ["Landings", "Starts", "Cycles"];
 
