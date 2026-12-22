@@ -687,8 +687,9 @@ export function addParallelPair({ nodes, edges }, a, b, { junctionId, look = {},
 // block and joined at a junction that feeds what it fed; series: in a row. The number is the
 // same: n identical units in parallel are n blocks in parallel. ``ids`` gives the new ids
 // (n components, then the junction). Null when the block isn't a count block, has a copy
-// elsewhere in the diagram (a repeated block), or n is under 2.
-export function splitIdentical({ nodes, edges }, id, ids, look = {}) {
+// elsewhere in the diagram (a repeated block), or n is under 2. ``need``: how many of the parallel
+// units must work (2 of 3); above 1 the junction is a vote, there even with nothing after it yet.
+export function splitIdentical({ nodes, edges }, id, ids, look = {}, need = 1) {
   const block = nodes.find((n) => n.id === id);
   if (!block || (block.type !== "series" && block.type !== "parallel")) return null;
   if (nodes.some((n) => n.data?.repeat_of === id)) return null;
@@ -721,7 +722,8 @@ export function splitIdentical({ nodes, edges }, id, ids, look = {}) {
   const added = [];
   // What comes after the block moves right to make room: a step for the junction, or for the row.
   const after = downstreamOf(edges, [id]);
-  const dx = parallel ? (outs.length ? STEP_X : 0) : (count - 1) * STEP_X;
+  const joined = outs.length > 0 || need > 1;
+  const dx = parallel ? (joined ? STEP_X : 0) : (count - 1) * STEP_X;
   let others = nodes.filter((n) => n.id !== id).map((n) => ({ ...n, selected: false }));
   if (dx) others = others.map((n) => (after.has(n.id) ? { ...n, position: { x: n.position.x + dx, y: n.position.y } } : n));
   // Rows below the block move down to make room for the stacked units.
@@ -730,15 +732,19 @@ export function splitIdentical({ nodes, edges }, id, ids, look = {}) {
     others = others.map((n) => (!after.has(n.id) && n.position.y > at.y && Math.abs(n.position.x - at.x) < STEP_X
       ? { ...n, position: { x: n.position.x, y: n.position.y + dy } } : n));
   }
+  // Added between Input and Output alone: they sit level with the middle of the units.
+  if (need > 1 && others.every(isEnd)) {
+    others = others.map((n) => ({ ...n, position: { x: n.position.x, y: n.position.y + ((count - 1) * STEP_Y) / 2 } }));
+  }
   let extra = [];
   if (parallel) {
     for (const u of units) for (const e of ins) added.push(link(e, e.source, u.id, taken2));
-    if (outs.length) {
+    if (joined) {
       const jid = ids[count];
-      const junction = { id: jid, type: "knode", data: { n: 1, k: count },
+      const junction = { id: jid, type: "knode", data: { n: need, k: count },
         position: { x: at.x + STEP_X, y: at.y + ((count - 1) * STEP_Y) / 2 } };
       extra = [junction];
-      for (const u of units) added.push(link(outs[0], u.id, jid, taken2));
+      for (const u of units) added.push(link(outs[0] || ins[0] || look, u.id, jid, taken2));
       for (const e of outs) added.push(link(e, jid, e.target, taken2));
     }
   } else {
@@ -747,4 +753,18 @@ export function splitIdentical({ nodes, edges }, id, ids, look = {}) {
     for (const e of outs) added.push(link(e, units[count - 1].id, e.target, taken2));
   }
   return { nodes: [...others, ...units, ...extra], edges: unselectEdges([...kept, ...added]), units: units.map((u) => u.id) };
+}
+
+// Units added together ("2 of 3" in one step) take what's typed for the first: its model on each,
+// and its name numbered (Sensor 1, Sensor 2…), clear of the names already on the diagram.
+// ``fill(data)``: a block's data with what the dialog gave.
+export function fillUnits(nodes, ids, name, fill) {
+  const taken = new Set(nodes.filter((n) => !ids.includes(n.id)).map((n) => n.data?.label));
+  return nodes.map((n) => {
+    const i = ids.indexOf(n.id);
+    if (i < 0) return n;
+    let label = `${name} ${i + 1}`;
+    for (let j = 2; taken.has(label); j += 1) label = `${name} ${i + 1} (${j})`;
+    return { ...n, data: { ...fill(n.data), label } };
+  });
 }

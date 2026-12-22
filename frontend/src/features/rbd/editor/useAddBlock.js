@@ -4,16 +4,16 @@
 import { useCallback, useMemo, useRef } from "react";
 import {
   addParallelPair, allInstant, blockName, clearSpot, copyForAlongside, gatherable, inPlaceItems, insertAfter,
-  insertAlongside, insertOnEdge, unwiredBlocks, wireNewBlock, wrapInStandby,
+  insertAlongside, insertOnEdge, splitIdentical, unwiredBlocks, wireNewBlock, wrapInStandby,
 } from "../../../rbdBuilderOps.js";
 import { makeRepeat } from "../../../rbdRepeats.js";
 import { BESIDE_HINT, EDGE_OPTIONS, HORIZONTAL, WIRING_HINT } from "./constants.js";
 
-// ``placeNewRef`` is given the current placeNew each render: the dialogs' answers add through it
-// (useBlockDialogs). ``clickOrder``: the order the selection was clicked in (useConnectBlocks).
+// ``placeNewRef`` and ``placeVoteRef`` are given the current placeNew and placeVote each render: the
+// dialogs' answers add through them (useBlockDialogs). ``clickOrder``: the order the selection was clicked in (useConnectBlocks).
 export default function useAddBlock({
   wrapper, screenToFlowPosition, nodes, edges, setNodes, setEdges, repairable, network, idRef, newId,
-  fitWhenMeasured, setConnectHint, dropBlock, makeBlock, placeNewRef, clickOrder, setCcfGroups,
+  fitWhenMeasured, setConnectHint, dropBlock, makeBlock, placeNewRef, placeVoteRef, clickOrder, setCcfGroups,
 }) {
   // "+ Add block" (#299): the block lands in the middle of the canvas in view,
   // a step down and right of the last one so a few in a row don't stack.
@@ -128,7 +128,24 @@ export default function useAddBlock({
     );
   }, [nodes, edges, dropBlock, centrePos, setNodes, setEdges, fitWhenMeasured, setConnectHint]);
 
+  // "2 of 3" in one step: a parallel block of n with ``need`` working goes in as n blocks joined at
+  // a vote, wired as any new block is (or at ``flow``, a right-click). Gives the units' ids: their
+  // model is asked for once, for all of them.
+  const placeVote = useCallback((block, need, flow = null) => {
+    const wired = flow ? null : wireNewBlock({ nodes, edges }, block, EDGE_OPTIONS);
+    const base = wired || { nodes: [...nodes, { ...block, position: clearSpot(nodes, flow || centrePos()) }], edges };
+    const count = block.data.n;
+    const ids = [...Array.from({ length: count }, () => newId("component")), newId("knode")];
+    const out = splitIdentical(base, block.id, ids, EDGE_OPTIONS, need);
+    setNodes(out.nodes);
+    setEdges(out.edges.map((e) => (e.type ? e : { ...EDGE_OPTIONS, ...e })));
+    fitWhenMeasured(out.nodes.filter((x) => out.units.includes(x.id)));
+    setConnectHint(`Added ${count} blocks side by side, ${need} of ${count} needed${wired ? "" : `, not connected yet. ${WIRING_HINT}`}`);
+    return out.units;
+  }, [nodes, edges, centrePos, newId, setNodes, setEdges, fitWhenMeasured, setConnectHint]);
+
   placeNewRef.current = placeNew;
+  placeVoteRef.current = placeVote;
 
   // "Standby group" with two or more components selected wraps them, as Junction and Voting node
   // gather theirs: the first is the duty unit, the rest its spares, in their place on the diagram.

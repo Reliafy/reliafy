@@ -107,7 +107,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   const {
     menu, setMenu, closeMenu, modal, setModal, modalNodeId, setModalNodeId, connectFrom, setConnectFrom,
     knodeCtx, setKnodeCtx, countCtx, setCountCtx, standbyCtx, setStandbyCtx, loadshareCtx, setLoadshareCtx,
-    setSubsystemNodeId, saveFromTab, openBlockModel, placeNewRef, submitKnode, submitCount,
+    setSubsystemNodeId, saveFromTab, openBlockModel, unitIds, setUnitIds, placeNewRef, placeVoteRef, submitKnode, submitCount,
     askCount, submitStandby, submitLoadshare, pickSubsystem, setNodeModel, onNodeDoubleClick,
   } = useBlockDialogs({ liveRef, setTab, setNodes, getEdges, makeKNode, addKNode, makeBlock, dropBlock });
   const { treePlan, calcNodes } = useTreePlan({ savedRbdId, nodes, rbdUnit, repairable, liveRef });
@@ -168,7 +168,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     addComponentFromMenu,
   } = useAddBlock({
     wrapper, screenToFlowPosition, nodes, edges, setNodes, setEdges, repairable, network, idRef, newId,
-    fitWhenMeasured, setConnectHint, dropBlock, makeBlock, placeNewRef, clickOrder, setCcfGroups,
+    fitWhenMeasured, setConnectHint, dropBlock, makeBlock, placeNewRef, placeVoteRef, clickOrder, setCcfGroups,
   });
   const {
     ccfListOpen, setCcfListOpen, ccfCtx, setCcfCtx, ccfMap, selectedComponentIds, ccfOffered, ccfTip, labelFor,
@@ -281,7 +281,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         groupNames={groupNames} treePlan={treePlan} pane={pane} modalNodeId={modalNodeId}
         setModalNodeId={setModalNodeId} setNodeModel={setNodeModel} openPlanFor={openPlanFor} ccfCtx={ccfCtx}
         setCcfCtx={setCcfCtx} labelFor={labelFor} submitCcf={submitCcf} knodeCtx={knodeCtx} setKnodeCtx={setKnodeCtx}
-        submitKnode={submitKnode} countCtx={countCtx} setCountCtx={setCountCtx} submitCount={submitCount}
+        submitKnode={submitKnode} unitIds={unitIds} setUnitIds={setUnitIds} countCtx={countCtx} setCountCtx={setCountCtx} submitCount={submitCount}
         loadshareCtx={loadshareCtx} setLoadshareCtx={setLoadshareCtx} submitLoadshare={submitLoadshare}
         standbyCtx={standbyCtx} setStandbyCtx={setStandbyCtx} submitStandby={submitStandby} connectFrom={connectFrom}
         setConnectFrom={setConnectFrom} connectTo={connectTo} setSubsystemNodeId={setSubsystemNodeId}

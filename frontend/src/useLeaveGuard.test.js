@@ -25,5 +25,5 @@ test("the RBD block dialog's Escape, Cancel and × go through the guard (DES-J10
   const { readFileSync } = await import("node:fs");
   const src = readFileSync(new URL("./components/LifeModelModal.jsx", import.meta.url), "utf8");
   assert.match(src, /const close = guardedClose\(typed,/);
-  assert.match(src, /<FormModal title=\{initial\?\.label \|\| "Block"\} onClose=\{close\}/);
+  assert.match(src, /<FormModal title=\{.*initial\?\.label \|\| "Block"\} onClose=\{close\}/);
 });

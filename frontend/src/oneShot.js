@@ -34,6 +34,13 @@ export function parseChance(text) {
   return r > 0 && r <= 1 ? r : null;
 }
 
+// A typed percentage said the other way round: a chance of failing of "2" is a chance of working of
+// "98%". "" for what isn't a percentage above 0 and below 100.
+export function otherChance(text) {
+  const v = Number(String(text ?? "").trim().replace(/%$/, "").trim() || NaN);
+  return v > 0 && v < 100 ? `${roundSig(100 - v, 12)}%` : "";
+}
+
 // The words for a chance: 0.9995 → "99.95%" (up to six decimals, no trailing zeros).
 export function chanceText(r) {
   if (r == null || !Number.isFinite(r)) return "";

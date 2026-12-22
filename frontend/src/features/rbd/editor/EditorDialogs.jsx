@@ -21,7 +21,7 @@ import { SAMPLE_SUFFIX, policyFields } from "./constants.js";
 export default function EditorDialogs({
   modal, setModal, nodes, edges, rbdUnit, repairable, policies, setPolicies, setRepairable, conditions, groupNames,
   treePlan, pane, modalNodeId, setModalNodeId, setNodeModel, openPlanFor, ccfCtx, setCcfCtx, labelFor, submitCcf,
-  knodeCtx, setKnodeCtx, submitKnode, countCtx, setCountCtx, submitCount, loadshareCtx, setLoadshareCtx,
+  unitIds = null, setUnitIds, knodeCtx, setKnodeCtx, submitKnode, countCtx, setCountCtx, submitCount, loadshareCtx, setLoadshareCtx,
   submitLoadshare, standbyCtx, setStandbyCtx, submitStandby, connectFrom, setConnectFrom, connectTo,
   setSubsystemNodeId, pickSubsystem, diagramCosts, setDiagramCosts, savedRbdId, savedRbdName, saveError, onSaveRbd,
 }) {
@@ -29,7 +29,8 @@ export default function EditorDialogs({
     <>
       {modal === "lifemodel" && (
         <LifeModelModal
-          initial={nodes.find((n) => n.id === modalNodeId)?.data}
+          initial={unitIds ? { ...nodes.find((n) => n.id === modalNodeId)?.data, label: "Unit" } : nodes.find((n) => n.id === modalNodeId)?.data}
+          units={unitIds?.length ?? null}
           repairable={repairable}
           crews={!!policies.repair_crews}
           groups={groupNames}
@@ -44,6 +45,7 @@ export default function EditorDialogs({
           onClose={() => {
             setModal(null);
             setModalNodeId(null);
+            setUnitIds(null);
           }}
           onSubmit={setNodeModel}
           tree={repairable ? treeRow(treePlan, modalNodeId) : null}

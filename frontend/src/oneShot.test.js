@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chanceText, demandsHow, oneShotEcho, oneShotLine, oneShotModel, parseChance, parseCount, sameAtAnyTime, savedOneShot } from "./oneShot.js";
+import { chanceText, demandsHow, oneShotEcho, oneShotLine, oneShotModel, otherChance, parseChance, parseCount, sameAtAnyTime, savedOneShot } from "./oneShot.js";
 
 test("a chance is read as a percentage above 1, a fraction at or below", () => {
   assert.equal(parseChance("99.95"), 0.9995);
@@ -68,4 +68,11 @@ test("a diagram of one-shot blocks gives the same figures at any time; one with 
   assert.equal(sameAtAnyTime([...ends, shot("a"), shot("b", { demand_rate: 2 })]), false);
   assert.equal(sameAtAnyTime([...ends, shot("a"), { id: "b", type: "component", data: { model: { distribution_id: "weibull" } } }]), false);
   assert.equal(sameAtAnyTime(ends), false);
+});
+
+test("a chance of failing is turned into a chance of working, without rounding noise", () => {
+  assert.equal(otherChance("2"), "98%");
+  assert.equal(otherChance("0.05%"), "99.95%");
+  assert.equal(otherChance("99.7"), "0.3%");
+  for (const bad of ["", "abc", "0", "100", "120"]) assert.equal(otherChance(bad), "");
 });

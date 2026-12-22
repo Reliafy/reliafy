@@ -345,7 +345,8 @@ export function KNode({ id, data }) {
   return (
     <div className={"rbd-knode" + cls + stateClass(data.state)}
          title={state === "all_must_work"
-           ? `${need} of ${inputs}: all must work, so these add no redundancy. Did you mean 1 of ${inputs}?` : undefined}>
+           ? `${need} of ${inputs}: all must work, so these add no redundancy. Did you mean 1 of ${inputs}?`
+           : editable ? "Double-click to change how many must work" : undefined}>
       <Handle type="target" position={Position.Left} />
       <StatusBadge state={data.state} />
       <NodeTitle nodeId={id} label={label || ""} className="rbd-knode-title">
@@ -353,7 +354,7 @@ export function KNode({ id, data }) {
       </NodeTitle>
       <div className="rbd-knode-sub">
         {note ? <>{state === "too_many" ? "✕ " : "! "}{note}</>
-          : label ? `${moon} voting` : voteWords(need, inputs) + (editable ? " · double-click to edit" : "")}
+          : label ? `${moon} voting` : voteWords(need, inputs).replace(/^Voting node: /, "")}
       </div>
       {state === "all_must_work" && fix && (
         <button type="button" className="secondary sm nodrag rbd-knode-fix"

@@ -62,7 +62,7 @@ export default function AddBlockMenu({
       {/* On a repairable diagram load-sharing is shown greyed, with why, rather than vanishing. */}
       {[["loadshare", "Load-sharing", "Units sharing a load: when one fails, the rest carry more"],
         ["series", "Series (n identical)", "In a line: every one must work"],
-        ["parallel", "Parallel (n identical)", "Side by side: any one is enough, or the number you set"],
+        ["parallel", "Parallel (n identical)", "Side by side: any one is enough, or as many as you say (2 of 3)"],
         ["subsystem", "Sub-system", "Another saved diagram, as one block"]].map(([kind, text, what]) => {
         const greyed = repairable && kind === "loadshare";
         return (

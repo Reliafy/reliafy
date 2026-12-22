@@ -220,7 +220,8 @@ Some parts don't wear out with time: they work or fail each time they're called
 on. An igniter, a squib, a parachute, a relay. Choose **One-shot** in the block's
 model and give its **Chance it works per demand** as a percentage (99.95 for 99.95%;
 a value of 1 or less asks "Did you mean 99.95%?" and waits for your answer), or pick a per-demand
-model fitted from test counts (see [one-shot devices](/guides/one-shot-devices)).
+model fitted from test counts (see [one-shot devices](/guides/one-shot-devices)). If your
+figure is a chance of failing (a PFD of 0.05%), choose **Fails** and type it as it is.
 Then say how often it's **Called on**:
 
 - **Once** over the mission (the default);
@@ -263,7 +264,7 @@ has block types for the common cases:
   (it starts at 1); *n* is the branches you wire into it. A node that needs more than are wired in
   can't be calculated, and one that needs all of them (2 of 2) adds no redundancy, so it says so
   and offers **Make it 1 of 2**: on the node, in its dialog, and beside the warning on the
-  Calculator. An unnamed node reads "2oo3" with "Voting node: 2 of 3 must work" under it. A node
+  Calculator. An unnamed node reads "2oo3" with "2 of 3 must work" under it. A node
   that needs only 1 is drawn as a small dot, a **junction**: point at it to see "any 1 of 3 must
   work", and double-click it to set how many must work.
 - **Standby group** — spares that sit dormant (cold, the default) or lightly
@@ -300,6 +301,10 @@ has block types for the common cases:
   the units in a common-cause group, right-click › **Split into n blocks**: the units become blocks
   of their own, wired the same way, so the answer doesn't change. A parallel block's units then
   meet at a junction dot: for a 2-of-3, double-click that dot and set it to need 2.
+
+  For a 2-of-3 of identical units from the start, add **Parallel (n identical)** and set **How many
+  must work** to 2. The three units go in as blocks of their own, joined at a vote, and you type
+  their name and model once for all three.
 - **Sub-system** — embeds another saved RBD as a single block, so you can build
   a diagram of pumping stations where each station is its own diagram. On a repairable
   diagram the sub-system must be repairable too ([how it's worked out](/guides/repairable-availability)). **Select a saved RBD**

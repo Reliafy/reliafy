@@ -643,3 +643,37 @@ test("a diagram of one-shot blocks: no time asked, a target typed as 98", async 
   }
   await expectHealthy(page, problems, { label: "a diagram of one-shot blocks" });
 });
+
+// "2 of 3" in one step (SYS-FTV-01): the count and how many must work, then one name and one model for
+// all three, typed as the chance they fail, as safety data gives it.
+test("two of three added in one step, with a chance of failing", async ({ page, problems }) => {
+  await open(page, "/systems/b");
+  await page.getByRole("button", { name: "Add block" }).click();
+  await page.locator(".ovm-item", { hasText: /^Parallel \(n/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Identical units (n)").fill("3");
+  await dialog.getByLabel("How many must work").fill("3");
+  await expect(dialog.getByRole("button", { name: "Add block" })).toBeDisabled();
+  await dialog.getByLabel("How many must work").fill("2");
+  await dialog.getByRole("button", { name: "Add block" }).click();
+  await dialog.getByLabel("Block name").fill("Sensor");
+  await dialog.getByText("One-shot", { exact: true }).click();
+  await dialog.getByText("Fails", { exact: true }).click();
+  await dialog.getByRole("textbox", { name: /^Chance it fails/ }).fill("5");
+  await dialog.getByRole("button", { name: "Save block" }).click();
+  await expect(page.locator(".react-flow__node-component")).toHaveText([/Sensor 1.*95%/, /Sensor 2.*95%/, /Sensor 3.*95%/]);
+  await expect(page.locator(".rbd-knode")).toHaveText(/2oo3.*2 of 3 must work/);
+  // The right-click menu stays at the block when the canvas is drawn again under it (here the
+  // toolbar's note going): it used to jump to the page's top left corner.
+  await page.locator(".react-flow__node-component").first().click({ button: "right" });
+  const menu = page.getByRole("menu", { name: "Actions for the block" });
+  const opened = await menu.boundingBox();
+  await expect(page.getByText("Added 3 blocks side by side, 2 of 3 needed")).toHaveCount(0, { timeout: 15_000 });
+  expect(await menu.boundingBox()).toEqual(opened);
+  expect(opened.x).toBeGreaterThan(200);
+  await page.keyboard.press("Escape");
+  // 1 − (3 × 0.95² × 0.05 + 0.95³) = 0.00725
+  await page.getByRole("tab", { name: "Fault tree" }).click();
+  await expect(page.locator(".rbd-fault-tree")).toContainText("0.00725");
+  await expectHealthy(page, problems, { label: "two of three in one step" });
+});
