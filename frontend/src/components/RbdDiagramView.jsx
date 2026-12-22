@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef } from "react";
-import ReactFlow, { Background, Controls, ReactFlowProvider, useReactFlow } from "reactflow";
+import ReactFlow, { Background, Controls, ReactFlowProvider, getNodesBounds, useReactFlow } from "reactflow";
 import "reactflow/dist/style.css";
 import { chipValue } from "../ccfModels.js";
 import { RBD_NODE_TYPES, RbdCcfContext, RbdCountedContext, RbdRepairableContext, RbdUnitContext } from "./RbdNodes.jsx";
 import { normalizeRbdGraph } from "../rbdGraph.js";
 import { countedUnits, isNetwork, undirectedEdges } from "../rbdMission.js";
 import { normalizeUnit } from "../unitConvert.js";
+import { readableStart } from "../rbdFit.js";
 
 // A diagram drawn read-only (pan and zoom, no dragging, connecting or picking) with the builder's
 // own node components: a shared RBD page (PublicRbd.jsx) and a mission's "Show the RBD"
@@ -38,22 +39,27 @@ function Canvas({ graph, full, dim }) {
   const { nodes, edges } = useMemo(() => canvasGraph(graph), [graph]);
   const shownNodes = useMemo(() => (dim?.size ? nodes.map((n) => (dim.has(n.id) || dim.has(n.data?.repeat_of)
     ? { ...n, className: `${n.className || ""} rbd-node-dim`.trim() } : n)) : nodes), [nodes, dim]);
-  const { fitView } = useReactFlow();
+  const { fitView, getNodes, setViewport } = useReactFlow();
+  const box = useRef(null);
   const seen = useRef(full);
   useEffect(() => {
     if (seen.current === full) return undefined;
     seen.current = full;
     let id = window.requestAnimationFrame(() => {
-      id = window.requestAnimationFrame(() => fitView({ ...FIT, duration: 200 }));
+      id = window.requestAnimationFrame(() => {
+        const start = full ? readableStart(getNodesBounds(getNodes()), box.current?.getBoundingClientRect()) : null;
+        if (start) setViewport(start, { duration: 200 });
+        else fitView({ ...FIT, duration: 200 });
+      });
     });
     return () => window.cancelAnimationFrame(id);
-  }, [full, fitView]);
+  }, [full, fitView, getNodes, setViewport]);
   // A network's links work both ways: no arrows (#160).
   const shown = useMemo(() => (isNetwork(graph) ? undirectedEdges(edges) : edges), [graph, edges]);
   return (
-    <ReactFlow nodes={shownNodes} edges={shown} nodeTypes={RBD_NODE_TYPES} nodesDraggable={false} nodesConnectable={false}
+    <ReactFlow ref={box} nodes={shownNodes} edges={shown} nodeTypes={RBD_NODE_TYPES} nodesDraggable={false} nodesConnectable={false}
                elementsSelectable={false} zoomOnDoubleClick={false} fitView fitViewOptions={FIT} minZoom={0.1}
-               proOptions={{ hideAttribution: true }}>
+               defaultMarkerColor="var(--border-control)" proOptions={{ hideAttribution: true }}>
       <Background gap={22} />
       <Controls showInteractive={false} />
     </ReactFlow>

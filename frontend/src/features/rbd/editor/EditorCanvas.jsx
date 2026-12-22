@@ -39,6 +39,7 @@ export default function EditorCanvas({
     >
       <ReactFlow
         nodes={nodes}
+        defaultMarkerColor="var(--border-control)"
         edges={flowEdges}
         nodeTypes={nodeTypes}
         onNodesChange={handleNodesChange}

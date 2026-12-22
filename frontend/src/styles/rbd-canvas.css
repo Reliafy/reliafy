@@ -436,8 +436,9 @@
   background: var(--accent);
 }
 
+/* The lines say what works with what, so they're drawn at a control's 3:1, not a disabled grey. */
 .rbd-canvas .react-flow__edge-path {
-  stroke: var(--text-disabled);
+  stroke: var(--border-control);
   stroke-width: 2;
 }
 
