@@ -212,7 +212,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   // Why Save block is greyed, beside it.
   const why = valid ? null : !countOk ? "Fix the count above."
     : !model ? "Enter a mean or parameters, or pick a saved model."
-      : repairable && !repair && !instant ? "Give it a repair time, or tick Repaired instantly."
+      : repairable && !repair && !instant ? "Give it a mean repair time (MTTR)."
         : "Settle the notes above to save the block.";
 
   const hasCosts = !!Object.keys(initial?.costs || {}).length;

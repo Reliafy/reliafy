@@ -38,6 +38,17 @@ test("storage cap reached: only at or past the plan's cap", async () => {
   assert.equal(storageCapReached(free(5), "maintainability_predictions"), null);
 });
 
+test("the Free plan's last place is said before it's taken", async () => {
+  const { lastPlaceNote } = await import("./plan.js");
+  const free = (used, cap = 1) => ({ billing_enabled: true, plan: "free", admin: false, plan_caps: { rbds: cap }, usage: { rbds: used } });
+  assert.equal(lastPlaceNote(free(0), "rbds"), "The Free plan keeps 1 RBD: this one. Delete it or go Pro to save another.");
+  assert.equal(lastPlaceNote(free(2, 3), "rbds"), "The Free plan keeps 3 RBDs, and this is the last of them. Delete one or go Pro to save another.");
+  assert.equal(lastPlaceNote(free(1), "rbds"), null);
+  assert.equal(lastPlaceNote(free(1, 3), "rbds"), null);
+  assert.equal(lastPlaceNote({ ...free(0), plan_caps: null }, "rbds"), null);
+  assert.equal(lastPlaceNote(null, "rbds"), null);
+});
+
 // The public pricing copy reads FREE_CAPS, so it must match the server's
 // defaults (backend/config.py FREE_MAX_*) and cover every capped kind
 // (backend/services/billing.py CAPPED_KINDS), in the same order.

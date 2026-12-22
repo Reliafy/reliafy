@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getBilling } from "../api.js";
 import FormModal from "./ui/FormModal.jsx";
 import { ErrorNotice } from "./StorageCap.jsx";
-import { isCapRefusal } from "../plan.js";
+import { isCapRefusal, lastPlaceNote } from "../plan.js";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 
@@ -14,6 +15,14 @@ export default function RbdSaveModal({ initialName, onClose, onSubmit, asNew = f
   const [name, setName] = useState(initialName || "");
   const [cap, setCap] = useState(initialError && isCapRefusal(initialError) ? initialError : null);
   const [earlier, setEarlier] = useState(initialError && !isCapRefusal(initialError) ? initialError : null);
+
+  // The Free plan's last place, said before it's taken. Not read: the dialog stands without it.
+  const [last, setLast] = useState(null);
+  useEffect(() => {
+    let live = true;
+    getBilling().then((b) => live && setLast(lastPlaceNote(b, "rbds"))).catch(() => {});
+    return () => { live = false; };
+  }, []);
 
   const submit = async () => {
     setCap(null);
@@ -35,6 +44,7 @@ export default function RbdSaveModal({ initialName, onClose, onSubmit, asNew = f
       <Field label="Name">
         <TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
+      {last && <p className="text-muted sm mb-0">{last}</p>}
     </FormModal>
   );
 }

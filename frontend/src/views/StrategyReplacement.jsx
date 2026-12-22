@@ -11,12 +11,14 @@ import OptimalReplacement from "../components/OptimalReplacement.jsx";
 import CalendarReplacement from "../components/CalendarReplacement.jsx";
 import NextReplacement from "../components/NextReplacement.jsx";
 import { nextReplacementPrefill } from "../strategyTools.js";
+import usePhone from "../usePhone.js";
 
 // Strategy › Optimal replacement: by age (one planned price on any day), over a shutdown calendar
 // (?mode=calendar: replacing costs less at the shuts), or one unit's next planned replacement (?mode=next:
 // as planned, now, later or skipped).
 export default function StrategyReplacement() {
   const [params, setParams] = useSearchParams();
+  const phone = usePhone(); // three long options: one a row, whole
   // Opened from the Explorer (Open in › Optimise, ?from=task:<id>): the task's model in use, its cost
   // each time as the planned cost and a failure's cost there, filled in once; its interval now said.
   // A scratch version: to change the task's interval, use Optimise… on the task.
@@ -73,6 +75,7 @@ export default function StrategyReplacement() {
       {fromLine}
       <SegmentedControl
         label="Replacement mode"
+        stack={phone}
         value={mode}
         onChange={pick}
         options={[

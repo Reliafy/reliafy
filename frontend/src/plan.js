@@ -69,6 +69,16 @@ export function capPhrase(kind, caps = FREE_CAPS) {
   return `${n} ${n === 1 ? row[2] : row[3]}`;
 }
 
+// Said before a save that takes the last place the Free plan has, not only once it's gone
+// (SYS-SIM-01); null otherwise.
+export function lastPlaceNote(billing, kind) {
+  if (!billing?.billing_enabled || billing.admin) return null;
+  const cap = billing.plan_caps?.[kind];
+  const used = billing.usage?.[kind];
+  if (cap == null || used == null || used + 1 !== cap) return null;
+  return `The Free plan keeps ${capPhrase(kind, billing.plan_caps)}${cap === 1 ? ": this one" : ", and this is the last of them"}. Delete ${cap === 1 ? "it" : "one"} or go Pro to save another.`;
+}
+
 const joinAnd = (parts) =>
   parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 
