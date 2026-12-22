@@ -541,9 +541,9 @@ export function fitFromReading(reading, facts, nRows) {
 // The reading of pasted values (lifeData's parsePastedValues): known from the
 // paste itself, so the fit flow saves it without asking. One column is times
 // to failure, every one a failure; two are a time and its flag (0 = failed,
-// 1 = still running). The unit is left blank: the Model step asks for it.
+// 1 = still running). The unit is the header's ("Hours"), or blank: the Model step asks for it.
 export function pastedReading(parsed) {
-  const r = { ...emptyReading(), x: "time" };
+  const r = { ...emptyReading(), x: "time", unit: parsed?.unit || "" };
   if (parsed?.cols === 2) r.c = "censored";
   else r.all_failed = true;
   return readingPayload(r);

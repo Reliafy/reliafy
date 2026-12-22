@@ -31,7 +31,7 @@ function starts({ sampleModelId, sampleRbdId }, { upload = false } = {}) {
     onClick: () => trackEvent("first_run_paste"),
     icon: <PasteIcon />,
     title: "Paste failure times",
-    body: "Copy a column of times from a spreadsheet and fit a distribution. Add 0/1 for units still running.",
+    body: "Copy a column of times from a spreadsheet and fit a distribution, with a second column for units still running.",
     cta: "Paste data",
     short: "Paste failure times",
   });

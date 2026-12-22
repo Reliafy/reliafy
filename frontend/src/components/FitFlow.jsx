@@ -30,7 +30,7 @@ import { tvcProblems } from "../tvcData.js";
 import Covariates from "./Covariates.jsx";
 import {
   EMPTY_MAPPING, columnFacts, statusSummary, summaryParts, flagNameContradicts,
-  dataStepIssues, dataSplit, parsePastedValues, addMissingFlags, mappingColumns, unitSettled, UNIT_MISSING,
+  dataStepIssues, dataSplit, parsePastedValues, addMissingFlags, dropThousands, mappingColumns, unitSettled, UNIT_MISSING,
 } from "../lifeData.js";
 import Units from "./Units.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
@@ -415,7 +415,11 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
       parsed = parsePastedValues(pasted);
     } catch (err) {
       setError(err.message);
-      if (err.fix === "add-flags") setPasteFix(err.lines);
+      if (err.fix === "add-flags") {
+        setPasteFix({ apply: addMissingFlags, label: `Add 0 (failed) to the ${err.lines.length} line${err.lines.length === 1 ? "" : "s"} without a flag` });
+      } else if (err.fix === "thousands") {
+        setPasteFix({ apply: dropThousands, label: `Read “${err.example}” as ${dropThousands(err.example)}` });
+      }
       return;
     }
     setError(null);
@@ -826,31 +830,30 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                   spellCheck={false}
                   autoFocus
                   disabled={loading}
-                  placeholder={"One value per line, e.g.\n312\n420\n506\n\nor with a censoring flag:\n120 0\n340 0\n500 1"}
-                  onChange={(e) => { setPasted(e.target.value); setPasteFix(null); }}
+                  placeholder={"One value per line, e.g.\n312\n420\n506\n\nor with whether it failed:\n120 failed\n340 failed\n500 running"}
+                  onChange={(e) => { setPasted(e.target.value); setPasteFix(null); setError(null); }}
                 />
               </Field>
-              {pasteFix && (
-                <div className="row m-0">
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={() => { setPasted(addMissingFlags(pasted)); setPasteFix(null); setError(null); }}
-                  >
-                    Add 0 (failed) to the {pasteFix.length} line{pasteFix.length === 1 ? "" : "s"} without a flag
-                  </button>
-                </div>
-              )}
               <p className="text-muted m-0">
-                Times to failure, one per line (or separated by commas / spaces).
-                Add a second column for censoring: <b>0 = the unit failed</b>,{" "}
-                <b>1 = it was still running</b> when observation stopped.
+                Times to failure, one per line, or copied from a spreadsheet.
+                Add a second column for units that haven't failed: <b>failed</b> or{" "}
+                <b>running</b>, or 0 and 1 (<b>0 = failed</b>, <b>1 = still running</b>).
               </p>
               <div className="row m-0">
                 <button type="button" onClick={usePasted} disabled={loading || !pasted.trim()}>
                   {loading ? "Reading values…" : "Use these values"}
                 </button>
               </div>
+              {/* Beside the button, not at the foot of the page, where it was below the fold. */}
+              <ErrorNotice error={error} />
+              {pasteFix && (
+                <div className="row m-0">
+                  <button type="button" className="secondary"
+                          onClick={() => { setPasted(pasteFix.apply(pasted)); setPasteFix(null); setError(null); }}>
+                    {pasteFix.label}
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -1176,7 +1179,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
         </div>
       )}
 
-      <ErrorNotice error={error} onRetry={retry?.error === error ? onFit : null} busy={loading} />
+      {!(step === 1 && source === "paste") && <ErrorNotice error={error} onRetry={retry?.error === error ? onFit : null} busy={loading} />}
 
       <div className="fit-flow-foot">
         <div className="row m-0">{nav}</div>

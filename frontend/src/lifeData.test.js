@@ -383,3 +383,34 @@ test("a column of dates says what to work out, not only that it isn't numbers", 
   // A table with other columns points at the upload.
   assert.throws(() => parsePastedValues("P-102 seal 120\nP-103 seal 300"), /"P-102" isn't a number\..*choose Upload a file/);
 });
+
+test("a paste copied from a spreadsheet: thousands commas, status words, the header's unit", () => {
+  const sheet = "Hours\tStatus\n370\tfailed\n3,845\tfailed\n\n1,250\trunning\n3,100.5\tStill running";
+  assert.deepEqual(parsePastedValues(sheet),
+    { csv: "time,censored\n370,0\n3845,0\n1250,1\n3100.5,1\n", rows: 4, cols: 2, unit: "Hours" });
+  // The same typed with spaces, or commas between the two.
+  assert.equal(parsePastedValues("3,845 failed\n370, failed\n1250 still running").csv, "time,censored\n3845,0\n370,0\n1250,1\n");
+  // The times column alone.
+  assert.deepEqual(parsePastedValues("Operating days\n12\n30"), { csv: "time\n12\n30\n", rows: 2, cols: 1, unit: "Days" });
+  // Codes are read by the column's name, as an upload reads them; without one, 0 = failed.
+  assert.equal(parsePastedValues("Hours\tFailed (1 = yes)\n370\t1\n400\t0").csv, "time,censored\n370,0\n400,1\n");
+  assert.equal(parsePastedValues("Hours\tCensored\n370\t1\n400\t0").csv, "time,censored\n370,1\n400,0\n");
+  assert.equal(parsePastedValues("370 1\n400 0").csv, "time,censored\n370,1\n400,0\n");
+  // A word that says neither is named, with what to write.
+  assert.throws(() => parsePastedValues("370 failed\n400 swapped"), /^Error: Line 2: “swapped” should say whether it failed: use failed or running/);
+  // Commas between values still separate them.
+  assert.equal(parsePastedValues("312,420,506").rows, 3);
+  assert.equal(parsePastedValues("312,420,506\n100,200,300").rows, 6);
+});
+
+test("a comma that could be thousands or a separator is asked about, with the fix offered", async () => {
+  const { dropThousands } = await import("./lifeData.js");
+  for (const text of ["370\n3,845\n1,480", "3,845\n1,480\n2,700"]) {
+    let err;
+    try { parsePastedValues(text); } catch (e) { err = e; }
+    assert.equal(err?.fix, "thousands", text);
+    assert.match(err.message, /holds “3,845”\. A comma separates values here, so it reads as 2 of them\./);
+    assert.equal(parsePastedValues(dropThousands(text)).rows, 3);
+  }
+  assert.equal(dropThousands("370\n3,845\n1,234,567.5 x"), "370\n3845\n1234567.5 x");
+});

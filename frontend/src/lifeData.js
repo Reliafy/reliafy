@@ -806,14 +806,55 @@ const pastedNumber = (t) => {
   return Number.isFinite(v) ? v : null;
 };
 
-// The non-blank lines of a paste with their line numbers in the text, a
-// leading header line (no digits) dropped.
-function pastedLines(text) {
+// "3,845" or "1,234,567.5": a comma grouping thousands, as a spreadsheet shows and copies numbers.
+const GROUPED = /^-?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/;
+const ungrouped = (t) => (GROUPED.test(t) ? t.replace(/,/g, "") : t);
+const splitCells = (raw) => raw.trim().split(/[\s,;]+/).filter(Boolean);
+// "3,845 failed", "1250, still running": a number, then words.
+const NUMBER_THEN_WORDS = /^(-?\d[\d.,]*?)[\s,;]+([a-z][^\d]*)$/i;
+
+// A line's cells. Where the cells are certain (a spreadsheet's tabs, or a number and then words), a
+// comma in the number groups thousands and the words stay together; otherwise a comma separates.
+function lineCells(raw) {
+  const line = raw.trim();
+  if (line.includes("\t")) {
+    return line.split("\t").map((t) => t.trim()).filter(Boolean)
+      .flatMap((t) => (GROUPED.test(t) ? [ungrouped(t)] : /\d/.test(t) ? splitCells(t) : [t]));
+  }
+  const worded = NUMBER_THEN_WORDS.exec(line);
+  if (worded && pastedNumber(ungrouped(worded[1])) !== null) return [ungrouped(worded[1]), worded[2].trim()];
+  return splitCells(line);
+}
+
+// The non-blank lines of a paste with their line numbers in the text, and the header: a leading
+// line without a number ("Hours", "Status (0 = failed)").
+function pastedTable(text) {
   const lines = String(text || "").split(/\r?\n/)
-    .map((raw, i) => ({ n: i + 1, cells: raw.trim().split(/[\s,;]+/).filter(Boolean) }))
+    .map((raw, i) => ({ n: i + 1, raw, cells: lineCells(raw) }))
     .filter((l) => l.cells.length);
-  if (lines.length && !/[0-9]/.test(lines[0].cells.join(" "))) lines.shift();
-  return lines;
+  if (!lines.length || /[0-9]/.test(lines[0].raw.replace(/-?\d\s*=|=\s*-?\d/g, ""))) return { header: null, lines };
+  const { n, raw } = lines[0];
+  const cells = raw.split("\t").map((t) => t.trim()).filter(Boolean);
+  // Without tabs, where one name ends isn't known: the whole line is looked in for the unit.
+  const [time, flag] = cells.length > 1 ? [cells[0], cells.slice(1).join(" ")] : [cells[0], splitCells(raw).slice(1).join(" ")];
+  return { header: { n, time, flag }, lines: lines.slice(1) };
+}
+
+// Commas that could group thousands or separate values ("3,845" on a line of its own): asked, never
+// guessed. ``fix`` lets the paste box offer to read them as thousands.
+function thousandsError(lines) {
+  const commas = lines.flatMap((l) => l.raw.split(/[\s;]+/).filter((t) => t.includes(",")).map((t) => ({ n: l.n, t })));
+  if (!commas.length || !commas.every(({ t }) => GROUPED.test(t))) return null;
+  const { n, t } = commas[0];
+  const err = new Error(`Line ${n} holds “${t}”. A comma separates values here, so it reads as ${t.split(",").length} of them.`);
+  err.fix = "thousands";
+  err.example = t;
+  return err;
+}
+
+// The paste with its thousands commas taken out, for that button.
+export function dropThousands(text) {
+  return String(text || "").split(/([\s;]+)/).map(ungrouped).join("");
 }
 
 // Some lines are "time flag" and others a bare time: the flags can't be
@@ -834,12 +875,19 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // Turn pasted values into CSV text. Accepts one value per line, or values
 // separated by commas / spaces / tabs / semicolons on any number of lines. When
-// every line carries exactly two numbers the second is read as the censoring
-// flag (0 = failed, 1 = still running; -1 left, 2 interval also pass). A
-// leading non-numeric line (a header) is ignored. Returns { csv, rows, cols }
-// or throws with a message fit to show inline.
+// every line carries exactly two the second is read as the censoring flag:
+// 0 = failed, 1 = still running (-1 left, 2 interval also pass), or the words
+// and the column's name as an upload reads them ("failed", "running"). A
+// leading line without a number is the header: it names the time's unit when it
+// can ("Hours"). Returns { csv, rows, cols, unit } or throws with a message fit
+// to show inline.
 export function parsePastedValues(text) {
-  const lines = pastedLines(text);
+  const { header, lines } = pastedTable(text);
+  const unit = guessUnit(header?.time || "");
+  const flagOf = (c) => {
+    const v = pastedNumber(c);
+    return v !== null && !FLAGS.includes(v) ? null : guessStatusMeaning(c, header?.flag || "");
+  };
   if (!lines.length) throw new Error("Paste at least a few values first.");
   // Dates, on their own or in a table copied with its other columns: say what to paste instead, not
   // that the first cell of the row (an item's tag) isn't a number.
@@ -850,27 +898,29 @@ export function parsePastedValues(text) {
     const out = [];
     for (const { n, cells: [t, c] } of lines) {
       const tv = pastedNumber(t);
-      const cv = pastedNumber(c);
+      const cv = flagOf(c);
       if (tv === null) throw new Error(`Line ${n}: "${t}" isn't a number.`);
-      if (cv === null || !FLAGS.includes(cv)) {
-        throw new Error(`Line ${n}: censoring flag "${c}" should be 0 (failed) or 1 (still running).`);
+      if (cv === null) {
+        throw thousandsError(lines) || new Error(`Line ${n}: “${c}” should say whether it failed: use failed or running, or 0 (failed) and 1 (still running).`);
       }
       out.push(`${tv},${cv}`);
     }
-    return { csv: `time,censored\n${out.join("\n")}\n`, rows: out.length, cols: 2 };
+    return { csv: `time,censored\n${out.join("\n")}\n`, rows: out.length, cols: 2, unit };
   }
   // Lines of one value mixed with lines of two whose second value is a flag:
   // the way people add suspensions to a list of failures.
   const bare = lines.filter((l) => l.cells.length === 1);
   const flagged = lines.filter((l) => l.cells.length === 2);
   if (bare.length && flagged.length && bare.length + flagged.length === lines.length
-      && flagged.every((l) => FLAGS.includes(pastedNumber(l.cells[1])))) {
+      && flagged.every((l) => flagOf(l.cells[1]) !== null)) {
     throw mixedFlagsError(bare, flagged);
   }
   // Other mixed line shapes are ambiguous: point at the first line that breaks
   // the pattern of the first one.
   const bad = lines.findIndex((l) => l.cells.length !== lines[0].cells.length);
   if (bad !== -1 && lines.length > 1 && lines[0].cells.length <= 2) {
+    const commas = thousandsError(lines);
+    if (commas) throw commas;
     const n = lines[bad].cells.length;
     const first = lines[0].cells.length;
     throw new Error(
@@ -888,18 +938,18 @@ export function parsePastedValues(text) {
     out.push(String(tv));
   }
   if (out.length < 2) throw new Error("Paste at least two values.");
-  return { csv: `time\n${out.join("\n")}\n`, rows: out.length, cols: 1 };
+  return { csv: `time\n${out.join("\n")}\n`, rows: out.length, cols: 1, unit };
 }
 
 // The paste with " 0" (failed) added to every line that holds a single time,
 // for the "Add 0 (failed) to lines without a flag" button. Other lines, blank
 // lines and a header line are kept as they were.
 export function addMissingFlags(text) {
-  const header = pastedLines(text)[0]?.n;
+  const header = pastedTable(text).lines[0]?.n;
   return String(text || "").split(/(\r?\n)/).map((part, i) => {
     if (i % 2) return part; // a line break
     const n = i / 2 + 1;
-    const cells = part.trim().split(/[\s,;]+/).filter(Boolean);
+    const cells = lineCells(part);
     if (cells.length !== 1 || pastedNumber(cells[0]) === null || (n < header)) return part;
     const sep = /\t/.test(text) ? "\t" : /,/.test(text) ? "," : " ";
     return `${part.replace(/\s+$/, "")}${sep}0`;

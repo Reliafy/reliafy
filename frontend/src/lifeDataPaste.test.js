@@ -51,7 +51,7 @@ test("plain pastes still work", () => {
   assert.equal(parsePastedValues("312\n420\n506").csv, "time\n312\n420\n506\n");
   assert.equal(parsePastedValues("120 0\n340 1").csv, "time,censored\n120,0\n340,1\n");
   assert.equal(parsePastedValues("1, 2, 3\n4, 5, 6").rows, 6);
-  assert.throws(() => parsePastedValues("120 0\n340 7"), /Line 2: censoring flag "7"/);
+  assert.throws(() => parsePastedValues("120 0\n340 7"), /Line 2: “7” should say whether it failed/);
   assert.throws(() => parsePastedValues(""), /Paste at least a few values/);
 });
 
