@@ -1,4 +1,4 @@
-"""The Cost forecast counts a shutdown's cost each shut (planning #1185, PLN-J13): the filter-gallery
+"""The Cost forecast counts a shutdown's cost each shut (PLN-J13): the filter-gallery
 shut on 3 May 2027 costs 77,275 besides its tasks' labour, charged once that shut in May (was left
 out: May read only the tasks' cost)."""
 

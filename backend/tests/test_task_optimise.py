@@ -214,7 +214,7 @@ def _optimal_age(alpha, beta, cp, cf):
 
 
 def test_a_labour_only_lsa_gives_way_to_the_class_s_planned_replacement_cost(api):
-    """MNE-J01 (planning #1184): a scheduled replacement whose LSA prices only its labour (6 h of a
+    """MNE-J01: a scheduled replacement whose LSA prices only its labour (6 h of a
     fitter at $95 = $570) costs what a planned replacement costs in its class ($1,900), in Optimise and
     in the forecasts; a typed cost still wins. On the plug's life (Weibull 345.8 h, 2.58) with $900 a
     failure, a $190 class figure against $57 of labour moves the optimum by more than 20 h."""

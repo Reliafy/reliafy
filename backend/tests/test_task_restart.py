@@ -246,7 +246,7 @@ def test_the_tree_counts_a_restarted_task_as_its_next_due_does(monkeypatch):
 
 
 def test_a_task_never_done_counts_from_the_item_fitted_before_it_was_added(monkeypatch):
-    # MGR-J03 (planning #1188): a seal fitted 8 Sep 2026; a replace-at-age task every 228 days added
+    # MGR-J03: a seal fitted 8 Sep 2026; a replace-at-age task every 228 days added
     # on 12 Dec with no last done. Its interval is about the seal's age: 8 Sep + 228 days = 24 Apr 2027
     # (was 28 Jul 2027, 12 Dec + 228, counted from the day the task was added; the Explorer said
     # "not known"). Both read the same date now.

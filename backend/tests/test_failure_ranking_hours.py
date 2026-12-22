@@ -1,4 +1,4 @@
-"""The failure ranking's operating hours (planning #1189; PLN-J06, SUP-J06, SYS-J06).
+"""The failure ranking's operating hours (PLN-J06, SUP-J06, SYS-J06).
 
 * A past window takes the duty as it was planned then, not next year's: two standby pumps run
   Saturdays 08:00 to 10:00; HLP-03 also has a run booked from 1 Dec 2026 to 1 Mar 2027. Over 2025 both

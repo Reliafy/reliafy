@@ -1,4 +1,4 @@
-"""Forecasts agree with the plan (planning #1182; PLN-J10, MGR-J07).
+"""Forecasts agree with the plan (PLN-J10, MGR-J07).
 
 * A task in a work package is done on the package's visits, from the next visit it's due on, as its
   Next due says: a seal change every 12 months, last done 23 Nov 2026, in a yearly shutdown package
