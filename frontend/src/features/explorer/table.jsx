@@ -1,5 +1,6 @@
 // The table the Explorer hands TreePane.
 import { useEffect } from "react";
+import { modesUnder } from "../../explorerFmea.js";
 import { dragBlock, dragSource } from "../../rcmDrag.js";
 import { ColumnChooser, EDITABLE } from "../../components/RcmWorksheet.jsx";
 import { tableCols, usualCols, withTableCols } from "../../explorerRcm.js";
@@ -70,7 +71,7 @@ export function useExplorerTable(scope) {
     editing, readOnly: false,
     canEditName: (r) => EDITABLE.has(r.type),
     onEdit: (key, col) => { setRcmFocus(key); setEditing({ key, col }); },
-    onCommit: commit, onCancel: () => setEditing(null), onDecision: (r) => setDeciding(r),
+    onCommit: commit, onCancel: () => setEditing(null), onLost: (why) => scope.say(why, "error"), onDecision: (r) => setDeciding(r),
     // A double-click on a function, standard, failure or mode (on its name, not on a cell edited in place): its details, expanded.
     onOpen: openItem,
     // A decision's linked notes (evidence "working") in the table: the function is picked and its
@@ -78,7 +79,7 @@ export function useExplorerTable(scope) {
     onNotes: (r) => scope.openNotes(r.type === "std" ? r.ref.function_id : r.key),
     onGoto: (key) => reveal(key),
     // The position picked, when it has no functions yet: its row says how to start.
-    hint: !wideDetails && rcm?.positions && posRow?.type === "pos" && !posRow.rcmKids ? posRow.key : null,
+    hint: !wideDetails && rcm?.positions && posRow?.type === "pos" && !posRow.rcmKids && !(fmeaOn && modesUnder(whole, posRow.key).length) ? posRow.key : null,
     // Drag and drop (a wide screen): which rows move, the mark on the row
     // under the pointer, the failure modes picked to move together.
     drag: rcm && !phone && !fmeaOn ? {

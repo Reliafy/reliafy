@@ -183,7 +183,7 @@ function Facts({ r, display, fittedFrom, fitments = null, lives = null, reports 
     // Built from a product's design: its design position is its class (by product and path).
     rows.push(["Position class", isDesignClass(p) ? (
       <>{classLabel(p)}<span className="text-muted xs td-sub">From its product's design</span></>
-    ) : p.position_class ? (
+    ) : p.position_class && !explorerCmms() ? p.position_class : p.position_class ? (
       <Link to={positionClassPath(p.position_class)} title="Its class: the class's forecast, spares and how many to hold">{p.position_class}</Link>
     ) : quiet("None")]);
     rows.push(["Fitted", p.item ? (

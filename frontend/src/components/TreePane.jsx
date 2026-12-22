@@ -578,6 +578,12 @@ function Row({ v, r, top, height, open, focused, dim, pinned, pinGap = false, un
       rollRun += 1;
     }
   }
+  // Tab from a cell being edited: the next one in the row that can be, the row's name first.
+  const tabFrom = (col) => (by) => {
+    const cells = [table.canEditName(r) && "name", ...table.cols.filter((c) => isRcmRow(r) && !table.readOnly && c.edit && c.can(cr)).map((c) => c.id)].filter(Boolean);
+    const next = cells[cells.indexOf(col) + by];
+    return next ? () => table.onEdit(r.key, next) : null;
+  };
   const rollW = rollRun ? table.cols.slice(0, rollRun).reduce((t, c) => t + table.widths[c.id], 0) : 0;
   return (
     <div {...common}>
@@ -587,7 +593,8 @@ function Row({ v, r, top, height, open, focused, dim, pinned, pinGap = false, un
            onDoubleClick={!table.onOpen && table.canEditName(r) ? (e) => { e.stopPropagation(); table.onEdit(r.key, "name"); } : undefined}>
         {movable && editCol !== "name" && <span className="tt-grip" aria-hidden="true" style={{ left: Math.max(0, Math.min(v.depth, 30) * 14 - 13) }}><GripIcon /></span>}
         {editCol === "name"
-          ? <CellEditor col={NAME_COLUMN} r={cr} onCommit={(raw) => table.onCommit(r, "name", raw)} onCancel={table.onCancel} />
+          ? <CellEditor col={NAME_COLUMN} r={cr} onCommit={(raw) => table.onCommit(r, "name", raw)} onCancel={table.onCancel}
+                        onTab={tabFrom("name")} onLost={table.onLost} />
           : <><TreeBit r={r} v={v} open={open} query={query} rcm={rcm} table onGoto={table.onGoto}
                        info={<NotesMark r={r} />} />{more}</>}
       </div>
@@ -615,7 +622,8 @@ function Row({ v, r, top, height, open, focused, dim, pinned, pinGap = false, un
                onDoubleClick={can ? (e) => { e.stopPropagation(); table.onEdit(r.key, c.id); } : undefined}
                title={editCol !== c.id ? cellTip(c, cr, can) : undefined} aria-description={editCol !== c.id ? cellHint(can) : undefined}>
             {editCol === c.id
-              ? <CellEditor col={c} r={cr} onCommit={(raw) => table.onCommit(r, c.id, raw)} onCancel={table.onCancel} />
+              ? <CellEditor col={c} r={cr} onCommit={(raw) => table.onCommit(r, c.id, raw)} onCancel={table.onCancel}
+                            onTab={tabFrom(c.id)} onLost={table.onLost} />
               : (rcmRow || cr.sum.modes) ? <Cell col={c} r={r.type === "pos" ? { ...cr, type: "fn" } : cr} query={query} readOnly={table.readOnly}
                                                onDecision={table.onDecision} linkChecks
                                                onWorking={table.onNotes ? (id) => table.onNotes({ type: "fn", key: id }) : null} /> : null}

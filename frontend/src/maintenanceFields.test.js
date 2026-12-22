@@ -90,7 +90,8 @@ test("a life counted by use says what its range means", async () => {
 });
 
 test("lastedText: how long an item had been fitted when it failed", () => {
-  assert.equal(lastedText({ x: 846, c: 0 }), "after 846 days");
+  assert.equal(lastedText({ x: 846, c: 0 }), "after 846 days (2.3 years)");
+  assert.equal(lastedText({ x: 400 }), "after 400 days");
   assert.equal(lastedText({ x: 1 }), "after 1 day");
   assert.equal(lastedText({ x: 1845, xl: 1830, xr: 1860, from_precision: "month" }), "after 1,830 to 1,860 days");
   assert.equal(lastedText({ x: 846, from_precision: "unknown" }), "after at least 846 days");

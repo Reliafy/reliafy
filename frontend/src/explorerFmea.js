@@ -12,7 +12,7 @@
 // Pure functions (no React), tested in explorerFmea.test.js.
 
 import { modeSums, blankSums, addSums } from "./fmeaWorksheet.js";
-import { byCriticality, crOf, matrixOf } from "./fmea.js";
+import { apOf, byCriticality, crOf, matrixOf, rpnOf } from "./fmea.js";
 import { withPositionDelete } from "./rcmDelete.js";
 import { explorerCmms } from "./explorerTabs.js";
 
@@ -126,6 +126,27 @@ export function modesUnder(display, positionKey) {
   return out;
 }
 
+const AP_ORDER = { H: 3, M: 2, L: 1 };
+
+// The failure modes at and inside a position with an RPN, the ones to act on first at the top: by
+// action priority, then RPN. Each with `at`, the position it's on when that's one inside.
+export function modesRanked(display, positionKey, opts) {
+  const out = [];
+  const walk = (key, at) => {
+    const r = display.rows.get(key);
+    if (!r) return;
+    if (r.type === "mode") {
+      const m = r.ref;
+      const rpn = m.rpn ?? rpnOf(m.severity, m.occurrence, m.detection);
+      if (rpn != null) out.push({ ...m, rpn, ap: m.ap || apOf(opts, m.severity, m.occurrence, m.detection), at });
+    }
+    const here = r.type === "pos" && key !== positionKey ? r.ref.name || null : at;
+    for (const k of r.kids) walk(k, here);
+  };
+  walk(positionKey, null);
+  return out.sort((a, b) => (AP_ORDER[b.ap] || 0) - (AP_ORDER[a.ap] || 0) || b.rpn - a.rpn);
+}
+
 // A position's FMEA summary for its details: the matrix over it and what's
 // inside it, the counts, and its own Cr (the server's `fmea` on the position:
 // its live modes alone) beside the Cr with everything inside.
@@ -138,6 +159,7 @@ export function positionSummary(display, positionKey, opts) {
   const inside = (r.kids || []).some((k) => display.rows.get(k)?.type === "pos");
   return {
     matrix: matrixOf(all, opts),
+    first: modesRanked(display, positionKey, opts),
     ranked: byCriticality(all),
     counts: { modes: all.length, scored: all.filter((m) => m.rpn != null || (m.severity && m.occurrence && m.detection)).length,
       high: all.filter((m) => m.ap === "H").length, medium: all.filter((m) => m.ap === "M").length, low: all.filter((m) => m.ap === "L").length },

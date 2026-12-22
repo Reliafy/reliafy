@@ -39,7 +39,8 @@ row each, the way an FMEA worksheet reads.
    *Seal leaks*, *Bearing seizes*. The function's **Details** lists its failure modes
    too, with an add row at the end of the list.
 3. Open a failure mode to fill in the rest beside the table, or double-click a cell to
-   edit it in place.
+   edit it in place. **Tab** keeps what you typed and moves to the next cell, so a row
+   can be filled in like a spreadsheet.
 
 The columns beside the tree are the worksheet:
 
@@ -134,8 +135,9 @@ per severity class.
 Pick a position row on the FME(C)A tab and its Details show the **criticality
 matrix**: severity across, occurrence down, and in each cell how many of the
 position's failure modes (and those of the positions inside it) fall there,
-shaded by the worst action priority among them. Under it, the modes are
-listed by criticality, highest first.
+shaded by the worst action priority among them. Under it, **Highest first**
+lists the scored modes by action priority, then RPN: where to start. The modes
+with a criticality are then listed by it, highest first.
 
 If a mode has no failure rate, or is
 missing its mode ratio, loss probability or operating time, the

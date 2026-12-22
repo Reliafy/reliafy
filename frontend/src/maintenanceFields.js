@@ -116,7 +116,8 @@ export function lastedText(row) {
   const days = (n) => `${formatCount(n)} ${n === 1 ? "day" : "days"}`;
   if (row.from_precision === "unknown") return `after at least ${days(row.x)}`;
   if (row.xl != null && row.xr != null && row.xl !== row.xr) return `after ${formatCount(row.xl)} to ${days(row.xr)}`;
-  return `after ${days(row.x)}`;
+  const years = row.x >= 730 ? ` (${formatFixed(row.x / 365.25, { decimals: 1 })} years)` : "";
+  return `after ${days(row.x)}${years}`;
 }
 
 export function lifeOutcomeText(row, fmt = (d) => d) {

@@ -270,8 +270,10 @@ function TaskCell({ col, r }) {
 // `onCommit` returns true (kept), the reason it isn't (a string), or a promise
 // of either (the Explorer writes at once): meanwhile the cell keeps the text
 // as typed (read-only, so it's sent once), and if it isn't saved it stays open
-// with that text, to try again or Escape.
-export function CellEditor({ col, r, onCommit, onCancel }) {
+// with that text, to try again or Escape. `onTab(1 | -1)` gives what opens
+// the row's next (previous) cell, or null; `onLost(reason)` says why a value
+// left with Tab wasn't saved.
+export function CellEditor({ col, r, onCommit, onCancel, onTab = null, onLost = null }) {
   const d = r.ref.decision || {};
   // The column itself says which field it edits (the RCM's and the FME(C)A's
   // columns alike): a decision's field, or the mode's own.
@@ -285,18 +287,20 @@ export function CellEditor({ col, r, onCommit, onCancel }) {
   // reason, as the drag refusal shows), the cell outlined red, its text kept.
   const [refused, setRefused] = useState(null);
   const done = useRef(false);
+  const left = useRef(false);
   const field = useRef(null);
   const commit = (v = value) => {
     if (done.current) return;
     if (String(v) === String(start)) { done.current = true; onCancel(); return; }
     const out = onCommit(v);
     if (out === true) done.current = true;
-    else if (typeof out === "string") { setRefused(out); field.current?.focus({ preventScroll: true }); }
+    else if (typeof out === "string") { setRefused(out); field.current?.focus({ preventScroll: true }); return false; }
     else if (out && typeof out.then === "function") {
       done.current = true;
       setBusy(true);
       out.then((ok) => {
         if (ok === true) return;
+        if (left.current) { onLost?.(`${label}: ${ok || "not saved."}`); return; }
         done.current = false;
         setBusy(false);
         if (typeof ok === "string") setRefused(ok);
@@ -308,6 +312,16 @@ export function CellEditor({ col, r, onCommit, onCancel }) {
     e.stopPropagation();
     if (e.key === "Enter") { e.preventDefault(); commit(); }
     if (e.key === "Escape") { e.preventDefault(); done.current = true; onCancel(); }
+    // Tab goes on to the row's next cell, as in a spreadsheet: this one is kept as it goes. A
+    // value refused at once keeps its cell; past the row's last cell, Tab leaves the table.
+    if (e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey && onTab) {
+      const next = onTab(e.shiftKey ? -1 : 1);
+      if (!next) return;
+      e.preventDefault();
+      if (busy || commit() === false) return;
+      left.current = true;
+      next();
+    }
   };
   const label = `${col.label} of ${nameOf(r) || LEVEL_OF[r.type].label.toLowerCase()}`;
   // A date cell: the shared date field (day first, whatever the browser's language), typed.

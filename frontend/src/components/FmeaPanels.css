@@ -5,7 +5,12 @@
 
 /* S, O and D side by side (they're read together); one under another on a phone. */
 .fm-scores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
-@media (max-width: 720px) { .fm-scores { grid-template-columns: 1fr; } }
+/* Three narrow fields: the tick alone, since "Saved" ran over the label (a screen reader still hears it). */
+.fm-scores .field-saved { width: 1em; overflow: hidden; white-space: nowrap; }
+@media (max-width: 720px) {
+  .fm-scores { grid-template-columns: 1fr; }
+  .fm-scores .field-saved { width: auto; }
+}
 .fm-preview {
   display: flex;
   flex-wrap: wrap;
@@ -85,7 +90,8 @@
 .fm-rank-box thead th { white-space: nowrap; }
 .fm-rank-nm th { padding-bottom: 0; border-bottom: 0; overflow-wrap: anywhere; }
 .fm-rank-box tbody + tbody .fm-rank-nm th { border-top: 1px solid var(--table-row-line); }
-.fm-rank-nm .link { text-align: left; }
+.fm-rank-nm .link,
+.fm-first-nm { text-align: left; overflow-wrap: anywhere; }
 
 /* The print view (FmeaPrint.jsx): one plain full-width worksheet, the shared table
    (src/table.css). Long text wraps in its cell, read from the top; a function's row is shaded. */
