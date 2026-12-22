@@ -59,7 +59,7 @@ PUBLIC_COLLECTIONS = {
 
 # Fields stripped (recursively) from public payloads: identities and
 # account-relative flags that mean nothing to an anonymous viewer.
-PRIVATE_KEYS = {"owner_id", "updated_by", "shared_by", "read_only", "recipient_email"}
+PRIVATE_KEYS = {"owner_id", "updated_by", "edited_by", "shared_by", "read_only", "recipient_email"}
 
 # ---- limits ------------------------------------------------------------------
 

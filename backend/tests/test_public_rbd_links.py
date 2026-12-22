@@ -111,6 +111,7 @@ def test_rbd_public_payload_has_no_identities_or_saved_ids(client):
     r = client.get(f"/api/public/{token}")
     body = r.text
     assert "owner_id" not in body and "updated_by" not in body and "read_only" not in body
+    assert "edited_by" not in body and "Ann" not in body
     assert A not in body and "a@x.com" not in body
     # Saved-model references are the owner's artifact ids — not shared.
     assert "modelId" not in body and "model-ctrl" not in body
