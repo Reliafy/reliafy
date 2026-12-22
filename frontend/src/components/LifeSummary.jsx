@@ -337,7 +337,10 @@ export default function LifeAside({ result, split = null, bestFit = false, compa
       {caveat && <div className="life-reading caveat">{result.fit_warning}</div>}
       {/* Warnings about the fit itself (a whole-line distribution's chance of failing before 0, data with
           no spread): beside the numbers, not only on Diagnostics. */}
-      {(result.warnings || []).map((w) => <div key={w} className="life-reading caveat">{w}</div>)}
+      {(result.warnings || []).map((w) => (
+        // Rows converted to one unit, as their own column says: a note of what was done, not a warning.
+        w === result.unit_conversion?.note ? <p key={w} className="life-method text-muted xs">{w}</p>
+          : <div key={w} className="life-reading caveat">{w}</div>))}
       {showUse && <ModelNextSteps result={result} modelId={modelId} onUse={onUse} />}
       {method && <p className="life-method text-muted xs">{method} fit{result.mpp?.words ? `: ${result.mpp.words}` : ""}.</p>}
       {readingOpen && reading && (

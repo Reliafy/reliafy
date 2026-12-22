@@ -174,7 +174,7 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
 
 function WarningCard({ result }) {
   const warnings = [result.fit_warning && !result.no_finite_maximum ? result.fit_warning : null, ...(result.warnings || [])]
-    .filter(Boolean);
+    .filter((w) => w && w !== result.unit_conversion?.note); // a note, said beside the parameters
   if (!warnings.length) return null;
   return (
     <div className="life-reading caveat">

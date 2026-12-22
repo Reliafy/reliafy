@@ -135,11 +135,13 @@ export function DatasetRows({ datasetId }) {
   );
 }
 
-function FailuresTable({ result }) {
+function FailuresTable({ result, split = null }) {
   const e = result.plot?.empirical;
+  // One row for each time: failures at the same time share it.
+  const failed = Number((split || result.split)?.failed);
   const u = result.unit ? ` (${unitInText(result.unit)})` : "";
   return (
-    <ScrollCard title="The failures" sub={`${e.x.length} · fraction failed by each, from the data (${e.method}) and the model`}>
+    <ScrollCard title="The failures" sub={`${failed > e.x.length ? `${formatCount(failed)} at ${formatCount(e.x.length)} times` : e.x.length} · fraction failed by each, from the data (${e.method}) and the model`}>
       <table className="table table-compact">
         <thead><tr><th>Time{u}</th><th className="mf-num">Data</th><th className="mf-num">Model</th></tr></thead>
         <tbody>
@@ -337,7 +339,7 @@ function GroupFrailties({ frailty }) {
 export default function DataTab({ result, split, datasetId = null }) {
   const notes = howWords(result);
   let table = null;
-  if (result.plot?.empirical) table = <FailuresTable result={result} />;
+  if (result.plot?.empirical) table = <FailuresTable result={result} split={split} />;
   else if (result.estimate?.x?.length) table = <LifeTable result={result} />;
   else if (result.counts?.k?.length) table = <CountsTable result={result} />;
   else if (datasetId) table = <DatasetRows datasetId={datasetId} />;
