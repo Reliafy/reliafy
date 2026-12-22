@@ -63,7 +63,8 @@ export default function CompetingRisksPlot({ result, unit, stacked = true, downl
     if (showAll && (c.all || []).length) {
       traces.push({
         type: "scatter", mode: "lines", x, y: c.all, name: "any mode",
-        line: { color: DATA_INK, width: 1.5, dash: "dash", shape: "hv" },
+        // The total: a dash no single mode has until the sixth.
+        line: { color: DATA_INK, width: 1.5, dash: "longdashdot", shape: "hv" },
         hovertemplate: "any mode: %{y:.1%}<extra></extra>",
       });
     }

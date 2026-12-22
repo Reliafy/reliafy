@@ -74,7 +74,7 @@ export function SifAnswer({ safety, peak = null }) {
       label: "Target",
       value: <>SIL {safety.target_sil}: <b>{!met ? "not met" : optimistic ? "met, but optimistic" : "met"}</b></>,
     },
-    margin && { label: "Margin", value: margin },
+    margin && { label: "Against the limit", value: margin },
     pfd > 0 && { label: "Risk reduction", value: <>RRF <b>{formatNumber(1 / pfd)}</b></> },
     // The highest PFD(t) in a test cycle, just before a test (FSE-J01).
     peak && {

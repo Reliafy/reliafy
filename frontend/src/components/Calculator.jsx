@@ -734,11 +734,11 @@ export default function Calculator({ functions, unit, params, state, setState, n
     }
   });
 
-  // One curve needs no legend: the axis names it and the read-out above gives
-  // the band. Several (covariate combinations) get one inside the plot, in the
-  // corner the curves leave empty — top right where they fall (reliability,
-  // density), top left where they rise.
-  const showLegend = multi;
+  // One curve alone needs no legend: the axis names it. With a band or a bound (a
+  // dashed line nothing on screen named), or several curves (covariate combinations),
+  // one goes inside the plot, in the corner the curves leave empty — top right where
+  // they fall (reliability, density), top left where they rise.
+  const showLegend = multi || traces.some((tr) => tr.name && tr.name !== baseLabel);
   const falling = active === "sf" || active === "df";
 
   // Plot axis range: a single manual bound falls back to the data extent for

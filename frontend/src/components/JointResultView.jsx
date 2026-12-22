@@ -127,9 +127,11 @@ function RiskNow({ modelId, results, name, unitId, onUnitId, onEnter }) {
         <ScrollCard title="Running units' risk"
                     sub={`highest chance of failing in the next ${labels[col] || "stretch"} first; ties, shortest median life left first`}>
           {labels.length > 1 && (
-            <SegmentedControl size="sm" label="Rank by the chance of failing in the next" showLabel value={String(col)}
-                              onChange={(v) => setPicked(Number(v))}
-                              options={labels.map((l, i) => ({ value: String(i), label: l }))} />
+            <div className="mf-pad">
+              <SegmentedControl size="sm" label="Rank by the chance of failing in the next" showLabel value={String(col)}
+                                onChange={(v) => setPicked(Number(v))}
+                                options={labels.map((l, i) => ({ value: String(i), label: l }))} />
+            </div>
           )}
           <RiskTable rows={results.risk} labels={labels} unit={results.unit || ""} sortCol={col}
                      selected={unitId} onPick={onUnitId} live={!!modelId} />
