@@ -118,6 +118,11 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   const [startPct, setStartPct] = useState(initial?.start_chance != null ? String(roundSig(initial.start_chance * 100, 6)) : "");
   const startOk = startPctError(startPct) == null;
   const startsOn = repairable && !safety && !countKind;
+  // Where the typed figures came from ("Maker's datasheet, p. 4"), on the block's tip with its life.
+  // Sent only when it was changed here: what set a block up may have said its own source.
+  const [source, setSource] = useState(initial?.model_source ?? "");
+  const sourceExtras = initial?.label != null && source !== (initial?.model_source ?? "")
+    ? { model_source: source.trim() || null } : {};
   // Never fails (``state: "working"``): structure such as a frame or a base, left out of the model,
   // so it needs no life model or repair time. The same pin as the block's Status › Working.
   const [neverFails, setNeverFails] = useState(initial?.state === "working");
@@ -165,7 +170,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
       return { model: initial?.model ?? model ?? null, repair: undefined, label, extras: stateExtras };
     }
     if (!repairable) {
-      const more = { ...capExtras, ...stateExtras };
+      const more = { ...capExtras, ...stateExtras, ...sourceExtras };
       return { model, repair: undefined, label, extras: Object.keys(more).length ? more : undefined };
     }
     return {
@@ -175,7 +180,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
       extras: { ...(extras.extras || {}), instant_repair: instant || null,
                 repair_quality: processBlock ? null : quality.value,
                 replacement: processBlock ? replacement.value : null,
-                ...(startsOn ? { start_chance: startChanceValue(startPct) } : {}), ...capExtras, ...stateExtras },
+                ...(startsOn ? { start_chance: startChanceValue(startPct) } : {}), ...capExtras, ...stateExtras, ...sourceExtras },
     };
   };
   // The typed failure rate that looks like a mean life, if any (not yet confirmed).
@@ -389,6 +394,14 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
         </Panel.Section>
       )}
       {capacity && !safety && !degrading && <RbdCapacityFold initial={initial?.capacity} onChange={setCap} />}
+      {initial?.label != null && (
+        <Panel.Section title="Source" fold={false}>
+          <Field label="Where the figures came from" size="compact" optional
+                 help="A datasheet, a handbook or a person. It shows when you point at the block, here and on a page you share.">
+            <TextInput value={source} maxLength={200} placeholder="e.g. Maker’s datasheet, p. 4" onChange={(e) => setSource(e.target.value)} />
+          </Field>
+        </Panel.Section>
+      )}
       {repairable && <ExtrasErrors ctl={ctl} />}
       </>)}
     </FormModal>

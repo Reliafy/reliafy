@@ -767,3 +767,34 @@ test("a new diagram with repairs: asked at the start, exact said beside the figu
   await expect(answer).toContainText("While one block is down the others keep running");
   await expectHealthy(page, problems, { label: "a new repairable diagram" });
 });
+
+test("a block says where its figures came from", async ({ page, request, problems }) => {
+  const model = { kind: "parametric", distribution: "Weibull", distribution_id: "weibull", params: [{ name: "alpha", value: 900 }, { name: "beta", value: 2 }] };
+  const graph = { mode: "non-repairable", unit: "hours",
+    nodes: [{ id: "input", type: "input", position: { x: 0, y: 0 }, data: {} },
+      { id: "a", type: "component", position: { x: 200, y: 0 }, data: { label: "Seal", model } },
+      { id: "output", type: "output", position: { x: 400, y: 0 }, data: {} }],
+    edges: [{ id: "e1", source: "input", target: "a" }, { id: "e2", source: "a", target: "output" }] };
+  const made = await request.post("/api/rbds", { data: { name: `Source smoke ${Date.now()}`, graph } });
+  expect(made.ok()).toBeTruthy();
+  const { id } = await made.json();
+  try {
+    await open(page, `/systems/b/${id}`);
+    const seal = page.locator(".react-flow__node-component");
+    await seal.dblclick();
+    await page.getByLabel("Where the figures came from").fill("Maker's datasheet, p. 4");
+    await page.getByRole("button", { name: "Save block" }).click();
+    await expect(seal.locator("[title*=\"From: Maker's datasheet, p. 4\"]").first()).toBeAttached();
+    const saved = async () => (await (await request.get(`/api/rbds/${id}`)).json()).graph.nodes.find((n) => n.id === "a").data;
+    await expect.poll(async () => (await saved()).model_source).toBe("Maker's datasheet, p. 4");
+    expect((await saved()).model.params).toEqual(model.params);
+    // Emptied, it goes; the life stays.
+    await seal.dblclick();
+    await page.getByLabel("Where the figures came from").fill("");
+    await page.getByRole("button", { name: "Save block" }).click();
+    await expect.poll(async () => (await saved()).model_source ?? null).toBe(null);
+    await expectHealthy(page, problems, { label: "a block's source" });
+  } finally {
+    await request.delete(`/api/rbds/${id}`);
+  }
+});
