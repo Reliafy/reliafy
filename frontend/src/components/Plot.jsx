@@ -21,7 +21,7 @@ import Plotly from "plotly.js-basic-dist-min";
 import { downloadCsv } from "../csv.js";
 import { saveUrl } from "../download.js";
 import {
-  DATE_LOCALE, DOWNLOAD_ROW, INK, SURFACE, axisRanges, chartFileName, downloadCorner, minPlotSize, ownHeight, reachesCorner,
+  DATE_LOCALE, DOWNLOAD_ROW, INK, SURFACE, axisRanges, chartFileName, chartName, downloadCorner, minPlotSize, ownHeight, reachesCorner,
   resetZoomUpdate, shorterBy, smallValueAxes, themedConfig, themedLayout, zoomedAxes,
 } from "../plotTheme.js";
 
@@ -102,6 +102,7 @@ export default function Plot({
   onAfterPlot,
   onDoubleClick,
   fill = false,
+  label = "",
   className,
   ...rest
 }) {
@@ -191,6 +192,14 @@ export default function Plot({
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
   }, [fill]);
 
+  // Plotly's graph is a stack of unnamed drawings: one image with a name, for a screen reader.
+  const said = useMemo(() => chartName(label || download, merged, rest.data), [label, download, merged, rest.data]);
+  const name = useCallback((div) => {
+    div.setAttribute("role", "img");
+    div.setAttribute("aria-label", said);
+  }, [said]);
+  useEffect(() => { if (gd.current) name(gd.current); }, [name]);
+
   const plot = (
     <PlotlyPlot
       {...rest}
@@ -202,7 +211,7 @@ export default function Plot({
         ? { width: "100%", height: "100%", minWidth: least.width, minHeight: least.height, ...style }
         : { width: "100%", height: ownHeight(layout, ownRow ? DOWNLOAD_ROW : 0), minWidth: least.width, ...style }}
       useResizeHandler={useResizeHandler}
-      onInitialized={(fig, div) => { gd.current = div; measure(); checkZoom(div); onInitialized?.(fig, div); }}
+      onInitialized={(fig, div) => { gd.current = div; name(div); measure(); checkZoom(div); onInitialized?.(fig, div); }}
       // Also fired on every zoom, pan and double-click (react-plotly's update events).
       onUpdate={(fig, div) => { gd.current = div; measure(); checkZoom(div); onUpdate?.(fig, div); }}
       onAfterPlot={(...args) => { measure(); checkZoom(); onAfterPlot?.(...args); }}

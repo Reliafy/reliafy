@@ -231,6 +231,22 @@ export const dataPoints = role({
   marker: { color: DATA_INK, size: 7, line: { color: SURFACE, width: 1 } },
 });
 
+// The dash of the i-th of several lines that are secondary to a solid one (a diagram's blocks): with
+// its colour, so a reader who can't tell the colours, or a grey print, still matches line and legend.
+const DASHES = ["dot", "dash", "dashdot", "longdash", "longdashdot"];
+export const seriesDash = (i) => DASHES[i % DASHES.length];
+
+// What a chart is, in words, for a screen reader: its name (else its axes), then its lines.
+export function chartName(name, layout = {}, data = []) {
+  const title = (ax) => String(ax?.title?.text ?? ax?.title ?? "").replace(/<[^>]+>/g, " ").trim();
+  const y = title(layout?.yaxis);
+  const x = title(layout?.xaxis);
+  const what = name || (y && x ? `${y} against ${x}` : y || x);
+  const lines = [...new Set((data || []).filter((t) => t?.name && t.showlegend !== false).map((t) => String(t.name)))];
+  const shown = lines.length > 8 ? `${lines.slice(0, 8).join(", ")} and ${lines.length - 8} more` : lines.join(", ");
+  return [what || "Chart", lines.length > 1 ? shown : ""].filter(Boolean).join(": ");
+}
+
 // A line through observed data (e.g. an empirical step curve).
 export const dataLine = role({ mode: "lines", line: { color: DATA_INK, width: 1.5 } });
 

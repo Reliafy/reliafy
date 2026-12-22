@@ -6,7 +6,7 @@
 // fitted from the same log, ready to put on the blocks.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Plot from "./Plot.jsx";
-import { ACCENT, CATEGORY, DANGER, GRID } from "../plotTheme.js";
+import { ACCENT, CATEGORY, DANGER, GRID, SURFACE } from "../plotTheme.js";
 import Select from "./Select.jsx";
 import RbdEmptyState from "./RbdEmptyState.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
@@ -323,7 +323,10 @@ function TimelineChart({ history, labels }) {
       x: bars.map((b) => span(b.start, b.end)),
       customdata: bars.map((b) => [formatNumber(b.end - b.start, { sig: 4 }), b.ongoing ? " (still down)" : ""]),
       hovertemplate: `%{y}: down %{customdata[0]} ${unit}%{customdata[1]}<extra></extra>`,
-      marker: { color: planned ? PLANNED : FAIL, line: { width: 0 } },
+      // Planned ones are hatched as well as coloured, so the two differ in greyscale and in print.
+      marker: planned
+        ? { color: PLANNED, line: { color: PLANNED, width: 1 }, pattern: { shape: "/", size: 5, solidity: 0.4, bgcolor: SURFACE, fgcolor: PLANNED } }
+        : { color: FAIL, line: { width: 0 } },
       xaxis: "x",
       yaxis: "y",
       width: 0.6,

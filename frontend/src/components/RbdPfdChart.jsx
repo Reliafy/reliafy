@@ -40,6 +40,10 @@ export default function RbdPfdChart({ exact, safety, unit }) {
       xref: "paper", x: 1, xanchor: "left", xshift: 6, y: -(n + 0.5), yanchor: "middle", showarrow: false,
       text: `SIL ${n}`, font: { size: 12, color: MUTED },
     })),
+    ...(safety.pfd_avg != null ? [{
+      xref: "paper", x: 0, xanchor: "left", xshift: 4, y: Math.log10(safety.pfd_avg), yanchor: "bottom", showarrow: false,
+      text: "PFDavg", font: { size: 12, color: MUTED },
+    }] : []),
     ...(limit ? [{
       xref: "paper", x: 1, xanchor: "right", y: Math.log10(silLimit(limit)), yanchor: "bottom", showarrow: false,
       text: `SIL ${limit} limit`, font: { size: 12, color: DANGER },

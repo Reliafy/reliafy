@@ -95,6 +95,7 @@ html.print-layout :is(.public-page, .rc-view) .card { box-shadow: none; }
   :is(.public-page, .rc-view) .life-help,
   :is(.public-page, .rc-view) .tip-btn,
   :is(.public-page, .rc-view) .csv-btn,
+  :is(.public-page, .rc-view) :is(.more-btn, .ovm),
   :is(.public-page, .rc-view) .screen-only,
   :is(.public-page, .rc-view) .plot-option-row,
   :is(.public-page, .rc-view) .sign-in-note,

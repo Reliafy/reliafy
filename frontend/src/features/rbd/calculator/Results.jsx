@@ -3,7 +3,7 @@
 import Fold from "../../../components/ui/Fold.jsx";
 import { useMemo, useRef, useState } from "react";
 import Plot from "../../../components/Plot.jsx";
-import { COLORWAY, DATA_INK, fitLine, pointMarker, referenceShape } from "../../../plotTheme.js";
+import { COLORWAY, DATA_INK, fitLine, pointMarker, referenceShape, seriesDash } from "../../../plotTheme.js";
 import { takenAsNew } from "../../../rbdAgesNow.js";
 import { BandNote, BandTargets, bandTraces, hasBand } from "../../../components/RbdBand.jsx";
 import MethodTag from "../../../components/MethodTag.jsx";
@@ -208,7 +208,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
   // Confidence band (#103), when asked for: shaded under the system curve.
   const band = result.band || null;
 
-  // System curve plus a faint dotted curve per node.
+  // System curve plus a thinner broken curve per node.
   const traces = [
     ...bandTraces(band, x, active),
     fitLine({ x, y: sysY, line: { width: 2.5 }, name: "System", connectgaps: false }),
@@ -220,11 +220,11 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
       y,
       mode: "lines",
       // Past the series colours, blocks are plain ink (colours aren't reused).
-      line: { color: NODE_COLORS[i] || DATA_INK, width: 1.25, dash: "dot" },
+      // Each has a dash of its own too, so they're told apart without colour.
+      line: { color: NODE_COLORS[i] || DATA_INK, width: 1.5, dash: seriesDash(i) },
       name: n.label,
       type: "scatter",
       connectgaps: false,
-      opacity: 0.8,
     });
   });
   if (sysAtT != null) {

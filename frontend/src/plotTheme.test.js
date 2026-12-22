@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readStyles } from "./styles/chain.js";
 import {
-  DOWNLOAD_OVER, DOWNLOAD_ROW, MIN_PLOT_AREA, PLOTLY_HEIGHT, downloadCorner, logTicks, minPlotSize, ownHeight, probabilityHoverText, reachesCorner, shorterBy, themedLayout,
+  DOWNLOAD_OVER, DOWNLOAD_ROW, MIN_PLOT_AREA, PLOTLY_HEIGHT, chartName, downloadCorner, logTicks, minPlotSize, ownHeight, probabilityHoverText, reachesCorner, seriesDash, shorterBy, themedLayout,
 } from "./plotTheme.js";
 
 const box = (left, top, width, height = 14) => ({ left, top, right: left + width, bottom: top + height });
@@ -223,4 +223,17 @@ test("every new figure is redrawn from its data, so an axis can't keep Plotly's 
   assert.match(src, /datarevision: nextRevision\(\)/);
   assert.match(src, /datarevision: nextRevision\(\) \}\), \[merged, rest\.data\]\)/);
   assert.match(src, /layout=\{drawn\}/);
+});
+
+test("a chart says what it is: its name, else its axes, then its lines", () => {
+  const layout = { xaxis: { title: { text: "t (Hours)" } }, yaxis: { title: { text: "Reliability, R(t)" } } };
+  assert.equal(chartName("Pumps — probability plot", layout, [{ name: "Fit" }]), "Pumps — probability plot");
+  assert.equal(chartName("", layout, [{ name: "System" }, { name: "Pump" }, { x: [1] }, { name: "edge", showlegend: false }]),
+    "Reliability, R(t) against t (Hours): System, Pump");
+  assert.match(chartName("", layout, Array.from({ length: 10 }, (_, i) => ({ name: `B${i}` }))), /B7 and 2 more$/);
+  assert.equal(chartName(null, undefined, undefined), "Chart");
+});
+
+test("neighbouring blocks' lines never share a dash", () => {
+  for (let i = 0; i < 12; i += 1) assert.notEqual(seriesDash(i), seriesDash(i + 1));
 });

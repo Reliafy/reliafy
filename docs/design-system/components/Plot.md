@@ -6,7 +6,11 @@ Every trace takes its colour and style from the role helpers in `plotTheme.js`; 
 
 ## Props
 
-`data`, `layout`, `config` (merged over the theme's), `download` (the chart's name: adds PNG and SVG buttons), `csv` (`{ rows, filename }`: adds a CSV button), `fill` (take the container's height, for the model pages), `className`, and Plotly's own events (`onUpdate`, `onRelayout`, `onClick`, …).
+`data`, `layout`, `config` (merged over the theme's), `download` (the chart's name: adds PNG and SVG buttons), `csv` (`{ rows, filename }`: adds a CSV button), `fill` (take the container's height, for the model pages), `label` (what the chart is, for a screen reader, when neither its `download` name nor its axis titles say it), `className`, and Plotly's own events (`onUpdate`, `onRelayout`, `onClick`, …).
+
+## Its name
+
+Every chart is one image to a screen reader, named by `Plot.jsx`: `label`, else `download`, else its axis titles ("Reliability, R(t) against t (Hours)"), then its lines. A chart whose axes don't say what it shows passes `label`.
 
 ## Downloads
 

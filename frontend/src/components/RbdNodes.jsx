@@ -240,14 +240,14 @@ function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false 
   else if (repairable && !data.repair && !data.instant_repair) {
     body = (
       <>
-        <div className="rbd-comp-model one-line">{life}</div>
+        <div className="rbd-comp-model">{life}</div>
         <div className="rbd-comp-empty warn">No repair time — double-click</div>
       </>
     );
   } else if (repairable) {
     body = (
       <>
-        <div className="rbd-comp-model one-line">{life}</div>
+        <div className="rbd-comp-model">{life}</div>
         <div className="rbd-comp-model one-line">{rep}</div>
       </>
     );
