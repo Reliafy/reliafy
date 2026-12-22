@@ -16,7 +16,7 @@ import Callout from "../components/ui/Callout.jsx";
 import { TextArea, TextInput } from "../components/ui/Controls.jsx";
 import Field from "../components/ui/Field.jsx";
 import { capReason } from "../plan.js";
-import { NewCapNotice, StorageCapNotice, useCapReached } from "../components/StorageCap.jsx";
+import { NewCapNotice, StorageCapNotice, usePlaces } from "../components/StorageCap.jsx";
 
 import Section from "../components/ui/Section.jsx";
 // The RCM section's landing page, its studies: rollup badge strip per study, create modal, free-plan cap
@@ -48,7 +48,7 @@ export default function RcmHome() {
       .catch(setLoadError);
   }, []);
   useEffect(() => refresh(), [refresh]);
-  const full = useCapReached("rcm_studies", studies); // the Free plan's place for one is taken
+  const { hit: full, last } = usePlaces("rcm_studies", studies); // the Free plan's place for one
 
   // FormModal sends it once, says "Creating…" and shows a refusal, the free plan's limit too.
   const onCreate = async () => {
@@ -169,6 +169,7 @@ export default function RcmHome() {
           pendingLabel="Creating…"
           canSubmit={!full && !!name.trim()}
           missing={full ? capReason("rcm_studies", full) : name.trim() ? "" : "Name the study to create it."}
+          note={last}
           submitOnEnter
           onSubmit={onCreate}
         >

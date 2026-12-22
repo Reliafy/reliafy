@@ -9,7 +9,7 @@ import { createAutosaver, leaveLosesChanges, savePending, unloadAction } from ".
 import { RBD_CALCULATED_EVENT } from "../../../rbdBuilderOps.js";
 import { autosaveActive, editedOf, rbdSaveSnapshot, rbdSaveStatus } from "../../../rbdSaveState.js";
 import { leaveConfirm } from "../../../confirm.js";
-import { useBackGuard } from "../../../useLeaveGuard.js";
+import { askOnce, opensBeside, useBackGuard } from "../../../useLeaveGuard.js";
 import { useUnsavedSignal } from "../../../useUnsavedSignal.js";
 
 const NO_OP = () => {};
@@ -197,11 +197,12 @@ export default function useSaving({
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = e.target?.closest?.("a[href]");
       if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download")) return;
+      if (opensBeside(a, e)) return;
       const url = new URL(a.href, window.location.href);
       if (url.origin !== window.location.origin || url.pathname === window.location.pathname) return;
       e.preventDefault();
       e.stopPropagation();
-      const ask = () => askRef.current().then((ok) => { if (ok) leave(url); });
+      const ask = () => askOnce(askRef.current).then((ok) => { if (ok) leave(url); });
       // Autosave on: save what waits first, then go; ask only if that save fails.
       if (losesChanges) { ask(); return; }
       const saver = saverRef.current;

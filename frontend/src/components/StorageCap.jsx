@@ -6,20 +6,42 @@ import Callout, { InlineError } from "./ui/Callout.jsx";
 import ProPrompt from "./ui/ProPrompt.jsx";
 import Button from "./ui/Button.jsx";
 import { isRetryable, plainLoadError } from "./loadFailed.js";
-import { CAPPED_KINDS, capPhrase, errorText, isCapRefusal, storageCapReached } from "../plan.js";
+import { CAPPED_KINDS, capPhrase, capReason, errorText, isCapRefusal, lastPlaceNote, storageCapReached } from "../plan.js";
 
-// {used, cap} when the plan's storage limit for ``kind`` is used up, else null (Pro, self-hosted, or
-// not read yet, or in a team's workspace, which has no limits).
-export function useCapReached(kind, refreshKey = 0) {
+// The Free plan's places for ``kind``: ``hit`` ({used, cap}) when they're all taken, and ``last``, the
+// words to say beside the save that takes the last one (plan.js lastPlaceNote). Both null on Pro,
+// self-hosted, not read yet, or in a team's workspace, which has no limits.
+const NO_LIMIT = { hit: null, last: null };
+export function usePlaces(kind, refreshKey = 0) {
   const config = useAppConfig();
-  const [hit, setHit] = useState(null);
+  const [places, setPlaces] = useState(NO_LIMIT);
   useEffect(() => {
     if (!config.billing || getWorkspace() !== "personal") return undefined;
     let alive = true;
-    getBilling().then((b) => { if (alive) setHit(storageCapReached(b, kind)); }).catch(() => {});
-    return () => { alive = false; };
+    let full = false;
+    const read = () => getBilling().then((b) => {
+      if (!alive) return;
+      const hit = storageCapReached(b, kind);
+      full = !!hit;
+      setPlaces({ hit, last: lastPlaceNote(b, kind) });
+    }).catch(() => {});
+    read();
+    // Back from another tab with Pro taken, or one deleted: a greyed Save comes back by itself.
+    const again = () => { if (full) read(); };
+    window.addEventListener("focus", again);
+    return () => { alive = false; window.removeEventListener("focus", again); };
   }, [config.billing, kind, refreshKey]);
-  return hit;
+  return places;
+}
+
+// {used, cap} when the plan's storage limit for ``kind`` is used up, else null.
+export const useCapReached = (kind, refreshKey = 0) => usePlaces(kind, refreshKey).hit;
+
+// The asset tree's limit in a form that adds a line: ``hit`` for its TreeCapNotice, and ``why`` its
+// submit is greyed (null with room).
+export function useTreeFull() {
+  const hit = useCapReached("tree_lines");
+  return { hit, why: capReason("tree_lines", hit) || null };
 }
 
 // The asset tree's limit, where a line would be added (a position, an item to fit, a location): said
@@ -87,7 +109,7 @@ export function UploadCapNotice({ fit = false, onNavigate = null }) {
       {fit ? "A file or pasted values are saved as a dataset first, so a new one can't be added now. You can still fit "
         + "a dataset under Saved data. To add a new one, delete one you no longer need in "
         : "To add a new one, delete one you no longer need in "}
-      <Link to="/data" onClick={onNavigate || undefined}>your datasets</Link>, or see Pro, which has no limit on them.
+      <Link to="/data" data-new-tab="" onClick={onNavigate || undefined}>your datasets</Link>, or see Pro, which has no limit on them.
     </StorageCapNotice>
   );
 }

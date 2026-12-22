@@ -7,7 +7,9 @@ import {
 } from "../api.js";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
-import { CapRefusal, NewCapNotice } from "../components/StorageCap.jsx";
+import { CapRefusal, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import { capReason } from "../plan.js";
+import Button from "../components/ui/Button.jsx";
 import Field from "../components/ui/Field.jsx";
 import { TextArea, TextInput } from "../components/ui/Controls.jsx";
 import InputGroup, { Addon } from "../components/ui/InputGroup.jsx";
@@ -72,6 +74,8 @@ export default function ReliabilityPredictionNew() {
   const [capError, setCapError] = useState(null); // a save refused at the Free storage limit
   const [conditionsOf, setConditionsOf] = useState(null); // the line whose NSWC-11 conditions are open
   const [saving, setSaving] = useState(false);
+  const places = usePlaces("reliability_predictions"); // the Free plan's places
+  const full = editing ? null : places.hit; // a change to one that's saved takes no place
 
   useEffect(() => {
     getPredictionEnvironments()
@@ -194,7 +198,7 @@ export default function ReliabilityPredictionNew() {
   const typed = lines.filter((l) => String(l.name || "").trim());
   const assigned = typed.filter((l) => !l.excluded && (l.record_id || String(l.user_rate ?? "").trim() !== "")).length;
   const leftOut = typed.filter((l) => l.excluded).length;
-  const canSave = Boolean(results && !stale && name.trim() && !problem);
+  const canSave = Boolean(!full && results && !stale && name.trim() && !problem);
 
   if (loadError) {
     return (
@@ -213,9 +217,13 @@ export default function ReliabilityPredictionNew() {
         title={editing ? `Edit ${editing.name}` : "New prediction"}
         badges={editing ? null : (fromId ? <Chip>Copy</Chip> : null)}
         meta={<>A parts count: each line's handbook rate for the environment × a quality factor × its quantity, added up. <ShowMe help={HELP} /></>}
-        primary={<button onClick={save} disabled={!canSave || saving}>{saving ? "Saving…" : editing ? "Save changes" : "Save prediction"}</button>}
+        primary={(
+          <Button onClick={save} disabled={!canSave || saving} reason={capReason("reliability_predictions", full) || null}>
+            {saving ? "Saving…" : editing ? "Save changes" : "Save prediction"}
+          </Button>
+        )}
       />
-      {!editing && <NewCapNotice kind="reliability_predictions" can="work one out here" />}
+      {!editing && <NewCapNotice kind="reliability_predictions" can="work one out here" hit={full} />}
 
       <div className="pred-grid">
         <Card as="section" className="pred-setup stack gap-3">

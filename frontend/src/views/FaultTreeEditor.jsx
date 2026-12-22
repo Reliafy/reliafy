@@ -33,8 +33,9 @@ import {
   moveRow, nodeOf, outdentRow, outlineRows, plainUnit, removeRow, rename, setDormancy, setEventData, setGate,
   rbdBlocker, treeIssues, voteWarnings, withEvaluateAt,
 } from "../faultTree.js";
-import { ErrorNotice, NewCapNotice } from "../components/StorageCap.jsx";
-import { isCapRefusal } from "../plan.js";
+import { ErrorNotice, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import { capReason, isCapRefusal } from "../plan.js";
+import Button from "../components/ui/Button.jsx";
 import "../components/RbdFaultTree.css";
 import "./FaultTree.css";
 import Loading from "../components/ui/Loading.jsx";
@@ -372,6 +373,8 @@ export default function FaultTreeEditor() {
   }, [routeId, isNew, attempt]);
 
   const readOnly = !!doc?.read_only; // a sample: edits are kept by "Save a copy"
+  const room = usePlaces("fault_trees", doc?.id); // the Free plan's places
+  const full = !doc || doc.read_only ? room.hit : null; // a save that makes a new one
   const rows = useMemo(() => outlineRows(tree), [tree]);
   const issues = useMemo(() => treeIssues(tree), [tree]);
   // Open as RBD greyed with its reason when the tree has gates a block diagram can't draw (DES-J11).
@@ -459,7 +462,7 @@ export default function FaultTreeEditor() {
       // The first save asks for the tree's name, starting from the top event's.
       const top = nodeOf(tree, tree.top)?.label?.trim();
       const answer = await askText({
-        title: "Save this fault tree", label: "Fault tree name", confirmLabel: "Save",
+        title: "Save this fault tree", body: room.last || undefined, label: "Fault tree name", confirmLabel: "Save",
         value: name === UNTITLED && top && top !== "Top event" ? top : name,
       });
       if (answer == null || !String(answer).trim()) return;
@@ -550,9 +553,9 @@ export default function FaultTreeEditor() {
         </>}
         meta={`${nGates} gate${nGates === 1 ? "" : "s"} · ${nEvents} basic event${nEvents === 1 ? "" : "s"}${tree.unit ? ` · ${tree.unit}` : ""}`}
         primary={
-          <button onClick={save} disabled={saving || (!dirty && !!doc && !readOnly)}>
+          <Button onClick={save} disabled={saving || !!full || (!dirty && !!doc && !readOnly)} reason={capReason("fault_trees", full) || null}>
             {saving ? "Saving…" : readOnly ? "Save a copy" : "Save"}
-          </button>
+          </Button>
         }
         actions={doc && (
           <>
@@ -584,7 +587,7 @@ export default function FaultTreeEditor() {
       {doc?.rbd_id && (
         <p className="text-muted">An RBD was made from this tree: <a href={`/systems/b/${doc.rbd_id}`} onClick={(e) => { e.preventDefault(); navigate(`/systems/b/${doc.rbd_id}`); }}>open it</a>. It doesn't follow later edits to the tree.</p>
       )}
-      {isNew && !doc && !isCapRefusal(error) && <NewCapNotice kind="fault_trees" can="build one and see its results here" />}
+      {isNew && !doc && !isCapRefusal(error) && <NewCapNotice kind="fault_trees" can="build one and see its results here" hit={room.hit} />}
       <ErrorNotice error={error} />
 
       <div className="ft-layout">

@@ -52,7 +52,7 @@ export const CAPPED_KINDS = [
   ["degradation_models", "Degradation models", "degradation model", "degradation models"],
   ["tracked_items", "Tracked items", "tracked item", "tracked items"],
   ["rcm_studies", "RCM studies", "RCM study", "RCM studies"],
-  ["fleets", "Failure forecasts", "failure forecast", "failure forecasts"],
+  ["fleets", "Fleet forecasts", "fleet forecast", "fleet forecasts"],
   ["outage_logs", "Outage logs", "outage log", "outage logs"],
   ["fault_trees", "Fault trees", "fault tree", "fault trees"],
   ["reliability_predictions", "Reliability predictions", "reliability prediction", "reliability predictions"],

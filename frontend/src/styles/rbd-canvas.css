@@ -659,7 +659,7 @@
 /* The hint says how to connect for the pointer in use: a mouse and
    keyboard, or a finger. */
 .rbd-hint-touch { display: none; }
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 720px) {
   .rbd-hint-mouse { display: none; }
   .rbd-hint-touch { display: inline; }
 }

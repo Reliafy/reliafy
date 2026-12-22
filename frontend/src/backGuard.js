@@ -48,6 +48,18 @@ export function createBackGuard(win) {
     win.history.go(-steps);
   }, true);
   return {
+    // A question asked for another reason (a link, a dialog's Escape), with Back held while it's up:
+    // Back then would have asked it a second time, and left the second one over the next page.
+    // Resolves false at once when a question is already up.
+    async question(ask) {
+      if (asking) return false;
+      asking = true;
+      try {
+        return await ask();
+      } finally {
+        asking = false;
+      }
+    },
     hold(guard) {
       guards.add(guard);
       return () => { guards.delete(guard); };

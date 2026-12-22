@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
-import { getBilling, getWorkspace } from "../api.js";
+import { useState } from "react";
 import FormModal from "./ui/FormModal.jsx";
-import { ErrorNotice, NewCapNotice, useCapReached } from "./StorageCap.jsx";
-import { capReason, isCapRefusal, lastPlaceNote } from "../plan.js";
+import { ErrorNotice, NewCapNotice, usePlaces } from "./StorageCap.jsx";
+import { capReason, isCapRefusal } from "../plan.js";
 import Field from "./ui/Field.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 
@@ -16,16 +15,8 @@ export default function RbdSaveModal({ initialName, onClose, onSubmit, asNew = f
   const [cap, setCap] = useState(initialError && isCapRefusal(initialError) ? initialError : null);
   const [earlier, setEarlier] = useState(initialError && !isCapRefusal(initialError) ? initialError : null);
 
-  // The Free plan's last place, said before it's taken. Not read: the dialog stands without it.
-  const [last, setLast] = useState(null);
-  useEffect(() => {
-    if (getWorkspace() !== "personal") return undefined; // a team's has no limits
-    let live = true;
-    getBilling().then((b) => live && setLast(lastPlaceNote(b, "rbds"))).catch(() => {});
-    return () => { live = false; };
-  }, []);
-
-  const full = useCapReached("rbds"); // no place left for it
+  // No place left for it, or the Free plan's last one, said before it's taken.
+  const { hit: full, last } = usePlaces("rbds");
 
   const submit = async () => {
     setCap(null);

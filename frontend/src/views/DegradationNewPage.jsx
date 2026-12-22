@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Fold from "../components/ui/Fold.jsx";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { DataSourceStep } from "../components/DatasetPicker.jsx";
-import { ErrorNotice, NewCapNotice } from "../components/StorageCap.jsx";
+import { ErrorNotice, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import Button from "../components/ui/Button.jsx";
+import { capReason } from "../plan.js";
 import {
   getDataset,
   getDegradationOptions,
@@ -52,6 +54,7 @@ export default function DegradationNewPage() {
   const [params] = useSearchParams();
   const fromData = params.get("dataset");
   const [step, setStep] = useState(1);
+  const room = usePlaces("degradation_models"); // the Free plan's places
   // A file to save as a dataset first (the upload screen), then fit from.
   const [pending, setPending] = useState(null);
   const [datasetId, setDatasetId] = useState(null);
@@ -213,9 +216,10 @@ export default function DegradationNewPage() {
         : thresholdBlocks ? "First enter the failure threshold." : null;
     nav = (<><button className="secondary" onClick={goBack} disabled={loading}>Back</button>
       {why && <InlineError as="span" warning className="ds-next-why">{why}</InlineError>}
-      <button onClick={onFit} disabled={loading || !name.trim() || !!why}>
+      {room.last && <span className="text-muted sm">{room.last}</span>}
+      <Button onClick={onFit} disabled={loading || !!room.hit || !name.trim() || !!why} reason={capReason("degradation_models", room.hit) || null}>
         {loading ? "Fitting…" : "Fit and save"}
-      </button></>);
+      </Button></>);
   }
 
   // Folded, Advanced says what was changed from its defaults (Weibull, method of moments).
@@ -251,7 +255,7 @@ export default function DegradationNewPage() {
         title="Fit a degradation model"
         meta="Pick readings taken over time, say the level that counts as a failure, then fit and save."
       />
-      <NewCapNotice kind="degradation_models" can="fit one and see its results here" />
+      <NewCapNotice kind="degradation_models" hit={room.hit} />
 
       <Card className="fit-flow">
         <div className="fit-flow-head">{stepper}</div>

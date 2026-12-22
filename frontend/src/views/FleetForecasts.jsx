@@ -25,7 +25,7 @@ import { Checkbox, TextInput } from "../components/ui/Controls.jsx";
 import Field from "../components/ui/Field.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import { capReason } from "../plan.js";
-import { NewCapNotice, StorageCapNotice, useCapReached } from "../components/StorageCap.jsx";
+import { NewCapNotice, StorageCapNotice, usePlaces } from "../components/StorageCap.jsx";
 
 // A forecast's row figure: "≈ 40.3 in 12 months" as last worked out (the list works nothing out:
 // opening a forecast does), or why there isn't one.
@@ -134,7 +134,7 @@ export default function FleetForecasts() {
       .catch(setLoadError);
   }, []);
   useEffect(() => refresh(), [refresh]);
-  const full = useCapReached("fleets", fleets); // the Free plan's place for one is taken
+  const { hit: full, last } = usePlaces("fleets", fleets); // the Free plan's place for one
 
   // ``preset`` (a model's "Forecast a fleet", #294): that model chosen and
   // the forecast named after it.
@@ -236,7 +236,7 @@ export default function FleetForecasts() {
       />
 
       {error && <Callout tone="danger">{error}</Callout>}
-      <StorageCapNotice kind="fleets" one="failure forecast" many="failure forecasts" refreshKey={fleets} />
+      <StorageCapNotice kind="fleets" one="fleet forecast" many="fleet forecasts" refreshKey={fleets} />
 
       {/* The fleets are the page's list, on the page (ListPage.md); with Maintenance the position
           classes follow as a second list, a Section of their own. */}
@@ -262,7 +262,7 @@ export default function FleetForecasts() {
           noun={["forecast", "forecasts"]}
           help={HELP}
           empty={{
-            title: "No failure forecasts yet",
+            title: "No fleet forecasts yet",
             body: "Create one from a saved model, for items replaced or repaired when they fail, and list the items you have in service.",
             action: newForecast,
           }}
@@ -298,12 +298,13 @@ export default function FleetForecasts() {
 
       {modalOpen && (
         <FormModal
-          title="New failure forecast"
+          title="New fleet forecast"
           onClose={closeCreate}
           submitLabel="Create forecast"
           pendingLabel="Creating…"
           canSubmit={!full && !!name.trim() && !!modelId}
           missing={full ? capReason("fleets", full) : !name.trim() ? "Name the forecast to create it." : !modelId ? "Choose the model to forecast with." : ""}
+          note={last}
           submitOnEnter
           onSubmit={onCreate}
         >

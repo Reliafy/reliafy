@@ -28,7 +28,9 @@ import MeasurementsReadingChange from "../components/MeasurementsReadingChange.j
 import ProTag from "../components/ProTag.jsx";
 import { formatCount } from "../format.js";
 import { InlineError } from "../components/ui/Callout.jsx";
-import { ErrorNotice, NewCapNotice } from "../components/StorageCap.jsx";
+import { ErrorNotice, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import Button from "../components/ui/Button.jsx";
+import { capReason } from "../plan.js";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import Card, { CardHeader } from "../components/ui/Card.jsx";
 import ProPrompt from "../components/ui/ProPrompt.jsx";
@@ -69,6 +71,7 @@ function describe(part) {
 export default function JointNewPage() {
   const navigate = useNavigate();
   const [datasets, setDatasets] = useState(null); // null while the list loads
+  const room = usePlaces("models"); // the Free plan's places
   const [opts, setOpts] = useState(null);
   const [dataset, setDataset] = useState(null); // {id, name, life, reads, combined, missing}
   const [detail, setDetail] = useState(null); // the dataset's detail (getDataset)
@@ -259,7 +262,7 @@ export default function JointNewPage() {
         title="New condition and life model"
         meta="Fits how a reading drifts on each unit and how the risk of failing rises with it, together."
       />
-      <NewCapNotice kind="models" can="fit one and see its results here" />
+      <NewCapNotice kind="models" hit={room.hit} />
 
       <Card>
         <h2>1. Your dataset</h2>
@@ -455,9 +458,11 @@ export default function JointNewPage() {
             <button type="button" className="secondary" disabled={!mapped || !!busy} onClick={onCheck}>
               {busy === "check" ? "Checking…" : "Check data"}
             </button>
-            <button type="button" disabled={!mapped || !name.trim() || !!busy || !!linkProblem || !!exposure.error} onClick={onFit}>
+            {/* The fit is saved as it ends, so with no place left for it there's no fit either. */}
+            <Button disabled={!mapped || !!room.hit || !name.trim() || !!busy || !!linkProblem || !!exposure.error} onClick={onFit}
+                    reason={capReason("models", room.hit) || null}>
               {busy === "fit" ? "Fitting…" : <>Fit model<ProTag /></>}
-            </button>
+            </Button>
             {busy === "fit" && (
               <button type="button" className="secondary" onClick={cancelFit}>
                 Cancel

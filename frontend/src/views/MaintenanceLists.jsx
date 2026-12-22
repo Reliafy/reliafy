@@ -29,7 +29,7 @@ import MaintenancePhotos from "../components/MaintenancePhotos.jsx";
 import { PlusIcon, RowLink, rowOpen } from "../components/LibRows.jsx";
 import { DocumentsCard, Field, LifeTable, Proposals, fmtDate, today as workspaceToday } from "../components/MaintenanceParts.jsx";
 import FormModal from "../components/ui/FormModal.jsx";
-import { TreeCapNotice } from "../components/StorageCap.jsx";
+import { TreeCapNotice, useTreeFull } from "../components/StorageCap.jsx";
 import { NewPositionModal } from "./MaintenanceHome.jsx";
 import { costText, costValue } from "../maintenanceFields.js";
 import { roleLabel } from "../maintenanceSpares.js";
@@ -126,13 +126,14 @@ export function NewLocationModal({ locations, parentId = null, asset = false, de
   const [name, setName] = useState("");
   const [parent, setParent] = useState(parentId || "");
   const top = (!asset && parent) || null;
+  const full = useTreeFull();
   return (
     <FormModal title={asset ? "New asset" : "New location"} submitLabel="Create" pendingLabel="Adding…"
-               canSubmit={!nameMissing(name)} missing={nameMissing(name, asset ? "the asset" : "the location")} onClose={onClose}
+               canSubmit={!full.why && !nameMissing(name)} missing={full.why || nameMissing(name, asset ? "the asset" : "the location")} onClose={onClose}
                onSubmit={async () => onDone(await createMaintenanceLocation({
                  name, parent_id: top, ...(designOf && !top ? { design_of: designOf } : {}),
                }), { parentId: top })}>
-      <TreeCapNotice />
+      <TreeCapNotice hit={full.hit} />
       {designOf && (
         <p className="text-muted">A part of the product's physical layout (an arm, a bay). Place its positions there;
           items built from it carry a copy.</p>

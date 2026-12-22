@@ -27,6 +27,7 @@ export default function EditorCanvas({
     }),
     []
   );
+  const bare = nodes.every((n) => n.type === "input" || n.type === "output"); // nothing to connect yet
   // A network's connections are drawn without arrows (#160).
   const flowEdges = useMemo(() => (network ? undirectedEdges(edges) : edges), [network, edges]);
   return (
@@ -103,11 +104,17 @@ export default function EditorCanvas({
           for as long as a block is left unwired. It names both ways with a mouse
           (drag from a dot; select two and press C) and the way on a touch screen
           (tap a dot, then another). What an action did flashes in the toolbar,
-          off the canvas, so it never covers the blocks it talks about. */}
-      {(edges.length === 0 || unwired.length > 0) && (
+          off the canvas, so it never covers the blocks it talks about. With nothing to connect yet
+          (only In and Out) it says how to add the first block and no more. */}
+      {bare ? (
+        <div className="rbd-hint text-muted sm" role="note">
+          <span className="rbd-hint-mouse">Add blocks with + Add block, or right-click the canvas</span>
+          <span className="rbd-hint-touch">Add a block with the + above</span>
+        </div>
+      ) : (edges.length === 0 || unwired.length > 0) && (
         <div className="rbd-hint text-muted sm" role="note">
           <span className="rbd-hint-mouse">
-            {edges.length === 0 ? "Add blocks with + Add block · " : `${unwiredText(unwired.length)} · `}
+            {edges.length === 0 ? "" : `${unwiredText(unwired.length)} · `}
             To connect: drag from a block's dot to another's, or select two blocks and press C · or right-click › Connect to
             {" · "}{PARALLEL_HINT}
           </span>

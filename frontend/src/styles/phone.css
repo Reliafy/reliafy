@@ -76,7 +76,11 @@
      width: .rbd-builder.is-narrow, below.) */
   .rbd-toolbar .rbd-valid-toggle { height: var(--control-lg); }
   .rbd-toolbar button.rbd-icon-btn, .rbd-toolbar .full-screen-btn { min-width: var(--control-lg); min-height: var(--control-lg); }
-  .rbd-hint { max-width: calc(100% - var(--space-8)); }
+  /* Beside the zoom buttons, not over them. */
+  .rbd-hint {
+    left: calc(var(--control-lg) + var(--space-6)); right: var(--space-3);
+    width: auto; max-width: none; transform: none; text-align: left;
+  }
 }
 /* A narrow builder (rbdEditorLayout.js: a phone, or the Explorer's table area beside the
    tree): the settings trigger is its icon alone, the minimap goes, and what an action did takes

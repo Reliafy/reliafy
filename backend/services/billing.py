@@ -493,7 +493,7 @@ _CAP_NOUNS = {
     "degradation_models": ("degradation model", "degradation models"),
     "tracked_items": ("tracked item", "tracked items"),
     "rcm_studies": ("RCM study", "RCM studies"),
-    "fleets": ("failure forecast", "failure forecasts"),
+    "fleets": ("fleet forecast", "fleet forecasts"),
     "outage_logs": ("outage log", "outage logs"),
     "fault_trees": ("saved fault tree", "saved fault trees"),
     "reliability_predictions": ("saved reliability prediction", "saved reliability predictions"),

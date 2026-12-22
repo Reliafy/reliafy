@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ZeroFailureBound from "./ZeroFailureBound.jsx";
 import { Link } from "react-router-dom";
-import { ErrorNotice, UploadCapNotice } from "./StorageCap.jsx";
-import { isCapRefusal } from "../plan.js";
+import { ErrorNotice, UploadCapNotice, usePlaces } from "./StorageCap.jsx";
+import Button from "./ui/Button.jsx";
+import { capReason, isCapRefusal } from "../plan.js";
 import {
   getDistributions,
   fitModel,
@@ -162,6 +163,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   const typeName = (value) => { setNameRaw(value); setNameTyped(true); };
   const askText = useAskText();
   const [saving, setSaving] = useState(false);
+  const room = usePlaces("models"); // the Free plan's places
   const [fitMethods, setFitMethods] = useState([]);
   const [mppChoices, setMppChoices] = useState({ positions: [], directions: [] });
 
@@ -1145,9 +1147,12 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
             <div className="fit-save-cta-text">
               <b>This fit isn't saved yet.</b>
               <span className="text-muted sm">
-                {file
-                  ? "Save the model and the data it was fitted to, to come back to them."
-                  : "Save the model to come back to it."}
+                {room.hit
+                  ? priorResult ? "There's no place left to save it." : "There's no place left to save it. This browser keeps your latest fit, on the Models page, until there is."
+                  : file
+                    ? "Save the model and the data it was fitted to, to come back to them."
+                    : "Save the model to come back to it."}
+                {room.last && ` ${room.last}`}
               </span>
             </div>
             {/* The one primary action on the Result step: name it, save it. */}
@@ -1160,12 +1165,12 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                 value={name}
                 placeholder="Model name"
                 onChange={(e) => typeName(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && onSave()}
+                onKeyDown={(e) => e.key === "Enter" && !room.hit && onSave()}
               />
-              <button type="button" onClick={onSave} disabled={!name.trim() || saving || noEstimate}>
+              <Button onClick={onSave} disabled={!!room.hit || !name.trim() || saving || noEstimate} reason={capReason("models", room.hit) || null}>
                 {saving ? "Saving…" : file ? "Save this model and its data" : "Save this model"}
-              </button>
-              {noEstimate
+              </Button>
+              {room.hit ? null : noEstimate
                 ? <Reason>No finite estimate to save: fit by MPS, or without the offset, first</Reason>
                 : !name.trim() && <Reason>Name the model beside Save first</Reason>}
             </div>

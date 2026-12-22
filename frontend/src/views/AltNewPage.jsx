@@ -16,7 +16,9 @@ import { altAnswerParts } from "../altFrame.js";
 import {
   getAltOptions, listDatasets, getDataset, fitAlt, saveAltModel, SPREADSHEET_ACCEPT,
 } from "../api.js";
-import { ErrorNotice, NewCapNotice } from "../components/StorageCap.jsx";
+import { ErrorNotice, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import Button from "../components/ui/Button.jsx";
+import { capReason } from "../plan.js";
 import {
   altDataIssues, altMapping, altMappingFromReading, altStressFromReading, altStressIssues, altStressPool, isThermal,
   stressLevelsWarning, suggestLifeModelFromReading,
@@ -88,6 +90,7 @@ export default function AltNewPage() {
   const [result, setResult] = useState(null);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
+  const room = usePlaces("models"); // the Free plan's places
   // A fit not saved: leaving asks first, as the life fit does.
   const confirmLeave = useConfirm();
   useLeaveGuard(() => fitLeaveDirty({ step: result ? 4 : 1, result, kept: null }), () => confirmLeave(FIT_LEAVE_CONFIRM));
@@ -263,7 +266,8 @@ export default function AltNewPage() {
       </button></>);
   } else {
     nav = (<><button className="secondary" onClick={goBack} disabled={saving}>Back</button>
-      <button onClick={onSave} disabled={!name.trim() || saving}>{saving ? "Saving…" : "Save model"}</button></>);
+      {room.last && <span className="text-muted sm">{room.last}</span>}
+      <Button onClick={onSave} disabled={!!room.hit || !name.trim() || saving} reason={capReason("models", room.hit) || null}>{saving ? "Saving…" : "Save model"}</Button></>);
   }
 
   // The stresses: the reading's Z (else the numeric columns with no role),

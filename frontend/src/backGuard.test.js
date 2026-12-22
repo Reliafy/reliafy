@@ -91,3 +91,21 @@ test("how far a move went comes from the router's numbers, else it's one step Ba
   assert.equal(stepsMoved(3, 4), 1);
   assert.equal(stepsMoved(3, undefined), -1);
 });
+
+test("Back while a link's or an Escape's question is up doesn't ask a second one", async () => {
+  const paths = ["/home", "/data"];
+  const win = browser(paths, 1);
+  let asked = 0;
+  win.guard.hold({ at: at(paths, 1), isDirty: () => true, ask: async () => { asked += 1; return true; } });
+  let answer;
+  const question = win.guard.question(() => new Promise((r) => { answer = r; }));
+  win.history.go(-1);
+  await later();
+  assert.deepEqual([win.location.pathname, asked], ["/data", 0]); // held, with the one question still up
+  assert.equal(await win.guard.question(async () => true), false); // and no third way to ask it twice
+  answer(true);
+  assert.equal(await question, true);
+  win.history.go(-1); // answered: Back asks as before
+  await later();
+  assert.deepEqual([win.location.pathname, asked], ["/home", 1]);
+});

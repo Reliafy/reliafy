@@ -35,7 +35,9 @@ import {
   uploadDataset,
   SPREADSHEET_ACCEPT,
 } from "../api.js";
-import { ErrorNotice, NewCapNotice } from "../components/StorageCap.jsx";
+import { ErrorNotice, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import Button from "../components/ui/Button.jsx";
+import { capReason } from "../plan.js";
 import Chip from "../components/ui/Chip.jsx";
 import { guessCostColumns, systemIds, toggleSystem } from "../recurrentSystems.js";
 import { formatDecimals } from "../format.js";
@@ -147,6 +149,7 @@ export default function RecurrentNewPage() {
   const [result, setResult] = useState(null); // { dataset_id, results }
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
+  const room = usePlaces("models"); // the Free plan's places
 
   useEffect(() => {
     getRecurrentOptions().then((o) => {
@@ -489,7 +492,8 @@ export default function RecurrentNewPage() {
     nav = (
       <>
         <button className="secondary" onClick={goBack} disabled={saving}>Back</button>
-        <button onClick={onSave} disabled={!name.trim() || saving}>{saving ? "Saving…" : "Save model"}</button>
+        {room.last && <span className="text-muted sm">{room.last}</span>}
+        <Button onClick={onSave} disabled={!!room.hit || !name.trim() || saving} reason={capReason("models", room.hit) || null}>{saving ? "Saving…" : "Save model"}</Button>
       </>
     );
   }

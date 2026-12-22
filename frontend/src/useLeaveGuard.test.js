@@ -27,3 +27,15 @@ test("the RBD block dialog's Escape, Cancel and × go through the guard (DES-J10
   assert.match(src, /const close = guardedClose\(typed,/);
   assert.match(src, /<FormModal title=\{.*initial\?\.label \|\| "Block"\} onClose=\{close\}/);
 });
+
+test("the plans open beside a half-filled form: nothing asked, nothing lost", async () => {
+  const { opensBeside } = await import("./useLeaveGuard.js");
+  const opened = [];
+  const held = [];
+  const e = { preventDefault: () => held.push("default"), stopPropagation: () => held.push("others") };
+  const win = { open: (...a) => opened.push(a) };
+  assert.equal(opensBeside({ href: "https://x.test/models", dataset: {} }, e, win), false);
+  assert.deepEqual([opened, held], [[], []]);
+  assert.equal(opensBeside({ href: "https://x.test/billing", dataset: { newTab: "" } }, e, win), true);
+  assert.deepEqual([opened, held], [[["https://x.test/billing", "_blank", "noopener"]], ["default", "others"]]);
+});

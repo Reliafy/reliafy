@@ -81,7 +81,7 @@ test("freeStorageLines names every capped kind once, in plain words", () => {
     "1 RBD, 1 fault tree and 1 outage log",
     "1 reliability prediction and 1 maintainability prediction",
     "Degradation tracking: 1 degradation model and 3 tracked items",
-    "1 failure forecast and 1 RCM study",
+    "1 fleet forecast and 1 RCM study",
     "5 lines in the asset tree and 5 failure reports",
   ]);
   // Follows a changed limit (the live caps from GET /api/billing).

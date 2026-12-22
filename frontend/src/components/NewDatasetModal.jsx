@@ -10,7 +10,7 @@ import { dateColumns } from "../datesToDays.js";
 import { holdsDates } from "../datasetGuess.js";
 import { guardedClose, useTypedLeaveGuard } from "../useLeaveGuard.js";
 import Button from "./ui/Button.jsx";
-import { ErrorNotice, UploadCapNotice, useCapReached } from "./StorageCap.jsx";
+import { ErrorNotice, UploadCapNotice, usePlaces } from "./StorageCap.jsx";
 import { capReason } from "../plan.js";
 import PreviewTable from "./PreviewTable.jsx";
 import { useSpreadsheet } from "./ExcelSheetPicker.jsx";
@@ -141,7 +141,7 @@ export default function NewDatasetModal({
   });
   const typedIn = useTypedLeaveGuard(".ds-new", askLeave);
   const close = guardedClose(typedIn, askLeave, onClose);
-  const full = useCapReached("datasets"); // the Free plan's places are taken
+  const { hit: full, last } = usePlaces("datasets"); // the Free plan's places
   // Opens on the dropzone; "paste or type" switches to entering data.
   const [step, setStep] = useState("upload"); // upload | enter
   // paste | notation (typed text) | warranty (a warranty table, a Nevada chart) | form (by column)
@@ -552,7 +552,7 @@ export default function NewDatasetModal({
     submitLabel: "Create dataset", pendingLabel: "Creating…", onSubmit: run,
     // Entering data: Back to the file drop.
     onBack: enter ? () => go("upload") : null,
-    canSubmit: !!valid, missing: valid ? null : createWait || "Settle the notes above first.",
+    canSubmit: !!valid, missing: valid ? null : createWait || "Settle the notes above first.", note: last,
   };
 
   // The optional second table: readings on the dataset's units.

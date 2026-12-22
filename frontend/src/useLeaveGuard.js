@@ -19,10 +19,10 @@ export function useLeaveGuard(isDirty, ask) {
       const a = e.target?.closest?.("a[href]");
       if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download")) return;
       const url = new URL(a.href, window.location.href);
-      if (!leavesPage(url, window.location)) return;
+      if (!leavesPage(url, window.location) || opensBeside(a, e)) return;
       e.preventDefault();
       e.stopPropagation();
-      Promise.resolve(latest.current.ask()).then((ok) => {
+      askOnce(latest.current.ask).then((ok) => {
         if (ok) navigate(url.pathname + url.search + url.hash);
       });
     };
@@ -39,6 +39,19 @@ export function useLeaveGuard(isDirty, ask) {
     };
   }, [navigate]);
 }
+
+// A link a person reads and comes back from (the plans, their datasets, from a form that's half
+// filled in: `data-new-tab`) opens beside the page, so what's typed stays and nothing is asked.
+export function opensBeside(a, e, win = globalThis.window) {
+  if (a.dataset?.newTab == null) return false;
+  e.preventDefault();
+  e.stopPropagation();
+  win.open(a.href, "_blank", "noopener");
+  return true;
+}
+
+// The question, once: Back pressed while it's up for a link or an Escape doesn't ask it again.
+export const askOnce = (ask) => (backGuard ? backGuard.question(ask) : Promise.resolve(ask()));
 
 // Back and Forward alone, for a page that holds its links itself (the RBD editor).
 export function useBackGuard(isDirty, ask) {
@@ -75,7 +88,7 @@ export function useTypedLeaveGuard(selector, ask) {
 // useTypedLeaveGuard returns (DES-J10: Escape on the block dialog threw the edits away unasked).
 export function guardedClose(typed, ask, close) {
   return async () => {
-    if (typed?.current && !(await ask())) return;
+    if (typed?.current && !(await askOnce(ask))) return;
     close?.();
   };
 }

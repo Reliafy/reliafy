@@ -38,7 +38,7 @@ import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, TextArea, TextInput } from "../components/ui/Controls.jsx";
 import Panel from "../components/Panel.jsx";
 import { FailedLine } from "../components/ReportedFailure.jsx";
-import { TreeCapNotice } from "../components/StorageCap.jsx";
+import { TreeCapNotice, useTreeFull } from "../components/StorageCap.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 
@@ -396,10 +396,11 @@ function PlaceModal({ item, onClose, onDone }) {
 
 function ChildModal({ item, onClose, onDone }) {
   const [name, setName] = useState("");
+  const full = useTreeFull();
   return (
-    <FormModal title={`A position inside ${item.name}`} submitLabel="Create" canSubmit={!!name.trim() && !tooLong(name)} onClose={onClose}
+    <FormModal title={`A position inside ${item.name}`} submitLabel="Create" canSubmit={!full.why && !!name.trim() && !tooLong(name)} missing={full.why} onClose={onClose}
                onSubmit={async () => onDone(await createMaintenancePosition({ name, parent_id: item.id }))}>
-      <TreeCapNotice />
+      <TreeCapNotice hit={full.hit} />
       <p className="text-muted">It travels with {item.name}: whatever is fitted to it goes where the item goes.</p>
       <Field label="Name" text={name}><TextInput autoFocus value={name} placeholder="e.g. Turbo 1" onChange={(e) => setName(e.target.value)} /></Field>
     </FormModal>

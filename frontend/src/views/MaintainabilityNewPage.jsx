@@ -1,7 +1,9 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import ToolPage, { RunButton } from "../components/ToolPage.jsx";
-import { NewCapNotice } from "../components/StorageCap.jsx";
+import { NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import { capReason } from "../plan.js";
+import Button from "../components/ui/Button.jsx";
 import Card from "../components/ui/Card.jsx";
 import Field from "../components/ui/Field.jsx";
 import InputGroup, { Addon } from "../components/ui/InputGroup.jsx";
@@ -45,6 +47,7 @@ export default function MaintainabilityNewPage() {
   const [productNote, setProductNote] = useState(null);
   const [saving, setSaving] = useState(null); // { name } while the save dialog is open
   const [savedId, setSavedId] = useState(null);
+  const room = usePlaces("maintainability_predictions", savedId); // the Free plan's places
   const confirm = useConfirm();
   const typed = useTypedLeaveGuard(".mp-new", () => confirm(leaveConfirm("prediction"))); // lines typed and not saved
   // The five element columns show only when asked for (or when a line has
@@ -189,7 +192,7 @@ export default function MaintainabilityNewPage() {
       purpose="List what can fail and how long each repair takes; Reliafy works out the mean repair time, the time most repairs are done by, availability and what drives them."
       help={HELP}
     >
-      <NewCapNotice kind="maintainability_predictions" can="work one out here" />
+      <NewCapNotice kind="maintainability_predictions" can="work one out here" hit={room.hit} />
 
       <Card>
         <div className="mp-start cluster gap-3">
@@ -263,7 +266,8 @@ export default function MaintainabilityNewPage() {
                 <Link to={`${MAINTAINABILITY_PATH}/${savedId}`}>Open prediction</Link>
               </span>
             ) : (
-              <button className="secondary" onClick={() => setSaving({ name: defaultName })}>Save prediction</button>
+              <Button variant="secondary" onClick={() => setSaving({ name: defaultName })} disabled={!!room.hit}
+                      reason={capReason("maintainability_predictions", room.hit) || null}>Save prediction</Button>
             )}
           />
         )}
@@ -289,7 +293,7 @@ export default function MaintainabilityNewPage() {
 
       {saving && (
         <FormModal title="Save this prediction" className="modal-sm" submitLabel="Save" submitOnEnter
-                   canSubmit={!!saving.name.trim()} missing={saving.name.trim() ? null : "Give the prediction a name to save it."}
+                   canSubmit={!!saving.name.trim()} missing={saving.name.trim() ? null : "Give the prediction a name to save it."} note={room.last}
                    onClose={() => setSaving(null)} onSubmit={onSave}>
           <Field label="Name">
             <TextInput value={saving.name} autoFocus onChange={(e) => setSaving({ name: e.target.value })} />

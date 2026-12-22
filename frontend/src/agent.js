@@ -101,7 +101,7 @@ const ARTIFACTS = {
   rbds: ["RBD", getRbd],
   degradation_models: ["degradation model", getDegradationModel],
   strategy_analyses: ["strategy analysis", getStrategyAnalysis],
-  fleets: ["failure forecast", getFleet],
+  fleets: ["fleet forecast", getFleet],
   recurrent_models: ["repairable model", getRecurrentModel],
 };
 
@@ -404,7 +404,7 @@ export function makeExecutor({ navigate, onChange, confirm }) {
         if (!fleet) return { ok: false, error: `Failure forecast not found: ${input.fleet_id}` };
         const ok = await userConfirms(confirm, {
           title: "Replace a forecast's items?",
-          body: `The assistant wants to replace the settings and every item of the failure forecast “${fleet}” with ${plural((input.items || []).length, "item")}.`,
+          body: `The assistant wants to replace the settings and every item of the fleet forecast “${fleet}” with ${plural((input.items || []).length, "item")}.`,
           confirmLabel: "Replace",
         });
         if (!ok) return DECLINED;

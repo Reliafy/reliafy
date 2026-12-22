@@ -101,8 +101,8 @@ export default function ApiAccessPanel() {
 
       {!allowed && (
         <ProPrompt role={null} link={!!billing} title="The programmatic API is a Pro feature.">
-          Upgrade to create tokens and push meter readings, measurements, and failure data to Reliafy from your
-          own scripts and cron jobs.
+          With a token your own scripts and cron jobs can push meter readings, measurements and failure data to
+          Reliafy, and run the app's calculations.
         </ProPrompt>
       )}
 
