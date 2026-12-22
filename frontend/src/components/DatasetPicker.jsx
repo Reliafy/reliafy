@@ -58,7 +58,7 @@ export default function DatasetPicker({ kind, datasets, value, onPick, children,
           <Loading inline as="p" label="Loading your datasets…" />
         ) : out.total === 0 ? (
           <EmptyState inline>
-            No saved data yet. Paste values or upload a file instead, or add a dataset under <Link to="/data">Data</Link>.
+            No saved data yet. Add a dataset under <Link to="/data">Data</Link>: upload a file, or paste or type the values.
           </EmptyState>
         ) : out.shown === 0 ? (
           <EmptyState inline>Nothing matches “{query.trim()}”.</EmptyState>

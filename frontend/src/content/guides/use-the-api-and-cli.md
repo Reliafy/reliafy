@@ -97,6 +97,13 @@ The answer names every row of the time column a fit can't take as it is, in
 below 0), with `problem_note` saying what to do. A fit of that dataset is
 refused naming the same rows, so a nightly script can log them.
 
+For a repairable model, name the column that says which machine each failure
+belongs to, and the one with the end of each machine's record:
+
+```
+reliafy upload failures.csv --x-col hours --i-col truck --tr-col record_end --unit hours
+```
+
 A handful of lives needs no file: type them in SurPyval's notation, the same
 text the app's **Type it in** reads (`1000+` is still running at 1000, `[400,
 450]` failed some time in that window):

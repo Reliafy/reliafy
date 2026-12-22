@@ -87,7 +87,7 @@ test("the arrow keys move between tabs and wrap round", () => {
 
 test("the answer line gives the distribution, the shape, B10 with its bound, the mean and the data", () => {
   assert.deepEqual(answerParts(weibull, { saved: "saved 3 min ago" }), [
-    "Weibull", "β 2.50 (1.88 to 3.32, 95% two-sided)", "B10 582 hours (at least 467, 90% one-sided)", "mean 1,270 hours", "30 failed",
+    "Weibull", "β 2.50 (1.88 to 3.32, 95% two-sided)", "B10 582 hours (at least 467, 90% one-sided)", "mean 1,270 hours (at least 1,150, 90% one-sided)", "30 failed",
     "saved 3 min ago",
   ]);
 });

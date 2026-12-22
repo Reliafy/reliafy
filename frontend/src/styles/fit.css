@@ -370,6 +370,8 @@
 .ds-status-compact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-width: 0; }
 .ds-status-pair { display: inline-flex; align-items: center; gap: var(--space-1-5); min-width: 0; font-size: var(--fs-13); line-height: var(--lh-13); }
 .ds-status-pair .ds-status-value { overflow-wrap: anywhere; }
+/* A long status wraps; its two-way switch never does ("0 faile d"). */
+.ds-status-pair .seg { flex: none; }
 .ds-next-why { max-width: 420px; }
 /* A phone: each row's label above its pickers. */
 @media (max-width: 720px) {

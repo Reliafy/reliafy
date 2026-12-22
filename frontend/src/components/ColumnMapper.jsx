@@ -189,6 +189,8 @@ export default function ColumnMapper({
   const cCol = val("c");
   const codesOnly = cCol && statusCodesOnly(facts[cCol]?.values);
   const codes = () => {
+    // Read from the failure modes (blank = still running, as the selector says): there are no codes to explain.
+    if (!cCol && val("e")) return null;
     if (!cCol || !codesOnly || !invertible) {
       return cCol && showMeanings && !codesOnly ? null : <span className="text-muted sm">{codeWords}</span>;
     }

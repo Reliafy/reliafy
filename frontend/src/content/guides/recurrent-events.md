@@ -290,7 +290,11 @@ The **Diagnostics** tab holds the checks, each titled with its question:
   reading noise. If you fitted a constant-rate model (HPP), compare it with
   Crow-AMSAA by AIC.
 - **Is reliability growing?** The **Duane plot**: the cumulative MTBF against
-  time on log scales, with its slope and the growth shape β.
+  time on log scales, with the growth shape β and two slopes: a straight line
+  through the data's points, and the model's own line (1 − β for Crow-AMSAA).
+  A slope above 0 means failures are getting further apart, below 0 closer
+  together. The two differ when the points don't lie on a line: the early
+  points, from few failures, pull the first one most.
 - **Do the failure times follow the model?** A **Cramér-von Mises** test of the
   fitted model against the event times.
 - **Does any system fail more than the model expects?** Each system's failures

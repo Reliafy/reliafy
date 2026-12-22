@@ -427,12 +427,13 @@ function shapeWords(r) {
   return `${growthSymbol(r)} ${withCi(`${formatNumber(d.value, { sig: 3 })}${per}`, ciText(d.ci) ? d.ci : null, ciLevelOf(r))}`;
 }
 
-// The covariate with the largest effect: "site Inland: failures ×2.2 (1.37–3.40)".
+// The covariate with the largest effect: "site Inland: failures ×2.2 (1.37 to 3.4, 90% two-sided)", its
+// range rounded as on the Effects tab.
 function strongestCoefficient(r) {
   const rows = (r?.coefficients || []).filter((c) => c.ratio != null && c.ratio > 0);
   if (!rows.length) return null;
   const top = rows.reduce((a, b) => (Math.abs(Math.log(b.ratio)) > Math.abs(Math.log(a.ratio)) ? b : a));
-  return `${top.name.replace(": ", " ")}: failures ${ratioText(top.ratio)}${top.ratio_ci ? ` (${ratioCiText(top.ratio_ci)})` : ""}`;
+  return `${top.name.replace(": ", " ")}: failures ${withCi(ratioText(top.ratio), top.ratio_ci, ciLevelOf(r))}`;
 }
 
 // The answer line under the model's name: the model, the shape, the rate
@@ -534,10 +535,13 @@ export function logSlope({ x, y }) {
 // range where it has one, and the slope of the data's Duane plot. No verdict:
 // the analyst decides.
 export function growingCheck(r) {
-  const slope = logSlope(duanePoints(r).observed);
+  const d = duanePoints(r);
+  const slope = logSlope(d.observed);
+  const line = logSlope(d.fitted);
   const minus = (v) => formatNumber(v, { sig: 2 }).replace(/^-/, "−");
+  // Both slopes, so the straight line through the points isn't taken for the model's (ANL-J03: −0.24 beside β 1.4).
   const slopeWords = slope == null ? ""
-    : `Duane slope: ${minus(slope)}.`;
+    : `Slope of this plot: ${minus(slope)} through the data${line == null ? "" : `, ${minus(line)} on the model's line${[r?.model?.id, r?.baseline?.id].includes("crow_amsaa") ? " (1 − β)" : ""}`}.`;
   const shape = growthReading(r)?.text;
   const words = [shape && `${shape}.`, slopeWords].filter(Boolean).join(" ");
   return words ? { words } : null;

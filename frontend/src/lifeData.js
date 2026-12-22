@@ -739,8 +739,8 @@ export function statusCodesOnly(values) {
 // How a 0/1 status column is read, with each code's rows, failures first:
 // "0 = failed (28 rows) · 1 = still running (12 rows)", or with ``invert``
 // "1 = failed (12 rows) · 0 = still running (28 rows)". Null without values.
-// The reading in effect, counted: "Read as 30 failed · 18 still running" (and
-// how many rows still need a meaning). Null with no rows.
+// The reading in effect, counted: "Read as 30 failed · 18 still running", or "Read as 21 rows failed · 6
+// rows still running" with a count column (and how many rows still need a meaning). Null with no rows.
 export function readCounts(rows, mapping) {
   let failed = 0;
   let running = 0;
@@ -754,7 +754,8 @@ export function readCounts(rows, mapping) {
     else other += v.rows;
   }
   if (!failed && !running && !other && !open) return null;
-  const n = (k) => formatCount(k);
+  // With a count column a row stands for many units, so the line says it counts rows (REL-03).
+  const n = (k) => (mapping?.n ? plural(k, "row", "rows") : formatCount(k));
   return [`Read as ${n(failed)} failed`, `${n(running)} still running`,
     other ? `${n(other)} found failed or between two times` : null,
     open ? `${n(open)} not yet read` : null].filter(Boolean).join(" · ");

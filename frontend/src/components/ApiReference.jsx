@@ -1043,6 +1043,7 @@ reliafy call get model --args '{"id": "MODEL_ID"}'`}</Code>
       <Code>{`reliafy fit failures.csv --dist weibull --censor-column status --save "Pump bearings"
 reliafy push model.json                        # {distribution, params | data, name?, unit?}
 reliafy upload bearings.xlsx --name Bearings   # CSV or .xlsx as a dataset
+reliafy upload failures.csv --x-col hours --i-col truck --tr-col record_end --unit hours   # failure history of several machines, each with its own end
 reliafy upload replacements.csv --x-col fleet_hours --one-stream --record-end 216000   # one stream of events
 reliafy import rbd plant.xml                   # BlockSim, Open-PSA, Galileo, RePyability, Excel
 reliafy import rbd tree.xml --as-fault-tree    # Open-PSA or Galileo top events as fault trees

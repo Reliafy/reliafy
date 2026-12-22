@@ -170,10 +170,10 @@ test("the Duane plot: cumulative MTBF over the data's span, and its slope", () =
   assert.deepEqual(d.fitted.x, [100, 400]);
   assert.ok(logSlope(d.observed) > 0);
   assert.equal(logSlope({ x: [1, 2], y: [1, 2] }), null);
-  assert.match(growingCheck(crow).words, /^β 2\.06 \(1\.44 to 2\.95, 95% two-sided\)\. Duane slope: /);
+  assert.match(growingCheck(crow).words, /^β 2\.06 \(1\.44 to 2\.95, 95% two-sided\)\. Slope of this plot: [−\d.]+ through the data/);
   assert.doesNotMatch(growingCheck(crow).words, /means|rises|falls/);
   assert.doesNotMatch(growingCheck(crow).words, /getting worse|Yes|No,/);
-  assert.match(growingCheck({ mcf: crow.mcf }).words, /^Duane slope: /);
+  assert.match(growingCheck({ mcf: crow.mcf }).words, /^Slope of this plot: /);
 });
 
 test("cvmCheck and systemsCheck", () => {
@@ -348,4 +348,17 @@ test("the growth projection labels the demonstrated MTBF by its basis and marks 
     projected: { mtbf: 62.8 }, growth_potential: { mtbf: 78.43 } }, "", f);
   assert.deepEqual(plain.map((s) => s.label), ["Average over the test", "Projected MTBF", "Growth potential"]);
   assert.equal(plain[0].hint, "Test time ÷ failures");
+});
+
+test("the Duane plot names both slopes, the data's and the model's (ANL-J03: −0.24 beside β 1.4)", () => {
+  const x = [100, 200, 400, 800, 1600];
+  const r = { model: { id: "crow_amsaa" }, mcf: { observed: { x, mcf: x.map((t) => (t / 100) ** 1.2) }, fitted: { x, mcf: x.map((t) => (t / 100) ** 1.4) } } };
+  assert.equal(growingCheck(r).words, "Slope of this plot: −0.2 through the data, −0.4 on the model's line (1 − β).");
+  assert.match(growingCheck({ ...r, model: { id: "cox_lewis" } }).words, /on the model's line\.$/);
+});
+
+test("the strongest effect carries its level, rounded as on the Effects tab", () => {
+  const line = recurrentAnswer({ kind: "recurrent_regression", family: "regression", ci_level: 0.9, model: { id: "pi", name: "Proportional intensity", family: "regression" },
+    coefficients: [{ name: "depot: West", ratio: 1.03, ratio_ci: [0.775, 1.37] }] });
+  assert.ok(line.some((p) => /×1\.03 \(0\.775 to 1\.37, 90% two-sided\)/.test(p)), line.join(" | "));
 });

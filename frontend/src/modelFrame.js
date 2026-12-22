@@ -193,7 +193,10 @@ function meanWords(result) {
   if (answer.kind !== "mean") return null;
   // From a handful of failures the mean is the curve's shape talking: say so beside it.
   if (answer.fewFailures) return `mean ${withUnit(answer.value, result.unit)} (from ${answer.fewFailures} failure${answer.fewFailures === 1 ? "" : "s"}: extrapolated)`;
-  return `mean ${withUnit(answer.value, result.unit)}`;
+  const level = result.life?.confidence;
+  if (answer.lower == null || !level) return `mean ${withUnit(answer.value, result.unit)}`;
+  // Its bound, as the B10 before it has (REL-04: a mean of 33,600 h quoted bare, from six failures).
+  return `mean ${formatBound(answer.value, { lower: answer.lower }, { side: "lower", level, unit: unitInText(result.unit), form: "sentence", credible: intervalLevel(result).credible })}`;
 }
 
 // A Weibull shape keeps three figures ("2.50", not "2.5"): which side of 1 it

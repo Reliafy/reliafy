@@ -205,8 +205,8 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
     <div className="pl-section">
       <label className="field-label">Public links</label>
       <p className="text-muted" style={{ margin: "0.2rem 0 0.5rem" }}>
-        Anyone with a link can view it, no account needed. They can't change it, and
-        you can revoke a link at any time. It shows the analyses this one relies on too,
+        Anyone with a link can view it, no account needed; a link with a password asks for that
+        first. They can't change it, and you can revoke a link at any time. It shows the analyses this one relies on too,
         and it always shows the latest version: your later changes appear on it.
       </p>
       {collection === "rbds" && <DiagramTime rbdId={artifactId} />}
