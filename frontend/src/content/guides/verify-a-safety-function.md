@@ -176,8 +176,8 @@ redundant pair's β deserves as much care as its λDU.
 
 ## A failure rate from your own proof tests
 
-A datasheet's rate is a claim about someone else's equipment. Your proof-test records say how
-yours does.
+A datasheet's rate is a claim about someone else's valves. Your proof-test records say how
+yours do.
 
 - **From a count.** Search for *failure rate*, or go to **Models › New model › Count failures in
   a running time**. Type how many were found failed and the time all of them stood between
