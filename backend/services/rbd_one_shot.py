@@ -87,14 +87,14 @@ def reliability(model: dict, where: str = "The block", bounded: bool = False) ->
         p = next((x.get("value") for x in model.get("params") or [] if isinstance(x, dict) and x.get("name") == "p"),
                  None)
     if p in (None, ""):
-        raise OneShotError(f"{where}: give its chance of working on a demand (0.9995 for 99.95%).")
+        raise OneShotError(f"{where}: give its chance of working on a demand (0.998 for 99.8%).")
     return _check_r(1.0 - _number(p, "the chance it fails per demand", where), where)
 
 
 def _check_r(r: float, where: str) -> float:
     if not 0.0 < r <= 1.0:
         raise OneShotError(f"{where}: the chance it works per demand must be above 0 and at most 1 "
-                           "(0.9995 for 99.95%).")
+                           "(0.998 for 99.8%).")
     return r
 
 
