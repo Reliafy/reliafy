@@ -86,6 +86,20 @@ def test_no_range_where_a_window_runs_past_the_end():
     assert any("runs past the end" in n for n in out["notes"])
 
 
+def test_none_or_all_found_failed_by_the_end_has_exact_bounds():
+    """Nine all clear at 300 km against four all found cracked by then: neither share is a certainty."""
+    rows = [{"last_clear": 300.0, "found": 400.0, "route": "inland"}] * 5 + [{"last_clear": 300.0, "found": INF, "route": "inland"}] * 4
+    rows += [{"last_clear": lo, "found": lo + 100, "route": "coastal"} for lo in (0.0, 100.0, 100.0, 200.0)]
+    out = _run(pd.DataFrame(rows), READ, **ASK, unit="km", tau=300.0)
+    by = {g["group"]: g for g in out["groups"]}
+    assert by["inland"]["failed_by_tau"] == 0 and by["coastal"]["failed_by_tau"] == pytest.approx(1.0)
+    assert by["inland"]["failed_by_tau_upper"] == pytest.approx(1 - 0.1 ** (1 / 9))
+    (d,) = out["failed_by_tau_differences"]
+    coastal, inland = 0.05 ** (1 / 4), 1 - 0.05 ** (1 / 9)
+    ends = sorted([abs(d["lower"]), abs(d["upper"])])
+    assert ends == [pytest.approx(1 - np.hypot(1 - coastal, inland)), 1.0]
+
+
 def test_each_group_s_weibull_is_the_fit_page_s():
     from backend import fitting
 

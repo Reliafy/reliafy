@@ -503,10 +503,17 @@ def from_dataset(
                                       time_right_column=time_right_column)
     hint = None
     if windows is None:
+        said = reading or {}
+        if not censor_column and not cause_column and not all_failed and said.get("c") in df.columns \
+                and said["c"] not in (time_column, group_column):
+            # The status column the dataset's reading names, as every fit from it takes.
+            censor_column, c_invert = said["c"], bool(said.get("c_invert"))
         censor_column, hint, flip = auto_status(
             df, time_column=time_column, group_column=group_column, censor_column=censor_column or None,
             cause_column=cause_column or None, all_failed=all_failed)
         c_invert = c_invert or flip
+        if not c_map and not c_invert and censor_column and said.get("c") == censor_column:
+            c_map = said.get("c_map")  # what its words mean was said when the data came in
     elif not censor_column and not all_failed and (reading or {}).get("c") not in (None, "", group_column):
         # A blank found-failed age says still running; a status column the windows were saved with says it too.
         censor_column, c_invert, c_map = reading["c"], bool(reading.get("c_invert")), reading.get("c_map")
@@ -572,6 +579,49 @@ def _failed_by(km, t: float) -> tuple[float, float]:
     g = float(np.asarray(km.greenwood, dtype=float)[k])
     var = 0.0 if s <= 0.0 or not np.isfinite(g) else s * s * g
     return 1.0 - s, var
+
+
+def exact_share(share: float, survived: float, failed: float) -> Optional[dict]:
+    """The bounds on a fraction failed of 0 or 1, where Greenwood's variance is 0: no failure among three units
+    isn't proof that none fails. Exact binomial (Clopper–Pearson) on the units whose state at the end of the
+    window is known: ``survived`` it, or ``failed`` by it. {lower, upper: 90% two-sided; one_sided: 90% upper};
+    None for any other fraction, whose spread Greenwood gives."""
+    a = CI_ALPHA / 2
+    if share <= 1e-12:
+        m = float(survived)
+        none = m <= 0  # nobody watched to the end from new: nothing bounds it
+        return {"lower": 0.0, "upper": 1.0 if none else 1.0 - a ** (1.0 / m),
+                "one_sided": 1.0 if none else 1.0 - CI_ALPHA ** (1.0 / m)}
+    if share >= 1.0 - 1e-12:
+        return {"lower": 0.0 if failed <= 0 else a ** (1.0 / float(failed)), "upper": 1.0, "one_sided": 1.0}
+    return None
+
+
+def share_ends(share: float, var: Optional[float], exact: Optional[dict]) -> Optional[tuple[float, float]]:
+    """A fraction failed's 90% two-sided ends: exact where all or none failed, else ± z · √variance."""
+    if exact:
+        return exact["lower"], exact["upper"]
+    if var is None:
+        return None
+    half = float(_Z_TWO_SIDED) * float(np.sqrt(var))
+    return share - half, share + half
+
+
+def difference_ends(v: float, ends, v_ref: float, ends_ref) -> tuple[Optional[float], Optional[float]]:
+    """The 90% two-sided ends of ``v − v_ref`` from each one's own ends, squared and added (the two are
+    independent). With two normal intervals it is v − v_ref ± z · √(Var + Var_ref)."""
+    if ends is None or ends_ref is None:
+        return None, None
+    d = v - v_ref
+    return (d - float(np.hypot(v - ends[0], ends_ref[1] - v_ref)),
+            d + float(np.hypot(ends[1] - v, v_ref - ends_ref[0])))
+
+
+def _known_at(x, c, n, tl, t: float) -> tuple[float, float]:
+    """How many units, of those watched from new, are known to have survived ``t`` and to have failed by it."""
+    new = np.ones(len(x), dtype=bool) if tl is None else tl <= 0
+    failed = (c == 0) & (x <= t)
+    return float(n[new & ~failed & (x >= t)].sum()), float(n[new & failed].sum())
 
 
 def _failed_by_upper(km, t: float) -> Optional[float]:
@@ -726,11 +776,18 @@ def compare_groups(
     # The group whose data ends first sets the longest window every curve has data for.
     ends_first = min(longest, key=lambda g: longest[g])
     summaries = []
+    exact: dict = {}  # the groups where none, or all, had failed by the end of the window
+    lives: dict = {}  # each group's average life and its 90% two-sided ends
     for g in order:
         m = lab == g
         failures = int(n[m][c[m] == 0].sum())
         units = int(round(n[m].sum()))
         r = kms[g].rmst(tau=tau, alpha_ci=CI_ALPHA)
+        share = _failed_by(kms[g], tau)[0]
+        exact[g] = exact_share(share, *_known_at(x[m], c[m], n[m], _of(tl, m), tau))
+        lives[g] = (r["lower"], r["upper"])
+        if share <= 1e-12:  # none failed: the average life is at least the window times the share surviving it
+            lives[g] = (tau * (1.0 - exact[g]["upper"]), tau)
         summaries.append({
             "group": g,
             "units": units,
@@ -740,12 +797,13 @@ def compare_groups(
             "rmst": _num(r["rmst"]),
             # An average life over [0, tau] lies in [0, tau]: the normal
             # interval's bounds are clipped to it (#211).
-            "rmst_lower": _bounded(r["lower"], tau),
-            "rmst_upper": _bounded(r["upper"], tau),
+            "rmst_lower": _bounded(lives[g][0], tau),
+            "rmst_upper": _bounded(lives[g][1], tau),
             # The fraction failed by the end of the window (Kaplan–Meier), with its
             # 90% one-sided upper bound.
-            "failed_by_tau": _failed_by(kms[g], tau)[0],
-            "failed_by_tau_upper": _failed_by_upper(kms[g], tau),
+            "failed_by_tau": share,
+            "failed_by_tau_upper": exact[g]["one_sided"] if exact[g] else _failed_by_upper(kms[g], tau),
+            "failed_by_tau_exact": exact[g] is not None,
             "curve": step_curve(kms[g]),
             "rate": _rate(x[m], n[m], failures, _of(tl, m)),
             "weibull": _weibull(x[m], c[m], n[m], unit, _of(tl, m)),
@@ -774,6 +832,10 @@ def compare_groups(
         if g == reference:
             continue
         d = rmst_diff(kms[g], kms[reference], tau=tau, alpha_ci=CI_ALPHA)
+        if any(k["failed_by_tau"] <= 1e-12 for k in summaries if k["group"] in (g, reference)):
+            life = {k["group"]: k["rmst"] for k in summaries}
+            low, high = difference_ends(life[g], lives[g], life[reference], lives[reference])
+            d = {**d, "lower": low, "upper": high, "p_value": np.nan}  # its normal test has no spread to use
         differences.append({
             "group": g, "reference": reference,
             "difference": _num(d["difference"]), "lower": _num(d["lower"]), "upper": _num(d["upper"]),
@@ -782,18 +844,17 @@ def compare_groups(
 
     # The fraction failed by the end of the window, each group minus the reference,
     # with a 90% two-sided interval from the Greenwood variances (the groups are
-    # independent): F_g − F_ref ± z · √(Var_g + Var_ref).
-    z = float(_Z_TWO_SIDED)
+    # independent): F_g − F_ref ± z · √(Var_g + Var_ref); from the exact binomial
+    # bounds for a group where none, or all, failed.
     f_ref, v_ref = _failed_by(kms[reference], tau)
     failed_differences = []
     for g in order:
         if g == reference:
             continue
         f_g, v_g = _failed_by(kms[g], tau)
-        half = z * float(np.sqrt(v_g + v_ref))
-        diff = f_g - f_ref
-        failed_differences.append({"group": g, "reference": reference, "difference": diff,
-                                   "lower": max(diff - half, -1.0), "upper": min(diff + half, 1.0)})
+        low, high = difference_ends(f_g, share_ends(f_g, v_g, exact[g]), f_ref, share_ends(f_ref, v_ref, exact[reference]))
+        failed_differences.append({"group": g, "reference": reference, "difference": f_g - f_ref,
+                                   "lower": max(low, -1.0), "upper": min(high, 1.0)})
 
     pairwise = _pairwise(x, c, n, lab, order, tl)
     trend = _trend(x, c, n, lab, order, tl)

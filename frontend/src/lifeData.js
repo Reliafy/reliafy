@@ -91,6 +91,16 @@ export function setMappingField(mapping, field, value, facts = {}) {
   return next;
 }
 
+// What a status column's values mean where a saved dataset is read again (Compare groups): as the dataset's own
+// reading says, so a word given a meaning when the data came in isn't asked about twice; else guessed from the
+// values; else, with none known (an older dataset), the 0/1 direction.
+export function statusFromReading(column, reading, facts, invert = false) {
+  if (!column) return { c_invert: false, c_map: null };
+  if (reading?.c === column && (reading.c_map || reading.c_invert)) return { c_invert: !!reading.c_invert, c_map: reading.c_map || null };
+  if (facts[column]?.values) return guessStatus(column, facts);
+  return { c_invert: !!invert, c_map: null };
+}
+
 // How a status value is matched (as the server does): trimmed and
 // case-folded; a number as a whole number where it is one ("1.0" → "1").
 export function statusKey(value) {

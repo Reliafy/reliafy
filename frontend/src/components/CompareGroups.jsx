@@ -11,12 +11,12 @@ import { compareGroups, datasetsByGroup } from "../api.js";
 import { downloadCsv } from "../csv.js";
 import { unitInText } from "./unitText.js";
 import { guessCompareColumns, guessUnit } from "../datasetGuess.js";
-import { guessStatus, statusMeaning, statusValues, statusValuesWithBlank } from "../lifeData.js";
+import { statusFromReading, statusMeaning, statusValues, statusValuesWithBlank } from "../lifeData.js";
 import StatusMeanings from "./StatusMeanings.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { ciPct } from "../levels.js";
 import {
-  UNADJUSTED_NOTE, chartFloor, comparisonRows, failedPct, fromNewText, pairwiseRows, pointsRange, pointsText, rateScale, rateText,
+  UNADJUSTED_NOTE, chartFloor, comparisonRows, failedPct, fromNewText, pairwiseRows, pointsRange, pointsText, rangeMethod, rateScale, rateText,
   readAsText, statusCounts, swapText, tauNumber, windowText,
 } from "../compareWindow.js";
 import "./Datasets.css";
@@ -56,14 +56,6 @@ const HISTORY_FIT = {
   },
 };
 
-// The status fields for a column: guessed from its values, as the fit's Data
-// step guesses them; without values (an older dataset), the 0/1 direction.
-function statusFor(column, facts, invert) {
-  if (!column) return { c_invert: false, c_map: null };
-  if (facts[column]?.values) return guessStatus(column, facts);
-  return { c_invert: !!invert, c_map: null };
-}
-
 export default function CompareGroups({ dataset, splitBy, onClose }) {
   const columns = dataset.columns || [];
   const distinct = dataset.profile?.distinct;
@@ -96,7 +88,7 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
   const [censorCol, setCensorCol] = useState(kept ? kept.censorCol : firstCensor);
   // What each status value means: { c_invert, c_map } (lifeData.js). A
   // "failed"-style 0/1 column is 1 = failed, so it starts inverted.
-  const [status, setStatus] = useState(() => kept?.status || statusFor(firstCensor, facts, first.invert));
+  const [status, setStatus] = useState(() => kept?.status || statusFromReading(firstCensor, reading, facts, first.invert));
   const [causeCol, setCauseCol] = useState(kept ? kept.causeCol : modeCol);
   // The age each unit was first watched at, and how many units a row stands for: the reading's own columns,
   // so a unit that entered late isn't compared as one watched from new.
@@ -177,7 +169,7 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
   // A new censor column: guess what its values mean again.
   const pickCensor = (v) => {
     setCensorCol(v);
-    setStatus(statusFor(v, facts, guessCompareColumns(columns.filter((c) => c.name === v)).invert));
+    setStatus(statusFromReading(v, reading, facts, guessCompareColumns(columns.filter((c) => c.name === v)).invert));
   };
   const readAs = censorCol && facts[censorCol]?.values
     ? statusCounts(statusValues(statusValuesWithBlank(facts[censorCol].values, 0)), (label) => statusMeaning(label, status),
@@ -550,7 +542,7 @@ function CompareGroupsResult({ result, dataset, reference, onReference }) {
       {hasFailed && (
         <p className="text-muted sm" data-testid="cg-failed-method">
           Failed by {tauText}: {found ? "Turnbull's curve, which drops at the inspection a failure was found at" : "Kaplan–Meier"}, 1 − R({tauNumber(result)}), with its {LEVEL_TEXT} one-sided upper bound;
-          the difference from {result.reference} in percentage points, {ciPct(result)} two-sided interval from Greenwood's variances.
+          the difference from {result.reference} in percentage points, {ciPct(result)} two-sided {rangeMethod(result)}
         </p>
       )}
 

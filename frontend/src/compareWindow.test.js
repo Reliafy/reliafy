@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { failedPct, pointsRange, pointsText, windowText } from "./compareWindow.js";
+import { failedPct, pointsRange, pointsText, rangeMethod, windowText } from "./compareWindow.js";
 
 test("the automatic window says it is the last time of the group whose data ends first", () => {
   const t = windowText({ tau_source: "auto", tau_group: "A" }, "1,233 cycles");
@@ -127,4 +127,10 @@ test("the settings count units where a row stands for many, and say rows where t
   assert.deepEqual(statusCounts(values, meaning, { 1: 3396, 0: 116604 }, true), { failed: 3396, running: 116604, units: true });
   assert.equal(statusCounts(values, meaning, null, true).units, false);
   assert.equal(statusCounts(values, () => null), null);
+});
+
+test("the ranges' method names the groups at 0% or 100%, whose bounds are exact", () => {
+  assert.equal(rangeMethod({ groups: [{ group: "A" }, { group: "B", failed_by_tau_exact: false }] }), "interval from Greenwood's variances.");
+  assert.equal(rangeMethod({ groups: [{ group: "new", failed_by_tau_exact: true }, { group: "old" }] }),
+    "interval from Greenwood's variances; new: none or all failed by then, so exact binomial (Clopper–Pearson) bounds.");
 });

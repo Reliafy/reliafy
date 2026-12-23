@@ -97,24 +97,26 @@ def _seen_to(lo, hi) -> float:
     return float(ends.max()) if ends.size else 0.0
 
 
-def _failed_by(model, lo, hi, t: float) -> tuple[float, Optional[float], Optional[float]]:
-    """The share found failed by ``t``, its variance and its 90% one-sided upper bound. The last two only when no
-    unit's window runs past ``t``: where some do, Greenwood's formula makes the range too narrow."""
+def _failed_by(model, lo, hi, n, t: float) -> tuple[float, Optional[float], Optional[float], Optional[dict]]:
+    """The share found failed by ``t``, its variance, its 90% one-sided upper bound, and its exact bounds where none
+    or all were (compare_groups.exact_share). Only when no unit's window runs past ``t``: where some do, Greenwood's
+    formula makes the range too narrow."""
     k = int(np.searchsorted(np.asarray(model.x, float), t, side="right")) - 1
-    if k < 0:
-        return 0.0, None, None
-    s = min(max(float(np.asarray(model.R, float)[k]), 0.0), 1.0)
+    s = min(max(float(np.asarray(model.R, float)[k]), 0.0), 1.0) if k >= 0 else 1.0
     if np.any((lo < t) & (hi > t) & np.isfinite(hi)):
-        return 1.0 - s, None, None
+        return 1.0 - s, None, None, None
+    exact = cg.exact_share(1.0 - s, float(n[lo >= t].sum()), float(n[hi <= t].sum()))
+    if exact:
+        return 1.0 - s, 0.0, exact["one_sided"], exact
     g = float(np.asarray(model.greenwood, float)[k])
-    var = s * s * g if np.isfinite(g) and s > 0 else 0.0
+    var = s * s * g if np.isfinite(g) else 0.0
     try:
         with ignore_warnings():
             up = finite_or_none(np.ravel(model.cb([t], on="ff", alpha_ci=cg.CI_ALPHA, bound="upper"))[0])
     except Exception:  # noqa: BLE001 - no bound beats a wrong one
         left_out("compare_windows._failed_by")
         up = None
-    return 1.0 - s, var, None if up is None else min(max(up, 0.0), 1.0)
+    return 1.0 - s, var, None if up is None else min(max(up, 0.0), 1.0), None
 
 
 def _median(model) -> tuple[Optional[float], Optional[float]]:
@@ -160,13 +162,14 @@ def compare(data: dict, *, order: list, reference: str, tau: Optional[float], un
     for g in order:
         m = lab == g
         failures, units = int(round(float(n[m & (c != 1)].sum()))), int(round(float(n[m].sum())))
-        share, var, upper = _failed_by(curves[g], lo[m], hi[m], tau)
-        shares[g] = (share, var)
+        share, var, upper, exact = _failed_by(curves[g], lo[m], hi[m], n[m], tau)
+        shares[g] = (share, cg.share_ends(share, var, exact))
         early, late = _median(curves[g])
         summaries.append({
             "group": g, "units": units, "failures": failures, "censored": units - failures,
             "median": late, "median_from": early, "rmst": None, "rmst_lower": None, "rmst_upper": None,
-            "failed_by_tau": share, "failed_by_tau_upper": upper, "curve": cg.step_curve(curves[g]),
+            "failed_by_tau": share, "failed_by_tau_upper": upper, "failed_by_tau_exact": exact is not None,
+            "curve": cg.step_curve(curves[g]),
             "rate": {"watched": None, "value": None, "ci": None}, "weibull": _weibull(lo[m], hi[m], c[m], n[m], unit),
         })
         notes += cg.few_failures(g, failures)
@@ -185,15 +188,15 @@ def compare(data: dict, *, order: list, reference: str, tau: Optional[float], un
         notes.append("No failure was found in any group, so there is nothing to compare.")
 
     differences = []
-    s_ref, v_ref = shares[reference]
+    s_ref, ends_ref = shares[reference]
     for g in order:
         if g == reference:
             continue
-        s, v = shares[g]
-        half = None if v is None or v_ref is None else cg._Z_TWO_SIDED * float(np.sqrt(v + v_ref))
+        s, ends = shares[g]
+        low, high = cg.difference_ends(s, ends, s_ref, ends_ref)
         differences.append({"group": g, "reference": reference, "difference": s - s_ref,
-                            "lower": None if half is None else max(s - s_ref - half, -1.0),
-                            "upper": None if half is None else min(s - s_ref + half, 1.0)})
+                            "lower": None if low is None else max(low, -1.0),
+                            "upper": None if high is None else min(high, 1.0)})
     if any(v is None for _, v in shares.values()):
         notes.append("No range is given for the share found failed where a unit's window runs past the end of the comparison.")
     if data["dropped"]:

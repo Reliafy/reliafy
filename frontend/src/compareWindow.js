@@ -50,6 +50,14 @@ export function pointsRange(lo, hi, unit = " points") {
   return `${one(lo)} to ${one(hi)}${unit}`;
 }
 
+// How the fraction failed's ranges were worked out, said under the table. A curve at 0% or 100% has no spread of
+// its own (Greenwood's variance is 0), so those groups take the exact binomial's.
+export function rangeMethod(result) {
+  const exact = (result.groups || []).filter((g) => g.failed_by_tau_exact).map((g) => g.group);
+  return `interval from Greenwood's variances${exact.length
+    ? `; ${exact.join(", ")}: none or all failed by then, so exact binomial (Clopper–Pearson) bounds` : ""}.`;
+}
+
 // Three groups or more (ANA-NRP-31): the differences from the reference are each pair's own
 // interval, not adjusted for the number of comparisons; said under the table.
 export const UNADJUSTED_NOTE = "Differences: each pair on its own, not adjusted for multiple comparisons.";

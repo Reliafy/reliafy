@@ -427,3 +427,16 @@ test("rows below 0, and rows with no time at all, are named and can be left out 
   assert.deepEqual([none.kind, none.n, none.rows, none.col], ["no-time", 1, [3], "age"]);
   assert.match(none.text, /^Row 3 has no time: “age”, “ok” and “bad” are all blank\./);
 });
+
+test("a comparison takes a status word's meaning from the dataset's own reading", async () => {
+  const { statusFromReading } = await import("./lifeData.js");
+  const facts = { ended: { dtype: "object", values: { failed: 16, "still running": 4, "changed at shutdown": 1 } } };
+  const said = { failed: 0, "still running": 1, "changed at shutdown": 1 };
+  const got = statusFromReading("ended", { c: "ended", c_map: said }, facts);
+  assert.deepEqual(got, { c_invert: false, c_map: said });
+  assert.equal(statusMeaning("changed at shutdown", got), 1);
+  // Another column, or a dataset that never said: guessed from the values, as before.
+  assert.equal(statusMeaning("changed at shutdown", statusFromReading("ended", { c: "other", c_map: said }, facts)), null);
+  assert.deepEqual(statusFromReading("failed", {}, { failed: {} }, true), { c_invert: true, c_map: null });
+  assert.deepEqual(statusFromReading("", { c: "" }, facts), { c_invert: false, c_map: null });
+});

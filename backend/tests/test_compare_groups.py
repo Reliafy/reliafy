@@ -453,6 +453,38 @@ def test_fraction_failed_by_the_window_and_its_difference():
     assert d["upper"] == pytest.approx(diff + half, abs=1e-12)
 
 
+def test_none_or_all_failed_by_the_window_has_exact_bounds_not_a_point():
+    """Three of three failed against none of 16: Greenwood's variance is 0 for both, but neither is certain. By hand
+    (Clopper-Pearson): none of 16 is up to 1 - 0.1^(1/16) = 13.4% (90% one-sided); three of three is at least
+    0.05^(1/3) = 36.8% and none of 16 at most 1 - 0.05^(1/16) = 17.1% (90% two-sided)."""
+    rows = [{"hours": h, "off": 0, "clean": "new"} for h in (1940.0, 2180.0, 2610.0)]
+    rows += [{"hours": 4000.0 + 100 * k, "off": 0, "clean": "old"} for k in range(12)]
+    rows += [{"hours": 5000.0, "off": 1, "clean": "old"}] * 4 + [{"hours": 900.0, "off": 1, "clean": "old"}] * 2
+    out = _run(pd.DataFrame(rows), time_column="hours", group_column="clean", censor_column="off", reference="old", tau=2610.0)
+    by = {g["group"]: g for g in out["groups"]}
+    assert (by["old"]["failed_by_tau"], by["new"]["failed_by_tau"]) == (0.0, pytest.approx(1.0))
+    assert by["old"]["failed_by_tau_exact"] and by["new"]["failed_by_tau_exact"]
+    # The two stopped at 900 h say nothing about 2,610 h: 16 units, not 18.
+    assert by["old"]["failed_by_tau_upper"] == pytest.approx(1 - 0.1 ** (1 / 16)) == pytest.approx(0.134, abs=5e-4)
+    assert by["new"]["failed_by_tau_upper"] == 1.0
+    (d,) = out["failed_by_tau_differences"]
+    low = 1 - np.hypot(1 - 0.05 ** (1 / 3), 1 - 0.05 ** (1 / 16))
+    assert (d["difference"], d["upper"]) == (pytest.approx(1.0), 1.0)
+    assert d["lower"] == pytest.approx(low) == pytest.approx(0.345, abs=1e-3)
+    # The average life within the window: every one lasted it, but fewer than all might have.
+    old = by["old"]
+    assert (old["rmst"], old["rmst_upper"]) == (pytest.approx(2610.0), pytest.approx(2610.0))
+    assert old["rmst_lower"] == pytest.approx(2610 * 0.05 ** (1 / 16))
+    (life,) = out["rmst_differences"]
+    assert life["lower"] < life["difference"] < life["upper"] and life["p_value"] is None
+    assert life["upper"] > by["new"]["rmst_upper"] - old["rmst"]
+
+
+def test_some_failed_keeps_greenwoods_bounds():
+    out = _run(_aml(), time_column="weeks", group_column="arm", censor_column="censored", tau=20.0)
+    assert not any(g["failed_by_tau_exact"] for g in out["groups"])
+
+
 # ---- ANA-NRP-31: order, pairwise tests with Holm's adjustment, trend ----------------------------
 
 def _seals():
@@ -740,3 +772,21 @@ def test_mcp_compare_groups_takes_entry_ages(mcp_env):
     out = _ok(_call(tok, "analyse", {"action": "compare_groups", "data": df["exit_age"].tolist(), "group": df["make"].tolist(),
                                      "censored": (1 - df["failed"]).tolist(), "trunc_left": df["entry_age"].tolist()}))
     assert out["logrank"]["statistic"] == pytest.approx(want, rel=1e-6)
+
+
+def test_a_status_word_s_meaning_comes_from_the_dataset_s_own_reading():
+    """“changed at shutdown” was said to mean still running as the data came in: a comparison doesn't ask again."""
+    df = pd.DataFrame({"hours": [100.0, 200.0, 300.0, 400.0, 150.0, 250.0], "clean": ["old", "old", "old", "new", "new", "new"],
+                       "ended": ["failed", "changed at shutdown", "failed", "failed", "still running", "failed"]})
+    ask = dict(time_column="hours", group_column="clean")
+    with pytest.raises(cg.CompareGroupsError, match="changed at shutdown"):
+        cg.from_dataset(df, None, **ask, censor_column="ended")
+    said = {"x": "hours", "c": "ended", "c_map": {"failed": 0, "still running": 1, "changed at shutdown": 1}}
+    for more in ({}, {"censor_column": "ended"}):
+        assert cg.from_dataset(df, said, **ask, **more)["c"].tolist() == [0, 1, 0, 0, 1, 0]
+    # A 0/1 column the reading says is 1 = failed, not named by the caller either.
+    flags = df.assign(ended=[1, 0, 1, 1, 0, 1])
+    assert cg.from_dataset(flags, {"x": "hours", "c": "ended", "c_invert": True}, **ask)["c"].tolist() == [0, 1, 0, 0, 1, 0]
+    # What the caller says still wins.
+    mine = {"failed": 0, "still running": 1, "changed at shutdown": 0}
+    assert cg.from_dataset(df, said, **ask, censor_column="ended", c_map=mine)["c"].tolist() == [0, 0, 0, 0, 1, 0]
