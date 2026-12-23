@@ -492,12 +492,16 @@ class DesignApplyOps:
 
     # -- Apply
 
-    def apply_design(self, product_id: str, items=None, changes=None, rev=None, dry_run: bool = True) -> dict:
+    def apply_design(self, product_id: str, items=None, changes=None, rev=None, dry_run: bool = True,
+                     spread_from=None) -> dict:
         """Apply a product's design changes to items built from it. items: their tree tops (default:
         every item with a change that applies). changes: the change keys from design_changes (default:
         those ticked by default; a retired design position is never ticked by default). rev: the
         revision the items are marked with (default the design's). dry_run (default) writes nothing
-        and says, per item, what would be added, changed or skipped and why."""
+        and says, per item, what would be added, changed or skipped and why. spread_from: a date to
+        spread the new tasks' first dates from, evenly across their interval over the items
+        (first_dates.py); None: each starts from today, as always."""
+        spread_from = _helpers._day(spread_from, "date to spread from") if spread_from not in (None, "") else None
         design = self._live_design(product_id)
         ctx = self._design_context(design)
         tops = {t["id"]: t for t in self._live_tops(design["id"])}
@@ -555,12 +559,13 @@ class DesignApplyOps:
             for top, take, *_, writes in plans:
                 if writes:
                     record.append(self._apply_one(top, take, rev_text, ctx))
+            spread = self.spread_applied(record, spread_from) if spread_from else []
         finally:
             self._event_tag = None
         self._emit("design.applied", {"apply_id": apply_id, "design_position_id": design["id"],
                                       "items": [r["top"] for r in record], "rev": rev_text, "on": self.today(),
                                       "counts": counts, "record": record})
-        return out | {"apply_id": apply_id,
+        return out | {"apply_id": apply_id, **({"spread": spread} if spread_from else {}),
                       "message": f"Applied to {_plural(len(record), 'item')}; they're on revision {rev_text}."}
 
     def _carried_map(self, top_id: str) -> dict[str, str]:
