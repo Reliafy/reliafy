@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { backInService, getOperations, takeOutOfService } from "../api.js";
 import { saveErrorText } from "../confirm.js";
-import { opsById, opsCellText, opsPhoneLine, sourceText, windowText } from "../explorerOperations.js";
+import { dutyHeadline, opsById, opsCellText, opsPhoneLine, windowText } from "../explorerOperations.js";
 import { latestOnly } from "../explorerMissions.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import Chip from "./ui/Chip.jsx";
@@ -56,7 +56,7 @@ export function opsPhoneRow(r, op) {
 // The heading's one line for the position picked: "Own · Monday to Friday …".
 export function opsHeadline(op) {
   if (!op) return "";
-  return `${sourceText(op)} · ${opsCellText(op, "duty")}`;
+  return dutyHeadline(op);
 }
 
 // The details' shutdowns section: every window that takes the position off-line in the year ahead
