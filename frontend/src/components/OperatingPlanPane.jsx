@@ -23,6 +23,7 @@ import { formatCount } from "../format.js";
 import EmptyState from "./ui/EmptyState.jsx";
 import { CardHeader } from "./ui/Card.jsx";
 import Legend from "./ui/Legend.jsx";
+import Reason from "./ui/Reason.jsx";
 
 // A position's operating plan, in the Explorer's table area beside the tree (?plan=<position id>,
 // from the Measurements tab's row menu and the Summary's "Operating plan" line; no modal): how it
@@ -180,6 +181,32 @@ export function PlanKind({ form, set, disabled, fresh = false }) {
       </div>
       <KindForm form={form} set={set} disabled={disabled} />
     </>
+  );
+}
+
+// Use that isn't time, at a rate (about 3,220 km a week): what lays a life in km or landings on dates. Entered
+// here for the saved plan and for the forecast's unsaved what-if, as the rest of the plan is.
+export function OtherUse({ form, set, disabled }) {
+  const put = (patch) => set({ use: { ...form.use, ...patch } });
+  return (
+    <div className="op-kinds op-use" role="group" aria-labelledby="op-use-label">
+      <span className="op-label" id="op-use-label">Other use <span className="field-opt">optional</span></span>
+      <p className="text-muted op-hint op-text">Distance or counts it does in a day, week, month or year, so a life in km or cycles goes on dates: its forecasts, spares and ages.</p>
+      <div className="op-row">
+        <span>About</span>
+        <TextInput className="op-num" type="number" min="0" step="any" inputMode="decimal" value={form.use.amount}
+                   disabled={disabled} aria-label="How much" placeholder="e.g. 400"
+                   onChange={(e) => put({ amount: e.target.value })} />
+        <TextInput className="op-unit" value={form.use.meter} maxLength={24} disabled={disabled}
+                   aria-label="Unit, such as km or cycles" placeholder="unit, e.g. km"
+                   onChange={(e) => put({ meter: e.target.value })} />
+        <span>a</span>
+        <Select className="op-per" value={form.use.per} disabled={disabled} aria-label="Per"
+                onChange={(e) => put({ per: e.target.value })}>
+          {Object.keys(RATE_PER).map((p) => <option key={p} value={p}>{p}</option>)}
+        </Select>
+      </div>
+    </div>
   );
 }
 
@@ -384,24 +411,7 @@ export default function OperatingPlanPane({ position, root = null, phone = false
               )}
               {plan && data.inherited_from && <p className="text-muted op-text">Starting from {data.inherited_from.name}&apos;s plan: change what differs here.</p>}
               <PlanKind form={form} set={set} disabled={saving} fresh={!plan} />
-              <div className="op-kinds op-use" role="group" aria-labelledby="op-use-label">
-                <span className="op-label" id="op-use-label">Other use <span className="field-opt">optional</span></span>
-                <p className="text-muted op-hint op-text">Distance or counts it does in a day, week, month or year, so a life in km or cycles goes on dates: its forecasts, spares and ages.</p>
-                <div className="op-row">
-                  <span>About</span>
-                  <TextInput className="op-num" type="number" min="0" step="any" inputMode="decimal" value={form.use.amount}
-                             disabled={saving} aria-label="How much" placeholder="e.g. 400"
-                             onChange={(e) => set({ use: { ...form.use, amount: e.target.value } })} />
-                  <TextInput className="op-unit" value={form.use.meter} maxLength={24} disabled={saving}
-                             aria-label="Unit, such as km or cycles" placeholder="unit, e.g. km"
-                             onChange={(e) => set({ use: { ...form.use, meter: e.target.value } })} />
-                  <span>a</span>
-                  <Select className="op-per" value={form.use.per} disabled={saving} aria-label="Per"
-                          onChange={(e) => set({ use: { ...form.use, per: e.target.value } })}>
-                    {Object.keys(RATE_PER).map((p) => <option key={p} value={p}>{p}</option>)}
-                  </Select>
-                </div>
-              </div>
+              <OtherUse form={form} set={set} disabled={saving} />
               <SetRunsFirst form={form} set={set} disabled={saving} />
               <div className="op-row op-meta">
                 <label htmlFor="op-from">From</label>
@@ -436,6 +446,11 @@ export default function OperatingPlanPane({ position, root = null, phone = false
             <div className="op-actions">
               {failed && <p className="field-error" role="alert">{failed}</p>}
               <button type="submit" disabled={saving || !!built?.problem}>{saving ? "Saving…" : "Save"}</button>
+              {/* Nothing picked under It runs, at the top and often out of sight: said here, where the greyed Save is. */}
+              {built?.empty && <Reason>Pick how it runs, at the top, to save.</Reason>}
+              {built?.empty && Number(form.use.amount) > 0 && (
+                <button type="button" className="link" onClick={() => set({ kind: "continuous" })}>It runs all the time</button>
+              )}
               {plan && <button type="button" className="secondary" onClick={() => edit(null)} disabled={saving}>Cancel</button>}
             </div>
           </form>

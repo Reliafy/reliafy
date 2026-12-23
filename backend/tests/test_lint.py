@@ -38,6 +38,7 @@ MYPY_MODULES = [
     "backend/read_only.py",
     "backend/request_ip.py",
     "backend/security_headers.py",
+    "backend/maintenance/forecasting/counts.py",
     "backend/maintenance/hierarchy_columns.py",
     "backend/maintenance/skip_log.py",
     "backend/services/compare_windows.py",

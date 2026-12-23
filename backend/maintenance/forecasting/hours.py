@@ -26,6 +26,15 @@ def _carry(m: Maintenance, node: dict, root, today: date, start: date, strict: b
     return {"hours": max(0.0, hours), "days": float(days), "start": start.isoformat()}
 
 
+def _on_dates(m: Maintenance, plan, start: date, end_excl: date):
+    """An operating plan laid on dates (its ``UsageForecast``), once per read for the positions that share it."""
+    memo = m._memo.setdefault("duty_on_dates", {})
+    key = (id(plan), start, end_excl)
+    if key not in memo:
+        memo[key] = (plan, plan.forecast(start, end_excl))  # the plan is kept, so its id stays its own
+    return memo[key][1]
+
+
 # ---- the map between dates and operating hours, for one position ------------------------------
 
 def _hours_map(m: Maintenance, pos: dict, root, start: date, end_excl: date, strict: bool = False) -> dict | None:
@@ -62,7 +71,7 @@ def _hours_map(m: Maintenance, pos: dict, root, start: date, end_excl: date, str
                     "above": above}
     duty = m.duty_of(pos["id"], root)
     if duty is not None:
-        usage = duty["plan"].forecast(start, end_excl)
+        usage = _on_dates(m, duty["plan"], start, end_excl)
         where = f", from {duty['inherited_from']['name']}" if duty["inherited_from"] else ""
         text = f"Hours from the operating plan ({duty['text']}{where}); {_anchor_words(m, pos)}"
         if duty["ended"]:
@@ -113,7 +122,7 @@ def _use_map(m: Maintenance, pos: dict, unit: str, root, start: date, end_excl: 
 
     duty = m.duty_of(pos["id"], root)
     if duty is not None:
-        usage = duty["plan"].forecast(start, end_excl)
+        usage = _on_dates(m, duty["plan"], start, end_excl)
         try:
             usage.reading(unit)
         except (ValueError, TypeError):

@@ -240,7 +240,7 @@ export function metaLine(out) {
   // Lives in km (or another use that isn't hours): what lays them on dates. The hours are said when a
   // life or a task goes by them.
   for (const text of (out.use_basis || []).slice(0, 2)) bits.push(text[0].toUpperCase() + text.slice(1));
-  if (out.hours_basis && !(out.use_only && !(out.tasks || []).some((t) => t.by_use))) bits.push(out.hours_basis);
+  if (out.hours_basis && hoursCount(out)) bits.push(out.hours_basis);
   return bits.join(" · ");
 }
 
@@ -291,14 +291,34 @@ export function hourColumns(out) {
   return (out?.hours_by_position || []).map((p) => ({ key: p.position.id, label: `${p.position.name}: hours`, hours: p.hours, total: p.total }));
 }
 
-// By month (or week) as a CSV: each period's dates, operating hours, tasks, labour, planned cost,
-// failures and unplanned cost, every hour column included (the screen shows at most four).
+// Whether the operating hours say anything here: not when every life is in km (or another use that isn't
+// hours) and no task goes by hours.
+export const hoursCount = (out) => !(out?.use_only && !(out.tasks || []).some((t) => t.by_use));
+
+// What the lives in km (or landings, cycles) run each period, beside By month: one column for all that run
+// the same, "Distance, each" for a fleet's. [{key, label, unit, amounts [per period], total}]
+const DISTANCE = /^(km|kms|kilomet(re|er)s?|mi|miles?)$/i;
+const shortUnit = (unit) => (/^kilomet(re|er)s?$/i.test(unit) ? "km" : unit);
+export const countedText = (v, unit) => (v == null ? "—" : `${formatNumber(v, { sig: 5 })} ${shortUnit(unit)}`);
+const countedWord = (unit) => (DISTANCE.test(unit) ? "Distance" : `${unit[0].toUpperCase()}${unit.slice(1)}`);
+export function countedColumns(out) {
+  const all = (out?.use_by_period || []).filter((u) => u.unit);
+  return all.map((u, k) => {
+    const who = all.length === 1 ? (u.items > 1 ? ", each" : "")
+      : `: ${u.items > 1 ? `${formatCount(u.items)} positions, each` : u.positions?.[0]?.name || "one position"}`;
+    return { key: `use:${k}`, label: `${countedWord(u.unit)}${who}`, unit: shortUnit(u.unit), amounts: u.amounts || [], total: u.total };
+  });
+}
+
+// By month (or week) as a CSV: each period's dates, distance (or other use), operating hours, tasks, labour,
+// planned cost, failures and unplanned cost, every hour column included (the screen shows at most four).
 export function byPeriodCsv(out) {
-  const cols = hourColumns(out);
+  const use = countedColumns(out);
+  const cols = hoursCount(out) ? hourColumns(out) : [];
   const n4 = (v) => (v == null || !Number.isFinite(Number(v)) ? "" : roundSig(Number(v), 4));
-  const head = ["from", "to", ...cols.map((c) => (c.key === "own" ? "operating_hours" : c.label)), "tasks", "labour_hours",
+  const head = ["from", "to", ...use.map((u) => `${u.label} (${u.unit})`), ...cols.map((c) => (c.key === "own" ? "operating_hours" : c.label)), "tasks", "labour_hours",
     "planned_cost", "failures", "unplanned_cost"];
-  return [head, ...(out?.rows || []).map((r, k) => [r.start, r.end, ...cols.map((c) => n4(c.hours[k])), r.tasks,
+  return [head, ...(out?.rows || []).map((r, k) => [r.start, r.end, ...use.map((u) => (u.amounts[k] == null ? "" : roundSig(Number(u.amounts[k]), 6))), ...cols.map((c) => n4(c.hours[k])), r.tasks,
     n4(r.labour_hours), n4(r.planned_cost), n4(r.failures), n4(r.unplanned_cost)])];
 }
 
@@ -311,7 +331,8 @@ function partRows(now, alt, diff, dash) {
     const id = x.position?.id;
     if (id && !ids.includes(id)) { ids.push(id); name[id] = x.position.name; }
   }
-  if (ids.length < 2) return [];
+  // A fleet's (512 door engines) are in the total: a line for each would bury it.
+  if (ids.length < 2 || ids.length > 12) return [];
   const of = (side, id) => (side.parts || []).find((x) => x.position?.id === id)?.failures ?? null;
   return ids.map((id) => {
     const a = of(now, id);
@@ -327,7 +348,7 @@ function partRows(now, alt, diff, dash) {
 // task's dates (the moment, by use).
 export function planCompareRows(side, given = (v) => `$${sig(v, 4)}`) {
   const money = tidyMoney(given);
-  // Like with like (FLT-J04): the what-if position's own hours on both sides (target_hours), never
+  // Like with like: the what-if position's own hours on both sides (target_hours), never
   // the parts' hours added up on one side against the position's on the other.
   const hoursOf = (x) => ("target_hours" in x ? x.target_hours : x.hours ?? null);
   const MINUS = "\u2212";
@@ -344,7 +365,13 @@ export function planCompareRows(side, given = (v) => `$${sig(v, 4)}`) {
   const { as_is: now, whatif: alt } = side;
   const h = (v) => (v == null ? "\u2014" : `${formatNumber(v, { sig: 5 })} h`);
   const dash = "\u2014";
+  // A life in km: what each runs over the window on both sides, before the hours.
+  const [mine, theirs] = [now, alt].map((x) => (x.use?.length === 1 ? x.use[0] : null));
+  const use = mine || theirs;
+  const same = !mine || !theirs || mine.unit === theirs.unit;
   const rows = [
+    ...(use && same ? [{ key: "use", label: `${countedWord(use.unit)}${use.items > 1 ? ", each" : ""}`, now: countedText(mine?.total, use.unit),
+      alt: countedText(theirs?.total, use.unit), change: diff(mine?.total, theirs?.total, (v) => countedText(v, use.unit)) }] : []),
     { key: "hours", label: side.position?.name ? `Operating hours: ${side.position.name}` : "Operating hours", now: h(hoursOf(now)), alt: h(hoursOf(alt)), change: diff(hoursOf(now), hoursOf(alt), (v) => `${formatNumber(v, { sig: 4 })} h`) },
     { key: "failures", label: `Failures expected (${LEVEL_TEXT} two-sided)`, now: now.failures == null ? dash : `${countText(now.failures)}${range(now)}`,
       alt: alt.failures == null ? dash : `${countText(alt.failures)}${range(alt)}`, change: diff(now.failures, alt.failures, countText) },

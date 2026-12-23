@@ -243,7 +243,7 @@ out). lines.totals: hours, cost (by_kind planned / follow_on / corrective, 90% t
 leaves_out when a figure is missing), spares. lines.not_counted: every gap with its fix and link. id a task or a \
 work package, or months (12, 24, 36, 60: whole months from today), forecasts that node as Open in › does; window \
 {value, unit: days|weeks|months|hours} in place of months (hours go on dates by the position's duty or hours rate, \
-said in of.window.conversion; refused with neither, never assumed). start (a later ISO date) begins the window then: each item aged to it through its plan and taken to be working then (of.starts_later, models[].age_today).
+said in of.window.conversion; refused with neither, never assumed). start (a later ISO date) begins the window then and counts what falls inside it of the forecast from today, so an item that fails before it is replaced then (of.starts_later, of.starts_text, models[].age_today); working_at_start true: every item in place today is taken to be working at the start instead (the chance of getting through the window given it starts working).
 - lines.totals.spares.parts (and .like_items): per part, expected failures, cdf (chance of n or fewer over the window) \
 and hold {level 0.95, hold, enough, one_less}: how many to hold; read another service level off cdf.
 - totals.no_failure: the chance of no failure at all across every life here over the window (each life's chance of none multiplied, so independent lives: said in its text; with a check counted, every failure found in time). hours_by_position: each position with operating hours of its own (its plan or counter), by period.

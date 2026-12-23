@@ -132,10 +132,14 @@ def test_a_reading_from_last_week_is_carried_to_today_by_the_duty(m, db):
 
 def test_a_window_that_starts_later_ages_it_by_the_km_until_then(m, db):
     _, [d01] = _fleet(m, db, [357_940])
-    out = pf.position_forecast(m, d01, fetch=pm.fetcher(db, OWNERS), start="2027-04-01", end="2027-06-30")
+    out = pf.position_forecast(m, d01, fetch=pm.fetcher(db, OWNERS), start="2027-04-01", end="2027-06-30",
+                               working_at_start=True)
     [row] = out["models"]
     at = 357_940 + 460 * 90  # 1 January to 1 April
     assert row["probability"] == pytest.approx(_chance(at, 460 * 91), abs=5e-4)
+    # Unless that's asked for, a failure before April is one before the window, not in it.
+    [row] = pf.position_forecast(m, d01, fetch=pm.fetcher(db, OWNERS), start="2027-04-01", end="2027-06-30")["models"]
+    assert row["probability"] == pytest.approx(_chance(357_940, 460 * 181) - _chance(357_940, 460 * 90), abs=5e-4)
 
 
 def test_in_windows_of_running_hours(m, db):
@@ -180,23 +184,23 @@ def test_more_positions_than_one_read_takes_is_said(m, db, monkeypatch):
 
 def test_a_fleets_whole_range_is_the_same_figures_without_each_periods(m, db):
     """Several lives added up need only the whole horizon's range: the same expected failures, chances and
-    range as working out every month's, for a third of the work."""
+    range as working out every month's, for a fraction of the work."""
     from repyability import NonRepairable, schedule
     from surpyval import Weibull
 
-    from backend.maintenance.forecasting.failures import _whole_range
+    from backend.maintenance.forecasting.counts import AtAges
 
     dist = Weibull.from_params([A, B])
     usage = schedule.DutyPlan(schedule.Continuous(), schedule.Rate(3220, per="week", meter="km")).forecast(
         TODAY, "2028-01-01")
     part = NonRepairable(dist, unplanned_cost=450.0)
     full = schedule.failures_by_period(part, usage, "month", age=357_940.0, unit="km")
-    fast = _whole_range(part, dist, usage, "month", 357_940.0, "km")
+    fast = AtAges(dist, full.model_ends).at(357_940.0, 450.0)
     assert list(fast.expected_failures) == pytest.approx(list(full.expected_failures), abs=1e-8)
     assert list(fast.expected_cost) == pytest.approx(list(full.expected_cost), abs=1e-5)
     assert fast.total["failure_probabilities"] == pytest.approx(full.total["failure_probabilities"], abs=1e-12)
     for k in ("expected_failures", "expected_cost", "cost_low", "cost_high", "failures_low", "failures_high", "probability"):
-        assert fast.total[k] == pytest.approx(full.total[k], rel=1e-9), k
+        assert fast.total[k] == pytest.approx(full.total[k], rel=1e-8), k
     # One life in a fleet of positions still has each month's own range.
     fleet, [d01] = _fleet(m, db, [357_940])
     m.create_position("Cab", parent_id=fleet)

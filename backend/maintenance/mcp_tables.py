@@ -95,11 +95,11 @@ GET_KINDS: Table = {
     "support_fit": ("id", "", """id = a supporting task. Its impact (failure rate × k while overdue) fitted from the
         history where it holds the life up: k with its 90% two-sided range, "not shown to matter" when the range
         includes 1, or why it can't be estimated; use: what to send as tasks.update support."""),
-    "forecast": ("id", "root period periods months window start whatif plan_whatif", """id = a position (it and everything inside it), a task
+    "forecast": ("id", "root period periods months window start working_at_start whatif plan_whatif", """id = a position (it and everything inside it), a task
         or a work package. Tasks on dates, work, failures and cost per period with a 90% range, and lines by owner
         (each task; each failure mode's corrective and follow-on) with what's not counted; months (12, 24, 36,
         60): whole months from today, or window {value, unit: days|weeks|months|hours} (hours by the position's
-        duty or hours rate, said; refused with neither), from start (a later date: aged to it, working then); whatif {task_id: {drop: true} | {interval: N}} on supporting tasks: the same
+        duty or hours rate, said; refused with neither), from start (a later date: what falls in it of the forecast from today); whatif {task_id: {drop: true} | {interval: N}} on supporting tasks: the same
         with them changed, beside it, and each supporting task's worth; plan_whatif {plan, from?}: an unsaved
         operating plan, beside (guide topic forecast)."""),
     "position": ("id", "missions", """Its path, positions inside it, the item fitted now, every past fitment (with

@@ -161,11 +161,12 @@ def test_a_window_that_starts_later_the_campaign_alone(setting):
     to_20 = fl.node_forecast(m, fetch, "position", pump, pump, window={"value": 20, "unit": "days"})
     assert 1 - to_20["totals"]["probability"] == pytest.approx(0.95601, abs=5e-4)
     # The campaign alone: from 7 Dec (2,674 h: four day shifts on) for 14 days, to the end of 20 Dec (2,952 h),
-    # given it's working at the start: R(2,952) / R(2,674) = 0.9635 (from 06:00 to 02:00 exactly: 0.9632).
+    # given it's working at the start (asked for): R(2,952) / R(2,674) = 0.9635 (from 06:00 to 02:00 exactly: 0.9632).
     camp = fl.node_forecast(m, fetch, "position", pump, pump, window={"value": 14, "unit": "days"},
-                            start="2026-12-07")
+                            start="2026-12-07", working_at_start=True)
     assert (camp["start"], camp["end"]) == ("2026-12-07", "2026-12-20")
     assert camp["of"]["starts_later"] and camp["of"]["span_text"] == "7 Dec 2026 to 20 Dec 2026"
+    assert camp["of"]["working_at_start"] and "given it starts working" in camp["of"]["starts_text"]
     assert 1 - camp["totals"]["probability"] == pytest.approx(_weibull_through(2674, 2952), abs=5e-4)
     assert 1 - camp["totals"]["probability"] == pytest.approx(0.9632, abs=0.002)
     # By week from Monday 7 Dec: 7 runs less the 2 h of Sunday's run past midnight, then 7 runs with those 2 h
@@ -176,6 +177,17 @@ def test_a_window_that_starts_later_the_campaign_alone(setting):
     assert "64 h more by the window's start on 7 Dec 2026" in row["rests_on"]
     assert camp["answer"].startswith("From 7 Dec 2026 to 20 Dec 2026:")
     assert any("given it starts working" in n for n in camp["notes"])
+    # As it is unless asked: the part of the forecast from today inside the window. An impeller that fails in the
+    # 64 h before 7 Dec (1.0%) is replaced then, and a new one hardly fails: (R(2,674) − R(2,952)) / R(2,610).
+    asked = fl.node_forecast(m, fetch, "position", pump, pump, window={"value": 14, "unit": "days"}, start="2026-12-07")
+    inside = _weibull_through(2610, 2674) - _weibull_through(2610, 2952)
+    assert asked["totals"]["probability"] == pytest.approx(inside, abs=1e-4)
+    assert asked["totals"]["failures"] == pytest.approx(
+        to_20["totals"]["failures"] - fl.node_forecast(m, fetch, "position", pump, pump,
+                                                       window={"value": 6, "unit": "days"})["totals"]["failures"], abs=1e-4)
+    assert not asked["of"]["working_at_start"] and "it is the forecast from today" in asked["of"]["starts_text"]
+    assert [r["hours"] for r in asked["rows"]] == [r["hours"] for r in camp["rows"]]
+    assert "if it hasn't failed" in asked["models"][0]["rests_on"]
     # A window in operating hours from a later start: 280 h from 7 Dec ends at 02:00 on 21 Dec, so the
     # window's last day is 21 Dec.
     hrs = fl.node_forecast(m, fetch, "position", pump, pump, window={"value": 280, "unit": "hours"},
