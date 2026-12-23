@@ -7,7 +7,7 @@ import { formatChanceSig, formatNumber, formatPercent } from "../format.js";
 import { blockUnit, lifeLine, linkedModelName, repairLine } from "./rbdModelText.js";
 import { capacitySummary } from "../rbdCapacity.js";
 import { jointBlockLine } from "../joint.js";
-import { describeStandby, hasOwnUnits, kindOf, standbyCounts } from "../standbyWords.js";
+import { describeStandby, hasOwnUnits, kindOf, standbyCounts, standbyWaiting } from "../standbyWords.js";
 import { endName } from "../rbdBuilderOps.js";
 import { junctionTip, voteLabel, voteNeed, voteNote, voteState, voteWords } from "../rbdVotes.js";
 import { TextInput } from "./ui/Controls.jsx";
@@ -436,12 +436,15 @@ export function StructureNode({ id, data: nodeData, type }) {
       <div className="rbd-block-sub">No failure data — double-click</div>
     );
   } else if (data.kind === "standby") {
-    // "cold · 1 spare" ("4 running + 3 cold spares"), then a line each for the unit's life and (repairable,
-    // #156) each failed unit's repair.
+    // "4 running + 3 spares", how they wait ("cold · starts 98%"), then a line each for the unit's life and
+    // (repairable, #156) each failed unit's repair.
     body = (
       <>
         <div className="rbd-block-sub one-line" title={describeStandby(data)}>
           {standbyCounts(data)}
+        </div>
+        <div className="rbd-block-sub one-line">
+          {standbyWaiting(data)}
           {/* A spare's chance of starting is part of the answer: shown on the block (cold always,
               warm or hot once it's set below 100%). */}
           {kindOf(data) === "cold" || (!repairable && startWords(data.startProb) !== "100%")

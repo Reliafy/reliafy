@@ -71,7 +71,7 @@ test("Design with nothing to work on: groups it doesn't work on are said first, 
   const pumps = { id: "n1", type: "standby", data: { label: "Pumps", model: {}, repair: {}, costs: { acquisition: "22000" } } };
   const only = designNeeds({ nodes: [{ id: "in", type: "input" }, pumps] });
   assert.equal(only.title, "Design doesn't work on standby groups");
-  assert.ok(only.calc && only.body.startsWith("Pumps stays as drawn. The Calculator's Which change gains most? shows what one more standby unit gains."));
+  assert.ok(only.calc && only.body.startsWith("Pumps stays as drawn. The Calculator's Which change gains most? shows what one more spare gains."));
   const fans = { id: "n2", type: "loadshare", data: { label: "Fans" } };
   assert.equal(designNeeds({ nodes: [fans, { id: "a", type: "component", data: {} }] }).body,
     `${need} Fans stays as drawn: Design doesn't work on load-sharing groups.`);

@@ -82,10 +82,12 @@ test("import a line of standby groups: the repair times given are kept, and the 
   await expect(note).toContainText("not every block has a repair time (missing: “Gearboxes”). The times given are kept");
   const pumps = page.locator(".react-flow__node").filter({ hasText: "Pumps" });
   // The counts are what's changed from run to run: they aren't cut off by the block's width.
-  await expect(pumps).toContainText("4 running + 3 cold spares");
+  await expect(pumps).toContainText("4 running + 3 spares");
   await page.getByRole("button", { name: /Non-repairable/ }).click();
   await page.getByRole("radio", { name: "Repairable", exact: true }).click();
   await expect(pumps).toContainText("MTTR 720 h");
+  // With its repair line too, the box grows: no line is squeezed or cut.
+  expect(await pumps.locator(".rbd-standby > div").evaluateAll((lines) => lines.filter((el) => el.scrollHeight > el.clientHeight + 1).length)).toBe(0);
   await expect(page.locator(".react-flow__node").filter({ hasText: "Gearboxes" })).toContainText("No repair time");
   await expect(note).toContainText("Imported from Excel");
   await expect(note).not.toContainText("Imported as non-repairable");

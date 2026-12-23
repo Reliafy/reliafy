@@ -36,7 +36,7 @@ const COSTS = [
   { key: "repair", label: "Repair cost", per: "per failure", ranged: true, help: "Labour, call-out: charged at every failure." },
   { key: "replace", label: "Parts cost", per: "per failure", ranged: true, help: "The spare part or replacement unit, charged at every failure." },
   { key: "downtime", label: "Block downtime", per: "per {u}", help: "Charged while this block is down, even if the system is up (a degraded-mode penalty). System-wide lost production is set on the diagram." },
-  { key: "acquisition", label: "Purchase price", per: "once", help: "Buying the unit: counted in the total cost of ownership and the cheapest design, not the running cost." },
+  { key: "acquisition", label: "Purchase price", per: "once", perGroup: "once, for all its units", help: "Buying the unit: counted in the total cost of ownership and the cheapest design, not the running cost." },
 ];
 
 const str = (v) => (v == null ? "" : String(v));
@@ -273,7 +273,7 @@ export function CostFields({ ctl, unit = "" }) {
             <CostField key={c.key} label={costLabel(c.label, workspaceCurrency())} hint={c.per} title={c.help}
                        cost={s.costs[c.key]} onChange={(v) => setCost(c.key, v)} />
           ) : (
-            <NumberField key={c.key} label={costLabel(c.label, workspaceCurrency())} hint={c.per.replace("{u}", u)} title={c.help}
+            <NumberField key={c.key} label={costLabel(c.label, workspaceCurrency())} hint={(ctl.mode === "standby" && c.perGroup) || c.per.replace("{u}", u)} title={c.help}
                    value={s.costs[c.key].value} onChange={(v) => setCost(c.key, { ...s.costs[c.key], value: v })} />
           )
         )}

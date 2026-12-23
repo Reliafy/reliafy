@@ -31,15 +31,27 @@ export function kindOf(data) {
   return d <= 0 ? "cold" : d >= 1 ? "hot" : "warm";
 }
 
-// The units on the block itself, the counts where its width can't cut them off (a group of several
-// running read "cold · 4 running · …"): "4 running + 3 cold spares"; one running: "cold · 1 spare".
+// The units on the block itself: "4 running + 2 spares" (one running: "1 spare"), and how the spares wait
+// ("cold", "warm (0.3)") on a line of its own, so the block's width never cuts the count off.
 export function standbyCounts(data) {
   const k = whole(data?.k, 1);
   const spares = data?.spares ?? 1;
+  const words = `${spares} spare${Number(spares) === 1 ? "" : "s"}`;
+  return k > 1 ? `${k} running + ${words}` : words;
+}
+export function standbyWaiting(data) {
   const d = dormancyOf(data);
-  const kind = d > 0 && d < 1 ? `warm (${d})` : kindOf(data);
-  const s = Number(spares) === 1 ? "" : "s";
-  return k > 1 ? `${k} running + ${spares} ${kind} spare${s}` : `${kind} · ${spares} spare${s}`;
+  return d > 0 && d < 1 ? `warm (${d})` : kindOf(data);
+}
+
+// A "one more spare" step ({lever: "standby.units", block_id, shown_value, shown_to}: every unit of the group,
+// running and spare) as the spares held before and after: [2, 3]. Null for any other step, or a block not in ``nodes``.
+export function spareSteps(row, nodes) {
+  if (row?.lever !== "standby.units") return null;
+  const data = (nodes || []).find((n) => String(n.id) === String(row.block_id))?.data;
+  if (!data) return null;
+  const k = whole(data.k, 1);
+  return [row.shown_value - k, row.shown_to - k];
 }
 
 function ownList(data, key) {

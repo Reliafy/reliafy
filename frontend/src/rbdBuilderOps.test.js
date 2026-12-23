@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { allInstant, chainPairs, clearSpot, setInstantRepair, togetherWith, trackSelection } from "./rbdBuilderOps.js";
+import { allInstant, chainPairs, clearSpot, nextLabel, setInstantRepair, togetherWith, trackSelection } from "./rbdBuilderOps.js";
 
 test("trackSelection: clicks keep their order; a box select has none", () => {
   let s = trackSelection(undefined, ["c3"]);
@@ -92,4 +92,11 @@ test("edit together: the selected blocks, or those with the same model and repai
   const picked = nodes.map((n) => (["b", "c"].includes(n.id) ? { ...n, selected: true } : n));
   assert.deepEqual(togetherWith(picked, "b"), { ids: ["b", "c"], selected: true });
   assert.deepEqual(togetherWith(picked, "a").ids, ["a", "b"]); // not one of those selected
+});
+
+test("a second unnamed block gets a number, so the two can be told apart", () => {
+  const nodes = (...labels) => labels.map((label, i) => ({ id: `n${i}`, data: { label } }));
+  assert.equal(nextLabel(nodes("Pump"), "Standby"), "Standby");
+  assert.equal(nextLabel(nodes("Standby", "Pump"), "Standby"), "Standby 2");
+  assert.equal(nextLabel(nodes("Standby", "Standby 2"), "Standby"), "Standby 3");
 });

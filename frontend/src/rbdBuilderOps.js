@@ -811,3 +811,13 @@ export function togetherWith(nodes, id) {
   const like = me.data?.model ? blocks.filter((n) => key(n) === key(me)) : [];
   return { ids: like.length > 1 ? like.map((n) => n.id) : [], selected: false };
 }
+
+// A new block's own name while it isn't given one: "Standby", then "Standby 2" and on, so two unnamed groups can
+// be told apart on the canvas and in the results.
+export function nextLabel(nodes, base) {
+  const taken = new Set((nodes || []).map((n) => n.data?.label));
+  if (!taken.has(base)) return base;
+  let k = 2;
+  while (taken.has(`${base} ${k}`)) k += 1;
+  return `${base} ${k}`;
+}

@@ -4,7 +4,7 @@
 import { useCallback, useMemo, useRef } from "react";
 import {
   addParallelPair, allInstant, blockName, clearSpot, copyForAlongside, gatherable, inPlaceItems, insertAfter,
-  insertAlongside, insertOnEdge, splitIdentical, unwiredBlocks, voteFedBy, wireNewBlock, wrapInStandby,
+  insertAlongside, insertOnEdge, nextLabel, splitIdentical, unwiredBlocks, voteFedBy, wireNewBlock, wrapInStandby,
 } from "../../../rbdBuilderOps.js";
 import { makeRepeat } from "../../../rbdRepeats.js";
 import { BESIDE_HINT, EDGE_OPTIONS, HORIZONTAL, WIRING_HINT } from "./constants.js";
@@ -158,7 +158,8 @@ export default function useAddBlock({
     ? wrapInStandby({ nodes, edges }, gathering, { id: "probe", type: "standby", data: {}, position: { x: 0, y: 0 } })
     : null;
   const addStandbyFromMenu = useCallback(() => {
-    const block = makeBlock("standby");
+    const made = makeBlock("standby");
+    const block = { ...made, data: { ...made.data, label: nextLabel(nodes, made.data.label) } };
     // The duty unit is the one clicked first, when they were clicked one at a time.
     const order = clickOrder.current;
     const ids = gathering && order.ordered && order.ids.length === gathering.length

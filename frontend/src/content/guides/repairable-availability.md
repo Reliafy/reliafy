@@ -101,6 +101,31 @@ partner already wired in (or **New block beside it** for a different one).
 
 ![A controller in series with two redundant pumps](/guides/img/availability-05-wired.png)
 
+## Spares on the shelf
+
+A spare in the store is a standby unit: it does nothing until a running one
+fails, and the failed one comes back after its repair. So each part with spares
+is one **Standby group** (**+ Add block → Standby group**):
+
+- **Units running**: how many the plant needs working at once.
+- **Spares**: how many you hold, on standby or on the shelf.
+- **Mean repair time**: the repair turnaround, from failing to back on the
+  shelf. For a part that's bought new instead, its lead time.
+
+Put one group for each part in a line, and **Calculate**. The availability is
+the plant's with those spares. **Which change gains most?** gives what one more
+spare of each part adds, the largest first, so you can add spares one at a time
+and see what each is worth. With **Add costs to change…** and a price for each,
+**Benefit per cost** orders them by gain for the money.
+
+For example, a cooling plant that needs three fans (MTBF 9,000 hours, 14 days to
+repair) and two compressors (12,000 hours, 21 days), with one spare of each, is
+available 99.10% of the time. One more fan takes it to 99.65%, one more
+compressor to 99.42%.
+
+For one part and its lead time alone, the
+[Spares forecast](/forecasts/spares) is quicker.
+
 ## A unit that gets worse with each repair
 
 Some units don't come back as good as new: each repair patches them up, and the

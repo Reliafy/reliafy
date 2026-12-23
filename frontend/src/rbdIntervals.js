@@ -39,11 +39,11 @@ export function designLeavesOut(graph) {
 
 // The Design tab's heading and line with nothing for it to work on: {title, body, calc}. With only groups it
 // leaves out, the heading says so instead of offering them the cheapest copies; `calc`: the Calculator says
-// what one more standby unit gains.
+// what one more spare gains.
 export function designNeeds(graph) {
   const left = designLeavesOut(graph);
   const calc = !!left?.standby;
-  const gains = calc ? " The Calculator's Which change gains most? shows what one more standby unit gains." : "";
+  const gains = calc ? " The Calculator's Which change gains most? shows what one more spare gains." : "";
   if (left && !(graph.nodes || []).some((n) => KINDS.has(n.type))) {
     return { calc, title: `Design doesn't work on ${left.kinds}`,
       body: `${left.line.split(":")[0]}.${gains} Design finds the cheapest copies, and the best maintenance intervals, of single, series and parallel blocks.` };
