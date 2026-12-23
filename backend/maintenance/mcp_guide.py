@@ -365,7 +365,7 @@ or 9 Jan is next due 2 Jan a year on. Choosing plan keeps the date it has now an
 If more than one has passed there's one job, for the first, and the next is the first of its dates after the day it's \
 done. Done early counts for that date on its own work order in the half interval before it, otherwise in the last \
 tenth. Deferring or skipping never moves the plan's dates, and an item replaced keeps them unless on_replace is \
-restart. A task in a package follows the package's timing; a calendar pattern keeps its own dates; shutdown and event \
+restart. A task in a package follows the package's timing, and keeps it when it's taken out; a calendar pattern keeps its own dates; shutdown and event \
 tasks count from the day done (get.task counts_from: value, choice, why). The law doesn't fix it either way: ask \
 which. On plan, a task from a law, regulation or standard whose next date is more than an interval after it was done \
 says so (get.task counts_from.later; before closing, get.work_order next_by_plan): tell the user. work_orders.close \

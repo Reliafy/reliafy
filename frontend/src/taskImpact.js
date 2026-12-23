@@ -5,13 +5,14 @@
 //
 // A change is saved as it always was when it touches neither. Otherwise the person sees the task before
 // and after, says how it sits in its package, and which work orders lose its line.
+import { COUNTS_HEADING, countedFrom } from "./countsFrom.js";
 import { dayText } from "./measuringPoint.js";
 import { formatCount, formatDecimals } from "./format.js";
 import { tasksOf } from "./rcmWorksheet.js";
 import { cap } from "./reportPlan.js";
 
 // A task's fields that say when it's done; the rest of an edit (its name, what it needs) touches nothing else.
-const TIMING = ["interval", "unit", "also_interval", "also_unit", "rule", "season", "excluding", "start", "point_id", "trigger"];
+const TIMING = ["interval", "unit", "also_interval", "also_unit", "rule", "season", "excluding", "start", "point_id", "trigger", "counts_from"];
 
 // The person closed the question: nothing was saved, and nothing needs saying.
 export class Cancelled extends Error {
@@ -31,7 +32,7 @@ export function timingChange(taskId, body, task = null, modeId = null) {
   if (!Object.keys(given).length) return null;
   // As the task holds it: no start is "", no second limit 0. A trigger is only sent when it changed.
   const kept = { start: task?.first_due || "", also_interval: task?.also_interval || 0 };
-  const alike = ([k, v]) => k !== "trigger" && (k in kept ? same(v || (k === "start" ? "" : 0), kept[k]) : same(v, task[k]));
+  const alike = ([k, v]) => k !== "trigger" && k !== "counts_from" && (k in kept ? same(v || (k === "start" ? "" : 0), kept[k]) : same(v, task[k]));
   if (task && Object.entries(given).every(alike)) return null;
   return { task_id: taskId, ...(modeId ? { failure_mode_id: modeId } : {}), ...given };
 }
@@ -82,7 +83,8 @@ export function fixChoices(row) {
   return [
     ...(row.fixes || []).map((f, i) => ({
       value: String(i), label: f.text,
-      hint: [f.gives, f.next_due ? `${f.overdue ? "overdue since" : "next due"} ${dayText(f.next_due)}` : ""].filter(Boolean).join(", "),
+      hint: [f.gives, f.next_due ? `${f.overdue ? "overdue since" : "next due"} ${dayText(f.next_due)}` : "",
+        f.counts_from === "plan" ? countedFrom("plan") : ""].filter(Boolean).join(", "),
     })),
     { value: "", label: `Leave it as it is in ${pkg}`, hint: visited && row.fit.kind === "less_often" ? `${visited}: less often than ${row.after.how_often}` : visited },
   ];
@@ -147,7 +149,8 @@ const count = (n) => (n == null ? "–" : `${formatCount(n)} ${n === 1 ? "time" 
 const due = (x) => (!x ? "–" : x.next_due ? `${dayText(x.next_due)}${x.late ? ", late" : ""}` : x.next_at_reading != null ? `at ${formatCount(x.next_at_reading)} ${x.unit}`
   : x.next_counted ? `${dayText(x.next_counted)}, counted from the day it was added` : "–");
 
-// A task's rows, now and after: [{label, now, after}]. Retired: nothing after it.
+// A task's rows, now and after: [{label, now, after}]. Retired: nothing after it. What the next one counts
+// from (countsFrom.js) is a row only when the change moves it.
 export function taskFacts(row, months) {
   const { before: a, after: b } = row;
   const visits = a?.package || b?.package;
@@ -156,6 +159,7 @@ export function taskFacts(row, months) {
   return [
     { label: "How often", now: at(a), after: at(b) },
     ...(visits && b ? [{ label: "Done on", now: sits(a), after: sits(b) }] : []),
+    ...(a?.counts_from && b?.counts_from && a.counts_from !== b.counts_from ? [{ label: COUNTS_HEADING, now: a.counts_from, after: b.counts_from }] : []),
     { label: "Next due", now: due(a), after: b ? due(b) : "–" },
     { label: `In the next ${formatCount(months)} months`, now: a ? count(a.times) : "–", after: b ? count(b.times) : "None" },
   ];

@@ -10,7 +10,8 @@ A task every 12 months, due 2 Jan and done on 31 Dec, is due again either way ro
   two-limit task ("500 h or 12 months") keeps its own.
 
 A work package has had the choice all along, as its ``timing`` (``fixed``: the plan's dates;
-``from_last_visit``: the day it was done), and a task in a package follows it. The words are the same
+``from_last_visit``: the day it was done), and a task in a package follows it. One taken out of its
+package goes on counting the same way, from the visit it was last done on. The words are the same
 on both (``HEADING``, ``WORDS``). A task on a calendar pattern keeps its pattern's dates; one at planned
 shutdowns, or raised only by an event, always counts from the day it was done: neither has the choice.
 
@@ -55,6 +56,7 @@ from backend.maintenance.core.measurements import (
 )
 from backend.maintenance.core.terms import SCHEDULED_OUTCOMES
 from backend.maintenance.projectors.tasks import _first_due
+from backend.maintenance.restart_visits import in_force
 from backend.maintenance.restart_links import mark_key
 from backend.maintenance.store import GraphStore
 from backend.maintenance.task_copy import emit_settings
@@ -253,8 +255,7 @@ class PlanDateOps:
         """What the task's next one counts from: {value (done or plan), words, choice (whether it's the task's
         to choose), why (when it isn't), package (the one it follows), plan (on the plan's dates by its own
         choice: where they count from, {date, first: whether that's one of them, reading})}."""
-        entry = self._package_index().get(task["id"]) if not task.get("retired") else None
-        entry = entry if entry and entry["active"] else None  # a draft doesn't set its tasks' dates yet
+        entry = self._package_index().get(task["id"]) if not task.get("retired") else None  # paused or not
         own = "plan" if task.get("counts_from") == "plan" else "done"
         package = why = None
         if _on_event_only(task):
@@ -337,6 +338,30 @@ class PlanDateOps:
             new = self._plan_now(task)
             if {**new, "on": plan["on"]} != plan:
                 self._emit("task.counts_from_set", {"id": task_id, "counts_from": "plan", "plan": new})
+
+    def count_as_packaged(self, root: dict, task_ids) -> None:
+        """Tasks that have just left a package (``root``: its top one) go on counting from what its visits did:
+        on the plan's dates, from the one each was last done on; and from the package's restart, when that's
+        later than anything of the task's own."""
+        want, last, again = OF_TIMING.get(root["timing"], "plan"), self._package_state(root)["last"] or {}, in_force(root)
+        for task_id in task_ids:
+            task = self.s.node(self.org, task_id, "Task")
+            if task is None or task.get("retired"):
+                continue
+            if again and again["from"] > max(task.get("last_done") or "", (task.get("restart") or {}).get("from") or ""):
+                mark = (root.get("restarts") or [{}])[-1]
+                # Its words name the job that restarted the package, whose own record stays as it was.
+                cause = {k: v for k, v in (mark.get("cause") or {"kind": "by_hand"}).items() if k != "work_order_id"}
+                self._emit_restart({"kind": "task", "id": task_id, "cause": cause}, again["from"], mark.get("reason", ""))
+                task = self._get(task_id, "Task")
+            now = self.counts_from(task)
+            if not now["choice"] or now["value"] == want:
+                continue
+            plan = self._plan_now(task) if want == "plan" else None
+            if plan and not plan["first"] and last.get("visit_on") and plan["date"] == last.get("closed"):
+                plan |= {"date": last["visit_on"]} | (
+                    {"reading": float(last["visit_hours"])} if last.get("visit_hours") is not None else {})
+            self._emit("task.counts_from_set", {"id": task_id, "counts_from": "plan" if plan else None, "plan": plan})
 
     def _plan_now(self, task: dict) -> dict:
         """The plan's dates as the task's schedule has them today: they count from what it counts from now."""

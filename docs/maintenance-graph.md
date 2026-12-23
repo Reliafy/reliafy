@@ -1295,7 +1295,11 @@ is the first of them after the last visit dealt with: done, skipped, or done
 early for it (on its own work order in the half interval before, `done_for`;
 else in the last tenth, read from the dates). `restarted` is the one place the
 answer is put together, so every read of a due date has it; a task in an active
-package goes by the package's `timing` instead. `plan_dates.py`.
+package goes by the package's `timing` instead. Leaving the package (taken out, or
+the package retired) writes `task.counts_from_set` when the two differ, and
+`schedule.restarted` when the package's restart is later than anything the task
+has, so it goes on counting as its visits did (`count_as_packaged`).
+`plan_dates.py`.
 
 Working days are worked out on read, so changing them moves only
 visits still to come: a job already raised keeps its date. One required by law (a

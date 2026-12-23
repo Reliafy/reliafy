@@ -259,8 +259,9 @@ The line under the choice works it out with the task's own dates. Nothing moves
 when you choose: the date it has now stays, and the plan goes on from there.
 
 A task starts on *The day it was done* and a package on *The plan's dates*. A task
-in a package follows its package, and says so with a link. Tasks done at
-shutdowns, or raised by an event, always count from the day they were done.
+in a package follows its package, and says so with a link; taken out of it, the
+task goes on counting the same way until you change it. Tasks done at shutdowns,
+or raised by an event, always count from the day they were done.
 
 On the plan's dates, one missed or done very late isn't raised once for each
 date that passed: there's one job, and the next is the first of its dates after

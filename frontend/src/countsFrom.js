@@ -8,6 +8,8 @@ import { isCalendar, unitWord } from "./howOften.js";
 export const COUNTS_HEADING = "The next one counts from";
 export const COUNTS_WORDS = { done: "The day it was done", plan: "The plan's dates" };
 export const COUNTS_CHOICES = [{ value: "done", label: COUNTS_WORDS.done }, { value: "plan", label: COUNTS_WORDS.plan }];
+// "counted from the plan's dates", in a sentence.
+export const countedFrom = (value) => `counted from ${COUNTS_WORDS[value].replace(/^T/, "t")}`;
 export const COUNT_FROM_DONE = "Count from the day it was done instead";
 
 // A package keeps its choice as its timing.

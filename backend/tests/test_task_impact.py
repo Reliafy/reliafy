@@ -196,10 +196,53 @@ def test_visited_too_rarely_the_fix_that_gives_the_interval_wanted_is_suggested(
 def test_out_of_its_package_a_task_never_done_says_the_day_it_s_counted_to(x):
     # No record of an oil change: no due date is claimed, and the fix and the table name the same day.
     m = x["m"]
+    m.update_package(x["pkg"], timing="from_last_visit")
     own = _one(m.task_impact(x["oil"], {"interval": 250}))["fixes"][-1]
     after = _one(m.task_impact(x["oil"], {"interval": 250, "package": {"do": "own"}}))["after"]
     assert (after["next_due"], after["next_at_reading"]) == (None, None)
-    assert after["next_counted"] == own["next_due"] == "2027-01-12"
+    assert after["next_counted"] == own["next_due"] == "2027-01-12" and "counts_from" not in own
+
+
+def test_out_of_a_package_on_the_plan_s_dates_it_goes_on_counting_from_them(x):
+    m = x["m"]
+    n = _count(m)
+    own = _one(m.task_impact(x["oil"], {"interval": 250}))["fixes"][-1]
+    assert (own["counts_from"], own["next_due"]) == ("plan", "2027-01-12")
+    row = _one(m.task_impact(x["oil"], {"interval": 250, "package": own}))  # as it came back
+    assert row["before"]["counts_from"] == row["after"]["counts_from"] == "The plan's dates"
+    assert row["after"]["next_due"] == own["next_due"] and "next_counted" not in row["after"]
+    assert _count(m) == n
+    m.update_task(x["oil"], interval=250)
+    m.settle_task(x["oil"], package=own)
+    task = m._task_view(m._get(x["oil"], "Task"))
+    assert (task["counts_from"]["value"], task["counts_from"]["choice"], task["next"]["on"]) == ("plan", True, "2027-01-12")
+    _rebuilds_the_same(m)
+
+
+def test_the_next_date_and_the_year_s_work_follow_what_the_next_one_counts_from():
+    # Every 3 months and last done 5 days late: from the day it was done it slips; on the plan's dates it doesn't.
+    m = _maintenance()
+    pos = m.create_position("Pump")["id"]
+    grease = m.create_task(pos, "Grease", 3, "months")["id"]
+    m.set_last_done(grease, "2026-07-07")
+    m.set_task_counts_from(grease, "plan")
+    m.set_last_done(grease, "2026-10-12")
+    m.set_task_cost(grease, 100)
+    n = _count(m)
+    row = _one(m.task_impact(grease, {"interval": 6, "unit": "months"}))
+    assert (row["before"]["next_due"], row["before"]["times"]) == ("2027-01-07", 4)
+    done = _one(m.task_impact(grease, {"interval": 6, "unit": "months", "counts_from": "done"}))
+    assert (done["before"]["counts_from"], done["after"]["counts_from"]) == ("The plan's dates", "The day it was done")
+    assert done["after"]["next_due"] == "2027-04-12" and row["after"]["next_due"] == "2027-01-07"
+    assert _count(m) == n
+    # Back to the plan's dates with a new interval, in one change: they go on from the date it has then.
+    m.set_task_counts_from(grease, "done")
+    back = m.task_impact(grease, {"interval": 6, "unit": "months", "counts_from": "plan"})
+    m.update_task(grease, interval=6, unit="months")
+    m.set_task_counts_from(grease, "plan")
+    assert m._task_view(m._get(grease, "Task"))["next"]["on"] == _one(back)["after"]["next_due"]
+    assert back["totals"]["after"]["cost"] == 100 * _one(back)["after"]["times"]
+    _rebuilds_the_same(m)
 
 
 def test_every_visit_that_isn_t_the_interval_wanted_is_offered_not_suggested(x):

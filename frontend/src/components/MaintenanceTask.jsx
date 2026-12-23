@@ -331,7 +331,9 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
       ...((task.cost?.typed ?? null) !== num(f.cost) ? { cost: num(f.cost) } : {}),
       ...(!task.package && (task.visit_cost ?? null) !== num(f.visitCost) ? { visit_cost: num(f.visitCost) } : {}),
     };
-    await change({ change: timingChange(task.id, edit, task), run: () => updateMaintenanceTask(task.id, edit) });
+    // What the next one counts from is saved further down, and asked about here with the rest.
+    const counts = countsChoice && f.countsFrom !== task.counts_from.value ? { counts_from: f.countsFrom } : {};
+    await change({ change: timingChange(task.id, { ...edit, ...counts }, task), run: () => updateMaintenanceTask(task.id, edit) });
     if (resp === "failure") await saveFailCost(task.trigger.failure_mode_id);
     // Last done, when changed (PLN-HND-01): the next due date and the forecasts count from it.
     const lastDone = resp ? null : lastDoneChange(task, f.lastDone);
@@ -355,7 +357,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
     if (Object.keys(sup).length) await updateMaintenanceTask(task.id, sup);
     if ((f.onReplace || null) !== (task.on_replace?.set || null)) await updateMaintenanceTask(task.id, { on_replace: f.onReplace || null });
     // After its interval and last done: the plan's dates go on from the date those give it.
-    if (countsChoice && f.countsFrom !== task.counts_from.value) await updateMaintenanceTask(task.id, { counts_from: f.countsFrom });
+    if (counts.counts_from) await updateMaintenanceTask(task.id, counts);
     // A new interval: the same task on identical positions may be brought in line (offered first).
     if (Number(f.interval) !== Number(task.interval) || f.unit !== task.unit) {
       setTwinCheck({ taskId: task.id, name: f.name.trim(), interval: Number(f.interval), unit: f.unit });

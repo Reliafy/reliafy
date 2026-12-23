@@ -977,12 +977,15 @@ class PackageOps:
 
     def remove_package_task(self, package_id: str, task_id: str) -> dict:
         """Take a task out of a package: it's raised on its own again, by its own
-        interval (a line already on an open work order stays there)."""
+        interval, counted from what the package's visits were (plan_dates.py); a line already
+        on an open work order stays there."""
         pkg = self._live_package(package_id)
         member = next((m for m in pkg.get("members") or [] if m["task_id"] == task_id), None)
         if member is None:
             raise Invalid(f"That task isn't in {pkg['name']}.")
+        root = self._package_chain(pkg)[-1]
         self._emit("package.task_removed", {"id": pkg["id"], "task_id": task_id, "on": self.today()})
+        self.count_as_packaged(root, [task_id])
         return {**self.package(pkg["id"]), "removed": member}
 
     def pause_package(self, package_id: str, reason="", until=None, full_visit=True) -> dict:
@@ -1092,10 +1095,12 @@ class PackageOps:
                 raise Invalid(f"Work order #{open_wo['number']} from {pkg['name']} is still open: close or cancel "
                               "it first.")
         reason = _text(reason, "reason")
-        for layer in reversed(self._package_tree(pkg)[1:]):
+        root, tree = self._package_chain(pkg)[-1], self._package_tree(pkg)
+        for layer in reversed(tree[1:]):
             self._emit("package.retired", {"id": layer["id"], "on": self.today(),
                                            "reason": reason or f"retired with {pkg['name']}"})
         self._emit("package.retired", {"id": pkg["id"], "on": self.today(), "reason": reason})
+        self.count_as_packaged(root, [member["task_id"] for p in tree for member in p.get("members") or []])
         return {"retired": pkg["id"], "name": pkg["name"]}
 
     def restore_package(self, package_id: str) -> dict:

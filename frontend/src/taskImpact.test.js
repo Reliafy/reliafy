@@ -30,6 +30,8 @@ test("only a change to a task's timing is asked about", () => {
   assert.equal(timingChange("t", { interval: 1, unit: "years", rule: { kind: "yearly", every: 1, month: 9, weekday: "Monday", nth: 1 } }, ruled), null);
   assert.ok(timingChange("t", { interval: 500, unit: "hours", trigger: null }, task)); // sent only when it changed
   assert.ok(timingChange("t", { start: "2027-01-04" }, task));
+  // What the next one counts from is only sent when it changed, and moves its dates like the rest.
+  assert.deepEqual(timingChange("t", { name: "x", interval: 500, unit: "hours", counts_from: "plan" }, task), { task_id: "t", interval: 500, unit: "hours", counts_from: "plan" });
   // Changed from a failure mode's decision: the change says which.
   assert.deepEqual(timingChange("t", { interval: 1000 }, null, "fm"), { task_id: "t", failure_mode_id: "fm", interval: 1000 });
 });
@@ -66,6 +68,8 @@ test("the fixes offered, the one the server suggests picked", () => {
   assert.equal(fixChoices(OIL)[2].hint, "every 1,000 hours, next due 11 Feb 2027");
   const late = { ...OIL, fixes: [{ do: "own", text: "Take it out of the package", gives: "every 13 months", next_due: "2026-02-02", overdue: true }] };
   assert.equal(fixChoices(late)[0].hint, "every 13 months, overdue since 2 Feb 2026");
+  const planned = { ...OIL, fixes: [{ ...OIL.fixes[2], counts_from: "plan" }] };
+  assert.equal(fixChoices(planned)[0].hint, "every 1,000 hours, next due 11 Feb 2027, counted from the plan's dates");
   assert.equal(startFix(OIL), "0");
   assert.equal(startFix({ ...OIL, fixes: OIL.fixes.slice(1) }), "");
   assert.equal(fixChoices(OIL)[3].hint, "every 500 hours");
@@ -134,6 +138,10 @@ test("a task before and after, in rows", () => {
     ["Next due", "28 Dec 2026", "28 Dec 2026"],
     ["In the next 12 months", "8 times", "4 times"],
   ]);
+  // What the next one counts from is a row only when it changes.
+  const counted = (now, after) => taskFacts({ ...OIL, before: { ...OIL.before, counts_from: now }, after: { ...OIL.after, counts_from: after } }, 12).slice(2, -2);
+  assert.deepEqual(counted("The plan's dates", "The plan's dates"), []);
+  assert.deepEqual(counted("The day it was done", "The plan's dates"), [{ label: "The next one counts from", now: "The day it was done", after: "The plan's dates" }]);
   const gone = taskFacts({ ...OIL, what: "retired", after: null }, 12);
   assert.deepEqual(gone.map((r) => r.after), ["Retired", "–", "None"]);
 });

@@ -1099,7 +1099,8 @@ the three ids) can be put off or skipped:
 `done`, the default, the day it was done; `plan`, the plan's dates (or its
 readings), so one done early or late doesn't move them. A package's `timing`
 says the same: `fixed` is the plan's dates, `from_last_visit` the day it was
-done, and a task in a package follows it. A task's read has `counts_from`
+done, and a task in a package follows it, and goes on counting that way when it's
+taken out. A task's read has `counts_from`
 (`value`, `words`, whether there's a `choice` and `why` not, `later`). For a
 task a law, a regulation or a standard requires, `later` says when the plan's next
 date is more than an interval after the day it was done. Before closing its job,

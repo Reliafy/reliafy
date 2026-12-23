@@ -29,6 +29,7 @@ from backend.maintenance.core.dates_costs import add_interval
 from backend.maintenance.core.errors import Invalid
 from backend.maintenance.core.measurements import _is_calendar, _norm_unit
 from backend.maintenance.decision_timing import FIELDS, _DAYS, _MONTHS, _every, _same_rule, words
+from backend.maintenance.plan_dates import choice
 from backend.maintenance.store import scratch_copy
 
 MAX_CHANGES = 100  # in one list
@@ -41,13 +42,14 @@ UPDATE = ("interval", "unit", "also_interval", "also_unit", "rule", "start", "po
 SEASON = ("season", "excluding")
 SETTLE = ("package", "take_off", "reason")
 DECISION = ("consequence", "decision", "hidden", "add_task")
-CHANGE = ("task_id", "failure_mode_id", "proposal_id", "retire", *UPDATE, *SEASON, "trigger", *DECISION, *SETTLE)
+CHANGE = ("task_id", "failure_mode_id", "proposal_id", "retire", *UPDATE, *SEASON, "trigger", "counts_from", *DECISION,
+          *SETTLE)
 
 # The fields of a task change that say when it's done.
 WHEN = ("interval", "unit", "also_interval", "also_unit", "rule", "start", "point_id", *SEASON, "trigger")
 # What a task's own timing is, on its node.
 _TIMING = ("interval", "unit", "also_interval", "also_unit", "rule", "season", "excluding", "first_due", "start",
-           "trigger", "point_id", "last_done", "retired")
+           "trigger", "point_id", "last_done", "retired", "counts_from", "plan", "restart")
 # Two intervals this close are one: 13 weeks and 3 months, 30 days and a month.
 _CLOSE = 0.03
 _DAYS_IN_A_MONTH = 365.25 / 12
@@ -107,11 +109,18 @@ def make(m, change: dict) -> list[str]:
             fields["start"] = "" if x["start"] is None else x["start"]
         if "trigger" in x:
             fields["trigger"] = x["trigger"]
+        # What the next one counts from (plan_dates.py), in the order a save has them: the day it was done
+        # first, the plan's dates last, as they go on from the date the task has then.
+        counts = choice(x["counts_from"]) if x.get("counts_from") else None
+        if counts == "done":
+            m.set_task_counts_from(task_id, counts)
         if fields:
             m.update_task(task_id, **fields)
         if any(k in x for k in SEASON):
             m.set_task_season(task_id, x["season"] if "season" in x else ...,
                               x["excluding"] if "excluding" in x else ...)
+        if counts == "plan":
+            m.set_task_counts_from(task_id, counts)
     if task_id and (x.get("package") or x.get("take_off")):
         m.settle_now(task_id, x.get("package"), x.get("take_off"), x.get("reason") or "")
     return about
@@ -230,14 +239,15 @@ def _totals(m, ids: set, dates: dict) -> dict:
 
 
 def _side(m, task_id: str, dates: dict, why: dict) -> dict | None:
-    """One task on one side: how often, when it's next due, how many times by the end of the forecast and
-    the package that visits it. None when it isn't scheduled there."""
+    """One task on one side: how often, what the next one counts from, when it's next due, how many times by
+    the end of the forecast and the package that visits it. None when it isn't scheduled there."""
     task = m.s.node(m.org, task_id, "Task")
     if task is None or task.get("retired"):
         return None
     view = m._task_view(task)
     out: dict[str, Any] = {
         "how_often": words(view), "interval": view.get("interval"), "unit": view.get("unit"),
+        "counts_from": view["counts_from"]["words"],
         "next_due": (view.get("next") or {}).get("on"), "next_at_reading": (view.get("next") or {}).get("at_reading"),
         "times": None if dates.get(task_id) is None else len(dates[task_id]), "package": None}
     if (view.get("next") or {}).get("overdue"):
@@ -344,7 +354,10 @@ def fixes_for(copy, task_id: str, view: dict, entry: dict, fit: dict) -> list[di
     out += _other_packages(copy, task_id, view, pkg["id"])
     alone = copy._task_view(copy._get(task_id, "Task"))
     out.append({"do": "own", "text": "Take it out of the package", "gives": words(alone),
-                "next_due": (due := _own_due(alone)[0]), "overdue": bool(due and due < copy.today())})
+                "next_due": (due := _own_due(alone)[0]), "overdue": bool(due and due < copy.today()),
+                # It goes on counting as its package did: said when that isn't the usual.
+                **({"counts_from": "plan"} if alone["counts_from"]["choice"] and alone["counts_from"]["value"] == "plan"
+                   else {})})
     if fit["kind"] == "less_often":
         next(f for f in out if f["do"] != "every_nth" or exact)["suggested"] = True
     elif out[0]["do"] == "every_nth":
@@ -530,13 +543,14 @@ class TaskImpactOps:
 
     def task_impact(self, task_id: str | None = None, change: dict | None = None, changes: list | None = None,
                     months: int = 12) -> dict:
-        """What changing a task's timing, or retiring it, touches: how often it's done and when next, the
+        """What changing a task's timing, or retiring it, touches: how often it's done, what the next one
+        counts from and when that is, the
         package that visits it (and whether its visits still suit it, with ways to put that right), the open
         work orders it's on (started or not), the other failure modes it's done for, and the planned times,
         hours and cost over ``months``, before and after. Reads only.
 
         ``change``: the fields a task change takes ({interval, unit, also_interval, also_unit, rule, season,
-        excluding, start, trigger}, or {retire: true}), an RCM decision ({failure_mode_id, consequence?,
+        excluding, start, trigger, counts_from}, or {retire: true}), an RCM decision ({failure_mode_id, consequence?,
         decision}), a new task for one ({failure_mode_id, add_task}) or a proposal accepted ({proposal_id});
         with package and take_off as settle_task takes them, to see the change with its follow-up.
         ``changes``: several, made in order."""
@@ -592,7 +606,8 @@ class TaskImpactOps:
 
     def _settle_package(self, task_id: str, package: dict) -> None:
         if not isinstance(package, dict) or package.get("do") not in ("every_nth", "move", "own") \
-                or set(package) - {"do", "every_nth", "package_id", "text", "gives", "next_due", "overdue", "suggested"}:
+                or set(package) - {"do", "every_nth", "package_id", "text", "gives", "next_due", "overdue", "suggested",
+                                   "counts_from"}:
             raise Invalid("package is {do: every_nth, every_nth: 2} (on every 2nd visit; 1 for every visit), {do: "
                           "move, package_id, every_nth?} or {do: own} (out of the package).")
         entry = self._package_index().get(task_id)

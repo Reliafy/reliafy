@@ -182,6 +182,54 @@ def _counted_from_done(x):
             {"do": "packages.update", "args": {"package_id": x["service"], "timing": "from_last_visit"}}]
 
 
+# ---- out of a package ------------------------------------------------------------------------------
+
+def _visit_done(m, clock, x, day):  # noqa: F811
+    clock(day)
+    wo = m.raise_package_visit(x["service"])["work_order"]["id"]
+    m.mark_line(wo, x["oil"], "done")
+    m.close_work_order(wo, CLOSE)
+
+
+@pytest.mark.parametrize("leave", ["taken out", "retired"])
+@pytest.mark.parametrize("timing, value, due", [("fixed", "plan", "2027-04-10"), ("from_last_visit", "done", "2027-04-14")])
+def test_a_task_out_of_its_package_goes_on_counting_as_it_did(m, x, clock, timing, value, due, leave):  # noqa: F811
+    m.update_package(x["service"], timing=timing)
+    _visit_done(m, clock, x, "2027-01-14")
+    if leave == "taken out":
+        m.remove_package_task(x["service"], x["oil"])
+    else:
+        m.retire_package(x["service"])
+    now = m.counts_from(m._get(x["oil"], "Task"))
+    assert (now["value"], now["choice"], now["package"]) == (value, True, None)
+    assert _due(m, x["oil"]) == due
+    _same_after_rebuild(m)
+
+
+def test_a_paused_package_still_says_what_its_tasks_count_from(m, x):
+    m.pause_package(x["service"], "Shut", "2027-03-01")
+    now = m.counts_from(m._get(x["oil"], "Task"))
+    assert (now["value"], now["choice"], now["package"]["id"]) == ("plan", False, x["service"])
+
+
+@pytest.mark.parametrize("timing", ["fixed", "from_last_visit"])
+def test_a_task_out_of_a_restarted_package_keeps_the_restart(m, x, clock, timing):  # noqa: F811
+    m.update_package(x["service"], timing=timing)
+    _visit_done(m, clock, x, "2027-01-14")
+    clock("2027-04-01")
+    wo = m.open_work_order(None, None, "preventive", x["overhaul"])["id"]
+    m.close_work_order(wo, CLOSE)
+    restarted = m._get(wo, "WorkOrder")["restarted"]
+    clock("2027-05-03")
+    visit = _next(m, x["service"], 1)
+    m.remove_package_task(x["service"], x["oil"])
+    assert [_due(m, x["oil"])] == visit == ["2027-07-01"]
+    assert "Overhaul engine" in m._task_view(m._get(x["oil"], "Task"))["restart"]["words"]
+    assert m._get(wo, "WorkOrder")["restarted"] == restarted == [{"kind": "task", "id": x["inspect"]},
+                                                                 {"kind": "package", "id": x["service"]}]
+    _same_after_rebuild(m)
+
+
 def test_a_draft_changes_what_the_next_one_counts_from(m, x, clock):  # noqa: F811
     plan = m.create_plan(x["engine"])["id"]
     clock("2027-07-20")
