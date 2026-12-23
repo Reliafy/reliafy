@@ -288,6 +288,7 @@ function LifeResult({ result, modelId = null, name = null, split = null, compare
           functions={result.functions}
           unit={result.unit}
           params={result.params_only ? result.params : null}
+          extras={result.params_only ? result.extra_params || [] : []}
           rates={modelRateReadings(result)}
           exactRate={result.bounds_method?.id === "chi_square"}
           state={calc}

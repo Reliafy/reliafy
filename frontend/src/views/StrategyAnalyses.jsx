@@ -7,7 +7,7 @@ import OverflowMenu from "../components/OverflowMenu.jsx";
 import { SectionHeader, SectionList } from "../components/SectionPage.jsx";
 import SafetyStarterCard from "../components/RbdSafetyStarter.jsx";
 import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/LibRows.jsx";
-import { CompareIcon, CostIcon, ListIcon, StrategyIcon, TestIcon } from "../components/icons.jsx";
+import { BookIcon, CompareIcon, CostIcon, ListIcon, StrategyIcon, TestIcon } from "../components/icons.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
 import Callout from "../components/ui/Callout.jsx";
@@ -23,6 +23,8 @@ const TOOLS = [
   { to: "/strategy/compare", icon: <CompareIcon />, label: "Compare two models" },
   { to: "/strategy/failure-finding", icon: <StrategyIcon />, label: "Failure finding" },
   { to: "/strategy/test-planning", icon: <TestIcon />, label: "Test planning" },
+  // No tool of its own: a model's Calculator answers it, and the guide says how.
+  { to: "/guides/burn-in-time", icon: <BookIcon />, label: "Burn-in time (a guide)" },
   // Spares for the year live on a saved forecast (its Spares card): how many the items will use, what
   // to hold for the lead time, what to order now and buy over the forecast.
   { to: "/forecasts", icon: <ListIcon />, label: "Spares for the year" },

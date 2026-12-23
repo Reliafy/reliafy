@@ -173,3 +173,34 @@ test("New model › Count failures in a running time gives a constant rate with 
     await expectHealthy(page, problems, { label: "a rate from a count", chart: true });
   }
 });
+
+test("the Calculator draws a warranty's failures against the burn-in before it", async ({ page, request, problems }) => {
+  const made = await (await request.post("/api/models/from-params", { data: { name: `Weak joints ${Date.now()}`, distribution: "weibull",
+    unit: "hours", params: [200, 0.6], extras: { p: 0.05 } } })).json();
+  for (const [width, height] of [[400, 860], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await open(page, `/models/m/${made.id}?tab=calc`);
+    await choose(page.getByRole("combobox", { name: "Function" }), "ff");
+    await page.getByRole("textbox", { name: "Age now", exact: true }).fill(""); // the tab keeps what the first width typed
+    await page.getByRole("textbox", { name: "At age", exact: true }).fill("5000");
+    const answer = page.locator(".calc-answer");
+    await expect(answer).toContainText("4.99%");
+    await expect(page.getByRole("radiogroup", { name: "Chart over" })).toHaveCount(0); // only given an age now
+    await page.getByRole("textbox", { name: "Age now", exact: true }).fill("300");
+    await expect(answer).toContainText("1.44%");
+    await page.getByRole("radiogroup", { name: "Chart over" }).getByRole("radio", { name: "Age now" }).click();
+    const chart = page.locator(".calc-main .js-plotly-plot");
+    await expect(chart).toContainText("Age now (hours)");
+    await expect(chart).toContainText(/Probability of failure over a further ?5,000 hours/);
+    // Pointing anywhere along it reads the curve.
+    const plot = chart.locator(".nsewdrag").first();
+    await plot.hover({ position: { x: 150, y: 60 } });
+    await plot.hover({ position: { x: 153, y: 64 } });
+    await expect(chart.locator(".hovertext").first()).toContainText(/Age now [\d,.]+ hours · [\d.]+%/);
+    // What a model from parameters has beside them is with them.
+    await expect(page.locator(".calc-params-panel")).toContainText("Share that can ever fail, p5%");
+    expect(await sidewaysPx(page)).toBeLessThanOrEqual(width);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/calculator-over-age-${width}.png` });
+    await expectHealthy(page, problems, { label: "calculator over the age now", chart: true });
+  }
+});
