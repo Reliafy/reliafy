@@ -48,7 +48,7 @@
 .pd-batch.multi { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 34px; max-width: 640px; }
 .pd-batch-head { font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); font-weight: 600; }
 .pd-batch .ctl { width: 100%; }
-.pd-remove { padding: var(--space-1-5) 0; width: 34px; line-height: 1; }
+.pd-remove { padding: var(--space-1-5) 0; width: 34px; line-height: 1; justify-content: center; }
 .pd-add { align-self: flex-start; margin-top: var(--space-1); }
 .pd-batch-scroll { overflow-x: auto; margin-top: var(--space-2); max-width: 640px; }
 

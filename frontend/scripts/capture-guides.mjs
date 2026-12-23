@@ -590,8 +590,8 @@ async function fillPerDemand(page) {
   const batches = [["Site A", 120, 1], ["Site B", 80, 0], ["Proof tests 2025", 46, 1]];
   for (const [i, [label, demands, failures]] of batches.entries()) {
     await page.getByLabel(`Batch ${i + 1} name`).fill(label);
-    await page.getByLabel("Demands", { exact: true }).nth(i).fill(String(demands));
-    await page.getByLabel("Failures", { exact: true }).nth(i).fill(String(failures));
+    await page.getByLabel("Checks or demands", { exact: true }).nth(i).fill(String(demands));
+    await page.getByLabel("Failures or findings", { exact: true }).nth(i).fill(String(failures));
   }
   await page.getByLabel("Confidence", { exact: true }).fill("90");
   await wait(500);
