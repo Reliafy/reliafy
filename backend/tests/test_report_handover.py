@@ -332,3 +332,21 @@ def test_a_team_member_is_found_by_name_or_email(api):  # noqa: F811
         assert person(db._db, ctx, *typed) == ("Robin Vale", "u-robin")
     assert person(db._db, ctx, "Seal supplier") == ("Seal supplier", None)
     assert person(db._db, ctx, "") == ("", None)
+
+
+def test_a_failure_reported_after_the_swap_is_on_the_item_that_failed(m):  # noqa: F811
+    """A later item is fitted now; the failures were on the ones before it, swapped the same day."""
+    pos = m.create_position("Fan belt")["id"]
+    m.fit(pos, new_item={"name": "Belt", "serial": "B-1"}, on="2025-01-01")
+    m.replace(pos, new_item={"name": "Belt", "serial": "B-2"}, on="2025-06-16", reason="failure", failure_mode_text="Snaps")
+    m.replace(pos, new_item={"name": "Belt", "serial": "B-3"}, on="2026-01-14", reason="failure", failure_mode_text="Snaps")
+    for x in unreported_failures(m, pos)["failures"]:
+        r = m.file_failure_report(pos, "Snapped", occurred_on=x["on"])
+        assert r["item"]["serial"] == x["serial"] == r["life_data"]["item"]["serial"]
+    assert unreported_failures(m, pos)["total"] == 0
+    # Another day: the item that was there then.
+    assert m.file_failure_report(pos, "Slipping", occurred_on="2025-06-17")["item"]["serial"] == "B-2"
+    # Swapped on a planned visit, not for a failure: what fails that day is the one that went in.
+    m.replace(pos, new_item={"name": "Belt", "serial": "B-4"}, on="2026-02-01", reason="planned")
+    assert m.file_failure_report(pos, "Squeals", occurred_on="2026-02-01")["item"]["serial"] == "B-4"
+    _rebuilt(m)
