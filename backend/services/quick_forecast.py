@@ -462,7 +462,7 @@ _SPARES_DURATIONS = {"lead_time": "lead time", "review": "review period", "turna
 def spares_in_periods(spares, period_label, days_each=None):
     """The stock question's lengths of time in the forecast's periods. Each has a unit of its own
     (``lead_time_unit``, ``review_unit``, ``turnaround_unit``: days, weeks, months…), else ``time_unit``
-    for all three: 26 weeks stays 26 weeks whatever the window is counted in (SPC-J02: 26 weeks became
+    for all three: 26 weeks stays 26 weeks whatever the window is counted in (26 weeks once became
     26 quarters, "Hold 3 … 73%"). ``days_each``: a period's length where its label isn't a length of
     time ("periods"). With no unit, or one that isn't a length of time, they're as given."""
     if not isinstance(spares, dict):
