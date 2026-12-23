@@ -6,7 +6,7 @@ import { pctNear1 } from "../rbdCapacity.js";
 import { furthestFirst, toGain } from "../rbdTargets.js";
 import { formatNumber, roundSig } from "../format.js";
 import { keepTab, tabSettings } from "../tabSettings.js";
-import { sameAtAnyTime } from "../oneShot.js";
+import { needsNoTime } from "../oneShot.js";
 import { csvFileName } from "../csv.js";
 import { hasCapacity } from "../rbdCapacity.js";
 import CsvButton from "./CsvButton.jsx";
@@ -177,8 +177,8 @@ export default function RbdTargets({ graph, onBuild, needsLife = [], kept = null
   const about = methods.find((m) => m.value === chosen);
   const targetValue = target ?? (repairable ? "99.9" : "99");
   // Every block works or doesn't, whatever the time: none is asked for.
-  const timeless = !repairable && sameAtAnyTime(nodes);
-  const tValue = timeless ? "1" : t;
+  const timeless = !repairable && needsNoTime(nodes);
+  const tValue = timeless ? "" : t;
   const sig = graphSignature(graph);
   const unit = graph.unit || "";
   const u = unitAbbr(unit) ? ` ${unitAbbr(unit)}` : unit ? ` ${unit.toLowerCase()}` : "";
