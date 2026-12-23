@@ -35,3 +35,26 @@ test("each pair's log-rank with Holm's adjustment, and the unadjusted note (ANA-
   assert.deepEqual(pairwiseRows({}, String, String), []);
   assert.match(UNADJUSTED_NOTE, /not adjusted for multiple comparisons/);
 });
+
+test("a comparison downloads as one row per group, with its Weibull, then the tests", async () => {
+  const { comparisonRows } = await import("./compareWindow.js");
+  const [head, a, b, gap, tests, first] = comparisonRows({
+    group_column: "supplier", unit: "months", tau: 24, ci_level: 0.9, reference: "A",
+    groups: [
+      { group: "A", units: 400, failures: 40, median: null, rmst: 22.1, rmst_lower: 21.8, rmst_upper: 22.4, failed_by_tau: 0.184,
+        failed_by_tau_upper: 0.226, weibull: { beta: 1.57, beta_ci: [1.26, 1.96], alpha: 64.4, alpha_ci: [50, 80], b10: 15.3, b10_lower: 13.4 } },
+      { group: "B", units: 400, failures: 1, rmst: 21.2, weibull: { reason: "needs at least 2 failures" } },
+    ],
+    rmst_differences: [{ group: "B", difference: -0.9, lower: -1.5, upper: -0.3 }],
+    failed_by_tau_differences: [{ group: "B", difference: 0.09, lower: 0.016, upper: 0.165 }],
+    tests: [{ label: "Log-rank", statistic: 4.53, dof: 1, p_value: 0.033 }],
+  });
+  assert.equal(head.length, a.length);
+  assert.equal(head.length, b.length);
+  assert.equal(a[head.indexOf("Weibull shape β")], 1.57);
+  assert.equal(b[head.indexOf("Weibull shape β")], "");
+  assert.equal(b[head.indexOf("Difference from A")], 0.09);
+  assert.deepEqual(gap, []);
+  assert.equal(tests[0], "Test");
+  assert.deepEqual(first, ["Log-rank", 4.53, 1, 0.033]);
+});

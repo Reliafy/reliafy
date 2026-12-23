@@ -105,7 +105,9 @@ export const SYNONYMS = {
   "/strategy": ["saved analyses", "decisions"],
   "/strategy/replacement": ["preventive replacement", "replacement interval", "age replacement", "block replacement", "pm interval",
     "when to replace", "cost of failure"],
-  "/strategy/compare": ["compare models", "which supplier", "a or b"],
+  "/strategy/compare": ["compare models", "a or b"],
+  "/data?compare=1": ["compare suppliers", "which supplier", "compare sites", "compare designs", "before and after", "log-rank",
+    "supplier comparison", "difference between groups"],
   "/strategy/failure-finding": ["hidden failures", "proof test", "test interval"],
   "/strategy/overhaul-replace": ["overhaul"],
   [TEST_PLANNING_PATH]: ["test planning", "test plan", "demonstration test", "zero-failure test", "success run",
@@ -139,6 +141,7 @@ export const SYNONYMS = {
 
 // The account and help pages the router has beyond the menu, with the condition each needs.
 const OTHER_PAGES = [
+  { label: "Compare groups", path: "/data?compare=1", context: "Data" },
   { label: "Settings", path: "/settings" },
   { label: "API access", path: "/settings?tab=api", context: "Settings" },
   { label: "Connected apps", path: "/settings?tab=apps", context: "Settings" },

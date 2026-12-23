@@ -13,7 +13,9 @@ the groups non-parametrically, with SurPyval:
   risks;
 * the log-rank p-value and restricted mean lives as one labelled line.
 
-Nothing here is fitted: every figure is a non-parametric estimate or a test.
+Every figure of the comparison is a non-parametric estimate or a test. Beside
+them each group carries a Weibull of its own rows, fitted as the fit page fits
+one (:func:`_weibull`): the two lives side by side without splitting the file.
 """
 
 from __future__ import annotations
@@ -403,6 +405,27 @@ def _failed_by_upper(km, t: float) -> Optional[float]:
     return min(max(v, 0.0), 1.0) if np.isfinite(v) else None
 
 
+def _weibull(x, c, n, unit: Optional[str]) -> dict:
+    """A plain Weibull of one group's rows, as the fit page gives it: the shape and scale with their 90%
+    two-sided intervals and the B10 with its 90% one-sided lower bound; or ``{"reason"}`` where there's none."""
+    failures = int(n[c == 0].sum())
+    if failures < 2:
+        return {"reason": "needs at least 2 failures"}
+    try:
+        with ignore_warnings():
+            fit = fitting.fit("weibull", pd.DataFrame({"x": x, "c": c, "n": n}), {"x": "x", "c": "c", "n": "n"}, unit=unit)
+    except Exception:  # noqa: BLE001 - the comparison stands without it
+        left_out("compare_groups._weibull")
+        return {"reason": "no fit"}
+    if not fit.get("fit_ok", True):
+        return {"reason": "the fit didn't converge"}
+    params = {p["name"]: p for p in fit["params"]}
+    b10 = next((b for b in (fit.get("life") or {}).get("b_lives") or [] if b["label"] == "B10"), {})
+    return {"beta": params["beta"]["value"], "beta_ci": params["beta"].get("ci"),
+            "alpha": params["alpha"]["value"], "alpha_ci": params["alpha"].get("ci"),
+            "b10": b10.get("value"), "b10_lower": b10.get("lower")}
+
+
 def compare_groups(
     data: dict,
     *,
@@ -507,6 +530,7 @@ def compare_groups(
             "failed_by_tau": _failed_by(kms[g], tau)[0],
             "failed_by_tau_upper": _failed_by_upper(kms[g], tau),
             "curve": _curve(kms[g]),
+            "weibull": _weibull(x[m], c[m], n[m], unit),
         })
         if failures == 0:
             notes.append(f"Group '{g}' has no failures, so its curve stays at 1.")

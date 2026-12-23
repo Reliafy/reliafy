@@ -53,6 +53,9 @@ test("the pages come from the live menu, so a page this workspace lacks isn't of
   assert.ok(!plainPaths.has("/billing") && !plainPaths.has("/team"));
   const both = featureList({ live: liveEntries({}), has: {}, billing: true, team: true });
   assert.ok(both.some((f) => f.path === "/billing") && both.some((f) => f.path === "/team"));
+  // Comparing suppliers is a job of one dataset's groups, not of two saved models.
+  assert.equal(searchFeatures(plain, "compare suppliers").results[0].path, "/data?compare=1");
+  assert.equal(searchFeatures(plain, "which supplier").results[0].path, "/data?compare=1");
   // One entry per page: RBDs and System models share one.
   assert.equal(features.filter((f) => f.path === "/systems/rbds").length, 1);
 });

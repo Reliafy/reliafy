@@ -41,11 +41,11 @@ export function pointsText(d, { signed = true } = {}) {
   return `${sign}${sig3(p)} points`;
 }
 
-// A difference's interval in points: "1.59 to 16.5 points" (signs kept).
-export function pointsRange(lo, hi) {
+// A difference's interval in points: "1.59 to 16.5 points" (signs kept); ``unit`` "" beside a difference that says it.
+export function pointsRange(lo, hi, unit = " points") {
   if (lo == null || hi == null) return "—";
   const one = (v) => `${v < 0 ? "−" : ""}${sig3(Number(v) * 100)}`;
-  return `${one(lo)} to ${one(hi)} points`;
+  return `${one(lo)} to ${one(hi)}${unit}`;
 }
 
 // Three groups or more (ANA-NRP-31): the differences from the reference are each pair's own
@@ -57,4 +57,26 @@ export function pairwiseRows(result, fmtP, fmtN) {
   return (result?.pairwise?.pairs || []).map((x) => ({
     key: `${x.a}|${x.b}`, pair: `${x.a} vs ${x.b}`, chi2: fmtN(x.statistic), p: fmtP(x.p_value), adjusted: fmtP(x.p_adjusted),
   }));
+}
+
+// The comparison as a file: one row per group, then the tests (csv.js's toCsv takes rows of cells).
+export function comparisonRows(result) {
+  const u = result.unit ? ` (${result.unit})` : "";
+  const level = `${Math.round((result.ci_level ?? 0.9) * 100)}%`;
+  const by = `Failed by ${result.tau}${u}`;
+  const failed = Object.fromEntries((result.failed_by_tau_differences || []).map((d) => [d.group, d]));
+  const life = Object.fromEntries((result.rmst_differences || []).map((d) => [d.group, d]));
+  const head = [result.group_column || "Group", "Units", "Failed", by, `${by}: ${level} one-sided upper`,
+    `Difference from ${result.reference}`, "Lower", "Upper", `Median${u}`, `Average life within ${result.tau}${u}`, "Lower", "Upper",
+    `Difference from ${result.reference}${u}`, "Lower", "Upper",
+    "Weibull shape β", "Lower", "Upper", `Weibull scale η${u}`, "Lower", "Upper", `B10 life${u}`, `B10 ${level} one-sided lower${u}`];
+  const pair = (d) => [d?.difference, d?.lower, d?.upper];
+  const rows = result.groups.map((g) => {
+    const w = g.weibull || {};
+    return [g.group, g.units, g.failures, g.failed_by_tau, g.failed_by_tau_upper, ...pair(failed[g.group]), g.median, g.rmst, g.rmst_lower,
+      g.rmst_upper, ...pair(life[g.group]), w.beta, ...(w.beta_ci || [null, null]), w.alpha, ...(w.alpha_ci || [null, null]), w.b10, w.b10_lower]
+      .map((v) => v ?? "");
+  });
+  return [head, ...rows, [], ["Test", "Chi-squared", "Degrees of freedom", "p-value"],
+    ...(result.tests || []).map((t) => [t.label, t.statistic, t.dof, t.p_value])];
 }

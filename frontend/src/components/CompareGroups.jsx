@@ -5,16 +5,18 @@ import Select from "./Select.jsx";
 import { LEVEL_TEXT } from "../levels.js";
 import Plot from "./Plot.jsx";
 import { COLORWAY, referenceShape } from "../plotTheme.js";
-import { compareGroups } from "../api.js";
+import { compareGroups, datasetsByGroup } from "../api.js";
+import { downloadCsv } from "../csv.js";
 import { unitInText } from "./unitText.js";
 import { guessCompareColumns, guessUnit } from "../datasetGuess.js";
 import { guessStatus, statusMeaning, statusValues, statusValuesWithBlank } from "../lifeData.js";
 import StatusMeanings from "./StatusMeanings.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { ciPct } from "../levels.js";
-import { UNADJUSTED_NOTE, failedPct, pairwiseRows, pointsRange, pointsText, windowText } from "../compareWindow.js";
+import { UNADJUSTED_NOTE, comparisonRows, failedPct, pairwiseRows, pointsRange, pointsText, windowText } from "../compareWindow.js";
 import "./Datasets.css";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import Button from "./ui/Button.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { formatCount, formatDecimals, formatNumber, formatRange } from "../format.js";
@@ -24,11 +26,12 @@ import Loading from "./ui/Loading.jsx";
 import Swatch from "./ui/Swatch.jsx";
 import Reason from "./ui/Reason.jsx";
 
+import { itemName } from "./LibRows.jsx";
 import Card from "./ui/Card.jsx";
 // Compare groups within one dataset (#175): split by a column, overlay each
 // group's Kaplan–Meier curve, test the difference (log-rank; Gray's test per
 // failure mode) and say how much longer one group lasts on average (RMST).
-// Non-parametric — nothing is fitted. Laid out like a model page: the answer
+// Laid out like a model page: the answer
 // and its plot on the left, the inputs in a panel on the right.
 
 // Groups take the theme's series colours in order.
@@ -108,6 +111,7 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [about, setAbout] = useState(false);
+  const card = useRef(null);
 
   const colOptions = columns.map((c) => ({ value: c.name, label: c.name, hint: c.dtype }));
   const optional = (label) => [{ value: "", label }, ...colOptions];
@@ -134,6 +138,8 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
       });
       setResult(out);
       setReference(out.reference);
+      // On a phone the answer comes first, above the settings Compare was pressed under.
+      if (window.matchMedia?.(NARROW).matches) card.current?.scrollIntoView({ block: "start" });
     } catch (e) {
       setError(e.message);
       setResult(null);
@@ -165,8 +171,8 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
   const fit = repeated && HISTORY_FIT[repeated.kind];
 
   return (
-    <Card as="section" className="cg-card" aria-labelledby="cg-title">
-      <div className="cg-head cluster flex-nowrap justify-between gap-4">
+    <Card as="section" ref={card} className="cg-card" aria-labelledby="cg-title">
+      <div className="cg-head cluster justify-between gap-4">
         <h2 id="cg-title">
           Compare groups
           <button
@@ -180,13 +186,21 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
             ?
           </button>
         </h2>
-        {onClose && <button className="ghost sm" onClick={onClose}>Close</button>}
+        <div className="actions">
+          {result && (
+            <Button variant="secondary" size="sm" onClick={() => downloadCsv(comparisonRows(result), `${itemName(dataset)} by ${result.group_column}.csv`)}>
+              Download CSV
+            </Button>
+          )}
+          {onClose && <button className="ghost sm" onClick={onClose}>Close</button>}
+        </div>
       </div>
       {about && (
         <p className="text-muted cg-about">
           Group the data by a column (supplier, site, design revision) to see whether one group lasts
-          longer. Nothing is fitted: each group gets its Kaplan–Meier curve, the log-rank test says whether
-          the difference is real, and the average life over a common window (RMST) says by how much.
+          longer. Each group gets its Kaplan–Meier curve; the log-rank test says how likely a difference this
+          big is by luck, and the share failed and the average life within a common window (RMST) say by how
+          much. None of these needs a fitted model; a Weibull for each group is beside them.
         </p>
       )}
       {fit && (
@@ -199,12 +213,13 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
         </Callout>
       )}
 
-      <div className="cg-panel">
+      <div className={"cg-panel" + (result ? " has-result" : "")}>
         <div className="cg-main">
           {error && <Callout tone="danger">{error}</Callout>}
           {result ? (
             <CompareGroupsResult
               result={result}
+              dataset={dataset}
               reference={reference}
               onReference={(v) => { setReference(v); run(v); }}
             />
@@ -259,7 +274,7 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
               <TextInput placeholder="e.g. hours" value={unit} onChange={(e) => setUnit(e.target.value)} />
             </Field>
             <Field size="compact" label="Window" title="The time to average life over. Auto: as far as every group has data.">
-              <QuantityInput min="0" placeholder="auto" chars={5} suffix={unit.trim() || null} value={tau} onChange={setTau} />
+              <QuantityInput min="0" placeholder="auto" chars={5} value={tau} onChange={setTau} />
             </Field>
           </div>
           <button className="cg-run" onClick={() => run(null)} disabled={loading || !timeCol || !groupCol || unread.length > 0}>
@@ -272,12 +287,73 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
   );
 }
 
-function CompareGroupsResult({ result, reference, onReference }) {
+// A Weibull of each group's own rows, side by side, and a dataset for each so one can be fitted further
+// (another distribution, a prior) and saved.
+function WeibullByGroup({ result, dataset, colorOf, u }) {
+  const [busy, setBusy] = useState(false);
+  const [made, setMade] = useState(null);
+  const [error, setError] = useState(null);
+  const fits = result.groups.filter((g) => g.weibull);
+  if (!fits.length) return null;
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try { setMade(await datasetsByGroup(dataset.id, result.group_column)); } catch (e) { setError(e.message); }
+    setBusy(false);
+  };
+  const range = (ci) => (ci?.length === 2 ? <span className="text-muted sm"> ({formatRange(ci[0], ci[1])})</span> : null);
+  return (
+    <section className="stack gap-2" aria-label="A Weibull for each group" data-testid="cg-weibull">
+      <div className="ds-section-h cg-h">A Weibull for each group</div>
+      <div className="demo-table-wrap">
+        <table className="table table-numbers">
+          <thead>
+            <tr>
+              <th>{result.group_column || "Group"}</th>
+              <th>Shape β ({ciPct(result)} CI)</th>
+              <th>Scale η{u && ` (${result.unit})`} ({ciPct(result)} CI)</th>
+              <th>B10 life{u && ` (${result.unit})`} ({LEVEL_TEXT} lower, one-sided)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {fits.map((g) => (
+              <tr key={g.group}>
+                <td><Swatch color={colorOf[g.group]}>{g.group}</Swatch></td>
+                {g.weibull.reason ? <td colSpan={3} className="text-muted sm">{g.weibull.reason}</td> : (
+                  <>
+                    <td>{formatNumber(g.weibull.beta)}{range(g.weibull.beta_ci)}</td>
+                    <td>{formatNumber(g.weibull.alpha)}{range(g.weibull.alpha_ci)}</td>
+                    <td>{formatNumber(g.weibull.b10)}{g.weibull.b10_lower != null && <span className="text-muted sm"> (≥ {formatNumber(g.weibull.b10_lower)})</span>}</td>
+                  </>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {error && <Callout tone="danger">{error}</Callout>}
+      {made ? (
+        <p className="text-muted sm m-0" role="status">
+          Saved {formatCount(made.datasets.length)} datasets. Fit and save a model of one:{" "}
+          {made.datasets.map((d, i) => (
+            <span key={d.id}>{i > 0 && " · "}<Link to={`/models/new?dataset=${encodeURIComponent(d.id)}`}>{d.name}</Link></span>
+          ))}
+        </p>
+      ) : (
+        <p className="text-muted sm m-0">
+          Each is fitted to its own rows alone. To save one as a model or try other distributions,{" "}
+          <Button variant="link" size="sm" onClick={save} disabled={busy}>{busy ? "Saving…" : "make a dataset for each group"}</Button>.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function CompareGroupsResult({ result, dataset, reference, onReference }) {
   const u = result.unit ? ` ${unitInText(result.unit)}` : "";
   const colorOf = Object.fromEntries(result.groups.map((g, i) => [g.group, COLORS[i % COLORS.length]]));
   const diffs = Object.fromEntries(result.rmst_differences.map((d) => [d.group, d]));
   const v = result.verdict || {};
-  const d0 = result.rmst_differences[0];
   // The fraction failed by the end of the window (Kaplan–Meier) and each group's difference from the reference.
   const failedDiffs = Object.fromEntries((result.failed_by_tau_differences || []).map((d) => [d.group, d]));
   const f0 = (result.failed_by_tau_differences || [])[0];
@@ -313,18 +389,14 @@ function CompareGroupsResult({ result, reference, onReference }) {
       <ResultSummary
         tone={result.comparable === false ? "caveat" : "neutral"}
         stats={[
-          // Two groups: each one's average life over the window and their difference; more are in
-          // the table.
-          ...(result.groups.length === 2
-            ? result.groups.map((g) => ({ label: `Average life, ${g.group}`, value: `${formatNumber(g.rmst)}${u}` }))
+          // Two groups: how many of each had failed by the end of the window, the figure a comparison is
+          // asked for (an average life here is only over the window, and reads as a life); more are in the table.
+          ...(result.groups.length === 2 && hasFailed
+            ? result.groups.map((g) => ({ label: `Failed by ${tauText}, ${g.group}`, value: failedPct(g.failed_by_tau),
+              hint: g.failed_by_tau_upper != null ? `≤ ${failedPct(g.failed_by_tau_upper)}, ${LEVEL_TEXT} one-sided` : undefined }))
             : []),
-          result.groups.length === 2 && d0 && d0.difference != null && {
-            label: `Difference, ${d0.group} − ${d0.reference}`,
-            value: `${d0.difference > 0 ? "+" : ""}${formatNumber(d0.difference)}${u}`,
-            hint: d0.lower != null && d0.upper != null ? `${ciPct(result)} CI ${formatRange(d0.lower, d0.upper)}` : undefined,
-          },
           result.groups.length === 2 && f0 && f0.difference != null && {
-            label: `Failed by ${tauText}, ${f0.group} − ${f0.reference}`,
+            label: `Difference, ${f0.group} − ${f0.reference}`,
             value: pointsText(f0.difference),
             hint: `${ciPct(result)} CI ${pointsRange(f0.lower, f0.upper)}`,
           },
@@ -345,7 +417,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
       )}
       <Plot data={traces} layout={layout} />
 
-      <div className="ds-section-h cg-h">Groups · average life over the first {formatNumber(result.tau)}{u}</div>
+      <div className="ds-section-h cg-h">Groups</div>
       <p className="text-muted cg-window" data-testid="cg-window">{windowText(result, formatNumber(result.tau) + u)}</p>
       <div className="demo-table-wrap cg-wide">
         <table className="table table-numbers">
@@ -354,10 +426,10 @@ function CompareGroupsResult({ result, reference, onReference }) {
               <th>{result.group_column || "Group"}</th>
               <th>Units</th>
               <th>Failed</th>
-              <th>Median{u && ` (${result.unit})`}</th>
-              <th>Average life ({ciPct(result)} CI)</th>
               {hasFailed && <th>Failed by {tauText} ({LEVEL_TEXT} upper, one-sided)</th>}
               {hasFailed && <th>Failed by {tauText}, vs {result.reference} ({ciPct(result)} CI)</th>}
+              <th>Median{u && ` (${result.unit})`}</th>
+              <th>Average life within {tauText} ({ciPct(result)} CI)</th>
               <th>
                 {result.groups.length > 2 ? (
                   <span className="cg-ref cluster inline-flex flex-nowrap gap-1">
@@ -371,7 +443,7 @@ function CompareGroupsResult({ result, reference, onReference }) {
                     />
                   </span>
                 ) : (
-                  <>vs {result.reference}</>
+                  <>Average life vs {result.reference}</>
                 )}{" "}
                 ({ciPct(result)} CI)
               </th>
@@ -385,8 +457,6 @@ function CompareGroupsResult({ result, reference, onReference }) {
                   <td><Swatch color={colorOf[g.group]}>{g.group}</Swatch></td>
                   <td>{formatCount(g.units)}</td>
                   <td>{formatCount(g.failures)}</td>
-                  <td>{g.median == null ? "not reached" : formatNumber(g.median)}</td>
-                  <td>{formatNumber(g.rmst)} <span className="text-muted sm">({formatRange(g.rmst_lower, g.rmst_upper)})</span></td>
                   {hasFailed && (
                     <td>
                       {failedPct(g.failed_by_tau)}
@@ -398,13 +468,15 @@ function CompareGroupsResult({ result, reference, onReference }) {
                       {failedDiffs[g.group] ? (
                         <>
                           {pointsText(failedDiffs[g.group].difference)}{" "}
-                          <span className="text-muted sm">({pointsRange(failedDiffs[g.group].lower, failedDiffs[g.group].upper)})</span>
+                          <span className="text-muted sm">({pointsRange(failedDiffs[g.group].lower, failedDiffs[g.group].upper, "")})</span>
                         </>
                       ) : (
                         <span className="text-muted sm">reference</span>
                       )}
                     </td>
                   )}
+                  <td>{g.median == null ? "not reached" : formatNumber(g.median)}</td>
+                  <td>{formatNumber(g.rmst)} <span className="text-muted sm">({formatRange(g.rmst_lower, g.rmst_upper)})</span></td>
                   <td>
                     {d ? (
                       <>
@@ -431,6 +503,8 @@ function CompareGroupsResult({ result, reference, onReference }) {
           the difference from {result.reference} in percentage points, {ciPct(result)} two-sided interval from Greenwood's variances.
         </p>
       )}
+
+      <WeibullByGroup result={result} dataset={dataset} colorOf={colorOf} u={u} />
 
       <ResultDetails summary="Tests of the difference">
         <div className="ds-section-h cg-h">Tests</div>

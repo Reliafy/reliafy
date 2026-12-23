@@ -511,3 +511,55 @@ def test_the_trend_test_over_number_groups():
     res = _run(df, time_column="minutes", group_column="kV", unit="minutes")
     t = res["trend"]
     assert t["dof"] == 1 and t["scores"] == "the group values" and t["p_value"] < 0.001
+
+
+def test_each_group_carries_the_weibull_the_fit_page_gives_its_own_rows():
+    from backend import fitting
+
+    rng = np.random.default_rng(3)
+    x = rng.weibull(1.5, 200) * 60
+    df = pd.DataFrame({"months": np.minimum(x, 24), "still_in_service": (x > 24).astype(int),
+                       "supplier": ["A"] * 100 + ["B"] * 98 + ["C"] * 2})
+    df.loc[df.supplier == "C", "still_in_service"] = 1
+    out = cg.compare_groups(cg.prepare(df, time_column="months", group_column="supplier", censor_column="still_in_service"),
+                            unit="months")
+    own = df[df.supplier == "B"]
+    fit = fitting.fit("weibull", own, {"x": "months", "c": "still_in_service"}, unit="months")
+    params = {p["name"]: p for p in fit["params"]}
+    got = {g["group"]: g["weibull"] for g in out["groups"]}
+    assert got["B"]["beta"] == pytest.approx(params["beta"]["value"], rel=1e-6)
+    assert got["B"]["alpha_ci"] == pytest.approx(params["alpha"]["ci"], rel=1e-6)
+    b10 = next(b for b in fit["life"]["b_lives"] if b["label"] == "B10")
+    assert (got["B"]["b10"], got["B"]["b10_lower"]) == pytest.approx((b10["value"], b10["lower"]), rel=1e-6)
+    assert got["C"] == {"reason": "needs at least 2 failures"}
+
+
+def test_still_in_service_is_read_as_running_not_as_every_row_failed():
+    df = pd.DataFrame({"months_in_service": [3.0, 9.0, 24.0, 24.0, 5.0, 24.0], "still_in_service": [0, 0, 1, 1, 0, 1],
+                       "supplier": list("AAABBB")})
+    col, note, invert = cg.auto_status(df, time_column="months_in_service", group_column="supplier", censor_column=None,
+                                       cause_column=None)
+    assert (col, invert) == ("still_in_service", False) and "still running" in note
+    back = df.rename(columns={"still_in_service": "Returned"})
+    assert cg.auto_status(back, time_column="months_in_service", group_column="supplier", censor_column=None,
+                          cause_column=None)[::2] == ("Returned", True)
+    # Whole years, all 1 or 2, are a time.
+    years = pd.DataFrame({"hours": [1.5, 2.5, 3.5, 4.5], "years_in_service": [1, 2, 1, 2], "site": list("AABB")})
+    assert cg.auto_status(years, time_column="hours", group_column="site", censor_column=None, cause_column=None)[0] is None
+
+
+def test_a_dataset_for_each_group_keeps_the_reading_and_is_made_once(client):
+    client.act_as("user-a")
+    csv = "supplier,months,still_in_service\n" + "".join(f"{'AB'[i % 2]},{i + 1},{i % 3 // 2}\n" for i in range(12))
+    ds = client.post("/api/datasets/paste", json={
+        "name": "Controllers", "content": csv, "reading": {"x": "months", "c": "still_in_service", "unit": "Months", "z": ["supplier"]}}).json()
+    url = f"/api/datasets/{ds['id']}/by-group"
+    out = client.post(url, json={"column": "supplier"}).json()
+    assert [(d["name"], d["n_rows"]) for d in out["datasets"]] == [("Controllers – A", 6), ("Controllers – B", 6)]
+    part = client.get(f"/api/datasets/{out['datasets'][0]['id']}").json()
+    assert (part["reading"]["x"], part["reading"]["c"], part["reading"].get("z") or []) == ("months", "still_in_service", [])
+    again = client.post(url, json={"column": "supplier"}).json()
+    assert [d.get("reused") for d in again["datasets"]] == [True, True]
+    assert client.post(url, json={"column": "nope"}).status_code == 422
+    client.act_as("user-b")
+    assert client.post(url, json={"column": "supplier"}).status_code == 404

@@ -43,27 +43,29 @@ top of the page. The panel on the right asks for:
 Press **Compare**. The sample *Valve seal life vs. temperature & load* grouped by
 `load` gives:
 
-> **Average life, 0.5:** 1,171 hours · **Average life, 0.9:** 865 hours ·
-> **Difference:** 306 hours (90% CI 94.1 to 517) · **Log-rank p-value:** 0.02
+> **Failed by 1,560 hours, 0.5:** 68.8% · **Failed by 1,560 hours, 0.9:** 100% ·
+> **Difference:** +31.3 points (90% CI 12.2 to 50.3) · **Log-rank p-value:** 0.02
 
 ![Compare groups: the tiles, each group's reliability curve and the average-life table](/guides/img/cmp-01-groups.png)
 
-Nothing is fitted here. Each group gets its own **Kaplan–Meier curve**, the
+No model is fitted to compare them. Each group gets its own **Kaplan–Meier curve**, the
 step curve of the fraction still running at each time, worked out straight from
 the data. Units still running count up to the time they were last seen. That
 makes the comparison safe even when no distribution fits the data well.
 
 ### Read the answer
 
-The tiles at the top give two figures: the log-rank p-value, for whether the
-groups really differ, and the difference in average life, for by how much.
+With two groups, the tiles at the top give the share of each that had failed by
+the end of the window, the difference between them, for by how much, and the
+log-rank p-value, for whether the groups really differ. The table under the
+chart adds the median and the average life.
 
 **Is the difference real?** That's the **log-rank test**. It asks: if both
 groups had the same life, how often would chance alone give a gap this big?
 That chance is the p-value. Below 0.05, the difference is unlikely to be
 luck. Here p = 0.02, so the seals at the lower load really do last longer.
 
-**By how much?** That's the **average life over the window**, also called the
+**By how much, in life?** That's the **average life within the window**, also called the
 restricted mean survival time (RMST). It is the area under each group's curve
 up to the window, the dotted line on the chart. In plain words: over the first
 1,560 hours, a seal at load 0.5 runs 1,171 hours on average and one at load 0.9
@@ -77,11 +79,11 @@ table says which group set it, because the other groups' longer lives past it
 don't count towards their averages. Type a **Window** to ask about a period that matters to you, such as a warranty
 or an overhaul interval.
 
-**What fraction failed by then?** The tile **Failed by 1,560 hours, 0.9 − 0.5**
-gives the difference in the fraction failed by the end of the window, in
-percentage points, with its 90% two-sided interval. The table shows each group's
-fraction failed by the window (Kaplan–Meier, 1 − R at the window) with its 90%
-one-sided upper bound, and its difference from the reference. For a warranty
+**What fraction failed by then?** The tiles **Failed by 1,560 hours** give each
+group's fraction failed by the end of the window (Kaplan–Meier, 1 − R at the
+window) with its 90% one-sided upper bound, and **Difference, 0.9 − 0.5** the
+gap in percentage points, with its 90% two-sided interval. The table has the same
+for three or more groups, each against the reference. For a warranty
 question, set the **Window** to the warranty term: the fraction failed by 24
 months is the share of units returned inside a 24-month warranty.
 
@@ -92,6 +94,23 @@ against. Each of those intervals is that pair on its own, not adjusted for
 multiple comparisons, and the table says so. Groups that are all numbers (30,
 32, 34 kV) are listed in numeric order; otherwise in the order they first
 appear in your data, so put the rows in the order you want them shown.
+
+### Fit each group on its own
+
+Under the table, **A Weibull for each group** gives each group's own shape, scale
+and B10 life with their bounds, fitted to that group's rows alone: the figures you
+would get by splitting the file and fitting each part. Read the shapes side by
+side. If they differ, the groups don't just last a different time, they fail in a
+different way, and a [regression](/guides/covariates-and-regression) with one
+shape for every unit would hide it.
+
+To save one as a model, or to try another distribution, press **make a dataset for
+each group**. Each group becomes a dataset of its own, named after yours
+(*Controllers – A*, *Controllers – B*) and read the same way, and the links go
+straight to its fit.
+
+**Download CSV** saves the whole comparison: a row for each group with everything
+above, then the tests.
 
 ### When the curves cross
 

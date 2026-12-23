@@ -30,6 +30,7 @@ import ModelFrame, { AnswerLine } from "./model/ModelFrame.jsx";
 import ModelNextSteps from "./ModelNextSteps.jsx";
 import { answerParts } from "../modelFrame.js";
 import { tvcProblems } from "../tvcData.js";
+import { isNumeric } from "../datasetGuess.js";
 import Covariates from "./Covariates.jsx";
 import {
   EMPTY_MAPPING, columnFacts, statusSummary, summaryParts, flagNameContradicts,
@@ -1030,6 +1031,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                   onSetFormula={setFormula}
                   disabledColumns={new Set()}
                   folded
+                  isText={(col) => !!facts[col] && !isNumeric(facts[col].dtype)}
                   units={covUnits}
                   onSetUnit={(col, u) => setCovUnits((prev) => ({ ...prev, [col]: u }))}
                 />

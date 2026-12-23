@@ -1,7 +1,7 @@
 """Compare groups within a dataset (#175): POST /api/datasets/{id}/compare-groups.
 
-Non-parametric (Kaplan-Meier curves, log-rank, RMST, Gray's test): nothing is
-fitted or simulated, so it is open to every plan, like the two-model
+Kaplan-Meier curves, log-rank, RMST and Gray's test, with a plain Weibull per
+group: nothing is simulated, so it is open to every plan, like the two-model
 comparison under Strategy.
 """
 
@@ -66,3 +66,20 @@ def compare_groups_endpoint(
         logger.exception("Group comparison failed")
         return JSONResponse(status_code=500, content={"detail": "Comparison failed. The error has been logged."})
     return JSONResponse(content=result)
+
+
+@router.post("/datasets/{dataset_id}/by-group")
+def datasets_by_group(
+    dataset_id: str,
+    column: str = Body(..., embed=True),
+    session=Depends(get_session),
+    ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """Save a dataset for each value of ``column`` ("<name> – <value>"), each read as this one is, so a
+    group can have a model of its own. The answer and the plan's room are an upload's split by a column."""
+    from backend.routers.models.dataset_create import _split_upload
+
+    dataset, _ = access_service.fetch_readable(session, "datasets", Dataset, dataset_id, ctx)
+    if dataset is None or dataset.id in ctx.hidden:
+        return JSONResponse(status_code=404, content={"detail": "Dataset not found."})
+    return _split_upload(session, ctx, bytes(dataset.data), column, dataset.name, dataset.reading or None)

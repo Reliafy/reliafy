@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { createdState } from "../libraries.js";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { listDatasets, deleteDataset, renameDataset } from "../api.js";
 import NewDatasetModal from "../components/NewDatasetModal.jsx";
 import { relativeTime } from "../instrument.js";
@@ -15,6 +15,7 @@ import { StorageCapNotice } from "../components/StorageCap.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
 import { formatCount } from "../format.js";
+import Button from "../components/ui/Button.jsx";
 import Callout from "../components/ui/Callout.jsx";
 
 const HELP = { guide: "fit-your-first-model" };
@@ -46,6 +47,10 @@ export default function DatasetsHome() {
   const [datasets, setDatasets] = useState(null);
   const [error, setError] = useState(null);
   const [newOpen, setNewOpen] = useState(false);
+  // ?compare=1 (the header search's "Compare groups"): the next dataset opened opens with its groups to compare.
+  const [params, setParams] = useSearchParams();
+  const comparing = params.get("compare") === "1";
+  const pathOf = (id) => `${datasetPath(id)}${comparing ? "?compare=" : ""}`;
 
   // Open the New-dataset flow directly when a link asks for it.
   useEffect(() => {
@@ -70,7 +75,7 @@ export default function DatasetsHome() {
   const onCreated = (ds, typedName) => {
     setNewOpen(false);
     refresh();
-    navigate(datasetPath(ds.id), createdState(ds, typedName));
+    navigate(pathOf(ds.id), createdState(ds, typedName));
   };
 
   const confirm = useConfirm();
@@ -108,6 +113,15 @@ export default function DatasetsHome() {
       />
 
       {error && <Callout tone="danger">{error}</Callout>}
+      {comparing && (
+        <Callout tone="info" title="Compare groups"
+                 actions={<Button variant="ghost" size="sm" onClick={() => setParams({}, { replace: true })}>Cancel</Button>}>
+          <p>
+            Choose the dataset that holds them: one row for each unit, with a column that names its group (a supplier, a
+            site, a design).
+          </p>
+        </Callout>
+      )}
       <StorageCapNotice kind="datasets" one="saved dataset" many="saved datasets" refreshKey={datasets} />
 
       <SectionList
@@ -132,12 +146,12 @@ export default function DatasetsHome() {
           <th key="a" style={{ width: 48 }}><span className="sr-only">Actions</span></th>,
         ]}
         render={(d) => (
-          <tr key={d.id} className="is-clickable" onClick={rowOpen(navigate, datasetPath(d.id))}>
+          <tr key={d.id} className="is-clickable" onClick={rowOpen(navigate, pathOf(d.id))}>
             <td>
               <div className="cluster flex-nowrap gap-3">
                 <span className="ds-ic"><FileIcon /></span>
                 {/* A real link, so the row opens from the keyboard too. */}
-                <Link className="lib-name ds-row-link" to={datasetPath(d.id)} onClick={(e) => e.stopPropagation()}>
+                <Link className="lib-name ds-row-link" to={pathOf(d.id)} onClick={(e) => e.stopPropagation()}>
                   {itemName(d)}
                 </Link>
                 {d.shared_by && <Chip title={`Shared by ${d.shared_by}`}>Shared</Chip>}
