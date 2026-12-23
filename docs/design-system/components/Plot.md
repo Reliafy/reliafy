@@ -15,7 +15,7 @@ Every chart is one thing to a screen reader, named by `Plot.jsx`: `label`, else 
 ## Its numbers, without a mouse
 
 - A chart whose points a pointer can read is one stop for Tab. Left and right go along a line, up and down change line, Page up and Page down take a tenth of it, Home and End go to its ends and Escape puts the label away. The label shown is the pointer's own, and it is read out. While the keyboard is on the chart, its bottom right corner says which keys do this.
-- **Table**, first of the buttons at its corner, lists the numbers drawn in a dialog, a column a line, with a CSV of them all. It comes with `download`, so give every chart a `download` name.
+- **Table**, first of the buttons at its corner, lists the numbers drawn in a dialog, a column a line, with a CSV of them all. It comes with `download`, so give every chart a `download` name. A trace whose drawn numbers aren't its own (probability paper; a bar on a date axis, whose length is in milliseconds) says them in `meta.columns`: `[{ name, sub, cells, tickformat }]`, a cell a point, with the unit in the name. The table, its CSV and the arrow keys read those.
 - Both are read out of the traces (`chartNumbers.js`). A line whose hover is turned off (a guide line, a limit) is left out. On probability paper, where a point's place isn't its value, a point needs `text`: "18 hours · 25% failed".
 - A `label` says what the chart is; don't write a table of a chart's own numbers beside it unless they are the answer.
 

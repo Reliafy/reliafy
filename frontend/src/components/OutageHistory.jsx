@@ -27,7 +27,7 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Checkbox, TextArea, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
-import { formatBound, formatNumber, formatPercentDecimals } from "../format.js";
+import { formatBound, formatNumber, formatPercentDecimals, roundSig } from "../format.js";
 import Callout, { InlineError } from "./ui/Callout.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
 
@@ -312,6 +312,15 @@ function TimelineChart({ history, labels, name }) {
     return ids.sort((a, b) => (rank[b] ?? 0) - (rank[a] ?? 0));
   }, [history]);
 
+  // For the chart's table: the drawn lengths are milliseconds on a date axis (chartNumbers.js).
+  const when = dated ? "" : ` (${unit || "diagram unit"})`;
+  const columnsOf = (bars) => [
+    { name: "Block", cells: bars.map((b) => labels[b.node_id] || b.node_id) },
+    { name: `Start${when}`, cells: bars.map((b) => toX(b.start)) },
+    { name: `End${when}`, cells: bars.map((b) => (b.ongoing ? "still down" : toX(b.end))) },
+    { name: `Down${unit ? ` (${unitInText(unit)})` : ""}`, cells: bars.map((b) => roundSig(b.end - b.start, 6)) },
+  ];
+
   const barTrace = (planned) => {
     const bars = history.bars.filter((b) => b.planned === planned);
     return {
@@ -321,6 +330,7 @@ function TimelineChart({ history, labels, name }) {
       y: bars.map((b) => labels[b.node_id] || b.node_id),
       base: bars.map((b) => toX(b.start)),
       x: bars.map((b) => span(b.start, b.end)),
+      meta: { columns: columnsOf(bars) },
       customdata: bars.map((b) => [formatNumber(b.end - b.start, { sig: 4 }), b.ongoing ? " (still down)" : ""]),
       hovertemplate: `%{y}: down %{customdata[0]} ${unit}%{customdata[1]}<extra></extra>`,
       // Planned ones are hatched as well as coloured, so the two differ in greyscale and in print.
@@ -341,6 +351,7 @@ function TimelineChart({ history, labels, name }) {
       x: history.series.t.map(toX),
       y: history.series.up,
       line: { shape: "hv", color: ACCENT, width: 2 },
+      meta: { columns: [{ name: `From${when}`, cells: history.series.t.map(toX) }, { name: "System", cells: history.series.up.map((v) => (v ? "up" : "down")) }] },
       hovertemplate: "%{y:.0f}<extra>System up (1) / down (0)</extra>",
       xaxis: "x",
       yaxis: "y2",

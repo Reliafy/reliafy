@@ -4,7 +4,10 @@
 // One place reads every chart, so a chart needs nothing of its own. What can't be read honestly is left
 // out: an axis drawn as probability paper holds transformed numbers, so its points are read from the
 // words they show on hover, or not at all.
-import { formatDate } from "./dates.js";
+//
+// A trace whose drawn numbers aren't its own (probability paper; a bar on a date axis, whose length is in
+// milliseconds) says them in its `meta.columns`: [{ name, sub, cells, tickformat }], a cell a point.
+import { formatDate, formatDateTime } from "./dates.js";
 import { formatPercent, formatPlain } from "./format.js";
 
 const plain = (t) => String((typeof t === "string" ? t : t?.text) || "").replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "")
@@ -25,11 +28,18 @@ export function isPaper(axis) {
 
 const DAY = /^\d{4}-\d{2}-\d{2}/;
 const isDate = (v) => typeof v === "string" && DAY.test(v);
+const AT = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/; // a moment on a date axis, on the axis's own clock
+const atMidnight = (v) => AT.exec(v)?.[2] === "00:00";
+// A date as a spreadsheet reads it: "2026-02-03 08:00".
+const fileDate = (v) => v.replace(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}).*$/, "$1 $2");
 
 // A value as its axis writes it: a share as a percentage, a date day first, the rest to four figures.
 export function axisText(v, axis) {
   if (v === null || v === undefined || v === "") return "";
-  if (typeof v === "string") return isDate(v) ? formatDate(DAY.exec(v)[0]) || v : plain(v);
+  if (typeof v === "string") {
+    if (!isDate(v)) return plain(v);
+    return (AT.test(v) && !atMidnight(v) ? formatDateTime(`${v.slice(0, 16)}Z`, { utc: true }) : formatDate(DAY.exec(v)[0])) || v;
+  }
   if (typeof v !== "number" || !Number.isFinite(v)) return "";
   if (Array.isArray(axis?.tickvals) && Array.isArray(axis?.ticktext)) {
     const at = axis.tickvals.indexOf(v);
@@ -76,11 +86,12 @@ export function chartSeries(data, layout = {}) {
     }
     if (t.mode === "text" || (t.mode === "lines" && noLine(t))) return;
     const text = Array.isArray(t.text) ? t.text.map(plain) : null;
-    if (paper && !text) return;
+    const columns = Array.isArray(t.meta?.columns) && t.meta.columns.length ? t.meta.columns : null;
+    if (paper && !text && !columns) return;
     out.push({
       kind: "points", curve, name: plain(t.name), xaxis: axisKey(t, "x"), yaxis: axisKey(t, "y"), paper,
       flat: t.type === "bar" && t.orientation === "h", quiet: t.hoverinfo === "skip" || t.hoverinfo === "none",
-      x: t.x, y: t.y, text,
+      x: t.x, y: t.y, text, columns,
     });
   });
   return out;
@@ -98,7 +109,8 @@ export function readable(series) {
 // One point in words: "Fit, 1,240: 38%", with the axes' names where the line has none of its own.
 export function pointWords(s, i, layout = {}) {
   const lead = s.name ? `${s.name}. ` : "";
-  if (s.paper) return `${lead}${s.text[i]}`;
+  if (s.paper && s.text) return `${lead}${s.text[i]}`;
+  if (s.columns) return lead + s.columns.map((c) => `${c.name}: ${axisText(c.cells[i], c)}`).join(". ");
   const x = axisText(s.x[i], layout?.[s.xaxis]);
   const y = axisText(s.y[i], layout?.[s.yaxis]);
   const xName = axisName(layout, s.xaxis);
@@ -144,7 +156,9 @@ export function chartTables(data, layout = {}) {
     return [{ name: s.name || axisName(layout, s.yaxis) || "Value", cells: s.y, ax }];
   };
   for (const s of chartSeries(data, layout)) {
-    if (s.paper) {
+    if (s.columns) {
+      tables.push({ name: s.name, key: null, cols: s.columns.map((c) => ({ ...c, ax: c })) });
+    } else if (s.paper) {
       // A point's words in two halves ("18 hours · 25% failed") are two columns: across, then the point's own.
       const halves = s.text.map((v) => v.split(" · "));
       const cols = halves.every((h) => h.length === 2) && axisName(layout, s.xaxis)
@@ -153,14 +167,14 @@ export function chartTables(data, layout = {}) {
       tables.push({ name: s.name, key: null, cols });
     } else if (s.flat) {
       tables.push({ name: s.name, key: null, cols: [
-        { name: axisName(layout, s.yaxis) || "", cells: s.y, ax: layout?.[s.yaxis] },
+        { name: axisName(layout, s.yaxis) || "Name", cells: s.y, ax: layout?.[s.yaxis] },
         { name: axisName(layout, s.xaxis) || s.name || "Value", cells: s.x, ax: layout?.[s.xaxis] }] });
     } else {
       const same = tables.find((t) => t.key === s.xaxis && sameX(t.x, s.x));
       if (same) same.cols.push(...columns(s));
       else {
         tables.push({ name: s.name, key: s.xaxis, x: s.x,
-          cols: [{ name: axisName(layout, s.xaxis) || "Across", cells: s.x, ax: layout?.[s.xaxis] }, ...columns(s)] });
+          cols: [{ name: axisName(layout, s.xaxis) || (s.x.some(isDate) ? "Date" : "Across"), cells: s.x, ax: layout?.[s.xaxis] }, ...columns(s)] });
       }
     }
   }
@@ -169,7 +183,7 @@ export function chartTables(data, layout = {}) {
     return {
       name, head: cols.map(({ name: n, sub }) => ({ name: n, sub })), words: !!cols[0].words,
       rows: keep.map((i) => cols.map((c) => (c.words ? c.cells[i] : axisText(c.cells[i], c.ax)))),
-      raw: keep.map((i) => cols.map((c) => (drawn(c.cells[i]) ? c.cells[i] : ""))),
+      raw: keep.map((i) => cols.map((c) => (!drawn(c.cells[i]) ? "" : isDate(c.cells[i]) ? fileDate(c.cells[i]) : c.cells[i]))),
     };
   }).filter((t) => t.rows.length);
 }

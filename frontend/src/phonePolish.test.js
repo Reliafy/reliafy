@@ -52,7 +52,7 @@ test("an arrow scrolls most of a view, within bounds", () => {
 
 test("a chart downloads under its title, as PNG or SVG", () => {
   assert.equal(chartFileName("Bearings — probability plot", "png"), "Bearings probability plot.png");
-  assert.equal(chartFileName("Bearing life — Weibull — B/C plot", "svg"), "Bearing life — Weibull BC plot.svg");
+  assert.equal(chartFileName("Bearing life — Weibull — B/C plot", "svg"), "Bearing life - Weibull BC plot.svg");
   assert.equal(chartFileName("", "svg"), "Chart.svg");
 });
 

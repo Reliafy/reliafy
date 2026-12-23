@@ -17,9 +17,12 @@ const thousands = (label) => (/^-?\d{4,}(\.\d+)?$/.test(String(label).trim())
   ? formatDecimals(Number(label), { max: 6 }) : label);
 
 // Hover in the axes' units (plotTheme.probabilityHoverText), or none.
-const hover = (text, name) => (text
-  ? { text, hovertemplate: `%{text}<extra>${name}</extra>` }
+// ``columns``: the same as numbers, for the chart's table and its CSV (chartNumbers.js).
+const hover = (text, name, columns = null) => (text
+  ? { text, hovertemplate: `%{text}<extra>${name}</extra>`, ...(columns ? { meta: { columns } } : {}) }
   : { hoverinfo: "skip" });
+const failedColumns = (t, F, unit, name) => [
+  { name: valueAxisTitle(unit), cells: t }, { name, sub: "fraction failed", cells: F, tickformat: ".1%" }];
 
 // The units still running have an age but no fraction failed, so they stand along the foot of the plot,
 // as the open triangles the Lifetimes chart draws them with. Null on a model saved before its plot had them.
@@ -29,7 +32,8 @@ export function runningPoints(running, y_range, unit) {
   return dataPoints({
     x: running.x, y: running.x.map(() => foot), name: `Still running (${formatCount(running.total)})`, cliponaxis: false,
     marker: { symbol: "triangle-up-open", size: 8, color: DATA_INK, line: { color: DATA_INK, width: 1.5 } },
-    ...hover(running.t.map((t, i) => `${formatWithUnit(t, unit, { sig: 4 })} · ${formatCount(running.n[i])} still running`), "Still running"),
+    ...hover(running.t.map((t, i) => `${formatWithUnit(t, unit, { sig: 4 })} · ${formatCount(running.n[i])} still running`), "Still running",
+             [{ name: valueAxisTitle(unit), cells: running.t }, { name: "Still running", sub: "units", cells: running.n }]),
   });
 }
 
@@ -51,9 +55,10 @@ export default function ProbabilityPlot({ plot, unit, download = null, fill = fa
       y: [...bounds.upper, ...[...bounds.lower].reverse()],
       name: bandName,
     })] : []),
-    fitLine({ x: line.x, y: line.y, name: lineName, ...hover(line.x.length === line.t?.length ? hoverText(line.t, line.F, unit) : null, lineName) }),
+    fitLine({ x: line.x, y: line.y, name: lineName, ...hover(line.x.length === line.t?.length ? hoverText(line.t, line.F, unit) : null, lineName, failedColumns(line.t, line.F, unit, lineName)) }),
     dataPoints({ x: scatter.x, y: scatter.y, name: points ? `Data (${points})` : "Data",
-                 ...hover(scatter.x.length === plot.empirical?.x?.length ? hoverText(plot.empirical.x, plot.empirical.F, unit) : null, "Data") }),
+                 ...hover(scatter.x.length === plot.empirical?.x?.length ? hoverText(plot.empirical.x, plot.empirical.F, unit) : null, "Data",
+                            failedColumns(plot.empirical?.x, plot.empirical?.F, unit, points ? `Data (${points})` : "Data")) }),
     ...(running ? [running] : []),
   ];
 

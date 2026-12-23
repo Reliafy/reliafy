@@ -36,10 +36,11 @@ export function csvNumber(v, sig = 4) {
 // A file name for a download: the thing's name, with characters a file name
 // can't hold removed, then what's in it ("reliability curve", not said twice
 // when the name ends with it), then .csv. Every downloaded file is named this
-// way; ``ext`` for one that isn't a CSV.
+// way; ``ext`` for one that isn't a CSV. A long dash becomes a plain one: a browser on a system that isn't
+// set to UTF-8 drops the whole name for one ("Pumps — seals forecast.csv" was saved as "download").
 export function csvFileName(name, what = "", ext = "csv") {
   // eslint-disable-next-line no-control-regex
-  const clean = (v) => String(v ?? "").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "").replace(/\s+/g, " ").trim();
+  const clean = (v) => String(v ?? "").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "").replace(/[\u2010-\u2015\u2212]/g, "-").replace(/\s+/g, " ").trim();
   const stem = clean(name).replace(/\.+$/, "");
   const holds = clean(what);
   const said = ` ${stem}`.toLowerCase().endsWith(` ${holds}`.toLowerCase());

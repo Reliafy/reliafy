@@ -1091,3 +1091,25 @@ test("a block says where its figures came from", async ({ page, request, problem
     await request.delete(`/api/rbds/${id}`);
   }
 });
+
+// The outage timeline's numbers: when each outage started and ended and how long it was, in the diagram's
+// unit (they were the drawn bars' milliseconds, with no dates).
+test("the outage timeline's table gives each outage's start, end and hours", async ({ page, request, problems }) => {
+  const graph = { repairable: true, unit: "Hours", nodes: [{ id: "input", type: "input", position: { x: 0, y: 0 }, data: {} },
+    { id: "p", type: "component", position: { x: 200, y: 0 }, data: { label: "Pump" } },
+    { id: "output", type: "output", position: { x: 400, y: 0 }, data: {} }],
+  edges: [{ id: "a", source: "input", target: "p" }, { id: "b", source: "p", target: "output" }] };
+  const { id } = await (await request.post("/api/rbds", { data: { name: "Smoke outage table", graph } })).json();
+  const csv = "asset,start,end\nPump,2026-02-03 08:00,2026-02-05 14:00\nPump,2026-03-10 00:00,2026-03-10 06:30\n";
+  const saved = await request.post(`/api/rbds/${id}/outage-logs`, { data: { csv, name: "Outages", window_start: "2026-01-01", window_end: "2026-04-01" } });
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+  await open(page, `/systems/b/${id}`);
+  await page.getByRole("tab", { name: "Outage history" }).click();
+  await page.getByRole("button", { name: /^Show .* as a table$/ }).first().click();
+  const table = page.getByRole("dialog").locator("table").first();
+  await expect(table.getByRole("columnheader")).toHaveText(["Block", "Start", "End", "Down (hours)"]);
+  await expect(table.getByRole("row").nth(1)).toContainText(/Pump.*3 Feb 2026, 08:00.*5 Feb 2026, 14:00.*54/);
+  await expect(table.getByRole("row").nth(2)).toContainText(/10 Mar 2026.*10 Mar 2026, 06:30.*6\.5/);
+  await expectHealthy(page, problems, { label: "outage timeline table" });
+  await request.delete(`/api/rbds/${id}`);
+});

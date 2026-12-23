@@ -1,7 +1,7 @@
 // Run with: node --test src/
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { csvCell, toCsv } from "./csv.js";
+import { csvCell, csvFileName, toCsv } from "./csv.js";
 
 test("text that starts like a formula is kept as text", () => {
   assert.equal(csvCell("=SUM(A1:A2)"), "'=SUM(A1:A2)");
@@ -48,4 +48,9 @@ test("a figure just under 1 isn't rounded to 1, and floating-point noise is", as
   assert.equal(csvNumber(0.9999999999999997), 1);
   assert.equal(csvNumber(1), 1);
   assert.equal(csvNumber(1.00004), 1);
+});
+
+test("a file's name has plain dashes: a long one loses the whole name on some systems", () => {
+  assert.equal(csvFileName("Pumps \u2014 seals", "forecast"), "Pumps - seals forecast.csv");
+  assert.equal(csvFileName("2024\u20132026: A/B", "", "png"), "2024-2026 AB.png");
 });

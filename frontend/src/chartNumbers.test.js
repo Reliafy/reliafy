@@ -93,3 +93,34 @@ test("a long table shows an even pick that keeps both ends", () => {
   assert.deepEqual([shown.length, shown[0], shown[5], shown[10]], [11, [0], [100], [200]]);
   assert.equal(evenRows(rows.slice(0, 5), 11).length, 5);
 });
+
+test("a chart whose drawn numbers aren't its own gives them: a bar on a date axis is in hours, not milliseconds", () => {
+  const from = "2026-02-03T08:00:00.000Z";
+  const to = "2026-02-05T14:00:00.000Z";
+  const data = [{ type: "bar", orientation: "h", name: "Unplanned outage", y: ["Compressor A"], base: [from], x: [194400000],
+    meta: { columns: [{ name: "Block", cells: ["Compressor A"] }, { name: "Start", cells: [from] }, { name: "End", cells: [to] }, { name: "Down (hours)", cells: [54] }] } }];
+  const layout = { xaxis: { type: "date" }, yaxis: {} };
+  const [t] = chartTables(data, layout);
+  assert.deepEqual(t.head.map((h) => h.name), ["Block", "Start", "End", "Down (hours)"]);
+  assert.deepEqual(t.rows, [["Compressor A", "3 Feb 2026, 08:00", "5 Feb 2026, 14:00", "54"]]);
+  assert.deepEqual(t.raw, [["Compressor A", "2026-02-03 08:00", "2026-02-05 14:00", 54]]);
+  assert.equal(pointWords(readable(chartSeries(data, layout))[0], 0, layout),
+    "Unplanned outage. Block: Compressor A. Start: 3 Feb 2026, 08:00. End: 5 Feb 2026, 14:00. Down (hours): 54");
+});
+
+test("probability paper with its numbers gives them as numbers, the unit in the heading", () => {
+  const paper = { xaxis: { title: { text: "Time (hours)" }, tickvals: [2.3], ticktext: ["10"] }, yaxis: { title: { text: "F(t)" }, tickvals: [-2], ticktext: ["10%"] } };
+  const data = [dataPoints({ x: [5.7], y: [-1], text: ["312 hours \u00b7 5.41% failed"], name: "Data",
+    meta: { columns: [{ name: "Time (hours)", cells: [312] }, { name: "Data", sub: "fraction failed", cells: [0.054054], tickformat: ".1%" }] } })];
+  const tables = chartTables(data, paper);
+  assert.deepEqual(chartCsvRows(tables), [["Time (hours)", "Data, fraction failed"], [312, 0.054054]]);
+  assert.deepEqual(tables[0].rows, [["312", "5.405%"]]);
+  assert.equal(pointWords(readable(chartSeries(data, paper))[0], 0, paper), "Data. 312 hours \u00b7 5.41% failed");
+});
+
+test("a column of dates or names has a heading, with no title on the axis too", () => {
+  const [line] = chartTables([fitLine({ x: ["2026-01-01", "2026-02-01"], y: [1, 2], name: "Use" })], {});
+  assert.equal(line.head[0].name, "Date");
+  const [bars] = chartTables([{ type: "bar", orientation: "h", x: [3], y: ["Pump"], name: "Causes" }], {});
+  assert.deepEqual(bars.head.map((h) => h.name), ["Name", "Causes"]);
+});
