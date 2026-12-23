@@ -20,6 +20,7 @@ import { RolesCard } from "../components/RolePicker.jsx";
 import { StartHere, StartHereCompact, useActivation } from "../components/FirstRun.jsx";
 import WhatChangedPanel, { ChangeList } from "../components/WhatChanged.jsx";
 import UnsavedFitReminder from "../components/UnsavedFitReminder.jsx";
+import TeamInvites from "../components/TeamInvites.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import { partsPath, partsShown } from "../redirects.js";
@@ -338,6 +339,9 @@ export default function HomePage() {
             ? "what your roles look at first, then what changed and what needs you."
             : "what changed, what needs you and where to start.")}
       />
+
+      {/* An invitation is answered here, where the bar's chip leads. */}
+      <TeamInvites className="home-slot" />
 
       {/* A fit left without saving, with its one-click save (#434). */}
       <UnsavedFitReminder />

@@ -58,6 +58,10 @@ export function opensBeside(a, e, win = globalThis.window) {
 // The question, once: Back pressed while it's up for a link or an Escape doesn't ask it again.
 export const askOnce = (ask) => (backGuard ? backGuard.question(ask) : Promise.resolve(ask()));
 
+// Asks what every page and dialog open now would ask, before something that takes them all down
+// (changing workspace). Resolves true to go ahead.
+export const askToLeave = () => (backGuard ? backGuard.leave() : Promise.resolve(true));
+
 // useLeaveGuard for a pane beside a page (Edit fit). On a phone the pane is the whole screen, so the
 // phone's Back closes it, as ‹ Back does, and the page under it stays; `close()` is the pane's own
 // close, which asks first when something would be lost.

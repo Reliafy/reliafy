@@ -2,7 +2,7 @@ import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, use
 import { createPortal } from "react-dom";
 import { portalHost } from "../fullScreen.js";
 import { bestMatchIndex, filterOptions } from "../selectSearch.js";
-import { longList, nativeSelected, optionsFromChildren, tellApart } from "../selectOptions.js";
+import { longList, menuLeft, nativeSelected, optionsFromChildren, tellApart } from "../selectOptions.js";
 import { useField } from "./ui/Field.jsx";
 
 // Fully-styled dropdown replacing native <select> (whose popup list can't be
@@ -115,6 +115,13 @@ const Select = forwardRef(function Select({
       up,
     });
   }, []);
+
+  // Drawn at its control, then moved back if it would run off the right of the screen.
+  useLayoutEffect(() => {
+    if (!open || !pos || !menuRef.current) return;
+    const left = menuLeft(pos.left, menuRef.current.offsetWidth, window.innerWidth);
+    if (left < pos.left) setPos((p) => ({ ...p, left }));
+  }, [open, pos]);
 
   // seed: a letter typed on the closed trigger of a searchable list starts the search.
   const openMenu = (seed = "") => {

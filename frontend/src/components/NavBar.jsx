@@ -6,6 +6,8 @@ import Select from "./Select.jsx";
 import HelpButton from "./HelpButton.jsx";
 import GlobalSearch from "./GlobalSearch.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
+import { askToLeave } from "../useLeaveGuard.js";
+import { placeAfterSwitch } from "../workspaceSwitch.js";
 import { createTeam } from "../api.js";
 import Chip from "./ui/Chip.jsx";
 import Field from "./ui/Field.jsx";
@@ -81,20 +83,25 @@ const MenuIcon = () => (
 export default function NavBar({ menuOpen = false, onMenu, menuButtonRef }) {
   const { workspace, setWorkspaceId, teams, activeTeam, refreshTeams, invites } = useWorkspace();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const [creatingTeam, setCreatingTeam] = useState(false);
 
-  const onSwitch = (value) => {
+  const onSwitch = async (value) => {
+    if (value === workspace) return;
+    // Changing workspace takes the page down, with what's typed on it.
+    if (!(await askToLeave())) return;
     if (value === "__create__") {
       setCreatingTeam(true);
       return;
     }
+    const to = placeAfterSwitch(pathname, value);
+    // The other workspace's item isn't left behind this page's Back either.
+    if (to !== pathname || search) navigate(to, { replace: true });
     setWorkspaceId(value);
-    if (pathname === "/team" && value === "personal") navigate("/home");
   };
 
   return (
-    <nav className="navbar">
+    <nav className={"navbar" + (activeTeam ? " in-team" : "")}>
       <div className="navbar-inner">
         {/* Phone only (CSS): opens the sidebar as an off-canvas drawer. */}
         {onMenu && (
@@ -121,8 +128,8 @@ export default function NavBar({ menuOpen = false, onMenu, menuButtonRef }) {
           {invites.length > 0 && (
             <Chip
               tone="accent"
-              onClick={() => navigate("/settings")}
-              title="Team invitations waiting for your answer: accept or decline them in Settings."
+              onClick={() => navigate("/home")}
+              title="Team invitations waiting for your answer: accept or decline them on Home."
             >
               {invites.length === 1 ? "Team invitation" : `${invites.length} team invitations`}
             </Chip>
@@ -141,7 +148,7 @@ export default function NavBar({ menuOpen = false, onMenu, menuButtonRef }) {
             className="nav-workspace-select"
             value={workspace}
             onChange={onSwitch}
-            title="Active workspace"
+            title={`Workspace: ${activeTeam?.name || "Personal"}`}
             options={[
               { value: "personal", label: "Personal" },
               ...teams.map((t) => ({ value: t.id, label: t.name })),

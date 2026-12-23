@@ -24,6 +24,9 @@
 @media (max-width: 720px) {
   .nav-workspace { min-width: 0; }
   .nav-workspace .nav-workspace-select { max-width: 140px; }
+  /* In a team's workspace its name says whose work this is: it takes the brand word's room. */
+  .navbar.in-team .brand-name { display: none; }
+  .navbar.in-team .nav-workspace-select { max-width: 200px; }
 }
 
 /* ---- Sharing ------------------------------------------------------------ */

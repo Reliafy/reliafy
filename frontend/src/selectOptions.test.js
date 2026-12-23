@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createElement as h, Fragment } from "react";
-import { longList, nativeSelected, optionsFromChildren, tellApart, textOf } from "./selectOptions.js";
+import { longList, nativeSelected, optionsFromChildren, tellApart, textOf, menuLeft } from "./selectOptions.js";
 
 test("<option> children become rows with string values, like a native list", () => {
   const rows = optionsFromChildren([
@@ -67,4 +67,10 @@ test("saved things that would read the same say when each was saved, and no othe
   // A list that doesn't say when (or a save with no date) is left as it was.
   const bare = [{ value: "a", label: "X" }, { value: "b", label: "X" }];
   assert.deepEqual(tellApart(bare), bare);
+});
+
+test("an open list stays on the screen", () => {
+  assert.equal(menuLeft(100, 300, 1440), 100);
+  assert.equal(menuLeft(1300, 330, 1440), 1094); // the workspace list, at the right end of the bar
+  assert.equal(menuLeft(200, 390, 400), 16); // wider than a phone: from its left edge
 });

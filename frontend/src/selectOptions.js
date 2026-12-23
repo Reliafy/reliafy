@@ -7,6 +7,10 @@ import { formatDate, formatDateTime } from "./dates.js";
 // <option> with no value takes its text), an <optgroup> is a heading over its
 // options, and fragments, arrays and conditionals (false, null) are walked.
 
+// How far in from the left an open list `width` wide sits: at its control, or as far back as keeps it on
+// a screen `viewport` wide (the workspace list, at the right end of the bar, ran off it).
+export const menuLeft = (left, width, viewport, edge = 16) => Math.max(edge, Math.min(left, viewport - edge - width));
+
 // The words of a node: strings and numbers, joined, through any wrapper.
 export function textOf(node) {
   if (node == null || typeof node === "boolean") return "";

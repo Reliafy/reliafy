@@ -120,6 +120,8 @@
 /* A finger-sized row on a phone (control-lg); the search box's 16px text comes from the touch block. */
 @media (max-width: 720px) {
   .sel-option { min-height: var(--control-lg); }
+  /* Two names alike at the start are told apart by their ends. */
+  .sel-option-label { white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* Embedded variant: fused into a bordered parent (column mapper fields). */

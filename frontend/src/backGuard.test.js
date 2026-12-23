@@ -109,3 +109,19 @@ test("Back while a link's or an Escape's question is up doesn't ask a second one
   await later();
   assert.deepEqual([win.location.pathname, asked], ["/home", 1]);
 });
+
+test("leaving another way (changing workspace) asks everything open that has something to lose", async () => {
+  const paths = ["/models/new"];
+  const win = browser(paths, 0);
+  const asked = [];
+  let answer = true;
+  const hold = (name, dirty) => win.guard.hold({ at: at(paths, 0), isDirty: () => dirty, ask: async () => { asked.push(name); return answer; } });
+  assert.equal(await win.guard.leave(), true); // nothing open
+  hold("page", true); hold("saved pane", false); hold("dialog", true);
+  assert.equal(await win.guard.leave(), true);
+  assert.deepEqual(asked, ["dialog", "page"]);
+  answer = false;
+  assert.equal(await win.guard.leave(), false);
+  assert.deepEqual(asked, ["dialog", "page", "dialog"]); // a no ends it
+  assert.deepEqual(win.log, []); // the address never moved
+});

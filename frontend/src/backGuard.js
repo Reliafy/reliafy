@@ -21,14 +21,19 @@ export function createBackGuard(win) {
   let asking = false;
   let passing = false;
   // Each with something to lose is asked in turn, the newest first: an open dialog, then its page.
-  const askAll = async (dirty, steps) => {
-    if (asking) return; // Back pressed again with the question up
+  // Resolves true to leave; false at once when a question is already up (Back pressed again).
+  const askEach = async (dirty) => {
+    if (asking) return false;
     asking = true;
     try {
-      for (const g of dirty) if (!(await g.ask())) return;
+      for (const g of dirty) if (!(await g.ask())) return false;
     } finally {
       asking = false;
     }
+    return true;
+  };
+  const askAll = async (dirty, steps) => {
+    if (!(await askEach(dirty))) return;
     passing = true;
     win.history.go(steps);
   };
@@ -61,6 +66,9 @@ export function createBackGuard(win) {
         asking = false;
       }
     },
+    // Leaving by something that isn't a link or Back (changing workspace): true when nothing would be
+    // lost, or the person says so.
+    leave: () => askEach([...guards].reverse().filter((g) => g.isDirty())),
     hold(guard) {
       guards.add(guard);
       return () => { guards.delete(guard); };
