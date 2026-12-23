@@ -87,7 +87,8 @@ If the position's maintenance plan already lives in a spreadsheet, one task per
 row, choose **Import maintenance plan…** in the position's **…** menu (under
 **More**), or in the heading's **…**. Drop in the workbook or CSV, pick the
 sheet and header row for a workbook, and map the task's columns: **Task** and
-**Interval** (required), then **Interval unit**, **Task type**, **Task ID**,
+**Interval** (required), then **Interval unit**, **Next one counts from** (*the
+day it was done* or *the plan's dates*), **Task type**, **Task ID**,
 **Trade** and **Labour hours** if the sheet has them. An interval can be a
 number with a unit column, or text such as *6 months* or *weekly*; a row with no
 interval is left out and the preview says which.
@@ -190,10 +191,10 @@ packages of its own: pick a position to see its asset's.
 ## Next due, and forecasts
 
 The **Next due** column comes first and says when each task is next due, only
-when that's known: from when it was last done, a start date set on it, or a
-calendar rule. A task by running hours shows the reading it falls due at ("at
-1,250 h"), with a date only when the position has a duty or measured readings;
-the tooltip says what the date rests on. A task with no record of when it was last done
+when that's known: from when it was last done, the plan's dates, a start date
+set on it, or a calendar rule. A task by running hours shows the reading it falls
+due at ("at 1,250 h"), with a date only when the position has a duty or measured
+readings; the tooltip says what the date rests on. A task with no record of when it was last done
 shows a dash. Its tooltip and its details say the date **Orders**, **Home** and
 the RCM count to, from the day it was added; type **Last done** if you know it. A position shows the soonest next due at and below
 it. Click the column's heading to sort by it: soonest first, then latest first;

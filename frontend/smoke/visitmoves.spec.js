@@ -55,14 +55,14 @@ for (const width of [1440, 400]) {
     const cancel = async (wo) => {
       await open(page, `/maintenance/work-orders/${wo.id}`);
       await page.getByRole("button", { name: /^More/ }).first().click();
-      await page.getByRole("menuitem", { name: /^Cancel/ }).click();
+      await page.getByRole("button", { name: "Cancel work order…" }).click();
       return page.getByRole("dialog", { name: `Cancel #${wo.number}` });
     };
     await page.setViewportSize({ width, height: 900 });
     const kept = await raise();
     let dialog = await cancel(kept);
     await expect(dialog.getByText("It's still due: a new work order is raised on the next run.")).toBeVisible();
-    await dialog.getByRole("button", { name: "Cancel work order" }).click();
+    await dialog.getByRole("button", { name: "Cancel work order", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     expect((await (await request.get(`${M}/visits/${task.id}`)).json()).due).toBe(day(10));
 

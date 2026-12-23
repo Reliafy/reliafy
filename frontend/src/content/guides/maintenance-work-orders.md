@@ -76,7 +76,8 @@ task in the Explorer, whether or not its work order is raised yet. Both ask why.
   cancelled, and the next one is the next in the pattern. One that has been
   started can't be skipped: close it with what was done.
 
-In a set pattern ("every Saturday") the next one keeps its own date for either.
+Neither moves the plan's dates: every Saturday, or a task or package whose next
+one counts from **The plan's dates**, keeps the ones after it.
 If a law, a regulation or a standard requires the task, the dialog says so, and
 you tick that you've checked it may be deferred or skipped. **Undo** takes the
 last one back.
@@ -98,7 +99,7 @@ Set the days you work, and your holidays, on **Settings** (or on the team's
 page). A place can have its own, on its page. A visit that falls on another day
 then stays on its day, or moves to the working day before or after: with New
 Year's Day set as a holiday, one due Friday 1 Jan 2027 moves to Monday 4 Jan.
-Moving isn't late, and the next one counts from the original date. **Change…**
+Moving isn't late, and it doesn't move the plan's dates. **Change…**
 on a task or a package gives it its own rule. Until working days are set,
 nothing moves. A task that goes by use never does.
 
@@ -216,8 +217,8 @@ nothing raised and is still to do, each marked when late), how many tasks it
 holds and whether it's active or paused. A paused package shows its reason
 beside **Paused until …** and, with a return date, its first visit once it's
 back ("21 Dec 2026, after the pause"). On the package's page the pause
-shows from–until: visits inside it are skipped, and a package on set dates keeps
-the dates after it. The top search finds a
+shows from–until: visits inside it are skipped, and a package on the plan's dates keeps
+those after it. The top search finds a
 package by its name. Open one to see its
 tasks, its next visits and its recent work orders. Packages are made from the
 tasks on the Explorer's **Maintenance** tab: select the tasks, then **Package…**

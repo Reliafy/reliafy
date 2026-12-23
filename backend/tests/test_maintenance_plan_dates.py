@@ -218,6 +218,19 @@ def test_a_date_set_for_it_is_where_its_dates_go_on_from(m, clock):  # noqa: F81
     _same_after_rebuild(m)
 
 
+def test_a_date_set_after_it_was_done_isnt_first_due_any_more(m, clock):  # noqa: F811
+    clock("2026-12-23")
+    tid = _task(m, last="2025-12-23", counts="plan")
+    m.update_task(tid, start="2026-12-25")
+    pid = _view(m, tid)["subject"]["id"]
+    assert _view(m, tid)["first_due"] == "2026-12-25"
+    wo = m.open_work_order(pid, "Test", type="preventive", task_id=tid, due="2026-12-25")
+    m.close_work_order(wo["id"], on="2026-12-22")  # the day before the date was set
+    light = next(t for t in m._tasks_brief([m.s.node(m.org, tid)]))
+    assert (_view(m, tid)["next_due"], _view(m, tid)["first_due"]) == ("2027-12-25", None)
+    assert light["next_due"] == "2027-12-25" and "first_due" not in light
+
+
 def test_where_there_is_no_choice(m):
     pump = m.create_position("Pump 1")["id"]
     pattern = m.create_task(pump, "Walk round", None, rule={"kind": "weekly", "weekdays": ["Saturday"]})

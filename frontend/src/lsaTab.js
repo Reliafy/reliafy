@@ -23,7 +23,7 @@ export function packageScope(row) {
   return null;
 }
 
-// "Every Saturday", "The first Saturday of every month", "Every 4 weeks after the last visit".
+// "Every Saturday", "The first Saturday of every month", "Every 4 weeks, counted from the day it was done".
 export function cadenceWords(pkg) {
   const text = pkg?.cadence?.text || pkg?.cadence_text || "";
   return text ? text[0].toUpperCase() + text.slice(1) : "";

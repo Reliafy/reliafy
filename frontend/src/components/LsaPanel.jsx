@@ -14,7 +14,9 @@ import {
 import { Field, fmtDate, today as workspaceToday } from "./MaintenanceParts.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import { useSendOnce } from "./ui/useSendOnce.js";
-import HowOften from "./HowOften.jsx";
+import HowOften, { usePreview } from "./HowOften.jsx";
+import CountsFrom from "./CountsFrom.jsx";
+import { countsExample, countsOfTiming, timingOfCounts } from "../countsFrom.js";
 import PackageParts from "./PackageParts.jsx";
 import { CALENDAR, HOURS_PACKAGE_NOTE, cadenceOf, formFromPackage, howOftenProblem, packageBody, previewFor, stepChoices } from "../howOften.js";
 import Chip from "./ui/Chip.jsx";
@@ -303,6 +305,7 @@ export function AddPackageDialog({ scope, where, tasks = [], onClose, onDone, Fr
   const preview = problem || hours ? null : previewFor(fixed ? how : { ...how, ...cadenceOf(how), type: "interval" },
     { from: today, anchor: today, fixed });
   const step = cadenceOf(how);
+  const dates = usePreview(preview);
   const submit = async () => {
     const { clear_pattern: _none, ...cadence } = packageBody(fixed && !hours ? how : { ...how, ...cadenceOf(how), type: "interval" });
     const body = {
@@ -338,18 +341,13 @@ export function AddPackageDialog({ scope, where, tasks = [], onClose, onDone, Fr
         </p>
       )}
       <Field label="Name" text={name}><TextInput autoFocus value={name} maxLength={200} onChange={(e) => setName(e.target.value)} placeholder="e.g. Weekly inspection" /></Field>
-      <Field label="Dates">
-        <Select value={timing} onChange={(e) => setTiming(e.target.value)}>
-          <option value="fixed">Set dates</option>
-          <option value="from_last_visit">Counted from the last visit</option>
-        </Select>
-      </Field>
       <fieldset className="mt-how">
         <legend>How often</legend>
         <HowOften value={how} onChange={setHow} units={units} patterns={fixed && !hours} problem={problem} preview={preview}
                   datesNote={hours ? HOURS_PACKAGE_NOTE : ""} />
-        {!fixed && !hours && <p className="field-help">Counted from the last visit: each visit is the interval after the one before closes.</p>}
       </fieldset>
+      <CountsFrom value={countsOfTiming(timing)} onChange={(v) => setTiming(timingOfCounts(v))}
+                  example={problem ? "" : countsExample({ value: countsOfTiming(timing), every: step.every, unit: step.unit, today, planned: dates.dates })} />
       <div className="pk-dialog-row">
         <Field label="Trade (optional)" text={trade}><TextInput value={trade} maxLength={200} onChange={(e) => setTrade(e.target.value)} placeholder="e.g. Fitter" /></Field>
         <Field label="On time up to">

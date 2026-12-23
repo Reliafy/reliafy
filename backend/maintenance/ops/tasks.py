@@ -390,7 +390,7 @@ class TaskOps:
             "last_done_reading_estimated": bool(task.get("last_done_reading_estimated")),
             "limits": limits, "next_due": nxt, "by_use": not _is_calendar(task["unit"]),
             # The date it was set to fall due next (start), while that stands; else null.
-            "first_due": _first_due(task),
+            "first_due": _first_due(self.restarted(task) if task.get("counts_from") == "plan" else task),
             "overdue": bool(nxt and nxt < self.today()),
             # Its open work order, with that work order's own due date and whether it's overdue.
             "open_work_order": open_wo and {"id": open_wo["id"], "number": open_wo["number"],

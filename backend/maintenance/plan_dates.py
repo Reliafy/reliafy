@@ -226,7 +226,8 @@ class PlanDateOps:
 
     def counts_from(self, task: dict) -> dict:
         """What the task's next one counts from: {value (done or plan), words, choice (whether it's the task's
-        to choose), why (when it isn't), package (the one it follows)}."""
+        to choose), why (when it isn't), package (the one it follows), plan (on the plan's dates by its own
+        choice: where they count from, {date, first: whether that's one of them, reading})}."""
         entry = self._package_index().get(task["id"]) if not task.get("retired") else None
         entry = entry if entry and entry["active"] else None  # a draft doesn't set its tasks' dates yet
         own = "plan" if task.get("counts_from") == "plan" else "done"
@@ -243,7 +244,9 @@ class PlanDateOps:
             own, why = "plan", "Its pattern sets its dates."
         elif task.get("while_stored") == "pause":
             own, why = "done", "It pauses while its item isn't fitted, so it counts from the day it was done."
-        return {"value": own, "words": WORDS[own], "choice": why is None, "why": why, "package": package}
+        plan = self.restarted(task).get("plan_from") if why is None and own == "plan" else None
+        return {"value": own, "words": WORDS[own], "choice": why is None, "why": why, "package": package,
+                "plan": plan and {k: plan[k] for k in ("date", "first", "reading")}}
 
     def set_task_counts_from(self, task_id: str, value) -> dict:
         """What the next one counts from: the day it was done (``done``) or the plan's dates (``plan``, from the

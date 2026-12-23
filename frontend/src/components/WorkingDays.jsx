@@ -32,7 +32,7 @@ export function WorkingDaysCard({ team = null }) {
   return (
     <Card>
       <CardHeader title="Working days and holidays"
-                  subtitle="A visit that falls on another day can move to a working day. It isn't late for moving, and the next one counts from its own date. A place can have its own, on its page." />
+                  subtitle="A visit that falls on another day can move to a working day. It isn't late for moving, and the plan's dates don't move with it. A place can have its own, on its page." />
       <WorkingDays />
     </Card>
   );

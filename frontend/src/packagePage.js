@@ -134,7 +134,7 @@ export function formProblem(form, pkg) {
     if (pkg?.parent) return "A layer visits on its top package's dates: make the top package the shutdown.";
     if (!(Number(form.shutHours) > 0)) return "Say how long the shutdown takes the position off-line, in hours.";
     if (form.shutCost !== "" && !(Number(form.shutCost) >= 0)) return "The shutdown's cost is 0 or more.";
-    if (form.timing !== "fixed" && !pkg?.shutdown?.dates) return "A shutdown is on set dates: choose Set dates.";
+    if (form.timing !== "fixed" && !pkg?.shutdown?.dates) return "A shutdown is on the plan's dates: count the next one from The plan's dates.";
   }
   for (const [id, r] of Object.entries(form.rules)) {
     if (r.rule === "nth" && !whole(r.nth, 2, 100)) {
@@ -156,7 +156,7 @@ export function editBody(pkg, form) {
   if ((form.visitCost ?? "") !== start.visitCost) body.visit_cost = form.visitCost === "" ? null : Number(form.visitCost);
   if (form.timing !== start.timing || JSON.stringify(form.how) !== JSON.stringify(start.how)) {
     body.timing = pkg?.parent ? "fixed" : form.timing;
-    // Counted from the last visit: no pattern (the next is the close date plus the interval).
+    // Counted from the day it was done: no pattern (the next is the close date plus the interval).
     Object.assign(body, packageBody(body.timing === "fixed" ? form.how : { ...form.how, ...cadenceOf(form.how), type: "interval" }));
   }
   if (!pkg?.parent && (form.tolerance !== start.tolerance || form.toleranceUnit !== start.toleranceUnit)) {

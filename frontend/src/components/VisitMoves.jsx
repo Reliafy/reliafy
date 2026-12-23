@@ -234,7 +234,7 @@ function VisitSettingsDialog({ settings: s, onClose, onDone }) {
         <QuantityInput label="Raise its job" value={f.notice} min="0" max="366" step="1" inputMode="numeric" chars={4}
                        suffix="days before it's due" onChange={(notice) => setF({ ...f, notice })} />
       </Field>
-      <Field label="On a non-working day" help={s.working_days_set ? "Moving isn't late, and the next one counts from its own date."
+      <Field label="On a non-working day" help={s.working_days_set ? "Moving isn't late, and the plan's dates don't move with it."
         : "No working days are set here yet, so nothing moves until they are (Settings, or the place's page)."}>
         <ChoiceChips label="On a non-working day" value={f.moves || "place"} onChange={(moves) => setF({ ...f, moves: moves === "place" ? "" : moves })}
                      options={[{ value: "place", label: s.working_days_set ? `As its place: ${movesText(s.non_working_there)}` : "As its place says" }, ...NON_WORKING]} />

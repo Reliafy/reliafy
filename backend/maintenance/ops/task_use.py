@@ -669,8 +669,9 @@ class TaskUseOps:
         first_due while a date it was set to fall due stands. Empty for a task by use."""
         if not t.get("unit") or not _is_calendar(t["unit"]) or _on_event_only(t) or not t.get("start"):
             return {}
-        first = _first_due(t)
-        due = first or plan_dates.interval_due(plan_dates.from_node(t), t["interval"], t["unit"])
+        first, node = _first_due(t), plan_dates.from_node(t)
+        due = first if first and node is t else plan_dates.interval_due(node, t["interval"], t["unit"])
+        first = first if first == due else None  # on the plan's dates, done early for it
         return {"next_due": due} | ({"first_due": first} if first else {})
 
     @staticmethod

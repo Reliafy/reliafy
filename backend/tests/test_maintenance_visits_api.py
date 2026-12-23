@@ -204,6 +204,10 @@ def test_what_the_next_one_counts_from_over_rest(api):  # noqa: F811
     bad = c.patch(f"{M}/tasks/{tid}", json={"counts_from": "sometimes"})
     assert bad.status_code == 422 and "The next one counts from" in bad.json()["detail"]
     assert c.patch(f"{M}/tasks/{tid}", json={"counts_from": None}).json()["counts_from"]["value"] == "done"
+    # In one save: the plan's dates go on from the date the rest gives it.
+    both = c.patch(f"{M}/tasks/{tid}", json={"interval": 20, "unit": "days", "counts_from": "plan"}).json()
+    assert both["counts_from"]["value"] == "plan" and both["next_due"] == _on(20)
+    assert both["counts_from"]["plan"] == {"date": _on(0), "first": False, "reading": None}
     mode = c.post(f"{M}/positions/{pump}/failure-modes", json={"text": "Seat worn"}).json()["id"]
     made = c.post(f"{M}/failure-modes/{mode}/tasks", json={"name": "Lift it", "interval": 6, "outcome": "on_condition",
                                                            "counts_from": "plan"}).json()

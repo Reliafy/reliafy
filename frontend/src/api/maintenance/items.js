@@ -150,6 +150,10 @@ export function getWorkOrder(id) {
   return request(`/api/maintenance/work-orders/${id}`);
 }
 
+// The tasks required by law whose next date, on the plan's dates, falls late if it's done that day.
+export function getAfterClosing(id, on) {
+  return request(`/api/maintenance/work-orders/${id}/after-closing?on=${encodeURIComponent(on)}`);
+}
 export function closeWorkOrder(id, body) {
   return postJson(`/api/maintenance/work-orders/${id}/close`, body);
 }
