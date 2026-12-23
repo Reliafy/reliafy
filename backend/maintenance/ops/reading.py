@@ -222,6 +222,8 @@ class ReadingOps:
             """Whether a fitting can move this task's schedule (restart.py's ``restarted``, from the
             bulk read): an item fitted above it since it was made (restart), or its last done a
             fitting at its own position (keep counts from its last real doing)."""
+            if t.get("visit_changes") or t.get("counts_from"):
+                return True  # a visit skipped, put off or moved (visit_moves.py)
             subject = on.get(t["id"])
             done = t.get("last_done")
             if done and ((t.get("done_before_fit") or {}).get("fit_on") == done or done in fit_days.get(subject, ())):
@@ -418,8 +420,8 @@ class ReadingOps:
             else:
                 due = self._due_by(task, interval, unit)["next_due"]
             if due:
-                dues.append(due)
-        return min(dues) if dues else None
+                dues.append((due, unit))
+        return self.tree_due(task, dues)
 
     def _latest_value(self, mp: dict) -> float | None:
         """A measurement point's latest reading (None: no readings yet)."""
@@ -822,7 +824,10 @@ class ReadingOps:
             out["lines_answered"] = sum(1 for c in task_lines if self._line_state(c) != "todo")
             out["lines_total"] = len(w.get("lines") or [])
             if w["status"] in OPEN_STATUSES:
-                out |= self._lateness(raised[0], w["visit_on"], self._tolerance_days(raised[0]), self.today())
+                out |= self.visit_lateness(raised[0], w, self._tolerance_days(raised[0]), self.today())
+        if w.get("visit"):
+            out["visit"] = self.wo_visit(w)  # put off, skipped or moved, with its original date
+        out["is_visit"] = self.is_visit(w)  # its due date goes later by Defer: visit_moves.py
         # Open with its due date passed (the same rule as its task's row, and every count).
         out["overdue"] = self._wo_overdue(w)
         return out
@@ -863,9 +868,17 @@ class ReadingOps:
     def _package_wo_view(self, w: dict) -> dict:
         """A work package's work order's lines, as the page groups them: each task's line
         (its checklist index and whether it's ticked), its steps' indices, where it is,
-        the package or layer it came from, and its instructions, counter and trade."""
+        the package or layer it came from, its instructions, counter and trade, and (while it's
+        open) the failure modes at its position, for a problem found there to name."""
         checklist = w.get("checklist") or []
         lines = []
+        modes: dict[str, list] = {}
+
+        def modes_at(pid: str) -> list[dict]:
+            if pid not in modes:
+                modes[pid] = [{"id": m["id"], "text": m["text"]}
+                              for m in sorted(self._modes_on(pid), key=lambda m: m["text"].lower())]
+            return modes[pid]
         for record in w.get("lines") or []:
             tid = record["task_id"]
             index = next((i for i, c in enumerate(checklist) if c.get("task_id") == tid and not c.get("step")), None)
@@ -877,6 +890,8 @@ class ReadingOps:
             lines.append({**record, "index": index, "done": bool(entry.get("done")), "state": state,
                           **({"reason": mark.get("reason")} if state == "not_done" else {}),
                           **({"finding": mark.get("finding")} if state == "problem" else {}),
+                          **({"failure_modes": modes_at(record["position_id"])}
+                             if record.get("position_id") and w["status"] in OPEN_STATUSES else {}),
                           "steps": [i for i, c in enumerate(checklist) if c.get("task_id") == tid and c.get("step")],
                           "subject": self._subject_brief(where),
                           "package": pkg and {"id": pkg["id"], "name": pkg["name"]}})
@@ -1006,6 +1021,8 @@ class ReadingOps:
             "readings_taken": self._wo_readings_taken(id),
             "readings_by_task": self._readings_by_task(points_asked),
             **self._wo_costs(id),
+            # Permits, isolation, tools, parts, people and why, as copied when it was raised (job_needs.py).
+            "needs": self._job_needs(w, task),
         }
         if subject["label"] == "Item":
             out["item"] = {**self._item_brief(subject), **self.whereabouts(subject["id"])}
@@ -1026,4 +1043,5 @@ class ReadingOps:
             out["task"] = None
             out["tasks"] = [{"id": t["id"], "name": t["name"], "outcome": t.get("outcome")} for t in task]
             out["can_replace"] = bool(position_id or out["line_positions"])
-        return out
+        # Findings that still need a repair job, with the one raised, and what this one was raised from.
+        return out | self._follow_up_view(out)

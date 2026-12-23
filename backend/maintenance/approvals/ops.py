@@ -233,7 +233,7 @@ class ApprovalOps(ApprovalSetupOps):
         if replaces is not None:
             authors = list(dict.fromkeys([*replaces["authors"], *authors]))
             if replaces["status"] == WAITING:
-                self._take_back(replaces, "Sent again.")
+                self._end_request(replaces, "Sent again.")
         team, id = self._need_team(), new_id()
         asked = _kinds.KINDS[kind].asked
         if asked and not after:
@@ -255,7 +255,7 @@ class ApprovalOps(ApprovalSetupOps):
                 raise Invalid(why)
         return self.approval_request(id)
 
-    def _take_back(self, r: dict, reason: str) -> None:
+    def _end_request(self, r: dict, reason: str) -> None:
         self._emit("approval.withdrawn", {"id": r["id"], "reason": reason, **self._signed(self._person(self.actor))})
         self._ended(r, reason)
 
@@ -296,7 +296,7 @@ class ApprovalOps(ApprovalSetupOps):
         if r["after"]:
             raise Invalid("The change is made already, so its request can't be withdrawn. Undo the change, and ask "
                           "whoever is waited for to reject it with that reason.")
-        self._take_back(r, _text(reason, "reason", max_len=TEXT))
+        self._end_request(r, _text(reason, "reason", max_len=TEXT))
         return self.approval_request(r["id"])
 
     # ---- answering ------------------------------------------------------------------------

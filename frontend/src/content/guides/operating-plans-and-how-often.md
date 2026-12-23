@@ -118,7 +118,25 @@ that takes the position off-line, each saying where it's set:
   below shows it too. **Open the package** goes to it.
 - an **outage** is a planned spell out of service: **Plan an outage…** takes a
   start date, an optional return date and why. Its tasks, and those of
-  everything inside it, aren't due meanwhile. **Back in service…** ends it.
+  everything inside it, aren't due meanwhile. **Back in service…** ends it, and
+  asks what the dates of its tasks do.
+
+### Back in service: what the dates do
+
+The dialog lists every task on the position and inside it, what came due while
+it was out first. One choice covers them all, and each task can have its own:
+
+- **Keep the dates**, the usual choice. What came due while it was out is due
+  now, from its own date.
+- **Carry on**: the time out doesn't count, so each date moves on by as many
+  days as it was out.
+- **Start again**: what came due is due on the day it's back, and counts from
+  there.
+
+A monthly check due 23 Jan 2027, on a pump out from 5 Jan to 1 Jun, is due
+23 Jan, 19 Jun or 1 Jun. A task that a law, a regulation or a standard requires
+always keeps its date. So does one that goes by use, whose meter didn't run
+meanwhile. A task in a package is done on the package's next visit.
 
 ## Plan against actual
 

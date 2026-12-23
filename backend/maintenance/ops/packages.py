@@ -289,12 +289,13 @@ class PackageOps:
         return raised + 1
 
     def _visit_tasks(self, root: dict, tree: list[dict], visit_on: str, number: int, skip=frozenset(),
-                     covered_by=(), owed: bool = True) -> list[tuple[dict, dict, dict]]:
+                     covered_by=(), owed: bool = True, with_covered: bool = False) -> list[tuple[dict, dict, dict]]:
         """The tasks due on one visit of a top package, in order, as (task, package,
         member): the top package's by their visit rule, each layer's on its own visits,
         and (owed) any owed task. skip: tasks left off (on the work order already, or with a
         work order of their own). A task covered by another on the visit (or by
-        ``covered_by``: members already on its work order) is left off."""
+        ``covered_by``: members already on its work order) is left off (not when
+        ``with_covered``)."""
         due = []
         for pkg in tree:
             if pkg["id"] == root["id"]:
@@ -315,7 +316,7 @@ class PackageOps:
                 if by_rule or (owed and self._owed(task)):
                     due.append((task, pkg, member))
         covering = {sid for member in [*(m for _, _, m in due), *covered_by] for sid in member.get("suppresses") or []}
-        return [x for x in due if x[0]["id"] not in covering]
+        return [x for x in due if with_covered or x[0]["id"] not in covering]
 
     def _package_state(self, root: dict) -> dict:
         """A top package's work orders and visits now: open (its open work order, with
@@ -333,13 +334,13 @@ class PackageOps:
         open_wo = next((w for w in wos if w["status"] in OPEN_STATUSES), None) if work_management_on() else None
         last = max((w for w in wos if w["status"] == "closed"), key=lambda w: (w.get("closed") or "", w["number"]),
                    default=None)
-        state = {"open": open_wo, "last": last, "raised": len(wos), "tolerance_days": tol, "next_visit": None,
+        state = {"open": open_wo, "last": last, "raised": len(wos) + self.visits_skipped(root), "tolerance_days": tol, "next_visit": None,
                  "on_open": set()}
         if open_wo:
             state["on_open"] = {t["id"] for t in self.s.out(self.org, open_wo["id"], "FOR")}
-            state |= self._lateness(root, open_wo["visit_on"], tol, today)
+            state |= self.visit_lateness(root, open_wo, tol, today)
         else:
-            state["next_visit"] = self._first_visit(root, last, tol, today)
+            state |= self.next_package_visit(root, last, tol, today)  # visits put off or skipped: visit_moves.py
         memo[(root["id"], today)] = state
         return state
 
@@ -467,7 +468,7 @@ class PackageOps:
             day = self._next_root_visit(root, day)
         if root["unit"] == "hours" and coming == 0 and not wo and self._pause_now(root) is None:
             out += self._hours_due_at(root, count)
-        return [{**v, "tasks": len(v["task_ids"])} for v in out]
+        return [self.package_visit_row(root, {**v, "tasks": len(v["task_ids"])}) for v in out]
 
     def _later_visit(self, root: dict, pkg: dict, member: dict, after: str) -> str | None:
         """A member's next visit past the look-ahead: its own package's next date by its
@@ -507,7 +508,7 @@ class PackageOps:
                     "due_by": "package", "held": True}
         state = self._package_state(root)
         if task["id"] in state["on_open"]:
-            nxt = state["open"]["visit_on"]
+            nxt = self.visit_due(state["open"])
             return {"package": brief, "next_due": nxt, "overdue": bool(state.get("late")), "due_by": "package"}
         else:
             upcoming = self._package_upcoming(root)
@@ -524,7 +525,7 @@ class PackageOps:
                 out |= {"due_at_reading": due["hours"], "due_at": due["due_at"]}
         elif root.get("unit") == "hours" and nxt:
             out["due_at_reading"] = self._cadence(root).hours_on(nxt)
-        return out
+        return self.package_task_due(root, out)
 
     # -- making and changing packages --
 
@@ -974,16 +975,22 @@ class PackageOps:
         return {"id": node["id"], "name": node["name"], "out_of_service": self._service_view(node["id"]),
                 "previous": previous}
 
-    def return_to_service(self, target_id: str) -> dict:
-        """Back in service now (its tasks are due again from today)."""
+    def return_to_service(self, target_id: str, choice=None, tasks=None) -> dict:
+        """Back in service now: its tasks are due again. ``choice`` says what their dates do for the time it
+        was out (keep, the default; carry_on; restart), and ``tasks`` {task id: choice} any one's own
+        (service_return.py; service_return lists what each would do)."""
         node = self.s.node(self.org, str(target_id or ""))
         if node is None or node["label"] not in ("Position", "Item"):
             raise Invalid("Out of service is for a position or an item: give its id.")
         if not node.get("out_of_service"):
             raise Invalid(f"{node['name']} isn't marked out of service.")
+        dates = self.return_dates(node["id"], choice, tasks)
         previous = node["out_of_service"]
         self._emit("service.resumed", {"id": node["id"], "on": self.today()} | ({"by": self.actor} if self.actor else {}))
-        return {"id": node["id"], "name": node["name"], "out_of_service": None, "previous": previous}
+        if dates:
+            self._emit("service.dates_set", dates)
+        return {"id": node["id"], "name": node["name"], "out_of_service": None, "previous": previous,
+                "dates": dates["tasks"] if dates else []}
 
     def _service_view(self, node_id: str) -> dict | None:
         """A position's or item's out-of-service mark, if any: whether it holds today, until

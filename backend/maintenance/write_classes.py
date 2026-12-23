@@ -57,8 +57,14 @@ ACTIONS: dict[str, str] = {"apply": EACH} | _by_name({
                               "reorder_standards move_standard split_standard link_cause unlink_cause reorder"},
     "tasks": {PLAN: "create update link unlink move retire restore set_last_done set_resources"},
     "proposals": {PLAN: "accept", RECORD: "reject"},
+    # Issuing a draft makes the changes it holds; until then the plan is what it was.
+    "plans": {EACH: "issue_draft", RECORD: "create update retire mark_version",
+              FREE: "open_draft edit_draft preview_draft withdraw_draft"},
+    # The days a place works, and how early a job is raised, decide when each visit is held.
+    "visits": {PLAN: "set_working_days set_non_working set_notice spread", WORK: "defer skip put_back"},
     "approvals": {FREE: "answer withdraw"},
-    "work_orders": {WORK: "open update status close cancel generate labour part_used cost remove_entry check mark"},
+    "work_orders": {WORK: "open update status close cancel generate labour part_used cost remove_entry check mark "
+                          "raise_follow_up"},
     "failure_reports": {RECORD: "file update set_status investigate add_action update_action verify give add_note "
                                 "attach detach plan_check"},
     "products": {PLAN: "build apply undo follow_design clear", RECORD: "create declare revise", FREE: "changes"},
@@ -99,7 +105,8 @@ EVENTS: dict[str, str] = _by_name({
     "coordinates": {RECORD: "cleared set"},
     "copy": {PLAN: "follow_reset"},
     "derived_point": {RECORD: "added"},
-    "design": {PLAN: "applied apply_undone cleared", RECORD: "declared meter_added meter_removed revised template_marked"},
+    "design": {PLAN: "applied apply_undone cleared",
+               RECORD: "declared meter_added meter_removed revised template_marked"},
     "document": {RECORD: "added removed restored updated uploaded"},
     "duty": {PLAN: "changed"},
     "event": {FREE: "purged"},
@@ -121,14 +128,16 @@ EVENTS: dict[str, str] = _by_name({
     "note": {RECORD: "appended"},
     "op": {EACH: "applied"},
     "operating_plan": {PLAN: "ended set"},
-    "package": {PLAN: "created overlap_set paused restored resumed retired shutdown_set task_added task_removed "
-                      "updated", RECORD: "visit_cost_set"},
+    "package": {PLAN: "created non_working_set notice_set overlap_set paused restored resumed retired shutdown_set "
+                      "task_added task_removed updated", RECORD: "visit_cost_set"},
     "part": {RECORD: "component_added component_removed component_updated created restored retired superseded "
                      "supersession_cleared updated"},
     "part_levels": {RECORD: "set"},
     "parts": {RECORD: "interchangeable not_interchangeable"},
     "photo": {RECORD: "added linked removed unlinked updated"},
     "placement": {RECORD: "ended reinstated"},
+    "plan": {RECORD: "created issued retired updated"},
+    "plan_draft": {EACH: "issued", FREE: "edited opened previewed returned sent withdrawn"},
     "point": {RECORD: "added", PLAN: "moved restored retired updated"},
     "position": {PLAN: "restored retired", RECORD: "created event_logged implements model_in_use_set model_linked "
                  "model_rate_set model_relinked model_unlinked never_fails_set rbd_linked sample_cleared updated"},
@@ -136,19 +145,23 @@ EVENTS: dict[str, str] = _by_name({
     "proposal": {RECORD: "decided made"},
     "rcm": {PLAN: "deleted restored"},
     "reading": {RECORD: "added corrected voided"},
-    "service": {WORK: "resumed stopped"},
+    "service": {WORK: "dates_set resumed stopped"},
     "signal_band": {PLAN: "limits"},
     "signal_channel": {SETUP: "added restored retired updated"},
     "signal_settings": {SETUP: "set"},
     "standard": {RECORD: "added moved notes_set removed restored updated"},
     "stock": {RECORD: "adjusted counted reorder_set"},
-    "task": {PLAN: "added basis_set linked moved on_replace_set rescheduled resources_set restoration_set restored "
-                   "retired rule_set season_set shutdown_age_set support_set trigger_set unlinked updated",
-             RECORD: "cost_set visit_cost_set", WORK: "done_before_fit overdue_carried"},
+    "task": {PLAN: "added basis_set linked moved non_working_set notice_set on_replace_set rescheduled resources_set "
+                   "restoration_set restored retired rule_set season_set shutdown_age_set support_set trigger_set "
+                   "unlinked updated",
+             RECORD: "cost_set visit_cost_set", WORK: "counts_from_set done_before_fit overdue_carried"},
     "trade": {SETUP: "rate_set"},
     "tree": {PLAN: "deleted restored"},
-    "work_order": {WORK: "cancelled check closed cost entry_removed labour line_marked moved opened "
-                         "package_lines_added package_opened part_used status task_released uncancelled updated"},
+    "visit": {WORK: "deferred put_back skipped"},
+    "work_order": {WORK: "cancelled check closed cost entry_removed follow_up_raised labour line_marked moved "
+                         "needs_copied opened package_lines_added package_opened part_issued part_returned part_used "
+                         "plan_changed status task_released uncancelled updated visit_set"},
+    "workspace": {PLAN: "working_days_cleared working_days_set"},
 })
 
 

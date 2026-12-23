@@ -43,6 +43,14 @@ def close_work_order(work_order_id: str, body: dict = Body(...),
                 body.get("readings") or [], body.get("not_done") or [])
 
 
+@router.post("/work-orders/{work_order_id}/follow-ups", dependencies=WORK_ORDERS)
+def raise_follow_up(work_order_id: str, body: dict = Body(...),
+                    m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """The repair job a closed work order's finding still needs (key: one of its follow_ups), raised
+    once: asked again, the job already raised, with already_raised true and a message."""
+    return _run(m.raise_follow_up, work_order_id, body.get("key"))
+
+
 @router.put("/work-orders/{work_order_id}/lines/{task_id}", dependencies=WORK_ORDERS)
 def mark_line(work_order_id: str, task_id: str, body: dict = Body(...),
               m: Maintenance = Depends(maintenance_write)) -> JSONResponse:

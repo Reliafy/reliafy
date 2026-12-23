@@ -162,7 +162,12 @@ class RestartOps:
         return (max(closed) if closed else None), None
 
     def restarted(self, task: dict) -> dict:
-        """The task as its schedule counts it: a restart task with an item fitted since it was last done
+        """The task as its schedule counts it: from the item fitted (``_restarted``), and with the visits
+        skipped or put off since (visit_moves.py)."""
+        return self.with_visits(task, self._restarted(task))
+
+    def _restarted(self, task: dict) -> dict:
+        """From the item fitted: a restart task with an item fitted since it was last done
         (here or above) counts from the fitting (its last done reading then read from the counter at that
         day); a keep task renewed by a fitting counts from its last real doing."""
         if self.task_on_replace(task)["value"] == "keep":

@@ -225,7 +225,7 @@ def test_saving_is_refused_when_a_rule_couldnt_be_met(crew):
     crew.same_after_rebuild()
 
 
-def test_a_group_cant_be_emptied_under_a_rule_or_removed_while_it_is_used(crew, plant):
+def test_a_group_cant_be_emptied_under_a_rule_or_removed_while_it_is_used(crew, plant, drafts):
     dana = crew.on("dana")
     ops = crew.group("Operations supervisors", "eli", "fay")
     rule = crew.rule("plan_change", [(ops, "any")])
@@ -233,7 +233,7 @@ def test_a_group_cant_be_emptied_under_a_rule_or_removed_while_it_is_used(crew, 
         dana.save_approval_group("Operations supervisors", ["eli"], group_id=ops)
     with pytest.raises(Invalid, match="is used by “Plan changes, everywhere”"):
         dana.remove_approval_group(ops)
-    crew.on("alex").request_approval("plan_change", {}, plant["grease"], draft_id="d1")
+    crew.on("alex").request_approval("plan_change", {}, plant["grease"], draft_id=drafts.open("d1"))
     dana.remove_approval_rule(rule)
     with pytest.raises(Invalid, match="1 request still waits for Operations supervisors"):
         dana.remove_approval_group(ops)

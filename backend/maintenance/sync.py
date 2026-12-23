@@ -242,6 +242,8 @@ class Push:
             for shared in ("series", "snapshots"):
                 if hasattr(self.m.s, shared):
                     setattr(self._copy, shared, getattr(self.m.s, shared))
+            # And numbers come from the workspace's counter, or two servers could give out the same one.
+            self._copy.next_number = self.m.s.next_number
             self._mark, self._events = 0, count
         return self._copy
 

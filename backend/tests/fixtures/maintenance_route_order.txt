@@ -284,6 +284,7 @@ POST /api/maintenance/work-entries/{entry_id}/remove
 POST /api/maintenance/work-orders/{work_order_id}/cancel
 GET /api/maintenance/work-orders/{work_order_id}
 POST /api/maintenance/work-orders/{work_order_id}/close
+POST /api/maintenance/work-orders/{work_order_id}/follow-ups
 PUT /api/maintenance/work-orders/{work_order_id}/lines/{task_id}
 GET /api/maintenance/packages
 GET /api/maintenance/task-table
@@ -327,6 +328,16 @@ GET /api/maintenance/plan-drafts/{draft_id}/preview
 POST /api/maintenance/plan-drafts/{draft_id}/preview
 POST /api/maintenance/plan-drafts/{draft_id}/issue
 POST /api/maintenance/plan-drafts/{draft_id}/withdraw
+GET /api/maintenance/visits/{target_id}
+GET /api/maintenance/visits/{target_id}/history
+POST /api/maintenance/visits/{target_id}/defer
+POST /api/maintenance/visits/{target_id}/skip
+POST /api/maintenance/visits/{target_id}/put-back
+PUT /api/maintenance/visits/{target_id}/settings
+POST /api/maintenance/first-dates/spread
+GET /api/maintenance/working-days
+PUT /api/maintenance/working-days
+GET /api/maintenance/{kind}/{target_id}/service-return
 POST /api/maintenance/photos
 GET /api/maintenance/photos/{photo_id}
 DELETE /api/maintenance/photos/{photo_id}

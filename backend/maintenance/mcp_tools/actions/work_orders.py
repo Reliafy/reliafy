@@ -57,7 +57,9 @@ def maintenance_work_orders(
         finding: Annotated[dict[str, Any] | None, Field(description=(
             "mark, state problem: what was found, as a close action at the line's position: {kind: "
             "replace|repair|inspect|other, failure_mode_id? or failure_mode_text?, finding?: ok|degraded|"
-            "found_failed, new_item? or item_id?, part_id?, notes?}."))] = None) -> dict[str, Any]:
+            "found_failed, new_item? or item_id?, part_id?, notes?}."))] = None,
+        key: Annotated[str | None, Field(description=(
+            "raise_follow_up: the finding, follow_ups[].key on maintenance get.work_order."))] = None) -> dict[str, Any]:
     """Work orders: the work itself, on a position, an item or a location, from open to closed with
     its labour, parts and costs. Closing one with a replace is what builds the life data. The whole
     flow is in maintenance guide topic run. Example, a pump that failed and was replaced:
@@ -91,6 +93,8 @@ def maintenance_work_orders(
         return run(m.add_cost, work_order_id, description, amount)
     if action == "remove_entry":
         return run(m.remove_entry, entry_id)
+    if action == "raise_follow_up":
+        return run(m.raise_follow_up, work_order_id, key)
     if action == "mark":
         return run(m.mark_line, work_order_id, task_id, state, reason, finding)
     return run(m.check_item, work_order_id, index, _d(done, True))

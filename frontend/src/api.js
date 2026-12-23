@@ -50,6 +50,7 @@ export * from "./api/maintainability.js";
 export * from "./api/maintenance/packages.js";
 export * from "./api/maintenance/approvals.js";
 export * from "./api/maintenance/plans.js";
+export * from "./api/maintenance/visits.js";
 export * from "./api/maintenance/fieldReports.js";
 export * from "./api/maintenance/positionModels.js";
 export * from "./api/dataLibrary.js";

@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionKinds, closeActionBlocker, closeActionKind, closeTarget, defaultCloseKind, defaultFailed, followUps, foundFailedText, itemAtText, newItemBody, replaceReason, replaceRecordText, subjectApiPath, subjectBadge, subjectPath, taskUnits, whileStoredText,
+  actionKinds, closeActionBlocker, closeActionKind, closeTarget, defaultCloseKind, defaultFailed, followUpText, foundFailedText, itemAtText, newItemBody, replaceReason, replaceRecordText, subjectApiPath, subjectBadge, subjectPath, taskUnits, whileStoredText,
 } from "./maintenanceSubjects.js";
 
 test("each subject has its own page and API path", () => {
@@ -132,23 +132,19 @@ test("an action inside the work order's position uses that position's fitted ite
   assert.match(foundFailedText(seal), /Seal 17 at Mechanical seal as failed some time between its last good check/);
 });
 
-test("followUps: a found-failed check with nothing fixed offers a corrective work order there", () => {
-  const wo = {
-    number: 12, status: "closed", closed: "2026-11-09", position: { id: "P", name: "Pump 3" },
-    actions: [
-      { kind: "inspect", finding: "found_failed", position: { id: "S", name: "Seal" }, failure_mode: { text: "Seal leaks" } },
-      { kind: "inspect", finding: "ok" },
-    ],
-  };
-  const out = followUps(wo);
-  assert.equal(out.length, 1);
-  assert.equal(out[0].body.position_id, "S");
-  assert.equal(out[0].body.type, "corrective");
-  assert.equal(out[0].body.title, "Fix Seal: Seal leaks");
-  assert.match(out[0].body.notes, /#12/);
-  // Replaced on the same order: nothing to follow up.
-  assert.deepEqual(followUps({ ...wo, actions: [...wo.actions, { kind: "replace", position: { id: "S" } }] }), []);
-  // Open orders and OK findings: none.
-  assert.deepEqual(followUps({ ...wo, status: "open" }), []);
-  assert.deepEqual(followUps({ ...wo, actions: [{ kind: "inspect", finding: "ok" }] }), []);
+test("followUpText: what was found and where, beside the button", () => {
+  const pump = { kind: "position", id: "P", name: "Pump" };
+  assert.deepEqual([
+    { finding: "found_failed", subject: pump, line: null, notes: "Dripping" },
+    { finding: "found_failed", subject: pump, line: "Check the seal", notes: "Dripping" },
+    { finding: "problem", subject: pump, line: "Check the gauge", notes: "Cracked glass" },
+    { finding: "degraded", subject: { ...pump, name: "Valve" }, line: "Work the valve", notes: "" },
+    { finding: "degraded", subject: { ...pump, name: "" }, line: null, notes: "" },
+  ].map(followUpText), [
+    "Found failed on Pump, and nothing was fixed here.",
+    "Found failed on Pump (Check the seal: Dripping), and nothing was fixed here.",
+    "Problem on Pump (Check the gauge: Cracked glass), and nothing was fixed here.",
+    "Found degraded on Valve (Work the valve), and nothing was fixed here.",
+    "Found degraded, and nothing was fixed here.",
+  ]);
 });

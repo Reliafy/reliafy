@@ -115,8 +115,9 @@ One answer with what a device needs to do its work with no connection (`read`
 scope): every open work order in full, the most overdue first (at most 200;
 `more` says some were left out), or just the ones named. A work order in full
 is the view the app's own page reads: its position and location, tasks,
-checklist and instructions, the points to read with their last readings,
-failure modes and suggested parts. `briefs` are the list rows, `parts` the
+checklist and instructions, what the work needs (`needs`: permits, isolation,
+tools, parts, people), the points to read with their last readings, failure
+modes and suggested parts. `briefs` are the list rows, `parts` the
 catalogue (number, name, unit) for "part used", `gone` the named ids that no
 longer exist.
 

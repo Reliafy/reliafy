@@ -153,7 +153,8 @@ from backend.routers.maintenance.spares import (
     position_parts, add_position_part, update_position_part, remove_position_part, spares_cover,
 )
 from backend.routers.maintenance.work_order_lines import (
-    add_cost, check_item, remove_entry, cancel_work_order, get_work_order, close_work_order, mark_line,
+    add_cost, check_item, remove_entry, cancel_work_order, get_work_order, close_work_order, raise_follow_up,
+    mark_line,
 )
 from backend.routers.maintenance.packages import (
     list_packages, task_table, propose_packages, create_packages, get_package, _PACKAGE_FIELDS,
@@ -166,6 +167,10 @@ from backend.routers.maintenance.plans import (
     list_plans, create_plan, plan_on, get_plan, update_plan, retire_plan, mark_plan_version,
     compare_plan_versions, list_plan_drafts, open_plan_draft, get_plan_draft, edit_plan_draft,
     look_at_plan_draft, preview_plan_draft, issue_plan_draft, withdraw_plan_draft,
+)
+from backend.routers.maintenance.visits import (
+    get_visit, visit_history, defer_visit, skip_visit, put_visit_back, set_visit_settings, spread_first_dates,
+    get_working_days, set_working_days, service_return,
 )
 from backend.routers.maintenance.photos import (
     add_photo, get_photo, delete_photo, link_photo, unlink_photo, move_photo, set_coordinates,

@@ -28,6 +28,11 @@ test("late: the open work order says; with none, a visit past its tolerance", ()
   assert.equal(daysLate(due, "2026-11-15"), 0);
   assert.equal(daysLate(due, "2026-11-18"), 3);
   assert.equal(daysLate({ ...due, pause: { until: null } }, "2026-11-18"), 0);
+  // Deferred to 20 Nov: on time to then, or to the end of its own window when that's later.
+  const moved = { ...due, next_visit: "2026-11-20", visit: { original_due: due.next_visit, due: "2026-11-20" } };
+  assert.equal(daysLate(moved, "2026-11-20"), 0);
+  assert.equal(daysLate(moved, "2026-11-22"), 2);
+  assert.equal(daysLate({ ...moved, tolerance: { amount: 14, enforced: true } }, "2026-11-22"), 0);
   assert.equal(lateText(1), "Late by 1 day");
   assert.equal(lateText(0), "");
 });

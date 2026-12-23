@@ -123,7 +123,8 @@ GET_KINDS: Table = {
         with note_history, close actions / close_notes or cancel_reason; for an open one the item fitted now
         and the position's failure modes (close actions name them), suggested_parts (the parts list,
         replacement first, with stock by location: pick parts from it), warranty (check coverage before paying),
-        checklist (a round's: a line per position there), can_replace, and its labour / part / cost entries."""),
+        checklist (a round's: a line per position there), can_replace, and its labour / part / cost entries.
+        needs: each task's permits, isolation, tools, spares, labour and why, as copied when it was raised."""),
     "location": ("id", "", """A place in the physical tree: path, locations inside it (with counts), the
         positions there (set or inherited, here or deeper) grouped by system, each with its fitted item, direct
         or inherited_from and open work orders; items placed there (spares, repairs); counts; its own tasks and
@@ -165,6 +166,15 @@ GET_KINDS: Table = {
         first: cadence, window and links (packages.set_overlap), with flags on the links. No dates."""),
     "approval": ("id", "", """id = a request for approval (list.approvals): what it asks, its steps, who has
         answered and who hasn't, and whether the change was made."""),
+    "visit": ("id", "", """id = a task, a work package or an open work order. Its next visit: due, its original
+        date, every time it was put off, the next after a skip, what a law requires on it, notice and non-working
+        days. can false, with why, when there's nothing to move."""),
+    "visit_history": ("id", "", """id = a task or a work package. Its visits, newest first: done, skipped or
+        open, each with its original date, deferrals and whether it was done inside its original window."""),
+    "service_return": ("id", "", """id = a position or an item out of service. Each task on it or inside it, with
+        its date kept, carried on (the time out doesn't count) or started again (positions.in_service)."""),
+    "working_days": ("", "id", """The working days, holidays and what a visit on a non-working day does; id = a
+        place's own (left out: the workspace's)."""),
     "class_life_data": ("id", "unit", """id = a position class's name. Every fitment at every position of the
         class, pooled: x = days in service, c = 0 failed or 1 censored; rough dates add xl / xr (a failure is
         then c = 2, interval censored). unit = a counter's unit (hours, km) for lives by use; excluded lists
@@ -309,7 +319,7 @@ POSITIONS: Table = {
     "restore": ("position_id", "cascade", """Bring a retired position back (its parent must be in use); cascade
         true undoes its latest delete with everything that took."""),
     "out_of_service": ("position_id reason", "until start", "Out of service (being rebuilt, drained) from start (today) until a date, or open-ended: its tasks aren't due or late meanwhile."),
-    "in_service": ("position_id", "", "Back in service now."),
+    "in_service": ("position_id", "dates task_dates", "Back in service now. get.service_return first: what its tasks' dates do."),
     "log_event": ("position_id event_type", "note on", """Log something that happened there (a storm, a
         lightning strike, an overflow; on: the day, default today): each task on it or inside it whose trigger
         names that event raises its work order, unless one is open. Returns work_orders_raised."""),
@@ -359,7 +369,7 @@ ITEMS: Table = {
         had. Not while fitted or with open work orders; its own tasks are retired with it."""),
     "restore": ("item_id", "", "Bring a retired item back (with the tasks retired with it)."),
     "out_of_service": ("item_id reason", "until start", "Out of service (being rebuilt, drained) from start (today) until a date, or open-ended: its tasks aren't due or late meanwhile."),
-    "in_service": ("item_id", "", "Back in service now."),
+    "in_service": ("item_id", "dates task_dates", "Back in service now. get.service_return first: what its tasks' dates do."),
     "update": ("item_id", "name serial part_number manufacturer model notes append_note nameplate purchase_date "
                "in_service_date manufacture_date replacement_cost warranty clear", """Change an item's details.
         After reading a nameplate: make in manufacturer, the model, the serial, everything else on the plate in
@@ -505,7 +515,7 @@ PRODUCTS: Table = {
         the paths it would make."""),
     "changes": ("product_id", "", """What differs between the design and each item built from it: the changes
         (key, kind, where, items), each item's counts (behind), what's skipped and why, revisions, recent applies."""),
-    "apply": ("product_id", "items changes rev dry_run", """Apply the design's changes to built items: items (their
+    "apply": ("product_id", "items changes rev spread_from dry_run", """Apply the design's changes to built items: items (their
         top position ids), changes (keys from products.changes; default the ticked ones), rev (default the design's).
         dry_run (default true) writes nothing: show the user. The answer's apply_id undoes it (products.undo)."""),
     "undo": ("apply_id", "", "Undo an apply, until something is recorded on a position it added."),
@@ -577,9 +587,10 @@ WORK_ORDERS: Table = {
         preventive, inspection, other. trade: the licence or competency it needs (a task's by default).
         include_positions: a location's checklist lists the positions there. Flags warranty."""),
     "update": ("work_order_id", "title due notes type assignee planned_for append_note trade readings", """Change an
-        open one's title, due ('' clears), notes (replaces the whole note), type, assignee, planned_for or trade
-        ('' clears). append_note adds a dated line, also on closed and cancelled ones. readings records readings
-        and settings taken at it now, linked to it (get.work_order reading_points lists what it asks for)."""),
+        open one's title, due ('' clears; a planned visit's goes later only by visits.defer), notes (replaces the whole
+        note), type, assignee, planned_for or trade ('' clears). append_note adds a dated line, also on closed and
+        cancelled ones. readings records readings and settings taken at it now, linked to it (get.work_order
+        reading_points lists what it asks for)."""),
     "status": ("work_order_id status", "note", "Move an open one along: planned, in_progress, waiting, or open."),
     "close": ("work_order_id", "actions on notes readings not_done", """Close it with what was done (actions, in order).
         A replace ends the fitted item's time at the position (reason failure, planned or other; not given: a
@@ -602,7 +613,11 @@ WORK_ORDERS: Table = {
         suggested_parts first; its cost fills in), taken from stock at from_location_id if given. quantity
         default 1."""),
     "cost": ("work_order_id description amount", "", "Any other cost (a contractor, hire, call-out)."),
-    "remove_entry": ("entry_id", "", "Remove a labour, part or cost entry made by mistake (ids on the work order)."),
+    "remove_entry": ("entry_id", "", """Remove a labour, part or cost entry made by mistake (ids on the work order).
+        Parts taken from stock go back to the store they came from (removed.stock says)."""),
+    "raise_follow_up": ("work_order_id key", "", """The corrective work order a closed one's finding still needs (key: from
+        get.work_order's follow_ups), linked both ways. Raised once: asked again, it gives the job already raised
+        (already_raised, message)."""),
     "check": ("work_order_id index", "done", "Tick (done true, default) or untick a checklist line, numbered from 0."),
     "mark": ("work_order_id task_id state", "reason finding", """A work package's line, saved at once: done,
         not_done (reason), problem (finding, recorded at close) or todo."""),
@@ -631,6 +646,22 @@ PACKAGES: Table = {
     "set_overlap": ("package_id", "covers joins needs early_days when_covered", """How a top package's visits
         relate to others on its asset: the packages it covers, joins and needs, early_days and when_covered.
         Recorded only: no date changes. Guide topic plan."""),
+}
+
+VISITS: Table = {
+    "defer": ("target_id reason", "to to_reading legal_ok", """Put the next visit of a task, a work package or an
+        open job off to a later date (or reading). Its original date and every deferral are kept."""),
+    "skip": ("target_id reason", "legal_ok", """Don't hold the next visit: the next one is the next in its
+        pattern, and an open job for it is cancelled."""),
+    "put_back": ("target_id", "", "Undo the last deferral or skip of the next visit."),
+    "set_notice": ("target_id", "days", "How many days before it's due a task's or package's job is raised."),
+    "set_non_working": ("target_id", "moves", """What a task's or package's visit on a non-working day
+        does. One required by law never moves later."""),
+    "set_working_days": ("", "weekdays holidays moves location_id clear", """The workspace's working days and
+        holidays, or a place's own, and what a visit on a non-working day does (one required by law never
+        moves later)."""),
+    "spread": ("ids", "start dry_run", """The same tasks or packages on several assets, begun evenly across their
+        interval. dry_run (default true) only gives the dates."""),
 }
 
 MEASUREMENTS: Table = {
@@ -977,6 +1008,7 @@ TABLES: dict[str, tuple[str, Table]] = {
     "maintenance_tasks": ("action", TASKS), "maintenance_proposals": ("action", PROPOSALS),
     "maintenance_approvals": ("action", APPROVALS),
     "maintenance_work_orders": ("action", WORK_ORDERS), "maintenance_packages": ("action", PACKAGES),
+    "maintenance_visits": ("action", VISITS),
     "maintenance_failure_reports": ("action", FAILURE_REPORTS), "maintenance_products": ("action", PRODUCTS),
     "maintenance_measurements": ("action", MEASUREMENTS), "maintenance_signals": ("action", SIGNALS),
     "maintenance_signal_data": ("action", SIGNAL_DATA),

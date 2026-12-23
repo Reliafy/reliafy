@@ -61,6 +61,84 @@ A spreadsheet of past work (one row per item per position, with when it was
 fitted, removed or failed) goes in with **Import from a spreadsheet**. Every
 row is checked first; if any row is wrong, nothing is imported.
 
+## Defer or skip a visit
+
+A visit is the next time a task, or a package, is due. **Defer…** and **Skip…**
+are on the work order, on the package's page beside its next visits, and on the
+task in the Explorer, whether or not its work order is raised yet. Both ask why.
+
+- **Defer** gives this one a later date, before the next one is due. The work
+  order moves with it, and lists, Home and counts go by the new date. The
+  original date is always kept, with every deferral, who made it and when, and
+  the record says whether the work was done inside its original window. A task
+  that goes by use can move to a later reading.
+- **Skip** means this one isn't held. It counts as missed, its work order is
+  cancelled, and the next one is the next in the pattern. One that has been
+  started can't be skipped: close it with what was done.
+
+In a set pattern ("every Saturday") the next one keeps its own date for either.
+If a law, a regulation or a standard requires the task, the dialog says so, and
+you tick that you've checked it may be deferred or skipped. **Undo** takes the
+last one back.
+
+**Edit work order…** shows a planned visit's date with **Defer…** beside it, so a
+later date always keeps the original one and says why. Other work, like a repair,
+has a plain due date to change.
+
+## Notice, working days and holidays
+
+A task's or a package's work order is raised **14 days** before it's due. For
+more or less notice, use **Change…** beside its next visit.
+
+Set the days you work, and your holidays, on **Settings** (or on the team's
+page). A place can have its own, on its page. A visit that falls on another day
+then stays on its day, or moves to the working day before or after: with New
+Year's Day set as a holiday, one due Friday 1 Jan 2027 moves to Monday 4 Jan.
+Moving isn't late, and the next one counts from the original date. **Change…**
+on a task or a package gives it its own rule. Until working days are set,
+nothing moves. A task that goes by use never does.
+
+A visit required by law, a regulation or a standard never moves later. Where
+others move to the working day after, it goes to the working day before: a
+pressure test due Saturday 2 Jan 2027 is on Thursday 31 Dec. If that day has
+already gone, it stays on its own date. A package's visit does the same when one
+of these tasks is on it.
+
+## Before you start: what the job needs
+
+Permits and isolation come first on an open work order, in a box headed
+**Before you start**. On a package's work order each one says which lines it's
+for, and each line shows its own.
+
+**What it needs** lists the rest: people and hours, access equipment, tools,
+parts, consumables and the method. It also says why the task exists: where it
+came from, with its reference, and the failure modes it prevents. On a
+package's work order this is added up for the visit; open **What it needs and
+why** under a line for that line alone. A line's instructions show under its
+name.
+
+These are copied when the work order is raised, so changing the task later
+doesn't change a job already out. If the task's permits or isolation have
+changed since, the box says what the task says now: check which applies before
+starting. An older work order, raised before these copies were kept, shows its
+task as it is now, and says so.
+
+## Change it or cancel it
+
+Until it's closed, a work order can be changed or cancelled, whether it's open,
+planned, in progress or waiting: from its page's **⋯** menu, or from its row's
+**⋯** on **Orders**. Cancel work that won't be done; close work that was.
+Cancelling records no work, so it says when some lines are already answered or
+parts have been taken from stock.
+
+## Parts taken from stock
+
+Under **Labour, parts and costs**, a part taken from a store brings that
+store's stock down. Take the line off again and the parts go back into the same
+store; the question before it goes says how many and where. A line added before
+the store was kept with it goes back only when the stock's own history leaves no
+doubt which store it was. Otherwise the stock stays as it is, and it says so.
+
 ## Close it: say what was done
 
 On a work order, **Close it** asks what was done. It starts from the task the
@@ -97,6 +175,24 @@ after the part or what it replaces. Values filled in under **Readings and
 settings** are recorded when you close it. A point the task names (the
 "Vibration" point for a vibration check) is listed first, and a counter value
 lower than its last reading is flagged as you type it.
+
+### A package's visit
+
+Answer each line as you go: **Done**, **Done with a problem** or **Not done**
+(with why). Each answer is saved at once. For a problem, say what you found:
+
+- **Found failed**: what's fitted there counts as failed, some time since its
+  last good check, in the life data. Name the failure mode if you know it.
+- **Degraded**: worn or drifting, but still working. It isn't counted as a
+  failure.
+- **Something else**: anything that isn't about the item itself, such as a
+  missing label. It's kept as a note.
+
+Once the visit is closed, each problem that wasn't fixed on it offers **Raise a
+corrective work order**, on the position it was found at. Once it's raised, the
+visit shows its number instead (**Raised: #4**), and the new work order links
+back to the visit. Each problem gets one: if someone else has just raised it, you
+get theirs. If that one is cancelled, the button comes back.
 
 ## Look back: closed work orders
 

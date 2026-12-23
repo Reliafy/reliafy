@@ -151,7 +151,7 @@ def _lib_task(m: Maintenance, task: dict, hours_map, end: date, name: str | None
             last_reading = float(readings[0]["value"]) if readings else 0.0
     # As the task view counts it: an interval from when it was last done, else from when it was made;
     # a date it was set to fall due (its start, or rescheduled) comes first, then its limits from there.
-    first = svc._first_due(task)
+    first = m.put_off_to(task) or svc._first_due(task)
     if not by_use and view.get("due_by") == "package":
         # In an active work package on the calendar: done on the package's visits, from the next
         # visit it's due on, as its Next due says (PLN-J10: the Cost forecast put a seal change a

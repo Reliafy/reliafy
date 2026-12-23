@@ -23,6 +23,8 @@ test("visitDay: a short day and date, the year only when it differs", () => {
 
 test("packageSentence: the answer first", () => {
   assert.equal(packageSentence(PKG, TODAY), "Every Saturday, next visit Sat 14 Nov.");
+  const moved = { ...PKG, open_work_order: { number: 7, visit_on: "2026-11-07", moved_to: "2026-11-09", late: false } };
+  assert.match(packageSentence(moved, "2026-11-09"), /visit of Mon 9 Nov open \(#7\)/);
   const late = { ...PKG, open_work_order: { number: 7, visit_on: "2026-11-07", late: true, days_late: 2, visits_missed: 1 } };
   assert.equal(packageSentence(late, TODAY), "Every Saturday, visit of Sat 7 Nov open (#7); 1 visit late, by 2 days.");
   const paused = { ...PKG, status: "paused", pause: { text: "paused until 1 Dec 2026" } };

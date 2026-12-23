@@ -8,6 +8,9 @@ from backend.maintenance import (
     shutdowns as _shutdowns, supporting as _supporting, task_costs as _task_costs, task_season as _task_season,
     visit_costs as _visit_costs, package_overlap as _package_overlap, plan_drafts as _plan_drafts,
     plan_jobs as _plan_jobs, plans as _plans,
+    visit_moves as _visit_moves,
+    working_days as _working_days, service_return as _service_return, job_needs as _job_needs,
+    part_returns as _part_returns, follow_ups as _follow_ups,
 )
 from backend.maintenance.approvals import PROJECTORS as _APPROVAL_PROJECTORS
 from backend.maintenance.captures import PROJECTORS as _CAPTURE_PROJECTORS
@@ -335,6 +338,17 @@ PROJECTORS.update(_visit_costs.PROJECTORS)
 PROJECTORS.update(_shutdowns.PROJECTORS)
 # How a top package's visits relate to others on its asset (Dec 2026, package_overlap.py).
 PROJECTORS.update(_package_overlap.PROJECTORS)
+# Visits put off and skipped, and working days and notice (Dec 2026, visit_moves.py, working_days.py).
+PROJECTORS.update(_visit_moves.PROJECTORS)
+PROJECTORS.update(_working_days.PROJECTORS)
+# What tasks' dates do when something comes back into service (Dec 2026, service_return.py).
+PROJECTORS.update(_service_return.PROJECTORS)
+# What the work needs, copied onto a job when it's raised (Dec 2026, job_needs.py), and parts taken from
+# stock on a job going back when their line is removed (part_returns.py).
+PROJECTORS.update(_job_needs.PROJECTORS)
+PROJECTORS.update(_part_returns.PROJECTORS)
+# The repair job raised for a closed job's finding, once (Dec 2026, follow_ups.py).
+PROJECTORS.update(_follow_ups.PROJECTORS)
 # A team's approval groups, rules and requests (Dec 2026, approvals/).
 PROJECTORS.update(_APPROVAL_PROJECTORS)
 # Plan records and their versions, drafts of changes written in one go, and what a change does to jobs

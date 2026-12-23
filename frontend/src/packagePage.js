@@ -4,6 +4,7 @@
 import { cadenceWords, daysLate } from "./lsaTab.js";
 import { doneText } from "./maintenanceOrders.js";
 import { formatDay } from "./dates.js";
+import { visitHeldOn } from "./visitMoves.js";
 import { CALENDAR, cadenceOf, formFromPackage, howOftenProblem, packageBody } from "./howOften.js";
 
 // A package's cadence is edited with the shared "How often" control (HowOften.jsx).
@@ -43,7 +44,7 @@ export function packageSentence(pkg, today = null) {
     return parts[0] + ".";
   }
   const wo = pkg.open_work_order;
-  if (wo) parts[0] += `, visit of ${visitDay(wo.visit_on, today)} open (#${wo.number})`;
+  if (wo) parts[0] += `, visit of ${visitDay(visitHeldOn(wo), today)} open (#${wo.number})`;
   else if (pkg.next_visit) parts[0] += `, next visit ${visitDay(pkg.next_visit, today)}`;
   else parts[0] += ", no visit due";
   const late = daysLate(pkg, today);

@@ -64,7 +64,7 @@ test("every page in the app is in the menu or opened from a page that is", () =>
 test("Approvals is under Maintenance only where a team uses them, with a count of what waits", () => {
   assert.ok(!kids(liveEntries(ALL), "maintenance").includes("Approvals"));
   const live = liveEntries({ ...ALL, approvals: true });
-  assert.deepEqual(kids(live, "maintenance"), ["Orders", "Packages", "Approvals", "RCM studies"]);
+  assert.deepEqual(kids(live, "maintenance"), ["Orders", "Packages", "Plans", "Approvals", "RCM studies"]);
   assert.equal(find(live, "maintenance").children.find((c) => c.label === "Approvals").count, "waiting");
 });
 

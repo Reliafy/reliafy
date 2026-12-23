@@ -594,6 +594,32 @@ trade, tools, spares, consumables: what a visit brings). The app's routes are
 `GET /api/maintenance/tasks/{id}/lsa` (the task, the failure modes it serves,
 and the points, channels and parts its lines can pick from).
 
+A work order keeps a copy of what its tasks need as they were when it was
+raised: `get.work_order` (`GET /api/maintenance/work-orders/{id}`) gives
+`needs` `{copied, tasks, together}`. Each of `tasks` has the task's `permits`,
+`isolation`, `access_equipment`, `tools`, `spares`, `consumables`, `labour`,
+`method` and `why` (`source`, `reference`, and the failure modes it prevents
+with their consequence); a key left out is none. An older work order has no
+copy: `copied` is false and it shows the task as it is now. `task_now` on an
+open one says the task's permits or isolation have changed since. `together`
+adds up a package's lines. `null`: raised from no task.
+
+A closed work order's findings that nobody fixed on it (found failed, degraded,
+or a visit's problem) are its `follow_ups`: `[{key, finding, subject, line,
+notes, job: {title, notes}, work_order}]`. `work_order` is the repair job raised
+for it, or `null` when there is none or it was cancelled.
+`work_orders.raise_follow_up` (`work_order_id`, `key`; `POST
+/api/maintenance/work-orders/{id}/follow-ups` with `{key}`) raises that job and
+returns it. Each finding gets one: asked again, or by two people at once, you
+get the first job back with `already_raised: true` and a `message` saying so. The
+repair job's own `raised_from` `{id, number, title}` is the work order it came
+from.
+
+`work_orders.remove_entry` takes a labour, part or cost line off a work order.
+Parts that came from stock go back to their store: `parts[].stock` on the work
+order says beforehand what will happen, and `removed.stock` in the answer what
+did.
+
 With a token, `get.position` gives each task on a position with its `resources`. One row for each thing
 a task needs, for a whole product or asset (the Maintenance tab's **Export needs, one per row** is the
 same table as a file):
@@ -848,6 +874,39 @@ The app's own routes: `GET`/`POST /api/maintenance/plans`, `GET`/`PATCH
 …/compare?version=&with_version=`; `GET`/`POST /api/maintenance/plan-drafts`,
 `GET`/`PATCH /api/maintenance/plan-drafts/{draft_id}`, `GET …/preview` (to look;
 records nothing), `POST …/preview`, `POST …/issue` and `POST …/withdraw`.
+
+The next visit of a task, a work package or an open job (`{target_id}` is any of
+the three ids) can be put off or skipped:
+
+| Route (`/api/maintenance`) | MCP and CLI | Does |
+|---|---|---|
+| `GET /visits/{target_id}` | `get visit` | When it's due, its original date, every deferral, what a skip would do, what a law requires on it, its notice and non-working days. `can` false, with `why`, when there's nothing to move (then only its `settings`, or a job's `record` of what moved it). Each change names who made it (`by_name`) |
+| `GET /visits/{target_id}/history?limit=` | `get visit_history` | Its visits, newest first: done, skipped or open, judged by the original window |
+| `POST /visits/{target_id}/defer` | `visits.defer` | `to` (a later date) or `to_reading` (by use), `reason`, `legal_ok` |
+| `POST /visits/{target_id}/skip` | `visits.skip` | `reason`, `legal_ok`. The next one is the next in its pattern; an open job is cancelled |
+| `POST /visits/{target_id}/put-back` | `visits.put_back` | Undoes the last deferral or skip |
+| `PUT /visits/{target_id}/settings` | `visits.set_notice`, `visits.set_non_working` | `notice_days` (0 to 366; null: the usual 14) and `non_working` (`stay`, `before`, `after`; null: as its place says) |
+| `GET`, `PUT /working-days` | `get working_days`, `visits.set_working_days` | `days`, `holidays` (`[{from, to?, name?}]`), `moves` (`stay`, the default, `before` or `after`), for the workspace or `location_id`; `clear` |
+| `GET /positions/{id}/service-return`, `/items/{id}/service-return` | `get service_return` | Each task on something out of service, with its date kept, carried on and started again |
+| `POST /positions/{id}/back-in-service`, `/items/{id}/back-in-service` | `positions.in_service`, `items.in_service` (`dates`, `task_dates`) | Back now: `choice` for every task (`keep`, the default, `carry_on`, `restart`), `tasks` `{task id: choice}` for the ones that differ |
+| `POST /first-dates/spread` | `visits.spread` | The same tasks or packages (`ids`) on several assets, begun evenly across their interval from `start`; `dry_run` (default true) |
+
+A reason is always needed. When a law, regulation or standard requires a task on
+the visit, both refuse without `legal_ok: true`. The original date is kept with
+every deferral (who, when, why), and lateness goes by the new one.
+`PATCH /work-orders/{id}` refuses a later `due` (or none) on a planned visit, a
+task's on its dates or a package's (`is_visit` on the work order): defer it. An
+earlier date is fine, and so is any date on other work.
+
+A visit that a law, a regulation or a standard requires (a task with source
+`statutory`, or a package's visit with one on it) never moves later for a
+non-working day: `after` is the working day before for it. Once that day has gone
+it stays on its own date. `by_law` (`task` or `package`) says when that's why it
+moved, and `on_time_until` is never later than its own date (a package keeps its
+window).
+`POST /products/{product_id}/apply` takes `spread_from`: a date to spread the new
+tasks' first dates from, over the items; a dry run lists them (`spread`). The new actions answer everywhere but
+aren't in the tool's action list either.
 
 ### Things only the API can do
 
