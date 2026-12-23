@@ -378,7 +378,7 @@ export function planWords(plan, { runs = true, use = true } = {}) {
   if (plan.utilisation) text += `, ${Math.round(plan.utilisation * 100)}% utilisation`;
   for (const m of (use && plan.meters) || []) text += `; about ${formatDecimals(m.amount)} ${m.meter} a ${m.per}`;
   const n = (plan.specific || []).reduce((t, s) => t + s.runs.length, 0);
-  if (n && runs) text += `; ${n} set run${n === 1 ? "" : "s"} first`;
+  if (n && runs) text += `; ${n} set run${n === 1 ? "" : "s"} on top`;
   return text;
 }
 

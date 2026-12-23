@@ -11,6 +11,7 @@ test("specific runs hand over to the background with no extra hours (the server 
   const { plan, problem } = planFromForm(form);
   assert.equal(problem, undefined);
   assert.deepEqual(plan.specific[0].covers, ["2026-11-14T00:00", "2026-11-17T03:30"]);
+  assert.match(planWords(plan), /; 2 set runs on top$/); // not "first": the usual running may come before them
   const days = Object.fromEntries(hoursByDay(plan, "2026-11-13", 6).map((d) => [d.date, d]));
   close(days["2026-11-13"].hours, 3);
   close(days["2026-11-14"].hours, 11 + 29 / 60);
