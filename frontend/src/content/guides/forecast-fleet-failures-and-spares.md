@@ -281,11 +281,11 @@ strategy needs over the lead time, catch-up included.
 
 To compare the two strategies for a budget, **Duplicate** the forecast (in its
 **⋯** menu), change the copy, then on **Forecasts** tick both and press
-**Compare**: failures, the spares to hold and the cost sit side by side, for up
-to four forecasts. Lead times and service levels compare the same way. **Export
-CSV** includes every period and every year with their ranges. The replacement
-age itself comes from
-[find the optimal replacement interval](/guides/optimal-replacement-interval).
+**Compare**: the first year's failures and cost, then the whole horizon's, the
+spares to hold and the cost a period sit side by side, for up to four forecasts.
+Lead times and service levels compare the same way. **Export CSV** includes
+every period and every year with their ranges. The replacement age itself comes
+from [find the optimal replacement interval](/guides/optimal-replacement-interval).
 
 When the life is refitted later, with six more months of removals say, choose
 **Change model…** in the same menu and pick the new one: the items, usage and
