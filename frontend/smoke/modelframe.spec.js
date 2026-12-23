@@ -100,3 +100,26 @@ test("a chart's points by keyboard, and its numbers as a table", async ({ page, 
   await expect(table).toBeFocused();
   await expectHealthy(page, problems, { label: "a chart by keyboard" });
 });
+
+// Printed from its own page: the page alone, with the chart at the paper's width above what goes with it
+// (it was drawn over the parameters), and back on the screen as it was.
+test("a model's own page prints its chart above its parameters, without the menu", async ({ page, problems }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page, "/models/m/sample-model-bearings-weibull");
+  const chart = page.locator(".mf-l1 .js-plotly-plot").first();
+  await expect(chart.locator(".main-svg").first()).toBeVisible();
+  const wide = (await chart.boundingBox()).width;
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator("html.print-layout")).toHaveCount(1);
+  await expect.poll(async () => {
+    const svg = await chart.locator(".main-svg").first().boundingBox();
+    const side = await page.locator(".mf-l1 .mf-side").first().boundingBox();
+    const frame = await page.locator(".model-frame").boundingBox();
+    return { over: svg.y + svg.height > side.y + 1, wide: svg.width > frame.width * 0.8, inside: svg.x + svg.width <= frame.x + frame.width + 1 };
+  }).toEqual({ over: false, wide: true, inside: true });
+  for (const gone of [".sidebar", ".navbar", ".model-frame .head-actions", ".model-frame .mf-tabs"]) await expect(page.locator(gone).first()).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+  await expect(page.locator("html.print-layout")).toHaveCount(0);
+  await expect.poll(async () => Math.abs((await chart.boundingBox()).width - wide)).toBeLessThanOrEqual(2);
+  await expectHealthy(page, problems, { label: "a model printed" });
+});
