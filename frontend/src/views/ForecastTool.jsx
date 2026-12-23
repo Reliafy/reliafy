@@ -17,6 +17,7 @@ import Select from "../components/Select.jsx";
 import ResultSummary, { ResultDetails } from "../components/ui/ResultSummary.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import ModelPicker from "../components/ModelPicker.jsx";
+import ForecastFromPosition from "../components/ForecastFromPosition.jsx";
 import FleetSparesCard from "../components/FleetSparesCard.jsx";
 import Plot from "../components/Plot.jsx";
 import { ACCENT, INK } from "../plotTheme.js";
@@ -810,6 +811,7 @@ function SentenceTool({ view }) {
 
   return (
     <ToolFrame view={view}>
+      <ForecastFromPosition view={view.value} />
       <form className="ft-form" onSubmit={calculate} noValidate aria-label="What to forecast">
         <Card className="ft-inputs">
           <div className="ft-fields">

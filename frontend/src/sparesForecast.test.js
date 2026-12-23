@@ -63,3 +63,12 @@ test("when next: the period each of the first spares is likely used, from the ex
   assert.equal(answerText({ ...fc, periods: 1 }).horizon, "1 month");
   assert.equal(rowsOf(fc).length, 4);
 });
+
+test("the asset a position is in: the top of its tree", async () => {
+  const { assetOf } = await import("./sparesForecast.js");
+  const rows = [{ id: "a", parent_id: null }, { id: "a1", parent_id: "a" }, { id: "a2", parent_id: "a1" }, { id: "b" }, { id: "b1", parent_id: "b" }];
+  assert.equal(assetOf(rows, "a2"), "a");
+  assert.equal(assetOf(rows, "b"), "b");
+  assert.equal(assetOf(rows, "b1"), "b");
+  assert.equal(assetOf(rows, "gone"), null);
+});

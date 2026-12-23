@@ -142,6 +142,22 @@ test("the Hours forecast leads with the hours it runs: their total, bars by mont
   await expectHealthy(page, problems, { label: "hours forecast", root: ".ft" });
 });
 
+for (const width of [1440, 400]) {
+  test(`the menu's blank forecast opens on a position picked there (${width} px)`, async ({ page, request, problems }) => {
+    const tag = `k${Date.now()}`;
+    const top = await deck(request, tag);
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, "/forecasts/hours");
+    await page.getByRole("combobox", { name: "From a position in your assets" }).click();
+    await page.getByRole("option", { name: new RegExp(`Spindle 2 ${tag}`) }).click();
+    await expect(page).toHaveURL(new RegExp(`/forecasts/hours\\?from=position%3A[^&]+&root=${top.id}$`));
+    await expect(page.locator(".ft-from")).toContainText(`Spindle 2 ${tag}`, { timeout: 30_000 });
+    await expect(page.locator(".ft-result .result-summary")).toBeVisible();
+    if (width <= 400) expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await expectHealthy(page, problems, { label: `forecast from a picked position ${width}`, root: ".ft" });
+  });
+}
+
 test("Not counted · Add opens what's done if it fails on the Maintenance tab; recorded, the failure line counts its hours", async ({ page, request, problems }) => {
   const tag = `r${Date.now()}`;
   const top = await deck(request, tag);

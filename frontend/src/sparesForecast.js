@@ -28,6 +28,14 @@ export function toolLink(view = "spares", { kind = null, id = null, root = null 
   const text = q.toString();
   return `${(VIEWS.find((v) => v.value === view) || VIEWS[0]).path}${text ? `?${text}` : ""}`;
 }
+// The asset a position is in: the top of its tree, from the tree's rows ([{id, parent_id}]). A forecast opened
+// from it stays inside that asset.
+export function assetOf(rows, id) {
+  const by = new Map((rows || []).map((r) => [r.id, r]));
+  let at = by.get(id);
+  for (let k = 0; at?.parent_id && by.has(at.parent_id) && k < by.size; k += 1) at = by.get(at.parent_id);
+  return at?.id || null;
+}
 // ?from=position:<id> (or the first links' ?position= / ?task=): {kind, id} or null.
 export function fromParam(params) {
   const raw = params.get("from");

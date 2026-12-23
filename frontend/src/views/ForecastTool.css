@@ -1,5 +1,6 @@
 /* Decisions › Forecasts: the quick forecast tool (ForecastTool.jsx). Tokens only. */
 .ft-from { margin: 0 0 var(--space-3); }
+.ft-pick { max-width: 34rem; }
 .ft-result { margin-top: var(--space-4); }
 .ft-result.is-busy { opacity: 0.6; }
 .ft-next-list {
