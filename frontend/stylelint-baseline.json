@@ -18,7 +18,7 @@
  "src/components/RegisterList.css declaration-property-unit-disallowed-list": 2,
  "src/components/ReportComposer.css declaration-property-unit-disallowed-list": 2,
  "src/components/SignalsPanel.css declaration-property-value-disallowed-list": 1,
- "src/components/TreeSheetPane.css declaration-property-value-disallowed-list": 3,
+ "src/components/TreeSheetPane.css declaration-property-value-disallowed-list": 2,
  "src/components/TreeSummary.css declaration-property-unit-disallowed-list": 2,
  "src/components/ui/ClampLines.css declaration-property-value-disallowed-list": 1,
  "src/styles/agent.css declaration-property-unit-disallowed-list": 1,

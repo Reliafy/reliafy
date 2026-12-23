@@ -328,3 +328,17 @@ export function weightsText(result) {
   if (w.source === "mixed") return `Weighted by failure rate × quantity (typed, and from “${w.prediction?.name}”).`;
   return `Weighted by failure rate × quantity (${rateUnitText(result.failure_rate_unit)}).`;
 }
+
+// What a reader of a shared or printed prediction is told of how it was worked out: where the weights come
+// from, and what limits the figures shown. The notes for its author (which rate to clear, what to type to get
+// a figure that isn't there) stay on its own page. {text, caveat}
+export function readerNote(result) {
+  const w = result?.weights;
+  if (!w) return { text: "", caveat: false };
+  if (w.source === "equal") return { text: "Every line counts the same: no failure rates were given.", caveat: true };
+  const from = w.source === "reliability_prediction" ? `, from the parts count “${w.prediction?.name}”`
+    : w.source === "mixed" ? `, some from the parts count “${w.prediction?.name}”` : "";
+  const bare = result.m_max != null ? (result.counts?.lines || 0) - (result.counts?.with_spread || 0) : 0;
+  const low = bare > 0 ? ` ${bare} ${bare === 1 ? "line has" : "lines have"} no spread, so the time most repairs are done by may be low.` : "";
+  return { text: `Each line is weighted by its failure rate × quantity (${rateUnitText(result.failure_rate_unit)}${from}).${low}`, caveat: bare > 0 };
+}

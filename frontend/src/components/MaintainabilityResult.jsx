@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { formatNumber, formatPercent, formatWithUnit } from "../format.js";
-import { ELEMENTS, availabilityText, rateUnitText, usedElements, weightsText } from "../maintainability.js";
+import { ELEMENTS, availabilityText, rateUnitText, readerNote, usedElements, weightsText } from "../maintainability.js";
 
 // A maintainability prediction's results: the figures first (Mct, M_max,
 // availability, MTBF), then where the time goes, the Pareto of the lines, the
@@ -9,6 +9,8 @@ import { ELEMENTS, availabilityText, rateUnitText, usedElements, weightsText } f
 //
 //   result   the server's results (analyse, or a saved prediction's)
 //   actions  node — buttons under the answer (Save)
+//   shared   in a report or on a shared page: read by somebody else, so only the figures there are, in
+//            words, and none of the notes on what its author could add
 
 const pctText = (p) => `${Math.round(p * 1000) / 10}%`;
 
@@ -21,32 +23,41 @@ function Bar({ share, tone = "acc" }) {
   );
 }
 
-export default function MaintainabilityResult({ result, actions }) {
+export default function MaintainabilityResult({ result, actions, shared = false }) {
   if (!result) return null;
   const unit = result.unit || "hours";
   const p = pctText(result.percentile ?? 0.95);
   const stats = [
     { label: "Mean repair time (Mct)", value: formatWithUnit(result.mct, unit) },
-    { label: `Most repairs done by (M_max, ${p})`, value: result.m_max != null ? formatWithUnit(result.m_max, unit) : "—",
-      hint: result.m_max == null ? "Needs a spread on the lines" : null },
-    { label: "Inherent availability", value: availabilityText(result.availability),
-      hint: result.availability == null ? "Needs failure rates or an MTBF" : null },
+    result.m_max != null || !shared
+      ? { label: shared ? `${p} of repairs done by (M_max)` : `Most repairs done by (M_max, ${p})`, value: result.m_max != null ? formatWithUnit(result.m_max, unit) : "—",
+          hint: result.m_max == null ? "Needs a spread on the lines" : null }
+      : null,
+    result.availability != null || !shared
+      ? { label: "Inherent availability", value: availabilityText(result.availability),
+          hint: result.availability == null ? "Needs failure rates or an MTBF" : null }
+      : null,
     result.mtbf_hours != null
-      ? { label: "MTBF", value: formatWithUnit(result.mtbf_hours, "hours"),
+      ? { label: shared ? "Mean time between failures (MTBF)" : "MTBF", value: formatWithUnit(result.mtbf_hours, "hours"),
           hint: result.mtbf_source === "typed" ? "As typed" : "1 ÷ the summed failure rates" }
       : null,
   ];
-  const tone = result.weights?.source === "equal" || result.m_max == null ? "caveat" : "neutral";
+  // Amber only for what limits the figures shown; a figure that isn't there says why under its dash.
+  const partSpread = result.m_max != null && !!result.m_max_note;
+  const reader = shared ? readerNote(result) : null;
+  const tone = (reader ? reader.caveat : result.weights?.source === "equal" || partSpread) ? "caveat" : "neutral";
   const elementCols = usedElements(result);
   const rateUnit = rateUnitText(result.failure_rate_unit);
   const rated = result.weights?.source !== "equal";
   return (
     <div className="mp-result">
       <ResultSummary tone={tone} stats={stats} wt="mp-result">
-        {weightsText(result)}
-        {result.weights?.source === "equal" && result.weights?.note ? ` ${result.weights.note}` : ""}
-        {result.m_max_note ? ` ${result.m_max_note}` : ""}
-        {result.availability_note ? ` ${result.availability_note}` : ""}
+        {reader ? reader.text : <>
+          {weightsText(result)}
+          {result.weights?.source === "equal" && result.weights?.note ? ` ${result.weights.note}` : ""}
+          {result.m_max_note ? ` ${result.m_max_note}` : ""}
+          {result.availability_note ? ` ${result.availability_note}` : ""}
+        </>}
       </ResultSummary>
       {actions && <div className="mp-actions">{actions}</div>}
 
@@ -74,19 +85,19 @@ export default function MaintainabilityResult({ result, actions }) {
       <section className="mp-section">
         <h3>What takes the time: the lines, largest share first</h3>
         <p className="text-muted">
-          A line's share is its failure rate × quantity × repair time, out of the total. Shorten the repair of the
-          lines at the top, or make them fail less often, and the mean repair time comes down most.
+          A line's share is its failure rate × quantity × repair time, out of the total.
+          {!shared && " Shorten the repair of the lines at the top, or make them fail less often, and the mean repair time comes down most."}
         </p>
         <div className="maint-scroll">
           <table className="table">
             <thead>
               <tr>
-                <th>Line</th>
-                <th className="num">Qty</th>
-                {rated && <th className="num">Failure rate ({rateUnit})</th>}
-                <th className="num">MTTR ({unit})</th>
+                <th className="mp-line">Line</th>
+                <th className="num mp-wide">Qty</th>
+                {rated && <th className="num mp-wide">Failure rate<span className="th-unit">{rateUnit}</span></th>}
+                <th className="num">{shared ? "Repair time" : "MTTR"}<span className="th-unit">{unit}</span></th>
                 <th className="num">Share</th>
-                <th className="num">Cumulative</th>
+                <th className="num mp-wide">Cumulative</th>
                 <th className="mp-barcol"><span className="sr-only">Share</span></th>
               </tr>
             </thead>
@@ -96,12 +107,14 @@ export default function MaintainabilityResult({ result, actions }) {
                   <td>
                     <div className="lib-name">{l.name || l.ref}</div>
                     {(l.ref || l.assembly) && <div className="text-muted sm">{[l.ref, l.assembly].filter(Boolean).join(" · ")}</div>}
+                    {/* On a phone these two columns are words here, so the times and shares fit beside the name. */}
+                    <div className="mp-narrow text-muted sm">Qty {formatNumber(l.quantity)}{rated ? ` · ${formatNumber(l.failure_rate)} ${rateUnit}` : ""}</div>
                   </td>
-                  <td className="num">{formatNumber(l.quantity)}</td>
-                  {rated && <td className="num">{formatNumber(l.failure_rate)}</td>}
+                  <td className="num mp-wide">{formatNumber(l.quantity)}</td>
+                  {rated && <td className="num mp-wide">{formatNumber(l.failure_rate)}</td>}
                   <td className="num">{formatNumber(l.mttr)}</td>
                   <td className="num">{formatPercent(l.share)}</td>
-                  <td className="num">{formatPercent(l.cumulative)}</td>
+                  <td className="num mp-wide">{formatPercent(l.cumulative)}</td>
                   <td className="mp-barcol"><Bar share={l.share} /></td>
                 </tr>
               ))}
@@ -119,9 +132,9 @@ export default function MaintainabilityResult({ result, actions }) {
               <thead>
                 <tr>
                   <th>Assembly</th>
-                  <th className="num">Lines</th>
-                  {rated && <th className="num">Failure rate ({rateUnit})</th>}
-                  <th className="num">Mct ({unit})</th>
+                  <th className="num mp-wide">Lines</th>
+                  {rated && <th className="num mp-wide">Failure rate<span className="th-unit">{rateUnit}</span></th>}
+                  <th className="num">{shared ? "Mean repair time" : "Mct"}<span className="th-unit">{unit}</span></th>
                   <th className="num">Share</th>
                   <th className="mp-barcol"><span className="sr-only">Share</span></th>
                 </tr>
@@ -130,8 +143,8 @@ export default function MaintainabilityResult({ result, actions }) {
                 {result.assemblies.map((a) => (
                   <tr key={a.path}>
                     <td style={{ paddingLeft: `${12 + (a.level - 1) * 18}px` }}>{a.path.split(" › ").pop()}</td>
-                    <td className="num">{a.lines}</td>
-                    {rated && <td className="num">{formatNumber(a.failure_rate)}</td>}
+                    <td className="num mp-wide">{a.lines}</td>
+                    {rated && <td className="num mp-wide">{formatNumber(a.failure_rate)}</td>}
                     <td className="num">{formatNumber(a.mct)}</td>
                     <td className="num">{formatPercent(a.share)}</td>
                     <td className="mp-barcol"><Bar share={a.share} /></td>
@@ -150,19 +163,19 @@ export default function MaintainabilityResult({ result, actions }) {
         result.system_failure_rate != null
           ? { label: `System failure rate (${rateUnit})`, value: formatNumber(result.system_failure_rate, { sig: 4 }) }
           : null,
-        { label: "Mct in hours", value: formatNumber(result.mct_hours, { sig: 4 }) },
+        { label: "Mean repair time (Mct) in hours", value: formatNumber(result.mct_hours, { sig: 4 }) },
       ]}>
         <div className="maint-scroll">
           <table className="table">
             <thead>
               <tr>
-                <th>Line</th>
+                <th className="mp-line">Line</th>
                 <th className="num">Qty</th>
                 {rated && <th className="num">Failure rate</th>}
                 {elementCols.map((e) => <th key={e.key} className="num" title={e.label}>{e.short}</th>)}
-                <th className="num">MTTR ({unit})</th>
+                <th className="num">MTTR<span className="th-unit">{unit}</span></th>
                 <th className="num">Sigma</th>
-                <th className="num">M_max ({p})</th>
+                <th className="num">M_max<span className="th-unit">{p}</span></th>
               </tr>
             </thead>
             <tbody>

@@ -204,7 +204,7 @@ export function Body({ collection, a, framed = false, inApp = false }) {
     case "reliability_predictions":
       return <Card><PredictionResult results={a.results} name={a.name} /></Card>;
     case "maintainability_predictions":
-      return <Card><MaintainabilityResult result={a.results} /></Card>;
+      return <Card><MaintainabilityResult result={a.results} shared /></Card>;
     case "degradation_models": {
       const view = <DegradationResultView results={a.results} name={a.name} />;
       // A shared page: the model frame's tabs; a model in a report: the same

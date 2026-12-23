@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   ELEMENTS, availabilityText, emptyForm, emptyLine, formProblem, fromInputs, hasElements, isBlank, leftOutText, lineColumns, lineMttr, mttrIsSum,
-  linesFromProduct, parsePartsList, plainHeadline, startLevel, toInputs, usedElements, weightsText,
+  linesFromProduct, parsePartsList, plainHeadline, readerNote, startLevel, toInputs, usedElements, weightsText,
 } from "./maintainability.js";
 
 const line = (over = {}) => ({ ...emptyLine(), ...over, elements: { ...emptyLine().elements, ...(over.elements || {}) } });
@@ -198,4 +198,17 @@ test("a product's lines start at the units changed on site, when its parts list 
   assert.equal(startLevel(["Subsystem", "LRU", "SRU"]), "LRU");
   assert.equal(startLevel(["Assembly", "Part"]), "");
   assert.equal(startLevel(undefined), "");
+});
+
+test("a reader is told what the figures rest on, not what the author could add", () => {
+  const typed = { weights: { source: "typed", note: "There is no saved parts count for the skid to take them from.", parts_count: null }, failure_rate_unit: "per_million_hours",
+    m_max: null, m_max_note: "M_max needs a spread on the lines", counts: { lines: 5, with_spread: 0 } };
+  assert.deepEqual(readerNote(typed), { text: "Each line is weighted by its failure rate × quantity (per million hours).", caveat: false });
+  assert.match(readerNote({ ...typed, weights: { source: "reliability_prediction", prediction: { name: "Skid count" } } }).text, /from the parts count “Skid count”/);
+  // What limits a figure that is shown stays.
+  assert.deepEqual(readerNote({ weights: { source: "equal" } }), { text: "Every line counts the same: no failure rates were given.", caveat: true });
+  const part = readerNote({ ...typed, m_max: 6, counts: { lines: 5, with_spread: 4 } });
+  assert.ok(part.caveat);
+  assert.match(part.text, /1 line has no spread, so the time most repairs are done by may be low/);
+  assert.equal(readerNote(null).text, "");
 });
