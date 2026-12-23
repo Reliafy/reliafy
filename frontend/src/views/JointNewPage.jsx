@@ -20,7 +20,7 @@ import ChoiceChips from "../components/ui/ChoiceChips.jsx";
 import Field from "../components/ui/Field.jsx";
 import InputGroup, { Addon } from "../components/ui/InputGroup.jsx";
 import { Checkbox, TextInput } from "../components/ui/Controls.jsx";
-import { emptyReading } from "../datasetReading.js";
+import { emptyReading, withItem } from "../datasetReading.js";
 import { roleName } from "../roleNames.js";
 import { useDatasetReading } from "../useDatasetReading.js";
 import ReadingSummary, { ReadingChange } from "../components/ReadingSummary.jsx";
@@ -132,7 +132,9 @@ export default function JointNewPage() {
   // reading, the readings from its measurements part's (or the one table's).
   const rd = useDatasetReading(detail);
   const meas = rd.reading?.measurements || detail?.reading?.measurements || null;
-  const reading = rd.reading ? { ...rd.reading, ...(meas ? { measurements: meas } : {}) } : null;
+  // Saved without an item, beside readings of its units: its id column is read as the item.
+  const main = meas && dataset?.life ? withItem(rd.reading, dataset.life.facts, dataset.life.n_rows) : rd.reading;
+  const reading = main ? { ...main, ...(meas ? { measurements: meas } : {}) } : null;
   const derived = useMemo(
     () => (reading ? jointMappingsFromReading(reading, { combined: !!dataset?.combined, lifeFacts: dataset?.life?.facts || {} }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -480,11 +482,11 @@ export default function JointNewPage() {
               {(check.notes || []).map((n) => <p key={n} className="text-muted sm" style={{ margin: "4px 0 0" }}>{n}</p>)}
             </Card>
           )}
-          {job && busy === "fit" && (
+          {busy === "fit" && (
             <p className="text-muted" role="status">
-              {job.status === "running" ? "Fitting on the calculation service…" : "Queued for the calculation service…"}
-              {job.queue_position ? ` ${job.queue_position} ahead.` : ""} A fleet takes from a few seconds to about a
-              minute.
+              {job && (job.status === "running" ? "Fitting on the calculation service… " : "Queued for the calculation service… ")}
+              {job?.queue_position ? `${job.queue_position} ahead. ` : ""}A fleet takes from a few seconds to about a
+              minute; the model opens when it's ready.
             </p>
           )}
           {needsPro && (

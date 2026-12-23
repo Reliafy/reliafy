@@ -780,6 +780,24 @@ def from_last_mapping(last: dict, columns: list[str], facts: dict, n_rows: int) 
     return out
 
 
+def guess_measurements(preview: dict, life: dict, life_columns) -> dict:
+    """How a table of readings beside life data is read: which unit, its age and the value. What the plain guess
+    leaves open is settled by what the table is for: the unit is the column it shares with the life data
+    (that one's item, or its only text column in both), and the value is the one number left."""
+    g = guess(preview)
+    out = {"i": g["i"], "x": g["x"] or g["xl"], "m": g["m"], "unit": g["unit"], "m_unit": "", "source": "guessed"}
+    columns, facts, _ = facts_of(preview)
+    if not out["i"]:
+        shared = [c for c in columns if c in _names(life_columns) and c not in (out["x"], out["m"])
+                  and not _numeric(facts[c]["dtype"])]
+        out["i"] = life["i"] if life.get("i") in columns else shared[0] if len(shared) == 1 else ""
+    if out["i"] and not out["m"]:
+        left = [c for c in columns if c not in (out["i"], out["x"]) and _numeric(facts[c]["dtype"])
+                and not facts[c].get("years")]
+        out["m"] = left[0] if len(left) == 1 else ""
+    return out
+
+
 def for_dataset(dataset, last_mapping: dict | None = None, preview: dict | None = None) -> tuple[dict, str]:
     """``(reading, source)``: the dataset's saved reading ("saved"), else one
     from its newest model ("last_model"), else the guess ("guessed"). The
@@ -796,9 +814,8 @@ def for_dataset(dataset, last_mapping: dict | None = None, preview: dict | None 
                 sub = None
         if sub is None:
             try:
-                g = guess(datasets_service.preview_measurements(dataset, distinct=True) or {})
-                sub = {"i": g["i"], "x": g["x"] or g["xl"], "m": g["m"], "unit": g["unit"], "m_unit": "",
-                       "source": "guessed"}
+                sub = guess_measurements(datasets_service.preview_measurements(dataset, distinct=True) or {},
+                                         reading, dataset.columns)
             except Exception:  # noqa: BLE001 - a part that can't be read has no reading
                 sub = None
         if sub:

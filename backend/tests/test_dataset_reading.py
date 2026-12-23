@@ -435,3 +435,21 @@ def test_a_calendar_year_is_when_not_how_long():
     held = lambda name, *v: fitting.calendar_years(name, pd.Series(v))  # noqa: E731
     assert held("Installed", 1998, 2003) and held("SurveyYear", 2016.0, None)
     assert not held("hours", 1998, 2003) and not held("age_years", 1998) and not held("install_year", 98, 3)
+
+
+def test_a_table_of_readings_is_read_by_what_it_shares_with_the_life_data():
+    """The unit is the column both tables have, the value the one number left: neither needs a known name."""
+    from backend import fitting
+    from backend.services import dataset_reading as dr
+
+    rows = [f"GB-{i:02d},{t},{10 + i + t / 200:.1f}" for i in range(1, 13) for t in (500, 1500, 2500)]
+    preview = fitting.preview(("gearbox,hours,vibration\n" + "\n".join(rows)).encode(), distinct=True)
+    life = {"i": "gearbox", "x": "hours", "c": "status"}
+    got = dr.guess_measurements(preview, life, ["gearbox", "hours", "status"])
+    assert (got["i"], got["x"], got["m"], got["source"]) == ("gearbox", "hours", "vibration", "guessed")
+    # The life data's item not picked yet: the text column in both.
+    assert dr.guess_measurements(preview, {"i": ""}, ["gearbox", "hours", "status"])["i"] == "gearbox"
+    # Two numbers left: which one is the reading is for the reader to say.
+    two = fitting.preview(("gearbox,hours,vibration,oil\n" + "\n".join(r + ",3.5" if i % 2 else r + ",4.5"
+                           for i, r in enumerate(rows))).encode(), distinct=True)
+    assert dr.guess_measurements(two, life, ["gearbox", "hours", "status"])["m"] == ""

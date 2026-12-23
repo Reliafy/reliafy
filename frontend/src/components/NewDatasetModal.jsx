@@ -31,7 +31,7 @@ import DatasetPartInput, { EMPTY_PART, PART_WORDS, partHasData, submitPart } fro
 import { columnTypeLabel, fileStem, firstRowIsData, parsePreview } from "../datasetGuess.js";
 import ReadingEditor, { readingWaiting } from "./ReadingEditor.jsx";
 import { useUploadReading } from "../useUploadReading.js";
-import { ITEM_NAMES, emptyReading, readingPayload, withoutColumn } from "../datasetReading.js";
+import { ITEM_NAMES, emptyReading, readingPayload, withItem, withoutColumn } from "../datasetReading.js";
 import "./Datasets.css";
 import { Checkbox, TextArea, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
@@ -362,7 +362,14 @@ export default function NewDatasetModal({
     setFixed(`${formatCount(out.n)} failures are read as ranges, from “${out.xl}” to “${out.xr}”.`);
   };
   const suspectBox = (busy) => <SuspectReadingsNotice suspects={suspects} m={reading?.m} busy={busy} onFix={applyFix} />;
-  const forFit = repairable ? { need: ["i"], events: true } : {};
+  // With readings of the same units beside it, each row has to say which unit it is: the id is read as the item.
+  const withReadings = withMeasurements && partHasData(measurements);
+  useEffect(() => {
+    if (!withReadings || !up.reading) return;
+    const next = withItem(up.reading, up.facts, up.nRows);
+    if (next !== up.reading) up.setReading(next);
+  }, [withReadings, up.reading]); // eslint-disable-line react-hooks/exhaustive-deps
+  const forFit = repairable ? { need: ["i"], events: true } : withReadings ? { need: ["i"] } : {};
   const readingWait = reading ? readingWaiting(reading, up.facts, up.nRows, { readings, dates: inYears ? "years" : dateCols.length > 0, ...forFit })
     : up.error ? "The columns couldn't be read." : readingSource ? "Reading the columns…" : null;
   const readingBox = (busy) => (readingSource || up.reading) && (

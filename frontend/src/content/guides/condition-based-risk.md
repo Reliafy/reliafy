@@ -175,7 +175,9 @@ with its chance of failing in the next **30, 90 and 365 days** (for a model in
 hours, days, weeks, months or years; a model in hours says them in hours first,
 such as *720 hours (30 days)*; other units get horizons in their own terms) and its **Median life left**: the time by which it has an even chance of
 having failed. The table ranks by the horizon that tells the units apart best
-(the line above it names it), and **Rank by** lets you pick another.
+(the line above it names it). Pick another above the table, or type your own
+under **or in the next**: *1,000 hours* until the next service, say. The
+**Calculator** takes your own too, as **Look ahead**.
 
 ![The risk table: each running unit's chance of failing, from its own readings](/guides/img/cbr-02-risk.png)
 

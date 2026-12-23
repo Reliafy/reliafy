@@ -10,7 +10,7 @@ import { SHEETS } from "./dataStepSheets.js";
 import { FAMILY_SHEETS } from "./dataStepFamilySheets.js";
 import { columnFacts, dataStepIssues, mappingFields, startingMapping } from "./lifeData.js";
 import {
-  datasetReading, setOneStream, emptyReading, fitFromReading, eventsReading, guessReading, lateEntryNote, itemRows, missingFor, notUsedReason, otherLives, readingIssues,
+  datasetReading, setOneStream, withItem, emptyReading, fitFromReading, eventsReading, guessReading, lateEntryNote, itemRows, missingFor, notUsedReason, otherLives, readingIssues,
   readingNotes, readingParts, readingPayload, readingText, readingWaiting, setRole, toggleZ, withoutColumn, zLine,
   READINGS_MAIN, READINGS_MORE, failedValues, lifeMapping,
 } from "./datasetReading.js";
@@ -527,4 +527,16 @@ test("a calendar year is when, not how long: no role takes it, and the note says
   const picked = readingIssues({ ...r, x: "install_year", all_failed: true }, facts, 30, { dates: "years" });
   assert.match(picked[0].text, /^“install_year” holds calendar years, not how long each one ran\. Add the ages/);
   assert.match(readingIssues({ ...r, x: "install_year", all_failed: true }, facts, 30)[0].text, /it works the ages out from the years\. If they are ages, rename the column\.$/);
+});
+
+test("life data that comes with readings of its units reads its id as the item, so the two match", () => {
+  const sheet = { columns: ["gearbox", "hours", "status"], n_rows: 60, n_unique: [60, 40, 2], preview: [["GB-01", 9000, "failed"]],
+    dtypes: ["str", "int64", "str"], blanks: [0, 0, 0], values: [null, null, { failed: 44, running: 16 }], whole: [null, true, null] };
+  const facts = columnFacts(sheet);
+  const r = guess(sheet);
+  assert.deepEqual([r.i, r.not_used], ["", ["gearbox"]]);
+  const read = withItem(r, facts, 60);
+  assert.deepEqual([read.i, read.not_used], ["gearbox", []]);
+  assert.equal(withItem(read, facts, 60), read);
+  assert.equal(withItem({ ...r, one_stream: true }, facts, 60).i, "");
 });

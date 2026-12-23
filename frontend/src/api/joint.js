@@ -36,8 +36,13 @@ export function deleteJointModel(id) {
   return request(`/api/joint/models/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
-export function getJointUnit(id, unitId) {
-  return request(`/api/joint/models/${encodeURIComponent(id)}/units/${encodeURIComponent(unitId)}`);
+export function getJointUnit(id, unitId, within = null) {
+  return request(`/api/joint/models/${encodeURIComponent(id)}/units/${encodeURIComponent(unitId)}${within ? `?within=${within}` : ""}`);
+}
+
+// The running units' risk over a stretch of your own: { horizons, risk }.
+export function getJointRisk(id, within) {
+  return request(`/api/joint/models/${encodeURIComponent(id)}/risk?within=${within}`);
 }
 
 // A unit given by its values: {age, markers: [[age, value], ...], covariates}.

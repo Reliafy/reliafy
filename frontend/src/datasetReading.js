@@ -496,6 +496,14 @@ export function setRole(r, role, col, facts, nRows) {
   return withZ(next, r, facts, nRows);
 }
 
+// Life data that comes with readings of its units needs to say which unit each row is, or the readings match
+// nothing: the column left out as an id takes the item's place. Unchanged where there is one already, or none.
+export function withItem(r, facts, nRows) {
+  if (!r || r.i || r.one_stream) return r;
+  const id = (r.not_used || []).find((c) => notUsedReason(c, facts[c], nRows) === "an id");
+  return id ? setRole(r, "i", id, facts, nRows) : r;
+}
+
 // Z and not used kept in step with the roles: columns given a role leave them;
 // columns no longer given one come back by the guard.
 export function withZ(next, prev, facts, nRows) {

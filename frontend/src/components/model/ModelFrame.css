@@ -282,30 +282,23 @@
 /* Condition and life. Risk now: the risk table and the chosen unit in words
    across the top (the table scrolls inside its card), its two charts under
    them over the whole width. */
-.detail-panel.mf-joint-risk { flex: 1 1 auto; min-height: 0; margin-top: 0; display: flex; flex-direction: column; gap: var(--space-3); }
-.mf-joint-risk-top {
-  flex: 0 1 auto;
-  min-height: 150px;
-  max-height: 46%;
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  gap: var(--space-4);
+/* The ranking has the whole height on the left, so ten units show and not two; the chosen unit is beside it. */
+.detail-panel.mf-joint-risk {
+  flex: 1 1 auto; min-height: 0; margin-top: 0; display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-rows: minmax(0, 1fr); gap: var(--space-4);
 }
-/* No unit shown (none chosen, or a shared page): the table has the height. */
-.mf-joint-risk-table > .mf-joint-risk-top {
-  flex: 1 1 auto;
-  max-height: none;
-  /* The table gets the width too, so its last column (median life left) isn't cut off on a share page (CMA-J07);
-     what's still too wide scrolls inside its card. */
-  grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
-}
-.mf-joint-risk-top > .mf-scroll-card { min-width: 0; }
-.mf-joint-risk > .chart-pair { flex: 1 0 300px; }
+/* No unit shown (none chosen, or a shared page): the table gets the width too, so its last column (median
+   life left) isn't cut off on a share page; what's still too wide scrolls inside its card. */
+.detail-panel.mf-joint-risk-table { grid-template-columns: minmax(0, 1fr) minmax(0, 20rem); }
+.mf-joint-risk > .mf-scroll-card { min-width: 0; }
+.mf-joint-risk-unit { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.mf-joint-risk-unit > .chart-pair { flex: 1 1 300px; }
+.mf-joint-risk-unit > .mf-joint-risk-words { flex: 0 1 auto; }
+.table th.joint-risk-h { white-space: normal; min-width: 6.5rem; }
 .mf-joint-risk-words { min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--space-2); }
 .mf-joint-risk-words > * { flex: none; margin: 0; }
 .mf-unit { display: flex; flex-direction: column; gap: var(--space-2); min-height: 0; flex: 1 1 auto; }
-.joint-unit-sum { flex: none; margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); }
+.joint-unit-sum { flex: none; margin: 0; display: grid; gap: var(--space-2); font-size: var(--fs-14); line-height: var(--lh-14); }
 .detail-panel .model-chars-card .model-chars-blives { display: block; padding: 0 var(--space-4) var(--space-3); }
 .mf-joint-calc { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: var(--space-4); }
 .mf-joint-calc .joint-enter { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -334,8 +327,9 @@
   .mf-scroll { max-height: 60vh; }
   .mf-l1 .mf-effects-card { max-height: none; }
   .mf-body .calc-side-rail { overflow: visible; }
-  .mf-joint-risk-top { display: flex; flex-direction: column; max-height: none; min-height: 0; }
-  .mf-joint-risk > .chart-pair { flex: none; }
+  .detail-panel.mf-joint-risk, .detail-panel.mf-joint-risk-table { display: flex; flex-direction: column; }
+  .mf-joint-risk-unit > .chart-pair { flex: none; }
+  .mf-joint-risk > .mf-scroll-card .table :is(th, td) { padding-inline: var(--space-2); }
   .mf-joint-risk-words { overflow: visible; }
   .mf-joint-calc { display: flex; flex-direction: column; }
   .mf-joint-calc-form { overflow: visible; }
@@ -386,8 +380,8 @@ button.use-model-primary { white-space: nowrap; }
   .mf-l1 .mf-effects-card { max-height: none; }
   .mf-body .calc > .calc-body { flex-direction: column; }
   .mf-body .calc-side-rail { flex: none; width: auto; overflow: visible; }
-  .mf-joint-risk-top { display: flex; flex-direction: column; max-height: none; min-height: 0; }
-  .mf-joint-risk > .chart-pair { flex: none; }
+  .detail-panel.mf-joint-risk, .detail-panel.mf-joint-risk-table { display: flex; flex-direction: column; }
+  .mf-joint-risk-unit > .chart-pair { flex: none; }
   .mf-joint-risk-words { overflow: visible; }
   .mf-joint-calc { display: flex; flex-direction: column; }
   .mf-joint-calc-form { overflow: visible; }
