@@ -65,6 +65,7 @@ def _ensure_indexes(db) -> None:
     db["maintenance_exports"].create_index("delete_at", expireAfterSeconds=0)
     db["maintenance_export_chunks"].create_index("delete_at", expireAfterSeconds=0)
     db["maintenance_export_chunks"].create_index("file")
+    db["maintenance_export_chunks"].create_index("org")
 
 
 def _utc(value: datetime | None) -> datetime | None:
@@ -143,8 +144,9 @@ class _Superseded(Exception):
 class ChunkWriter(io.RawIOBase):
     """A file that is only written to, kept in the database a mebibyte at a time."""
 
-    def __init__(self, db, file_id: str):
+    def __init__(self, db, org: str, file_id: str):
         self._chunks, self._file, self._until = db["maintenance_export_chunks"], file_id, _now() + KEEP
+        self._org = org  # a team's go when it's deleted (backend/services/teams.py)
         self._held, self._n, self.size = bytearray(), 0, 0
 
     def writable(self) -> bool:
@@ -158,7 +160,7 @@ class ChunkWriter(io.RawIOBase):
         return len(data)
 
     def _put(self, size: int) -> None:
-        self._chunks.insert_one({"_id": f"{self._file}:{self._n:06d}", "file": self._file, "n": self._n,
+        self._chunks.insert_one({"_id": f"{self._file}:{self._n:06d}", "org": self._org, "file": self._file, "n": self._n,
                                  "data": bytes(self._held[:size]), "delete_at": self._until})
         del self._held[:size]
         self._n += 1
@@ -212,7 +214,7 @@ def _make(db, store, org: str, fmt: str, key: str, job_id: str, file_id: str) ->
         if not _end(db, key, job_id, {"job.beat_at": _now(), "job.table": table, "job.done": done, "job.of": of}):
             raise _Superseded()
 
-    out = ChunkWriter(db, file_id)
+    out = ChunkWriter(db, org, file_id)
     counts = FORMATS[fmt][0](m, cast(IO[bytes], out), workspace, progress)
     out.finish()
     return {"id": file_id, "name": export_all.filename("" if workspace == "Personal" else workspace, fmt, m.today()),

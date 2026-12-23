@@ -414,6 +414,39 @@ def test_a_failure_is_said_and_leaves_nothing_behind(db, m, monkeypatch):
     assert len({c["file"] for c in db.maintenance_export_chunks.find()}) == 1
 
 
+def test_a_deleted_teams_exports_go_with_it(db, m, monkeypatch):
+    from backend.services import teams
+
+    db.teams.insert_one({"_id": "t1", "name": "Crew", "owner_uid": "a", "members": []})
+    crew = Maintenance(m.s, "team:t1", "tester")
+    crew.create_position("Pump")
+    m.create_position("Fan")
+    assert made(db, crew)["status"] == made(db, crew, "zip")["status"] == made(db, m)["status"] == "ready"
+    go, writing = threading.Event(), threading.Event()
+
+    def slow(m_, out, workspace, progress):
+        out.write(b"x" * (export_jobs.CHUNK + 1))  # a piece is kept already
+        writing.set()
+        go.wait(10)
+        out.write(b"x" * export_jobs.CHUNK)
+        return {"assets": 1}
+
+    monkeypatch.setitem(export_jobs.FORMATS, "xlsx", (slow, "x"))
+    running = []
+    real = export_jobs.threading.Thread
+    monkeypatch.setattr(export_jobs.threading, "Thread", lambda **kw: running.append(real(**kw)) or running[-1])
+    export_jobs.start(db, m.s, "team:t1", "a", "xlsx")
+    assert writing.wait(10)
+
+    teams.delete_team(db, db.teams.find_one({"_id": "t1"}))
+    assert {d["org"] for d in db.maintenance_exports.find()} == {ORG}
+    assert {d["org"] for d in db.maintenance_export_chunks.find()} == {ORG}
+    go.set()  # the one being made finds its place gone and leaves nothing
+    running[0].join(10)
+    assert {d["org"] for d in db.maintenance_export_chunks.find()} == {ORG}
+    assert load_workbook(io.BytesIO(content(db, m))).sheetnames[0] == "Assets"  # the other workspace's is still there
+
+
 def test_a_job_that_died_can_be_started_again(db, m, monkeypatch):
     m.create_position("Pump")
     monkeypatch.setattr(export_jobs.threading, "Thread", lambda **kw: type("T", (), {"start": lambda self: None})())
