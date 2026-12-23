@@ -90,7 +90,8 @@ class AssetSearchOps:
 
         found_pos = []
         for p in self.s.nodes(self.org, "Position"):
-            if p.get("retired") or p["id"] in designs or not hit(p.get("name"), p.get("tag")):
+            if p.get("retired") or p["id"] in designs or not hit(p.get("name"), p.get("tag"),
+                                                                            p.get("external_id")):
                 continue
             found_pos.append((_rank(words, [p.get("tag"), p.get("name")]), (p.get("name") or "").lower(), p))
         found_pos.sort(key=lambda r: (r[0], r[1]))
@@ -98,7 +99,7 @@ class AssetSearchOps:
         found_items = []
         for it in self.s.nodes(self.org, "Item"):
             if it.get("retired") or not hit(it.get("name"), it.get("serial"), it.get("part_number"),
-                                            it.get("manufacturer"), it.get("model")):
+                                            it.get("manufacturer"), it.get("model"), it.get("external_id")):
                 continue
             found_items.append((_rank(words, [it.get("serial"), it.get("part_number"), it.get("name")]),
                                 (it.get("name") or "").lower(), it))
@@ -149,11 +150,11 @@ class AssetSearchOps:
             for p in self.s.nodes(self.org, "Position"):
                 if p.get("retired") or (p.get("design") and self._parent(p["id"]) is None):
                     continue
-                keep("position", p, [p.get("name"), p.get("tag")])
+                keep("position", p, [p.get("name"), p.get("tag"), p.get("external_id")])
         if "item" in found:
             for it in self.s.nodes(self.org, "Item"):
                 if not it.get("retired"):
-                    keep("item", it, [it.get("name"), it.get("serial"), it.get("part_number")],
+                    keep("item", it, [it.get("name"), it.get("serial"), it.get("part_number"), it.get("external_id")],
                          [it.get("manufacturer"), it.get("model")])
         if "part" in found:
             for pt in self.s.nodes(self.org, "Part"):
@@ -171,7 +172,7 @@ class AssetSearchOps:
                     keep("package", pkg, [pkg.get("name")], [pkg.get("notes")])
         if "work_order" in found:
             for w in self.s.nodes(self.org, "WorkOrder"):
-                keep("work_order", w, [w.get("title"), str(w.get("number") or "")])
+                keep("work_order", w, [w.get("title"), str(w.get("number") or ""), w.get("external_id")])
 
         out = {}
         for kind, rows in found.items():

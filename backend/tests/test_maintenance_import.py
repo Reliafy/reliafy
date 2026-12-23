@@ -21,7 +21,13 @@ ROWS = [
 def test_dry_run_then_import_builds_positions_history_and_failures():
     m = Maintenance(GraphStore(":memory:", PROJECTORS), "user-i")
     preview = importer.run(m, ROWS, dry_run=True)
-    assert preview == {"rows": 4, "positions_created": 4, "items_created": 3, "fitments": 3, "failures": 2,
+    assert preview == {"kind": "history", "rows": 4, "new": 4, "already_there": 0, "positions_created": 4,
+                       "items_created": 3, "fitments": 3, "failures": 2, "ids_added": 0, "notes": [],
+                       "summary": "4 new rows, 0 already here. Adds 4 positions, 3 items, 3 fitments and 2 failures.",
+                       "read_as": {"profile": None, "date_format": "auto", "unused": [], "columns": {
+                           "position": "Functional location", "class": "Class", "item": "Equipment",
+                           "serial": "Serial", "fitted": "Installed", "removed": "Removed", "failed": "Failed",
+                           "failure_mode": "Failure mode"}},
                        "dry_run": True}
     assert m.tree() == []  # nothing written by a dry run
     done = importer.run(m, ROWS)

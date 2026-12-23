@@ -376,7 +376,7 @@ def test_mcp_list_tree_and_import_history_sheet_tree(env_mcp=None):
     from backend.maintenance import mcp_tools
 
     _, table = mcp_tools.TABLES["maintenance_workspace"]
-    assert table["import_history"][:2] == ("rows", "dry_run sheet")
+    assert table["import_history"][:2] == ("", "rows upload_id profile dry_run sheet")
     _, kinds = mcp_tools.TABLES["maintenance_list"]
     assert kinds["tree"][:2] == ("", "position_id format")
     rows = [{"path": "Plant 1"}, {"Path": "Plant 1 > Pump A", "fitted item": "Pump", "installed on": "2024"}]

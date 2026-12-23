@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from backend.maintenance.imports.events import external_of
 from backend.maintenance.store import GraphStore
 from backend.maintenance.projectors.notes import _note_entry
 
@@ -17,6 +18,7 @@ def _position_created(s: GraphStore, org: str, p: dict) -> None:
         # How it's used (load, environment, hours): only on events that carry it,
         # so replaying older events gives the same node as before.
         **({"operating_context": p["operating_context"]} if p.get("operating_context") else {}),
+        **external_of(p),
     })
     if p.get("parent_id"):
         s.put_edge(org, "PART_OF", p["id"], p["parent_id"])
@@ -58,7 +60,7 @@ def _item_created(s: GraphStore, org: str, p: dict) -> None:
         "name": p["name"], "serial": p.get("serial", ""), "part_number": p.get("part_number", ""),
         "manufacturer": p.get("manufacturer", ""), "model": p.get("model", ""),
         "nameplate": p.get("nameplate") or {}, "notes": p.get("notes", ""), "created": p["on"],
-        "note_history": _note_entry([], p["on"], "set", p.get("notes", "")),
+        "note_history": _note_entry([], p["on"], "set", p.get("notes", "")), **external_of(p),
     })
     # The catalogue part (make and model) it is, when it was made from one.
     if p.get("part_id"):

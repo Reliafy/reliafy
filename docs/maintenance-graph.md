@@ -921,6 +921,36 @@ their agent acts on it with the ordinary tools and marks it `parsed`, then
 Events: `capture.created`, `capture.media_added`, `capture.status`,
 `capture.kept`, `capture.expired`.
 
+## Another system's records: imports
+
+`backend/maintenance/importer.py` reads the file; `backend/maintenance/imports/`
+does the rest. One sheet is one import, and an import is **one event**:
+
+```
+import.applied {id, kind, profile, rows, on, counts, events: [{type, payload}, …]}
+```
+
+- **Rehearsed first.** The rows go through the app's own methods
+  (`create_position`, `fit`, `remove`, …) on an in-memory copy of the workspace
+  (`rehearsal.py`), so every rule holds and every problem is found. A dry run
+  stops there. For real, the events the rows came to are written together as
+  `import.applied`: a sheet is in whole or not at all, and 5,000 rows are one
+  write. If the workspace changed meanwhile, it is rehearsed again.
+- **Its projector** projects the events inside it, each by its own projector,
+  so the graph is the same as if they had been logged one by one, and keeps an
+  `Import` node (kind, profile, rows, counts). Code that looks for an event by
+  type reads the ones inside too (`core/helpers.py` `_flat_events`). `GET
+  /events` gives how many there are, not all of them.
+- **Ids.** `position.created` and `item.created` may carry `external_id`, the
+  id another system knows the thing by; events without one mean what they always
+  did. `external_id.set {id, external_id, on}` puts one on something already
+  here that a row found another way (by path or serial number).
+- **Mappings** are `import_profile.saved {id, name, kind, columns, values,
+  date_format, on}` (the same id again: changed) and `import_profile.removed`,
+  an `ImportProfile` node each.
+- **Found again.** By id; else by the same position, item (serial number, else
+  name) and fitted date. What's found is never changed.
+
 ## Products: design trees and the items built from them
 
 For a user who designs and builds things, not only runs a plant. A product is

@@ -122,6 +122,10 @@ DELETE /api/maintenance/position-models/{link_id}
 GET /api/maintenance/classes/economics
 GET /api/maintenance/classes/forecast
 GET /api/maintenance/classes/forecasts
+POST /api/maintenance/import/columns
+GET /api/maintenance/import/profiles
+POST /api/maintenance/import/profiles
+DELETE /api/maintenance/import/profiles/{profile_id}
 GET /api/maintenance/proposals
 POST /api/maintenance/proposals/{proposal_id}/{decision}
 GET /api/maintenance/tasks/{task_id}/explain

@@ -352,8 +352,8 @@ def test_an_import_checks_every_name_before_writing_anything(m):
     with pytest.raises(Invalid) as err:
         importer.run(m, rows)
     message = str(err.value)
-    assert "Row 3: The position's name is at most 200 characters; this one is 397." in message
-    assert "Row 4: The item's name is at most 200 characters; this one is 250." in message
+    assert "Row 3, position: The position's name is at most 200 characters; this one is 397." in message
+    assert "Row 4, item: The item's name is at most 200 characters; this one is 250." in message
     assert len(m.s.log.since(0)) == before  # all or nothing
 
 

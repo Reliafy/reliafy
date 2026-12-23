@@ -9,6 +9,7 @@ from starlette.concurrency import run_in_threadpool
 from backend.maintenance.service import Invalid, Maintenance, NotFound
 from backend.errors import client_message
 from backend.routers.maintenance._base import maintenance, maintenance_write, router, _run
+from backend.routers.maintenance.sheet_imports import profile_given, sheet_rows
 
 
 @router.get("/proposals")
@@ -38,23 +39,16 @@ def task_measurement(task_id: str, position_id: str | None = None,
 
 
 @router.post("/import")
-async def import_sheet(file: UploadFile = File(...), dry_run: bool = Form(False),
-                       m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
-    """Positions, items and their history from a CSV or Excel sheet (see importer.py)."""
-    from starlette.concurrency import run_in_threadpool
-
+async def import_sheet(file: UploadFile = File(...), dry_run: bool = Form(False), kind: str = Form("history"),
+                       profile: str = Form(""), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Another system's records from a CSV or Excel sheet (see importer.py). ``profile``: how to read
+    it, a saved mapping's name or a mapping in full (JSON)."""
     from backend.maintenance import importer
 
-    data = await file.read(10 * 1024 * 1024 + 1)
-    if len(data) > 10 * 1024 * 1024:
-        return JSONResponse(status_code=413, content={"detail": "The file is over 10 MB."})
-    try:
-        rows = await run_in_threadpool(importer.rows_from_file, data, file.filename or "")
-    except Invalid as err:
-        return JSONResponse(status_code=422, content={"detail": client_message(err)})
-    except Exception:  # noqa: BLE001 - an unreadable file
-        return JSONResponse(status_code=422, content={"detail": "That file couldn't be read as CSV or Excel."})
-    return await run_in_threadpool(_run, importer.run, m, rows, dry_run)
+    rows = await sheet_rows(file)
+    if isinstance(rows, JSONResponse):
+        return rows
+    return await run_in_threadpool(_run, lambda: importer.run(m, rows, dry_run, profile_given(profile), kind))
 
 
 @router.get("/hierarchy/export")

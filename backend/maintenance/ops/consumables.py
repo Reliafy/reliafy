@@ -236,7 +236,8 @@ class ConsumableOps:
         cls = self._class_key(position) if position else ""
         class_cost = cls and (self.s.node(self.org, class_id(self.org, cls)) or {}).get("replacement_cost")
         return {
-            **{k: item.get(k, "") for k in self.ITEM_FIELDS}, "id": id, "nameplate": item.get("nameplate") or {},
+            **{k: item.get(k, "") for k in self.ITEM_FIELDS}, "id": id, "external_id": item.get("external_id", ""),
+            "nameplate": item.get("nameplate") or {},
             "note_history": item.get("note_history") or [], "retired": bool(item.get("retired")),
             "retired_on": item.get("retired_on") if item.get("retired") else None,
             "out_of_service": self._service_view(id),

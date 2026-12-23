@@ -102,6 +102,61 @@ curl -X POST https://reliafy.com/api/v1/get/job -H "Authorization: Bearer $TOKEN
 until `status` is `done` (with the result) or `failed`. The Python client and
 the command line wait for you.
 
+### Maintenance records from another system
+
+`maintenance workspace.import_history` (`POST
+/api/v1/maintenance/workspace.import_history`) brings another system's records
+in: `rows`, or a CSV or .xlsx file sent to an upload link (`upload_id`, purpose
+`dataset`), at most 5,000 rows. A history sheet has one row per item per
+position:
+
+| Field | What it holds |
+|---|---|
+| `position` | The position's path, `Plant 1 > Unit 2 > Feed pump`. Levels that don't exist are made |
+| `position_id` | The position's own id in the other system, kept on it |
+| `class` | Its position class |
+| `item`, `serial`, `manufacturer`, `model`, `part_number` | What was fitted |
+| `external_id` | The item's own id in the other system, kept on it: rows with the same one are the same item, moved |
+| `fitted`, `removed` | The days it went in and came out (`removed` blank: still fitted) |
+| `failed`, `failure_mode` | Whether it came out because it failed, and how |
+
+A sheet with those headings (or their usual names) needs nothing else. For any
+other, `profile` says how to read it, by the name of a saved mapping or in
+full:
+
+```json
+{"columns": {"position": "Functional Loc.", "external_id": "Equipment",
+             "item": "Description of technical object", "fitted": "Start-up date",
+             "removed": "Date removed", "failed": "Damage code"},
+ "values": {"failed": {"B01": "yes", "PM02": "no", "*": "no"}},
+ "date_format": "day_first"}
+```
+
+`columns` gives each field's heading (`""`: don't read it; left out: go by its
+usual names). `values` says what a column's codes mean, `*` being any code not
+listed. `date_format` is `day_first`, `month_first`, `year_first` or `auto`.
+Save one with `workspace.save_import_profile` (`name`, `columns`, `values`,
+`date_format`); `list.import_profiles` lists them and every field;
+`workspace.remove_import_profile` takes one away.
+
+- **All or nothing.** Every row is checked first. With any problem nothing is
+  written, and the answer lists the problems by row and column. `dry_run` (the
+  default here) stops there and says what would be made.
+- **Sent again, nothing changes.** A row is found again by its id, else by the
+  same position, item and fitted date: `already_there` counts them. Nothing
+  here is written over; what the sheet says differently is in `notes`.
+- **Dates** are days in the workspace's time zone. `03/04/2021` could be two
+  days, so it is refused unless `date_format`, or another date in the sheet,
+  says which way round it is.
+
+The app's own routes: `POST /api/maintenance/import` (multipart: `file`,
+`kind`, `profile` as a name or JSON, `dry_run`), whose 422 also carries
+`problems` ([{rows, column, text}]) and `count`; `POST
+/api/maintenance/import/columns` (`file`, `kind`: the headings with examples
+and codes, and a suggested mapping); `GET` and `POST
+/api/maintenance/import/profiles`, `DELETE
+/api/maintenance/import/profiles/{id}`.
+
 ### Many maintenance changes in one call
 
 Reliafy Maintenance's write actions can run as one batch, `POST

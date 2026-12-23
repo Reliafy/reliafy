@@ -1,9 +1,10 @@
 # ImportPane
 
-A spreadsheet import as work in the table's room, not a dialog: a [`TablePane`](TablePane.md) with the steps under its heading and [`FormModal`](FormModal.md)'s footer at its foot. Two imports use it, and they look and behave alike:
+A spreadsheet import as work in the table's room, not a dialog: a [`TablePane`](TablePane.md) with the steps under its heading and [`FormModal`](FormModal.md)'s footer at its foot. Three imports use it, and they look and behave alike:
 
 - **Import worksheet…** and **Import maintenance plan…** (`RcmImportPane.jsx`), in the Explorer's table room on the RCM, FME(C)A or Maintenance tab, the tree kept beside it. Another tab closes it (asking first once a file is chosen).
 - **An RBD from an Excel workbook** that isn't laid out like the template (`RbdExcelImportPane.jsx`), in place of the RBD list at its full width, the page header kept above it.
+- **Import from a spreadsheet** (`SheetImportPane.jsx`): another system's records, in place of the work order list, or beside the tree from the Explorer's menu. Its last step is the check: what would be made, or the problems by row and column. Nothing is written until the button there is pressed.
 
 ## What it gives
 

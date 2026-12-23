@@ -829,14 +829,39 @@ class GraphStore:
                     "gone": gone}
 
 
-def scratch_copy(store, org: str) -> GraphStore:
+class RehearsalStore(GraphStore):
+    """A scratch copy for one long rehearsal (an import of thousands of rows): ``project``
+    writes an event to the graph and nowhere else (there is no log to replay, so each event
+    is projected once), and ``step`` undoes everything written inside it when it fails."""
+
+    def project(self, org: str, type: str, payload: dict) -> None:
+        projector = self._projectors.get(type)
+        if projector is None:
+            raise UnknownEvent(type)
+        self._generation += 1  # reads kept for the graph as it was (read_cache.py) are stale
+        projector(self, org, payload)
+
+    @contextlib.contextmanager
+    def step(self):
+        with self._lock:
+            self._conn.execute("SAVEPOINT step")
+            try:
+                yield
+            except BaseException:
+                self._conn.execute("ROLLBACK TO step")
+                self._conn.execute("RELEASE step")
+                raise
+            self._conn.execute("RELEASE step")
+
+
+def scratch_copy(store, org: str, kind: type[GraphStore] = GraphStore) -> GraphStore:
     """A throwaway in-memory copy of one organisation's graph, with the same
     projectors and an empty log of its own: changes made on it are checked
     and projected as on the real store, and never reach the real log. For a
     batch's dry run. Works from the SQLite graph and from Neo4j (both give the
-    same :meth:`GraphStore.snapshot` shape)."""
+    same :meth:`GraphStore.snapshot` shape). ``kind``: the store class to make."""
     nodes, edges = store.snapshot(org)
-    copy = GraphStore(":memory:", store._projectors, version=getattr(store, "version", 1))
+    copy = kind(":memory:", store._projectors, version=getattr(store, "version", 1))
     copy.load_snapshot(nodes, edges)
     return copy
 

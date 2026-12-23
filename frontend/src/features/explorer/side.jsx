@@ -2,6 +2,7 @@
 import { MissionsLanding } from "../../components/MissionTable.jsx";
 import { DraftPackagesPane, PackagePane } from "../../components/TaskTreeTable.jsx";
 import { commonHolder } from "../../explorerTasks.js";
+import SheetImportPane from "../../components/SheetImportPane.jsx";
 import TreeSheetPane from "../../components/TreeSheetPane.jsx";
 import MergeAssetPane from "../../components/MergeAssetPane.jsx";
 import { mergeSourceKind } from "../../assetMerge.js";
@@ -48,7 +49,13 @@ export function buildSide(scope) {
   ) : null;
   // Excel import and export: in the panel's place (Summary tab), its own screen on a phone.
   // One asset open: its branches only, never the whole register's tree.
-  const sheetSide = sheet && !tableOn ? (
+  const sheetSide = sheet?.start === "history" && !tableOn ? (
+    // Another system's export (items, failures…): not the tree's own sheet, so it has its own pane.
+    <div className="rw tt-side">
+      <SheetImportPane key={sheet.n} subject={data?.scope?.name || "Assets"} phone={phone} onClose={() => setSheet(null)}
+                       onDone={(text) => { setSheet(null); say(text, "ok", { fade: true }); load(); }} />
+    </div>
+  ) : sheet && !tableOn ? (
     <TreeSheetPane key={sheet.n} start={sheet.start} branch={sheet.branch} whole={!root} phone={phone} headingRef={sheetHeading}
                    readOnly={viewOnly || null} onClose={() => setSheet(null)}
                    onChanged={(text) => { say(text, "ok", { fade: true }); load(); }} />

@@ -80,7 +80,9 @@ def events(limit: int = 100, since: int | None = None, type: str | None = None,
            m: Maintenance = Depends(maintenance)) -> JSONResponse:
     """The workspace's recent events, newest first (each with its seq); since a
     seq reads forward from it; type keeps one event type."""
-    return _run(lambda: {"events": m.s.events(m.org, max(1, min(limit, 500)), since, type or None)})
+    from backend.maintenance.imports.events import brief
+
+    return _run(lambda: {"events": brief(m.s.events(m.org, max(1, min(limit, 500)), since, type or None))})
 
 
 @router.get("/skipped")

@@ -1,5 +1,5 @@
-"""``workspace.<action>`` (settings and the history import) and ``apply`` (many changes in one
-checked call).
+"""``workspace.<action>`` (settings, importing another system's records and the mappings kept for
+it) and ``apply`` (many changes in one checked call).
 """
 from typing import Annotated, Any, Literal
 
@@ -32,9 +32,26 @@ def maintenance_workspace(action: _choice(WORKSPACE), ctx: Context,
                           dry_run: bool | None = None,
                           sheet: Annotated[Literal["history", "tree", "failure_reports"] | None, Field(description=(
                               "import_history: history (default), tree (the asset tree) or failure_reports (past "
-                              "reports, one a row; columns: maintenance guide topic failures)."))] = None,
+                              "reports, one a row; columns: maintenance guide topic failures). "
+                              "save_import_profile: the kind of sheet it reads (history)."))] = None,
+                          upload_id: Annotated[str | None, Field(description=(
+                              "import_history, instead of rows: a CSV or .xlsx file sent with change upload_create "
+                              "(purpose dataset); history sheets. At most 5000 rows."))] = None,
+                          profile: Annotated[str | dict[str, Any] | None, Field(description=(
+                              "import_history: how the sheet is read. A saved mapping's name, or {columns: {field: "
+                              "the sheet's heading}, values: {field: {code: meaning}}, date_format: day_first | "
+                              "month_first | year_first | auto}. The fields: list.import_profiles."))] = None,
+                          name: Annotated[str | None, Field(description="The saved mapping's name.")] = None,
+                          columns: Annotated[dict[str, str] | None, Field(description=(
+                              "{field: the sheet's heading}, e.g. {position: 'Functional Loc.', fitted: 'Start-up "
+                              "date'}; '' leaves a field unread."))] = None,
+                          values: Annotated[dict[str, dict[str, str]] | None, Field(description=(
+                              "What codes mean: {failed: {B01: 'yes', PM02: 'no', '*': 'no'}}; '*' is every other "
+                              "code."))] = None,
+                          date_format: Annotated[str | None, Field(description=(
+                              "day_first, month_first, year_first, auto, or a pattern like DD/MM/YYYY."))] = None,
                           ) -> dict[str, Any]:
-    """The maintenance workspace as a whole: its time zone, and bringing an existing history or tree in."""
+    """The maintenance workspace as a whole: its time zone, and bringing another system's records in."""
     if action == "time_zone":
         user = _caller(ctx)
         m_for(ctx)  # Maintenance is on for this account
@@ -42,6 +59,15 @@ def maintenance_workspace(action: _choice(WORKSPACE), ctx: Context,
             return {"time_zone": time_zones.set_personal(_db(), user["uid"], time_zone)}
         except time_zones.BadTimeZone as err:
             raise ToolError(str(err)) from None
+    if action == "save_import_profile":
+        return run(m_for(ctx).save_import_profile, name, _d(sheet, "history"), columns, values, date_format)
+    if action == "remove_import_profile":
+        return run(m_for(ctx).remove_import_profile, name)
+    if (rows is None) == (upload_id is None):
+        raise ToolError("Give rows (the sheet's rows) or upload_id (a file sent with change upload_create), one of "
+                        "them.")
+    if sheet in ("tree", "failure_reports") and rows is None:
+        raise ToolError(f"The {sheet} sheet is given as rows.")
     if sheet == "tree":
         from backend.maintenance import hierarchy
 
@@ -55,10 +81,26 @@ def maintenance_workspace(action: _choice(WORKSPACE), ctx: Context,
 
         return run(report_import.run, m_for(ctx), [{str(k): str(v) for k, v in r.items()} for r in rows or []],
                    _d(dry_run, True), report_by(None, _caller(ctx)))
-    if len(rows) > importer.MAX_ROWS:
-        raise ToolError(f"At most {importer.MAX_ROWS} rows at a time.")
-    return run(importer.run, m_for(ctx), [{str(k): str(v) for k, v in r.items()} for r in rows],
-               _d(dry_run, True))
+    m = m_for(ctx)
+    if upload_id is not None:
+        from backend.mcp.actions.uploads import _untrusted_file
+        from backend.services import uploads
+
+        uid = _caller(ctx)["uid"]
+        try:
+            doc, data = uploads.read(_db(), upload_id, uid)
+        except uploads.UploadError as err:
+            raise ToolError(str(err)) from None
+        with _untrusted_file(uid):
+            given = run(importer.rows_from_file, data, doc["filename"])
+    else:
+        if len(rows) > importer.MAX_ROWS:
+            raise ToolError(f"At most {importer.MAX_ROWS} rows at a time.")
+        given = [{str(k): str(v) for k, v in r.items()} for r in rows]
+    out = run(importer.run, m, given, _d(dry_run, True), profile, _d(sheet, "history"))
+    if upload_id is not None and not out["dry_run"]:
+        uploads.delete(_db(), upload_id)
+    return out
 
 
 def maintenance_apply(

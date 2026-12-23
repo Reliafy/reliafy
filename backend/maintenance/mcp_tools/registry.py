@@ -22,7 +22,9 @@ GRAPH_TOOL_NAMES: list[str] = []
 #: Actions that answer but aren't in the maintenance tool's listing (its action enum is at its cap, Dec 2026):
 #: guide topic products names them, with their arguments (packages.set_overlap and get.package_strategy: topic plan).
 GUIDE_ONLY = frozenset({"products.changes", "products.apply", "products.undo", "products.revise",
-                        "products.follow_design", "packages.set_overlap", "get.package_strategy"})
+                        "products.follow_design", "packages.set_overlap", "get.package_strategy",
+                        # Mappings for sheets from other systems (Dec 2026): guide topic import names them.
+                        "list.import_profiles", "workspace.save_import_profile", "workspace.remove_import_profile"})
 # The one tool's table, as the REST layer and guide(action=...) read it: {"maintenance": (selector, table)}.
 TOOL_TABLES: dict = {}
 # Each area function (maintenance positions.…, ...): (function, selector or None, table or None, read?).

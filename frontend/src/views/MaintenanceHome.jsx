@@ -4,7 +4,7 @@
 import PositionClassInput from "../components/PositionClassInput.jsx";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { createMaintenancePosition, importMaintenanceSheet, setTeamTimeZone } from "../api.js";
+import { createMaintenancePosition, setTeamTimeZone } from "../api.js";
 import { Field, PositionPicker } from "../components/MaintenanceParts.jsx";
 import FormModal from "../components/ui/FormModal.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
@@ -121,24 +121,3 @@ export function NewPositionModal({ positions, parentId = null, parentName = "", 
   );
 }
 
-export function ImportModal({ onClose, onDone }) {
-  const [file, setFile] = useState(null);
-  const [preview, setPreview] = useState(null);
-  const check = async () => setPreview(await importMaintenanceSheet(file, true));
-  return (
-    <FormModal title="Import from a spreadsheet" submitLabel={preview ? "Import" : "Check it"} canSubmit={!!file}
-               onClose={onClose} onSubmit={async () => (preview ? onDone(await importMaintenanceSheet(file, false)) : check())}>
-      <p className="text-muted">
-        A CSV or Excel sheet, one row per item per position. Columns: position (a path like House &gt; Pool &gt; Pump),
-        and optionally class, item, serial, manufacturer, model, fitted, removed, failed (yes/no) and failure mode.
-        Every row is checked first; if any is wrong, nothing is imported.
-      </p>
-      <Field label="File"><input type="file" accept=".csv,.xlsx,.xlsm" onChange={(e) => { setFile(e.target.files[0] || null); setPreview(null); }} /></Field>
-      {preview && (
-        <p>It will make {preview.positions_created} position{preview.positions_created === 1 ? "" : "s"},{" "}
-          {preview.items_created} item{preview.items_created === 1 ? "" : "s"} and {preview.fitments} fitments,
-          {" "}{preview.failures} of them ending in a failure.</p>
-      )}
-    </FormModal>
-  );
-}

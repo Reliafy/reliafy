@@ -3,6 +3,8 @@ to the MCP server's instructions for people who have Maintenance, and the
 how-tos ``maintenance guide`` returns on demand (one topic at a time, so the
 tool descriptions stay about the tools)."""
 
+from backend.maintenance.imports.guide import IMPORT_TOPIC
+
 # Added to the server's instructions at initialize, only for people who may
 # use Maintenance (everyone else never sees the maintenance tool).
 INSTRUCTIONS = """\
@@ -38,7 +40,7 @@ or part is. Connections: what feeds what, for redundancy, impact and generated R
 things) are fitted to positions; every fitment is history and a row of life data.
 Start with maintenance overview (the position tree, what's due, open work, short spares, the time zone and \
 today). Read maintenance guide (args {topic}) for how-tos: model, register, plan, operating_plan, forecast, run, learn, decide, data, classes, \
-conditions, structure, signals, failures, products, apply. \
+conditions, structure, signals, failures, products, import, apply. \
 Reads are maintenance get.<kind> / list.<kind>; changes are maintenance <area>.<action>, and guide(action='maintenance.<action>') gives \
 what each takes. Many changes at once (a branch with its RCM, a bulk \
 edit): maintenance apply runs a list of those actions in one checked call (topic apply). Retired things restore.
@@ -122,7 +124,7 @@ topic.
 part_id, or an existing item_id), with on = the date it went in ('2022' if that's all that's known). Earlier \
 items: maintenance fitments.add_past. A spare that isn't fitted anywhere: maintenance items.create (with \
 location_id to place it in a store). A whole history from a spreadsheet: maintenance workspace.import_history \
-(dry run first). A whole tree from a spreadsheet (one row per position: Path 'Plant > Unit 2 > Pump A', Name, \
+(dry run first; another system's headings, codes and ids: topic import). A whole tree from a spreadsheet (one row per position: Path 'Plant > Unit 2 > Pump A', Name, \
 Tag, Position class, Description, Location path, Fitted item, Item serial / part number / manufacturer / model, \
 Item class path, Installed on, optional Counter unit + Reading + Read on: a hand-read counter and its reading): \
 maintenance workspace.import_history with sheet 'tree'; maintenance list.tree \
@@ -986,6 +988,7 @@ offset). get.item and get.position say which product an item or position belongs
 - A design's tasks are its maintenance programme, with their LSA records (tasks.set_resources): they never fall \
 due, raise no work orders and join no work packages (list.task_table says why_not). Items built later carry \
 copies, resources included, which do."""),
+    "import": IMPORT_TOPIC,
 }
 
 # Graph queries in Cypher (#423): only for the people allowed them

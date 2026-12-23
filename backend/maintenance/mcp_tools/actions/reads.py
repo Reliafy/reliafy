@@ -295,7 +295,9 @@ def maintenance_list(kind: _choice(LIST_KINDS), ctx: Context,
             seq = None if since is None else int(since)
         except ValueError:
             raise ToolError("events: since is a seq (a whole number).") from None
-        return {"events": run(m.s.events, m.org, _d(limit, 100), seq, type or None)}
+        from backend.maintenance.imports.events import brief
+
+        return {"events": brief(run(m.s.events, m.org, _d(limit, 100), seq, type or None))}
     if kind == "failure_reports" and format == "sheet":
         from backend.maintenance import report_import
         from backend.mcp_server import DATA_NOTICE
@@ -321,6 +323,10 @@ def maintenance_list(kind: _choice(LIST_KINDS), ctx: Context,
                    failure_mode_id, q or "", type or None, _d(limit, 100))
     if kind == "products":
         return run(m.products)
+    if kind == "import_profiles":
+        from backend.maintenance.imports import fields as import_fields
+
+        return {"profiles": run(m.import_profiles), "kinds": [k.view() for k in import_fields.KINDS.values()]}
     if kind == "product_items":
         return run(m.product_items, product_id)
     if kind == "items_overview":

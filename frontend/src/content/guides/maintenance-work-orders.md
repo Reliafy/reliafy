@@ -57,9 +57,24 @@ few words what needs doing, pick the type (corrective, preventive, inspection
 or other) and, if you know it, when it's due. You can also open one from a
 position's own page.
 
-A spreadsheet of past work (one row per item per position, with when it was
-fitted, removed or failed) goes in with **Import from a spreadsheet**. Every
-row is checked first; if any row is wrong, nothing is imported.
+### Bring in what another system knows
+
+**Import from a spreadsheet** takes the export as it is, with its own headings
+and codes. One row is one item at one position: when it was fitted, when it
+came out, and whether it had failed.
+
+1. **Choose the file** (CSV or Excel, at most 5,000 rows).
+2. **Say what the columns are.** Headings the app knows are matched for you;
+   pick the rest. Codes such as `B01` need a word each: did it fail, or not?
+   If the dates could be read two ways (03/04/2021), say which comes first,
+   day or month. Give the mapping a name and the next export starts from it.
+3. **Check, then import.** You see what would be made, and nothing is written
+   yet. A problem names its row and column; fix the sheet and choose it again.
+   With any row wrong, nothing is imported.
+
+Map the other system's own ids too, if the export has them. They're kept on
+the positions and items, you can search by them, and a row is found again even
+after a rename. The same file twice adds nothing the second time.
 
 ## Close it: say what was done
 

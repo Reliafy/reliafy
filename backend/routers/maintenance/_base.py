@@ -121,7 +121,9 @@ def _run(fn, *args, **kwargs) -> JSONResponse:
     except photos_mod.Busy as err:
         return JSONResponse(status_code=503, content={"detail": client_message(err)}, headers={"Retry-After": "30"})
     except (Invalid, photos_mod.BadPhoto) as err:
-        return JSONResponse(status_code=422, content={"detail": client_message(err)})
+        # A sheet's problems also come as a list, by row and column (imports/problems.py).
+        listed = {"problems": err.problems, "count": err.count} if hasattr(err, "problems") else {}
+        return JSONResponse(status_code=422, content={"detail": client_message(err), **listed})
 
 
 def _work_management_on() -> None:

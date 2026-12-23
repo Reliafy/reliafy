@@ -673,7 +673,7 @@ class ReadingOps:
         wos.sort(key=lambda w: w["number"], reverse=True)
         kids = sorted(self.s.inn(self.org, id, "PART_OF"), key=lambda c: c["name"].lower())
         return {
-            "id": p["id"], "name": p["name"], "tag": p.get("tag", ""),
+            "id": p["id"], "name": p["name"], "tag": p.get("tag", ""), "external_id": p.get("external_id", ""),
             "position_class": p.get("position_class", ""), "description": p.get("description", ""),
             # The class it groups under (position_class above is the free text as written):
             # the design position it implements when built from a product, else that text.

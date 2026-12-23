@@ -19,7 +19,7 @@ import Tabs, { panelId, tabId } from "../components/ui/Tabs.jsx";
 import { PlusIcon, RowActions, RowLink, RowMore, rowOpen } from "../components/LibRows.jsx";
 import { CancelWorkOrder } from "./MaintenanceWorkOrder.jsx";
 import { DueChip, LocationPicker, Proposals, flatten, fmtDate } from "../components/MaintenanceParts.jsx";
-import { ImportModal, NewPositionModal, SubjectCell, TimeZoneNudge } from "./MaintenanceHome.jsx";
+import { NewPositionModal, SubjectCell, TimeZoneNudge } from "./MaintenanceHome.jsx";
 import {
   DUE_HORIZON_KEY, ORDER_TABS, createDetail, createLabel, createPlan, daysLate, doneText, dueDays, dueHorizon, dueHorizonParams,
   dueSearchText, groupDue,
@@ -35,6 +35,8 @@ import LoadFailed from "../components/LoadFailed.jsx";
 import { plainLoadError } from "../components/loadFailed.js";
 import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
+import SheetImportPane from "../components/SheetImportPane.jsx";
+import Toast from "../components/ui/Toast.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 
 const HELP = { guide: "maintenance-work-orders" };
@@ -63,7 +65,10 @@ export default function MaintenanceOrders() {
 
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const [modal, setModal] = useState(null); // "position" | "import" | "wo"
+  const [modal, setModal] = useState(null); // "position" | "wo"
+  const [importing, setImporting] = useState(false); // another system's sheet, in the list's place
+  const [said, setSaid] = useState(null);
+  const phone = usePhone();
   const [due, setDue] = useState(null);
   const [locations, setLocations] = useState(null);
   const [inArea, setInArea] = useState(null);
@@ -123,11 +128,14 @@ export default function MaintenanceOrders() {
         purpose="Work orders raised by your tasks and packages, and the ones added by hand."
         help={HELP}
         primary={data?.tree?.length > 0 ? <button onClick={() => setModal("wo")}><PlusIcon /> New work order</button> : null}
-        actions={<button className="secondary" onClick={() => setModal("import")}>Import from a spreadsheet</button>}
+        actions={<button className="secondary" onClick={() => setImporting(true)}>Import from a spreadsheet</button>}
       />
       {error && !loadError && <Callout tone="danger">{plainLoadError(error)}</Callout>}
       {data && <TimeZoneNudge zone={data.time_zone} onSet={refresh} />}
-      {data === null ? (
+      {importing ? (
+        <SheetImportPane subject={ORDERS_LABEL} phone={phone} onClose={() => setImporting(false)}
+                         onDone={(text) => { setImporting(false); setSaid(text); refresh(); }} />
+      ) : data === null ? (
         loadError ? <LoadFailed what="Couldn't load your work orders." error={loadError} onRetry={refresh} />
           : <Loading card />
       ) : data.tree.length === 0 ? (
@@ -162,6 +170,7 @@ export default function MaintenanceOrders() {
         </>
       )}
 
+      {said && <Toast message={said} duration={8000} onClose={() => setSaid(null)} />}
       {modal === "position" && (
         <NewPositionModal
           positions={positions}
@@ -173,7 +182,6 @@ export default function MaintenanceOrders() {
         <NewWorkOrderModal positions={positions} onClose={() => setModal(null)}
                            onDone={(wo) => navigate(workOrderPath(wo.id))} />
       )}
-      {modal === "import" && <ImportModal onClose={() => setModal(null)} onDone={() => { setModal(null); refresh(); }} />}
     </div>
   );
 }
