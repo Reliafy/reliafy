@@ -82,6 +82,7 @@ def _digest(work_orders: list[dict], overdue: list[dict], proposals=(), short_sp
 def _run_org(db, store, org: str, result: dict, dry_run: bool, email_service) -> None:
     """The daily run for one organisation: its work orders, refits and digest."""
     m = Maintenance(store, org, "scheduler", limited=False, time_zone=time_zones.of_owner(db, org))
+    m.system = True  # no approval rule holds what falls due
     m.by_notice = True  # a task or package with its own notice is raised that many days before (working_days.py)
     if dry_run:
         # A task in an active work package goes on its package's work order, not its own.
@@ -136,6 +137,7 @@ def _approval_reminders(db, store) -> int:
     for org in store.orgs_with("ApprovalRequest"):
         try:
             m = Maintenance(store, org, "scheduler", limited=False, time_zone=time_zones.of_owner(db, org))
+            m.system = True
             reminded += len(m.remind_approvals())
         except Exception:  # noqa: BLE001 - one team's trouble mustn't stop the others'
             logger.exception("approval reminders failed for %s", org)

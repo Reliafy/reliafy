@@ -16,13 +16,15 @@ import inspect
 from types import SimpleNamespace
 
 from backend.maintenance import apply as apply_mod
+from backend.maintenance import write_classes
+from backend.maintenance.approvals import gate
 from backend.maintenance.core.errors import Invalid, WorkManagementOff, work_management_on
 
 
 @functools.lru_cache(maxsize=1)
 def _areas() -> dict:
     """{"positions": (function, its table, its argument model, the name it takes the request by)}, for
-    every area whose actions write. The MCP modules are imported on first use: they import the service."""
+    every area with an action that writes. The MCP modules are imported on first use: they import the service."""
     from mcp.server.mcpserver import Context
     from mcp.server.mcpserver.utilities.func_metadata import func_metadata
 
@@ -32,21 +34,25 @@ def _areas() -> dict:
 
     out = {}
     for area in AREA_FUNCTIONS:
-        if area.table is None or area.selector != "action" or area.annotations is not _WRITE:
+        name = area.name[len("maintenance_"):]
+        if area.table is None or area.selector != "action" or not (
+                area.annotations is _WRITE or any(do.startswith(f"{name}.") for do in write_classes.WRITES_WHEN)):
             continue
         asks = [p.name for p in inspect.signature(area.fn).parameters.values() if p.annotation is Context]
-        out[area.name[len("maintenance_"):]] = (area.fn, area.table, func_metadata(area.fn, skip_names=asks), asks)
+        out[name] = (area.fn, area.table, func_metadata(area.fn, skip_names=asks), asks)
     return out
 
 
 def tables() -> dict:
     """The write areas' tables, as :func:`apply.parse` takes them."""
-    return {f"maintenance_{name}": ("action", table) for name, (_, table, _, _) in _areas().items()}
+    reading = {do.split(".")[0] for do in write_classes.WRITES_WHEN}
+    return {f"maintenance_{name}": ("action", table) for name, (_, table, _, _) in _areas().items() if name not in reading}
 
 
-def parse(changes) -> list[dict]:
-    """The changes checked for shape (apply.parse): each a write action a batch may carry."""
-    return apply_mod.parse(changes, tables())
+def parse(changes, kept=()) -> list[dict]:
+    """The changes checked for shape (apply.parse): each a write action a batch may carry, or one of ``kept``,
+    held for approval earlier: any one write action, or a change made on a screen (``app.…``)."""
+    return apply_mod.parse(changes, tables(), kept)
 
 
 def _caller(m) -> SimpleNamespace:
@@ -57,7 +63,9 @@ def _caller(m) -> SimpleNamespace:
     return SimpleNamespace(request_context=SimpleNamespace(request=SimpleNamespace(state=state, base_url="")))
 
 
-def _call(ctx):
+def _call(m):
+    ctx = _caller(m)
+
     def call(area: str, action: str, args: dict):
         from mcp.server.mcpserver.exceptions import ToolError
         from pydantic import ValidationError
@@ -65,6 +73,11 @@ def _call(ctx):
         from backend.mcp_actions import check
         from backend.mcp_server import _validation_message
 
+        if area == gate.SCREEN_AREA:
+            again = gate.SCREENS.get(action)
+            if again is None:
+                raise Invalid("This change can't be made any more. Make it again.")
+            return again(m, args)
         fn, table, meta, asks = _areas()[area]
         if area == "work_orders" and not work_management_on():
             raise WorkManagementOff()
@@ -90,4 +103,4 @@ def _call(ctx):
 def run(m, ops: list[dict], dry: bool = True) -> dict:
     """Run parsed changes in order on ``m``, stopping at the first that fails: apply.run_pass's answer
     ({results, failed})."""
-    return apply_mod.run_pass(ops, _call(_caller(m)), m, "stop", dry=dry)
+    return apply_mod.run_pass(ops, _call(m), m, "stop", dry=dry)

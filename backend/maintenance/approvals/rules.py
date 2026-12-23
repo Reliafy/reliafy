@@ -192,6 +192,13 @@ def joined(names: list[str], last: str = "and") -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} {last} {names[-1]}" if names else ""
 
 
+def asked_name(ask: dict) -> str:
+    """Who an ask of a step is to, in a sentence: the group, or people by name ("Eli or Fay" when either will do)."""
+    people = [p["name"] or "Someone who has left" for p in ask.get("people") or []]
+    either = not ask.get("group_id") and len(people) > 1 and ask["need"] == ANY
+    return joined(people, "or") if either else ask["name"]
+
+
 def problems(rule: dict, groups: dict, team: Team) -> list[str]:
     """Why a rule can't be met by the people it names now: each a sentence saying what to do."""
     out = []

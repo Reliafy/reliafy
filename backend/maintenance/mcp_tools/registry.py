@@ -27,7 +27,7 @@ GUIDE_ONLY = frozenset({"products.changes", "products.apply", "products.undo", "
                         "visits.defer", "visits.skip", "visits.put_back", "visits.set_notice", "visits.set_non_working",
                         "visits.set_working_days", "visits.spread", "get.visit", "get.visit_history",
                         "get.service_return", "get.working_days",
-                        "approvals.answer", "approvals.withdraw", "get.approval", "list.approvals",
+                        "approvals.send", "approvals.answer", "approvals.withdraw", "get.approval", "list.approvals",
                         # topic failures
                         "failure_reports.give", "failure_reports.add_note", "failure_reports.attach", "failure_reports.detach",
                         "failure_reports.plan_check",
@@ -44,6 +44,8 @@ READ_KEYS: set = set()
 # Each action tool's body (the argument check and the work, without the MCP
 # server's gating, slots and usage log): what maintenance apply runs per operation.
 BODIES: dict = {}
+# {"action": run(ctx, action, args)}: one action as a call to the tool runs it, for approvals.send.
+RUN: dict = {}
 # The server's own tools/list handler and our instructions middleware, to put back in unregister.
 _ORIGINAL: dict = {}
 
@@ -107,6 +109,7 @@ def register() -> None:
     from pydantic import ValidationError
 
     from backend.maintenance.access import allowed, graph_query_allowed
+    from backend.maintenance.mcp_tools import gate as _gate, shared
     from backend.maintenance.mcp_tools.shared import work_orders_gate
     from backend.maintenance.mcp_tools.tools import AREA_FUNCTIONS
     from backend.maintenance.service import work_management_on
@@ -162,13 +165,14 @@ def register() -> None:
             kwargs = metas[name].validate_arguments({**args, selector: verb} if selector else args)
         except ValidationError as exc:
             raise ToolError(_validation_message("action", action, exc, {}) + _pointer("maintenance", action)) from None
-        result = AREAS[name][0](ctx=ctx, **kwargs)
+        result = _gate.call(shared.m_for, ctx, action, args, lambda: AREAS[name][0](ctx=ctx, **kwargs))
         if isinstance(result, Image):  # a photo: the image itself, with a line saying what it is
             return CallToolResult(content=[result.to_image_content()], structured_content={
                 "photo_id": kwargs.get("photo_id"), "size": kwargs.get("size"),
                 "note": "The photo is this result's image."})
         return result
 
+    RUN["action"] = run_action
     READ_KEYS.update(reads)
     graph_actions = frozenset(GRAPH_TOOL_NAMES)
     # Answered but not listed (the action enum is at its cap): guide topic products names them.
@@ -261,6 +265,7 @@ def unregister() -> None:
     AREAS.clear()
     MODELS.clear()
     BODIES.clear()
+    RUN.clear()
     lowlevel = mcp._lowlevel_server
     if "tools/list" in _ORIGINAL:
         lowlevel._request_handlers["tools/list"] = _ORIGINAL.pop("tools/list")

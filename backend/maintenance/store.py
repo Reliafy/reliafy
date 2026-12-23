@@ -838,6 +838,7 @@ def scratch_copy(store, org: str) -> GraphStore:
     nodes, edges = store.snapshot(org)
     copy = GraphStore(":memory:", store._projectors, version=getattr(store, "version", 1))
     copy.load_snapshot(nodes, edges)
+    copy.scratch = True  # what's written on it is a trial (approvals/gate.py)
     return copy
 
 

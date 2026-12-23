@@ -1,5 +1,5 @@
-"""What the approval tests share: a team of made-up people, a Maintenance acting as one of them, and a
-small stand-in for drafts of plan changes."""
+"""What the approval tests share: a team of made-up people, a Maintenance acting as one of them, and
+drafts of plan changes to send."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from datetime import date
 
 from backend.maintenance import service
 from backend.maintenance.approvals import people
-from backend.maintenance.service import PROJECTORS, Invalid, Maintenance
+from backend.maintenance.service import PROJECTORS, Maintenance
 from backend.maintenance.store import GraphStore
 
 ORG = "team:plant"
@@ -35,6 +35,12 @@ class Crew:
         m.signed_in = {"uid": uid, "name": uid.title()}
         return m
 
+    def system(self) -> Maintenance:
+        """Reliafy's own work, which no rule holds: for what changes meanwhile."""
+        m = self.acting("scheduler")
+        m.system = True
+        return m
+
     def task(self, task_id: str) -> dict:
         return self.acting("alex").explain_task(task_id)["task"]
 
@@ -60,40 +66,27 @@ class Crew:
         return self.on("dana").save_approval_rule(rule)["id"]
 
 
+def change(task_id: str, **fields) -> dict:
+    """One change to a task, as a draft or a call to the tool holds it."""
+    return {"do": "tasks.update", "args": {"task_id": task_id, **fields}}
+
+
 class Drafts:
-    """Drafts of plan changes, as approvals use them: a list of changes issued whole, or not at all."""
+    """Drafts of plan changes, to be sent for approval."""
 
-    def __init__(self, monkeypatch):
-        self.changes, self.touches, self.state, self.issued, drafts = {}, {}, {}, [], self
+    def __init__(self, crew: Crew):
+        self.crew = crew
 
-        def issue_draft(m, draft_id, approval_id=None):
-            if draft_id not in drafts.changes:
-                raise Invalid("That draft isn't there any more.")
-            if not m.approval_allows(approval_id, "plan_change", draft_id=draft_id):
-                raise Invalid("That approval isn't for this draft.")
-            for change in drafts.changes[draft_id]:
-                change(m._rehearsal())  # all of it is tried before any of it is written
-            for change in drafts.changes[draft_id]:
-                change(m)
-            drafts.issued.append((draft_id, approval_id, m.actor))
-            return {"id": draft_id}
+    def open(self, *changes, by: str = "alex", title: str = "A draft") -> str:
+        """A draft of these changes; its id."""
+        return self.crew.on(by).open_draft(title, list(changes))["id"]
 
-        def mark_draft_sent(m, draft_id, approval_id=None, note=""):
-            if drafts.state.get(draft_id) != "open":
-                raise Invalid("There's no open draft to send.")
-            drafts.state[draft_id] = ("sent", approval_id)
+    def state(self, draft_id: str) -> tuple:
+        node = self.crew.store.node(ORG, draft_id)
+        return node["status"], node.get("approval_id")
 
-        def return_draft(m, draft_id, note=""):
-            if drafts.state[draft_id] == "open":
-                raise Invalid("Only a draft waiting for approval can be sent back.")
-            drafts.state[draft_id] = "open"
-
-        for name, method in {"issue_draft": issue_draft, "mark_draft_sent": mark_draft_sent, "return_draft": return_draft,
-                             "draft": lambda m, draft_id: {"id": draft_id, "changes": [draft_id]},
-                             "draft_context": lambda m, changes: drafts.touches[changes[0]]}.items():
-            monkeypatch.setattr(Maintenance, name, method, raising=False)
-
-    def open(self, draft_id: str, *changes, touches=None) -> str:
-        """A draft of these changes, each ``f(m)``; ``touches``: its context (nothing in particular)."""
-        self.changes[draft_id], self.touches[draft_id], self.state[draft_id] = list(changes), touches or {}, "open"
-        return draft_id
+    @property
+    def issued(self) -> list[tuple]:
+        """What was issued: (the draft, the request it was approved on, who asked for it)."""
+        return [(e["payload"]["id"], e["payload"]["approval_id"], e["payload"]["by"])
+                for e in self.crew.store.log.since(0) if e["type"] == "plan_draft.issued"]

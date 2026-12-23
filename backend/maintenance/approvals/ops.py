@@ -6,13 +6,14 @@ import json
 import logging
 
 from backend.maintenance.approvals import kinds as _kinds
+from backend.maintenance.approvals.gate import GateOps
 from backend.maintenance.approvals import requests as _requests
 from backend.maintenance.approvals import rules as _rules
 from backend.maintenance.approvals import words as _words
 from backend.maintenance.approvals.people import Team, is_team
 from backend.maintenance.approvals.projectors import ABOUT, INBOX, WAITS
 from backend.maintenance.approvals.requests import APPROVE, REJECT, SEND_BACK, WAITING, Standing
-from backend.maintenance.approvals.setup_ops import PAST_LIMIT_WHY, ApprovalSetupOps, NotYours
+from backend.maintenance.approvals.setup_ops import ApprovalSetupOps, NotYours
 from backend.maintenance.core.errors import Changed, Invalid, NotFound
 from backend.maintenance.core.helpers import _text, _utc_now
 from backend.maintenance.store import new_id, scratch_copy
@@ -26,7 +27,17 @@ SHOWN = 200  # requests one list gives
 MAX_SAYS, SAID = 100, 300  # lines saying what changes, and characters of each, shown on a request
 
 
-class ApprovalOps(ApprovalSetupOps):
+def _same_change(r: dict, kind: str, context: dict, subject: dict, draft_id: str | None) -> bool:
+    """Whether a waiting request is for the same change already: the same draft, or the same thing changed on
+    its own (two changes to one task, each waiting, would undo each other)."""
+    if draft_id and r["draft_id"] == draft_id:
+        return True
+    if context.get("one_change"):
+        return bool(r["context"].get("one_change")) and r["subject"]["id"] == subject["id"]
+    return not draft_id and not r["draft_id"] and r["subject"]["id"] == subject["id"] and r["kind"] == kind
+
+
+class ApprovalOps(GateOps, ApprovalSetupOps):
 
     # ---- reading them ---------------------------------------------------------------
 
@@ -205,22 +216,23 @@ class ApprovalOps(ApprovalSetupOps):
         return {"id": id, "name": str(name)[:200], "label": node["label"] if node else given.get("label")}
 
     def _ask(self, kind, context, subject: dict, draft_id, reason: str, asked_by: dict, after: bool = False,
-             replaces: dict | None = None) -> dict:
-        context = context or {}
+             replaces: dict | None = None, first=None, do=None) -> dict:
+        """``first()`` runs once everything is checked, just before the request is written (opening the
+        draft it sends); ``do(request id)`` makes a change that is approved after, else its kind's handler."""
+        context, reason = context or {}, _text(reason, "reason", max_len=TEXT)
         plan = self._approval_plan(kind, context)
         facts = plan["facts"]
-        if facts["past_limit"] and not any("past_limit" in r["what"] for r in plan["rules"]):
-            raise Invalid(PAST_LIMIT_WHY)
+        if plan["refused"]:
+            raise Invalid(plan["refused"])
         if not plan["steps"]:
             raise Invalid("No approval rule covers this, so it doesn't need approval." + (
                 " Withdraw the request, then make the change." if replaces else " Go ahead and make the change."))
         if after and not plan["after"]:
             raise Invalid("This can't be done before it's approved: a rule that covers it doesn't allow "
                           "“do it now, approve after”.")
-        same = next((r for r in self._waiting_requests() if r["id"] != (replaces or {}).get("id") and (
-            r["draft_id"] == draft_id if draft_id else r["subject"]["id"] == subject["id"] and r["kind"] == kind
-            and not r["draft_id"])), None)
-        if same:
+        same = next((r for r in self._waiting_requests() if r["id"] != (replaces or {}).get("id")
+                     and _same_change(r, kind, context, subject, draft_id)), None)
+        if same and not (after and same["after"]):
             raise Changed(f"{same['subject']['name']} is already waiting for approval, sent by "
                           f"{same['asked_by']['name']}. Withdraw that request first.")
         try:
@@ -233,11 +245,14 @@ class ApprovalOps(ApprovalSetupOps):
         if replaces is not None:
             authors = list(dict.fromkeys([*replaces["authors"], *authors]))
             if replaces["status"] == WAITING:
-                self._end_request(replaces, "Sent again.")
+                self._end_request({**replaces, "again": True}, "Sent again.")
         team, id = self._need_team(), new_id()
         asked = _kinds.KINDS[kind].asked
+        if first:
+            first()
         if asked and not after:
-            asked(self, {"id": id, "draft_id": draft_id, "subject": subject, "context": kept, "reason": reason})
+            asked(self, {"id": id, "draft_id": draft_id, "subject": subject, "context": kept, "reason": reason,
+                         "replaces": (replaces or {}).get("id")})
         about = [subject["id"], draft_id, *(i for key in ("task_ids", "package_ids", "work_order_ids", "position_ids",
                                                          "location_ids", "item_ids") for i in kept.get(key) or [])]
         self._emit("approval.requested", {
@@ -248,16 +263,61 @@ class ApprovalOps(ApprovalSetupOps):
             "replaces": (replaces or {}).get("id"), "about": list(dict.fromkeys(a for a in about if a))[:MAX_ABOUT],
             "sent_by": self._person(self.actor), "on": self.today(), "at": _utc_now()})
         if after:
+            self._do_now(id, do)
+        return self.approval_request(id)
+
+    def _do_now(self, id: str, do) -> None:
+        """Make a change whose approval comes after. One that can't be made takes its request back, so
+        nobody is asked about something that never happened."""
+        def undone(why: str) -> None:
+            self._emit("approval.withdrawn", {"id": id, "reason": f"It couldn't be done: {why}"[:TEXT],
+                                              **self._signed(self._person(self.actor))})
+        if do is None:
             why = self._carry_out(self._approval(id))
             if why:
-                self._emit("approval.withdrawn", {"id": id, "reason": f"It couldn't be done: {why}",
-                                                  **self._signed(self._person(self.actor))})
+                undone(why)
                 raise Invalid(why)
-        return self.approval_request(id)
+            return
+        try:
+            do(id)
+        except Exception as err:  # noqa: BLE001 - whatever stopped it is still what's answered
+            undone(str(err) if isinstance(err, Invalid) else "something went wrong.")
+            raise
+        self._emit("approval.finished", {"id": id, "ok": True, "why": "", **self._signed(self._person(self.actor))})
+
+    def _ask_after(self, kind, context: dict, subject: dict, draft_id, reason: str, write, refused) -> tuple[dict, object]:
+        """Make a change now and ask for its approval: (the request, the change's own answer)."""
+        class Refused(Exception):
+            pass
+
+        told: dict = {}
+
+        def do(id: str) -> None:
+            told["answer"] = write(id)
+            if refused(told["answer"]):
+                raise Refused
+
+        if subject.get("id") is None:  # something new, with no draft to be about: by its name
+            subject = {**subject, "id": new_id()}
+        try:
+            request = self._ask(kind, context, subject, draft_id, reason, self._person(self.actor), after=True, do=do)
+        except Refused:
+            return {}, told["answer"]
+        return request, told["answer"]
 
     def _end_request(self, r: dict, reason: str) -> None:
         self._emit("approval.withdrawn", {"id": r["id"], "reason": reason, **self._signed(self._person(self.actor))})
         self._ended(r, reason)
+
+    def _withdraw_request_of(self, draft: dict, note: str) -> None:
+        """A draft waiting for approval is being given up: so is its request."""
+        r = self.s.node(self.org, draft.get("approval_id") or "", "ApprovalRequest")
+        if r is None or r["status"] != WAITING:
+            return
+        if not self._sent_by_me(r):
+            self._approval_admin("withdraw someone else's request")
+        self._emit("approval.withdrawn", {"id": r["id"], "reason": _text(note, "reason", max_len=TEXT),
+                                          **self._signed(self._person(self.actor))})
 
     def _ended(self, r: dict, reason: str) -> None:
         """A request ended without a yes: tell whatever holds the change (a draft opens again)."""
@@ -356,7 +416,7 @@ class ApprovalOps(ApprovalSetupOps):
         kind = _kinds.KINDS.get(r["kind"])
         if kind is None or kind.approved is None:
             return None  # nothing runs: whoever asked goes ahead (approval_allows)
-        why, tried = None, kind.all_or_nothing
+        why, tried = None, kind.all_or_nothing or bool(r["draft_id"])  # a draft is issued whole, or not at all
         try:
             if not tried:
                 kind.approved(self._rehearsal(), r)
@@ -369,7 +429,7 @@ class ApprovalOps(ApprovalSetupOps):
         except Exception:  # noqa: BLE001 - the yes is recorded: say the change wasn't made, and let it be tried again
             logger.exception("an approved change couldn't be made (%s)", r["kind"])
             why = "Something went wrong while making the change. " + (
-                "Look at what it changes before you try again." if tried and not kind.all_or_nothing else
+                "Look at what it changes before you try again." if tried and not (kind.all_or_nothing or r["draft_id"]) else
                 "Nothing was changed. Try again.")
         self._emit("approval.finished", {"id": r["id"], "ok": why is None, "why": why or "",
                                          **self._signed(self._person(self.actor))})
@@ -395,12 +455,13 @@ class ApprovalOps(ApprovalSetupOps):
         self._carry_out(r)
         return self.approval_request(r["id"])
 
-    def approval_allows(self, approval_id: str | None, kind: str, draft_id: str | None = None,
+    def approval_allows(self, approval_id: str | None, kind: str | None, draft_id: str | None = None,
                         subject_id: str | None = None) -> bool:
         """Whether an approval covers what is about to be done: given for this kind of change, to this
-        draft or subject, and not used yet. For whoever writes the change, as the last check before it."""
+        draft or subject, and not used yet. For whoever writes the change, as the last check before it.
+        ``kind`` None: whatever its draft holds."""
         r = self.s.node(self.org, str(approval_id or ""), "ApprovalRequest")
-        if r is None or kind not in r["kinds"] or (r["carried"] or {}).get("ok"):
+        if r is None or (kind and kind not in r["kinds"]) or (r["carried"] or {}).get("ok"):
             return False
         if r["status"] != _requests.APPROVED and not (r["after"] and r["status"] == WAITING):
             return False

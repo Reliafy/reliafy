@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from backend.maintenance.approvals import kinds as _kinds
 from backend.maintenance.approvals import requests as _requests
-from backend.maintenance.approvals.rules import ALL, ANY, joined
+from backend.maintenance.approvals.rules import ALL, ANY, asked_name, joined
 
 STATUS_WORDS = {_requests.WAITING: "Waiting", _requests.APPROVED: "Approved", _requests.REJECTED: "Rejected",
                 _requests.SENT_BACK: "Sent back", _requests.WITHDRAWN: "Withdrawn"}
@@ -27,6 +27,11 @@ def step_text(ask: dict, name: str) -> str:
     """"Reliability (any one)"; one person by name needs no more than the name."""
     alone = not ask.get("group_id") and len(ask.get("people") or []) == 1
     return name if alone else f"{name} ({need_text(ask['need'])})"
+
+
+def who_in_order(steps: list[dict]) -> str:
+    """Who is asked, step by step: "Reliability, then Operations supervisors and Compliance"."""
+    return ", then ".join(joined([asked_name(a) for a in step["asks"]]) for step in steps)
 
 
 def when_texts(rule: dict, currency: str) -> list[str]:

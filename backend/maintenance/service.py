@@ -98,6 +98,7 @@ from backend.maintenance import first_dates as _first_dates
 from backend.maintenance import job_needs as _job_needs
 from backend.maintenance import part_returns as _part_returns
 from backend.maintenance import follow_ups as _follow_ups
+from backend.maintenance.approvals import gate as _gate
 from backend.maintenance.approvals.ops import ApprovalOps
 from backend.maintenance.plan_drafts import PlanDraftOps
 from backend.maintenance.plans import PlanOps
@@ -283,6 +284,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
         # Where positions are and locations' paths, worked out once per read
         # (cleared by every change).
         self._memo: dict = {}
+        self._gate_state()  # where its changes stand with the team's approval rules (approvals/gate.py)
 
     def today(self) -> str:
         """Today's date in the workspace's time zone, as ISO text (the day the change
@@ -356,6 +358,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
     def _emit(self, type: str, payload: dict) -> None:
         if not self._checked:
             self.check_limits()
+        _gate.check(self, type, payload)
         self._memo.clear()
         # An Apply to built items (design_apply.py) tags every event it writes with its apply_id.
         tag = getattr(self, "_event_tag", None)

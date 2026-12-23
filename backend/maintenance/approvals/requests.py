@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from backend.maintenance.approvals.people import Team
-from backend.maintenance.approvals.rules import ALL, joined, met, uids_of
+from backend.maintenance.approvals.rules import ALL, asked_name, joined, met, uids_of
 
 WAITING, APPROVED, REJECTED, SENT_BACK, WITHDRAWN = "waiting", "approved", "rejected", "sent_back", "withdrawn"
 STATUSES = (WAITING, APPROVED, REJECTED, SENT_BACK, WITHDRAWN)
@@ -153,4 +153,4 @@ class Standing:
 
     def waiting_for(self) -> str:
         """Who it's waiting for, by name: "Operations supervisors and Compliance"."""
-        return joined([a["name"] for a in self.open_asks()])
+        return joined([asked_name(a) for a in self.open_asks()])

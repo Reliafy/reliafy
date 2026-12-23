@@ -10,7 +10,6 @@ from __future__ import annotations
 import dataclasses
 from typing import Any, Callable, Iterable
 
-from backend.maintenance.core.errors import Invalid
 
 # The conditions a rule may put on a change (rules.py). All of a rule's conditions must be true.
 AT, BY_LAW, SAFETY, COST, DEFERRED, JOB_TYPES = "at", "by_law", "safety", "cost_from", "deferred_days_from", "job_types"
@@ -61,36 +60,40 @@ def on_approved(kind_id: str, handler: Callable[[Any, dict], Any], *, all_or_not
     KINDS[kind_id] = dataclasses.replace(KINDS[kind_id], approved=handler, all_or_nothing=all_or_nothing)
 
 
-def _issue_draft(m, request: dict):
-    """A plan change: its draft is issued (all of it, or none)."""
+def _make(m, request: dict):
+    """What was approved: its draft is issued, all of it or none, or the one change it kept is made."""
+    from backend.maintenance.approvals import gate
+
+    return gate.make(m, request)
+
+
+def _sent(m, request: dict) -> None:
+    """The draft waits with its request: nobody edits what others are being asked about. Sent again, it
+    starts from the plan as it is now."""
+    if request.get("draft_id"):
+        if request.get("replaces"):
+            m._draft_from_now(request["draft_id"])
+        m.mark_draft_sent(request["draft_id"], approval_id=request["id"], note=request["reason"])
+
+
+def _ended(m, request: dict, reason: str) -> None:
+    """Not approved: the draft is open to change again. One made only to hold a change somebody has now
+    taken back (not one sent afresh) goes with it."""
     if not request.get("draft_id"):
-        raise Invalid("This request has no draft to put in place. Make the change again, and send that.")
-    issue = getattr(m, "issue_draft", None)
-    if issue is None:
-        raise Invalid("Plan changes can't be put in place from an approval here yet.")
-    return issue(request["draft_id"], approval_id=request["id"])
+        return
+    taken_back = request["context"].get("one_change") and not request.get("again") \
+        and m._approval(request["id"])["status"] == "withdrawn"
+    if m._get(request["draft_id"], "PlanDraft")["status"] == "sent":
+        (m.withdraw_draft if taken_back else m.return_draft)(request["draft_id"], reason)
 
 
-def _draft_sent(m, request: dict) -> None:
-    """The draft waits with its request: nobody edits what others are being asked about."""
-    mark = getattr(m, "mark_draft_sent", None)
-    if request.get("draft_id") and mark:
-        mark(request["draft_id"], approval_id=request["id"], note=request["reason"])
-
-
-def _draft_back(m, request: dict, reason: str) -> None:
-    """Not approved: the draft is open to change again."""
-    back = getattr(m, "return_draft", None)
-    if request.get("draft_id") and back:
-        back(request["draft_id"], reason)
-
-
-def _draft_context(m, request: dict) -> dict:
-    """What the draft touches now: it may have been changed since it came back."""
-    read = getattr(m, "draft_context", None)
-    if not request.get("draft_id") or read is None:
-        return request["context"]
-    return {**read(m.draft(request["draft_id"])["changes"]), "author_ids": request["authors"]}
+def _fresh(m, request: dict) -> dict:
+    """What the change touches now: it, or what it's to, may have changed since it was sent."""
+    if not request.get("draft_id"):
+        return m._context_again(request)
+    draft = m._get(request["draft_id"], "PlanDraft")
+    return {**m._draft_now(draft["id"])[0], "author_ids": [*request["authors"], *m._draft_authors(draft)],
+            "one_change": bool(request["context"].get("one_change"))}
 
 
 def _legal_or_safety(facts: dict) -> bool:
@@ -99,18 +102,17 @@ def _legal_or_safety(facts: dict) -> bool:
 
 _EVERY = frozenset({AT, BY_LAW, SAFETY})
 
+_MADE = {"approved": _make, "asked": _sent, "ended": _ended, "fresh": _fresh}
+
 add_kind(Kind("plan_change", "Changing a plan", "Plan changes", "change a plan", _EVERY | {COST},
-              also=lambda f: ("change_legal_or_safety_task",) if _legal_or_safety(f) else (),
-              approved=_issue_draft, all_or_nothing=True,
-              asked=_draft_sent, ended=_draft_back, fresh=_draft_context))
+              also=lambda f: ("change_legal_or_safety_task",) if _legal_or_safety(f) else (), all_or_nothing=True, **_MADE))
 add_kind(Kind("defer_visit", "Deferring a visit", "Deferring a visit", "defer a visit", _EVERY | {DEFERRED},
-              also=lambda f: ("past_limit",) if f["past_limit"] else ()))
+              also=lambda f: ("past_limit",) if f["past_limit"] else (), **_MADE))
 add_kind(Kind("skip_visit", "Skipping a visit", "Skipping a visit", "skip a visit", _EVERY,
-              also=lambda f: ("past_limit",) if f["past_limit"] else ()))
+              also=lambda f: ("past_limit",) if f["past_limit"] else (), **_MADE))
 add_kind(Kind("past_limit", "Going past a limit", "Going past a limit", "go past a limit", _EVERY | {DEFERRED},
-              also=lambda f: ("defer_visit",) if f["deferred_days"] is not None else ()))
+              also=lambda f: ("defer_visit",) if f["deferred_days"] is not None else (), **_MADE))
 add_kind(Kind("change_legal_or_safety_task", "Changing or retiring a legal or safety task",
               "Legal and safety tasks", "change a legal or safety task", _EVERY | {COST},
-              also=lambda f: ("plan_change",), approved=_issue_draft, all_or_nothing=True,
-              asked=_draft_sent, ended=_draft_back, fresh=_draft_context))
-add_kind(Kind("close_job", "Closing a job", "Closing a job", "close a job", _EVERY | {COST, JOB_TYPES}))
+              also=lambda f: ("plan_change",), all_or_nothing=True, **_MADE))
+add_kind(Kind("close_job", "Closing a job", "Closing a job", "close a job", _EVERY | {COST, JOB_TYPES}, **_MADE))

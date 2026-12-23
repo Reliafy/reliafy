@@ -24,6 +24,17 @@ PAST_LIMIT_WHY = ("This goes past its limit. Nobody can go past a limit unless o
                   "allows it. Change the limit itself, or choose an earlier date.")
 
 
+def _together(parts: list[dict]) -> dict:
+    """The facts of several changes sent as one, for people to read: true of any, and the most of any."""
+    def most(key: str):
+        return max((f[key] for f in parts if f[key] is not None), default=None)
+
+    return {"kinds": list(dict.fromkeys(k for f in parts for k in f["kinds"])),
+            "at": sorted({i for f in parts for i in f["at"]}), **{k: any(f[k] for f in parts) for k in (
+                "by_law", "safety", "past_limit")}, "cost": most("cost"), "deferred_days": most("deferred_days"),
+            "job_type": next((f["job_type"] for f in parts if f["job_type"]), None)}
+
+
 class NotYours(Invalid):
     """Someone this isn't for: not signed in to the app, not an administrator, not asked (HTTP 403)."""
 
@@ -96,10 +107,20 @@ class ApprovalSetupOps:
     # ---- what a rule means for a change ------------------------------------------------
 
     def _approval_plan(self, kind: str, context: dict | None, rules: list[dict] | None = None) -> dict:
-        """What the rules make of a change: ``{facts, rules (those that apply), steps, after}``."""
-        facts = facts_of(self, kind, context)
-        found = [r for r in (self._approval_rules() if rules is None else rules) if _rules.applies(r, facts)]
-        return {"facts": facts, "rules": found,
+        """What the rules make of a change: ``{facts, rules (those that apply), steps, after, refused}``.
+        A batch can be several kinds of change at once (``also`` in its context): a rule that covers any
+        of them applies. ``refused``: why it can't be done at all, when it goes past a limit and no rule
+        allows that."""
+        context = context or {}
+        parts = [facts_of(self, kind, context)]
+        parts += [facts_of(self, x["kind"], x) for x in context.get("also") or []
+                  if isinstance(x, dict) and x.get("kind") in _kinds.KINDS]
+        rules = self._approval_rules() if rules is None else rules
+        found = [r for r in rules if any(_rules.applies(r, f) for f in parts)]
+        past = any(f["past_limit"] and not any("past_limit" in r["what"] and _rules.applies(r, f) for r in rules)
+                   for f in parts)
+        facts = parts[0] if len(parts) == 1 else _together(parts)
+        return {"facts": facts, "rules": found, "refused": context.get("past_why") or PAST_LIMIT_WHY if past else None,
                 "steps": _rules.together(found, self._approval_groups(), self._approval_team()) if found else [],
                 "after": bool(found) and all(r["after"] for r in found)}
 
@@ -117,7 +138,7 @@ class ApprovalSetupOps:
                 raise Invalid(PAST_LIMIT_WHY)
             return None
         plan = self._approval_plan(kind, context)
-        if past and not any("past_limit" in r["what"] for r in plan["rules"]):
+        if plan["refused"]:
             if kind != "past_limit":
                 raise Invalid(PAST_LIMIT_WHY)
             return None
@@ -325,8 +346,7 @@ class ApprovalSetupOps:
                 "rules": [{"id": r["id"], "title": _words.rule_title(r, team.currency), "this": r["id"] in
                            (rule_id, "this") and rule is not None} for r in plan["rules"]],
                 "steps": self._steps_view(request, groups, team), "after": plan["after"], "problems": wrong,
-                "refused": PAST_LIMIT_WHY if plan["facts"]["past_limit"]
-                and not any("past_limit" in r["what"] for r in plan["rules"]) else None}
+                "refused": plan["refused"]}
 
     # ---- stand-ins ------------------------------------------------------------------------------
 

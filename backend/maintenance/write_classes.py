@@ -1,10 +1,11 @@
 """What each change to a maintenance workspace is, for deciding what an approval rule can hold back.
 
-Two tables, each complete (``tests/test_maintenance_write_classes.py`` fails on one that's missing or
+Three tables, each complete (``tests/test_maintenance_write_classes.py`` fails on one that's missing or
 gone):
 
 * :data:`ACTIONS`: every write action of the ``maintenance`` tool, which are also the API's and the
   CLI's;
+* :data:`ROUTES`: every route of the app that changes something, by its function's name;
 * :data:`EVENTS`: every event type. Every change, whichever way it comes in (a screen, an import, a
   device sending later what it queued, an agent), is one or more of these, so this is the one that
   nothing gets past.
@@ -62,7 +63,7 @@ ACTIONS: dict[str, str] = {"apply": EACH} | _by_name({
               FREE: "open_draft edit_draft preview_draft withdraw_draft"},
     # The days a place works, and how early a job is raised, decide when each visit is held.
     "visits": {PLAN: "set_working_days set_non_working set_notice spread", WORK: "defer skip put_back"},
-    "approvals": {FREE: "answer withdraw"},
+    "approvals": {FREE: "answer withdraw", EACH: "send"},
     "work_orders": {WORK: "open update status close cancel generate labour part_used cost remove_entry check mark "
                           "raise_follow_up"},
     "failure_reports": {RECORD: "file update set_status investigate add_action update_action verify give add_note "
@@ -90,6 +91,96 @@ ACTIONS: dict[str, str] = {"apply": EACH} | _by_name({
                             "remove_document update_doc restore_doc update_photo clear_coords", FREE: "photo_link"},
     "workspace": {SETUP: "time_zone", RECORD: "import_history"},
 })
+
+#: Actions of an area that only reads, and the argument that makes one write: a task then takes the
+#: interval worked out, which is a plan change.
+WRITES_WHEN: dict[str, str] = {"rcm.pf_interval": "save_evidence", "rcm.ff_interval": "save_evidence", "rcm.optimise": "use"}
+
+
+def class_of_action(do: str, args: dict) -> str | None:
+    """What a tool action is; None for one that only reads."""
+    if do in WRITES_WHEN:
+        return PLAN if args.get(WRITES_WHEN[do]) else None
+    return ACTIONS.get(do)
+
+
+# By the module that declares them (routers/maintenance/), for finding one; the names are unique. A failure
+# mode named in words is added as what happened is recorded, and that stays a record.
+_ROUTES = _by_name({
+    "positions": {PLAN: "undo_add_several add_backup undo_add_backup undo_fit_every_empty create_task create_item_task "
+                        "create_location_task add_failure_mode update_failure_mode",
+                  RECORD: "create_position update_position set_never_fails add_several fit fit_every_empty remove "
+                          "replace add_past_fitment"},
+    "failure_reports": {RECORD: "file_failure_report update_failure_report set_failure_report_status "
+                                "investigate_failure_report add_corrective_action update_corrective_action "
+                                "verify_failure_report", WORK: "raise_action_work_order"},
+    "report_handover": {RECORD: "give_failure_report note_failure_report attach_to_failure_report "
+                                "detach_from_failure_report plan_failure_report_check confirm_failure_report "
+                                "move_failure_report"},
+    "rcm": {PLAN: "delete_function restore_rcm add_functional_failure update_functional_failure remove_standard "
+                  "remove_functional_failure assign_failure_mode decide_failure_mode add_failure_mode_task "
+                  "link_task_failure_mode unlink_task_failure_mode set_mode_response clear_mode_response "
+                  "retire_failure_mode move_failure_mode move_function move_functional_failure merge_failure_mode "
+                  "import_rcm_sheet",
+            RECORD: "add_function update_function add_standard update_standard reorder_standards move_standard "
+                    "split_standard link_functional_failure_cause unlink_functional_failure_cause reorder_rcm",
+            EACH: "rcm_apply", FREE: "preview_rcm_sheet"},
+    "intervals": {PLAN: "optimise_task_use", FREE: "optimise_task task_value schedule_dates "
+                                                     "rcm_interval_on_condition rcm_interval_failure_finding"},
+    "graph": {FREE: "graph_query"},
+    "tasks": {PLAN: "update_task move_task retire_task retire_position",
+              RECORD: "log_position_event void_fitment correct_fitment", SETUP: "set_trade_rate"},
+    "documents": {RECORD: "set_class_costs set_class_replacement_cost add_document upload_document delete_document "
+                          "fit_class_model"},
+    "life_models": {RECORD: "add_position_mission refresh_position_mission link_position_model bayes_position_save "
+                            "set_position_model_usage_rate unlink_position_model",
+                    FREE: "rbd_tree_plan rbd_ages_now bayes_position preview_position_prediction preview_position_fit"},
+    "imports": {PLAN: "decide_proposal", RECORD: "import_sheet import_hierarchy"},
+    "measurements": {PLAN: "add_signal_band add_signal_level update_signal_band remove_signal_band update_point move_point",
+                     RECORD: "add_point add_item_point add_location_point record_consumable_use void_reading "
+                             "add_signal_snapshot record_reading correct_reading",
+                     SETUP: "add_signal_channel update_signal_channel set_signal_storage_cap"},
+    "interfaces": {PLAN: "set_duty", RECORD: "connect disconnect create_group update_group retire_group generate_rbd",
+                   SETUP: "set_settings"},
+    "products": {PLAN: "build_item apply_design undo_apply follow_design clear_design",
+                 RECORD: "create_product add_design_meter remove_design_meter new_revision declare_design "
+                         "save_item_readings"},
+    "items": {RECORD: "create_item update_item set_item_attributes set_item_part place_item move_item adopt_placements "
+                      "update_location create_location"},
+    "work_orders": {WORK: "open_work_order generate_work_orders update_work_order record_work_order_readings "
+                          "set_work_status log_labour add_part_used"},
+    "work_order_lines": {WORK: "add_cost check_item remove_entry cancel_work_order close_work_order raise_follow_up "
+                               "mark_line"},
+    "parts": {RECORD: "create_part set_part_levels import_bom add_component update_component remove_component "
+                      "positions_from_structure set_part_level update_part adjust_stock count_stock count_stock_sheet "
+                      "set_reorder_point supersede_part mark_interchangeable"},
+    "classes": {SETUP: "create_item_class import_item_classes load_starter_item_classes update_item_class "
+                       "retire_item_class", RECORD: "assign_item_class"},
+    "conditions": {SETUP: "create_condition import_conditions update_condition retire_condition",
+                   RECORD: "set_target_condition"},
+    "manufacturers": {SETUP: "create_manufacturer link_manufacturers_by_name link_manufacturer update_manufacturer "
+                             "merge_manufacturers"},
+    "spares": {RECORD: "add_position_part update_position_part remove_position_part"},
+    "packages": {PLAN: "create_packages create_package update_package set_package_overlap set_operating_plan "
+                       "end_operating_plan add_package_task remove_package_task change_package",
+                 WORK: "out_of_service back_in_service"},
+    "plans": {EACH: "issue_plan_draft", RECORD: "create_plan update_plan retire_plan mark_plan_version",
+              FREE: "open_plan_draft edit_plan_draft preview_plan_draft withdraw_plan_draft"},
+    "visits": {PLAN: "set_visit_settings spread_first_dates set_working_days", WORK: "defer_visit skip_visit put_visit_back"},
+    "photos": {RECORD: "add_photo delete_photo link_photo unlink_photo move_photo set_coordinates clear_coordinates"},
+    "restore": {PLAN: "restore_position retire_location restore_location retire_item delete_item undelete_item "
+                      "restore_item restore_task restore_failure_mode retire_point restore_point",
+                RECORD: "retire_part restore_part unlink_parts update_interface reconnect restore_group "
+                        "update_document restore_document update_photo",
+                SETUP: "restore_item_class restore_condition retire_manufacturer restore_manufacturer"},
+    "phone_upload": {FREE: "create_photo_link", RECORD: "upload_by_link answer_location"},
+    "approvals": {SETUP: "add_approval_group save_approval_group remove_approval_group add_approval_rule "
+                         "save_approval_rule remove_approval_rule set_stand_in remove_stand_in",
+                  FREE: "try_approval answer_approval withdraw_approval ask_approval_again retry_approved"},
+})
+ROUTES: dict[str, str] = {name.split(".")[1]: cls for name, cls in _ROUTES.items()}
+if len(ROUTES) != len(_ROUTES):
+    raise ValueError("two routes share a name: a change kept until it's approved is found by it")
 
 EVENTS: dict[str, str] = _by_name({
     "action": {RECORD: "recorded"},

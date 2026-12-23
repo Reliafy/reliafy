@@ -233,18 +233,6 @@ def test_what_cant_be_moved_says_what_to_do(m, clock):
         m.defer_visit(wo["id"], "2027-02-05", "x")
 
 
-def test_an_approval_leaves_the_visit_on_its_original_date(m, monkeypatch):
-    _, tid = _check(m)
-    asked = []
-    monkeypatch.setattr(Maintenance, "_approval_for",
-                        lambda self, what, context: asked.append((what, context["to"])) or {"from": "Operations"})
-    out = m.defer_visit(tid, "2027-02-05", "x")
-    assert out["waiting"] == {"from": "Operations"} and out["due"] == "2027-01-23"
-    assert m.skip_visit(tid, "x")["due"] == "2027-01-23"
-    assert asked == [("defer_visit", "2027-02-05"), ("skip_visit", "2027-02-23")]
-    assert not _events(m, "visit.deferred") and not _events(m, "visit.skipped")
-
-
 def test_a_limit_refuses(m, monkeypatch):
     _, tid = _check(m)
     monkeypatch.setattr(Maintenance, "_past_limit", lambda self, what, context: f"{what} to {context['to']}: too late")

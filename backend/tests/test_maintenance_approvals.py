@@ -5,10 +5,11 @@ import pytest
 
 from backend.maintenance import approvals
 from backend.maintenance.approvals import kinds
+from backend.maintenance.approvals.gate import Held
 from backend.maintenance.approvals.setup_ops import NotYours
 from backend.maintenance.core.errors import Changed, Invalid
 from backend.maintenance.service import Maintenance
-from backend.tests.approvals_support import Crew, Drafts
+from backend.tests.approvals_support import Crew, Drafts, change
 
 NAMES = ("Alex", "Bea", "Cam", "Dana", "Eli", "Fay", "Gus", "Hana", "Sam")
 
@@ -19,8 +20,8 @@ def crew(monkeypatch):
 
 
 @pytest.fixture()
-def drafts(monkeypatch):
-    return Drafts(monkeypatch)
+def drafts(crew):
+    return Drafts(crew)
 
 
 @pytest.fixture()
@@ -59,13 +60,13 @@ def _said(steps):
 
 def test_a_legal_tasks_change_waits_for_every_step_while_its_job_is_raised_as_usual(crew, plant, rules, drafts):
     alex = crew.on("alex")
-    drafts.open("d1", lambda m: m.update_task(plant["test"], interval=18))
+    draft = drafts.open(change(plant["test"], interval=18))
     context = {"task_ids": [plant["test"]]}
     steps = alex.approval_needed("plan_change", context)
     # Two rules match: Reliability then Operations supervisors; and everyone in Compliance.
     assert _said(steps) == [[("Reliability", "any"), ("Compliance", "all")], [("Operations supervisors", "any")]]
 
-    r = alex.request_approval("plan_change", context, plant["test"], draft_id="d1", reason="Five clean tests in a row")
+    r = alex.request_approval("plan_change", context, plant["test"], draft_id=draft, reason="Five clean tests in a row")
     assert r["status"] == "waiting" and r["subject"]["name"] == "Test the relief valve"
     assert r["waiting_for"] == "Reliability and Compliance" and r["asked_by"]["name"] == "Alex" and r["on"] == "2027-01-03"
     # Alex is in Reliability, and can't approve their own.
@@ -89,8 +90,10 @@ def test_a_legal_tasks_change_waits_for_every_step_while_its_job_is_raised_as_us
     assert drafts.issued == []
 
     r = crew.on("gus").answer_approval(r["id"], "approve")
-    assert r["status"] == "approved" and r["done"] is True and drafts.issued == [("d1", r["id"], "gus")]
+    assert r["status"] == "approved" and r["done"] is True and drafts.issued == [(draft, r["id"], "alex")]
     assert crew.task(plant["test"])["interval"] == 18
+    issued = crew.on("alex").draft(draft)
+    assert issued["approval_id"] == r["id"] and [h["what"] for h in issued["history"]] == ["opened", "sent", "issued"]
     assert [(a["said"], a["by"]["name"]) for a in r["answers"]] == [
         ("Approved", "Bea"), ("Approved", "Sam"), ("Approved", "Hana"), ("Approved", "Gus")]
     crew.same_after_rebuild()
@@ -113,7 +116,6 @@ def test_setting_rules_up_moves_no_date_and_raises_the_same_jobs(crew, plant):
     before = dates()
     crew.rule("plan_change", [(["eli"], "any")], own=True)
     assert dates() == before
-    assert crew.acting("alex").update_task(plant["grease"], interval=2)["interval"] == 2  # no gate yet: edits are made
 
 
 # ---- which rules a change meets --------------------------------------------------------------
@@ -136,7 +138,7 @@ def test_what_a_task_is_for_is_looked_up_when_the_caller_doesnt_say(crew, plant,
     assert _said(m.approval_needed("plan_change", {"task_ids": [plant["seal"]]})) == [[("Compliance", "all")]]
     assert m.approval_needed("plan_change", {"task_ids": [plant["grease"]]}) is None
     # A package holding the task is about it too, and so is a job for it.
-    pkg = m.create_package("Pump round", position_id=plant["pump"], every=1, unit="months",
+    pkg = crew.system().create_package("Pump round", position_id=plant["pump"], every=1, unit="months",
                            tasks=[plant["seal"], plant["grease"]])["id"]
     assert _said(m.approval_needed("plan_change", {"package_ids": [pkg]})) == [[("Compliance", "all")]]
     # A new task, not in the workspace yet: what the caller says.
@@ -233,7 +235,8 @@ def test_a_group_cant_be_emptied_under_a_rule_or_removed_while_it_is_used(crew, 
         dana.save_approval_group("Operations supervisors", ["eli"], group_id=ops)
     with pytest.raises(Invalid, match="is used by “Plan changes, everywhere”"):
         dana.remove_approval_group(ops)
-    crew.on("alex").request_approval("plan_change", {}, plant["grease"], draft_id=drafts.open("d1"))
+    crew.on("alex").request_approval("plan_change", {}, plant["grease"],
+                                       draft_id=drafts.open(change(plant["grease"], interval=2)))
     dana.remove_approval_rule(rule)
     with pytest.raises(Invalid, match="1 request still waits for Operations supervisors"):
         dana.remove_approval_group(ops)
@@ -328,9 +331,14 @@ def asked(crew, plant, drafts):
     """A plan change waiting for two of three, then one person."""
     ops = crew.group("Operations supervisors", "eli", "fay", "gus")
     crew.rule("plan_change", [(ops, 2), (["sam", "hana"], "any")])
-    touches = {"task_ids": [plant["grease"]]}
-    drafts.open("d1", lambda m: m.update_task(plant["grease"], interval=2), touches=touches)
-    return crew.on("alex").request_approval("plan_change", touches, plant["grease"], "d1")["id"]
+    draft = drafts.open(change(plant["grease"], interval=2))
+    return crew.on("alex").request_approval("plan_change", {"task_ids": [plant["grease"]]}, plant["grease"], draft)["id"]
+
+
+@pytest.fixture()
+def draft(crew, asked):
+    """The draft that request holds."""
+    return crew.on("alex").approval_request(asked)["draft_id"]
 
 
 def test_rejecting_needs_a_reason_and_ends_it(crew, plant, asked, drafts):
@@ -346,47 +354,49 @@ def test_rejecting_needs_a_reason_and_ends_it(crew, plant, asked, drafts):
     crew.same_after_rebuild()
 
 
-def test_sending_back_reopens_the_draft_and_it_can_be_sent_again(crew, plant, asked, drafts):
+def test_sending_back_reopens_the_draft_and_it_can_be_sent_again(crew, plant, asked, drafts, draft):
     alex = crew.on("alex")
-    assert alex.approval_of_draft("d1")["status"] == "waiting" and drafts.state["d1"] == ("sent", asked)
+    assert alex.approval_of_draft(draft)["status"] == "waiting" and drafts.state(draft) == ("sent", asked)
     with pytest.raises(Changed, match="already waiting for approval, sent by Alex"):
-        alex.request_approval("plan_change", {}, plant["grease"], "d1")
+        alex.request_approval("plan_change", {}, plant["grease"], draft)
     with pytest.raises(Invalid, match="Say what should change"):
         crew.on("eli").answer_approval(asked, "send_back")
     crew.on("eli").answer_approval(asked, "send_back", "Add the coupling too.")
-    assert alex.approval_of_draft("d1")["status"] == "sent_back" and drafts.state["d1"] == "open"
+    assert alex.approval_of_draft(draft)["status"] == "sent_back" and drafts.state(draft) == ("open", None)
     again = alex.ask_approval_again(asked)
     assert again["status"] == "waiting" and again["replaces"] == asked and again["id"] != asked
-    assert alex.approval_of_draft("d1")["id"] == again["id"] and drafts.state["d1"] == ("sent", again["id"])
+    assert alex.approval_of_draft(draft)["id"] == again["id"] and drafts.state(draft) == ("sent", again["id"])
 
 
-def test_a_draft_changed_after_it_came_back_is_matched_as_it_is_now(crew, plant, asked, drafts):
+def test_a_draft_changed_after_it_came_back_is_matched_as_it_is_now(crew, plant, asked, draft):
     crew.rule("change_legal_or_safety_task", [(crew.group("Compliance", "bea", "cam"), "all")])
     crew.on("eli").answer_approval(asked, "send_back", "Move the legal test with it.")
-    drafts.touches["d1"] = {"task_ids": [plant["grease"], plant["test"]]}
+    crew.on("alex").edit_draft(draft, [change(plant["grease"], interval=2), change(plant["test"], interval=18)])
     again = crew.on("alex").ask_approval_again(asked)
     assert "Cam" in [p["name"] for s in again["steps"] for a in s["asks"] for p in a["people"]]
 
 
 @pytest.mark.parametrize("end", ["reject", "withdraw", "again"])
-def test_a_draft_is_locked_while_it_waits_and_open_again_after(crew, plant, asked, drafts, end):
-    with pytest.raises(Invalid, match="no open draft"):
-        crew.on("alex").mark_draft_sent("d1")
+def test_a_draft_is_locked_while_it_waits_and_open_again_after(crew, plant, asked, drafts, draft, end):
+    for change_it in (lambda m: m.mark_draft_sent(draft), lambda m: m.edit_draft(draft, title="Another")):
+        with pytest.raises(Invalid, match="waiting for approval"):
+            change_it(crew.on("alex"))
     if end == "reject":
         crew.on("eli").answer_approval(asked, "reject", "No.")
     elif end == "withdraw":
         crew.on("alex").withdraw_approval(asked)
     else:
         again = crew.on("alex").ask_approval_again(asked)["id"]
-        assert drafts.state["d1"] == ("sent", again)
+        assert drafts.state(draft) == ("sent", again)
         return
-    assert drafts.state["d1"] == "open"
+    assert drafts.state(draft) == ("open", None)
 
 
 def test_a_draft_that_cant_be_sent_makes_no_request(crew, plant, asked, drafts):
+    empty = crew.on("alex").open_draft("Nothing in it yet")["id"]
     before = crew.store.snapshot()
-    with pytest.raises(Invalid, match="no open draft"):
-        crew.on("alex").request_approval("plan_change", {}, {"id": "d9", "name": "Another draft"}, "d9")
+    with pytest.raises(Invalid, match="nothing in this draft"):
+        crew.on("alex").request_approval("plan_change", {}, empty, empty)
     assert crew.store.snapshot() == before
 
 
@@ -432,7 +442,7 @@ def test_changing_a_rule_leaves_sent_requests_as_they_were_until_sent_again(crew
     assert crew.on("eli").approval_request(asked)["waiting_for"] == "Operations supervisors"
     # An administrator sends it again: today's rule, and Alex is still its author.
     again = dana.ask_approval_again(asked)
-    assert again["waiting_for"] == "Bea and Cam" and again["asked_by"]["name"] == "Alex"
+    assert again["waiting_for"] == "Bea or Cam" and again["asked_by"]["name"] == "Alex"
     assert dana.approval_request(asked)["status"] == "withdrawn"
     dana.remove_approval_rule(rule["id"])
     with pytest.raises(Invalid, match="No approval rule covers this.*Withdraw the request"):
@@ -441,8 +451,8 @@ def test_changing_a_rule_leaves_sent_requests_as_they_were_until_sent_again(crew
 
 def test_everyone_who_made_a_change_is_kept_from_approving_it(crew, plant, drafts):
     crew.rule("plan_change", [(["bea", "cam", "eli"], "any")])
-    drafts.open("d1")
-    r = crew.on("bea").request_approval("plan_change", {"author_ids": ["alex", "cam"]}, plant["grease"], "d1")
+    draft = drafts.open(change(plant["grease"], interval=2), by="dana")
+    r = crew.on("bea").request_approval("plan_change", {"author_ids": ["alex", "cam"]}, plant["grease"], draft)
     for who in ("bea", "cam"):
         with pytest.raises(NotYours, match="your own change"):
             crew.on(who).answer_approval(r["id"], "approve")
@@ -454,8 +464,8 @@ def test_everyone_who_made_a_change_is_kept_from_approving_it(crew, plant, draft
 
 def test_the_author_approves_their_own_only_where_the_rule_says_so(crew, plant, drafts):
     crew.rule("plan_change", [(["alex", "bea"], "any")], own=True)
-    drafts.open("d1", lambda m: m.update_task(plant["grease"], interval=2))
-    r = crew.on("alex").request_approval("plan_change", {}, plant["grease"], "d1")
+    d1 = drafts.open(change(plant["grease"], interval=2))
+    r = crew.on("alex").request_approval("plan_change", {}, plant["grease"], d1)
     assert crew.on("alex").answer_approval(r["id"], "approve")["status"] == "approved"
 
 
@@ -463,19 +473,41 @@ def test_the_author_approves_their_own_only_where_the_rule_says_so(crew, plant, 
 
 def test_a_change_that_cant_be_made_says_so_and_writes_nothing(crew, plant, drafts):
     crew.rule("plan_change", [(["eli", "fay"], "any")])
-    drafts.open("d1", lambda m: m.update_task(plant["grease"], interval=2),
-                lambda m: m.update_task(plant["seal"], interval=-1))
-    r = crew.on("alex").request_approval("plan_change", {}, plant["grease"], "d1")
+    d1 = drafts.open(change(plant["grease"], interval=2), change(plant["seal"], interval=3))
+    r = crew.on("alex").request_approval("plan_change", {}, plant["grease"], d1)
+    crew.system().update_task(plant["seal"], interval=6)
     r = crew.on("eli").answer_approval(r["id"], "approve")
-    assert r["status"] == "approved" and r["done"] is False and "interval" in r["why_not_done"] and r["can"]["retry"]
+    assert r["status"] == "approved" and r["done"] is False and r["can"]["retry"]
+    assert "Somebody has changed “Check the seal”" in r["why_not_done"]
     assert crew.task(plant["grease"])["interval"] == 1
-    # Put right, it can be made with the yes it has.
-    drafts.changes["d1"].pop()
-    r = crew.on("alex").retry_approved(r["id"])
+    # Its author looks at it as the plan is now, and it can be made with the yes it has.
+    alex = crew.on("alex")
+    assert alex.retry_approved(r["id"])["done"] is False
+    assert [c["name"] for c in alex.preview_draft(d1)["conflicts"]] == ["Check the seal"]
+    r = alex.retry_approved(r["id"])
     assert r["done"] is True and crew.task(plant["grease"])["interval"] == 2
+    assert crew.task(plant["seal"])["interval"] == 3 and drafts.issued == [(d1, r["id"], "alex")]
     with pytest.raises(Invalid, match="made already"):
         crew.on("alex").retry_approved(r["id"])
     crew.same_after_rebuild()
+
+
+def test_an_approved_draft_changed_afterwards_needs_a_new_approval(crew, plant, drafts):
+    crew.rule("plan_change", [(["eli", "fay"], "any")])
+    d1 = drafts.open(change(plant["seal"], interval=3))
+    alex = crew.on("alex")
+    r = alex.request_approval("plan_change", {}, plant["seal"], d1)
+    crew.system().update_task(plant["seal"], interval=6)
+    assert alex.preview_draft(d1)["conflicts"] and alex.preview_draft(d1)["conflicts"]  # looking doesn't take it in
+    crew.on("eli").answer_approval(r["id"], "approve")
+    # It couldn't be made: changed, it's a new change, and the old yes is no use to it.
+    alex.edit_draft(d1, [change(plant["seal"], interval=36)])
+    assert drafts.state(d1) == ("open", None)
+    alex.preview_draft(d1)
+    assert "This needs approval: Eli or Fay" in alex.retry_approved(r["id"])["why_not_done"]
+    with pytest.raises(Held):
+        alex.issue_draft(d1, approval_id=r["id"])
+    assert crew.task(plant["seal"])["interval"] == 6 and drafts.issued == []
 
 
 def test_a_handler_that_fails_part_way_is_tried_on_a_copy_first(crew, plant, monkeypatch):
@@ -509,8 +541,8 @@ def test_an_unexpected_failure_keeps_the_yes_and_gives_no_details_away(crew, pla
 
 def test_two_last_answers_at_the_same_moment_make_the_change_once(crew, plant, drafts, monkeypatch):
     crew.rule("plan_change", [(["eli", "fay"], "any")])
-    drafts.open("d1", lambda m: m.update_task(plant["grease"], interval=2))
-    r = crew.on("alex").request_approval("plan_change", {}, plant["grease"], "d1")
+    d1 = drafts.open(change(plant["grease"], interval=2))
+    r = crew.on("alex").request_approval("plan_change", {}, plant["grease"], d1)
     eli, fay = crew.on("eli"), crew.on("fay")
     emit = Maintenance._emit
 
@@ -544,13 +576,13 @@ def test_a_kind_with_nothing_to_run_lets_its_caller_go_ahead_once(crew, plant):
 def test_do_it_now_approve_after(crew, plant, drafts):
     context = {"task_ids": [plant["grease"]]}
     strict = crew.rule("plan_change", [(["eli", "fay"], "any")])
-    drafts.open("d1", lambda m: m.update_task(plant["grease"], interval=2))
+    d1 = drafts.open(change(plant["grease"], interval=2))
     alex = crew.on("alex")
     with pytest.raises(Invalid, match="doesn't allow"):
-        alex.request_approval("plan_change", context, plant["grease"], "d1", after=True)
+        alex.request_approval("plan_change", context, plant["grease"], d1, after=True)
     crew.on("dana").save_approval_rule({"what": ["plan_change"], "steps": [{"people": ["eli", "fay"]}], "after": True},
                                        strict)
-    r = alex.request_approval("plan_change", context, plant["grease"], "d1", after=True)
+    r = alex.request_approval("plan_change", context, plant["grease"], d1, after=True)
     assert r["status"] == "waiting" and r["after"] and r["done"] and crew.task(plant["grease"])["interval"] == 2
     assert crew.on("eli").approvals_waiting_count() == 1
     with pytest.raises(Invalid, match="can't be sent back"):
@@ -561,9 +593,10 @@ def test_do_it_now_approve_after(crew, plant, drafts):
     r = crew.on("eli").answer_approval(r["id"], "reject", "Monthly was right.")
     assert r["status"] == "rejected" and r["done"] and crew.task(plant["grease"])["interval"] == 2
     # One that can't be made isn't left waiting.
-    drafts.open("d2", lambda m: m.update_task(plant["seal"], interval=-1))
-    with pytest.raises(Invalid, match="interval"):
-        alex.request_approval("plan_change", context, plant["seal"], "d2", after=True)
+    d2 = drafts.open(change(plant["seal"], interval=3))
+    crew.system().update_task(plant["seal"], interval=6)
+    with pytest.raises(Invalid, match="Somebody has changed"):
+        alex.request_approval("plan_change", context, plant["seal"], d2, after=True)
     assert crew.on("eli").approvals_waiting_count() == 0
     crew.same_after_rebuild()
 
@@ -572,9 +605,9 @@ def test_do_it_now_approve_after(crew, plant, drafts):
 
 def test_a_stand_in_answers_for_someone_away(crew, plant, drafts):
     crew.rule("plan_change", [(["eli", "fay"], "all")])
-    drafts.open("d1", lambda m: m.update_task(plant["grease"], interval=2))
+    d1 = drafts.open(change(plant["grease"], interval=2))
     crew.on("eli").set_stand_in("sam", "2027-01-04", "2027-01-10")
-    r = crew.on("bea").request_approval("plan_change", {}, plant["grease"], "d1")
+    r = crew.on("bea").request_approval("plan_change", {}, plant["grease"], d1)
     with pytest.raises(NotYours):
         crew.on("sam").answer_approval(r["id"], "approve")  # not until the 4th
     crew.day = "2027-01-04"
@@ -592,8 +625,8 @@ def test_a_stand_in_isnt_a_way_round_the_rules(crew, plant, drafts):
     crew.rule("plan_change", [(["bea", "cam", "eli"], 2)])
     crew.on("bea").set_stand_in("alex", "2027-01-01", "2027-02-01")
     crew.on("cam").set_stand_in("eli", "2027-01-01", "2027-02-01")
-    drafts.open("d1")
-    r = crew.on("alex").request_approval("plan_change", {}, plant["grease"], "d1")
+    d1 = drafts.open(change(plant["grease"], interval=2))
+    r = crew.on("alex").request_approval("plan_change", {}, plant["grease"], d1)
     with pytest.raises(NotYours):
         crew.on("alex").answer_approval(r["id"], "approve")  # the author, for Bea
     crew.on("eli").answer_approval(r["id"], "approve")
@@ -630,15 +663,15 @@ def test_who_may_set_a_stand_in(crew):
 def test_someone_leaves_and_the_rest_carry_on(crew, plant, drafts):
     ops = crew.group("Operations supervisors", "eli", "fay", "gus")
     crew.rule("plan_change", [(ops, "all")])
-    drafts.open("d1", lambda m: m.update_task(plant["grease"], interval=2))
-    r = crew.on("alex").request_approval("plan_change", {}, plant["grease"], "d1")
+    d1 = drafts.open(change(plant["grease"], interval=2))
+    r = crew.on("alex").request_approval("plan_change", {}, plant["grease"], d1)
     crew.on("eli").answer_approval(r["id"], "approve")
     crew.leaves("gus")
     # Fay's was the last one needed.
     assert crew.on("fay").answer_approval(r["id"], "approve")["status"] == "approved"
 
-    drafts.open("d2", lambda m: m.update_task(plant["grease"], interval=3))
-    r = crew.on("alex").request_approval("plan_change", {}, plant["grease"], "d2")
+    d2 = drafts.open(change(plant["grease"], interval=3))
+    r = crew.on("alex").request_approval("plan_change", {}, plant["grease"], d2)
     crew.on("eli").answer_approval(r["id"], "approve")
     crew.switch_off("fay")
     # Nobody left to hear from: the daily run moves it on, and makes the change.
@@ -651,8 +684,8 @@ def test_someone_leaves_and_the_rest_carry_on(crew, plant, drafts):
 def test_an_empty_group_waits_is_reported_to_the_owner_and_never_counts_as_a_yes(crew, plant, drafts):
     ops = crew.group("Operations supervisors", "eli", "fay")
     crew.rule("plan_change", [(ops, "all")])
-    drafts.open("d1")
-    r = crew.on("alex").request_approval("plan_change", {}, plant["grease"], "d1")
+    d1 = drafts.open(change(plant["grease"], interval=2))
+    r = crew.on("alex").request_approval("plan_change", {}, plant["grease"], d1)
     crew.leaves("eli"), crew.leaves("fay")
     for day in ("2027-01-06", "2027-02-06", "2028-01-06"):  # silence is never a yes
         crew.day = day
@@ -665,7 +698,6 @@ def test_an_empty_group_waits_is_reported_to_the_owner_and_never_counts_as_a_yes
     assert settings["groups"][0]["empty"] and "Nobody in Operations supervisors" in settings["rules"][0]["problems"][0]
     # The owner puts someone in it, and they can answer the request already sent.
     crew.on("dana").save_approval_group("Operations supervisors", ["gus", "hana"], group_id=ops)
-    drafts.open("d1", lambda m: m.update_task(plant["grease"], interval=2))
     crew.on("gus").answer_approval(r["id"], "approve")
     assert crew.on("hana").answer_approval(r["id"], "approve")["done"]
 
@@ -673,8 +705,8 @@ def test_an_empty_group_waits_is_reported_to_the_owner_and_never_counts_as_a_yes
 def test_reminders_are_worked_out_once_and_then_the_second_group_is_asked(crew, plant, drafts):
     ops, boss = crew.group("Operations supervisors", "eli", "fay"), crew.group("Site manager", "gus")
     crew.rule("plan_change", [(ops, "all")], then_ask={"group_id": boss})
-    drafts.open("d1", lambda m: m.update_task(plant["grease"], interval=2))
-    r = crew.on("alex").request_approval("plan_change", {}, plant["grease"], "d1")
+    d1 = drafts.open(change(plant["grease"], interval=2))
+    r = crew.on("alex").request_approval("plan_change", {}, plant["grease"], d1)
     crew.on("eli").answer_approval(r["id"], "approve")
     crew.on("fay").set_stand_in("sam", "2027-01-05", "2027-01-31")
     daily = lambda: [(x["kind"], [p["name"] for p in x["people"]]) for x in crew.acting("scheduler").remind_approvals()]  # noqa: E731

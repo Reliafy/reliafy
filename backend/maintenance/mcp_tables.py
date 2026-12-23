@@ -575,6 +575,10 @@ PROPOSALS: Table = {
 }
 
 APPROVALS: Table = {
+    "send": ("changes", "reason now", """Send a change that was held (“This needs approval”), so those its rules name
+        are asked: changes, the same action and arguments again (several: as apply's operations), and reason, why it's
+        wanted. Nothing changes until the last of them approves it in the app; then it's made as sent. now true: make
+        it at once and have it approved after, only where the held answer's now said so."""),
     "answer": ("request_id answer", "text", """Approve, reject or send back a request. Always refused here: only a
         person signed in to the app can answer (guide topic approvals)."""),
     "withdraw": ("request_id", "reason", "Take back a request of yours that's still waiting."),

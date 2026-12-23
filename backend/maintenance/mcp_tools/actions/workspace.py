@@ -10,6 +10,7 @@ from pydantic import Field
 from backend.auth import upsert_user
 from backend.maintenance import apply as apply_mod
 from backend.maintenance import importer
+from backend.maintenance.approvals import gate
 from backend.maintenance.mcp_helpers import _d, _tree_row
 from backend.maintenance.mcp_tables import TABLES, WORKSPACE
 from backend.maintenance.mcp_tools.registry import BODIES, MODELS
@@ -96,6 +97,7 @@ def maintenance_apply(
     maintenance guide topic apply."""
     from pydantic import ValidationError
 
+    from backend.maintenance.plan_drafts import Trial
     from backend.maintenance.store import scratch_copy
     from backend.mcp_server import _validation_message
 
@@ -133,10 +135,19 @@ def maintenance_apply(
         elif dry_run is None:
             out["detail"] = ("A dry run (the batch deletes, or has over 25 operations): show the user what "
                              "would change, then run it again with dry_run false.")
+        held = None if rehearsal["failed"] else gate.foresee(m, Trial(m, copy, ops, rehearsal), operations)
+        if held:
+            out["needs_approval"] = held
         return out
-    before = m.s.event_count(m.org)
-    real = apply_mod.run_pass(ops, call, m, "stop" if stop else "continue", dry=False)
-    out = apply_mod.summarise(ops, real, False, m.s.event_count(m.org) - before)
+
+    def write(approval):
+        before = m.s.event_count(m.org)
+        real = apply_mod.run_pass(ops, call, m, "stop" if stop else "continue", dry=gate.rehearsing(m))
+        return real, m.s.event_count(m.org) - before
+
+    # Written, unless a rule holds what the dry pass did (approvals/gate.py).
+    real, events = gate.decide(m, Trial(m, copy, ops, rehearsal), operations, write)
+    out = apply_mod.summarise(ops, real, False, events)
     if real["failed"] and stop:
         out["detail"] = (f"Stopped at {real['failed']['error']} The operations before it were applied (undo "
                          "lists their reverse); the rest were skipped.")

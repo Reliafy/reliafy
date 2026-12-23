@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 
 from backend.maintenance.store import new_id
-from backend.maintenance.core.dates_costs import _end_reason, _flag_value
+from backend.maintenance.core.dates_costs import _end_reason, _flag_value, date_text
 from backend.maintenance.core.errors import Invalid, work_management_on
 from backend.maintenance.core.helpers import _day, _dicts, _list, _text, _with_first, derived_title, shortened
 from backend.maintenance.core.measurements import _subject
@@ -218,6 +218,9 @@ class WorkOrderOps:
         if wo["status"] not in OPEN_STATUSES:
             raise Invalid("This work order is already closed.")
         day = _day(on, today=self.today())
+        change = {"do": "work_orders.close", "args": {
+            "work_order_id": work_order_id, "actions": list(actions or ()), "on": day, "notes": notes,
+            "readings": list(readings or ()), "not_done": list(not_done or ())}}
         subject = self.s.out(self.org, work_order_id, "ON")[0]
         position_id = self._work_position(subject)
         actions, readings = _dicts(actions, "actions"), _dicts(readings, "readings")
@@ -322,6 +325,25 @@ class WorkOrderOps:
             if current and day < current["from"]:
                 raise Invalid("The work can't be done before the fitted item went in.")
         reading_plans = self._work_order_reading_plans(wo, readings, day)
+
+        def write(_approval: str | None) -> dict:
+            return self._record_close(wo, day, position_id, plans, reading_plans, found_failed, released, notes)
+
+        if wo["id"] in self.replacing:  # a replacement, recorded as a job opened and closed at once
+            self.settled.add("close_job")
+            return write(None)
+        # An approval rule may ask for somebody's yes before a job is closed (approvals/gate.py).
+        parts = sum((used[0].get("unit_cost") or 0) * used[1] for *_, used, _ in plans if used)
+        done = [f"{len(plans)} action{'s' if len(plans) != 1 else ''} recorded"] if plans else []
+        return self.decide_one("close_job", {
+            "work_order_ids": [wo["id"]], "cost": self._wo_costs(wo["id"])["totals"]["total"] + parts,
+            "job_type": wo.get("type"), "says": [", ".join([f"Close job #{wo['number']} “{wo['title']}”, done "
+                                                            f"{date_text(day, 'exact')}", *done])]}, change, wo["id"], write)
+
+    def _record_close(self, wo: dict, day: str, position_id: str | None, plans: list, reading_plans: list,
+                      found_failed: dict, released: dict, notes) -> dict:
+        """Write a close that close_work_order has checked."""
+        work_order_id = wo["id"]
         # Meter readings and settings taken during the work go in first, so a task by
         # use records the reading it was done at.
         self._record_planned_readings(reading_plans)

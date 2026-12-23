@@ -115,8 +115,13 @@ def _copy_graph(m, design_doc: dict, built_pid: str, positions: dict, groups: di
 def _write(m, db, owners, hidden, design_doc: dict, built: dict, copy_id: str | None = None) -> str | None:
     """Write the item's copy of a design mission (new, or over ``copy_id``); its id, or None where
     it can't be made (said in the log, never half-made)."""
+    graph = _made(m, db, owners, hidden, design_doc, built, copy_id)
+    return graph and _save(db, design_doc, built, graph, copy_id)
+
+
+def _made(m, db, owners, hidden, design_doc: dict, built: dict, copy_id: str | None = None) -> dict | None:
+    """The diagram of the item's copy of a design mission, ready to save; None where it can't be made."""
     from backend.maintenance.position_models import fetcher
-    from backend.services import rbds as rbds_service
     from backend.services.rbd_graph import GraphError, normalize_graph
 
     from backend.services import rbd_missions
@@ -131,7 +136,17 @@ def _write(m, db, owners, hidden, design_doc: dict, built: dict, copy_id: str | 
             graph[rbd_missions.SETUP_KEY] = {**(graph.get(rbd_missions.SETUP_KEY) or {}), **mine}
     fetch = fetcher(db, owners, hidden)
     try:
-        graph = normalize_graph(graph, resolve_saved_model=lambda mid: fetch("model", mid))
+        return normalize_graph(graph, resolve_saved_model=lambda mid: fetch("model", mid))
+    except (GraphError, ValueError, KeyError) as exc:
+        logger.warning("Couldn't copy design mission %s to %s: %s", design_doc.get("_id"), built["id"], exc)
+        return None
+
+
+def _save(db, design_doc: dict, built: dict, graph: dict, copy_id: str | None) -> str | None:
+    from backend.services import rbds as rbds_service
+    from backend.services.rbd_graph import GraphError
+
+    try:
         name = f"{built['name']} — {graph.get('mission_name') or 'Mission'}"[:200]
         rbd = rbds_service.save_rbd(db, name, graph, design_doc.get("owner_id"), rbd_id=copy_id)
     except (GraphError, ValueError, KeyError) as exc:
@@ -239,7 +254,12 @@ def build_item(m, db, owners, hidden, product_id, serial, rev=None, name=None, d
             {"graph.mission_of.position_id": {"$in": ids}, "owner_id": {"$in": owner_in(owners)}}) if db is not None else 0
         return out
     ids = [p["id"] for p in m._tree_positions(out["top_position_id"])]
-    out["counts"]["missions"] = sync(m, db, owners, hidden, ids)["made"]
+    out["counts"]["missions"] = 0
+
+    def copy_missions(on) -> None:
+        out["counts"]["missions"] = sync(on, db, owners, hidden, ids)["made"]
+
+    m.afterwards(copy_missions)
     return out
 
 
@@ -301,8 +321,11 @@ def follow_mission(m, db, owners, hidden, rbd_id: str, dry_run: bool = True) -> 
            "design": {"name": design.get("name") or ""}}
     if dry_run:
         return out
-    if not _write(m, db, owners, hidden, design, built, copy_id=copy["_id"]):
+
+    graph = _made(m, db, owners, hidden, design, built, copy["_id"])
+    if graph is None:
         raise Invalid("The design's mission couldn't be copied onto this item (its positions differ).")
+    m.afterwards(lambda on: _save(db, design, built, graph, copy["_id"]))
     m._emit("copy.follow_reset", {"kind": "mission", "copy_id": copy["_id"], "design_id": design["_id"],
                                   "on": m.today()})
     return out | {"follows_design": True, "message": "It follows the design's again."}

@@ -771,9 +771,10 @@ def use(m, db, owners, hidden, owner_id: str, task_id: str, failure_mode_id: str
     word = calc["word"]
     name = f"{text}: {word}" if len(text) + len(word) + 2 <= 120 else f"{text[:120 - len(word) - 3]}…: {word}"
     try:
-        saved = strategy_store.save_analysis(db, name, calc["analysis"], _analysis_inputs(row, task, life), owner_id)
+        saved = strategy_store.new_analysis(name, calc["analysis"], _analysis_inputs(row, task, life), owner_id)
     except StrategyError as exc:
         raise OptimiseError(str(exc)) from None
+    m.afterwards(lambda on: strategy_store.insert_analysis(db, saved))
     on = date.fromisoformat(str(m.today())[:10])
     based = f" on “{life['name']}”" if life and life.get("name") else ""
     set_to = row["use_rule"]["words"] if as_rule else f"every {_with_unit(row['use']['value'], row['use']['unit'])}"
