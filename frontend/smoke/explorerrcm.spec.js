@@ -859,7 +859,7 @@ test("the decision dialog says what's missing: the interval a schedule needs, wh
     await expect(apply).toBeDisabled();
     await expect(why).toHaveText("Give the task's interval.");
   }
-  await dialog.getByRole("radio", { name: /Fixed interval/ }).click();
+  await dialog.getByRole("radio", { name: /Replace at age/ }).click();
   await shot(page, "decide-missing-interval");
   await dialog.getByRole("spinbutton", { name: "Interval (needed)" }).fill("0");
   await expect(dialog.getByText("The interval must be more than 0.")).toBeVisible();

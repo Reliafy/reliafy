@@ -24,6 +24,7 @@ export function useTabSwitch(scope) {
       if (!(await confirm(TABLE_PANES[scope.paneKind].discard))) return;
       paneDirty.current = false;
     }
+    if (t !== tab && !(await scope.leaveTask())) return;
     if (t !== tab && sheetFor && sheetDirty.current && !(await confirm(IMPORT_DISCARD))) return;
     setTabNow(t, opts);
   };

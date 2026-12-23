@@ -111,6 +111,37 @@ test("What it needs is a section of the task's details: add a labour line and a 
   await expect(side(page).getByRole("link", { name: "What it needs (LSA)" })).toHaveCount(0);
   await expectHealthy(page, problems, { label: "lsa task", root: ".tx" });
 });
+test("a task's form with changes not saved asks before another tab or row takes it", async ({ page, request, problems }) => {
+  const tag = `u${Date.now()}`;
+  const p = await plant(request, tag);
+  const tasks = await (await request.get(`${M}/task-table?position_id=${p.pump.id}`)).json();
+  const task = tasks.tasks[0];
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${p.pool.id}&sel=${p.pump.id}&tab=maintenance&mtask=${task.id}`);
+  const tab = (name) => page.getByRole("tab", { name, exact: true });
+  // Only opened: nothing is asked.
+  await expect(side(page).getByRole("button", { name: /^Labour/ })).toBeVisible();
+  await tab("Summary").click();
+  await expect(tab("Summary")).toHaveAttribute("aria-selected", "true");
+  await open(page, `/asset-register/explorer?arrange=positions&root=${p.pool.id}&sel=${p.pump.id}&tab=maintenance&mtask=${task.id}`);
+  await side(page).getByRole("button", { name: /^Labour/ }).click();
+  const labour = side(page).getByRole("region", { name: "Labour" });
+  await labour.getByRole("button", { name: "+ Add labour" }).click();
+  await labour.getByRole("textbox", { name: "Trade, line 1" }).fill("Pool technician");
+  const ask = page.getByRole("alertdialog", { name: "Discard the changes to this task?" });
+  await tab("RCM").click();
+  await ask.getByRole("button", { name: "Keep editing" }).click();
+  await expect(labour.getByRole("textbox", { name: "Trade, line 1" })).toHaveValue("Pool technician");
+  await expect(tab("Maintenance")).toHaveAttribute("aria-selected", "true");
+  await page.locator(`.tp-row[data-key="${p.pool.id}"] .tp-nm`).click(); // another row
+  await ask.getByRole("button", { name: "Keep editing" }).click();
+  await expect(labour).toBeVisible();
+  await tab("RCM").click();
+  await ask.getByRole("button", { name: "Discard the changes" }).click();
+  await expect(tab("RCM")).toHaveAttribute("aria-selected", "true");
+  await expectHealthy(page, problems, { label: "leaving a task's form" });
+});
+
 test("a task's LSA and its row on the RCM tab link to each other: Serves → the task's row, What it needs → back", async ({ page, request, problems }) => {
   const tag = `k${Date.now()}`;
   const post = (path, data) => postOk(request, path, data);

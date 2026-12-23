@@ -1,7 +1,7 @@
 // The state the Explorer's tree-tables share, and the RCM's read.
 import { useLeaveGuard } from "../../useLeaveGuard.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { TABLE_PANES } from "../../tablePane.js";
+import { TABLE_PANES, TASK_DISCARD } from "../../tablePane.js";
 import { getRcmOptions } from "../../api.js";
 import { useAskText, useConfirm } from "../../components/ConfirmProvider.jsx";
 import useTreeRcm from "../../components/useTreeRcm.js";
@@ -12,7 +12,7 @@ import { useDeleteRcm, useDeleteTree } from "../../components/DeleteTree.jsx";
 
 // The RCM's read and the state the tree-tables share: the row in focus, the details beside the table, prefs, the message and the toast.
 export function useTableState(scope) {
-  const { params, root, phone, rcmOn, data, setQuery_, paneDirty, paneKindRef, load } = scope;
+  const { params, root, phone, rcmOn, data, setQuery_, paneDirty, taskDirty, paneKindRef, load } = scope;
 
   // The RCM tab: the RCM read into the tree, and what's being worked on.
   const askText = useAskText();
@@ -28,6 +28,14 @@ export function useTableState(scope) {
     if (ok) paneDirty.current = false;
     return ok;
   });
+  // The task form's own (Maintenance), asked too by another tab and another row: resolves true to leave it.
+  const leaveTask = async () => {
+    if (!taskDirty.current) return true;
+    if (!(await confirm(TASK_DISCARD))) return false;
+    taskDirty.current = false;
+    return true;
+  };
+  useLeaveGuard(() => taskDirty.current, leaveTask);
   // Read a moment after the tree is in, on the Summary tab too, so the first
   // switch to the RCM tab draws its rows at once.
   const { rcm, error: rcmError, ops, load: loadRcm } = useTreeRcm({ on: rcmOn, prefetch: !!data, onTreeChanged: load, askText, within: root });
@@ -124,7 +132,7 @@ export function useTableState(scope) {
   const announce = useCallback((text) => setSpoken((was) => (was === text ? `${text}\u00a0` : text)), []);
   scope.announce = announce;
   Object.assign(scope, {
-    confirm, deleteTree, deleteRcm, loadRcm, ops, rcm, rcmError, setSheetFor, sheetFor, sheetDirty, rcmFocus, setRcmFocus, focusBy, setFocusBy,
+    confirm, leaveTask, deleteTree, deleteRcm, loadRcm, ops, rcm, rcmError, setSheetFor, sheetFor, sheetDirty, rcmFocus, setRcmFocus, focusBy, setFocusBy,
     notesAt, setNotesAt, panel, setPanel, missionJump, setMissionJump, missionAddRule, setMissionAddRule, editing, setEditing, deciding, setDeciding,
     expanded, setExpanded, addStart, setAddStart, linking, setLinking, options, rprefs, setRprefs, message, setMessage, fprefs, setFprefs, fopts,
     fsort, setFsort, setTsort, tsort, excel, setExcel, assigning, setAssigning, picked, setPicked, setTfilters, tfilters, setTpicked, tpicked,
