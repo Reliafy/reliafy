@@ -30,8 +30,6 @@ from math import lcm
 from backend.maintenance.schedule import Cadence
 
 CHOICES = ("wait", "visit", "own_job")
-CHOICE_WORDS = {"wait": "Wait for the next visit", "visit": "Do it again on the coming visit",
-                "own_job": "Give it its own job"}
 #: Visits read when looking for the one nearest a task's limit.
 MAX_VISITS_READ = 400
 #: Steps of a package's rhythm listed to choose from (any step up to its length is accepted).
