@@ -60,7 +60,7 @@ export default function MaintenanceFieldReports() {
           {data.total === 0 ? "No field reports here."
             : `${data.counts.new} new, ${data.counts.parsed} read, ${data.counts.done} done.`}
           {" "}A report's content is deleted {data.keep_days} days after it was made, or {data.keep_days_done} days
-          after it is marked done, unless you keep it.
+          after it is marked done, unless it's kept.
         </p>
       )}
       <SectionToolbar
