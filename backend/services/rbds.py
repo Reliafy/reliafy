@@ -25,8 +25,25 @@ class RbdNotFound(KeyError):
 
 
 def _drawn(graph: dict | None) -> str:
-    """A diagram without what was typed on its Design and Targets tabs, to compare two."""
-    return json.dumps({k: v for k, v in (graph or {}).items() if k != "tab_settings"}, sort_keys=True, default=str)
+    """What makes a diagram the one it is, to compare two: its blocks with their place and settings, its
+    connections and its own settings, as the builder's own check does (``rbdSaveSnapshot``). Not what was
+    typed on its Design and Targets tabs, nor what the canvas adds on a save (a block's size on screen,
+    which one is selected), which made the first of those saves look like an edit."""
+    graph = graph or {}
+
+    def place(v):
+        return round(v * 2) / 2 if isinstance(v, (int, float)) and math.isfinite(v) else v
+
+    def rows(key, read):
+        return [read(x) for x in graph.get(key) or [] if isinstance(x, dict)]
+
+    nodes = rows("nodes", lambda n: [n.get("id"), n.get("type"), place((n.get("position") or {}).get("x")),
+                                     place((n.get("position") or {}).get("y")), n.get("parentNode") or n.get("parentId"),
+                                     n.get("data") or None])
+    edges = rows("edges", lambda e: [e.get("source"), e.get("target"), e.get("sourceHandle"), e.get("targetHandle"),
+                                     e.get("data") or None])
+    settings = {k: v for k, v in graph.items() if k not in ("nodes", "edges", "tab_settings") and v}
+    return json.dumps([nodes, edges, settings], sort_keys=True, default=str)
 
 
 def last_edited(doc) -> tuple:

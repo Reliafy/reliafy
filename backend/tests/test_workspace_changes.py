@@ -521,7 +521,15 @@ def test_prices_kept_with_a_diagram_are_no_edit_and_reports_are_listed(client):
     again = save(tab_settings={"design": {"t": "3000"}})  # and the one after it
     assert again["edited_at"] == kept["edited_at"]
     assert client.get(f"/api/rbds/{saved['id']}").json()["edited_at"][:19] == kept["edited_at"][:19]
+    # The first save from the builder adds what its canvas keeps: a block's size, which is selected, settings that are off.
+    canvas = [{**n, "position": {"x": 0.1, "y": 0}, "selected": n["id"] == "in", "width": 44, "height": 95, "data": {}}
+              for n in graph["nodes"]]
+    placed = save(nodes=[{**n, "position": {"x": 0, "y": 0}} for n in graph["nodes"]])
+    client.db.rbds.update_one({"_id": saved["id"]}, {"$set": {"updated_at": old, "edited": None}})
+    opened = save(nodes=canvas, repairable=False, ccf_groups=[], tab_settings={"design": {"t": "3000"}})
+    assert placed["edited_at"] == placed["updated_at"] and opened["edited_at"][:10] == old.isoformat()[:10]
     assert [c for c in changes(client)["changed"] if c["collection"] == "rbds"] == []
+    graph["nodes"] = canvas
     drawn = save(unit="Days")
     assert drawn["edited_at"] == drawn["updated_at"]
     assert [c["id"] for c in changes(client)["changed"] if c["collection"] == "rbds"] == [saved["id"]]
