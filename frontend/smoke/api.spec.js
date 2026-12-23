@@ -20,6 +20,7 @@ const SIGNED_IN = [
   ["GET", "/api/datasets/sample-ds-pumps/csv"], // a dataset's Download CSV
   ["GET", "/api/datasets/sample-ds-pumps/lifetimes"], // a dataset's Lifetimes view
   ["POST", "/api/datasets/smoke/lifetimes"], // the same, with a reading being changed
+  ["GET", "/api/maintenance/webhooks"], // Settings > Webhooks
   // The asset tree in a spreadsheet, both ways (the Explorer's Import from Excel and Export).
   ["GET", "/api/maintenance/hierarchy/export"],
   ["GET", "/api/maintenance/operations"], // the Explorer's Operations tab

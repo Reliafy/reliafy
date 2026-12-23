@@ -5,6 +5,7 @@ import { useAuth } from "../AuthProvider.jsx";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import ApiAccessPanel from "../components/ApiAccessPanel.jsx";
 import ConnectedAppsPanel from "../components/ConnectedAppsPanel.jsx";
+import WebhooksPanel from "../components/WebhooksPanel.jsx";
 import McpOnRequest from "../components/McpOnRequest.jsx";
 import TeamInvites from "../components/TeamInvites.jsx";
 import TimeZonePicker from "../components/TimeZonePicker.jsx";
@@ -37,6 +38,7 @@ const TABS = [
   { id: "general", label: "General" },
   { id: "api", label: "API access" },
   { id: "apps", label: "Connected apps" },
+  { id: "webhooks", label: "Webhooks", needs: "maintenance" },
 ];
 
 const PLAN_NAME = { free: "Free", agent: "Agent", pro: "Pro" };
@@ -187,11 +189,13 @@ export default function SettingsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { billing } = useAppConfig();
-  const { rolesOn } = useRoles();
+  const { rolesOn, has } = useRoles();
   const { personalTimeZone, savePersonalTimeZone, personalCurrency, savePersonalCurrency } = useWorkspace();
 
   const initial = new URLSearchParams(location.search).get("tab");
-  const [tab, setTab] = useState(TABS.some((t) => t.id === initial) ? initial : "general");
+  const [picked, setTab] = useState(TABS.some((t) => t.id === initial) ? initial : "general");
+  const tabs = TABS.filter((t) => !t.needs || has[t.needs]);
+  const tab = tabs.some((t) => t.id === picked) ? picked : "general";
 
   const [samplesBusy, setSamplesBusy] = useState("");
   const onRestore = async () => {
@@ -224,7 +228,7 @@ export default function SettingsPage() {
     <div className="app">
       <PageHeader title="Settings" />
 
-      <Tabs tabs={TABS} value={tab} onChange={selectTab} label="Settings sections" />
+      <Tabs tabs={tabs} value={tab} onChange={selectTab} label="Settings sections" />
 
       {tab === "general" && (
         <div className="set-section">
@@ -278,6 +282,7 @@ export default function SettingsPage() {
             </div>
           </Card>
 
+
           <EditingPreferences />
 
           {!SELF_HOSTED && <EmailPreferences />}
@@ -286,6 +291,7 @@ export default function SettingsPage() {
 
       {tab === "api" && <ApiAccessPanel />}
       {tab === "apps" && <ConnectedAppsPanel />}
+      {tab === "webhooks" && <WebhooksPanel />}
     </div>
   );
 }
