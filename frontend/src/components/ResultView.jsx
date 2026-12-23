@@ -277,7 +277,7 @@ function LifeResult({ result, modelId = null, name = null, split = null, compare
       body = <ChanceByCount result={result} split={split} modelId={modelId} onStats={onStats} name={name} />;
       break;
     case "effects":
-      body = <Effects result={result} name={label} split={split} datasetId={datasetId} />;
+      body = <Effects result={result} name={label} split={split} datasetId={datasetId} modelId={modelId} />;
       break;
     case "calc":
       body = result.tvc ? (

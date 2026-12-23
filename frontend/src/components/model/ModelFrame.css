@@ -149,6 +149,11 @@
 .mf-checks:has(> .mf-check:only-child) { --mf-cols: 1; }
 .mf-checks:has(> .mf-check:nth-child(3)) { --mf-cols: 3; }
 .mf-checks:has(> .mf-check:nth-child(4)) { --mf-cols: 2; }
+/* A regression's: with each group's curve and the residual plots, five checks; with no residual plots, one
+   line says why, under the checks there are. */
+.rg-checks .mf-checks:has(> .mf-check:nth-child(5)) { --mf-cols: 3; }
+.rg-checks .mf-checks:has(> .rg-residuals) { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); grid-template-rows: minmax(0, 1fr) auto; }
+.rg-checks .rg-residuals { order: 1; grid-column: 1 / -1; margin: 0; }
 .mf-l3-side {
   min-height: 0;
   overflow-y: auto;
@@ -278,6 +283,14 @@
 .mf-effects-words li { padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text); }
 .mf-effects-words li:last-child { border-bottom: none; }
 .mf-l1 .mf-effects-card { flex: 0 1 auto; max-height: 42%; }
+/* Under the groups' curves, the ratios take the height of their rows and the curves the rest. */
+.mf-plot-card.mf-forest { flex: none; }
+.mf-forest .plot-fill { flex: none; height: 132px; min-height: 0; }
+.mf-forest-tall .plot-fill { height: 210px; }
+@media (max-width: 720px) {
+  .mf-forest .plot-fill { height: 172px; } /* its axis title takes two lines */
+  .mf-forest-tall .plot-fill { height: 250px; }
+}
 
 /* Condition and life. Risk now: the risk table and the chosen unit in words
    across the top (the table scrolls inside its card), its two charts under

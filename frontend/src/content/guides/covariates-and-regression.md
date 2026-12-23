@@ -213,6 +213,13 @@ predicted). **Test details and residuals** opens the per-covariate tests. If
 the assumption fails, try an AFT or PO model, or stratify a Cox model on the
 offending column.
 
+With one covariate that is a category (a route, a supplier) of two to six groups,
+*Does each group's curve follow its data?* draws the model's curve for each group
+over that group's own estimate, with no distribution assumed, and gives the largest
+gap between them. The same picture opens the **Effects** tab. It needs no exact
+failure ages, so failures found at inspections have it. They have no residual
+plots, which do need them, and the page says so.
+
 For the other families the card is **Do the model's own assumptions hold?**:
 a table of tests, each with its statistic and p-value. A proportional-odds or additive-hazards model is tested for an
 effect that changes with age. An AFT or PO model is also checked for its

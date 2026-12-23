@@ -46,6 +46,7 @@ MYPY_MODULES = [
     "backend/maintenance/item_readings.py",
     "backend/maintenance/skip_log.py",
     "backend/services/compare_windows.py",
+    "backend/services/group_curves.py",
     "backend/services/decisions/fleet/counts.py",
     "backend/services/decisions/fleet/fit_spread.py",
     "backend/services/decisions/strategy/demonstration_result.py",

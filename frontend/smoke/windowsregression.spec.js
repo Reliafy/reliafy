@@ -26,6 +26,9 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     await expect(each).toHaveCount(2);
     await expect(each.nth(0)).toContainText("route = inland vs coastal: hazard ratio 0.");
     await expect(each.nth(1)).toContainText(/route = coastal vs inland: hazard ratio [1-9]/);
+    // What the ratios mean: each route's curve, over its own windows.
+    const curves = page.locator(".mf-plot-card", { hasText: "Reliability by route" });
+    await expect(curves.locator(".scatterlayer .trace")).toHaveCount(4, { timeout: 30_000 });
     await flat();
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/windows-effects-${width}.png` });
 
@@ -34,11 +37,20 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     const p = (await card.locator(".vval").first().innerText()).trim();
     expect(p).toMatch(/^p [=<] 0\.\d+$/);
     await expect(page.locator("tr", { hasText: "Hazards stay proportional over time" }).first()).toContainText(p.replace(/^p = /, ""));
+    await expect(page.getByRole("region", { name: "Does each group's curve follow its data?" })).toContainText(/Largest gap: [\d.]+ percentage points, (coastal|inland) at/);
+    // The plots that need exact ages are one line, not three empty cards.
+    await expect(page.locator(".mf-check")).toHaveCount(2);
+    await expect(page.locator(".rg-residuals")).toContainText("Residual plots (Schoenfeld, martingale, deviance).");
     await flat();
 
     await open(page, `/data/${ds}?compare=route&run=1`);
     await expect(page.locator("main")).toContainText(/Failed by [\d,]+ kilometres/);
     await expect(page.locator("main")).not.toContainText("kilometers");
+    // Both groups had nearly all failed by the last age they share: one click compares where half had.
+    await page.getByRole("button", { name: /^Compare at [\d,]+ kilometres, where half had failed$/ }).click();
+    await expect(page.getByTestId("cg-window")).toContainText("as you set it");
+    await page.getByRole("button", { name: "As far as every group has data" }).click();
+    await expect(page.getByTestId("cg-window")).toContainText("set automatically");
     await flat();
     await expectHealthy(page, problems, { label: "regression on windows" });
     await request.delete(`/api/models/${model.id}`);

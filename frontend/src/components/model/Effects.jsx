@@ -3,11 +3,13 @@
 // its 90% interval (a "forest" chart, with a reference line at 1), each effect
 // as a labelled figure, and a panel with the baseline the ratios multiply.
 import { Link } from "react-router-dom";
+import cx from "../../cx.js";
 import Plot from "../Plot.jsx";
 import CiNote from "../CiNote.jsx";
 import { paramView } from "../LifeSummary.jsx";
 import { PlotCard, PlotPanel, ScrollCard } from "./ModelLayouts.jsx";
 import Panel from "../Panel.jsx";
+import { GroupCurvesCard, hasGroupCurves } from "./GroupCurves.jsx";
 import { ACCENT, DATA_INK, logTicks, referenceShape } from "../../plotTheme.js";
 import { formatBound, formatCount, formatNumber, formatPercent } from "../../format.js";
 import { SHARED_SHAPE_NOTE, bothWaysRows, chartRow, dataWords, effectText, forestRows } from "../../modelFrame.js";
@@ -228,15 +230,21 @@ function CureEffects({ result, name, split, datasetId }) {
   );
 }
 
-export default function Effects({ result, name, split, datasetId = null }) {
+export default function Effects({ result, name, split, datasetId = null, modelId = null }) {
   if (result.cure) return <CureEffects result={result} name={name} split={split} datasetId={datasetId} />;
   const rows = bothWaysRows(forestRows(result));
+  // One category: its groups' curves first, and the few ratios in the height they need.
+  const curves = hasGroupCurves(result, modelId);
   return (
     <PlotPanel
       plot={
-        <PlotCard title={result.ratio_label ? `Each covariate's ${result.ratio_label}, with its ${ciPct(result)} interval` : `Each covariate's effect, with its ${ciPct(result)} interval`}>
-          <ForestChart rows={rows} ratioLabel={result.ratio_label} name={name || result.distribution} />
-        </PlotCard>
+        <>
+          {curves && <GroupCurvesCard result={result} name={name} modelId={modelId} />}
+          <PlotCard className={curves ? cx("mf-forest", rows.length > 3 && "mf-forest-tall") : undefined}
+                    title={result.ratio_label ? `Each covariate's ${result.ratio_label}, with its ${ciPct(result)} interval` : `Each covariate's effect, with its ${ciPct(result)} interval`}>
+            <ForestChart rows={rows} ratioLabel={result.ratio_label} name={name || result.distribution} />
+          </PlotCard>
+        </>
       }
       below={
         <ScrollCard title="Each effect" className="mf-effects-card">

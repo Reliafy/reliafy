@@ -15,6 +15,7 @@ from backend.schema import Model
 from backend.services import access as access_service
 from backend.services import models as models_service
 from backend.services import regression_diagnostics as checks_service
+from backend.services.group_curves import group_curves
 from backend.services.access import AccessCtx, get_access
 from backend.errors import client_message
 
@@ -54,6 +55,18 @@ def model_residuals(model_id: str, session=Depends(get_session), ctx: AccessCtx 
             "detail": "This model's dataset is gone, so there's nothing to compute residuals from."})
     except FitError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+
+
+@router.get("/models/{model_id}/group-curves")
+def model_group_curves(model_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)):
+    """A model with one category, over its data: each group's curve beside the group's own estimate."""
+    model, error = _regression(model_id, session, ctx)
+    if error is not None:
+        return error
+    try:
+        return JSONResponse(content=group_curves(session, model, [*ctx.read_owners, model.owner_id]))
+    except (models_service.ModelNotFound, fitting.ModelNotFound):
+        return JSONResponse(content=rd.unavailable("The data this model was fitted to is no longer in Reliafy."))
 
 
 @router.get("/residuals/{cache_id}")
