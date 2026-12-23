@@ -48,6 +48,7 @@ The chart shows the expected failures in each month. Month 1 is high (about
 6.5) because the oldest bearings, at 5,200 and 4,100 hours, are already past the
 bearings' characteristic life of 1,440 hours and due to fail almost at once;
 after that the fleet settles to about 3 a month as replacements cycle through.
+Past 36 months the chart is drawn by year, so the bars can be read.
 Open **Month by month** under the chart for the same figures as a table: each
 month's dates, its expected failures, its likely range and the running total. A
 shared link shows the table too.
@@ -192,11 +193,11 @@ date, horizon and period, how failures were counted, and when it was exported.
    interval follow, so the forecast covers the same time at the same use.
    **Starts** is the day the horizon begins: today unless you pick a later
    day. For a calendar-year budget, set it to 1 January and the horizon to 12
-   months. The items keep running, failing and being replaced from today until
+   months; for a financial year, to its first day (1 July 2027, say, or 1 April). The items keep running, failing and being replaced from today until
    then; only failures from the start day are counted, and the answer says
    "Expected failures, 12 months from 1 Jan 2027". The chart's months, the
-   strategy card's years ("Jan 2027 – Dec 2027") and its first-quarter parts are
-   named by their dates from the start. The spares answer (**Hold**) is the stock
+   strategy card's years ("2027", or "2027–28" for a financial year from July) and
+   its first-quarter parts are named by their dates from the start. The spares answer (**Hold**) is the stock
    to hold now, counted from today, and says so when the start is later.
    Once a saved **Starts** day has passed, the forecast starts today and says
    so. The items' current use is taken as at that day (or the day it was last

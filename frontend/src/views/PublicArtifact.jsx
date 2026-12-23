@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import Plot from "../components/Plot.jsx";
-import { ACCENT, sentence } from "../plotTheme.js";
 import Logo from "../components/Logo.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import { useAuth } from "../AuthProvider.jsx";
@@ -41,11 +39,12 @@ import "./PublicPage.css";
 import Loading from "../components/ui/Loading.jsx";
 import { formatCount, formatFailureChance, formatNumber, formatRange } from "../format.js";
 import { forecastAssumptions, carriedUseText, warrantyLeftOutText } from "../fleetAssumptions.js";
-import { periodAxis, periodLabels } from "../fleetPeriods.js";
+import { chartBars } from "../fleetStrategy.js";
 import { workspaceToday } from "../workspaceDate.js";
 import { formatDate } from "../dates.js";
 import Callout from "../components/ui/Callout.jsx";
 import FleetStrategyCard from "../components/FleetStrategy.jsx";
+import ForecastChart from "../components/ForecastChart.jsx";
 import ForecastPeriods from "../components/ForecastPeriods.jsx";
 import ResultSummary from "../components/ui/ResultSummary.jsx";
 import Field from "../components/ui/Field.jsx";
@@ -93,7 +92,6 @@ function FleetView({ a, inApp }) {
   const f = a.forecast || {};
   const unit = f.unit || "";
   const today = workspaceToday();
-  const dated = periodLabels(f.start_date, f.period_label, f.periods || 0);
   const carried = carriedUseText({ start: f.start_date, today });
   const returns = f.out_of_warranty != null; // a warranty limit applied: the failures counted are returns
   // How many units each row stands for, when any stands for more than one.
@@ -125,23 +123,8 @@ function FleetView({ a, inApp }) {
       {f.status === "ok" && (f.warnings || []).map((w) => <Callout key={w} tone="warning" role={null}>{w}</Callout>)}
       {f.status === "ok" && (f.per_period || []).some((v) => v > 0) && (
         <Card className="mt-4">
-          <h2>Expected {returns ? "returns" : "failures"} per {String(f.period_label || "period").replace(/s$/, "")}</h2>
-          <Plot
-            data={[{
-              type: "bar",
-              x: dated || Array.from({ length: f.periods || 0 }, (_, i) => i + 1),
-              y: f.per_period,
-              marker: { color: ACCENT },
-            }]}
-            layout={{
-              height: 300,
-              bargap: 0.35,
-              xaxis: dated
-                ? periodAxis(dated, sentence(f.period_label || "period"))
-                : { title: { text: sentence(f.period_label || "period") }, tick0: 1, dtick: Math.max(1, Math.ceil((f.periods || 0) / 12)) },
-              yaxis: { title: { text: `Expected ${returns ? "returns" : "failures"}` }, rangemode: "tozero" },
-            }}
-          />
+          <h2>Expected {returns ? "returns" : "failures"} per {chartBars(f).word}</h2>
+          <ForecastChart forecast={f} returns={returns} height={300} />
           <ForecastPeriods forecast={f} returns={returns} />
         </Card>
       )}

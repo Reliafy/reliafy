@@ -81,20 +81,20 @@ export function FailureCostField({ settings, readOnly, onSetting }) {
   );
 }
 
-// A year's cell: "Year 1 (Jul 2027 – Jun 2028)". On a phone the short name, "2027–28" with its months in
-// the heading, or "Year 1" over its first day when it isn't twelve whole months.
+// A year's cell: "2027–28", its months in the heading. One that isn't twelve whole months has no such name:
+// "Year 1" with its dates, or over its first day on a phone.
 const rangeOf = (forecast, y) => periodRange(forecast.start_date, forecast.period_label, y.from_period, y.to_period);
 
-function YearHead({ forecast, years, phone }) {
-  const months = phone && shortYear(rangeOf(forecast, years[0]))?.months;
+function YearHead({ forecast, years }) {
+  const months = shortYear(rangeOf(forecast, years[0]))?.months;
   return <th>Year{months && <span className="th-unit">{months}</span>}</th>;
 }
 
 function YearCell({ forecast, year, phone }) {
-  if (!phone) return <td>Year {year.year}<span className="text-muted"> ({yearDetail(forecast, year)})</span></td>;
   const range = rangeOf(forecast, year);
   const short = shortYear(range);
   if (short) return <td>{short.name}</td>;
+  if (!phone) return <td>Year {year.year}<span className="text-muted"> ({yearDetail(forecast, year)})</span></td>;
   return <td>Year {year.year}<span className="text-muted sm cell-range">{range ? `from ${range.split(" – ")[0]}` : yearDetail(forecast, year)}</span></td>;
 }
 
@@ -132,7 +132,7 @@ function CountsByYear({ forecast, st, note }) {
           <table className="table table-compact" data-testid="fleet-strategy-years">
             <thead>
               <tr>
-                <YearHead forecast={forecast} years={years} phone={phone} />
+                <YearHead forecast={forecast} years={years} />
                 <th className="num">Failures{phone && <span className="th-unit">and {level} range</span>}</th>
                 {!phone && <th className="num">Likely range ({level} two-sided)</th>}
                 {priced && <th className="num">Cost{phone && <span className="th-unit">and {level} range</span>}</th>}
@@ -218,7 +218,7 @@ export default function FleetStrategyCard({ forecast, note = null }) {
           <table className="table table-compact" data-testid="fleet-strategy-years">
             <thead>
               <tr>
-                <YearHead forecast={forecast} years={years} phone={phone} />
+                <YearHead forecast={forecast} years={years} />
                 <th className="num">Failures{phone && age && <span className="th-unit">+ planned</span>}</th>
                 {age && !phone && <th className="num">Planned</th>}
                 {/* Not on a phone: failures and planned added up, and the horizon's total is above. */}
