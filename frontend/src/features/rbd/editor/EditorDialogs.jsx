@@ -17,7 +17,7 @@ import { blockName, connectTargets } from "../../../rbdBuilderOps.js";
 import { hasCapacity } from "../../../rbdCapacity.js";
 import { treeRow } from "../../../rbdTreePlan.js";
 import ConnectToModal from "./ConnectToModal.jsx";
-import { SAMPLE_SUFFIX, policyFields } from "./constants.js";
+import { SAMPLE_SUFFIX, crewLimit, policyFields } from "./constants.js";
 
 export default function EditorDialogs({
   modal, setModal, nodes, edges, rbdUnit, repairable, policies, setPolicies, setRepairable, conditions, groupNames,
@@ -34,7 +34,7 @@ export default function EditorDialogs({
           units={unitIds?.length ?? null}
           together={togetherIds?.length ?? null}
           repairable={repairable}
-          crews={Number(policies.repair_crews?.crews ?? policies.repair_crews) || 0}
+          crews={crewLimit(policies)}
           groups={groupNames}
           safety={repairable && !!policies.safety_function}
           capacity={nodes.find((n) => n.id === modalNodeId)?.type === "component"}

@@ -55,7 +55,7 @@ test("identical units at one vote are one row in What to improve", async ({ page
   await request.delete(`/api/rbds/${id}`);
 });
 
-test("the repair crews are set from the block's repair time", async ({ page, request, problems }) => {
+test("the repair crews are set from the block's repair time, and the diagram's settings name the limit", async ({ page, request, problems }) => {
   const one = { ...fleet(0), nodes: fleet(0).nodes.filter((n) => ["input", "u1", "output"].includes(n.id)),
                 edges: [{ id: "a", source: "input", target: "u1" }, { id: "b", source: "u1", target: "output" }] };
   const { id } = await (await request.post("/api/rbds", { data: { name: "Smoke block crews", graph: one } })).json();
@@ -69,6 +69,14 @@ test("the repair crews are set from the block's repair time", async ({ page, req
   await crews.getByRole("button", { name: "Set", exact: true }).click();
   await page.locator(".react-flow__node", { hasText: "Unit 1" }).dblclick();
   await expect(block).toContainText("Repair crews, shared by the diagram's blocks: 1.");
+  await block.getByRole("button", { name: "Cancel" }).click();
+  // Shared by every block and shown on none: the toolbar says it, and its panel leads to the setting.
+  await page.getByRole("button", { name: "Diagram settings: Days · Repairable · 1 repair crew" }).click();
+  await page.getByRole("dialog", { name: "Diagram settings" }).getByRole("button", { name: "Repair crews: 1" }).click();
+  await crews.getByLabel("Repair crews", { exact: true }).fill("");
+  await crews.getByRole("button", { name: "Set", exact: true }).click();
+  await page.getByRole("button", { name: "Diagram settings: Days · Repairable", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Repair crews: no limit" })).toBeVisible();
   await expectHealthy(page, problems, { label: "crews from a block" });
   await request.delete(`/api/rbds/${id}`);
 });

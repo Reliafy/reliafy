@@ -188,6 +188,10 @@ free a few times a day; the full one is Pro). Once it has run, the answer gives 
 share of simulated windows with **no downtime at all**, which counts planned work
 too, and the simulated availability on a line of its own beside the exact one.
 
+Every repair starts at once unless you limit the **repair crews**, which every block shares: open the
+diagram's settings in the toolbar and press **Repair crews**. The button then names the limit ("Days ·
+Repairable · 1 repair crew").
+
 Many blocks sharing busy repair crews have no exact long-run answer either. With
 **Long run** chosen, the simulation runs past its start: failed blocks queue, and the
 first weeks from new say little about later. The answer is the mean over the second half
