@@ -14,13 +14,14 @@ import Loading from "./ui/Loading.jsx";
 // The RCM's own read is light: its date is one interval from when the task was last done or added,
 // whatever was fitted since, its package or its pattern. So the date is read from the task itself
 // (`getTaskLsa`), as Maintenance and Orders have it; the light one stands only if that can't be read.
+// Read again when what it counts from changes, the date on show kept until the new one is in.
 export default function RcmTaskDue({ task: light, can, busy, onSave }) {
   const [view, setView] = useState(null); // the task's whole record; {} when it can't be read
   useEffect(() => {
     let on = true;
     getTaskLsa(light.id).then((d) => on && setView(d.task || {}), () => on && setView({}));
     return () => { on = false; };
-  }, [light.id]);
+  }, [light.id, light.interval, light.unit, light.first_due, light.next_due]);
   const task = view?.id ? view : light;
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
