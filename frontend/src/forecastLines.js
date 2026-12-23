@@ -5,7 +5,7 @@
 // (worked out, with ranges), a total, and what's not counted with where to fix it. Pure parts,
 // tested in forecastLines.test.js; drawn by views/ForecastTool.jsx.
 
-import { formatBound, formatCount, formatDecimals, formatNumber, roundSig } from "./format.js";
+import { formatBound, formatCount, formatDecimals, formatNumber, formatPercentDecimals, roundSig } from "./format.js";
 import { LEVEL_TEXT } from "./levels.js";
 import { formatDate, formatDateTime, formatDay } from "./dates.js";
 import { typedNumber } from "./typedNumber.js";
@@ -203,6 +203,17 @@ export function percentText(p) {
   if (n < 0.001) return "under 0.1%";
   if (n > 0.999 && n < 1) return "over 99.9%";
   return `${formatNumber(n * 100)}%`;
+}
+
+// A stock's chance of being enough beside a service level: one decimal, more where rounding would put it on the
+// other side of the level (one fewer's 94.96% isn't "95.0%" at 95%).
+export function enoughText(p, level) {
+  const n = Number(p);
+  if (p == null || !Number.isFinite(n) || n < 0.001 || n > 0.999) return percentText(p ?? NaN);
+  const shows = (d) => Math.round(n * 100 * 10 ** d) / 10 ** d >= level * 100 - 1e-9;
+  let decimals = 1;
+  while (decimals < 6 && shows(decimals) !== n >= level - 1e-9) decimals += 1;
+  return formatPercentDecimals(n, { decimals });
 }
 
 // The chance of no failure at all across every life here as a tile (the server's own rounding,

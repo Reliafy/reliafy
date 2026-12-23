@@ -30,9 +30,10 @@ import {
   changeText, formWindowWords, isCalendar, isHours, kindWords, lineCells, problems, requestOf, seriesOf, viewKey, windowUnits, windowWords,
 } from "../quickForecast.js";
 import { formatCount, formatDecimals, formatNumber, formatRange, roundSig } from "../format.js";
+import usePhone from "../usePhone.js";
 import { formatDate, formatMonth } from "../dates.js";
 import { periodLabel } from "../positionForecast.js";
-import { assumes24hText, byPeriodCsv, cells, countText, headline, holdRows, holdSpan, hourColumns, hoursText, metaLine, notCountedLines, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay, windowNote, RANGE_NOTE, windowProblem, hoursCount, countedColumns, countedText } from "../forecastLines.js";
+import { assumes24hText, byPeriodCsv, cells, countText, headline, holdRows, holdSpan, hourColumns, hoursText, metaLine, notCountedLines, enoughText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay, windowNote, RANGE_NOTE, windowProblem, hoursCount, countedColumns, countedText } from "../forecastLines.js";
 import { SERVICE_LEVELS, levelText } from "../sparesPlan.js";
 import { formFromPlan, planFromForm } from "../operatingPlan.js";
 import { OtherUse, PlanKind, SetRunsFirst } from "../components/OperatingPlanPane.jsx";
@@ -535,8 +536,8 @@ function RecordsHold({ out: page, level, setLevel, span, lead, setLead, firstDay
                 <>
                 <ResultSummary stats={[
                   { label: "Hold", value: String(one.hold), hint: `${levelText(level)} service level` },
-                  { label: "Chance of enough", value: percentText(one.enough) },
-                  { label: "With one fewer", value: one.hold > 0 ? percentText(one.oneLess) : "\u2014" },
+                  { label: "Chance of enough", value: enoughText(one.enough, level) },
+                  { label: "With one fewer", value: one.hold > 0 ? enoughText(one.oneLess, level) : "\u2014" },
                   { label: "Failures expected", value: countText(one.expected) },
                 ]} />
                 <HoldCurve part={sp.parts.find((p) => p.cdf?.length)} level={level} length={length} />
@@ -550,8 +551,8 @@ function RecordsHold({ out: page, level, setLevel, span, lead, setLead, firstDay
                     <tbody>{rows.map((r) => (
                       <tr key={r.key} className={r.total ? "ft-group" : undefined}>
                         <th scope="row"><span className="ft-owner">{r.name}</span>{r.where && <span className="ft-owner-meta text-muted xs">{r.where}</span>}</th>
-                        <td className="num"><b>{r.hold}</b></td><td className="num">{percentText(r.enough)}</td>
-                        <td className="num">{r.hold > 0 ? percentText(r.oneLess) : "\u2014"}</td><td className="num">{countText(r.expected)}</td>
+                        <td className="num"><b>{r.hold}</b></td><td className="num">{enoughText(r.enough, level)}</td>
+                        <td className="num">{r.hold > 0 ? enoughText(r.oneLess, level) : "\u2014"}</td><td className="num">{countText(r.expected)}</td>
                       </tr>
                     ))}</tbody>
                   </table>
@@ -671,8 +672,9 @@ function PlanWhatIf({ out, root, money, asked, onAsk, busy }) {
 }
 
 // The failures (the changes to make) in each month, or week, of the window: what By month lists, as bars, with
-// each bar's number on it while there's room.
+// each bar's number on it while there's room (on its end on a phone, where a bar is narrower than its number).
 function FailuresByPeriod({ out }) {
+  const phone = usePhone();
   const rows = out.rows || [];
   if (rows.length < 2 || !rows.some((r) => r.failures > 0)) return null;
   const word = out.of?.period === "week" ? "week" : "month";
@@ -682,11 +684,11 @@ function FailuresByPeriod({ out }) {
   return (
     <Plot label={`Failures expected each ${word}`} download={`Failures expected each ${word}`}
           data={[{ type: "bar", x: rows.map((_, k) => k), y, marker: { color: ACCENT },
-            ...(rows.length <= 14 ? { text: y.map(countText), textposition: "outside", cliponaxis: false } : {}),
+            ...(rows.length <= 14 ? { text: y.map(countText), textposition: "outside", cliponaxis: false, constraintext: "none", textangle: phone ? -90 : 0 } : {}),
             customdata: rows.map((r, k) => `${periodLabel(r, word, k === 0)}: ${countText(r.failures)}`), hovertemplate: "%{customdata}<extra></extra>" }]}
-          layout={{ height: 240, bargap: 0.35, showlegend: false, uniformtext: { mode: "hide", minsize: 10 },
+          layout={{ height: 240, bargap: 0.35, showlegend: false, ...(phone ? {} : { uniformtext: { mode: "hide", minsize: 10 } }),
             xaxis: { ...barTicks(x), title: { text: word === "week" ? "Week starting" : years > 1 ? "Month" : `Month of ${rows[0].start.slice(0, 4)}` } },
-            yaxis: { title: { text: `Failures a ${word}` }, rangemode: "tozero" } }} />
+            yaxis: { title: { text: `Failures a ${word}` }, ...(phone ? { range: [0, Math.max(...y) * 1.25] } : { rangemode: "tozero" }) } }} />
   );
 }
 // At most a dozen or so labels under the bars, evenly spaced.
@@ -700,7 +702,8 @@ function barTicks(labels) {
 // the map from dates to hours can be checked month by month; the hours are the opened position's own
 // (its plan, or its hours counter), else each position's below it that has its own (at most four shown,
 // all in the CSV). A total row, and Export CSV. On the Hours forecast with no labour hours recorded,
-// open: the operating hours are then the hours there are to read (`hoursView`).
+// open: the operating hours are then the hours there are to read (`hoursView`). Open, too, for a year or less
+// (13 rows when it starts part way through a month): it's what's copied into an order.
 function ByPeriodRecords({ out, money, hoursView = false, costsView = false }) {
   const word = out.of?.period === "week" ? "week" : "month";
   // A life in km shows its km, and the hours only where something here goes by them.
@@ -720,9 +723,9 @@ function ByPeriodRecords({ out, money, hoursView = false, costsView = false }) {
   // through it; a week "Week of 7 Dec 2026".
   const label = (r, k) => periodLabel(r, word, k === 0);
   const noLabour = rows.every((r) => !(Number(r.labour_hours) > 0));
-  const open = hoursView && noLabour && all.length > 0;
+  const hoursOnly = hoursView && noLabour && all.length > 0;
   return (
-    <ResultDetails summary={open ? `By ${word}: operating hours` : `By ${word}`} open={open}>
+    <ResultDetails summary={hoursOnly ? `By ${word}: operating hours` : `By ${word}`} open={hoursOnly || rows.length <= 13}>
       <div className="ft-period-actions actions items-baseline justify-between">
         {!all.length && use.length > 0 && <span className="text-muted sm">{use[0].label.split(/[,:]/)[0]} from {(out.use_basis || []).map((t) => t.replace(/^\S+ from /, "")).slice(0, 2).join("; ")}.</span>}
         {all.length > 0 && <span className="text-muted sm">{all.length > cols.length ? `Hours for the first ${cols.length} of ${all.length} positions with hours of their own; all are in the CSV. ` : ""}Operating hours from {all[0].key === "own" ? "this position's" : "each position's"} operating plan or hours counter.</span>}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assumes24hText, byPeriodCsv, cells, countText, headline, holdAt, holdCurve, holdRows, holdSpan, hourColumns, metaLine, notCountedLines, percentText, planCompareRows, RANGE_NOTE, spanToDay, tableRows, windowLastDay, windowNote, windowProblem, hoursCount, countedColumns, countedText } from "./forecastLines.js";
+import { assumes24hText, byPeriodCsv, cells, countText, enoughText, headline, holdAt, holdCurve, holdRows, holdSpan, hourColumns, metaLine, notCountedLines, percentText, planCompareRows, RANGE_NOTE, spanToDay, tableRows, windowLastDay, windowNote, windowProblem, hoursCount, countedColumns, countedText } from "./forecastLines.js";
 
 // The conveyor gearbox (planning values): one shift as now against two shifts from 1 March.
 test("an unsaved what-if plan beside the plan as it is: hours, failures, the chance of none, costs, services", () => {
@@ -224,6 +224,11 @@ test("the chance of no failure at all: a tile, and no sentence", () => {
   assert.equal(percentText(0.03225), "3.23%");
   assert.equal(percentText(0.0004), "under 0.1%");
   assert.equal(percentText(0.99995), "over 99.9%");
+  // Beside a service level, each chance reads on its own side of it.
+  assert.deepEqual([0.9604, 0.9536].map((p) => enoughText(p, 0.95)), ["96.0%", "95.4%"]);
+  assert.deepEqual([0.95, 0.9496, 0.94996].map((p) => enoughText(p, 0.95)), ["95.0%", "94.96%", "94.996%"]);
+  assert.deepEqual([0.99902, 0.99896, 0.0004, 1].map((p) => enoughText(p, 0.999)), ["over 99.9%", "99.896%", "under 0.1%", "100%"]);
+  assert.equal(enoughText(null, 0.95), "\u2014");
 });
 
 test("the headline's failures carry their 90% two-sided range; one rounding for the chance of none", () => {

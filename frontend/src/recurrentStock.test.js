@@ -17,6 +17,8 @@ test("runoutText gives the chance at the stock and at one fewer", () => {
   // Two risks that both round to 10% get the digits that tell them apart.
   assert.equal(runoutText({ hold: 321, runout: 0.0996, runout_one_less: 0.1031 }),
     "9.96% chance of running out (320 would be 10.3%)");
+  // One fewer doesn't reach the level, and doesn't read as if it did.
+  assert.equal(runoutText({ hold: 13, level: 0.95, runout: 0.041, runout_one_less: 0.0504 }), "4.1% chance of running out (12 would be 5.04%)");
 });
 
 test("constantRateText says what the average-rate figure rests on", () => {

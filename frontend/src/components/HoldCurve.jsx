@@ -1,6 +1,6 @@
 import Plot from "./Plot.jsx";
 import { ACCENT, INK, optimumMarker, referenceShape } from "../plotTheme.js";
-import { holdCurve, percentText } from "../forecastLines.js";
+import { enoughText, holdCurve } from "../forecastLines.js";
 import { levelText } from "../sparesPlan.js";
 
 // The chance of not running out, for each number held: what one more or one fewer buys, beside the
@@ -12,12 +12,12 @@ export default function HoldCurve({ part, level, length }) {
     <figure className="m-0">
       <div className="ds-section-h mt-3">Chance of enough, by how many you hold</div>
       <Plot
-        label={`The chance of enough over ${length} for each number held: ${hold} held gives ${percentText(enough)}`}
+        label={`The chance of enough over ${length} for each number held: ${hold} held gives ${enoughText(enough, level)}`}
         download="Chance of enough by stock held"
         data={[
           { type: "scatter", mode: x.length <= 40 ? "lines+markers" : "lines", x, y, line: { color: ACCENT, width: 2 }, marker: { color: ACCENT, size: 6 },
-            customdata: x.map((k, i) => `${k} held: ${percentText(y[i])} chance of enough`), hovertemplate: "%{customdata}<extra></extra>" },
-          optimumMarker({ x: [hold], y: [enough], text: [`Hold ${hold}: ${percentText(enough)}`], textposition: "bottom right", textfont: { color: INK, size: 12 }, hoverinfo: "skip" }),
+            customdata: x.map((k, i) => `${k} held: ${enoughText(y[i], level)} chance of enough`), hovertemplate: "%{customdata}<extra></extra>" },
+          optimumMarker({ x: [hold], y: [enough], text: [`Hold ${hold}: ${enoughText(enough, level)}`], textposition: "bottom right", textfont: { color: INK, size: 12 }, hoverinfo: "skip" }),
         ]}
         layout={{
           height: 220, showlegend: false, margin: { l: 44, r: 16, t: 8, b: 40 },
