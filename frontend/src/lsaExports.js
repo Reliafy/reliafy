@@ -7,7 +7,7 @@
 // Each is its rows (needsRows, toolsRows, partsRows) as CSV; the rows go in one workbook too (supportSheets).
 // The table itself, a row a task with what it needs named in one cell, is lsaTab.js's lsaRows.
 import { csvNumber, toCsv } from "./csv.js";
-import { SOURCE_WORDS, cellText, fromRcm, lsaRows, modeLine, yearlyCount } from "./lsaTab.js";
+import { PATH_COLUMN, SOURCE_WORDS, cellText, fromRcm, lsaRows, modeLine, pathOf, yearlyCount } from "./lsaTab.js";
 import { costLabel, workspaceCurrency } from "./money.js";
 
 // Why a task has no yearly count, in the column that would hold it.
@@ -39,7 +39,7 @@ export const NEED_COLUMNS = ["Position", "In", "Failure mode", "Function › fai
 // After those, on each of a task's rows: what ties the row back to its task (its id, why it's done) and
 // what else doing it takes. Added at the end, so a file read by its columns' places still reads.
 export const needColumns = (currency = workspaceCurrency()) => [...NEED_COLUMNS,
-  costLabel("Labour cost each time", currency), "Task ID", "Reason", "Reference", "Permits", "Downtime (h)"];
+  costLabel("Labour cost each time", currency), "Task ID", "Reason", "Reference", "Permits", "Downtime (h)", PATH_COLUMN];
 
 // Why a task is done: an RCM decision, or the reason given when it was added directly.
 export function reasonText(t) {
@@ -50,8 +50,8 @@ export function reasonText(t) {
 const tradeKey = (v) => String(v || "").trim().replace(/\s+/g, " ").toLowerCase();
 
 // rates: every trade's hourly rate ([{trade, rate}], GET /api/maintenance/trade-rates), which prices the
-// labour; a trade with none leaves its cost blank.
-export function needsRows(tasks, rates = []) {
+// labour; a trade with none leaves its cost blank. where: each position's path from the row exported (exportWhere.js).
+export function needsRows(tasks, rates = [], where = null) {
   const perHour = new Map((rates || []).filter((r) => r.rate != null).map((r) => [tradeKey(r.trade), r.rate]));
   const num = (v) => (typeof v === "number" ? csvNumber(v) : v ?? "");
   const rows = tasks.flatMap((t) => {
@@ -59,7 +59,7 @@ export function needsRows(tasks, rates = []) {
     const task = [t.subject?.name || "", t.subject?.within || "", (t.modes || []).map((m) => m.text).filter(Boolean).join("; "),
       modeLine(t.modes?.[0]), t.name || "", cellText(t, "kind"), cellText(t, "interval"), timesAYear(t)];
     const of = [t.id || "", reasonText(t), t.reference || "", (t.resources?.access?.permits || []).join("; "),
-      num(t.resources?.access?.downtime_hours)];
+      num(t.resources?.access?.downtime_hours), pathOf(t, where)];
     const lines = KINDS.flatMap(([kind, word]) => (t.resources?.[kind] || []).map((x) => {
       const l = needLine(kind, x, t);
       // A tool is used again next time: what a year asks of it is how often it's used (the tools list).
@@ -73,35 +73,36 @@ export function needsRows(tasks, rates = []) {
   });
   return [needColumns(), ...rows];
 }
-export const needsCsv = (tasks, rates) => toCsv(needsRows(tasks, rates));
+export const needsCsv = (tasks, rates, where) => toCsv(needsRows(tasks, rates, where));
 
 // Each tool once, whatever its capitals: {name, qty (the most any one task needs), a year's uses, the
-// tasks with no yearly count, the tasks}.
-export function toolRows(tasks) {
+// tasks with no yearly count, the tasks, the positions' names and their paths}.
+export function toolRows(tasks, where = null) {
   const by = new Map();
   for (const t of tasks) {
     for (const x of t.resources?.tools || []) {
       const key = x.name.trim().toLowerCase();
-      const row = by.get(key) || { name: x.name, qty: 0, uses: 0, uncounted: 0, tasks: [], positions: new Set() };
+      const row = by.get(key) || { name: x.name, qty: 0, uses: 0, uncounted: 0, tasks: [], positions: new Set(), paths: new Set() };
       row.qty = Math.max(row.qty, x.qty ?? 1);
       const a = yearlyCount(t);
       if (a == null) row.uncounted += 1; else row.uses += a;
       row.tasks.push(t.name);
-      if (t.subject?.name) row.positions.add(t.subject.name);
+      if (t.subject?.name) { row.positions.add(t.subject.name); row.paths.add(pathOf(t, where)); }
       by.set(key, row);
     }
   }
   return [...by.values()].sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base", numeric: true }));
 }
 
-export const TOOL_COLUMNS = ["Tool", "Needed at once", "Uses a year", "Tasks with no yearly count", "Used by", "On"];
+// The last two: what the uses a year are of ("one FT-90 fuel skid", an asset's name), and where each is.
+export const TOOL_COLUMNS = ["Tool", "Needed at once", "Uses a year", "Tasks with no yearly count", "Used by", "On", "Uses a year are for", PATH_COLUMN];
 
-export function toolsRows(tasks) {
-  return [TOOL_COLUMNS, ...toolRows(tasks).map((r) => [
+export function toolsRows(tasks, where = null) {
+  return [TOOL_COLUMNS, ...toolRows(tasks, where).map((r) => [
     r.name, csvNumber(r.qty), r.uses ? csvNumber(r.uses) : r.uncounted ? "" : 0, r.uncounted || "",
-    [...new Set(r.tasks)].join("; "), [...r.positions].join("; ")])];
+    [...new Set(r.tasks)].join("; "), [...r.positions].join("; "), where?.of || "", [...r.paths].join("; ")])];
 }
-export const toolsCsv = (tasks) => toCsv(toolsRows(tasks));
+export const toolsCsv = (tasks, _rates = null, where = null) => toCsv(toolsRows(tasks, where));
 
 export const PART_COLUMNS = ["Level", "Part number", "Name", "Manufacturer", "Quantity in one", "Unit", "Cost each",
   "Planned use a year in one", "Tasks that use it"];
@@ -133,12 +134,13 @@ export const partsCsv = (structure, tasks = null) => toCsv(partsRows(structure, 
 
 // Everything the tabs export of a position and what's inside it, a sheet each: the tasks, what they need,
 // the support equipment, the failure modes (the RCM's columns and the FME(C)A's, as either tab's file has
-// them) and, on a product, its parts list. `modes`: the worksheet's rows (rcmImport.js worksheetRows). `rates`: each trade's.
-export function supportSheets({ tasks, modes, structure = null, rates = [] }) {
+// them) and, on a product, its parts list. `modes`: the worksheet's rows (rcmImport.js worksheetRows). `rates`: each trade's. `where`:
+// each position's path and what the figures are for (exportWhere.js).
+export function supportSheets({ tasks, modes, structure = null, rates = [], where = null }) {
   return [
-    { name: "Tasks", rows: lsaRows(tasks) },
-    { name: "Needs", rows: needsRows(tasks, rates) },
-    { name: "Support equipment", rows: toolsRows(tasks) },
+    { name: "Tasks", rows: lsaRows(tasks, where) },
+    { name: "Needs", rows: needsRows(tasks, rates, where) },
+    { name: "Support equipment", rows: toolsRows(tasks, where) },
     { name: "RCM and FMECA", rows: modes },
     structure && { name: "Parts list", rows: partsRows(structure, tasks) },
   ].filter(Boolean);

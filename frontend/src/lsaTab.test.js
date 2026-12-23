@@ -222,8 +222,8 @@ test("the CSV names the tools, spares and consumables and gives the labour in fu
 
 test("the CSV's Instructions column carries each task's instructions (the task-table rows have them)", () => {
   const csv = lsaCsv([{ ...clean1, subject: { name: "Chlorinator" }, modes: [], instructions: "Isolate, then lift the cell out." }]).split("\n");
-  assert.match(csv[0], /,Instructions$/);
-  assert.match(csv[1], /,"Isolate, then lift the cell out\."$/);
+  assert.match(csv[0], /,Instructions,Position path$/);
+  assert.match(csv[1], /,"Isolate, then lift the cell out\.",Chlorinator$/);
 });
 
 test("a design's LSA table leaves out Next due and Package: they belong to the built items", () => {

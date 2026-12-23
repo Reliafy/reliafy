@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { needColumns, needsCsv, NEED_COLUMNS, needsRows, partsCsv, PART_COLUMNS, supportSheets, timesAYear, toolRows, toolsCsv, TOOL_COLUMNS } from "./lsaExports.js";
-import { cellText, lsaCsv, tradeText } from "./lsaTab.js";
+import { figuresFor, whereFromSheet, whereFromTree } from "./exportWhere.js";
+import { cellText, lsaCsv, lsaRows, tradeText } from "./lsaTab.js";
+import { positionRcmRows } from "./rcmImport.js";
 
 // A skid with two alike pump sets, five tasks each.
 const set = (name) => [
@@ -56,9 +58,9 @@ test("needsCsv: each row carries its task's id, why it's done, its permits and d
     resources: { labour: [{ people: 2, hours: 1.5 }, { trade: "Rigger", people: 1, hours: 1 }], tools: [{ name: "Prover" }],
       access: { permits: ["Isolation permit", "Hot work"], downtime_hours: 2 } } };
   const heads = needColumns("£");
-  assert.deepEqual(heads.slice(-6), ["Labour cost each time (£)", "Task ID", "Reason", "Reference", "Permits", "Downtime (h)"]);
+  assert.deepEqual(heads.slice(-7), ["Labour cost each time (£)", "Task ID", "Reason", "Reference", "Permits", "Downtime (h)", "Position path"]);
   const rows = needsRows([calibrate, { ...skid[0], source: "rcm" }], [{ trade: "technician ", rate: 95 }, { trade: "Rigger", rate: null }]);
-  const tail = (r) => r.slice(-6);
+  const tail = (r) => r.slice(-7, -1); // the last is its position's path
   // Two people for 1.5 h at 95 an hour; the task's own trade where the line names none.
   assert.deepEqual(tail(rows[1]), [285, "t9", "Law, regulation or standard", "NMI R 117", "Isolation permit; Hot work", 2]);
   assert.equal(tail(rows[2])[0], ""); // a trade with no rate: not priced, never 0
@@ -71,7 +73,7 @@ test("toolsCsv: each tool once, the tasks that use it and how many times a year"
     [["Alignment kit", 1, 2, 2], ["Clamp-on flowmeter", 1, 8, 2], ["Torque wrench", 2, 2, 2], ["Vibration meter", 1, 24, 2]]);
   const rows = table(toolsCsv(skid));
   assert.deepEqual(rows[0], TOOL_COLUMNS);
-  assert.deepEqual(rows[4], ["Vibration meter", "1", "24", "", "Vibration check", "Pump set 1; Pump set 2"]);
+  assert.deepEqual(rows[4], ["Vibration meter", "1", "24", "", "Vibration check", "Pump set 1; Pump set 2", "", "Skid › Pump set 1; Skid › Pump set 2"]);
   // The same tool typed with other capitals is one tool; a task by use is counted apart.
   const one = toolRows([...skid, { name: "Check", interval: 500, unit: "hours", resources: { tools: [{ name: "torque Wrench " }] } }]);
   assert.equal(one.length, 4);
@@ -111,4 +113,28 @@ test("one workbook: a sheet for each file the tabs export, the parts list only w
   // The same rows as the separate files.
   assert.equal(sheets[1].rows.length, table(needsCsv(skid)).length);
   assert.deepEqual(sheets[3].rows, modes);
+});
+
+test("the tasks, needs and support equipment say each position's path as the RCM and FME(C)A sheet does, so they join", () => {
+  const seal = { ...skid[0], name: "Seal check", subject: { id: "seal", name: "Seal", within: "Skid › Pump set 1" }, resources: { tools: [{ name: "Vibration meter" }] } };
+  const tasks = [...skid, seal];
+  const sheet = { positions: [{ id: "s", name: "FT-90 skid", depth: 0, functions: [] }, { id: "Pump set 1", name: "Pump set 1", depth: 1, functions: [] },
+    { id: "seal", name: "Seal", depth: 2, functions: [{ id: "f", text: "Keep fuel in" }] }, { id: "Pump set 2", name: "Pump set 2", depth: 1, functions: [] }] };
+  const where = whereFromSheet(sheet, true);
+  assert.equal(where.paths.get("seal"), "FT-90 skid › Pump set 1 › Seal");
+  assert.equal(positionRcmRows(sheet)[1][0], where.paths.get("seal")); // the same words as that sheet's Position
+  assert.ok(lsaRows(tasks, where).slice(1).every((r) => r.at(-1).startsWith("FT-90 skid › Pump set ")));
+  assert.equal(lsaRows(tasks, where)[0].at(-1), "Position path");
+  assert.equal(needsRows(tasks, [], where).at(-1).at(-1), "FT-90 skid › Pump set 1 › Seal");
+  const meter = table(toolsCsv(tasks, null, where)).find((r) => r[0] === "Vibration meter");
+  assert.deepEqual(meter.slice(-2), ["one FT-90 skid", "FT-90 skid › Pump set 1; FT-90 skid › Pump set 2; FT-90 skid › Pump set 1 › Seal"]);
+  // The same from the tree's rows, from the row exported down: a part of it starts at itself.
+  const rows = new Map([["plant", { type: "pos", parent: null, ref: { name: "Plant" } }], ["s", { type: "pos", parent: "plant", ref: { name: "FT-90 skid" } }],
+    ["Pump set 1", { type: "pos", parent: "s", ref: { name: "Pump set 1" } }], ["seal", { type: "pos", parent: "Pump set 1", ref: { name: "Seal" } }]]);
+  assert.equal(whereFromTree(rows, "s").paths.get("seal"), "FT-90 skid › Pump set 1 › Seal");
+  assert.equal(whereFromTree(rows, "s").paths.has("plant"), false);
+  assert.equal(whereFromTree(rows, "Pump set 1").paths.get("seal"), "Pump set 1 › Seal");
+  assert.deepEqual([figuresFor("High-lift pump HLP-01", false), figuresFor("FT-90 skid", true)], ["High-lift pump HLP-01", "one FT-90 skid"]);
+  // With no tree to read: what the task's own place says it's in.
+  assert.equal(needsRows([seal]).at(-1).at(-1), "Skid › Pump set 1 › Seal");
 });

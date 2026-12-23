@@ -5,6 +5,7 @@ import { explorerCmms } from "../../explorerTabs.js";
 import { partsCsv, supportSheets } from "../../lsaExports.js";
 import { exportFilename, worksheetRows } from "../../rcmImport.js";
 import { exportItems } from "./exportItems.js";
+import { whereFromSheet } from "../../exportWhere.js";
 import { saveBlob, saveText } from "../../sparesPlan.js";
 
 export function buildExports(scope) {
@@ -30,7 +31,7 @@ function bound(scope) {
     say("Making the workbook…", "ok");
     return Promise.all([getTaskTable({ position_id: at }), getPositionRcm(at, "below"), listTradeRates(), part ? getPartStructure(part) : null])
       .then(([table, sheet, priced, structure]) => tablesWorkbook(supportSheets({
-        tasks: table.tasks, modes: worksheetRows(sheet), structure, rates: priced.rates })))
+        tasks: table.tasks, modes: worksheetRows(sheet), structure, rates: priced.rates, where: whereFromSheet(sheet, !!scope.designScope) })))
       .then((blob) => {
         saveBlob(blob, exportFilename(name, { what: "Support data", ext: "xlsx", rev }));
         say("Downloaded everything as one Excel workbook.", "ok", { fade: true });

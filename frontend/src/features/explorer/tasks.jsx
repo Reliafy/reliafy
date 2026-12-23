@@ -15,6 +15,7 @@ import { exportFilename } from "../../rcmImport.js";
 import { saveText } from "../../sparesPlan.js";
 import { lsaCsv } from "../../lsaTab.js";
 import { needsCsv, toolsCsv } from "../../lsaExports.js";
+import { whereFromTree } from "../../exportWhere.js";
 import { isRcmRow, opensItem, positionOf } from "../../explorerRcm.js";
 import { panelRow } from "../../assetTree.js";
 import { explorerRowMenu } from "../../explorerMenu.js";
@@ -301,11 +302,12 @@ export function buildTaskMenu(scope) {
       { id: "mt-needs", label: "Export needs, one per row", what: "Maintenance needs", csv: needsCsv, priced: true,
         title: "One row for each trade, tool, spare and consumable each task needs, with its quantity, unit and part number in their own columns" },
       { id: "mt-tools", label: "Export support equipment", what: "Support equipment", csv: toolsCsv,
-        title: "Each tool once, with the tasks that use it and how many times a year" },
+        title: "Each tool once, with the tasks that use it and how many times a year, and what that's for" },
     ].map(({ what, csv, priced = false, ...it }) => ({ ...it, disabled: !ptasks.tasks?.length, onSelect: () => {
       const at = taskHolder.key;
       const under = (t) => { for (let k = t.subject?.id; k != null; k = whole.rows.get(k)?.parent) if (k === at) return true; return false; };
-      const save = (rates) => saveText(csv((ptasks.tasks || []).filter(under), rates), exportFilename(taskHolder.ref.name, { what, rev: scope.designRev }));
+      const where = whereFromTree(whole.rows, at, !!scope.designScope);
+      const save = (rates) => saveText(csv((ptasks.tasks || []).filter(under), rates, where), exportFilename(taskHolder.ref.name, { what, rev: scope.designRev }));
       // The needs price their labour at the trades' rates.
       if (priced) listTradeRates().then((r) => save(r.rates), (e) => say(e.message, "error"));
       else save();

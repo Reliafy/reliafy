@@ -90,6 +90,11 @@ test("the heading's menu exports the tasks, what each needs one per row, and the
   expect(needs.rows).toHaveLength(1 + 2 * 4);
   const tools = await file("Export support equipment");
   expect(tools.rows.slice(1).map((r) => r.split(",").slice(0, 3))).toEqual([["Alignment kit", "1", "2"], ["Torque wrench", "1", "2"]]);
+  // Each says where its task is, as the RCM worksheet's Position does, and what a year's uses are for.
+  const path = (n) => `Transfer skid ${tag} › Pump set ${n} ${tag}`;
+  expect(tasks.rows.map((r) => r.split(",").at(-1))).toEqual(["Position path", path(1), path(2)]);
+  expect(needs.rows.at(-1).split(",").at(-1)).toBe(path(2));
+  expect(tools.rows[1].split(",").slice(-2)).toEqual([`Transfer skid ${tag}`, `${path(1)}; ${path(2)}`]);
   // The same files from Export on the heading, and all of them as one workbook.
   const from = async (name) => {
     await page.getByRole("button", { name: `Export Transfer skid ${tag}`, exact: true }).click();

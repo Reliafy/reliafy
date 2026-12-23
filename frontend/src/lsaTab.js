@@ -662,21 +662,26 @@ export function annualText(a) {
 
 // The table as CSV: every column, with the tools, spares and consumables named
 // (not counted) and the labour lines in full.
-export function lsaRows(tasks) {
+// Last, where the task is from the row exported down ("Skid › Pump set 1"): the RCM and FME(C)A sheet's
+// Position, so the files join on it. `where`: {paths: Map(position id → path)} (exportWhere.js); without
+// one, what the task's own place says it's in.
+export const PATH_COLUMN = "Position path";
+export const pathOf = (t, where) => where?.paths?.get(t.subject?.id) || [t.subject?.within, t.subject?.name].filter(Boolean).join(" › ");
+export function lsaRows(tasks, where = null) {
   const cols = TASK_COLUMNS.filter((c) => c.id !== "tools" && c.id !== "spares" && c.id !== "consumables");
-  const head = [...cols.map((c) => (c.id === "hours" ? "Labour (h)" : c.label)), "Labour", "Tools", "Spares", "Consumables", "Duration (h)", "Downtime (h)", "Permits", "Instructions"];
+  const head = [...cols.map((c) => (c.id === "hours" ? "Labour (h)" : c.label)), "Labour", "Tools", "Spares", "Consumables", "Duration (h)", "Downtime (h)", "Permits", "Instructions", PATH_COLUMN];
   const rows = tasks.map((t) => {
     const r = t.resources || {};
     const names = (kind) => (r[kind] || []).map((x) => lineText(kind, x)).join("; ");
     return [
       ...cols.map((c) => (c.id === "hours" ? r.labour_hours || "" : c.id === "cost" ? t.cost?.amount ?? "" : c.num ? (cellText(t, c.id) === "" ? "" : Number(cellText(t, c.id))) : cellText(t, c.id))),
       names("labour"), names("tools"), names("spares"), names("consumables"),
-      r.duration_hours ?? "", r.access?.downtime_hours ?? "", (r.access?.permits || []).join("; "), t.instructions || "",
+      r.duration_hours ?? "", r.access?.downtime_hours ?? "", (r.access?.permits || []).join("; "), t.instructions || "", pathOf(t, where),
     ];
   });
   return [head, ...rows];
 }
-export const lsaCsv = (tasks) => toCsv(lsaRows(tasks));
+export const lsaCsv = (tasks, _rates = null, where = null) => toCsv(lsaRows(tasks, where));
 
 // ---- a task's LSA, edited ---------------------------------------------------------------
 // Each section is edited as rows of text (what the inputs hold) and saved
