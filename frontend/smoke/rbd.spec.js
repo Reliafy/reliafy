@@ -86,8 +86,9 @@ test("import a line of standby groups: the repair times given are kept, and the 
   await page.getByRole("button", { name: /Non-repairable/ }).click();
   await page.getByRole("radio", { name: "Repairable", exact: true }).click();
   await expect(pumps).toContainText("MTTR 720 h");
-  // With its repair line too, the box grows: no line is squeezed or cut.
-  expect(await pumps.locator(".rbd-standby > div").evaluateAll((lines) => lines.filter((el) => el.scrollHeight > el.clientHeight + 1).length)).toBe(0);
+  // With its repair line too, the box grows: no line of any group is squeezed, or cut at the end.
+  await expect.poll(() => page.locator(".rbd-standby").locator(".rbd-block-sub, .rbd-block-model").evaluateAll((lines) => lines
+    .filter((el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth).map((el) => el.textContent))).toEqual([]);
   await expect(page.locator(".react-flow__node").filter({ hasText: "Gearboxes" })).toContainText("No repair time");
   await expect(note).toContainText("Imported from Excel");
   await expect(note).not.toContainText("Imported as non-repairable");

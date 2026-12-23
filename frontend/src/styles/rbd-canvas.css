@@ -321,7 +321,7 @@
 /* A standby block's lines (name, units, how the spares wait, life, repair): a fifth makes the box taller, as a
    component's second name line does, never cut off. It grows evenly up and down inside a node of a block's height, so
    its handles stay level with its neighbours' and the line between them straight. */
-.rbd-block.rbd-standby { flex: none; height: auto; min-height: 95px; }
+.rbd-block.rbd-standby { flex: none; height: auto; min-height: 95px; padding-inline: var(--space-1); text-align: center; }
 .react-flow__node:has(> .rbd-standby) { height: 95px; display: flex; align-items: center; }
 .rbd-standby .rbd-block-sub,
 .rbd-standby .rbd-block-model {

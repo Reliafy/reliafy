@@ -440,7 +440,8 @@ export function StructureNode({ id, data: nodeData, type }) {
     // (repairable, #156) each failed unit's repair.
     body = (
       <>
-        <div className="rbd-block-sub one-line" title={describeStandby(data)}>
+        {/* The stock held is what's read here: a long count wraps, never ends in an ellipsis. */}
+        <div className="rbd-block-sub" title={describeStandby(data)}>
           {standbyCounts(data)}
         </div>
         <div className="rbd-block-sub one-line">
