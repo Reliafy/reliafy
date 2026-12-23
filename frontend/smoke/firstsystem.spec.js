@@ -56,3 +56,19 @@ test("two pumps in parallel: added, given a life, calculated with Enter and shar
   await expectHealthy(page, problems, { label: "a first system" });
   await request.delete(`/api/rbds/${id}`);
 });
+
+// On a phone what's above the canvas (a notice, the setup bar) takes from its height after the diagram is
+// fitted: the diagram is fitted again, so a new one's In node isn't left under the zoom buttons.
+test("a new diagram on a phone stays clear of the zoom buttons when its canvas gets shorter", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 1000 });
+  await open(page, "/systems/b");
+  const node = page.locator(".react-flow__node-input").first();
+  await expect(node).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.setViewportSize({ width: 400, height: 800 });
+  await expect.poll(async () => {
+    const buttons = await page.locator(".rbd-builder .react-flow__controls").boundingBox();
+    const at = await node.boundingBox();
+    return at.y + at.height <= buttons.y;
+  }).toBe(true);
+});
