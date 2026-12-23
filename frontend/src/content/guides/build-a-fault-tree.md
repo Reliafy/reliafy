@@ -50,7 +50,8 @@ turn a tree into a diagram at any time.
 
 A basic event can sit under more than one gate: a shared power supply that
 feeds two pumps, for example. It's a **repeated event**, and Reliafy counts it
-once, so the shared cause isn't hidden.
+once, so the shared cause isn't hidden. Two events that only share a name are
+two events, and the page says so.
 
 ## Build the tree
 
@@ -66,6 +67,8 @@ gate's inputs indented beneath it.
    gate (to OR, AND, vote or NOT; dynamic gates are chosen in **Gate type**),
    move a row up or down, move it into the gate above or out of its
    gate, or delete it. Deleting a gate deletes its whole branch.
+   To put an event under a second gate, select that gate and pick it in **Add
+   an event already in the tree**.
 3. Select a basic event to give it its **failure data**:
    - **Life model**: a model you've saved under Models, a failure rate or a
      mean life (MTBF), or Weibull parameters, just as an RBD block takes. Each

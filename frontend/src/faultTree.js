@@ -117,6 +117,38 @@ export function addRepeat(tree, gateId, eventId) {
   return replaceNode(tree, gateId, (g) => ({ ...g, inputs: [...g.inputs, eventId] }));
 }
 
+// The basic events a gate could take as well: every one that isn't under it already.
+export function reusableEvents(tree, gateId) {
+  const inputs = nodeOf(tree, gateId)?.inputs || [];
+  return tree.nodes.filter((n) => n.type === "event" && !inputs.includes(n.id));
+}
+
+// The gates a node sits under.
+export const gatesOver = (tree, id) => tree.nodes.filter((n) => (n.inputs || []).includes(id));
+
+// Basic events with the same name, which count as separate events: [{ids, label, canMerge}]. They can't
+// become one where a gate holds two of them (three of "Pump fails" under a vote are three pumps).
+export function sharedNames(tree) {
+  const byName = {};
+  for (const n of tree.nodes) {
+    const name = n.type === "event" ? String(n.label || "").trim().toLowerCase() : "";
+    if (name) (byName[name] ||= []).push(n);
+  }
+  return Object.values(byName).filter((list) => list.length > 1).map((list) => {
+    const ids = list.map((n) => n.id);
+    return { ids, label: list[0].label.trim(), canMerge: !tree.nodes.some((n) => ids.filter((x) => (n.inputs || []).includes(x)).length > 1) };
+  });
+}
+
+// Make several basic events one, used in each of their places. It keeps the first's id, and the data of
+// the first that has any.
+export function mergeEvents(tree, ids) {
+  const [keep, ...rest] = ids;
+  const data = ids.map((id) => nodeOf(tree, id)).find((n) => n && (n.model || n.probability != null));
+  const merged = { ...tree, nodes: tree.nodes.map((n) => (n.inputs ? { ...n, inputs: n.inputs.map((x) => (rest.includes(x) ? keep : x)) } : n)) };
+  return prune(data ? setEventData(merged, keep, data) : merged);
+}
+
 export function rename(tree, id, label) {
   return replaceNode(tree, id, (n) => ({ ...n, label }));
 }
