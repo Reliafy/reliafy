@@ -668,17 +668,41 @@ export function ParamsModal({ position, link = null, onClose, onDone }) {
 }
 
 // Add a life model… (#1005): the same form beside the table, where the Models tab's empty state was
-// (a sheet on a phone), never a dialog. Numbers from a data sheet first; `onFit` offers fitting one
-// from the position's failure history instead.
-export function ParamsPanel({ position, onCancel, onDone, onFit = null }) {
+// (a sheet on a phone), never a dialog. A saved model, or numbers from a data sheet; `onFit` offers
+// fitting one from the position's failure history instead.
+export function ParamsPanel({ position, phone = false, onCancel, onDone, onFit = null }) {
+  const [from, setFrom] = useState("typed");
+  return (
+    <Card as="section" className={`tab-landing ml-add-life stack gap-3${phone ? " table-pane-phone" : ""}`} aria-label={`Add a life model to ${position.name}`}>
+      <h3 className="m-0">Add a life model to {position.name}</h3>
+      <SegmentedControl label="Where the life comes from" value={from} onChange={setFrom}
+                        options={[{ value: "saved", label: "Saved model" }, { value: "typed", label: "Type parameters" }]} />
+      {from === "saved" ? <SavedLife position={position} onCancel={onCancel} onDone={onDone} />
+        : <TypedLife position={position} onCancel={onCancel} onDone={onDone} onFit={onFit} />}
+    </Card>
+  );
+}
+
+// The panel's two buttons, and why the first is off.
+function LifeActions({ label, busyLabel, busy, ok, missing, onSubmit, onCancel }) {
+  return (
+    <>
+      <div className="cluster gap-2">
+        <button type="button" onClick={onSubmit} disabled={busy || !ok} aria-busy={busy || undefined}>{busy ? busyLabel : label}</button>
+        <button type="button" className="secondary" onClick={onCancel} disabled={busy}>Cancel</button>
+      </div>
+      {missing && !busy && <p className="ml-why text-muted sm">{missing}</p>}
+    </>
+  );
+}
+
+function TypedLife({ position, onCancel, onDone, onFit }) {
   const f = useParamsForm(position, null, onDone);
   // Beside the table, the same send as the dialog's: once, "Saving…" meanwhile, a refusal said under the fields.
   const { busy, error, submit } = useSendOnce(f.save, f.ok && !f.usingExisting);
-  const { ok } = f;
   return (
-    <Card as="section" className="tab-landing ml-add-life" aria-label={`Add a life model to ${position.name}`}>
-      <h3>Add a life model to {position.name}</h3>
-      <p>
+    <>
+      <p className="m-0">
         How it fails over time, from numbers you have: a data sheet, a handbook or the vendor’s figures. It’s saved to
         Models (its row says where the numbers came from: no data behind it) and attached here.
         {onFit && <> Have its failure history? <button type="button" className="link" onClick={onFit}>Fit one from it instead</button>.</>}
@@ -686,14 +710,33 @@ export function ParamsPanel({ position, onCancel, onDone, onFit = null }) {
       <div className="ml-add-life-form">
         <ParamsFields f={f} busy={busy} failed={error} />
       </div>
-      <div className="tab-landing-actions">
-        <button type="button" onClick={submit} disabled={busy || !ok || f.usingExisting} aria-busy={busy || undefined}>
-          {busy ? "Saving…" : "Save and attach"}
-        </button>
-        <button type="button" className="secondary" onClick={onCancel} disabled={busy}>Cancel</button>
+      <LifeActions label="Save and attach" busyLabel="Saving…" busy={busy} ok={f.ok && !f.usingExisting} missing={f.missing}
+                   onSubmit={submit} onCancel={onCancel} />
+    </>
+  );
+}
+
+// A model already in Models (fitted, or typed in before), attached as Assign a saved model… does it.
+function SavedLife({ position, onCancel, onDone }) {
+  const [kind, setKind] = useState("model");
+  const [modelId, setModelId] = useState(null);
+  const [chosen, setChosen] = useState([]);
+  const modes = useModes(position.id);
+  const { busy, error, submit } = useSendOnce(async () => {
+    const made = await linkPositionModel(position.id, { failure_mode_ids: chosen, model_id: modelId, model_type: assignType(kind) });
+    onDone(made, `Attached ${made.name} to ${position.name}.`);
+  }, !!modelId);
+  return (
+    <>
+      <p className="m-0">A life you’ve fitted or typed in before. It isn’t copied: a change to it in Models shows here.</p>
+      <div className="ml-add-life-form">
+        <ModelPicker kind={kind} onKind={setKind} value={modelId} onChange={setModelId} positionId={position.id} narrow />
+        {modes?.length > 0 && <ModesField modes={modes} value={chosen} onChange={setChosen} />}
+        {error && <p className="field-error" role="alert">{error}</p>}
       </div>
-      {f.missing && !busy && <p className="ml-why text-muted sm">{f.missing}</p>}
-    </Card>
+      <LifeActions label="Attach" busyLabel="Attaching…" busy={busy} ok={!!modelId} missing={modelId ? "" : "Pick a saved model."}
+                   onSubmit={submit} onCancel={onCancel} />
+    </>
   );
 }
 
@@ -776,7 +819,8 @@ const assignType = (kind) => ASSIGN_KINDS.find((k) => k.value === kind)?.type ||
 
 // The model library of one kind, grouped by where each model is used: this asset's or product's
 // models first, then those used elsewhere (saying where), then the user's unused ones, then samples.
-function ModelPicker({ kind, onKind, value, onChange, positionId }) {
+// `narrow`: in the panel beside the table, where the five kinds don't fit on one line.
+function ModelPicker({ kind, onKind, value, onChange, positionId, narrow = false }) {
   const [list, setList] = useState(null);
   // Where each model is used: null until read (assignGroups then claims nothing about it).
   const [where, setWhere] = useState({ uses: null, top: null });
@@ -798,8 +842,16 @@ function ModelPicker({ kind, onKind, value, onChange, positionId }) {
   const groups = assignGroups(shown, { ...where, type: assignType(kind) });
   return (
     <div className="ml-picker stack">
-      <SegmentedControl size="sm" label="Kind of model" value={kind} onChange={(v) => { onKind(v); onChange(null); }}
-                        options={ASSIGN_KINDS.map((k) => ({ value: k.value, label: k.label }))} />
+      {narrow ? (
+        <Field label="Kind of model">
+          <Select value={kind} onChange={(e) => { onKind(e.target.value); onChange(null); }}>
+            {ASSIGN_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+          </Select>
+        </Field>
+      ) : (
+        <SegmentedControl size="sm" label="Kind of model" value={kind} onChange={(v) => { onKind(v); onChange(null); }}
+                          options={ASSIGN_KINDS.map((k) => ({ value: k.value, label: k.label }))} />
+      )}
       <ListSearch value={q} onChange={setQ} placeholder="Search models" />
       {list === null ? <Loading inline as="p" label="Loading models…" /> : shown.length === 0 ? (
         <p className="text-muted sm wrap-anywhere m-0">No models of this kind{q.trim() ? ` matching “${q.trim()}”` : ""}. Fit one under Models first.</p>

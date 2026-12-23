@@ -632,6 +632,36 @@ test("Add a life model… from the Summary opens the parameters form beside the 
   }
 });
 
+// A life already in Models goes on from the same place, not only from the row's ⋯ menu; with nothing on the
+// position its Spares forecast says a life is what's missing, and leads here.
+test("Add a life model… takes a saved model, from an empty Spares forecast's own link", async ({ page, request, problems }) => {
+  const tag = `v${Date.now()}`;
+  const cart = await postOk(request, `${M}/positions`, { name: `Cart ${tag}` });
+  const tyre = await postOk(request, `${M}/positions`, { name: `Tyre ${tag}`, parent_id: cart.id });
+  await postOk(request, "/api/models/from-params", { name: `Tyre life ${tag}`, distribution: "weibull", params: [3010, 2.2], unit: "hours" });
+  for (const width of [1440, 400]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, `/forecasts/spares?from=position:${tyre.id}&root=${cart.id}`);
+    const hold = page.locator(".ft-hold");
+    if (width > 720) {
+      await expect(hold).toContainText(`Tyre ${tag} has no life model on it or on anything inside it`, { timeout: 30_000 });
+      await hold.getByRole("link", { name: "Add a life model" }).click();
+      await page.getByRole("button", { name: "Add a life model…" }).first().click();
+      const form = page.locator(".ml-add-life");
+      await form.getByRole("radio", { name: "Saved model" }).click();
+      await expect(form.getByRole("button", { name: "Attach" })).toBeDisabled();
+      await form.getByRole("radio", { name: new RegExp(`Tyre life ${tag}`) }).click();
+      await form.getByRole("button", { name: "Attach" }).click();
+      await expect(page.getByText(`Attached Tyre life ${tag} to Tyre ${tag}.`).first()).toBeVisible();
+    } else {
+      // With the life on it, an item is what's missing.
+      await expect(hold).toContainText("has a life model and no item fitted", { timeout: 30_000 });
+    }
+    expect(await sideways(page)).toBeLessThanOrEqual(width);
+    await expectHealthy(page, problems, { label: "a saved life" });
+  }
+});
+
 // On a phone the tree is the screen, with no empty state beside it (#1012): the picked position with
 // no model of its own has Add a life model… on its row, opening the same form.
 test("Add a life model… on a phone: on the picked position's row in the Models tab", async ({ page, request, problems }) => {
@@ -647,6 +677,9 @@ test("Add a life model… on a phone: on the picked position's row in the Models
   await expect(form.getByLabel(/^Scale η/)).toBeVisible();
   await expect(form.getByLabel("Shape β")).toBeVisible();
   await expect(form.getByLabel("Name")).toHaveValue(`Phone life ${tag}`);
+  // A sheet over the page, not a column of it under the shade: it can be pressed.
+  await form.getByRole("radio", { name: "Saved model" }).click();
+  await expect(form.getByLabel("Kind of model")).toBeVisible();
   expect(await sideways(page)).toBeLessThanOrEqual(400);
   await expectHealthy(page, problems, { label: "Add a life model on a phone" });
 });

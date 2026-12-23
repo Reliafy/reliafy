@@ -448,6 +448,13 @@ test("nothing to hold: which positions have a life and nothing fitted, and where
   assert.equal(holdGap(out(slot("c", "Coupling 1"), slot("d", "Coupling 2"))).fix, "Fit an item at Coupling 1");
   assert.equal(holdGap(out(bare("s", "Pump set"))).text, "Nothing to hold for yet: Pump set has no life model, so no failures are counted.");
   assert.equal(holdGap(out()).link, null);
+  // Nothing fitted and no life on it or in it (the server lists neither): where a life goes on.
+  const from = { kind: "position", name: "Drive tyre 1", link: "/asset-register/explorer?arrange=positions&tab=maintenance&sel=c&root=r" };
+  assert.deepEqual(holdGap({ ...out(), from }), {
+    text: "Nothing to hold for yet: Drive tyre 1 has no life model on it or on anything inside it, so no failures are counted.",
+    link: "/asset-register/explorer?arrange=positions&tab=models&sel=c&root=r", fix: "Add a life model" });
+  // Lives that count failures but give no stock are another matter: not said to have none.
+  assert.equal(holdGap({ from, lines: { not_counted: [], lines: [{ kind: "failures" }] } }).link, null);
   // The list below it goes to the same place, not to the life model that's already there.
   assert.equal(notCountedLines([slot("c", "Coupling")])[0].fix, "Fit an item");
   assert.match(notCountedLines([slot("c", "Coupling")])[0].link, /tab=summary$/);

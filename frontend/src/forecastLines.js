@@ -289,6 +289,13 @@ export function holdGap(out) {
     return { text: `Nothing to hold for yet: ${at(none)} ${none.length === 1 ? "has" : "have"} no life model, so no failures are counted.`,
       link: none[0].link || null, fix: none.length === 1 ? "Link a model" : `Link a model at ${none[0].position.name}` };
   }
+  // Nothing fitted and no life anywhere in it: the server lists only positions with something on them. Its own
+  // Models tab is where a life goes on, or on a position inside it.
+  if (!(out?.lines?.lines || []).some((l) => l.kind === "failures") && out?.from?.kind === "position" && out.from.link) {
+    const link = /[?&]tab=/.test(out.from.link) ? out.from.link.replace(/([?&])tab=[^&]*/, "$1tab=models") : `${out.from.link}&tab=models`;
+    return { text: `Nothing to hold for yet: ${out.from.name} has no life model on it or on anything inside it, so no failures are counted.`,
+      link, fix: "Add a life model" };
+  }
   return { text: "No part here has a count of failures worked out, so there's nothing to hold for yet.", link: null, fix: null };
 }
 // What's said of a position after its name ("Door engine D01: nothing fitted here"); null when the row

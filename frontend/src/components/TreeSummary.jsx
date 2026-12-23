@@ -619,7 +619,7 @@ function LifeModel({ r, add, open, version, onChanged = null, ages = null }) {
       ) : null}
       {link && age ? <p className="text-muted sm m-0">Age now: {age}</p> : null}
       {!link ? (
-        <p className="text-muted sm m-0">None yet. Add one from numbers you have (a data sheet, an MTBF) or fit one from its failure history.</p>
+        <p className="text-muted sm m-0">None yet. Add one: a saved model, or numbers you have (a data sheet, an MTBF). Or fit one from its failure history.</p>
       ) : null}
     </Section>
   );
