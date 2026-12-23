@@ -1,6 +1,7 @@
 // "The next one counts from": the day it was done or the plan's dates, on a task, on its work order
 // before it's closed, and on a package.
 import { test, expect, open, expectHealthy, postOk } from "./health.js";
+import { choose } from "./select.js";
 
 const M = "/api/maintenance";
 const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
@@ -42,6 +43,7 @@ for (const width of [1280, 400]) {
     await page.getByRole("button", { name: "Keep the plan's dates" }).click();
     await page.getByRole("button", { name: LATER }).click();
     expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await choose(page.getByLabel("What was done"), "checked");
     await page.getByRole("button", { name: "Close work order" }).click();
     await expect.poll(async () => (await read(request, task.id)).counts_from.value).toBe("done");
     expect((await read(request, task.id)).next_due).toBe(day(30));
@@ -59,7 +61,7 @@ test("a package has the same choice, and its tasks follow it", async ({ page, re
   await expect(field.getByRole("radio", { name: "The plan's dates" })).toHaveAttribute("aria-checked", "true");
   await field.getByRole("radio", { name: "The day it was done" }).click();
   await expect(field.getByText(/^Done .*: next /)).toBeVisible();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect.poll(async () => (await (await request.get(`${M}/packages/${pkg.id}`)).json()).timing).toBe("from_last_visit");
 
   await open(page, panel(position, task));
@@ -70,5 +72,6 @@ test("a package has the same choice, and its tasks follow it", async ({ page, re
   await form.getByRole("link", { name: pkg.name }).last().click();
   await expect(page.getByRole("heading", { name: pkg.name })).toBeVisible();
   await expectHealthy(page, problems, { label: "what a package's next one counts from" });
+  await postOk(request, `${M}/packages/${pkg.id}/retire`, { reason: "smoke test" });
   await postOk(request, `${M}/positions/${position.id}/retire`, { reason: "smoke test" });
 });
