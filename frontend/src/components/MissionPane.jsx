@@ -34,6 +34,7 @@ import Loading from "./ui/Loading.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import Section from "./ui/Section.jsx";
+import Fold from "./ui/Fold.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
 import Reason from "./ui/Reason.jsx";
 
@@ -463,6 +464,22 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
     const p = phaseShown(v, conv);
     return p.value == null ? "—" : `${fmt(p.value)} ${p.unit}`;
   };
+  // The answers under their table of built items are the design's own: folded to its figure where the items fly
+  // it from their own ages and nothing here waits to be done.
+  const own = ans.data;
+  const foldOwn = itemsAged && !dirty && !whatIfWaiting && !calc.needs?.length && !ans.error
+    && own?.chance?.value != null && !own.blocked?.length && !own.out_of_date?.length;
+  const answers = calc.needs?.length && !calc.stale ? (
+    <MissionNeedsModels blocks={calc.needs} readOnly={readOnly} onOpenRbd={onOpenRbd}
+                        onLeaveOut={(ids) => change((rs) => leaveOut(rs, ids))} />
+  ) : (
+    <MissionAnswers answers={dirty || whatIfWaiting ? null : ans.data} busy={ans.busy} error={dirty ? null : ans.error} onOpenRbd={onOpenRbd}
+                    waiting={whatIfWaiting && !dirty ? "starting" : "phases"}
+                    onRefresh={readOnly ? null : refresh} refreshing={refreshing} builtCopies={detail?.built_copies} quiet={itemsAged}
+                    position={position} onReadings={readOnly ? null : readingsIn}>
+      {!itemsAged && result && !calc.stale && <PartRisk result={result} name={title} />}
+    </MissionAnswers>
+  );
   const missionView = answersMode && detail && !atRow ? (
     <>
       <div className="stack gap-1-5">
@@ -482,19 +499,9 @@ export default function MissionPane({ rbdId, missionId, position, phase = null, 
       {/* The answers over the set-up they come from. A design's items first: their figures are what's asked for, and
           the design's own is a row there. */}
       {detail.built_copies?.length > 0 && <BuiltItems detail={detail} onAged={setItemsAged} />}
-      <Section className="mission-sec" id="mission-answers-h" title={detail.built_copies?.length ? "Answers for the design" : "Answers"}>
-        {calc.needs?.length && !calc.stale ? (
-          <MissionNeedsModels blocks={calc.needs} readOnly={readOnly} onOpenRbd={onOpenRbd}
-                              onLeaveOut={(ids) => change((rs) => leaveOut(rs, ids))} />
-        ) : (
-          <MissionAnswers answers={dirty || whatIfWaiting ? null : ans.data} busy={ans.busy} error={dirty ? null : ans.error} onOpenRbd={onOpenRbd}
-                          waiting={whatIfWaiting && !dirty ? "starting" : "phases"}
-                          onRefresh={readOnly ? null : refresh} refreshing={refreshing} builtCopies={detail.built_copies} quiet={itemsAged}
-                          position={position} onReadings={readOnly ? null : readingsIn}>
-            {!itemsAged && result && !calc.stale && <PartRisk result={result} name={title} />}
-          </MissionAnswers>
-        )}
-      </Section>
+      {foldOwn ? <Fold title="Answers for the design" summary={`${pct(own.chance.value)}, from new`}>{answers}</Fold> : (
+        <Section className="mission-sec" id="mission-answers-h" title={detail.built_copies?.length ? "Answers for the design" : "Answers"}>{answers}</Section>
+      )}
       <Section className="mission-sec" id="mission-setup-h" title="Set-up">
         {setupOn && <MissionSetup value={setup} onChange={editSetup} withFrom={!simple} tried={tried} disabled={readOnly}
                                   conversion={setup.clock === "calendar" && !dirty ? ansClock?.words : ""}

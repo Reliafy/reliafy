@@ -146,10 +146,11 @@ export default function MissionAnswers({ answers, busy = false, error = null, on
             <p className="mission-figure">
               <b title={expectedTitle(failures.expected)}>{formatExpected(failures.expected)}</b>
               <span className="text-muted sm">
-                {failures.range ? rangeShort(failures.range) : "part failures, each replaced like new"}
+                part failures, each replaced like new{failures.range ? `. ${rangeShort(failures.range)}` : ""}
               </span>
             </p>
           )}
+          {failures?.expected != null && <p className="text-muted sm m-0">Every part&apos;s failures are counted, whether or not they stop the mission.</p>}
           {failures?.method === "simulated" && <Chip tone="warning" title={`${formatCount(failures.range?.runs || 0)} simulated missions, seeded`}>Simulated</Chip>}
           {failures?.pro && failures?.expected != null && (
             <p className="text-muted sm wrap-anywhere m-0">The {intervalWords("range")} comes from simulated missions, which is Pro: it adds the range of outcomes. <ProLink /></p>

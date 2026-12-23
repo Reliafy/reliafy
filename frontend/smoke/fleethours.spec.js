@@ -65,10 +65,21 @@ for (const width of [1440, 400]) {
     await expect(rows.nth(1)).toContainText("HT-01", { timeout: 30_000 });
     await expect(rows.nth(1)).toContainText("96.4");
     await expect(rows.nth(2)).toContainText("The design");
+    // Escape closes the help that's open over the table, and the mission it's in on the next press.
+    const what = page.getByRole("button", { name: "About weakest part, its share" });
+    await what.click();
+    await expect(page.locator(".mission-pane .tip-text")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".mission-pane .tip-text")).toHaveCount(0);
+    await expect(page.locator(".mission-pane")).toBeVisible();
     // Back in the list, its items' own figure, not the design's from-new one.
     await page.locator(".mission-pane").getByRole("button", { name: width === 400 ? /Back/ : /^Close/ }).first().click();
     await expect(page.locator(".tp-table, .tp").getByText("96.4", { exact: false }).first()).toBeVisible();
     await page.getByText("Next week", { exact: true }).first().click();
+    // The design's own answers are folded to its figure under them.
+    const folded = page.getByRole("button", { name: /^› ?Answers for the design/ });
+    await expect(folded).toContainText("from new", { timeout: 30_000 });
+    await folded.click();
     await expect(page.locator(".mission-answers.is-quiet")).toBeVisible();
     await page.getByRole("button", { name: /^New mission on/ }).first().click();
     await expect(page.locator(".mission-new").getByRole("radio", { name: "As today" })).toBeChecked({ timeout: 15_000 });
@@ -117,9 +128,10 @@ test("a life in km: spares by the duty's km a week, and one line where nothing s
   await expect(page.locator(".ft-result")).toContainText("Km from the operating plan (All the time; about 3,220 km a week");
   await expect(page.locator(".ft-result .stat", { hasText: "Like items to replace failures" })).toContainText("90% two-sided");
   await expect(gaps).not.toContainText("5 positions");
-  // A chart of the failures each month, over the months folded: the failures first, then the km, never the hours.
+  // A chart of the failures each month, and the months themselves, open for a year: the failures first, then the
+  // km, never the hours.
   await expect(page.getByRole("img", { name: /Failures expected each month/ })).toBeVisible();
-  await page.getByText("By month", { exact: true }).click();
+  await expect(page.getByRole("button", { name: "By month" })).toHaveAttribute("aria-expanded", "true");
   const months = page.locator("table", { has: page.getByRole("columnheader", { name: "Distance, each" }) });
   await expect(months.getByRole("columnheader")).toHaveText(["Month", "Failures", "Distance, each"]);
   await expect(months.locator("tfoot")).toContainText("km");
