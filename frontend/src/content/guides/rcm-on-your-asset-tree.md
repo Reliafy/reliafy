@@ -61,11 +61,12 @@ The columns beside the tree are the worksheet: **Failure effects**,
 linked, **Evidence check**. On a narrower screen the interval folds into the
 Task cell (*every 3 months*). A position, function or functional failure row
 counts what's inside it, for example *1 to decide*, so you can close it and
-still see what needs doing. A position counts the positions inside it too: a
+still see what needs doing; press it to go to the first one. A position counts the positions inside it too: a
 closed *Pump set* row shows its pumps' contradicted evidence. On a wide screen the tree
 column widens to fit the names on show; drag its edge to set your own width
 (double-click the edge to let it fit again). Click a row to open its **Details** beside the
-table: for a failure mode, that's its effects, consequence, notes, the decision,
+table (**Failure effects** and **Consequence** step aside until you close them, as the
+details say them): for a failure mode, that's its effects, consequence, notes, the decision,
 its tasks and the link to the evidence with one line saying what it shows, for
 example *Optimal interval ≈ 132 hours (73% saving vs run-to-failure)*. Move up
 and down the tree with the arrow keys and the Details follow.
@@ -179,10 +180,11 @@ fields, then the quieter things at the foot:
   line of the notes and rationale. A task kind with no task yet shows a small
   form: the task's name and how often (and, for a check, what's done when it
   finds it), or an existing task. **+ Add a task** adds another (see below);
-  the new task's row is picked once it's saved. **Evidence**, open at the foot,
-  shows the evidence (**Link evidence…** opens the evidence picker). Why you
-  decided goes in the failure mode's **Notes and rationale**, under its title:
-  there's one place for it.
+  the new task's row is picked once it's saved. Once it's decided, its
+  **Rationale** comes first: the evidence it's based on (**Link…** or
+  **Change…** picks it), whether that backs the decision, and your notes on
+  why. Beside the table, the steps you've answered then fold to one line each,
+  with the answer on it; press one to open it.
 - a task: its title is its name (click it to change it; a task that serves
   several failure modes changes for all of them). Its rows read like a failure
   mode's, one line each: **Kind** (a chip, offering only the kinds the
@@ -200,7 +202,7 @@ fields, then the quieter things at the foot:
   with **Remove** at its right, and **Link to another failure mode…**; and
   **Cost and needs**: its **Labour**, **Parts**, **Tools, permits and method**
   and **Cost**, the same fold-outs and fields as its details on the Maintenance
-  tab, filled in here with **Save**. A spare typed by name has no price: **Give
+  tab, filled in here and kept as you leave each box. A spare typed by name has no price: **Give
   it one…** makes it a part. The step-by-step instructions are on the
   Maintenance tab. Raising a task on an event is set
   on the Maintenance tab. At its foot, **Retire the task** (when it serves only this failure
