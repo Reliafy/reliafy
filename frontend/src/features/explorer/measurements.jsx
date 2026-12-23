@@ -74,7 +74,7 @@ export function buildMeasurementMenu(scope) {
   } = scope;
   // The Measurements tab's "…": add one of each kind on the position picked,
   // the columns, the CSV of everything under it; and the row picked's own
-  // (Add reading…, Edit limits…, Move…, from its details).
+  // (Record a reading…, Edit limits…, Move…, from its details).
   const exportMeas = (r) => {
     const out = [];
     const walk = (k) => {

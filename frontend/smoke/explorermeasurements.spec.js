@@ -64,11 +64,21 @@ test("a point hangs under its position in the tree-table, and opens beside it", 
   await expect(side(page).getByRole("heading", { name: `Bearing ${tag}` })).toBeVisible();
   await expect(side(page).locator(".rt-row")).toHaveCount(3);
   await expect(side(page).locator(".js-plotly-plot")).toBeVisible();
+  // Its readings take one more there, with its date.
+  await side(page).getByRole("button", { name: "Record a reading…" }).click();
+  await expect(page.getByRole("dialog").getByLabel(/^At/).first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // Adding one is in sight on the heading, not only in its "…".
+  await page.getByRole("button", { name: `Add a measuring point to Meas pump ${tag}` }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   // The heading's "…" is the row's own menu (the menu standard): the four adds under Add ›, and the
   // heading's Columns…, Export CSV and the point's own among the rest (under More › past ten).
   const head = await headMenu(page);
   expect(await headLabels(page, head)).toEqual(expect.arrayContaining(["Add a measuring point…", "Add a setting…", "Add a consumable…",
-    "Add a sensor channel…", "Columns…", "Export CSV", "Add reading…", "Edit limits…", "Move…"]));
+    "Add a sensor channel…", "Columns…", "Export CSV", "Record a reading…", "Edit limits…", "Move…"]));
   await page.keyboard.press("Escape");
   // Full screen, and back.
   await page.locator(".tt-headslot .tt-actions").getByRole("button", { name: "Full screen", exact: true }).click();
