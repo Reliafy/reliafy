@@ -493,7 +493,7 @@ _CAP_NOUNS = {
     "degradation_models": ("degradation model", "degradation models"),
     "tracked_items": ("tracked item", "tracked items"),
     "rcm_studies": ("RCM study", "RCM studies"),
-    "fleets": ("failure forecast", "failure forecasts"),
+    "fleets": ("fleet forecast", "fleet forecasts"),
     "outage_logs": ("outage log", "outage logs"),
     "fault_trees": ("saved fault tree", "saved fault trees"),
     "reliability_predictions": ("saved reliability prediction", "saved reliability predictions"),
@@ -512,8 +512,16 @@ def cap_message(db, uid: str, kind: str) -> str:
     which = "Agent plan" if plan == "agent" else "free-plan"
     return (
         f"You've reached the {which} limit of {cap} {one if cap == 1 else many}. "
-        f"Upgrade to Pro for unlimited {many.removeprefix('saved ')}."
+        f"Pro has unlimited {many.removeprefix('saved ')}, or {delete_to_add(owned_count(db, uid, kind), cap)}."
     )
+
+
+def delete_to_add(used: int, cap: int) -> str:
+    """What to delete to save another: one at the limit, more when an account that was on Pro is over
+    it. The page says the same (``overCapText`` in plan.js)."""
+    if used <= cap:
+        return "delete one you no longer need"
+    return f"delete {used - cap + 1} you no longer need to save another. You have {used}, and they all stay"
 
 
 def would_exceed_cap(db, uid: str, kind: str) -> bool:
@@ -553,7 +561,7 @@ def cap_room_message(db, uid: str, kind: str, wanted: int) -> str:
     return (
         f"This would save {wanted} {many.removeprefix('saved ')}, but your {which} allows {cap} "
         f"{one if cap == 1 else many} and only {room} more fit{'s' if room == 1 else ''}. Nothing was saved. "
-        f"Upgrade to Pro for unlimited {many.removeprefix('saved ')}, or delete some you no longer need."
+        f"Pro has unlimited {many.removeprefix('saved ')}, or delete some you no longer need."
     )
 
 
@@ -773,6 +781,8 @@ def usage_summary(db, uid: str, admin: bool = False) -> dict:
     (operator accounts) reports MCP use without quotas, as they have none.
     ``mcp`` is the MCP tool-call quota: Free's monthly allowance or a
     grandfathered Agent subscriber's daily quota (``quota`` is None for Pro)."""
+    from backend.services import rbd_runs
+
     acct = account(db, uid)
     plan = acct["active_plan"]
     return {
@@ -791,6 +801,9 @@ def usage_summary(db, uid: str, admin: bool = False) -> dict:
         # Free's MCP allowance per UTC month, for the Free vs Pro comparison.
         "mcp_free_monthly_calls": config.MCP_FREE_MONTHLY_CALLS,
         "pro_monthly_credit_cents": config.PRO_MONTHLY_CREDIT_CENTS,
+        # Free's quick availability simulations a day, and how long each plan keeps finished runs.
+        "free_sims_per_day": config.FREE_SIMS_PER_DAY,
+        "run_days": {"free": rbd_runs.ttl_days(), "pro": rbd_runs.pro_ttl_days()},
         "usage": {kind: owned_count(db, uid, kind) for kind in CAPPED_KINDS},
         "packs": config.CREDIT_PACKS,
     }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { CardHeader } from "./ui/Card.jsx";
 import { Link, useLocation } from "react-router-dom";
 import { noDutyBasis, dutyHref } from "../explorerOperations.js";
-import { dueCell, nextOf, readingWords } from "../explorerTasks.js";
+import { dayWords, dueCell, nextOf, readingWords } from "../explorerTasks.js";
 import {
   createSubjectTask, getFailureModeCosts, getFailureModeIntervalInputs, getStrategyAnalysis, getMaintenancePosition, getSupportFit, getTaskIntervalBasis, getTaskLsa, linkTaskFailureMode, listTradeRates,
   retireMaintenanceTask, setModeResponse, setTaskLastDone, setTradeRate, unlinkTaskFailureMode, updateFailureMode, updateMaintenanceTask,
@@ -104,6 +104,9 @@ function startFrom(task) {
   };
 }
 
+// The form as text, to tell whether anything was changed since it opened (`modes` is a Set).
+const formText = (f) => JSON.stringify({ ...f, modes: [...f.modes].sort() });
+
 // When the item is replaced: restart the schedule or keep it (backend/maintenance/restart.py). Short
 // words; "" is the default, named ("Restart (default)"), with why in the field's help.
 function onReplaceOptions(task) {
@@ -143,7 +146,7 @@ function DueBasis({ task, positionId = null, root = null }) {
     <p className="field-help mt-due-line" role="note">
       <strong>Next due:</strong>{" "}
       {n.on ? <span className={n.overdue ? "pk-overdue" : undefined}>{c.words}{n.overdue ? " · overdue" : ""}</span>
-        : n.at_reading != null ? c.words : "not known"}
+        : n.at_reading != null ? c.words : n.counted ? `${dayWords(n.counted)}, counted from the day it was added` : "not known"}
       {n.on && n.at_reading != null ? ` (${readingWords(n)})` : ""}
       {n.on && n.at_reading == null && byUse ? `, or sooner if ${["hours", "h"].includes(byUse.counter?.unit || task.unit) ? "the hours get" : "the meter gets"} there first` : ""}
       {!n.on && n.why ? ` (${n.why.charAt(0).toLowerCase()}${n.why.slice(1)})` : ""}.
@@ -157,7 +160,7 @@ function DueBasis({ task, positionId = null, root = null }) {
 const counterUnits = (pos) => (pos?.measurements || []).filter((p) => p.kind === "counter").map((p) => p.unit);
 
 export default function MaintenanceTask({ row, taskId = null, taskName = "", head = null, headingRef = null, uses = null, onBack, onDone,
-  onChanged = null, onOptimise = null, needsOpen = false, section = null, respond = null }) {
+  onChanged = null, onOptimise = null, needsOpen = false, section = null, respond = null, dirtyRef = null }) {
   const location = useLocation();
   const confirm = useConfirm();
   // Reliafy Maintenance's operators (the roles' check): "All dates in a window" is theirs (SUP-SCH-01).
@@ -175,6 +178,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   // (Reason.md) until the user edits it or tries to send (Enter in a field), never red at once.
   const [tried, setTried] = useState(false);
   const [howEdited, setHowEdited] = useState(false);
+  const opened = useRef(null); // the form as it opened (formText)
   const key = `${row.key}:${taskId || (respond ? `resp:${respond.kind}:${respond.mode || ""}` : "new")}`;
 
   useEffect(() => {
@@ -197,6 +201,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
         if (costs?.own) start.fail = Object.fromEntries(Object.entries(costs.own).map(([k, v]) => [k, v == null ? "" : String(v)]));
         setF(start);
         setRates({});
+        opened.current = formText(start);
       } catch (e) {
         if (live) setLoaded({ key, task: null, data: null, modes: [], counters: [], costs: null, error: e });
       }
@@ -249,6 +254,13 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
     for (const [k, v] of Object.entries(f.fail)) if ((own[k] ?? null) !== num(v)) body[k] = num(v);
     if (modeId && Object.keys(body).length) await updateFailureMode(modeId, body);
   };
+
+  // Changed and not saved, for the Explorer to ask before leaving it (`dirtyRef`): what's typed against
+  // what it opened with, its labour, parts and tools included.
+  const changed = ready && opened.current != null && (formText(f) !== opened.current
+    || Object.values(rates).some((v) => v !== "") || (!adding && Object.keys(needs.body()).length > 0));
+  useEffect(() => { if (dirtyRef) dirtyRef.current = changed; }, [dirtyRef, changed]);
+  useEffect(() => () => { if (dirtyRef) dirtyRef.current = false; }, [dirtyRef]);
 
   const send = useSendOnce(async () => {
     for (const [trade, rate] of Object.entries(rates)) if (rate !== "") await setTradeRate(trade, Number(rate));
@@ -391,6 +403,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   const onPosition = subject.kind === "position";
   const units = taskUnitChoices({ place: !onPosition || taskUnits(subject.kind).length < 5, counters: loaded.counters, form: f.how });
   const modes = loaded.modes;
+  const rcmTab = explorerHere(location.pathname, location.search, { sel: row.key, tab: "rcm" });
   // The next dates it gives: from when it was last done, else from today.
   const today = workspaceToday();
   // A first due date set (and not done since): the dates start from it.
@@ -449,7 +462,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
           </Field>
         )}
         {resp && adding && (
-          <Field label="Failure mode" error={modes.length ? null : "This position has no failure modes yet: add one on its RCM tab first."}>
+          <Field label="Failure mode" error={modes.length ? null : <span>This position has no failure modes yet. <Link to={rcmTab}>Add one on its RCM tab</Link>, then its response here.</span>}>
             <Select value={f.respMode} onChange={(v) => setF((x) => ({ ...x, respMode: v }))} ariaLabel="Failure mode" className="mt-kind"
                     options={modes.map((m) => ({ value: m.id, label: m.text }))} />
           </Field>

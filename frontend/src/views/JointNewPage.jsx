@@ -14,20 +14,23 @@ import {
 import { CANCELLED_TEXT, createRunGuard } from "../jobCancel.js";
 import { columnFacts } from "../lifeData.js";
 import {
-  JOINT_LINKS, exposureLevel, exposureUnit, jointIssues, jointMappingsFromReading, jointRequest, linkIssue, timeWord,
+  JOINT_LINKS, elapsedWords, exposureLevel, exposureUnit, fitTimeWords, jointIssues, jointMappingsFromReading, jointRequest, linkIssue, timeWord,
 } from "../joint.js";
 import ChoiceChips from "../components/ui/ChoiceChips.jsx";
 import Field from "../components/ui/Field.jsx";
 import InputGroup, { Addon } from "../components/ui/InputGroup.jsx";
 import { Checkbox, TextInput } from "../components/ui/Controls.jsx";
-import { emptyReading } from "../datasetReading.js";
+import { emptyReading, withItem } from "../datasetReading.js";
+import { roleName } from "../roleNames.js";
 import { useDatasetReading } from "../useDatasetReading.js";
 import ReadingSummary, { ReadingChange } from "../components/ReadingSummary.jsx";
 import MeasurementsReadingChange from "../components/MeasurementsReadingChange.jsx";
 import ProTag from "../components/ProTag.jsx";
 import { formatCount } from "../format.js";
 import { InlineError } from "../components/ui/Callout.jsx";
-import { ErrorNotice } from "../components/StorageCap.jsx";
+import { ErrorNotice, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import Button from "../components/ui/Button.jsx";
+import { capReason } from "../plan.js";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import Card, { CardHeader } from "../components/ui/Card.jsx";
 import ProPrompt from "../components/ui/ProPrompt.jsx";
@@ -57,8 +60,31 @@ function UploadNew({ onPick }) {
 function describe(part) {
   if (!part) return null;
   const facts = columnFacts({ columns: part.columns, dtypes: part.dtypes, blanks: part.blanks, values: part.values,
-                              n_unique: part.n_unique, whole: part.whole, preview: part.preview });
+                              n_unique: part.n_unique, whole: part.whole, years: part.years, preview: part.preview });
   return { ...part, facts, described: part.columns.map((c) => ({ name: c, ...facts[c] })) };
+}
+
+// While a fit runs: where it is, how long one of this size takes, and how long this one has been going (a
+// minute with nothing moving reads as stuck). The clock is outside the status, so it isn't read out each second.
+function FitWait({ job, readings }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const began = Date.now();
+    const timer = setInterval(() => setSeconds((Date.now() - began) / 1000), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const usual = fitTimeWords(readings);
+  const where = !job ? "Fitting… " : job.status === "running" ? "Fitting on the calculation service… " : "Queued for the calculation service… ";
+  return (
+    <div className="stack gap-1">
+      <p className="text-muted m-0" role="status">
+        {where}{job?.queue_position ? `${job.queue_position} ahead. ` : ""}
+        {usual && `${formatCount(readings)} readings usually take ${usual}, and longer where the risk follows the rate of change or the path is quadratic. `}
+        The model opens when it's ready.
+      </p>
+      <p className="text-muted m-0">{job && job.status !== "running" ? "Waiting" : "Still working"}: {elapsedWords(seconds)} so far.</p>
+    </div>
+  );
 }
 
 // A new condition and life model: one dataset (its life data with its
@@ -68,6 +94,7 @@ function describe(part) {
 export default function JointNewPage() {
   const navigate = useNavigate();
   const [datasets, setDatasets] = useState(null); // null while the list loads
+  const room = usePlaces("models"); // the Free plan's places
   const [opts, setOpts] = useState(null);
   const [dataset, setDataset] = useState(null); // {id, name, life, reads, combined, missing}
   const [detail, setDetail] = useState(null); // the dataset's detail (getDataset)
@@ -128,7 +155,9 @@ export default function JointNewPage() {
   // reading, the readings from its measurements part's (or the one table's).
   const rd = useDatasetReading(detail);
   const meas = rd.reading?.measurements || detail?.reading?.measurements || null;
-  const reading = rd.reading ? { ...rd.reading, ...(meas ? { measurements: meas } : {}) } : null;
+  // Saved without an item, beside readings of its units: its id column is read as the item.
+  const main = meas && dataset?.life ? withItem(rd.reading, dataset.life.facts, dataset.life.n_rows) : rd.reading;
+  const reading = main ? { ...main, ...(meas ? { measurements: meas } : {}) } : null;
   const derived = useMemo(
     () => (reading ? jointMappingsFromReading(reading, { combined: !!dataset?.combined, lifeFacts: dataset?.life?.facts || {} }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -258,6 +287,7 @@ export default function JointNewPage() {
         title="New condition and life model"
         meta="Fits how a reading drifts on each unit and how the risk of failing rises with it, together."
       />
+      <NewCapNotice kind="models" hit={room.hit} />
 
       <Card>
         <h2>1. Your dataset</h2>
@@ -313,6 +343,7 @@ export default function JointNewPage() {
             <ReadingSummary
               name={dataset.name}
               reading={rd.reading}
+              kind={rd.kind}
               source={rd.source}
               use={["i", "x", "c", "tl", "z"]}
               onChange={startChange}
@@ -325,10 +356,10 @@ export default function JointNewPage() {
           <ReadingChange name={dataset.name} rd={rd} need={["i"]} />
 
           <CardHeader level={3} spaced title="Measurements" />
-          <p className="text-muted m-0">m is what was measured on each item over time: readings, not covariates.</p>
+          <p className="text-muted m-0">The value measured on each item over time: readings, not covariates.</p>
           {!editing && (dataset.combined ? (
             <p className="text-muted m-0">
-              From the same table: i = {rmap.id || "—"} · x = {rmap.age || "—"} · m = {rmap.value || "—"}
+              From the same table: {roleName("i")} = {rmap.id || "—"} · {roleName("x", "readings")} = {rmap.age || "—"} · {roleName("m")} = {rmap.value || "—"}
             </p>
           ) : (
             <ReadingSummary
@@ -452,9 +483,11 @@ export default function JointNewPage() {
             <button type="button" className="secondary" disabled={!mapped || !!busy} onClick={onCheck}>
               {busy === "check" ? "Checking…" : "Check data"}
             </button>
-            <button type="button" disabled={!mapped || !name.trim() || !!busy || !!linkProblem || !!exposure.error} onClick={onFit}>
+            {/* The fit is saved as it ends, so with no place left for it there's no fit either. */}
+            <Button disabled={!mapped || !!room.hit || !name.trim() || !!busy || !!linkProblem || !!exposure.error} onClick={onFit}
+                    reason={capReason("models", room.hit) || null}>
               {busy === "fit" ? "Fitting…" : <>Fit model<ProTag /></>}
-            </button>
+            </Button>
             {busy === "fit" && (
               <button type="button" className="secondary" onClick={cancelFit}>
                 Cancel
@@ -472,12 +505,8 @@ export default function JointNewPage() {
               {(check.notes || []).map((n) => <p key={n} className="text-muted sm" style={{ margin: "4px 0 0" }}>{n}</p>)}
             </Card>
           )}
-          {job && busy === "fit" && (
-            <p className="text-muted" role="status">
-              {job.status === "running" ? "Fitting on the calculation service…" : "Queued for the calculation service…"}
-              {job.queue_position ? ` ${job.queue_position} ahead.` : ""} A fleet takes from a few seconds to about a
-              minute.
-            </p>
+          {busy === "fit" && (
+            <FitWait job={job} readings={check?.n_readings ?? dataset?.reads?.n_rows} />
           )}
           {needsPro && (
             <ProPrompt>{needsPro}</ProPrompt>

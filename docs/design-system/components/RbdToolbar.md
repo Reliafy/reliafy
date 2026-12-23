@@ -28,7 +28,7 @@ The diagram's properties, not actions, in one popover (`role="dialog"`) off a se
 
 - **Time unit**: a `Field` with a `TextInput` (suggestions from a datalist), whose help says to pick from the list or type your own. A new diagram starts in **Hours** and asks once, in a line between the toolbar and the canvas (`.rbd-unit-ask`, never over the blocks): "Times in this diagram are in [Hours ▾]", a `Select` of the list, and a ghost **Keep hours**. Choosing or keeping closes it; an opened, imported or saved diagram never shows it.
 - **Kind**: `ChoiceChips` (Non-repairable, Repairable, Network), as it's a saved value, with one line of help saying what the chosen kind analyses.
-- **Safety function**: a `Switch` (applies at once), with the target SIL `Chip` beside it when on.
+- **Safety function**: a `Switch` (applies at once), with the target SIL `Chip` beside it when on. On, one line under it says how a common-cause group is made (it belongs to the selected blocks, so it has no control here).
 - **Show the maintenance plan**: a `Switch`, on a repairable diagram.
 
 Only a click outside or Escape closes it, so the mouse drifting away while typing doesn't. It stays inside the window at 400 px.

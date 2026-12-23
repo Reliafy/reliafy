@@ -179,3 +179,26 @@ test("a prediction's rate as a constant-rate model, named for where it came from
   assert.equal(predictionAsModel({ name: "x", results: { failure_rate_per_hour: 0 } }), null);
   assert.equal(predictionAsModel({ name: "x", results: {} }), null);
 });
+
+test("a prediction beside the field: the same units, the field's interval, and their ratio", async () => {
+  const { againstField, fieldModelPath } = await import("./predictions.js");
+  const field = { failures: 11, hours: 9.1e6, rate_per_million_hours: 11 / 9.1, lower: 0.67793, upper: 2.00083 };
+  const seen = againstField({ failure_rate_per_million_hours: 0.412 }, field);
+  const by = Object.fromEntries(seen.rows.map((r) => [r.key, r]));
+  assert.deepEqual([seen.failures, seen.hours], ["11 failures", "9,100,000 hours"]);
+  assert.deepEqual([by.failures.predicted, by.failures.field.value], ["3.75", "11"]); // 0.412 a million hours over 9.1 million
+  assert.deepEqual(Object.values(seen.chart).map(Math.round), [412, 1209, 678, 2001]); // FIT
+  assert.deepEqual([by.million.predicted, by.fit.predicted, by.mtbf.predicted], ["0.412", "412", "2,430,000"]);
+  assert.deepEqual([by.fit.field.value, by.fit.field.range, by.mtbf.field.value], ["1,209", "677.9–2,001", "827,000"]);
+  assert.equal(by.mtbf.field.range, "500,000–1,480,000");
+  assert.deepEqual([by.year.predicted, by.year.field.value, by.year.field.range], ["0.361", "1.06", "0.594–1.75"]);
+  assert.deepEqual([by.ratio.field.value, by.ratio.field.range], ["2.934", "1.645–4.856"]);
+  // None failed: no rate or MTBF, only the most the rate can be, and no model to enter.
+  const zero = { failures: 0, hours: 1e6, rate_per_million_hours: 0, lower: 0, upper: 2.9957 };
+  const none = Object.fromEntries(againstField({ failure_rate_per_million_hours: 0.412 }, zero).rows.map((r) => [r.key, r]));
+  assert.deepEqual([none.million.field.value, none.million.field.range, none.mtbf.field.value, none.mtbf.field.range], ["0", "0–2.996", "—", "≥ 334,000"]);
+  assert.equal(againstField({ failure_rate_per_million_hours: 0 }, field), null);
+  assert.equal(againstField({ failure_rate_per_million_hours: 1 }, null), null);
+  assert.equal(fieldModelPath(zero), null);
+  assert.equal(fieldModelPath(field, "PSU board"), "/models/new?mode=params&failures=11&hours=9100000&name=PSU+board%3A+field+rate");
+});

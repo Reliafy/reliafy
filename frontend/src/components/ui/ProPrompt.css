@@ -48,5 +48,6 @@ a.pro-link-btn.primary:hover,
 }
 a.pro-link-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 @media (max-width: 720px) {
-  a.pro-link-btn { min-height: var(--control-lg); }
+  a.pro-link-btn,
+  .callout-body a.pro-link-btn { min-height: var(--control-lg); }
 }

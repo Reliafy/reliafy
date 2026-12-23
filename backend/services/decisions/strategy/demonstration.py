@@ -11,6 +11,7 @@ import numpy as np
 from backend.units import unit_in_text, with_unit
 
 from backend.services.decisions.strategy.common import StrategyError, fmt_num
+from backend.services.decisions.strategy.demonstration_result import finished_test
 
 
 def _demo_engine():
@@ -193,8 +194,12 @@ def demonstration_test(
     shape_interval=None,
     shape_model=None,
     failure_terminated=None,
+    finished=None,
+    test_time=None,
 ) -> dict:
-    """Plan a reliability demonstration test (#129, SurPyval's test planning).
+    """Plan a reliability demonstration test (#129, SurPyval's test planning), or with ``finished=True``
+    read one that is over (:mod:`.demonstration_result`): ``failures`` seen among ``units``, or in
+    ``test_time`` of total test time for an MTBF test, the target optional.
 
     ``method='attribute'`` (binomial / success run): each unit runs for
     ``test_multiple`` missions of ``mission_time`` and passes or fails; the
@@ -246,6 +251,12 @@ def demonstration_test(
     n_given = None if _blank(units) else _demo_count(units, "Units on test", 1, _DEMO_MAX_UNITS)
     pr = None if _blank(producer_risk) else _demo_prob(producer_risk, "Producer's risk")
 
+    if method == "mtbf" and finished:
+        return finished_test(
+            demo, method=method, confidence=c, failures=r, units=n_given, unit=unit_s,
+            mtbf=None if _blank(mtbf) else _demo_positive(mtbf, "Target MTBF"),
+            test_time=None if _blank(test_time) else _demo_positive(test_time, "Total test time"),
+            failure_terminated=bool(failure_terminated))
     if method == "mtbf":
         return _demo_mtbf(demo, mtbf, c, r, n_given, design_mtbf, unit_s, pr,
                           failure_terminated=bool(failure_terminated))
@@ -264,6 +275,8 @@ def demonstration_test(
         if _blank(mission_time):
             raise StrategyError(f"A B-life requirement needs its life: B{b_pct:g} ≥ what? Give the life "
                                 "(mission_time).")
+    elif finished and _blank(reliability):
+        R = None  # read back without a target: what it shows, and no confidence in one
     else:
         R = _demo_prob(reliability, "Target reliability")
     t = None if _blank(mission_time) else _demo_positive(mission_time, "Mission time")
@@ -273,6 +286,9 @@ def demonstration_test(
         test_multiple, "Test length (multiple of the mission)", _DEMO_MAX_MULTIPLE)
     if k < _DEMO_MIN_MULTIPLE:
         raise StrategyError(f"Test length must be at least {_DEMO_MIN_MULTIPLE:g} missions.")
+    if finished:
+        return finished_test(demo, method=method, confidence=c, failures=r, units=n_given, unit=unit_s,
+                             reliability=R, b_life=b_pct, mission_time=t, test_multiple=k, shape=beta)
     design = None if _blank(design_reliability) else _demo_prob(design_reliability, "Design reliability")
     if pr is not None:
         if design is None:
@@ -384,6 +400,7 @@ def demonstration_test(
             unit=unit_s, fmt=fmt_num, time_phrase=_time_phrase)
         if sensitivity["warning"]:
             assumptions.append(sensitivity["warning"])
+    shapes = demo_shape.at_other_shapes(demo, R=R, c=c, r=r, k=k, n=n, beta=beta, solve_for=solve_for, t=t)
     model_name = str(shape_model).strip()[:200] if not _blank(shape_model) and beta is not None else None
 
     return {
@@ -394,6 +411,7 @@ def demonstration_test(
         "shape_interval": list(interval) if interval is not None else None,
         "shape_model": model_name,
         "shape_sensitivity": sensitivity,
+        "at_other_shapes": shapes,
         "reliability": R,
         "confidence": c,
         "mission_time": t,

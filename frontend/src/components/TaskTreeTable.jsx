@@ -131,7 +131,7 @@ export function taskPhoneRow(r, rollup) {
 // The head (where it is, Expand or Back to table, Close) is the same as the Models and RCM panels';
 // the task's form draws its own title, body and footer under it, so its Save sits in the footer.
 // `needs`: open the form's What it needs section (?needs=1: an old address, or a link to it).
-export function TaskSide({ holder, taskId = null, taskName = "", rates = false, needs = false, section = null, respond = null, phone, expanded = false, onExpand, onCollapse, headingRef, onClose, onDone, onChanged, onOptimise = null }) {
+export function TaskSide({ holder, taskId = null, taskName = "", rates = false, needs = false, section = null, respond = null, phone, expanded = false, onExpand, onCollapse, headingRef, onClose, onDone, onChanged, onOptimise = null, dirtyRef = null }) {
   const title = rates ? "Trade rates" : taskId ? (taskName || "Maintenance task") : respond ? "Add a response" : "Add a task";
   // The compact title line the RCM's task panel has too: the spanner, "Task · <where>". The task's
   // form draws the head itself (PanelHead), with these, so its Save sits in the panel's footer.
@@ -154,7 +154,7 @@ export function TaskSide({ holder, taskId = null, taskName = "", rates = false, 
         </Panel.Section>
       ) : holder && (
         <MaintenanceTask key={`${holder.key}:${taskId || (respond ? `resp:${respond.kind}:${respond.mode || ""}` : "new")}`} row={holder} taskId={taskId} taskName={taskName}
-                         section={section} respond={respond}
+                         section={section} respond={respond} dirtyRef={dirtyRef}
                          head={head} headingRef={headingRef} onBack={onClose} onDone={onDone} onChanged={onChanged} onOptimise={taskId ? onOptimise : null} needsOpen={needs}
                          uses={taskId ? <RbdTaskUses taskIds={[taskId]} /> : null} />
       )}

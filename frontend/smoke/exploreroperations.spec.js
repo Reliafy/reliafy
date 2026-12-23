@@ -29,6 +29,12 @@ test("operations: a duty at the site is inherited below, overridden and cleared"
   // The line's outage shows on the pump below it, saying where it's set.
   await expect(row(`Ops pump ${tag}`).getByText(new RegExp(`Relining · \\d{1,2} [A-Z][a-z]{2} \\d{4} to .* · from Ops line ${tag}`))).toBeVisible();
 
+  // The heading offers the duty by name: the pump's is the site's, so it can be given its own; the site's is changed.
+  await page.getByRole("button", { name: `Set duty for Ops pump ${tag}` }).click();
+  await expect(page.getByRole("region", { name: "Operations" }).getByText(`From Ops site ${tag}: it has no plan of its own`)).toBeVisible();
+  await open(page, `/asset-register/explorer?arrange=positions&root=${site.id}&sel=${site.id}&tab=operations`);
+  await expect(page.getByRole("button", { name: `Change duty for Ops site ${tag}` })).toBeVisible();
+
   // A click opens its operations beside the table: the plan, then the shutdowns.
   await row(`Ops line ${tag}`).getByText(`Ops line ${tag}`, { exact: true }).click();
   const pane = page.getByRole("region", { name: "Operations" });
@@ -49,6 +55,19 @@ test("operations: a duty at the site is inherited below, overridden and cleared"
   await page.getByRole("link", { name: "Open in Operations" }).click();
   await expect(page).toHaveURL(/tab=operations/);
   await expect(pane).toBeVisible();
+  await expectHealthy(page, problems);
+});
+
+test("another tab opens with the operating plan still open beside the table", async ({ page, request, problems }) => {
+  const pump = await (await request.post(`${M}/positions`, { data: { name: `Tab pump ${Date.now()}` } })).json();
+  const tab = (name) => page.getByRole("tab", { name, exact: true });
+  for (const to of ["Monitoring", "Summary"]) {
+    await open(page, `/asset-register/explorer?arrange=positions&root=${pump.id}&sel=${pump.id}&tab=operations&plan=${pump.id}`);
+    await expect(page.getByRole("region", { name: "Operations" })).toBeVisible();
+    await tab(to).click(); // it used to come straight back to Operations
+    await expect(tab(to)).toHaveAttribute("aria-selected", "true");
+    await expect(page).not.toHaveURL(/plan=|tab=operations/);
+  }
   await expectHealthy(page, problems);
 });
 

@@ -13,13 +13,16 @@ export function singlePoints(structure) {
 }
 
 // One design's row from its analysis result.
-export function designRow(name, result, { id = null, current = false } = {}) {
+// ``anyTime``: compared without a running time (this diagram's blocks are all one-shot), so a design
+// whose reliability depends on one has none to show.
+export function designRow(name, result, { id = null, current = false, anyTime = false } = {}) {
   const imp = result?.importance || {};
   return {
     id,
     name,
     current,
-    reliability: imp.time_basis === "given" && Number.isFinite(imp.reliability) ? imp.reliability : null,
+    reliability: imp.time_basis === "given" && Number.isFinite(imp.reliability) && !(anyTime && !result?.any_time) ? imp.reliability : null,
+    needsTime: anyTime && !result?.any_time,
     mttf: Number.isFinite(result?.mttf) ? result.mttf : null,
     b10: Number.isFinite(result?.blife?.b10) ? result.blife.b10 : null,
     b50: Number.isFinite(result?.blife?.b50) ? result.blife.b50 : null,

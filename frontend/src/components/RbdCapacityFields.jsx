@@ -15,7 +15,9 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 //
 // ``onChange({ value, valid })``: ``value`` is null (no capacity), a number,
 // or ``[{ value, probability }]`` (probabilities adding up to 1).
-export default function RbdCapacityFold({ initial, onChange }) {
+//
+// ``each``: a block of identical units, where it's each unit's own.
+export default function RbdCapacityFold({ initial, onChange, each = false }) {
   const start = capacityRows(initial);
   const [mode, setMode] = useState(start.length > 1 ? "levels" : "one");
   const [rows, setRows] = useState(start.length ? start : [{ value: "", share: "100" }]);
@@ -33,10 +35,10 @@ export default function RbdCapacityFold({ initial, onChange }) {
   };
 
   return (
-    <Panel.Section title="Capacity" summary={capacitySummary(parsed.valid ? parsed.value : null)} open={open} onToggle={setOpen}
+    <Panel.Section title={each ? "Capacity of each unit" : "Capacity"} summary={capacitySummary(parsed.valid ? parsed.value : null)} open={open} onToggle={setOpen}
                    bodyClassName="rbd-capacity">
         <p className="text-muted">
-          What it delivers while it works, for the production availability. Blocks in series pass the least of
+          What {each ? "each unit" : "it"} delivers while it works, for the production availability. Blocks in series pass the least of
           their capacities; blocks in parallel add up. Leave it empty for a block that limits nothing.
         </p>
         <SegmentedControl

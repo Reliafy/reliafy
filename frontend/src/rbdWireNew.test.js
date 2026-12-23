@@ -124,3 +124,10 @@ test("the dialog's mean: in the model's unit, with the diagram's figure beside i
   assert.deepEqual(echoUnits(weibull(""), "Hours"), { own: "Hours", other: null, factor: null });
   assert.deepEqual(echoUnits(weibull("hours"), "Hours"), { own: "hours", other: null, factor: null });
 });
+
+test("on a network one line is enough to be connected: it works both ways", () => {
+  const nodes = [{ id: "S", type: "knode", data: {} }, { id: "a", type: "component", data: {} }, { id: "loose", type: "component", data: {} }];
+  const edges = [{ source: "S", target: "a" }];
+  assert.deepEqual(unwiredBlocks(nodes, edges), ["S", "a", "loose"]);
+  assert.deepEqual(unwiredBlocks(nodes, edges, { network: true }), ["loose"]);
+});

@@ -48,3 +48,12 @@ test("this diagram is compared at the Calculator's covariate values, saved desig
   assert.deepEqual(covariatesFor(false, cov), {});
   assert.deepEqual(covariatesFor(true, null), {});
 });
+
+test("compared without a running time, a design with lives says it needs one", () => {
+  const imp = { time_basis: "given", reliability: 0.9 };
+  assert.equal(designRow("One-shot", { any_time: true, importance: imp }, { anyTime: true }).reliability, 0.9);
+  const lives = designRow("Pumps", { importance: imp }, { anyTime: true });
+  assert.equal(lives.reliability, null);
+  assert.equal(lives.needsTime, true);
+  assert.equal(designRow("Pumps", { importance: imp }).reliability, 0.9);
+});

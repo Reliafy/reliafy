@@ -1,16 +1,20 @@
 import { chipValue } from "../ccfModels.js";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import {
   RbdCcfContext,
   RbdRepairableContext,
+  RbdSafetyContext,
   RbdUnitContext,
 } from "./RbdNodes.jsx";
 import { AvailabilityView, Results, savedOn } from "./RbdCalculator.jsx";
 import { RbdDiagramCanvas } from "./RbdDiagramView.jsx";
-import { PYTHON_EXPORT_TIP, downloadPublicRbdPython } from "../api.js";
+import NetworkAnswer from "./NetworkAnswer.jsx";
+import { ProductionFigures } from "./RbdProduction.jsx";
+import { isNetwork, terminalOptions } from "../rbdMission.js";
 import useFullScreen from "./useFullScreen.js";
 import FullScreenButton from "./FullScreenButton.jsx";
-import { publicEvalTime } from "../rbdCalcText.js";
+import { bandDefault, publicEvalTime, timeWasChosen } from "../rbdCalcText.js";
+import { NOT_BLOCKS } from "../rbdGraph.js";
 
 import Card from "./ui/Card.jsx";
 // Read-only rendering of a publicly linked RBD: the diagram on a non-editable
@@ -18,32 +22,7 @@ import Card from "./ui/Card.jsx";
 // own node components (RbdDiagramView.jsx), followed by the analysis the server computed — the same
 // results panels the builder's Calculator tab shows.
 
-// "Download as Python" for a public RBD — free, no sign-in needed.
-function DownloadPython({ token, unlock }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-  const onClick = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await downloadPublicRbdPython(token, unlock);
-    } catch (e) {
-      setError(e.message || "Download failed.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <span className="public-rbd-download">
-      <button className="secondary sm" onClick={onClick} disabled={busy} title={PYTHON_EXPORT_TIP}>
-        {busy ? "Preparing…" : "Download as Python"}
-      </button>
-      {error && <span className="public-rbd-download-err" role="alert">{error}</span>}
-    </span>
-  );
-}
-
-export default function PublicRbd({ a, token, unlock }) {
+export default function PublicRbd({ a }) {
   const graph = a.graph || {};
   // The diagram alone, full screen, for a big one (read only, as here).
   const fullRef = useRef(null);
@@ -52,6 +31,7 @@ export default function PublicRbd({ a, token, unlock }) {
   const unit = graph.unit || "";
   const repairable = !!graph.repairable;
   const analysis = a.analysis;
+  const network = isNetwork(graph);
 
   // Component id -> common-cause beta, so grouped blocks show their CC badge.
   const ccfById = useMemo(() => {
@@ -62,17 +42,17 @@ export default function PublicRbd({ a, token, unlock }) {
     return out;
   }, [graph.ccf_groups]);
 
-  const nComponents = (graph.nodes || []).filter(
-    (n) => n.type !== "input" && n.type !== "output"
-  ).length;
+  const nComponents = (graph.nodes || []).filter((n) => !NOT_BLOCKS.has(n.type)).length;
 
   // Read R(t) off at the time the owner calculated the diagram at (``evaluated_at``), else at
-  // the middle of the computed grid, as the builder prefills. Either way the figure says its time.
+  // the middle of the computed grid, as the builder prefills. Either way the figure says its time, and
+  // one nobody chose comes after the lives.
   const evalT = useMemo(() => publicEvalTime(a.evaluated_at, analysis?.time), [a.evaluated_at, analysis]);
 
   return (
     <RbdUnitContext.Provider value={unit}>
       <RbdRepairableContext.Provider value={repairable}>
+      <RbdSafetyContext.Provider value={repairable && !!graph.safety_function}>
         <RbdCcfContext.Provider value={ccfById}>
           <Card className="p-3">
             <div ref={fullRef} className={"public-rbd-canvas-wrap" + (full ? " is-full" : "")}>
@@ -83,12 +63,12 @@ export default function PublicRbd({ a, token, unlock }) {
             </div>
             <div className="public-rbd-meta text-muted">
               <span>Time unit: <b>{unit || "unspecified"}</b></span>
-              <span><b>{repairable ? "Repairable" : "Non-repairable"}</b> — {repairable ? "analysed for availability" : "analysed for reliability"}</span>
+              {network ? <span><b>Network</b>: its connections work both ways</span>
+                : <span><b>{repairable ? "Repairable" : "Non-repairable"}</b> — {repairable ? "analysed for availability" : "analysed for reliability"}</span>}
               <span><b>{nComponents}</b> block{nComponents === 1 ? "" : "s"}</span>
               {(graph.ccf_groups || []).length > 0 && (
                 <span><b>{graph.ccf_groups.length}</b> common-cause group{graph.ccf_groups.length === 1 ? "" : "s"}</span>
               )}
-              {token && <DownloadPython token={token} unlock={unlock} />}
             </div>
           </Card>
 
@@ -110,18 +90,34 @@ export default function PublicRbd({ a, token, unlock }) {
               {analysis.cached && (
                 <p className="rbd-saved-note text-muted sm">{savedOn(analysis.computed_at)}</p>
               )}
-              <AvailabilityView result={analysis} unit={unit} />
+              <AvailabilityView result={analysis} unit={unit} output={analysis.production || null}
+                                production={analysis.production && (
+                                  <section className="rbd-production" aria-label="Production">
+                                    <h3 className="m-0">Production</h3>
+                                    <ProductionFigures p={analysis.production} unit={unit} />
+                                  </section>
+                                )} />
             </Card>
           )}
 
-          {analysis && analysis.kind !== "repairable" && (
+          {analysis && analysis.kind === "network" && (
+            <Card className="rbd-calc rbd-network mt-4">
+              <h2>Do its points stay connected?</h2>
+              <NetworkAnswer result={analysis} unit={unit} name={a.name}
+                             labels={new Map(terminalOptions(graph.nodes, graph.edges).map((o) => [o.value, o.label]))} />
+            </Card>
+          )}
+
+          {analysis && analysis.kind !== "repairable" && analysis.kind !== "network" && (
             <Card className="rbd-calc mt-4">
               <h2>System reliability</h2>
               <Results result={analysis} t={evalT} tMax={null} conditionalAge={analysis.conditional_age || 0}
-                       bandAsked={!!analysis.band} bandReason="shared" graphNodes={graph.nodes} />
+                       bandAsked={!!analysis.band} timeChosen={timeWasChosen(a.evaluated_at)} graphNodes={graph.nodes}
+                       bandReason={bandDefault(graph.nodes).reason === "hand" ? "shared-hand" : "shared"} />
             </Card>
           )}
         </RbdCcfContext.Provider>
+      </RbdSafetyContext.Provider>
       </RbdRepairableContext.Provider>
     </RbdUnitContext.Provider>
   );

@@ -138,6 +138,24 @@ const AXIS_KEY = /^[xy]axis\d*$/;
 // The chart's layout over the theme. Extra axes (xaxis2, yaxis2) get the same
 // axis defaults as the first pair. `narrow` (a phone): level tick labels, and
 // fewer of them on x.
+const insidePlot = (l) => !!l && l.y >= 0 && l.y <= 1 && l.x >= 0 && l.x <= 1;
+
+// A phone's plot is about 40 characters wide: a longer x-axis title ran out of the picture at both ends,
+// so it goes on to more lines there. One with lines of its own is left as it is.
+const TITLE_CHARS = 40;
+// Names down the side (a category axis) take about a third of that width.
+const TITLE_CHARS_BESIDE_NAMES = 26;
+export function wrapTitle(text, most = TITLE_CHARS) {
+  if (typeof text !== "string" || text.length <= most || text.includes("<")) return text;
+  const lines = [""];
+  for (const word of text.split(" ")) {
+    const line = lines[lines.length - 1];
+    if (line && line.length + 1 + word.length > most) lines.push(word);
+    else lines[lines.length - 1] = line ? `${line} ${word}` : word;
+  }
+  return lines.join("<br>");
+}
+
 export function themedLayout(layout = {}, { narrow = false } = {}) {
   let base = BASE_LAYOUT;
   for (const k of Object.keys(layout)) {
@@ -155,7 +173,14 @@ export function themedLayout(layout = {}, { narrow = false } = {}) {
     }
   }
   const merged = deepMerge(base, layout);
+  // On a phone a legend inside the plot covers the points beside it: it goes above, as every other one.
+  if (narrow && insidePlot(layout.legend)) merged.legend = BASE_LAYOUT.legend;
   if (narrow) {
+    const most = merged.yaxis?.type === "category" ? TITLE_CHARS_BESIDE_NAMES : TITLE_CHARS;
+    for (const k of Object.keys(merged)) {
+      const title = AXIS_KEY.test(k) && k.startsWith("x") ? merged[k]?.title : null;
+      if (title?.text) merged[k] = { ...merged[k], title: { ...title, text: wrapTitle(title.text, most) } };
+    }
     // Fixed ticks (probability paper) ignore nticks: keep every k-th on x.
     for (const k of Object.keys(merged)) {
       const ax = merged[k];
@@ -230,6 +255,29 @@ export const dataPoints = role({
   mode: "markers",
   marker: { color: DATA_INK, size: 7, line: { color: SURFACE, width: 1 } },
 });
+
+// The dash of the i-th of several lines that are secondary to a solid one (a diagram's blocks): with
+// its colour, so a reader who can't tell the colours, or a grey print, still matches line and legend.
+const DASHES = ["dot", "dash", "dashdot", "longdash", "longdashdot"];
+export const seriesDash = (i) => DASHES[i % DASHES.length];
+
+// Several lines of equal standing (stress levels, groups, items): the first solid, the rest each with a
+// dash, and each one's points a shape of their own.
+export const lineDash = (i) => (i % (DASHES.length + 1) === 0 ? "solid" : seriesDash((i % (DASHES.length + 1)) - 1));
+const SYMBOLS = ["circle", "square", "diamond", "triangle-up", "cross", "x", "triangle-down", "star"];
+export const seriesSymbol = (i) => SYMBOLS[i % SYMBOLS.length];
+
+// What a chart is, in words, for a screen reader: its name (else its axes), then its lines.
+export function chartName(name, layout = {}, data = []) {
+  const words = (t) => (typeof t === "string" ? t : t?.text) || ""; // an axis with no title has only its font
+  const title = (ax) => words(ax?.title).replace(/<[^>]+>/g, " ").trim();
+  const y = title(layout?.yaxis);
+  const x = title(layout?.xaxis);
+  const what = name || (y && x ? `${y} against ${x}` : y || x);
+  const lines = [...new Set((data || []).filter((t) => t?.name && t.showlegend !== false).map((t) => String(t.name)))];
+  const shown = lines.length > 8 ? `${lines.slice(0, 8).join(", ")} and ${lines.length - 8} more` : lines.join(", ");
+  return [what || "Chart", lines.length > 1 ? shown : ""].filter(Boolean).join(": ");
+}
 
 // A line through observed data (e.g. an empirical step curve).
 export const dataLine = role({ mode: "lines", line: { color: DATA_INK, width: 1.5 } });
@@ -464,4 +512,12 @@ export function resetZoomUpdate(axes, initial) {
     }
   }
   return update;
+}
+
+// Probability paper's marks as the fitting library labels them: in percent, but with the sign only from 2% up
+// ("0.5", "1.0", "2%"). Every one gets it, so 0.5% isn't read as a half.
+export function percentTicks(labels) {
+  const all = (labels || []).map((l) => String(l).trim());
+  if (!all.some((l) => l.endsWith("%"))) return labels;
+  return all.map((l) => (/^\d+(\.\d+)?$/.test(l) ? `${Number(l)}%` : l));
 }

@@ -17,25 +17,15 @@ import { PageTitle } from "../components/usePageTitle.js";
 import CalendarReplacementResult from "../components/CalendarReplacementResult.jsx";
 import { ResultDetails } from "../components/ui/ResultSummary.jsx";
 import OverhaulReplaceResult from "../components/OverhaulReplaceResult.jsx";
+import ReleaseResult from "../components/ReleaseResult.jsx";
 import { inputRows, reopenLink } from "../analysisInputs.js";
 import { useCurrency } from "../WorkspaceProvider.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import { modelChangedText } from "../modelChanged.js";
+import { ANALYSIS_KINDS } from "../analysisKinds.js";
 
 import Card from "../components/ui/Card.jsx";
-const KIND_LABEL = {
-  optimal_replacement: "Optimal replacement",
-  compare_two: "Two-model comparison",
-  failure_finding: "Failure finding",
-  demonstration_test: "Demonstration test",
-  sequential_test: "Sequential test",
-  comparison_test: "Comparison test plan",
-  on_condition_interval: "Check interval (P-F)",
-  failure_finding_interval: "Test interval",
-  calendar_replacement: "Shutdown calendar",
-  overhaul_replace: "Overhaul and replace",
-};
 
 // A saved strategy analysis, rendered read-only from its stored results.
 export default function StrategyAnalysisPage() {
@@ -72,7 +62,7 @@ export default function StrategyAnalysisPage() {
             {doc.shared_by && <Chip title={`Shared by ${doc.shared_by}`}>Shared</Chip>}
           </>
         }
-        meta={<>{KIND_LABEL[doc.kind] || doc.kind} · results as computed when it was saved.</>}
+        meta={<>{ANALYSIS_KINDS[doc.kind] || doc.kind} · results as computed when it was saved.</>}
         id={doc.id}
         menu={
           <ShareButton
@@ -98,6 +88,7 @@ export default function StrategyAnalysisPage() {
         {doc.kind === "calendar_replacement" && <CalendarReplacementResult result={doc.results} name={doc.name} />}
         {doc.kind === "optimal_replacement" && <ReplacementResult result={doc.results} name={doc.name} inputs={doc.inputs} />}
         {doc.kind === "overhaul_replace" && <OverhaulReplaceResult result={doc.results} name={doc.name} />}
+        {doc.kind === "release_time" && <ReleaseResult result={doc.results} name={doc.name} />}
         {doc.kind === "compare_two" && <CompareResult result={doc.results} name={doc.name} />}
         {doc.kind === "failure_finding" && <FfiResult result={doc.results} name={doc.name} inputs={doc.inputs} />}
         {doc.kind === "demonstration_test" && <DemoTestResult result={doc.results} />}
@@ -116,7 +107,7 @@ export default function StrategyAnalysisPage() {
 function AnalysisInputs({ doc, currency }) {
   const rows = inputRows(doc.kind, doc.inputs, currency);
   if (!rows.length) return null;
-  const reopen = reopenLink(doc.kind, doc.inputs);
+  const reopen = reopenLink(doc.kind, doc.inputs, doc.id);
   return (
     <Card as="section" className="analysis-inputs" aria-labelledby="analysis-inputs-h">
       <h2 id="analysis-inputs-h">Inputs</h2>

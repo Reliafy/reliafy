@@ -163,10 +163,10 @@ def test_simulated_answer_is_compact_and_in_reliafys_words(env):
     assert out["importance"] == {} and "criticality" in out["importance_note"]
     # Structural importance needs no long run (#68): it stands, by block.
     assert out["structural_importance"] and "structural_importance" in out["importance_note"]
-    # The headline: the simulated window's mean, with its interval.
+    # The headline: the simulated long run (past the start), with its interval.
     head = out["availability"]
-    p = out["precision"]
-    assert head["basis"] == "simulation" and head["value"] == p["window_availability"]
+    assert head["basis"] == "simulation" and head["value"] == out["simulated_long_run"]["availability"]
+    assert "long-run" in head["what"] and out["precision"]["window_availability"] is not None
     assert head["lower"] <= head["value"] <= head["upper"]
     # One block count: the standby group is one block.
     assert exact["n_blocks"] == out["repair_crews"]["blocks"] == 4
@@ -183,6 +183,8 @@ def test_simulated_answer_is_compact_and_in_reliafys_words(env):
      "fixed length.", "Estimate the values by simulation, which takes any; or give them a fixed length."),
     ("With 2 repair crew(s) for 5 components, a component can wait.",
      "With 2 repair crews for 5 repair jobs (each unit of a standby group is one), a component can wait."),
+    ("the repair queue: here it has 703,010,857,816,983,491 states, more than the 15,000 it is solved for. Simulate the system.",
+     "the repair queue: here it has more than the 15,000 states it can be solved for. Simulate the system."),
 ])
 def test_plain_reason(raw, plain):
     assert ra.plain_reason(raw) == plain

@@ -4,6 +4,8 @@ must equal the app's — the shape and coefficients with their 90% intervals,
 the life at each tested level, and (with a use stress) the Calculator's life
 and B-lives."""
 
+import json
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -258,3 +260,39 @@ def test_a_use_stress_that_isnt_one_number_per_stress_is_not_kept(client):
     for bad in ("[40, 50]", "forty", "[\"x\"]", "{}"):
         saved = _save(client, make, {**form, "use_stress": bad})
         assert "use_stress" not in client.get(f"/api/alt/models/{saved['id']}").json()["spec"]
+
+
+def _numbers(results) -> list:
+    return [c["value"] for c in results["coefficients"]] + [results["n"]]
+
+
+def test_a_status_in_words_or_1_for_failed_fits_as_the_codes_do(client, tmp_path):
+    """ "failed" and "running", or 1 = failed: the same model as 0 and 1, in the preview, the saved model, its
+    bounds (which read the data again) and the script."""
+    codes = _volts().rename(columns={"cens": "state"})
+    base = {"x": "hours", "c": "state", "n": "units", "s1": "kV", "life_model": "inverse_power",
+            "distribution": "weibull"}
+    want = _save(client, lambda: codes, base)["results"]
+    words = codes.assign(state=codes.state.map({0: "popped", 1: "holding"}))
+    named = codes.assign(state=codes.state.map({0: "failed", 1: "running"}))
+    flipped = codes.assign(state=1 - codes.state)
+    meanings = {"c_map": json.dumps({"popped": 0, "holding": 1})}
+    for table, extra in ((words, meanings), (named, {}), (flipped, {"c_invert": "true"})):
+        csv = table.to_csv(index=False).encode()
+        seen = client.post("/api/alt/fit", data={**base, **extra, "unit": "hours"},
+                           files={"file": ("alt.csv", csv, "text/csv")})
+        assert seen.status_code == 200, seen.text
+        saved = _save(client, lambda: table, {**base, **extra})
+        for got in (seen.json()["results"], saved["results"]):
+            assert _numbers(got) == pytest.approx(_numbers(want), rel=1e-6)
+        assert not extra or saved["spec"][next(iter(extra))]  # kept, so a refit reads it the same way
+        lr = client.post(f"/api/alt/models/{saved['id']}/bounds", json={"use_stress": [15.0], "method": "lr"})
+        assert lr.status_code == 200, lr.text
+        script = client.get(f"/api/alt/models/{saved['id']}/export.py").text
+        assert "from “state”" in script
+        table_lines = [ln for ln in script.splitlines() if ln[:1].isdigit() and "," in ln]
+        assert sum(int(float(ln.split(",")[2])) for ln in table_lines) == int(codes.state.sum())
+    # A word with no meaning is refused by name, not read as a failure.
+    odd = client.post("/api/alt/fit", data={**base, "unit": "hours"},
+                      files={"file": ("alt.csv", words.to_csv(index=False).encode(), "text/csv")})
+    assert odd.status_code == 422 and "popped" in odd.json()["detail"]

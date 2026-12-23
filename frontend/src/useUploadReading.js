@@ -11,9 +11,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { previewDataset, previewPastedDataset } from "./api.js";
 import { columnFacts } from "./lifeData.js";
-import { guessReading } from "./datasetReading.js";
+import { eventsReading, guessReading } from "./datasetReading.js";
 
-export function useUploadReading(source) {
+// ``events``: the data is for a repairable fit, whose plain log of failures needs nothing more ticked (eventsReading).
+export function useUploadReading(source, { events = false } = {}) {
   const [cols, setCols] = useState(null);
   const [reading, setReading] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -40,7 +41,8 @@ export function useUploadReading(source) {
         const nRows = out.n_rows - (out.blank_rows || 0);
         setCols({ ...out, n_rows: nRows });
         const kept = source.keep && (source.keep.x ? (out.columns || []).includes(source.keep.x) : true);
-        setReading(kept ? source.keep : guessReading(out.columns || [], facts, nRows));
+        const first = kept ? source.keep : guessReading(out.columns || [], facts, nRows);
+        setReading(events && !kept ? eventsReading(first, facts, nRows) : first);
       }, (err) => live && (setError(err), setCols(null), setReading(null)))
         .finally(() => live && setLoading(false));
     }, source.text != null ? 400 : 0);

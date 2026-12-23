@@ -8,10 +8,12 @@
 // mean, the path comparison (AICc) and each reading's residual about its
 // item's fitted path. Nothing is resampled or refitted.
 import { formatBound, formatCount, formatNumber, formatPercent, formatRange } from "./format.js";
+import { LEVEL_TEXT } from "./levels.js";
 import { TAB_LABELS, resolveTab } from "./modelFrame.js";
 import { bestFitSentence, compareRows, timeAtValue } from "./lifeResults.js";
 import { meanLifeAnswer } from "./meanLife.js";
 import { unitInText } from "./components/unitText.js";
+import { readingLeftOut } from "./degradation.js";
 
 const LABELS = { ...TAB_LABELS, paths: "Paths" };
 
@@ -169,6 +171,41 @@ export function meanAnswer(results) {
 export const thresholdText = (r) =>
   `${formatNumber(r?.threshold, { sig: 4 })}${r?.measurement_unit ? ` ${r.measurement_unit}` : ""}`;
 
+// How many items' fitted lines never get to the threshold (flat, or moving away from it). The fit counts them
+// as still running at their last reading.
+export const notHeading = (r) => (r?.units || []).filter((u) => u.censored).length;
+
+// When each item gets there, soonest first, those that never do last: [{ id, readings, last, own, time, lower,
+// level }]. ``own`` is where its own fitted line reaches the threshold (what the life model is fitted to);
+// ``time`` and ``lower`` start from the spread of all the items' paths (null where the readings leave no scatter
+// to work a range from).
+export function crossingRows(r) {
+  const rows = (r?.units || []).map((u) => ({
+    id: u.id, readings: u.scatter?.x?.length ?? null, last: u.scatter?.x?.length ? Math.max(...u.scatter.x) : null,
+    own: u.censored ? null : u.pseudo_failure_time ?? null,
+    time: u.ahead?.time ?? null, lower: u.ahead?.lower ?? null, level: u.ahead?.level ?? null,
+  }));
+  const when = (x) => x.time ?? x.own ?? Infinity;
+  return rows.sort((a, b) => (when(a) === when(b) ? 0 : when(a) - when(b)));
+}
+
+// The items' times to the threshold as CSV, soonest first, as the Data tab lists them.
+export function crossingCsvRows(r) {
+  const u = r?.unit ? ` (${unitInText(r.unit)})` : "";
+  return [
+    ["Item", `Best estimate${u}`, `At least (${LEVEL_TEXT} one-sided)${u}`, `Its own line${u}`, `Last read at${u}`, "Readings"],
+    ...crossingRows(r).map((x) => [x.id, x.time ?? "", x.lower ?? "", x.own ?? "never reaches it", x.last ?? "", x.readings ?? ""]),
+  ];
+}
+
+// "SP-03, SP-05 and 4 more" for a list of items.
+export const itemList = (ids, n = 6) => (ids.length > n ? `${ids.slice(0, n).join(", ")} and ${ids.length - n} more` : ids.join(", "));
+
+// "SP-06 at 8 years (12.28 mm), …": the readings the model was fitted without ("" when none). The dataset
+// still has them.
+export const leftOutWords = (r) => itemList((r?.left_out || []).map((x) => readingLeftOut(x, {
+  time: r.unit ? unitInText(r.unit) : "", value: r.measurement_unit })), 12);
+
 // The items and readings: "6 items, 48 readings" (", 1 never reaches the
 // threshold" when some don't).
 export function itemsWords(r) {
@@ -177,8 +214,9 @@ export function itemsWords(r) {
   if (!n) return null;
   const parts = [`${formatCount(Number(n))} item${n === 1 ? "" : "s"}`];
   if (r?.n_measurements != null) parts.push(`${formatCount(Number(r.n_measurements))} readings`);
-  const never = units.filter((u) => u.censored).length;
-  if (never) parts.push(`${never} not yet at the threshold`);
+  const never = notHeading(r);
+  if (r?.left_out?.length) parts.push(`${formatCount(r.left_out.length)} left out`);
+  if (never) parts.push(`${never} not heading to the threshold`);
   return parts.join(", ");
 }
 
@@ -193,12 +231,16 @@ export function processBLife(results, p) {
   return (results?.life?.b_lives || []).find((b) => Math.abs(b.p - p) < 1e-9) || null;
 }
 
+// B10 in the answer line is for an item with no readings yet, drawn from the whole population. The items the
+// model was fitted to have times of their own, which can all be later.
+const NEW_ITEM = "a new item's B10";
+
 // The answer line: the process to its limit, B10 with its 90% one-sided lower bound, the mean life.
 export function processAnswer(r, saved = null) {
   const parts = [`${processLabel(r)} to ${thresholdText(r)}`];
   const b10 = processBLife(r, 0.1);
   if (b10?.value != null) {
-    parts.push(`B10 ${lifeWithBound(b10, b10.level || 0.9, r.unit)}`);
+    parts.push(`${NEW_ITEM} ${lifeWithBound(b10, b10.level || 0.9, r.unit)}`);
   }
   if (r.life?.mean != null) parts.push(`mean ${withUnit(r.life.mean, r.unit)}`);
   if (saved) parts.push(saved);
@@ -215,9 +257,9 @@ export function degradationAnswer(results, { saved = null } = {}) {
   const curves = curvesOf(r);
   const b10 = timeAtReliability(curves, 0.9);
   if (b10?.value != null) {
-    add(`B10 ${lifeWithBound(b10, lifeBoundLevel(curves), r.unit)}`);
+    add(`${NEW_ITEM} ${lifeWithBound(b10, lifeBoundLevel(curves), r.unit)}`);
     // SurPyval's caveat on the population covariance (CMA-J08): the bound is marked where it is stated.
-    if (r.bounds_caveat) add("life bounds unreliable (between-unit covariance on its boundary)");
+    if (r.bounds_caveat) add("life bounds unreliable: the readings scatter too much");
   }
   const mean = meanAnswer(r);
   if (mean.kind === "mean") add(`mean ${withUnit(mean.value, r.unit)}`);
@@ -325,6 +367,9 @@ export function scatterCheck(r) {
 // How the path shape was chosen, for "How it was fitted" (CMA-J03): by the rule the AICc ranking
 // shows. Best by AICc, unless a lower-scoring shape's path turned back before the threshold.
 export function pathChosenText(r) {
+  if (r?.path_choice?.too_few) {
+    return `the only shape ${r.path_choice.too_few === 2 ? "two" : "so few"} readings an item can settle; with more, the shapes are compared`;
+  }
   const many = (r?.path_selection || []).filter((c) => c.aicc != null && Number.isFinite(Number(c.aicc))).length > 1;
   if (!many) return "chosen when fitting";
   const left = r?.path_choice?.left_out || [];

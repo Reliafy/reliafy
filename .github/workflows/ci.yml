@@ -80,8 +80,14 @@ jobs:
       # The backend job's packages, installed the same way.
       - run: pip install --require-hashes -r requirements.lock && pip install --no-deps "firebase-admin==7.7.0" && pip install pytest==9.1.1 pytest-xdist==3.8.0 pillow-heif==1.8.1 && pip install -r requirements-dev.txt
       - run: pip install --no-deps "git+https://github.com/derrynknife/RePyability.git@daf420696614ce65193d2f6c4d06c7cf19680299"
+      # Graph queries refuse to run while the database holds anything else, so their tests
+      # need it to themselves: a worker beside them writes to the same Neo4j.
+      - name: Graph query tests, with Neo4j to themselves
+        run: pytest backend/tests/test_maintenance_graph_cypher_neo4j.py -rs
       - name: Maintenance tests on SQLite graphs, with the log on MongoDB and the Neo4j tests
-        run: pytest backend/tests/*maintenance*.py -n 2 --dist loadfile -rs
+        run: >-
+          pytest backend/tests/*maintenance*.py -n 2 --dist loadfile -rs
+          --deselect=backend/tests/test_maintenance_graph_cypher_neo4j.py
       - name: The parity run, every maintenance test on a Neo4j graph
         run: pytest backend/tests/*maintenance*.py -n 2 --dist loadfile
         env:

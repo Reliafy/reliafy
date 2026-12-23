@@ -225,12 +225,10 @@ def fit(
         # A constant rate: the exact chi-square interval on λ, not Wald (optimistic with few failures).
         exact = exact_exponential.life_data(live)
         if exact:
+            said = exact_exponential.rate_fields(exact, levels.LEVEL)
             for p in (result.get("params") or [])[:1]:  # its one parameter, the failure rate λ
-                p["ci"] = exact_exponential.rate_interval(exact, 1 - levels.LEVEL)
-            result["ci_note"] = exact_exponential.NOTE[exact["terminated"]]
-            result["bounds_method"] = {"id": "chi_square", "terminated": exact["terminated"],
-                                       "failures": exact["r"], "total_time": exact["T"],
-                                       "text": exact_exponential.NOTE[exact["terminated"]]}
+                p["ci"] = said["ci"]
+            result.update(ci_note=said["ci_note"], bounds_method=said["bounds_method"])
     if result.get("mixture_summary") and result["unit"]:
         result["mixture_summary"] = (mixture_summary(result, unit_in_text(result["unit"]))
                                      or result["mixture_summary"])

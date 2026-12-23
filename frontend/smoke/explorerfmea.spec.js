@@ -186,6 +186,7 @@ test("FME(C)A: the worksheet on the tree; a score edited in place changes the RP
   // The panel is as wide here as on the other tabs (a wide table doesn't squeeze it), and the modes
   // ranked by criticality fit it: the criticality itself in view, nothing to scroll sideways for.
   const rank = details.getByRole("table", { name: "Failure modes by criticality, highest first" });
+  await rank.scrollIntoViewIfNeeded(); // below the matrix and the Highest first list
   await expect(rank.getByRole("columnheader", { name: "Cm" })).toBeInViewport({ ratio: 1 });
   const fits = await rank.evaluate((el) => {
     const sc = el.closest(".maint-scroll");
@@ -278,13 +279,15 @@ test("the print view: one plain worksheet table with the FME(C)A's columns", asy
   await expect(sheet).toBeVisible();
   await expect(page.getByRole("heading", { name: `Fmea plant ${tag}` })).toBeVisible();
   const heads = (await sheet.getByRole("columnheader").allInnerTexts()).map((t) => t.trim());
-  expect(heads.slice(0, 6)).toEqual(["Position", "Function", "Functional failure", "Failure mode", "Cause", "Local effect"]);
+  expect(heads.slice(0, 4)).toEqual(["Position", "Function", "Functional failure", "Failure mode"]);
   expect(heads).toContain("Action priority");
   expect(heads).toContain("Mode criticality");
   const row = sheet.getByRole("row", { name: new RegExp(`Bearing seizes ${tag}`) });
   await expect(row).toContainText("216");
   await expect(row).toContainText("High");
   await expect(row).toContainText("0.004");
+  await page.getByRole("radio", { name: "Highest first" }).click();
+  await expect(sheet.getByRole("row").nth(1)).toContainText(`Bearing seizes ${tag}`);
   await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
   await expectHealthy(page, problems, { label: "fmea print view" });
 });

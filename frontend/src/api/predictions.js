@@ -6,6 +6,10 @@ import { request } from "./core.js";
 export function getPredictionEnvironments() {
   return request("/api/predictions/environments");
 }
+// What the field shows: the rate of ``failures`` in ``hours`` of running time, with its exact interval.
+export function getFieldRate(failures, hours) {
+  return request(`/api/predictions/field-rate?failures=${encodeURIComponent(failures)}&hours=${encodeURIComponent(hours)}`);
+}
 // The parts count for lines in an environment, saving nothing.
 export function computePrediction(lines, environment, missionTime) {
   return request("/api/predictions/compute", {

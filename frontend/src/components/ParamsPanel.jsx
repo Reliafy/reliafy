@@ -9,24 +9,32 @@ import { whyCantCreate, enterableDistributions } from "../newModelWhy.js";
 import { getDistributions, createModelFromParams } from "../api.js";
 import ExponentialLifeField from "./ExponentialLifeField.jsx";
 import { exponentialRate } from "../explorerModels.js";
+import { NO_COUNTS, countsRate, totalTime } from "../constantRate.js";
 import { paramLabel } from "../paramLabels.js";
+import { positiveAsk } from "../urlAsks.js";
 import { InlineError } from "./ui/Callout.jsx";
 
 import Card from "./ui/Card.jsx";
 // Build a model from known parameters — no data. For handbook values, a figure
 // from a report, or a fit done elsewhere. Produces reliability functions and
 // life metrics (no probability plot). Rendered as a page panel; calls
-// ``onCreated`` with the saved model and ``onCancel`` to back out.
-export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
+// ``onCreated`` with the saved model and ``onCancel`` to back out. ``asRate``: opens on a constant failure rate.
+export default function ParamsPanel({ onCreated, onCancel, onPerDemand, initialName = "", asRate = false }) {
   const [dists, setDists] = useState([]);
-  const [distribution, setDistribution] = useState("weibull");
+  // Failures in a running time from a prediction's field comparison (?failures=11&hours=9100000): filled in, as a
+  // constant rate.
+  const [seen] = useState(() => (positiveAsk("failures") && positiveAsk("hours")
+    ? { failures: positiveAsk("failures"), time: positiveAsk("hours"), stopped: false } : null));
+  const [distribution, setDistribution] = useState(seen || asRate ? "exponential" : "weibull");
   const [values, setValues] = useState({}); // { paramName: string }
   // An exponential's figure (#1010): an MTBF first (what a data sheet gives), or a failure rate.
-  const [expAs, setExpAs] = useState("mtbf");
+  const [expAs, setExpAs] = useState(seen ? "counts" : asRate ? "rate" : "mtbf");
+  // ...or the failures seen in a total running time, which bound the rate exactly.
+  const [counts, setCounts] = useState(seen || NO_COUNTS);
   const [extras, setExtras] = useState({}); // { gamma|p|f0: string }
   const [advanced, setAdvanced] = useState(false);
-  const [name, setName] = useState("");
-  const [unit, setUnit] = useState("");
+  const [name, setName] = useState(initialName);
+  const [unit, setUnit] = useState(seen ? "Hours" : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -45,7 +53,8 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
   const exp = distribution === "exponential" && paramNames.length === 1 && paramNames[0] === "failure_rate";
   const num = (v) => v !== "" && v !== undefined && !Number.isNaN(Number(v));
   // The parameters as saved: an exponential's MTBF as its failure rate.
-  const saveValue = (p) => (exp ? exponentialRate(expAs, values[p]) : Number(values[p]));
+  const saveValue = (p) => (!exp ? Number(values[p])
+    : expAs === "counts" ? countsRate(counts, unit) : exponentialRate(expAs, values[p], unit));
   const paramsReady = paramNames.length > 0 && (exp ? Number.isFinite(saveValue("failure_rate")) : paramNames.every((p) => num(values[p])));
   // The unit is one required choice: a unit, or "No unit" ticked.
   const canSave = name.trim() && paramsReady && unitSettled(unit) && !busy;
@@ -54,7 +63,7 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
     : whyCantCreate({
       name, unit,
       missing: exp
-        ? (Number.isFinite(saveValue("failure_rate")) ? [] : [expAs === "rate" ? "the failure rate" : "the MTBF"])
+        ? (Number.isFinite(saveValue("failure_rate")) ? [] : [{ rate: "the failure rate", counts: "the failures and the total running time" }[expAs] || "the MTBF"])
         : paramNames.filter((p) => !num(values[p])).map((p) => paramLabel(distribution, p)),
     });
 
@@ -68,6 +77,8 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
       const model = await createModelFromParams(name.trim(), distribution, params, {
         unit,
         extras: Object.keys(ex).length ? ex : null,
+        evidence: exp && expAs === "counts"
+          ? { failures: Number(counts.failures), total_time: totalTime(counts.time, unit), terminated: counts.stopped ? "failure" : "time" } : null,
       });
       onCreated(model);
     } catch (err) {
@@ -79,8 +90,8 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
   return (
     <Card>
       <p className="text-muted mt-0">
-        For known parameters — a handbook value, a figure from a report, or a
-        fit done elsewhere. You get the reliability functions and life metrics;
+        For known parameters: a handbook value, a figure from a report, a fit
+        done elsewhere, or failures counted over a total running time. You get the reliability functions and life metrics;
         fit to data instead if you want a probability plot.
       </p>
 
@@ -96,7 +107,7 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
             value={distribution}
             onChange={(v) => (v === "__perdemand" ? onPerDemand?.() : setDistribution(v))}
             options={[
-              ...(onPerDemand ? [{ value: "__perdemand", label: "Per-demand (Binomial)" }] : []),
+              ...(onPerDemand ? [{ value: "__perdemand", label: "Per check or demand (Binomial)" }] : []),
               ...dists.map((d) => ({ value: d.id, label: d.name })),
             ]}
           />
@@ -110,8 +121,10 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
 
       {exp ? (
         <div className="mt-3">
-          <ExponentialLifeField value={values.failure_rate ?? ""} as={expAs} unit={unit}
-                                onChange={({ value, as }) => { setExpAs(as); setValues({ failure_rate: value }); }} />
+          <ExponentialLifeField value={values.failure_rate ?? ""} as={expAs} unit={unit} counts={counts}
+                                onChange={({ value, as, counts: seen }) => {
+                                  setExpAs(as); setValues({ failure_rate: value }); if (seen) { setCounts(seen); setExtras({}); }
+                                }} />
         </div>
       ) : (
         <div className="row" style={{ gap: "0.6rem", flexWrap: "wrap", marginTop: "0.8rem" }}>
@@ -126,29 +139,29 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
         </div>
       )}
 
-      <div className="fitopts mt-3">
+      {!(exp && expAs === "counts") && <div className="fitopts mt-3">
         <button type="button" className="plain fitopts-toggle" onClick={() => setAdvanced((a) => !a)}>
-          {advanced ? "▾" : "▸"} Advanced (offset / LFP / zero-inflation)
+          {advanced ? "▾" : "▸"} More: a share that can fail, an offset
         </button>
         {advanced && (
           <Card size="inner" pad="sm" className="fitopts-body stack">
             <div className="row" style={{ gap: "0.6rem", flexWrap: "wrap" }}>
               {selected?.offsetable && (
-                <div style={{ width: 150 }}>
-                  <Field label="γ — offset">
+                <div style={{ width: 220 }}>
+                  <Field label="Offset (γ)" help="No failures before this time.">
                     <TextInput type="number" step="any" placeholder="0" value={extras.gamma ?? ""}
                                onChange={(e) => setExtras((x) => ({ ...x, gamma: e.target.value }))} />
                   </Field>
                 </div>
               )}
-              <div style={{ width: 150 }}>
-                <Field label="p — max failing">
-                  <TextInput type="number" step="any" placeholder="1" value={extras.p ?? ""}
+              <div style={{ width: 220 }}>
+                <Field label="Share that can ever fail (p)" help="0.03 when only 3% of units have the defect; the rest never fail from it.">
+                  <TextInput type="number" step="any" min="0" max="1" placeholder="1" value={extras.p ?? ""}
                              onChange={(e) => setExtras((x) => ({ ...x, p: e.target.value }))} />
                 </Field>
               </div>
-              <div style={{ width: 150 }}>
-                <Field label="f₀ — failed at t=0">
+              <div style={{ width: 220 }}>
+                <Field label="Share failed at the start (f₀)" help="0.01 when 1% are dead on arrival.">
                   <TextInput type="number" step="any" placeholder="0" value={extras.f0 ?? ""}
                              onChange={(e) => setExtras((x) => ({ ...x, f0: e.target.value }))} />
                 </Field>
@@ -156,7 +169,7 @@ export default function ParamsPanel({ onCreated, onCancel, onPerDemand }) {
             </div>
           </Card>
         )}
-      </div>
+      </div>}
 
       <ErrorNotice error={error} />
 

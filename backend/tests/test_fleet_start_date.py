@@ -103,19 +103,24 @@ def test_renewals_from_a_later_start_count_only_the_window(session):
     assert total == pytest.approx(later["expected"], rel=1e-9)
 
 
-def test_age_strategy_catch_up_falls_before_a_later_start(session):
+def test_an_item_past_the_age_is_replaced_when_a_later_forecast_starts(session):
+    """It read 0 planned replacements: the item had been replaced today, before the forecast, and its cost was
+    in no total. It runs to failure until the start, so it's there to replace with the chance it lasts till then."""
     from backend.services import fleet as fs
 
     model = _make_model(session, A)
+    alpha, beta = _weibull(model)
     items = [{"name": "past", "current_use": 120.0}]
     fleet = _fleet_with(session, A, model, items, method="renewals", periods=6, rate=5.0)
-    fleet = fs.replace_items(session, fleet.id, {**fleet.settings, "strategy": "age", "replace_at": 100.0},
-                             items, A)
+    fleet = fs.replace_items(session, fleet.id, {**fleet.settings, "strategy": "age", "replace_at": 100.0,
+                                                 "failure_cost": 0, "planned_cost": 1000}, items, A)
     now = fs.compute(session, fleet, A, today=TODAY)
-    assert now["strategy"]["catch_up"] == 1
+    assert now["strategy"]["catch_up"] == 1 and now["planned"]["expected"] == pytest.approx(1.0, abs=1e-6)
     later = fs.compute(session, _with_start(session, fleet, "2027-01-01"), A, today=TODAY)
-    assert later["strategy"]["catch_up"] == 0
-    assert later["planned"]["expected"] < now["planned"]["expected"]
+    lasts = _sf(120.0 + 5.0 * 26 / 30.4375, alpha, beta) / _sf(120.0, alpha, beta)
+    assert later["strategy"]["catch_up"] == 1
+    assert later["planned"]["per_period"][0] == pytest.approx(lasts, rel=1e-6)
+    assert later["strategy"]["total"]["cost"]["expected"] == pytest.approx(1000 * lasts, rel=1e-6)
 
 
 def test_start_date_is_checked(session):

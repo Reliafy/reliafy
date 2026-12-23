@@ -253,7 +253,8 @@ def test_gaps_are_listed_with_their_fix(setting):
     out = fl.node_forecast(m, fetch, "position", deck, deck, 12)
     texts = [x["text"] for x in out["lines"]["not_counted"]]
     assert "Deck belt: no life model, so its failures are not forecast" in texts
-    assert any("no response if it fails, so the hours, spares and cost to put a failure right are unknown" in t
+    assert any("no response if it fails, so the hours and cost to put a failure right are unknown; its "
+               "spares count a like item for each failure" in t
                for t in texts)
     no_cost = [x for x in out["lines"]["lines"] if x["kind"] == "corrective" and x["cost"] is None]
     assert no_cost and no_cost[0]["times"]["expected"] > 0
@@ -297,7 +298,10 @@ def test_the_route_and_the_mcp_twin(api):  # noqa: F811
     later = api.get(f"{M}/positions/{pump['id']}/forecast-lines?window=14&window_unit=days&start=2030-01-07")
     assert later.status_code == 200, later.text
     assert (later.json()["start"], later.json()["end"]) == ("2030-01-07", "2030-01-20")
-    assert later.json()["of"]["starts_later"]
+    assert later.json()["of"]["starts_later"] and later.json()["of"]["working_at_start"] is False
+    then = api.get(f"{M}/positions/{pump['id']}/forecast-lines?window=14&window_unit=days&start=2030-01-07"
+                   "&working_at_start=true")
+    assert then.status_code == 200 and then.json()["of"]["working_at_start"] is True
     assert api.get(f"{M}/positions/{pump['id']}/forecast-lines?start=2000-01-01").status_code >= 400
     # An unsaved what-if operating plan beside it; nothing is saved.
     import json
@@ -478,3 +482,35 @@ def test_a_position_with_no_model_of_its_own_is_forecast_from_its_class_model(se
     out = fl.node_forecast(m, fetch, "position", bearing, bearing, 12)
     row = next(r for r in out["models"] if r["position"]["id"] == bearing)
     assert row["link_id"] and not row.get("class_model")
+
+
+def test_the_hold_names_its_positions_and_says_what_rests_on_24_h_a_day(setting):
+    """Many positions on one saved life are one line under the life's name: it says which positions, by name or
+    by the class they share. With no duty and no hours counter they're counted at 24 h a day: how many, and
+    where to set a duty; one set on the asset covers everything inside it."""
+    m, db, fetch = setting
+    _life(db, "pulley", "PB-220 life", 30000, 1.0)
+    _life(db, "gear", "GX-90 life", 60000, 1.0)
+    line = m.create_position("Conveyor")["id"]
+    pulleys = [m.create_position(f"Pulley bearing {i}", parent_id=line, position_class="Pulley bearing")["id"] for i in range(1, 5)]
+    gears = [m.create_position("Gearbox", parent_id=line)["id"] for _ in range(2)]
+    for pid, life in [*((p, "pulley") for p in pulleys), *((g, "gear") for g in gears)]:
+        m.fit(pid, new_item={"name": f"Item {pid[:4]}"}, on=TODAY)
+        pm.link_saved(m, db, [ORG], set(), pid, "model", life, [])
+    out = fl.node_forecast(m, fetch, "position", line, line, 12)
+    hold = {x["name"]: x for x in out["lines"]["totals"]["spares"]["parts"]}
+    assert hold["PB-220 life"]["where"] == "4 positions: Pulley bearing"
+    assert hold["GX-90 life"]["where"] == "2 positions: Gearbox"
+    assert hold["PB-220 life"]["expected"] == pytest.approx(4 * 365 * 24 / 30000, rel=2e-3)
+    assert (out["assumes_24h"]["lives"], out["assumes_24h"]["of"]) == (6, 6) and f"plan={line}" in out["assumes_24h"]["link"]
+    m.set_operating_plan(line, {"background": {"kind": "rate", "amount": 8, "per": "day"}})
+    out = fl.node_forecast(m, fetch, "position", line, line, 12)
+    assert out["assumes_24h"] is None
+    hold = {x["name"]: x for x in out["lines"]["totals"]["spares"]["parts"]}
+    assert hold["PB-220 life"]["expected"] == pytest.approx(4 * 365 * 8 / 30000, rel=2e-3)
+    # Three names or fewer are said; more with no class in common, the first three.
+    three = [{"id": p, "name": f"Pulley bearing {i}"} for i, p in enumerate(pulleys[:3], 1)]
+    assert fl.positions_words(m, three[:1]) == "Pulley bearing 1"
+    assert fl.positions_words(m, three) == "3 positions: Pulley bearing 1, Pulley bearing 2, Pulley bearing 3"
+    assert fl.positions_words(m, [*three, {"id": gears[0], "name": "Gearbox"}]) \
+        == "4 positions: Pulley bearing 1, Pulley bearing 2, Pulley bearing 3 and 1 more"

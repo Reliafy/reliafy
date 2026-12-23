@@ -50,7 +50,8 @@ turn a tree into a diagram at any time.
 
 A basic event can sit under more than one gate: a shared power supply that
 feeds two pumps, for example. It's a **repeated event**, and Reliafy counts it
-once, so the shared cause isn't hidden.
+once, so the shared cause isn't hidden. Two events that only share a name are
+two events, and the page says so.
 
 ## Build the tree
 
@@ -66,6 +67,8 @@ gate's inputs indented beneath it.
    gate (to OR, AND, vote or NOT; dynamic gates are chosen in **Gate type**),
    move a row up or down, move it into the gate above or out of its
    gate, or delete it. Deleting a gate deletes its whole branch.
+   To put an event under a second gate, select that gate and pick it in **Add
+   an event already in the tree**.
 3. Select a basic event to give it its **failure data**:
    - **Life model**: a model you've saved under Models, a failure rate or a
      mean life (MTBF), or Weibull parameters, just as an RBD block takes. Each
@@ -88,16 +91,20 @@ the reliability, the number of minimal cut sets and the largest cut set's share)
 - **Top event probability**: the chance the top event has happened by the
   time shown, with the **reliability** (the chance it hasn't) beside it.
   Reliafy picks the time where it reaches about 10% (reliability about 90%);
-  type another time in **Evaluate at t** and press **Evaluate**. The time you
+  type another time in **Running time** and press **Evaluate**. The time you
   type is saved with the tree when you **Save**, so it opens at that time next
   time; clear the box to go back to the 10% time. When every
   event is a fixed probability, time doesn't matter and there's one number.
 - **Top event probability over time**: the same, as a curve.
-- **The tree, drawn**: the gates and events with each one's probability.
+- **The tree, drawn**: the gates and events with each one's probability. **PNG**
+  and **SVG** save it as a picture for a report, as it's drawn (folded gates stay
+  folded). **CSV** beside the cut sets saves that table.
 - **Cut sets**: each smallest group of basic events that, failing together,
   cause the top event. A cut set of one event is a single point of failure.
   They're listed most likely first, with each one's share of the top event.
-  Cut sets overlap, so the shares can add to more than 100%.
+  Cut sets overlap, so the shares can add to more than 100%, and the cut sets
+  added up come to a little more than the top event. Both figures are under the
+  table.
 - **Importance**: how much each basic event matters. **Criticality** is the
   share of the top event it accounts for; it's the place to start improving.
   Birnbaum, Fussell–Vesely, RAW and RRW are the standard measures, explained

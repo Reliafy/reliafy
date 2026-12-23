@@ -5,6 +5,7 @@
 // PFDavg and SIL lead the calculator, #311). Each part shows only when the
 // result carries it.
 
+import { plainWhy } from "../features/rbd/calculator/availabilityText.js";
 import { formatNumber } from "../format.js";
 
 const ROUTE_LABELS = {
@@ -89,7 +90,7 @@ export default function AvailabilityPolicies({ result, showReason = true }) {
           </div>
           <p className="text-muted sm">
             {method.route === "refused" ? "No exact long-run values, so the simulation gives them: " : ""}
-            {method.reason}
+            {plainWhy(method.reason)}
             {method.blocks?.length ? ` (${method.blocks.join(", ")})` : ""}
           </p>
         </div>

@@ -229,6 +229,35 @@ def put_items(
     return JSONResponse(content={**_summary(fleet, ctx, forecast), "items": fleet.items, "forecast": forecast})
 
 
+@router.put("/fleets/{fleet_id}/model")
+def change_model(
+    fleet_id: str,
+    model_id: str = Body(..., embed=True),
+    session=Depends(get_session),
+    ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """Work the forecast out from another saved life, its items and settings kept. The answer's
+    ``model_changed`` says from what to what, and the last figure."""
+    existing, _ = access_service.fetch_readable(session, "fleets", Fleet, fleet_id, ctx)
+    if existing is not None:
+        denial = access_service.write_denial(ctx, existing.owner_id)
+        if denial:
+            status, payload = denial
+            return JSONResponse(status_code=status, content=payload)
+    try:
+        fleet = fleet_service.change_model(session, fleet_id, model_id, ctx.write_owner)
+    except fleet_service.FleetNotFound:
+        return JSONResponse(status_code=404, content={"detail": "Fleet not found."})
+    except fleet_service.FleetValidationError as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+    access_service.stamp_editor(session, "fleets", fleet_id, ctx)
+    fleet.updated_by = access_service.editor_of(ctx)
+    owners = [*ctx.read_owners, fleet.owner_id]
+    forecast = fleet_service.compute(session, fleet, owners, spares_opts=(fleet.settings or {}).get("spares"))
+    forecast = workspace_changes.seen_forecast(session, fleet, forecast, owners)
+    return JSONResponse(content={**_summary(fleet, ctx, forecast), "items": fleet.items, "forecast": forecast})
+
+
 @router.get("/fleets/{fleet_id}/running-units")
 def running_units(
     fleet_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)

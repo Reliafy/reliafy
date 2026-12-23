@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  SHARED_SHAPE_NOTE, answerParts, baseLevels, chartRow, countsSummary, sharesShape, curveSummary, dataWords, effectText, forestRows, hazardShape, modelTabs,
+  SHARED_SHAPE_NOTE, answerParts, baseLevels, bothWaysRows, chartRow, countsSummary, sharesShape, curveSummary, dataWords, effectText, forestRows, hazardShape, modelTabs,
   groupTestWords, intervalLevel, listN, nextTabIndex, oddUnits, ppSummary, ratioSign, resolveTab, termName,
 } from "./modelFrame.js";
 
@@ -52,6 +52,10 @@ test("a tab that doesn't apply is left out, and a one-view model has none", () =
   assert.deepEqual(labels(modelTabs({ ...cr, regression: { coefficients: [{ cause: "a", covariate: "z" }] } })),
     ["Failure modes", "Effects", "Calculator", "Diagnostics", "Data"]);
   assert.deepEqual(labels(modelTabs({ kind: "competing_risks" })), ["Failure modes", "Diagnostics", "Data"]);
+  // Two modes or more: each mode's own life, and with one eliminated.
+  const lives = { ...cr, own_lives: [{ cause: "a" }, { cause: "b" }], eliminated: [{ cause: "a" }, { cause: "b" }] };
+  assert.deepEqual(labels(modelTabs(lives)), ["Failure modes", "Life by mode", "Calculator", "Diagnostics", "Data"]);
+  assert.deepEqual(labels(modelTabs({ ...lives, eliminated: [] })), ["Failure modes", "Calculator", "Diagnostics", "Data"]);
   // Its old tab ids still open the tab that holds them.
   assert.equal(resolveTab(modelTabs(cr), "cif"), "modes");
   assert.equal(resolveTab(modelTabs({ ...cr, regression: { coefficients: [{}] } }), "coef"), "effects");
@@ -83,7 +87,7 @@ test("the arrow keys move between tabs and wrap round", () => {
 
 test("the answer line gives the distribution, the shape, B10 with its bound, the mean and the data", () => {
   assert.deepEqual(answerParts(weibull, { saved: "saved 3 min ago" }), [
-    "Weibull", "β 2.50 (1.88 to 3.32, 95% two-sided)", "B10 582 hours (at least 467, 90% one-sided)", "mean 1,270 hours", "30 failed",
+    "Weibull", "β 2.50 (1.88 to 3.32, 95% two-sided)", "B10 582 hours (at least 467, 90% one-sided)", "mean 1,270 hours (at least 1,150, 90% one-sided)", "30 failed",
     "saved 3 min ago",
   ]);
 });
@@ -95,6 +99,21 @@ test("a fit with no finite maximum quotes no headline figures (ANA-DAT-01)", () 
   assert.ok(!parts.some((p) => /β|B10|mean/.test(p)));
 });
 
+test("a mean past the data's oldest age says so in the answer line", () => {
+  const far = { ...weibull, data_range: { first_failure: 100, last_seen: 900 } };
+  assert.ok(answerParts(far).includes("mean 1,270 hours (at least 1,150, 90% one-sided), past the data's oldest age of 900 hours"));
+  assert.ok(answerParts({ ...weibull, data_range: { last_seen: 5000 } }).includes("mean 1,270 hours (at least 1,150, 90% one-sided)"));
+});
+
+test("a constant rate leads with the rate as it's quoted, with its interval", () => {
+  const rate = { kind: "distribution", distribution: "Exponential", distribution_id: "exponential", unit: "Hours",
+    params: [{ name: "failure_rate", value: 1.209e-6, ci: [6.78e-7, 2.001e-6] }], ci_level: 0.9, life: { confidence: 0.9, b_lives: [] } };
+  assert.equal(answerParts(rate)[1], "1,209 FIT (678 to 2,001, 90% two-sided)");
+  // No interval (a rate typed in): the figure alone. Not a unit of time: no FIT.
+  assert.equal(answerParts({ ...rate, params: [{ name: "failure_rate", value: 1e-6 }] })[1], "1,000 FIT");
+  assert.ok(!answerParts({ ...rate, unit: "cycles" }).some((p) => /FIT|per million/.test(p)));
+});
+
 test("no mean life where it can be infinite", () => {
   const lfp = { ...weibull, extras: { p: 0.6 }, life: { ...weibull.life, mttf: { value: null } } };
   assert.ok(!answerParts(lfp).some((p) => p.startsWith("mean")));
@@ -102,7 +121,10 @@ test("no mean life where it can be infinite", () => {
 
 test("other kinds answer in their own terms", () => {
   assert.deepEqual(answerParts({ kind: "per_demand", per_demand: { p: 0.0075, ci: [0.00155, 0.0218], reliability: 0.9925,
-    demands: 400, failures: 3 } }), ["failure probability per demand 0.75% (0.16% to 2.2%, 95% two-sided)", "reliability 99.25%", "3 failed in 400 demands"]);
+    demands: 400, failures: 3 } }), ["failure probability per demand 0.75% (0.155% to 2.18%, 95% two-sided)", "reliability 99.25%", "3 failed in 400 demands"]);
+  // One finding in 46 checks: the range as the page's card has it, 11.5% and not 12%.
+  assert.equal(answerParts({ kind: "per_demand", per_demand: { p: 1 / 46, ci: [0.00055, 0.11525], reliability: 45 / 46, method: "exact",
+    confidence: 0.95, demands: 46, failures: 1 } })[0], "failure probability per demand 2.17% (0.055% to 11.5%, 95% two-sided)");
   const joint = answerParts({ kind: "joint", n_items: 40, n_events: 22, n_running: 18, n_readings: 300,
     marker: "vibration", risk: [{ id: "P6", risk: [0.1, 0.92] }], horizons: { labels: ["7 days", "30 days"] }, fit_ok: true });
   assert.deepEqual(joint, ["40 units (22 failed, 18 running)", "300 readings of vibration",
@@ -164,6 +186,19 @@ test("effects read as labelled ratios with their intervals", () => {
   // A category against its base level.
   assert.match(effectText({ name: "C(site)[T.B]", ratio: 2, lo: 1.2, hi: 3 }), /^site = B vs the base level: hazard ratio 2/);
   assert.match(effectText({ name: "C(site)[T.B]", ratio: 2, lo: 1.2, hi: 3, base: "A" }), /^site = B vs A: /);
+  // Two groups: the ratio from each side, its range turned over with it. Three: the base level's only.
+  const table = (levels) => ({ kind: "regression", ratio_label: "hazard ratio", effect: "hazard", ci_level: 0.9, base_levels: { route: "coastal" },
+    coefficients: levels.map((l) => ({ name: `route[T.${l}]`, value: Math.log(0.5), ci: [Math.log(0.4), Math.log(0.8)] })) });
+  assert.match(effectText(forestRows(table(["inland"]))[0]),
+    /^route = inland vs coastal: hazard ratio 0\.5 \(0\.4 to 0\.8, .*\); coastal vs inland: 2 \(1\.25 to 2\.5, /);
+  assert.doesNotMatch(effectText(forestRows(table(["inland", "mixed"]))[0]), /coastal vs/);
+  assert.match(answerParts(table(["inland"])).join(" · "), /route = inland vs coastal: hazard ratio 0\.5 .*; coastal vs inland: 2 \(1\.25 to 2\.5, /);
+  // The Effects tab gives each side a row of its own, the same size in the list and the chart.
+  const both = bothWaysRows(forestRows(table(["inland"])));
+  assert.deepEqual(both.map((r) => r.label), ["route = inland vs coastal", "route = coastal vs inland"]);
+  assert.match(effectText(both[0]), /^route = inland vs coastal: hazard ratio 0\.5 \(0\.4 to 0\.8, [^;]*\)$/);
+  assert.match(effectText(both[1]), /^route = coastal vs inland: hazard ratio 2 \(1\.25 to 2\.5, [^;]*\)$/);
+  assert.equal(bothWaysRows(forestRows(table(["inland", "mixed"]))).length, 2);
   // An additive model has no ratio.
   const add = forestRows({ kind: "regression", coefficients: [{ name: "x", value: 0.002, ci: [0.001, 0.003] }] });
   assert.equal(add[0].additive, true);
@@ -236,7 +271,9 @@ test("a Bayesian update: credible intervals at its level, Model characteristics,
   assert.ok(labels(modelTabs({ ...bayes, life: undefined })).includes("Model characteristics"));
   const parts = answerParts(bayes);
   assert.ok(parts.includes("β 3.03 (2.33 to 3.93, 90% two-sided credible)"), parts.join(" | "));
-  assert.ok(parts.some((p) => /B10 .* \(at least .*, 90% one-sided credible\)/.test(p)), parts.join(" | "));
+  // Which of a posterior's figures the B10 is: the Calculator's curve is the average over it.
+  assert.ok(parts.some((p) => /^posterior median B10 .* \(at least .*, 90% one-sided credible\)/.test(p)), parts.join(" | "));
+  assert.ok(answerParts(weibull).some((p) => /^B10 /.test(p)));
 });
 
 test("the model list's n: none for a model made from parameters, data plus prior for an update", () => {
@@ -348,4 +385,21 @@ test("a regression with a shape says the shape is shared, beside its life figure
   assert.equal(sharesShape({ ...ph, tvc: {} }), false);
   assert.equal(sharesShape({ kind: "distribution", params: ph.params }), false);
   assert.match(SHARED_SHAPE_NOTE, /can differ from a fit to one group/);
+});
+
+test("a share that can ever fail is in the headline, and a B10 past it is never reached", () => {
+  const r = { kind: "distribution", distribution: "Weibull", distribution_id: "weibull", unit: "Hours", params_only: true,
+    params: [{ name: "alpha", value: 150 }, { name: "beta", value: 0.7 }], extra_params: [{ name: "p (max fraction failing)", value: 0.03 }],
+    life: { bounds_note: "none", b_lives: [{ label: "B1", value: 40 }, { label: "B10", value: null }] } };
+  const parts = answerParts(r);
+  assert.ok(parts.includes("3% can ever fail"), parts.join(" · "));
+  assert.ok(parts.includes("B10 never reached"), parts.join(" · "));
+});
+
+test("a model whose life was scaled for its conditions carries the factor, and that it's assumed", async () => {
+  const { lifeFactorFact } = await import("./modelFrame.js");
+  assert.equal(lifeFactorFact({}), null);
+  assert.equal(lifeFactorFact({ adjusted: { hazard_ratio: 1.5 } }), null); // a ratio has its own row
+  assert.deepEqual(lifeFactorFact({ adjusted: { life_scale: 8, total_life_scale: 8, reason: "Rate doubles every 10 °C" } }),
+    { key: "life-factor", label: "Life factor", value: "×8, assumed", bound: "Rate doubles every 10 °C" });
 });

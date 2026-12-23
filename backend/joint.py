@@ -243,6 +243,11 @@ def _ids(series: pd.Series) -> list[str]:
     return [one(v) for v in series]
 
 
+def _some(names: list[str], limit: int = 8) -> str:
+    """A list in words, cut at ``limit`` with how many more there are."""
+    return "; ".join(names[:limit]) + (f" and {len(names) - limit} more" if len(names) > limit else "")
+
+
 def build_items(
     life: pd.DataFrame,
     readings: pd.DataFrame,
@@ -336,6 +341,9 @@ def build_items(
     if (frame["age"] < 0).any():
         raise FitError("Reading ages are since new, 0 or more; the readings table has a negative age.")
     doubled = int(frame.duplicated(["id", "age"]).sum())
+    # Which units those are: an age rounded in the sheet puts three readings on one, and only the reader can tell.
+    times = frame.groupby(["id", "age"], sort=False).size()
+    twice = _some([f"{uid} ({int(n)} at {age:g})" for (uid, age), n in times[times > 1].items()])
     frame = frame.groupby(["id", "age"], sort=True, as_index=False)["value"].mean()
     grouped = {k: g[["age", "value"]].to_numpy(dtype=float).tolist() for k, g in frame.groupby("id", sort=False)}
     known = set(ids)
@@ -386,10 +394,10 @@ def build_items(
         rec["markers"] = markers
         items.append(rec)
     if late:
-        more = f" and {len(late) - 3} more" if len(late) > 3 else ""
         raise FitError("A unit's readings are those taken while it was in service: these units have a reading "
-                       f"after their age: {'; '.join(late[:3])}{more}. Check the ages, or extend a running "
-                       "unit's age to its last reading.")
+                       f"after their age: {_some(late)}. Check the ages, or extend a running unit's age to its "
+                       "last reading." + (f" Also check the units with several readings at one age: {twice}."
+                                          if twice else ""))
     if not items:
         raise FitError("No units are left to fit.")
     with_readings = sum(1 for it in items if it["markers"])
@@ -411,7 +419,8 @@ def build_items(
         notes.append(f"{len(unmatched)} unit id(s) in the readings aren't in the lifetimes table, so their "
                      f"readings are left out ({', '.join(unmatched[:3])}{'…' if len(unmatched) > 3 else ''}).")
     if doubled:
-        notes.append(f"{doubled} reading(s) at an age a unit already had a reading at were averaged with it.")
+        notes.append(f"{doubled} reading(s) at an age a unit already had a reading at were averaged with it: "
+                     f"{twice}.")
     if blank:
         notes.append(f"{blank} reading row(s) with no id, age or value were skipped.")
     if summary["n_failed"] == 0:
@@ -530,6 +539,21 @@ def horizons(unit: Optional[str], alpha: Optional[float] = None) -> dict:
     vals = [_nice(base * f) for f in (0.1, 0.25, 0.5)]
     shown = unit_in_text(unit) or "time units"
     return {"values": vals, "labels": [f"{v:g} {shown}" for v in vals], "basis": "scale"}
+
+
+def with_own(h: dict, within, unit: Optional[str], only: bool = False) -> dict:
+    """The horizons ``h`` led by one the reader gives, in the model's unit (``only``: that one alone)."""
+    if within in (None, ""):
+        return h
+    try:
+        v = float(within)
+    except (TypeError, ValueError) as exc:
+        raise FitError("The stretch to look ahead must be a number.") from exc
+    if not math.isfinite(v) or v <= 0:
+        raise FitError("The stretch to look ahead must be above 0.")
+    label = f"{v:,.6g} {unit_in_text(unit) or 'time units'}"
+    rest = {"values": [], "labels": []} if only else h
+    return {"values": [v, *rest["values"]], "labels": [label, *rest["labels"]], "basis": "own"}
 
 
 def days_per(unit: Optional[str]) -> Optional[float]:
@@ -1058,6 +1082,29 @@ def risk_table(model, inputs: dict, h: list[float], limit: int = MAX_RISK_UNITS,
     mid = 1 if len(h) > 1 else 0
     rows.sort(key=lambda r: -(r["risk"][mid] if r["risk"][mid] is not None else -1))
     return rows, notes
+
+
+def risk_over(model, inputs: dict, rows: list[dict], h: list[float],
+              bounds_seconds: float = BOUNDS_SECONDS) -> list[dict]:
+    """The saved risk ``rows`` over other horizons ``h``, highest first over the first: only the chances and
+    their bounds are worked out again, as the median life left doesn't depend on how far ahead one looks."""
+    import time
+
+    started, out = time.monotonic(), []
+    for row in rows:
+        inp = inputs.get(str(row["id"]))
+        if inp is None:
+            continue
+        try:
+            pred = predict(model, inp.get("covariates"), inp.get("markers"), inp.get("age"))
+            with np.errstate(all="ignore"):
+                sf = np.ravel(np.asarray(pred.sf(pred.age + np.asarray(h, dtype=float)), dtype=float))
+        except (FitError, np.linalg.LinAlgError, ArithmeticError):
+            continue
+        within = time.monotonic() - started <= bounds_seconds
+        out.append({**row, "survival": [_f(v) for v in sf], "risk": [_f(1 - v) for v in sf],
+                    "risk_upper": risk_upper(pred, h) if within else None})
+    return sorted(out, key=lambda r: -(r["risk"][0] if r["risk"][0] is not None else -1))
 
 
 def results_payload(model, items: list[dict], covariates: list[str], *, path_model: str, unit: str,

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   CONSEQUENCES, DEFAULT_FILTERS, DESIGN_FILTERS, OPEN_STATUSES, STATUSES, STATUS_CHIPS, canMoveTo, closeBlock, consequenceLabel,
   consequenceShort, countsSentence, defaultFoundBy, filtering, fmtWhen, historyRows, isOpen, itemText, levelText, nextStatus,
-  builtItemChoices, builtItemPlace, lifeDataText, positionsInScope, positionsWithin, ALL_STATUSES, queryParams, repeatSentence, reportLink, scopeOf, signOffText, statusLabel, actionWhoText,
+  builtItemChoices, builtItemPlace, reportsCsv, lifeDataText, positionsInScope, positionsWithin, ALL_STATUSES, queryParams, repeatSentence, reportLink, scopeOf, signOffText, statusLabel, actionWhoText,
 } from "./failureReports.js";
 import { buildDisplay } from "./assetTree.js";
 
@@ -55,6 +55,12 @@ test("the words: consequence, item line, repeat check, sign-off", () => {
     "No repeat failure at this position since 2026-10-12.");
   assert.equal(repeatSentence({ since: "2026-10-12", repeats: 2, same_mode_repeats: 1, latest: "2026-10-30" }, (d) => `[${d}]`),
     "2 repeat failures at this position since [2026-10-12], 1 of the same failure mode.");
+  assert.equal(repeatSentence({ since: "2026-10-12", set: true, repeats: 0, same_mode_repeats: 0 }),
+    "No repeat failure at this position since 2026-10-12 (the day set for the check).");
+  // Counted from a day still to come: no clean record to report yet.
+  const later = { since: "2027-02-12", repeats: 0, same_mode_repeats: 0 };
+  assert.equal(repeatSentence(later, (d) => d, "2027-01-20"), "Repeat failures are counted from 2027-02-12.");
+  assert.equal(repeatSentence(later, (d) => d, "2027-02-13"), "No repeat failure at this position since 2027-02-12.");
   assert.equal(repeatSentence({ since: null, repeats: 1, same_mode_repeats: 0 }), "1 repeat failure at this position, none of the same failure mode.");
   assert.equal(signOffText("Closed", { on: "2026-10-12", by: "Sam", note: "Seal replaced" }, (d) => d), "Closed on 2026-10-12 by Sam: Seal replaced");
   assert.equal(signOffText("Rejected", { on: "2026-10-12", by: "", note: "" }), "Rejected on 2026-10-12");
@@ -171,7 +177,10 @@ test("a history line's time reads day first on a 24-hour clock", () => {
 test("a report says what it does to the life data, and opens from a work order", () => {
   assert.equal(lifeDataText({ counts: true, on: "2026-11-09", item: { name: "Diaphragm", serial: "D2" }, replaced: false }),
     "In the life data: Diaphragm (D2) counts as failed on 2026-11-09. If it's replaced later for this failure, that ends the same life: not a second failure.");
-  assert.match(lifeDataText({ counts: true, on: "2026-11-09", item: null, replaced: true }), /^In the life data: The item counts as failed on 2026-11-09, the day/);
+  assert.match(lifeDataText({ counts: true, on: "2026-11-09", item: null, replaced: true }), /^In the life data: The item counts as failed on 2026-11-09\. Its replacement ends the same life/);
+  // The age it failed at was in no part of the app the report could be read from.
+  assert.match(lifeDataText({ counts: true, on: "2026-12-13", item: { name: "Pump" }, life: { x: 846, from: "2024-08-19" } }),
+    /counts as failed on 2026-12-13, after 846 days \(2\.3 years\) fitted here\. If/);
   assert.equal(lifeDataText({ counts: false, why: "rejected: not counted as a failure" }), "Not in the life data: rejected: not counted as a failure.");
   assert.equal(lifeDataText(null), "");
   assert.equal(reportLink({ id: "r1", position_id: "p1" }), "/asset-register/explorer?arrange=positions&tab=reports&sel=p1&report=r1");
@@ -221,6 +230,8 @@ test("who added an action and who finished it", () => {
   const added = { on: "2026-12-01", by: "Ana" };
   assert.equal(actionWhoText({ status: "open", added, ended: null }), "added by Ana");
   assert.equal(actionWhoText({ status: "done", done_on: "2026-12-12", added, ended: { on: "2026-12-13", by: "Ben", status: "done" } }),
+    "added by Ana · done by Ben, 2026-12-12, recorded 2026-12-13");
+  assert.equal(actionWhoText({ status: "done", done_on: "2026-12-12", added, ended: { on: "2026-12-12", by: "Ben", status: "done" } }),
     "added by Ana · done by Ben, 2026-12-12");
   assert.equal(actionWhoText({ status: "dropped", added, ended: { on: "2026-12-13", by: "Cy", status: "dropped" } }, (d) => `[${d}]`),
     "added by Ana · dropped by Cy, [2026-12-13]");
@@ -228,4 +239,27 @@ test("who added an action and who finished it", () => {
   assert.equal(actionWhoText({ status: "done", done_on: "2026-12-12", added: { by: "" } }), "done, 2026-12-12");
   assert.equal(actionWhoText({ status: "open" }), "");
   assert.equal(actionWhoText(null), "");
+});
+
+test("the list's count says how many aren't failures", () => {
+  const counts = { open: 2, investigating: 2, closed: 3 };
+  assert.equal(countsSentence(counts, { positions: 1 }, { notFailures: 1 }), "2 open · 5 in all (1 not a failure), at this position");
+  assert.equal(countsSentence(counts, { positions: 1 }, { notFailures: 2 }), "2 open · 5 in all (2 not failures), at this position");
+});
+
+test("the list as a sheet: how long each took, and the failures nobody reported under it", () => {
+  const base = { title: "Seal leaking", level: ["Line 2", "P-302"], position: { name: "P-302" }, item: { name: "Seal", serial: "S-1" }, occurred_on: "2026-01-02",
+    filed_on: "2026-01-03", failure: true, failure_mode: null, consequence: null, with: null, open_actions: 0 };
+  const [head, closed, open, look, none] = reportsCsv([
+    { ...base, label: "FR-1", status: "closed", closed_on: "2026-01-13" }, { ...base, label: "FR-2", status: "investigating", with: { name: "Alex Reid" }, open_actions: 2 },
+    { ...base, label: "FR-3", status: "closed", closed_on: "2026-01-03", failure: false }],
+  [{ position: { name: "P-304", path: [{ name: "Line 2" }] }, on: "2026-03-01", item: "Seal", serial: "S-9", failure_mode: "Leaks", how: "removed for a failure" }], "2026-02-02");
+  const of = (row) => Object.fromEntries(head.map((h, i) => [h, row[i]]));
+  assert.equal(of(closed)["Days from report to sign-off"], 10);
+  assert.equal(of(closed)["Days open so far"], "");
+  assert.deepEqual([of(open)["Days open so far"], of(open).With, of(open)["Open actions"], of(open).Position], [30, "Alex Reid", 2, "Line 2 › P-302"]);
+  assert.equal(of(look)["Counts as a failure"], "No");
+  assert.deepEqual([of(none).Report, of(none).Position, of(none).Serial, of(none).Happened, of(none)["Counts as a failure"], of(none)["What happened"]],
+    ["No report", "Line 2 › P-304", "S-9", "2026-03-01", "Yes", "Removed for a failure"]);
+  assert.ok([closed, open, look, none].every((r) => r.length === head.length));
 });

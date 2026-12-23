@@ -8,8 +8,9 @@ in the last year") while the same page's forecast read about 2.69 h a day from t
 
 By hand, on 1 Dec 2026: engine and alternator 4,200 - 0 = 4,200 h, fuel pump 4,200 - 2,900 =
 1,300 h, starter 2,300 - 1,400 = 900 starts. The rate is (4,200 - 2,900) / 484 days = 2.686 h a
-day. The 12-month forecast of failures (hours lives only; the starter counts starts and has no duty):
-engine 0.2062 + alternator 0.04357 + fuel pump 0.1225 = 0.3723.
+day. The 12-month forecast of failures: engine 0.2062 + alternator 0.04357 + fuel pump 0.1225 = 0.3723
+for the hours lives. The starter goes by its starts, 900 / 393 = 2.29 a day: its chance of failing in the
+year is 1 - exp((900 / 1,500)^2.5 - (1,735.9 / 1,500)^2.5) = 0.6871, and 0.7314 failures with a new one's.
 """
 
 import mongomock
@@ -92,7 +93,17 @@ def test_the_rate_falls_back_to_the_latest_two_readings():
 def test_the_whole_set_forecast_is_0_3723(m, db):
     top, _ = _g3(m, db)
     got = pf.position_forecast(m, top, root=top, fetch=pm.fetcher(db, OWNERS, set()))
-    assert got["totals"]["failures"] == pytest.approx(0.3723, abs=1e-3)
+    by = {r["position"]["name"]: r for r in got["models"]}
+    assert sum(r["expected_failures"] for n, r in by.items() if n != "Starter motor") == pytest.approx(0.3723, abs=1e-3)
+    starter = by["Starter motor"]
+    assert starter["probability"] == pytest.approx(0.6871, abs=1e-3)
+    assert starter["expected_failures"] == pytest.approx(0.7314, abs=1e-3) and starter["unit"] == "starts"
+    assert "starts from the readings of G-3 start counter on Generator set G-3, about 2.29 starts a day" in starter["rests_on"]
+    assert got["totals"]["failures"] == pytest.approx(0.3723 + 0.7314, abs=1e-3)
+    # A plan that runs all the time says nothing of starts: still the counter's.
+    m.set_operating_plan(top, {"background": {"kind": "continuous"}}, from_="2026-12-01")
+    again = pf.position_forecast(m, top, root=top, fetch=pm.fetcher(db, OWNERS, set()))
+    assert next(r for r in again["models"] if r["unit"] == "starts")["probability"] == starter["probability"]
 
 
 def test_the_forecast_reads_one_reading_as_the_mission_does(m, db):

@@ -101,7 +101,7 @@ export function AvailabilityChart({ exact, steady, unit, sim = null, safety = nu
     ? [{ xref: "paper", x: 1, y: steady, xanchor: "right", yanchor: "bottom", showarrow: false,
          text: `Long run ${pctOf(steady)}`, font: { size: 12, color: MUTED } }]
     : [];
-  return (
+  const plot = (
     <Plot
       data={traces}
       layout={{
@@ -115,6 +115,15 @@ export function AvailabilityChart({ exact, steady, unit, sim = null, safety = nu
         shapes, annotations, showlegend: !!sim,
       }}
     />
+  );
+  if (!exact.planned_dips) return plot;
+  return (
+    <div>
+      {plot}
+      <p className="text-muted sm m-0">
+        The short dips are planned work. Blocks due at the same time are out together.
+      </p>
+    </div>
   );
 }
 

@@ -42,15 +42,15 @@ hours,censored
 ```
 
 When you upload the data under [Data](/data) → **New dataset**, choose that
-column for **c** (*failed or still running*): the dataset keeps it, and every
+column for **Failed or still running (c)**: the dataset keeps it, and every
 model built from it reads it the same way. Reliafy reads `0` as failed and `1` as still running; if your file
 uses `1` for a failure, tick **my column uses 1 = failed**. A header that says
 which way round it is (*failed*, *event*, *Failed (1=yes)*, *censored*) is read
 that way; a bare *status* doesn't say, so it's read Reliafy's way and the line
-under **c** shows each code's count to check: units when there's a count column
+under it shows each code's count to check: units when there's a count column
 (*0 = failed (329 units in 21 rows) · 1 = still running (5,621 units in 6
 rows)*), rows otherwise. A column of words
-such as `Failed` and `Running` is read for you, and the line under **c** shows
+such as `Failed` and `Running` is read for you, and the line under it shows
 how (*Failed → 0, Running → 1*), with a switch to flip any one. So a file works
 as it is. That's the whole change,
 and it will often move your fitted life substantially.
@@ -72,9 +72,9 @@ something already broken. You know it failed *between* the last two inspections,
 but not when.
 
 Recording the inspection date as the failure time systematically overstates
-life. Instead, give both bounds. On the upload's **x** row (or **Change** on a fit), choose the
-columns for the range: **xl** (the last value it was seen working) **to xr**
-(the value it was found failed). A row with no **x** is read from its range:
+life. Instead, give both bounds. Under the time on the upload (or **Change** on a fit), open
+**Or a range, if found at an inspection** and choose its two columns: **Last seen working (xl)**
+and **Found failed (xr)**. A row with no exact time is read from its range:
 
 ```
 xl,xr
@@ -86,12 +86,24 @@ The unit failed somewhere in that window, and the model accounts for the
 uncertainty rather than pretending the failure happened at the moment you looked.
 
 Two columns named like `last_ok_hours` and `found_failed_hours` (or `xl` and
-`xr`, earliest and latest, lower and upper) are read this way for you.
+`xr`, earliest and latest, lower and upper) are read this way for you, and the range opens
+already picked.
 
-A sheet can mix the two: an exact value in **x** on some rows, and **x** left
-blank with a range on others. Map all three and each row is read on its own. A
-row with **x** *and* both range cells filled says two things at once, so it is
+A sheet can mix the two: an exact time on some rows, and a blank time with a range on
+others. Pick all three columns and each row is read on its own. A
+row with a time *and* both range cells filled says two things at once, so it is
 left out of the fit, and the step says how many rows and which ones.
+
+### Failures counted by the month
+
+Returns are often logged by whole months in service: five failed in month 1,
+eight in month 2. Each one failed some time during its month, but an age of 3
+is read as exactly 3 months, which gives a different life. When a file's
+failures sit at a few whole weeks, months or years, the upload says so and asks
+what an age means: **Exactly 3 months**, **During month 3** (between 2 and 3)
+or **3 full months** (between 3 and 4). **Read as ranges** then adds two
+columns, from and to, and leaves your own as they were. Units still running
+keep the age they have reached.
 
 ### Units that passed their last inspection
 
@@ -119,7 +131,7 @@ twice is read as a failure at exactly that time, and the step says so.
 
 If a unit had already failed by the time you first checked, you know only that
 its life was *less than* that time. Flag it with `-1` in the censoring column:
-the line under **c** shows it as **Found failed (left-censored)**.
+the line under it shows **Found failed (left-censored)**.
 
 ## Truncation: a different thing entirely
 
@@ -133,14 +145,19 @@ warranty expired never appear. Or you started recording in 2020, so anything tha
 failed before then is absent. Your sample isn't representative, and a model that
 doesn't know this will be biased.
 
-On the upload (or **Change** on a fit), choose the column for **tl** (*late entry: observed only from
-this value*) and, when records also stop, the column for **tr** (*observed only
-up to this value*), and the fit corrects for the observation window. Both are in
-the same unit as **x**, and each row has its own: a blank cell is no limit on
+On the upload (or **Change** on a fit), open **More columns** and choose the column for
+**Observed from (tl)** (late entry) and, when records also stop, the column for **Observed up
+to (tr)**, and the fit corrects for the observation window. Both are in
+the same unit as the time, and each row has its own: a blank cell is no limit on
 that row. A column named like *Entered at (h)* is read as late entry from the
-start. A row whose value is above its **tr**, a unit still running at its
-**tr**, or a **tr** below its **tl** is shown beside **tr** with the rows, to
+start. A row whose time is above its **Observed up to**, a unit still running at it, or one
+below its **Observed from** is shown beside **Observed up to (tr)** with the rows, to
 correct before the fit.
+
+A file with the dates units went in and came out has no such column. **Get the days
+from the dates** counts the units that went in before the first one came out, and
+takes the **First day of the record**: it adds each unit's age that day and reads it
+as **Observed from (tl)**.
 
 ## Counts
 

@@ -233,14 +233,15 @@ export const ROLES = [
   },
   {
     // Looks after many items in service (trucks, pumps, aircraft): their
-    // forecasts, the items' condition, and what's due on them.
+    // forecasts, the items' condition, what's due on them, and the products
+    // they're built from (each one's Built items and their missions).
     id: "fleet", label: "Fleet manager",
-    entries: ["decisions", "assets", "maintenance", "modelling", "libraries", "reports"],
+    entries: ["decisions", "products", "assets", "maintenance", "modelling", "libraries", "reports"],
     home: ["fleets", "due"],
   },
   {
     id: "logistics", label: "Supportability / logistics",
-    entries: ["assets", "products", "decisions", "modelling", "libraries", "reports"],
+    entries: ["assets", "products", "maintenance", "decisions", "modelling", "libraries", "reports"],
     home: ["spares", "due"],
   },
   {

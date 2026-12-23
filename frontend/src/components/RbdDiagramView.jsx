@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef } from "react";
-import ReactFlow, { Background, Controls, ReactFlowProvider, useReactFlow } from "reactflow";
+import ReactFlow, { Background, Controls, ReactFlowProvider, getNodesBounds, useReactFlow } from "reactflow";
 import "reactflow/dist/style.css";
 import { chipValue } from "../ccfModels.js";
-import { RBD_NODE_TYPES, RbdCcfContext, RbdCountedContext, RbdRepairableContext, RbdUnitContext } from "./RbdNodes.jsx";
+import { RBD_NODE_TYPES, RbdCcfContext, RbdCountedContext, RbdRepairableContext, RbdSafetyContext, RbdUnitContext } from "./RbdNodes.jsx";
+import { RBD_EDGE_TYPES } from "./NetworkLink.jsx";
 import { normalizeRbdGraph } from "../rbdGraph.js";
 import { countedUnits, isNetwork, undirectedEdges } from "../rbdMission.js";
 import { normalizeUnit } from "../unitConvert.js";
+import { readableStart } from "../rbdFit.js";
 
 // A diagram drawn read-only (pan and zoom, no dragging, connecting or picking) with the builder's
 // own node components: a shared RBD page (PublicRbd.jsx) and a mission's "Show the RBD"
@@ -15,6 +17,10 @@ import { normalizeUnit } from "../unitConvert.js";
 //   full    in full screen (the diagram fits itself again when it changes)
 //   dim     block ids drawn faded: a mission phase's blocks it doesn't need
 //   label   the canvas's name for screen readers
+
+// The whole diagram, filling the box: a third of its width was left blank, so on a phone and on
+// paper the block text was under 4 px. A small diagram isn't blown up past its own size.
+const FIT = { padding: 0.04, minZoom: 0.1, maxZoom: 1 };
 
 const hasPosition = (n) => n.position && Number.isFinite(n.position.x) && Number.isFinite(n.position.y);
 
@@ -27,6 +33,11 @@ export function canvasGraph(graph) {
     const pos = new Map(raw.map((n) => [n.id, n.position]));
     norm.nodes = norm.nodes.map((n) => ({ ...n, position: pos.get(n.id) }));
   }
+  // A network whose points are all its own never uses Input and Output: nothing to show a reader.
+  if (isNetwork(graph)) {
+    const wired = new Set(norm.edges.flatMap((e) => [e.source, e.target]));
+    norm.nodes = norm.nodes.filter((n) => (n.type !== "input" && n.type !== "output") || wired.has(n.id));
+  }
   return norm;
 }
 
@@ -34,22 +45,27 @@ function Canvas({ graph, full, dim }) {
   const { nodes, edges } = useMemo(() => canvasGraph(graph), [graph]);
   const shownNodes = useMemo(() => (dim?.size ? nodes.map((n) => (dim.has(n.id) || dim.has(n.data?.repeat_of)
     ? { ...n, className: `${n.className || ""} rbd-node-dim`.trim() } : n)) : nodes), [nodes, dim]);
-  const { fitView } = useReactFlow();
+  const { fitView, getNodes, setViewport } = useReactFlow();
+  const box = useRef(null);
   const seen = useRef(full);
   useEffect(() => {
     if (seen.current === full) return undefined;
     seen.current = full;
     let id = window.requestAnimationFrame(() => {
-      id = window.requestAnimationFrame(() => fitView({ padding: 0.3, duration: 200 }));
+      id = window.requestAnimationFrame(() => {
+        const start = full ? readableStart(getNodesBounds(getNodes()), box.current?.getBoundingClientRect()) : null;
+        if (start) setViewport(start, { duration: 200 });
+        else fitView({ ...FIT, duration: 200 });
+      });
     });
     return () => window.cancelAnimationFrame(id);
-  }, [full, fitView]);
+  }, [full, fitView, getNodes, setViewport]);
   // A network's links work both ways: no arrows (#160).
   const shown = useMemo(() => (isNetwork(graph) ? undirectedEdges(edges) : edges), [graph, edges]);
   return (
-    <ReactFlow nodes={shownNodes} edges={shown} nodeTypes={RBD_NODE_TYPES} nodesDraggable={false} nodesConnectable={false}
-               elementsSelectable={false} zoomOnDoubleClick={false} fitView fitViewOptions={{ padding: 0.3 }} minZoom={0.2}
-               proOptions={{ hideAttribution: true }}>
+    <ReactFlow ref={box} nodes={shownNodes} edges={shown} nodeTypes={RBD_NODE_TYPES} edgeTypes={RBD_EDGE_TYPES} nodesDraggable={false} nodesConnectable={false}
+               elementsSelectable={false} zoomOnDoubleClick={false} fitView fitViewOptions={FIT} minZoom={0.1}
+               defaultMarkerColor="var(--border-control)" proOptions={{ hideAttribution: true }}>
       <Background gap={22} />
       <Controls showInteractive={false} />
     </ReactFlow>
@@ -78,11 +94,13 @@ export default function RbdDiagramView({ graph, full = false, dim = null, label 
     <RbdUnitContext.Provider value={graph?.unit || ""}>
       <RbdCountedContext.Provider value={counted}>
       <RbdRepairableContext.Provider value={!!graph?.repairable}>
+      <RbdSafetyContext.Provider value={!!graph?.repairable && !!graph?.safety_function}>
         <RbdCcfContext.Provider value={ccfById}>
           <div className={"rbd-canvas rbd-diagram-view" + (className ? ` ${className}` : "")} role="img" aria-label={label}>
             <RbdDiagramCanvas graph={graph || { nodes: [], edges: [] }} full={full} dim={dim} />
           </div>
         </RbdCcfContext.Provider>
+      </RbdSafetyContext.Provider>
       </RbdRepairableContext.Provider>
       </RbdCountedContext.Provider>
     </RbdUnitContext.Provider>

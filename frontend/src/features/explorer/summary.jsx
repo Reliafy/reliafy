@@ -1,7 +1,7 @@
 // The Explorer's Summary panel.
 import TreeDetail, { HeaderTabs } from "../../components/TreeDetail.jsx";
 import Tabs from "../../components/ui/Tabs.jsx";
-import { EXPLORER_PANEL_TABS, shownTab, tabsFor } from "../../explorerTabs.js";
+import { EXPLORER_PANEL_TABS, explorerCmms, shownTab, tabsFor } from "../../explorerTabs.js";
 import { summaryActions } from "../../treeRowMenu.js";
 import { designActions } from "../../products.js";
 import { classFields } from "../../positionClass.js";
@@ -9,7 +9,7 @@ import { classFields } from "../../positionClass.js";
 // The Summary tab's panel for the row picked (TreeDetail), and the phone's tabs.
 export function buildSummary(scope) {
   const {
-    navigate, location, params, root, phone, tab, modelsOn, tableOn, data, mode, title, heading, setQuery_, version, setSelected, setReportFor,
+    navigate, location, params, root, phone, tab, modelsOn, tableOn, data, mode, title, heading, setQuery_, pushQuery, version, setSelected, setReportFor,
     headingRef, setTabMenu, tabMenu, setLifeAdd, load, say, structure, whole, focus, setTab, reveal, detailKey, pick, openRedundancy, redundancyNext,
     crumbGo, above, viewOnly, designScope, kids, rowMenu, nothing, emptyDetail, treeRow, row, posRow, fullButton, headMenu,
   } = scope;
@@ -33,18 +33,27 @@ export function buildSummary(scope) {
   const selectFromPanel = (k) => {
     if (!phone) return reveal(k);
     setSelected((s) => ({ ...s, [mode]: k }));
-    return navigate(location.pathname + location.search, { state: { treeDetail: k }, replace: true });
+    return navigate(location.pathname + location.search, { state: { ...location.state, treeDetail: k }, replace: true });
+  };
+  // Back to the tree, always: a step back when the tree is what's behind (the row was tapped there), else
+  // the tree itself (opened from a link, or after a report, one step back is this page again or another).
+  const toTree = () => {
+    if (location.state?.fromTree) return navigate(-1);
+    const q = new URLSearchParams(params);
+    q.delete("report");
+    return navigate(`${location.pathname}?${q}`, { state: null });
   };
   const back = phone && (
-    <button type="button" className="secondary td-back" onClick={() => navigate(-1)}>‹ {title}</button>
+    <button type="button" className="secondary td-back" onClick={toTree}>‹ {title}</button>
   );
   // The Failure reports tab (in the same panel): the report open (?report=),
   // opening one, filing one at a position (from the tab's button: shown under
   // the row picked once filed), and the tree read again when one opens or closes.
   const reportsApi = {
     id: params.get("report"),
-    open: (id) => setQuery_((q) => (id ? q.set("report", id) : q.delete("report"))),
-    onNew: (id, name) => setReportFor({ id, name, select: row?.key ?? id }),
+    // Opening one is a step the browser's Back goes back over, to the list.
+    open: (id) => (id ? pushQuery((q) => q.set("report", id), location.state && { ...location.state, fromTree: false }) : setQuery_((q) => q.delete("report"))),
+    onNew: (id, name, on) => setReportFor({ id, name, on, select: row?.key ?? id }),
     onChanged: load,
     viewOnly,
   };
@@ -60,8 +69,9 @@ export function buildSummary(scope) {
     // The Summary's Add a counter…: a position's, or an asset's that's a location (its counter ages
     // every part on it), its form in the panel.
     ...((r.type === "pos" || r.type === "loc") && !viewOnly ? [{ id: "counter-add" }] : []),
-    // Redundancy… (#1013): offered under Directly inside when like parts sit there.
-    ...(r.type === "pos" ? [{ id: "redundancy-open", onSelect: () => {
+    // Redundancy… (#1013): offered under Directly inside when like parts sit there (on the Models tab,
+    // the rest of Maintenance's).
+    ...(r.type === "pos" && explorerCmms() ? [{ id: "redundancy-open", onSelect: () => {
       const position = { id: r.key, name: r.ref.name || "(no name)", type: r.type, ...classFields(r.ref) };
       if (modelsOn) openRedundancy(position);
       else { redundancyNext.current = position; setTab("models"); }

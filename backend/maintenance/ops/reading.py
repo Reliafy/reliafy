@@ -704,6 +704,7 @@ class ReadingOps:
             "work_orders": [self._wo_brief(w) for w in wos],
             # The failure reports raised here (not inside): open, total, latest_on.
             "failure_reports": self._position_reports(id),
+            "open_failure_reports": self._open_reports_here(id),
             "life_data": self.life_data(id),
             # The life models attached to it (the Explorer's Modelling tab, position_models.py).
             "models": [self._model_link_view(x) for x in self._model_links(id)],

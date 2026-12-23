@@ -107,10 +107,11 @@ function boundParts(bound) {
 
 // One key fact: the label left in secondary text, the value right in tabular numerals, its bound
 // under it in smaller grey type. With onClick the value is a button whose hit area covers the row:
-// the way deeper sits on the row itself ("AIC 412.6 ›").
-export function PanelFact({ label, value, bound = null, onClick = null, ariaLabel, title, className, ariaHaspopup }) {
+// the way deeper sits on the row itself ("AIC 412.6 ›"). `text`: sentences somebody wrote, not a figure:
+// they read from the left at the row's full width under their label, in the text's own weight.
+export function PanelFact({ label, value, bound = null, text = false, onClick = null, ariaLabel, title, className, ariaHaspopup }) {
   return (
-    <div className={cx("pnl-fact", onClick && "is-link", className)}>
+    <div className={cx("pnl-fact", onClick && "is-link", text && "is-text", className)}>
       <dt className="pnl-fact-k">{label}</dt>
       <dd className="pnl-fact-v">
         {onClick ? (
@@ -125,7 +126,7 @@ export function PanelFact({ label, value, bound = null, onClick = null, ariaLabe
 }
 
 // The key facts as one ruled box of rows (across, inline). `facts`: [{key?, label, value, bound?,
-// onClick?, ariaLabel?, title?}]; blanks drop out. `children`: more rows of the caller's own.
+// text?, onClick?, ariaLabel?, title?}]; blanks drop out. `children`: more rows of the caller's own.
 export function PanelFacts({ facts = [], label = "Key facts", className, children }) {
   const shown = visibleFacts(facts);
   if (!shown.length && !children) return null;

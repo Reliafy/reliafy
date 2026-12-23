@@ -178,6 +178,7 @@ def _compute_covariate(db, fleet: Fleet, owners, model, item_periods: bool, spar
         reason = client_reason(exc, "the model refused these values", where="fleet forecast")
         return {**base, "status": "stale",
                 "reason": f"The linked model couldn't be evaluated at these items' conditions: {reason}"}
+    out.pop("_variance", None)
     _add_count_years(out, "first_failures", groups, settings)
     if notes:
         out["warnings"] = [*notes, *(out.get("warnings") or [])]

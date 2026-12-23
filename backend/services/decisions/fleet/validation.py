@@ -133,7 +133,8 @@ def _clean_settings(settings) -> dict:
     if start:
         out["start_date"] = start
     # #31: the replacement part's spares question, only when asked.
-    spares_settings = _clean_spares(settings.get("spares"))
+    # ``period_days``: the quick forecast's, never kept (a saved fleet's lengths are up to 120 periods).
+    spares_settings = _clean_spares(settings.get("spares"), _optional_number(settings.get("period_days"), "A period's days"))
     if spares_settings:
         out["spares"] = spares_settings
     # Run to failure or planned replacement at an age, with prices: only when set.
@@ -303,17 +304,19 @@ def _clean_items(items) -> list[dict]:
 MAX_SPARES_PERIODS = 120.0
 
 
-def _clean_spares(value) -> dict | None:
-    """The spares settings kept on a fleet, or None when none are given."""
+def _clean_spares(value, days_each: float | None = None) -> dict | None:
+    """The spares settings kept on a fleet, or None when none are given. ``days_each``: a period's
+    days, so in short periods a length can still be up to three years (26 weeks is 182 days)."""
+    most = max(MAX_SPARES_PERIODS, spares.MAX_LEAD_DAYS / days_each if days_each else 0.0)
     if value in (None, "", {}):
         return None
     if not isinstance(value, dict):
         raise FleetValidationError("The spares settings must be an object.")
     try:
-        out = {"lead_time": spares.duration(value.get("lead_time"), "lead time", MAX_SPARES_PERIODS),
+        out = {"lead_time": spares.duration(value.get("lead_time"), "lead time", most),
                "service_level": spares.service_level(value.get("service_level")),
-               "review": spares.duration(value.get("review"), "review period", MAX_SPARES_PERIODS),
-               "turnaround": spares.duration(value.get("turnaround"), "repair turnaround", MAX_SPARES_PERIODS)}
+               "review": spares.duration(value.get("review"), "review period", most),
+               "turnaround": spares.duration(value.get("turnaround"), "repair turnaround", most)}
     except spares.SparesError as exc:
         raise FleetValidationError(str(exc)) from None
     out["per_failure"] = _optional_number(value.get("per_failure"), "Parts per failure")

@@ -42,6 +42,14 @@ REPORT_STATUS_WORDS = {"reported": "Reported", "investigating": "Investigating",
                        "rejected": "Rejected", "no_fault_found": "No fault found"}
 # The statuses whose report never counts as a failure (life data, repeat checks).
 NOT_FAILURE_STATUSES = ("rejected", "no_fault_found")
+
+
+def counts_as_failure(report: dict) -> bool:
+    """Whether a failure report counts as a failure: not rejected, not found without fault, and not just
+    something to look at that nobody has confirmed as one."""
+    return report.get("status") not in NOT_FAILURE_STATUSES and not report.get("to_look_at")
+
+
 REPORT_CONSEQUENCES = rcm_decisions.CONSEQUENCES + (rcm_decisions.HIDDEN_ALIAS,)
 ROOT_CAUSE_CATEGORIES = ("design", "material", "installation", "operation", "maintenance", "wear", "environment",
                          "unknown", "other")

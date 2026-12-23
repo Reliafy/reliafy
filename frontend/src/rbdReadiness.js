@@ -45,3 +45,11 @@ export function diagramGap(graph) {
   for (const id of blocks) if (fromInput.has(id) && toOutput.has(id)) return null;
   return NOT_CONNECTED;
 }
+
+// How many blocks only wait for a life model, when that's all that stops the diagram being worked out
+// (0 otherwise): a next step in a diagram being built, not an error in it.
+export function modelsToAdd(validation) {
+  const needs = validation?.needs_model?.length || 0;
+  if (!needs || validation.valid || validation.empty || validation.needs_rate?.length) return 0;
+  return (validation.errors?.length || 0) <= 1 ? needs : 0; // the one error is the sentence naming them
+}

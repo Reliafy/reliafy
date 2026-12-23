@@ -28,7 +28,11 @@ from typing import Any, Iterable, Optional
 import numpy as np
 import pandas as pd
 
+from backend import clock
 from backend.services import rbd_export
+
+# The script's own name in its run line, until the download knows it (:func:`with_name`).
+THIS_FILE = "this_file.py"
 
 # Every interval the app shows is at 90% (backend/levels.py).
 LEVEL_WORDS = "90%"
@@ -47,12 +51,23 @@ def filename(name: str, fallback: str) -> str:
     return f"{stem}.py"
 
 
+def with_name(source: str, name: str) -> str:
+    """A script whose run line names the file it's downloaded as."""
+    return source.replace(f"    python {THIS_FILE}\n", f"    python {name}\n", 1)
+
+
 def _one_line(text: Any) -> str:
     return " ".join(str(text or "").split())
 
 
 MODEL_LEAD = ("Exported from Reliafy. It refits the model the same way the app did, from",
               "the data embedded below, and prints the numbers the page shows.")
+
+
+def _in_docstring(text: Any) -> str:
+    """A person's own words (a model's name, where a factor comes from) as they can sit in the script's opening
+    docstring: no closing quotes, and a backslash that stays one."""
+    return str(text).replace("\\", "\\\\").replace('"""', "'''")
 
 
 def header(title: str, what: str, *, notes: Iterable[str] = (), unit: str = "",
@@ -64,18 +79,20 @@ def header(title: str, what: str, *, notes: Iterable[str] = (), unit: str = "",
     if needs_repyability:
         pins.append(f"repyability=={v['repyability']}")
     lines = [
-        '"""' + _one_line(title).replace('"""', "'''") + f": {what}",
+        '"""' + _in_docstring(_one_line(title)) + f": {what}",
         "",
         *lead,
     ]
     if unit:
         lines += ["", f"Times are in {unit}."]
     for note in notes:
-        lines += ["", *_wrap(note)]
+        lines += ["", *_wrap(_in_docstring(note))]
     lines += [
         "",
-        f"Made with SurPyval {v['surpyval']}" + (f" and RePyability {v['repyability']}" if needs_repyability else "")
-        + ". Other versions may give slightly different numbers.",
+        # Its date, so a filed copy says when its numbers were the page's.
+        f"Made on {clock.utc_now():%Y-%m-%d} (UTC) with SurPyval {v['surpyval']}" + (f" and RePyability {v['repyability']}" if needs_repyability else "")
+        + ".",
+        "Other versions may give slightly different numbers.",
         "",
         f"requirements: {' '.join(pins)}",
         "",
@@ -85,7 +102,7 @@ def header(title: str, what: str, *, notes: Iterable[str] = (), unit: str = "",
         lines += [f"    {c}" for c in rbd_export.install_commands(v)]
     else:
         lines.append(f'    pip install "surpyval=={v["surpyval"]}"')
-    lines += ["    python this_file.py", '"""', ""]
+    lines += [f"    python {THIS_FILE}", '"""', ""]
     return lines + version_check(needs_repyability=needs_repyability, versions=v)
 
 

@@ -5,7 +5,7 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import ResultSummary from "../components/ui/ResultSummary.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import Plot from "../components/Plot.jsx";
-import { COLORWAY, bandPair, fitLine, withAlpha } from "../plotTheme.js";
+import { COLORWAY, bandPair, fitLine, withAlpha, lineDash } from "../plotTheme.js";
 import { rollingMean } from "../components/RbdCalculator.jsx";
 import { unitInText } from "../components/unitText.js";
 import { formatCount, formatNumber } from "../format.js";
@@ -49,7 +49,7 @@ function OverlayChart({ runs, unit }) {
     }
     if (band) traces.push(...bandPair(c.t, lower, upper, { fillcolor: tint(color, 0.1) }));
     traces.push(fitLine({
-      x: c.t, y: mid, name: `Run ${i + 1}`, line: { color },
+      x: c.t, y: mid, name: `Run ${i + 1}`, line: { color, dash: lineDash(i) },
       hovertemplate: `Run ${i + 1}<br>t = %{x:,.4~g}${unit ? ` ${unitInText(unit)}` : ""}<br>A(t) = %{y:.5f}<extra></extra>`,
     }));
   });
@@ -142,7 +142,8 @@ export default function RbdRunsCompare() {
               <tbody>
                 {runs.map((r, i) => {
                   const a = availabilityText(r.availability);
-                  const ss = r.steady_state_availability;
+                  const long = r.simulated_long_run;
+                  const ss = r.steady_state_availability ?? (long?.settled ? long.availability : null);
                   return (
                     <tr key={r.run_id} className="is-clickable" onClick={rowOpen(navigate, `/systems/runs/${r.run_id}`)}>
                       <td>
@@ -153,7 +154,7 @@ export default function RbdRunsCompare() {
                         {a.value}
                         {a.interval && <span className="rbd-runs-ci text-muted sm"> {a.interval}</span>}
                       </td>
-                      <td className="lib-opt lib-n">{ss != null ? availabilityPct(ss) : "—"}</td>
+                      <td className="lib-opt lib-n">{ss != null ? availabilityPct(ss) : "—"}{long?.settled && <span className="text-muted sm"> simulated</span>}</td>
                       <td className="lib-opt lib-n">{r.window != null ? `${formatNumber(r.window)}${u}` : "—"}</td>
                       <td className="lib-opt lib-n">{formatCount(r.replications)}</td>
                       <td className="lib-opt lib-n">{runtimeText(r.runtime_s)}</td>

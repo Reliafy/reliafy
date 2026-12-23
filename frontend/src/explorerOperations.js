@@ -8,7 +8,7 @@
 import { formatDate, formatDay } from "./dates.js";
 import { bookedWords, hoursWords, planWords } from "./operatingPlan.js";
 import { EXPLORER_PATH } from "./navigation.js";
-import { formatDecimals } from "./format.js";
+import { formatDecimals, formatNumber } from "./format.js";
 
 export const OPS_TREE_HEAD = "Position";
 
@@ -29,10 +29,15 @@ export function opsById(read) {
   return new Map((read?.positions || []).map((p) => [p.id, p]));
 }
 
-// The duty in words: "Monday to Friday, 06:00 to 22:00 · about 80 hours a week"; none: all the time.
+// No duty set, but an hour meter with a rate: dates by use and forecasts run at that rate, so it's said
+// in the same words wherever the duty is ("" with no rate).
+export const meterDutyText = (rate) => (rate ? `About ${formatNumber(rate)} h a day by its hour meter (no duty set)` : "");
+
+// The duty in words: "Monday to Friday, 06:00 to 22:00 · about 80 hours a week"; none: its hour
+// meter's rate, else all the time.
 export function dutyText(op) {
   const plan = op?.duty?.plan;
-  if (!plan) return "All the time (no duty set)";
+  if (!plan) return meterDutyText(op?.duty?.meter?.rate_per_day) || "All the time (no duty set)";
   // The booked runs have their own column (bookedText), so they're left out here.
   const words = plan.plan ? planWords(plan.plan, { runs: false }) : plan.text;
   return plan.hours_per_week != null ? `${words} · ${hoursWords(plan.hours_per_week)}` : words;
@@ -45,6 +50,9 @@ export function sourceText(op) {
   if (d.source === "own") return "Own";
   return `From ${d.from?.name || "the position above"}`;
 }
+
+// Both in one line: "Own · Monday to Friday, 06:00 to 22:00 · about 80 hours a week"; with none, just that.
+export const dutyHeadline = (op) => (!op?.duty || op.duty.source === "none" ? dutyText(op) : `${sourceText(op)} · ${dutyText(op)}`);
 
 // What Clear leaves it on: "Clear (use Site A's)"; "Clear (run all the time)" with nothing above.
 export function clearLabel(op) {
@@ -107,7 +115,7 @@ export function opsCellText(op, col, workspaceZone = null) {
 // A row's second line on a phone: "Own · Monday to Friday …" or "From Site A · …".
 export function opsPhoneLine(op) {
   if (!op) return "";
-  const parts = [sourceText(op), dutyText(op)];
+  const parts = [dutyHeadline(op)];
   const booked = bookedText(op);
   if (booked) parts.push(`booked ${booked}`);
   const ws = windowsCell(op);

@@ -147,7 +147,7 @@ you can change a group's β or ungroup it.
 
 Validate and calculate, and the results lead with two tiles side by side: the
 system reliability **with common cause** and **without common cause**, at the
-time in **Evaluate at t** (or, with none typed, where the system reliability
+time in **Running time** (or, with none typed, where the system reliability
 falls to 90%). The MTTF and B-lives beside them are **with common cause**, and
 **Details** under the chart gives the MTTF without it and lists the groups and
 their β. The minimal cut sets include each group's shared cause as an event of

@@ -3,7 +3,7 @@ import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { ACCENT, REFERENCE } from "../plotTheme.js";
 import { saveBlob } from "../download.js";
 import {
-  csvFileName, factorsText, fmtHours, fmtPerHour, fmtPerMillion, fmtQuantity, fmtReliability, fmtShare, linesCsv,
+  csvFileName, factorsText, fmtFit, fmtHours, fmtPerHour, fmtPerMillion, fmtQuantity, fmtReliability, fmtShare, linesCsv,
   paretoBars,
 } from "../predictions.js";
 import Callout, { InlineError } from "./ui/Callout.jsx";
@@ -13,7 +13,8 @@ import ColumnTip from "./ui/ColumnTip.jsx";
 // compute): the key figures first, the Pareto, the rate per assembly, every line,
 // and what the handbook method applies and leaves out. Rendered from the
 // stored results alone, so a saved prediction reads as it was computed.
-export default function PredictionResult({ results, name = "Reliability prediction" }) {
+// ``against``: the field's failures beside the total, under what drives it and above the long table of lines.
+export default function PredictionResult({ results, name = "Reliability prediction", against = null }) {
   if (!results) return null;
   const r = results;
   const rate = r.failure_rate_per_million_hours;
@@ -25,6 +26,14 @@ export default function PredictionResult({ results, name = "Reliability predicti
   const byCategory = r.pareto?.by_category || [];
   const assemblies = r.assemblies || [];
   const warnings = r.warnings || [];
+
+  // A column nothing fills in (no assemblies, or every rate given by hand) isn't drawn.
+  const lines = r.lines || [];
+  const has = {
+    assembly: lines.some((l) => l.assembly_label),
+    environment: lines.some((l) => l.assigned && (l.generic_rate || l.environment_factor != null)),
+    quality: lines.some((l) => l.assigned && l.quality_factor != null),
+  };
 
   const envText = env.name ? `${env.name} (${env.code})` : env.code;
 
@@ -51,7 +60,7 @@ export default function PredictionResult({ results, name = "Reliability predicti
         tone={none ? "caveat" : "neutral"}
         stats={[
           { label: "Failure rate (per million hours)", value: none ? "—" : fmtPerMillion(rate),
-            hint: none ? undefined : `${fmtPerHour(r.failure_rate_per_hour)} per hour` },
+            hint: none ? undefined : `${fmtPerHour(r.failure_rate_per_hour)} per hour${rate <= 100 ? ` · ${fmtFit(rate)} FIT` : ""}` },
           { label: "MTBF", value: none ? "—" : `${fmtHours(r.mtbf_hours)} hours`, hint: "1 ÷ the failure rate" },
           { label: `Reliability over ${fmtHours(t)} hours`, value: fmtReliability(r.reliability_at_mission), hint: "chance of no failure in that time" },
           { label: "Parts counted", value: `${fmtQuantity(counts.parts_assigned)} in ${counts.assigned ?? 0} ${counts.assigned === 1 ? "line" : "lines"}`,
@@ -125,6 +134,8 @@ export default function PredictionResult({ results, name = "Reliability predicti
         </section>
       )}
 
+      {!none && against}
+
       <section className="pred-block">
         <div className="card-head">
           <h3>Every line</h3>
@@ -136,21 +147,21 @@ export default function PredictionResult({ results, name = "Reliability predicti
           <table className="table">
             <thead>
               <tr>
-                <th>Part</th><th>Assembly</th><th className="num">Qty</th><th>Handbook part type</th>
+                <th>Part</th>{has.assembly && <th>Assembly</th>}<th className="num">Qty</th><th>Handbook part type</th>
                 <th className="num">Base rate <ColumnTip about="Base rate">The handbook's base failure rate for the part type (λb), or its parts-count generic rate for the environment (λg, environment included), per million hours</ColumnTip><span className="th-unit">λb or λg, per million hours</span></th>
-                <th className="num">Environment <ColumnTip about="Environment">The handbook's factor for the environment</ColumnTip><span className="th-unit">πE</span></th>
-                <th className="num">Quality <ColumnTip about="Quality">The quality factor: the line's, else the part type's default grade (1, or the lowest grade for a parts-count type)</ColumnTip><span className="th-unit">πQ</span></th>
+                {has.environment && <th className="num">Environment <ColumnTip about="Environment">The handbook's factor for the environment</ColumnTip><span className="th-unit">πE</span></th>}
+                {has.quality && <th className="num">Quality <ColumnTip about="Quality">The quality factor: the line's, else the part type's default grade (1, or the lowest grade for a parts-count type)</ColumnTip><span className="th-unit">πQ</span></th>}
                 <th className="num">Failure rate<span className="th-unit">per million hours</span></th><th className="num">Share</th>
               </tr>
             </thead>
             <tbody>
-              {(r.lines || []).map((l, i) => (
+              {lines.map((l, i) => (
                 <tr key={i} className={l.assigned ? "" : "pred-unassigned"}>
                   <td>
                     {l.name}
                     {l.reference && <div className="text-muted xs">{l.reference}</div>}
                   </td>
-                  <td className="text-muted xs">{l.assembly_label || "—"}</td>
+                  {has.assembly && <td className="text-muted xs">{l.assembly_label || "—"}</td>}
                   <td className="num">{fmtQuantity(l.quantity)}</td>
                   <td>
                     {l.assigned ? (
@@ -160,18 +171,22 @@ export default function PredictionResult({ results, name = "Reliability predicti
                         {l.quality_factor_source === "default" && l.quality_level && (
                           <div className="text-muted xs">πQ {fmtQuantity(l.quality_factor)}: {l.quality_level.toLowerCase()} (the default)</div>
                         )}
-                        {(l.line_warnings || []).map((w, j) => <InlineError warning as="div" key={j}>{w}</InlineError>)}
+                        {(l.user_given ? [] : l.line_warnings || []).map((w, j) => <InlineError warning as="div" key={j}>{w}</InlineError>)}
                       </>
                     ) : l.excluded ? <span className="text-muted xs">Not an electronic part: left out</span>
                       : <span className="text-muted xs">No handbook part type: left out of the total</span>}
                   </td>
                   <td className="num">{l.assigned ? fmtPerMillion(l.base_rate_per_million_hours) : "—"}</td>
-                  <td className="num" title={l.generic_rate ? "Included in the generic rate λg" : undefined}>
-                    {l.assigned ? (l.generic_rate ? "in λg" : l.environment_factor == null ? "—" : fmtQuantity(l.environment_factor)) : "—"}
-                  </td>
-                  <td className="num" title={l.quality_factor_range ? `Handbook range ${l.quality_factor_range[0]}–${l.quality_factor_range[1]}` : undefined}>
-                    {l.assigned && l.quality_factor != null ? fmtQuantity(l.quality_factor) : "—"}
-                  </td>
+                  {has.environment && (
+                    <td className="num" title={l.generic_rate ? "Included in the generic rate λg" : undefined}>
+                      {l.assigned ? (l.generic_rate ? "in λg" : l.environment_factor == null ? "—" : fmtQuantity(l.environment_factor)) : "—"}
+                    </td>
+                  )}
+                  {has.quality && (
+                    <td className="num" title={l.quality_factor_range ? `Handbook range ${l.quality_factor_range[0]}–${l.quality_factor_range[1]}` : undefined}>
+                      {l.assigned && l.quality_factor != null ? fmtQuantity(l.quality_factor) : "—"}
+                    </td>
+                  )}
                   <td className="num">{l.assigned ? fmtPerMillion(l.rate_per_million_hours) : "—"}</td>
                   <td className="num">{l.assigned ? fmtShare(l.share) : "—"}</td>
                 </tr>

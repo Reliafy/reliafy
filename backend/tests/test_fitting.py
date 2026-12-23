@@ -540,3 +540,21 @@ def test_expo_weibull_paper_transform_is_stable_and_matches_surpyval():
         assert np.allclose(_expo_weibull_paper_y(p, mu), ref, rtol=1e-12, atol=1e-12)
     tiny = _expo_weibull_paper_y(p, 5e-4)
     assert np.isfinite(tiny).all() and np.all(np.diff(tiny) > 0)  # still monotone
+
+
+def test_a_plot_of_failures_all_at_one_time_has_an_axis_to_draw_on():
+    """Four failures found at the same yearly proof test: the axis ran from 365 to 365, so the
+    fitted line and its band were a dot. It runs from 0 to twice that time instead."""
+    import surpyval
+
+    from backend.fitting import _shape_plot
+
+    model = surpyval.Exponential.fit([365.0] * 120, [0] * 4 + [1] * 116)
+    plot = _shape_plot(model, surpyval.Exponential)
+    assert plot["x_range"] == [0.0, 730.0]
+    assert plot["scatter"]["x"] == [365.0]
+    # On exponential paper y is the cumulative hazard: λt, a straight line through the point's height.
+    at = dict(zip(plot["line"]["x"], plot["line"]["y"]))
+    assert at[730.0] == pytest.approx(730 * model.params[0])
+    assert plot["y_range"][1] > plot["bounds"]["upper"][-1] > at[730.0] > plot["bounds"]["lower"][-1]
+    assert plot["y_ticks"]["labels"] == ["1%", "2%", "5%", "10%"]

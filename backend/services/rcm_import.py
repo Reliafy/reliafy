@@ -55,6 +55,10 @@ IMPORTED = "Imported"
 # Column-mapping targets, with header synonyms for the auto-guess (see
 # backend.services.excel.guess_mapping).
 FIELDS = [
+    {"id": "position", "label": "Position",
+     "help": "Optional: which position each row is on, inside the one you import onto: its name, its tag, or its "
+             "path (“HLP-02 › Pump › Mechanical seal”). Blank cells carry down.",
+     "synonyms": ["position", "position path"]},
     {"id": "function", "label": "Function",
      "help": "What the asset must do. Blank cells carry down from the row above.",
      "synonyms": ["function", "function description", "primary function", "functions", "system function"]},
@@ -466,7 +470,7 @@ def _values(rows: list[list], col: Optional[int], guess, choices) -> list[dict]:
 
 
 def build_tree(header: list[str], rows: list[list], options: dict,
-               row_numbers: Optional[list[int]] = None, keep_rows: bool = False) -> dict:
+               row_numbers: Optional[list[int]] = None, keep_rows: bool = False, allow_empty: bool = False) -> dict:
     """The worksheet tree a table maps to, plus what the UI shows about it::
 
         {"functions": [...],             # clean_tree-valid
@@ -479,7 +483,9 @@ def build_tree(header: list[str], rows: list[list], options: dict,
     ``outcome_map`` (cell text -> category, ``""`` = leave unset; unlisted
     values use the guess), ``extra_columns`` (column names appended to the
     mode's notes). ``keep_rows``: each mode also says the sheet ``row`` it came
-    from (for row-level messages, as the import onto a position gives).
+    from (for row-level messages, as the import onto a position gives). ``allow_empty``:
+    a table with nothing to add answers with nothing instead of refusing (one position's
+    rows of a sheet that covers several).
     """
     options = options or {}
     mapping = {k: v for k, v in (options.get("mapping") or {}).items() if v}
@@ -589,7 +595,7 @@ def build_tree(header: list[str], rows: list[list], options: dict,
                 plain_tasks.pop()
             continue
         if not mode_text and not cause_text:
-            structural = {"function", "standard", "standard_basis", "failure", "causes", "function_notes",
+            structural = {"position", "function", "standard", "standard_basis", "failure", "causes", "function_notes",
                           "standard_notes", "failure_notes"}
             if any(cell(r, f) for f in FIELD_IDS if f not in structural) or any(_text(r[index[c]]) for c in extra):
                 skipped.append(rnum)
@@ -763,7 +769,7 @@ def build_tree(header: list[str], rows: list[list], options: dict,
                     if named and named.lower() in [x.lower() for x in listed]:
                         failure["breaches"] = clip(named)
 
-    if n_modes == 0 and not n_links and not plain_tasks and not no_interval:
+    if n_modes == 0 and not n_links and not plain_tasks and not no_interval and not allow_empty:
         if "mode" not in mapping and "causes" not in mapping and "task" in mapping:
             # A plain plan (the Maintenance tab's import: only a task's columns mapped).
             raise RcmImportError(

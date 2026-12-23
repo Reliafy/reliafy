@@ -106,6 +106,12 @@ def _headline(out: dict, payload: dict) -> Optional[dict]:
         return {"value": steady, "basis": "exact",
                 "method": method if method in ("exact", "numerical") else "exact",
                 "what": "the long-run (steady-state) availability"}
+    long_run = payload.get("simulated_long_run") or {}
+    if long_run.get("settled"):
+        span = f"{long_run['from']:g} to {long_run['to']:g} {unit_in_text(payload.get('unit'))}".rstrip()
+        return {"value": long_run["availability"], "basis": "simulation", "lower": long_run["lower"],
+                "upper": long_run["upper"], "confidence": long_run["confidence"],
+                "what": f"the long-run availability, simulated: the mean from {span}, once the start has worn off"}
     precision = payload.get("precision") or {}
     if payload.get("has_simulation") and precision.get("window_availability") is not None:
         # RePyability 0.12: the window's mean is exact where it can be (the
@@ -122,6 +128,8 @@ def _headline(out: dict, payload: dict) -> Optional[dict]:
                 **({"method": window_basis} if exact_window else {}),
                 "lower": precision.get("lower"), "upper": precision.get("upper"), **centre,
                 "confidence": precision.get("confidence"),
+                **({"note": "There is no long-run figure: the simulation was still changing at its end "
+                            "(simulated_long_run)."} if long_run else {}),
                 "what": (f"the mean availability over the simulated window of {payload.get('t_simulation'):g} "
                          f"{unit_in_text(payload.get('unit'))}".rstrip() if payload.get("t_simulation") else
                          "the mean availability over the simulated window")}
