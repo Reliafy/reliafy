@@ -725,7 +725,7 @@ def plot_for(model, dist_id: str, x, c) -> dict | None:
     dist = DISTS[dist_id]
     try:
         plain = dist.fit(x, c)
-        data = plain.get_plot_data(heuristic="Nelson-Aalen")
+        data = fitting.plot_data(plain, "Nelson-Aalen")
         shaped = fitting._shape_plot(plain, dist)
         params = list(np.ravel(model.params))
         grid = np.asarray(data["x_model"], dtype=float)

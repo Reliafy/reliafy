@@ -11,6 +11,20 @@ export const TRUST_CHOICES = [
   { value: "start", label: "Only a starting point", within: 0.6, weight: 0.2 },
 ];
 
+// What a choice means, said beside it before the fit: how close the typed numbers are held and, for a
+// rate, the failures that is worth beside the data's own (a rate from n failures is uncertain by 1/√n on
+// the log scale: bayes_life.prior_failures). A saved model counts as a share of its own evidence.
+const Z90 = 1.6448536269514722;
+export function trustMeans(trust, kind, dist) {
+  const t = TRUST_CHOICES.find((c) => c.value === trust);
+  if (!t) return null;
+  if (kind === "model") return `Counts as ${{ 1: "all", 0.5: "half", 0.2: "a fifth of" }[t.weight]} its own evidence.`;
+  if (kind !== "params") return null;
+  const failures = Math.round((Z90 / Math.log(1 + t.within)) ** 2);
+  return `${dist === "exponential" ? "The rate" : "Each number"} within about ${Math.round(t.within * 100)}%`
+    + (dist === "exponential" ? `: weighs as much as about ${failures} failures.` : ".");
+}
+
 // Typed prior numbers as the data's unit has them: a rate or a time also with its own ("3e-6 per hour").
 const KIND = { alpha: "time", failure_rate: "rate" };
 export const priorNames = (dist) => ({ weibull: ["alpha", "beta"], exponential: ["failure_rate"], lognormal: ["mu", "sigma"] }[dist] || []);

@@ -6,7 +6,7 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { PickedRecord } from "./LibraryRecordPicker.jsx";
 import { RecordCovariatesField } from "./LibraryParts.jsx";
 import { ACCENT, BAND_FILL, MUTED } from "../plotTheme.js";
-import { TRUST_CHOICES, priorEntry } from "../bayesUpdate.js";
+import { TRUST_CHOICES, priorEntry, trustMeans } from "../bayesUpdate.js";
 import { AROUND_PARAMS, countsWords, libraryPriorWords } from "../fitDialog.js";
 import { fmt, rangeBound } from "../explorerModels.js";
 import "./RcmWorksheet.css";
@@ -61,6 +61,9 @@ export function PriorFields({ state, set, kind, kinds = null, onKind, trust = tr
       {trust && (
         <ChoiceChips label="How much to trust the prior" className="sm" value={state.trust} onChange={(v) => v && set("trust", v)}
                      options={TRUST_CHOICES.map((t) => ({ value: t.value, label: t.label }))} />
+      )}
+      {trust && trustMeans(state.trust, kind, dist) && (
+        <p className="fit2-sum text-muted xs">{trustMeans(state.trust, kind, dist)}</p>
       )}
       {kind === "library" && (
         <>

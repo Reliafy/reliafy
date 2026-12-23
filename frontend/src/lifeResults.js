@@ -80,7 +80,11 @@ export function boundWords(level, bound, lower, upper, fmt = String, noun = "") 
 // ``target``, by linear interpolation; null when it never does on the grid.
 // An exponential fit's mean life: γ + 1/λ, the offset γ included when the fit has one
 // (an offset exponential fails at none before γ). Null without a rate.
+// An updated model's λ is a middle value of what the data and the prior allow, and one over it isn't
+// the mean of the lives they allow: its own mean is given, the one the page's heading quotes.
 export function exponentialMean(result) {
+  const own = result?.method === "bayesian_update" ? Number(result.life?.mttf?.value ?? result.metrics?.mttf) : NaN;
+  if (own > 0) return own;
   const rate = (result?.params || []).find((p) => p.name === "failure_rate")?.value;
   if (!(rate > 0)) return null;
   const gamma = Number(result?.extras?.gamma) || 0;

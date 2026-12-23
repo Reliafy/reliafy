@@ -109,8 +109,9 @@ function lifeFigureText(result, friendly) {
   if (id === "exponential" && byName.failure_rate && exponentialMean(result) != null) {
     const mean = exponentialMean(result);
     const life = `${formatNumber(mean)}${unit}${also(mean)}`;
-    const how = Number(result.extras?.gamma) ? "γ + 1/λ" : "1/λ";
-    return { title: `Mean life (${how})`, short: life, text: <>Mean life ({how}): <b>{life}</b></> };
+    // An updated model's mean isn't one over its λ (exponentialMean).
+    const how = result.method === "bayesian_update" ? "" : Number(result.extras?.gamma) ? " (γ + 1/λ)" : " (1/λ)";
+    return { title: `Mean life${how}`, short: life, text: <>Mean life{how}: <b>{life}</b></> };
   }
   // B50 from the fit when it carries its B-lives (#288); else off the curve.
   const med = medianLife(result, () => lifeFromCurve(result, 0.5));
