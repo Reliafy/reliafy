@@ -226,7 +226,7 @@ function withNoFailure(out, h) {
   return { ...rest, tiles: all.slice(0, 4), more: all.slice(4).map(({ label, value }) => ({ label, value })) };
 }
 
-// The line under the header: "3 lives (each 900 h) · Hours from the operating plan (…) · 12 months".
+// The line under the header: "3 lives (age now 900 h each) · Hours from the operating plan (…) · 12 months".
 export function metaLine(out) {
   const groups = (out.lines?.lines || []).filter((l) => l.kind === "failures");
   const bits = [];
@@ -237,12 +237,15 @@ export function metaLine(out) {
     const oneUnit = lives.every((x) => x.u === lives[0].u);
     const same = lives.length && oneUnit && lives.every((x) => x.a === lives[0].a);
     const withUnit = (a, u) => `${sig(a, 4)}${u ? ` ${u}` : ""}`;
-    const listed = same ? `${lives.length === 1 ? "" : "each "}${withUnit(lives[0].a, lives[0].u)}`
+    const listed = same ? `${withUnit(lives[0].a, lives[0].u)}${lives.length === 1 ? "" : " each"}`
       // A fleet's (over 6): the youngest and the oldest, not every age.
       : oneUnit && lives.length > 6 ? `${sig(Math.min(...lives.map((x) => x.a)), 4)} to ${withUnit(Math.max(...lives.map((x) => x.a)), lives[0].u)}`
       : oneUnit ? `${lives.map((x) => sig(x.a, 4)).join(", ")}${lives[0].u ? ` ${lives[0].u}` : ""}`
       : lives.map((x) => withUnit(x.a, x.u)).join(", ");
-    bits.push(`${lives.length} ${lives.length === 1 ? "life" : "lives"}${lives.length ? ` (${listed})` : ""}`);
+    // One part: its name and how old it is now ("1 life (2,986 h)" didn't say what the hours were).
+    const name = groups.length === 1 && lives.length === 1 ? groups[0].where || groups[0].on || groups[0].position?.name : null;
+    bits.push(name ? `${name}, age now ${listed}`
+      : `${lives.length} ${lives.length === 1 ? "life" : "lives"}${lives.length ? ` (${same ? "age" : "ages"} now ${listed})` : ""}`);
   }
   // Lives in km (or another use that isn't hours): what lays them on dates. The hours are said when a
   // life or a task goes by them.

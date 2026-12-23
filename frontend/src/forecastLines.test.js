@@ -93,12 +93,15 @@ test("the headline: labelled tiles, the total with its 90% two-sided range, then
   assert.equal(sp.label, "Like items to replace failures");
   assert.equal(sp.value, "1.65");
   assert.match(sp.hint, /^0–3 · 90% two-sided$/);
-  assert.equal(metaLine(OUT), "3 lives (each 900 h) · Hours from the operating plan (About 12 hours a week)");
+  assert.equal(metaLine(OUT), "3 lives (age now 900 h each) · Hours from the operating plan (About 12 hours a week)");
   // Each life in its own line's unit: a model in days beside one in hours (they read "221, 234, 900 h").
   const mixed = { lines: { lines: [{ kind: "failures", unit: "days", ages: [221, 234] }, { kind: "failures", unit: "hours", ages: [900] }] } };
-  assert.equal(metaLine(mixed), "3 lives (221 days, 234 days, 900 h)");
+  assert.equal(metaLine(mixed), "3 lives (ages now 221 days, 234 days, 900 h)");
   const days = { lines: { lines: [{ kind: "failures", unit: "days", ages: [221, 234] }] } };
-  assert.equal(metaLine(days), "2 lives (221, 234 days)");
+  assert.equal(metaLine(days), "2 lives (ages now 221, 234 days)");
+  // One part is named, and the figure said to be its age.
+  const one = { lines: { lines: [{ kind: "failures", unit: "hours", ages: [2986], where: "Impeller" }] } };
+  assert.equal(metaLine(one), "Impeller, age now 2,986 h");
 });
 
 test("the failures figure says when it assumes running 24 h a day (#1010)", () => {
@@ -401,11 +404,11 @@ test("lives in km: the line under the header says what lays them on dates, not t
   const km = "km from the operating plan (All the time; about 3,220 km a week, from Class fleet)";
   const group = (ages) => ({ kind: "failures", unit: "km", ages });
   const out = { use_basis: [km], use_only: true, hours_basis: "All the time (24 h a day)", lines: { lines: [group([357900, 189300])] } };
-  assert.equal(metaLine(out), "2 lives (357,900, 189,300 km) · Km from the operating plan (All the time; about 3,220 km a week, from Class fleet)");
+  assert.equal(metaLine(out), "2 lives (ages now 357,900, 189,300 km) · Km from the operating plan (All the time; about 3,220 km a week, from Class fleet)");
   assert.match(metaLine({ ...out, use_only: false }), / · All the time \(24 h a day\)$/);
   assert.match(metaLine({ ...out, tasks: [{ by_use: true }] }), / · All the time \(24 h a day\)$/);
   const fleet = { ...out, lines: { lines: [group([45000, 1, 2, 3, 4, 5, 512000].map((x) => x + 1000))] } };
-  assert.match(metaLine(fleet), /^7 lives \(1,001 to 513,000 km\) · Km from/);
+  assert.match(metaLine(fleet), /^7 lives \(ages now 1,001 to 513,000 km\) · Km from/);
 });
 
 test("not counted: over three positions left out for one reason are one line, and the rest stay their own", () => {
