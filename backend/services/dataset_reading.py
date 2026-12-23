@@ -78,7 +78,7 @@ def _record_end(value) -> float | None:
         return parse_record_end(value)
     except Exception:  # noqa: BLE001 - FitError: say it as a reading's
         raise ReadingError("The end of the record must be a positive number: the time observation stopped, "
-                           "in the same unit as x (for example 216000 fleet hours).") from None
+                           "in the same unit as x (for example 90000 fleet hours).") from None
 
 
 def _names(columns) -> list[str]:

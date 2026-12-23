@@ -609,7 +609,7 @@ reads them in detail.
 
 ### Stress-strength: a strength against the load it sees
 
-When a model isn't a life but a **strength** (brackets pulled to failure, in
+When a model isn't a life but a **strength** (ropes pulled until they break, in
 kN), the Calculator's **Stress-strength** card sets it against the **stress**
 the part sees: pick the loads as a second saved model (fit logged peak loads
 the same way, as a distribution of values), or type its parameters. If the open
@@ -617,8 +617,8 @@ model is the load, switch **This model is the** to **Stress** and pick the
 strength. **Loads in a row** asks about a part that must survive many loads
 (its strength stays the same; each load is drawn afresh).
 
-The answer is two figures: **Survives one load** 99.9725% (at least 99.89%, 90%
-one-sided) and **Fails within one load** 0.0275%, about 1 in 3,640 loads. That
+The answer is two figures: **Survives one load** 99.99491% (at least 99.9695%, 90%
+one-sided) and **Fails within one load** 0.00509%, about 1 in 19,700 loads. That
 is the whole-distribution answer, not a safety factor of the means. The bound is a 90% one-sided lower bound on the chance of surviving (an
 upper bound on failing), from both fits' parameter uncertainty; a model typed
 in has none, and the card says so. Both models must be in the **same unit**:
@@ -630,16 +630,16 @@ Python** gives a RePyability script that prints the same numbers.
 When coupons pulled over the years show the strength falling (corrosion, wear),
 set **Strength** to **Changes with age**. A table takes the strength's model at
 each age: with the open model as the **Stress**, pick the **Strength
-distribution** and type each age's parameters (Normal 48.0 / 3.5 kN new,
-44.5 / 3.8 at 5 years, 40.0 / 4.2 at 10); with the open model as the
+distribution** and type each age's parameters (Normal 24.0 / 1.7 kN new,
+21.5 / 1.8 at 4 years, 18.0 / 2.1 at 8); with the open model as the
 **Strength**, its own row is the first age and you type the later ones and pick
 the stress. **Add an age** adds a row; set the **Age unit** (years by default).
 Between two ages each parameter runs on a straight line; nothing is assumed
 before the first age or after the last.
 
-The card gives **Fails at age** each age (0.0713% new, 0.430% at 5 years,
-2.98% at 10 against the peak loads above) and **Age at a 1% chance of
-failing**, 7.03 years: set **Find the age at a chance of failing of** to the
+The card gives **Fails at age** each age (0.00770% new, 0.0814% at 4 years,
+1.76% at 8 against the peak loads above) and **Age at a 1% chance of
+failing**, 7.18 years: set **Find the age at a chance of failing of** to the
 chance you want. If the chance isn't reached by the last age, the card says
 **Not reached by** that age. Each figure is the chance that a part of that age
 fails at one load (or the loads in a row), not the chance it lasts from new to
@@ -690,7 +690,7 @@ than yours: a pump run hotter, a dustier site. **Adjust for conditions…**, in 
 Say how in one of three ways:
 
 - **Hazard ratio**: 1.5 means 1.5 times the hazard at every age (harsher), 0.8 milder.
-- **How long it lasts**: 0.67 is about 2/3 as long, 8 is 8 times as long. Every life and its
+- **How long it lasts**: 0.67 is about 2/3 as long, 5 is 5 times as long. Every life and its
   bounds move by that factor.
 - **Temperature**: the test's temperature and the one in use, with the rate doubling every
   10 °C unless you change it. [Shelf life from an accelerated ageing

@@ -58,9 +58,9 @@ Press **Calculate**.
 The result is four figures for the cheapest plan searched: **Overhaul every**
 (the interval X), **Replace after** (the number of overhauls N, with the
 replacement interval), the **Cost rate** per unit of time (a long-run average, not discounted) and the **Repairs per
-replacement cycle**. For a gearbox modelled as a power law with alpha 500 and
-beta 2.2 flight hours, a repair at 3,000, an overhaul at 22,500 that takes off
-60% of its age, and a replacement at 90,000: **Overhaul every 805 flight hours**
+replacement cycle**. For a ferry's engine modelled as a power law with alpha 420 and
+beta 2.5 hours, a repair at 900, an overhaul at 6,400 that takes off
+65% of its age, and a replacement at 38,000: **Overhaul every 585 hours**
 and **Replace after 19 overhauls**. **Overhaul every: None** means the cheapest
 plan has no overhauls (replace only). When the failures don't get more frequent
 with age, the result is **Lowest-cost plan: Run to failure**, with its cost
@@ -87,8 +87,8 @@ each at its own best:
 Its last column says how much more or less each plan costs than the best one,
 as a share of the best plan's cost. The cheapest plan of another kind can beat
 the best overhaul-and-replace plan, and when it does, a note under the figures
-says so. In the gearbox example, overhauling every 736 flight
-hours and never replacing costs 5.0% less, because each overhaul takes off so much age that the unit
+says so. In the engine example, overhauling every 524
+hours and never replacing costs 11% less, because each overhaul takes off so much age that the unit
 never gets old enough for a replacement to pay. A best plan at the most
 overhauls searched points the same way: search more and compare.
 

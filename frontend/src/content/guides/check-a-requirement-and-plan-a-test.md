@@ -127,11 +127,11 @@ shape is a quarter lower or higher than the one you assumed.
 A test rarely ends exactly as planned. On the **Demonstration** tab, set **The
 test** to **Read a finished test** and give what happened: the units tested and
 the failures seen, or for an **MTBF (constant rate)** test the total test time and
-the failures. Say a test of 45 units, each run for one mission, ended with one
-failure, against a target of 95% at 90% confidence:
+the failures. Say 80 bike helmets were each dropped once and two
+cracked, against a target of 96% at 90% confidence:
 
-> **Reliability shown:** ≥ 91.6% · **Best estimate:** 97.8% · **Confidence in the
-> target:** 66.5% · **Target at 90% confidence:** Not met
+> **Reliability shown:** ≥ 93.4% · **Best estimate:** 97.5% · **Confidence in the
+> target:** 62.5% · **Target at 90% confidence:** Not met
 
 The best estimate is the share of units that survived. The reliability shown is
 the lower bound the evidence supports, so it's the figure to quote. The chart
@@ -139,7 +139,7 @@ gives it at every other confidence. Leave the target empty to see only what the
 test shows.
 
 When the target is missed, a line under the figures gives **More units to reach it,
-none failing**: 32 here, 77 in all, or the extra test time for an MTBF test. It's the
+none failing**: 52 here, 132 in all, or the extra test time for an MTBF test. It's the
 size one test would need with that many failures. Agree the longer test before you go
 on: adding units after a failure gives a weak design a second chance to pass.
 

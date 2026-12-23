@@ -138,8 +138,8 @@ export default function FittedChange({ kind, position, today = "", onDone, onCan
               <TextInput value={name} maxLength={200} placeholder={kind === "replace" ? old?.name || "" : "e.g. Brake unit"}
                          onChange={(e) => setName(e.target.value)} disabled={busy} />
             </Field>
-            <Field label="Serial number" optional help="The number on this one unit, such as ENG-1123.">
-              <TextInput value={serial} maxLength={120} placeholder="e.g. ENG-1123" onChange={(e) => setSerial(e.target.value)} disabled={busy} />
+            <Field label="Serial number" optional help="The number on this one unit, such as GBX-2087.">
+              <TextInput value={serial} maxLength={120} placeholder="e.g. GBX-2087" onChange={(e) => setSerial(e.target.value)} disabled={busy} />
             </Field>
             {classless && (
               <Field label="Class" optional

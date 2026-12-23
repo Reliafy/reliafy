@@ -163,8 +163,8 @@ pair's rates swap.
 Two groups can have the same number of failures and very different lives: one
 fails early, the other wears out. The log-rank test adds the two halves up and
 gives a large p-value. When that happens, a line under the chart says so and at
-what age: *Failure rates swap with age … HX-8 vs TS-12: HX-8 fails faster up to
-837 days, TS-12 after.* The age is where the running count of failures, less those
+what age: *Failure rates swap with age … Halo vs Lumen: Halo fails faster up to
+334 days, Lumen after.* The age is where the running count of failures, less those
 the log-rank test expected, turns back, and it's given only when each side of it
 is beyond chance by itself. If you keep the units longer than that age, the one
 that fails faster after it is the one to look at.
@@ -241,9 +241,9 @@ the change against after it. Enter **Failures before the change**, **Operating
 time before**, and the **Drop in failure rate to detect** (a percentage). Then choose what
 to solve for:
 
-- **Operating time needed**: how long to run after the change. With 40 failures
-  in 100,000 hours before, seeing a 50% drop with 80% power at 90% confidence
-  (the default) takes about **99,800 hours** of operation after it.
+- **Operating time needed**: how long to run after the change. With 60 failures
+  in 45,000 hours before, seeing a 40% drop with 80% power at 90% confidence
+  (the default) takes about **55,200 hours** of operation after it.
 - **Smallest detectable change**: the smallest drop a given running time would
   reliably show.
 - **Chance of detecting**: the power of a plan you already have.

@@ -400,7 +400,7 @@ export default function ModelPicker({ label, value: stored, onChange, rbdBlock =
           { value: "saved", label: "Saved model" },
           { value: "params", label: "Type parameters" },
           ...(meanEntry ? [{ value: "mean", label: "Mean" }] : []),
-          ...(wear ? [{ value: "wear", label: "Wear", title: "Wear that builds up to a limit (a liner worn to 12 mm): its life from the wear measured today" }] : []),
+          ...(wear ? [{ value: "wear", label: "Wear", title: "Wear that builds up to a limit (a floor coating worn by 3 mm): its life from the wear measured today" }] : []),
           ...(oneShot ? [{ value: "oneshot", label: "Fixed reliability", title: "A chance of working that isn't a life: 98% for the mission, or one-shot, each time it's called on (an igniter, a relay)" }] : []),
           ...(joint ? [{ value: "joint", label: "Condition and life", title: "One unit of a condition and life model (remaining life from its readings)" }] : []),
         ]}

@@ -75,9 +75,9 @@ failure show, at confidence C, that
 
 R ≥ (1 − C)^(1/n)
 
-So 45 successful demands show R ≥ 95% at 90% confidence, and 230 show R ≥ 99%.
-The form says it as you type: *Success run — 45 demands, zero failures
-demonstrates reliability ≥ 95.0% at 90% confidence.*
+So 76 successful demands show R ≥ 97% at 90% confidence, and 460 show R ≥ 99.5%.
+The form says it as you type: *Success run — 76 demands, zero failures
+demonstrates reliability ≥ 97.0% at 90% confidence.*
 
 ## How the bounds work
 
@@ -96,9 +96,9 @@ In a block diagram, choose **Fixed reliability** for a block's model and pick th
 under **Chance from** (see
 [build an RBD](/guides/build-an-rbd)). The
 block uses the point chance, and the Calculator adds the system's 90% one-sided
-lower bound with the block at its bound from your test counts. Two squibs fitted
-from 400 firings with 2 failures, either one enough, with half an hour of
-electronics (mean life 2,000 hours): 99.9725%, at least 99.957%.
+lower bound with the block at its bound from your test counts. Two confetti
+cannons fitted from 250 test shots with 3 misfires, either one enough, with two
+hours of a control box (mean life 900 hours): 99.76%, at least 99.71%.
 
 ## Where to go next
 

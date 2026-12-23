@@ -103,7 +103,7 @@ export default function RecurrentParamsPanel({ onCreated, onBack }) {
               {number("Growth rate", rate, setRate, { placeholder: "e.g. 0.4" })}
             </>
           )}
-          {number(known === "plan" ? "Planned test time, in all" : "Horizon (max time)", horizon, setHorizon, { placeholder: "e.g. 5000" })}
+          {number(known === "plan" ? "Planned test time, in all" : "Horizon (max time)", horizon, setHorizon, { placeholder: "e.g. 2500" })}
         </div>
       </div>
 
