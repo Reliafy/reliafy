@@ -74,6 +74,11 @@ export default function DiagramSettings({ unit, onUnit, kind, onKind, network, s
             )}
           </div>
         )}
+        {safety && (
+          <p className="text-muted sm m-0">
+            Common cause (β): close this, select two or more like blocks on the diagram, then Common-cause group.
+          </p>
+        )}
         {repairable && (
           <div className="cluster" data-wt="rbd-plan-chip">
             <Switch

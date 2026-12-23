@@ -149,8 +149,8 @@ export default function RbdMaintenancePlan({ nodes, unit = "", crews = false, gr
           )}
         </p>
       )}
-      {onTestEvery && all.length > 1 && (
-        <TestEvery shared={sharedTest(nodes, Object.keys(tree?.blocks || {}))} unit={unit} onSet={onTestEvery} />
+      {onTestEvery && all.length > 0 && (
+        <TestEvery shared={sharedTest(nodes, Object.keys(tree?.blocks || {}))} one={all.length === 1} unit={unit} onSet={onTestEvery} />
       )}
       {all.length === 0 ? (
         <EmptyState inline className="rbd-plan-note">Add a block to plan its maintenance.</EmptyState>
@@ -571,20 +571,20 @@ function PlanField({ label, hint, children }) {
 // range (a coverage of 120%) is committed as typed (the parse's `invalid`), so the diagram's check
 // refuses it and stops the calculation, and the reason stays shown (`onError`) while it's there.
 // A safety function's elements are mostly tested at one shutdown: their interval, typed once.
-function TestEvery({ shared, unit, onSet }) {
+function TestEvery({ shared, one, unit, onSet }) {
   const [text, setText] = useState(shared == null ? "" : String(shared));
   useEffect(() => { if (shared != null) setText(String(shared)); }, [shared]);
   const typed = parseNumber(text, { positive: true });
   const ready = !typed.error && typed.value != null;
   return (
     <form className="cluster items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (ready) onSet(typed.value); }}>
-      <Field label="Proof-test every block, every" size="compact" error={text.trim() ? typed.error : null}>
+      <Field label={one ? "Proof-test the block every" : "Proof-test every block, every"} size="compact" error={text.trim() ? typed.error : null}>
         <QuantityInput type="text" size="compact" value={text} unit={unitAbbr(unit)} chars={8} inputMode="decimal"
                        onChange={setText} />
       </Field>
       <Button type="submit" size="sm" variant="secondary" disabled={!ready || typed.value === shared}
-              reason={typed.value === shared && ready ? "Every block is tested at this interval" : null}>
-        Set for every block
+              reason={typed.value === shared && ready ? (one ? "The block is tested at this interval" : "Every block is tested at this interval") : null}>
+        {one ? "Set" : "Set for every block"}
       </Button>
     </form>
   );
