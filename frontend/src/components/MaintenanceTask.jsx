@@ -279,8 +279,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
         spares: f.spare.trim() ? [{ name: f.spare.trim(), qty: Number(f.spareQty) || 1 }] : [],
       });
       if (resp === "failure") await saveFailCost(f.respMode);
-      onDone(`Added ${made?.name || f.name.trim()}.`, made?.id || null);
-      return;
+      return () => onDone(`Added ${made?.name || f.name.trim()}.`, made?.id || null);
     }
     const ids = [...f.modes];
     const how = resp ? {} : taskBody(f.how, taskAnchor(task, workspaceToday(), f.how));
@@ -305,8 +304,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
       // Keeps it on its life: after its failure modes are linked (it supports only modes it serves).
       const sup = supportable ? supportBody(null, f, { modes: subject.kind === "position" ? ids : [], unit: f.unit }) : {};
       if (Object.keys(sup).length) await updateMaintenanceTask(made.id, sup);
-      onDone(`Added ${made.name}.`, made.id);
-      return;
+      return () => onDone(`Added ${made.name}.`, made.id);
     }
     await updateMaintenanceTask(task.id, {
       ...fields, ...needed, ...(rcm || resp ? {} : { source: f.source, reference: f.docRef }),
@@ -319,8 +317,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
     const lastDone = resp ? null : lastDoneChange(task, f.lastDone);
     if (lastDone) await setTaskLastDone(task.id, lastDone);
     if (resp) {
-      onDone(`Saved ${f.name.trim()}.`, task.id);
-      return;
+      return () => onDone(`Saved ${f.name.trim()}.`, task.id);
     }
     // What it leaves the item as, how it's counted, its age at a shutdown: after its kind is saved.
     const extra = restorationBody(task, f);
@@ -338,10 +335,9 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
     if ((f.onReplace || null) !== (task.on_replace?.set || null)) await updateMaintenanceTask(task.id, { on_replace: f.onReplace || null });
     // A new interval: the same task on identical positions may be brought in line (offered first).
     if (Number(f.interval) !== Number(task.interval) || f.unit !== task.unit) {
-      setTwinCheck({ taskId: task.id, name: f.name.trim(), interval: Number(f.interval), unit: f.unit });
-      return;
+      return () => setTwinCheck({ taskId: task.id, name: f.name.trim(), interval: Number(f.interval), unit: f.unit });
     }
-    onDone(`Saved ${f.name.trim()}.`, task.id);
+    return () => onDone(`Saved ${f.name.trim()}.`, task.id);
   }, can);
   const [twinCheck, setTwinCheck] = useState(null);
 

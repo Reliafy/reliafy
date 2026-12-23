@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { setApprovalDialog } from "../../approvalAsk.js";
 import { approvalPath, moreText } from "../../approvals.js";
@@ -27,7 +28,7 @@ export default function NeedsApproval({ onChanged }) {
   const navigate = useNavigate();
   const location = useLocation();
   const live = useRef({});
-  live.current = { navigate, onChanged, at: location.pathname + location.search + location.hash };
+  live.current = { navigate, onChanged, at: { path: location.pathname + location.search + location.hash, state: location.state } };
 
   const show = useCallback((item) => {
     now.current?.release?.();
@@ -48,16 +49,23 @@ export default function NeedsApproval({ onChanged }) {
       else queue.current.push(item);
     }),
     done: () => { close(); },
-    made: () => { close(); live.current.onChanged(); approvalsChanged(); },
+    // Made at once: the form ends as after any save, then the page is read again (what it read while
+    // saving was from before).
+    made: () => { close(); approvalsChanged(); setTimeout(() => live.current.onChanged()); },
     sent: (request) => end({ request }),
     failed: (why, draftId) => end({ why, draftId }),
   }), [close]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Nothing was made: back to where it was asked for, if saving went on to a new record's page.
+  // Nothing was made: back to where it was asked for, if saving closed that or went on to a new record's
+  // page. The browser's own address says so: it can be ahead of what's drawn. At once, so nothing the page
+  // behind was still waiting for closes what it goes back to.
   const end = (what) => {
     const { from } = close() || {};
-    setOutcome(what);
-    if (from && from !== live.current.at) live.current.navigate(from, { replace: true });
-    live.current.onChanged();
+    const { pathname, search, hash } = window.location;
+    flushSync(() => {
+      setOutcome(what);
+      if (from && from.path !== pathname + search + hash) live.current.navigate(from.path, { replace: true, state: from.state });
+      live.current.onChanged();
+    });
     approvalsChanged();
   };
 

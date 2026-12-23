@@ -228,6 +228,17 @@ test("an async submit is busy while it runs, then gives the button back", async 
   assert.equal(refused.state[1].v, "That name is taken.");
 });
 
+test("what a submit resolves to, a function, runs once it's saved, and not when it's refused or sent for approval", async () => {
+  const { make } = await loadSend();
+  const said = [];
+  const saved = make(async () => () => said.push("Saved"), true);
+  await saved.hook().submit();
+  assert.deepEqual(said, ["Saved"]);
+  const refused = make(async () => { throw new Error("Sent for approval. Nothing has been changed yet."); }, true);
+  await refused.hook().submit();
+  assert.deepEqual(said, ["Saved"]);
+});
+
 test("the fields can be drawn from the send's state (to grey them while it saves)", async () => {
   const { render } = await load();
   let seen = null;

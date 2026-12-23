@@ -27,6 +27,8 @@ await asOneSave(async () => {
 });
 ```
 
+A panel that says "Saved" or offers the next step puts that in a function its submit resolves to (`useSendOnce`): it runs when the save is over, and not when it went for approval instead.
+
 Once it has been sent, `asOneSave` throws `SentForApproval`, so "Saved" isn't said and the new record isn't opened.
 
 ## ApprovalLine

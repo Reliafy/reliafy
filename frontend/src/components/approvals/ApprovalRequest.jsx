@@ -53,7 +53,8 @@ export default function ApprovalRequest({ id }) {
           <CardHeader title="What was asked" />
           <dl className="maint-dl">
             <dt>Change</dt><dd>{r.kind_label}{r.done ? " (made)" : r.after ? " (made already, approved after)" : ""}</dd>
-            <dt>To</dt><dd>{to ? <Link className="link quiet" to={to}>{r.subject.name}</Link> : r.subject.name}</dd>
+            {/* Something new has no record yet: it's titled by what changes, said next. */}
+            {(to || !r.says.some((x) => r.subject.name.startsWith(x))) && <><dt>To</dt><dd>{to ? <Link className="link quiet" to={to}>{r.subject.name}</Link> : r.subject.name}</dd></>}
             {r.says.length > 0 && <><dt>What changes</dt><dd>{r.says.map((x, i) => <div key={i} className="appr-said">{x}</div>)}</dd></>}
             {r.draft_id && !r.done && <><dt>What it does</dt><dd><Link className="link quiet" to={planDraftPath(r.draft_id)}>The next 12 months, before and after</Link></dd></>}
             {r.reason && <><dt>Reason</dt><dd className="appr-said">{r.reason}</dd></>}

@@ -87,13 +87,14 @@ test("a new task and its cost are one request, and both are there once it's appr
     const form = page.getByRole("form", { name: "Add a task" });
     await form.getByPlaceholder("e.g. Inspect the guard").fill("Grease the bearings");
     await form.getByRole("spinbutton").first().fill("3");
-    await form.getByLabel(/^Cost/).first().fill("40");
-    await form.getByRole("button", { name: /^Add/ }).last().click();
+    await form.getByRole("button", { name: "Cost", exact: true }).click();
+    await form.getByRole("spinbutton", { name: /^Each time/ }).fill("40");
+    await form.getByRole("button", { name: "Add task", exact: true }).click();
     await expect(asks(page)).toContainText("Grease the bearings");
     await asks(page).getByRole("button", { name: "Send for approval" }).click();
     await expect(sent(page)).toBeVisible();
     await sent(page).getByRole("link", { name: "See the request" }).click();
-    await expect(page.getByText(/New task “Grease the bearings”/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^New task “Grease the bearings”: every 3 months/ })).toBeVisible();
     const names = async () => (await t.send("get", `/plans/on/${t.position.id}`)).tasks.map((x) => x.name);
     expect(await names()).toEqual(["Check the seal"]);
     // What it does to the plan, from the request.
@@ -144,6 +145,8 @@ test("where the rule allows it, it's done now and approved after", async ({ page
     await asks(page).getByRole("radio", { name: /Now, approve it after/ }).click();
     await asks(page).getByRole("button", { name: "Do it now" }).click();
     await expect(asks(page)).toHaveCount(0);
+    await expect(panel(page)).toHaveCount(0); // saved, as any other save
+    await open(page, t.at(`&mtask=${t.task.id}`));
     await expect(panel(page).getByRole("spinbutton").first()).toHaveValue("45");
     await expect(panel(page).getByRole("link", { name: /^Done already, waiting for / })).toBeVisible();
     expect(await t.interval()).toBe(45);

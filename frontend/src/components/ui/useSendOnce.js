@@ -15,6 +15,8 @@ export function sendErrorText(err) {
 // `failure` is the refusal itself (its `code` says a Free plan limit, say).
 // All it sends is one save, for a change that needs approval (approvalAsk.js).
 // `onSubmit` may also be synchronous (no promise): then it's never busy.
+// One that resolves to a function has it called once the save is over, and not
+// when it went for approval instead: "Saved", closing, what to offer next.
 export function useSendOnce(onSubmit, canSubmit = true) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -38,7 +40,8 @@ export function useSendOnce(onSubmit, canSubmit = true) {
     inFlight.current = true;
     setBusy(true);
     try {
-      await result;
+      const after = await result;
+      if (typeof after === "function") after();
     } catch (err) {
       setError(sendErrorText(err));
       setFailure(err || null);
