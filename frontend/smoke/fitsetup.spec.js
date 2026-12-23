@@ -20,7 +20,8 @@ for (const width of [1440, 400]) {
       await ask.getByRole("button", { name: "Leave the fit" }).click();
       await expect(page).toHaveURL(/\/models\/life$/);
       // The address moves before the page does: gone back at once, the fit was never left.
-      await expect(page.getByRole("heading", { name: "Fit to data" })).toHaveCount(0);
+      // (Not "no Fit to data": an open dialog hides the page's headings from the query.)
+      await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Fit to data");
       await page.evaluate(() => window.history.back());
       await expect(page.getByText("What you set for this dataset earlier is back.")).toBeVisible({ timeout: 20_000 });
       await expect(lfp).toBeChecked(); // its options open, not folded over it
