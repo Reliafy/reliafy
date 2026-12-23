@@ -15,7 +15,7 @@
 
 import {
   AP_LABEL, CLASS_LABEL, RATE_FROM_LABEL, SOURCE_LABEL, STATUS_LABEL, cmOf, criticalityOf, criticalityText, criticalityTip, fmt3, rateOf,
-  rpnOf, score,
+  rpnOf, score, statusText,
 } from "./fmea.js";
 import { COLUMN as RCM_COLUMN, blank as rcmBlank, checkValue as rcmCheckValue, modeCounts } from "./rcmWorksheet.js";
 import { formatCount } from "./format.js";
@@ -169,7 +169,7 @@ export const COLUMNS = [
     edit: "date", can: isMode, field: "action_due",
   },
   { ...choiceCol("action_status", "Status", 100, 84, "Open, In progress or Done", STATUS_LABEL), on: true,
-    text: (r) => (isMode(r) ? STATUS_LABEL[r.ref.action_status] || "" : r.sum.action_open ? `${r.sum.action_open} open` : "") },
+    text: (r) => (isMode(r) ? statusText(r.ref) : r.sum.action_open ? `${r.sum.action_open} open` : "") },
   // Off by default: the RCM's own columns, then the figures behind the criticality.
   { ...RCM_COLUMN.consequence, on: false, rcm: true },
   { ...RCM_COLUMN.decision, on: false, rcm: true },
@@ -336,7 +336,7 @@ export function phoneLine(r) {
   const rpn = rpnOfRow(r);
   const cm = criticalityOf(m).cm;
   return [...sc, rpn != null ? `RPN ${rpn}` : sc.length ? "not fully scored" : "Not scored", AP_LABEL[m.ap], cm != null ? `Cm ${fmt3(cm)}` : null,
-    STATUS_LABEL[m.action_status]].filter(Boolean).join(" · ");
+    statusText(m)].filter(Boolean).join(" · ");
 }
 
 // ---- a cell's value -------------------------------------------------------------------

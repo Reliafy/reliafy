@@ -50,6 +50,8 @@ test("the cells, as text: scores, RPN, AP, the action's status, criticality to t
   assert.equal(t("rpn"), "216");
   assert.equal(t("ap"), "High");
   assert.equal(t("action_status"), "Open");
+  assert.equal(COLUMN.action_status.text(mode("n", { action: "Seal it" })), "Open"); // no status yet: still to do, as the counts have it
+  assert.equal(COLUMN.action_status.text(mode("n")), "");
   assert.equal(t("cm"), "0.004 in 100 h");
   assert.equal(t("failure_rate"), "0.00008");
   assert.equal(t("severity_class"), "I Catastrophic");

@@ -15,6 +15,8 @@ import { formatNumber, roundSig } from "./format.js";
 export const AP_LABEL = { H: "High", M: "Medium", L: "Low" };
 export const AP_TONE = { H: "danger", M: "warning", L: "neutral" };
 export const STATUS_LABEL = { open: "Open", in_progress: "In progress", done: "Done" };
+// An action nobody has given a status is still to do: open, as the counts have it.
+export const statusText = (m) => STATUS_LABEL[m?.action_status] || (String(m?.action || "").trim() ? STATUS_LABEL.open : "");
 export const SOURCE_LABEL = { entered: "Entered", model: "From a model", data: "From own data" };
 export const CLASS_LABEL = { I: "I Catastrophic", II: "II Critical", III: "III Marginal", IV: "IV Minor" };
 export const CLASS_ORDER = ["IV", "III", "II", "I"]; // left low, right high, as the matrix's columns

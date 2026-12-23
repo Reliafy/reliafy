@@ -279,8 +279,9 @@ test("the print view: one plain worksheet table with the FME(C)A's columns", asy
   await expect(sheet).toBeVisible();
   await expect(page.getByRole("heading", { name: `Fmea plant ${tag}` })).toBeVisible();
   const heads = (await sheet.getByRole("columnheader").allInnerTexts()).map((t) => t.trim());
-  expect(heads.slice(0, 4)).toEqual(["Position", "Function", "Functional failure", "Failure mode"]);
-  expect(heads).toContain("Action priority");
+  expect(heads.slice(0, 2)).toEqual(["Functional failure", "Failure mode"]);
+  await expect(sheet.getByRole("row", { name: `Pump water ${tag}` })).toBeVisible(); // the function heads its failure modes
+  expect(heads.join(" ")).toContain("S O D RPN Action priority");
   expect(heads).toContain("Mode criticality");
   const row = sheet.getByRole("row", { name: new RegExp(`Bearing seizes ${tag}`) });
   await expect(row).toContainText("216");
@@ -288,6 +289,19 @@ test("the print view: one plain worksheet table with the FME(C)A's columns", asy
   await expect(row).toContainText("0.004");
   await page.getByRole("radio", { name: "Highest first" }).click();
   await expect(sheet.getByRole("row").nth(1)).toContainText(`Bearing seizes ${tag}`);
+  // On paper no heading runs into the next, on A4 or US Letter.
+  await page.getByRole("radio", { name: "As in the tree" }).click();
+  await page.emulateMedia({ media: "print" });
+  for (const width of [1032, 966]) { // landscape, less the 12 mm margins, at 96 dpi
+    await page.setViewportSize({ width, height: 700 });
+    const touching = await sheet.evaluate((el) => {
+      const words = (th) => { const r = document.createRange(); r.selectNodeContents(th); return r.getBoundingClientRect(); };
+      const heads = [...el.querySelectorAll("thead th")].map(words);
+      return heads.filter((b, i) => i > 0 && b.left < heads[i - 1].right + 2).length;
+    });
+    expect(touching, `headings that touch at ${width} px`).toBe(0);
+  }
+  await page.emulateMedia({ media: null });
   await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
   await expectHealthy(page, problems, { label: "fmea print view" });
 });

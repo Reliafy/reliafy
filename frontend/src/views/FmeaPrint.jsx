@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { getPositionRcm } from "../api.js";
 import usePageTitle from "../components/usePageTitle.js";
-import { ORDERS, printLabel, printMeta, printTable } from "../fmeaPrint.js";
+import { LETTERS_NOTE, ORDERS, printHead, printLabel, printMeta, printTable } from "../fmeaPrint.js";
 import { formatDay } from "../dates.js";
 import { fmt3 } from "../fmea.js";
+import { formatNumber } from "../format.js";
 import { explorerPath } from "../assetTree.js";
 import "./Maintenance.css";
 import "../components/FmeaPanels.css";
@@ -40,7 +41,7 @@ export default function FmeaPrint() {
   const top = sheet?.positions?.[0];
   usePageTitle(top ? `${top.name} FME(C)A` : "FME(C)A");
   const [order, setOrder] = useState("tree");
-  const { columns, rows, left } = useMemo(() => (sheet ? printTable(sheet, order) : { columns: [], rows: [], left: [] }), [sheet, order]);
+  const { columns, rows, left, same } = useMemo(() => (sheet ? printTable(sheet, order) : { columns: [], rows: [], left: [], same: [] }), [sheet, order]);
   const meta = printMeta(sheet, sheet?.today ? formatDay(sheet.today) : null);
   return (
     <div className="app fm-print">
@@ -64,27 +65,32 @@ export default function FmeaPrint() {
         <EmptyState body="No functions or failure modes here yet. Add them on the Explorer's FME(C)A tab." />
       ) : (
         <>
+        {same.length > 0 && (
+          <p className="text-muted sm">On every row: {same.map((x) => `${x.label.toLowerCase()} ${x.label === "Operating time" ? formatNumber(x.value, { sig: 3 }) : ROUNDED.has(x.label) ? fmt3(x.value) : x.value}`).join(" · ")}.</p>
+        )}
         <div className="maint-scroll">
           <table className="table table-compact table-sticky">
             <thead>
-              <tr>{columns.map((h) => <th key={h} scope="col" className={NUMERIC.has(h) ? "num" : undefined}>{printLabel(h)}</th>)}</tr>
+              <tr>{columns.map((h) => <th key={h} scope="col" className={NUMERIC.has(h) ? "num" : undefined}>{printHead(h)}</th>)}</tr>
             </thead>
             <tbody>
-              {rows.map((r, i) => (
+              {rows.map((r, i) => (r.place != null ? (
+                <tr key={i} className="fm-place"><th scope="colgroup" colSpan={columns.length}>{r.place && <>{r.place} · </>}<span className="fm-place-fn">{r.fn}</span></th></tr>
+              ) : (
                 <tr key={i} className={r.mode ? undefined : "fm-fn"}>
                   {columns.map((h, c) => {
                     const v = r.cells[c];
                     // A failure mode with no criticality (a figure missing): a dash, as on the tab, never a number.
                     const none = h === "Mode criticality" && r.mode ? "–" : "";
-                    const text = v == null || v === "" ? none : ROUNDED.has(h) ? fmt3(v) : String(v);
+                    const text = v == null || v === "" ? none : ROUNDED.has(h) ? fmt3(v) : h === "Due date" ? formatDay(v) : String(v);
                     return <td key={h} className={NUMERIC.has(h) ? "num" : undefined}>{text}</td>;
                   })}
                 </tr>
-              ))}
+              )))}
             </tbody>
           </table>
         </div>
-        {left.length > 0 && <p className="text-muted sm">Not filled in, so not shown: {left.map(printLabel).join(", ")}.</p>}
+        <p className="text-muted sm">{LETTERS_NOTE}{left.length > 0 && ` Not filled in, so not shown: ${left.map(printLabel).join(", ")}.`}</p>
         </>
       )}
     </div>

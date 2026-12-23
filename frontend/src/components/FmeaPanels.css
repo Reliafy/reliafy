@@ -98,6 +98,9 @@
 .fm-print { max-width: none; }
 .fm-print thead th { white-space: nowrap; }
 .fm-print td { vertical-align: top; }
+/* A function's heading, with its position, over its failure modes. */
+.fm-print tr.fm-place th { background: var(--bg-subtle); color: var(--text); font-size: var(--fs-13); line-height: var(--lh-13); text-align: left; }
+.fm-place-fn { font-weight: 400; }
 .fm-print tr.fm-fn td { background: var(--bg-subtle); font-weight: 600; }
 .fm-print-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-3); }
 .fm-print-head h1 { margin: 0; font-size: var(--fs-20); line-height: var(--lh-20); }
@@ -112,8 +115,9 @@
   .fm-print thead th, .fm-print thead th.num { position: static; white-space: normal; }
   /* Every column on the page, whatever its paper: a figure's heading wraps too, and the narrower of the
      two papers (US Letter) no longer cuts off the last columns. Only a word longer than its column breaks. */
-  .fm-print th, .fm-print td { padding: var(--space-1) var(--space-0-5); min-width: 0 !important; overflow-wrap: break-word; }
+  .fm-print th, .fm-print td { padding: var(--space-1); min-width: 0 !important; overflow-wrap: break-word; }
   .fm-print table { width: 100%; }
   .fm-print tr { break-inside: avoid; }
+  .fm-print tr.fm-place { break-after: avoid; }
   .fm-print .maint-scroll { overflow: visible; }
 }
