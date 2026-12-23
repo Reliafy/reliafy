@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildProblem, designActions, explorerHere, hoursText, isDesignScope, itemTreePath, productViewPath, productPath,
-  itemsBuiltText, productRbds, productTab, productTreeIds, scopeTree,
+  buildProblem, builtText, designActions, explorerHere, hoursText, isDesignScope, itemTreePath, productViewPath, productPath,
+  itemsBuiltText, productRbds, productTab, productTreeIds, scopeTree, serialsOf, serialsText,
 } from "./products.js";
 
 // A plant, a product's design (d…) and an item's tree built from it (b…).
@@ -42,6 +42,22 @@ test("designs and built trees are left out of the whole Explorer, and shown alon
   const plain = { positions: positions.slice(0, 2) };
   assert.equal(scopeTree(plain), plain); // nothing to leave out: the same read
   assert.equal(scopeTree(null), null);
+});
+
+test("a build takes one serial, several one per line, or a run with its zeros kept", () => {
+  assert.deepEqual(serialsOf(" 0010 "), ["0010"]);
+  assert.deepEqual(serialsOf("ET4-001 to ET4-004"), ["ET4-001", "ET4-002", "ET4-003", "ET4-004"]);
+  assert.deepEqual(serialsOf("ET4-098 to 101"), ["ET4-098", "ET4-099", "ET4-100", "ET4-101"]);
+  assert.deepEqual(serialsOf("A1\nB2, A1;C3\n"), ["A1", "B2", "C3"]);
+  // Not a run: another prefix, or backwards. It's one serial, as typed.
+  assert.deepEqual(serialsOf("AB-1 to CD-4"), ["AB-1 to CD-4"]);
+  assert.deepEqual(serialsOf("0015 to 0010"), ["0015 to 0010"]);
+  assert.equal(buildProblem("1 to 51"), "At most 50 at a time.");
+  assert.equal(buildProblem("1 to 50"), null);
+  const counts = { positions: 4 };
+  assert.equal(builtText({ name: "Tug · 1", serial: "1", serials: ["1"], counts }), "Built Tug · 1: 4 positions, with the item (serial 1) fitted at the top.");
+  assert.equal(builtText({ serials: ["T1", "T2", "T3"], counts }), "Built 3 items (T1, T2 and T3): 4 positions each, with the item fitted at the top.");
+  assert.equal(serialsText(serialsOf("1 to 9")), "1, 2, … and 9");
 });
 
 test("on a design no failure report is filed", () => {

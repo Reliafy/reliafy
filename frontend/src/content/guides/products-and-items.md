@@ -51,7 +51,9 @@ under **⋯** at the end of the row):
   - **Built items**: the items built from it, with **Build an item…**: give
     the serial, the revision and the day it was built (or tick **Date
     unknown**; until you do, **Check** stays greyed and says so beside it),
-    check the positions it will make, then build. The item is
+    check the positions it will make, then build. For several built on the
+    same day, give their serials one per line, or a run such as *ET4-001 to
+    ET4-004* (up to 50 at a time). The item is
     fitted new on that day, so its age and its tasks count from it.
     To fit its parts, open the built item and use **Fit every empty
     position…** on its Summary: a new item in every empty position, on the

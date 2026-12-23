@@ -6,10 +6,10 @@ import { Link } from "react-router-dom";
 import { buildProductItem, createProduct, getDesignRollup } from "../api.js";
 import { Field, RoughDateField, fmtDate, roughDate, today } from "./MaintenanceParts.jsx";
 import FormModal from "./ui/FormModal.jsx";
-import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import { Checkbox, TextArea, TextInput } from "./ui/Controls.jsx";
 import { roughDateValue } from "../maintenanceFields.js";
 import { consequenceShort, isOpen, statusLabel } from "../failureReports.js";
-import { buildProblem, itemPagePath, itemTreePath, revText } from "../products.js";
+import { buildProblem, itemPagePath, itemTreePath, revText, serialsOf, serialsText } from "../products.js";
 import { nameMissing } from "../maintenanceText.js";
 import Loading from "./ui/Loading.jsx";
 import LoadFailed from "./LoadFailed.jsx";
@@ -113,26 +113,43 @@ export function BuildItemModal({ product, onClose, onDone }) {
   const onText = roughDateValue(on.text, on.precision);
   // Why Check is greyed, said beside it (FLT-J02: it was greyed with no word until a date was set).
   const problem = buildProblem(serial, { dated: unknown || !!onText });
+  const serials = serialsOf(serial);
+  const several = serials.length > 1;
   const submit = async () => {
-    const body = { serial: serial.trim(), rev: rev.trim(),
+    const body = { rev: rev.trim(),
                    ...(unknown ? { date_unknown: true } : onText ? { on: onText, from_precision: on.precision } : {}) };
+    // Several: every serial is checked before any is built, so one already used stops the lot.
     if (!preview) {
-      setPreview(await buildProductItem(product.id, { ...body, dry_run: true }));
+      const checked = [];
+      for (const each of serials) checked.push(await buildProductItem(product.id, { ...body, serial: each, dry_run: true }));
+      setPreview(checked[0]);
       return;
     }
-    onDone(await buildProductItem(product.id, { ...body, dry_run: false }));
+    const built = [];
+    try {
+      for (const each of serials) built.push(await buildProductItem(product.id, { ...body, serial: each, dry_run: false }));
+    } catch (e) {
+      if (!built.length) throw e;
+      // What's built stays built: the box keeps the ones still to do.
+      setSerial(serials.slice(built.length).join("\n"));
+      throw new Error(`Built ${serialsText(serials.slice(0, built.length))}. ${serials[built.length]} wasn't: ${e.message}`);
+    }
+    onDone({ ...built[built.length - 1], serials });
   };
   const c = preview?.counts;
   return (
-    <FormModal title={`Build an item: ${product.name}`} submitLabel={preview ? "Build item" : "Check"}
+    <FormModal title={`Build an item: ${product.name}`} submitLabel={preview ? (several ? `Build ${serials.length} items` : "Build item") : "Check"}
                pendingLabel={preview ? "Building…" : "Checking…"} canSubmit={!problem} missing={problem} onClose={onClose} onSubmit={submit}>
-      <Field label="Serial number" text={serial}><TextInput value={serial} onChange={change(setSerial)} autoFocus placeholder="e.g. 0010" /></Field>
+      <Field label="Serial number" help={`One, or several built on the same day: one per line, or a run such as 0010 to 0015.${several ? ` ${serials.length} here.` : ""}`}>
+        <TextArea rows={several ? Math.min(serials.length, 6) : 1} value={serial} onChange={change(setSerial)} autoFocus placeholder="e.g. 0010" />
+      </Field>
       <Field label="Revision"><TextInput value={rev} onChange={change(setRev)} /></Field>
       {!unknown && <RoughDateField label="Built on" value={on} onChange={setOn} max={today()} />}
       <Checkbox label="Date unknown" checked={unknown} onChange={(e) => setUnknown(e.target.checked)} />
       <p className="text-muted">The item is fitted new on this day and its positions start then, so its age and its tasks count from it.</p>
       {preview ? (
         <div className="pp-preview" aria-live="polite">
+          {several && <p>{serials.length} items: <strong>{serials.join(", ")}</strong>. Each is like the first:</p>}
           <p><strong>{preview.name}</strong>{preview.rev ? ` · ${revText(preview.rev)}` : ""}: {c.positions} {c.positions === 1 ? "position" : "positions"},
             {" "}{c.failure_modes} failure {c.failure_modes === 1 ? "mode" : "modes"} and {c.tasks} {c.tasks === 1 ? "task" : "tasks"} copied from the design,
             and the item (serial {preview.serial}{preview.item?.part ? `, part ${preview.item.part.part_number}` : ""}) fitted new at the top{preview.date_unknown ? " (date unknown)" : preview.built_on ? ` on ${fmtDate(preview.built_on)}` : ""}.</p>
@@ -142,7 +159,7 @@ export function BuildItemModal({ product, onClose, onDone }) {
           {c.positions > preview.positions.length && <p className="text-muted">and {c.positions - preview.positions.length} more.</p>}
         </div>
       ) : (
-        <p className="text-muted">Check first: it lists the positions it will make. Nothing is built until you press Build item.</p>
+        <p className="text-muted">Check first: it lists the positions it will make. Nothing is built until you press {several ? `Build ${serials.length} items` : "Build item"}.</p>
       )}
     </FormModal>
   );

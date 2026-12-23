@@ -23,7 +23,7 @@ import { BuildItemModal, DesignReports } from "./ProductPanels.jsx";
 import TreeSummary from "./TreeSummary.jsx";
 import { newPredictionPath } from "../predictions.js";
 import {
-  hoursText, itemPagePath, itemTreePath, itemsBuiltText, productRbds, revText,
+  builtText, hoursText, itemPagePath, itemTreePath, itemsBuiltText, productRbds, revText,
 } from "../products.js";
 import "../views/MaintenanceProducts.css";
 import LoadFailed from "./LoadFailed.jsx";
@@ -322,7 +322,7 @@ export default function ProductSummary({ row, version: treeVersion = 0, actions 
   const { product, error } = useProduct(row.key, `${treeVersion}:${version}`);
   const built = useCallback((out) => {
     setBuilding(false);
-    setSaid(`Built ${out.name}: ${out.counts.positions} positions, with the item (serial ${out.serial}) fitted at the top.`);
+    setSaid(builtText(out));
     setVersion((v) => v + 1);
   }, []);
   const facts = error ? <p className="field-error" role="alert">The product didn't load: {error}</p>

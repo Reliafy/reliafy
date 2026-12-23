@@ -2,6 +2,7 @@
 import { markFresh } from "../../freshRows.js";
 import { getProduct } from "../../api.js";
 import { filterOpen, withNewRow } from "../../assetTree.js";
+import { builtText } from "../../products.js";
 import { moveTargets } from "../../treeRowMenu.js";
 
 // After a change made in a dialog (a new row, a rename, a move, an item built, an event logged, a report filed): what's read again and said.
@@ -67,7 +68,7 @@ export function treeChanges(scope) {
   const built = (out) => {
     setBuildFor(null);
     load();
-    say(`Built ${out.name}: ${out.counts.positions} positions, with the item (serial ${out.serial}) fitted at the top.`, "ok");
+    say(builtText(out), "ok");
   };
   // An event logged: the tree read again (its work), and what it raised said.
   const eventLogged = (out) => {
