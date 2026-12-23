@@ -10,6 +10,7 @@ import FriendlyUnitSwitch, { useFriendlyUnit } from "./FriendlyUnit.jsx";
 import { dutyBasis, friendlyRange, friendlyText } from "../friendlyTime.js";
 import { csvFileName } from "../csv.js";
 import { currentInterval, optimumInterval, replacementCsvRows, sensitivityRange } from "../strategyExport.js";
+import { wholeYear } from "../strategyTools.js";
 import { StrategyPythonButton } from "./StrategyExport.jsx";
 
 // Presentational renderer for an optimal-replacement result — used by the live
@@ -93,7 +94,9 @@ export default function ReplacementResult({ result, name = null, actions = null,
   // The calendar reading uses the duty typed with the costs (6,000 h a year), and
   // says so; without one it says "if it runs all the time".
   const yearly = result.yearly;
-  const perYear = yearly?.use_per_year;
+  // A model in calendar time used all year: a year is a year, so there's no duty to say.
+  const allYear = yearly != null && yearly.use_per_year === wholeYear(unit);
+  const perYear = allYear ? undefined : yearly?.use_per_year;
   const basis = dutyBasis(perYear, unitInText(unit));
   const withBasis = (text) => (text ? `${text} ${basis}` : "");
   const ageAlso = pays ? withBasis(friendlyText(result.optimal_time, unit, friendly, undefined, perYear)) : "";
@@ -116,7 +119,8 @@ export default function ReplacementResult({ result, name = null, actions = null,
             // Four tiles at most: with the interval now and a fleet, the saving per unit is a row under Details.
             !savingInDetails && yearly?.saving_per_year != null && {
               label: "Saving a year, per unit", value: money(yearly.saving_per_year),
-              hint: `at ${formatWithUnit(yearly.use_per_year, unitInText(unit))} a year`,
+              hint: allYear ? `${money(yearly.cost_per_year)} a year against ${money(yearly.run_to_failure_per_year)} run to failure`
+                : `at ${formatWithUnit(yearly.use_per_year, unitInText(unit))} a year`,
             },
             yearly?.fleet_saving_per_year != null && {
               label: `Saving a year, ${formatNumber(yearly.units, { sig: 6 })} units`, value: money(yearly.fleet_saving_per_year),

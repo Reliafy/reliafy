@@ -2,6 +2,7 @@
 // saved analyses each tool makes, and why Calculate is greyed out.
 
 import { roundSig } from "./format.js";
+import { taskUnit } from "./rcmIntervals.js";
 // Each tool's saved-analysis kind and its guide.
 export const STRATEGY_TOOLS = {
   replacement: {
@@ -110,3 +111,9 @@ export function nextReplacementPrefill(start) {
   if (ages.length === 1 && every && ages[0] >= 0 && ages[0] < every) out.due = String(roundSig(every - ages[0], 6));
   return out;
 }
+
+// A year in a model's own unit when that's calendar time: 365.25 days, 12 months, 1 year. A year's use of
+// one of those is a year, so the cost a year needs nothing typed. null for hours, cycles, km: how much a
+// unit runs in a year is only known when it's said.
+const YEAR_OF = { days: 365.25, weeks: 365.25 / 7, months: 12, years: 1 };
+export const wholeYear = (unit) => YEAR_OF[taskUnit(unit)] ?? null;

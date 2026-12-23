@@ -83,3 +83,9 @@ test("Open in › Optimise fills in one unit's age, the plan and when it's due",
   assert.deepEqual(nextReplacementPrefill({ ages: [1, 2], replace_at: 180 }), { every: "180" });
   assert.deepEqual(nextReplacementPrefill(null), {});
 });
+
+test("a model in calendar time has a whole year's use; hours and cycles ask for it", async () => {
+  const { wholeYear } = await import("./strategyTools.js");
+  assert.deepEqual(["days", "Days", "weeks", "months", "years"].map(wholeYear), [365.25, 365.25, 365.25 / 7, 12, 1]);
+  assert.deepEqual(["hours", "flight hours", "cycles", "km", "", null].map(wholeYear), [null, null, null, null, null, null]);
+});

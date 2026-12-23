@@ -21,6 +21,7 @@ import {
 } from "../rcmIntervals.js";
 import { notesPf } from "../intervalBasis.js";
 import { roundSig } from "../format.js";
+import { wholeYear } from "../strategyTools.js";
 import Loading from "./ui/Loading.jsx";
 import Fold from "./ui/Fold.jsx";
 import Card from "./ui/Card.jsx";
@@ -561,6 +562,7 @@ function Result({ k, out, task, use, leftOut = null, meter = null, acts = null }
     );
   }
   const unit = taskUnit(out.unit);
+  const year = wholeYear(unit) !== 1 ? wholeYear(unit) : null; // a model in years says it already
   return (
     <Card size="inner" pad="sm" className="ivc-result" role="status">
       {/* Labelled figures, not the server's recommendation sentence. */}
@@ -569,6 +571,7 @@ function Result({ k, out, task, use, leftOut = null, meter = null, acts = null }
         <dl className="ivc-facts">
           <dt>Best age</dt><dd>{roundedWords(out.optimal_time, unit, use)}</dd>
           <dt>Cost rate</dt><dd>{money(out.optimal_cost_rate)} {perOne(unit)}, against {money(out.run_to_failure_cost_rate)} running to failure</dd>
+          {year && <><dt>Cost a year</dt><dd>{money(out.optimal_cost_rate * year)}, against {money(out.run_to_failure_cost_rate * year)} running to failure</dd></>}
           {yours && <><dt>Yours now</dt><dd>{yours}</dd></>}
         </dl>,
       )}

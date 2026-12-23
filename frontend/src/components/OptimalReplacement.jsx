@@ -4,7 +4,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import ModelPicker from "./ModelPicker.jsx";
 import ReplacementResult from "./ReplacementResult.jsx";
 import SaveAnalysisButton from "./SaveAnalysisButton.jsx";
-import { replacementMissing, strategyUnit } from "../strategyTools.js";
+import { replacementMissing, strategyUnit, wholeYear } from "../strategyTools.js";
 import { optimalReplacement } from "../api.js";
 import { analysisName, modelFromSearch } from "../modelNext.js";
 import { usableFor } from "../datasetFit.js";
@@ -64,9 +64,11 @@ export default function OptimalReplacement({ modelId = null, planned = null, unp
   const canRun = !missing;
   // A result whose inputs have since changed says so until Compute (as Failure finding does).
   const numOrNull = (v) => (String(v ?? "").trim() === "" ? null : Number(v));
+  // A model in calendar time: a year's use is a year, unless less is typed.
+  const year = wholeYear(strategyUnit(model, unit));
   const stale = !!inputs && (ranWith !== model || inputs.planned_cost !== Number(cp)
     || inputs.unplanned_cost !== Number(cu) || inputs.unit !== strategyUnit(model, unit)
-    || inputs.current_interval !== numOrNull(now) || inputs.use_per_year !== numOrNull(useYear) || inputs.units !== numOrNull(units));
+    || inputs.current_interval !== numOrNull(now) || inputs.use_per_year !== (numOrNull(useYear) ?? year) || inputs.units !== numOrNull(units));
 
   const run = async () => {
     setLoading(true);
@@ -81,7 +83,7 @@ export default function OptimalReplacement({ modelId = null, planned = null, unp
         unit: strategyUnit(model, unit),
         extras: model.extras || null,
         current_interval: num(now),
-        use_per_year: num(useYear),
+        use_per_year: num(useYear) ?? year,
         units: num(units),
         ...savedInputs(model),
       };
@@ -126,7 +128,7 @@ export default function OptimalReplacement({ modelId = null, planned = null, unp
             <QuantityInput label="Interval now" value={now} min="0" placeholder="optional" chars={8}
               unit={strategyUnit(model, unit) ? unitInText(strategyUnit(model, unit)) : undefined} onChange={setNow} />
           </Field>
-          <Field label="Use a year, per unit">
+          <Field label="Use a year, per unit" help={year ? "Blank: a whole year." : null}>
             <QuantityInput label="Use a year, per unit" value={useYear} min="0" placeholder="optional" chars={8}
               unit={strategyUnit(model, unit) ? unitInText(strategyUnit(model, unit)) : undefined} onChange={setUseYear} />
           </Field>

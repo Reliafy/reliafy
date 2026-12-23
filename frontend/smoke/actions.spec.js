@@ -818,6 +818,8 @@ test("a replacement interval calculated again offers to be saved again", async (
   await page.getByLabel(/^Unplanned/).fill("400");
   await page.getByLabel("Unit of the model's times").fill("days");
   await page.getByRole("button", { name: "Calculate", exact: true }).click();
+  // A life in days: a year's use is a year, so the cost a year is there with nothing typed for it.
+  await expect(page.locator(".result-summary:visible").first()).toContainText(/Saving a year, per unit\s*[$€][\d,.]+\s*[$€][\d,.]+ a year against [$€][\d,.]+ run to failure/);
   await page.getByRole("button", { name: "Save analysis" }).click();
   const name = `Saved again ${Date.now()}`;
   await page.getByRole("dialog").getByLabel("Name").fill(name);
