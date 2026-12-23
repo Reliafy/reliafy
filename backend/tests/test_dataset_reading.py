@@ -70,6 +70,16 @@ def test_the_guess_on_a_plant_sheet_and_its_z_guard():
                              "Z: Equipment class, Load, Site · not used: ID, Remarks")
 
 
+def test_a_column_that_counts_the_rows_is_not_a_covariate():
+    from backend.services import dataset_reading as dr
+
+    fact = {"name": "defect", "dtype": "int64", "n_unique": 85, "whole": True, "sample": 1}
+    assert dr.not_used_reason(fact, 85) == "a row number"
+    assert dr.not_used_reason({**fact, "sample": 40}, 85) is None
+    assert dr.not_used_reason({**fact, "n_unique": 12}, 85) is None
+    assert dr.not_used_reason({**fact, "whole": False, "dtype": "float64"}, 85) is None
+
+
 def test_normalize_checks_roles_against_the_columns():
     from backend.services import dataset_reading as dr
 

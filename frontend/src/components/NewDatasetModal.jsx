@@ -252,7 +252,7 @@ export default function NewDatasetModal({
     if (step === "enter" && enterMode === "paste" && text.trim()) return { text, noHeader, keep };
     return null;
   }, [step, picked, noHeader, enterMode, text, keep]);
-  const up = useUploadReading(readingSource);
+  const up = useUploadReading(readingSource, { events: repairable });
   // The split column has no role: it's left out of every dataset.
   const splitCol = split.active ? split.column : "";
   const lastSplit = useRef("");

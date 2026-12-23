@@ -10,7 +10,7 @@ import { SHEETS } from "./dataStepSheets.js";
 import { FAMILY_SHEETS } from "./dataStepFamilySheets.js";
 import { columnFacts, dataStepIssues, mappingFields, startingMapping } from "./lifeData.js";
 import {
-  datasetReading, setOneStream, emptyReading, fitFromReading, guessReading, itemRows, missingFor, notUsedReason, otherLives, readingIssues,
+  datasetReading, setOneStream, emptyReading, fitFromReading, eventsReading, guessReading, itemRows, missingFor, notUsedReason, otherLives, readingIssues,
   readingNotes, readingParts, readingPayload, readingText, readingWaiting, setRole, toggleZ, withoutColumn, zLine,
   READINGS_MAIN, READINGS_MORE, failedValues, lifeMapping,
 } from "./datasetReading.js";
@@ -482,4 +482,24 @@ test("one stream's failure modes are read as an item's would be", () => {
   assert.deepEqual([one.one_stream, one.e, one.not_used], [true, "failure_mode", []]);
   // Taken off again, the column stays where it is on show: nothing is undone behind the reader's back.
   assert.equal(setOneStream(one, false, facts).e, "failure_mode");
+});
+
+// Rows as /api/datasets/preview gives them: 85 defects numbered 1 to 85, each at its test hours.
+const DEFECTS = { columns: ["defect", "test_hours_when_found"], dtypes: ["int64", "float64"], blanks: [0, 0], values: [null, null],
+  n_unique: [85, 77], whole: [true, true], preview: [[1, 1], [2, 5], [3, 5]] };
+
+test("a row number isn't a covariate, and a plain defect log is ready for a repairable fit", () => {
+  const f = columnFacts(DEFECTS);
+  assert.equal(notUsedReason("defect", f.defect, 85), "a row number");
+  assert.equal(notUsedReason("defect", { ...f.defect, sample: 40 }, 85), null); // whole numbers that don't count the rows
+  assert.equal(notUsedReason("defect", { ...f.defect, nUnique: 12 }, 85), null);
+  const r = guessReading(DEFECTS.columns, f, 85);
+  assert.equal(r.x, "test_hours_when_found");
+  assert.deepEqual([r.z, r.not_used, r.one_stream, r.all_failed], [[], ["defect"], false, false]); // life data is still asked
+  const e = eventsReading(r, f, 85);
+  assert.deepEqual([e.one_stream, e.all_failed], [true, true]);
+  // A column that may name the system or the status is still asked about.
+  const sheet = { ...DEFECTS, columns: ["severity", "test_hours_when_found"], n_unique: [4, 77], values: [{ 1: 20, 2: 30, 3: 20, 4: 15 }, null] };
+  const g = columnFacts(sheet);
+  assert.equal(eventsReading(guessReading(sheet.columns, g, 85), g, 85).one_stream, false);
 });

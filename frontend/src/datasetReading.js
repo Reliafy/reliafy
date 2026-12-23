@@ -70,6 +70,11 @@ function isCodeColumn(fact = {}) {
   return vals.length > 0 && vals.every((v) => v === "0" || v === "1");
 }
 
+// A column that only counts the rows (1, 2, 3…: a defect number, a line number): whole numbers from 0 or 1, a
+// different one on every row.
+const isRowNumber = (fact, nRows) => isNumeric(String(fact?.dtype || "")) && fact.whole === true && nRows >= 5
+  && fact.nUnique != null && fact.nUnique >= nRows && (fact.sample === 0 || fact.sample === 1);
+
 // Why a column left over isn't a covariate by default, or null: it is one.
 // "one value", "a date", "an id" or "free text": one tap includes it anyway.
 export function notUsedReason(name, fact = {}, nRows = 0) {
@@ -82,6 +87,7 @@ export function notUsedReason(name, fact = {}, nRows = 0) {
   if (((ITEM_NAMES.test(w) || BARE_ID.test(w)) && !CATEGORY.test(w)) || (text && nu !== null && nRows > 1 && nu >= nRows)) {
     return "an id";
   }
+  if (isRowNumber(fact, nRows)) return "a row number";
   if (text && (FREE_TEXT_NAMES.test(w) || (nu !== null && nRows >= 6 && nu * 2 > nRows))) return "free text";
   const vals = fact.values ? Object.keys(fact.values).filter((v) => String(v).trim() !== "") : [];
   if (STATUS_NAMES.test(w) && !MODE_NAMES.test(w) && vals.length && vals.every((v) => CODES.has(String(v)))) return "a status";
@@ -198,6 +204,16 @@ export function guessReading(columns, facts, nRows) {
     return complete(m, tvcUnit(tvc) || g.unit, columns, facts, nRows, true);
   }
   return complete(g.mapping, g.unit, columns, facts, nRows);
+}
+
+// The first reading of a file opened from a repairable fit: rows of failures. With nothing in it that could name
+// a system or a status (a defect log: a number and the time each was found), every row is one stream and every
+// row failed; both show as ticks to take off. Any other column left over is asked about, as before.
+export function eventsReading(r, facts, nRows) {
+  if (!r?.x || r.i || r.c || r.xl || r.xr || r.m || r.e || r.z?.length) return r;
+  const plain = (c) => ["one value", "a date", "a row number", "free text"].includes(notUsedReason(c, facts[c], nRows));
+  if (!(r.not_used || []).every(plain)) return r;
+  return { ...r, one_stream: true, all_failed: true };
 }
 
 // A reading as a fit flow's life mapping (lifeData's EMPTY_MAPPING shape):

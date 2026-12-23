@@ -534,6 +534,14 @@ def _is_date(f: dict) -> bool:
                 or (not _numeric(dtype) and sample is not None and _DATE_VALUE.match(str(sample).strip())))
 
 
+def _row_number(f: dict, n_rows: int) -> bool:
+    """A column that only counts the rows (1, 2, 3…: a defect number, a line number): whole numbers from 0
+    or 1, a different one on every row."""
+    nu, sample = f.get("n_unique"), f.get("sample")
+    return (_numeric(str(f.get("dtype") or "")) and f.get("whole") is True and n_rows >= 5
+            and nu is not None and nu >= n_rows and sample in (0, 1) and not isinstance(sample, bool))
+
+
 def not_used_reason(f: dict, n_rows: int) -> str | None:
     """Why a column left over isn't offered as a covariate by default ("one
     value", "a date", "an id", "free text"), or None: it's a covariate. The
@@ -549,6 +557,8 @@ def not_used_reason(f: dict, n_rows: int) -> str | None:
     if ((_ITEM_NAMES.search(words) or _BARE_ID.search(words)) and not _CATEGORY.search(words)) or (
             not _numeric(dtype) and nu is not None and n_rows > 1 and nu >= n_rows):
         return "an id"
+    if _row_number(f, n_rows):
+        return "a row number"
     if not _numeric(dtype) and (_FREE_TEXT_NAMES.search(words) or (
             nu is not None and n_rows >= 6 and nu * 2 > n_rows)):
         return "free text"
