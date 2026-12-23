@@ -1,6 +1,7 @@
 import { useState } from "react";
 import RecurrentCalculator from "./RecurrentCalculator.jsx";
 import RecurrentAside, { CausesSide, GrowthModels } from "./RecurrentAside.jsx";
+import RecurrentReach from "./RecurrentReach.jsx";
 import RecurrentRelease from "./RecurrentRelease.jsx";
 import RecurrentOverhaul from "./RecurrentOverhaul.jsx";
 import OverhaulReplace from "./OverhaulReplace.jsx";
@@ -8,13 +9,19 @@ import RecurrentProjection from "./RecurrentProjection.jsx";
 import RecurrentDiagnostics from "./RecurrentDiagnostics.jsx";
 import RecurrentData from "./RecurrentData.jsx";
 import { CausesPlot, McfPlot, NextFailureView, RecurrentEffects } from "./RecurrentCharts.jsx";
-import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { TrialsModels, TrialsPlot, TrialsTable } from "./RecurrentTrials.jsx";
+import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { PlotCard, PlotPanel } from "./model/ModelLayouts.jsx";
-import { PLAN_LABELS, planViews, recurrentTabs, resolveRecurrentTab } from "../recurrentResults.js";
+import { planViews, recurrentTabs, resolveRecurrentTab } from "../recurrentResults.js";
 import EmptyState from "./ui/EmptyState.jsx";
 import { repairableRef } from "./ModelPicker.jsx";
+
+// "its growth projection", and "its MTBF and target".
+const planWords = (plans, view) => {
+  const words = plans.find((p) => p.value === view)?.label || "";
+  return /^[A-Z][a-z]/.test(words) ? words.charAt(0).toLowerCase() + words.slice(1) : words;
+};
 
 // A fitted recurrent-event (repairable-system) model in the model frame's
 // tabs (components/model/), those that apply:
@@ -23,7 +30,7 @@ import { repairableRef } from "./ModelPicker.jsx";
 //                       failure trials open on the reliability of each block [By block | Failures so far]
 //   Effects             what changes the failure rate (covariate models)
 //   Calculator          expected failures, failure rate and MTBF, at a time or over a window
-//   Plan ahead          [Next failure | Release time | Growth projection | Overhaul interval | Overhaul and replace]
+//   Plan ahead          [MTBF and target | Next failure | Release time | Growth projection | Overhaul interval | Overhaul and replace]
 //   Diagnostics         the trend, growth and fit checks (a fit to data)
 //   Data                what it was fitted to, and every parameter
 // ``modelId`` (a saved model) adds the tools that ask the server (the growth
@@ -46,6 +53,9 @@ export default function RecurrentResultView({
   const tab = asked.tab;
   const [causeView, setCauseView] = useState(first.view === "cause" ? "cause" : "all");
   const [plan, setPlan] = useState(() => (plans.some((p) => p.value === first.view) ? first.view : plans[0]?.value));
+  // The Calculator stays once opened, so what was typed in it survives a look at another tab.
+  const [calcOpened, setCalcOpened] = useState(tab === "calc");
+  if (tab === "calc" && !calcOpened) setCalcOpened(true);
   const setTab = (id) => {
     setOwn(id);
     onTab?.(id);
@@ -56,26 +66,19 @@ export default function RecurrentResultView({
   const onStats = tabs.some((t) => t.id === "diag") ? () => setTab("diag") : null;
   const onData = () => setTab("data");
 
+  const byBlock = !!r.trials?.blocks?.length;
+  const [trialsView, setTrialsView] = useState("blocks");
+
   // A software growth model: the share of the faults the testing is asked for.
   const [share, setShare] = useState(0.95);
 
   const planView = plans.some((p) => p.value === plan) ? plan : plans[0]?.value;
+  const reaching = tab === "plan" && planView === "reach";
+  const [reachOpened, setReachOpened] = useState(reaching);
+  if (reaching && !reachOpened) setReachOpened(true);
   let body = null;
   switch (tab) {
     case "failures": {
-      const byCause = causes && causeView === "cause";
-      const controls = causes && (
-        <SegmentedControl size="sm" label="Which failures" value={causeView} onChange={setCauseView}
-  const byBlock = !!r.trials?.blocks?.length;
-  const [trialsView, setTrialsView] = useState("blocks");
-
-                          options={[{ value: "all", label: "All failures" }, { value: "cause", label: "By cause" }]} />
-      );
-      body = (
-        <PlotPanel
-          sideClassName="rec-side"
-          plot={
-            <PlotCard controls={controls} className={!byCause && r.faults?.others?.length ? "rec-growth-plot" : undefined}>
       if (byBlock) {
         const blocks = trialsView === "blocks";
         body = (
@@ -96,6 +99,16 @@ export default function RecurrentResultView({
         );
         break;
       }
+      const byCause = causes && causeView === "cause";
+      const controls = causes && (
+        <SegmentedControl size="sm" label="Which failures" value={causeView} onChange={setCauseView}
+                          options={[{ value: "all", label: "All failures" }, { value: "cause", label: "By cause" }]} />
+      );
+      body = (
+        <PlotPanel
+          sideClassName="rec-side"
+          plot={
+            <PlotCard controls={controls} className={!byCause && r.faults?.others?.length ? "rec-growth-plot" : undefined}>
               {byCause ? <CausesPlot r={r} name={label} chosen={chosen} /> : <McfPlot r={r} name={label} share={share} />}
             </PlotCard>
           }
@@ -110,15 +123,14 @@ export default function RecurrentResultView({
     case "effects":
       body = <RecurrentEffects r={r} name={label} />;
       break;
-    case "calc":
-      body = <RecurrentCalculator r={r} name={label} modelId={modelId} />;
+    case "calc": // kept below, with the tools
       break;
     case "plan":
       if (planView === "next") body = <NextFailureView r={r} name={label} />;
       else if (!modelId && onSaveToPlan) {
         // Worked out on the saved model (the server reads it by id): save first, then it opens here.
         body = (
-          <EmptyState status title={`Save the model to work out its ${PLAN_LABELS[planView].toLowerCase()}`}
+          <EmptyState status title={`Save the model to work out its ${planWords(plans, planView)}`}
                       body="Plan ahead works on the saved model. Saving keeps this fit and opens it at Plan ahead."
                       actions={[{ id: "rec-save-plan", label: "Save to plan ahead", primary: true, onSelect: () => onSaveToPlan(planView) }]} />
         );
@@ -137,6 +149,11 @@ export default function RecurrentResultView({
   // view or tab.
   const tools = modelId && (
     <>
+      {reachOpened && plans.some((p) => p.value === "reach") && (
+        <div className="rec-plan-tool rec-plan-scroll" hidden={!reaching}>
+          <RecurrentReach modelId={modelId} unit={r.unit} name={label} shown={reaching} />
+        </div>
+      )}
       {plans.some((p) => p.value === "release") && (
         <div className="rec-plan-tool rec-plan-scroll" hidden={!(tab === "plan" && planView === "release")}>
           <RecurrentRelease modelId={modelId} unit={r.unit} name={label} needsLife={r.model?.id === "musa_okumoto"} />
@@ -183,6 +200,12 @@ export default function RecurrentResultView({
     >
       {body}
       {tools}
+      {calcOpened && (
+        <div className="rec-kept" hidden={tab !== "calc"}>
+          <RecurrentCalculator r={r} name={label} modelId={modelId}
+                               onReach={modelId && plans.some((p) => p.value === "reach") ? () => { setPlan("reach"); setTab("plan"); } : null} />
+        </div>
+      )}
     </ModelTabs>
   );
 }

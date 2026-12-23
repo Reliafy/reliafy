@@ -340,8 +340,10 @@ export const REC_TAB_LABELS = {
   data: "Data",
 };
 
-export const PLAN_LABELS = { next: "Next failure", release: "Release time", projection: "Growth projection", overhaul: "Overhaul interval",
+export const PLAN_LABELS = { reach: "MTBF and target", next: "Next failure", release: "Release time", projection: "Growth projection", overhaul: "Overhaul interval",
   replace: "Overhaul and replace" };
+
+const isTrialsClock = (r) => String(r?.unit || "").trim().toLowerCase() === "trials";
 
 // Whether the model was fitted to event data (not built from parameters).
 export const fittedToData = (r) => !r?.from_params && !!r?.mcf?.observed?.x?.length;
@@ -363,12 +365,16 @@ export function planViews(r, { modelId: savedId = null, paramsOnly = false, unsa
   const replace = overhaul && "replace";
   // A software growth Poisson process (not a fault-count model): the cheapest time to stop testing.
   const release = modelId && isSoftwareGrowth(r) && !r?.fault_count && "release";
+  // The MTBF against time and when it gets to a target: a rate that changes with time, so not a constant one.
+  const reach = modelId && familyOf(r) === "nhpp" && !r?.fault_count && r?.model?.id !== "hpp" && "reach";
+  const worse = r?.growth === "deteriorating" || (r?.growth === "stable" && r?.growth_basis?.estimate > r?.growth_basis?.no_trend);
   const ids = [
     familyOf(r) === "renewal" && (r?.next_failure?.units || []).length > 0 && "next",
     release,
-    ...(r?.growth === "deteriorating" || (r?.growth === "stable" && r?.growth_basis?.estimate > r?.growth_basis?.no_trend) ? [overhaul, replace, projection] : [projection, overhaul, replace]),
+    // Blocks of success or failure trials have no modes to project from and nothing to overhaul.
+    ...(r?.trials ? [reach] : worse ? [overhaul, replace, projection, reach] : [reach, projection, overhaul, replace]),
   ].filter(Boolean);
-  return ids.map((value) => ({ value, label: PLAN_LABELS[value] }));
+  return ids.map((value) => ({ value, label: value === "reach" && isTrialsClock(r) ? "Reliability and target" : PLAN_LABELS[value] }));
 }
 
 // The tabs of a repairable model's page, in order: [{ id, label }].
@@ -391,7 +397,7 @@ export function recurrentTabs(r, ctx = {}) {
 const REC_ALIASES = {
   mcf: ["failures", "all"], cause: ["failures", "cause"], "by cause": ["failures", "cause"],
   cov: ["effects"], covariates: ["effects"],
-  next: ["plan", "next"], "next failure": ["plan", "next"], release: ["plan", "release"], "release time": ["plan", "release"],
+  reach: ["plan", "reach"], target: ["plan", "reach"], next: ["plan", "next"], "next failure": ["plan", "next"], release: ["plan", "release"], "release time": ["plan", "release"],
   overhaul: ["plan", "overhaul"], projection: ["plan", "projection"], replace: ["plan", "replace"], "growth projection": ["plan", "projection"],
   gof: ["diag"], stats: ["diag"], trend: ["diag"], diagnostics: ["diag"], calculator: ["calc"],
 };

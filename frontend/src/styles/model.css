@@ -138,6 +138,9 @@
 .mf-result > .mf-before.rec-plan-bar { display: flex; }
 .rec-plan-tool { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .rec-plan-tool[hidden] { display: none; }
+/* The Calculator, kept once opened: the frame lays its parts out as if this weren't here. */
+.rec-kept { display: contents; }
+.rec-kept[hidden] { display: none; }
 .detail-panel.mf-l5.rec-plan-panel { grid-template-columns: minmax(0, 1fr) 320px; }
 .rec-plan-panel .gp-card .table { min-width: 620px; }
 .rec-plan-panel .gp-card .gp-mode { min-width: 110px; }
@@ -169,6 +172,7 @@
 .rec-map-note { margin: var(--space-2) 0 0; }
 @media (max-width: 720px) {
   .detail-panel .aside.mf-side.rec-plan-side { width: auto; }
+  .detail-panel.rec-reach > .mf-side { order: -1; } /* the target and its answer, then the chart */
   .rec-plan-before { min-height: 160px; }
 }
 /* Every distribution on the same data, in the fit-statistics dialog (#293). */

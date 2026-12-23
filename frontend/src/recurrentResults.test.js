@@ -97,18 +97,22 @@ test("recurrentTabs: only the tabs that apply, in order", () => {
 
 test("planViews: next failure, growth projection, overhaul where each applies", () => {
   // Deteriorating: the overhaul first; a growth test: the projection first.
-  assert.deepEqual(planViews(crow, { modelId: "m1" }).map((v) => v.value), ["overhaul", "replace", "projection"]);
+  assert.deepEqual(planViews(crow, { modelId: "m1" }).map((v) => v.value), ["overhaul", "replace", "projection", "reach"]);
   assert.deepEqual(planViews({ ...crow, growth: "improving" }, { modelId: "m1" }).map((v) => v.value),
-    ["projection", "overhaul", "replace"]);
+    ["reach", "projection", "overhaul", "replace"]);
+  // A constant rate gets to no target, and blocks of trials have nothing to overhaul.
+  assert.ok(!planViews({ ...crow, model: { id: "hpp" } }, { modelId: "m1" }).some((v) => v.value === "reach"));
+  assert.deepEqual(planViews({ ...crow, unit: "Trials", growth: "improving", trials: { blocks: [] } }, { modelId: "m1" }),
+    [{ value: "reach", label: "Reliability and target" }]);
   // Too few failures to be sure (its range includes 1), but a shape above 1: the overhaul still comes first.
   const unsure = (estimate) => planViews({ ...crow, growth: "stable", growth_basis: { estimate, no_trend: 1 } }, { modelId: "m1" })[0].value;
   assert.equal(unsure(1.83), "overhaul");
-  assert.equal(unsure(0.9), "projection");
+  assert.equal(unsure(0.9), "reach");
   const grp = { ...crow, family: "renewal", next_failure: { units: [{ system: "A" }] } };
   assert.deepEqual(planViews(grp, { modelId: "m1" }).map((v) => v.value), ["next", "projection"]);
   assert.deepEqual(planViews(grp).map((v) => v.value), ["next"]);
   assert.deepEqual(planViews({ ...crow, from_params: true }, { modelId: "m1", paramsOnly: true }).map((v) => v.value),
-    ["overhaul", "replace"]);
+    ["overhaul", "replace", "reach"]);
 });
 
 test("resolveRecurrentTab: ids, names and the old tab ids", () => {
@@ -398,10 +402,6 @@ test("a cause was last seen at its curve's last step, not where the record ends"
   assert.equal(lastStep(null), null);
 });
 
-test("on success or failure trials the rate is said as the reliability of a trial", () => {
-  const now = trialsReliability("Trials", 0.11942, 1, [0.0668, 0.214]);
-  assert.equal(trialsShare(now), "88.1%");
-  assert.equal(trialsRange(now), "78.6%–93.3%");
 test("trials one block a row are said as blocks, with their own first tab", () => {
   const r = { unit: "Trials", n_systems: 1, n_events: 21, end_of_observation: 100, rocof: 0.12, mtbf: 8.4, model: { id: "crow_amsaa", name: "Crow-AMSAA (NHPP)" },
     termination: { kind: "time", end: 100, source: "inspections" }, trials: { blocks: [{}, {}, {}, {}, {}], ahead: [] },
@@ -415,6 +415,10 @@ test("trials one block a row are said as blocks, with their own first tab", () =
   const next = trialsReliability("trials", 2.008, 20, [0.895, 3.28]);
   assert.equal(trialsShare(next), "90.0%");
   assert.equal(trialsRange(next), "83.6%–95.5%");
+test("on success or failure trials the rate is said as the reliability of a trial", () => {
+  const now = trialsReliability("Trials", 0.11942, 1, [0.0668, 0.214]);
+  assert.equal(trialsShare(now), "88.1%");
+  assert.equal(trialsRange(now), "78.6%–93.3%");
   assert.equal(trialsReliability("hours", 0.12), null); // a rate per hour isn't a chance
   assert.equal(trialsReliability("trials", 1.4), null); // nor is more than one failure a trial
   assert.equal(trialsReliability("trials", null), null);

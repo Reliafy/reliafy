@@ -413,6 +413,14 @@ the model at that tool.
 
 - **Next failure** (imperfect repair): each system's chance of running a further
   time without failing, from where its own history leaves it.
+- **MTBF and target** (minimal repair, a failure rate that changes with time): the
+  MTBF against time with its 90% range. Type an **MTBF to reach** for the time it gets
+  there, its range, and how much more test time that is than the data. In the growth plan
+  above, 500 hours is reached at 3,450 hours of test. The range has no upper end when more
+  than 5% of the curves the fit allows never get there. **Beside another model** draws another saved
+  repairable model on the same chart, so a growth test sits beside its plan, with
+  both MTBFs at the end of the data and both times to the target. For success or
+  failure trials the target is a reliability in %, and the answer a number of trials.
 - **Growth projection**: for a growth test, the MTBF the system reaches once the
   fixes for each failure mode are in (AMSAA-Crow, MIL-HDBK-189C). It needs a
   column naming each failure's mode, and you mark each mode as not fixed (A),

@@ -506,6 +506,29 @@ def calculate(
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
 
 
+@router.post("/recurrent/models/{model_id}/mtbf-target")
+def mtbf_target(
+    model_id: str, body: dict = Body(...),
+    session=Depends(get_session), ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """The model's MTBF against time with its 90% range, and when it gets to a target. JSON ``{target?, until?,
+    at?}``: ``target`` the MTBF, ``until`` how far the curve goes, ``at`` a time to give the MTBF at. Read-only,
+    not metered."""
+    from backend import recurrent_reach
+
+    doc, _ = access_service.fetch_readable(session, "recurrent_models", RecurrentModelDoc, model_id, ctx)
+    if doc is None or doc.id in ctx.hidden:
+        return JSONResponse(status_code=404, content={"detail": "Model not found."})
+    try:
+        live = recurrent_service.get_live_model(session, model_id, [*ctx.read_owners, doc.owner_id])
+        return JSONResponse(content=recurrent_reach.mtbf_target(
+            live, doc.results or {}, body.get("target"), until=body.get("until"), at=body.get("at")))
+    except recurrent_service.ModelNotFound:
+        return JSONResponse(status_code=404, content={"detail": "Model not found."})
+    except (FitError, ValueError, TypeError) as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+
+
 @router.post("/recurrent/models/{model_id}/next-failure")
 def next_failure(
     model_id: str, body: dict = Body(...),
