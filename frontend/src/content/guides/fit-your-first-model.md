@@ -393,11 +393,11 @@ short side, to 4,000 to 9,000 hours, keeping both surprise values inside it,
 and a note on the result says so. **Numbers, each with its own range or
 spread** are centred on the values you typed in the same way.
 
-A maker often gives a value and one number for how unsure it is: "45,000 hours,
-with a spread of 0.3 on the log scale". Under **Numbers, each with its own range
+A maker often gives a value and one number for how unsure it is: "26,000 hours,
+with a spread of 0.25 on the log scale". Under **Numbers, each with its own range
 or spread**, press **A spread on the log scale** and type both: the spread is the
 standard deviation of the value's natural log, and the 90% range it means shows
-beside it (27,500 to 73,700 hours).
+beside it (17,200 to 39,200 hours).
 
 Type an age beside **Reliability at**: the result gives the reliability and the
 chance of failure by then, each with its 90% one-sided bound, and the chance the

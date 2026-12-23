@@ -67,32 +67,32 @@ offers **Change the reading** instead of fitting.
 
 ### Several parts, or lines, at once
 
-Five parts' removals in one file don't need five fits. Keep them in one dataset and make the
-part the **Item (i)**: one repairable fit then lists every part under **Each part by itself** (it takes the
+The doors, motors and cables of a building's lifts in one log don't need three fits. Keep them in one dataset and
+make the part the **Item (i)**: one repairable fit then lists every part under **Each part by itself** (it takes the
 word from your column), with its own failure rate, the rate's exact 90% range, its failures in each half of its
 record and its trend test. Where the names are words, or months, the chart opens on **Rate of each part**: every
-rate with its range and a line at the average of them all; **All failures** draws them as one count. Where they were watched for different times (two of a part on every aircraft, one of another), choose
+rate with its range and a line at the average of them all; **All failures** draws them as one count. Where they were watched for different times (two doors on every lift, one motor), choose
 **Each its own** under **When did the record end?** and type each one's end. The figures for a part are the same as
 fitting it alone.
 
 ### A removal rate for each month, and an alert level
 
-Make the month the **Item**, count its hours from nought, and give it an end-of-record row at the hours flown in it.
-The chart then shows twelve monthly removal rates, each with its range, and a line at the average. Reliafy has no
-alert level of its own. To set one, fit the part's whole record, open **Calculator** and give a window of one
-month's hours: it says how many removals that rate gives in a month, and the range they fall in nine times in
+Make the month the **Item**, count its hours from nought, and give it an end-of-record row at the hours run in it.
+The chart then shows each month's failure or removal rate with its range, and a line at the average. Reliafy has no
+alert level of its own. To set one, fit the whole record, open **Calculator** and give a window of one
+month's hours: it says how many failures that rate gives in a month, and the range they fall in nine times in
 ten. The top of that range is one place to put the line.
 
 ### Units that never failed
 
-A removals or failure log only has rows for the units that failed. Fitted as it is, 14 removals from the
-10 pumps that had one read as 1.4 a pump, when 44 pumps were flying and the rate is 0.32 a pump. Put the other 34 in
+A removals or failure log only has rows for the units that failed. Fitted as it is, 9 failures from the
+6 lifts that had one read as 1.5 a lift, when the building has 25 and the rate is 0.36 a lift. Put the other 19 in
 **Systems with no failures** on the Model step (it needs **When did the record end?**), or give each an
 end-of-record row in the data. The rate per system, and what the model expects of each one, count them.
 
 ### One unit typed two ways
 
-`412` and `SN 00412` are different ids, so the fit counts two units and splits the failures between them. The result
+`Lift 7` and `LIFT-07` are different ids, so the fit counts two units and splits the failures between them. The result
 says which ids look like one, with **Read them as one system** beside it: it fits again with them together. The
 data keeps both spellings.
 

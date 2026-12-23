@@ -401,25 +401,24 @@ async function seedDesignRbds() {
       { name: "Landing", duration: 0.3, votes: { vote: 2 } },
     ],
   };
-  // A solar farm's export: four 250 kW inverters into a 1 MW transformer,
-  // against a 900 kW demand.
-  const inverter = (i, y) => rbdBlock(`inv${i}`, `Inverter ${i}`, 260, y,
-    { model: rbdE(8760), repair: rbdLN(3.9, 0.6), capacity: 250 });
-  const solar = {
+  // A paper mill's stock: three 60 m³/h pumps into one 180 m³/h cleaner,
+  // against a need of 150 m³/h.
+  const stock = (i, y) => rbdBlock(`p${i}`, `Stock pump ${i}`, 260, y,
+    { model: rbdE(2900), repair: rbdLN(3.2, 0.6), capacity: 60 });
+  const mill = {
     unit: "Hours", repairable: true,
-    nodes: [rbdIn, inverter(1, 0), inverter(2, 110), inverter(3, 220), inverter(4, 330),
-      rbdBlock("tx", "Transformer", 540, 165, { model: rbdE(80000), repair: rbdLN(5.8, 0.4), capacity: 1000 }),
+    nodes: [rbdIn, stock(1, 0), stock(2, 110), stock(3, 220),
+      rbdBlock("cl", "Cleaner", 540, 110, { model: rbdE(26000), repair: rbdLN(4.1, 0.4), capacity: 180 }),
       rbdOut(760)],
-    edges: rbdEdges([["input", "inv1"], ["input", "inv2"], ["input", "inv3"], ["input", "inv4"],
-      ["inv1", "tx"], ["inv2", "tx"], ["inv3", "tx"], ["inv4", "tx"], ["tx", "output"]]),
-    production: { demand: 900, unit: "kW", period: 8760 },
+    edges: rbdEdges([["input", "p1"], ["input", "p2"], ["input", "p3"], ["p1", "cl"], ["p2", "cl"], ["p3", "cl"], ["cl", "output"]]),
+    production: { demand: 150, unit: "m³/h", period: 8760 },
   };
   const save = async (name, graph) => (await api("/rbds", { name, graph })).id;
   return {
     train: await save("Cooling-water train", train),
     repairable: await save("Cooling-water train (repairable)", repairable),
     flight: await save("Flight in three phases", flight),
-    solar: await save("Solar farm export", solar),
+    mill: await save("Paper mill stock", mill),
   };
 }
 
@@ -578,7 +577,9 @@ async function calculate(page) {
   await page.locator(".rbd-tabs .tab", { hasText: /^Calculator$/ }).click();
   await wait(500);
   await page.getByRole("button", { name: /^Calculate$/ }).click();
-  await page.getByRole("button", { name: /^Recalculate$/ }).waitFor({ timeout: 60000 });
+  await wait(500);
+  // Its label comes back when the answer is in.
+  await page.getByRole("button", { name: /^Calculate$/ }).waitFor({ timeout: 60000 });
   await wait(2500);
 }
 // The model page's Calculator tab.
@@ -587,7 +588,7 @@ async function calculate(page) {
 async function fillPerDemand(page) {
   await page.getByLabel("Model name").fill("Relief valve — open on demand");
   for (let i = 0; i < 2; i++) await page.getByRole("button", { name: /Add a batch/ }).click();
-  const batches = [["Site A", 120, 1], ["Site B", 80, 0], ["Proof tests 2025", 46, 1]];
+  const batches = [["Site A", 120, 1], ["Site B", 80, 0], ["Proof tests 2025", 60, 1]];
   for (const [i, [label, demands, failures]] of batches.entries()) {
     await page.getByLabel(`Batch ${i + 1} name`).fill(label);
     await page.getByLabel("Checks or demands", { exact: true }).nth(i).fill(String(demands));
@@ -1057,22 +1058,22 @@ async function main() {
         await scrollTo(page.locator(".rbd-mission"), 40);
       } },
     // --- Production availability ---
-    { file: "production-01-capacity.png", url: `/systems/b/${fx.design?.solar}`, settle: 1600,
+    { file: "production-01-capacity.png", url: `/systems/b/${fx.design?.mill}`, settle: 1600,
       async act(page) {
-        await page.locator(".rbd-comp", { hasText: "Inverter 1" }).dblclick(); await wait(1200);
+        await page.locator(".rbd-comp", { hasText: "Stock pump 1" }).dblclick(); await wait(1200);
         // Scroll the dialog's body to its end, where the Capacity section is.
-        await page.locator(".modal summary", { hasText: /^Capacity/ }).first().evaluate((el) => {
+        await page.getByLabel("Capacity while it works").evaluate((el) => {
           let box = el.parentElement;
           while (box && box.scrollHeight <= box.clientHeight) box = box.parentElement;
           if (box) box.scrollTop = box.scrollHeight;
         });
         await wait(500);
       } },
-    { file: "production-02-result.png", url: `/systems/b/${fx.design?.solar}`, settle: 1400,
+    { file: "production-02-result.png", url: `/systems/b/${fx.design?.mill}`, settle: 1400,
       async act(page) {
         await calculate(page);
         await page.locator(".rbd-production-body").waitFor({ timeout: 30000 }); await wait(1000);
-        await page.locator(".rbd-production summary").click(); await wait(1500);
+        await page.locator(".rbd-production").getByText("Capacity distribution and details").click(); await wait(1500);
         await scrollTo(page.locator(".rbd-production"), 40);
       } },
     // --- Costs, intervals and what to improve ---

@@ -54,8 +54,8 @@ one.
 ## 4. A guarantee on output or energy
 
 With no capacities on the blocks, the target counts the hours the system is up.
-A solar farm with one inverter of four down is up, but short of power, so a
-contract on energy needs the output counted instead.
+A paper mill with one stock pump of three down is up, but short of stock, so a
+contract on output needs the output counted instead.
 
 1. Give each block its **Capacity**, as in
    [Measure production, not just uptime](/guides/production-availability).
@@ -64,19 +64,19 @@ contract on energy needs the output counted instead.
 
 The answer then has two chances, each saying what it counts:
 
-- **Chance a year falls below 97%, by output**: what the year delivers, as a
+- **Chance a year falls below 98%, by output**: what the year delivers, as a
   share of the demand (of the full output with no demand set). An hour at half
   output counts as half.
-- **Chance a year falls below 97%, by hours**: the hours with any output at all.
+- **Chance a year falls below 98%, by hours**: the hours with any output at all.
   An hour at half output counts in full.
 
-The years are drawn by output; **Hours with any output against 97%**, under them, opens the
+The years are drawn by output; **Hours with any output against 98%**, under them, opens the
 same picture by hours. **Compare with…** counts the chance on the same simulated years as the answer, so
 this diagram's figure is the same in both.
 
-They can be far apart. Four inverters failing every 4,380 hours and repaired in
-66.7, feeding a transformer that fails every 43,800 hours and is repaired in
-87.8, miss 97% in about 8.4% of years by output and about 1.2% by hours. A
+They can be far apart. Three pumps, each failing every 2,900 hours and repaired in
+29, feeding a cleaner that fails every 26,000 hours and is repaired in 65, miss 98%
+in about 12% of years by output, against all three pumps' output, and about 3% by hours. A
 penalty is priced on the hours.
 
 ## 5. Price it, or change it

@@ -130,11 +130,11 @@ twice is read as a failure at exactly that time, and the step says so.
 ## Left censoring: already failed when first observed
 
 If a unit had already failed by the time you first checked, you know only that
-its life was *less than* that time. A crack found at a 6,000-hour check began
-some time before it, not at 6,000 hours.
+its life was *less than* that time. A seal found leaking at its 500-hour inspection
+began to leak some time before it, not at 500 hours.
 
 A status in words needs no codes: under **Failed or still running**, press
-**−1 found failed** beside the value ("finding", say). In a column of codes,
+**−1 found failed** beside the value ("leaking", say). In a column of codes,
 flag the row with `-1`. The count under the reading then says how many were
 found failed.
 
@@ -166,11 +166,13 @@ as **Observed from (tl)**.
 
 The other common case is one period's records: the failures of the last year, with the units in service today as
 still running. Units that failed before the year began aren't in it, but the ones that survived to it are, counted from
-new, so the life comes out too long. A year of 12 failures and 54 units still running, 257,998 hours in all, gives a
-B10 of 4,020 hours; but only 61,300 hours were run that year, and with each unit watched from its age on the first day the B10
-is 2,630. The Model step shows the hours the rows add up to, beside the counts, and under **Do the rows cover one period only?**
-sets them against the hours run in the period. Where the rows hold far more, give each unit's age at the start of the
-period (0 for one installed since) in a column and read it as **Observed from (tl)**.
+new, so the life comes out too long. Forty machines running 1,200 hours each in a year, with 13 failures of a part, give 53 rows and 139,286 hours in all, and a
+B10 of 3,020 hours; but only 48,000 hours were run that year, and with each part watched from its age on the first day the B10
+is 2,050. Where at least as many units are still running as failed, the Model step asks **Do the rows cover one period only?**
+Answer **Yes, one period** and type the hours run in it: they're set against the hours the rows add up to. Where the rows
+hold far more, give each unit's age at the start of the
+period (0 for one installed since) in a column and read it as **Observed from (tl)**. Nothing changes by itself: until the
+question is answered, the fit and the saved model say so beside the life.
 
 ## Counts
 

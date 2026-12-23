@@ -956,7 +956,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
           {onPerDemand && (
             <div className="perdemand-cta">
               <span className="text-muted m-0">
-                Counts, not times (1 finding in 46 checks, 2 failed starts in 120)?
+                Counts, not times (3 leaks in 150 inspections, 2 jams in 400 openings)?
               </span>
               <button type="button" className="secondary" onClick={() => onPerDemand()}>
                 Per check or demand
