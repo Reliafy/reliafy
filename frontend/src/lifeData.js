@@ -49,7 +49,7 @@ export function mappingFields(mapping) {
 // isn't one, for a message.
 export function columnFacts(csv) {
   const { columns = [], dtypes, blanks, values, n_unique: nUnique, whole, nonpositive, low_rows: lowRows, bad_numbers: badNumbers,
-    value_totals: valueTotals, preview = [] } = csv || {};
+    value_totals: valueTotals, years, preview = [] } = csv || {};
   return Object.fromEntries(
     columns.map((name, i) => {
       const sample = preview.map((r) => r[i]).filter((v) => v !== null && v !== "");
@@ -61,6 +61,7 @@ export function columnFacts(csv) {
         totals: valueTotals?.[i] ?? null,
         whole: whole?.[i] ?? (decimal !== undefined ? false : undefined), decimal,
         nonpositive: nonpositive?.[i] ?? null,
+        years: !!years?.[i], // calendar years ("install_year"): when, not how long
         lowRows: lowRows?.[i] ?? null,
         // A column of numbers held back by a few cells that aren't numbers: { n, cells: [{ row, value }], values }.
         badNumbers: badNumbers?.[name] ?? null,
@@ -647,7 +648,10 @@ export function dataStepIssues(mapping, facts, nRows, unit = undefined, { kind =
   const itemLike = (col) => ITEM_LIKE.test(String(col).replace(/[_\-.]+/g, " "))
     || (f(col).n_unique != null && nRows > 0 && f(col).n_unique < nRows);
   // ``short``: the same problem in a line, for the footer (the whole note is beside the selector).
-  const dates = (col) => ({
+  const dates = (col) => (f(col).years ? {
+    col, kind: "dates", short: `“${col}” holds calendar years, not ages`,
+    text: `“${col}” holds calendar years${sample(col)}, not how long each one ran. Pick a column of ages, or upload the file again as a new dataset: it works the ages out from the years. If they are ages, rename the column.`,
+  } : {
     col, kind: "dates", short: `“${col}” holds dates, not numbers`,
     text: dateInsteadOfTime(`“${col}” holds dates${sample(col)}`, kind === "readings" ? { to: "each reading" } : {}),
   });

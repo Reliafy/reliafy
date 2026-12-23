@@ -69,3 +69,30 @@ test("cells keep their commas and quotes, and a name already taken gets a number
   assert.equal(out.column, "Days since 1 Jan 2024 (2)");
   assert.equal(rows(out)[1], '"Seal, ""outer""",2024-01-03,x,2');
 });
+
+// A register of pumps by the year each went in and came out, as a utility keeps one.
+const REGISTER = "position,site,install_year,replaced_year\nPS-01,North,2003,2021\nPS-01,North,2021,\nPS-02,South,1998,1998\n";
+
+test("columns of calendar years are dates too, by their names and their values", () => {
+  assert.deepEqual(dateColumns(REGISTER), [
+    { name: "install_year", years: true, order: "", first: "1998", last: "2021", blanks: 0 },
+    { name: "replaced_year", years: true, order: "", first: "1998", last: "2021", blanks: 1 },
+  ]);
+  // Hours that happen to look like years, and an age in years, are lengths of time.
+  assert.deepEqual(dateColumns("hours,age_years,year_no\n1998,12,1\n2004,15,2\n"), []);
+});
+
+test("ages from calendar years: blank is still running, and in and out in one year counts half", () => {
+  const out = addDays(REGISTER, { date: "replaced_year", from: { kind: "column", column: "install_year" }, until: "2026", years: true });
+  assert.deepEqual([out.column, out.status, out.n, out.running, out.half, out.problem],
+    ["Years from install_year to replaced_year", "Status from years", 3, 1, 1, null]);
+  assert.match(out.text, /PS-01,North,2003,2021,18,failed\nPS-01,North,2021,,5,running\nPS-02,South,1998,1998,0.5,failed/);
+  const surveys = "spool,survey_year,thickness_mm\nSP-01,2016,11.86\nSP-01,2020,11.14\n";
+  const read = addDays(surveys, { date: "survey_year", from: { kind: "start", day: "1998" }, years: true });
+  assert.deepEqual([read.column, read.n], ["Years since 1998", 2]);
+  assert.match(read.text, /SP-01,2016,11.86,18\n/);
+  assert.equal(addDays(surveys, { date: "survey_year", from: { kind: "start", day: "2018" }, years: true }).problem,
+    "The first year, 2016, is before the start year.");
+  const back = addDays(REGISTER.replace("2003,2021", "2003,2001"), { date: "replaced_year", from: { kind: "column", column: "install_year" }, until: "2026", years: true });
+  assert.match(back.problem, /“2001” is before the date it's counted from \(“2003”\)\. Check those years/);
+});

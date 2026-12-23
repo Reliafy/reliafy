@@ -60,7 +60,7 @@ function UploadNew({ onPick }) {
 function describe(part) {
   if (!part) return null;
   const facts = columnFacts({ columns: part.columns, dtypes: part.dtypes, blanks: part.blanks, values: part.values,
-                              n_unique: part.n_unique, whole: part.whole, preview: part.preview });
+                              n_unique: part.n_unique, whole: part.whole, years: part.years, preview: part.preview });
   return { ...part, facts, described: part.columns.map((c) => ({ name: c, ...facts[c] })) };
 }
 

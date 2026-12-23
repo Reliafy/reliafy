@@ -546,3 +546,22 @@ test("groups whose failures were found at inspections are compared by the window
   await page.getByRole("combobox", { name: "Model", exact: true }).click();
   await expect(page.getByRole("option", { name: /Cox PH.*needs exact failure ages/ }).first()).toBeDisabled();
 });
+
+test("install and replaced years become ages, and a blank one is still running", async ({ page, problems }) => {
+  await open(page, "/models/new?mode=data");
+  await page.getByText("Upload a file", { exact: true }).first().click();
+  await page.locator('input[type="file"]').first().setInputFiles(csv("register.csv", "position,site,install_year,replaced_year\n"
+    + "PS-01,North,2003,2021\nPS-01,North,2021,\nPS-02,South,1998,2015\nPS-02,South,2015,\nPS-03,North,2001,2009\nPS-03,North,2009,2020\n"));
+  const dialog = page.getByRole("dialog");
+  const ages = dialog.getByRole("region", { name: "Get the ages from the years" });
+  await expect(ages.getByText("2 rows have no replaced_year: read as still running in this year.")).toBeVisible({ timeout: 20_000 });
+  // No year is taken for an age: the time waits to be picked.
+  await expect(dialog.getByRole("combobox", { name: /^Time .* \(x\)$/ })).toContainText("pick a column");
+  await ages.getByLabel("Still running in").fill("2026");
+  await ages.getByRole("button", { name: "Add the ages" }).click();
+  await expect(dialog.getByText("Added “Years from install_year to replaced_year” to 6 rows, 2 of them still running.")).toBeVisible({ timeout: 20_000 });
+  await expect(dialog.getByText("Read as 4 failed · 2 still running")).toBeVisible();
+  await dialog.getByRole("button", { name: "Create dataset" }).click();
+  await expect(page.getByText("Years from install_year to replaced_year (years)").first()).toBeVisible({ timeout: 20_000 });
+  await expectHealthy(page, problems, { label: "ages from years" });
+});

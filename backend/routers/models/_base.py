@@ -92,6 +92,7 @@ def _measurements_detail(dataset) -> dict | None:
         "blanks": preview.get("blanks"),
         "values": preview.get("values"),
         "whole": preview.get("whole"),
+        "years": preview.get("years"),
     }
 
 
@@ -170,6 +171,7 @@ def _dataset_detail(dataset, session, ctx: AccessCtx) -> dict:
         "blanks": preview.get("blanks"),
         "values": preview.get("values"),
         "whole": preview.get("whole"),
+        "years": preview.get("years"),
         "nonpositive": preview.get("nonpositive"),
         "low_rows": preview.get("low_rows"),
         "bad_numbers": preview.get("bad_numbers"),

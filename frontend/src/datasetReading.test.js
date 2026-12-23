@@ -515,3 +515,16 @@ test("an entry age left out is pointed out, with the reading that uses it silent
   assert.deepEqual([lateEntryNote(off, sheet.columns, f).col, lateEntryNote(off, sheet.columns, f).row], ["entry_age_days", "tl"]);
   assert.equal(lateEntryNote(off, ["exit_age_days", "failed"], f), null);
 });
+
+test("a calendar year is when, not how long: no role takes it, and the note says where the ages come from", () => {
+  const sheet = { columns: ["position", "site", "install_year", "replaced_year"], n_rows: 30, n_unique: [20, 2, 14, 9],
+    preview: [["PS-01", "North", 2003, 2021]], dtypes: ["str", "str", "int64", "float64"], blanks: [0, 0, 0, 12],
+    values: [null, { North: 16, South: 14 }, null, null], whole: [null, null, true, true], years: [false, false, true, true] };
+  const facts = columnFacts(sheet);
+  const r = guess(sheet);
+  assert.deepEqual([r.x, r.i, r.z, r.not_used], ["", "position", ["site"], ["install_year", "replaced_year"]]);
+  assert.match(readingIssues(r, facts, 30, { dates: "years" })[0].text, /^Add the ages with “Get the ages from the years” above/);
+  const picked = readingIssues({ ...r, x: "install_year", all_failed: true }, facts, 30, { dates: "years" });
+  assert.match(picked[0].text, /^“install_year” holds calendar years, not how long each one ran\. Add the ages/);
+  assert.match(readingIssues({ ...r, x: "install_year", all_failed: true }, facts, 30)[0].text, /it works the ages out from the years\. If they are ages, rename the column\.$/);
+});

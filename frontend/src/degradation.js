@@ -139,6 +139,9 @@ export function degradationIssues(csv, mapping) {
   if (!mapping.i) out.push({ row: "i", text: `Pick a column for ${roleName("i")}: which item each reading belongs to.` });
   if (!mapping.x) out.push({ row: "x", text: pickValue("readings") });
   if (!mapping.y) out.push({ row: "m", text: `Pick a column for ${roleName("m")}: the measured value.` });
+  if (mapping.x && csv?.years?.[(csv.columns || []).indexOf(mapping.x)]) {
+    out.push({ row: "x", text: `“${mapping.x}” holds calendar years, not ages. Upload the file here again: it works each reading's age out from the year the items went in.` });
+  }
   const cols = [mapping.i, mapping.x, mapping.y].filter(Boolean);
   if (new Set(cols).size < cols.length) out.push({ row: "m", text: `${roleNames(["i", "x", "m"], "readings")} must be three different columns.` });
   const items = distinctCount(csv, mapping.i);

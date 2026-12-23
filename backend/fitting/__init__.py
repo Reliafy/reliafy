@@ -117,7 +117,7 @@ from backend.fitting.files import (
     _PROBLEM_ROWS_NAMED, time_row_problems, _problem_cell, missing_times_message, _THOUSANDS, _PLAIN,
     _DECIMAL_COMMA, _grouped, _number_reading, _BAD_CELLS_SHARE, _BAD_CELLS_NAMED, _BAD_VALUES_KEPT,
     _reads_as_number, _bad_number_cells, bad_number_message, read_formatted_numbers, _is_number, first_row_is_data,
-    header_guess, HEADER_HINT, SHEET_HEADER_HINT, HEADER_PREVIEW_HINT, with_generic_header, _whole_column, preview,
+    header_guess, HEADER_HINT, SHEET_HEADER_HINT, HEADER_PREVIEW_HINT, with_generic_header, _whole_column, calendar_years, preview,
     _low_rows, _value_totals, _few_values, _status_label, _status_key,
 )
 from backend.fitting.censoring import (

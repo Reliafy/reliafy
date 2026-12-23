@@ -19,7 +19,7 @@
 import {
   EMPTY_MAPPING, dataStepIssues, guessMapping, guessStatus, issueRow, pickRange, pickValue, savedMapping, startingMapping,
 } from "./lifeData.js";
-import { countsFailures, guessLateEntry, guessUnit, isDateColumn, isNumeric, saysOutcome } from "./datasetGuess.js";
+import { countsFailures, guessLateEntry, guessUnit, isDateColumn, isNumeric, namedTime, saysOutcome } from "./datasetGuess.js";
 import { guessTvc, tvcUnit } from "./tvcData.js";
 import { cleanUnit, defaultSecondUnit } from "./twoClocks.js";
 import { roleLetter, roleName, rolePlainName } from "./roleNames.js";
@@ -85,6 +85,7 @@ export function notUsedReason(name, fact = {}, nRows = 0) {
   if (nu !== null && nu <= 1) return "one value";
   const dtype = String(fact.dtype || "");
   const text = !isNumeric(dtype);
+  if (fact.years) return "a calendar year";
   if (isDateColumn(name, fact)) return "a date";
   if (((ITEM_NAMES.test(w) || BARE_ID.test(w)) && !CATEGORY.test(w)) || (text && nu !== null && nRows > 1 && nu >= nRows)) {
     return "an id";
@@ -165,7 +166,7 @@ function complete(mapping, unit, columns, facts, nRows, timeVarying = false) {
   if (!r.tr && !timeVarying) {
     // A 0/1 column is never a time: one named like an end of record
     // ("end_of_record": 1 on each system's last row) is the status (SWR-J05).
-    const ends = columns.filter((c) => !used.has(c) && isNumeric(facts[c]?.dtype) && END_NAMES.test(words(c)));
+    const ends = columns.filter((c) => !used.has(c) && !facts[c]?.years && isNumeric(facts[c]?.dtype) && END_NAMES.test(words(c)));
     const flag = ends.find((c) => isCodeColumn(facts[c]));
     if (flag && !r.c) {
       r.c = flag;
@@ -199,12 +200,18 @@ function complete(mapping, unit, columns, facts, nRows, timeVarying = false) {
 // The app's first reading of a sheet: lifeData's guessMapping for the life
 // roles, then the item, readings and Z. ``facts``: lifeData.columnFacts.
 export function guessReading(columns, facts, nRows) {
-  const g = guessMapping(columns, facts, nRows);
+  // Calendar years say when, not how long: no role takes them, and the dialog works the ages out (DatesToDays).
+  const timed = columns.filter((c) => !facts[c]?.years);
+  const g = guessMapping(timed, facts, nRows);
   // Start and stop rows of items (covariates over time, #60), as the Data step reads them.
-  const tvc = guessTvc(columns, facts, nRows);
+  const tvc = guessTvc(timed, facts, nRows);
   if (tvc) {
     const m = { ...g.mapping, i: tvc.i, x: "", xl: tvc.xl, xr: tvc.xr, n: "", tl: "", tr: "", e: "", u: "" };
     return complete(m, tvcUnit(tvc) || g.unit, columns, facts, nRows, true);
+  }
+  // Years, and no column named like a time: the first number left is a measurement, not an age.
+  if (timed.length < columns.length && g.mapping.x && !namedTime(g.mapping.x)) {
+    return complete({ ...g.mapping, x: "" }, "", columns, facts, nRows);
   }
   return complete(g.mapping, g.unit, columns, facts, nRows);
 }
@@ -214,7 +221,7 @@ export function guessReading(columns, facts, nRows) {
 // row failed; both show as ticks to take off. Any other column left over is asked about, as before.
 export function eventsReading(r, facts, nRows) {
   if (!r?.x || r.i || r.c || r.xl || r.xr || r.m || r.e || r.z?.length) return r;
-  const plain = (c) => ["one value", "a date", "a row number", "free text"].includes(notUsedReason(c, facts[c], nRows));
+  const plain = (c) => ["one value", "a date", "a calendar year", "a row number", "free text"].includes(notUsedReason(c, facts[c], nRows));
   if (!(r.not_used || []).every(plain)) return r;
   return { ...r, one_stream: true, all_failed: true };
 }
@@ -306,6 +313,7 @@ export function likelyCounts(r, facts = {}, nRows = 0) {
 }
 
 const DAYS_ABOVE = "Add the days with “Get the days from the dates” above, or pick a column of hours, cycles or km.";
+const YEARS_ABOVE = "Add the ages with “Get the ages from the years” above, or pick a column of hours, cycles, km or ages.";
 
 // What stops a reading being saved, each beside the selector it concerns:
 // [{ col, row, text }]. x and c are required (c: a status column, or "every
@@ -327,7 +335,7 @@ export function readingIssues(r, facts, nRows, { readings = false, need = [], ev
   }
   const range = !!(r.xl || r.xr);
   if (!r.x && !range) {
-    const text = dates ? DAYS_ABOVE : pickValue(kind);
+    const text = dates === "years" ? YEARS_ABOVE : dates ? DAYS_ABOVE : pickValue(kind);
     out.push(readings ? { col: null, row: "x", text } : { col: null, row: "x", short: text,
       text: dates ? text : `${text}${pickRange(kind)} Every model is built on it, so the dataset can't be saved without it.` });
   }
@@ -351,6 +359,7 @@ export function readingIssues(r, facts, nRows, { readings = false, need = [], ev
       // A dataset keeps its failure modes beside ranges and an end of record:
       // only a fit by failure mode needs exact values, and its own step says so.
       if (i.kind === "mode-exact") continue;
+      if (i.kind === "dates" && dates === "years") { out.push({ ...i, row: "x", text: `“${i.col}” holds calendar years, not how long each one ran. ${YEARS_ABOVE}` }); continue; }
       if (i.kind === "dates" && dates) { out.push({ ...i, row: "x", short: `“${i.col}” holds dates: add the days from them above`, text: `“${i.col}” holds dates, not numbers. ${DAYS_ABOVE}` }); continue; }
       out.push({ ...i, row: i.row || issueRow(i, mapping) });
     }

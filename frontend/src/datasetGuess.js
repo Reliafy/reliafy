@@ -354,6 +354,14 @@ const DATE_VALUES = [
   /^\d{1,2}[ -](jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[ ,-]+\d{2,4}$/i,
   /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2},? \d{4}$/i,
 ];
+export const namedTime = (name) => TIME_WORDS.test(words(name));
+
+// Named for a calendar year ("install_year", "Replaced"), not for a length of time ("age_years"). The server's
+// rule (calendar_years in backend/fitting/files.py), with every value a whole number from 1900 to 2100.
+const YEAR_NAME = /\b(year|yr|installed|install|commissioned|built|manufactured|made|fitted|replaced|removed|retired|surveyed|survey)\b/i;
+const LENGTH_NAME = /\b(age|ages|years|yrs|hours?|hrs?|days?|weeks?|months?|cycles?|km|kms|miles?|minutes?|starts?|landings?|life|per)\b/i;
+export const namedYear = (name) => YEAR_NAME.test(words(name)) && !LENGTH_NAME.test(words(name));
+export const looksLikeYear = (cell) => /^(19\d\d|20\d\d|2100)(\.0+)?$/.test(String(cell ?? "").trim());
 export const looksLikeDate = (cell) => DATE_VALUES.some((rx) => rx.test(String(cell ?? "").trim()));
 
 // A column of dates: by its type, its name (as text) or its values. ``fact``: lifeData.columnFacts'.
@@ -364,12 +372,13 @@ export function isDateColumn(name, fact = {}) {
 
 // Whether the cells themselves are dates, whatever the column is called.
 export function holdsDates(fact = {}) {
+  if (fact?.years) return true;
   const dtype = String(fact?.dtype || "");
   return /date|time/.test(dtype) || (!isNumeric(dtype) && fact?.sample != null && looksLikeDate(fact.sample));
 }
 
 // A column's type in a preview: a date where it holds dates, though they were read as text.
-export const columnTypeLabel = (fact = {}) => (holdsDates(fact) ? "date" : dtypeLabel(fact?.dtype));
+export const columnTypeLabel = (fact = {}) => (fact?.years ? "year" : holdsDates(fact) ? "date" : dtypeLabel(fact?.dtype));
 
 // A pandas dtype in plain words, for a preview's column heads.
 export function dtypeLabel(dtype) {

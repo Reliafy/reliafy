@@ -334,6 +334,7 @@ def facts_of(preview: dict) -> tuple[list[str], dict, int]:
 
     facts = {c: {"name": c, "dtype": at("dtypes", i, "object"), "blanks": at("blanks", i, 0) or 0,
                  "values": at("values", i), "n_unique": at("n_unique", i), "whole": at("whole", i),
+                 "years": bool(at("years", i)),
                  "sample": next((r[i] for r in preview.get("preview") or [] if i < len(r)
                                  and r[i] not in (None, "")), None)}
              for i, c in enumerate(columns)}
@@ -531,6 +532,8 @@ def _is_date(f: dict) -> bool:
     """A column of dates: by its type, its name (as text) or its values."""
     dtype = str(f.get("dtype") or "")
     sample = f.get("sample")
+    if f.get("years"):
+        return True
     return bool(re.search(r"date|time", dtype) or (_DATE_NAMES.search(_words(f.get("name") or ""))
                                                    and not _numeric(dtype))
                 or (not _numeric(dtype) and sample is not None and _DATE_VALUE.match(str(sample).strip())))
@@ -554,6 +557,8 @@ def not_used_reason(f: dict, n_rows: int) -> str | None:
     if nu is not None and nu <= 1:
         return "one value"
     dtype = str(f.get("dtype") or "")
+    if f.get("years"):
+        return "a calendar year"
     if _is_date(f):
         return "a date"
     if ((_ITEM_NAMES.search(words) or _BARE_ID.search(words)) and not _CATEGORY.search(words)) or (
@@ -616,7 +621,9 @@ def guess(preview: dict) -> dict:
     the life roles as frontend lifeData ``guessMapping`` makes them, an item
     column, a readings column for a table of readings, and Z by default."""
     columns, facts, n_rows = facts_of(preview)
-    cols = [facts[c] for c in columns]
+    # Calendar years say when, not how long: no role takes them, and the upload screen works the ages out.
+    timed = [c for c in columns if not facts[c].get("years")]
+    cols = [facts[c] for c in timed]
     g = _life_columns(cols)
     pair = _interval_pair(cols, [v for v in (g["c"], g["n"]) if v])
     times = {"x": _beside_a_range(cols, pair, n_rows), **pair} if pair else {"x": g["x"]}
@@ -637,7 +644,10 @@ def guess(preview: dict) -> dict:
     out.update({"c": g["c"], "n": g["n"], "e": mode, "u": mixed["column"] if mixed else "", "tl": tl,
                 **guess_status(g["c"], facts)})
     out["unit"] = mixed["common"] if mixed else (guess_unit(pair["xl"]) or guess_unit(pair["xr"])) if pair else g["unit"]
-    tvc = _tvc(columns, facts, n_rows)
+    if len(timed) < len(columns) and out["x"] and not _TIME_WORDS.search(_words(out["x"])):
+        # Years, and no column named like a time: the first number left is a measurement, not an age.
+        out["x"], out["unit"] = "", ""
+    tvc = _tvc(timed, facts, n_rows)
     if tvc:
         out.update({"i": tvc["i"], "x": "", "xl": tvc["xl"], "xr": tvc["xr"], "n": "", "tl": "", "tr": "", "e": "",
                     "u": ""})

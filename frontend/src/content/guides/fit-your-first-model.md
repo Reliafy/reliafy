@@ -65,7 +65,7 @@ Upload it under [Data](/data) → **New dataset**: drop a CSV or Excel file (for
 a workbook, choose the sheet and the header row), **Paste the data** from a
 spreadsheet, **Type it in** (below), or bring a **Warranty table** (below).
 Reliafy shows the first rows, then asks once how the columns are read.
-Each column's name carries a small tag (text, integer, number, date): the way
+Each column's name carries a small tag (text, integer, number, date, year): the way
 Reliafy read it. A column of times tagged *text* is the sign to look at the
 file: a value like `14,010` with a thousands separator, or a stray letter, is
 read as text, so clean it in your spreadsheet first, or hand it to the agent.
@@ -187,8 +187,10 @@ own, the one the API uses.
   so far if it's still running. Required: every model is built on it. It needn't
   be time: operating hours, cycles or kilometres all work, and so does a
   strength or a load, which the form then calls **Value at failure (x)**.
-  A column of dates can't be used as it is: work out the time from fitting to
-  failure in your sheet first (*failure date − install date*, in days).
+  With dates or calendar years instead (*installed*, *failed*), the form works
+  the ages out: **Add the days** counts from another column on the row or from a
+  start date, and **Add the ages** does the same for years. A row with no end
+  date is read as still running on the day you give.
 - **Unit**: pick one or type your own (guessed from the column name where it
   can be), or tick **no unit** if the values really have none. It flows
   through to every chart and result.

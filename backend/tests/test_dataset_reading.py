@@ -414,3 +414,24 @@ def test_a_reading_for_one_fit_never_becomes_the_datasets(web):
     # The owner's own fit, read as the dataset's: as before.
     db.models.update_one({"name": "Theirs"}, {"$set": {"owner_id": owner}})
     assert source()[0] == "last_model"
+
+
+def test_a_calendar_year_is_when_not_how_long():
+    """A register of install and replaced years: no year is read as an age (a pump would have lived 1,998 years)."""
+    from backend import fitting
+    from backend.services import dataset_reading as dr
+
+    r = dr.guess_for_bytes(b"position,site,install_year,replaced_year\nPS-01,North,2003,2021\nPS-01,North,2021,\n"
+                           b"PS-02,South,1998,2015\n")
+    assert r["x"] == "" and r["xl"] == "" and r["i"] == "position"
+    assert r["not_used"] == ["install_year", "replaced_year"] and r["z"] == ["site"]
+    # With an age beside them, the age is the time.
+    aged = dr.guess_for_bytes(b"pump,install_year,age_years,failed\nA,1998,14,1\nB,2003,21,0\nC,2001,9,1\n")
+    assert (aged["x"], aged["unit"]) == ("age_years", "Years") and "install_year" in aged["not_used"]
+    # Readings by survey year: the item and the value are read, and the time waits for an age.
+    wall = dr.guess_for_bytes(b"unit,survey_year,thickness_mm\nSP-01,2016,11.86\nSP-01,2020,11.14\nSP-02,2016,11.9\nSP-02,2020,11.5\n")
+    assert (wall["i"], wall["m"], wall["x"]) == ("unit", "thickness_mm", "")
+    import pandas as pd
+    held = lambda name, *v: fitting.calendar_years(name, pd.Series(v))  # noqa: E731
+    assert held("Installed", 1998, 2003) and held("SurveyYear", 2016.0, None)
+    assert not held("hours", 1998, 2003) and not held("age_years", 1998) and not held("install_year", 98, 3)

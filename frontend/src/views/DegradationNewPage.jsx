@@ -102,7 +102,7 @@ export default function DegradationNewPage() {
     if (!table) return null;
     return { columns: table.preview_columns || [], preview: table.preview || [], n_rows: table.n_rows,
              n_unique: table.n_unique, dtypes: table.dtypes, values: table.values, blanks: table.blanks,
-             whole: table.whole };
+             whole: table.whole, years: table.years };
   }, [detail]);
   const measFacts = useMemo(() => (hasPart && csv ? columnFacts(csv) : {}), [hasPart, csv]);
   const processes = options.processes || [];

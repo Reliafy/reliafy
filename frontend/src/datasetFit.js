@@ -96,7 +96,7 @@ export function datasetParts(d) {
   const table = {
     columns: d.preview_columns || (d.columns || []).map((c) => c.name),
     preview: d.preview || [], n_rows: d.n_rows ?? 0, n_columns: d.n_columns ?? (d.columns || []).length,
-    dtypes: d.dtypes, blanks: d.blanks, values: d.values, whole: d.whole, n_unique: d.n_unique,
+    dtypes: d.dtypes, blanks: d.blanks, values: d.values, whole: d.whole, years: d.years, n_unique: d.n_unique,
     types: Object.fromEntries((d.columns || []).map((c) => [c.name, c.dtype])),
   };
   if (d.measurements) {
@@ -106,7 +106,7 @@ export function datasetParts(d) {
       measurements: {
         columns: m.preview_columns || (m.columns || []).map((c) => c.name),
         preview: m.preview || [], n_rows: m.n_rows ?? 0, n_columns: m.n_columns ?? (m.columns || []).length,
-        dtypes: m.dtypes, blanks: m.blanks, values: m.values, whole: m.whole, n_unique: m.n_unique,
+        dtypes: m.dtypes, blanks: m.blanks, values: m.values, whole: m.whole, years: m.years, n_unique: m.n_unique,
         types: Object.fromEntries((m.columns || []).map((c) => [c.name, c.dtype])),
       },
       readingsOnly: false, combined: false,

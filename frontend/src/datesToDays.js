@@ -5,7 +5,7 @@
 import { formatDay } from "./dates.js";
 import { parseClockText, parseDayText } from "./dateFields.js";
 import { readSheet } from "./datasetSplit.js";
-import { looksLikeDate } from "./datasetGuess.js";
+import { looksLikeDate, looksLikeYear, namedYear } from "./datasetGuess.js";
 import { writeCsv } from "./readingChecks.js";
 
 const DAY = 86400000;
@@ -44,14 +44,22 @@ export function dayNumber(cell, order = "dmy") {
 }
 const isoOf = (n) => new Date(Math.floor(n) * DAY).toISOString().slice(0, 10);
 
+// A cell as a calendar year, or null.
+const yearNumber = (cell) => (looksLikeYear(cell) ? Math.round(Number(val(cell))) : null);
+
 // The file's columns of dates: every value but the blanks reads as one. [{ name, order, first, last,
-// blanks }] (first and last as ISO days; ``order`` as dayOrder).
+// blanks }] (first and last as ISO days; ``order`` as dayOrder). A column of calendar years ("install_year")
+// is one too, with ``years`` and its first and last as years: the ages are then counted in years.
 export function dateColumns(text, noHeader = false) {
   if (!text) return [];
   const { header, rows } = readSheet(text, noHeader);
   return header.flatMap((name, k) => {
     const cells = rows.map((r) => val(r[k]));
     const given = cells.filter(Boolean);
+    if (given.length && namedYear(name) && given.every(looksLikeYear)) {
+      const all = given.map(yearNumber);
+      return [{ name, years: true, order: "", first: String(Math.min(...all)), last: String(Math.max(...all)), blanks: cells.length - given.length }];
+    }
     if (!given.length || !given.every(looksLikeDate)) return [];
     const order = dayOrder(given);
     const days = given.map((c) => dayNumber(c, order || "dmy"));
@@ -79,53 +87,61 @@ export function repeatedItem(text, column, noHeader = false) {
 //   end     ISO day the record ran on to after the last failure (one start date only), or ""
 //   until   ISO day: a row with no ``date`` has run to here (from a column only), with a status column added
 //   order   "mdy" for month first
-// Returns { text, column, status, n, running, left, recordEnd, problem }: ``left`` rows had nothing to count from
+//   years   the columns hold calendar years, and so do ``day``, ``end`` and ``until``: the ages come out in years. One
+//           that came and went in the same year counts half a year (``half``, how many): 0 would say it never ran
+// Returns { text, column, status, n, running, left, half, recordEnd, problem }: ``left`` rows had nothing to count from
 // and are left out; ``problem`` (with no text) says why it can't be done.
-export function addDays(text, { date, from, until = "", end = "", order = "dmy", noHeader = false }) {
+export function addDays(text, { date, from, until = "", end = "", order = "dmy", noHeader = false, years = false }) {
   const sheet = readSheet(text, noHeader);
   const at = sheet.header.indexOf(date);
   const col = (name) => sheet.header.indexOf(name);
-  const day = (r, k) => dayNumber(r[k], order);
+  const read = years ? yearNumber : (cell, o) => dayNumber(cell, o);
+  const day = (r, k) => read(r[k], order);
+  const say = years ? String : (n) => formatDay(typeof n === "string" ? n : isoOf(n));
+  const What = years ? "Years" : "Days";
   const free = (name) => { let out = name; for (let k = 2; col(out) >= 0; k += 1) out = `${name} (${k})`; return out; };
-  if (at < 0) return { problem: "Pick the column of dates." };
-  const today = until ? dayNumber(until) : null;
+  if (at < 0) return { problem: `Pick the column of ${years ? "years" : "dates"}.` };
+  const today = until ? read(until) : null;
   let recordEnd = null;
   let rows = sheet.rows.map((r) => ({ r, d: day(r, at) }));
   let name;
   let left = 0;
+  let half = 0;
   if (from.kind === "column") {
     const k = col(from.column);
-    if (k < 0) return { problem: "Pick the column the days run from." };
-    name = `Days from ${from.column} to ${date}`;
+    if (k < 0) return { problem: `Pick the column the ${What.toLowerCase()} run from.` };
+    name = `${What} from ${from.column} to ${date}`;
     const all = rows.length;
     rows = rows.map((x) => ({ ...x, s: day(x.r, k), running: x.d == null }))
       .filter((x) => x.s != null && (x.d != null || today != null));
     left = all - rows.length;
     rows.forEach((x) => { x.days = (x.d ?? today) - x.s; });
+    if (years) rows.filter((x) => x.days === 0).forEach((x) => { x.days = 0.5; half += 1; });
     const back = rows.find((x) => x.days < 0);
     if (back) {
-      return { problem: `“${val(back.r[back.running ? k : at])}” is before the date it's counted ${back.running ? `to (${formatDay(until)})` : `from (“${val(back.r[k])}”)`}. `
-        + "Check those dates, or swap the two columns." };
+      return { problem: `“${val(back.r[back.running ? k : at])}” is before the date it's counted ${back.running ? `to (${say(until)})` : `from (“${val(back.r[k])}”)`}. `
+        + `Check those ${years ? "years" : "dates"}, or swap the two columns.` };
     }
   } else {
     const dated = rows.filter((x) => x.d != null).sort((a, b) => a.d - b.d); // in date order, as a record runs
     left = rows.length - dated.length;
     rows = dated;
-    if (!rows.length) return { problem: `“${date}” has no dates.` };
+    if (!rows.length) return { problem: `“${date}” has no ${years ? "years" : "dates"}.` };
     if (from.kind === "start") {
-      const s = dayNumber(from.day);
-      if (s == null) return { problem: "Give the start date." };
-      if (rows[0].d < s) return { problem: `The first date, ${formatDay(isoOf(rows[0].d))}, is before the start date.` };
-      const stop = end ? dayNumber(end) : null;
+      const s = read(from.day);
+      const one = years ? "year" : "date";
+      if (s == null) return { problem: `Give the start ${one}.` };
+      if (rows[0].d < s) return { problem: `The first ${one}, ${say(rows[0].d)}, is before the start ${one}.` };
+      const stop = end ? read(end) : null;
       const last = rows[rows.length - 1].d;
-      if (stop != null && stop < Math.floor(last)) return { problem: `The last date, ${formatDay(isoOf(last))}, is after the end of the record.` };
+      if (stop != null && stop < Math.floor(last)) return { problem: `The last ${one}, ${say(last)}, is after the end of the record.` };
       if (stop != null) recordEnd = Math.max(stop, last) - s;
-      name = `Days since ${formatDay(from.day)}`;
+      name = `${What} since ${say(from.day)}`;
       rows.forEach((x) => { x.days = x.d - s; });
     } else {
       const k = from.item ? col(from.item) : -1;
       const last = new Map();
-      name = "Days since the failure before";
+      name = `${What} since the failure before`;
       rows.forEach((x) => {
         const who = k < 0 ? "" : val(x.r[k]);
         x.days = last.has(who) ? x.d - last.get(who) : null;
@@ -138,11 +154,11 @@ export function addDays(text, { date, from, until = "", end = "", order = "dmy",
   if (!rows.length) return { problem: "No row has both dates to count between." };
   const running = rows.filter((x) => x.running).length;
   const column = free(name);
-  const status = from.kind === "column" && running > 0 ? free("Status from dates") : null;
+  const status = from.kind === "column" && running > 0 ? free(`Status from ${years ? "years" : "dates"}`) : null;
   const width = sheet.header.length;
   const out = rows.map((x) => [...Array.from({ length: width }, (_, i) => x.r[i] ?? ""), String(tidy(x.days)),
     ...(status ? [x.running ? "running" : "failed"] : [])]);
-  return { text: writeCsv([...sheet.header, column, ...(status ? [status] : [])], out), column, status, n: rows.length, running, left, recordEnd, problem: null };
+  return { text: writeCsv([...sheet.header, column, ...(status ? [status] : [])], out), column, status, n: rows.length, running, left, half, recordEnd, problem: null };
 }
 // Whole days as they are; with clock times, to a thousandth of a day.
 const tidy = (v) => Math.round(v * 1000) / 1000;

@@ -331,14 +331,17 @@ export default function NewDatasetModal({
     setFixed(kind === "inches" ? `Converted ${n === 1 ? "1 reading" : `${formatCount(n)} readings`} from inches (× 25.4).`
       : `Left out ${n === 1 ? "1 row" : `${formatCount(n)} rows`}. The dataset is saved without ${n === 1 ? "it" : "them"}.`);
   };
-  // Dates and no lengths of time (NEW-J18): the days are worked out here and added as a column.
-  const wantsDays = !readings && reading && !reading.xl && !reading.m && (!reading.x || holdsDates(up.facts[reading.x]));
+  // Dates or calendar years and no lengths of time (NEW-J18): the ages are worked out here and added as a column.
+  const wantsDays = reading && !reading.xl && (!reading.x || holdsDates(up.facts[reading.x]));
+  const ofReadings = readings || !!reading?.m;
   const dateCols = useMemo(() => (wantsDays && checkText ? dateColumns(checkText, checkNoHeader) : []), [wantsDays, checkText, checkNoHeader]);
   const itemCols = useMemo(() => (reading?.i ? [reading.i] : (up.cols?.columns || []).filter((c) => ITEM_NAMES.test(c.replace(/[_\-.]+/g, " ")) && !dateCols.some((d) => d.name === c))),
     [reading?.i, up.cols, dateCols]);
-  const onDays = (out, { item, kind }) => {
-    setKeep({
-      ...reading, x: out.column, unit: "Days", i: item || reading.i,
+  const inYears = dateCols.some((d) => d.years) && (dateCols.every((d) => d.years) || !!up.facts[reading?.x]?.years);
+  const onDays = (out, { item, kind, years }) => {
+    if (ofReadings) setKeep({ ...reading, x: out.column, unit: years ? "Years" : "Days" });
+    else setKeep({
+      ...reading, x: out.column, unit: years ? "Years" : "Days", i: item || reading.i,
       // One line of failures with no column naming what failed is one stream of events.
       one_stream: kind === "start" && !item && !reading.i,
       ...(out.recordEnd != null ? { record_end: out.recordEnd } : {}),
@@ -347,6 +350,7 @@ export default function NewDatasetModal({
     });
     putText(out.text, step === "enter");
     setFixed(`Added “${out.column}” to ${formatCount(out.n)} rows${out.running ? `, ${formatCount(out.running)} of them still running` : ""}`
+      + `${out.half ? `. ${out.half === 1 ? "1 that came and went in one year counts" : `${formatCount(out.half)} that came and went in one year count`} half a year` : ""}`
       + `${out.left ? `. ${out.left === 1 ? "1 row with nothing" : `${formatCount(out.left)} rows with nothing`} to count from ${out.left === 1 ? "is" : "are"} left out` : ""}.`);
   };
   // Failures heaped on a few whole months (REL-03): exact ages, or "during that month"? Asked, not assumed.
@@ -359,7 +363,7 @@ export default function NewDatasetModal({
   };
   const suspectBox = (busy) => <SuspectReadingsNotice suspects={suspects} m={reading?.m} busy={busy} onFix={applyFix} />;
   const forFit = repairable ? { need: ["i"], events: true } : {};
-  const readingWait = reading ? readingWaiting(reading, up.facts, up.nRows, { readings, dates: dateCols.length > 0, ...forFit })
+  const readingWait = reading ? readingWaiting(reading, up.facts, up.nRows, { readings, dates: inYears ? "years" : dateCols.length > 0, ...forFit })
     : up.error ? "The columns couldn't be read." : readingSource ? "Reading the columns…" : null;
   const readingBox = (busy) => (readingSource || up.reading) && (
     <section className="ds-reading" aria-label="How the columns are read">
@@ -375,7 +379,7 @@ export default function NewDatasetModal({
         <>
         {dateCols.length > 0 && (
           <DatesToDays key={dateCols.map((d) => d.name).join("|")} text={checkText} noHeader={checkNoHeader} dates={dateCols}
-                       picked={reading.x} items={itemCols} disabled={busy} onAdd={onDays} />
+                       picked={reading.x} items={itemCols} readings={ofReadings} disabled={busy} onAdd={onDays} />
         )}
         {heaped && (
           <WholeAges text={checkText} noHeader={checkNoHeader} reading={reading} found={heaped} disabled={busy} onRead={onRanges} />
@@ -388,7 +392,7 @@ export default function NewDatasetModal({
         ))}
         <ReadingEditor key={fixed || ""} columns={readingCols} facts={up.facts} nRows={up.nRows} reading={reading}
                        onChange={up.setReading} disabled={busy} readings={readings}
-                       onLeaveOut={readings ? null : leaveOutBlank} onDates={dateCols.length > 0}
+                       onLeaveOut={readings ? null : leaveOutBlank} onDates={inYears ? "years" : dateCols.length > 0}
                        extra={readings ? [] : noTime} {...forFit} />
         </>
       )}
