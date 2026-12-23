@@ -186,7 +186,7 @@ from typical values still tells you where the weak points are.
 
 ### Wear blocks: a measured wear to a limit
 
-A part that fails when its wear reaches a limit (a liner worn to 12 mm, a brake
+A part that fails when its wear reaches a limit (a floor coating worn by 3 mm, a brake
 lining) can be a **Wear** block. Choose how it wears: **Only grows** (a gamma
 process: shape per unit of time α and rate per unit of wear β; its mean wear is
 α ÷ β a unit of time) or **Can dip** (a Wiener process: drift μ and spread σ).
@@ -196,8 +196,8 @@ then the time its wear takes to climb from that reading to the limit, whatever
 its age. Fitted the wear already? **From a saved model** takes a gamma or
 Wiener process saved on the [Degradation page](/guides/degradation-modelling):
 its numbers fill the fields, and the block follows the model when it is
-refitted (change a number to use your own instead). A liner at 9.6 mm of 12 mm, wearing 1 mm per 1,000 hours on average,
-has a 98.6% chance of the next 1,000 hours; by its 9,000 hours alone it would
+refitted (change a number to use your own instead). A workshop floor's coating with 2.1 mm of its 3 mm worn away, wearing 0.25 mm a year on average,
+has a 98.7% chance of the next year; by its 10 years alone it would
 look worse than it is. A wear block in a unit of use (tonnes) runs in a phased
 mission whose phases count that unit, so a busy month wears it faster.
 
@@ -236,11 +236,11 @@ Then say how often it's **Called on**:
 
 - **Once** over the mission (the default);
 - **A number of times**: it must work every time, so its chance is raised to that
-  power (99.98% at each of 42 landings is 99.16%);
-- **At a rate**: 40 a day, say, so over *t* its chance is 0.9995^(40 t / 24 h);
+  power (99.9% at each of 30 openings is 97.04%);
+- **At a rate**: 12 a day, say, so over *t* its chance is 0.998^(12 t / 24 h);
 - **Once per…** landing, start or cycle: in a phased mission, each phase's count
-  of it is the block's demands there. A generator's start (98% a start) called on
-  once per start takes the 7 starts a week's phase counts: 0.98⁷ = 86.8%. A phase
+  of it is the block's demands there. A boiler's light-up (97% a time) called on
+  once per start takes the 5 starts a week's phase counts: 0.97⁵ = 85.9%. A phase
   can still set its own demands for the block, and with nothing counting starts
   it is called on once.
 
@@ -453,8 +453,8 @@ way, every result says in one line under the answer which bounds it has, or why
 it has none (the band is off, or the blocks' models were entered by hand, so
 there is no fit uncertainty to carry through).
 
-A failure rate typed into the λ box that looks like an MTBF (4,000 per hour,
-a mean life of 0.00025 hours) is pointed out as you type, and **Save block**
+A failure rate typed into the λ box that looks like an MTBF (1,250 per hour,
+a mean life of 0.0008 hours) is pointed out as you type, and **Save block**
 asks once before keeping it. Closing the block's window with Escape, **Cancel**
 or the ✕ after typing in it asks **Discard the changes to this block?** first:
 **Keep editing** goes back to it. It isn't refused: a rate above 1 is right in
