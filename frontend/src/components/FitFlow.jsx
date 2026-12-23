@@ -523,12 +523,14 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
   // Whether this data can take a prior, and what the prior still needs.
   const priorBlock = !csv ? null
     : itemLives ? "A fit with a prior takes one row per unit; these rows follow items over time."
-    : priorBlocked(mapping, { hasCovariates, tvc, foundBefore: summary?.left > 0 });
+    : priorBlocked(mapping, { hasCovariates, tvc });
   const bayes = method === "bayes" && !priorBlock;
   const priorWanting = bayes ? priorProblem(prior, unit) : null;
   useEffect(() => {
     if (priorBlock && method === "bayes") setMethod("mle");
   }, [priorBlock, method]);
+  // The other method is a new question: a refusal of the last one doesn't stay under it.
+  const pickMethod = (m) => { setMethod(m); setError(null); };
   const priorSource = async () => (datasetId ? { datasetId } : { content: await file.text() });
   const askPrior = async (extra = {}) =>
     fitDatasetWithPrior(priorRequest(prior, mapping, unit, await priorSource(), extra));
@@ -1064,7 +1066,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
             <ZeroFailureBound file={file} datasetId={datasetId} mapping={fitMapping} unit={unit} />
           )}
           {!bayes && !hasCovariates && !byMode && (
-            <FewFailures split={summary} onPrior={priorBlock ? null : () => setMethod("bayes")} onPerDemand={onPerDemand || null} />
+            <FewFailures split={summary} onPrior={priorBlock ? null : () => pickMethod("bayes")} onPerDemand={onPerDemand || null} />
           )}
           <div className="fit-method cluster gap-3" role="group" aria-label="Method">
             <span className="fit-method-l">Method</span>
@@ -1072,7 +1074,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
               label="Method"
               className="sm"
               value={bayes ? "bayes" : "mle"}
-              onChange={(v) => v && !(v === "bayes" && priorBlock) && setMethod(v)}
+              onChange={(v) => v && !(v === "bayes" && priorBlock) && pickMethod(v)}
               options={METHOD_CHOICES.map((o) => (o.value === "bayes" && priorBlock
                 ? { ...o, disabled: true, title: priorBlock } : o))}
             />

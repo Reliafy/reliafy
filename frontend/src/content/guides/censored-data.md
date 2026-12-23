@@ -130,8 +130,13 @@ twice is read as a failure at exactly that time, and the step says so.
 ## Left censoring: already failed when first observed
 
 If a unit had already failed by the time you first checked, you know only that
-its life was *less than* that time. Flag it with `-1` in the censoring column:
-the line under it shows **Found failed (left-censored)**.
+its life was *less than* that time. A crack found at a 6,000-hour check began
+some time before it, not at 6,000 hours.
+
+A status in words needs no codes: under **Failed or still running**, press
+**−1 found failed** beside the value ("finding", say). In a column of codes,
+flag the row with `-1`. The count under the reading then says how many were
+found failed.
 
 ## Truncation: a different thing entirely
 

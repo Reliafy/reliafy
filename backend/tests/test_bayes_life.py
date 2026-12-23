@@ -322,3 +322,5 @@ def test_a_b10_belief_is_centred_on_the_b10_said():
     # 2.2 between 1.58 and 3.06 is built as 1.58 to 3.063: the same in words, so nothing is said of it.
     assert not bl.widened(1.58, 3.06, bl.about(2.2, 1.58, 3.06)[1])
     assert bl.widened(4000, 8000, bl.about(6000, 4000, 8000)[1])
+    # Bounds rounded to four figures are the range that was said, not a wider one.
+    assert not bl.widened(27470, 73710, bl.about(45000, 27470, 73710)[1])

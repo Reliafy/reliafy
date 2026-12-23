@@ -358,10 +358,13 @@ def recently_used(db, owners, limit: int = 5) -> list[dict]:
 
 def fit_dataset(db, owners, dataset_id: str | None, time_column: str, censor_column: str | None, unit: str,
                 prior: dict, distribution: str = "exponential", trust: str = "guide", c_invert: bool = False,
-                hidden=(), content: bytes | None = None, c_map: dict | None = None, age=None, need=None):
+                hidden=(), content: bytes | None = None, c_map: dict | None = None, age=None, need=None,
+                xl_column: str | None = None, xr_column: str | None = None):
     """Life data fitted with a prior: a saved dataset (``dataset_id``) or a table given as CSV
     (``content``: values pasted or a file, on New model), its ``time_column`` and ``censor_column``
-    (0 failed, 1 still running; ``c_invert`` flips 0/1, ``c_map`` maps other values to 0 or 1).
+    (0 failed, 1 still running, -1 found failed some time before; ``c_invert`` flips 0/1, ``c_map`` maps
+    other values to those). ``xl_column`` / ``xr_column``: last seen working and found failed, read on the
+    rows whose time is blank (or on every row, with no time column), as a plain fit reads them.
     The prior is any but the class's history (fit_life.prior_base: a library record, a saved model,
     numbers, around a value or a B10), read the way the Explorer's "Fit a life model…" reads it.
     Returns (the SurPyval model or None, the result as the fit dialogs show it)."""
@@ -386,10 +389,11 @@ def fit_dataset(db, owners, dataset_id: str | None, time_column: str, censor_col
         if ds is None:
             raise _errors.NotFound(f"Dataset {dataset_id}")
         df = datasets_service.load_dataframe(ds)
-    if time_column not in df.columns:
-        raise _errors.Invalid(f"The data has no column '{time_column}'.")
-    if censor_column and censor_column not in df.columns:
-        raise _errors.Invalid(f"The data has no column '{censor_column}'.")
+    ranged = bool(xl_column and xr_column)
+    for column in ([time_column] if time_column or not ranged else []) + [
+            col for col in (censor_column, xl_column, xr_column) if col]:
+        if column not in df.columns:
+            raise _errors.Invalid(f"The data has no column '{column}'.")
     # The prior is built in the data's unit, so the fit, its numbers and the saved model are all in it.
     prior = _typed_in_unit(dict(prior), unit)
     if prior.get("kind") == "library":
@@ -401,12 +405,16 @@ def fit_dataset(db, owners, dataset_id: str | None, time_column: str, censor_col
         if prior.get("kind") == "model":
             base = _base_in_unit(base, unit)
     per = _per(unit, base["unit"])  # 1 unless the data's unit isn't one of time
-    times = df[time_column]
-    if not all(isinstance(v, (int, float)) for v in times.dropna().tolist()) or times.isna().any():
-        raise _errors.Invalid(f"“{time_column}” must hold a number on every row: the time to failure or removal.")
-    x = [float(v) * per for v in times.tolist()]
-    c = [_flag(v, c_invert, c_map, censor_column) for v in df[censor_column].tolist()] if censor_column \
-        else [0] * len(x)
+    if censor_column:
+        df = df.assign(**{censor_column: [_flag(v, c_invert, c_map, censor_column) for v in df[censor_column].tolist()]})
+    if ranged:
+        x, c = _windows(df, {"x": time_column, "c": censor_column, "xl": xl_column, "xr": xr_column}, per)
+    else:
+        times = df[time_column]
+        if not all(isinstance(v, (int, float)) for v in times.dropna().tolist()) or times.isna().any():
+            raise _errors.Invalid(f"“{time_column}” must hold a number on every row: the time to failure or removal.")
+        x = [float(v) * per for v in times.tolist()]
+        c = df[censor_column].tolist() if censor_column else [0] * len(x)
     try:
         rows = bl.given_rows(x, c)
     except bl.BayesError as err:
@@ -426,6 +434,22 @@ def fit_dataset(db, owners, dataset_id: str | None, time_column: str, censor_col
         result["prior_note"] = extra
         result["words"] = f"{result.get('words', '')} {extra}".strip()
     return model, result
+
+
+def _windows(df, mapping: dict, per: float) -> tuple[list, list]:
+    """Rows with a last-seen-working and a found-failed column as ``bayes_life.given_rows`` takes them, read the
+    way a plain fit reads them (backend/fitting/inputs.py): an exact time, still running, found failed at the
+    first look, or failed between the two."""
+    from backend import fitting
+
+    try:
+        kwargs = fitting.build_fit_inputs(df, mapping)
+    except fitting.FitError as err:
+        raise _errors.Invalid(str(err)) from None
+    lo, hi = kwargs["xl"].tolist(), kwargs["xr"].tolist()
+    c = kwargs["c"].tolist() if kwargs.get("c") is not None else [0 if a == b else 2 for a, b in zip(lo, hi)]
+    x = [(a * per, b * per) if int(flag) == 2 else (a if int(flag) == 1 else b) * per for a, b, flag in zip(lo, hi, c)]
+    return x, [int(flag) for flag in c]
 
 
 def scale_param(name: str, value, k: float):

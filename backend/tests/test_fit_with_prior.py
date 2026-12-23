@@ -77,6 +77,52 @@ def test_status_words_flipped_flags_and_unit_conversion(web):
     assert days.get("refused") is None and days["unit"] == "days"
 
 
+CHECKS = [(6000, 1)] * 44 + [(6010, 1), (6000, -1)]
+MAKER = {"kind": "around", "distribution": "weibull", "unit": "hours",
+         "params": {"alpha": {"about": 45000, "between": [27474, 73707]}, "beta": {"about": 2.2, "between": [1.583, 3.057]}}}
+
+
+def test_a_failure_found_at_a_check_is_read_as_failed_some_time_before(web):
+    """46 checks at 6,000 h, one finding a crack, with a maker's prior. The crack began before the check, so the
+    chance of one by 7,500 h is a little more than if it had begun at the check (2.95% against 2.75%, worked out
+    apart from the app on a grid). The three ways a sheet says it give one answer: a status of -1, a word mapped
+    to -1, and a found-failed column with last seen working blank."""
+    codes = "h,c\n" + "\n".join(f"{t},{c}" for t, c in CHECKS)
+    words = "h,c\n" + "\n".join(f"{t},{'crack' if c == -1 else 'clear'}" for t, c in CHECKS)
+    pair = "seen,found\n" + "\n".join(f",{t}" if c == -1 else f"{t}," for t, c in CHECKS)
+    ask = {"time_column": "h", "prior": MAKER, "age": 7500}
+    got = [web.post("/api/models/fit-with-prior", json=_body(**{**ask, **extra})).json() for extra in (
+        {"content": codes}, {"content": words, "c_map": {"clear": 1, "crack": -1}},
+        {"content": pair, "time_column": "", "censor_column": None, "xl_column": "seen", "xr_column": "found"},
+        {"content": words, "c_map": {"clear": 1, "crack": 0}})]
+    for out in got[:3]:
+        assert out.get("refused") is None, out
+        assert 1 - out["at_age"]["reliability"] == pytest.approx(0.0295, abs=2e-4)
+        assert 1 - out["at_age"]["lower"] == pytest.approx(0.0558, abs=3e-4)
+        assert out["counts"] == {"failures": 1, "suspensions": 45, "found": 1}
+        assert out["data_words"] == "1 found failed at 6,000 hours (failed some time before), 45 units still running"
+        assert out["data_range"] == {"first_failure": 6000.0, "last_seen": 6010.0}
+    assert 1 - got[3]["at_age"]["reliability"] == pytest.approx(0.0275, abs=2e-4)
+    # The prior's own answer at that age, averaged over it: what the data moved it from.
+    assert {round(1 - out["at_age"]["prior"], 4) for out in got} == {0.0277}
+
+
+def test_windows_with_a_prior_save_with_their_columns(web):
+    csv = "seen,found,c\n100,300,failed\n,150,failed\n500,500,failed\n800,,running\n"
+    body = _body(content=csv, time_column="", xl_column="seen", xr_column="found", c_map={"failed": 0, "running": 1})
+    out = web.post("/api/models/fit-with-prior", json=body).json()
+    assert out["counts"] == {"failures": 3, "suspensions": 1, "found": 1, "between": 1}
+    assert out["data_words"] == ("1 failure at 500 hours; 1 found failed at 150 hours (failed some time before); "
+                                 "1 failure between two ages, 100 to 300 hours, 1 unit still running")
+    saved = web.post("/api/models/fit-with-prior", json={**body, "save": True, "name": "Windows"}).json()
+    doc = web.db.models.find_one({"_id": saved["id"]})
+    assert doc["spec"]["mapping"] == {"c": "c", "xl": "seen", "xr": "found"}
+    assert doc["results"]["data_range"]["last_seen"] == 800
+    # A window given back to front, or a column that isn't there, is refused in words.
+    assert "is after the latest" in web.post("/api/models/fit-with-prior", json={**body, "content": "seen,found,c\n300,100,failed\n"}).json()["refused"]
+    assert "no column 'nope'" in web.post("/api/models/fit-with-prior", json={**body, "xl_column": "nope"}).json()["refused"]
+
+
 def test_refusals_come_back_in_words(web):
     _, dsid = _fitted_model(web)
     # The class's history is a prior only on a position.

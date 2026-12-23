@@ -189,8 +189,9 @@ def library_used(session=Depends(get_session), ctx: AccessCtx = Depends(get_acce
 def fit_with_prior(body: dict = Body(...), session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
     """Life data fitted with a prior (New model's "With a prior", the Library page's Use as a prior…):
     dataset_id (a saved dataset) or content (the table as CSV text: values pasted or a file),
-    time_column, censor_column (0 failed, 1 still running; c_invert flips it, c_map {value: 0 | 1} maps
-    other values), unit (the times' unit), distribution (exponential, weibull, lognormal), prior {kind:
+    time_column, censor_column (0 failed, 1 still running, -1 found failed some time before; c_invert flips
+    0 and 1, c_map {value: 0 | 1 | -1} maps other values), xl_column and xr_column (last seen working and
+    found failed, for the rows with no time_column value, or for every row without one), unit (the times' unit), distribution (exponential, weibull, lognormal), prior {kind:
     library, record_id, covariates?, shape?} (the record's covariates: a pipe's length, the clock, the
     demands a year...), {kind: model, model_id}, {kind: params, distribution, params, unit}, {kind:
     around, distribution, params, unit} or {kind: b10, b10, shape, unit}: the priors the Explorer's
@@ -213,7 +214,7 @@ def fit_with_prior(body: dict = Body(...), session=Depends(get_session), ctx: Ac
             body.get("distribution") or "exponential", body.get("trust") or "guide", bool(body.get("c_invert")),
             hidden=ctx.hidden, content=content,
             c_map=body.get("c_map") if isinstance(body.get("c_map"), dict) else None, age=body.get("age"),
-            need=body.get("need"))
+            need=body.get("need"), xl_column=body.get("xl_column") or None, xr_column=body.get("xr_column") or None)
     except KeyError:
         return JSONResponse(status_code=404, content={"detail": "Dataset not found."})
     except ValueError as exc:
@@ -232,11 +233,12 @@ def fit_with_prior(body: dict = Body(...), session=Depends(get_session), ctx: Ac
     elif content is not None:
         label = str(body.get("name") or result.get("label") or "Life data").strip()[:150]
         dataset = datasets_service.create_dataset(session, f"{label}: data", content, ctx.write_owner)
-    mapping = {"x": str(body.get("time_column") or ""), "c": body.get("censor_column") or ""}
+    mapping = {"x": str(body.get("time_column") or ""), "c": body.get("censor_column") or "",
+               **{k: str(body[f"{k}_column"]) for k in ("xl", "xr") if body.get(f"{k}_column")}}
     options = {"c_invert": bool(body.get("c_invert")) or None,
                "c_map": body.get("c_map") if isinstance(body.get("c_map"), dict) else None}
     doc = bayes_life.save(session, ctx.write_owner, model, result, None, body.get("name"),
-                          dataset=dataset, mapping=mapping if mapping["x"] else None, options=options)
+                          dataset=dataset, mapping=mapping if mapping["x"] or mapping.get("xl") else None, options=options)
     access_service.stamp_editor(session, "models", doc.id, ctx)
     return JSONResponse(content=_model_detail(doc, ctx))
 
