@@ -99,6 +99,10 @@ test("planViews: next failure, growth projection, overhaul where each applies", 
   assert.deepEqual(planViews(crow, { modelId: "m1" }).map((v) => v.value), ["overhaul", "replace", "projection"]);
   assert.deepEqual(planViews({ ...crow, growth: "improving" }, { modelId: "m1" }).map((v) => v.value),
     ["projection", "overhaul", "replace"]);
+  // Too few failures to be sure (its range includes 1), but a shape above 1: the overhaul still comes first.
+  const unsure = (estimate) => planViews({ ...crow, growth: "stable", growth_basis: { estimate, no_trend: 1 } }, { modelId: "m1" })[0].value;
+  assert.equal(unsure(1.83), "overhaul");
+  assert.equal(unsure(0.9), "projection");
   const grp = { ...crow, family: "renewal", next_failure: { units: [{ system: "A" }] } };
   assert.deepEqual(planViews(grp, { modelId: "m1" }).map((v) => v.value), ["next", "projection"]);
   assert.deepEqual(planViews(grp).map((v) => v.value), ["next"]);

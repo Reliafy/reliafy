@@ -63,7 +63,8 @@ export default function StrategyReplacement() {
   const PURPOSE = {
     calendar: "The best replacement rule when replacing at a shutdown costs less than between shuts, against running to failure and plain age replacement.",
     next: "One unit's next planned replacement on a fixed plan: as planned, now, later or skipped, each option's expected cost.",
-    age: "The age-based preventive-replacement interval that minimises the long-run cost rate, versus running to failure.",
+    age: <>The age-based preventive-replacement interval that minimises the long-run cost rate, versus running to failure. For a unit
+      that&apos;s repaired and goes on, use <Link to="/strategy/overhaul-replace">Overhaul and replace</Link>.</>,
   };
   return (
     <ToolPage

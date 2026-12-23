@@ -29,6 +29,10 @@ say how often an overhauled unit fails, so it's refused with that reason. Times
 stay in the model's unit, so a model in flight hours gives an answer in flight
 hours.
 
+**Between replacements** says what happens to the unit: **Repaired and
+overhauled**, or **Repaired only** when it's never overhauled, which needs just
+the two costs and answers with one number, how often to replace it.
+
 Then enter:
 
 - **Repair cost, per failure**: fixing one failure.
@@ -37,6 +41,8 @@ Then enter:
 - **An overhaul takes off (% of its age)**: 100% makes it as good as new; 50%
   takes off half its age. There's no default: ask whoever does the overhaul.
 - **Most overhauls to search** (19 if left blank).
+- **Replaced now at** (optional): the interval you work to today, priced beside
+  the best one.
 
 **Downtime (optional)** takes the hours a repair, an overhaul and a replacement
 keep the unit down, and the cost of an hour down. Each event's cost then
@@ -77,6 +83,11 @@ hours and never replacing costs 5.0% less, because each overhaul takes off so mu
 never gets old enough for a replacement to pay. A best plan at the most
 overhauls searched points the same way: search more and compare.
 
+**Repaired only** gives **Replace every** instead. For a pump modelled as a
+power law with alpha 1,000 and beta 2 hours, a repair at 100 and a replacement at
+1,000: **Replace every 3,162 hours**, at a cost rate of 0.6325 an hour with about
+10 repairs on the way. Replaced at 5,000 hours it costs 11% more.
+
 **The best X for each number of overhauls** lists every N with its own best
 interval and cost rate, and **How it's worked out** gives the method and its
 assumptions.
@@ -87,7 +98,9 @@ Press **Save analysis** to keep the answer. It's worked out again on the server
 from the inputs, so it can be evidence for an RCM decision.
 
 On a repairable model's own page the same tool is under **Plan ahead →
-Overhaul and replace**. On the Explorer's **Models** tab, a model's ⋯ menu
+Overhaul and replace**, and **Overhaul interval** beside it answers from the two
+costs alone, with the range the fit allows and, for one unit, how far it is from
+the end of its record to the interval. On the Explorer's **Models** tab, a model's ⋯ menu
 has **Add a strategy…**: the strategy tools for that kind of model open beside
 the tree, the position's class costs filled in where they're set. Once you save
 one there, the model has a **Strategy** row under it.
@@ -144,5 +157,5 @@ no bounds on the cost rates. It's undiscounted. The same calculation is
   repair), so the failure rate follows the unit's age.
 - An overhaul takes off a fixed share of the unit's age; a replacement makes it
   new.
-- Costs are long-run averages over many replacement cycles.
+- Costs are long-run averages over many replacement cycles, not discounted.
 - It's exact, worked out from the model's failure intensity, so it's free.

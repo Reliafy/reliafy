@@ -343,8 +343,8 @@ export const fittedToData = (r) => !r?.from_params && !!r?.mcf?.observed?.x?.len
 // ``unsaved``: a fit not saved yet (the wizard's result), offered the saved
 // model's views too, each asking for the save first (SWR-J03: Plan ahead only
 // appeared after saving, with no hint it would).
-// A deteriorating fleet's question is when to overhaul, so that comes first;
-// a growth test's is the projection.
+// A fleet whose failures come more often with age asks when to overhaul, so that comes first, even when its
+// record is too short to be sure of the trend (a shape of 1.83 on eight failures); a growth test's is the projection.
 export function planViews(r, { modelId: savedId = null, paramsOnly = false, unsaved = false } = {}) {
   const modelId = savedId || (unsaved ? "unsaved" : null);
   const projection = modelId && !paramsOnly && !r?.from_params && "projection";
@@ -357,7 +357,7 @@ export function planViews(r, { modelId: savedId = null, paramsOnly = false, unsa
   const ids = [
     familyOf(r) === "renewal" && (r?.next_failure?.units || []).length > 0 && "next",
     release,
-    ...(r?.growth === "deteriorating" ? [overhaul, replace, projection] : [projection, overhaul, replace]),
+    ...(r?.growth === "deteriorating" || (r?.growth === "stable" && r?.growth_basis?.estimate > r?.growth_basis?.no_trend) ? [overhaul, replace, projection] : [projection, overhaul, replace]),
   ].filter(Boolean);
   return ids.map((value) => ({ value, label: PLAN_LABELS[value] }));
 }

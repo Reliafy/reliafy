@@ -129,6 +129,38 @@ def test_downtime_is_costed():
     assert plain["best"]["interval"] != down["best"]["interval"]
 
 
+def test_a_unit_thats_never_overhauled_is_replaced_at_the_two_cost_optimum():
+    """Repairs and a replacement only. Power law alpha 1000, beta 2: g(T) = (100 (T/1000)^2 + 1000) / T is
+    lowest at T = 1000 sqrt(10) = 3162.3, where it's 0.63246; at 5,000 it's (2500 + 1000) / 5000 = 0.7."""
+    m = {"model_id": "crow_amsaa", "params": [1000.0, 2.0]}
+    out = optimal_overhaul_replace(m, cost_repair=100, cost_replace=1000, unit="hours", current_interval=5000)
+    assert out["replace_only"] is True and out["best"]["overhauls"] == 0
+    assert out["best"]["interval"] == pytest.approx(3162.28, abs=0.01)
+    assert out["best"]["cost_rate"] == pytest.approx(0.632456, abs=1e-6)
+    assert out["best"]["repairs_per_cycle"] == pytest.approx(10.0, rel=1e-6)
+    by = {c["id"]: c for c in out["comparisons"]}
+    assert set(by) == {"run_to_failure", "now"}
+    assert by["now"]["cost_rate"] == pytest.approx(0.7) and by["now"]["vs_best_pct"] == pytest.approx(10.68, abs=0.01)
+    # Replacing at the 10th failure is a little cheaper here: said, with nothing about overhauls.
+    assert out["cheaper"] == "run_to_failure"
+    said = " ".join([out["sentence"], *out["warnings"], *out["assumptions"]])
+    assert "overhaul-and-replace" not in said and "not discounted" in said
+    assert out["costs"]["overhaul"] is None and len(out["by_overhauls"]) == 1
+    from backend.recurrent import optimal_overhaul
+    two = optimal_overhaul(m, 100, 1000, data_end=2000)
+    assert two["optimal"]["interval"] == pytest.approx(out["best"]["interval"], rel=1e-6)
+    # Renewed at 2,000, where the record ends: (400 + 1000) / 2000 = 0.7.
+    assert two["at_end"] == {"t": 2000.0, "cost_rate": pytest.approx(0.7), "above_pct": pytest.approx(10.68, abs=0.01)}
+
+
+def test_a_replacement_cheaper_than_a_repair_is_refused():
+    with pytest.raises(FitError, match="more than a repair"):
+        optimal_overhaul_replace(CROW, cost_repair=100, cost_replace=50)
+    # Half the overhaul's figures isn't a unit without overhauls.
+    with pytest.raises(FitError, match="takes off"):
+        optimal_overhaul_replace(CROW, cost_repair=1, cost_overhaul=5, cost_replace=20)
+
+
 @pytest.mark.parametrize("bad,match", [
     ({"cost_overhaul": 0.5}, "more than a repair"),
     ({"overhaul_restores": 0}, "takes off none"),

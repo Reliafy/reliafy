@@ -13,6 +13,7 @@ import { ModelTabs } from "./model/ModelFrame.jsx";
 import { PlotCard, PlotPanel } from "./model/ModelLayouts.jsx";
 import { PLAN_LABELS, planViews, recurrentTabs, resolveRecurrentTab } from "../recurrentResults.js";
 import EmptyState from "./ui/EmptyState.jsx";
+import { repairableRef } from "./ModelPicker.jsx";
 
 // A fitted recurrent-event (repairable-system) model in the model frame's
 // tabs (components/model/), those that apply:
@@ -128,7 +129,8 @@ export default function RecurrentResultView({
       )}
       {plans.some((p) => p.value === "overhaul") && (
         <div className="rec-plan-tool" hidden={!(tab === "plan" && planView === "overhaul")}>
-          <RecurrentOverhaul modelId={modelId} unit={r.unit} name={label} />
+          <RecurrentOverhaul modelId={modelId} unit={r.unit} name={label} systems={r.n_systems}
+                             model={repairableRef({ id: modelId, name: label, results: r })} />
         </div>
       )}
     </>

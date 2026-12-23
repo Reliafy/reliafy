@@ -36,20 +36,23 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
     );
   }
 
+  const only = !!result.replace_only; // repaired and replaced, never overhauled
   const cheaper = (result.comparisons || []).find((c) => c.id === result.cheaper) || null;
+  // "Run to failure: repair, then replace at the 13th failure".
+  const planOf = (c) => (c.failure_count ? c.label.replace(/at a failure$/, `at the ${ordinal(c.failure_count)} failure`) : c.label);
   // Every other plan against this one, as a % of this plan's cost rate (from the rates, so a saved
   // analysis from before reads the same way).
   const vsBest = (c) => vsBestPct(c?.cost_rate, best.cost_rate);
   const traces = (result.curve?.series || []).map((s) => ({
     type: "scatter", mode: "lines", x: result.curve.t, y: s.cost_rate, connectgaps: false,
-    name: s.overhauls === 0 ? "Replace only (N = 0)" : `N = ${s.overhauls}`,
+    name: only ? "Cost rate" : s.overhauls === 0 ? "Replace only (N = 0)" : `N = ${s.overhauls}`,
     line: { width: s.overhauls === best.overhauls ? 3 : 1.5 },
   }));
   traces.push(optimumMarker({ x: [best.interval], y: [best.cost_rate], name: "Best plan",
-                              text: [`X ${formatNumber(best.interval)}, N ${best.overhauls}`] }));
+                              text: [only ? formatNumber(best.interval) : `X ${formatNumber(best.interval)}, N ${best.overhauls}`] }));
   const layout = {
-    height: compact ? 300 : 380, showlegend: true,
-    xaxis: { title: { text: `Overhaul interval X${u}` } },
+    height: compact ? 300 : 380, showlegend: !only,
+    xaxis: { title: { text: `${only ? "Replacement interval" : "Overhaul interval X"}${u}` } },
     yaxis: { title: { text: `Long-run cost (${currency}) per ${ut ? ut.replace(/s$/, "") : "unit of time"}` },
              rangemode: "tozero", range: [0, best.cost_rate * 2.2] },
   };
@@ -59,14 +62,14 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
       <ResultSummary
         tone={cheaper ? "caveat" : "neutral"}
         stats={[
-          { label: "Overhaul every", value: best.overhauls ? formatWithUnit(best.interval, ut) : "None" },
-          { label: "Replace after", value: best.overhauls ? `${best.overhauls} overhaul${best.overhauls === 1 ? "" : "s"}` : formatWithUnit(best.interval, ut),
+          !only && { label: "Overhaul every", value: best.overhauls ? formatWithUnit(best.interval, ut) : "None" },
+          only ? { label: "Replace every", value: formatWithUnit(best.interval, ut) } : { label: "Replace after", value: best.overhauls ? `${best.overhauls} overhaul${best.overhauls === 1 ? "" : "s"}` : formatWithUnit(best.interval, ut),
             hint: `every ${formatWithUnit(best.replace_every, ut)}` },
           { label: "Cost rate", value: rate(best.cost_rate) },
           { label: "Repairs per replacement cycle", value: `≈ ${formatNumber(best.repairs_per_cycle)}` },
         ]}
       >
-        {cheaper ? <>Outside the overhaul-and-replace plans searched: {cheaper.label.toLowerCase()} {vsBestWords(vsBest(cheaper))} than this plan.</> : null}
+        {cheaper ? <>{only ? "Cheaper still" : "Cheaper still, outside the plans searched"}: {lowerFirst(planOf(cheaper).replace(/^Run to failure: /, ""))}. It {vsBestWords(vsBest(cheaper))}.</> : null}
       </ResultSummary>
       {(result.warnings || []).filter((w) => !cheaper || !w.includes(cheaper.label)).map((w) => (
         <p key={w} className="text-muted" role="note">! {w}</p>
@@ -80,11 +83,11 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
         <table className="table table-numbers">
           <thead><tr><th scope="col">Plan</th><th scope="col">Interval{u}</th><th scope="col" className="num">Cost rate</th><th scope="col" className="num">Against this plan</th></tr></thead>
           <tbody>
-            <tr className="or-best"><th scope="row">This plan: {best.overhauls ? `overhaul every X, replace after ${best.overhauls}` : "replace every X"}</th>
+            <tr className="or-best"><th scope="row">This plan: {best.overhauls ? `overhaul every X, replace after ${best.overhauls}` : only ? "replace at the best interval" : "replace every X"}</th>
               <td>{formatNumber(best.interval)}</td><td className="num">{rate(best.cost_rate)}</td><td className="num">—</td></tr>
             {(result.comparisons || []).map((c) => (
               <tr key={c.id}>
-                <th scope="row">{c.label}{c.failure_count ? ` (at the ${ordinal(c.failure_count)} failure)` : ""}</th>
+                <th scope="row">{planOf(c)}</th>
                 <td>{c.interval != null ? formatNumber(c.interval) : "—"}</td>
                 <td className="num">{c.cost_rate != null ? rate(c.cost_rate) : c.reason || "—"}</td>
                 <td className="num">{vsBestWords(vsBest(c))}</td>
@@ -94,7 +97,7 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
         </table>
       </div>
 
-      <ResultDetails summary="The best X for each number of overhauls">
+      {!only && <ResultDetails summary="The best X for each number of overhauls">
         <div className="maint-scroll or-scroll">
           <table className="table table-numbers">
             <thead><tr><th scope="col">Overhauls before replacing (N)</th><th scope="col" className="num">Best X{u}</th><th scope="col" className="num">Replace every{u}</th><th scope="col" className="num">Cost rate</th></tr></thead>
@@ -110,20 +113,27 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
             </tbody>
           </table>
         </div>
-      </ResultDetails>
+      </ResultDetails>}
       <ResultDetails summary="How it's worked out">
-        <p className="text-muted sm mt-1 mb-0">
+        {only ? (
+          <p className="text-muted sm mt-1 mb-0">
+            The interval with the lowest long-run cost per {ut ? ut.replace(/s$/, "") : "unit of time"}: the repairs expected
+            before a replacement and the replacement itself, divided by the interval. Exact, from the model's failure
+            intensity (RePyability).
+          </p>
+        ) : <p className="text-muted sm mt-1 mb-0">
           For each number of overhauls N, the interval X with the lowest long-run cost per {ut ? ut.replace(/s$/, "") : "unit of time"} is
           found; the cheapest pair is the plan. A replacement cycle is N + 1 periods of X: the repairs expected over
           it (the unit ages through each period, and each overhaul takes off part of its age), N overhauls and one
           replacement, divided by its length. Exact, from the model's failure intensity (RePyability).
-        </p>
+        </p>}
         <ul className="text-muted sm mt-1 mb-0">{(result.assumptions || []).map((a) => <li key={a}>{a}</li>)}</ul>
       </ResultDetails>
     </>
   );
 }
 
+const lowerFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 const ordinal = (n) => {
   const s = ["th", "st", "nd", "rd"];
   const v = n % 100;

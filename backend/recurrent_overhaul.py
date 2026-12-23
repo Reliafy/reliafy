@@ -12,6 +12,16 @@ from backend.recurrent import (
 )
 
 
+def _at_end(rep, data_end, best: float) -> dict | None:
+    """Renewed at the age its record ends at (its age now, when it's still running): the cost rate, and
+    how much above the lowest it is (%)."""
+    if data_end is None or not np.isfinite(float(data_end)) or float(data_end) <= 0:
+        return None
+    with np.errstate(all="ignore"):
+        g = float(rep.cost_rate(float(data_end)))
+    return {"t": float(data_end), "cost_rate": g, "above_pct": (g - best) / best * 100.0} if np.isfinite(g) else None
+
+
 def optimal_overhaul(model_or_params, cost_repair, cost_overhaul, t_max=None, horizon=None,
                      data_end=None) -> dict:
     """Optimal overhaul interval for a repairable system under minimal repair.
@@ -114,6 +124,7 @@ def optimal_overhaul(model_or_params, cost_repair, cost_overhaul, t_max=None, ho
         **base,
         "interval_range": spread,
         "beyond_data": beyond_data(t_star, data_end),
+        "at_end": _at_end(rep, data_end, g_star),
         "optimal": {
             "interval": t_star,
             "cost_rate": g_star,

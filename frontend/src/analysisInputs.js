@@ -99,6 +99,7 @@ export function inputRows(kind, inputs, currency = "$") {
     add("Hours down per overhaul", blank(i.downtime_overhaul) ? null : formatNumber(i.downtime_overhaul, { sig: 4 }));
     add("Hours down per replacement", blank(i.downtime_replace) ? null : formatNumber(i.downtime_replace, { sig: 4 }));
     add("Cost of an hour down", blank(i.downtime_cost) ? null : formatCost(i.downtime_cost, currency));
+    add("Replaced now at", withUnit(i.current_interval, unit));
     add("Most overhauls searched", blank(i.max_overhauls) ? null : formatNumber(i.max_overhauls, { sig: 4 }));
   } else if (kind === "release_time") {
     const each = unit ? unit.replace(/s$/, "") : "unit of time";
@@ -185,7 +186,7 @@ export function reopenLink(kind, inputs, id = null) {
     return { to: `/strategy/failure-finding?${q}`, label: "Open in Failure finding" };
   }
   if (kind === "overhaul_replace") {
-    for (const [k, key] of [["cost_repair", "repair"], ["cost_overhaul", "overhaul"], ["cost_replace", "replace"], ["overhaul_restores", "restores"]]) {
+    for (const [k, key] of [["cost_repair", "repair"], ["cost_overhaul", "overhaul"], ["cost_replace", "replace"], ["overhaul_restores", "restores"], ["current_interval", "now"]]) {
       if (!blank(i[k])) q.set(key, String(i[k]));
     }
     return { to: `/strategy/overhaul-replace?${q}`, label: "Open in Overhaul and replace" };

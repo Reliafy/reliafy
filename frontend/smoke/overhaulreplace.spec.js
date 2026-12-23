@@ -50,10 +50,43 @@ for (const width of [1440, 400]) {
     const summary = page.locator(".result-summary").first();
     await expect(summary).toContainText(/Overhaul every\s*[\d,]+ Flight hours/i);
     await expect(page.locator(".or-scroll .table").first()).toContainText("Overhaul only, never replace");
-    await expect(page.getByText("Run to failure: repair, then replace at a failure")).toBeVisible();
+    await expect(page.getByText(/Run to failure: repair, then replace at the \d+\w\w failure/)).toBeVisible();
     await shot(page, `overhaul-replace-page-${width}`, true);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
+    // Never overhauled: two costs, one answer: alpha (cp / (cr (beta - 1)))^(1 / beta) = 500 (60,000 / 2,400)^(1 / 2.2)
+    // = 2,160 hours, beside the interval it's replaced at now.
+    await page.getByRole("radio", { name: "Repaired only" }).click();
+    await expect(page.getByLabel(/^Overhaul cost/)).toHaveCount(0);
+    await page.getByLabel(/^Replaced now at/).fill("4000");
+    await page.getByRole("button", { name: /^Calculate/ }).first().click();
+    await expect(summary).toContainText(/Replace every\s*2,160 Flight hours/i);
+    await expect(page.getByRole("row", { name: /Replace at the interval now/ })).toContainText("4,000");
+    await shot(page, `overhaul-replace-only-${width}`, true);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
     await expectHealthy(page, problems, { label: "Overhaul and replace page" });
+  });
+
+  test(`a repairable model keeps its overhaul costs over a reload, and saves the answer (${width} px)`, async ({ page, request, problems }) => {
+    const model = await savedRepairable(request, `Final drive ${Date.now()}`);
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, `/models/recurrent/${model.id}?tab=overhaul`);
+    await page.getByLabel(/Repair cost per failure/).fill("2000");
+    await page.getByLabel(/Overhaul or replacement cost/).fill("60000");
+    const side = page.locator(".rec-plan-side");
+    await side.getByRole("button", { name: /^Calculate/ }).click();
+    await expect(side).toContainText(/2,160 flight hours/i);
+    await page.reload();
+    await expect(page.getByLabel(/Repair cost per failure/)).toHaveValue("2000");
+    await expect(side).toContainText(/2,160 flight hours/i);
+    await side.getByRole("button", { name: "Save analysis" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+    const saved = side.getByRole("link", { name: "Open analysis" });
+    const id = (await saved.getAttribute("href")).split("/").pop();
+    await saved.click();
+    await expect(page.getByText("Replace every").first()).toBeVisible();
+    await expect(page.locator(".result-summary").first()).toContainText(/2,160/);
+    await expectHealthy(page, problems, { label: "Overhaul interval kept and saved" });
+    await request.delete(`/api/strategy/analyses/${id}`);
   });
 
   test(`a model on a position: Add a strategy…, save one, and its Strategy row appears (${width} px)`, async ({ page, request, problems }) => {
@@ -151,7 +184,7 @@ test("overhaul and replace: a cheaper plan is said as a share of the best plan's
   await page.getByRole("button", { name: "Calculate", exact: true }).click();
   // Overhaul only at about 37.34 an hour against the best plan's 39.31: 5.0% less, never "5.3%".
   const summary = page.locator(".result-summary").first();
-  await expect(summary).toContainText("Outside the overhaul-and-replace plans searched: overhaul only, never replace costs 5.0% less than this plan");
+  await expect(summary).toContainText("Cheaper still, outside the plans searched: overhaul only, never replace. It costs 5.0% less.");
   const table = page.locator(".or-scroll .table").first();
   await expect(table.getByRole("columnheader", { name: "Against this plan" })).toBeVisible();
   await expect(table.getByRole("row", { name: /Overhaul only, never replace/ })).toContainText("costs 5.0% less");
