@@ -167,7 +167,8 @@ _OPTIONS = {
     "inspection.offset": ("First proof test at", "first proof-test time", "time"),
     "standby.dormancy_factor": ("Standby dormancy factor", "dormancy factor", "factor"),
     "standby.switching_probability": ("Switch-over success", "switch-over success probability", "probability"),
-    "standby.units": ("Standby units", "standby unit", "count"),
+    # Its value counts every unit of the group, so its name does; a step adds a spare.
+    "standby.units": ("Units, running and spare", "spare", "count"),
     "repair.q": ("Repair effectiveness q", "repair effectiveness q", "probability"),
     "repair_crews": ("Repair crews", "repair crew", "count"),
 }

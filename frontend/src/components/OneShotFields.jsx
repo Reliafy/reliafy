@@ -103,7 +103,7 @@ export default function OneShotFields({ value, onChange, unit = "" }) {
                          options={[{ value: "works", label: "Works" }, { value: "fails", label: "Fails" }]} />
           </Field>
           <PercentField size="compact" label={fails ? "Chance it fails" : "Chance it works"} allowMax={!fails}
-                        value={chance} placeholder={fails ? "e.g. 0.05" : "e.g. 99.95"}
+                        value={chance} placeholder={fails ? "e.g. 0.05" : "e.g. 99.8"}
                         hint="Over the whole mission, or each time it is called on: set which under Called on."
                         onChange={(v) => { setChance(v); emit({ chance: v }); }} />
         </>
@@ -123,14 +123,14 @@ export default function OneShotFields({ value, onChange, unit = "" }) {
       )}
       {how === "count" && (
         <Field size="compact" label="Demands over the mission" help="Works on all of them: its chance to the power of this number.">
-          <TextInput inputMode="numeric" value={count} placeholder="e.g. 42"
+          <TextInput inputMode="numeric" value={count} placeholder="e.g. 30"
                      onChange={(e) => { setCount(e.target.value); emit({ count: e.target.value }); }} />
         </Field>
       )}
       {how === "rate" && (
         <div className="param-fields">
           <Field size="compact" label="Demands">
-            <TextInput inputMode="decimal" value={rate} placeholder="e.g. 40"
+            <TextInput inputMode="decimal" value={rate} placeholder="e.g. 12"
                        onChange={(e) => { setRate(e.target.value); emit({ rate: e.target.value }); }} />
           </Field>
           <Field size="compact" label="Per">

@@ -2,7 +2,7 @@
 // what the existing endpoints return. Each row is
 // { key, kind, tone, name, url, detail, at } — the shape the "What changed"
 // list draws (components/WhatChanged.jsx), so the three lists look alike.
-import { rcmDetail } from "./changes.js";
+import { rcmDetail, shortened } from "./changes.js";
 import { dayText } from "./dates.js";
 import { formatCount, formatNumber } from "./format.js";
 import { datasetPath } from "./navigation.js";
@@ -126,15 +126,19 @@ export function attentionRows({ changes = null, tracked = [], maintenance = null
 // says so first, with what they're asked and by when (Home lists it on its own, first); any
 // other says who has it, how far it has got and its open actions with the next date.
 export function reportRows(reports) {
+  const said = (parts) => parts.filter(Boolean).join(" · ");
   return (reports || []).map((r) => {
     const late = r.overdue > 0;
     const due = r.next_due && `${late ? "was due" : "due"} ${dayText(r.next_due)}`;
     const by = (d) => d && `${d.late ? "was due" : "due"} ${dayText(d.on)}`;
     // Given to them, and actions of theirs in it too: each says its own date.
-    const own = r.given && (r.own_actions || []).map((a) => [`Your action: ${a.what}`, by(a.due)].filter(Boolean).join(", "));
+    const own = r.given && (r.own_actions || []).map((a) => said([`Your action: ${shortened(a.what, 130)}`, by(a.due)]));
+    // Theirs to do first, then what they're asked, a line each: run together, one buried the other. The whole
+    // text of both is on the report.
     const detail = r.mine
-      ? [r.asked ? `For you: ${r.asked}` : "With you", r.given && r.own_actions ? by(r.given_due) : due, ...(own || []), r.position, statusLabel(r.status),
-        r.given && r.actions > 0 && `${plural(r.actions, "open action")}${r.actions_late ? `, ${r.actions_late} past ${r.actions_late === 1 ? "its date" : "their dates"}` : ""}`]
+      ? [...(own || []), said([r.asked ? `For you: ${shortened(r.asked, 130)}` : "With you", r.given && r.own_actions ? by(r.given_due) : due]),
+        said([r.position, statusLabel(r.status),
+          r.given && r.actions > 0 && `${plural(r.actions, "open action")}${r.actions_late ? `, ${r.actions_late} past ${r.actions_late === 1 ? "its date" : "their dates"}` : ""}`])]
       : [r.position, r.to_look_at ? "Something to look at" : statusLabel(r.status), r.with ? `with ${r.with}` : r.status === "reported" && "with nobody yet",
         r.actions > 0 && plural(r.actions, "open action"),
         late ? `${r.overdue} past ${r.overdue === 1 ? "its date" : "their dates"}` : r.next_due && `next due ${dayText(r.next_due)}`,
@@ -146,7 +150,7 @@ export function reportRows(reports) {
       mine: !!r.mine,
       name: r.name,
       url: r.path,
-      detail: detail.filter(Boolean).join(" · "),
+      detail: r.mine ? detail.join("\n") : said(detail),
       at: null,
     };
   });

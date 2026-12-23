@@ -90,6 +90,26 @@ def test_top_event_is_the_pfd_avg_with_common_cause():
     assert ls["importance"]["fussell_vesely"] == pytest.approx(0.1516, abs=5e-4)
 
 
+
+def test_the_answer_says_what_the_long_run_is_averaged_over():
+    # The page explains the figure from this: the blocks' own averages multiplied up give 0.00282, not the PFDavg.
+    out = ra.analyze_availability(_trip(), simulate=False)
+    assert out["long_run_method"]["averaged_over"] == "tests"
+    tree = rft.fault_tree(_trip())
+    assert tree["averaged"] is True and tree["cut_sets"]["basis"] == "all"
+    assert tree["cut_sets"]["probability_sum"] < tree["top_event_probability"]  # not counting anything twice
+
+    def pair(**task):
+        nodes = [_node(n, model=_exp(1e-4), repair=_exp(0.05), **task) for n in ("p1", "p2")]
+        return {"repairable": True, "unit": "hours", "nodes": [*_io(), *nodes],
+                "edges": [{"id": f"{a}{b}", "source": a, "target": b}
+                          for a, b in (("input", "p1"), ("input", "p2"), ("p1", "output"), ("p2", "output"))]}
+
+    assert "averaged_over" not in ra.analyze_availability(pair(), simulate=False)["long_run_method"]
+    fixed = pair(preventive={"policy": "block", "interval": 2000.0, "duration": 8.0})
+    assert ra.analyze_availability(fixed, simulate=False)["long_run_method"]["averaged_over"] == "calendar"
+
+
 def test_common_cause_is_its_own_event_and_cut_set():
     # Each member fails independently OR by the shared cause (one event under both members' gates).
     # A scanner's long-run unavailability Q = 1 - (1 - e^(-lam T)) / (lam T) = 0.0087091 (lam 2e-6,

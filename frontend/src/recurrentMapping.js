@@ -130,7 +130,7 @@ export function recurrentFields(mapping) {
   const out = [["i", mapping.i], ["x", mapping.x]];
   if (!mapping.i && mapping.one_stream) out.push(["one_stream", "true"]);
   if (mapping.panel) out.push(["panel", "true"]);
-  ["c", "n", "tl", "tr", "t", "mode", "ws", "we", "downtime", "cost"].forEach((k) => { if (mapping[k]) out.push([k, mapping[k]]); });
+  ["c", "n", "tl", "tr", "t", "mode", "ws", "we", "downtime", "cost", "block"].forEach((k) => { if (mapping[k]) out.push([k, mapping[k]]); });
   // What the status column's values mean, where they aren't the codes themselves.
   if (mapping.c && mapping.c_map) out.push(["c_map", JSON.stringify(mapping.c_map)]);
   else if (mapping.c && mapping.c_invert) out.push(["c_invert", "true"]);

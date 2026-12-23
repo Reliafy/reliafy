@@ -165,10 +165,13 @@ for (const width of [1440, 400]) {
     await page.setViewportSize({ width, height: 900 });
     await open(page, `/forecasts/spares?from=position%3A${top.id}&root=${top.id}`);
     const hold = page.locator(".ft-hold");
-    await expect(hold).toContainText(`4 positions: Pulley bearing ${tag}`, { timeout: 30_000 });
+    // Named as the storeroom would, its life model under it, with the chance of running out at each stock drawn.
+    await expect(hold.getByRole("rowheader")).toContainText(`Pulley bearing ${tag}`, { timeout: 30_000 });
+    await expect(hold.getByRole("rowheader")).toContainText("4 positions · ");
+    await expect(hold.locator(".js-plotly-plot")).toBeVisible({ timeout: 30_000 });
     await expect(hold.getByRole("columnheader")).toHaveText(["Part", "Hold for 12 months", "Chance of enough", "With one fewer", "Failures expected"]);
-    // The stock to hold comes before the lines it adds up from, its column on the page at any width.
-    expect((await hold.boundingBox()).y).toBeLessThan((await page.locator(".ft-lines").boundingBox()).y);
+    // The stock to hold comes before the use it's read from, its column on the page at any width.
+    expect((await hold.boundingBox()).y).toBeLessThan((await page.locator(".ft-result .result-summary").first().boundingBox()).y);
     const column = await hold.getByRole("columnheader", { name: "Hold for 12 months", exact: true }).boundingBox();
     expect(column.x + column.width).toBeLessThanOrEqual(width);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
@@ -176,7 +179,7 @@ for (const width of [1440, 400]) {
     await hold.getByLabel("Hold for", { exact: true }).fill("10");
     await expect(page.getByLabel("Next", { exact: true })).toHaveValue("10");
     await expect(hold.getByRole("columnheader", { name: "Hold for 10 months", exact: true })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/counted at 24 h a day: no duty or hours counter is set/)).toBeVisible();
+    await expect(page.getByText(/counted at 24 h a day: no duty is set/)).toBeVisible();
     await page.getByRole("link", { name: "Set a duty in Operations" }).click();
     await expect(page.getByText("No operating plan here or above it.")).toBeVisible({ timeout: 20_000 });
     await page.goBack();

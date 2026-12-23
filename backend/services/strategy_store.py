@@ -18,6 +18,7 @@ from backend.services import access
 from backend.db import from_doc, to_doc
 from backend.schema import StrategyAnalysis
 from backend.services import strategy as strategy_service
+from backend.services.decisions.strategy.common import fmt_needed
 from backend.services.strategy import StrategyError
 from backend.units import unit_in_text, with_unit
 from backend.services.access import list_query as _list_query
@@ -325,7 +326,7 @@ def demonstration_headline(r: dict) -> str:
     if r.get("method") == "mtbf":
         total = r.get("total_test_time")
         return (
-            f"{with_unit(fmt(total), unit)} total test time, {allowed}"
+            f"{with_unit(fmt_needed(total), unit)} total test time, {allowed}"
             if total is not None
             else "MTBF test"
         )
@@ -335,7 +336,7 @@ def demonstration_headline(r: dict) -> str:
     per_unit = r.get("test_time_per_unit")
     k = r.get("test_multiple") or 1
     length = (
-        with_unit(fmt(per_unit), unit)
+        with_unit(fmt_needed(per_unit), unit)
         if per_unit is not None
         else f"{fmt(k)} mission{'s' if k != 1 else ''}"
     )

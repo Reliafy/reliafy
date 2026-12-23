@@ -453,7 +453,7 @@ class BlockState(BaseModel):
         "replacements' life."))
     stress_so_far: Optional[dict[str, Union[float, str]]] = Field(None, description=(
         "A phased mission, with age: the covariate values the block ran at before it, keyed as a phase's "
-        "block_values (e.g. {temp_C: 75}); default the first phase's."))
+        "block_values (e.g. {temp_C: 45}); default the first phase's."))
 
 
 def _repair_availability(db, user: dict, rbd, owners: list, repair_times, period) -> dict[str, Any]:

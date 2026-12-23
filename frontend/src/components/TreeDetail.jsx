@@ -332,7 +332,7 @@ export function HeaderTabs({ row, tab, onTab, label = "What to show for this row
     };
     return (
       <div className="ptabs">
-        <Tabs tabs={tabs} value={at?.tab} onChange={(id) => { if (id !== at?.tab) go(id); }} label={label} idPrefix={idPrefix}
+        <Tabs tabs={tabs} value={at?.tab} onChange={(id) => { if (id !== at?.tab || params.get("report")) go(id); }} label={label} idPrefix={idPrefix}
               className={className} overflow />
         {here && here.views.length > 1 && (
           <SegmentedControl size="sm" className="ptabs-views" label={`${here.label}: what to show`} value={at.view}

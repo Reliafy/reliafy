@@ -158,6 +158,7 @@ class FailureReportReadOps:
         r = self._get(report_id, "FailureReport")
         position = self.s.node(self.org, r["position_id"]) or {}
         fm = r.get("failure_mode_id") and self.s.node(self.org, r["failure_mode_id"], "FailureMode")
+        reports = self.s.nodes(self.org, "FailureReport")
         return {
             "id": r["id"], "number": r["number"], "label": self._report_label(r),
             **{k: r.get(k) for k in ("title", "description", "status", "consequence", "occurred_on", "found_by",
@@ -170,7 +171,7 @@ class FailureReportReadOps:
             "investigation": r.get("investigation"), "actions": [self._action_view(a) for a in r.get("actions") or []],
             "life_data": self._report_in_life_data(r),
             "verification": r.get("verification"),
-            "repeat_check": self._repeat_check(r, self.s.nodes(self.org, "FailureReport")),
+            "repeat_check": self._repeat_check(r, reports), "earlier_here": self._earlier_here(r, reports),
             "closed": r.get("closed"), "rejected": self._rejected_view(r), "no_fault_found": r.get("no_fault_found"),
             "to_look_at": bool(r.get("to_look_at")), "with": r.get("with"), "notes": r.get("notes") or [],
             "links": r.get("links") or [], "check": r.get("check"), "earlier_checks": r.get("earlier_checks") or [], "duplicates": self._duplicates_of(r),

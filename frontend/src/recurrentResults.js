@@ -263,6 +263,7 @@ export function intervalRangeText(range, unit = "") {
 export function dataText(r) {
   if (r?.n_systems == null) return null;
   const f = r.n_events === 1 ? "1 failure" : `${formatCount(r.n_events ?? 0)} failures`;
+  if (r.trials?.blocks?.length) return `${f} in ${formatCount(r.end_of_observation)} trials, ${formatCount(r.trials.blocks.length)} blocks`;
   const sub = r.subset;
   if (sub?.systems?.length) {
     const of = sub.of ? ` of ${formatCount(sub.of)}` : "";
@@ -309,7 +310,7 @@ export const endWords = (v, r) => `${endNumber(v)}${unitWord(r) ? ` ${unitWord(r
 // last failure (940 hours): failure-terminated". A fit saved before this was said
 // shows it only when its warning tells (null otherwise).
 export function terminationText(r) {
-  if (!r || r.from_params) return null;
+  if (!r || r.from_params || r.trials) return null; // trials are counted, not timed: their record has no end to say
   const term = r.termination
     || ((r.warnings || []).some((w) => w.id === "no_record_end") ? { kind: "failure", end: r.end_of_observation } : null);
   if (!term) return null;
@@ -347,17 +348,20 @@ export const REC_TAB_LABELS = {
   data: "Data",
 };
 
-export const PLAN_LABELS = { next: "Next failure", release: "Release time", projection: "Growth projection", overhaul: "Overhaul interval",
+export const PLAN_LABELS = { reach: "MTBF and target", next: "Next failure", release: "Release time", projection: "Growth projection", overhaul: "Overhaul interval",
   replace: "Overhaul and replace" };
 
 // What each view gives you, in a line, for "Use this model" (RepairableNextSteps.jsx).
 export const PLAN_STEPS = {
+  reach: ["Check it against a target", "When its MTBF, or a trial's reliability, reaches the figure you need."],
   next: ["See when each system fails next", "Each system's next failure from where it is now, with its range."],
   release: ["Find when to stop testing", "The cheapest time to release, from the cost of testing and of a fault found in use."],
   projection: ["Project the growth", "Failures expected from here if the trend carries on, against a target."],
   overhaul: ["Find the best overhaul interval", "How long to run between overhauls for the lowest cost, from a repair's cost and an overhaul's."],
   replace: ["Plan overhauls and a replacement", "How often to overhaul, and after how many to replace, when an overhaul doesn't make it as good as new."],
 };
+
+const isTrialsClock = (r) => String(r?.unit || "").trim().toLowerCase() === "trials";
 
 // Whether the model was fitted to event data (not built from parameters).
 export const fittedToData = (r) => !r?.from_params && !!r?.mcf?.observed?.x?.length;
@@ -379,12 +383,16 @@ export function planViews(r, { modelId: savedId = null, paramsOnly = false, unsa
   const replace = overhaul && "replace";
   // A software growth Poisson process (not a fault-count model): the cheapest time to stop testing.
   const release = modelId && isSoftwareGrowth(r) && !r?.fault_count && "release";
+  // The MTBF against time and when it gets to a target: a rate that changes with time, so not a constant one.
+  const reach = modelId && familyOf(r) === "nhpp" && !r?.fault_count && r?.model?.id !== "hpp" && "reach";
+  const worse = r?.growth === "deteriorating" || (r?.growth === "stable" && r?.growth_basis?.estimate > r?.growth_basis?.no_trend);
   const ids = [
     familyOf(r) === "renewal" && (r?.next_failure?.units || []).length > 0 && "next",
     release,
-    ...(r?.growth === "deteriorating" || (r?.growth === "stable" && r?.growth_basis?.estimate > r?.growth_basis?.no_trend) ? [overhaul, replace, projection] : [projection, overhaul, replace]),
+    // Blocks of success or failure trials have no modes to project from and nothing to overhaul.
+    ...(r?.trials ? [reach] : worse ? [overhaul, replace, projection, reach] : [reach, projection, overhaul, replace]),
   ].filter(Boolean);
-  return ids.map((value) => ({ value, label: PLAN_LABELS[value] }));
+  return ids.map((value) => ({ value, label: value === "reach" && isTrialsClock(r) ? "Reliability and target" : PLAN_LABELS[value] }));
 }
 
 // The tabs of a repairable model's page, in order: [{ id, label }].
@@ -398,7 +406,8 @@ export function recurrentTabs(r, ctx = {}) {
     fittedToData(r) && "diag",
     "data",
   ].filter(Boolean);
-  return ids.map((id) => ({ id, label: REC_TAB_LABELS[id] }));
+  // Success or failure trials open on the reliability of each block, not on failures against time.
+  return ids.map((id) => ({ id, label: id === "failures" && r?.trials ? "Reliability by block" : REC_TAB_LABELS[id] }));
 }
 
 // The tabs' ids before the frame (and their old names), to the tab that holds
@@ -406,7 +415,7 @@ export function recurrentTabs(r, ctx = {}) {
 const REC_ALIASES = {
   mcf: ["failures", "all"], cause: ["failures", "cause"], "by cause": ["failures", "cause"],
   cov: ["effects"], covariates: ["effects"],
-  next: ["plan", "next"], "next failure": ["plan", "next"], release: ["plan", "release"], "release time": ["plan", "release"],
+  reach: ["plan", "reach"], target: ["plan", "reach"], next: ["plan", "next"], "next failure": ["plan", "next"], release: ["plan", "release"], "release time": ["plan", "release"],
   overhaul: ["plan", "overhaul"], projection: ["plan", "projection"], replace: ["plan", "replace"], "growth projection": ["plan", "projection"],
   gof: ["diag"], stats: ["diag"], trend: ["diag"], diagnostics: ["diag"], calculator: ["calc"],
 };
@@ -522,7 +531,7 @@ export function recurrentAnswer(r, { saved = null, afterFirst = false } = {}) {
   } else {
     add(r?.model?.id === "hpp" || r?.baseline?.id === "hpp" ? "Constant failure rate" : r?.model?.name);
     add(fam === "regression" ? strongestCoefficient(r) : namedShape(r));
-    if (r?.faults?.finite && r.faults.remaining != null) {
+    if (r?.faults?.finite && r.faults.remaining != null && !r.trials) {
       add(`about ${withCi(`${formatNumber(r.faults.remaining, { sig: 3 })} faults left${r.faults.per_system ? " per system" : ""}`,
         ciText(r.faults.remaining_ci) ? r.faults.remaining_ci : null, ciLevelOf(r))}`);
     }
@@ -560,6 +569,19 @@ export function trendCheck(r) {
     words: `${rows.join("; ")}. Null hypothesis: a constant failure rate.${split}`,
   };
 }
+
+// Why there's no trend test: both tests read when each failure came.
+export function trendMissing(r) {
+  if (r?.panel) {
+    return `No trend test: the Laplace and MIL-HDBK-189C tests need the time of each failure, and these are counted ${
+      r.trials ? "a block of trials at a time" : "between inspections"}.`;
+  }
+  return r?.from_params ? "No trend test: this model was made from parameters, so there are no failures to test." : "No trend test for this model.";
+}
+
+// What AIC compares, under a table of growth models.
+export const AIC_NOTE = "AIC, the fit for the number of parameters: lower fits better, and models under 2 apart fit about "
+  + "equally well, so the data can’t choose between them.";
 
 // The data's step, carried on flat to the end of the record: hours with no failure are data too, and a line that
 // stops at the last failure reads as if they weren't there. The added end has no marker. { x, y, sizes }.
@@ -774,14 +796,14 @@ export function covariateScale(server, avgAtT) {
 // time over the failures only without BC modes; with them it is Crow-AMSAA's at T with the
 // bias-corrected shape, and is labelled so. Where the A and BC term came out negative and was
 // taken as 0 (``limit``), the projected MTBF and growth potential are upper limits: "at most".
-export function projectionStats(result, unit, fmt) {
+export function projectionStats(result, unit, fmt, fitted = null) {
   const u = unit ? ` (${unit})` : "";
   const crow = result?.demonstrated_basis === "crow_amsaa";
   const most = (part) => (result?.[part]?.at_most ? ", at most" : "");
   return [
     crow
-      ? { label: `Demonstrated at T${u}`, value: fmt(result?.demonstrated?.mtbf),
-          hint: "Crow-AMSAA at T, bias-corrected shape (BC modes fixed in the test)" }
+      ? { label: `Demonstrated at T, shape corrected for bias${u}`, value: fmt(result?.demonstrated?.mtbf),
+          hint: `Crow-AMSAA at T, as BC modes are fixed in the test.${fitted == null ? "" : ` The model’s MTBF now, ${fmt(fitted)}, uses the shape as fitted.`}` }
       : { label: `Average over the test${u}`, value: fmt(result?.demonstrated?.mtbf), hint: "Test time ÷ failures" },
     { label: `Projected MTBF${most("projected")}${u}`, value: fmt(result?.projected?.mtbf) },
     { label: `Growth potential${most("growth_potential")}${u}`, value: fmt(result?.growth_potential?.mtbf) },

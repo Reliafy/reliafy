@@ -5,7 +5,7 @@ import {
   ROLES, lateEntryNote, lifeMapping, likelyCounts, oneUnitNote, readingIssues, readingNotes, readingWaiting, setRole, toggleZ, valueKind, withZ, zLine, notUsedReason,
 } from "../datasetReading.js";
 import { countsFailures } from "../datasetGuess.js";
-import { otherLives, setOneStream, READING_MAIN, READING_MORE, READINGS_MAIN, READINGS_MORE } from "../datasetReading.js";
+import { otherLives, setOneStream, spareMode, READING_MAIN, READING_MORE, READINGS_MAIN, READINGS_MORE } from "../datasetReading.js";
 import { defaultSecondUnit } from "../twoClocks.js";
 import Field from "./ui/Field.jsx";
 import InputGroup, { Addon } from "./ui/InputGroup.jsx";
@@ -50,7 +50,9 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
   const showCount = !!reading.n || maybeCounts.length > 0;
   // The item read from the file is in the open too, so it alone doesn't open every row folded with it;
   // a repairable reading keeps it beside where the record ends.
-  const showItem = !!reading.i && kind !== "events";
+  // With modes and no item or status, the rows may be one system's failures: the tick that says so is under the item.
+  const maybeLog = !reading.i && !reading.c && !reading.m && !reading.e && !!spareMode(reading, facts);
+  const showItem = (!!reading.i && kind !== "events") || maybeLog;
   const [kept, setKept] = useState({ file, count: showCount, item: showItem });
   if (kept.file !== file || (maybeCounts.length > 0 && !kept.count)) setKept({ file, count: showCount, item: showItem });
   const promoted = need.filter((r) => moreRows.includes(r));
@@ -102,11 +104,11 @@ export default function ReadingEditor({ columns, facts, nRows, reading, onChange
   // Fits use it as their end of test unless they are given their own.
   const recordEndField = !readings && (reading.i || reading.one_stream) && !reading.tr && !reading.m && !range && (
     <Field label="Where the record ends" optional error={recordEndIssue(reading.record_end)} as="fieldset" key="record-end"
-           help="For repairable data: when observation stopped (for example 216,000 fleet hours). Fits use it as the end of test unless they are given their own; leave it empty if it stopped at the last failure.">
+           help="For repairable data: when observation stopped (for example 90,000 fleet hours). Fits use it as the end of test unless they are given their own; leave it empty if it stopped at the last failure.">
       <InputGroup label="Where the record ends, and its unit">
         <TextInput type="number" inputMode="decimal" min="0" step="any" value={reading.record_end ?? ""} disabled={disabled}
                    onChange={(e) => { const v = e.target.value.trim(); update((cur) => ({ ...cur, record_end: v === "" ? null : Number(v) })); }}
-                   aria-label="Where the record ends" placeholder="e.g. 216000" />
+                   aria-label="Where the record ends" placeholder="e.g. 90000" />
         {reading.unit && <Addon>{String(reading.unit).toLowerCase()}</Addon>}
       </InputGroup>
     </Field>

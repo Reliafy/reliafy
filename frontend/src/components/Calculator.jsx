@@ -5,7 +5,7 @@ import { withUnit } from "./stressName.js";
 import CiNote from "./CiNote.jsx";
 import Panel from "./Panel.jsx";
 import StressStrength from "./StressStrength.jsx";
-import { paramLabel as sharedParamLabel } from "../paramLabels.js";
+import { extraParamView, paramLabel as sharedParamLabel } from "../paramLabels.js";
 import { paramBound } from "./calcRail.js";
 import "./CalcRail.css";
 import { useEffect, useRef, useState } from "react";
@@ -22,6 +22,7 @@ import { readPercents } from "../percentForms.js";
 import { AUTO_BOUND, boundOptions, effectiveBound } from "../levels.js";
 import { STARTING_WORDS, boundWords, checkTime, perUnit, precisePercent, startingTime, timeAtValue, timeInWords, windowWords } from "../lifeResults.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
+import CalcAgeChart from "./CalcAgeChart.jsx";
 import Chip from "./ui/Chip.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import ExtrapolationNote from "./ui/ExtrapolationNote.jsx";
@@ -255,10 +256,11 @@ function CovariateRow({ series, covariates, onUpdate, onAdd, canAdd, onEdit, lab
 // each re-evaluated by the backend and overlaid on the chart. ``fill``: the
 // chart fills the tab's height (the model page's frame).
 // `stressStrengthParams`: the open model's fitted parameters, for the Stress-strength card's own row by age.
+// `extras`: what a model from parameters has beside them (a share that can ever fail, an offset).
 // `paramLabel(p)`: a parameter's on-screen label; without it, the shared label for `distribution`
 // (paramLabels.js: "Scale η (hours)", "Shape β"), never SurPyval's raw name.
 export default function Calculator({ functions, unit, params, state, setState, nextIdRef, name = null,
-                                     paramLabel = null, rates = [], exactRate = false, distribution = null, fill = false, ciLabel = "90%", ciNote = null,
+                                     paramLabel = null, extras = [], rates = [], exactRate = false, distribution = null, fill = false, ciLabel = "90%", ciNote = null,
                                      credible = false, spread = null, bases = {}, dataRange = null,
                                      stressStrengthId = null, stressStrengthParams = [], sourceWords = null }) {
   const { meta, evaluate_path: evaluatePath } = functions;
@@ -427,6 +429,9 @@ export default function Calculator({ functions, unit, params, state, setState, n
   // function's value per series, and the bound on the active one. The grid only
   // draws: read off it, a steep early curve's value and bound came out wrong.
   const canAsk = !!evaluatePath;
+  // The same further time from each age now, drawn instead of the curve from this one (CalcAgeChart.jsx).
+  const canByAge = canAsk && !timeMode && !remainMode && cond > 0 && tNum > 0 && (active === "sf" || active === "ff");
+  const byAge = canByAge && state.over === "age";
   const askTimes = !timeMode && !remainMode && Number.isFinite(cond) && cond >= 0 ? exactTimes(tNum, cond) : null;
   const exact = state.exact || {};
   const exactKeyOf = (s) => exactKey(s?.values, tNum, cond);
@@ -761,7 +766,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
       title: { text: tAxisLabel },
       ...(manualX ? { range: xRange, autorange: false } : {}),
     },
-    yaxis: { title: { text: activeLabel } },
+    yaxis: { title: { text: activeLabel }, ...(active === "sf" || active === "ff" ? { tickformat: "~%" } : {}) },
     shapes: timeMode
       ? [
           ...(rValid ? [referenceShape({ y: rNum / 100, line: { dash: "dot" } })] : []),
@@ -901,7 +906,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
         const why = active === "df"
           ? "No bound on the density given a survived age: choose reliability, chance of failing, hazard or cumulative hazard for one."
           : wantCond && condBand.key === condKey && condBand.error ? `No bound: ${condBand.error}`
-          : condData?.bounds_note || null;
+          : condData?.bounds_note !== functions.bands_note ? condData?.bounds_note || null : null; // said beside the inputs
         return why ? <p className="text-muted" style={{ margin: "0 0 0.4rem" }}>{why}</p> : null;
       })()}
 
@@ -983,7 +988,11 @@ export default function Calculator({ functions, unit, params, state, setState, n
           note={series.length === 1 ? startNote(covariates, series[0]?.values, bases) : null}
         />
       )}
-      <Plot data={traces} layout={layout} download={`${name || "Model"} — ${activeLabel}`} fill={fill} csv={curveCsv} />
+      {byAge ? (
+        <CalcAgeChart path={evaluatePath} series={series} nameOf={(s) => (multi ? labelOf(s) : baseLabel)} fn={active} further={tNum} age={cond}
+                      now={series.map((_, i) => answerOf(i, active).value)} words={timeInWords(tNum, unit)} unit={unit}
+                      fmt={(v) => fmtFn(active, v, unit)} name={name} fill={fill} />
+      ) : <Plot data={traces} layout={layout} download={`${name || "Model"} — ${activeLabel}`} fill={fill} csv={curveCsv} />}
         </div>
 
         <div className="calc-side-rail">
@@ -1039,7 +1048,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
                 </Field>
                 <Field size="compact" label="Age now"
                        error={!condCheck.ok ? condCheck.message : null}
-                       help={condCheck.note || "How long it has run without failing. Blank for a new unit."}>
+                       help={condCheck.note || "How long it has run without failing, in service or in burn-in before it ships. Blank for a new unit."}>
                   <QuantityInput
                     type="text" inputMode="decimal" autoComplete="off" spellCheck={false} chars={13}
                     suffix={unit ? unitInText(unit) : null}
@@ -1071,6 +1080,12 @@ export default function Calculator({ functions, unit, params, state, setState, n
                     onChange={setT}
                   />
                 </Field>
+                {canByAge && (
+                  <SegmentedControl label="Chart over" showLabel size="sm" value={byAge ? "age" : "time"}
+                                    onChange={(v) => setState((st) => ({ ...st, over: v }))}
+                                    options={[{ value: "time", label: "Further time" },
+                                      { value: "age", label: "Age now", title: "The same further time from each age: how much a burn-in, or the age it has, changes the answer" }]} />
+                )}
                 </>
                 )}
                 {/* Given a survived age the density has no bound, so its controls step aside. */}
@@ -1096,13 +1111,13 @@ export default function Calculator({ functions, unit, params, state, setState, n
                 {(!confidencePath || credible) && functions.bands_note && (
                   <p className="calc-note text-muted xs">{functions.bands_note}</p>
                 )}
-                <div className="cluster">
+                {!byAge && <div className="cluster">
                   <button type="button" className="secondary calc-axis-btn" onClick={() => setAxisOpen(true)}
                           aria-haspopup="dialog">
                     Axes
                   </button>
                   <span className="calc-axis-now text-muted sm">{axisWords}</span>
-                </div>
+                </div>}
               </div>
             </Panel>
             {params && params.length > 0 && (
@@ -1117,7 +1132,8 @@ export default function Calculator({ functions, unit, params, state, setState, n
                        label: labelOfParam(p),
                        value: formatNumber(p.value, { sig: 4 }),
                        bound: p.ci ? paramBound(formatNumber(p.ci[0]), formatNumber(p.ci[1]), ciLabel) : null,
-                     })), ...rates.map((q) => ({ key: q.key, label: q.label, value: q.value, bound: q.ci && paramBound(q.lower, q.upper, ciLabel) }))]}>
+                     })), ...extras.map((p) => ({ key: p.name, ...extraParamView(p.name, p.value, unit, (v) => formatNumber(v, { sig: 4 })) })),
+                     ...rates.map((q) => ({ key: q.key, label: q.label, value: q.value, bound: q.ci && paramBound(q.lower, q.upper, ciLabel) }))]}>
                 {ciNote ? <p className="param-ci-note text-muted xs">{ciNote}</p> : <CiNote params={params} level={ciLabel} exact={exactRate} />}
               </Panel>
             )}

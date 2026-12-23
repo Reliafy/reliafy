@@ -90,7 +90,7 @@ export function NewProductModal({ onClose, onDone }) {
     <FormModal title="New product" submitLabel="Create" canSubmit={!nameMissing(name)} missing={nameMissing(name, "the product")} onClose={onClose}
                onSubmit={async () => onDone(await createProduct({ name: name.trim(), part_number: number.trim(), rev: rev.trim() }))}>
       <Field label="Name" text={name} help="Such as IN-8 line inspection drone."><TextInput value={name} onChange={(e) => setName(e.target.value)} autoFocus /></Field>
-      <Field label="Part number (optional)" help="Its code, such as PS-200: a new part in the catalogue, whose bill of materials is the product's parts list.">
+      <Field label="Part number (optional)" help="Its code, such as PM-40: a new part in the catalogue, whose bill of materials is the product's parts list.">
         <TextInput value={number} onChange={(e) => setNumber(e.target.value)} />
       </Field>
       <Field label="Revision" help="Such as A or 2.1."><TextInput value={rev} onChange={(e) => setRev(e.target.value)} /></Field>

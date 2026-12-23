@@ -267,7 +267,7 @@
   position: relative;
   box-sizing: border-box;
   width: 171px;
-  min-height: 95px; /* a sub-system's long name takes three lines: the card grows, as a component's does */
+  min-height: 95px; /* a name on two or three lines makes the card taller, as a component's does */
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -288,9 +288,12 @@
   line-height: 1.2;
   font-weight: 600;
   max-width: 100%;
+  text-align: center;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .rbd-block-sub {
@@ -322,8 +325,12 @@
   max-width: 100%;
 }
 
-/* A standby block's four lines (name, kind, life, repair) fit its box, as do a stack's (name, life, how many
-   must work). */
+/* A standby block's lines (name, units, how the spares wait, life, repair): a fifth makes the box taller, as a
+   component's second name line does, never cut off. It grows evenly up and down inside a node of a block's height, so
+   its handles stay level with its neighbours' and the line between them straight. */
+.rbd-block.rbd-standby { flex: none; height: auto; min-height: 95px; padding-inline: var(--space-1); text-align: center; }
+.react-flow__node:has(> .rbd-standby) { height: 95px; display: flex; align-items: center; }
+/* A stack's lines (name, life, how many must work) fit its box. */
 .rbd-parallel.is-stack .rbd-block-sub,
 .rbd-parallel.is-stack .rbd-block-model,
 .rbd-standby .rbd-block-sub,

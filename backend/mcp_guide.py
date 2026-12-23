@@ -267,21 +267,21 @@ phase, and the blocks driving each phase's failures (drivers, weakest first); a 
 block has a constant failure rate; otherwise simulated, seeded (Pro; code pro_required without it). With \
 current_state ({node: {failed: true} | {age}}, as analyse rbd) it flies from now: each aged block starts at \
 its age, a failed block stays failed, and the notes say "As of now". An aged block's past is taken at the first \
-phase's values unless its state gives stress_so_far ({age: 3000, stress_so_far: {temp_C: 75}}, keyed as \
+phase's values unless its state gives stress_so_far ({age: 1200, stress_so_far: {temp_C: 45}}, keyed as \
 block_values): it matters to accelerated life blocks, not to proportional hazards ones. A mission on a position's life model \
 with no covariates (one block) is a length from a starting age saved on it (new, an age, or "now": the fitted \
 item's age): analyse rbd_mission gives R(age + length) / R(age) with start and lower_bound (90% one-sided, \
 for a fitted model).
-- Phases in a measure besides time: a phase's usage {unit: amount} ({Landings: 50}, duration 0 for a phase \
+- Phases in a measure besides time: a phase's usage {unit: amount} ({Landings: 24}, duration 0 for a phase \
 of landings only). In a mission that counts a unit, each block whose model is in it wears only by the counted \
 amounts (its usage_rate is set aside; no rate needed), every other block by the phases' durations; current_state \
 ages for such blocks are in their own unit (landings). A two-clock block (hours + k x starts) wears in each phase \
-by its hours plus k x the phase's count of its second clock ({Starts: 84}); its own usage_rate only fills a phase \
+by its hours plus k x the phase's count of its second clock ({Starts: 72}); its own usage_rate only fills a phase \
 that counts none (with no rate, such a phase is refused: type 0 if it has none), and isn't needed when the phases count; current_state \
 {age: hours, count: starts}. Exact (RePyability's PhasedMission, one unit a phase).
 - One-shot block (works or fails each time it is called on: an igniter, a squib, a relay; non-repairable \
-diagrams only): model = {kind: per_demand, reliability: 0.9995 (chance it works per demand), demands: N (over \
-the mission, default 1) or demand_rate + demand_rate_unit (40 per Days) or demands_per (Landings: once per landing \
+diagrams only): model = {kind: per_demand, reliability: 0.998 (chance it works per demand), demands: N (over \
+the mission, default 1) or demand_rate + demand_rate_unit (12 per Days) or demands_per (Landings: once per landing \
 each mission phase counts)}, or {saved_model_id: <per-demand fit>} \
 which keeps its 90% one-sided bound (analyse rbd gives one_shot_bound). N demands: r^N, however long; a rate: \
 r^(d t). In a mission it is called on in the first phase that needs it, or a phase's demands {id: n} counts \

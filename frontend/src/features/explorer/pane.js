@@ -87,8 +87,8 @@ export function usePane(scope) {
     navigate(explorerPath(r.type === "loc" ? "locations" : "positions", { root: r.key, sel: r.key }),
              { state: { note: { text: `${r.ref.name || "(no name)"} is its own asset now.${links}`.trim(), fade: !links } } });
   };
-  const openSheet = (start, branch = null) => {
-    if (tableOn) setTab("summary");
+  const openSheet = async (start, branch = null) => {
+    if (tableOn && (await setTab("summary")) === false) return;
     setSheet((x) => ({ start, branch, n: (x?.n || 0) + 1 }));
     setTimeout(() => sheetHeading.current?.focus({ preventScroll: true }), 0);
   };

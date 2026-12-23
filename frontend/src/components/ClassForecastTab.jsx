@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { getClassForecast } from "../api.js";
 import { expectedTitle, formatExpected, formatNumber, formatPercent } from "../format.js";
 import { classForecastGroups, horizonText, scopedForecast } from "../maintenanceForecast.js";
-import { sparesForecastLink } from "../explorerTabs.js";
+import { partForecastLink, sparesForecastLink } from "../explorerTabs.js";
 import ResultSummary from "./ui/ResultSummary.jsx";
 import Loading from "./ui/Loading.jsx";
 import Callout from "./ui/Callout.jsx";
@@ -42,6 +42,12 @@ function AssetSpares({ display, within }) {
   const asset = display?.rows?.get(within);
   if (asset?.type !== "pos") return null;
   return <p>From the positions&apos; own models: <Link to={sparesForecastLink({ position: within, root: within })}>Spares forecast of {asset.ref?.name || "this asset"}</Link></p>;
+}
+
+// With an MTBF or a data-sheet life and no fitted model: the part worked out on the quick Spares forecast, its name
+// and how many are fitted taken along.
+function TypedLife({ part, units }) {
+  return <p>From an MTBF or a data-sheet life: <Link to={partForecastLink(part, units)}>Spares forecast for {part}</Link> ({formatNumber(units)} fitted)</p>;
 }
 
 function useGroups(display, row) {
@@ -138,7 +144,13 @@ export function ClassSparesTab({ row, display, within = null }) {
   const name = row.ref?.name || "this class";
   if (!count) return <p className="text-muted">No position here has an item of this class fitted.</p>;
   if (!groups.length) {
-    return <p className="text-muted">None of these positions has a position class, so there's no forecast to plan spares from.</p>;
+    return (
+      <>
+        <p className="text-muted">None of these positions has a position class, and the forecast here comes from a position class&apos;s life model. Set one
+          with a position&apos;s Edit, or in an import&apos;s Position class column.</p>
+        <TypedLife part={name} units={none.length} />
+      </>
+    );
   }
   return (
     <div className="cf">
@@ -147,7 +159,7 @@ export function ClassSparesTab({ row, display, within = null }) {
         or a data-sheet life instead, use the <Link to="/forecasts/spares">Spares forecast</Link>: it takes one, with your lead time.</p>
       <Suspense fallback={loading}>
         {groups.map((g) => (
-          <ForecastCard key={g.key} name={g.key} label={g.label} show="spares" refused={<AssetSpares display={display} within={within} />}
+          <ForecastCard key={g.key} name={g.key} label={g.label} show="spares" refused={<><TypedLife part={g.label} units={g.positions.length} /><AssetSpares display={display} within={within} /></>}
                         note={`Stock is shared across the register, so the demand counts every “${g.label}” position, not only the ${formatNumber(g.positions.length)} here.`} />
         ))}
       </Suspense>

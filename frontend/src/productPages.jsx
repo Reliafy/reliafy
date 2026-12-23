@@ -195,14 +195,14 @@ export const PRODUCT_PAGES = [
         <h2>Every structure you actually use</h2>
         <p>
           Series and parallel, k-of-n voting groups, standby redundancy with its own standby life
-          model, and nested sub-systems so a "pump skid" block can itself be a diagram. The canvas
+          model, and nested sub-systems so a "packing line" block can itself be a diagram. The canvas
           validates as you build — dangling blocks and impossible k-of-n configurations are flagged
           before you compute, not after.
         </p>
 
         <h2>An MTBF as it's quoted, or a model from your own data</h2>
         <p>
-          Type a supplier's figure the way it's written: 8,000 hours, 12 years, 35 failures per
+          Type a supplier's figure the way it's written: 26,500 hours, 11 years, 85 failures per
           million hours. Or link the block to a non-repairable model{" "}
           <Link to="/weibull-analysis-software">fitted from your own failure data</Link> — Weibull,
           Lognormal, Gamma, proportional hazards — and when you refit the model with new data, every

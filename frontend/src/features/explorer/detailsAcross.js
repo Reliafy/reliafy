@@ -5,7 +5,7 @@ import { exportFilename, importSummary, planImportedText, positionRcmCsv } from 
 import { saveText } from "../../sparesPlan.js";
 import { cellRow, opensItem, positionOf } from "../../explorerRcm.js";
 import { checkValue } from "../../rcmWorksheet.js";
-import { COLUMN as FMEA_COLUMN, checkValue as checkFmeaValue } from "../../fmeaWorksheet.js";
+import { COLUMN as FMEA_COLUMN, changedText, checkValue as checkFmeaValue } from "../../fmeaWorksheet.js";
 import { saveBlob } from "../../sparesPlan.js";
 import { saveErrorText } from "../../confirm.js";
 import { hasOpenLayer, isTyping } from "../../fullScreen.js";
@@ -72,9 +72,30 @@ export function useDetailsAcross(scope) {
     const check = FMEA_COLUMN[col] && !FMEA_COLUMN[col].rcm ? checkFmeaValue : checkValue;
     const res = check(col, cellRow(r), raw);
     if (res.error) return res.error;
+    // A score or word written over another: the message says both, with Undo (a blank filled in is
+    // only "Saved.", so a worksheet typed in isn't a row of messages). It stays while what the new
+    // score did to the order is read.
+    const c = FMEA_COLUMN[col] && !FMEA_COLUMN[col].rcm ? FMEA_COLUMN[col] : null;
+    const was = c ? r.ref[c.field] ?? null : null;
     return ops.set(r, col, res.value).then(() => {
       setEditing((e) => (e && e.key === r.key && e.col === col ? null : e));
       say("Saved.");
+      if (was != null && was !== "") scope.setToast({ text: changedText(c, r, was, res.value), undoFn: () => ops.set(r, col, was), duration: 30000, at: Date.now() });
+      return true;
+    }, (e) => saveErrorText(e, { offline: navigator.onLine === false }));
+  };
+  // Cells copied from a sheet, pasted into a failure mode's row: [[column, text], ...], every one
+  // checked before any is written.
+  const commitMany = (r, cells) => {
+    const values = {};
+    for (const [col, raw] of cells) {
+      const res = checkFmeaValue(col, cellRow(r), raw);
+      if (res.error) return res.error;
+      values[FMEA_COLUMN[col].field] = res.value;
+    }
+    return ops.setMany(r, values).then(() => {
+      setEditing((e) => (e && e.key === r.key ? null : e));
+      say(`Saved ${cells.length} cells.`);
       return true;
     }, (e) => saveErrorText(e, { offline: navigator.onLine === false }));
   };
@@ -166,14 +187,15 @@ export function useDetailsAcross(scope) {
   // Esc with Excel import and export open: back to the row's details (a dialog or menu over it first).
   const sheetOpen = !!sheet;
   // Another row or another tab picked: its page takes the place of Excel import and export (it stayed
-  // over whatever was picked next). Not while the picked row is still being found.
+  // over whatever was picked next). Opened from a table's tab, it counts from the Summary it opens on.
   const at = `${focus}|${params.get("tab") || ""}`;
   const sheetAt = useRef(null);
   useEffect(() => {
     if (!sheetOpen) { sheetAt.current = null; return; }
-    if (sheetAt.current == null) sheetAt.current = at;
-    else if (sheetAt.current !== at) setSheet(null);
-  }, [sheetOpen, at, setSheet]);
+    if (sheetAt.current == null) {
+      if (!tableOn) sheetAt.current = at;
+    } else if (sheetAt.current !== at) setSheet(null);
+  }, [sheetOpen, at, tableOn, setSheet]);
   useEffect(() => {
     if (!sheetOpen) return undefined;
     const onKey = (e) => {
@@ -196,5 +218,5 @@ export function useDetailsAcross(scope) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [mergeOpen]);
-  Object.assign(scope, { sheetImported, commit, expandDetails, collapseDetails, wideOn });
+  Object.assign(scope, { sheetImported, commit, commitMany, expandDetails, collapseDetails, wideOn });
 }

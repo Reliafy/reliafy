@@ -90,10 +90,13 @@ test("import a line of standby groups: the repair times given are kept, and the 
   await expect(note).toContainText("not every block has a repair time (missing: “Gearboxes”). The times given are kept");
   const pumps = page.locator(".react-flow__node").filter({ hasText: "Pumps" });
   // The counts are what's changed from run to run: they aren't cut off by the block's width.
-  await expect(pumps).toContainText("4 running + 3 cold spares");
+  await expect(pumps).toContainText("4 running + 3 spares");
   await page.getByRole("button", { name: /Non-repairable/ }).click();
   await page.getByRole("radio", { name: "Repairable", exact: true }).click();
   await expect(pumps).toContainText("MTTR 720 h");
+  // With its repair line too, the box grows: no line of any group is squeezed, or cut at the end.
+  await expect.poll(() => page.locator(".rbd-standby").locator(".rbd-block-sub, .rbd-block-model").evaluateAll((lines) => lines
+    .filter((el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth).map((el) => el.textContent))).toEqual([]);
   await expect(page.locator(".react-flow__node").filter({ hasText: "Gearboxes" })).toContainText("No repair time");
   await expect(note).toContainText("Imported from Excel");
   await expect(note).not.toContainText("Imported as non-repairable");
@@ -767,7 +770,7 @@ test("a new diagram: figures as quoted, Save from the leaving question, the weak
     await page.getByRole("button", { name: "Add block" }).click();
     await page.locator(".ovm-item", { hasText: /^Component/ }).click();
     const dlg = page.getByRole("dialog");
-    await expect(dlg.getByText("As quoted: 60,000, 12 years, 5e-4 per hour or 35 per million hours.")).toBeVisible();
+    await expect(dlg.getByText("As quoted: 26,500, 11 years, 5e-4 per hour or 85 per million hours.")).toBeVisible();
     await dlg.getByLabel("Block name").fill(name);
     // A failure rate typed bare, on the first block of an empty diagram too: asked about, as a rate per hour.
     await dlg.getByLabel(/^Mean life/).fill("5e-4");

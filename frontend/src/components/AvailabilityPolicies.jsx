@@ -5,8 +5,9 @@
 // PFDavg and SIL lead the calculator, #311). Each part shows only when the
 // result carries it.
 
-import { plainWhy } from "../features/rbd/calculator/availabilityText.js";
+import { averagedOver, plainWhy } from "../features/rbd/calculator/availabilityText.js";
 import { formatNumber } from "../format.js";
+import { pfdText } from "../rbdOwnership.js";
 
 const ROUTE_LABELS = {
   exact: "Exact",
@@ -25,7 +26,7 @@ export function SafetyNotes({ safety }) {
       <div className="ds-section-h">Safety function</div>
       <ul className="rbd-policy-notes text-muted sm">
         <li>
-          PFDavg {formatNumber(safety.pfd_avg)}: the long-run unavailability averaged over the proof-test cycle
+          PFDavg {pfdText(safety.pfd_avg)}: the long-run unavailability averaged over the proof-test cycle
           (low-demand SIL bands, IEC 61508), {safety.basis === "simulated" ? "simulated" : safety.basis === "numerical" ? "numerical" : "exact"}.
         </li>
         {!ccfLeftOut && safety.common_cause?.included && (
@@ -90,7 +91,7 @@ export default function AvailabilityPolicies({ result, showReason = true }) {
           </div>
           <p className="text-muted sm">
             {method.route === "refused" ? "No exact long-run values, so the simulation gives them: " : ""}
-            {plainWhy(method.reason)}
+            {plainWhy(method.reason, averagedOver(result))}
             {method.blocks?.length ? ` (${method.blocks.join(", ")})` : ""}
           </p>
         </div>

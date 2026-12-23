@@ -193,7 +193,7 @@ async function seedTwoValveSif() {
     unit: "Hours", repairable: true, safety_function: true, target_sil: 3, nodes,
     edges: links.map(([source, target]) => ({ id: `e-${source}-${target}`, source, target, ...EDGE })),
     ccf_groups: [{ id: "ccf-transmitters", members: ["c1", "c2"], beta: 0.05 },
-                 { id: "ccf-valves", members: ["c4", "c5"], beta: 0.1 }],
+                 { id: "ccf-valves", members: ["c4", "c5"], beta: 0.08 }],
   };
   return (await api("/rbds", { name: "Safety function — two shutdown valves", graph })).id;
 }
@@ -1037,7 +1037,7 @@ async function main() {
       async act(page) {
         await rbdTab(page, "Design");
         const design = page.locator(".rbd-design");
-        await design.getByLabel("Mission time (hours)").fill("2000");
+        await design.getByRole("spinbutton", { name: "Mission time (hours)" }).fill("2000");
         await press(page, "Cheapest to reach a target"); await wait(300);
         await design.getByLabel(/^Target reliability/).fill("97");
         const costs = page.locator(".rbd-design-grid tbody tr input.rbd-design-num:not(.sm)");

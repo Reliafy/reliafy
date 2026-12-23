@@ -157,7 +157,7 @@ export default function FleetItemsImport({
         <Field className="fleet-import-paste"
                label={`Paste rows from Excel or a CSV: a name and the current use${u} for each item, and its units when a row is a batch of identical units; a header row optional`}>
           <TextArea rows={6} value={text} spellCheck={false} autoFocus
-                    placeholder={"Batch\tAge\tUnits\nJan\t12\t830\nFeb\t11\t760"}
+                    placeholder={"Batch\tAge\tUnits\nMar\t9\t240\nApr\t8\t310"}
                     onChange={(e) => { setText(e.target.value); setMapping(null); }} />
         </Field>
       )}

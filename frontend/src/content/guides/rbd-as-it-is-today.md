@@ -93,13 +93,13 @@ The difference between today and new is the point, so get both:
    next 1,000 hours.
 2. Untick it (or set every block to **New**) and calculate again.
 
-For a controller on a 20,000-hour MTBF feeding two Weibull pumps (a
-4,000-hour scale and a shape of 2) where either pump can carry the load, the
-station is about 94.8% likely to get through 1,000 hours from new. With one pump
-at 3,000 hours and the other new, it is about 93.1%. If the old pump fails
-today, it is about 89.4% (the controller and the new pump, with no spare).
+For a control panel on a 15,000-hour MTBF feeding two bakery ovens (Weibull, a
+6,000-hour scale and a shape of 2.5) where either oven can bake the day's bread, the
+bakery is about 87.2% likely to get through 2,000 hours from new. With one oven
+at 5,000 hours and the other new, it is about 84.4%. If the old oven fails
+today, it is about 82.1% (the panel and the new oven, with no spare).
 The three together are the case you take to a manager: the figure as it stands,
-the figure if the old pump fails, and the figure with it replaced.
+the figure if the old oven fails, and the figure with it replaced.
 
 To see which block limits the system as it stands, open **Importance**
 under the chart: its ranking runs from now too. It can name a different block from the

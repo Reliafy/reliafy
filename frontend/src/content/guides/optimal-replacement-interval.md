@@ -67,10 +67,10 @@ rate itself under it. The curve marks it **Now**, beside the **Optimum**, so you
 can see how flat the cost is between the two. **Details** gives both cost rates,
 and the cost a year now when you give a **Use a year, per unit**.
 
-For example, a seal with a Weibull life of β = 1.86 and η = 1,370.5 hours, $300
-for a planned change and $2,400 for a failure: the best age is about **530
-hours**, at $1.26 an hour. Changed at 1,000 hours it costs $1.43 an hour, **14%**
-more. Left to fail it costs $1.97 an hour.
+For example, a treadmill belt with a Weibull life of β = 2.4 and η = 950 hours, $160
+for a planned change and $900 for a failure: the best age is about **440
+hours**, at $0.64 an hour. Changed at 700 hours it costs $0.72 an hour, **13%**
+more. Left to fail it costs $1.07 an hour.
 
 **Optimise** on a task in the asset tree shows the same figure from the task's own
 interval, read in the model's unit.

@@ -133,9 +133,9 @@ which is what a budget needs:
   (the 95th percentile) in place of the expected use, and is never less than
   the base case.
 
-For example, four bearings 844 days old (Weibull 1,173 days, shape 1.96), a
-5-day lead time and 2 in stock: about 1.7 needed over 12 months (0–3 · 90% two-sided),
-hold 0, order none now and buy none over the year (high case 1). Reliafy gives
+For example, six dishwashers 1,100 days old (Weibull 1,900 days, shape 2.4), a
+10-day lead time and 1 in stock: about 1.4 needed over 12 months (0–3 · 90% two-sided),
+hold 0, order none now and buy 1 over the year (high case 2). Reliafy gives
 the quantities. Turn them into money with your own prices: the CSV columns are
 plain numbers, ready for a spreadsheet.
 
@@ -191,7 +191,7 @@ date, horizon and period, how failures were counted, and when it was exported.
    To change many items at once, tick them (or tick the header to select all)
    and set their current use or own rate, or remove them.
 3. Set the **Usage per month** for the fleet, the **Horizon** (12, a whole
-   number of periods: for 10 weeks, set the Period to weeks) and the
+   number of periods: for 18 weeks, set the Period to weeks) and the
    **Period** (months, weeks, years…, or a unit of use such as shifts; a date or a
    number isn't taken). A model in days, weeks, months or years starts with the
    usage filled in: a month of life passes each month. Changing the period converts what you

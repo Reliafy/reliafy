@@ -138,6 +138,11 @@ def test_a_position_by_tag_opens_in_the_explorer_on_its_asset(m):
     assert hits[0]["id"] == ids["p1"] and hits[0]["name"] == "P-101 · Filter pump" and hits[0]["tier"] == 0
     assert hits[0]["path"] == f"/asset-register/explorer?arrange=locations&root={ids['site']}&sel={ids['p1']}"
     assert "Riverside" in hits[0]["context"]
+    # A tree with no place yet is an asset of its own: only its location is missing.
+    skid = m.create_position("Dosing skid")
+    m.create_position("Relief valve", parent_id=skid["id"], tag="PRV-1")
+    assert _find(m, "dosing", ["position"])["position"][1][0]["context"] == "Not at a location yet"
+    assert _find(m, "prv-1", ["position"])["position"][1][0]["context"].startswith("Dosing skid")
 
 
 def test_assets_locations_and_items(m):

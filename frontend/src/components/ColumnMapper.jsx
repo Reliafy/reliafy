@@ -4,7 +4,7 @@ import Select from "./Select.jsx";
 import { ResultDetails } from "./ui/ResultSummary.jsx";
 import StatusMeanings from "./StatusMeanings.jsx";
 import { COMMON_UNITS } from "./Units.jsx";
-import { flagHeaderMeaning, guessUnit } from "../datasetGuess.js";
+import { flagHeaderMeaning, unitAfter } from "../datasetGuess.js";
 import {
   UNITLESS, codeReading, countProblem, isUnitless, issueRow, lateEntryWords, setMappingField, statusCodesOnly, unitColumnWords,
 } from "../lifeData.js";
@@ -111,7 +111,8 @@ export default function ColumnMapper({
     const next = lifeKeys ? setMappingField(mapping, field, value, facts) : { ...mapping, [field]: value };
     // A unit guessed from the old value column follows the new one.
     const first = role === "x" || (role === "xl" && !val("x"));
-    if (first && onUnitChange && (!unit || unit === guessUnit(val(role)))) onUnitChange(guessUnit(value));
+    const moved = first ? unitAfter(unit, val(role), value) : unit;
+    if (onUnitChange && moved !== unit) onUnitChange(moved);
     onChange(next);
   };
 
