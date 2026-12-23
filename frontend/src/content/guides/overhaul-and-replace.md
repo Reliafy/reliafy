@@ -58,7 +58,7 @@ The result is four figures for the cheapest plan searched: **Overhaul every**
 replacement interval), the **Cost rate** per unit of time (a long-run average, not discounted) and the **Repairs per
 replacement cycle**. For a gearbox modelled as a power law with alpha 500 and
 beta 2.2 flight hours, a repair at 2,000, an overhaul at 15,000 that takes off
-60% of its age, and a replacement at 60,000: **Overhaul every 805 flight hours**
+60% of its age, and a replacement at 54,000: **Overhaul every 798 flight hours**
 and **Replace after 19 overhauls**. **Overhaul every: None** means the cheapest
 plan has no overhauls (replace only). When the failures don't get more frequent
 with age, the result is **Lowest-cost plan: Run to failure**, with its cost

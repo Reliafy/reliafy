@@ -28,7 +28,7 @@ saved before Reliafy kept that date shows the day it was saved.
 
 ![The Share dialog: create a public link, or share with a colleague by email](/guides/img/share-01-dialog.png)
 
-This is the right choice for a contractor, a vendor, a regulator, or a manager
+This is the right choice for a contractor, a vendor, a regulator, or anyone else
 who is never going to create an account. It's also the answer to "can you send me
 the report" — the link *is* the report, and unlike a PDF it doesn't go stale in
 someone's inbox: reopen it later and it reflects the current state of the

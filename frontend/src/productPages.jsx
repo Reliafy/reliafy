@@ -202,7 +202,7 @@ export const PRODUCT_PAGES = [
 
         <h2>An MTBF as it's quoted, or a model from your own data</h2>
         <p>
-          Type a supplier's figure the way it's written: 8,000 hours, 12 years, 35 failures per
+          Type a supplier's figure the way it's written: 26,500 hours, 11 years, 85 failures per
           million hours. Or link the block to a non-repairable model{" "}
           <Link to="/weibull-analysis-software">fitted from your own failure data</Link> — Weibull,
           Lognormal, Gamma, proportional hazards — and when you refit the model with new data, every

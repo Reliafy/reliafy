@@ -81,7 +81,7 @@ export default function useAddBlock({
     setConnectHint(
       key === "after" ? `Added ${block.data.label} after ${name(choice.ids[0])}, in series. ${BESIDE_HINT}`
         : key === "split" ? `Added ${block.data.label} on the line, in series. ${BESIDE_HINT}`
-        : key === "beside" ? `Added ${block.data.label} beside ${name(choice.ids[0])}, in parallel: either one is enough${vote ? ` for that input of the vote, still ${vote.need} of ${vote.of}` : ""}. Give it its model.`
+        : key === "beside" ? `Added ${block.data.label} beside ${name(choice.ids[0])}, in parallel: one of them is enough${vote ? ` for that input of the vote, still ${vote.need} of ${vote.of}` : ""}. Give it its model.`
         : key === "alongside" && vote ? `Added ${block.data.label}, a copy of ${name(choice.ids[0])}, as one more into the vote: ${vote.need} of ${vote.of + 1} needed now. A partner for ${name(choice.ids[0])} alone? Use New block beside it.`
         : key === "alongside" ? `Added ${block.data.label}, a copy of ${name(choice.ids[0])}, in parallel: a separate unit. The same unit drawn twice? Use Repeat it elsewhere.`
         : `Added ${block.data.label} beside the ${choice.ids.length} selected blocks, in parallel.`

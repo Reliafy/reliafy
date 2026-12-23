@@ -46,7 +46,7 @@ test("a half-typed number is refused, never read as the last number", () => {
   // "12 years" typed into the Mean box: "12e" stood there while the model kept 12 hours.
   for (const bad of ["12e", "12e+", "abc", "12 y ears", "1,00"]) {
     assert.equal(readEntry(bad, "hours", "mean"), null, bad);
-    assert.match(numberEntryError(bad, "hours", "mean"), /or one with its unit \(like 12 years\)/);
+    assert.match(numberEntryError(bad, "hours", "mean"), /or one with its unit \(like 11 years\)/);
   }
   for (const ok of ["", "  ", "105120", "105,120", "1.2e5", "0.000035", " 42 "]) assert.equal(numberEntryError(ok), null, ok);
   // A box that isn't a time or a rate (a shape), or a unit that isn't calendar time, takes the number alone.

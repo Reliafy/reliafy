@@ -14,7 +14,7 @@ test("two pumps in parallel: added, given a life, calculated with Enter and shar
   await dialog.getByLabel("Block name").fill("Pump");
   await dialog.getByLabel(/^Mean life/).first().fill("5000");
   await dialog.getByRole("button", { name: "Save block" }).click();
-  await expect(page.locator(".react-flow__node", { hasText: "Pump" })).toContainText("either is enough");
+  await expect(page.locator(".react-flow__node", { hasText: "Pump" })).toContainText("1 of 2 needed");
   // The next part from the keyboard alone: its stand-in name typed over, Enter to save.
   await page.getByRole("button", { name: "Add block" }).click();
   await page.locator(".ovm-item", { hasText: /^Component/ }).click();
