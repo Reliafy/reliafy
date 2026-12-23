@@ -160,9 +160,15 @@ test("a product's exports are named with its revision, the new one as soon as it
   };
   expect(await exported()).toContain(`Skid ${tag} rev A`);
   await open(page, `/products/${product.id}?apply=${product.id}&applyrev=1`);
+  // Naming the revision is the step in hand, so its button is the primary; then applying it is.
+  const [saveIt, applyIt] = [page.getByRole("button", { name: "Save the revision" }), page.getByRole("button", { name: /^Apply/ }).last()];
+  await expect(saveIt).not.toHaveClass(/secondary/);
+  await expect(applyIt).toHaveClass(/secondary/);
   await page.getByLabel("Revision", { exact: true }).fill("B");
-  await page.getByRole("button", { name: "Save the revision" }).click();
+  await saveIt.click();
   await expect(page.getByText("The design is on revision B now.")).toBeVisible();
+  await expect(saveIt).toHaveClass(/secondary/);
+  await expect(applyIt).not.toHaveClass(/secondary/);
   expect(await exported()).toContain(`Skid ${tag} rev B`);
   await expectHealthy(page, problems, { label: "exports by revision" });
 });

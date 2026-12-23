@@ -36,7 +36,7 @@ const flip = (set, key) => {
   return next;
 };
 
-function NewRevision({ product, onSaved, readOnly }) {
+function NewRevision({ product, onSaved, readOnly, primary }) {
   const [rev, setRev] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -71,7 +71,7 @@ function NewRevision({ product, onSaved, readOnly }) {
         </Cluster>
         {failed && <p className="field-error" role="alert">{failed}</p>}
         <Actions>
-          <Button type="submit" variant="secondary" disabled={!!problem || busy} reason={problem}>
+          <Button type="submit" variant={primary ? "primary" : "secondary"} disabled={!!problem || busy} reason={problem}>
             {busy ? "Saving…" : "Save the revision"}</Button>
         </Actions>
       </Stack>
@@ -181,6 +181,8 @@ export default function DesignApplyPane({ product, item = null, revise = false, 
   const [busy, setBusy] = useState(null); // "check" | "apply" | an apply id being undone
   const [follow, setFollow] = useState(null);
   const [said, setSaid] = useState(null);
+  // One primary at a time, the step in hand: naming the revision, then (once it's saved) applying it.
+  const [named, setNamed] = useState(!revise);
 
   const load = useCallback((keepPicks = false) => {
     getDesignChanges(product.id).then((d) => {
@@ -234,8 +236,8 @@ export default function DesignApplyPane({ product, item = null, revise = false, 
       <div className="dap">
         {said && <p className="pp-said" role="status">{said}</p>}
         {failed && <p className="field-error" role="alert">{failed}</p>}
-        {revise && <NewRevision product={product} readOnly={readOnly}
-                                onSaved={(r) => { setSaid(`The design is on revision ${r} now.`); load(true); onRevised?.(); }} />}
+        {revise && <NewRevision product={product} readOnly={readOnly} primary={!named}
+                                onSaved={(r) => { setNamed(true); setSaid(`The design is on revision ${r} now.`); load(true); onRevised?.(); }} />}
         {!data ? (!failed && <Loading inline as="p" />) : follow ? (
           <FollowDesign target={follow} readOnly={readOnly} onCancel={() => setFollow(null)}
                         onDone={(text) => { setFollow(null); setSaid(text); setCheck(null); load(true); }} />
@@ -304,7 +306,7 @@ export default function DesignApplyPane({ product, item = null, revise = false, 
             <Actions className="dap-foot">
               <Button variant="secondary" onClick={() => run(true)} disabled={!!problem || !!busy}>
                 {busy === "check" ? "Checking…" : "Check (dry run)"}</Button>
-              <Button onClick={() => run(false)} disabled={!!problem || !!busy} reason={problem}>
+              <Button variant={named ? "primary" : "secondary"} onClick={() => run(false)} disabled={!!problem || !!busy} reason={problem}>
                 {busy === "apply" ? "Applying…" : applyLabel(items.size)}</Button>
             </Actions>
             {data.applies.length > 0 && (
