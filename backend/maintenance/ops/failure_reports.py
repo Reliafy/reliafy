@@ -97,12 +97,15 @@ class FailureReportOps:
         return value
 
     def _item_fitted_on(self, position_id: str, day: str) -> str | None:
-        """The item fitted at a position on a day (the fitment covering it), if any."""
-        covering = [f for f in self._fitments_at(position_id)
-                    if f["from"] <= day and (f.get("to") is None or f["to"] >= day)]
+        """The item in a position on the day something failed there, if any. On a day it was swapped
+        for a failure, the one that came out: a report filed after the swap is about it, not the new one, and the
+        life data ends that one's life (failure_report_reads._reports_by_fitment)."""
+        covering = sorted((f for f in self._fitments_at(position_id)
+                           if f["from"] <= day and (f.get("to") is None or f["to"] >= day)), key=lambda f: f["from"])
         if not covering:
             return None
-        item = self.s.inn(self.org, max(covering, key=lambda f: f["from"])["id"], "IN")
+        there = next((f for f in covering if f.get("to") == day and f.get("end_reason") == "failure"), covering[-1])
+        item = self.s.inn(self.org, there["id"], "IN")
         return item[0]["id"] if item else None
 
     def _report_item_snapshot(self, item_id) -> dict:

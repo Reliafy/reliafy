@@ -80,8 +80,8 @@ export function treeChanges(scope) {
       : workOrders ? `Logged ${out.event.event_type}. No task here is waiting for it, or its work order is open already.`
         : `Logged ${out.event.event_type}. It's kept in the history, as data.`, "ok", { fade: !raised.length });
   };
-  const reportFiled = (view, said) => {
-    const select = reportFor?.select || view.position?.id;
+  const reportFiled = (view, said, at = null) => { // `at`: the position to open it on, not the row it was begun from
+    const select = at || reportFor?.select || view.position?.id;
     setReportFor(null);
     if (select != null) pending.current = select;
     load();

@@ -43,7 +43,7 @@ export default function FailureReportPrint() {
   const back = () => navigate(from || (report ? reportLink({ id: report.id, position_id: report.position?.id }) : "/asset-register/explorer"));
   const life = report && lifeDataText(report.life_data, fmtDate);
   const talk = conversation(report);
-  const held = report && isOpen(report.status) ? withFact(report.with, null, fmtDate) : null;
+  const held = report && isOpen(report.status) ? withFact(report.with, null, fmtDate, today) : null;
   return (
     <div className="app fm-print fr-print">
       <div className="fm-print-head">
