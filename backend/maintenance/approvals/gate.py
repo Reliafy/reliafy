@@ -72,7 +72,7 @@ SCREENS: dict[str, Callable[[Any, dict], Any]] = {}
 
 class Held(Invalid):
     """A rule covers this change: nothing was written (HTTP 409). ``answer`` is what every way in gives:
-    ``{kind, rules: [{id, title}], steps: [[who, in words]], who, facts, says, now, waiting, send}``."""
+    ``{kind, rules: [{id, title}], steps: [[who, in words]], who, facts, says, reason, now, waiting, send}``."""
 
     status = 409
 
@@ -194,7 +194,8 @@ def decide(m, trial, changes: list[dict], write: Callable[[str | None], Any], dr
         return m._ask(kind, context, subject, new["id"], reason, m._person(m.actor),
                       first=lambda: m._emit("plan_draft.opened", new))
 
-    return settle(m, kind, context, subject, go, send, draft_id=(draft or {}).get("id"), refused=refused)
+    return settle(m, kind, context, subject, go, send, draft_id=(draft or {}).get("id"), refused=refused,
+                  given=(draft or {}).get("reason") or "")
 
 
 def foresee(m, trial, changes: list[dict], draft: dict | None = None) -> dict | None:
@@ -213,8 +214,9 @@ def foresee(m, trial, changes: list[dict], draft: dict | None = None) -> dict | 
 
 
 def settle(m, kind: str, context: dict, subject: dict, write, send, draft_id=None,
-           refused=lambda answer: False) -> Callable[[], Any]:
-    """What to do about one kind of change, as :func:`decide` answers it."""
+           refused=lambda answer: False, given: str = "") -> Callable[[], Any]:
+    """What to do about one kind of change, as :func:`decide` answers it. ``given``: the reason it came with
+    (a deferral has one), which whoever approves it reads unless another is sent."""
     asking, plan = ASKING.get(), m._approval_plan(kind, context)
     if plan["refused"]:
         raise Invalid(plan["refused"])
@@ -223,15 +225,16 @@ def settle(m, kind: str, context: dict, subject: dict, write, send, draft_id=Non
             raise Invalid(NOT_NEEDED)
         return lambda: write(None)
     if asking is None:
-        raise Held({**_held(m, kind, context, plan), "waiting": m._waits_already(kind, context, subject, draft_id)})
+        raise Held({**_held(m, kind, context, plan), "reason": given, "waiting": m._waits_already(kind, context, subject, draft_id)})
     asking.settled = True
+    reason = asking.reason or given
 
     def now():
-        asking.request, answer = m._ask_after(kind, context, subject, draft_id, asking.reason, write, refused)
+        asking.request, answer = m._ask_after(kind, context, subject, draft_id, reason, write, refused)
         return answer
 
     def later():
-        asking.request = send(asking.reason)
+        asking.request = send(reason)
         raise Sent(asking.request)
 
     return now if asking.now else later

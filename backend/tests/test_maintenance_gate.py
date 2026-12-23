@@ -79,6 +79,7 @@ def test_a_deferral_waits_while_the_visit_stays_due_and_the_work_goes_on(crew, p
     assert held.value.answer["says"] == ["“Grease the bearings”: due 3 Feb 2027, was 20 Jan 2027"]
     assert held.value.answer["facts"] == ["deferred by 14 days"]
     r = sent(put_off)
+    assert held.value.answer["reason"] == r["reason"] == "No crew that week"  # it isn't asked for twice
     assert (r["kind"], r["subject"]["name"], r["draft_id"]) == ("defer_visit", "Grease the bearings", None)
     # Meanwhile it's due when it was, and its job is raised then.
     assert alex.visit(plant["grease"])["due"] == "2027-01-20"

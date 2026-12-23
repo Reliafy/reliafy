@@ -36,13 +36,14 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+from collections import Counter
 
 from backend.maintenance import apply as _apply
 from backend.maintenance import plan_jobs as _plan_jobs
 from backend.maintenance import plan_year as _plan_year
 from backend.maintenance import rcm_decisions
 from backend.maintenance.approvals import gate as _gate
-from backend.maintenance.approvals.says import plan_lines
+from backend.maintenance.approvals.says import edit_words, plan_lines
 from backend.maintenance import store as _store
 from backend.maintenance.long_work import when_settled
 from backend.maintenance.plans import OFTEN
@@ -597,7 +598,7 @@ class PlanDraftOps:
                                  "error": _in_words(trial.failed["error"])}
                 return out, None
             out["context"] = live._context_of(trial)
-            out["needs_approval"] = _gate.foresee(self, trial, d["changes"], d) if d["status"] == "open" else None
+            out["needs_approval"] = _gate.foresee(self, trial, d.get("changes") or [], d) if d["status"] == "open" else None
             basis = trial.basis()
             out |= live._draft_effects(trial, d)
             # One waiting for approval keeps the plan it was sent from: a change since then is said, not taken in.
@@ -822,7 +823,9 @@ def _counts(trial: Trial) -> dict:
 
 
 def _outcomes(trial: Trial) -> list[dict]:
-    """Each change with whether it can be made: {index, do, kind, status: would | failed | skipped, id, name}."""
+    """Each change with whether it can be made: {index, do, kind, status: would | failed | skipped, id, name,
+    says?}. ``says``: what it makes of the record, "every 6 months, was every 3 months", where it's the one
+    change to it."""
     out = []
     for op, r in zip(trial.ops, trial.results):
         row = {"index": op["index"], "do": op["do"], "kind": kind_of(op["do"]), "status": r["status"]}
@@ -834,6 +837,10 @@ def _outcomes(trial: Trial) -> list[dict]:
         if r.get("error"):
             row["error"] = _in_words(r["error"])
         out.append(row)
+    often = Counter(row.get("id") for row in out)
+    for row in out:
+        if row.get("id") and often[row["id"]] == 1:
+            row["says"] = edit_words(trial, row["id"])
     return out
 
 

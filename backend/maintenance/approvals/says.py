@@ -50,6 +50,18 @@ def plan_lines(trial) -> list[str]:
     return lines if len(lines) <= MOST else [*lines[:MOST - 1], f"and {len(lines) - MOST + 1} more changes"]
 
 
+def edit_words(trial, node_id: str) -> str | None:
+    """What some plan changes make of one record there already, without its name: "every 6 months, was every
+    3 months". None when they leave it as it is, make it or delete it."""
+    from backend.maintenance.plan_drafts import _fields, _name_of
+
+    was, now = trial.live.s.node(trial.live.org, node_id), trial.copy.s.node(trial.copy.org, node_id)
+    if not was or not now:
+        return None
+    line, named = _line(trial.copy, was, now, _name_of(now), _fields), f"“{_name_of(now)}”: "
+    return line[len(named):] if line and line.startswith(named) else None
+
+
 def _line(m, was: dict | None, now: dict | None, name: str, fields_of) -> str | None:
     label = (now or was or {})["label"]
     thing = _THINGS.get(label, "")

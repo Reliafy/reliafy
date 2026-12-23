@@ -71,7 +71,7 @@ class GateOps:
 
         context, subject = {**context, "change": change}, self._about(subject)
         return _gate.settle(self, kind, context, subject, go, lambda reason: self._ask(
-            kind, context, subject, None, reason, self._person(self.actor)))()
+            kind, context, subject, None, reason, self._person(self.actor)), given=change["args"].get("reason") or "")()
 
     def _still_so(self, context: dict) -> None:
         """An approved deferral is of the visit it was asked for: refused when that has been done or moved."""

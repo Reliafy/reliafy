@@ -184,6 +184,12 @@ def test_a_change_writes_the_same_whether_or_not_somebody_had_to_agree(team, mon
                      ["approval.requested"])
     assert analyses(web) == 0
 
+    if name == "a task's interval" and way == "app":
+        # The draft says what it changes, not every field the form sent.
+        seen = web.call("GET", f"{M}/plan-drafts/{request['draft_id']}/preview", "eli")
+        assert seen.status_code == 200, seen.text
+        assert [c["says"] for c in seen.json()["changes"]] == ["every 2 months, was every month"]
+
     # Approved: it's made once, as whoever asked, and it's the same change.
     before = len(web.events())
     r = web.call("POST", f"{M}/approvals/{request['id']}/answer", "eli", {"answer": "approve"})
