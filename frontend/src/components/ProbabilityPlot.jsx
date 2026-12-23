@@ -44,7 +44,8 @@ export default function ProbabilityPlot({ plot, unit, download = null, fill = fa
 
   const layout = {
     height: 500,
-    margin: { t: 8, r: 12, b: 44 },
+    // Right: room for half of a label like "20,000" on a mark by the edge, or it's left out.
+    margin: { t: 8, r: 24, b: 44 },
     // The legend sits inside the plot, top left: on probability paper the
     // points run from bottom left to top right, so that corner is empty.
     legend: {

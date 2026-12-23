@@ -231,7 +231,7 @@ export default function DatasetPage() {
         id={ds?.id}
         menu={ds && (
           <>
-            {!ds.read_only && <button className="ovm-item" onClick={onRename}>Rename</button>}
+            {!ds.read_only && <button className="ovm-item" onClick={onRename}>Rename…</button>}
             {writable && !parts.readingsOnly && (
               <button className="ovm-item" onClick={() => setPartModal({ part: "measurements", replacing: !!parts.measurements })}>
                 {parts.measurements ? "Replace measurements" : "Add measurements"}

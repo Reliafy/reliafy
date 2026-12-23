@@ -316,7 +316,8 @@ export function formatRange(lo, hi, fmt = formatNumber) {
   const [a, b] = rangeEnds(lo, hi, fmt);
   if (a == null || b == null) return MISSING;
   if (a === b) return a;
-  return /^[-−]/.test(a) || /^[-−]/.test(b) ? `${a} to ${b}` : `${a}–${b}`;
+  // A true minus, as a signed difference has beside it: a hyphen by a dash reads as neither.
+  return /^[-−]/.test(a) || /^[-−]/.test(b) ? `${a.replace(/^-/, "−")} to ${b.replace(/^-/, "−")}` : `${a}–${b}`;
 }
 
 // The level as shown: 0.9 → "90%"; a percentage (95) is read as one; anything

@@ -182,7 +182,7 @@ export default function StrategyTracking() {
           </>
         }
         id={fleet.id}
-        menu={!fleet.read_only && <button className="ovm-item" onClick={onRename}>Rename</button>}
+        menu={!fleet.read_only && <button className="ovm-item" onClick={onRename}>Rename…</button>}
       >
         {fleet.is_sample && (
           <div className="ph-meta">

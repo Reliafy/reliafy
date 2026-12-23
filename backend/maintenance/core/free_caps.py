@@ -63,8 +63,10 @@ def check(m, label: str, adding: int = 1) -> None:
     cap = cap_of(m, kind) if kind else None
     if cap is None or adding <= 0:
         return
-    if in_use(m.s, m.org, kind) + adding <= cap:
+    used = in_use(m.s, m.org, kind)
+    if used + adding <= cap:
         return
+    from backend.services.billing import delete_to_add  # as the other limits say it
     one, many = _NOUNS[kind]
     raise FreeCapReached(f"You've reached the free-plan limit of {cap} {one if cap == 1 else many}. "
-                         f"Pro has unlimited {many}, or delete one you no longer need.")
+                         f"Pro has unlimited {many}, or {delete_to_add(used, cap)}.")

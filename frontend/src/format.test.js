@@ -143,7 +143,8 @@ test("formatRange: an en dash between the ends, 'to' when either is negative, '�
   const { formatRange } = await import("./format.js");
   assert.equal(formatRange(980, 1450), "980–1,450");
   assert.equal(formatRange(980.4, 1450.2, (n) => formatNumber(n, { sig: 4 })), "980.4–1,450");
-  assert.equal(formatRange(-5, 3), "-5 to 3");
+  assert.equal(formatRange(-5, 3), "−5 to 3"); // a true minus
+  assert.equal(formatRange(-6.48, -1), "−6.48 to −1");
   assert.equal(formatRange("1.38", "2.00"), "1.38–2.00");
   assert.equal(formatRange(null, 3), "—");
   assert.equal(formatRange(1, Infinity), "—");

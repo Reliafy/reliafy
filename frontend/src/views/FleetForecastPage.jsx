@@ -455,7 +455,7 @@ export default function FleetForecastPage() {
         id={fleet.id}
         menu={
           <>
-            {!readOnly && <button className="ovm-item" onClick={onRename}>Rename</button>}
+            {!readOnly && <button className="ovm-item" onClick={onRename}>Rename…</button>}
             {(!readOnly || fleet.is_sample) && (
               <button className="ovm-item" onClick={onDuplicate} disabled={dirty || !!full}
                       title={dirty || full ? undefined : "A copy to change for another scenario"}>

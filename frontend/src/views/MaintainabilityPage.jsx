@@ -90,7 +90,7 @@ export default function MaintainabilityPage() {
         primary={<button onClick={editCopy}>Edit a copy</button>}
         menu={
           <>
-            {!doc.read_only && <button type="button" className="ovm-item" onClick={onRename}>Rename</button>}
+            {!doc.read_only && <button type="button" className="ovm-item" onClick={onRename}>Rename…</button>}
             <button type="button" className="ovm-item danger" onClick={onDelete}>
               {doc.read_only ? "Remove from my list" : "Delete"}
             </button>

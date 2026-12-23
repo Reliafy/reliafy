@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { urlAsk } from "../urlAsks.js";
+import { capReason } from "../plan.js";
+import { useCapReached } from "./StorageCap.jsx";
 import { useLocation, useNavigate } from "react-router-dom";
 import Select from "./Select.jsx";
 import { compareRbds, listRbds, saveRbd } from "../api.js";
@@ -123,6 +125,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
   const asked = useRef(urlAsk("compare"));
   const [otherId, setOtherId] = useState(location.state?.compareWith || asked.current || "");
   const [copying, setCopying] = useState(false);
+  const full = capReason("rbds", useCapReached("rbds")) || null; // no room for a copy: greyed, with why
   const [phase, setPhase] = useState("idle"); // idle | running
   const [comparison, setComparison] = useState(null);
   const [error, setError] = useState(null);
@@ -223,12 +226,12 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
             type="button"
             className="link"
             onClick={duplicate}
-            disabled={!rbdId || copying}
+            disabled={!rbdId || copying || !!full}
             title={rbdId ? "Save a copy of this diagram as it is now and open it" : undefined}
           >
             {copying ? "Duplicating…" : "Duplicate and change one thing →"}
           </button>
-          {!rbdId && <> <Reason>Save this diagram first</Reason></>}
+          {(!rbdId || full) && <> <Reason>{rbdId ? full : "Save this diagram first"}</Reason></>}
         </p>
       )}
       {needsPro && (

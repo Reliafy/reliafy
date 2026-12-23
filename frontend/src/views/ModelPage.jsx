@@ -134,7 +134,7 @@ export default function ModelPage() {
       menu={model && (
         <>
           <DownloadPythonItem download={() => downloadModelPython("life", model.id)} onError={setError} />
-          {!model.read_only && <button className="ovm-item" onClick={onRename}>Rename</button>}
+          {!model.read_only && <button className="ovm-item" onClick={onRename}>Rename…</button>}
           {canEdit && <button className="ovm-item" onClick={() => setEditing(true)}>Edit fit</button>}
           {canEdit && (
             <button className="ovm-item" title="A second model of the same data; this one stays as it is"

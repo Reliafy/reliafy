@@ -212,7 +212,7 @@ export default function RcmStudyPage() {
           </button>
         )}
         id={study.id}
-        menu={!readOnly && <button className="ovm-item" onClick={onRename}>Rename</button>}
+        menu={!readOnly && <button className="ovm-item" onClick={onRename}>Rename…</button>}
       >
         {study.rollup && <div className="ph-chips" data-wt="rcm-checks"><RollupBadges rollup={study.rollup} /></div>}
       </PageHeader>

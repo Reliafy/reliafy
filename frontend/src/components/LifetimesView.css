@@ -3,6 +3,11 @@
 .lt-summary { margin: 0 0 var(--space-2); font-size: var(--fs-14); line-height: var(--lh-14); font-variant-numeric: tabular-nums; }
 .lt-msg { margin: 0 0 var(--space-2); }
 .lt-sort { margin-left: auto; }
+.lt-sort-label { flex: none; }
+@media (max-width: 720px) {
+  .lt .psec-head { flex-wrap: wrap; }
+  .lt .psec-head > .lt-sort { flex: 1 1 100%; order: 1; margin-left: 0; } /* a line of its own, under the heading */
+}
 .lt-sort-label { color: var(--text-secondary); font-size: var(--fs-13); line-height: var(--lh-13); }
 /* The chart scrolls inside its card: down past 480px, across never: a phone draws it at its own width. */
 .lt-scroll { max-height: 480px; overflow: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); }

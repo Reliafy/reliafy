@@ -163,6 +163,19 @@ def test_free_caps_on_own_tree_and_reports(api, monkeypatch):
     assert usage["caps"]["tree_lines"] == 5 and usage["caps"]["failure_reports"] == 5
 
 
+def test_a_tree_kept_from_pro_says_how_many_to_delete(api, monkeypatch):
+    """Eight lines kept when Pro ended: deleting one still leaves no room, so the refusal counts them."""
+    from backend import config
+
+    client = api["client"]
+    for k in range(8):
+        assert client.post(f"{M}/positions", json={"name": f"P{k}"}).status_code == 200
+    monkeypatch.setattr(config, "BILLING_ENABLED", True)
+    refused = client.post(f"{M}/positions", json={"name": "Ninth"})
+    assert refused.status_code == 402
+    assert "delete 4 you no longer need to save another. You have 8, and they all stay" in refused.json()["detail"]
+
+
 def test_no_caps_in_a_team_or_for_maintenance_users(api, monkeypatch):
     from backend import config
 

@@ -81,7 +81,7 @@ export default function RecurrentModelPage() {
           {model.dataset_id && !paramsOnly && (
             <button type="button" className="ovm-item" onClick={() => navigate(`/models/recurrent/new?from=${encodeURIComponent(model.id)}`)}>Fit another model</button>
           )}
-          {!model.read_only && <button className="ovm-item" onClick={onRename}>Rename</button>}
+          {!model.read_only && <button className="ovm-item" onClick={onRename}>Rename…</button>}
           <button type="button" className="ovm-item" onClick={() => setAdding(true)}>Add to library… <ProTag /></button>
           <button className="ovm-item danger" onClick={onDelete}>
             {model.read_only ? "Remove from my view" : "Delete"}

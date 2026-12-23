@@ -604,7 +604,7 @@ export default function FaultTreeEditor() {
           </>
         )}
         menu={<>
-          {!readOnly && <button className="ovm-item" onClick={onRename}>Rename</button>}
+          {!readOnly && <button className="ovm-item" onClick={onRename}>Rename…</button>}
           <button className="ovm-item" disabled={!!issues.length}
                   onClick={() => downloadFaultTreeOpenPsa(name, tree, result?.t ?? null).catch((e) => setError(e.message))}>
             Export Open-PSA XML
