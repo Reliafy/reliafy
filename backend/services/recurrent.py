@@ -112,7 +112,9 @@ def last_mapping(db, dataset_id: str, owner_id, hidden=frozenset(), columns=None
             continue
         if names and not (set(mapping.values()) | set(z)) <= names:
             continue
-        return {"mapping": {**mapping, **({"z": z} if z else {})},
+        # What the status column's values mean, where they aren't the codes themselves.
+        meant = {k: raw[k] for k in ("c_map", "c_invert") if raw.get(k) and mapping.get("c")}
+        return {"mapping": {**mapping, **meant, **({"z": z} if z else {})},
                 "unit": spec.get("unit") or (d.get("results") or {}).get("unit") or "",
                 "model_name": d.get("name") or ""}
     return None

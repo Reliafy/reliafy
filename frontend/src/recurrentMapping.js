@@ -67,9 +67,10 @@ export function savedRecurrentMapping(saved, columns) {
   const fields = keys.filter((k) => typeof m[k] === "string" && m[k]);
   const z = Array.isArray(m.z) ? m.z.filter(Boolean) : [];
   if ([...fields.map((k) => m[k]), ...z].some((c) => !have.has(c))) return null;
+  const meant = m.c && m.c_map ? { c_map: m.c_map } : m.c && m.c_invert ? { c_invert: true } : {};
   return {
     mapping: { i: "", x: "", c: "", n: "", tl: "", tr: "", mode: "", ...Object.fromEntries(fields.map((k) => [k, m[k]])),
-               ...(z.length ? { z } : {}) },
+               ...meant, ...(z.length ? { z } : {}) },
     unit: saved.unit || "",
     from: saved.model_name || "",
   };
@@ -130,6 +131,9 @@ export function recurrentFields(mapping) {
   if (!mapping.i && mapping.one_stream) out.push(["one_stream", "true"]);
   if (mapping.panel) out.push(["panel", "true"]);
   ["c", "n", "tl", "tr", "t", "mode", "ws", "we", "downtime", "cost"].forEach((k) => { if (mapping[k]) out.push([k, mapping[k]]); });
+  // What the status column's values mean, where they aren't the codes themselves.
+  if (mapping.c && mapping.c_map) out.push(["c_map", JSON.stringify(mapping.c_map)]);
+  else if (mapping.c && mapping.c_invert) out.push(["c_invert", "true"]);
   (mapping.z || []).forEach((col) => out.push(["z", col]));
   return out;
 }
@@ -140,20 +144,24 @@ export function recurrentFields(mapping) {
 //   - i, x, c, n, tl, tr and the failure mode e (sent as ``mode``); the
 //     covariates (the reading's Z) only for the covariate models
 //     (recurrentWithCovariates), so the other models' requests are as before;
-//   - ``status``: readingCodes.codedStatus (this fit reads c as 0/1 codes);
+//   - ``c_map`` or ``c_invert``: what c's values mean, where they're words or
+//     1 = a failure ("end of record" and the like the server reads itself);
+//   - ``status``: readingCodes.codedStatus (a 0/1 column that says the same is
+//     used in their place);
 //   - ``missing``: what the reading lacks for this model, in words (no i: a
-//     repairable model follows each system), or a status or unit column this
-//     fit can't read; null when it can be fitted.
+//     repairable model follows each system), or a unit column this fit can't
+//     read; null when it can be fitted.
 export function recurrentMappingFromReading(r, facts = {}, nRows = 0) {
   if (!r) return null;
-  const status = codedStatus(r, facts, nRows, "0 = a failure, 1 = the end of the record");
+  const { words, flipped, ...status } = codedStatus(r, facts, nRows);
   const mapping = {
     i: r.i || "", x: r.x || "", c: status.c, n: r.n || "", tl: r.tl || "", tr: r.tr || "", mode: r.e || "",
+    ...(words ? { c_map: words } : flipped ? { c_invert: true } : {}),
     // No item column, every row one stream (one fleet, one system): the fit reads it as one system.
     ...(!r.i && r.one_stream ? { one_stream: true } : {}),
   };
   const unit = r.unit || guessUnit(mapping.x) || guessUnit(mapping.tr);
-  const missing = missingFor("repairable", r) || unitColumnProblem(r) || status.problem;
+  const missing = missingFor("repairable", r) || unitColumnProblem(r);
   return { mapping, unit, status, missing };
 }
 
@@ -165,8 +173,8 @@ export function recurrentWithCovariates(mapping, r) {
 
 // A dataset saved before readings, whose newest repairable model read its
 // columns (savedRecurrentMapping): the guessed reading with that model's
-// roles laid over it, so a refit starts where the last one did. The kept c
-// was read as 0/1 codes, so it carries no word meanings or flip.
+// roles laid over it, and what its status values mean, so a refit starts where
+// the last one did.
 export function readingWithRecurrentMapping(r, kept, facts = {}, nRows = 0) {
   if (!r || !kept?.mapping) return r;
   const m = kept.mapping;
@@ -175,8 +183,8 @@ export function readingWithRecurrentMapping(r, kept, facts = {}, nRows = 0) {
   const next = { ...r };
   for (const k of ROLES) if (next[k] && cols.has(next[k])) next[k] = "";
   Object.assign(next, Object.fromEntries(Object.entries(roles).map(([k, v]) => [k, v || ""])));
-  next.c_invert = false;
-  next.c_map = null;
+  next.c_invert = !!m.c_invert;
+  next.c_map = m.c_map || null;
   next.unit = kept.unit || r.unit || "";
   const out = withZ(next, r, facts, nRows);
   if (m.z?.length) {

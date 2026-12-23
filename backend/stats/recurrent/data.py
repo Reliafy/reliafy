@@ -12,7 +12,8 @@ import re
 import numpy as np
 import pandas as pd
 
-from backend.fitting import FitError
+from backend.fitting import CENSOR_INVERT_KEY, CENSOR_MAP_KEY, FitError
+from backend.fitting.files import _status_key
 
 
 def build_inputs(df: pd.DataFrame, mapping: dict) -> dict:
@@ -52,7 +53,7 @@ def build_inputs(df: pd.DataFrame, mapping: dict) -> dict:
     if mapping.get("c"):
         if mapping["c"] not in df.columns:
             raise FitError(f"Column '{mapping['c']}' is not in the dataset.")
-        c = censor_flags(df, mapping["c"])[keep].to_numpy(dtype=float)
+        c = censor_flags(df, mapping["c"], mapping)[keep].to_numpy(dtype=float)
     if c is not None:
         out["c"] = np.nan_to_num(c, nan=0.0).astype(int)  # missing -> observed
     n = _numeric("n")
@@ -94,18 +95,27 @@ def _status_words(value) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[_\-./]+", " ", str(value))).strip()
 
 
-def censor_flags(df: pd.DataFrame, col: str) -> pd.Series:
+def censor_flags(df: pd.DataFrame, col: str, mapping: dict | None = None) -> pd.Series:
     """The status column ``col`` as recurrent censor flags: 0 a failure, 1
     the system's end of record, NaN where blank. Numbers are used as they
-    are. Words are read explicitly: failure words ("failed", "failure", "F")
+    are, or the other way round where ``mapping`` says 1 is a failure
+    (``c_invert``). A word the mapping gives a meaning (``c_map``: the
+    dataset's reading) keeps it. Other words are read explicitly: failure words ("failed", "failure", "F")
     are 0; end-of-record words ("now", "end of record") and the still-running
     words a life-data status column takes ("censored", "running",
     "suspended", "S") are 1. Any other word is refused, named, rather than
     guessed (a word read as a number is NaN, which would count as a failure)."""
     from backend.services.datasets import status_code
 
-    raw = df[col]
-    flags = pd.to_numeric(raw, errors="coerce")
+    raw, meant = df[col], mapping or {}
+    given = {_status_key(k): v for k, v in (meant.get(CENSOR_MAP_KEY) or {}).items()}
+    if given:
+        flags = raw.map(lambda v: given.get(_status_key(v), np.nan) if pd.notna(v) else np.nan).astype(float)
+        flags = flags.fillna(pd.to_numeric(raw, errors="coerce"))
+    else:
+        flags = pd.to_numeric(raw, errors="coerce")
+        if meant.get(CENSOR_INVERT_KEY):
+            flags = flags.where(~flags.isin([0, 1]), 1 - flags)
     words = raw[flags.isna() & raw.notna()].astype(str).map(_status_words)
     words = words[words != ""]
     if words.empty:
@@ -224,7 +234,7 @@ def data_notes(df: pd.DataFrame, mapping: dict) -> list[dict]:
     ids = df[icol].astype(str).str.strip()
     c = None
     if mapping.get("c") and mapping["c"] in df.columns:
-        c = censor_flags(df, mapping["c"]).fillna(0)
+        c = censor_flags(df, mapping["c"], mapping).fillna(0)
     fails = good & (c.eq(0) if c is not None else True)
     tr_col = mapping.get("tr") or mapping.get("t")
     if tr_col and tr_col in df.columns:
@@ -342,7 +352,7 @@ def with_record_end(df: pd.DataFrame, mapping: dict, record_end) -> tuple[pd.Dat
         own = pd.to_numeric(df[tr_col], errors="coerce")
     closed = pd.Series(False, index=df.index)
     if mapping.get("c") and mapping["c"] in df.columns:
-        flags = censor_flags(df, mapping["c"])
+        flags = censor_flags(df, mapping["c"], mapping)
         closed = i.isin(set(i[flags == 1]))
     open_rows = closed.eq(False) & own.isna() & x.notna()
     if open_rows.any():

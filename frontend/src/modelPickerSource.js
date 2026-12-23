@@ -73,7 +73,9 @@ const PER = /^(?:failures? )?(?:per|\/|a|an) ?(?:a )?([a-z]+)$/;
 // Words after a number as a rate per ``unit``, or null: 35 "per million hours" in hours is 0.000035.
 function wordedRate(n, words, unit) {
   const [per, time] = MILLION.test(words) ? [1e-6, "hours"] : BILLION.test(words) ? [1e-9, "hours"] : [1, PER.exec(words)?.[1]];
-  const inUnit = time ? convertTime(1, unit, time) : null;
+  // The diagram's own unit, whatever it is ("per cycle" in cycles), or a time that converts.
+  const own = time && singular(unitInText(unit || "")) === singular(time);
+  const inUnit = own ? 1 : time ? convertTime(1, unit, time) : null;
   return inUnit == null ? null : n * per * inUnit;
 }
 
@@ -128,10 +130,17 @@ export function typicalLife(model) {
 }
 
 // A mean life a thousand times shorter than any other block's: likely a rate per million hours typed
-// into the mean's box (35 for a drive beside 60,000-hour parts, NEW-J22). Asked, never changed.
+// into the mean's box (35 for a drive beside 60,000-hour parts, NEW-J22). A mean under a hundredth of
+// the unit (5e-4) is a rate per unit instead, whatever the other blocks are: "5e-4 per million hours"
+// would be a million times too long. Asked, never changed.
 // { text, use } (use: the text to enter instead), or null.
+const TINY_MEAN = 0.01;
 export function meanLooksLikeRate(text, others, unit) {
   const n = plainNumber(String(text ?? "").trim());
+  if (n > 0 && n < TINY_MEAN && unitInText(unit || "")) {
+    const use = `${String(text).trim()} per ${singular(unitInText(unit))}`;
+    return { use, text: `A mean life of ${formatPlain(n, { sig: 6 })} ${unitInText(unit)} is very short. If it's a failure rate, ${readEntry(use, unit, "mean").note}.` };
+  }
   const shortest = Math.min(...(others || []));
   if (calendarUnit(unit) !== "hours" || !(n > 0) || !others?.length || shortest / n < 1000) return null;
   const use = `${String(text).trim()} per million hours`;

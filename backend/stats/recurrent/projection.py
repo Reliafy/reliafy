@@ -73,7 +73,7 @@ def projection_inputs(df: pd.DataFrame, mapping: dict, test_end=None) -> dict:
 
     c = None
     if mapping.get("c") and mapping["c"] in df.columns:
-        c = np.nan_to_num(censor_flags(df, mapping["c"])[keep].to_numpy(dtype=float), nan=0.0)
+        c = np.nan_to_num(censor_flags(df, mapping["c"], mapping)[keep].to_numpy(dtype=float), nan=0.0)
     c = np.zeros(x.size, dtype=int) if c is None else c.astype(int)
     if np.any((c != 0) & (c != 1)):
         raise FitError("A growth projection takes failures (c = 0) and each system's end of test (c = 1) only; "

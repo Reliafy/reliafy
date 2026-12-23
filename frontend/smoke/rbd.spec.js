@@ -677,8 +677,11 @@ test("a new diagram: figures as quoted, Save from the leaving question, the weak
     await page.locator(".ovm-item", { hasText: /^Component/ }).click();
     await page.locator(".react-flow__node", { hasText: /Component \d/ }).dblclick();
     const dlg = page.getByRole("dialog");
-    await expect(dlg.getByText("As quoted: 60,000, 12 years or 35 per million hours.")).toBeVisible();
+    await expect(dlg.getByText("As quoted: 60,000, 12 years, 5e-4 per hour or 35 per million hours.")).toBeVisible();
     await dlg.getByLabel("Block name").fill(name);
+    // A failure rate typed bare, on the first block of an empty diagram too: asked about, as a rate per hour.
+    await dlg.getByLabel(/^Mean life/).fill("5e-4");
+    await expect(dlg.getByTestId("mean-looks-like-rate")).toContainText("5e-4 per hour = a mean life of 2,000 hours");
     await dlg.getByLabel(/^Mean life/).fill(life);
     await dlg.getByRole("button", { name: "Save block" }).click();
     await expect(dlg).toHaveCount(0);

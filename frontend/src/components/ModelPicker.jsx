@@ -335,7 +335,7 @@ export default function ModelPicker({ label, value: stored, onChange, rbdBlock =
   }, []);
 
   const u = unit ? unitInText(unit) : "";
-  // 35 beside blocks that last 60,000 hours: a rate per million hours in the mean's box, most likely.
+  // 5e-4 hours, or 35 beside blocks that last 60,000 hours: a failure rate in the mean's box, most likely.
   const looksRate = meanEntry && !repairEntry ? meanLooksLikeRate(meanVal, otherLives, unit) : null;
   const grid = layout === "grid";
   // A repair time's exponential rate is a repair rate, not a failure rate (NET-J07).
@@ -422,7 +422,7 @@ export default function ModelPicker({ label, value: stored, onChange, rbdBlock =
             <Field label={`${meanEntry}${u ? ` (${u})` : ""}`} size="compact" className="param-mean" error={numberEntryError(meanVal, unit, "mean")}
                    // Before anything's typed: that it takes a figure as the supplier quotes it.
                    help={readEntry(meanVal, unit, "mean")?.note || (String(meanVal).trim() ? null
-                     : repairEntry ? "As quoted: 8, 30 min or 2 days." : "As quoted: 60,000, 12 years or 35 per million hours.")}>
+                     : repairEntry ? "As quoted: 8, 30 min or 2 days." : "As quoted: 60,000, 12 years, 5e-4 per hour or 35 per million hours.")}>
               <TextInput
                 type="text" inputMode="decimal"
                 value={meanVal}

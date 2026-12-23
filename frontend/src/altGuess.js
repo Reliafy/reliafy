@@ -110,12 +110,16 @@ export function guessAltColumns(source, { nStress = 1, lifeModel = "arrhenius", 
   return { x: xName, c, unit: guessUnit(xName), stress };
 }
 
-// A word for the Data step when a stress column has many distinct values,
-// more like a time or a measurement than a few test levels.
+// A word for the Model step when a stress column has many distinct values,
+// more like a time or a measurement than a few test levels, or only one.
 export const MANY_LEVELS = 8;
 export function stressLevelsWarning(source, col) {
   const fact = columnFacts(source).find((c) => c.name === col);
-  if (!fact || !Number.isFinite(fact.distinct) || fact.distinct <= MANY_LEVELS) return null;
+  if (!fact || !Number.isFinite(fact.distinct)) return null;
+  if (fact.distinct === 1) {
+    return `Every unit was tested at one level of “${col}”, so this test can't say how life changes with it. Fit it as a life model and use its Adjust for other conditions, or add results from a second level.`;
+  }
+  if (fact.distinct <= MANY_LEVELS) return null;
   return `“${col}” has ${fact.distinct} different values: a test usually has a few stress levels. Is this the right column?`;
 }
 
@@ -134,20 +138,23 @@ export function suggestLifeModel(source) {
 }
 
 // The accelerated-life Data step: the life selectors (ColumnMapper) the ALT
-// fit takes: x with its range, c (0/1 codes: the fit reads no words and no
-// flip), n, tl and tr. Covariates have no place here: the stresses are the
+// fit takes: x with its range, c (codes, or words and a 1 = failed column with
+// what they mean), n, tl and tr. Covariates have no place here: the stresses are the
 // model's own inputs, on the Model step.
 export const ALT_ROWS = ["x", "c", "n", "tl", "tr"];
 
 // The mapping sent, in order, with its unset columns left out.
 export function altMapping(map) {
-  return Object.fromEntries(["x", "xl", "xr", "c", "n", "tl", "tr"].filter((k) => map?.[k]).map((k) => [k, map[k]]));
+  return Object.fromEntries(["x", "xl", "xr", "c", "n", "tl", "tr", "c_map", "c_invert"].filter((k) => map?.[k]).map((k) => [k, map[k]]));
 }
 
 // The form fields an ALT fit is sent as (api.js altForm): [[field, value]].
 export function altFields(mapping, stress = []) {
   const out = [];
   ["x", "xl", "xr", "c", "n", "tl", "tr"].forEach((k) => { if (mapping?.[k]) out.push([k, mapping[k]]); });
+  // What the status column's values mean, where they aren't the codes themselves.
+  if (mapping?.c && mapping.c_map) out.push(["c_map", JSON.stringify(mapping.c_map)]);
+  else if (mapping?.c && mapping.c_invert) out.push(["c_invert", "true"]);
   stress.slice(0, 2).forEach((s, j) => {
     if (!s) return;
     out.push([`s${j + 1}`, s.col]);
@@ -183,16 +190,19 @@ export function altStressIssues(stress, nStress, lifeModel, map) {
 // A saved dataset's reading (datasetReading.js) as the ALT fit's Data-step
 // mapping, so a fit from a saved dataset asks no column questions:
 // { map, unit, status, missing }. ``map``: x with its range, c, n, tl, tr
-// (altMapping sends the set ones); ``status``: readingCodes.codedStatus (this
-// fit reads c as 0/1 codes); ``missing``: what stops the fit, in words, or null.
+// (altMapping sends the set ones), and what c's values mean where they're words
+// or 1 = failed (c_map, c_invert); ``status``: readingCodes.codedStatus (a 0/1
+// column that says the same is used in their place); ``missing``: what stops
+// the fit, in words, or null.
 export function altMappingFromReading(r, facts = {}, nRows = 0) {
   if (!r) return null;
-  const status = codedStatus(r, facts, nRows);
+  const { words, flipped, ...status } = codedStatus(r, facts, nRows);
   const map = {
     x: r.x || "", xl: r.xl || "", xr: r.xr || "", c: status.c, n: r.n || "", tl: r.tl || "", tr: r.tr || "",
+    ...(words ? { c_map: words } : flipped ? { c_invert: true } : {}),
   };
   const unit = r.unit || guessUnit(map.x);
-  const missing = missingFor("alt", r) || unitColumnProblem(r) || status.problem;
+  const missing = missingFor("alt", r) || unitColumnProblem(r);
   return { map, unit, status, missing };
 }
 

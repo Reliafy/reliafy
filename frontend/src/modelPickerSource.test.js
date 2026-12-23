@@ -81,6 +81,16 @@ test("35 beside 60,000-hour blocks is asked about; ordinary spreads aren't", () 
   assert.equal(meanLooksLikeRate("35", [], "hours"), null);
   assert.equal(meanLooksLikeRate("35", [60000], "days"), null);
   assert.equal(meanLooksLikeRate("35 per million hours", [60000], "hours"), null);
+  // 5e-4, as a failure rate is written: per hour, never per million hours, and on the first block too.
+  for (const others of [[], [10000]]) {
+    const small = meanLooksLikeRate("5e-4", others, "hours");
+    assert.equal(small.use, "5e-4 per hour");
+    assert.equal(small.text, "A mean life of 0.0005 hours is very short. If it's a failure rate, 5e-4 per hour = a mean life of 2,000 hours.");
+  }
+  assert.equal(meanLooksLikeRate("0.0001", [], "Cycles").use, "0.0001 per cycle");
+  assert.equal(readEntry("0.0001 per cycle", "Cycles", "mean").value, 10000);
+  assert.equal(meanLooksLikeRate("0.5", [], "hours"), null);
+  assert.equal(meanLooksLikeRate("5e-4", [], ""), null);
   assert.equal(typicalLife({ source: "params", distribution_id: "exponential", params: [{ name: "failure_rate", value: 0.001 }] }), 1000);
   assert.equal(typicalLife({ source: "params", distribution_id: "weibull", params: [{ name: "alpha", value: 900 }, { name: "beta", value: 1.4 }] }), 900);
   assert.equal(typicalLife({ source: "saved", modelId: "x" }), null);

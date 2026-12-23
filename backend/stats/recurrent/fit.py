@@ -400,7 +400,7 @@ def _record_end_note(payload: dict, df: pd.DataFrame, mapping: dict, windows=Non
         return
     col = mapping.get("c")
     if col and col in df.columns:
-        flags = censor_flags(df, col)
+        flags = censor_flags(df, col, mapping)
         if (flags == 1).any():
             return
     payload.setdefault("warnings", []).append({"id": "no_record_end", "text": RECORD_END_NOTE})
