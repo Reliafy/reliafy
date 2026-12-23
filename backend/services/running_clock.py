@@ -263,20 +263,27 @@ def for_built(m, position_id: Optional[str]) -> Optional[tuple]:
     return memo[position_id]
 
 
+def built_conversion(from_unit, to_unit, built: Optional[tuple]) -> Optional[dict]:
+    """:func:`conversion` at the duty of the items built from a design (:func:`for_built`); None with no
+    such duty, or where none comes into it (days to months)."""
+    conv = conversion(from_unit, to_unit, built[0]) if built is not None else None
+    return conv if conv and conv.get("clock") is not None else None
+
+
 def built_note(from_unit, to_unit, built: Optional[tuple], amount: Optional[float]) -> str:
-    """What ``amount`` comes to at the duty of the items built from the design (:func:`for_built`), to
-    follow the design's own conversion: "; 17 months at the duty of the 3 items built from it (about
-    4,000 hours a year)". "" when there's none to say."""
-    if built is None or amount is None:
+    """What ``amount`` comes to on a design whose items run to one duty: that first, then the figure with
+    no duty, named as the assumption it is: "5,650 h ≈ 16.9 months at the duty of the 3 items built from
+    it (about 4,000 hours a year); 7.73 months if it ran all the time". "" when there's none to say."""
+    conv = built_conversion(from_unit, to_unit, built)
+    always = conversion(from_unit, to_unit, CONTINUOUS)
+    if conv is None or always is None or amount is None:
         return ""
     clock, n = built
-    conv = conversion(from_unit, to_unit, clock)
-    if conv is None:
-        return ""
     plan = clock.plan or clock.rate_words()
     words = plan[:1].lower() + plan[1:] if plan.startswith("About ") else plan
     whose = "the item built from it" if n == 1 else f"the {n} items built from it"
-    return f"; {_amount(amount * conv['factor'], conv['to'])} at the duty of {whose} ({words})"
+    return (f"{_amount(amount, conv['from'])} ≈ {_amount(amount * conv['factor'], conv['to'])} at the duty of {whose} "
+            f"({words}); {_amount(amount * always['factor'], always['to'])} if it ran all the time")
 
 
 def _clock_of(m, position_id: str, root: Optional[str]) -> Clock:

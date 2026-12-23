@@ -93,10 +93,10 @@ export function friendlyRange(lower, upper, unit, friendly, opts, perYear) {
 }
 
 // The basis of a calendar reading, said beside it: "at 6,000 hours a year" for
-// a typed duty, else "running continuously".
+// a typed duty, else "if it runs all the time": an assumption, never the plain answer.
 export function dutyBasis(perYear, unitWords) {
   const duty = Number(perYear);
-  if (perYear == null || perYear === "" || !Number.isFinite(duty) || duty <= 0) return "running continuously";
+  if (perYear == null || perYear === "" || !Number.isFinite(duty) || duty <= 0) return "if it runs all the time";
   return `at ${formatWithUnit(duty, unitWords)} a year`;
 }
 

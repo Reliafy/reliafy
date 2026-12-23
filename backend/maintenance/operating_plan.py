@@ -360,7 +360,7 @@ def describe(plan: dict) -> str:
     if bg["kind"] == "continuous":
         text = "All the time"
     elif bg["kind"] == "rate":
-        text = f"About {bg['amount']:g} hours a {bg['per']}"
+        text = f"About {bg['amount']:,g} hours a {bg['per']}"
     elif bg["kind"] == "roster":
         text = f"{bg['on']} days on, {bg['off']} off, {bg['start']} to {bg['stop']}"
     elif bg["kind"] == "runs":

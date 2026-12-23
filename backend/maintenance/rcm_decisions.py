@@ -418,8 +418,8 @@ def _with_conversion(result: dict, decision: dict, evidence_unit, amount=None) -
         amount = _as_shown(amount) if amount is not None else None
     except (TypeError, ValueError):
         amount = None
-    note = running_clock.note(conv, amount if conv.get("clock") is not None else None, "task interval", "evidence")
-    note += running_clock.built_note(evidence_unit, decision.get("interval_unit"), decision.get("_built_clock"), amount)
+    note = (running_clock.built_note(evidence_unit, decision.get("interval_unit"), decision.get("_built_clock"), amount)
+            or running_clock.note(conv, amount if conv.get("clock") is not None else None, "task interval", "evidence"))
     out = {**result, "unit_conversion": note}
     if out.get("summary"):
         out["summary"] = f"{out['summary']} ({note[:1].upper()}{note[1:]}.)"
@@ -1142,7 +1142,12 @@ def _resolve_decision_core(decision: dict, fetch) -> dict:
         if mismatch:
             return {**base, **mismatch}
         conv = _unit_conversion(decision, (artifact.results or {}).get("unit"))
-        checked = _check_replacement(artifact, want_beneficial=True, conv=conv)
+        from backend.services import running_clock
+
+        # A design's hours meet the calendar at the duty its items run to, when they share one.
+        at_built = running_clock.built_conversion((artifact.results or {}).get("unit"), decision.get("interval_unit"),
+                                                  decision.get("_built_clock"))
+        checked = _check_replacement(artifact, want_beneficial=True, conv=at_built or conv)
         if checked.get("status") == "supported":
             r = artifact.results or {}
             # Far from the cost-optimal age is a fact about the interval, not a verdict on

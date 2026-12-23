@@ -184,14 +184,24 @@ def test_a_designs_evidence_also_says_the_interval_at_the_duty_its_items_run_to(
     for top in tops:
         m.set_operating_plan(top, {"background": {"kind": "rate", "amount": 8, "per": "day"}})
     both = got()
-    words = f"{alone}; {strategy.fmt_num(t / 8)} days at the duty of the 2 items built from it (about 8 hours a day)"
+    # The duty its items run to first, and the figure with none named as the assumption it is.
+    words = (f"{strategy.fmt_num(t)} h ≈ {strategy.fmt_num(t / 8)} days at the duty of the 2 items built from it "
+             f"(about 8 hours a day); {strategy.fmt_num(t / 24)} days if it ran all the time")
     assert both["unit_conversion"] == words and words in both["summary"]
+    assert f", about {strategy.fmt_num(t / 8)} days (" in both["summary"]
     assert both["status"] == before["status"]  # the check itself is as it was
     m.set_operating_plan(tops[1], {"background": {"kind": "rate", "amount": 4, "per": "day"}})
     assert got()["unit_conversion"] == alone  # they differ: neither is the design's
     m.set_operating_plan(pump, {"background": {"kind": "rate", "amount": 12, "per": "day"}})
     # A duty on the design itself is the one it's read at.
     assert got()["unit_conversion"].endswith(" days at this position's duty (12 h a day)")
+
+
+def test_no_duty_comes_into_days_and_months():
+    built = (rc.Clock(8.0, "duty"), 2)
+    assert rc.built_conversion("days", "months", built) is None and rc.built_note("days", "months", built, 60) == ""
+    assert rc.built_note("hours", "days", built, 80) == \
+        "80 h ≈ 10 days at the duty of the 2 items built from it (8 h a day); 3.33 days if it ran all the time"
 
 
 def test_rcm_evidence_in_hours_and_a_task_in_flight_hours_are_one_clock_at_a_position(db):

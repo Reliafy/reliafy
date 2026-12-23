@@ -91,7 +91,7 @@ export default function ReplacementResult({ result, name = null, actions = null,
   const sensitivity = !ci && pays && span?.lower != null && span?.upper != null && span.upper > span.lower
     ? sensitivityRange(span, unitInText(unit)) : "";
   // The calendar reading uses the duty typed with the costs (6,000 h a year), and
-  // says so; without one it is running continuously, and says that.
+  // says so; without one it says "if it runs all the time".
   const yearly = result.yearly;
   const perYear = yearly?.use_per_year;
   const basis = dutyBasis(perYear, unitInText(unit));
