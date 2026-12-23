@@ -1,0 +1,78 @@
+// A fleet forecast's spares answer, read-only: how many to hold (or the repair pool), when to
+// reorder, the use it covers, the demand over the forecast and the hold period by period. Used by
+// the forecast's own page (FleetSparesCard) and its shared copy, so both say the same
+// (docs/design-system/components/SparesAnswer.md).
+import Fold from "./ui/Fold.jsx";
+import ResultSummary from "./ui/ResultSummary.jsx";
+import ScrollCue from "./ui/ScrollCue.jsx";
+import { formatNumber } from "../format.js";
+import { periodLabels } from "../fleetPeriods.js";
+import { laterStart } from "../fleetUsage.js";
+import { workspaceToday } from "../workspaceDate.js";
+import { formatDate } from "../dates.js";
+import { demandText, holdCostText, holdText, levelText, overText, riskText, risingText, yearParts } from "../sparesPlan.js";
+
+export default function SparesAnswer({ forecast, children = null }) {
+  const answer = forecast.spares;
+  if (answer?.status !== "ok") return null;
+  const label = String(forecast.period_label || "periods");
+  const word = label.replace(/s$/i, "");
+  const over = overText(answer.repairable, answer.review);
+  const starts = periodLabels(workspaceToday(), label, answer.per_period.length);
+  return (
+    <>
+      <ResultSummary
+        stats={[
+          { label: answer.repairable ? "Pool" : "Hold", value: holdText(answer),
+            hint: [answer.service_level != null ? `${levelText(answer.service_level)} service level` : null,
+              risingText(answer, label)].filter(Boolean).join(" · ") || undefined },
+          answer.unit_cost != null && { label: answer.repairable ? "Cost of the pool" : "Cost of the hold", value: holdCostText(answer) },
+          { label: "Reorder at",
+            value: answer.reorder_at == null ? "repair each"
+              : !answer.review && answer.hold > 0 && answer.reorder_at >= answer.hold ? "one for one"
+                : formatNumber(answer.reorder_at) },
+          { label: "Expected use", value: demandText(answer.expected_demand), hint: `over ${over}` },
+          answer.stock != null && {
+            label: `Runs out with ${formatNumber(answer.stock)}`, value: riskText(answer.risk_at_stock),
+            hint: answer.to_order > 0 ? `order ${formatNumber(answer.to_order)}` : undefined,
+          },
+        ]}
+      />
+      {laterStart(forecast.start_date, workspaceToday()) && (
+        <p className="text-muted sm" data-testid="fleet-spares-from-today">
+          Counted from today, not from the start date ({formatDate(forecast.start_date)}): the stock to hold now.
+        </p>
+      )}
+      {answer.year && <YearAnswer year={answer.year} fitToo={!!forecast.fit_uncertainty} />}
+      {children}
+      <Fold className="spares-by-period-fold" title={`Stock to hold by ${word}`}>
+        <ScrollCue className="table-scroll"><table className="table table-compact table-numbers">
+          <thead><tr><th>{word[0].toUpperCase() + word.slice(1)}</th>{starts && <th>Starting</th>}<th>Expected use over {over}</th><th>Hold</th><th>Reorder at</th></tr></thead>
+          <tbody>
+            {answer.per_period.map((p, i) => (
+              <tr key={p.period}><td>{p.period}</td>{starts && <td>{starts[i]}</td>}<td className="num">{demandText(p.expected_demand)}</td>
+                <td className="num">{formatNumber(p.hold)}</td><td className="num">{p.reorder_at == null ? "—" : formatNumber(p.reorder_at)}</td></tr>
+            ))}
+          </tbody>
+        </table></ScrollCue>
+      </Fold>
+    </>
+  );
+}
+
+// The answer for the whole forecast (spares for the year): the demand, what to
+// order now and to buy over it. Prices stay in your own budget: this gives the quantities.
+function YearAnswer({ year, fitToo }) {
+  const needed = yearParts(year, { chanceOnly: fitToo });
+  return (
+    <div data-testid="fleet-spares-year">
+      <ResultSummary
+        stats={[
+          { label: "Needed over the forecast", value: needed.value, hint: needed.detail },
+          year.order_now != null && { label: "Order now", value: formatNumber(year.order_now) },
+          year.buy != null && { label: "Buy over the forecast", value: formatNumber(year.buy), hint: `high case ${formatNumber(year.buy_high_case)}` },
+        ]}
+      />
+    </div>
+  );
+}

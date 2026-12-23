@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { daysText, fleetSparesCsv, holdText, leadTimeHint, levelText, overText, riskAt, riskText, risingText, stockingCsv, demandText, windowText, yearText } from "./sparesPlan.js";
+import { daysText, fleetSparesCsv, holdCostText, holdText, leadTimeHint, levelText, overText, riskAt, riskText, risingText, stockingCsv, demandText, windowText, yearParts } from "./sparesPlan.js";
 
 test("service levels and chances read plainly", () => {
   assert.equal(levelText(0.95), "95%");
@@ -61,8 +61,11 @@ test("a fleet's spares plan exports one row per period", () => {
   const lines = fleetSparesCsv(sp, { fleet: "Trucks", periodLabel: "months" }).split("\n");
   assert.equal(lines[0], "fleet,period,hold,reorder_at,expected_demand,service_level,lead_time_months,review_months,"
     + "per_failure,repairable,turnaround_months,unit_cost,hold_cost,horizon_demand_mean,horizon_demand_p95,"
-    + "horizon_planned,order_now,buy_for_horizon,buy_high_case");
-  assert.equal(lines[1], "Trucks,1,5,5,2.4,0.9,2,0,1,no,,100,500,,,,,,");
+    + "horizon_planned,order_now,buy_for_horizon,buy_high_case,period_start");
+  assert.equal(lines[1], "Trucks,1,5,5,2.4,0.9,2,0,1,no,,100,500,,,,,,,");
+  const dated = fleetSparesCsv({ ...sp, per_period: [...sp.per_period, { ...sp.per_period[0], period: 2 }] },
+    { fleet: "Trucks", periodLabel: "months", today: "2026-12-23" }).split("\n");
+  assert.deepEqual(dated.slice(1).map((l) => l.split(",").at(-1)), ["2026-12-23", "2027-01-23"]);
   assert.equal(fleetSparesCsv({ status: "needs_lead_time" }), "");
 });
 
@@ -98,6 +101,10 @@ test("the hold shows a later rise, so the card agrees with the table", () => {
   assert.equal(risingText(sp, "quarters"), "3 from quarter 2");
   assert.equal(risingText({ hold: 1, hold_rising: { hold: 3, from_period: 3, peak_period: 5 } }, "quarters"), "3 by quarter 5");
   assert.equal(holdText({ hold: 4 }), "4");
+  // Its cost rises with it: "$0" beside "0 → 4" read as the price of the four.
+  assert.equal(holdCostText({ hold: 0, unit_cost: 420, hold_rising: { hold: 4 } }), "$0 → $1,680");
+  assert.equal(holdCostText({ hold: 1, unit_cost: 7800 }), "$7,800");
+  assert.equal(holdCostText({ hold: 1 }), "");
   assert.equal(risingText({ hold: 4 }, "months"), "");
 });
 
@@ -105,28 +112,29 @@ test("the fleet spares CSV rounds expected use", () => {
   const sp = { status: "ok", service_level: 0.95, per_failure: 1, lead_time: 1,
                per_period: [{ period: 1, hold: 2, reorder_at: 2, expected_demand: 0.7749999999999999 }] };
   const row = fleetSparesCsv(sp, { fleet: "Belts", periodLabel: "quarters" }).split("\n")[1];
-  assert.equal(row, "Belts,1,2,2,0.775,0.95,1,,1,no,,,,,,,,,"); // no answer for the whole forecast: blank
+  assert.equal(row, "Belts,1,2,2,0.775,0.95,1,,1,no,,,,,,,,,,"); // no answer for the whole forecast: blank
 });
 
 test("the answer for the whole forecast reads plainly and goes in the CSV", () => {
   const year = { periods: 12, period_label: "months", mean: 2.402, low: 1, high: 4, level: 0.9, planned: 1,
     failures: 1.402, order_now: 0, buy: 1, buy_high_case: 2 };
   // SPC-J02: the range is 90% two-sided, like every other range (it was the 10th–90th, "80%").
-  assert.equal(yearText(year), "about 2.4 over 12 months (1–4 · 90% two-sided): 1.4 failures + 1 planned");
-  assert.equal(yearText({ ...year, planned: undefined, periods: 1, period_label: "years" }),
-    "about 2.4 over 1 year (1–4 · 90% two-sided)");
+  assert.deepEqual(yearParts(year), { value: "≈ 2.4", detail: "over 12 months · 1–4 · 90% two-sided · 1.4 failures + 1 planned" });
+  assert.equal(yearParts({ ...year, planned: undefined, periods: 1, period_label: "years" }).detail, "over 1 year · 1–4 · 90% two-sided");
+  // Beside a forecast range that allows for the fit too, it says it doesn't.
+  assert.match(yearParts(year, { chanceOnly: true }).detail, /1–4 · 90% two-sided, chance only/);
   // A forecast worked out before the change still says its own level.
-  assert.match(yearText({ periods: 1, period_label: "years", mean: 2.4, p10: 1, p90: 4 }), /80% two-sided/);
-  assert.equal(yearText(null), "");
+  assert.match(yearParts({ periods: 1, period_label: "years", mean: 2.4, p10: 1, p90: 4 }).detail, /80% two-sided/);
+  assert.deepEqual(yearParts(null), { value: "—", detail: "" });
   // The planned count reads to 3 figures, as the strategy beside it does (109, not 110).
-  assert.ok(yearText({ ...year, mean: 120.4, low: 114, high: 123, planned: 109.4, failures: 11 })
-    .endsWith(": 11 failures + 109 planned"));
+  assert.ok(yearParts({ ...year, mean: 120.4, low: 114, high: 123, planned: 109.4, failures: 11 })
+    .detail.endsWith("11 failures + 109 planned"));
   const sp = { status: "ok", service_level: 0.95, lead_time: 0.164, review: 0, per_failure: 1, year,
     per_period: [{ period: 1, hold: 0, reorder_at: 0, expected_demand: 0.02 }, { period: 2, hold: 0, reorder_at: 0, expected_demand: 0.02 }] };
   const [head, first, second] = fleetSparesCsv(sp, { fleet: "DE bearings", periodLabel: "months" }).trim().split(/\r?\n/);
-  assert.ok(head.endsWith("horizon_demand_mean,horizon_demand_p95,horizon_planned,order_now,buy_for_horizon,buy_high_case"));
-  assert.ok(first.endsWith(",2.402,4,1,0,1,2"), first);
-  assert.ok(second.endsWith(",,,,,,"), second);
+  assert.ok(head.endsWith("horizon_demand_mean,horizon_demand_p95,horizon_planned,order_now,buy_for_horizon,buy_high_case,period_start"));
+  assert.ok(first.endsWith(",2.402,4,1,0,1,2,"), first);
+  assert.ok(second.endsWith(",,,,,,,"), second);
 });
 
 // SPC-J02: read without the field's value, "If we hold , the chance…" had no number.

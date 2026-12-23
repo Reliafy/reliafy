@@ -48,6 +48,9 @@ import { workspaceToday } from "../workspaceDate.js";
 import { formatDate } from "../dates.js";
 import Callout from "../components/ui/Callout.jsx";
 import ForecastPeriods from "../components/ForecastPeriods.jsx";
+import SparesAnswer from "../components/SparesAnswer.jsx";
+import ScrollCue from "../components/ui/ScrollCue.jsx";
+import { sparesTermsText } from "../sparesPlan.js";
 import ResultSummary from "../components/ui/ResultSummary.jsx";
 import Field from "../components/ui/Field.jsx";
 import { TextInput } from "../components/ui/Controls.jsx";
@@ -144,10 +147,17 @@ function FleetView({ a }) {
           <ForecastPeriods forecast={f} returns={returns} />
         </Card>
       )}
+      {f.status === "ok" && f.spares?.status === "ok" && (
+        <Card className="mt-4" data-testid="shared-spares">
+          <h2>Spares: how many to hold</h2>
+          <p className="text-muted">{sparesTermsText(f.spares, f.period_label)}</p>
+          <SparesAnswer forecast={f} />
+        </Card>
+      )}
       {(a.items || []).length > 0 && (
         <Card className="mt-4">
           <h2>Items</h2>
-          <table className="table">
+          <ScrollCue className="table-scroll"><table className="table">
             <thead>
               <tr>
                 <th>Item</th>
@@ -171,7 +181,7 @@ function FleetView({ a }) {
                 );
               })}
             </tbody>
-          </table>
+          </table></ScrollCue>
         </Card>
       )}
     </>
