@@ -85,8 +85,9 @@ class VisitLatenessOps:
         due_at = hours if hours is not None else cad.hours_on(visit_on)
         if due_at is None:
             return None
+        due_at = self._hours_owed_from(root, cad, float(due_at))
         paused_hours = self._hours_paused(root, cad, visit_on, today)
-        late_after = float(due_at) + tol + paused_hours
+        late_after = due_at + tol + paused_hours
         last = cad.readings[-1] if cad.readings else None
         until, dated = self._meter_day(cad, late_after)
         over = float(last["value"]) - late_after if last else 0.0
@@ -96,7 +97,7 @@ class VisitLatenessOps:
         known = past or (last is not None and (until is None or until.isoformat() >= today))
         missed = 0
         while late and missed < 1000:
-            mark = float(due_at) + missed * cad.every
+            mark = due_at + missed * cad.every
             if mark + tol + paused_hours >= float(last["value"]) - 1e-9:
                 break
             missed += 1
@@ -115,7 +116,7 @@ class VisitLatenessOps:
                 "visits_missed": max(1, missed) if late else 0,
                 "days_late": max(0, (date.fromisoformat(today) - until).days) if late and until else 0,
                 "paused": paused, "out_of_season": False,
-                "by_meter": {"due_at": float(due_at), "late_after": late_after, "reading": reading,
+                "by_meter": {"due_at": due_at, "late_after": late_after, "reading": reading,
                              "over": over if past else 0.0, "known": known, "text": text}}
 
     # -- a line left off a visit --

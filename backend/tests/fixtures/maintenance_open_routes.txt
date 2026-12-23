@@ -310,6 +310,7 @@ closed POST /api/maintenance/positions/{position_id}/operating-plan/end
 closed POST /api/maintenance/{kind}/{target_id}/back-in-service
 closed POST /api/maintenance/packages/{package_id}/tasks
 closed DELETE /api/maintenance/packages/{package_id}/tasks/{task_id}
+closed POST /api/maintenance/packages/{package_id}/tasks/{task_id}/accept-limit
 closed POST /api/maintenance/packages/{package_id}/{change}
 closed POST /api/maintenance/photos
 closed GET /api/maintenance/photos/{photo_id}

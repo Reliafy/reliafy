@@ -139,22 +139,27 @@ def test_a_visit_not_raised_yet_waits_out_its_tolerance_in_hours(m, today):
     assert raised["due"] == "2027-01-14" and raised["late"] is False
 
 
-def test_past_its_tolerance_before_anything_was_raised_the_next_visit_is_the_next(m, today):
+def test_past_its_tolerance_before_anything_was_raised_it_is_late(m, today):
     x = _pump(m)
     today.set("2027-01-16")
     m.record_reading(x["meter"], 560, on="2027-01-16")
     assert m.package(x["pkg"])["next_visit_hours"] == 500  # due on the day it was reached
     today.set("2027-01-17")
-    assert m.package(x["pkg"])["next_visit_hours"] == 1000  # as before: a missed visit isn't made up
+    got = m.package(x["pkg"])
+    assert got["next_visit_hours"] == 500 and got["owed_visit"]["late"] is True
+    assert got["owed_visit"]["by_meter"]["over"] == 10
 
 
-def test_with_no_tolerance_a_visit_not_raised_is_passed_over_the_next_day_as_before(m, today):
+def test_with_no_tolerance_a_visit_not_raised_is_late_from_the_next_day(m, today):
     x = _pump(m, None)
     today.set("2027-01-14")
     m.record_reading(x["meter"], 520, on="2027-01-14")
-    assert m.package(x["pkg"])["next_visit_hours"] == 500
+    got = m.package(x["pkg"])
+    assert got["next_visit_hours"] == 500 and got["owed_visit"] is None
     today.set("2027-01-15")
-    assert m.package(x["pkg"])["next_visit_hours"] == 1000
+    got = m.package(x["pkg"])
+    assert got["next_visit_hours"] == 500
+    assert got["owed_visit"]["late"] is True and got["owed_visit"]["days_late"] == 1
 
 
 @pytest.mark.parametrize("tolerance, unit, late", [(None, None, True), (1, "days", True), (3, "days", False)])

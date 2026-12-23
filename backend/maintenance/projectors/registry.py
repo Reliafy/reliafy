@@ -36,7 +36,7 @@ from backend.maintenance.projectors.notes import (
 )
 from backend.maintenance.projectors.packages import (
     _back_in_service, _out_of_service, _package_created, _package_paused, _package_resumed, _package_task_added,
-    _package_task_removed, _work_order_line_marked, _work_order_package_lines_added, _work_order_package_opened,
+    _package_task_removed, _package_updated, _work_order_line_marked, _work_order_package_lines_added, _work_order_package_opened,
     _work_order_task_released,
 )
 from backend.maintenance.projectors.positions import (
@@ -272,7 +272,7 @@ PROJECTORS = {
     "parts.not_interchangeable": _parts_not_interchangeable,
     # Work packages (Nov 2026): tasks done on one visit, raising one work order.
     "package.created": _package_created,
-    "package.updated": _patch,
+    "package.updated": _package_updated,
     "package.task_added": _package_task_added,
     "package.task_removed": _package_task_removed,
     "package.paused": _package_paused,

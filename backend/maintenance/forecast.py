@@ -307,7 +307,8 @@ def _planned(m: Maintenance, positions: list[dict], starts: list[str], end: str,
             min_age = (_older_than(task, unit, per_day)
                        if shutdown and age_now is not None and task.get("older_than") else None)
             renewed_on = None  # a counted replacement: the age counts from it
-            due = m._task_view(task)["scheduled_due"]
+            view = m._task_view(task)
+            due = view["scheduled_due"]
             seen = 0
             while due and due < end and seen < 1000:
                 seen += 1
@@ -326,6 +327,9 @@ def _planned(m: Maintenance, positions: list[dict], starts: list[str], end: str,
                 if not svc._is_calendar(task["unit"]):
                     break
                 due = svc.add_interval(due, task["interval"], task["unit"])
+                while due and view.get("due_by") == "package" and due <= today.isoformat():
+                    # A package's passed visits are one job, for the first of them (visits_owed.py).
+                    due = svc.add_interval(due, task["interval"], task["unit"])
     return counts
 
 

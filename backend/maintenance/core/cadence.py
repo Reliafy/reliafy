@@ -172,6 +172,21 @@ class HourCadence:
         last = self._last_on(day)
         return None if last is None or last[2] != self._as_date(day) else last[1]
 
+    def marks(self):
+        """Each dated visit from the first, as (k, hours, day)."""
+        return self._iter()
+
+    def marks_on(self, day) -> list[tuple[int, float]]:
+        """The visits that fall on ``day``, as (number, hours): several when one reading passed them all."""
+        day = self._as_date(day)
+        out = []
+        for k, hours, on in self._iter():
+            if on > day:
+                break
+            if on == day:
+                out.append((k + 1, hours))
+        return out
+
     def coming_marks(self, count: int) -> list[tuple[int, float]]:
         """The next ``count`` marks past the latest reading (k, hours), dated or not: what an
         hours package is due at when nothing puts its hours on dates (no duty, no rate)."""
