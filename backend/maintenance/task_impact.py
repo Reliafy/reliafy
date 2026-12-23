@@ -34,6 +34,7 @@ from backend.maintenance.store import scratch_copy
 MAX_CHANGES = 100  # in one list
 MAX_MONTHS = 60
 MOST_MOVES = 5  # other packages offered
+MOST_VISITS = 12  # of another package between one time and the next: past that it isn't the task's kind of visit
 
 UPDATE = ("interval", "unit", "also_interval", "also_unit", "rule", "start", "point_id", "name", "instructions",
           "trade", "outcome")
@@ -291,7 +292,7 @@ def fit_of(m, view: dict, entry: dict | None) -> dict | None:
     if entry is None or not entry["active"] or view.get("retired") or view.get("on_event") or not view.get("interval"):
         return None
     pkg, nth = entry["package"], _nth(entry)
-    name, visited = pkg["name"], _every(pkg["every"] * nth, pkg["unit"])
+    name, visited = f"“{pkg['name']}”", _every(pkg["every"] * nth, pkg["unit"])
     wants = words({k: view.get(k) for k in ("interval", "unit", "rule", "also_interval", "also_unit")})
     ratio = _times_longer(view, pkg, nth)
     if ratio is None:
@@ -331,8 +332,17 @@ def fixes_for(copy, task_id: str, view: dict, entry: dict, fit: dict) -> list[di
     out += _other_packages(copy, task_id, view, pkg["id"])
     alone = copy._task_view(copy._get(task_id, "Task"))
     out.append({"do": "own", "text": "Take it out of the package", "gives": words(alone),
-                "next_due": _own_due(alone)[0]})
+                "next_due": (due := _own_due(alone)[0]), "overdue": bool(due and due < copy.today())})
     return out
+
+
+def _near(copy, task_id: str, home: dict | None) -> bool:
+    """Whether a package lives where the task is, above it or inside it: one on the machine beside it could
+    take the task too, but isn't a visit to it."""
+    if home is None or home["label"] != "Position":
+        return home is not None
+    here = copy.s.out(copy.org, task_id, "ON")[0]["id"]
+    return home["id"] == here or home["id"] in copy._ancestor_ids(here) or here in copy._ancestor_ids(home["id"])
 
 
 def _other_packages(copy, task_id: str, view: dict, leaving: str) -> list[dict]:
@@ -344,14 +354,17 @@ def _other_packages(copy, task_id: str, view: dict, leaving: str) -> list[dict]:
             continue
         ratio = _times_longer(view, pkg)
         n = round(ratio) if ratio else 0
-        if not 1 <= n <= 100 or abs(ratio / n - 1.0) > _CLOSE or copy._package_status(copy._package_chain(pkg)) != "active":
+        if not 1 <= n <= MOST_VISITS or abs(ratio / n - 1.0) > _CLOSE or copy._package_status(copy._package_chain(pkg)) != "active":
+            continue
+        home = copy._package_subject(pkg)
+        if not _near(copy, task_id, home):
             continue
         try:
-            copy._package_task(task_id, copy._package_subject(pkg), joining=pkg["id"],
+            copy._package_task(task_id, home, joining=pkg["id"],
                                by_hours=copy._package_chain(pkg)[-1].get("unit") == "hours")
         except (Invalid, KeyError, TypeError):
             continue
-        found.append({"do": "move", "package_id": pkg["id"], "every_nth": n, "text": f"Move it to {pkg['name']}"
+        found.append({"do": "move", "package_id": pkg["id"], "every_nth": n, "text": f"Move it to “{pkg['name']}”"
                       + ("" if n == 1 else f", {_visits_text(n)}"), "gives": _every(pkg["every"] * n, pkg["unit"])})
     return sorted(found, key=lambda x: (x["every_nth"], x["text"].lower()))[:MOST_MOVES]
 
@@ -404,12 +417,12 @@ def _jobs(before, after, task_id: str) -> list[dict]:
         name = f"Work order #{wo['number']}" + (f" (due {_day_words(on)})" if on else "")
         if started:
             text = f"{name} has started: {started}. The task stays on it."
-        elif off:
-            text = f"{name} is cancelled: the task was all it was for." if alone else f"The task comes off {name[0].lower()}{name[1:]}."
         elif gone:
             text = f"{name} hasn't started and still has this task on it."
         elif needed:
             text = f"{name} hasn't started. The task is still due on it."
+        elif _by_turn(after, entry, wo):
+            text = f"{name} hasn't started. On {_visits_text(_nth(entry))}, the task isn't on this one."
         else:
             due = _own_due(view)[0]
             text = f"{name} hasn't started. The task isn't due by then" + (f": it's due {_day_words(due)}." if due else ".")
@@ -419,13 +432,19 @@ def _jobs(before, after, task_id: str) -> list[dict]:
     return out
 
 
+def _by_turn(after, entry: dict | None, wo: dict) -> bool:
+    """Whether an open work order is a numbered visit of the package that has the task on every Nth: the
+    visit's number says whether it's wanted there."""
+    raised = after.s.out(after.org, wo["id"], "RAISED_FROM")
+    return bool(entry and entry["active"] and raised and raised[0]["id"] == entry["root"]["id"]
+                and entry["package"]["id"] == entry["root"]["id"] and _nth(entry) > 1 and wo.get("visit_number"))
+
+
 def _still_wanted(before, after, task_id: str, view: dict, entry: dict | None, wo: dict, on: str | None) -> bool:
     """Whether the task is still wanted on an open work order: by its visit rule when it's on every Nth
     visit; when it's done as often as before, or more; else by its own timing (due by the work order's
     date or reading)."""
-    raised = after.s.out(after.org, wo["id"], "RAISED_FROM")
-    if entry and entry["active"] and raised and raised[0]["id"] == entry["root"]["id"] \
-            and entry["package"]["id"] == entry["root"]["id"] and _nth(entry) > 1 and wo.get("visit_number"):
+    if _by_turn(after, entry, wo):
         return (int(wo["visit_number"]) - 1) % _nth(entry) == 0
     if _as_often(before.s.node(before.org, task_id, "Task") or {}, view):
         return True
@@ -543,7 +562,7 @@ class TaskImpactOps:
 
     def _settle_package(self, task_id: str, package: dict) -> None:
         if not isinstance(package, dict) or package.get("do") not in ("every_nth", "move", "own") \
-                or set(package) - {"do", "every_nth", "package_id", "text", "gives", "next_due"}:
+                or set(package) - {"do", "every_nth", "package_id", "text", "gives", "next_due", "overdue"}:
             raise Invalid("package is {do: every_nth, every_nth: 2} (on every 2nd visit; 1 for every visit), {do: "
                           "move, package_id, every_nth?} or {do: own} (out of the package).")
         entry = self._package_index().get(task_id)

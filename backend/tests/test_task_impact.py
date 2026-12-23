@@ -70,7 +70,7 @@ def test_oil_made_1000_h_in_a_500_h_package_says_so_and_offers_every_2nd_visit(x
     row = _one(m.task_impact(x["oil"], THOUSAND))
     assert row["before"]["how_often"] == "every 500 hours" and row["after"]["how_often"] == "every 1,000 hours"
     assert row["fit"]["kind"] == "more_often" and row["fit"]["times"] == 2
-    assert row["fit"]["text"] == ("It's wanted every 1,000 hours, but 500 hour service visits it every 500 hours: more "
+    assert row["fit"]["text"] == ("It's wanted every 1,000 hours, but “500 hour service” visits it every 500 hours: more "
                                   "often than it needs.")
     first = row["fixes"][0]
     assert (first["do"], first["every_nth"], first["text"], first["gives"]) == (
@@ -106,8 +106,27 @@ def test_another_package_that_visits_it_as_often_as_wanted_is_offered(x):
     other = m.create_position("Air compressor 2")["id"]
     m.add_point(other, "Run hours", "counter", "hours")
     m.create_package("Its 1,000 hour service", position_id=other, every=1000, unit="hours")
+    m.create_package("50 hour check", position_id=x["pos"], every=50, unit="hours", anchor_reading=0)  # every 20th visit
     moves = [f for f in _one(m.task_impact(x["oil"], THOUSAND))["fixes"] if f["do"] == "move"]
-    assert [f["text"] for f in moves] == ["Move it to 1,000 hour service"]
+    assert [f["text"] for f in moves] == ["Move it to “1,000 hour service”"]
+
+
+def test_a_package_on_the_machine_beside_it_isn_t_offered(x):
+    m = x["m"]
+    house = m.create_position("Compressor house")["id"]
+    m.update_position(x["pos"], parent_id=house)
+    beside = m.create_position("Standby generator", parent_id=house)["id"]
+    m.add_point(beside, "Run hours", "counter", "hours")
+    m.create_package("Generator service", position_id=beside, every=1000, unit="hours", anchor_reading=0)
+    m.add_point(house, "Fan hours", "counter", "hours")
+    m.create_package("House service", position_id=house, every=1000, unit="hours", anchor_reading=0)
+    moves = [f for f in _one(m.task_impact(x["oil"], THOUSAND))["fixes"] if f["do"] == "move"]
+    assert [f["text"] for f in moves] == ["Move it to “House service”"]
+
+
+def test_out_of_its_package_a_task_past_its_date_says_so(x):
+    own = _one(x["m"].task_impact(x["oil"], {"interval": 250}))["fixes"][-1]
+    assert own["do"] == "own" and own["overdue"] is (own["next_due"] < x["m"].today())
 
 
 @pytest.mark.parametrize("change, kind, says", [
@@ -128,9 +147,9 @@ def test_a_pattern_in_a_calendar_package(x):
     m.create_package("Yearly service", position_id=x["pos"], every=1, unit="years", tasks=[belt])
     row = _one(m.task_impact(belt, {"rule": SEPTEMBER}))
     assert row["fit"]["kind"] == "pattern"
-    assert row["fit"]["text"].startswith("It's wanted the first Monday of September, every year, but Yearly service sets")
+    assert row["fit"]["text"].startswith("It's wanted the first Monday of September, every year, but “Yearly service” sets")
     # On its own it keeps the pattern: 6 September 2027.
-    assert row["fixes"][-1] == {"do": "own", "text": "Take it out of the package",
+    assert row["fixes"][-1] == {"do": "own", "overdue": False, "text": "Take it out of the package",
                                 "gives": "the first Monday of September, every year", "next_due": "2027-09-06"}
     # The same interval said another way suits the package as it did.
     m.update_task(belt, interval=1, unit="years")
@@ -162,6 +181,21 @@ def test_a_job_not_started_offers_to_lose_the_line(x):
     assert _one(m.task_impact(x["oil"], {"interval": 400}))["jobs"][0]["needed"] is True
 
 
+def test_on_every_nth_visit_the_work_order_says_whose_turn_it_is_and_the_next_date_follows(x):
+    m = x["m"]
+    wo = m.raise_package_visit(x["pkg"])["work_order"]
+    n = wo["visit_number"]
+    skip = next(k for k in (2, 3, 4) if (n - 1) % k)
+    change = {"task_id": x["oil"], "interval": 500 * skip, "unit": "hours", "package": {"do": "every_nth", "every_nth": skip}}
+    row = _one(m.task_impact(changes=[change]))
+    job = row["jobs"][0]
+    assert not job["needed"] and job["text"].endswith("visit, the task isn't on this one.")
+    assert row["after"]["next_due"] == job["due"]  # its line is on it still
+    off = _one(m.task_impact(changes=[{**change, "take_off": [wo["id"]]}]))
+    assert off["jobs"][0]["taken_off"] and off["jobs"][0]["text"] == job["text"]
+    assert off["after"]["next_due"] > job["due"] and off["after"]["times"] == row["after"]["times"] - 1
+
+
 def test_run_to_failure_retires_the_task_and_its_line_comes_off(x):
     m = x["m"]
     m.unlink_task(x["oil"], x["breaks"])
@@ -173,7 +207,7 @@ def test_run_to_failure_retires_the_task_and_its_line_comes_off(x):
     assert row["jobs"][0]["can_take_off"] and not row["jobs"][0]["needed"]
     assert "still has this task on it" in row["jobs"][0]["text"]
     with_fix = m.task_impact(changes=[rtf, {"task_id": x["oil"], "take_off": [wo]}])["tasks"][0]["jobs"][0]
-    assert with_fix["taken_off"] and with_fix["text"].startswith("The task comes off work order #")
+    assert with_fix["taken_off"] and not with_fix["can_take_off"]
     # For real.
     m.decide_failure_mode(x["wear"], "operational", rtf["decision"])
     assert _on(m, wo) == {x["oil"], x["air"]}  # as it always was: nothing comes off without being asked
@@ -230,7 +264,7 @@ def test_the_only_line_cancels_the_work_order(x):
     wo = next(w for w in m.generate()["work_orders"] if guard in _on(m, w["id"]))
     assert _on(m, wo["id"]) == {guard}
     n_off = _one(m.task_impact(guard, {"retire": True, "take_off": [wo["id"]]}))["jobs"][0]
-    assert n_off["alone"] and "is cancelled: the task was all it was for" in n_off["text"]
+    assert n_off["alone"] and n_off["taken_off"]
     out = m.settle_task(guard, take_off=[wo["id"]], reason="Now part of the overhaul")
     assert out["taken_off"][0]["cancelled"] is True
     view = m.work_order(wo["id"])

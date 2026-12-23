@@ -57,7 +57,7 @@ export function modeInRcm(rcm, id) {
   return null;
 }
 
-const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+export const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 // What a proposal says, now and after: {about, now, after}.
 export function planWas(plan) {

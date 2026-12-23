@@ -2,4 +2,5 @@
 .task-change .tc-task { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .task-change .tc-job + .tc-job { margin-top: var(--space-2); }
 /* The three columns share the width, so a long package name wraps in its own cell on a phone. */
+.task-change th { vertical-align: top; }
 .task-change td { width: 38%; overflow-wrap: anywhere; vertical-align: top; }

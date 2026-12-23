@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  Cancelled, askWords, decisionTouches, fixBody, fixChoices, settleBodies, startFix, takesOff, taskFacts, timingChange, toAsk, totalFacts, totalsNote, withFixes,
+  Cancelled, askWords, decisionTouches, fixBody, fixChoices, modesNote, settleBodies, startFix, takesOff, taskFacts, timingChange, toAsk, totalFacts, totalsNote, withFixes,
 } from "./taskImpact.js";
 import { saveErrorText } from "./confirm.js";
 import { sendErrorText } from "./components/ui/useSendOnce.js";
@@ -30,6 +30,8 @@ test("only a change to a task's timing is asked about", () => {
   assert.equal(timingChange("t", { interval: 1, unit: "years", rule: { kind: "yearly", every: 1, month: 9, weekday: "Monday", nth: 1 } }, ruled), null);
   assert.ok(timingChange("t", { interval: 500, unit: "hours", trigger: null }, task)); // sent only when it changed
   assert.ok(timingChange("t", { start: "2027-01-04" }, task));
+  // Changed from a failure mode's decision: the change says which.
+  assert.deepEqual(timingChange("t", { interval: 1000 }, null, "fm"), { task_id: "t", failure_mode_id: "fm", interval: 1000 });
 });
 
 test("a decision is asked about when it changes or drops a task it has", () => {
@@ -60,16 +62,18 @@ test("nothing is asked where the package still suits it and its work orders stil
 
 test("the fixes offered: every 2nd visit is picked, moving it or taking it out never is", () => {
   assert.deepEqual(fixChoices(OIL).map((c) => c.label),
-    ["Do it on every 2nd visit", "Move it to 1,000 hour service", "Take it out of the package", "Leave it as it is in 500 hour service"]);
+    ["Do it on every 2nd visit", "Move it to 1,000 hour service", "Take it out of the package", "Leave it as it is in “500 hour service”"]);
   assert.equal(fixChoices(OIL)[2].hint, "every 1,000 hours, next due 11 Feb 2027");
+  const late = { ...OIL, fixes: [{ do: "own", text: "Take it out of the package", gives: "every 13 months", next_due: "2026-02-02", overdue: true }] };
+  assert.equal(fixChoices(late)[0].hint, "every 13 months, overdue since 2 Feb 2026");
   assert.equal(startFix(OIL), "0");
   assert.equal(startFix({ ...OIL, fixes: OIL.fixes.slice(1) }), "");
   assert.deepEqual(fixBody(OIL, "0"), { do: "every_nth", every_nth: 2 });
   assert.deepEqual(fixBody(OIL, "1"), { do: "move", every_nth: 1, package_id: "p2" });
   assert.equal(fixBody(OIL, ""), null);
   assert.deepEqual(withFixes({ task_id: "oil", interval: 1000 }, [OIL], { oil: "0" }),
-    [{ task_id: "oil", interval: 1000 }, { task_id: "oil", package: { do: "every_nth", every_nth: 2 } }]);
-  assert.equal(withFixes([{ task_id: "a" }, { task_id: "b" }], [OIL], { oil: "" }).length, 2);
+    [{ task_id: "oil", interval: 1000 }, { task_id: "oil", package: { do: "every_nth", every_nth: 2 }, take_off: ["w1"] }]);
+  assert.equal(withFixes([{ task_id: "a" }, { task_id: "b" }], [OIL], { oil: "" }, { w1: false }).length, 2);
 });
 
 test("a line comes off a work order that doesn't want it, unless the person says otherwise", () => {
@@ -77,6 +81,9 @@ test("a line comes off a work order that doesn't want it, unless the person says
   assert.equal(takesOff({ ...JOB, needed: true }), false);
   assert.equal(takesOff({ ...JOB, needed: true }, { w1: true }), true);
   assert.equal(takesOff({ ...JOB, can_take_off: false }, { w1: true }), false);
+  // Read again with the line off: it stays picked, and can be put back.
+  const off = { ...JOB, can_take_off: false, taken_off: true };
+  assert.ok(takesOff(off) && !takesOff(off, { w1: false }) && takesOff({ ...off, needed: true }, { w1: true }));
   assert.deepEqual(settleBodies([OIL], { oil: "0" }, {}), [{ task_id: "oil", package: { do: "every_nth", every_nth: 2 }, take_off: ["w1"] }]);
   assert.deepEqual(settleBodies([OIL], { oil: "" }, { w1: false }), []);
 });
@@ -84,7 +91,7 @@ test("a line comes off a work order that doesn't want it, unless the person says
 test("a task before and after, in rows", () => {
   const halved = { ...OIL, after: { ...OIL.after, times: 4, package: { ...PKG, visits: "every 2nd visit" } } };
   assert.deepEqual(taskFacts(halved, 12).map((r) => [r.label, r.now, r.after]), [
-    ["How often", "every 500 hours", "every 1,000 hours"],
+    ["How often", "Every 500 hours", "Every 1,000 hours"],
     ["Done on", "500 hour service, every visit", "500 hour service, every 2nd visit"],
     ["Next due", "28 Dec 2026", "28 Dec 2026"],
     ["In the next 12 months", "8 times", "4 times"],
@@ -105,4 +112,13 @@ test("the dialog names the task, and closing it says nothing", () => {
   assert.equal(askWords([OIL, OIL]).title, "Change 2 tasks?");
   assert.equal(saveErrorText(new Cancelled()), "");
   assert.equal(sendErrorText(new Cancelled()), null);
+});
+
+test("the other failure modes a task is done for are named, or all of them where the change names none", () => {
+  const row = { after: {}, modes: [{ id: "a", text: "Bearings wear" }] };
+  assert.equal(modesNote(row, true), "It's also done for Bearings wear, so it changes there too.");
+  assert.equal(modesNote(row), "It's done for Bearings wear: that decision changes with it.");
+  assert.match(modesNote({ ...row, modes: [{ text: "A" }, { text: "B" }] }), /^It's done for A, B: those decisions change/);
+  assert.equal(modesNote({ ...row, after: null }), "");
+  assert.equal(modesNote({ after: {}, modes: [] }, true), "");
 });

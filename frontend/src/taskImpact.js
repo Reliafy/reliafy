@@ -8,6 +8,7 @@
 import { dayText } from "./measuringPoint.js";
 import { formatCount, formatDecimals } from "./format.js";
 import { tasksOf } from "./rcmWorksheet.js";
+import { cap } from "./reportPlan.js";
 
 // A task's fields that say when it's done; the rest of an edit (its name, what it needs) touches nothing else.
 const TIMING = ["interval", "unit", "also_interval", "also_unit", "rule", "season", "excluding", "start", "point_id", "trigger"];
@@ -23,7 +24,8 @@ const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 // The change to ask about for an edit to a task ({task_id, interval, …}), or null when it leaves its
 // timing alone. `task`: the task as it was, where the caller has it, so a form that sends every field
 // back asks nothing unless one of them changed.
-export function timingChange(taskId, body, task = null) {
+// `modeId`: the failure mode whose decision it's changed from, so the answer names only the others it's done for.
+export function timingChange(taskId, body, task = null, modeId = null) {
   if (!taskId || !body) return null;
   const given = Object.fromEntries(Object.entries(body).filter(([k]) => TIMING.includes(k)));
   if (!Object.keys(given).length) return null;
@@ -31,7 +33,7 @@ export function timingChange(taskId, body, task = null) {
   const kept = { start: task?.first_due || "", also_interval: task?.also_interval || 0 };
   const alike = ([k, v]) => k !== "trigger" && (k in kept ? same(v || (k === "start" ? "" : 0), kept[k]) : same(v, task[k]));
   if (task && Object.entries(given).every(alike)) return null;
-  return { task_id: taskId, ...given };
+  return { task_id: taskId, ...(modeId ? { failure_mode_id: modeId } : {}), ...given };
 }
 
 // Whether a failure mode's new decision could change or drop a task it already has: only then is the
@@ -62,15 +64,24 @@ export function decisionTouches(ref, decision) {
 // leaves it on for nothing.
 export const toAsk = (out) => (out?.tasks || []).filter((t) => (t.fit && t.fixes?.length) || (t.jobs || []).some((j) => !j.needed && !j.taken_off));
 
+// The failure modes that follow the change without being asked: the others, where it's made from one of
+// them (`named`: the change says which); else every one the task is done for. "" when there are none.
+export function modesNote(row, named = false) {
+  const texts = (row?.modes || []).map((m) => m.text).filter(Boolean);
+  if (!texts.length || !row.after) return "";
+  return named ? `It's also done for ${texts.join(", ")}, so it changes there too.`
+    : `It's done for ${texts.join(", ")}: ${texts.length === 1 ? "that decision changes" : "those decisions change"} with it.`;
+}
+
 // How a task sits in its package, as choices: the server's fixes, and leaving it. `value` is the fix's
 // place in the list ("0", "1"…) or "" for leaving it.
 export function fixChoices(row) {
   if (!row?.fit) return [];
-  const pkg = row.after?.package?.name || "its package";
+  const pkg = row.after?.package?.name ? `“${row.after.package.name}”` : "its package";
   return [
     ...(row.fixes || []).map((f, i) => ({
       value: String(i), label: f.text,
-      hint: [f.gives, f.next_due ? `next due ${dayText(f.next_due)}` : ""].filter(Boolean).join(", "),
+      hint: [f.gives, f.next_due ? `${f.overdue ? "overdue since" : "next due"} ${dayText(f.next_due)}` : ""].filter(Boolean).join(", "),
     })),
     { value: "", label: `Leave it as it is in ${pkg}`, hint: row.after?.package?.visited || "" },
   ];
@@ -89,14 +100,14 @@ export function fixBody(row, value) {
   return f ? { do: f.do, ...(f.every_nth ? { every_nth: f.every_nth } : {}), ...(f.package_id ? { package_id: f.package_id } : {}) } : null;
 }
 
-// The changes to read again with the fixes picked, in order: the change itself (or a list), then each task's place.
-export function withFixes(change, rows, picked) {
-  return [...[].concat(change), ...rows.map((row) => ({ row, fix: fixBody(row, picked[row.task.id]) })).filter((x) => x.fix)
-    .map((x) => ({ task_id: x.row.task.id, package: x.fix }))];
-}
+// The changes to read again with what's picked, in order: the change itself (or a list), then each task's
+// place and the work orders it comes off, so the figures are those of what will be saved.
+export const withFixes = (change, rows, picked, said = {}) => [...[].concat(change), ...settleBodies(rows, picked, said)];
 
 // A work order's line comes off when the task isn't wanted on it, unless the person said otherwise (`said`).
-export const takesOff = (job, said = {}) => !!job.can_take_off && (said[job.id] ?? !job.needed);
+// `taken_off`: it's off in what was just read, because it was asked to be.
+export const canComeOff = (job) => !!(job.can_take_off || job.taken_off);
+export const takesOff = (job, said = {}) => canComeOff(job) && (said[job.id] ?? !job.needed);
 
 // What's sent once the change is saved: [{task_id, package?, take_off?}], a task with nothing to put right left out.
 export function settleBodies(rows, picked, said) {
@@ -114,7 +125,7 @@ const due = (x) => (!x ? "–" : x.next_due ? dayText(x.next_due) : x.next_at_re
 export function taskFacts(row, months) {
   const { before: a, after: b } = row;
   const visits = a?.package || b?.package;
-  const at = (x) => (!x ? "Retired" : x.how_often || "–");
+  const at = (x) => (!x ? "Retired" : cap(x.how_often) || "–");
   const sits = (x) => (x?.package ? `${x.package.name}, ${x.package.visits}` : "On its own");
   return [
     { label: "How often", now: at(a), after: at(b) },

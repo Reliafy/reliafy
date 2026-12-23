@@ -168,7 +168,7 @@ export async function applyInterval({ r, ops, task, fill = null, onSaid }, { val
     linked = true;
   };
   // The calculation goes with the interval: kept once the interval's change is agreed, never without it.
-  if (fill) { await keep(); fill(value, unit); } else await ops.editTask(task.id, { interval: value, unit }, { first: keep });
+  if (fill) { await keep(); fill(value, unit); } else await ops.editTask(task.id, { interval: value, unit }, { first: keep, mode: r.ref.id });
   await ops.set(r, "notes", appendNotes(r.ref.notes, line));
   onSaid?.(`${fill ? "Put the interval in the form" : "Saved the interval"} and added how it was worked out to the notes${linked ? ", with the calculation" : ""}.`);
 }
@@ -305,7 +305,7 @@ export default function RcmModeTasks({
     const said = target ? "Saved the decision." : "Cleared the decision.";
     const ask = going.length ? {
       title: target ? "Change the decision?" : "Clear the decision?",
-      body: `${target ? "The new decision schedules no task for" : "With no decision, nothing is scheduled for"} ${going.length === 1 ? "this task" : "these tasks"}. ${droppedWords(going)}`,
+      body: `${target ? "The new decision schedules no task." : "With no decision, nothing is scheduled."} ${droppedWords(going)}`,
       confirmLabel: target ? "Change the decision" : "Clear the decision",
       pendingLabel: "Saving…", failedWhat: "save it",
     } : null;
@@ -330,7 +330,7 @@ export default function RcmModeTasks({
     setBusy(true);
     setFailed(null);
     try {
-      await ops.editTask(task.id, body);
+      await ops.editTask(task.id, body, { mode: r.ref.id });
       if (l.found && found !== undefined && found !== (l.found.text || "")) await saveFound(l, found);
       if (alive.current) { setBusy(false); setEditing(null); }
       onSaid?.("Saved the task.");
@@ -649,6 +649,7 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
       setFailed(saveErrorText(err, { offline: navigator.onLine === false }));
     }
   };
+  const timed = scheduled && use === "new"; // its How often fields are beneath, so its buttons come last
   const acts = (
     <>
       {onCancel && <button type="button" className="secondary sm" onClick={onCancel} disabled={busy}>Cancel</button>}
@@ -680,7 +681,7 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
           )}
         </div>
       )}
-      <Row1 lead={ROLE[kind]?.lead} acts={acts}>
+      <Row1 lead={ROLE[kind]?.lead} acts={timed ? null : acts}>
         {!kind ? (
           <span className="rim-empty">Choose the kind of task first.</span>
         ) : !scheduled ? (
@@ -708,7 +709,7 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
           </Select>
         )}
       </Row1>
-      {scheduled && use === "new" && (
+      {timed && (
         <RcmHowOftenFields value={how} onChange={setHow} first={asksDue ? due : ""} positionId={here} disabled={busy}
                            problem={tried ? rcmHowProblem(how) : null} />
       )}
@@ -735,6 +736,7 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
           {tried && why && !busy && why !== rcmHowProblem(how) && <p className="rim-why text-muted xs">{why}</p>}
         </div>
       )}
+      {timed && <div className="cluster justify-end">{acts}</div>}
     </form>
     {canWork && calcOpen && (
       <IntervalCalculator inline r={r} task={{ name, unit: how.unit }} kind={kind} onClose={() => setCalcOpen(false)}
@@ -794,7 +796,7 @@ function TaskEditCard({ r, task, lead, busy, failed, found = null, calculate = n
         instructions: instructions.trim(), ...(timed ? meas.body || {} : {}), trigger: triggerBody(trig) },
       found ? foundText.trim() : undefined);
     }}>
-      <Row1 lead={lead} acts={acts}>
+      <Row1 lead={lead}>
         <TextInput ref={nameBox} className="rim-in-name" value={name} readOnly={busy} aria-label="Task"
                    placeholder="What to do, e.g. Replace the acid pump" onChange={(e) => setName(e.target.value)} />
         {timed ? (
@@ -830,6 +832,7 @@ function TaskEditCard({ r, task, lead, busy, failed, found = null, calculate = n
         {failed && <p className="field-error" role="alert">{failed}</p>}
         {why && <p className="rim-why text-muted xs">{why}</p>}
       </div>
+      <div className="cluster justify-end">{acts}</div>
     </form>
   );
 }
@@ -1025,7 +1028,7 @@ export function RcmTaskSections({ r, mode, ops, readOnly = false, onSaid, basis 
     setBusy(true);
     setFailed(null);
     try {
-      await ops.editTask(t.id, body);
+      await ops.editTask(t.id, body, { mode: mode?.ref.id });
       setBusy(false);
       if (mark) markSaved(mark);
       onSaid?.(said);

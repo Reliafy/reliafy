@@ -313,8 +313,9 @@ export default function useTreeRcm({ on, prefetch = false, onTreeChanged, askTex
       return after(addFailureModeTask(r.ref.id, body));
     },
     // `first`: what's saved before it, once it's agreed (the calculation behind a new interval).
-    editTask(taskId, body, { first = null } = {}) {
-      return change({ change: timingChange(taskId, body),
+    // `mode`: the failure mode it's changed from.
+    editTask(taskId, body, { first = null, mode = null } = {}) {
+      return change({ change: timingChange(taskId, body, null, mode),
         run: async () => { await first?.(); return after(updateMaintenanceTask(taskId, body)); } });
     },
     removeTask(r, task, { ask = null } = {}) {

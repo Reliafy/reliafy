@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { planImpact, settleTask } from "../api.js";
 import { saveErrorText } from "../confirm.js";
 import { money } from "../lsaTab.js";
-import { Cancelled, askWords, fixChoices, settleBodies, startFix, takesOff, taskFacts, toAsk, totalFacts, totalsNote, withFixes } from "../taskImpact.js";
+import { Cancelled, askWords, canComeOff, fixChoices, modesNote, settleBodies, startFix, takesOff, taskFacts, toAsk, totalFacts, totalsNote, withFixes } from "../taskImpact.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import Callout from "./ui/Callout.jsx";
 import { Checkbox, Radio } from "./ui/Controls.jsx";
@@ -67,18 +67,21 @@ function TaskChangeDialog({ what, run, ask, out: first, onClose, onDone }) {
   const [reading, setReading] = useState(false);
   const words = { ...askWords(rows), ...(ask || {}) };
 
-  // The fix picked, worked out with the change: the times, the cost and what's still wanted on each work order.
-  const changes = JSON.stringify(withFixes(what, rows, picked));
+  const now = rows.map((r) => {
+    const x = (out.tasks || []).find((t) => t.task.id === r.task.id) || r;
+    return { ...x, choices: fixChoices(r), fit: r.fit, fixes: r.fixes }; // its choices stay the ones the change alone gives
+  });
+  const named = [].concat(what).some((x) => x?.failure_mode_id);
+
+  // What's picked, worked out with the change: the next date, the times, the cost and what's still wanted on
+  // each work order. A fix can change which lines come off, so it's read once more when it does.
+  const changes = JSON.stringify(withFixes(what, now, picked, said));
   useEffect(() => {
     let live = true;
     setReading(true);
     planImpact(JSON.parse(changes)).then((x) => live && setOut(x), () => {}).finally(() => live && setReading(false));
     return () => { live = false; };
   }, [changes]);
-  const now = rows.map((r) => {
-    const x = (out.tasks || []).find((t) => t.task.id === r.task.id) || r;
-    return { ...x, fit: r.fit, fixes: r.fixes }; // its choices stay the ones the change alone gives
-  });
 
   // The change once, then its follow-up: trying again after a refusal doesn't make the change twice.
   const made = useRef(null);
@@ -98,18 +101,17 @@ function TaskChangeDialog({ what, run, ask, out: first, onClose, onDone }) {
   const totals = totalFacts(out, money);
   return (
     <FormModal title={words.title} submitLabel={words.confirmLabel} pendingLabel={ask?.pendingLabel || "Saving…"} className="task-change"
-               danger={!!ask && ask.destructive !== false} onClose={() => (made.current ? onDone(made.current.value) : onClose())} onSubmit={save}
-               note={reading ? "Working out the figures…" : ""}>
+               danger={!!ask && ask.destructive !== false} onClose={() => (made.current ? onDone(made.current.value) : onClose())} onSubmit={save}>
       {({ busy }) => (
         <>
           {ask?.body && <p className="m-0">{ask.body}</p>}
           {now.map((row) => (
-            <ChangedTask key={row.task.id} row={row} months={out.months} named={now.length > 1} busy={busy} totals={now.length === 1 ? totals : []}
+            <ChangedTask key={row.task.id} row={row} months={out.months} named={now.length > 1} modes={modesNote(row, named)} busy={busy} totals={now.length === 1 ? totals : []}
                          fix={picked[row.task.id]} onFix={(v) => setPicked((p) => ({ ...p, [row.task.id]: v }))}
                          said={said} onSaid={(id, on) => setSaid((s) => ({ ...s, [id]: on }))} />
           ))}
           {now.length > 1 && totals.length > 0 && <Facts caption={`Work in the next ${out.months} months`} rows={totals} />}
-          {totals.length > 0 && totalsNote(out) && <p className="field-help m-0">{totalsNote(out)}</p>}
+          <p className="field-help m-0" role="status">{reading ? "Working out the figures…" : totals.length > 0 ? totalsNote(out) : ""}</p>
         </>
       )}
     </FormModal>
@@ -135,15 +137,14 @@ function Facts({ rows, caption }) {
 }
 
 // One task: before and after, how it sits in its package, and the open work orders with a line for it.
-function ChangedTask({ row, months, named, totals, busy, fix, onFix, said, onSaid }) {
-  const jobs = (row.jobs || []).filter((j) => !j.taken_off);
-  const choices = fixChoices(row);
+function ChangedTask({ row, months, named, modes, totals, busy, fix, onFix, said, onSaid }) {
+  const jobs = row.jobs || [];
+  const { choices } = row;
   const Wrap = named ? Section : "div";
-  const also = (row.modes || []).map((m) => m.text).filter(Boolean);
   return (
     <Wrap {...(named ? { title: row.task.name } : { role: "group", "aria-label": row.task.name })} className="tc-task">
       <Facts caption={`“${row.task.name}”, now and after the change`} rows={[...taskFacts(row, months), ...totals]} />
-      {also.length > 0 && row.after && <p className="field-help m-0">It&apos;s also done for {also.join(", ")}, so it changes there too.</p>}
+      {modes && <p className="field-help m-0">{modes}</p>}
       {choices.length > 0 && (
         <>
           <Callout tone="warning" role={null} className="m-0">{row.fit.text}</Callout>
@@ -160,7 +161,7 @@ function ChangedTask({ row, months, named, totals, busy, fix, onFix, said, onSai
           {jobs.map((j) => (
             <div key={j.id} className="tc-job">
               <p className="m-0 wrap-anywhere">{j.text}</p>
-              {j.can_take_off && (
+              {canComeOff(j) && (
                 <Checkbox checked={takesOff(j, said)} disabled={busy} onChange={(e) => onSaid(j.id, e.target.checked)}
                           label={j.alone ? `Cancel work order #${j.number}: this task is all it's for` : `Take the task off work order #${j.number}`} />
               )}

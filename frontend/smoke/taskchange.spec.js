@@ -61,7 +61,9 @@ test("RCM: oil moved to 1,000 h in a 500 h service is asked about once, goes on 
   await iv.getByRole("button", { name: "Save", exact: true }).click();
 
   const ask = page.getByRole("dialog", { name: `Change how often “Change the oil ${tag}” is done?` });
-  await expect(ask).toContainText("It's wanted every 1,000 hours, but 500 hour service");
+  await expect(ask).toContainText(`It's wanted every 1,000 hours, but “500 hour service ${tag}” visits it every 500 hours`);
+  await expect(ask).not.toContainText("done for"); // the mode it's changed from is its only one
+  await expect(ask.getByRole("radio", { name: /Leave it as it is.*every 500 hours/ })).toBeVisible();
   await expect(ask.getByRole("radio", { name: /Do it on every 2nd visit/ })).toBeChecked();
   await expect(ask.getByRole("checkbox", { name: `Take the task off work order #${p.wo.number}` })).toBeVisible();
   await expect(ask).not.toContainText("Working out the figures");
@@ -75,8 +77,7 @@ test("RCM: oil moved to 1,000 h in a 500 h service is asked about once, goes on 
   await ask.getByRole("button", { name: "Save the change" }).click();
   await expect(ask).toHaveCount(0);
   await expect(iv).toContainText("Every 1,000 hours");
-  const members = (await read(request, `/packages/${p.pkg.id}`)).tasks;
-  expect(JSON.stringify(members.find((t) => t.id === p.oil))).toContain("every_nth");
+  expect(JSON.stringify(await read(request, `/packages/${p.pkg.id}`))).toMatch(/"every_nth":\s*2/);
   // The work order keeps the filter, and says the oil came off.
   await open(page, `/maintenance/work-orders/${p.wo.id}`);
   await expect(page.locator("main")).toContainText(`Change the oil ${tag}`);
@@ -95,11 +96,12 @@ test("RCM: run to failure stops the task, and a work order that has started keep
   const details = page.getByRole("complementary", { name: "Details" });
   await details.getByRole("radiogroup", { name: "Which task is worth doing?" }).getByRole("radio", { name: /No task is worth doing/ }).click();
   await details.getByRole("radiogroup", { name: "What's done instead" }).getByRole("radio", { name: "Run to failure" }).click();
+  await details.getByRole("radiogroup", { name: "Why run to failure?" }).getByRole("radio", { name: "Failures are random" }).click();
   const ask = page.getByRole("dialog", { name: new RegExp(`Change the oil ${tag}|decision`) });
   await expect(ask).toContainText(`work order #${p.wo.number}`, { ignoreCase: true });
   await expect(ask.getByRole("checkbox")).toHaveCount(0);
   await shot(page, "task-change-run-to-failure-1280");
-  await ask.locator("button[type=submit]").click();
+  await ask.getByRole("button", { name: "Change the decision" }).click();
   await expect(ask).toHaveCount(0);
   await expect(details.locator(".pnl-status")).toContainText("Run to failure");
   const wo = await read(request, `/work-orders/${p.wo.id}`);
@@ -116,7 +118,12 @@ test("A failure report proposes a change to the plan, makes it, and says what ca
   await open(page, address);
   const detail = page.locator(".fr-detail");
   const plan = detail.getByRole("region", { name: "Changes to the plan" });
-  if (!(await plan.isVisible())) await detail.getByRole("button", { name: "Corrective actions" }).click();
+  const showPlan = async () => { // the card opens by itself once the report has an action
+    const card = detail.getByRole("button", { name: "Corrective actions" });
+    await expect(card).toBeVisible();
+    if ((await card.getAttribute("aria-expanded")) === "false") await card.click();
+  };
+  await showPlan();
   await plan.getByRole("button", { name: "Propose a change…" }).click();
   const ask = page.getByRole("dialog", { name: "Propose a change to the plan" });
   await expect(ask.getByRole("radio", { name: /How often a task is done/ })).toBeChecked();
@@ -127,12 +134,14 @@ test("A failure report proposes a change to the plan, makes it, and says what ca
   await ask.getByRole("button", { name: "Propose it" }).click();
   await expect(ask).toHaveCount(0);
   await expect(plan).toContainText("Proposed");
-  await expect(plan).toContainText("every 250 hours");
+  await expect(plan).toContainText("Every 250 hours");
   expect((await read(request, `/positions/${p.pos.id}`)).tasks.find((t) => t.id === p.oil).interval).toBe(500); // nothing yet
   await plan.scrollIntoViewIfNeeded();
   await shot(page, "report-proposed-1280");
 
   await page.setViewportSize({ width: 400, height: 860 });
+  await open(page, address);
+  await showPlan();
   await expect.poll(() => sideways(page)).toBe(0);
   await plan.scrollIntoViewIfNeeded();
   await shot(page, "report-proposed-400");
