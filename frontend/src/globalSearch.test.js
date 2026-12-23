@@ -85,6 +85,9 @@ test("a feature is found by the words people use for it", () => {
   assert.equal(top("test planning").path, "/strategy/test-planning");
   assert.equal(top("spares").tier, 0);
   assert.ok(["/forecasts", "tab:spares"].includes(top("spares").id));
+  // An airline's words for repeat failures, and a check's findings.
+  for (const q of ["removal rate", "unscheduled removals", "MTBUR", "mean time between unscheduled removals"]) assert.equal(top(q).path, "/models/recurrent", q);
+  assert.equal(top("chance per check").path, "/models/life");
   assert.equal(top("FMECA").tab, "fmea");
   assert.equal(top("rcm").tier, 0);
   assert.equal(top("fleet forecast").tier, 0);
