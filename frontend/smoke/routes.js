@@ -159,7 +159,7 @@ export function idSource(route) {
 // or a test of the record shown). The chart library loads with the first page
 // that needs it, so a broken chart chunk shows up here.
 const CHART_PAGES = {
-  // A per-demand model is one probability, with no chart.
+  // A chance per check or demand is drawn only where it has an interval.
   "/models/m/:id": (model) => model.kind !== "per_demand",
   "/models/degradation/:id": true,
   "/models/recurrent/:id": true,

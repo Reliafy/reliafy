@@ -866,6 +866,8 @@ def save(db, owner_id: str, model, result: dict, priors, name: str | None = None
     dist_id = result["distribution"]
     rows = [r for r in result["rows"] if r.get("used", True)]
     xs, cs = arrays(rows)
+    # Found failed at a check, or between two: their times are only known to be before it (the page's "found failed").
+    found = result["counts"].get("found", 0) + result["counts"].get("between", 0)
     label = (name or result["label"]).strip()[:200]
     if dataset is None or not mapping:
         buf = io.StringIO()
@@ -893,7 +895,7 @@ def save(db, owner_id: str, model, result: dict, priors, name: str | None = None
         # mean carry their credible lower bounds (life_bounds knows a Bayesian fit).
         "options": {"how": HOW, **{k: v for k, v in (options or {}).items() if v}},
         "plot": plot_for(model, dist_id, xs, cs),
-        "split": {"failed": result["counts"]["failures"], "running": result["counts"]["suspensions"], "other": 0},
+        "split": {"failed": result["counts"]["failures"] - found, "running": result["counts"]["suspensions"], "other": found},
         "bayes": {"label": result["label"], "baseline": result["baseline"], "trust": result["trust"],
                   "prior": result["prior"], "b10": b10, "mean": mean, "words": result.get("words", "")},
     }

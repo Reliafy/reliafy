@@ -7,7 +7,10 @@ import SurvivalPlot from "./SurvivalPlot.jsx";
 import Calculator, { initCalcState } from "./Calculator.jsx";
 import { askedOf, keepAsked } from "../calcMemory.js";
 import { sourceTimeWords } from "../modelAdjust.js";
+import PerDemandChart from "./PerDemandChart.jsx";
 import NoMaximumNotice from "./NoMaximumNotice.jsx";
+import { OneFailureFit } from "./FewFailures.jsx";
+import { oneFailureFit } from "../fewFailures.js";
 import CompetingRisksResult from "./CompetingRisksResult.jsx";
 import TwoClockResult from "./TwoClockResult.jsx";
 import CorrelatedLivesResult from "./CorrelatedLivesResult.jsx";
@@ -65,18 +68,18 @@ export function PerDemandPanel({ result }) {
   return (
     <>
       <div className="result-head">
-        <Chip dot={color}>Per-demand</Chip>
+        <Chip dot={color}>Per check or demand</Chip>
       </div>
       <div className="params">
         <div className="stat">
           <div className="value">{pct(d.p)}</div>
-          <div className="name">failure probability / demand</div>
+          <div className="name">chance of a failure or finding, per check or demand</div>
           {d.ci && <div className="param-ci text-muted xs">{level} two-sided: {pct(d.ci[0])} to {pct(d.ci[1])}</div>}
           {exact && d.p_upper != null && <div className="param-ci text-muted xs">at most {pct(d.p_upper)}, {c}% one-sided</div>}
         </div>
         <div className="stat">
           <div className="value">{pct(d.reliability)}</div>
-          <div className="name">reliability / demand</div>
+          <div className="name">reliability, per check or demand</div>
           {d.reliability_ci && (
             <div className="param-ci text-muted xs">{level} two-sided: {pct(d.reliability_ci[0])} to {pct(d.reliability_ci[1])}</div>
           )}
@@ -90,7 +93,7 @@ export function PerDemandPanel({ result }) {
         )}
         <div className="stat">
           <div className="value">{d.failures} / {d.demands}</div>
-          <div className="name">failures / demands{batches.length > 1 ? ` · ${batches.length} batches` : ""}</div>
+          <div className="name">failures or findings / checks or demands{batches.length > 1 ? ` · ${batches.length} batches` : ""}</div>
         </div>
         {!exact && d.success_run && (
           <div className="stat">
@@ -99,10 +102,11 @@ export function PerDemandPanel({ result }) {
           </div>
         )}
       </div>
+      <PerDemandChart d={d} level={level} />
       {batches.length > 1 && (
         <ScrollCue className="pd-batch-scroll">
           <table className="table table-compact table-numbers">
-            <thead><tr><th>Batch</th><th>Demands</th><th>Failures</th><th>Failures / demand</th></tr></thead>
+            <thead><tr><th>Batch</th><th>Checks or demands</th><th>Failures or findings</th><th>Chance of one</th></tr></thead>
             <tbody>
               {batches.map((b, i) => (
                 <tr key={i}><td>{b.label}</td><td>{b.demands}</td><td>{b.failures}</td><td>{pct(b.p)}</td></tr>
@@ -113,20 +117,20 @@ export function PerDemandPanel({ result }) {
       )}
       {d.success_run ? (
         <p className="text-muted" style={{ margin: "0.5rem 0 0" }}>
-          Success run — {d.demands} demand{d.demands === 1 ? "" : "s"} with zero failures
+          Success run — {d.demands} check{d.demands === 1 ? "" : "s"} or demand{d.demands === 1 ? "" : "s"} with zero failures
           demonstrates a reliability <b>{formatBound(null, { lower: d.success_run.reliability_lower }, { side: "lower", level: d.success_run.confidence, form: "bracket", fmt: pct })}</b>,
           from R ≥ (1 − C)<sup>1/n</sup>. {PER_DEMAND_USE}
         </p>
       ) : exact ? (
         <p className="text-muted" style={{ margin: "0.5rem 0 0" }}>
-          Estimated from {d.failures} failure{d.failures === 1 ? "" : "s"} in {d.demands} demands
+          Estimated from {d.failures === 1 ? "1 failure or finding" : `${d.failures} failures or findings`} in {d.demands} checks or demands
           {batches.length > 1 ? `, pooled over ${batches.length} batches (one failure probability for all)` : ""}.
           Bounds are exact (Clopper-Pearson) at {c}% confidence: the ranges are two-sided, the lower bound
           one-sided. {PER_DEMAND_USE}
         </p>
       ) : (
         <p className="text-muted" style={{ margin: "0.5rem 0 0" }}>
-          Estimated from {d.failures} failure{d.failures === 1 ? "" : "s"} in {d.demands} demands
+          Estimated from {d.failures === 1 ? "1 failure or finding" : `${d.failures} failures or findings`} in {d.demands} checks or demands
           (Binomial, Wilson 95% interval). {PER_DEMAND_USE}
         </p>
       )}
@@ -200,7 +204,7 @@ export default function ResultView(props) {
 }
 
 function LifeResult({ result, modelId = null, name = null, split = null, compare = null, onPick = null,
-                     datasetId = null, tab: wanted = undefined, onTab = null }) {
+                     datasetId = null, tab: wanted = undefined, onTab = null, onPrior = null, onPerDemand = null }) {
   const isRegression = result.kind === "regression";
   const tabs = modelTabs(result) || [];
   const [own, setOwn] = useState(() => resolveTab(tabs, wanted));
@@ -328,8 +332,10 @@ function LifeResult({ result, modelId = null, name = null, split = null, compare
       tabs={tabs}
       value={tab}
       onChange={setTab}
-      before={result.no_finite_maximum && (
+      before={result.no_finite_maximum ? (
         <div className="mf-before"><NoMaximumNotice notice={result.no_finite_maximum} style={{ margin: 0 }} /></div>
+      ) : oneFailureFit(result, split) && (
+        <div className="mf-before"><OneFailureFit result={result} split={split} onPrior={onPrior} onPerDemand={onPerDemand} /></div>
       )}
     >
       {body}

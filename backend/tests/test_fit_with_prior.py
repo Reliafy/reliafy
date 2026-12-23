@@ -118,6 +118,8 @@ def test_windows_with_a_prior_save_with_their_columns(web):
     doc = web.db.models.find_one({"_id": saved["id"]})
     assert doc["spec"]["mapping"] == {"c": "c", "xl": "seen", "xr": "found"}
     assert doc["results"]["data_range"]["last_seen"] == 800
+    # The page's counts say which failures were found rather than seen.
+    assert doc["results"]["split"] == {"failed": 1, "running": 1, "other": 2}
     # A window given back to front, or a column that isn't there, is refused in words.
     assert "is after the latest" in web.post("/api/models/fit-with-prior", json={**body, "content": "seen,found,c\n300,100,failed\n"}).json()["refused"]
     assert "no column 'nope'" in web.post("/api/models/fit-with-prior", json={**body, "xl_column": "nope"}).json()["refused"]

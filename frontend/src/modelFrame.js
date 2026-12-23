@@ -8,6 +8,7 @@
 // The same tab name means the same thing on every kind of model, and a tab
 // that doesn't apply is left out, never greyed.
 import { formatBound, formatChanceSig, formatCount, formatNumber, formatPercent } from "./format.js";
+import { oneFailureFit } from "./fewFailures.js";
 import { hasMeanLife, meanLifeAnswer } from "./meanLife.js";
 import { unitInText } from "./components/unitText.js";
 import { anyAt } from "./competingRisks.js";
@@ -163,9 +164,10 @@ const withUnit = (v, unit) => `${formatNumber(v)}${unit ? ` ${unitInText(unit)}`
 export function dataWords(result, split = null) {
   const s = split || result?.split;
   if (s && Number.isFinite(s.failed)) {
-    const parts = [`${formatCount(s.failed)} failed`];
+    // Found failed at a check, or between two: a failure, whose time is only known to be before it.
+    const parts = s.failed || !s.other ? [`${formatCount(s.failed)} failed`] : [];
+    if (s.other) parts.push(`${formatCount(s.other)} found failed`);
     if (s.running) parts.push(`${formatCount(s.running)} running`);
-    if (s.other) parts.push(`${formatCount(s.other)} other censored`);
     return parts.join(", ");
   }
   if (result?.n != null) return `${formatCount(Number(result.n))} observations`;
@@ -273,10 +275,10 @@ export function answerParts(result, { split = null, saved = null } = {}) {
     case "per_demand": {
       const d = r.per_demand || {};
       // Rounded as the page's own cards are (ResultView.jsx): one figure, said one way.
-      add(d.p != null && `failure probability per demand ${formatBound(formatChanceSig(d.p), { lower: d.ci?.[0], upper: d.ci?.[1] },
+      add(d.p != null && `chance of a failure or finding per check or demand ${formatBound(formatChanceSig(d.p), { lower: d.ci?.[0], upper: d.ci?.[1] },
         { level: d.method === "exact" ? (d.confidence ?? 0.95) : 0.95, form: "sentence", fmt: (v) => formatChanceSig(v) })}`);
       add(d.reliability != null && `reliability ${formatChanceSig(d.reliability)}`);
-      add(d.demands != null && `${d.failures} failed in ${formatCount(Number(d.demands))} demands`);
+      add(d.demands != null && `${formatCount(Number(d.failures))} ${Number(d.failures) === 1 ? "failure or finding" : "failures or findings"} in ${formatCount(Number(d.demands))} checks or demands`);
       break;
     }
     case "two_clock": {
@@ -346,6 +348,11 @@ export function answerParts(result, { split = null, saved = null } = {}) {
       else if (r.kind === "nonparametric") add(r.distribution);
       else if (r.kind === "flexible") add(`flexible spline, ${r.spline?.n_terms ?? 3} terms`);
       else add(r.distribution);
+      // One failure: the shape, the B10 and the mean aren't the answer (OneFailureFit says why above the numbers).
+      if (oneFailureFit(r, split)) {
+        add(dataWords(r, split));
+        break;
+      }
       add(shareWords(r));
       add(shapeWords(r));
       add(rateWords(r));

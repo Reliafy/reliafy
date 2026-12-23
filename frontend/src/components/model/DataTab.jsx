@@ -110,7 +110,7 @@ function Counts({ result, split, datasetId }) {
   } else if (s && Number.isFinite(s.failed)) {
     rows.push(["Failed", s.failed]);
     if (s.running) rows.push(["Still running", s.running]);
-    if (s.other) rows.push(["Other censored", s.other]);
+    if (s.other) rows.push(["Found failed, at a check or between two", s.other]);
   }
   if (result.rate_evidence) rows.push(["Failures", result.rate_evidence.r], ["Total running time", result.rate_evidence.T]);
   if (result.n != null) rows.push(["Observations", result.n]);

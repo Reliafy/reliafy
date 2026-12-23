@@ -187,8 +187,9 @@ export function Body({ collection, a, framed = false, inApp = false }) {
       const view = a.kind === "joint"
         ? <JointResultView results={a.results} name={a.name} />
         : <ResultView result={a.results} name={a.name} split={a.results?.split || null} />;
-      if (framed) return view;
-      // A model in a report: the same tabs, in a card of their own height.
+      // A model in a report: the same tabs, in a card of their own height. A chance per check has no
+      // tabs and is only as tall as its figures.
+      if (framed || a.results?.kind === "per_demand") return view;
       return <div className="mf-standalone">{view}</div>;
     }
     case "alt_models":

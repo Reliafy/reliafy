@@ -121,10 +121,10 @@ test("no mean life where it can be infinite", () => {
 
 test("other kinds answer in their own terms", () => {
   assert.deepEqual(answerParts({ kind: "per_demand", per_demand: { p: 0.0075, ci: [0.00155, 0.0218], reliability: 0.9925,
-    demands: 400, failures: 3 } }), ["failure probability per demand 0.75% (0.155% to 2.18%, 95% two-sided)", "reliability 99.25%", "3 failed in 400 demands"]);
+    demands: 400, failures: 3 } }), ["chance of a failure or finding per check or demand 0.75% (0.155% to 2.18%, 95% two-sided)", "reliability 99.25%", "3 failures or findings in 400 checks or demands"]);
   // One finding in 46 checks: the range as the page's card has it, 11.5% and not 12%.
   assert.equal(answerParts({ kind: "per_demand", per_demand: { p: 1 / 46, ci: [0.00055, 0.11525], reliability: 45 / 46, method: "exact",
-    confidence: 0.95, demands: 46, failures: 1 } })[0], "failure probability per demand 2.17% (0.055% to 11.5%, 95% two-sided)");
+    confidence: 0.95, demands: 46, failures: 1 } })[0], "chance of a failure or finding per check or demand 2.17% (0.055% to 11.5%, 95% two-sided)");
   const joint = answerParts({ kind: "joint", n_items: 40, n_events: 22, n_running: 18, n_readings: 300,
     marker: "vibration", risk: [{ id: "P6", risk: [0.1, 0.92] }], horizons: { labels: ["7 days", "30 days"] }, fit_ok: true });
   assert.deepEqual(joint, ["40 units (22 failed, 18 running)", "300 readings of vibration",
@@ -402,4 +402,12 @@ test("a model whose life was scaled for its conditions carries the factor, and t
   assert.equal(lifeFactorFact({ adjusted: { hazard_ratio: 1.5 } }), null); // a ratio has its own row
   assert.deepEqual(lifeFactorFact({ adjusted: { life_scale: 8, total_life_scale: 8, reason: "Rate doubles every 10 °C" } }),
     { key: "life-factor", label: "Life factor", value: "×8, assumed", bound: "Rate doubles every 10 °C" });
+});
+
+test("a plain fit made from one failure: the counts, not the shape, the B10 and the mean", () => {
+  const one = { ...weibull, n: 46, split: { failed: 0, running: 45, other: 1 } };
+  assert.deepEqual(answerParts(one), ["Weibull", "1 found failed, 45 running"]);
+  // Two failures, or a prior beside the one: the figures as usual.
+  assert.ok(answerParts({ ...one, split: { failed: 1, running: 45, other: 1 } }).length > 3);
+  assert.ok(answerParts({ ...one, method: "bayesian_update" }).length > 3);
 });
