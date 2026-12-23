@@ -133,7 +133,7 @@ function FleetView({ a, inApp }) {
       {f.status === "ok" && (f.per_period || []).some((v) => v > 0) && (
         <Card className="mt-4">
           <h2>Expected {returns ? "returns" : "failures"} per {chartBars(f).word}</h2>
-          <ForecastChart forecast={f} returns={returns} height={300} />
+          <ForecastChart forecast={f} returns={returns} ranges height={300} />
           <ForecastPeriods forecast={f} returns={returns} />
         </Card>
       )}

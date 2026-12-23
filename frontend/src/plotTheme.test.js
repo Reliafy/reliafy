@@ -264,6 +264,20 @@ test("every mark on probability paper carries its percent sign", async () => {
   assert.equal(percentTicks(undefined), undefined);
 });
 
+test("on a phone probability paper leaves out the percentages that run into each other", () => {
+  const p = [1, 2, 3, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 99];
+  const at = p.map((v) => Math.log(-Math.log(1 - v / 100)));
+  const layout = { yaxis: { range: [-4.8, 1.7], tickvals: at, ticktext: p.map((v) => `${v}%`) } };
+  assert.equal(themedLayout(layout).yaxis.tickvals.length, p.length);
+  const phone = themedLayout(layout, { narrow: true }).yaxis;
+  assert.deepEqual(phone.ticktext, ["1%", "2%", "5%", "10%", "20%", "30%", "50%", "70%", "90%", "99%"]);
+  const gaps = phone.tickvals.slice(1).map((v, i) => v - phone.tickvals[i]);
+  assert.ok(gaps.every((g) => g >= 0.07 * 6.5 - 1e-9), "each a line of text from the next");
+  // Names down the side are all kept, however many.
+  const names = { yaxis: { range: [0, 40], tickvals: p.map((_, i) => i), ticktext: p.map((v) => `Unit ${v}`) } };
+  assert.equal(themedLayout(names, { narrow: true }).yaxis.tickvals.length, p.length);
+});
+
 test("on a phone a long x-axis title goes on to a second line; elsewhere, and a short one, stay as they are", () => {
   const text = "Time (Days) · simulated A(t), smoothed over ≈ 18 days";
   const layout = { xaxis: { title: { text } }, yaxis: { title: { text: "Availability" } } };

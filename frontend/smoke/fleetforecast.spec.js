@@ -255,6 +255,11 @@ test("forecast: its spares answer is on the shared page, and it changes to a ref
   const spares = page.getByTestId("shared-spares");
   await expect(spares.getByText("0 → 4", { exact: true })).toBeVisible();
   await expect(spares.getByText("Lead time 1 month")).toBeVisible();
+  // The chart has its likely ranges, as in the app, and a phone reads the items' last column without scrolling.
+  await expect(page.getByText("Whiskers: each year’s likely range (90%).")).toBeVisible();
+  const items = page.getByRole("columnheader", { name: "Expected failures" }).last();
+  const head = await items.boundingBox();
+  expect(head.x + head.width).toBeLessThanOrEqual(400 - 16);
   await expect(spares.getByText(/\$/)).toHaveCount(0); // what a part costs stays in the app
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
