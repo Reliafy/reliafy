@@ -801,7 +801,7 @@ A reason is always needed. When a law, regulation or standard requires a task on
 the visit, both refuse without `legal_ok: true`. The original date is kept with
 every deferral (who, when, why), and lateness goes by the new one.
 `POST /products/{product_id}/apply` takes `spread_from`: a date to spread the new
-tasks' first dates from, over the items. The new actions answer everywhere but
+tasks' first dates from, over the items; a dry run lists them (`spread`). The new actions answer everywhere but
 aren't in the tool's action list either.
 
 ### Things only the API can do

@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  APPLY_DESIGN, NEW_REVISION, applyLabel, applyProblem, behindText, countRows, defaultChanges, defaultItems,
-  followRows, kindText, notOfferedReasons, notOfferedText, whereWhat,
+  APPLY_DESIGN, NEW_REVISION, applyLabel, applyProblem, behindText, canSpread, countRows, defaultChanges, defaultItems,
+  followRows, kindText, notOfferedReasons, notOfferedText, spreadRows, whereWhat,
 } from "./designApply.js";
 import { isAdd } from "./menuStandard.js";
 
@@ -54,4 +54,23 @@ test("follow the design again: the copy beside the design's", () => {
   assert.deepEqual(followRows({ kind: "group", mine: { name: "Ours", k: 1, members: 2 }, design: { name: "Set", k: 1, members: 2 } })[1],
     ["Needed", "1 of 2 · active", "1 of 2 · active"]);
   assert.deepEqual(followRows(null), []);
+});
+
+test("spreading is offered where the changes ticked add tasks to two or more items", () => {
+  const changes = [{ key: "t", kind: "task_added" }, { key: "p", kind: "position_added" }, { key: "c", kind: "task_changed" }];
+  assert.equal(canSpread(changes, new Set(["t"]), 4), true);
+  assert.equal(canSpread(changes, new Set(["p"]), 2), true);
+  assert.equal(canSpread(changes, new Set(["c"]), 4), false);
+  assert.equal(canSpread(changes, new Set(["t"]), 1), false);
+});
+
+test("the dry run's first dates: a row per task, in date order", () => {
+  const four = ["2027-02-01", "2027-02-24", "2027-03-19", "2027-04-10"];
+  const spread = [...four.map((first, i) => ({ name: "Service", serial: `SN-${i + 1}`, first })).reverse(),
+    { name: "Flush", serial: "SN-1", first: "2027-02-01" }];
+  assert.deepEqual(spreadRows(spread), [
+    { name: "Flush", dates: "1 Feb 2027 (SN-1)" },
+    { name: "Service", dates: "1 Feb 2027 (SN-1), 24 Feb 2027 (SN-2), 19 Mar 2027 (SN-3), 10 Apr 2027 (SN-4)" },
+  ]);
+  assert.deepEqual(spreadRows(), []);
 });

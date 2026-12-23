@@ -13,9 +13,9 @@ import {
 import { saveErrorText } from "../confirm.js";
 import {
   applyLabel, applyProblem, countRows, defaultChanges, defaultItems, followRows, kindText, notOfferedReasons,
-  notOfferedText, whereWhat,
+  notOfferedText, canSpread, spreadRows, whereWhat,
 } from "../designApply.js";
-import { fmtDate } from "./MaintenanceParts.jsx";
+import { fmtDate, today as workspaceToday } from "./MaintenanceParts.jsx";
 import TablePane from "./TablePane.jsx";
 import Section from "./ui/Section.jsx";
 import Field from "./ui/Field.jsx";
@@ -24,6 +24,7 @@ import Loading from "./ui/Loading.jsx";
 import Reason from "./ui/Reason.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import { DateInput } from "./ui/DateTimeInput.jsx";
 import { Actions, Cluster, Stack } from "./ui/Layout.jsx";
 import { formatCount } from "../format.js";
 import "./DesignApplyPane.css";
@@ -138,6 +139,13 @@ function DryRun({ check, onFollow }) {
           {countRows(check.counts).map((r) => <div key={r.key}><dt>{r.label}</dt><dd className="num">{r.value}</dd></div>)}
         </dl>
       </Section>
+      {check.spread?.length > 0 && (
+        <Section title="First dates" count={check.spread.length} id="design-first-dates">
+          <ul className="dap-list">
+            {spreadRows(check.spread).map((r) => <li key={r.name}>{r.name}<span className="text-muted sm"> · {r.dates}</span></li>)}
+          </ul>
+        </Section>
+      )}
       {skipped.length > 0 && (
         <Section title="Skipped" count={skipped.length} id="design-skipped">
           <div className="maint-scroll">
@@ -177,6 +185,7 @@ export default function DesignApplyPane({ product, item = null, revise = false, 
   const [changes, setChanges] = useState(new Set());
   const [items, setItems] = useState(new Set());
   const [rev, setRev] = useState("");
+  const [spreadFrom, setSpreadFrom] = useState(null); // the first of the new tasks' first dates; null: all from today
   const [check, setCheck] = useState(null);
   const [busy, setBusy] = useState(null); // "check" | "apply" | an apply id being undone
   const [follow, setFollow] = useState(null);
@@ -196,8 +205,12 @@ export default function DesignApplyPane({ product, item = null, revise = false, 
   useEffect(() => { load(); }, [load]);
 
   const sameRev = !data || data.items.filter((r) => items.has(r.top_position_id)).every((r) => r.rev === rev.trim());
-  const problem = readOnly || applyProblem({ items: items.size, changes: changes.size, rev, sameRev });
-  const body = (dryRun) => ({ items: [...items], changes: [...changes], rev: rev.trim(), dry_run: dryRun });
+  const spreads = canSpread(data?.changes, changes, items.size);
+  const spreadOn = spreads && spreadFrom !== null;
+  const problem = readOnly || applyProblem({ items: items.size, changes: changes.size, rev, sameRev })
+    || (spreadOn && !spreadFrom ? "Pick the first date to spread from." : null);
+  const body = (dryRun) => ({ items: [...items], changes: [...changes], rev: rev.trim(), dry_run: dryRun,
+    ...(spreadOn ? { spread_from: spreadFrom } : {}) });
   const pick = (setter) => (key) => { setter((s) => flip(s, key)); setCheck(null); };
 
   const run = async (dryRun) => {
@@ -299,6 +312,16 @@ export default function DesignApplyPane({ product, item = null, revise = false, 
                 <TextInput value={rev} disabled={!!busy} maxLength={40}
                            onChange={(e) => { setRev(e.target.value); setCheck(null); }} />
               </Field>
+              {spreads && (
+                <Checkbox checked={spreadOn} disabled={!!busy} label="Spread the new tasks' first dates over the items"
+                          onChange={(e) => { setSpreadFrom(e.target.checked ? workspaceToday() : null); setCheck(null); }} />
+              )}
+              {spreadOn && (
+                <Field label="The first is due"
+                       help="The others follow, evenly across each task's interval, so they don't all fall due on one day.">
+                  <DateInput value={spreadFrom} disabled={!!busy} onChange={(e) => { setSpreadFrom(e.target.value); setCheck(null); }} />
+                </Field>
+              )}
             </Section>
             {check && <DryRun check={check} onFollow={setFollow} />}
             <Actions className="dap-foot">

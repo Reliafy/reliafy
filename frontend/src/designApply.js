@@ -3,6 +3,7 @@
 // the Summary's Behind the design column. The server works out what differs
 // (GET products/:id/design-changes); a dry run says what would be added, changed or skipped, and
 // Apply writes the changes ticked. Pure functions, tested in designApply.test.js.
+import { formatDate } from "./dates.js";
 import { formatCount } from "./format.js";
 
 export const APPLY_DESIGN = { id: "design-apply", label: "Apply to built items…" };
@@ -37,6 +38,20 @@ export function applyProblem({ items = 0, changes = 0, rev = "", sameRev = true 
   if (!changes && sameRev) return "Tick a change, or give them a new revision.";
   if (!String(rev || "").trim() && !sameRev) return "Give the revision to mark them with.";
   return null;
+}
+
+// Spreading the new tasks' first dates (backend/maintenance/first_dates.py) is offered where the changes
+// ticked add tasks to two or more items at once.
+export const canSpread = (changes = [], ticked = new Set(), items = 0) => items > 1
+  && changes.some((c) => ticked.has(c.key) && (c.kind === "task_added" || c.kind === "position_added"));
+
+// The dry run's first dates, a row per task: {name, dates: "1 Feb 2027 (SN-1), 24 Feb 2027 (SN-2)"}.
+export function spreadRows(spread = []) {
+  const byName = new Map();
+  for (const r of [...spread].sort((a, b) => a.name.localeCompare(b.name) || a.first.localeCompare(b.first))) {
+    byName.set(r.name, [...(byName.get(r.name) || []), `${formatDate(r.first)}${r.serial ? ` (${r.serial})` : ""}`]);
+  }
+  return [...byName].map(([name, dates]) => ({ name, dates: dates.join(", ") }));
 }
 
 export const applyLabel = (items) => `Apply to ${n(items, "item")}`;
