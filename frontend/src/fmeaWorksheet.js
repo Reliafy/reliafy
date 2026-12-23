@@ -144,7 +144,7 @@ export const COLUMNS = [
   },
   {
     id: "ap", label: "AP", width: 112, min: 88, on: true,
-    title: "Action priority from S, O and D: High (act), Medium (act or say why not), Low (a parent row: how many of each)",
+    title: "Action priority from S, O and D: High (act), Medium (act or say why not), Low. It goes by severity first, then occurrence, then detection, so a High can have a lower RPN than a Medium (a parent row: how many of each)",
     text: (r) => (isMode(r) ? AP_LABEL[r.ref.ap] || "" : apSummary(r.sum)),
     sort: (r) => (isMode(r) ? AP_RANK[r.ref.ap] ?? null : r.sum.high ? 3 : r.sum.medium ? 2 : r.sum.low ? 1 : null),
   },
@@ -335,6 +335,25 @@ export function phoneLine(r) {
 // ---- a cell's value -------------------------------------------------------------------
 // A cell's new value, checked as the server will check it: {value} or {error}
 // in the server's own words. Blank clears a field (null).
+// A value written over another, for the message with its Undo: "Detection of “Seal leaks”: 9 → 3."
+const SCORE_NAME = { severity: "Severity", occurrence: "Occurrence", detection: "Detection" };
+export function changedText(col, row, was, now) {
+  const say = (v) => {
+    const t = v == null || v === "" ? "blank" : String(col.labels?.[v] ?? v);
+    return t.length > 40 ? `${t.slice(0, 39).trimEnd()}…` : t;
+  };
+  const of = row.ref.text ? ` of “${say(row.ref.text)}”` : "";
+  return `${SCORE_NAME[col.field] || col.label}${of}: ${say(was)} → ${say(now)}.`;
+}
+
+// The cells copied from one row of a sheet, or null when what's pasted is a single value (the box
+// takes it itself). `rows`: how many rows were copied.
+export function pastedCells(text) {
+  const lines = String(text || "").replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n");
+  if (lines.length === 1 && !lines[0].includes("\t")) return null;
+  return { rows: lines.length, cells: lines[0].split("\t").map((c) => c.trim()) };
+}
+
 export const SCORE_ERROR = {
   severity: "Severity is a whole number from 1 (no effect) to 10 (hazardous without warning).",
   occurrence: "Occurrence is a whole number from 1 (almost never) to 10 (almost certain).",

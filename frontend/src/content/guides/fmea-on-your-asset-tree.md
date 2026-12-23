@@ -38,9 +38,11 @@ row each, the way an FMEA worksheet reads.
 2. In the function's row menu choose **Add failure mode**, and say what goes wrong:
    *Seal leaks*, *Bearing seizes*. The function's **Details** lists its failure modes
    too, with an add row at the end of the list.
-3. Open a failure mode to fill in the rest beside the table, or double-click a cell to
-   edit it in place. **Tab** keeps what you typed and moves to the next cell, so a row
-   can be filled in like a spreadsheet.
+3. Open a failure mode to fill in the rest beside the table, or click a cell of the row
+   you've picked (or double-click any cell) to edit it in place. **Tab** keeps what you
+   typed and moves to the next cell, so a row can be filled in like a spreadsheet, and
+   cells copied from one row of a sheet paste across it: 7, 4 and 5 into **S**, **O** and
+   **D**. Writing over a score or a text says what it was, with **Undo**.
 
 The columns beside the tree are the worksheet:
 

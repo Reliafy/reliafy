@@ -274,7 +274,7 @@ function TaskCell({ col, r }) {
 // with that text, to try again or Escape. `onTab(1 | -1)` gives what opens
 // the row's next (previous) cell, or null; `onLost(reason)` says why a value
 // left with Tab wasn't saved.
-export function CellEditor({ col, r, onCommit, onCancel, onTab = null, onLost = null }) {
+export function CellEditor({ col, r, onCommit, onCancel, onTab = null, onLost = null, onPasteCells = null }) {
   const d = r.ref.decision || {};
   // The column itself says which field it edits (the RCM's and the FME(C)A's
   // columns alike): a decision's field, or the mode's own.
@@ -293,7 +293,17 @@ export function CellEditor({ col, r, onCommit, onCancel, onTab = null, onLost = 
   const commit = (v = value) => {
     if (done.current) return;
     if (String(v) === String(start)) { done.current = true; onCancel(); return; }
-    const out = onCommit(v);
+    return settle(onCommit(v));
+  };
+  // Several cells copied from a sheet go across the row (onPasteCells: null for one value, which the
+  // box takes itself), not run together in this one.
+  const paste = (e) => {
+    const out = done.current ? null : onPasteCells?.(e.clipboardData?.getData("text") || "");
+    if (out == null) return;
+    e.preventDefault();
+    settle(out);
+  };
+  const settle = (out) => {
     if (out === true) done.current = true;
     else if (typeof out === "string") { setRefused(out); field.current?.focus({ preventScroll: true }); return false; }
     else if (out && typeof out.then === "function") {
@@ -361,7 +371,7 @@ export function CellEditor({ col, r, onCommit, onCancel, onTab = null, onLost = 
   const range = col.range || (col.id === "interval" ? { min: 0 } : null);
   return (
     <span className="rw-edit-wrap">
-      <Edit className="rw-edit" autoFocus ref={field} aria-label={label} value={value} onKeyDown={keys} readOnly={busy} aria-busy={busy || undefined}
+      <Edit className="rw-edit" autoFocus ref={field} aria-label={label} value={value} onKeyDown={keys} onPaste={onPasteCells ? paste : undefined} readOnly={busy} aria-busy={busy || undefined}
              maxLength={count ? FUNCTION_MAX : undefined} title={count ? FUNCTION_NUDGE : col.title || undefined}
              aria-description={count ? `${count.n} of ${count.max} characters. ${FUNCTION_NUDGE}` : refused || undefined}
              aria-invalid={count?.over || refused ? "true" : undefined}
@@ -715,10 +725,12 @@ export function Details({
     </>
   );
   // The footer: the add where there's no list (left); the one destructive action last, in
-  // outline. Each button acts on its first click only: a double-click opens one dialog.
-  const footer = !readOnly && ((isTask && modeRow && ops?.removeTask) || (level.child && !insideList) || EDITABLE.has(r.type)) && (
+  // outline. Each button acts on its first click only: a double-click opens one dialog. On a phone
+  // Delete is in the ⋯ alone: fixed under the fields, it was what a thumb met first.
+  const deletes = EDITABLE.has(r.type) && !phone;
+  const footer = !readOnly && ((isTask && modeRow && ops?.removeTask) || (level.child && !insideList) || deletes) && (
     <PanelFooter danger={isTask && modeRow && ops?.removeTask ? { label: removeTaskLabel, onClick: removeTask }
-      : EDITABLE.has(r.type) ? { label: deleteLabel, onClick: () => onDelete(r) } : null}>
+      : deletes ? { label: deleteLabel, onClick: () => onDelete(r) } : null}>
       {/* The add lives at the end of its list (above); here only where there's no list. */}
       {level.child && !insideList && (
         <button type="button" className="secondary sm" onClick={(e) => { if (e.detail < 2) onAdd(r); }}>

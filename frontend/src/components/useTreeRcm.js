@@ -90,6 +90,8 @@ export default function useTreeRcm({ on, prefetch = false, onTreeChanged, askTex
   }, [after]);
 
   const ops = useMemo(() => ({
+    // Several of a failure mode's FME(C)A fields at once ({field: value}): a row pasted from a sheet.
+    setMany: (r, values) => after(updateFailureMode(r.ref.id, values)),
     // One cell changed (the value checked as the server checks it).
     set(r, col, value) {
       const id = r.ref.id;

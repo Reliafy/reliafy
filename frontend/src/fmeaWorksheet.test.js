@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CHIPS, COLUMN, COLUMNS, DEFAULT_COLUMNS, FIELDS, SCORE_ERROR, addSums, apSummary, blankSums, checkValue, chipCounts, fmeaCounts, loadPrefs, modeSums,
-  nextSort, phoneLine, rpnAtLeast, rpnCount, rpnLabel, rpnMinOf, rateSourceText, savePrefs, scoredWords, siblingOrder, tableCols, usualCols, withTableCols,
+  CHIPS, COLUMN, COLUMNS, DEFAULT_COLUMNS, FIELDS, SCORE_ERROR, addSums, apSummary, blankSums, changedText, checkValue, chipCounts, fmeaCounts, loadPrefs, modeSums,
+  nextSort, pastedCells, phoneLine, rpnAtLeast, rpnCount, rpnLabel, rpnMinOf, rateSourceText, savePrefs, scoredWords, siblingOrder, tableCols, usualCols, withTableCols,
 } from "./fmeaWorksheet.js";
 import { buildDisplay, flatten } from "./assetTree.js";
 import { graftFmea } from "./explorerFmea.js";
@@ -232,4 +232,14 @@ test("the RPN filter: modes at or above the value, in the tree's order; blank or
   assert.equal(rpnCount(display, 150), 2);
   assert.equal(rpnCount(display, ""), null);
   assert.deepEqual(chipCounts(display), { "ap-high": 1, "ap-medium": 1, unscored: 0, "action-open": 0 });
+});
+
+test("a score written over another is said with both, and cells copied from a sheet go across the row", () => {
+  const row = { ref: { text: "Seal leaks" } };
+  assert.equal(changedText(COLUMN.detection, row, 9, 3), "Detection of “Seal leaks”: 9 → 3.");
+  assert.equal(changedText(COLUMN.cause, row, "Dry running", null), "Cause of “Seal leaks”: Dry running → blank.");
+  assert.equal(changedText(COLUMN.action_status, { ref: {} }, "open", "done"), "Status: Open → Done.");
+  assert.equal(pastedCells("7"), null); // one value: the box takes it
+  assert.deepEqual(pastedCells("7\t4\t5\r\n"), { rows: 1, cells: ["7", "4", "5"] });
+  assert.equal(pastedCells("7\t4\n5\t6\n").rows, 2);
 });

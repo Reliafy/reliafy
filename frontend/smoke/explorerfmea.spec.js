@@ -208,6 +208,44 @@ test("FME(C)A: the worksheet on the tree; a score edited in place changes the RP
   await expectHealthy(page, problems, { label: "fmea tab" });
 });
 
+test("FME(C)A tab: a click on a picked row's cell edits it, a sheet's cells paste across, a score written over comes back with Undo; Export to Excel… opens", async ({ page, request, problems }) => {
+  const tag = `c${Date.now()}`;
+  const p = await plant(request, tag);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&tab=fmea&sel=${p.pump.id}`);
+  const name = `^Failure mode: Impeller worn ${tag}`;
+  const field = (col) => page.getByRole("spinbutton", { name: new RegExp(`^${col} of Impeller worn ${tag}`) });
+  await pickRow(page, name);
+  await expect(page.getByRole("complementary", { name: "Details" })).toBeVisible();
+  // One click on the row already picked: its S cell is a box.
+  const s = await cellOf(page, name, "S");
+  await s.scrollIntoViewIfNeeded();
+  await s.click();
+  await expect(field("S")).toBeFocused();
+  // Three cells copied from a sheet: S, O and D, not "745" in one. One out of range: none is written.
+  const paste = (text) => field("S").evaluate((el, t) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", t);
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, text);
+  await paste("7\t14\t5\n");
+  await expect(page.getByRole("alert")).toContainText("Occurrence is a whole number from 1");
+  await paste("7\t4\t5\n");
+  await expect(await cellOf(page, name, "RPN")).toHaveText("140");
+  // Written over: the message says both scores, and Ctrl+Z puts the first back.
+  await (await cellOf(page, name, "D")).click();
+  await field("D").fill("3");
+  await field("D").press("Enter");
+  await expect(await cellOf(page, name, "RPN")).toHaveText("84");
+  await expect(page.getByText(`Detection of “Impeller worn ${tag}”: 5 → 3.`)).toBeVisible();
+  await page.keyboard.press("Control+z");
+  await expect(await cellOf(page, name, "RPN")).toHaveText("140");
+  // The register's export is asked for from here: it opens, and doesn't stop at the Summary.
+  await (await openTreeMenu(page)).getByRole("menuitem", { name: "Export to Excel…" }).click();
+  await expect(page.getByRole("button", { name: "Download Excel" })).toBeVisible();
+  await expectHealthy(page, problems, { label: "fmea cells" });
+});
+
 test("RCM: a mode written on the FME(C)A tab shows under \"No functional failure yet\"; assigning it keeps its id", async ({ page, request, problems }) => {
   const tag = `n${Date.now()}`;
   const p = await plant(request, tag);

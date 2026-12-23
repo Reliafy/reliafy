@@ -22,7 +22,7 @@ One component for a short message that something just happened, with at most one
 - ✕ is a labelled button ("Dismiss"), at least `control-md` tall.
 - One toast at a time: the page keeps one in state and replaces it.
 - Ctrl+Z / Cmd+Z for an Undo is the page's (or `DeletedToast`'s) to handle, while the toast shows; the action's `title` says so ("Undo (Ctrl+Z or Cmd+Z)").
-- Usual durations: 5 s for a plain note, 12–15 s while it offers Undo, about 2.6 s for a toolbar line, longer for a longer one (`readingTime`, about 60 ms a letter, 10 s at most).
+- Usual durations: 5 s for a plain note, 12–15 s while it offers Undo (30 s when the change reorders what's on the page, a score: the new order is read first), about 2.6 s for a toolbar line, longer for a longer one (`readingTime`, about 60 ms a letter, 10 s at most).
 
 ## Words
 

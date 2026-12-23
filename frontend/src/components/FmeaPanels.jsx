@@ -61,12 +61,7 @@ export function FmeaGroup({ r, opts, readOnly, saved = {}, onCommit, consequence
   return (
     <Section title="FME(C)A" label="FME(C)A" className="rw-fmea">
       <div className="rw-fields">
-        {text("Cause", "cause", { area: true })}
-        {text("Local effect", "effect_local", { area: true })}
-        {text("Next higher effect", "effect_next", { area: true })}
-        {text("End effect", "effects", { area: true, help: explorerCmms() ? "The RCM tab's Failure effects: the same field" : "What happens to the whole system or mission" })}
-        {consequence}
-        {text("Detection method", "detection_method", { area: true, help: "The current controls: how the failure or its cause would be noticed first" })}
+        {/* The scores first: they rank the row, and on a phone they were under five boxes of words. */}
         <div className="fm-scores">
           {SCORES.map((k) => (
             <PanelField key={`${r.key}:${k}`} label={SCORE_LABEL[k]} type="number" range={SCORE_RANGE} value={m[k] ?? ""} readOnly={readOnly}
@@ -81,6 +76,12 @@ export function FmeaGroup({ r, opts, readOnly, saved = {}, onCommit, consequence
           {bands && <span className="rw-fhelp text-muted xs">Looked up at {bands}</span>}
           {rpn == null && <span className="rw-fhelp text-muted xs">Score all three to get them.</span>}
         </p>
+        {text("Cause", "cause", { area: true })}
+        {text("Local effect", "effect_local", { area: true })}
+        {text("Next higher effect", "effect_next", { area: true })}
+        {text("End effect", "effects", { area: true, help: explorerCmms() ? "The RCM tab's Failure effects: the same field" : "What happens to the whole system or mission" })}
+        {consequence}
+        {text("Detection method", "detection_method", { area: true, help: "The current controls: how the failure or its cause would be noticed first" })}
         {text("Recommended action", "action", { area: true })}
         {text("Owner", "action_owner")}
         <PanelField key={`${r.key}:action_due`} label="Due" type="date" value={m.action_due ?? ""} readOnly={readOnly} optional
@@ -184,6 +185,12 @@ export function FmeaPositionPanel({ row, summary, phone, headingRef, onClose, on
              {counts.medium > 0 && <Chip tone="warning">{counts.medium} medium</Chip>}
              {counts.low > 0 && <Chip tone="neutral">{counts.low} low</Chip>}
            </>}>
+        {!counts.modes && !explorerCmms() && (
+          <p className="text-muted m-0">
+            Add a function from the position's ⋯, then its failure modes under it. A worksheet can't be imported here; cells
+            copied from one of its rows paste across a failure mode's row.
+          </p>
+        )}
         <Panel.Section title="Criticality matrix" label="Criticality matrix"
                  tip={`Severity across, low to high (the severity classes when every scored mode has one); occurrence down, high at the top. Each cell counts the failure modes ${where}, toned by the worst action priority among them.`}>
           {matrix.scored ? (
@@ -224,7 +231,7 @@ export function FmeaPositionPanel({ row, summary, phone, headingRef, onClose, on
           ]} note={matrix.byClass ? "Columns are severity classes." : null} />
         </Panel.Section>
         {first.length > 1 && (
-          <Panel.Section title="Highest first" label="Failure modes, highest first" tip={`The scored failure modes ${where}, by action priority, then RPN (S × O × D).`}>
+          <Panel.Section title="Highest first" label="Failure modes, highest first" tip={`The scored failure modes ${where}, by action priority, then RPN (S × O × D). Action priority goes by severity first, then occurrence, then detection, so a High can have a lower RPN than a Medium.`}>
             <div className="maint-scroll">
               <table className="table table-numbers table-compact" aria-label="Failure modes by action priority, then RPN">
                 <thead><tr><th scope="col">Failure mode</th><th scope="col" className="num" abbr="Risk priority number">RPN</th><th scope="col">Priority</th></tr></thead>

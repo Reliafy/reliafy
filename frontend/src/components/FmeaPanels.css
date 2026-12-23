@@ -4,11 +4,14 @@
    signal (the word is always beside it). */
 
 /* S, O and D side by side (they're read together); one under another on a phone. */
-.fm-scores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+/* Name, box and what the ends mean each on a line of their own across the three, so a name on two lines leaves the boxes level. */
+.fm-scores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--space-3); }
+.fm-scores > * { display: grid; grid-row: span 3; grid-template-rows: subgrid; align-content: start; }
 /* Three narrow fields: the tick alone, since "Saved" ran over the label (a screen reader still hears it). */
 .fm-scores .field-saved { width: 1em; overflow: hidden; white-space: nowrap; }
 @media (max-width: 720px) {
-  .fm-scores { grid-template-columns: 1fr; }
+  .fm-scores { grid-template-columns: 1fr; gap: var(--space-3); }
+  .fm-scores > * { display: flex; }
   .fm-scores .field-saved { width: auto; }
 }
 .fm-preview {

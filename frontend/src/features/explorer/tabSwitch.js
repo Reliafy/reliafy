@@ -18,15 +18,16 @@ export function useTabSwitch(scope) {
   // `view`: the ?mview= of a panel tab's inner view (explorerTabs.js PANEL_TABS: Maintenance's
   // Packages and Forecast); null or left out, none. The same tab with another view changes only that.
   // Another tab closes the pane open beside the table (a mission with a phase being added, how a
-  // position runs): it asks first when something in the pane isn't saved.
+  // position runs): it asks first when something in the pane isn't saved (false: told to stay).
   const setTab = async (t, opts = {}) => {
     if (t !== tab && paneDirty.current && (scope.paneKind === "mission" || scope.paneKind === "plan")) {
-      if (!(await confirm(TABLE_PANES[scope.paneKind].discard))) return;
+      if (!(await confirm(TABLE_PANES[scope.paneKind].discard))) return false;
       paneDirty.current = false;
     }
-    if (t !== tab && !(await scope.leaveTask())) return;
-    if (t !== tab && sheetFor && sheetDirty.current && !(await confirm(IMPORT_DISCARD))) return;
+    if (t !== tab && !(await scope.leaveTask())) return false;
+    if (t !== tab && sheetFor && sheetDirty.current && !(await confirm(IMPORT_DISCARD))) return false;
     setTabNow(t, opts);
+    return true;
   };
   const setTabNow = (t, { view = null } = {}) => {
     if (t === tab) {

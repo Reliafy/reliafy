@@ -491,8 +491,10 @@ test("at 400 px the dialogs a sheet opens come up on top of it", async ({ page, 
     await sheet.getByRole("button", { name: "Close the details" }).click();
     await expect(sheet).toHaveCount(0);
   };
-  const check = async (button, label) => {
-    await sheet.getByRole("button", { name: button }).click();
+  // A button in the sheet, or with `menu` a choice in its ⋯.
+  const check = async (button, label, { menu = false } = {}) => {
+    if (menu) await sheet.getByRole("button", { name: /^More/ }).click();
+    await (menu ? page.getByRole("menuitem", { name: button }) : sheet.getByRole("button", { name: button })).click();
     const dialog = page.getByRole("dialog").or(page.getByRole("alertdialog")).last();
     await expect(dialog).toBeVisible();
     expect(await onTop(dialog), `${label}: on top of the sheet`).toBe(true);
@@ -512,7 +514,8 @@ test("at 400 px the dialogs a sheet opens come up on top of it", async ({ page, 
   await expect(sheet.locator(".pnl-status")).toContainText("Run to failure");
   expect((await overflow(page)).side).toBe(0);
   await check("Link evidence…", "link-evidence");
-  await check(/^Delete this failure mode/, "delete");
+  await expect(sheet.getByRole("button", { name: /^Delete this/ })).toHaveCount(0); // not fixed under a thumb
+  await check(/^Delete this failure mode/, "delete", { menu: true });
   // A functional failure: Link to a cause… (the link picker, a sheet itself on a phone).
   await closeSheet();
   await pickRow(page, `Functional failure: No flow Pump water ${tag}`);
