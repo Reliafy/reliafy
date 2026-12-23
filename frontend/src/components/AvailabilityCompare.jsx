@@ -10,7 +10,7 @@ import { pctAt, pctDigits, pointsAt, pointsText } from "./availabilityPrecision.
 import { fmtMoney } from "./AvailabilityCosts.jsx";
 import { unitInText } from "./unitText.js";
 import ScrollCue from "./ui/ScrollCue.jsx";
-import ProTag from "./ProTag.jsx";
+import { useProTags } from "./ProTag.jsx";
 import { formatCount, formatNumber } from "../format.js";
 import Callout from "./ui/Callout.jsx";
 import ProPrompt from "./ui/ProPrompt.jsx";
@@ -131,7 +131,8 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
   const [phase, setPhase] = useState("idle"); // idle | running
   const [comparison, setComparison] = useState(null);
   const [error, setError] = useState(null);
-  const [needsPro, setNeedsPro] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const needsPro = useProTags() || refused; // said before a diagram is picked, not after
 
   useEffect(() => {
     let live = true;
@@ -158,13 +159,13 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
     if (!otherId) return;
     setPhase("running");
     setError(null);
-    setNeedsPro(false);
+    setRefused(false);
     try {
       const nameB = other?.id === rbdId ? `${other.name} (saved version)` : other?.name;
       setComparison(await compareRbds(graph, otherId, { name: THIS, otherName: nameB, tMax }));
     } catch (err) {
       setComparison(null);
-      if (err.status === 402 && err.code === "pro_required") setNeedsPro(true);
+      if (err.status === 402 && err.code === "pro_required") setRefused(true);
       else setError(err.message);
     }
     setPhase("idle");
@@ -206,6 +207,11 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
   return (
     <div className="rbd-compare">
       <div className="ds-section-h">Compare with…</div>
+      {needsPro ? (
+        <ProPrompt role={refused ? "status" : null}>
+          Comparing designs is part of Pro. It works out how much more or less available another saved diagram is than this one.
+        </ProPrompt>
+      ) : (
       <div className="rbd-compare-bar cluster">
         <Select
           value={otherId}
@@ -216,15 +222,18 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
           title="Another saved repairable diagram to compare this one with"
         />
         <button type="button" onClick={run} disabled={!otherId || phase === "running"}>
-          {phase === "running" ? "Comparing…" : <>Compare<ProTag /></>}
+          {phase === "running" ? "Comparing…" : "Compare"}
         </button>
         {!otherId && options.length > 0 && <Reason>Choose the diagram to compare with first</Reason>}
       </div>
-      {!c && !error && !needsPro && (
+      )}
+      {!c && !error && (
         <p className="text-muted m-0">
-          Compare this diagram with a copy that has one change — a faster repair, a spare.
-          The difference is exact where both designs allow it; otherwise blocks with the same id are
-          simulated with the same random numbers, so the interval measures the change itself.{" "}
+          {!needsPro && <>
+            Compare this diagram with a copy that has one change — a faster repair, a spare.
+            The difference is exact where both designs allow it; otherwise blocks with the same id are
+            simulated with the same random numbers, so the interval measures the change itself.{" "}
+          </>}
           <button
             type="button"
             className="link"
@@ -236,9 +245,6 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
           </button>
           {(!rbdId || full) && <> <Reason>{rbdId ? full : "Save this diagram first"}</Reason></>}
         </p>
-      )}
-      {needsPro && (
-        <ProPrompt>Comparing designs runs the availability simulation — it's part of Pro.</ProPrompt>
       )}
       {error && <Callout tone="danger">{error}</Callout>}
       {c?.cost_note && <p className="text-muted m-0">{c.cost_note}</p>}
