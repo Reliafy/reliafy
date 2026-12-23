@@ -155,7 +155,8 @@ def compute(kind: str, inputs: dict, live=None, others=None) -> dict:
         from backend.services import overhaul_replace
 
         try:
-            return overhaul_replace.from_inputs(inputs, fit=live, data_end=inputs.get("data_end"))
+            return overhaul_replace.from_inputs(inputs, fit=live, data_end=inputs.get("data_end"),
+                                                one_system=bool(inputs.get("one_system")))
         except FitError as exc:
             raise StrategyError(str(exc)) from exc
     if kind == "demonstration_test":

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   rateWords, trialsRange, trialsReliability, trialsShare,
-  constantRateCheck, observedSteps, cvmCheck, duanePoints, fittedToData, growingCheck, logSlope, mtbfWords, planViews, recurrentAnswer, recurrentTabs,
+  constantRateCheck, observedSteps, PLAN_LABELS, PLAN_STEPS, cvmCheck, duanePoints, fittedToData, growingCheck, logSlope, mtbfWords, planViews, recurrentAnswer, recurrentTabs,
   lastStep, resolveRecurrentTab, systemsCheck, trendCheck, poissonUpperTail, scaledParam,
   beyondDataWords, boundsWords, intervalRangeText, restoresRange, clippedPct, signedPct, dataText, fitSystemsHref, ratioCiText, familyOf, growthReading, orderedParams, paramLabel, pct, perUnit, ratioText, terminationText,
   hasSpreadBand,
@@ -124,7 +124,7 @@ test("resolveRecurrentTab: ids, names and the old tab ids", () => {
 
 test("recurrentAnswer: the verdict, the shape, MTBF now and the data", () => {
   assert.deepEqual(recurrentAnswer(crow, { saved: "saved now" }), [
-    "Crow-AMSAA (NHPP)", "β 2.06 (1.44 to 2.95, 95% two-sided)", "MTBF now 323 hours (at least 230, 90% one-sided)", "4 systems, 30 failures", "saved now",
+    "Crow-AMSAA (NHPP)", "shape β 2.06 (1.44 to 2.95, 95% two-sided)", "MTBF now 323 hours (at least 230, 90% one-sided)", "4 systems, 30 failures", "saved now",
   ]);
   assert.equal(mtbfWords({ ...crow, demonstrated_mtbf: null, mtbf_ci: [195, 577], rates_at: "x" }),
     "MTBF now 323 hours (195 to 577, 95% two-sided), at the fleet's average covariates");
@@ -425,4 +425,8 @@ test("one system has no spread between systems, so no band is drawn or named", (
   assert.equal(hasSpreadBand({ n_systems: 1 }, mcf), false);
   assert.equal(hasSpreadBand({ n_systems: 5 }, mcf), true);
   assert.equal(hasSpreadBand({ n_systems: 5 }, { x: [1], mcf: [1] }), false);
+});
+
+test("every Plan ahead view has a line for Use this model", () => {
+  assert.deepEqual(Object.keys(PLAN_STEPS).sort(), Object.keys(PLAN_LABELS).sort());
 });

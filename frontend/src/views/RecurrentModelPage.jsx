@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import ErrorBoundary from "../components/ErrorBoundary.jsx";
 import ModelNotFound, { ModelDrawFailed } from "../components/ModelNotFound.jsx";
 import RecurrentResultView from "../components/RecurrentResultView.jsx";
+import RepairableNextSteps from "../components/RepairableNextSteps.jsx";
 import { ShareButton } from "../components/ShareDialog.jsx";
 import { getRecurrentModel, deleteRecurrentModel, downloadModelPython, renameRecurrentModel } from "../api.js";
 import { relativeTime } from "../instrument.js";
@@ -72,6 +73,7 @@ export default function RecurrentModelPage() {
       badges={model?.is_sample && <Chip>Sample</Chip>}
       answer={model ? recurrentAnswer(r, { saved: `saved ${relativeTime(model.created_at)}` }) : null}
       id={model?.id}
+      primary={model && <RepairableNextSteps results={r} modelId={model.id} paramsOnly={paramsOnly} onOpen={(view) => setTab(view, first)} />}
       actions={model && (
         <ShareButton collection="recurrent_models" artifactId={model.id} name={model.name} readOnly={model.read_only} />
       )}

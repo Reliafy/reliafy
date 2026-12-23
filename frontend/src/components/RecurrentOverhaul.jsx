@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { positiveAsk } from "../urlAsks.js";
 import Plot from "./Plot.jsx";
 import { fitLine, optimumMarker, referenceShape } from "../plotTheme.js";
+import { cheaperLimitWords, recordEndMarker, recordEndWords } from "../overhaulAnswer.js";
 import { recurrentOverhaul } from "../api.js";
 import { unitInText } from "./unitText.js";
 import { PlotCard, PlotPanel } from "./model/ModelLayouts.jsx";
@@ -13,7 +14,7 @@ import { TextInput } from "./ui/Controls.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { formatDecimals, formatNumber, formatWithUnit } from "../format.js";
 import { costLabel, formatCost, workspaceCurrency } from "../money.js";
-import { beyondDataWords, intervalRangeText } from "../recurrentResults.js";
+import { beyondDataWords, horizonWords, intervalRangeText } from "../recurrentResults.js";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import useShowAnswer from "../useShowAnswer.js";
@@ -77,13 +78,17 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null,
   const beyond = result?.beyond_data;
   const none = result?.never_overhaul;
   const end = systems === 1 ? result?.at_end : null;
-  const left = opt && end ? opt.interval - end.t : null;
+  const recordEnd = opt && recordEndWords(end, opt.interval, ut);
+  const limit = opt && cheaperLimitWords(result.failure_limit, opt.cost_rate, { currency: workspaceCurrency(), unit: rawUnit, ut });
   const stale = !!ran && (ran.cr !== cr || ran.co !== co);
   let plot = null;
   if (opt && result.curve) {
     const c = result.curve;
     const traces = [
       fitLine({ x: c.t, y: c.cost_rate, name: "Cost rate", connectgaps: false }),
+      // One system: where its record ends, so its age stands against the interval. Its label is put below the line,
+      // out of the way of the optimum's.
+      ...(end ? [recordEndMarker(end)] : []),
       optimumMarker({ x: [opt.interval], y: [opt.cost_rate], name: "Optimum T*", text: [`T* ${formatNumber(opt.interval)}`] }),
     ];
     const layout = {
@@ -141,11 +146,12 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null,
                 tone={beyond ? "caveat" : "neutral"}
                 stats={[
                   { label: "Optimal overhaul or replacement interval", value: formatWithUnit(opt.interval, ut) },
+                  recordEnd,
                   // A labelled number (FLT-J06: "−26% repairs only over 97,400 hours" read as a broken sentence).
                   result.saving_pct != null && {
                     label: "Cost rate change against repairs only",
                     value: `${result.saving_pct > 0 ? "−" : result.saving_pct < 0 ? "+" : ""}${formatDecimals(Math.abs(result.saving_pct), { min: 0, max: 0 })}%`,
-                    hint: `repairs only, costed over ${formatWithUnit(none?.horizon, ut)}`,
+                    hint: `repairs only, costed over ${horizonWords(none?.horizon, opt.interval, ut)}`,
                   },
                   {
                     label: `Interval, ${LEVEL_TEXT} two-sided range`,
@@ -156,10 +162,7 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null,
                 ]}
               >
                 {beyond ? beyondDataWords(beyond, ut) : null}
-                {left != null && (
-                  <p className="m-0">{left >= 0 ? "From the end of its record to the interval" : "Past the interval at the end of its record"}:{" "}
-                    <b>{formatWithUnit(Math.abs(left), ut)}</b> (its record ends at {formatWithUnit(end.t, ut)})</p>
-                )}
+                {limit && <p className="m-0">{limit}</p>}
               </ResultSummary>
               <ResultDetails
                 rows={[
@@ -178,8 +181,8 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null,
               </ResultDetails>
               {model && !stale && ran && (
                 <div>
-                  <SaveAnalysisButton kind="overhaul_replace" defaultName={`Replace${name ? ` · ${name}` : ""}`}
-                    inputs={overhaulReplaceInputs(model, { cost_repair: ran.cr, cost_replace: ran.co, replace_only: true }, unit)} />
+                  <SaveAnalysisButton kind="overhaul_replace" defaultName={`Overhaul or replace${name ? ` · ${name}` : ""}`}
+                    inputs={overhaulReplaceInputs(model, { cost_repair: ran.cr, cost_replace: ran.co, replace_only: true }, unit, { either: true })} />
                 </div>
               )}
             </div>

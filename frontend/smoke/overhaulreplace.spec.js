@@ -83,10 +83,62 @@ for (const width of [1440, 400]) {
     const saved = side.getByRole("link", { name: "Open analysis" });
     const id = (await saved.getAttribute("href")).split("/").pop();
     await saved.click();
-    await expect(page.getByText("Replace every").first()).toBeVisible();
+    await expect(page.getByText("Overhaul or replace every").first()).toBeVisible();
     await expect(page.locator(".result-summary").first()).toContainText(/2,160/);
     await expectHealthy(page, problems, { label: "Overhaul interval kept and saved" });
     await request.delete(`/api/strategy/analyses/${id}`);
+  });
+
+  test(`one machine's repairs: Use this model leads to its overhaul interval, and the saved answer says the same (${width} px)`, async ({ page, request, problems }) => {
+    const times = [146, 178, 263, 264, 340, 420, 470, 520, 560, 610, 640, 690, 720, 760, 790, 830, 860, 880, 900, 930, 950, 970, 983];
+    const res = await request.post("/api/recurrent/models", {
+      multipart: { file: { name: "k101.csv", mimeType: "text/csv", buffer: Buffer.from("item,days\n" + times.map((t) => `K-101,${t}`).join("\n")) },
+        name: `K-101 repairs ${Date.now()}`, i: "item", x: "days", record_end: "1000", unit: "Days" },
+    });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    const model = await res.json();
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, `/models/recurrent/${model.id}`);
+    await page.getByRole("button", { name: "Use this model" }).click();
+    const list = page.getByRole("dialog", { name: "Use this model" });
+    await expect(list.getByRole("button", { name: /Project the growth/ })).toBeVisible();
+    await list.getByRole("button", { name: /Find the best overhaul interval/ }).click();
+    await expect(page).toHaveURL(/tab=overhaul/);
+    const side = page.locator(".rec-plan-side").filter({ has: page.getByLabel(/Overhaul or replacement cost/) });
+    await side.getByLabel(/Repair cost per failure/).fill("4000");
+    await side.getByLabel(/Overhaul or replacement cost/).fill("60000");
+    await side.getByRole("button", { name: /^Calculate/ }).click();
+    await expect(side).toContainText(/costed over 3 intervals \([\d,]+ days\)/);
+    // Where its record ends, in words and on the curve.
+    const ends = side.locator(".stat", { hasText: "its record ends at 1,000 days" });
+    await expect(ends).toContainText(/(From the end of its record to|Past) the interval/);
+    await expect(page.getByText("Record ends 1,000").first()).toBeVisible();
+    if (width < 700) {
+      const answer = await side.boundingBox();
+      const chart = await page.locator(".rec-plan-tool:not([hidden]) .js-plotly-plot").first().boundingBox();
+      expect(answer.y).toBeLessThan(chart.y);
+    }
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await shot(page, `overhaul-interval-${width}`, true);
+    const said = (await ends.textContent()).trim();
+    await side.getByRole("button", { name: "Save analysis" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+    const saved = side.getByRole("link", { name: "Open analysis" });
+    const id = (await saved.getAttribute("href")).split("/").pop();
+    await saved.click();
+    await expect(page.getByText("Overhaul or replace every").first()).toBeVisible();
+    await expect(page.locator(".result-summary").first()).toContainText(said);
+    await expect(page.getByText("Record ends 1,000").first()).toBeVisible();
+    // The other views of Plan ahead open from the same button, and the address follows the switch.
+    await open(page, `/models/recurrent/${model.id}?tab=overhaul`);
+    await page.getByRole("button", { name: "Use this model" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /Project the growth/ }).click();
+    await expect(page.getByRole("radio", { name: "Growth projection" })).toBeChecked();
+    await page.getByRole("radio", { name: "Overhaul interval" }).click();
+    await expect(page).toHaveURL(/tab=overhaul/);
+    await expectHealthy(page, problems, { label: "Use this model on a repairable model" });
+    await request.delete(`/api/strategy/analyses/${id}`);
+    await request.delete(`/api/recurrent/models/${model.id}`);
   });
 
   test(`a model on a position: Add a strategy…, save one, and its Strategy row appears (${width} px)`, async ({ page, request, problems }) => {

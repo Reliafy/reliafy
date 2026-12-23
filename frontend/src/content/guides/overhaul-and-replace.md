@@ -105,7 +105,9 @@ from the inputs, so it can be evidence for an RCM decision.
 On a repairable model's own page the same tool is under **Plan ahead →
 Overhaul and replace**, and **Overhaul interval** beside it answers from the two
 costs alone, with the range the fit allows and, for one unit, how far it is from
-the end of its record to the interval. On the Explorer's **Models** tab, a model's ⋯ menu
+the end of its record to the interval, marked on the curve too. **Use this model**,
+top right of the page, opens either. An answer saved from **Overhaul interval** keeps
+those labels: **Overhaul or replace every**. On the Explorer's **Models** tab, a model's ⋯ menu
 has **Add a strategy…**: the strategy tools for that kind of model open beside
 the tree, the position's class costs filled in where they're set. Once you save
 one there, the model has a **Strategy** row under it.

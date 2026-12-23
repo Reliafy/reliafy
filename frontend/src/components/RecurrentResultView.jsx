@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import RecurrentCalculator from "./RecurrentCalculator.jsx";
 import RecurrentAside, { CausesSide, GrowthModels } from "./RecurrentAside.jsx";
 import RecurrentRelease from "./RecurrentRelease.jsx";
@@ -48,6 +48,10 @@ export default function RecurrentResultView({
     setOwn(id);
     onTab?.(id);
   };
+  // A Plan ahead view asked for by its own id (a link, "Use this model") opens it whenever the ask changes; the
+  // switch above the views asks the same way, so the address says which one is open.
+  const askedPlan = asked.tab === "plan" ? asked.view : null;
+  useEffect(() => { if (askedPlan) setPlan(askedPlan); }, [askedPlan]);
   const label = name || r.model?.name || "Repairable model";
   const causes = (r.by_cause?.causes || []).length > 0;
   const [chosen, setChosen] = useState(() => r.by_cause?.causes?.[0]?.label ?? null);
@@ -150,7 +154,7 @@ export default function RecurrentResultView({
           ))}
           {tab === "plan" && plans.length > 1 && (
             <div className="mf-before rec-plan-bar">
-              <SegmentedControl size="sm" label="Plan ahead" value={planView} onChange={setPlan} options={plans} />
+              <SegmentedControl size="sm" label="Plan ahead" value={planView} onChange={(v) => { setPlan(v); setTab(v); }} options={plans} />
             </div>
           )}
         </>

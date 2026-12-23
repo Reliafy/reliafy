@@ -559,7 +559,7 @@ def optimal_overhaul_replace(
               "overhaul_restores": overhaul_restores, "unit": unit, "downtime_repair": downtime_repair,
               "downtime_overhaul": downtime_overhaul, "downtime_replace": downtime_replace,
               "downtime_cost": downtime_cost, "max_overhauls": max_overhauls, "form": form, "params": params}
-    live, data_end = None, None
+    live, data_end, one = None, None, False
     if model_id:
         user, db = _auth._caller(ctx), _db()
         owners = _auth._owners(user["uid"])
@@ -570,10 +570,11 @@ def optimal_overhaul_replace(
         live = recurrent_service.get_live_model(db, model_id, owners)
         inputs["unit"] = (doc.results or {}).get("unit") or unit or ""
         data_end = (doc.results or {}).get("end_of_observation")
+        one = (doc.results or {}).get("n_systems") == 1
     elif not (form and params):
         raise ToolError("Give model_id (a saved recurrent model) or form + params.")
     try:
-        out = overhaul_replace.from_inputs(inputs, live, data_end=data_end)
+        out = overhaul_replace.from_inputs(inputs, live, data_end=data_end, one_system=one)
     except fitting.FitError as exc:
         raise ToolError(str(exc)) from exc
     return _maybe_curve(out, include_curve)

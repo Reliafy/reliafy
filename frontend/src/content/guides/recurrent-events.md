@@ -401,7 +401,8 @@ same as the `analyse next_failure` tool's, and Download as Python prints them.
 **Plan ahead** holds the decisions, each where it applies. On a fit that isn't
 saved yet, Plan ahead is there too: its tools work on the saved model, so each
 asks you to **Save to plan ahead**, which saves the fit under its name and opens
-the model at that tool.
+the model at that tool. On a saved model, **Use this model**, top right, lists the
+same tools with a line on what each gives.
 
 - **Next failure** (imperfect repair): each system's chance of running a further
   time without failing, from where its own history leaves it.
@@ -435,7 +436,9 @@ the model at that tool.
   **Repair cost per failure** and the **Overhaul or replacement cost** (either
   leaves the system as good as new), with its 90% range. **Cost rate change
   against repairs only** is the percentage the optimum's cost rate differs from
-  repairing alone, with repairs only costed over the horizon shown under it. A software growth model's rate
+  repairing alone, with repairs only costed over the horizon shown under it (three intervals). For one
+  system, the curve also marks where its record ends. Where renewing at a set number of
+  failures costs less than at a set interval, that plan is given with its cost rate. A software growth model's rate
   falls, so overhauls never pay: it has no Overhaul interval or Overhaul and
   replace, and it can't be a block in a repairable RBD.
 

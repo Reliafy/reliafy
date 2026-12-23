@@ -43,6 +43,7 @@ from scipy.optimize import minimize_scalar
 
 from backend.fitting import FitError, _json_safe
 from backend.optional import left_out
+from backend.recurrent import failure_limit, renewed_at_end
 
 #: The most overhauls before a replacement searched by default (RePyability's own default is
 #: 20 periods; N overhauls is N + 1 periods).
@@ -351,12 +352,7 @@ def _run_to_failure(model, cr: float, cp: float) -> dict[str, Any]:
                 out.update(failure_count=1, cost_rate=cp / t1 if t1 > 0 else None,
                            expected_time=t1 if t1 > 0 and math.isfinite(t1) else None)
             else:
-                rep = _unit(model, cr, cp)
-                p = rep.optimal_failure_limit_policy()
-                n = int(p.failure_count)
-                at = float(rep.expected_time_to_nth_failure(n))
-                out.update(failure_count=n, cost_rate=float(p.cost_rate),
-                           expected_time=at if math.isfinite(at) else None)
+                out.update(failure_limit(_unit(model, cr, cp)))
     except (ValueError, ArithmeticError) as exc:
         out.update(cost_rate=None, reason=f"No long-run cost: {exc}")
     return out
@@ -398,10 +394,11 @@ INPUTS = ("cost_repair", "cost_overhaul", "cost_replace", "overhaul_restores", "
           "downtime_overhaul", "downtime_replace", "downtime_cost", "max_overhauls", "current_interval")
 
 
-def _from_the_fit(out: dict, fit, data_end) -> dict[str, Any]:
+def _from_the_fit(out: dict, fit, data_end, one_system: bool = False) -> dict[str, Any]:
     """What the fit says about the answer, as Plan ahead › Overhaul interval gives it: how far the
     replacement is past the longest record (``beyond_data``) and, for a unit that's only replaced, the
-    interval's 90% range from the fit's uncertainty (``interval_range``)."""
+    interval's 90% range from the fit's uncertainty (``interval_range``) and, when the fit is of one
+    system (``one_system``), where its record ends against the interval (``at_end``)."""
     from backend.recurrent import beyond_data
     from backend.recurrent_forecast import overhaul_range
 
@@ -414,6 +411,9 @@ def _from_the_fit(out: dict, fit, data_end) -> dict[str, Any]:
         except Exception:  # noqa: BLE001 - the interval stands without its range
             left_out("overhaul_replace._from_the_fit")
             more["interval_range"] = {"ci": None, "reason": "No range could be worked out for this fit."}
+        if one_system:
+            rep = _unit(_model(fit), out["costs"]["repair"], out["costs"]["replace"])
+            more["at_end"] = renewed_at_end(rep, data_end, out["best"]["cost_rate"])
     return {**out, **more}
 
 
@@ -427,11 +427,13 @@ def _same_model(params_or_model, fit) -> bool:
     return bool(np.allclose(got, own, rtol=1e-4, atol=0.0))
 
 
-def from_inputs(inputs: dict, live=None, *, fit=None, data_end=None) -> dict[str, Any]:
+def from_inputs(inputs: dict, live=None, *, fit=None, data_end=None, one_system: bool = False) -> dict[str, Any]:
     """Run it from an endpoint body or a saved analysis's inputs: the model is ``live`` (a saved
     repairable model, read by the caller) or ``form`` + ``params`` (crow_amsaa, duane, hpp,
     cox_lewis; params as numbers or ``{name, value}``). ``fit``: the fitted model those parameters came
-    from (``live`` is its own), for the interval's range; ``data_end`` where its record stops."""
+    from (``live`` is its own), for the interval's range; ``data_end`` where its record stops, ``one_system`` when it's one
+    system's. ``either`` in the inputs: the renewal is an overhaul or a replacement (Plan ahead › Overhaul
+    interval, the same sums), kept with the answer so it's worded as it was."""
     if live is not None:
         fit = live
     else:
@@ -443,7 +445,9 @@ def from_inputs(inputs: dict, live=None, *, fit=None, data_end=None) -> dict[str
         if fit is not None and not _same_model(live, fit):
             fit = None
     out = optimal_overhaul_replace(live, **{k: inputs.get(k) for k in INPUTS})
-    return out if fit is None else _from_the_fit(out, fit, data_end)
+    if inputs.get("either") and out.get("replace_only"):
+        out["either"] = True
+    return out if fit is None else _from_the_fit(out, fit, data_end, one_system)
 
 
 def headline(results: dict) -> str:

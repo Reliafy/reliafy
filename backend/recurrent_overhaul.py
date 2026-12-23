@@ -12,7 +12,7 @@ from backend.recurrent import (
 )
 
 
-def _at_end(rep, data_end, best: float) -> dict | None:
+def renewed_at_end(rep, data_end, best: float) -> dict | None:
     """Renewed at the age its record ends at (its age now, when it's still running): the cost rate, and
     how much above the lowest it is (%)."""
     if data_end is None or not np.isfinite(float(data_end)) or float(data_end) <= 0:
@@ -20,6 +20,24 @@ def _at_end(rep, data_end, best: float) -> dict | None:
     with np.errstate(all="ignore"):
         g = float(rep.cost_rate(float(data_end)))
     return {"t": float(data_end), "cost_rate": g, "above_pct": (g - best) / best * 100.0} if np.isfinite(g) else None
+
+
+def failure_limit(rep) -> dict:
+    """The best plan that counts failures instead of time: repair, then renew at the n-th failure (the best n),
+    with its cost rate and when that failure comes, on average (RePyability's failure-limit policy)."""
+    p = rep.optimal_failure_limit_policy()
+    n = int(p.failure_count)
+    at = float(rep.expected_time_to_nth_failure(n))
+    return {"failure_count": n, "cost_rate": float(p.cost_rate), "expected_time": at if np.isfinite(at) else None}
+
+
+def _limit_or_none(rep) -> dict | None:
+    """``failure_limit``, or None where it can't be worked out: the best interval stands without it."""
+    try:
+        with np.errstate(all="ignore"):
+            return failure_limit(rep)
+    except (ValueError, ArithmeticError):
+        return None
 
 
 def optimal_overhaul(model_or_params, cost_repair, cost_overhaul, t_max=None, horizon=None,
@@ -124,7 +142,8 @@ def optimal_overhaul(model_or_params, cost_repair, cost_overhaul, t_max=None, ho
         **base,
         "interval_range": spread,
         "beyond_data": beyond_data(t_star, data_end),
-        "at_end": _at_end(rep, data_end, g_star),
+        "at_end": renewed_at_end(rep, data_end, g_star),
+        "failure_limit": _limit_or_none(rep),
         "optimal": {
             "interval": t_star,
             "cost_rate": g_star,

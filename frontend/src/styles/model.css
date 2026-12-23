@@ -168,7 +168,8 @@
 .mapper button.link.rec-map-link { font-size: var(--fs-13); padding: 0; align-self: flex-start; min-height: 0; }
 .rec-map-note { margin: var(--space-2) 0 0; }
 @media (max-width: 720px) {
-  .detail-panel .aside.mf-side.rec-plan-side { width: auto; }
+  /* The costs and the answer before the chart they draw. */
+  .detail-panel .aside.mf-side.rec-plan-side { width: auto; order: -1; }
   .rec-plan-before { min-height: 160px; }
 }
 /* Every distribution on the same data, in the fit-statistics dialog (#293). */

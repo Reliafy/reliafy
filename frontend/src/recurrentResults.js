@@ -244,6 +244,14 @@ export function beyondDataWords(beyond, unit = "") {
     + "there, so the answer assumes the fitted trend carries on unchanged past them.";
 }
 
+// How long a unit that's never renewed is costed over: "3 intervals (2,840 days)" where it's a whole number of
+// them, else the time alone.
+export function horizonWords(horizon, interval, unit = "") {
+  const times = Number(horizon) / Number(interval);
+  const whole = Math.round(times);
+  return whole >= 2 && Math.abs(times - whole) < 0.01 ? `${whole} intervals (${formatWithUnit(horizon, unit)})` : formatWithUnit(horizon, unit);
+}
+
 // An optimal interval's 90% range from the fit: "18,500 hours to no upper limit"; null without one.
 export function intervalRangeText(range, unit = "") {
   const [lo, hi] = range?.ci || [];
@@ -341,6 +349,15 @@ export const REC_TAB_LABELS = {
 
 export const PLAN_LABELS = { next: "Next failure", release: "Release time", projection: "Growth projection", overhaul: "Overhaul interval",
   replace: "Overhaul and replace" };
+
+// What each view gives you, in a line, for "Use this model" (RepairableNextSteps.jsx).
+export const PLAN_STEPS = {
+  next: ["See when each system fails next", "Each system's next failure from where it is now, with its range."],
+  release: ["Find when to stop testing", "The cheapest time to release, from the cost of testing and of a fault found in use."],
+  projection: ["Project the growth", "Failures expected from here if the trend carries on, against a target."],
+  overhaul: ["Find the best overhaul interval", "How long to run between overhauls for the lowest cost, from a repair's cost and an overhaul's."],
+  replace: ["Plan overhauls and a replacement", "How often to overhaul, and after how many to replace, when an overhaul doesn't make it as good as new."],
+};
 
 // Whether the model was fitted to event data (not built from parameters).
 export const fittedToData = (r) => !r?.from_params && !!r?.mcf?.observed?.x?.length;
@@ -453,6 +470,13 @@ function shapeWords(r) {
   return `${growthSymbol(r)} ${withCi(`${formatNumber(d.value, { sig: 3 })}${per}`, ciText(d.ci) ? d.ci : null, ciLevelOf(r))}`;
 }
 
+// The same with the parameter's name before its symbol, for the line under a model's name.
+function namedShape(r) {
+  const words = shapeWords(r);
+  const name = { cox_lewis: "log-linear slope", duane: "growth shape" }[r?.model?.id] || "shape";
+  return words && `${name} ${words}`;
+}
+
 // The covariate with the largest effect: "site Inland: failures ×2.2 (1.37 to 3.4, 90% two-sided)", its
 // range rounded as on the Effects tab.
 function strongestCoefficient(r) {
@@ -488,7 +512,7 @@ export function recurrentAnswer(r, { saved = null } = {}) {
     if (soon?.median != null) add(`next failure: ${soon.system} in about ${withUnitR(soon.median, r)} (median)`);
   } else {
     add(r?.model?.id === "hpp" || r?.baseline?.id === "hpp" ? "Constant failure rate" : r?.model?.name);
-    add(fam === "regression" ? strongestCoefficient(r) : shapeWords(r));
+    add(fam === "regression" ? strongestCoefficient(r) : namedShape(r));
     if (r?.faults?.finite && r.faults.remaining != null) {
       add(`about ${withCi(`${formatNumber(r.faults.remaining, { sig: 3 })} faults left${r.faults.per_system ? " per system" : ""}`,
         ciText(r.faults.remaining_ci) ? r.faults.remaining_ci : null, ciLevelOf(r))}`);
