@@ -20,16 +20,17 @@ function RatesChart({ chart, name }) {
   const { predicted, rate, lower, upper } = chart;
   const fit = (v) => `${formatNumber(v, { sig: 4 })} FIT`;
   const data = [{
-    type: "scatter", mode: "markers", x: [predicted, rate], y: ["Predicted", "Field"], cliponaxis: false,
+    type: "scatter", mode: "markers+text", textposition: ["middle right", "top center"], x: [predicted, rate], y: ["Predicted", "Field"], cliponaxis: false,
     marker: { color: [INK, ACCENT], size: 11, symbol: ["diamond", "square"] },
     error_x: { type: "data", symmetric: false, color: DATA_INK, thickness: 1.5, width: 6, array: [0, upper - rate], arrayminus: [0, rate - lower] },
-    text: [fit(predicted), `${fit(rate)} (${formatNumber(lower, { sig: 4 })} to ${formatNumber(upper, { sig: 4 })})`],
-    hovertemplate: "%{y}: %{text}<extra></extra>",
+    text: [`  ${fit(predicted)}`, fit(rate)],
+    customdata: [fit(predicted), `${fit(rate)} (${formatNumber(lower, { sig: 4 })} to ${formatNumber(upper, { sig: 4 })})`],
+    hovertemplate: "%{y}: %{customdata}<extra></extra>",
   }];
   const layout = {
-    height: 170, showlegend: false, margin: { l: 10, r: 20, t: 10, b: 44 },
+    height: 220, showlegend: false, margin: { l: 10, r: 20, t: 10, b: 44 },
     xaxis: { title: { text: "Failure rate (FIT, per billion hours)" }, range: [0, 1.06 * Math.max(predicted, upper)] },
-    yaxis: { type: "category", automargin: true, autorange: "reversed", showgrid: false, ticks: "" },
+    yaxis: { type: "category", automargin: true, range: [1.6, -0.6], showgrid: false, ticks: "" },
     shapes: [referenceShape({ x: predicted, line: { dash: "dot" } })],
   };
   return <Plot data={data} layout={layout} download={`${name || "Prediction"} — against the field`} />;
@@ -87,7 +88,7 @@ export default function PredictionAgainstField({ results, name = "", id = null }
           <TextInput inputMode="numeric" value={typed.failures} onChange={(e) => setTyped((t) => ({ ...t, failures: e.target.value }))} />
         </Field>
         <Field size="compact" label="Total running time">
-          <QuantityInput type="text" chars={11} suffix="hours" placeholder="e.g. 9.1 million" value={typed.time}
+          <QuantityInput type="text" chars={11} suffix="hours" placeholder="e.g. 4.2 million" value={typed.time}
                          onChange={(v) => setTyped((t) => ({ ...t, time: v }))} />
         </Field>
         <Button type="submit" variant="secondary" size="sm" disabled={!ready || busy}>{busy ? "Comparing…" : "Compare"}</Button>
@@ -95,7 +96,8 @@ export default function PredictionAgainstField({ results, name = "", id = null }
       {error && <InlineError>{error}</InlineError>}
       {seen && (
         <>
-          <div className="pred-field-chart"><RatesChart chart={seen.chart} name={name} /></div>
+          <div className="pred-field-pair">
+            <div className="pred-field-chart"><RatesChart chart={seen.chart} name={name} /></div>
           <div className="maint-scroll pred-field-scroll">
             <table className="table table-numbers">
               <thead>
@@ -115,6 +117,7 @@ export default function PredictionAgainstField({ results, name = "", id = null }
                 ))}
               </tbody>
             </table>
+          </div>
           </div>
           <p className="text-muted sm m-0">
             In brackets: exact {LEVEL_TEXT} two-sided intervals (chi-square), for a constant rate watched for a set time: the range chance alone allows. The predicted rate has no interval.
