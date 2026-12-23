@@ -539,6 +539,24 @@ def test_a_personal_workspaces_owner_is_told_at_a_verified_address_only(db, rece
     assert mails == ["owner@example.org"]
 
 
+@pytest.mark.parametrize("workspace, name, said", [
+    ("team:t1", "Crew", 'from the team "Crew" to tool.example.'),
+    # Plain text, so nothing is turned into HTML; a name never starts a line of its own.
+    ("team:t1", "R&D <b>\r\nBcc: x@example.org", 'from the team "R&D <b> Bcc: x@example.org" to tool.example.'),
+    ("team:t1", "N" * 300, f'from the team "{"N" * 79}…" to tool.example.'),
+    ("owner", None, "from your personal workspace to tool.example.")])
+def test_the_email_names_the_workspace(db, receiver, mails, monkeypatch, workspace, name, said):
+    from backend.services import email as email_service
+
+    sent = []
+    monkeypatch.setattr(email_service, "send", lambda to, subject, body, **kw: sent.append((body, kw)))
+    db.teams.insert_one({"_id": "t1", "name": name, "owner_uid": "owner", "members": [{"uid": "owner", "role": "owner"}]})
+    goes_off(db, workspace, made_by="left")
+    [(body, more)] = sent
+    assert body.splitlines()[0] == f"Reliafy has stopped sending maintenance events {said}"
+    assert more == {}  # no HTML part
+
+
 @pytest.mark.parametrize("first", [{"role": "member"}, {"role": "owner", "disabled": True}])
 def test_another_administrator_is_told_once_the_first_has_stopped(db, receiver, mails, first):
     """A server with its own accounts: the first administrator stays the team's owner on record."""

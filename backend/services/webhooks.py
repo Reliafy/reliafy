@@ -397,6 +397,16 @@ def _runs(db, owner: str) -> str | None:
     return team["owner_uid"] if team.get("owner_uid") in here else next(iter(here), None)
 
 
+def _workspace_words(db, owner: str) -> str:
+    """The workspace in an email's sentence. A team's name is its owner's typing: one line of it."""
+    from backend.services import email as email_service
+
+    if not owner.startswith("team:"):
+        return "your personal workspace"
+    team = db.teams.find_one({"_id": owner[len("team:"):]}, {"name": 1}) or {}
+    return f'the team "{email_service.clean_text(team.get("name"))}"'
+
+
 def _tell(db, doc: dict, reason: str) -> None:
     from backend.services import email as email_service, email_trust
 
@@ -408,7 +418,8 @@ def _tell(db, doc: dict, reason: str) -> None:
     host = urlsplit(doc["url"]).netloc
     email_service.send(
         to, f"Your Reliafy webhook to {host} is off",
-        f"Reliafy has stopped sending to {host}.\n\n{reason}\n\n"
+        f"Reliafy has stopped sending maintenance events from {_workspace_words(db, doc['owner_id'])} to {host}."
+        f"\n\n{reason}\n\n"
         f"Nothing is lost: when you turn it back on you can carry on from where it stopped, or start from "
         f"then.\n\n{email_service._app_url('/settings?tab=webhooks')}\n\n— Reliafy")
 
