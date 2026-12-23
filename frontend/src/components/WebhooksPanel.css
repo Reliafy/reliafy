@@ -3,7 +3,7 @@
 .wh-scroll { position: relative; }
 .wh-scroll .table { min-width: 600px; }
 .wh-acts { width: 56px; }
-.wh-host { text-align: left; }
+.wh-scroll .link { text-align: left; }
 .wh-note { display: block; }
 .wh-when { white-space: nowrap; }
 .wh-tries, .wh-how { margin: 0; padding-left: var(--space-4); }

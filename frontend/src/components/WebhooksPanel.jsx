@@ -146,7 +146,7 @@ export default function WebhooksPanel() {
                       <tr key={w.id} className={canManage ? "is-clickable" : undefined} aria-current={w.id === openId || undefined}
                           onClick={canManage ? () => setOpenId(w.id === openId ? null : w.id) : undefined}>
                         <td title={w.url || undefined}>
-                          {canManage ? <button type="button" className="link wh-host" aria-expanded={w.id === openId}>{w.host}</button> : w.host}
+                          {canManage ? <button type="button" className="link" aria-expanded={w.id === openId}>{w.host}</button> : w.host}
                         </td>
                         <td>
                           <Chip tone={state.tone}>{state.label}</Chip>
