@@ -569,9 +569,10 @@ export function taskWithInterval(r) {
 
 // A second task for a mode whose consequence is only a cost (operational or
 // non-operational) should earn its place: on a cost consequence each task of a
-// combination must pay for itself over time.
+// combination must pay for itself over time. Not while the decision's own task is only named
+// (an import with no interval): the form is setting that one, not a second.
 export function secondTaskHint(r) {
-  const tasks = tasksOf(r?.ref);
+  const tasks = tasksOf(r?.ref).filter((t) => t.id || t.interval != null);
   if (!tasks.length || !["operational", "non_operational"].includes(r.ref.consequence)) return null;
   const first = tasks[0].name || tasks[0].text || "the first task";
   return `What does this catch that “${first}” doesn't? Say why in the notes and rationale.`;

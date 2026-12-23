@@ -98,6 +98,8 @@ test("the Task cell says how many more tasks a mode has; a second task on a cost
   assert.match(secondTaskHint(row(two)), /What does this catch that “Weekly pH check” doesn't\?/);
   assert.equal(secondTaskHint(row({ ...two, consequence: "safety" })), null);
   assert.equal(secondTaskHint(row({ ...two, decision: null })), null);
+  // A decision that only names its task (an import with no interval): the form sets that one, so there's no first.
+  assert.equal(secondTaskHint(row({ ...two, decision: { outcome: "fixed_interval", task: "Replace the diaphragm" } })), null);
   // One task, or an older read with only the decision's task: nothing more.
   const one = { ...two, decision: { ...two.decision, tasks: two.decision.tasks.slice(0, 1) } };
   assert.equal(taskWithInterval(row(one)), "Weekly pH check · every 1 week");
