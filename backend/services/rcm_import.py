@@ -58,7 +58,7 @@ IMPORTED = "Imported"
 FIELDS = [
     {"id": "position", "label": "Position",
      "help": "Optional: which position each row is on, inside the one you import onto: its name, its tag, or its "
-             "path (“HLP-02 › Pump › Mechanical seal”). Blank cells carry down.",
+             "path (“Escalator 3 › Drive unit › Step chain”). Blank cells carry down.",
      "synonyms": ["position", "position path"]},
     {"id": "function", "label": "Function",
      "help": "What the asset must do. Blank cells carry down from the row above.",

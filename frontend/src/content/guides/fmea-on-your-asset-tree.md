@@ -36,7 +36,7 @@ row each, the way an FMEA worksheet reads.
    **Add function**. Say what the position must do: *Pump 500 litres a minute to the
    header tank*.
 2. In the function's row menu choose **Add failure mode**, and say what goes wrong:
-   *Seal leaks*, *Bearing seizes*. The function's **Details** lists its failure modes
+   *Strainer blocks*, *Drive belt slips*. The function's **Details** lists its failure modes
    too, with an add row at the end of the list.
 3. Open a failure mode to fill in the rest beside the table, or double-click a cell to
    edit it in place. **Tab** keeps what you typed and moves to the next cell, so a row
@@ -44,8 +44,8 @@ row each, the way an FMEA worksheet reads.
 
 The columns beside the tree are the worksheet:
 
-- **Cause** — what brings the failure mode about: *bearing wear from dust
-  ingress*.
+- **Cause** — what brings the failure mode about: *leaves carried in
+  from the pond*.
 - **Local effect**, **Next higher effect**, **End effect** — what happens at the
   position itself, at the assembly above it, and to the whole system or
   mission.

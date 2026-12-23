@@ -37,18 +37,18 @@ design.
 The five levels under a position are the ones classic RCM uses, and the tasks
 that answer them:
 
-- **Function** — what the position must do: *Pump cooling water to the heat
-  exchangers*.
+- **Function** — what the position must do: *Carry passengers up to the
+  platform*.
 - **Performance standard** — how well it must do it, one parameter and one
-  limit each: *At least 40 L/s*. A function may have several;
-  each is a row under the function. A function with none has its functional
+  limit each: *At least 0.5 m/s*. A function may have several; each is a row
+  under the function. A function with none has its functional
   failures right under it.
 - **Functional failure** — how it fails to do it, nested under the performance standard
-  it is the loss of: *Flow below 40 L/s*. A total loss, or a failure
+  it is the loss of: *Slower than 0.5 m/s*. A total loss, or a failure
   not tied to one performance standard yet, sits under a grey **No performance standard** row.
-- **Failure mode** — what causes that failure: *Impeller worn*.
+- **Failure mode** — what causes that failure: *Step chain stretched*.
 - **Task** — what's done about it, one row for each task of the failure mode's
-  decision: *Check flow against the pump curve*, its kind (*On condition*) in
+  decision: *Measure the chain's stretch*, its kind (*On condition*) in
   the Decision column and how often (*every 3 months*) in the Task column. A task
   that serves several failure modes has a row under each of them, marked
   **Serves N here** (N failure modes on this position or inside it); one done on a work package's visits is marked **In:** and
@@ -715,8 +715,8 @@ failure mode, with each decision's evidence and status and every row's notes,
 in the same layout the import reads.
 
 A **Position** column says which position each row is on, by name, tag or path
-(*HLP-02 › Pump › Mechanical seal*), so one file covers a pump, its seal and
-its bearing. The export writes it. The preview says how much goes on each
+(*Escalator 3 › Drive unit › Step chain*), so one file covers an escalator, its drive and
+its chain. The export writes it. The preview says how much goes on each
 position, and a name it can't find there is a row to fix before anything is
 added.
 
@@ -724,12 +724,12 @@ added.
 
 ### Copy an RCM: the same analysis on like positions
 
-Four pumps that fail the same way need the analysis written once:
+Six escalators that fail the same way need the analysis written once:
 
-1. On the pump that has it, choose **Export CSV** in its row menu.
-2. On the next pump, choose **Import worksheet…** and pick that file.
-3. Check the preview (*The sheet is for “High-lift pump HLP-01”: each row goes
-   on the same place in High-lift pump HLP-02*), then press **Add to “…”**.
+1. On the escalator that has it, choose **Export CSV** in its row menu.
+2. On the next escalator, choose **Import worksheet…** and pick that file.
+3. Check the preview (*The sheet is for “Escalator 1”: each row goes
+   on the same place in Escalator 2*), then press **Add to “…”**.
 
 **What comes with it:** functions, performance standards, functional failures,
 failure modes and their causes, effects, FME(C)A scores, decisions, notes, and
@@ -739,10 +739,10 @@ consumables, permits, downtime and cost).
 **What doesn't:** the evidence linked to a decision, life models, the measuring
 point a check reads, counters and readings, when each task was last done, and
 work packages. The preview lists the measuring points and the evidence under
-**Not brought**. Once the rows are in, it offers this pump's own measuring
+**Not brought**. Once the rows are in, it offers this escalator's own measuring
 points, each with a name, unit and alarm limits filled in from the file: change
 what differs and press **Add**, or **Not now**. Link the rest yourself: a task
-counted in hours needs an hours counter on the pump it's on.
+counted in hours needs an hours counter on the escalator it's on.
 
 The file's last columns say what each check reads (**Measuring point**,
 **Measuring unit**, **Alarm above**, **Alarm below**) and what its interval was
@@ -752,7 +752,7 @@ and **Not in that cost** lists hours with no trade rate and parts with no price.
 On the copy, **Interval
 based on** says the same from the notes until you work it out there.
 
-Each pump then has its own copy. Changing one later doesn't change the others.
+Each escalator then has its own copy. Changing one later doesn't change the others.
 
 ### Start from the plan you have
 
@@ -858,7 +858,7 @@ can drag rows in the RCM table to rearrange it:
 - **A performance standard** onto another function, on any position. It takes
   everything under it: the functional failures that breach it, their failure
   modes, decisions and tasks. The label says what moves, for example "the
-  performance standard “At least 50 L/s” and its 3 functional failures". Drop it above or
+  performance standard “At least 0.5 m/s” and its 3 functional failures". Drop it above or
   below another performance standard to change the order.
 - **A functional failure** onto another function, onto a performance standard (it then
   breaches that one) or onto **No performance standard**, or above or below another

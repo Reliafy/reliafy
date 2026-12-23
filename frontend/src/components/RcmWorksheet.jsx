@@ -1052,7 +1052,7 @@ function InsideList({ r, kids, ops, readOnly, addLabel, addStart, status = null,
           {add.open && (
             <InlineAddRow add={add} as="li" className="rw-knew" lead={<LevelIcon type={kind} />}
                           label={failures ? "New functional failure" : "New failure mode"}
-                          placeholder={failures ? (r.type === "std" ? "e.g. pH above 7.8" : "e.g. No flow at all") : "e.g. Impeller worn"} />
+                          placeholder={failures ? (r.type === "std" ? "e.g. pH above 7.8" : "e.g. No flow at all") : "e.g. Handrail split"} />
           )}
         </ul>
       )}

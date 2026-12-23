@@ -82,12 +82,12 @@ and below it (the heading's **…** has the first three too):
   the reference, its permits and its downtime.
 - **Support equipment**: each tool once, with the tasks that use it, how
   many are needed at once and how many times a year it's used. **Uses a year are
-  for** says whose: *one FT-90 skid* on a product, the asset's name on an asset.
+  for** says whose: *one E-200 escalator* on a product, the asset's name on an asset.
 - **Parts list**: on a product, every part with how many go into one.
 - **Everything, one workbook**: all of these in one Excel file, a sheet each, with
   the RCM and FME(C)A worksheet. The RCM and FME(C)A tabs' **Export** has it too.
 
-The first three end with **Position path**, such as *FT-90 skid › Pump set 1*: the
+The first three end with **Position path**, such as *E-200 escalator › Drive unit*: the
 same words as **Position** on the RCM and FME(C)A worksheet, so the files join on it.
 
 ### Import the plan you have

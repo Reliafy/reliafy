@@ -34,7 +34,7 @@ export default function AddFunctionModal({ position, loose = [], onAdd, onClose 
             <TextInput value={v.standard} autoComplete="off" readOnly={busy} onChange={put("standard")} placeholder="One parameter and one limit, e.g. pH 7.2-7.8" />
           </Field>
           <Field label="How does it fail to do it?" optional>
-            <TextInput value={v.failure} autoComplete="off" readOnly={busy} onChange={put("failure")} placeholder="A functional failure, e.g. Delivers less than 10 L/s" />
+            <TextInput value={v.failure} autoComplete="off" readOnly={busy} onChange={put("failure")} placeholder="A functional failure, e.g. Slower than 0.5 m/s" />
           </Field>
           {loose.length > 0 && t.failure && (
             <Checkbox checked={v.take} disabled={busy} onChange={(e) => setV((x) => ({ ...x, take: e.target.checked }))}
@@ -42,7 +42,7 @@ export default function AddFunctionModal({ position, loose = [], onAdd, onClose 
                         : `Put its ${formatCount(loose.length)} failure modes not under one yet under it`} />
           )}
           <Field label="What causes that?" optional>
-            <TextInput value={v.mode} autoComplete="off" readOnly={busy} onChange={put("mode")} placeholder="A failure mode here, e.g. Bearing seizes" />
+            <TextInput value={v.mode} autoComplete="off" readOnly={busy} onChange={put("mode")} placeholder="A failure mode here, e.g. Handrail splits" />
           </Field>
         </>
       )}
