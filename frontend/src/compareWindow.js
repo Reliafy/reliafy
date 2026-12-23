@@ -1,3 +1,4 @@
+import { csvNumber } from "./csv.js";
 import { formatCount, formatDecimals, formatNumber, formatRange, formatWithUnit } from "./format.js";
 import { unitInText } from "./components/unitText.js";
 import { calendarUnit } from "./friendlyTime.js";
@@ -148,7 +149,7 @@ export function chartFloor(groups) {
 
 // The comparison as a file: one row per group, every range's ends naming their level, the failure rate as the
 // page quotes it (percent a year, per million hours), then the tests, each pair's own and where a pair's
-// rates swap (csv.js's toCsv takes rows of cells).
+// rates swap (csv.js's toCsv takes rows of cells). Counts go whole; the rest is rounded as every CSV's is.
 export function comparisonRows(result) {
   const u = result.unit ? ` (${result.unit})` : "";
   const level = `${Math.round((result.ci_level ?? 0.9) * 100)}%`;
@@ -169,13 +170,13 @@ export function comparisonRows(result) {
     const w = g.weibull || {};
     return [g.group, g.units, g.failures, g.failed_by_tau, g.failed_by_tau_upper, ...pair(failed[g.group]), ...(result.windows ? [g.median_from] : []), g.median, g.rmst, g.rmst_lower,
       g.rmst_upper, ...pair(life[g.group]), quoted(g.rate?.value), ...(g.rate?.ci || [null, null]).map(quoted), w.beta, ...(w.beta_ci || [null, null]), w.alpha, ...(w.alpha_ci || [null, null]), w.b10, w.b10_lower]
-      .map((v) => v ?? "");
+      .map((v, i) => (i < 3 ? v : csvNumber(v)) ?? "");
   });
   return [head, ...rows, [], ["Test", "Chi-squared", "Degrees of freedom", "p-value"],
-    ...(result.tests || []).map((t) => [t.label, t.statistic, t.dof, t.p_value]),
-    ...(result.trend ? [[`Log-rank for trend (scores: ${result.trend.scores})`, result.trend.statistic, result.trend.dof, result.trend.p_value]] : []),
+    ...(result.tests || []).map((t) => [t.label, csvNumber(t.statistic), t.dof, csvNumber(t.p_value)]),
+    ...(result.trend ? [[`Log-rank for trend (scores: ${result.trend.scores})`, csvNumber(result.trend.statistic), result.trend.dof, csvNumber(result.trend.p_value)]] : []),
     ...(pairs.length ? [[], ["Pair (log-rank)", "Chi-squared", "p-value", `p-value, ${result.pairwise.method}-adjusted`],
-      ...pairs.map((p) => [`${p.a} vs ${p.b}`, p.statistic, p.p_value, p.p_adjusted])] : []),
+      ...pairs.map((p) => [`${p.a} vs ${p.b}`, csvNumber(p.statistic), csvNumber(p.p_value), csvNumber(p.p_adjusted)])] : []),
     ...(result.swaps?.length ? [[], ["Failure rates swap", `At${u}`, "Fails faster before", "Fails faster after"],
-      ...result.swaps.map((s) => [`${s.a} vs ${s.b}`, s.at, s.faster_before, s.faster_after])] : [])];
+      ...result.swaps.map((s) => [`${s.a} vs ${s.b}`, csvNumber(s.at), s.faster_before, s.faster_after])] : [])];
 }

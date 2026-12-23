@@ -61,7 +61,7 @@ test("a comparison downloads as one row per group, with its Weibull, then the te
     groups: [
       { group: "A", units: 400, failures: 40, median: null, rmst: 22.1, rmst_lower: 21.8, rmst_upper: 22.4, failed_by_tau: 0.184,
         failed_by_tau_upper: 0.226, rate: { value: 0.0021, ci: [0.0016, 0.0027] }, weibull: { beta: 1.57, beta_ci: [1.26, 1.96], alpha: 64.4, alpha_ci: [50, 80], b10: 15.3, b10_lower: 13.4 } },
-      { group: "B", units: 400, failures: 1, rmst: 21.2, weibull: { reason: "needs at least 2 failures" } },
+      { group: "B", units: 12345, failures: 1, rmst: 21.200123456789, weibull: { reason: "needs at least 2 failures" } },
     ],
     rmst_differences: [{ group: "B", difference: -0.9, lower: -1.5, upper: -0.3 }],
     failed_by_tau_differences: [{ group: "B", difference: 0.09, lower: 0.016, upper: 0.165 }],
@@ -71,6 +71,9 @@ test("a comparison downloads as one row per group, with its Weibull, then the te
   assert.equal(head.length, b.length);
   assert.equal(a[head.indexOf("Weibull shape β")], 1.57);
   assert.equal(b[head.indexOf("Weibull shape β")], "");
+  // A count goes whole; what was worked out has 4 significant figures.
+  assert.equal(b[head.indexOf("Units")], 12345);
+  assert.equal(b[head.indexOf("Average life within 24 (months)")], 21.2);
   assert.equal(a[head.indexOf("Failures a year (% of units): 90% upper")], 0.0027 * 1200); // as the page quotes it
   assert.equal(b[head.indexOf("Failed by 24 (months), difference from A: 90% lower")], 0.016);
   assert.equal(new Set(head).size, head.length); // no two columns share a name
