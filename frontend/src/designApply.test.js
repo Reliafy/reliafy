@@ -69,8 +69,8 @@ test("the dry run's first dates: a row per task, in date order", () => {
   const spread = [...four.map((first, i) => ({ name: "Service", serial: `SN-${i + 1}`, first })).reverse(),
     { name: "Flush", serial: "SN-1", first: "2027-02-01" }];
   assert.deepEqual(spreadRows(spread), [
-    { name: "Flush", dates: "1 Feb 2027 (SN-1)" },
-    { name: "Service", dates: "1 Feb 2027 (SN-1), 24 Feb 2027 (SN-2), 19 Mar 2027 (SN-3), 10 Apr 2027 (SN-4)" },
+    { name: "Flush", dates: ["1 Feb 2027 (SN-1)"] },
+    { name: "Service", dates: ["1 Feb 2027 (SN-1)", "24 Feb 2027 (SN-2)", "19 Mar 2027 (SN-3)", "10 Apr 2027 (SN-4)"] },
   ]);
   assert.deepEqual(spreadRows(), []);
 });

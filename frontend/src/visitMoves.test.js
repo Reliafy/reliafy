@@ -99,6 +99,7 @@ test("one a law requires says so, and is ticked first", () => {
 });
 
 test("what a deferral and a skip will do is said first", () => {
+  assert.equal(dueText({ ...VISIT, due: "2027-01-30" }), "Due 30 Jan 2027. It was first due 23 Jan 2027.");
   const job = { ...VISIT, work_order: { id: "w", number: 12 }, on_time_until: "2027-01-26" };
   assert.equal(deferEffect(job), "Job #12 moves with it. Lists and counts go by the new date. On the record it's on time only if it's done by 26 Jan 2027.");
   assert.equal(skipEffect(job), "The one due 23 Jan 2027 isn't held, and counts as missed. The next one is due 23 Feb 2027. Job #12 is cancelled.");

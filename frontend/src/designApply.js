@@ -45,13 +45,13 @@ export function applyProblem({ items = 0, changes = 0, rev = "", sameRev = true 
 export const canSpread = (changes = [], ticked = new Set(), items = 0) => items > 1
   && changes.some((c) => ticked.has(c.key) && (c.kind === "task_added" || c.kind === "position_added"));
 
-// The dry run's first dates, a row per task: {name, dates: "1 Feb 2027 (SN-1), 24 Feb 2027 (SN-2)"}.
+// The dry run's first dates, a row per task: {name, dates: ["1 Feb 2027 (SN-1)", "24 Feb 2027 (SN-2)"]}.
 export function spreadRows(spread = []) {
   const byName = new Map();
   for (const r of [...spread].sort((a, b) => a.name.localeCompare(b.name) || a.first.localeCompare(b.first))) {
     byName.set(r.name, [...(byName.get(r.name) || []), `${formatDate(r.first)}${r.serial ? ` (${r.serial})` : ""}`]);
   }
-  return [...byName].map(([name, dates]) => ({ name, dates: dates.join(", ") }));
+  return [...byName].map(([name, dates]) => ({ name, dates }));
 }
 
 export const applyLabel = (items) => `Apply to ${n(items, "item")}`;

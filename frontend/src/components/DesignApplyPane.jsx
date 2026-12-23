@@ -142,7 +142,11 @@ function DryRun({ check, onFollow }) {
       {check.spread?.length > 0 && (
         <Section title="First dates" count={check.spread.length} id="design-first-dates">
           <ul className="dap-list">
-            {spreadRows(check.spread).map((r) => <li key={r.name}>{r.name}<span className="text-muted sm"> · {r.dates}</span></li>)}
+            {/* Each date with its serial stays on one line. */}
+            {spreadRows(check.spread).map((r) => (
+              <li key={r.name}>{r.name}
+                <Cluster className="text-muted sm">{r.dates.map((d) => <span key={d}>{d}</span>)}</Cluster></li>
+            ))}
           </ul>
         </Section>
       )}

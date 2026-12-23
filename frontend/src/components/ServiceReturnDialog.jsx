@@ -53,6 +53,7 @@ export default function ServiceReturnDialog({ id, name, kind = "positions", onCl
 function Rows({ title, rows, back, onPick }) {
   if (!rows.length) return null;
   const shown = rows.slice(0, SHOWN);
+  const late = (r) => (r.date && r.date < back ? <Chip tone="danger">late</Chip> : null);
   return (
     <Section title={title} count={rows.length}>
       <div className="maint-scroll">
@@ -63,12 +64,12 @@ function Rows({ title, rows, back, onPick }) {
               <tr key={r.task_id}>
                 <td>{r.name}<div className="text-muted sm">{r.subject?.name}</div></td>
                 <td>
-                  {r.only_keep ? <>{r.date ? formatDate(r.date) : "No date"}<div className="text-muted sm">{r.only_keep}</div></> : (
+                  {r.only_keep ? <>{r.date ? formatDate(r.date) : "No date"} {late(r)}<div className="text-muted sm">{r.only_keep}</div></> : (
                     <Select value={r.what} aria-label={`${r.name} on ${r.subject?.name}`} onChange={(e) => onPick(r.task_id, e.target.value)}>
                       {rowChoices(r).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                     </Select>
                   )}
-                  {r.date && r.date < back && <Chip tone="danger">late</Chip>}
+                  {!r.only_keep && <> {late(r)}</>}
                 </td>
               </tr>
             ))}
