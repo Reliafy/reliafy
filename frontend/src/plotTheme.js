@@ -143,6 +143,8 @@ const insidePlot = (l) => !!l && l.y >= 0 && l.y <= 1 && l.x >= 0 && l.x <= 1;
 // A phone's plot is about 40 characters wide: a longer x-axis title ran out of the picture at both ends,
 // so it goes on to more lines there. One with lines of its own is left as it is.
 const TITLE_CHARS = 40;
+// Names down the side (a category axis) take about a third of that width.
+const TITLE_CHARS_BESIDE_NAMES = 26;
 export function wrapTitle(text, most = TITLE_CHARS) {
   if (typeof text !== "string" || text.length <= most || text.includes("<")) return text;
   const lines = [""];
@@ -174,9 +176,10 @@ export function themedLayout(layout = {}, { narrow = false } = {}) {
   // On a phone a legend inside the plot covers the points beside it: it goes above, as every other one.
   if (narrow && insidePlot(layout.legend)) merged.legend = BASE_LAYOUT.legend;
   if (narrow) {
+    const most = merged.yaxis?.type === "category" ? TITLE_CHARS_BESIDE_NAMES : TITLE_CHARS;
     for (const k of Object.keys(merged)) {
       const title = AXIS_KEY.test(k) && k.startsWith("x") ? merged[k]?.title : null;
-      if (title?.text) merged[k] = { ...merged[k], title: { ...title, text: wrapTitle(title.text) } };
+      if (title?.text) merged[k] = { ...merged[k], title: { ...title, text: wrapTitle(title.text, most) } };
     }
     // Fixed ticks (probability paper) ignore nticks: keep every k-th on x.
     for (const k of Object.keys(merged)) {

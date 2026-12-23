@@ -270,6 +270,8 @@ test("on a phone a long x-axis title goes on to a second line; elsewhere, and a 
   assert.equal(themedLayout(layout).xaxis.title.text, text);
   const phone = themedLayout(layout, { narrow: true });
   assert.equal(phone.xaxis.title.text, "Time (Days) · simulated A(t), smoothed<br>over ≈ 18 days");
+  const beside = { xaxis: { title: { text: "Hazard ratio: the failure rate × (1 = no effect)" } }, yaxis: { type: "category" } };
+  assert.equal(themedLayout(beside, { narrow: true }).xaxis.title.text, "Hazard ratio: the failure<br>rate × (1 = no effect)");
   assert.equal(phone.xaxis.title.standoff, 10); // the theme's own title settings stay
   assert.equal(phone.yaxis.title.text, "Availability");
   assert.equal(layout.xaxis.title.text, text); // the caller's layout isn't changed
