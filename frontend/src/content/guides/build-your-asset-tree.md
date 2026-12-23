@@ -237,6 +237,11 @@ earlier one is left alone (the preview says so).
 
 ### Item classes
 
+The Explorer's **Classes** arrangement goes by the class of the item fitted, not
+the position's own class. Positions with nothing fitted, or an item with no
+class, are under **No item class**; its Summary lists the position classes they
+have, each a link to that class's page.
+
 An import makes the item classes the file names, and an Excel export has a Classes sheet.
 An item class nobody uses any more (one an import made by mistake, say) can be
 retired: on the Explorer's **Classes** tab switch on **Show all classes**, then

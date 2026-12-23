@@ -91,7 +91,7 @@ test("model, mission and phase rows: Unlink… and Delete… are red and last", 
 });
 
 test("a heading row has no menu of greyed items: none at all, or only what it can do", () => {
-  const g = explorerRowMenu({ key: "g", type: "group", ref: { name: "No class" }, kids: ["a"] }, [...isolateItems({ key: "g", type: "group", kids: ["a"] }, { can: false }), ...pin]);
+  const g = explorerRowMenu({ key: "g", type: "group", ref: { name: "No item class" }, kids: ["a"] }, [...isolateItems({ key: "g", type: "group", kids: ["a"] }, { can: false }), ...pin]);
   assert.deepEqual(g, []);
   // An RCM placeholder keeps its add, and nothing greyed.
   const nofail = explorerRowMenu({ key: "nf", type: "nofail", ref: {}, kids: [] }, [{ id: "add-fail", label: "Add functional failure…" }]);
