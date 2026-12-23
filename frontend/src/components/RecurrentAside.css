@@ -2,7 +2,7 @@
    view's cause rows pick a band, so they're toggle buttons laid out as the Panel's ruled rows. */
 .rec-causes { display: flex; flex-direction: column; }
 button.rec-cause-row {
-  display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); width: 100%; min-height: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--space-0-5) var(--space-3); width: 100%; min-height: 0;
   padding: var(--space-3) var(--space-4); margin: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0;
   font-size: var(--fs-13); line-height: var(--lh-13);
   text-align: left; cursor: pointer;
@@ -13,7 +13,13 @@ button.rec-cause-row:focus-visible { outline: none; box-shadow: var(--focus-ring
 button.rec-cause-row.on { background: var(--accent-subtle); }
 .rec-cause-k { color: var(--text-secondary); min-width: 0; overflow-wrap: anywhere; }
 button.rec-cause-row.on .rec-cause-k { color: var(--text); font-weight: 500; }
-.rec-cause-v { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+/* The second line has the row's whole width: a long cause name ran into it beside it. */
+.rec-cause-more { grid-column: 1 / -1; }
 @media (max-width: 720px) {
   button.rec-cause-row { min-height: var(--control-touch); }
+}
+/* A software growth model's chart names every model fitted beside it: on a phone the legend takes five lines,
+   so the chart is taller by them. */
+@media (max-width: 720px) {
+  .rec-growth-plot .plot-fill { height: 440px; }
 }

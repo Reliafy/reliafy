@@ -1,4 +1,4 @@
-import { postJson, request } from "../core.js";
+import { patchJson, postJson, putJson, request } from "../core.js";
 
 // Restarts (Reliafy Maintenance): what finishing a task restarts, a restart by hand, what closing
 // a job would move, and a counter's meter replaced.
@@ -9,7 +9,7 @@ export function getTaskRestarts(id) {
 }
 // {links: [{kind: "task"|"package", id}], everything, on_problem, on_not_done}
 export function setTaskRestarts(id, body) {
-  return postJson(`/api/maintenance/tasks/${encodeURIComponent(id)}/restarts`, body, { method: "PUT" });
+  return putJson(`/api/maintenance/tasks/${encodeURIComponent(id)}/restarts`, body);
 }
 // A task, a package or everything on a position, from a day or a reading; dry_run shows what would move.
 export function restartSchedule(body) {
@@ -24,7 +24,7 @@ export function recordMeterReplaced(id, body) {
   return postJson(meterPath(id), body);
 }
 export function correctMeterReplaced(id, body) {
-  return postJson(meterPath(id), body, { method: "PATCH" });
+  return patchJson(meterPath(id), body);
 }
 export function undoMeterReplaced(id, reason) {
   return postJson(`${meterPath(id)}/undo`, { reason });

@@ -72,6 +72,15 @@ export function pickerGroups(options, covariateList) {
   return [...groups, ["More models", options.filter((d) => d.more)]].filter(([, list]) => list.length);
 }
 
+// The models that need each failure's exact age: offered greyed for data whose failures were found at
+// inspections (a last-seen-working and a found-failed column), where the server refuses them.
+export const exactAgesOnly = (d) => d?.id === "cox_ph" || Boolean(d?.semi || d?.frailty);
+export const WINDOWS_BLOCK = "needs exact failure ages; for inspection windows, use Weibull PH, or Compare groups on the dataset";
+export const pickerOption = (d, mapping) => {
+  const windows = !!mapping?.xl && !!mapping?.xr && !mapping?.i;
+  return windows && exactAgesOnly(d) ? { value: d.id, label: d.name, disabled: true, hint: WINDOWS_BLOCK } : { value: d.id, label: d.name };
+};
+
 // The column mapping sent with a fit: the Group by column for a
 // shared-frailty model, and never for any other (the server refuses it).
 export function withGroup(mapping, selected, group) {

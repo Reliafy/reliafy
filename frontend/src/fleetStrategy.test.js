@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { firstPeriodsParts, rangeText } from "./fleetStrategy.js";
+import { chartBars, firstPeriodsParts, periodBands, periodRows, rangeText } from "./fleetStrategy.js";
 import { fleetForecastCsv } from "./fleetCsv.js";
 
 const st = { per_period: [9, 8, 10, 7].map((p) => ({ parts: { expected: p } })) };
@@ -33,4 +33,40 @@ test("the forecast CSV carries the strategy's periods and years, with ranges", (
   assert.ok(lines.includes("1,1,0,3,8,7,9,9,7,11,34000,20000,50000"));
   assert.ok(lines.includes("year,from_period,to_period,failures,failures_p5,failures_p95,planned,planned_p5,planned_p95,parts,parts_p5,parts_p95,cost,cost_p5,cost_p95"));
   assert.ok(lines.includes("1,1,12,1,0,3,8,7,9,9,7,11,34000,20000,50000"));
+});
+
+test("the forecast month by month: its dates, range and running total", () => {
+  const f = { start_date: "2027-07-01", period_label: "months", per_period: [78.4, 82.6], interval_level: 0.9,
+    strategy: { per_period: [{ failures: { interval: [65, 93] } }, { failures: { interval: [68, 98] } }] } };
+  assert.deepEqual(periodRows(f), [
+    { period: 1, dates: "Jul 2027", expected: 78.4, range: [65, 93], total: 78.4 },
+    { period: 2, dates: "Aug 2027", expected: 82.6, range: [68, 98], total: 161 },
+  ]);
+  // The forecast's own ranges win; without any, none.
+  assert.deepEqual(periodBands({ ...f, per_period_interval: [[1, 2], [3, 4]] }), [[1, 2], [3, 4]]);
+  assert.equal(periodBands({ per_period: [1, 2] }), null);
+  assert.equal(periodRows({ per_period: [1, 2], period_label: "cycles" })[1].dates, null);
+});
+
+test("a long horizon's chart is drawn by year, a short one by period", () => {
+  const ten = { start_date: "2027-07-01", period_label: "months", per_period: Array(120).fill(0.25), per_period_interval: Array(120).fill([0, 1]) };
+  const year = (k) => ({ from_period: 12 * k + 1, to_period: 12 * k + 12, failures: { expected: 3 - k / 10, interval: [0, 7] } });
+  const own = chartBars({ ...ten, strategy: { yearly: Array.from({ length: 10 }, (_, k) => year(k)) } });
+  assert.equal(own.byYear, true);
+  assert.deepEqual([own.word, own.values.length, own.values[1], own.ranges[1]], ["year", 10, 2.9, [0, 7]]);
+  assert.deepEqual(own.xaxis.ticktext.slice(0, 2), ["2027–28", "2028–29"]);
+  assert.equal(own.xaxis.title.text, "Year, Jul to Jun");
+  // A shared copy without the by-year answer: its months added up.
+  const shared = chartBars(ten);
+  assert.deepEqual([shared.values.length, shared.values[9], shared.ranges], [10, 3, null]);
+  assert.deepEqual(shared.x, own.x);
+  // Not from the 1st: each year by the day it starts, and a last one cut short says so.
+  const mid = chartBars({ ...ten, start_date: "2026-12-06", per_period: Array(42).fill(0.25) });
+  assert.deepEqual([mid.x[0], mid.x[3], mid.xaxis.title.text], ["6 Dec 2026", "6 Dec 2029, part year", "Year from"]);
+  assert.equal(mid.values[3], 1.5);
+  // Two years by month, and a period with no calendar length, as they were.
+  const two = chartBars({ ...ten, per_period: Array(24).fill(0.25) });
+  assert.deepEqual([two.byYear, two.word, two.x[0], two.xaxis.title.text], [false, "month", "Jul 2027", "Months"]);
+  const cycles = chartBars({ period_label: "cycles", per_period: Array(50).fill(1) });
+  assert.deepEqual([cycles.byYear, cycles.x[0], cycles.xaxis.title.text], [false, 1, "Cycles"]);
 });

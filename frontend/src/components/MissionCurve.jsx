@@ -14,6 +14,8 @@ import ProPrompt from "./ui/ProPrompt.jsx";
 //   unit     the diagram's time unit, for the axis      name   the chart's download name
 // The plot area is the figure less the y-axis ticks and title and the margins (about 72 px).
 const AXIS_PX = 72;
+// A line of phase names above the plot.
+const LINE_PX = 15;
 
 export default function MissionCurve({ result, unit = "", name = "Mission" }) {
   const figRef = useRef(null);
@@ -32,8 +34,11 @@ export default function MissionCurve({ result, unit = "", name = "Mission" }) {
   }, [drawn]);
   if (!shape) return null;
   const { t, r, lower, upper, boundaries } = shape;
-  // Phase names staggered over up to three lines; one with no room is left off (its line stays).
-  const labels = placePhaseLabels(boundaries, t[t.length - 1], Math.max(120, width - AXIS_PX));
+  // Phase names, the first one's too, in up to three lines above the plot, where the curve and the
+  // other phases' lines can't cross them; one with no room is left off (its line stays).
+  const first = boundaries.length ? (result.phases || []).find((p) => !p.waiting)?.name : null;
+  const labels = placePhaseLabels([...(first ? [{ t: 0, next: first }] : []), ...boundaries], t[t.length - 1], Math.max(120, width - AXIS_PX));
+  const names = labels.length ? (1 + Math.max(...labels.map((b) => b.row))) * LINE_PX + 4 : 0;
   const level = result?.interval?.confidence ? `${Math.round(result.interval.confidence * 100)}% range` : "range";
   const traces = [
     ...(lower ? bandPair(t, lower, upper, { name: `Simulation's ${level}` }) : []),
@@ -52,14 +57,16 @@ export default function MissionCurve({ result, unit = "", name = "Mission" }) {
       <Plot
         data={traces}
         layout={{
-          height: 260,
+          height: 260 + names,
           showlegend: !!lower,
-          margin: { l: 8, r: 16, t: lower ? 28 : 8, b: 40 },
+          margin: { l: 8, r: 16, t: (lower ? 28 : 8) + names, b: 40 },
+          // The legend sits over the names (about 212 px of plot between the margins).
+          legend: { y: 1.02 + names / 212 },
           xaxis: { title: { text: unit ? `Mission time (${unit})` : "Mission time" }, rangemode: "tozero" },
           yaxis: { title: { text: "Still going" }, tickformat: ".1~%", range: [Math.max(0, Math.min(...r, ...(lower || [])) - 0.02), 1.005] },
           shapes: boundaries.map((b) => referenceShape({ x: b.t })),
           annotations: labels.map((b) => ({
-            x: b.t, y: 0.02 + 0.09 * b.row, xref: "x", yref: "paper", yanchor: "bottom",
+            x: b.t, y: 1, yshift: 2 + LINE_PX * b.row, xref: "x", yref: "paper", yanchor: "bottom",
             xanchor: b.side === "left" ? "right" : "left", xshift: b.side === "left" ? -3 : 3, showarrow: false,
             text: b.next, font: { size: 11, color: MUTED },
           })),

@@ -1,5 +1,7 @@
 // Pure helpers behind the RBD builder's toolbar and shortcuts (#299), kept
 // out of the component so they can be tested on their own.
+import { isRepeat } from "./rbdRepeats.js";
+import { voteLabel } from "./rbdVotes.js";
 
 // The order blocks were clicked in, from React Flow's selection changes:
 // ``prev`` = {ids, ordered}, ``selected`` = the ids selected now. A block
@@ -82,6 +84,17 @@ const PAD = 16;
 const isEnd = (n) => n?.type === "input" || n?.type === "output";
 const isGate = (n) => n?.type === "knode";
 export const isJunction = (n) => isGate(n) && Number(n.data?.n ?? 1) === 1;
+// The vote a block is one branch of: its only connection goes into a voting node that needs more than one.
+// { id, need, of } (28 of 32), or null. Another unit like it is one more into that vote, not a second one
+// beside it: a spare inverter makes 28 of 33, where the pair would leave 28 of 32.
+export function voteFedBy(nodes, edges, id) {
+  const outs = edges.filter((e) => e.source === id);
+  const vote = outs.length === 1 ? nodes.find((n) => n.id === outs[0].target) : null;
+  if (!isGate(vote) || isJunction(vote)) return null;
+  return { id: vote.id, need: Number(vote.data.n), of: edges.filter((e) => e.target === vote.id).length };
+}
+export const copyBesideLabel = (vote) => (vote ? `Copy of it beside it (one more into the vote: ${vote.need} of ${vote.of + 1})`
+  : "Copy of it beside it (a separate unit, in parallel)");
 
 const sizeOf = (n) => ({
   w: n.width ?? (isJunction(n) ? JUNCTION_W : BLOCK.w),
@@ -230,7 +243,7 @@ export function inPlaceItems(nodes, edges, { repeats = true } = {}) {
       items: [
         { key: "after", label: "New block after it (in series)", reason: end },
         { key: "beside", label: "New block beside it (in parallel)", reason: beside },
-        { key: "alongside", label: "Copy of it beside it (a separate unit, in parallel)", reason: beside,
+        { key: "alongside", label: copyBesideLabel(voteFedBy(nodes, edges, n.id)), reason: beside,
           title: "Another unit like it, with its own failures: two pumps where either is enough" },
         { key: "repeat", label: "Repeat it elsewhere (the same unit)",
           reason: end || (n.type !== "component" ? "Only a component can be repeated."
@@ -428,8 +441,8 @@ export function insertFirst({ nodes, edges }, block, look = {}) {
 // Where "+ Add block" wires a new block of any kind (a component, a standby
 // group, a voting block, a junction, a sub-system…), the same way for each:
 // after the one selected block, or on the one selected connection (in
-// series); on a new diagram, between Input and Output; with nothing
-// selected, last in series, on the one line into Output. ``{nodes, edges,
+// series); on a new diagram, between Input and Output; with nothing or
+// several blocks selected, last in series, on the one line into Output. ``{nodes, edges,
 // how}`` with ``how`` one of "after", "split", "first", "last"; null when
 // none applies (several lines into Output, say), so the block is added
 // unwired where asked.
@@ -451,7 +464,9 @@ export function wireNewBlock({ nodes, edges }, block, look = {}) {
   if (first) return { ...first, how: "first" };
   const output = nodes.find((n) => n.type === "output");
   const intoOut = output ? edges.filter((e) => e.target === output.id) : [];
-  if (intoOut.length === 1 && !nodes.some((n) => n.selected)) {
+  // Several blocks selected (a pair just drawn side by side) say no one place, so the end of the line
+  // it is: left unwired, the block sat behind them.
+  if (intoOut.length === 1 && nodes.filter((n) => n.selected).length !== 1) {
     return { ...styled(insertOnEdge({ nodes, edges }, intoOut[0].id, block)), how: "last", target: intoOut[0].source };
   }
   return null;
@@ -459,7 +474,12 @@ export function wireNewBlock({ nodes, edges }, block, look = {}) {
 
 // The blocks no line reaches or leaves: every block but Input and Output
 // needs a line in and a line out to count in the diagram. Their ids.
-export function unwiredBlocks(nodes, edges) {
+// In a network (``network``) a line works both ways, so one line to anything is a place on it.
+export function unwiredBlocks(nodes, edges, { network = false } = {}) {
+  if (network) {
+    const joined = new Set(edges.flatMap((e) => [e.source, e.target]));
+    return nodes.filter((n) => !isEnd(n) && !n.parentId && !joined.has(n.id)).map((n) => n.id);
+  }
   const ins = new Set(edges.map((e) => e.target));
   const outs = new Set(edges.map((e) => e.source));
   return nodes.filter((n) => !isEnd(n) && !n.parentId && (!ins.has(n.id) || !outs.has(n.id))).map((n) => n.id);
@@ -487,12 +507,19 @@ export function connectTargets(nodes, edges, id) {
     .map((n) => ({ id: n.id, label: junctions.get(n.id) || blockName(n) }));
 }
 
-// A block's name as the builder shows it. A gate whose label is only the id the server stamped on
-// it ("k7") is unnamed.
+// Input's or Output's own name, once it's given one (a network's two ends: "Plant", "Town"); null for
+// the names every diagram starts with.
+export function endName(n) {
+  const own = String(n?.data?.label ?? "").trim();
+  return own && !/^(in|out)(put)?$/i.test(own) ? own : null;
+}
+
+// A block's name as the builder shows it. A gate has one only when it was given (rbdVotes.voteLabel: never
+// the id stamped on it, "k7").
 export function blockName(n) {
-  if (n.type === "output") return "Output";
-  if (n.type === "input") return "Input";
-  if (n.data?.label && !(isGate(n) && n.data.label === n.id)) return n.data.label;
+  if (n.type === "output" || n.type === "input") return endName(n) || (n.type === "input" ? "Input" : "Output");
+  const own = isGate(n) ? voteLabel(n.id, n.data) : n.data?.label;
+  if (own) return own;
   if (isGate(n)) return isJunction(n) ? "Junction" : `Voting node (${n.data?.n ?? 1} of N)`;
   return n.id;
 }
@@ -536,9 +563,9 @@ export function connectMenuItems(targets, max = 10) {
 // line again after the last, through a junction — the one already there if
 // the last block's only successor is a junction, else a new one
 // (``junctionId``) in front of what the last block fed. ``junctions: false``
-// (a network) shares the line's connections directly instead. The new block
-// goes a row below the line.
-export function insertAlongside({ nodes, edges }, order, block, { junctionId, junctions = true } = {}) {
+// (a network) shares the line's connections directly instead. ``joinVote``: a vote the line feeds
+// takes the new block as one more branch (voteFedBy). The new block goes a row below the line.
+export function insertAlongside({ nodes, edges }, order, block, { junctionId, junctions = true, joinVote = false } = {}) {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const line = order.map((id) => byId.get(id)).filter(Boolean);
   if (!line.length || line.some(isEnd)) return { nodes, edges };
@@ -559,8 +586,8 @@ export function insertAlongside({ nodes, edges }, order, block, { junctionId, ju
   const succ = outs.length === 1 ? byId.get(outs[0].target) : null;
   if (!junctions) {
     nextEdges.push(...outs.map((e) => link(e, block.id, e.target, taken)));
-  } else if (succ && isJunction(succ)) {
-    // Join the junction that's already there: one more branch into it.
+  } else if (succ && (isJunction(succ) || (joinVote && isGate(succ)))) {
+    // Join the junction (or the vote) that's already there: one more branch into it.
     nextEdges.push(link(outs[0], block.id, succ.id, taken));
     const k = nextEdges.filter((e) => e.target === succ.id).length;
     nextNodes = nextNodes.map((n) => (n.id === succ.id ? { ...n, data: { ...n.data, k } } : n));
@@ -644,11 +671,13 @@ export function bridgeEdges(edges, removedIds) {
   return added.filter((e) => !gone.has(e.source) && !gone.has(e.target));
 }
 
-// The Calculator's "Evaluate at t" (a number, or null), told to the builder so
+// The Calculator's "Running time" (a number, or null), told to the builder so
 // Download as Python ranks importance at the same time.
 export const RBD_EVALUATE_AT_EVENT = "reliafy:rbd-evaluate-at";
+// The page's ⋯ menu asks the open editor for a picture of its canvas (detail: "png" or "svg").
+export const RBD_PICTURE_EVENT = "reliafy:rbd-picture";
 
-// A non-repairable calculation at a typed "Evaluate at t" ({ rbdId, evaluate_at, band }), told to
+// A non-repairable calculation at a typed "Running time" ({ rbdId, evaluate_at, band }), told to
 // the builder so its next save keeps that time and band as the diagram's calculation settings (its
 // shared page and report sections read it there), even when it was calculated just before the save.
 export const RBD_CALCULATED_EVENT = "reliafy:rbd-calculated";
@@ -687,8 +716,9 @@ export function addParallelPair({ nodes, edges }, a, b, { junctionId, look = {},
 // block and joined at a junction that feeds what it fed; series: in a row. The number is the
 // same: n identical units in parallel are n blocks in parallel. ``ids`` gives the new ids
 // (n components, then the junction). Null when the block isn't a count block, has a copy
-// elsewhere in the diagram (a repeated block), or n is under 2.
-export function splitIdentical({ nodes, edges }, id, ids, look = {}) {
+// elsewhere in the diagram (a repeated block), or n is under 2. ``need``: how many of the parallel
+// units must work (2 of 3); above 1 the junction is a vote, there even with nothing after it yet.
+export function splitIdentical({ nodes, edges }, id, ids, look = {}, need = 1) {
   const block = nodes.find((n) => n.id === id);
   if (!block || (block.type !== "series" && block.type !== "parallel")) return null;
   if (nodes.some((n) => n.data?.repeat_of === id)) return null;
@@ -721,7 +751,8 @@ export function splitIdentical({ nodes, edges }, id, ids, look = {}) {
   const added = [];
   // What comes after the block moves right to make room: a step for the junction, or for the row.
   const after = downstreamOf(edges, [id]);
-  const dx = parallel ? (outs.length ? STEP_X : 0) : (count - 1) * STEP_X;
+  const joined = outs.length > 0 || need > 1;
+  const dx = parallel ? (joined ? STEP_X : 0) : (count - 1) * STEP_X;
   let others = nodes.filter((n) => n.id !== id).map((n) => ({ ...n, selected: false }));
   if (dx) others = others.map((n) => (after.has(n.id) ? { ...n, position: { x: n.position.x + dx, y: n.position.y } } : n));
   // Rows below the block move down to make room for the stacked units.
@@ -730,15 +761,19 @@ export function splitIdentical({ nodes, edges }, id, ids, look = {}) {
     others = others.map((n) => (!after.has(n.id) && n.position.y > at.y && Math.abs(n.position.x - at.x) < STEP_X
       ? { ...n, position: { x: n.position.x, y: n.position.y + dy } } : n));
   }
+  // Added between Input and Output alone: they sit level with the middle of the units.
+  if (need > 1 && others.every(isEnd)) {
+    others = others.map((n) => ({ ...n, position: { x: n.position.x, y: n.position.y + ((count - 1) * STEP_Y) / 2 } }));
+  }
   let extra = [];
   if (parallel) {
     for (const u of units) for (const e of ins) added.push(link(e, e.source, u.id, taken2));
-    if (outs.length) {
+    if (joined) {
       const jid = ids[count];
-      const junction = { id: jid, type: "knode", data: { n: 1, k: count },
+      const junction = { id: jid, type: "knode", data: { n: need, k: count },
         position: { x: at.x + STEP_X, y: at.y + ((count - 1) * STEP_Y) / 2 } };
       extra = [junction];
-      for (const u of units) added.push(link(outs[0], u.id, jid, taken2));
+      for (const u of units) added.push(link(outs[0] || ins[0] || look, u.id, jid, taken2));
       for (const e of outs) added.push(link(e, jid, e.target, taken2));
     }
   } else {
@@ -747,4 +782,32 @@ export function splitIdentical({ nodes, edges }, id, ids, look = {}) {
     for (const e of outs) added.push(link(e, units[count - 1].id, e.target, taken2));
   }
   return { nodes: [...others, ...units, ...extra], edges: unselectEdges([...kept, ...added]), units: units.map((u) => u.id) };
+}
+
+// Units added together ("2 of 3" in one step) take what's typed for the first: its model on each,
+// and its name numbered (Sensor 1, Sensor 2…), clear of the names already on the diagram.
+// ``fill(data)``: a block's data with what the dialog gave.
+export function fillUnits(nodes, ids, name, fill) {
+  const taken = new Set(nodes.filter((n) => !ids.includes(n.id)).map((n) => n.data?.label));
+  return nodes.map((n) => {
+    const i = ids.indexOf(n.id);
+    if (i < 0) return n;
+    let label = `${name} ${i + 1}`;
+    for (let j = 2; taken.has(label); j += 1) label = `${name} ${i + 1} (${j})`;
+    return { ...n, data: { ...fill(n.data), label } };
+  });
+}
+
+// The blocks an edit "together" is for, from the one asked about: the selected ones when it is among
+// several, or else every block with the same model and repair as it (fifty units placed one by one).
+// None when it stands alone. Repeats are their original, so they aren't counted.
+export function togetherWith(nodes, id) {
+  const blocks = nodes.filter((n) => n.type === "component" && !isRepeat(n));
+  const me = blocks.find((n) => n.id === id);
+  if (!me) return { ids: [], selected: false };
+  const chosen = blocks.filter((n) => n.selected);
+  if (me.selected && chosen.length > 1) return { ids: chosen.map((n) => n.id), selected: true };
+  const key = (n) => JSON.stringify([n.data?.model ?? null, n.data?.repair ?? null, !!n.data?.instant_repair]);
+  const like = me.data?.model ? blocks.filter((n) => key(n) === key(me)) : [];
+  return { ids: like.length > 1 ? like.map((n) => n.id) : [], selected: false };
 }

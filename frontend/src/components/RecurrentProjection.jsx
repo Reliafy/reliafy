@@ -23,9 +23,9 @@ const fmt = (v, d = 4) =>
     : formatNumber(v, { sig: 3 });
 
 const KIND_OPTIONS = [
-  { value: "A", label: "A — not fixed" },
-  { value: "BD", label: "BD — fixed after the test" },
-  { value: "BC", label: "BC — fixed during the test" },
+  { value: "A", label: "Not fixed (A)" },
+  { value: "BD", label: "Fixed after the test (BD)" },
+  { value: "BC", label: "Fixed during the test (BC)" },
 ];
 
 // Rows of the mode table from the data's modes and any saved settings.
@@ -165,8 +165,8 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
           <Panel mode="inline" compact className="mf-flex-none rec-plan-form" title="Reliability growth projection"
                  sub="AMSAA-Crow, MIL-HDBK-189C">
             <p className="text-muted sm mf-pad">
-              The MTBF once the fixes found in the test are in. Mark each failure mode A (not fixed), BD (fixed after
-              the test) or BC (fixed during it).
+              The MTBF once the fixes found in the test are in. Say how each failure mode is fixed: each starts as not
+              fixed.
             </p>
             {view.available && (
               <div className="strategy-costs rec-plan-inputs">

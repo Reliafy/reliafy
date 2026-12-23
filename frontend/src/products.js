@@ -28,9 +28,10 @@ export function productPath(id, tab = null) {
 }
 
 // A product's design on one of its structure's tabs (view: "rcm", "fmea"), the
-// top position picked.
-export function productViewPath(id, view = "fmea") {
-  return `${productPath(id)}?view=${encodeURIComponent(view)}&sel=${encodeURIComponent(id)}`;
+// top position picked, or `sel` with anything else the address holds (a task: { sel, mtask }).
+export function productViewPath(id, view = "fmea", { sel = id, ...extra } = {}) {
+  const more = Object.entries(extra).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join("");
+  return `${productPath(id)}?view=${encodeURIComponent(view)}&sel=${encodeURIComponent(sel)}${more}`;
 }
 
 // A link to another row or tab of the tree being looked at (the RCM's "Open in
@@ -161,6 +162,11 @@ function scopePositions(data, root) {
 }
 
 // Is the tree scoped to a product's design (not an item's tree)?
+// The revision of the design on show ("B"), or "" (an asset's tree, or a design with none).
+export function designRev(data, root) {
+  return (root && data?.positions?.find((p) => p.id === root)?.design?.rev) || "";
+}
+
 export function isDesignScope(data, root) {
   return !!(root && data?.positions?.find((p) => p.id === root)?.design);
 }
@@ -225,11 +231,43 @@ export function productRbds(product, rbds = []) {
   });
 }
 
+// The serials typed for a build: one, or several, one per line (or separated by commas), or a run,
+// "ET4-001 to ET4-004" or "0010 to 0015", its leading zeros kept. Each once, in the order typed.
+export const MAX_BUILD = 50;
+export function serialsOf(text) {
+  const out = [];
+  for (const part of String(text || "").split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean)) {
+    const m = /^(\S*?)(\d+)\s+to\s+(\S*?)(\d+)$/i.exec(part);
+    const from = m ? Number(m[2]) : 0, to = m ? Number(m[4]) : 0;
+    if (m && (!m[3] || m[3] === m[1]) && to >= from) {
+      // One past the most is enough to say there are too many.
+      for (let n = from; n <= to && n - from <= MAX_BUILD; n += 1) out.push(`${m[1]}${String(n).padStart(m[2].length, "0")}`);
+    } else out.push(part);
+  }
+  return [...new Set(out)];
+}
+
+// "0010", "0010 and 0011", "0010, 0011, … and 0020": the serials built, said shortly.
+export function serialsText(serials) {
+  if (serials.length < 2) return serials.join("");
+  const last = serials[serials.length - 1];
+  const shown = serials.length > 5 ? [...serials.slice(0, 2), "…"] : serials.slice(0, -1);
+  return `${shown.join(", ")} and ${last}`;
+}
+
+// What the page says once they're built.
+export function builtText(out) {
+  const at = `${out.counts.positions} positions`;
+  if ((out.serials || []).length > 1) return `Built ${out.serials.length} items (${serialsText(out.serials)}): ${at} each, with the item fitted at the top.`;
+  return `Built ${out.name}: ${at}, with the item (serial ${out.serial}) fitted at the top.`;
+}
+
 // A serial already used: the build's refusal in plain words is the server's own;
 // an empty serial is caught before asking.
 // Why Build an item's Check is greyed (said beside it): the serial, then the day it was built
 // (`dated`: a date given or Date unknown ticked; left out, only the serial is asked about).
 export function buildProblem(serial, { dated = true } = {}) {
   if (!String(serial || "").trim()) return dated ? "Give the item's serial number." : "Give the item's serial number, and say when it was built or tick Date unknown.";
+  if (serialsOf(serial).length > MAX_BUILD) return `At most ${MAX_BUILD} at a time.`;
   return dated ? null : "Say when it was built, or tick Date unknown.";
 }

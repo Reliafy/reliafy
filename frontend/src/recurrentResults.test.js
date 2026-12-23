@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  rateWords,
-  cvmCheck, duanePoints, fittedToData, growingCheck, logSlope, mtbfWords, planViews, recurrentAnswer, recurrentTabs,
-  resolveRecurrentTab, systemsCheck, trendCheck, poissonUpperTail, scaledParam,
-  beyondDataWords, boundsWords, restoresRange, clippedPct, signedPct, dataText, fitSystemsHref, ratioCiText, familyOf, growthReading, orderedParams, paramLabel, pct, perUnit, ratioText, terminationText,
+  rateWords, trialsRange, trialsReliability, trialsShare,
+  constantRateCheck, observedSteps, cvmCheck, duanePoints, fittedToData, growingCheck, logSlope, mtbfWords, planViews, recurrentAnswer, recurrentTabs,
+  lastStep, resolveRecurrentTab, systemsCheck, trendCheck, poissonUpperTail, scaledParam,
+  beyondDataWords, boundsWords, intervalRangeText, restoresRange, clippedPct, signedPct, dataText, fitSystemsHref, ratioCiText, familyOf, growthReading, orderedParams, paramLabel, pct, perUnit, ratioText, terminationText,
+  hasSpreadBand,
 } from "./recurrentResults.js";
 
 test("paramLabel: plain names with the unit, per model", () => {
@@ -99,6 +100,10 @@ test("planViews: next failure, growth projection, overhaul where each applies", 
   assert.deepEqual(planViews(crow, { modelId: "m1" }).map((v) => v.value), ["overhaul", "replace", "projection"]);
   assert.deepEqual(planViews({ ...crow, growth: "improving" }, { modelId: "m1" }).map((v) => v.value),
     ["projection", "overhaul", "replace"]);
+  // Too few failures to be sure (its range includes 1), but a shape above 1: the overhaul still comes first.
+  const unsure = (estimate) => planViews({ ...crow, growth: "stable", growth_basis: { estimate, no_trend: 1 } }, { modelId: "m1" })[0].value;
+  assert.equal(unsure(1.83), "overhaul");
+  assert.equal(unsure(0.9), "projection");
   const grp = { ...crow, family: "renewal", next_failure: { units: [{ system: "A" }] } };
   assert.deepEqual(planViews(grp, { modelId: "m1" }).map((v) => v.value), ["next", "projection"]);
   assert.deepEqual(planViews(grp).map((v) => v.value), ["next"]);
@@ -151,6 +156,20 @@ test("recurrentAnswer: the verdict, the shape, MTBF now and the data", () => {
   assert.deepEqual(recurrentAnswer(hpp), ["Constant failure rate", "MTBF at the horizon 500 hours", "made from parameters"]);
 });
 
+test("the data's step runs on to the end of the record", () => {
+  const r = { end_of_observation: 30650, mcf: { observed: { x: [1100, 13900], mcf: [1, 6] } } };
+  assert.deepEqual(observedSteps(r), { x: [1100, 13900, 30650], y: [1, 6, 6], sizes: [5, 5, 0] });
+  assert.deepEqual(observedSteps({ ...r, end_of_observation: 13900 }).x, [1100, 13900]); // stopped at a failure
+  assert.deepEqual(observedSteps({ end_of_observation: 10 }), { x: [], y: [], sizes: [] });
+});
+
+test("a constant rate's interval is said to be exact, never Wald too", () => {
+  const words = boundsWords({ model: { id: "hpp" }, bounds_method: "chi_square", params: [{ name: "lambda", ci: [1, 2] }],
+    demonstrated_mtbf: { lower: 3050, confidence: 0.9, method: "chi_square" } }).join(" ");
+  assert.match(words, /exact \(chi-square\)/);
+  assert.doesNotMatch(words, /Wald/);
+});
+
 test("trendCheck: each test's statistic and p-value, no verdict or tone", () => {
   const c = trendCheck(crow);
   assert.equal(c.tone, undefined);
@@ -160,6 +179,15 @@ test("trendCheck: each test's statistic and p-value, no verdict or tone", () => 
   const hpp = trendCheck({ ...crow, model: { id: "hpp" } });
   assert.equal(hpp.tone, undefined);
   assert.equal(trendCheck({ trend_tests: [] }), null);
+  // Which way, as numbers: the failures in each half of the record.
+  const radar = { n_systems: 1, model: { id: "hpp" }, trend_tests: [{ id: "laplace", test: "Laplace", statistic: -2.49, p_value: 0.013, halves: [6, 0] }] };
+  assert.equal(trendCheck(radar).words, "Laplace trend test: U = −2.49, p = 0.013. Null hypothesis: a constant failure rate. "
+    + "Failures in the first half of the record: 6; in the second half: 0.");
+  assert.match(trendCheck({ ...radar, n_systems: 44 }).words, /first half of each record: 6;/);
+  // The same test beside a constant-rate model's figures; no other model assumes one.
+  assert.equal(constantRateCheck(radar), "p = 0.013");
+  assert.equal(constantRateCheck({ ...radar, model: { id: "crow_amsaa" } }), null);
+  assert.equal(constantRateCheck({ model: { id: "hpp" } }), null);
 });
 
 test("the Duane plot: cumulative MTBF over the data's span, and its slope", () => {
@@ -170,10 +198,10 @@ test("the Duane plot: cumulative MTBF over the data's span, and its slope", () =
   assert.deepEqual(d.fitted.x, [100, 400]);
   assert.ok(logSlope(d.observed) > 0);
   assert.equal(logSlope({ x: [1, 2], y: [1, 2] }), null);
-  assert.match(growingCheck(crow).words, /^β 2\.06 \(1\.44 to 2\.95, 95% two-sided\)\. Duane slope: /);
+  assert.match(growingCheck(crow).words, /^β 2\.06 \(1\.44 to 2\.95, 95% two-sided\)\. Slope of this plot: [−\d.]+ through the data/);
   assert.doesNotMatch(growingCheck(crow).words, /means|rises|falls/);
   assert.doesNotMatch(growingCheck(crow).words, /getting worse|Yes|No,/);
-  assert.match(growingCheck({ mcf: crow.mcf }).words, /^Duane slope: /);
+  assert.match(growingCheck({ mcf: crow.mcf }).words, /^Slope of this plot: /);
 });
 
 test("cvmCheck and systemsCheck", () => {
@@ -218,18 +246,18 @@ test("terminationText: says how the record ends", () => {
   const one = { unit: "hours", n_systems: 1, n_events: 12 };
   assert.equal(terminationText({ ...one, termination: { kind: "time", end: 1000 } }), "time-terminated at 1,000 hours");
   assert.equal(terminationText({ ...one, termination: { kind: "failure", end: 940 } }),
-    "failure-terminated: ended at the last failure (940 hours)");
+    "record ends at the last failure (940 hours): failure-terminated");
   assert.equal(terminationText({ ...one, n_systems: 4, termination: { kind: "failure", end: 940 } }),
-    "failure-terminated: each system ends at its last failure");
+    "each system's record ends at its last failure: failure-terminated");
   assert.equal(terminationText({ ...one, n_systems: 4, termination: { kind: "time", end: 1000 } }),
     "time-terminated: each system to its end of record (the latest 1,000 hours)");
   // A fit saved before: from its warning, else nothing.
   assert.equal(terminationText({ ...one, end_of_observation: 940, warnings: [{ id: "no_record_end" }] }),
-    "failure-terminated: ended at the last failure (940 hours)");
+    "record ends at the last failure (940 hours): failure-terminated");
   assert.equal(terminationText(one), null);
   // Never rounded to before the last event: 215,270 stays 215,270, not "215,000".
   assert.equal(terminationText({ ...one, termination: { kind: "failure", end: 215270 } }),
-    "failure-terminated: ended at the last failure (215,270 hours)");
+    "record ends at the last failure (215,270 hours): failure-terminated");
   assert.equal(terminationText({ ...one, termination: { kind: "time", end: 216000.5 } }), "time-terminated at 216,000.5 hours");
   assert.equal(terminationText({ ...one, unit: "hours", n_systems: 2, termination: { kind: "time", end: 1234567, ends: [{ end: 1234567, systems: ["A", "B"] }] } }),
     "time-terminated: every system to 1,234,567 hours");
@@ -264,6 +292,7 @@ test("beyondDataWords: an answer past the longest record says how far past", () 
   assert.equal(beyondDataWords({ data_end: 11800, times: 1.711 }, "hours"),
     "This is 1.7× the longest record in the data (11,800 hours). The data stop there, so the answer assumes the "
     + "fitted trend carries on unchanged past them.");
+  assert.match(beyondDataWords({ data_end: 1040, times: 1.038 }, "days"), /^This is just past the longest record in the data \(1,040 days\)\./);
   assert.equal(beyondDataWords(null), null);
 });
 
@@ -347,4 +376,53 @@ test("the growth projection labels the demonstrated MTBF by its basis and marks 
     projected: { mtbf: 62.8 }, growth_potential: { mtbf: 78.43 } }, "", f);
   assert.deepEqual(plain.map((s) => s.label), ["Average over the test", "Projected MTBF", "Growth potential"]);
   assert.equal(plain[0].hint, "Test time ÷ failures");
+});
+
+test("the Duane plot names both slopes, the data's and the model's (−0.24 beside β 1.4)", () => {
+  const x = [100, 200, 400, 800, 1600];
+  const r = { model: { id: "crow_amsaa" }, mcf: { observed: { x, mcf: x.map((t) => (t / 100) ** 1.2) }, fitted: { x, mcf: x.map((t) => (t / 100) ** 1.4) } } };
+  assert.equal(growingCheck(r).words, "Slope of this plot: −0.2 through the data, −0.4 on the model's line (1 − β).");
+  assert.match(growingCheck({ ...r, model: { id: "cox_lewis" } }).words, /on the model's line\.$/);
+});
+
+test("the strongest effect carries its level, rounded as on the Effects tab", () => {
+  const line = recurrentAnswer({ kind: "recurrent_regression", family: "regression", ci_level: 0.9, model: { id: "pi", name: "Proportional intensity", family: "regression" },
+    coefficients: [{ name: "depot: West", ratio: 1.03, ratio_ci: [0.775, 1.37] }] });
+  assert.ok(line.some((p) => /×1\.03 \(0\.775 to 1\.37, 90% two-sided\)/.test(p)), line.join(" | "));
+});
+
+test("a cause was last seen at its curve's last step, not where the record ends", () => {
+  assert.equal(lastStep({ x: [118.4, 423, 3400], mcf: [1, 2, 2] }), 423);
+  assert.equal(lastStep({ x: [10], mcf: [1] }), 10);
+  assert.equal(lastStep({ x: [100], mcf: [0] }), null);
+  assert.equal(lastStep(null), null);
+});
+
+test("on success or failure trials the rate is said as the reliability of a trial", () => {
+  const now = trialsReliability("Trials", 0.11942, 1, [0.0668, 0.214]);
+  assert.equal(trialsShare(now), "88.1%");
+  assert.equal(trialsRange(now), "78.6%–93.3%");
+  // Twenty trials ahead, 2.008 failures expected.
+  const next = trialsReliability("trials", 2.008, 20, [0.895, 3.28]);
+  assert.equal(trialsShare(next), "90.0%");
+  assert.equal(trialsRange(next), "83.6%–95.5%");
+  assert.equal(trialsReliability("hours", 0.12), null); // a rate per hour isn't a chance
+  assert.equal(trialsReliability("trials", 1.4), null); // nor is more than one failure a trial
+  assert.equal(trialsReliability("trials", null), null);
+  assert.equal(mtbfWords({ unit: "Trials", mtbf: 8.37, rocof: 0.11942, rocof_ci: [0.0668, 0.214], ci_level: 0.9 }),
+    "reliability now 88.1% a trial (78.6% to 93.3%, 90% two-sided)");
+});
+
+test("intervalRangeText: both ends, or no upper limit; nothing without a range", () => {
+  assert.equal(intervalRangeText({ ci: [18512, null] }, "hours"), "18,500 hours to no upper limit");
+  assert.equal(intervalRangeText({ ci: [18512, 60210] }, "hours"), "18,500 hours to 60,200 hours");
+  assert.equal(intervalRangeText({ ci: null, reason: "No range: built from parameters." }), null);
+  assert.equal(intervalRangeText(undefined), null);
+});
+
+test("one system has no spread between systems, so no band is drawn or named", () => {
+  const mcf = { x: [1, 2], mcf: [1, 2], lower: [1, 2], upper: [1, 2] };
+  assert.equal(hasSpreadBand({ n_systems: 1 }, mcf), false);
+  assert.equal(hasSpreadBand({ n_systems: 5 }, mcf), true);
+  assert.equal(hasSpreadBand({ n_systems: 5 }, { x: [1], mcf: [1] }), false);
 });

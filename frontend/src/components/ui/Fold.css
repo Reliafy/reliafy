@@ -10,7 +10,8 @@
 /* The "›" is a span, not ::before: generated content would join the button's accessible name. */
 .fold-mark { display: inline-block; flex: none; transition: transform var(--duration-base); }
 .fold.is-open > .fold-head > .fold-mark { transform: rotate(90deg); }
-.fold-title { flex: none; }
+/* A long title wraps beside the mark rather than running out of a narrow box. */
+.fold-title { flex: 0 1 auto; max-width: calc(100% - var(--space-4)); white-space: normal; text-align: left; }
 /* white-space: normal undoes the button's nowrap, so the summary wraps under the title on a narrow panel. */
 .fold-sum { flex: 1 1 12rem; min-width: 0; color: var(--text); font-weight: 400; overflow-wrap: anywhere; white-space: normal; }
 .fold-body { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-2) 0 var(--space-1) var(--space-4); min-width: 0; }

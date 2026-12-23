@@ -368,10 +368,10 @@ def mean_remaining_life(model, age, confidence: float = levels.LEVEL, bound: str
     if reason is not None:
         out["bounds_note"] = reason
         return out
-    if getattr(model, "method", "MLE") != "MLE":
+    exact = exact_exponential.life_data(model)
+    if not exact and getattr(model, "method", "MLE") != "MLE":
         out["bounds_note"] = NOT_MLE_NOTE
         return out
-    exact = exact_exponential.life_data(model)
     if exact:
         # A constant rate forgets the age survived: the mean remaining life is the mean life 1/λ,
         # with the same exact chi-square bounds (2T / χ²), not the delta method's.

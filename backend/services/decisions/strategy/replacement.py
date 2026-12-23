@@ -219,6 +219,7 @@ def optimal_replacement(
     use_per_year: Optional[float] = None,
     units: Optional[float] = None,
     covariance: Optional[list] = None,
+    current_interval: Optional[float] = None,
 ) -> dict:
     """Age-based preventive-replacement interval that minimises the cost rate.
 
@@ -244,6 +245,11 @@ def optimal_replacement(
     renewal count (``NonRepairable.failures``). With ``use_per_year`` (model
     time units a unit runs in a year) the saving comes back a year, per unit
     and, with ``units``, for the fleet.
+
+    With ``current_interval`` (the replacement age in use now, in the model's unit)
+    ``current`` gives the cost rate at it and how far that is above the lowest
+    cost rate (:func:`_current_point`), and the curve reaches it. Without one
+    there is no ``current`` and every other number is the same.
     """
     if planned_cost is None or unplanned_cost is None:
         raise StrategyError("Enter both the planned and unplanned costs.")
@@ -260,9 +266,11 @@ def optimal_replacement(
     if cp >= cu:
         raise StrategyError(
             "The unplanned (failure) cost must be higher than the planned cost. If a failure "
-            "costs no more than a planned replacement, replacing early can't save anything."
+            "costs no more than a planned replacement, replacing early can't save anything. For equipment "
+            "that's repaired when it fails, a repairable model gives the best overhaul interval."
         )
 
+    now = _positive_or_none(current_interval, "The interval now")
     model, name = _model_from_params(distribution_id, params, extras)
     # A limited failure population: a fraction 1 - p never fails. RePyability
     # (0.9+) handles it: no replacement age beats running to failure, whose
@@ -287,6 +295,8 @@ def optimal_replacement(
         hi = max(hi, t_opt * 1.6)
     if not hi or hi <= 0:
         hi = (mttf * 2) if mttf else 1.0
+    if now is not None:
+        hi = max(hi, now * 1.05)
     grid = np.linspace(hi / 100.0, hi, _GRID_POINTS)
     with np.errstate(all="ignore"):
         cost = np.asarray(nr.cost_rate(grid), dtype=float)
@@ -333,11 +343,13 @@ def optimal_replacement(
             for key in ("cost_per_year", "run_to_failure_per_year", "saving_per_year"):
                 yearly[f"fleet_{key}"] = None if yearly[key] is None else yearly[key] * fleet
 
+    current = {} if now is None else {"current": _current_point(nr, now, point, a_year)}
     return {
         "distribution": name,
         "unit": (unit or "").strip(),
         "planned_cost": cp,
         "unplanned_cost": cu,
+        **current,
         "mttf": mttf,
         "beneficial": beneficial,
         "optimal_time": point["optimal_time"],
@@ -353,6 +365,22 @@ def optimal_replacement(
         "yearly": yearly,
         "curve": {"t": grid.tolist(), "cost_rate": _clean(cost)},
     }
+
+
+def _current_point(nr, now: float, point: dict, use_per_year: Optional[float]) -> dict:
+    """The replacement age in use now: its long-run ``cost_rate`` (the same library call as the curve's),
+    and ``above_minimum``, the share by which that is above the lowest cost rate. ``minimum`` says what
+    the lowest one is: ``optimum``, or ``run_to_failure`` where no age pays. ``above_minimum`` is None
+    where the lowest is 0 (some units never fail). With a use a year, ``cost_per_year`` too."""
+    with np.errstate(all="ignore"):
+        rate = _scalar(nr.cost_rate(now))
+    minimum = "optimum" if point["beneficial"] else "run_to_failure"
+    lowest = point["optimal_cost_rate"] if point["beneficial"] else point["run_to_failure_cost_rate"]
+    out = {"interval": now, "cost_rate": rate, "minimum": minimum,
+           "above_minimum": (rate - lowest) / lowest if rate is not None and lowest else None}
+    if use_per_year is not None:
+        out["cost_per_year"] = None if rate is None else rate * use_per_year
+    return out
 
 
 def _interval_note(interval: Optional[dict], unit_s: str) -> str:

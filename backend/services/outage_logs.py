@@ -989,6 +989,7 @@ def node_outages(log: dict, units: Optional[dict] = None) -> tuple[dict, dict]:
     units = units or {}
     per: dict[str, list] = {}
     outside = unmapped = 0
+    still_down: set[str] = set()
     for i, r in enumerate(log.get("rows") or []):
         nid = amap.get(r["asset"])
         if not nid:
@@ -1000,6 +1001,10 @@ def node_outages(log: dict, units: Optional[dict] = None) -> tuple[dict, dict]:
             outside += 1
             continue
         start = max(start, 0.0)
+        # Down when the window closes: no end on record, or one after it. An end on the closing
+        # moment itself (the last record of a log, which sets the window) is a repair.
+        if end is None or end > length:
+            still_down.add(nid)
         if end is not None and end >= length:
             end = None  # runs to the window end
         per.setdefault(nid, []).append({"start": start, "end": end, "planned": bool(r.get("planned")),
@@ -1016,7 +1021,8 @@ def node_outages(log: dict, units: Optional[dict] = None) -> tuple[dict, dict]:
             merged_nodes += len(merges)
             out += [{**m, "unit": unit} for m in merged]
         per[nid] = sorted(out, key=lambda o: (o["start"], math.inf if o["end"] is None else o["end"]))
-    return per, {"length": length, "outside": outside, "unmapped": unmapped, "merged": merged_nodes}
+    return per, {"length": length, "outside": outside, "unmapped": unmapped, "merged": merged_nodes,
+                 "still_down": still_down}
 
 
 def _outage_timeline(items: list, length: float, name):
@@ -1120,7 +1126,7 @@ def system_history(graph: dict, log: dict) -> dict:
             "start": _round(start + w0, 10),
             "end": _round(end + w0, 10),
             "duration": _round(end - start, 10),
-            "ongoing": not restored,
+            "ongoing": not restored and bool(info["still_down"]),
             "planned": bool(planned[i]),
             "cause": cause,
             "cause_label": blocks.get(cause, {}).get("label", cause),
@@ -1208,12 +1214,12 @@ def system_history(graph: dict, log: dict) -> dict:
             flags = tl.planned.tolist()
             for j, (a, b) in enumerate(tl.down_intervals.tolist()):
                 bars.append({"node_id": nid, "start": a + w0, "end": b + w0, "planned": bool(flags[2 * j]),
-                             "ongoing": 2 * j + 1 >= len(flags)})
+                             "ongoing": 2 * j + 1 >= len(flags) and nid in info["still_down"]})
             continue
         for o in items:
             end = length if o["end"] is None else o["end"]
             bars.append({"node_id": nid, "start": o["start"] + w0, "end": end + w0, "planned": o["planned"],
-                         "ongoing": o["end"] is None})
+                         "ongoing": o["end"] is None and nid in info["still_down"]})
 
     notes = list(log.get("notes") or [])
     notes += [n for n in _unit_notes(log.get("asset_map") or {}, log.get("asset_units"), blocks) if n not in notes]

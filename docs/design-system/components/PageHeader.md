@@ -10,7 +10,7 @@ A page's header: breadcrumb, the item's own name, one muted meta line, and actio
 - `meta` — one muted line (kind, unit, when saved).
 - `primary` — the one primary button, if this view has a next step.
 - `actions` — secondary buttons, shown before the primary.
-- `menu` — `.ovm-item` buttons for the ⋯ menu (share, delete last).
+- `menu` — `.ovm-item` buttons for the ⋯ menu (delete last). It opens leftwards, or rightwards where that would run off the screen (`OverflowMenu.jsx`). Share is a button in `actions`, not in here.
 - `id` — adds "Copy ID" to the menu.
 - `children` — extra content under the meta line.
 
@@ -25,4 +25,4 @@ Always show the unit in the meta line.
 
 Every page uses it: no hand-built `<header>` with its own `<h1>`, and no hand-built breadcrumb. A section's landing page uses `SectionHeader` (`SectionPage.jsx`), which is PageHeader with the purpose and its "Read the guide" link in the meta line. A pane inside a page that needs the way up uses `Breadcrumbs` alone.
 
-The only pages with their own `<h1>` are the public site's articles and marketing pages, the sign-in pages and the FMEA print layout (`H1_EXEMPT` in `frontend/src/components/headingsGuard.test.js`, each with its reason). The guard fails on any other `<h1>` outside PageHeader. See `../consolidation.md` (role 8).
+The only pages with their own `<h1>` are the public site's articles and marketing pages, the sign-in pages and the print layouts (the FMEA's, a failure report's) (`H1_EXEMPT` in `frontend/src/components/headingsGuard.test.js`, each with its reason). The guard fails on any other `<h1>` outside PageHeader. See `../consolidation.md` (role 8).

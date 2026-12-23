@@ -21,12 +21,21 @@ export function countError(value) {
   return Number.isInteger(num) && num >= 1 && num <= 1000 ? null : "Enter a whole number of units, 1 or more.";
 }
 
+// "How many must work" beside the count of a parallel block being added (2 of 3).
+export function needError(value, n) {
+  const need = Number(value);
+  if (!Number.isInteger(need) || need < 1) return "Enter a whole number, 1 or more.";
+  if (need > n) return `There are only ${n}.`;
+  if (need === n && n > 1) return "All of them must work: that's Series (n identical).";
+  return null;
+}
+
 // The "Identical units (n)" field, shared by this dialog and the block's.
-export function CountField({ kind, value, onChange, autoFocus = false }) {
+export function CountField({ kind, value, onChange, autoFocus = false, help = null }) {
   const error = String(value).trim() === "" ? null : countError(value);
   return (
     <Field label="Identical units (n)" size="compact" error={error}
-           help={kind === "parallel" ? `${countWords(kind)} ${PARALLEL_CCF_NOTE}` : countWords(kind)}>
+           help={help ?? (kind === "parallel" ? `${countWords(kind)} ${PARALLEL_CCF_NOTE}` : countWords(kind))}>
       <TextInput type="number" inputMode="numeric" min="1" step="1" value={value} autoFocus={autoFocus}
                  onChange={(e) => onChange(e.target.value)} />
     </Field>
@@ -35,18 +44,29 @@ export function CountField({ kind, value, onChange, autoFocus = false }) {
 
 export default function CountModal({ initial, onClose, onSubmit }) {
   const [n, setN] = useState(String(initial?.n ?? 2));
-  const problem = countError(n);
+  const [need, setNeed] = useState("1");
   const adding = initial?.mode === "add";
+  const voting = adding && initial?.kind === "parallel";
+  const badNeed = voting && !countError(n) && need.trim() ? needError(need, Number(n)) : null;
+  const problem = countError(n) || (voting && (!need.trim() ? "need" : badNeed));
+  const split = voting && !problem && Number(need) > 1;
   const kindName = initial?.kind === "series" ? "Series" : "Parallel";
 
   return (
     <FormModal title={adding ? `Add a ${kindName.toLowerCase()} block (n identical units)` : `${initial?.label || kindName} — count`}
                submitLabel={adding ? "Add block" : "Set count"} className="rbd-block-dlg" submitOnEnter
-               canSubmit={!problem} missing={problem ? `${n.trim() ? "Fix" : "Enter"} the number of identical units to ${adding ? "add the block" : "set the count"}.` : null}
-               note="Change it later in the block's dialog."
-               onClose={onClose} onSubmit={() => { onSubmit({ n: Number(n) }); }}>
+               canSubmit={!problem} missing={problem ? (countError(n) ? `${n.trim() ? "Fix" : "Enter"} the number of identical units to ${adding ? "add the block" : "set the count"}.`
+                 : `${need.trim() ? "Fix" : "Enter"} how many must work to add the block.`) : null}
+               note={split ? "Next: their model, typed once for all of them." : "Change it later in the block's dialog."}
+               onClose={onClose} onSubmit={() => { onSubmit({ n: Number(n), ...(voting ? { need: Number(need) } : {}) }); }}>
       <Panel.Section>
-        <CountField kind={initial?.kind} value={n} onChange={setN} autoFocus />
+        <CountField kind={initial?.kind} value={n} onChange={setN} autoFocus help={voting ? "" : null} />
+        {voting && (
+          <Field label="How many must work" size="compact" error={badNeed}
+                 help={split ? `${need} of ${n}: they go in as ${n} blocks side by side, joined at a vote.` : `${countWords("parallel")} ${PARALLEL_CCF_NOTE}`}>
+            <TextInput type="number" inputMode="numeric" min="1" step="1" value={need} onChange={(e) => setNeed(e.target.value)} />
+          </Field>
+        )}
       </Panel.Section>
     </FormModal>
   );

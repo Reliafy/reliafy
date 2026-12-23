@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   PLAN_SUPPORTS, costText, parsePercent, percentText, dutyText, dutyWords, intervalBasis, parseCost, parseDuty, parseNumber, planColumns,
-  planCounts, planRows, rowProblems, setDuty, setGroup, setInterval, setIntervalBasis, setScheduleField, setTask,
+  planCounts, sharedTest, testEvery, planRows, rowProblems, setDuty, setGroup, setInterval, setIntervalBasis, setScheduleField, setTask,
   taskOf, taskSummary, toCalendar, toOperating, withTaskBasis, calendarNote, onCalendar,
 } from "./rbdMaintenancePlan.js";
 
@@ -187,4 +187,18 @@ test("the plan's counts", () => {
     block("c"),
   ]);
   assert.deepEqual(planCounts(rows), { blocks: 3, planned: 2, withDuty: 1, problems: 1 });
+});
+
+test("one proof-test interval for every block of a safety function", () => {
+  const nodes = [{ id: "in", type: "input", data: {} },
+    { id: "a", type: "component", data: { label: "Scanner", inspection: { interval: 4380, coverage: 0.9 } } },
+    { id: "b", type: "component", data: { label: "Valve" } }, { id: "c", type: "component", data: { label: "Pump", preventive: { policy: "age", interval: 100 } } }];
+  assert.equal(sharedTest(nodes), null);
+  const set = testEvery(nodes, 8760, ["c"]);
+  assert.deepEqual(set[1].data.inspection, { interval: 8760, coverage: 0.9 }); // its cover is kept
+  assert.deepEqual(set[2].data.inspection, { interval: 8760 });
+  assert.equal(set[3], nodes[3]); // read from the tree: left
+  assert.equal(set[0], nodes[0]);
+  assert.equal(sharedTest(set, ["c"]), 8760);
+  assert.equal(sharedTest(set), null);
 });

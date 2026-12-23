@@ -77,12 +77,20 @@ export default function useCanvasView({ embedded, phasesOpen, phone, tab }) {
     let frames = 0;
     const attempt = () => {
       const byId = new Map(getNodes().map((n) => [n.id, n]));
-      const ready = ids.every((id) => byId.get(id)?.width && byId.get(id)?.height);
+      // One left out of the drawing (a network's In and Out with nothing wired to them) is never measured.
+      const ready = ids.every((id) => byId.get(id)?.hidden || (byId.get(id)?.width && byId.get(id)?.height));
       if ((ready && frames > 0) || frames > 60) {
         sizedRef.current = sizeCanvas();
+        // Hidden (another tab was opened first): fitted when its tab is shown, by the effect below. A
+        // fit to a canvas of no width gave it no position; nor is it animated, as the tab can change
+        // before an animation starts.
+        if (!sizedRef.current) return;
         // Fit once React Flow has seen the canvas's new height.
-        window.requestAnimationFrame(() => window.requestAnimationFrame(
-          () => fitViewRef.current(fitOptionsFor(wrapper.current?.clientWidth, embedded))));
+        window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+          const W = wrapper.current?.clientWidth;
+          if (W) fitViewRef.current({ ...fitOptionsFor(W, embedded), duration: 0 });
+          else sizedRef.current = false;
+        }));
       } else {
         frames += 1;
         window.requestAnimationFrame(attempt);

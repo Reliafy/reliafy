@@ -2,7 +2,7 @@
 // a dataset's two parts as its page shows them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { datasetActions, datasetMeta, datasetParts, fitOptions, splitText, usableDatasets, usableFor } from "./datasetFit.js";
+import { datasetActions, datasetMeta, datasetParts, fitOptions, splitText, usableDatasets, usableFor, sameItemsText } from "./datasetFit.js";
 
 test("each dataset offers the fits that take it alone", () => {
   assert.deepEqual(fitOptions({ id: "a", tags: ["Non-repairable", "Covariates"] }),
@@ -115,4 +115,14 @@ test("a degradation-looking profile still offers the non-repairable fit when the
   // Readings alone: no life fit to offer.
   const readings = { id: "d2", tags: ["Measurements"], columns: [], profile: { repeated_units: { column: "unit", kind: "degradation" } } };
   assert.equal(datasetActions(readings).secondary, null);
+});
+
+test("rows about the same item, with times that don't run on, can go to a repairable fit and say what they are", () => {
+  const one = { tags: ["Non-repairable"], same_items: { column: "Item", items: 1, rows: 23, item: "K-101" } };
+  assert.equal(usableFor("repairable", one), true);
+  assert.equal(usableFor("life", one), true);
+  assert.equal(sameItemsText(one), "All 23 rows are K-101");
+  assert.equal(sameItemsText({ same_items: { column: "Item", items: 3, rows: 1200, item: null } }), "1,200 rows are about 3 items");
+  assert.equal(usableFor("repairable", { tags: ["Non-repairable"] }), false);
+  assert.equal(sameItemsText({ tags: [] }), null);
 });

@@ -12,6 +12,7 @@ import { SampleGroups } from "./LibRows.jsx";
 import { useNavCrumbs } from "../RolesProvider.jsx";
 import Loading from "./ui/Loading.jsx";
 import EmptyState, { SamplesHidden } from "./ui/EmptyState.jsx";
+import { useWorkspace } from "../WorkspaceProvider.jsx";
 
 export { SectionToolbar, ListFilter, countText };
 
@@ -96,9 +97,11 @@ export function SectionStarter({ icon, title, body, terms, to, state, onClick, c
 
 // The empty list: what goes here, the section's main action, and the two ways
 // in for someone who hasn't made one yet: the samples (hidden ones come back
-// from Settings) and the guide.
+// from Settings) and the guide. A team's workspace has no samples: only the guide.
 export function SectionEmpty({ title, body, action, help }) {
-  return <EmptyState level={2} title={title} body={body} action={action} more={<SamplesHidden help={help} />} />;
+  const { workspace } = useWorkspace();
+  const more = workspace === "personal" ? <SamplesHidden help={help} /> : help && <ShowMe help={help} />;
+  return <EmptyState level={2} title={title} body={body} action={action} more={more} />;
 }
 
 // The section's list.

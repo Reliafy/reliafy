@@ -359,26 +359,45 @@ def unit_inputs(model: Model, unit_id: str) -> dict:
     return inp
 
 
-def unit_view(model: Model, unit_id: str) -> dict:
+def _horizons(model: Model, live_model, within=None, only: bool = False) -> dict:
+    """The model's horizons, led by the reader's own stretch when one is given (``joint.with_own``)."""
+    r = model.results or {}
+    h = r.get("horizons") or joint.horizons(
+        r.get("unit") or "", float(live_model.params[live_model.parameter_names.index("alpha")]))
+    return joint.with_own(h, within, r.get("unit") or "", only=only)
+
+
+def risk_within(model: Model, within) -> dict:
+    """The running units' risk over a stretch the reader gives, highest first, as Risk now lists it:
+    ``{horizons, risk}``."""
+    jm = live(model)
+    h = _horizons(model, jm, within, only=True)
+    rows = (model.results or {}).get("risk") or []
+    return {"horizons": h, "risk": joint.risk_over(jm, (model.serialized or {}).get("units") or {}, rows, h["values"])}
+
+
+def unit_view(model: Model, unit_id: str, within=None) -> dict:
     """A fitted running unit's updating prediction (``joint.unit_view``)."""
     inp = unit_inputs(model, unit_id)
-    out = joint.unit_view(live(model), inp.get("covariates"), inp.get("markers"), inp.get("age"),
-                          (model.results or {}).get("unit") or "", (model.results or {}).get("horizons"),
+    jm = live(model)
+    out = joint.unit_view(jm, inp.get("covariates"), inp.get("markers"), inp.get("age"),
+                          (model.results or {}).get("unit") or "", _horizons(model, jm, within),
                           life_bound=True)
     return {"unit_id": str(unit_id), "source": "fitted", **out}
 
 
 def predict(model: Model, body: dict) -> dict:
     """The prediction of a unit given by its values: ``{"age", "markers":
-    [[age, value], ...], "covariates": {name: value}}``."""
+    [[age, value], ...], "covariates": {name: value}, "within"?: a stretch of its own to look ahead}``."""
     body = body or {}
     age = body.get("age")
     try:
         age = None if age is None or age == "" else float(age)
     except (TypeError, ValueError) as exc:
         raise FitError("The unit's age must be a number (since new).") from exc
-    out = joint.unit_view(live(model), body.get("covariates") or {}, body.get("markers") or [], age,
-                          (model.results or {}).get("unit") or "", (model.results or {}).get("horizons"),
+    jm = live(model)
+    out = joint.unit_view(jm, body.get("covariates") or {}, body.get("markers") or [], age,
+                          (model.results or {}).get("unit") or "", _horizons(model, jm, body.get("within")),
                           life_bound=True)
     return {"unit_id": None, "source": "entered", **out}
 

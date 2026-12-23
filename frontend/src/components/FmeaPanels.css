@@ -5,7 +5,12 @@
 
 /* S, O and D side by side (they're read together); one under another on a phone. */
 .fm-scores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
-@media (max-width: 720px) { .fm-scores { grid-template-columns: 1fr; } }
+/* Three narrow fields: the tick alone, since "Saved" ran over the label (a screen reader still hears it). */
+.fm-scores .field-saved { width: 1em; overflow: hidden; white-space: nowrap; }
+@media (max-width: 720px) {
+  .fm-scores { grid-template-columns: 1fr; }
+  .fm-scores .field-saved { width: auto; }
+}
 .fm-preview {
   display: flex;
   flex-wrap: wrap;
@@ -85,7 +90,8 @@
 .fm-rank-box thead th { white-space: nowrap; }
 .fm-rank-nm th { padding-bottom: 0; border-bottom: 0; overflow-wrap: anywhere; }
 .fm-rank-box tbody + tbody .fm-rank-nm th { border-top: 1px solid var(--table-row-line); }
-.fm-rank-nm .link { text-align: left; }
+.fm-rank-nm .link,
+.fm-first-nm { text-align: left; overflow-wrap: anywhere; }
 
 /* The print view (FmeaPrint.jsx): one plain full-width worksheet, the shared table
    (src/table.css). Long text wraps in its cell, read from the top; a function's row is shaded. */
@@ -95,11 +101,19 @@
 .fm-print tr.fm-fn td { background: var(--bg-subtle); font-weight: 600; }
 .fm-print-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-3); }
 .fm-print-head h1 { margin: 0; font-size: var(--fs-20); line-height: var(--lh-20); }
-.fm-print-head .fm-print-acts { display: flex; gap: var(--space-2); }
+.fm-print-head .fm-print-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* The app keeps a stylesheet once it's loaded, so nothing here may reach another page's print: the
+   landscape page is a named one that only the worksheet uses. */
+@page fmea-worksheet { size: landscape; margin: 12mm; }
 @media print {
-  .fm-print-acts, .nav, .sidebar, header, nav, .nav-help-btn { display: none !important; }
-  .fm-print { padding: 0; }
+  .fm-print-acts, body:has(.fm-print) :is(.nav, .sidebar, header, nav, .nav-help-btn) { display: none !important; }
+  .fm-print { padding: 0; page: fmea-worksheet; }
   .fm-print table { font-size: var(--fs-12); line-height: var(--lh-12); }
-  .fm-print thead th { position: static; }
-  @page { size: landscape; margin: 12mm; }
+  .fm-print thead th, .fm-print thead th.num { position: static; white-space: normal; }
+  /* Every column on the page, whatever its paper: a figure's heading wraps too, and the narrower of the
+     two papers (US Letter) no longer cuts off the last columns. Only a word longer than its column breaks. */
+  .fm-print th, .fm-print td { padding: var(--space-1) var(--space-0-5); min-width: 0 !important; overflow-wrap: break-word; }
+  .fm-print table { width: 100%; }
+  .fm-print tr { break-inside: avoid; }
+  .fm-print .maint-scroll { overflow: visible; }
 }

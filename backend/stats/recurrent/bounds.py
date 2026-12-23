@@ -91,8 +91,9 @@ def beyond_data(t: float, data_end) -> dict | None:
     if not np.isfinite(end) or end <= 0 or not np.isfinite(t) or t <= end:
         return None
     times = t / end
+    past = "just past" if times < 1.05 else f"{times:.1f}×"
     return {"data_end": end, "times": times,
-            "note": (f"This is {times:.1f}× the longest record in the data ({end:,.0f}). The data stop there, so "
+            "note": (f"This is {past} the longest record in the data ({end:,.0f}). The data stop there, so "
                      "the answer assumes the fitted trend carries on unchanged past them.")}
 
 

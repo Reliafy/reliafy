@@ -58,6 +58,8 @@ test("temperature units from names", () => {
 test("a stress column with many values asks whether it is the right one", () => {
   assert.match(stressLevelsWarning(capacitors, "hours"), /37 different values/);
   assert.equal(stressLevelsWarning(capacitors, "temp_K"), null);
+  const oneOven = { columns: ["weeks", "temp_c"], dtypes: ["int64", "int64"], values: [null, { 55: 12 }], n_unique: [12, 1] };
+  assert.match(stressLevelsWarning(oneOven, "temp_c"), /tested at one level of “temp_c”.*Adjust for other conditions/);
 });
 
 test("suggestLifeModel: a voltage suggests the inverse power law, a temperature Arrhenius", async () => {

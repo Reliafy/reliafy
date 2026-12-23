@@ -322,6 +322,27 @@ def _use_counter_at(s: GraphStore, org: str, node_id: str, unit: str) -> dict | 
     return None
 
 
+def _carrier_counter(s: GraphStore, org: str, position_id: str, unit: str) -> dict | None:
+    """The counter on the item a position is inside, for a position with none on itself, above it or
+    where it is (:func:`_use_counter_at`): a truck built from a design has its hour meter on its own
+    serial, and its engine runs whenever the truck does. Only while that item is the one thing ever
+    fitted there: once it has been swapped, its meter has counted hours these parts weren't in it for.
+    For reading an age only; what an event projects goes by :func:`_task_point`."""
+    seen, above = set(), s.out(org, position_id, "PART_OF")
+    while above and above[0]["id"] not in seen:
+        node = above[0]
+        seen.add(node["id"])
+        if node["label"] == "Position":
+            fitted = [f for f in s.inn(org, node["id"], "AT") if f["label"] == "Fitment" and not f.get("voided")]
+            if len(fitted) == 1 and not fitted[0].get("to"):
+                held = s.inn(org, fitted[0]["id"], "IN")
+                counter = _counter_on(s, org, held[0]["id"], unit) if held else None
+                if counter is not None:
+                    return counter
+        above = s.out(org, node["id"], "PART_OF")
+    return None
+
+
 def _task_point(s: GraphStore, org: str, task: dict) -> dict | None:
     """The use counter a task by use goes by: the one chosen, else its subject's counter in
     the task's unit: a position's own, else the nearest above it (as ages find theirs,

@@ -7,7 +7,7 @@
 import { toCsv } from "./csv.js";
 import { OUTCOME_LABEL, checkLabel, consequenceText, onEventOnly, triggerText } from "./rcmWorksheet.js";
 import { AP_LABEL, CLASS_LABEL, SOURCE_LABEL, STATUS_LABEL as ACTION_STATUS_LABEL, cmOf, rpnOf } from "./fmea.js";
-import { formatCount } from "./format.js";
+import { formatCount, roundSig } from "./format.js";
 
 // The files the import takes: an Excel workbook or a CSV file.
 export const WORKSHEET_ACCEPT = ".xlsx,.xlsm,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv";
@@ -28,6 +28,8 @@ export function importSummary(counts) {
     c.failures ? n(c.failures, "functional failure") : null,
     // A plain plan (tasks with no failure mode): "6 tasks · 0 failure modes".
     c.modes || c.plain_tasks ? n(c.modes || 0, "failure mode") : null,
+    // A failure mode already there with nothing decided takes the sheet's decision.
+    c.modes_decided ? n(c.modes_decided, "decision on a failure mode already there", "decisions on failure modes already there") : null,
     c.tasks || c.plain_tasks ? n((c.tasks || 0) + (c.plain_tasks || 0), "task") : null,
     c.combinations ? n(c.combinations, "combination of tasks", "combinations of tasks") : null,
     c.links ? n(c.links, "link between functional failures", "links between functional failures") : null,
@@ -35,11 +37,11 @@ export function importSummary(counts) {
   const there = [
     c.functions_existing ? n(c.functions_existing, "function") : null,
     c.failures_existing ? n(c.failures_existing, "functional failure") : null,
-    c.modes_existing ? n(c.modes_existing, "failure mode") : null,
+    (c.modes_existing || 0) - (c.modes_decided || 0) ? n(c.modes_existing - (c.modes_decided || 0), "failure mode") : null,
     c.plain_tasks_existing ? n(c.plain_tasks_existing, "task") : null,
     c.links_existing ? n(c.links_existing, "link between functional failures", "links between functional failures") : null,
   ].filter(Boolean);
-  return { adds, there, nothing: !c.functions && !c.failures && !c.modes && !c.links && !c.plain_tasks };
+  return { adds, there, nothing: !c.functions && !c.failures && !c.modes && !c.modes_decided && !c.links && !c.plain_tasks };
 }
 
 // The Maintenance tab's Import maintenance plan…: the same import, reading only a
@@ -102,6 +104,7 @@ export const EXPORT_HEADER = [
   "Functional failure", "Functional failure notes", "Caused by (below)", "Failure mode", "Effects", "Consequence",
   ...FMEA_HEADER,
   "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found", "Evidence check", "Failure mode notes",
+  "Evidence", "What the evidence shows",
 ];
 const BLANK_FMEA = FMEA_HEADER.map(() => "");
 
@@ -115,7 +118,7 @@ export function fmeaCells(m) {
     v(m.cause), v(m.effect_local), v(m.effect_next), v(m.detection_method), v(m.severity), v(m.occurrence), v(m.detection),
     rpn ?? "", AP_LABEL[m.ap] || "", v(m.action), v(m.action_owner), v(m.action_due), ACTION_STATUS_LABEL[m.action_status] || "",
     v(m.failure_rate), m.failure_rate != null ? m.time_unit || "hours" : v(m.time_unit), SOURCE_LABEL[m.rate_source] || "",
-    v(m.mode_ratio), v(m.loss_probability), v(m.operating_time), cm ?? "", CLASS_LABEL[m.severity_class] ? m.severity_class : "",
+    v(m.mode_ratio), v(m.loss_probability), v(m.operating_time), cm == null ? "" : roundSig(cm, 6), CLASS_LABEL[m.severity_class] ? m.severity_class : "",
   ];
 }
 
@@ -175,6 +178,8 @@ export function positionRcmRows(worksheet) {
         // What's done when the check finds it: a combination's is its first member's (this row's task).
         (Array.isArray(d.outcomes) && d.outcomes.length ? d.outcomes[0].on_found : d.on_found) || "",
         checkLabel(d), m?.notes || "",
+        // What's linked to the decision and what it shows, as the RCM tab's columns say them.
+        d.artifact_name || "", d.summary || d.reason || "",
       ];
     };
     const standardRows = (fn) => {
@@ -182,14 +187,14 @@ export function positionRcmRows(worksheet) {
       const first = firstRow(fn);
       for (const [i, st] of fn.standards.entries()) {
         rows.push([where, fn.text || "", (first && i === 0 && fn.notes) || "", st.text || "", st.notes || "",
-          "", "", "", "", "", "", "", ...BLANK_FMEA, "", "", "", "", "", "", "", ""]);
+          "", "", "", "", "", "", "", ...BLANK_FMEA, "", "", "", "", "", "", "", "", "", ""]);
       }
     };
     const taskRow = (fn, fail, m, t) => [
       where, fn?.text || "", "", standardCell(fn, fail), "", "", fail?.text || "", "", causedBy(fail), m.text || "", "",
       "", ...BLANK_FMEA, OUTCOME_LABEL[t.outcome] || OUTCOME_LABEL[m.decision?.outcome] || "", "", t.text || t.name || "",
       onEventOnly(t) ? triggerText(t.trigger) : t.interval ?? "", t.interval && !onEventOnly(t) ? t.unit || "" : "",
-      t.on_found || "", "", "",
+      t.on_found || "", "", "", "", "",
     ];
     // A combination of tasks: a row per further member, in its order (a redesign
     // with no task too), so the import builds the same combination; then any
@@ -222,12 +227,22 @@ export function positionRcmRows(worksheet) {
 }
 
 export function positionRcmCsv(worksheet) {
-  return toCsv(positionRcmRows(worksheet));
+  const rows = positionRcmRows(worksheet);
+  if (!worksheet?.fmea_only) return toCsv(rows);
+  // An account with the FME(C)A alone: without the RCM's columns, as its Excel file is.
+  const kept = EXPORT_HEADER.map((h, i) => [h, i]).filter(([h]) => !RCM_HEADER.has(h)).map(([, i]) => i);
+  return toCsv(rows.map((row) => kept.map((i) => row[i])));
 }
+// The export's columns that are the RCM's (backend fmea_sheet.py RCM_COLUMNS).
+const RCM_HEADER = new Set(["Function notes", "Performance standard", "Standard notes", "Standard working", "Functional failure notes",
+  "Caused by (below)", "Consequence", "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found", "Evidence check",
+  "Failure mode notes", "Evidence", "What the evidence shows"]);
 
 // "Conveyor C-2 RCM.csv": the position's name, without characters a file name
-// can't have; the FME(C)A tab's file is "… FMECA.csv" (or .xlsx).
-export function exportFilename(name, { what = "RCM", ext = "csv" } = {}) {
-  const safe = String(name || "Position").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim();
-  return `${safe.slice(0, 80) || "Position"} ${what}.${ext}`;
+// can't have; the FME(C)A tab's file is "… FMECA.csv" (or .xlsx). rev: a product's revision, said in
+// the name ("FT-90 rev B Maintenance.csv") so two issues of one file can be told apart.
+export function exportFilename(name, { what = "RCM", ext = "csv", rev = "" } = {}) {
+  const clean = (text) => String(text).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim();
+  const issue = clean(rev || "").slice(0, 20);
+  return `${clean(name || "Position").slice(0, 80) || "Position"} ${issue ? `rev ${issue} ` : ""}${what}.${ext}`;
 }

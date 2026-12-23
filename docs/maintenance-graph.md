@@ -862,8 +862,9 @@ events as it always would; a batch isn't one event.
 ## Failure reports: from a failure to its closure
 
 A failure report (FRACAS: failure reporting, analysis and corrective action)
-is an event-sourced record like everything else: seven `failure_report.*`
-event types, one `FailureReport` node per report, and every change kept on
+is an event-sourced record like everything else: `failure_report.*` event
+types (the loop's in `projectors/failure_reports.py`, passing it between
+people in `projectors/report_handover.py`), one `FailureReport` node per report, and every change kept on
 the node with who and when (`history`), the way a work order keeps its notes.
 
 - `FailureReport` {number (shown as FR-n), position_id, title, description,
@@ -877,6 +878,15 @@ the node with who and when (`history`), the way a work order keeps its notes.
   rejected, history}.
 - `FailureReport REPORTED_AT Position` (the key: every read goes by the
   position), `INVOLVES Item` while the item exists, `FOUND FailureMode`.
+- What passing it on added, each with its own event type and absent on an
+  older report: `with` ({name, uid, note, due, on, at, by}: who has it now),
+  `notes`, `links` (the analyses behind it), `check` ({text, due, since}: what
+  will show the fix worked), `earlier_checks` (verifying again keeps the check
+  before it) and `to_look_at` (something noticed, counted as no failure until
+  `failure_report.confirmed`; every count asks `core/terms.py`
+  `counts_as_failure`).
+- Failures in the history that no report is about are worked out on read by
+  the ranking's own matching (`failure_ranking.unreported_failures`).
 - The repeat check (reports at the same position since the fix) is worked
   out on read, never stored. "This level and below" is one function,
   `Maintenance._report_scope`, which the list reads and the tree roll-up
@@ -942,6 +952,14 @@ replay unchanged; no projection version bump):
   `Position IMPLEMENTS Position` (the design's). The built tree's top also
   carries `item_id` and `serial` (`built_item_id`, `built_serial`): the item
   built into it, kept when that item is later swapped.
+
+The meters a design gives each item (Dec 2026, `design_meters.py`) are two more
+new types: `design.meter_added {id, position_id, name, unit, on}`, a node of its
+own (`DesignMeter`, `Position HAS_METER DesignMeter`), so nothing that reads
+measuring points meets one, and `design.meter_removed {id, on}`. A design isn't
+run, so it has no readings. A build puts a counter read by hand on the item's
+position for each (`point.added`), and so does a part a design change adds; it's
+the item's own from then on.
 
 Building (`Maintenance.build_item`) is `copy_position` to the top level, then
 `create_item` (the product's part, the serial), `fit` at the new top, then one
@@ -1320,7 +1338,9 @@ how. Each task carries its LSA record: what doing it needs.
   `backend/services/spares_year.py`): one row per part a failure or a task
   uses in a scope (a position and what's inside it, a location, a class, a
   product's items or a planned fleet, the workspace). Demand is the failures
-  (a renewal simulation from each item's age) plus the planned jobs falling
+  (from each item's age; over a lead time counted exactly by
+  `backend/services/renewal_counts.py`, over the year a renewal simulation
+  unless the rate is constant) plus the planned jobs falling
   due (package visits, a shutdown's `older_than` deciding each job on the
   item's age then; other tasks on RePyability's due dates), and a
   fixed-interval task renews the item. Reads only; nothing is stored. The

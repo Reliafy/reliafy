@@ -59,7 +59,7 @@ PUBLIC_COLLECTIONS = {
 
 # Fields stripped (recursively) from public payloads: identities and
 # account-relative flags that mean nothing to an anonymous viewer.
-PRIVATE_KEYS = {"owner_id", "updated_by", "shared_by", "read_only", "recipient_email"}
+PRIVATE_KEYS = {"owner_id", "updated_by", "edited_by", "shared_by", "read_only", "recipient_email"}
 
 # ---- limits ------------------------------------------------------------------
 
@@ -417,6 +417,17 @@ def sanitize(value):
     if isinstance(value, list):
         return [sanitize(v) for v in value]
     return value
+
+
+def without_prices(collection: str, payload):
+    """A fleet forecast as its link gives it: what the page shows, without the prices kept with the forecast
+    (as a diagram's Design prices stay with the diagram). Any other item is given as it is."""
+    def drop(value):
+        if isinstance(value, dict):
+            return {k: drop(v) for k, v in value.items() if not (k in ("cost", "costs") or str(k).endswith("_cost"))}
+        return [drop(v) for v in value] if isinstance(value, list) else value
+
+    return drop(payload) if collection == "fleets" else payload
 
 
 def _iso(value):

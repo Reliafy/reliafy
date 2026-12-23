@@ -71,6 +71,8 @@ export function FitTest({ test, bare = false, modelId = null, path = null, gof =
     { key: "p", label: <>p-value{test.n_boot ? <span className="text-muted xs"> · {test.n_boot} refits</span> : null}</>,
       value: p != null ? (p < 0.001 ? "< 0.001" : formatNumber(p, { sig: 2 })) : "\u2014" },
   ];
+  // The server's note points at the button; a shared page or a report has none to press.
+  const note = p == null && test.p_available && !g.canRun ? "The p-value wasn't calculated with this fit." : test.note;
   const words = (
     <>
       {p != null && !bare && (
@@ -79,8 +81,8 @@ export function FitTest({ test, bare = false, modelId = null, path = null, gof =
           <b>{p < 0.01 ? "1 time in 100 or less" : `${Math.round(p * 100)} times in 100`}</b>.
         </p>
       )}
-      <p className="text-muted gof-test-words">{test.note || (bare ? SHORT_MEANING : test.meaning)}</p>
-      {test.note && p != null && <p className="text-muted gof-test-words">{bare ? SHORT_MEANING : test.meaning}</p>}
+      <p className="text-muted gof-test-words">{note || (bare ? SHORT_MEANING : test.meaning)}</p>
+      {note && p != null && <p className="text-muted gof-test-words">{bare ? SHORT_MEANING : test.meaning}</p>}
       <PValueButton gof={g} />
     </>
   );

@@ -95,7 +95,7 @@ export default function AltModelPage() {
               Plan the next test
             </Link>
           )}
-          {!model.read_only && <button type="button" className="ovm-item" onClick={onRename}>Rename</button>}
+          {!model.read_only && <button type="button" className="ovm-item" onClick={onRename}>Rename…</button>}
           <button type="button" className="ovm-item" onClick={() => setAdding(true)}>Add to library… <ProTag /></button>
           <button type="button" className="ovm-item danger" onClick={onDelete}>
             {model.read_only ? "Remove from my view" : "Delete"}

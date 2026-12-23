@@ -249,6 +249,7 @@ def jm_faults(live, n_fail: int, t_end: float, cis: dict) -> dict:
         phi_ci = cis.get("phi")
         if phi_ci and phi_ci[1] is not None and phi_ci[1] > 0:
             to["ci"] = [float(k / phi_ci[1]), float(k / phi_ci[0]) if phi_ci[0] and phi_ci[0] > 0 else None]
+            to["more_ci"] = [None if v is None else max(0.0, v - t_end) for v in to["ci"]]
             to["method"] = "likelihood ratio (from phi's interval)"
     return {
         "model": "jelinski_moranda", "finite": True, "at": t_end, "found": float(n_fail), "per_system": False,
@@ -290,8 +291,34 @@ def _number(value, label: str, *, positive: bool = False, required: bool = True)
     return v
 
 
+def _other_releases(others, costs: tuple, kw: dict, end: float | None) -> list[dict]:
+    """The release time by each of the other growth models fitted to the same data (``faults.others`` of
+    the model's results): its time, testing still to do, expected cost and faults left then."""
+    from backend import recurrent as rec
+
+    c3, c1, c2 = costs
+    out = []
+    for o in others or []:
+        if not o.get("params") or (o["id"] == "musa_okumoto" and kw.get("life") is None):
+            continue
+        row = {"id": o["id"], "name": o["name"], "delta": o.get("delta")}
+        try:
+            with ignore_warnings(), np.errstate(all="ignore"):
+                m = rec.MODELS[o["id"]]["fitter"].from_params(list(o["params"]))
+                plan = m.release_time(c3, c1, c2, within=0.01, **kw)
+                t = float(plan["time"])
+                total = float(np.asarray(m.cif(np.array([kw["life"]])), dtype=float)[0]) if kw.get("life") else float(m.params[0])
+                left = max(0.0, total - float(np.asarray(m.cif(np.array([t])), dtype=float)[0]))
+            row.update(time=t, more=None if end is None else max(0.0, t - end), cost=float(plan["cost"]), left=left)
+        except Exception:  # noqa: BLE001 - no best release time by that model: said, never in the way
+            left_out("recurrent_software._other_releases")
+            row["reason"] = "no best release time"
+        out.append(row)
+    return out
+
+
 def release_plan(model, test_cost, fix_cost, field_cost, life=None, reliability=None, mission=None,
-                 data_end=None) -> dict:
+                 data_end=None, per_week=None, others=None) -> dict:
     """The testing time at which releasing costs least, on a fitted software
     growth Poisson process (SurPyval's ``release_time``): ``fix_cost`` per
     fault found in testing, ``field_cost`` per fault found in use, ``test_cost``
@@ -299,7 +326,9 @@ def release_plan(model, test_cost, fix_cost, field_cost, life=None, reliability=
     whose failures never stop); ``reliability`` and ``mission`` a target the
     release must meet too. Its 90% two-sided interval is Wald (the delta
     method on the log of the time) from the fit's covariance. ``data_end`` is
-    where the test stopped: the testing still to do is the time less that."""
+    where the test stopped: the testing still to do is the time less that,
+    in weeks too given ``per_week`` (the testing done in a week). ``others``:
+    the other growth models fitted to the same data, each with its own answer."""
     from backend import recurrent as rec
     from backend import recurrent_forecast as rf
 
@@ -325,6 +354,7 @@ def release_plan(model, test_cost, fix_cost, field_cost, life=None, reliability=
     if kind == "musa_okumoto" and life_v is None:
         raise FitError("Musa-Okumoto expects failures without limit, so the cost of faults found in use needs an "
                        "end: enter how long the software stays in use (on the test's clock).")
+    week = _number(per_week, "the testing done in a week", positive=True, required=False)
     kw = {"life": life_v, "reliability": rel, "mission": mis}
     try:
         with ignore_warnings(), np.errstate(all="ignore"):
@@ -345,22 +375,44 @@ def release_plan(model, test_cost, fix_cost, field_cost, life=None, reliability=
         left_out("recurrent_software.release_plan")
         ci_reason = "No range: this model has no fit uncertainty to carry (it was built from parameters)."
     t = float(plan["time"])
+    if ci is not None and not ci[1] > 0:  # the least cost is at the start of testing: no log to take
+        ci, ci_reason = None, "No range: the least-cost time is 0, the start of testing."
     end = float(data_end) if data_end is not None and np.isfinite(float(data_end)) else None
     band = [float(v) for v in plan["band"]]
     t_hi = max(v for v in (2.0 * t, band[1] * 1.3, (end or 0.0) * 1.5, 1e-9) if np.isfinite(v))
     grid = np.linspace(0.0, t_hi, 200)
     total = float(np.asarray(model.cif(np.array([life_v])), dtype=float)[0]) if life_v else float(model.params[0])
-    with np.errstate(all="ignore"):
-        found = np.asarray(model.cif(grid), dtype=float)
-        if life_v:
-            found = np.minimum(found, total)
-        cost = c1 * found + c2 * (total - found) + c3 * np.minimum(grid, life_v or np.inf)
+
+    def costs(at):
+        """The faults found by each time and the expected total cost of releasing then."""
+        with np.errstate(all="ignore"):
+            found = np.asarray(model.cif(at), dtype=float)
+            if life_v:
+                found = np.minimum(found, total)
+            return found, c1 * found + c2 * (total - found) + c3 * np.minimum(at, life_v or np.inf)
+
+    def releasing(at: float) -> dict:
+        """What releasing at a time means: its cost, the faults left for use and the failure rate then."""
+        found, total_cost = (float(v[0]) for v in costs(np.array([at])))
+        return {"time": at, "cost": total_cost, "found": found, "left": max(0.0, total - found),
+                "rate": float(np.asarray(model.iif(np.array([at])), dtype=float)[0]) if at > 0 else None}
+
+    cost = costs(grid)[1]
+    now = None if end is None or not end > 0 else releasing(end)
+    # What is spent by the end of the data, whenever it's released: the faults expected by then and the testing.
+    spent = None if now is None else c1 * now["found"] + c3 * end
+    more = None if end is None else max(0.0, t - end)
+    more_ci = None if end is None or ci is None else [max(0.0, v - end) for v in ci]
     out = {
         "model": kind,
         "time": t,
-        "more": None if end is None else max(0.0, t - end),
+        "more": more, "more_ci": more_ci,
+        "weeks": None if week is None or more is None else {
+            "per_week": week, "more": more / week, "ci": None if more_ci is None else [v / week for v in more_ci]},
+        "others": _other_releases(others, (c3, c1, c2), kw, end),
         "reached": None if end is None else t <= end,
         "data_end": end,
+        "now": now, "at_release": releasing(t), "spent": spent,
         "cost": float(plan["cost"]),
         "binding": plan["binding"],
         "cost_time": float(plan["cost_time"]),
@@ -372,7 +424,7 @@ def release_plan(model, test_cost, fix_cost, field_cost, life=None, reliability=
         "rate_at_release": float(np.asarray(model.iif(np.array([t])), dtype=float)[0]) if t > 0 else None,
         "break_even_rate": c3 / (c2 - c1),
         "inputs": {"test_cost": c3, "fix_cost": c1, "field_cost": c2, "life": life_v, "reliability": rel,
-                   "mission": mis},
+                   "mission": mis, "per_week": week},
         "curve": {"t": grid.tolist(), "cost": cost.tolist()},
         "method": ("Okumoto and Goel (1980): the expected cost of releasing after testing to T is the cost of the "
                    "faults found in testing, plus those left to be found in use, plus the testing. It is least "
@@ -406,6 +458,7 @@ PREDICTION_MODELS = (
 PREDICTION_START = 10
 PREDICTION_MAX_FAILURES = 300
 PREDICTION_ALPHA = 0.05
+PREDICTION_LEAST = 10
 
 
 def prediction_failures(inputs: dict) -> np.ndarray:
@@ -450,12 +503,29 @@ def spec_inputs(df: pd.DataFrame, spec: dict) -> dict:
     return rec.build_inputs(df, mapping)
 
 
+def _scored(made: dict) -> tuple[list[str], np.ndarray]:
+    """The models to score against each other, and the steps they all predicted. The one that predicted least is
+    left out until at least ``PREDICTION_LEAST`` steps are shared (or half of them, on a short run): a model
+    whose fit was refused throughout left no step in common, and so no score for any of them."""
+    size = len(next(iter(made.values())))
+    least = min(PREDICTION_LEAST, max(1, size // 2))
+    names = [n for n in made if made[n].any()]
+    while names:
+        shared = np.logical_and.reduce([made[n] for n in names])
+        if len(names) == 1 or shared.sum() >= least:
+            break
+        names.remove(min(reversed(names), key=lambda n: int(made[n].sum())))
+    if len(names) < 2:  # nothing to compare with
+        return [], np.zeros(size, dtype=bool)
+    return names, shared
+
+
 def prediction_check(inputs: dict) -> dict:
     """How well each software model (and Crow-AMSAA) would have predicted
     each next failure, fitted to the failures before it: SurPyval's
     ``compare_predictions``, from failure 11 on. Per model: the steps it
     predicted and those its fit was refused at (with the first reason), its
-    prequential log-likelihood over the steps every model predicted, the
+    prequential log-likelihood over the steps every model scored predicted, the
     u-plot's Kolmogorov distance (and whether it is past the 5% critical
     value, and which way the times fell) and the y-plot's. Takes about half a
     minute for 50 failures."""
@@ -465,11 +535,13 @@ def prediction_check(inputs: dict) -> dict:
     fitters = [f for _, _, f in PREDICTION_MODELS]
     with ignore_warnings(), np.errstate(all="ignore"):
         res = compare_predictions(times, fitters, start=PREDICTION_START, alpha_ci=PREDICTION_ALPHA)
-    common = int(res.common.sum())
+    made = {name: res.predicted(name) for name in res.names}
+    scored, shared = _scored(made)
+    common = int(shared.sum())
+    score = {n: float(np.asarray(res.log_density[n], dtype=float)[shared].sum()) for n in scored} if common else {}
     rows = []
     for (mid, label, _), name in zip(PREDICTION_MODELS, res.names):
-        made = res.predicted(name)
-        k = int(made.sum())
+        k = int(made[name].sum())
         u_dist, bias, u_beyond = res.u_plot(name)
         y_dist, y_beyond = res.y_plot(name)
         y_n = max(k - 1, 0)
@@ -477,7 +549,7 @@ def prediction_check(inputs: dict) -> dict:
         rows.append({
             "id": mid, "name": label, "predicted": k, "failed": int(res.steps.size - k),
             "failed_reason": refused[0] if refused else None,
-            "log_likelihood": res.prequential_log_likelihood(name) if common else None,
+            "log_likelihood": score.get(name), "scored": name in scored,
             "u_distance": u_dist if k else None,
             "u_critical": float(kstwo.ppf(1 - PREDICTION_ALPHA, k)) if k else None,
             "u_beyond": bool(u_beyond) if k else None,
@@ -486,18 +558,18 @@ def prediction_check(inputs: dict) -> dict:
             "y_critical": float(kstwo.ppf(1 - PREDICTION_ALPHA, y_n)) if y_n >= 2 and np.isfinite(y_dist) else None,
             "y_beyond": bool(y_beyond) if np.isfinite(y_dist) else None,
         })
-    scored = [r for r in rows if r["log_likelihood"] is not None and np.isfinite(r["log_likelihood"])]
-    top = max((r["log_likelihood"] for r in scored), default=None)
+    known = [r for r in rows if r["log_likelihood"] is not None and np.isfinite(r["log_likelihood"])]
+    top = max((r["log_likelihood"] for r in known), default=None)
     for r in rows:
-        r["delta"] = (top - r["log_likelihood"]) if (top is not None and r in scored) else None
+        r["delta"] = (top - r["log_likelihood"]) if (top is not None and r in known) else None
     rows.sort(key=lambda r: (r["delta"] is None, r["delta"] if r["delta"] is not None else 0.0))
     return _json_safe({
         "failures": int(times.size), "start": PREDICTION_START, "steps": int(res.steps.size), "common": common,
-        "alpha": PREDICTION_ALPHA, "rows": rows,
+        "n_scored": len(scored), "alpha": PREDICTION_ALPHA, "rows": rows,
         "method": (f"Each model is fitted to the first k failures and its distribution of the time to failure "
                    f"k + 1 is scored at the time that came, for k from {PREDICTION_START} on (Abdel-Ghaly, Chan "
                    "and Littlewood 1986). Prequential log-likelihood: the sum of the log predictive densities "
-                   "over the steps every model predicted (higher is better; a difference of 0.69 is a likelihood "
+                   "over the steps every model scored predicted (higher is better; a difference of 0.69 is a likelihood "
                    "ratio of 2). u-plot: the Kolmogorov distance of the predictive probabilities from uniform; "
                    "“sooner” means the failures mostly came sooner than predicted. y-plot: the same for a bias "
                    "that changes over the test. Critical values at 5%; the test takes the u as independent, "

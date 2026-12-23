@@ -1,15 +1,18 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { urlAsk } from "../urlAsks.js";
 import { rateSpread } from "../rateSpread.js";
 import Plot from "./Plot.jsx";
 import ProbabilityPlot from "./ProbabilityPlot.jsx";
 import SurvivalPlot from "./SurvivalPlot.jsx";
 import Calculator, { initCalcState } from "./Calculator.jsx";
+import { askedOf, keepAsked } from "../calcMemory.js";
+import { sourceTimeWords } from "../modelAdjust.js";
 import NoMaximumNotice from "./NoMaximumNotice.jsx";
 import CompetingRisksResult from "./CompetingRisksResult.jsx";
 import TwoClockResult from "./TwoClockResult.jsx";
 import CorrelatedLivesResult from "./CorrelatedLivesResult.jsx";
-import LifeAside, { paramView } from "./LifeSummary.jsx";
+import LifeAside, { dataText, paramView } from "./LifeSummary.jsx";
+import { plotCaption } from "../fitMethods.js";
 import ModelCharacteristics from "./ModelCharacteristics.jsx";
 import { distColor } from "../instrument.js";
 import Chip from "./ui/Chip.jsx";
@@ -23,6 +26,7 @@ import Diagnostics from "./model/Diagnostics.jsx";
 import DataTab from "./model/DataTab.jsx";
 import { COLORWAY, INK, legendBg, withAlpha } from "../plotTheme.js";
 import { baseLevels, intervalLevel, modelTabs, pmfFromCurves, resolveTab } from "../modelFrame.js";
+import { modelRateReadings } from "../constantRate.js";
 import { unitInText } from "./unitText.js";
 import { formatBound, formatChanceSig } from "../format.js";
 
@@ -48,7 +52,7 @@ const baselineOf = (result) => ({
 // the one-sided reliability bound and, from several batches, the batches.
 // What a per-demand figure is for. Failure finding takes a non-repairable model over
 // time, not a per-demand probability, so do not point there.
-const PER_DEMAND_USE = "For one-shot and protective equipment: the chance it works when called on. "
+const PER_DEMAND_USE = "For one-shot and protective equipment, the chance it works when called on; for a check, the chance it finds nothing. "
   + "A failure-finding interval needs a non-repairable model over time instead.";
 
 export function PerDemandPanel({ result }) {
@@ -68,6 +72,7 @@ export function PerDemandPanel({ result }) {
           <div className="value">{pct(d.p)}</div>
           <div className="name">failure probability / demand</div>
           {d.ci && <div className="param-ci text-muted xs">{level} two-sided: {pct(d.ci[0])} to {pct(d.ci[1])}</div>}
+          {exact && d.p_upper != null && <div className="param-ci text-muted xs">at most {pct(d.p_upper)}, {c}% one-sided</div>}
         </div>
         <div className="stat">
           <div className="value">{pct(d.reliability)}</div>
@@ -188,7 +193,7 @@ export default function ResultView(props) {
   }
   // Correlated lives (a copula over two or more lives): the joint reliability, in tabs of its own.
   if (props.result.kind === "correlated_lives") {
-    return <CorrelatedLivesResult result={props.result} split={props.split || null}
+    return <CorrelatedLivesResult result={props.result} modelId={props.modelId || null} split={props.split || null}
                                   datasetId={props.datasetId || null} tab={props.tab} onTab={props.onTab || null} />;
   }
   return <LifeResult {...props} />;
@@ -209,11 +214,20 @@ function LifeResult({ result, modelId = null, name = null, split = null, compare
   // and survive tab switches. When the result itself changes in place (e.g.
   // fitting another model in the workspace) reset them for the new model.
   // ?calc=time (urlAsks.js): the Calculator opens on Time at reliability (90%: the B10 life).
-  const [calc, setCalc] = useState(() => ({
+  // On a saved model it opens on what was last asked there (calcMemory.js).
+  const startCalc = () => ({
     ...initCalcState(result.functions, result.plot?.empirical?.x, baseLevels(result)),
+    ...(result.tvc ? {} : askedOf(modelId, result.unit)),
+  });
+  const [calc, setCalc] = useState(() => ({
+    ...startCalc(),
     ...(urlAsk("calc") === "time" && !result.tvc ? { mode: "time" } : {}),
   }));
   const calcNextId = useRef(1);
+  useEffect(() => {
+    if (!result.tvc) keepAsked(modelId, result.unit, calc, { mode: "value", active: "sf", t: calc.tStart, condAge: "", rTarget: 90 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modelId, result, calc.mode, calc.active, calc.t, calc.condAge, calc.rTarget]);
   // One confidence for the calculator's bounds and the mean life's (#288).
   const level = Number(calc.ci.level);
   const setLevel = (v) => setCalc((st) => ({ ...st, ci: { ...st.ci, level: v } }));
@@ -223,7 +237,7 @@ function LifeResult({ result, modelId = null, name = null, split = null, compare
   if (result !== prevResult) {
     setPrevResult(result);
     setTvcCalc(result.tvc ? initTvcState(result) : null);
-    setCalc(initCalcState(result.functions, result.plot?.empirical?.x, baseLevels(result)));
+    setCalc(startCalc());
     calcNextId.current = 1;
     setOwn(resolveTab(modelTabs(result) || [], null));
   }
@@ -242,9 +256,10 @@ function LifeResult({ result, modelId = null, name = null, split = null, compare
       body = (
         <PlotPanel
           plot={<PlotCard><ProbabilityPlot fill plot={result.plot} unit={result.unit} download={`${label} — probability plot`}
+                                                  caption={plotCaption(result, { data: dataText(result, split) })}
                                                   {...(intervalLevel(result).credible ? { bandName: `${intervalLevel(result).label} band`, lineName: "Updated model" } : {})} /></PlotCard>}
           side={<LifeAside result={result} split={split} bestFit={bestFit} compare={compare} onPick={onPick} name={label}
-                           modelId={modelId} onStats={onStats} showUse={false} />}
+                           modelId={modelId} datasetId={modelId ? datasetId : null} onStats={onStats} showUse={false} />}
         />
       );
       break;
@@ -262,7 +277,7 @@ function LifeResult({ result, modelId = null, name = null, split = null, compare
       body = <ChanceByCount result={result} split={split} modelId={modelId} onStats={onStats} name={name} />;
       break;
     case "effects":
-      body = <Effects result={result} name={label} split={split} />;
+      body = <Effects result={result} name={label} split={split} datasetId={datasetId} />;
       break;
     case "calc":
       body = result.tvc ? (
@@ -273,6 +288,8 @@ function LifeResult({ result, modelId = null, name = null, split = null, compare
           functions={result.functions}
           unit={result.unit}
           params={result.params_only ? result.params : null}
+          rates={modelRateReadings(result)}
+          exactRate={result.bounds_method?.id === "chi_square"}
           state={calc}
           setState={setCalc}
           nextIdRef={calcNextId}
@@ -287,6 +304,7 @@ function LifeResult({ result, modelId = null, name = null, split = null, compare
           dataRange={result.data_range || null}
           stressStrengthId={modelId && SINGLE_DISTRIBUTION(result) ? modelId : null}
           stressStrengthParams={result.params || []}
+          sourceWords={result.adjusted ? (t) => sourceTimeWords(result, t, result.unit) : null}
         />
       );
       break;

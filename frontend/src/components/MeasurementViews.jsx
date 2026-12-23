@@ -38,8 +38,8 @@ import Button from "./ui/Button.jsx";
 // gives the way back) shows what used to be the point's own page, as key-fact rows and sections:
 // its latest reading against its limits with one state chip, a chart of its
 // readings with the alarm limits, its rate or trend and the dates that follow,
-// then every recent reading with a ⋯ menu each (Correct…, Void). Add reading…,
-// Edit limits… and Move… are in the panel heading's "…" (`onMenu`), like
+// then every recent reading with a ⋯ menu each (Correct…, Void), and Record a reading…
+// (with its date) on the chart's heading; Edit limits… and Move… are in the panel heading's "…" (`onMenu`), like
 // every tab's actions; full screen works as for any tab. A channel shows its
 // spectrum, watch bands and settings (SignalsPanel's ChannelView).
 
@@ -192,6 +192,8 @@ export function LinkReadingTaskModal({ point, onClose, onDone }) {
   );
 }
 
+const recordLabel = (point) => (isSetting(point) ? "Record a change…" : "Record a reading…");
+
 export function pointViewMenu(point, { onRead, onLimits, onMove, onLinkTask, onMeter }) {
   if (!point) return [];
   const readable = canEditReadings(point) && !point.retired;
@@ -199,7 +201,7 @@ export function pointViewMenu(point, { onRead, onLimits, onMove, onLinkTask, onM
     ? `Read by a feed${point.tag ? ` (${point.tag})` : ""}` : point.retired ? "This point is retired" : "";
   const move = pointMoveItem(point);
   return [
-    { id: "point-read", label: isSetting(point) ? "Record a change…" : "Add reading…", onSelect: onRead, disabled: !readable, title: readable ? "" : why },
+    { id: "point-read", label: recordLabel(point), onSelect: onRead, disabled: !readable, title: readable ? "" : why },
     onMeter && canReplaceMeter(point) && { id: "point-meter", label: "Meter replaced…", onSelect: onMeter },
     !point.retired && { id: "point-limits", label: editLabel(point), onSelect: onLimits },
     !point.retired && { id: "point-move", label: "Move…", onSelect: onMove, disabled: !!move.disabled, title: move.reason || "" },
@@ -277,7 +279,9 @@ export function PointView({ id, onMenu = null, onChanged }) {
         },
       ]} />
 
-      <Panel.Section className="mv-section" title={isSetting(point) ? "What it's been over time" : "Readings over time"}>
+      <Panel.Section className="mv-section" title={isSetting(point) ? "What it's been over time" : "Readings over time"}
+                     // With its date, in sight: the row's own Record box records now.
+                     action={readable && point.readings?.length > 0 ? { label: recordLabel(point), onClick: () => setModal("read") } : null}>
         {isSetting(point) && settingSummary(point) && <p className="mv-summary">{settingSummary(point)}</p>}
         <ReadingsChart point={point} />
       </Panel.Section>
@@ -318,7 +322,7 @@ export function PointView({ id, onMenu = null, onChanged }) {
           <EmptyState card={false}
                       body={readable || point.source !== "automated" ? "No readings yet."
                         : `No readings yet: they arrive from its feed${point.tag ? ` (${point.tag})` : ""}.`}
-                      actions={readable ? [{ id: "reading-add", label: "Add a reading", primary: true, onSelect: () => setModal("read") }] : []} />
+                      actions={readable ? [{ id: "reading-add", label: recordLabel(point), primary: true, onSelect: () => setModal("read") }] : []} />
         )}
       </Panel.Section>
 

@@ -11,6 +11,9 @@ test("a gaps column that falls within a system is spotted", () => {
   assert.equal(looksLikeGaps("hours_since_previous", "", cols, [[1, 0.4], [2, 4.4], [3, 7.9]]), false);
   // falling but not named like gaps: not asked
   assert.equal(looksLikeGaps("hours", "", ["failure", "hours"], [[1, 5], [2, 3]]), false);
+  // not named like gaps, but the whole table is known not to run on (the dataset's same_items): asked
+  assert.equal(looksLikeGaps("hours", "", ["failure", "hours"], [[1, 5], [2, 3]], true), true);
+  assert.equal(looksLikeGaps("Days since the failure before", "", ["failure", "Days since the failure before"], [[1, 5], [2, 3]]), true);
   // per system: rising within each system, falling only across systems
   const fleet = [["A", 10], ["A", 20], ["B", 5], ["B", 9]];
   assert.equal(looksLikeGaps("tbf", "unit", ["unit", "tbf"], fleet), false);
@@ -35,6 +38,7 @@ test("counts at inspections are recognised from 0 counts or a count's name", () 
   assert.equal(looksLikeCounts({ ...m, n: "n" }, { n: { lowRows: { zero: 12 } } }), true);
   assert.equal(looksLikeCounts({ ...m, n: "n" }, { n: { lowRows: { zero: 0 }, nonpositive: 0 } }), false);
   // a status or end of record: each failure's time, not counts
+  assert.equal(looksLikeCounts({ i: "igniter", x: "trials", n: "failures" }, {}), true);
   assert.equal(looksLikeCounts({ ...m, c: "status" }, {}), false);
   assert.equal(looksLikeCounts({ ...m, tr: "end" }, {}), false);
   assert.equal(looksLikeCounts({ i: "meter", x: "week" }, {}), false);

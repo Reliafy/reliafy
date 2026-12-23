@@ -7,7 +7,7 @@ from typing import Callable, Optional
 
 import numpy as np
 
-from backend.services import model_units
+from backend.services import model_units, rbd_one_shot
 from repyability.utils.wrappers import conditional_survival
 from backend.warn_capture import collect_warnings
 
@@ -25,6 +25,7 @@ from backend.services.rbd_analysis.structure import (
     _LISTED_SETS, _LOW_ORDER_CUT_MAX, _ccf_importance, _fussell_vesely, _joint_mttf, _structure_sets, _system_mttf,
     _with_common_cause_cuts, block_failure_order, common_cause_label, is_common_cause_event, single_points,
 )
+from backend.services.rbd_analysis.stages import series_parts
 from backend.services.rbd_analysis.given_state import (
     _GivenState, _design_life, _mean_residual_life, parse_nonrepairable_state, parse_target, refuse_counts,
 )
@@ -133,6 +134,12 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
         graph, resolve_subsystem, None, resolve_model, covariates
     )
     refuse_counts(state, labels)
+    if (working_nodes or broken_nodes) and getattr(rbd, "ccf_groups", None):
+        from backend.services import rbd_ccf_models
+
+        held = rbd_ccf_models.held_errors(graph, labels)
+        if held:
+            raise AnalysisError(held[0])
     from backend.services import rbd_tvc  # #52: where a schedule leaves the fitted range
 
     notes.extend(rbd_tvc.notes_of(reliabilities))
@@ -439,8 +446,13 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
         "ccf": ccf,
         "repyability_version": _repyability_version(),
     }
+    parts = None if state else series_parts(rbd, graph, node_types, grid, s, working_nodes, broken_nodes, system_sf)
+    if parts:
+        result["parts"] = parts
     if scheduled:
         result["covariate_schedules"] = scheduled
+    if not state and rbd_one_shot.same_at_any_time(graph):
+        result["any_time"] = True  # one-shot blocks alone: one chance, whatever the running time
     low = _one_shot_bound(graph, resolve_subsystem, resolve_model, covariates, grid, s, state, at)
     if low:
         result["one_shot_bound"] = low

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cardFailed, homeFromSummary } from "./homeSummary.js";
 import { modelRows } from "./modelRows.js";
-import { attentionFailed, attentionReady, recentRows } from "./home.js";
+import { attentionFailed, attentionReady, attentionRows, recentRows } from "./home.js";
 
 const life = { models: [{ id: "m1", name: "Pumps", distribution: "Weibull", created_at: "2026-11-02" }] };
 const alt = { models: [{ id: "a1", name: "Bearings", distribution: "Weibull", life_model: "Arrhenius",
@@ -74,4 +74,36 @@ test("the request itself failing: every section says it couldn't load", () => {
   assert.equal(home.access, null);
   assert.equal(cardFailed("recent-models", home.failedParts), true);
   assert.equal(attentionFailed({ ...home, tracked: null }), true);
+});
+
+test("an account with the asset tree alone: its assets in Recent, its open failure reports in Needs attention", () => {
+  // Home said "Nothing saved yet" and "Nothing needs you right now" with an asset and an open report saved.
+  const report = { id: "fr1", name: "FR-1 · Diaphragm split", path: "/asset-register/explorer?report=fr1",
+    position: "Dosing pump A", status: "corrective_action", actions: 2, overdue: 0, next_due: "2027-01-08" };
+  const home = homeFromSummary({ ...summary, maintenance: false, sections: { ...summary.sections,
+    maintenance_overview: undefined, rcm_rollup: undefined, open_reports: [report],
+    maintenance_recent: [{ kind: "asset", id: "p1", name: "Dosing skid", path: "/asset-register/explorer?root=p1",
+      detail: null, at: "2026-12-22T00:00:00Z" }] } });
+  assert.equal(home.access, false);
+  const recent = recentRows({ maintenance: home.maintenanceRecent });
+  assert.deepEqual(recent.map((r) => [r.kind, r.name, r.url]), [["Asset", "Dosing skid", "/asset-register/explorer?root=p1"]]);
+  const [row] = attentionRows({ reports: home.openReports });
+  assert.deepEqual([row.kind, row.name, row.url, row.tone], ["Failure report", report.name, report.path, null]);
+  assert.equal(row.detail, "Dosing pump A · Corrective action · 2 open actions · next due 8 Jan 2027");
+  // Who has it and who reported it, when that's known; nobody yet, while it's only reported.
+  const [given] = attentionRows({ reports: [{ ...report, with: "Robin Vale", reported_by: "Jo", reported_on: "2026-12-20" }] });
+  assert.equal(given.detail, "Dosing pump A · Corrective action · with Robin Vale · 2 open actions · next due 8 Jan 2027 · reported by Jo, 20 Dec 2026");
+  assert.match(attentionRows({ reports: [{ ...report, status: "reported", actions: 0 }] })[0].detail, /Reported · with nobody yet/);
+  // One waiting on the person reading: what they're asked first, with its own date.
+  const [mine] = attentionRows({ reports: [{ ...report, mine: true, asked: "Why does it keep failing?", overdue: 1 }] });
+  assert.ok(mine.mine);
+  assert.equal(mine.detail, "For you: Why does it keep failing? · was due 8 Jan 2027 · Dosing pump A · Corrective action");
+  // An action past its date: in warning colours, above the rest.
+  const late = attentionRows({ reports: [report, { ...report, id: "fr2", overdue: 1 }] });
+  assert.deepEqual(late.map((r) => [r.key, r.tone]), [["report-fr2", "warning"], ["report-fr1", null]]);
+  assert.equal(late[0].detail, "Dosing pump A · Corrective action · 2 open actions · 1 past its date");
+  // The reports couldn't be read: "Needs attention" says so, never "nothing".
+  const failed = homeFromSummary({ ...summary, maintenance: false, errors: { open_reports: "x" } });
+  assert.equal(attentionFailed({ changes: {}, tracked: [], access: false, reports: failed.openReports }), true);
+  assert.equal(attentionFailed({ changes: {}, tracked: [], access: false, reports: [] }), false);
 });

@@ -137,7 +137,7 @@ def _count(node: dict, where: str) -> int:
     return n
 
 
-def _identical(nodes: list, edges: list, node: dict) -> tuple[list, list]:
+def drawn_out(nodes: list, edges: list, node: dict) -> tuple[list, list]:
     """``node`` (series or parallel, ``n`` identical) as ``n`` component blocks, wired as the
     builder's "Split into n blocks" draws them."""
     nid = node["id"]
@@ -240,7 +240,7 @@ def expand(graph: dict, resolve_model=None, resolve_subsystem=None) -> dict:
         block = next((n for n in out["nodes"] if n.get("type") in ("series", "parallel")), None)
         if block is None:
             break
-        nodes2, edges2 = _identical(out["nodes"], out["edges"], block)
+        nodes2, edges2 = drawn_out(out["nodes"], out["edges"], block)
         out = {**out, "nodes": nodes2, "edges": edges2}
     return out
 

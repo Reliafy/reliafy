@@ -13,7 +13,7 @@
 // explorerTasks.test.js; the cells are drawn by TaskTreeTable.jsx.
 
 import { counted } from "./menuStandard.js";
-import { cellText, costWhere, fromRcm, kindText, money } from "./lsaTab.js";
+import { cellText, costWhere, fromRcm, kindText, money, tradeText } from "./lsaTab.js";
 import { sig } from "./positionForecast.js";
 import { formatDay } from "./dates.js";
 import { packageExtras, taskExtras } from "./taskExtras.js";
@@ -92,7 +92,7 @@ export function graftTasks(display, tasks = [], { prune = false, packages = null
         key, type: TASK_TYPE, parent: pk, kids: extras.map((x) => x.key), depth: p.depth + 1, own: noStatus(), sum: noStatus(),
         ref: {
           name: t.name, task: t, position_id: pk,
-          search: [t.name, t.package?.name, t.trade, cellText(t, "from"), kindText(t)].filter(Boolean).join(" ").toLowerCase(),
+          search: [t.name, t.package?.name, tradeText(t), cellText(t, "from"), kindText(t)].filter(Boolean).join(" ").toLowerCase(),
         },
       });
       for (const x of extras) {
@@ -208,7 +208,7 @@ export function taskCell(t, col) {
     case "cost": return t.cost?.amount == null
       ? { text: "", blank: "Not set", title: costWhere(t.cost) }
       : { text: money(t.cost.amount), title: `${money(t.cost.amount)} each time. ${costWhere(t.cost)}` };
-    case "trade": return { text: t.trade || "" };
+    case "trade": return { text: tradeText(t) };
     case "package": return t.package ? { text: t.package.name, title: `In ${t.package.name}: click to open it` }
       : { text: "", blank: t.why_not ? "On its own" : "", title: t.why_not ? `Stays on its own: ${t.why_not}` : "" };
     case "from": return { text: cellText(t, "from") };
@@ -324,7 +324,7 @@ export const TASK_FACETS = [
   { id: "cost", col: "cost", label: "Cost each time",
     of: (t) => (t.cost?.amount != null ? { value: "set", label: "Cost set", order: 0 } : { value: "", label: "Not set", order: 1 }) },
   { id: "trade", col: "trade", label: "Trade",
-    of: (t) => (t.trade ? { value: t.trade, label: t.trade } : { value: "", label: "No trade", order: Infinity }) },
+    of: (t) => (tradeText(t) ? { value: tradeText(t), label: tradeText(t) } : { value: "", label: "No trade", order: Infinity }) },
   { id: "package", col: "package", label: "Packaged",
     of: (t) => (t.package ? { value: t.package.id, label: t.package.name }
       : t.why_not ? { value: "-", label: "Can't join a package", order: Infinity } : { value: "", label: "In no package", order: Infinity - 1 }) },
@@ -600,6 +600,10 @@ const UNIT_SHORT = { hours: "h", hour: "h", h: "h" };
 export const readingWords = (n) => (n?.at_reading == null ? ""
   : `at ${formatDecimals(n.at_reading, { max: 1 })} ${UNIT_SHORT[String(n.unit || "").toLowerCase()] || n.unit || ""}`.trim());
 
+// With no record of when it was last done, the date Orders, Home and the RCM count to: "Counted from
+// the day it was added: 6 Jan 2027" ("" when there's none).
+export const countedText = (n) => (n?.counted && !n.on ? `Counted from the day it was added: ${dayWords(n.counted)}` : "");
+
 // What a Next due cell says: {text, overdue, title, blank}. A date ("5 Dec 2026"), the reading
 // ("at 1,250 h"), or blank (—) with why in the tooltip.
 export function dueCell(n) {
@@ -609,7 +613,7 @@ export function dueCell(n) {
       title: [n.overdue ? "Overdue" : null, at ? `Due ${at}` : null, n.basis].filter(Boolean).join(". ") };
   }
   if (n?.at_reading != null) return { text: readingWords(n), words: readingWords(n), overdue: false, title: n.why || "" };
-  return { text: "", words: "", overdue: false, blank: true, title: n?.why || "Not known" };
+  return { text: "", words: "", overdue: false, blank: true, title: [n?.why || "Not known", countedText(n)].filter(Boolean).join(". ") };
 }
 
 // The sooner of two known next dues (a level's roll-up): a date beats none; `name` says whose.

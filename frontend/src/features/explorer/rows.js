@@ -24,7 +24,7 @@ export function useExplorerRows(scope) {
     root, fmeaOn, rcmOn, measOn, modelsOn, missionTabOn, missionsOn, tasksOn, opsOn, data, mode, version, selected, rcm, setPicked, tfilters,
   } = scope;
   // By Classes: the item-class taxonomy, read with the tree (and again after each change). Until
-  // it's in, the tree is empty rather than every position under "No class" for a moment.
+  // it's in, the tree is empty rather than every position under "No item class" for a moment.
   const [classTree, setClassTree] = useState(null);
   const byClasses = mode === "classes";
   useEffect(() => {

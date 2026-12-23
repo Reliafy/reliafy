@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkFigure, checkRows, pBelowText, pText } from "./modelChecks.js";
+import { checkFigure, checkRows, ownHazardsTest, pBelowText, pText } from "./modelChecks.js";
 
 const mc = {
   available: true,
@@ -45,4 +45,14 @@ test("pBelowText: a test level reads as a sensible threshold", () => {
   assert.equal(pBelowText(1 - 0.9), "p < 0.1");
   assert.equal(pBelowText(0.05), "p < 0.05");
   assert.equal(pBelowText(null), "");
+});
+
+test("the model's own test of proportional hazards, for data the usual one can't take", () => {
+  const row = (test, p, name = "route[T.inland]") => ({ check: "proportional_hazards", test, covariates: [name], p });
+  const step = "likelihood-ratio test of a step at the median";
+  assert.deepEqual(ownHazardsTest({ alpha: 0.05, rows: [row(step, 0.4), row(step, 0.01, "load"), row(`${step} (GLOBAL)`, 0.03)] }),
+    { available: true, alpha: 0.05, global: { p: 0.03 }, test: "likelihood-ratio test", flagged: ["load"] });
+  assert.equal(ownHazardsTest({ rows: [row(step, 0.27)] }).global.p, 0.27);
+  assert.equal(ownHazardsTest({ rows: [{ check: "outliers", p: null }] }), null);
+  assert.equal(ownHazardsTest(undefined), null);
 });

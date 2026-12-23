@@ -1,5 +1,6 @@
 """The map between dates and operating hours, for one position: its operating plan (its own or
-the nearest above), else its hours counter's rate, and the hours that gives per period."""
+the nearest above), else its hours counter's rate, and the hours that gives per period. And the same
+for a unit of use that isn't hours (km, landings): what the plan drives of it, else its counter's rate."""
 
 from __future__ import annotations
 
@@ -23,6 +24,15 @@ def _carry(m: Maintenance, node: dict, root, today: date, start: date, strict: b
         moment = datetime.combine(start, datetime.min.time())
         hours = float(np.atleast_1d(pre["usage"].model_time([moment], unit="hours"))[0])
     return {"hours": max(0.0, hours), "days": float(days), "start": start.isoformat()}
+
+
+def _on_dates(m: Maintenance, plan, start: date, end_excl: date):
+    """An operating plan laid on dates (its ``UsageForecast``), once per read for the positions that share it."""
+    memo = m._memo.setdefault("duty_on_dates", {})
+    key = (id(plan), start, end_excl)
+    if key not in memo:
+        memo[key] = (plan, plan.forecast(start, end_excl))  # the plan is kept, so its id stays its own
+    return memo[key][1]
 
 
 # ---- the map between dates and operating hours, for one position ------------------------------
@@ -61,7 +71,7 @@ def _hours_map(m: Maintenance, pos: dict, root, start: date, end_excl: date, str
                     "above": above}
     duty = m.duty_of(pos["id"], root)
     if duty is not None:
-        usage = duty["plan"].forecast(start, end_excl)
+        usage = _on_dates(m, duty["plan"], start, end_excl)
         where = f", from {duty['inherited_from']['name']}" if duty["inherited_from"] else ""
         text = f"Hours from the operating plan ({duty['text']}{where}); {_anchor_words(m, pos)}"
         if duty["ended"]:
@@ -90,6 +100,82 @@ def _hours_map(m: Maintenance, pos: dict, root, start: date, end_excl: date, str
     return None
 
 
+# ---- the map between dates and a unit of use that isn't hours (km, cycles, landings) -----------
+
+def _amount_a_day(per_day: float, unit: str) -> str:
+    return f"{per_day:,.4g} {unit} a day"
+
+
+def _counter_at(m: Maintenance, pos: dict, counter: dict) -> str:
+    """A counter by name, and what it's on when that isn't the position: "Landings on Survey aircraft"."""
+    held = m.s.out(m.org, counter["id"], "ON")
+    return counter["name"] + (f" on {held[0]['name']}" if held and held[0]["id"] != pos["id"] else "")
+
+
+def _use_map(m: Maintenance, pos: dict, unit: str, root, start: date, end_excl: date) -> dict | None:
+    """The position's map from dates to ``unit`` over the window: what its operating plan drives of it (its
+    own or the nearest above: "about 3,220 km a week"), else its counter's recent rate; {usage, unit (the
+    meter to read it from), basis {kind, text}}. None with neither: nothing says how fast it adds up, and it
+    is never assumed."""
+    from backend.maintenance import forecast as class_fc
+    from backend.maintenance import schedule
+
+    duty = m.duty_of(pos["id"], root)
+    if duty is not None:
+        usage = _on_dates(m, duty["plan"], start, end_excl)
+        try:
+            usage.reading(unit)
+        except (ValueError, TypeError):
+            usage = None  # the plan has no meter of it (hours alone)
+        if usage is not None and usage.duty() > 0 and not usage.model_time([_start_of(end_excl)], unit=unit)[0] > 0:
+            usage = None  # it runs, and says nothing of this: starts, on a plan that runs all the time
+        if usage is not None:
+            where = f", from {duty['inherited_from']['name']}" if duty["inherited_from"] else ""
+            text = f"{unit} from the operating plan ({duty['text']}{where})"
+            if duty["ended"]:
+                text += f"; the plan ended on {_short(duty['ended'])}: nothing runs after it"
+            return {"usage": usage, "unit": unit, "basis": {"kind": "plan", "text": text}}
+    counter = m._use_counter(pos["id"], unit)
+    readings = svc._readings(m.s, m.org, counter, m.tz) if counter else []
+    rate, _n = class_fc._counter_rate(readings)
+    if not rate:
+        return None
+    # Under a name of its own: RePyability counts "starts" from a plan's runs alone.
+    meter = f"counted {unit}"
+    usage = schedule.DutyPlan(schedule.Rate(rate, per="day", meter=meter)).forecast(start, end_excl)
+    return {"usage": usage, "unit": meter, "basis": {
+        "kind": "rate", "text": f"{unit} from the readings of {_counter_at(m, pos, counter)}, about "
+                                f"{_amount_a_day(rate, unit)} (no duty in {unit} set)"}}
+
+
+def _use_now(m: Maintenance, pos: dict, fitment: dict, unit: str, root) -> dict:
+    """What the item fitted has run in ``unit`` by today: {age, note} or {reason}. Read some days ago with
+    only the plan to say how fast it adds up, it's carried to today through the plan."""
+    from backend.maintenance import forecast as class_fc
+
+    use = class_fc._use_age(m, pos["id"], fitment, unit)
+    if use.get("age") is None:
+        alone = class_fc._use_age(m, pos["id"], fitment, unit, age_only=True)
+        use = alone if alone.get("age") is not None else use
+    if use.get("age") is None:
+        return {"reason": use.get("reason") or f"its age in {unit} isn't known"}
+    age, note = float(use["age"]), ""
+    since = max(str(use.get("as_of") or "")[:10], str(fitment.get("from") or "")[:10]) if use.get("as_of") else None
+    if since and since < m.today():
+        today = date.fromisoformat(m.today())
+        mapped = _use_map(m, pos, unit, root, date.fromisoformat(since), today)
+        if mapped is not None:
+            added = float(np.atleast_1d(mapped["usage"].model_time([_start_of(today)], unit=mapped["unit"]))[0])
+            how = "by its duty" if mapped["basis"]["kind"] == "plan" else "at the rate of its readings"
+            note = f" ({age:,.6g} read on {_short(use['as_of'])}, {added:,.4g} since {how})"
+            age += added
+    return {"age": age, "note": note}
+
+
+def _start_of(day: date) -> datetime:
+    return datetime.combine(day, datetime.min.time())
+
+
 def _counters_below(m: Maintenance, pos: dict, limit: int = 3) -> list[tuple[dict, dict, dict]]:
     """The hours counters with a reading on positions inside ``pos`` (nearest first, at most
     ``limit``): [(position, counter, last reading)]. Each counts its own position's age, and the
@@ -113,14 +199,22 @@ def _anchor_words(m: Maintenance, pos: dict) -> str:
     """Where a position's ages are counted from when it has no hours counter of its own: the
     counters below it ("the age of Impeller is projected by the plan from its hours counter: 2,610 h
     on 1 Dec 2026"), else that there's none here or below."""
-    below = _counters_below(m, pos)
+    below = _counters_below(m, pos, 4)
     if not below:
         return "no hours counter reading here or below to count ages from"
     if len(below) == 1:
         kid, _counter, last = below[0]
         return (f"the age of {kid.get('name') or 'the position below'} is projected by the plan from its hours "
                 f"counter ({float(last['value']):,.6g} h on {_short(last['on'])})")
-    names = ", ".join(kid.get("name") or "a position" for kid, _c, _r in below)
+    shown = [kid for kid, _c, _r in below[:3]]
+    alike = len({kid.get("name") for kid in shown}) < len(shown)  # twelve drives' "Drive bearing": say whose
+
+    def words(kid):
+        name = kid.get("name") or "a position"
+        over = next((p for p in m.s.out(m.org, kid["id"], "PART_OF") if p.get("name")), None) if alike else None
+        return f"{over['name']} › {name}" if over else name
+
+    names = ", ".join(map(words, shown)) + (" and others" if len(below) > 3 else "")
     return f"ages below are projected by the plan from each one's own hours counter ({names})"
 
 

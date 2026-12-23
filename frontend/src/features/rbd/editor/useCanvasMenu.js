@@ -1,8 +1,8 @@
 // The RBD canvas's right-click menus (a block's, a line's, the canvas's own), to the menu standard
 // (menuStandard.js), and renaming a block in place.
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { buildMenu } from "../../../menuStandard.js";
-import { blockName, connectMenuItems, connectTargets, splitIdentical } from "../../../rbdBuilderOps.js";
+import { blockName, connectMenuItems, connectTargets, copyBesideLabel, splitIdentical, togetherWith, voteFedBy } from "../../../rbdBuilderOps.js";
 import { isRepeat, originalId } from "../../../rbdRepeats.js";
 import { treePositionPath } from "../../../rbdTreePlan.js";
 import { inputCounts } from "../../../rbdVotes.js";
@@ -11,24 +11,10 @@ import { EDGE_OPTIONS, REPAIRABLE_GREYED } from "./constants.js";
 export default function useCanvasMenu({
   menu, setMenu, closeMenu, nodes, edges, setNodes, setEdges, getEdges, screenToFlowPosition, liveRef, newId,
   fitWhenMeasured, setConnectHint, network, repairable, treePlan, pane, navigate, addComponent, addKNode, addBlock,
-  askCount, autoLayout, deleteNode, deleteEdge, connectTo, setConnectFrom, setNodeState, repeatNode, cloneNode,
+  askCount, autoLayout, deleteNode, deleteEdge, connectTo, setConnectFrom, setNodeState, repeatNode, cloneNode, addInPlaceRef,
   setModal, setModalNodeId, setKnodeCtx, setCountCtx, setStandbyCtx, setLoadshareCtx, setSubsystemNodeId,
+  editTogether,
 }) {
-  // Keep the right-click menu on screen: after it mounts we know its size, so
-  // clamp it into the viewport — which flips it up when it would run off the
-  // bottom (and left when it would run off the right edge).
-  const menuRef = useRef(null);
-  useLayoutEffect(() => {
-    const el = menuRef.current;
-    if (!menu || !el) return;
-    const gap = 8;
-    const { width, height } = el.getBoundingClientRect();
-    const left = Math.max(gap, Math.min(menu.x, window.innerWidth - width - gap));
-    const top = Math.max(gap, Math.min(menu.y, window.innerHeight - height - gap));
-    el.style.left = `${left}px`;
-    el.style.top = `${top}px`;
-  }, [menu]);
-
   // The canvas's menus, to the standard (menuStandard.js), drawn by the shared RowMenu: a block's
   // Open in the tree and Rename… on top, its edits in the middle, Delete… last after a line; the
   // canvas's adds; a link's Delete….
@@ -96,6 +82,8 @@ export default function useCanvasMenu({
     };
     if (menu.protectedNode) {
       return buildMenu({
+        // A network's two ends are places: they can be named.
+        general: { rename: network ? { id: "node-rename", onSelect: () => rename.start(menu.id) } : null },
         actions: [connectItem(menu.id)],
         destroy: { id: "node-delete", kind: "delete", disabled: true, reason: "Input and output can't be removed." },
       });
@@ -103,6 +91,7 @@ export default function useCanvasMenu({
     const id = menu.id;
     const node = nodes.find((nd) => nd.id === id);
     const t = menu.nodeType;
+    const group = togetherWith(nodes, id); // the selected blocks, or those just like this one
     const planned = treePlan?.blocks?.[originalId(nodes, id)];
     const path = planned ? treePositionPath(planned.position.id, repairable ? "maintenance" : "models") : null;
     const openTree = () => {
@@ -121,10 +110,12 @@ export default function useCanvasMenu({
           // A repairable diagram's block has a failure model and a repair time (#1205 review).
           label: `${repairable ? "Edit failure and repair" : "Edit non-repairable model"}${menu.repeat ? " (original)" : ""}`,
           onSelect: () => { setModalNodeId(originalId(nodes, id)); setModal("lifemodel"); } }] : []),
+        ...(group.ids.length ? [{ id: "node-together", onSelect: () => editTogether(group.ids),
+          label: group.selected ? `Edit the ${group.ids.length} selected together` : `Edit all ${group.ids.length} like it together` }] : []),
         ...(t === "series" || t === "parallel" ? [{ id: "node-count", label: "Set count (n)…",
           onSelect: () => { setCountCtx({ nodeId: id, kind: node?.type, label: node?.data.label, n: node?.data.n ?? 2 }); setModal("count"); } },
           splitItem(id, node)] : []),
-        ...(t === "knode" ? [{ id: "node-vote", label: "Edit vote (MooN)",
+        ...(t === "knode" && !network ? [{ id: "node-vote", label: "Edit vote (MooN)",
           onSelect: () => { setKnodeCtx({ mode: "edit", nodeId: id, n: node?.data.n ?? 1, inputs: inputCounts(getEdges())[id] || 0, label: node?.data.label || "" }); setModal("knode"); } }] : []),
         ...(t === "standby" ? [{ id: "node-standby", label: "Edit standby", onSelect: () => { setStandbyCtx({ nodeId: id, ...node?.data }); setModal("standby"); } }] : []),
         ...(t === "loadshare" ? [{ id: "node-loadshare", label: "Edit load-sharing", onSelect: () => { setLoadshareCtx({ nodeId: id, ...node?.data }); setModal("loadshare"); } }] : []),
@@ -134,7 +125,12 @@ export default function useCanvasMenu({
           { id: "node-failed", label: "Failed", checked: menu.state === "failed", onSelect: () => setNodeState(id, "failed") },
           { id: "node-clear", label: "Not set", checked: !menu.state, onSelect: () => setNodeState(id, null) },
         ] },
-        ...(t === "component" && !repairable && !network ? [{ id: "node-repeat", label: "Repeat block", onSelect: () => repeatNode(id),
+        // Worded as "+ Add block" does: a second unit like it, or the same one drawn again. "Repeat
+        // block" alone was taken for the first, and dropped an unwired block.
+        ...(t !== "knode" && !menu.repeat ? [{ id: "node-alongside", label: copyBesideLabel(network ? null : voteFedBy(nodes, edges, id)),
+          title: "Another unit like it, with its own failures: two pumps where either is enough",
+          onSelect: () => addInPlaceRef.current?.("alongside", id) }] : []),
+        ...(t === "component" && !repairable && !network ? [{ id: "node-repeat", label: "Repeat it elsewhere (the same unit)", onSelect: () => repeatNode(id),
           title: "Draw the same component again elsewhere (e.g. one power supply feeding two trains): it works or fails in every place at once" }] : []),
         { id: "node-copy", label: "Copy (not wired in)", onSelect: () => cloneNode(id) },
       ],

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatCell, formatChance, formatChanceSig, formatDecimals, formatNumber, formatPercent, formatWithUnit, roundSig, singularUnit } from "./format.js";
+import { formatCell, formatChance, formatChanceSig, formatDecimals, formatNumber, formatPercent, formatWithUnit, roundSig, singularUnit, formatFailureChance } from "./format.js";
 
 test("formatNumber: three significant figures with separators", () => {
   assert.equal(formatNumber(4573.2), "4,570");
@@ -73,7 +73,10 @@ test("singularUnit leaves anything that isn't a plain plural alone", () => {
   assert.equal(singularUnit("miles"), "mile");
 });
 
-test("formatCell: long fractions read at four figures; ids and text untouched", () => {
+test("formatCell: a recorded number as it was typed, a computed one's long fraction rounded; ids and text untouched", () => {
+  assert.equal(formatCell(13447.2), "13447.2");
+  assert.equal(formatCell("98.1234"), "98.1234");
+  assert.equal(formatCell(13447.21234567), "13,447.2");
   assert.equal(formatCell(3.438740588637919), "3.439");
   assert.equal(formatCell("3.438740588637919"), "3.439");
   assert.equal(formatCell(0.000123456789), "1.235e-4");
@@ -140,7 +143,8 @@ test("formatRange: an en dash between the ends, 'to' when either is negative, '�
   const { formatRange } = await import("./format.js");
   assert.equal(formatRange(980, 1450), "980–1,450");
   assert.equal(formatRange(980.4, 1450.2, (n) => formatNumber(n, { sig: 4 })), "980.4–1,450");
-  assert.equal(formatRange(-5, 3), "-5 to 3");
+  assert.equal(formatRange(-5, 3), "−5 to 3"); // a true minus
+  assert.equal(formatRange(-6.48, -1), "−6.48 to −1");
   assert.equal(formatRange("1.38", "2.00"), "1.38–2.00");
   assert.equal(formatRange(null, 3), "—");
   assert.equal(formatRange(1, Infinity), "—");
@@ -252,7 +256,11 @@ test("formatPercentDecimals: a set number of decimals, never rounding a chance t
   assert.equal(formatPercentDecimals(0.999996, { decimals: 2 }), "99.9996%");
   assert.equal(formatPercentDecimals(0.99999, { decimals: 4, trim: true }), "99.999%");
   assert.equal(formatPercentDecimals(0.000004, { decimals: 2 }), "0.0004%");
+  assert.equal(formatPercentDecimals(2e-32, { decimals: 2 }), "< 0.0001%");
   assert.equal(formatPercentDecimals(1, { decimals: 2 }), "100.00%");
+  // A share summed to a hair under 1 read "100.000000000000%" and ran out of its column.
+  assert.equal(formatPercentDecimals(1 - 2 ** -52, { decimals: 1 }), "100.0%");
+  assert.equal(formatPercentDecimals(1e-18, { decimals: 1 }), "< 0.0001%");
   assert.equal(formatPercentDecimals(0, { decimals: 1 }), "0.0%");
   // A difference: signed, kept at its decimals.
   assert.equal(formatPercentDecimals(0.0123, { decimals: 1, signed: true }), "+1.2%");
@@ -367,4 +375,13 @@ test("the tracked item card and the demonstration plan use the one-sided roundin
   const demo = readFileSync(new URL("./components/DemoTestResult.jsx", import.meta.url), "utf8");
   assert.equal((demo.match(/formatWithUnit\(result\.total_test_time, unit, REQUIRED\)/g) || []).length, 2);
   assert.match(demo, /formatWithUnit\(result\.test_time_per_unit, unit, REQUIRED\)/);
+});
+
+test("a chance of failing never reads as certain, whichever item it's for", () => {
+  assert.equal(formatFailureChance(0.9999997), ">99%");
+  assert.equal(formatFailureChance(1), ">99%"); // 1 only because the rest is too small to store
+  assert.equal(formatFailureChance(0.994), "99%");
+  assert.equal(formatFailureChance(0.123), "12%");
+  assert.equal(formatFailureChance(0.0123), "1.2%");
+  assert.equal(formatFailureChance(null), "—");
 });

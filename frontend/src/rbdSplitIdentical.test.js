@@ -2,7 +2,7 @@
 // block's model, wired so the diagram means the same, ready for a common-cause group.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { splitIdentical } from "./rbdBuilderOps.js";
+import { fillUnits, splitIdentical } from "./rbdBuilderOps.js";
 
 const MODEL = { source: "saved", modelId: "m1", distribution_id: "weibull" };
 const io = () => [
@@ -56,4 +56,17 @@ test("nothing to split: another kind, n of 1, or a block repeated elsewhere", ()
   const g = wired("parallel", 2);
   g.nodes.push({ id: "r", type: "parallel", data: { repeat_of: "p" }, position: { x: 0, y: 300 } });
   assert.equal(splitIdentical(g, "p", IDS), null);
+});
+
+test("2 of 3 in one step: three blocks joined at a vote, with one name and one model for all", () => {
+  const out = splitIdentical(wired("parallel", 3), "p", IDS, {}, 2);
+  assert.deepEqual(out.nodes.find((n) => n.id === "k1").data, { n: 2, k: 3 });
+  // Placed on its own, not wired yet: the vote is still there to connect.
+  const alone = splitIdentical({ nodes: [...io(), block("parallel", 3)], edges: [] }, "p", IDS, { type: "smoothstep" }, 2);
+  assert.deepEqual(alone.edges.map((e) => `${e.source}>${e.target}`), ["c1>k1", "c2>k1", "c3>k1"]);
+  const other = { id: "x", type: "component", data: { label: "Sensor 2" }, position: { x: 0, y: 0 } };
+  const nodes = fillUnits([...out.nodes, other], out.units, "Sensor", (data) => ({ ...data, model: { kind: "per_demand", reliability: 0.95 } }));
+  assert.deepEqual(nodes.filter((n) => out.units.includes(n.id)).map((n) => [n.data.label, n.data.model.reliability]),
+    [["Sensor 1", 0.95], ["Sensor 2 (2)", 0.95], ["Sensor 3", 0.95]]);
+  assert.deepEqual(nodes.at(-1), other);
 });

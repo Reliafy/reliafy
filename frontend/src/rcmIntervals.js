@@ -66,6 +66,13 @@ export function withUnit(value, unit) {
   return `${num(value)} ${one ? u.slice(0, -1) : u}`.trim();
 }
 
+// "15 days (rounded down to 2 weeks)"; "4 weeks" when there was nothing to round.
+export function roundedWords(value, unit, use) {
+  const said = withUnit(value, unit);
+  const to = use ? withUnit(use.value, use.unit) : said;
+  return to === said ? said : `${said} (rounded down to ${to})`;
+}
+
 // An interval in a model's own unit, rounded down for the task to three significant figures (as
 // withUnit shows it, so "Use 14,800 hours" saves 14,800, not 14,885): whole from 10, else to 0.1.
 export function roundDown(value) {

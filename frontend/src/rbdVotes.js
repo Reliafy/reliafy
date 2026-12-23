@@ -70,9 +70,11 @@ export function voteFixFor(message, voteNodes) {
 
 // A vote node's own name, or null: the server stamps an unnamed node's id as its label when the
 // diagram is saved ("k7"), which is no name to show anyone (EDU-J04).
+// Only an id the builder makes up counts ("k7"): a sheet's own id ("Z5", "A") is the point's name.
+const MADE_ID = /^k\d+$/;
 export function voteLabel(id, data) {
   const label = String(data?.label ?? "").trim();
-  return label && label !== id ? label : null;
+  return label && !(label === id && MADE_ID.test(id)) ? label : null;
 }
 
 // What an unnamed vote node says it is, in plain words with the textbook's k of n beside MooN:

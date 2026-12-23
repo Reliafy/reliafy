@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import {
   NO_RESTARTS, alsoDidMeta, alsoDidOpen, alsoDidSummary, canReplaceMeter, chooseVisit, closeRestarts, comingVisits, correctForm, dueWords,
   earlierUse, hasRestarts, jobKey, lifeSentence, linkChoices, linksBody, linksForm, linksProblem, linksSentence, meterBody, meterForm,
@@ -172,4 +173,12 @@ test("a counter on its second meter", () => {
   assert.equal(canReplaceMeter(point), true);
   assert.equal(canReplaceMeter({ ...point, retired: true }), false);
   assert.equal(canReplaceMeter({ kind: "condition" }), false);
+});
+
+test("each call uses the method its route takes", async () => {
+  const text = await readFile(new URL("./api/maintenance/restarts.js", import.meta.url), "utf8");
+  const helper = (name) => text.match(new RegExp(`function ${name}\\([^]*?return (\\w+)\\(`))[1];
+  assert.deepEqual(["setTaskRestarts", "correctMeterReplaced", "recordMeterReplaced", "restartSchedule", "previewClose",
+    "undoMeterReplaced", "getTaskRestarts"].map(helper),
+  ["putJson", "patchJson", "postJson", "postJson", "postJson", "postJson", "request"]);
 });

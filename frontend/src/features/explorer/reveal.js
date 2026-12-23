@@ -117,7 +117,7 @@ export function useReveal(scope) {
       scope.leavePane().then((ok) => ok && scope.openPane("plan", { id: key, name: r.ref.name || "(no name)" }));
       return;
     }
-    if (phone && opts.go && !tableOn) navigate(location.pathname + location.search, { state: { treeDetail: key } });
+    if (phone && opts.go && !tableOn) navigate(location.pathname + location.search, { state: { treeDetail: key, fromTree: true } });
   };
   Object.assign(scope, { setOpenSet, openNew, setNewTick, detailKey, pick });
 }

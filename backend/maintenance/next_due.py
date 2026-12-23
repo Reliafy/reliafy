@@ -6,11 +6,13 @@ something to work with, and an hours counter with no duty or readings is assumed
 Neither is something to show as a fact. These functions read the schedule's own answer (the task
 view's limits, a package's next visit) and say what is known:
 
-    {on, at_reading, unit, basis, why, overdue}
+    {on, at_reading, unit, basis, why, overdue, counted?}
 
 ``on`` a date (ISO day) or None; ``at_reading`` the counter reading it falls due at (a task or
 package by use), with its ``unit``; ``basis`` what the date rests on, in words; ``why`` why it's
-blank (or why there's no date beside a reading). Nothing here works out a date of its own.
+blank (or why there's no date beside a reading); ``counted`` (only with no record) the date the
+schedule counts to from the day the task was added, which is where Orders lists it. Nothing here
+works out a date of its own.
 
 A date is known when the task has a last-done record, a date it was set to fall due (its start),
 or a calendar rule (the first Saturday of every month), or something owed on a date (an open work
@@ -145,7 +147,12 @@ def task_next(task: dict, view: dict, today: str, overdue_shown: bool = True) ->
         best = min(dated, key=lambda x: x["on"])
     else:
         best = next((x for x in found if x["at_reading"] is not None), None) or (found[0] if found else _blank(NO_RECORD))
-    return {**best, "overdue": bool(best["on"] and best["on"] < today) and overdue_shown}
+    out = {**best, "overdue": bool(best["on"] and best["on"] < today) and overdue_shown}
+    if best["why"] in (NO_RECORD, NO_RECORD_USE) and view.get("next_due"):
+        # Not known, but Orders, Home and the RCM do count it from the day it was added: said beside
+        # the blank, so one page never contradicts another.
+        out["counted"] = view["next_due"]
+    return out
 
 
 def package_next(pkg_out: dict, basis_kind: str | None = None) -> dict:

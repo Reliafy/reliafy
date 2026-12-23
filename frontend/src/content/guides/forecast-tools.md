@@ -103,7 +103,9 @@ card's header. Then:
   possible. **Failures expected** counts the ones a check doesn't catch first.
   With no duty and no hours counter, a life in hours is taken to run 24 h a
   day (since it was fitted and through the forecast), and the figure says so:
-  set a duty in Operations, or record an hours reading, for a truer number.
+  set a duty in Operations, or record an hours reading, for a truer number. A life
+  in km or cycles goes by the km a day in the duty (**Other use**), else its
+  counter's readings; with neither it's under **Not counted**, never assumed.
   When the labour hours or costs aren't recorded, **Failures expected** leads
   and the line under the tiles says what isn't counted. A certain line has none; in a total it's added to both ends of the
   range. "90% chance of no failure before month 2" is **90% one-sided**, the
@@ -117,7 +119,10 @@ month** gives the same numbers in a table. **Export CSV** saves them. On
 **Spares**, **When next** gives the period by which each of the first spares is
 likely used, and **Spares: how many to hold** takes the part's lead time and
 your service level. The lead time keeps the time you typed: 26 weeks stays 26
-weeks when a longer window counts in quarters (it shows as 1.993 quarters).
+weeks when a longer window counts in quarters (it shows as 1.993 quarters). For
+a part that's repaired and comes back, tick **Repairable** and give the repair
+turnaround in place of the lead time. At a constant failure rate (an
+exponential life) the age makes no difference, so it's optional.
 
 ## Supporting work: what if it isn't done?
 
@@ -210,13 +215,16 @@ two-week campaign that starts next Monday, say. **to** shows the window's last
 day; pick a date there to set the window in days, so a campaign from 14 to
 24 Dec is asked by its dates (From 14 Dec, to 24 Dec: 11 days). The length
 takes a number only: a date typed there ("29 Dec") is refused as you type, with
-the reason, and nothing is forecast until it's a number. Each item in place today is
-aged to that day by the hours its position runs (its operating plan as it
-really is, else its hours rate, else all the time) and taken to be working
-then, so the chance of no failure is the chance of getting through the window
-given it starts working. The line under each life says the age it starts the
-window at ("2,610 h … 64 h more by the window's start on 7 Dec 2026, so
-2,674 h then"). For a window in **operating hours** ("the next 2,000 running
+the reason, and nothing is forecast until it's a number. A window that starts
+later is cut out of the forecast from today: it counts the failures and the
+work that fall inside it, so it adds up to the same as those months in a
+forecast from today. An item that fails before the window starts is replaced
+then, and the one that replaced it runs in the window. The line under each life
+says the age today's item would start the window at ("2,610 h … 64 h more by the
+window's start on 7 Dec 2026, so 2,674 h then"). To ask instead for the chance of
+getting through the window given everything starts it working (a campaign you
+check the plant for on the day), tick **Take every item fitted today as working
+when the window starts**. For a window in **operating hours** ("the next 2,000 running
 hours"), pick *operating hours* in the unit list beside the number. They go on
 dates through the position's own duty, else the rate of its hours readings,
 and the line under the window gives the sum ("2,000 h ≈ 547 days at 3.66 h a
@@ -234,14 +242,20 @@ on weekday shifts with a fortnight's campaign of 20-hour runs reads 488 h in
 December (64 h of shifts, 280 h of campaign, 144 h of shifts) and 336 h in
 January. Opened on something with no plan of its own, such as a fleet whose
 rigs each have their own, it shows each position's hours instead (up to four
-columns on screen). **Export CSV** saves the table with every column. Nothing
+columns on screen). Where the lives go by distance or a count (door engines on
+a life in km, with the km a week in the operating plan), the table leads with
+the failures and gives each one's **Distance** in the month instead of hours
+nothing goes by. On **Spares** a chart above it shows the failures month by
+month. **Export CSV** saves the table with every column. Nothing
 is written back to the Explorer.
 
 **Operating plan: what if** tries a different way of running without
 changing the real plan: pick the position (the one opened, or one inside it),
 set how it would run with the same **It runs** fields as Operations (a
 every week, a roster, a rate, runs only, all the time, with set runs
-first if you like) and **What-if from** when it would take over, then **Compare**.
+first if you like), the distance or count it does under **Other use** (4,000 km
+a week in place of 3,220), and **What-if from** when it would take over, then
+**Compare**.
 A position with no plan of its own (a gearbox that runs as its conveyor) runs
 as the position above it until that day, then to the what-if.
 The forecast with that plan sits beside the plan as recorded, with the

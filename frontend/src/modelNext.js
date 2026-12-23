@@ -25,6 +25,8 @@ export function nextStepsFor(result) {
     fleet: block && !result?.tvc,
     test: kind === "distribution" || kind === "nonparametric" || kind === "flexible" || kind === "discrete",
     rbd: block && !result?.tvc,
+    // As modelAdjust.js adjustableWhy: one distribution with parameters it can put a factor on.
+    adjust: parametric && (result?.params || []).length > 0 && !result?.no_finite_maximum && result?.method !== "bayesian_update",
   };
 }
 
@@ -36,6 +38,7 @@ export const STEP_LABELS = {
   fleet: "Forecast a fleet",
   test: "Plan a demonstration test",
   rbd: "Add to an RBD",
+  adjust: "Adjust for other conditions",
 };
 export const STEP_WHAT = {
   replacement: "The age to replace at for the lowest cost, from this model and your planned and failure costs.",
@@ -43,6 +46,7 @@ export const STEP_WHAT = {
   fleet: "How many failures a fleet will see over a horizon, and the spares to hold.",
   test: "How many units to test, and for how long, to show a reliability target.",
   rbd: "This model as a block in a reliability block diagram: a new one or one of yours.",
+  adjust: "The life somewhere hotter or milder, by a factor or two temperatures, saved as a new model.",
 };
 
 // The steps a result offers, in that order, less any in ``skip``.
@@ -61,6 +65,7 @@ export function nextStepLink(step, id, { unit = "" } = {}) {
   if (step === "replacement") return withModel("/strategy/replacement", id);
   if (step === "failureFinding") return withModel("/strategy/failure-finding", id);
   if (step === "fleet") return withModel("/forecasts", id, { new: "1" });
+  if (step === "adjust") return `/models/m/${encodeURIComponent(id)}?adjust=1`;
   if (step === "test") return withModel("/strategy/test-planning", id, unit ? { unit } : {});
   return null;
 }

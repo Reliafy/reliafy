@@ -500,7 +500,7 @@ class PartOps:
         self._emit("position_part.removed", {"id": listing_id, "on": self.today()})
         return self.position_parts(position_id)
 
-    def _critical_views(self) -> list[dict]:
+    def critical_spares(self) -> list[dict]:
         """Every critical spare on a parts list at a position still in the plant."""
         out = []
         for listing in self.s.nodes(self.org, "PartListing"):
@@ -513,7 +513,7 @@ class PartOps:
 
     def critical_spares_short(self) -> list[dict]:
         """Critical spares with fewer usable in stock than their position keeps."""
-        return [v for v in self._critical_views() if v["short"]]
+        return [v for v in self.critical_spares() if v["short"]]
 
     def readings_past_alarm(self) -> list[dict]:
         """Condition points whose latest reading is at or past an alarm limit (as
@@ -552,7 +552,7 @@ class PartOps:
         minimum (short), positions whose critical replacement part has none usable
         in stock at all (no_spare), and with include_unlisted, positions with no
         parts list (without_parts_list)."""
-        views = self._critical_views()
+        views = self.critical_spares()
         out = {"short": [v for v in views if v["short"]],
                "no_spare": [v for v in views if v["role"] == "replacement" and v["usable_on_hand"] <= 0]}
         if include_unlisted:

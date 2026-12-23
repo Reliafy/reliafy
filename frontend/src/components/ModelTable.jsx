@@ -551,7 +551,7 @@ function useParamsForm(position, link, onDone) {
       onDone(made, `Saved ${model.name} and attached it to ${position.name}.`);
       return;
     }
-    const params = enteredParams(distribution, names, values, expAs);
+    const params = enteredParams(distribution, names, values, expAs, unit);
     if (link) {
       const model = await updateModelParams(link.model_id, { distribution, params, unit });
       const v = model?.spec?.version;

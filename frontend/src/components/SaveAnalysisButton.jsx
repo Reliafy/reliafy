@@ -13,22 +13,24 @@ export const SAVED_EVENT = "reliafy:strategy-analysis-saved";
 export default function SaveAnalysisButton({ kind, inputs, defaultName }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(defaultName || "");
-  const [savedId, setSavedId] = useState(null);
+  // The save belongs to the inputs it was made with: calculated again with others, it isn't saved yet.
+  const [saved, setSaved] = useState(null); // { id, of }
+  const of = JSON.stringify(inputs);
 
   // A refusal stays in the dialog (FormModal), the name as typed.
   const onSave = async () => {
     const doc = await saveStrategyAnalysis(name.trim(), kind, inputs);
-    setSavedId(doc.id);
+    setSaved({ id: doc.id, of });
     setOpen(false);
     // The tool's own "Saved …" list below refreshes (SavedOfKind listens).
     window.dispatchEvent(new CustomEvent(SAVED_EVENT, { detail: { kind } }));
   };
 
-  if (savedId) {
+  if (saved?.of === of) {
     return (
       <span className="saved-note text-muted sm" role="status">
         <span className="saved-note-tick" aria-hidden="true">✓</span> Saved ·{" "}
-        <Link to={`/strategy/analyses/${savedId}`}>Open analysis</Link>
+        <Link to={`/strategy/analyses/${saved.id}`}>Open analysis</Link>
       </span>
     );
   }

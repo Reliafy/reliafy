@@ -28,7 +28,7 @@ use a month per item · 12 months · failed items replaced**.
 
 The answer comes first:
 
-> ≈ **40.3 failures** in the next **12 months**, including replacements failing
+> ≈ **40.4 failures** in the next **12 months**, including replacements failing
 > again.
 
 ![The sample fleet forecast: about 40 failures in 12 months, with the likely range and the monthly profile](/guides/img/fleet-01-forecast.png)
@@ -36,9 +36,9 @@ The answer comes first:
 Two tiles sit under it:
 
 - **Likely range (90% two-sided)** — **34–46**. In nine years out of ten the count falls
-  in this range; in one year in twenty it's above 46. The range comes from
-  simulating the fleet many times, so it includes the chance in *which* items
-  fail and when. For a model fitted to data it also allows for the fit's own
+  in this range; in one year in twenty it's above 46. The range puts together
+  each item's own chances of failing once, twice or not at all, so it includes
+  the chance in *which* items fail and when. For a model fitted to data it also allows for the fit's own
   uncertainty: its parameters are drawn from their covariance, so a fit from
   few failures gives a wider range. A model typed in as parameters has no
   covariance, and its range is chance alone.
@@ -48,16 +48,21 @@ The chart shows the expected failures in each month. Month 1 is high (about
 6.5) because the oldest bearings, at 5,200 and 4,100 hours, are already past the
 bearings' characteristic life of 1,440 hours and due to fail almost at once;
 after that the fleet settles to about 3 a month as replacements cycle through.
+Past 36 months the chart is drawn by year, so the bars can be read.
+Open **Month by month** under the chart for the same figures as a table: each
+month's dates, its expected failures, its likely range and the running total. A
+shared link shows the table too.
 
 **Items** lists each truck's expected failures over the horizon with its
-current use. Run to failure from today, each item's figure is exact, given the
-model: the expected failures of the item and its replacements over its use in the
-horizon. With planned replacement, a later start, or more distinct ages than can
-be worked out one by one, they're simulated, and a line under the table says so
-with the number of runs; an item's expected failures are never shown below its
-**P(failure)**. The fleet's total and its range stay the simulation's, so the
-items can add up to a slightly different figure. Truck 01, the oldest, expects 5.28 failures; Truck 08, at 350
-hours, 4.57. With 500 hours a month and a 1,440-hour characteristic life every
+current use. Each item's figures are exact, given the model: its chance of
+failing at least once, and the expected failures of the item and its
+replacements over its use in the horizon, with planned replacement and a later
+start too. With more distinct ages than can be worked out one by one, they're
+simulated, and a line under the table says so with the number of runs; an item's
+expected failures are never shown below its **P(failure)**. Where the items are exact, so are the fleet's total and its
+years, with their likely ranges and cost, and a year reads the same on its own as inside a longer forecast. Over many
+months, each month's share of its year and its range are simulated. Truck 01, the oldest, expects 5.24 failures; Truck 08, at 350
+hours, 4.56. With 500 hours a month and a 1,440-hour characteristic life every
 item is nearly certain to fail at least once, and the page says so instead of
 showing a column of 100%s.
 
@@ -67,14 +72,14 @@ The forecast is a spares figure as it stands, because with **failed items
 replaced** every failure uses a spare and each replacement can fail again:
 
 - To cover the **expected** demand, stock about **40** bearings for the year.
-- To cover demand in nine years out of ten, stock to the **top of the likely
-  range**: **44**.
+- To cover demand in nineteen years out of twenty, stock to the **top of the
+  likely range**: **46**.
 - For a monthly reorder, the profile shows the first month needs more than the
   rest — about 7, then about 3 a month.
 
 Whether to stock to the expectation or the top of the range is a cost
 decision: the price of a stock-out (a truck off the road) against the cost of
-holding four more bearings.
+holding six more bearings.
 
 ### How many to hold on the shelf
 
@@ -97,7 +102,9 @@ replacements against fleet hours, use **Stock to hold** in the Calculator of a
   the stock you hold now, the card says the chance it runs out and how many to
   order.
 - **Repairable: failed ones are repaired and come back** — for rotable parts,
-  with the **Repair turnaround**.
+  with the **Repair turnaround** in place of the lead time. The answer is then
+  the **Pool** to own, and **Sent for repair over the forecast** counts the
+  parts that come out, not parts to buy.
 
 Press **Save & forecast**. For the delivery trucks with a two-month lead time,
 the tiles read **Hold: 11** (the stock that covers the 2-month lead time at a
@@ -115,7 +122,9 @@ With **In stock now** filled in, the card also answers for the whole forecast,
 which is what a budget needs:
 
 - **Needed over the forecast**: about how many parts the items will use, with
-  the likely range (90% two-sided: the 5th to the 95th percentile). With a replacement age set (see
+  the likely range (90% two-sided: the 5th to the 95th percentile). Stock is held from now, so
+  under a forecast that starts later it counts the same number of months from today, and says so:
+  its figure isn't the headline's. With a replacement age set (see
   *Run to failure, or replace at an age?* below), it splits them into failures
   and planned replacements.
 - **Order now**: the stock to hold less what's in stock now.
@@ -142,9 +151,12 @@ date, horizon and period, how failures were counted, and when it was exported.
    say **What happens when one fails** — **Replaced** (a life, regression or
    ALT model) or **Repaired** (a repairable model) — and choose the **Life
    model to forecast with**. With a regression
-   or ALT model each item is forecast at its own conditions or stress.
+   or ALT model each item is forecast at its own conditions or stress. If you
+   already know the life (a handbook value, a supplier's figure), press **Enter
+   its shape and scale**, and the form opens again with that model chosen.
 2. Add the units in service, each with its **Current use** (its age in the
-   model's time unit). An item can have its **Own rate** if it runs harder or
+   model's time unit), as it is today: a forecast that starts later carries it on
+   to its start date at the item's usage rate. An item can have its **Own rate** if it runs harder or
    lighter than the rest, and **Units**: how many identical units the row stands
    for (a batch of 830 drives all 12 months old is one row with 830 units). A
    forecast holds 500 rows and 20,000 units. Three ways save typing them one by
@@ -161,7 +173,9 @@ date, horizon and period, how failures were counted, and when it was exported.
      can change each one: name, current use, the date it was last replaced
      (turned into an age at the usage rate), its own rate, **Units (count)** for a
      batch (a column headed Units, Qty or Count is matched to it), and for a
-     regression model its covariates. Paste more than 500 rows and only the first
+     regression model its covariates. A column with no place, such as a site, is
+     named under the list as not kept; **Add to the name** puts it after each
+     item's name ("PS-09 · South"), in the table and the CSV. Paste more than 500 rows and only the first
      500 are read, with a note saying so straight away: give each batch one row
      and its units instead of a row per unit. Ages in hours, days, weeks or years are converted
      to the model's unit when that is a time too. A preview says how many items
@@ -174,17 +188,18 @@ date, horizon and period, how failures were counted, and when it was exported.
 3. Set the **Usage per month** for the fleet, the **Horizon** (12, a whole
    number of periods: for 10 weeks, set the Period to weeks) and the
    **Period** (months, weeks, years…, or a unit of use such as shifts; a date or a
-   number isn't taken). Changing the period converts what you
+   number isn't taken). A model in days, weeks, months or years starts with the
+   usage filled in: a month of life passes each month. Changing the period converts what you
    typed: 730 hours a month becomes 2,190 hours a quarter, a 12-month horizon
    becomes 4 quarters, and the items' own rates, the lead time and the review
    interval follow, so the forecast covers the same time at the same use.
    **Starts** is the day the horizon begins: today unless you pick a later
    day. For a calendar-year budget, set it to 1 January and the horizon to 12
-   months. The items keep running, failing and being replaced from today until
+   months; for a financial year, to its first day (1 July 2027, say, or 1 April). The items keep running, failing and being replaced from today until
    then; only failures from the start day are counted, and the answer says
    "Expected failures, 12 months from 1 Jan 2027". The chart's months, the
-   strategy card's years ("Jan 2027 – Dec 2027") and its first-quarter parts are
-   named by their dates from the start. The spares answer (**Hold**) is the stock
+   strategy card's years ("2027", or "2027–28" for a financial year from July) and
+   its first-quarter parts are named by their dates from the start. The spares answer (**Hold**) is the stock
    to hold now, counted from today, and says so when the start is later.
    Once a saved **Starts** day has passed, the forecast starts today and says
    so. The items' current use is taken as at that day (or the day it was last
@@ -201,20 +216,37 @@ and the last figure beside today's. **Fleet forecasts** lists each forecast
 with the figure it was last worked out to and when; one changed since (its
 items, settings or model) reads **Open it to work it out**.
 
-Under **Advanced**:
+Under **What's counted**:
 
 - **Counting method** — **Failures with replacement** (the default) for
   spares demand; **First failures only** to ask *which items are at risk*. With
   first failures only, a **Most at risk** list ranks the items by their chance
   of failing within the horizon.
-- **Warranty: use** and **Warranty: time in service** — failures after an
+- **Warranty: time in service** and **Warranty: use** — failures after an
   item's warranty ends (whichever limit comes first) aren't counted. With
   failures with replacement, a replacement is covered for the rest of the
   original item's term. The limits are greyed, with the reason beside them, under
   planned replacement or a later **Starts** date.
+
+With a warranty set, the figures say **returns** instead of failures, and a line
+under them says how many units are already out of warranty and how many reach
+the end of it during the forecast.
+
+For a warranty accrual, choose **First failures only**, set the warranty and
+take the units from the model's data: each return is counted once.
+
+Under **Advanced**:
+
 - **Usage rate** — **Manual** (the usage typed here) or **Estimated from API
   readings**: each item's rate learned from meter readings sent through the API,
   so the forecast follows how the fleet is actually being used.
+
+The model can be one life distribution or **two groups** (a two-mode mixture,
+for data with an S-bend on its probability plot). A model fitted by failure
+mode has no single life to age each item along, so it isn't in the list, and
+the form says so. When a tenth or more of the expected first failures fall at
+ages past the oldest unit in the model's data, the forecast says how many: past
+there it rests on the fitted curve alone.
 
 For **Repairable** equipment each failure is repaired and the item runs on, so
 every repeat failure is counted from the item's age. Name an item as one of the
@@ -231,7 +263,12 @@ Under **Change settings › Maintenance strategy**, choose how the fleet is run:
 - **Run to failure** — each item is replaced when it fails (the forecast above).
 - **Replace at an age** — each item is also replaced when it reaches the age you
   give, in the model's unit, failed or not. Items already past that age are
-  replaced in the first period: the catch-up.
+  replaced in the first period: the catch-up. The strategy starts with the
+  forecast. If it starts later than today, items run to failure until then, and
+  those still running and past the age when it starts are replaced in its first
+  period. One that fails before the start is replaced before the forecast, so
+  the planned replacements can come to a little less than the number of items
+  past the age.
 
 Add the **Cost of a failure** (and, for planned replacement, the **Cost of a
 planned replacement**) and press **Save & forecast**. A card under the answer
@@ -247,6 +284,12 @@ to four forecasts. Lead times and service levels compare the same way. **Export
 CSV** includes every period and every year with their ranges. The replacement
 age itself comes from
 [find the optimal replacement interval](/guides/optimal-replacement-interval).
+
+When the life is refitted later, with six more months of removals say, choose
+**Change model…** in the same menu and pick the new one: the items, usage and
+spares settings stay, and the page says what the model was, what it is now and
+the last figure. Only lives in the forecast's unit are offered. (Refitting the
+same saved model needs nothing here: its forecasts follow it.)
 
 Forecasts that count first failures only, or every failure of repairable
 items, show their years too, and take a **Cost of a failure** under **Change

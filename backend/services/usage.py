@@ -282,6 +282,7 @@ APP_ROUTES: tuple[tuple[str, str, str], ...] = (
     ("POST", "/api/life/{id}", "model_evaluate"),
     ("POST", "/api/datasets", "dataset_upload"),
     ("POST", "/api/datasets/paste", "dataset_upload"),
+    ("POST", "/api/datasets/{id}/by-group", "dataset_upload"),
     ("DELETE", "/api/datasets/{id}", "dataset_delete"),
     ("POST", "/api/models", "model_save"),
     ("POST", "/api/models/from-params", "model_save"),

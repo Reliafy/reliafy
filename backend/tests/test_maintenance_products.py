@@ -366,7 +366,8 @@ def test_the_reports_list_on_a_design_position_rolls_up_the_built_items(m):
     # A product with nothing built: an empty list, not an error.
     other = m.create_product("Rover", rev="A")
     assert m.failure_reports(position_id=other["id"]) | {"scope": None} == {
-        "reports": [], "total": 0, "counts": {s: 0 for s in service_mod.REPORT_STATUSES} | {"open": 0}, "scope": None}
+        "reports": [], "total": 0, "counts": {s: 0 for s in service_mod.REPORT_STATUSES} | {"open": 0}, "scope": None,
+        "closing": {"closed": 0, "median_days": None, "longest_days": None}, "not_failures": 0}
     assert m.failure_reports(position_id=other["id"])["scope"]["items"] == 0
 
 
@@ -473,7 +474,9 @@ def api(monkeypatch):
 
 
 def test_the_routes(api):
+    from backend import db
     from backend.auth import get_current_user
+    from backend.services import models as models_service
     from backend.main import app
 
     M = "/api/maintenance"
@@ -498,6 +501,28 @@ def test_the_routes(api):
     assert again.status_code == 422 and "already used" in again.json()["detail"]
     [row] = api.get(f"{M}/products/{pid}/items").json()["items"]
     assert row["serial"] == "0007" and row["top_position_id"] == built["top_position_id"]
+
+    # The design's meters, and every built item's readings at once: the unit from the life saved on the motor.
+    model = models_service.import_model(db._db, UID, "Motor life", "weibull", unit="Kilometres", params=[
+        {"name": "alpha", "value": 9000}, {"name": "beta", "value": 2}]).id
+    assert api.post(f"{M}/positions/{motor}/models", json={"model_type": "model", "model_id": model}).status_code == 200
+    meters = api.post(f"{M}/products/{pid}/meters", json={"unit": "hours"}).json()["design_meters"]
+    assert [(x["whole"], x["name"]) for x in meters] == [(True, "Hour meter")]
+    assert api.get(f"{M}/positions/{pid}/mission-measures", params={"tree": True}).json() ["as_today"] is True
+    table = api.get(f"{M}/products/{pid}/readings").json()
+    assert [(x["whole"], x["name"], x["unit"]) for x in table["meters"]] == [
+        (True, "UAV Mk2", "hours"), (True, "UAV Mk2", "km"), (False, "Motor 1", "km")]
+    cells = table["items"][0]["cells"]
+    sent = {"readings": [{"position_id": cells[x["key"]]["position_id"], "unit": x["unit"], "value": 40 + i}
+                         for i, x in enumerate(table["meters"])]}
+    assert api.post(f"{M}/products/{pid}/readings", json=sent).json() == {"ok": True, "saved": 3, "counters": 3,
+                                                                          "problems": []}
+    assert [c["value"] for c in api.get(f"{M}/products/{pid}/readings").json()["items"][0]["cells"].values()] == [40, 41, 42]
+    assert api.post(f"{M}/products/{pid}/readings", json={"readings": []}).status_code == 422
+    assert api.delete(f"{M}/products/{pid}/meters/{meters[0]['id']}").json() == {"design_meters": []}
+    assert api.delete(f"{M}/products/{pid}/meters/nope").status_code == 404
+    book = api.get(f"{M}/hierarchy/export", params={"position_id": built["top_position_id"], "format": "csv"})
+    assert book.status_code == 200 and "UAV Mk2 · 0007 > Propulsion > Motor 1,0007,km,42" in book.text
 
     roll = api.get(f"{M}/positions/{motor}/design-rollup").json()
     assert [x["serial"] for x in roll["items"]] == ["0007"]
@@ -610,9 +635,13 @@ def test_build_date_dates_the_item_and_its_positions(m):
     assert m.current_fitment(top)["from"] == "2025-06-02"
     assert {p.get("created") for p in m._tree_positions(top)} == {"2025-06-02"}
     [row] = m.product_items(ids["root"])["items"]
-    assert row["built_on"] == "2025-06-02"
+    assert row["built_on"] == "2025-06-02" and row["built"] == {"on": "2025-06-02", "precision": "exact"}
     rough = m.build_item(ids["root"], "0008", dry_run=False, date_unknown=True, require_date=True)
     assert m.current_fitment(rough["top_position_id"]).get("from_precision") == "unknown"
+    # The list says nobody knows when it was built, never that it was built today; a date found later shows.
+    assert m.product_items(ids["root"])["items"][1]["built"] == {"on": m.today(), "precision": "unknown"}
+    m.correct_fitment(m.current_fitment(rough["top_position_id"])["id"], start="2024-03")
+    assert m.product_items(ids["root"])["items"][1]["built"] == {"on": "2024-03-01", "precision": "month"}
     with pytest.raises(Invalid, match="after today"):
         m.build_item(ids["root"], "0009", dry_run=False, on="2199-01-01")
     with pytest.raises(Invalid, match="Say when it was built"):
@@ -620,3 +649,11 @@ def test_build_date_dates_the_item_and_its_positions(m):
     before = m.s.snapshot()
     m.s.rebuild()
     assert m.s.snapshot() == before
+
+
+def test_a_designs_rcm_read_says_its_revision_and_an_assets_does_not(m):
+    """What's printed and handed over from a design names the revision it is."""
+    design = m.create_product("Skid", part_number="SK-1", rev="B")["id"]
+    pump = m.create_position("Pump set", parent_id=design)["id"]
+    assert m.rcm_worksheet(design)["position"]["rev"] == "B" == m.rcm_worksheet(pump)["position"]["rev"]
+    assert "rev" not in m.rcm_worksheet(m.create_position("Plant")["id"])["position"]

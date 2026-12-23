@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  gatesOver, mergeEvents, reusableEvents, sharedNames,
   addChild, addRepeat, emptyTree, eventSummary, gateSummary, perMillionRates, indentRow, moveRow, newId, outdentRow, outlineRows,
   plainUnit, rbdBlocker, removeRow, rename, setEventData, setGate, shareText, timeText, treeIssues,
 } from "./faultTree.js";
@@ -62,6 +63,30 @@ test("delete removes the branch, and only what nothing else uses", () => {
   const after = removeRow(rep, repRows.find((r) => r.id === g));
   assert.ok(after.nodes.some((n) => n.id === a));
   assert.equal(removeRow(t, rows[0]), t); // the top stays
+});
+
+test("an event already in the tree can go under another gate", () => {
+  const { t, g, a, b, c } = build();
+  assert.deepEqual(reusableEvents(t, "top").map((n) => n.id), [a, b]);
+  assert.deepEqual(reusableEvents(t, g).map((n) => n.id), [c]);
+  const rep = addRepeat(t, "top", a);
+  assert.deepEqual(gatesOver(rep, a).map((n) => n.id), ["top", g]);
+  assert.equal(addRepeat(rep, "top", a), rep); // there already
+});
+
+test("two events with one name are flagged, and become one", () => {
+  const { t, g, a, c } = build();
+  assert.deepEqual(sharedNames(t), []);
+  let two = rename(rename(t, a, "Trip fails"), c, " trip fails ");
+  two = setEventData(two, c, { probability: 0.02 });
+  assert.deepEqual(sharedNames(two), [{ ids: [a, c], label: "Trip fails", canMerge: true }]);
+  const one = mergeEvents(two, [a, c]);
+  assert.deepEqual(gatesOver(one, a).map((n) => n.id), ["top", g]);
+  assert.equal(one.nodes.find((n) => n.id === a).probability, 0.02);
+  assert.equal(one.nodes.some((n) => n.id === c), false);
+  assert.deepEqual(sharedNames(one), []);
+  // Two under one gate are two things that share a name, not one event.
+  assert.equal(sharedNames(rename(rename(t, a, "Pump"), "e2", "Pump"))[0].canMerge, false);
 });
 
 test("move up, down, into the gate above and back out", () => {
@@ -181,7 +206,7 @@ test("every failure rate in a tree reads in one unit (ANA-RBD-35)", () => {
   assert.equal(eventSummary(ev("a", 5e-4), "Hours", false), "Failure rate 5e-4 per hour");
 });
 
-test("the time typed in Evaluate at t is saved with the tree; blank goes back to the default (SYS-FTA-01)", async () => {
+test("the time typed in Running time is saved with the tree; blank goes back to the default", async () => {
   const { withEvaluateAt } = await import("./faultTree.js");
   const tree = emptyTree();
   assert.equal(withEvaluateAt(tree, "8760").evaluate_at, 8760);

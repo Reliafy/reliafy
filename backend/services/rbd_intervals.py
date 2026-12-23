@@ -6,7 +6,8 @@
   interval of each block under age replacement, chosen together (a block whose
   failure stops the system is worth replacing sooner than one with a standby),
   by a gradient search over the exact long-run values. An interval may come
-  out as "never" (run to failure).
+  out as "never" (run to failure). A block's age may be left blank
+  (:func:`start_ages`): it runs to failure as drawn, and its age is chosen.
 * **Proof tests** (``schedule="proof_test"``): the test interval of each block
   with hidden failures, from a calendar (``allowed``: monthly, quarterly, …,
   in the diagram's unit, and the block's own interval), every combination
@@ -78,6 +79,73 @@ EXHAUSTIVE = 2000
 #: yearly, two-, three- and four-yearly.
 CALENDAR_MONTHS = (1, 3, 6, 12, 24, 36, 48)
 _TARGETS = ("min_availability", "max_cost_rate", "max_pfd", "target_sil")
+
+
+def _expand(graph: dict, resolve_model=None) -> dict:
+    """The diagram the intervals are chosen on: its sub-system and n-identical blocks drawn out."""
+    from backend.services import rbd_repairable_expand
+
+    return rbd_repairable_expand.expand(graph, resolve_model)
+
+
+def _units(graph: dict) -> dict:
+    """``{unit id: {id, label, n}}``: the drawn block each unit of an n-identical block came from."""
+    return {n["id"]: n["data"]["unit_of"] for n in graph.get("nodes") or []
+            if isinstance((n.get("data") or {}).get("unit_of"), dict)}
+
+
+def _by_unit(opts: dict, units: dict) -> dict:
+    """The options with an n-identical block named by its own id given as its units'."""
+    of: dict[str, list] = {}
+    for uid, block in units.items():
+        of.setdefault(block["id"], []).append(uid)
+    out = dict(opts)
+    if opts.get("blocks"):
+        out["blocks"] = [u for b in opts["blocks"] for u in of.get(b, [b])]
+    if isinstance(opts.get("allowed"), dict):
+        out["allowed"] = {u: v for b, v in opts["allowed"].items() for u in of.get(b, [b])}
+    return out
+
+
+def _as_blocks(units: dict, *tables: list) -> list[list[dict]]:
+    """Each table with an n-identical block's units as the one row it's drawn as (``n`` units, each
+    with the row's interval), so the plan can be written on the block. Units that differ (first
+    tests at different times) keep a row each, with ``unit_of``: written, the block is drawn as
+    its units (:func:`apply_plan`)."""
+    def same(rows: list[dict], n: int) -> bool:
+        keys = [(r.get("interval"), bool(r.get("never")), r.get("offset")) for r in rows]
+        return len(rows) == n and len(set(keys)) == 1
+
+    apart = set()
+    for table in tables:
+        for bid, block in {b["id"]: b for b in units.values()}.items():
+            rows = [r for r in table if (units.get(r["id"]) or {}).get("id") == bid]
+            if rows and not same(rows, block["n"]):
+                apart.add(bid)
+    out = []
+    for table in tables:
+        rows, seen = [], set()
+        for row in table:
+            block = units.get(row["id"])
+            if block is None:
+                rows.append(row)
+            elif block["id"] in apart:
+                rows.append({**row, "unit_of": dict(block)})
+            elif block["id"] not in seen:
+                seen.add(block["id"])
+                rows.append({**row, "id": block["id"], "label": block["label"], "n": block["n"]})
+        out.append(rows)
+    return out
+
+
+def _elsewhere(graph: dict, rows: list[dict]) -> None:
+    """Marks (``inside``) the rows whose block is in a sub-system's own diagram, where its interval
+    is set: the plan can't be written on this diagram's blocks for those."""
+    drawn = {n.get("id"): _label(n) for n in graph.get("nodes") or []}
+    for row in rows:
+        if row["id"] in drawn or (row.get("unit_of") or {}).get("id") in drawn:
+            continue
+        row["inside"] = drawn.get(str(row["id"]).split("/")[0], "a sub-system")
 
 
 def _blank(v) -> bool:
@@ -350,11 +418,13 @@ def _evaluations(rows: list[dict], allowed: Optional[dict], stagger: bool, every
     return min(count, 4 * EXHAUSTIVE) + (min(together, EXHAUSTIVE) if stagger else 0)
 
 
-def plan(graph: dict, **raw) -> dict:
+def plan(graph: dict, resolve_model=None, **raw) -> dict:
     """What a request will do, from the graph alone: ``{schedule, n_blocks,
     evaluations, inline}`` (``inline``: answered in the request rather than
     as a job). Raises :class:`AnalysisError` for bad input."""
-    opts = options(**raw)
+    given = options(**raw)
+    graph = _expand(start_ages(graph, given.get("blocks"))[0], resolve_model)
+    opts = _by_unit(given, _units(graph))
     found = maintained(graph)
     schedule = _schedule(opts, found)
     rows = _chosen(opts, found, schedule)
@@ -364,6 +434,36 @@ def plan(graph: dict, **raw) -> dict:
     every = len(rows) == len(found["proof_test"])
     n = _evaluations(rows, allowed, bool(opts.get("stagger")) and len(rows) > 1, every)
     return {"schedule": schedule, "n_blocks": len(rows), "evaluations": n, "inline": n <= INLINE_EVALUATIONS}
+
+
+#: The age an age replacement with none set stands at until one is chosen. The search starts from the
+#: blocks' lives, so what this is changes nothing.
+_NO_AGE = 1000.0
+
+
+def start_ages(graph: dict, blocks=None) -> tuple[dict, set]:
+    """The diagram ready to choose ages for the blocks whose age replacement has none yet (its
+    planned job's time and cost are what the choice needs), and those blocks' ids. One that isn't
+    among ``blocks``, when they're given, runs to failure. Raises :class:`AnalysisError` for a
+    planned job that takes nothing and costs nothing."""
+    nodes, started = [], set()
+    for node in (graph or {}).get("nodes") or []:
+        data = node.get("data") or {}
+        pm = data.get("preventive")
+        if not (isinstance(pm, dict) and (pm.get("policy") or "age") == "age" and _blank(pm.get("interval"))):
+            nodes.append(node)
+            continue
+        if blocks and node.get("id") not in blocks:
+            nodes.append({**node, "data": {k: v for k, v in data.items() if k != "preventive"}})
+            continue
+        paid = [_float(pm.get(k), f"planned {k} of {_label(node)}") for k in ("duration", "cost")
+                if not _blank(pm.get(k)) and not isinstance(pm.get(k), dict)]
+        if not any(v > 0 for v in paid) and not isinstance(pm.get("duration"), dict):
+            raise AnalysisError(f"Give what a planned replacement of {_label(node)} takes or costs: free and "
+                                "instant, it would be done all the time.")
+        started.add(node.get("id"))
+        nodes.append({**node, "data": {**data, "preventive": {**pm, "interval": _NO_AGE}}})
+    return ({**graph, "nodes": nodes} if nodes else graph), started
 
 
 # ---------------------------------------------------------------------------
@@ -454,9 +554,17 @@ def apply_plan(graph: dict, rows: list[dict]) -> dict:
     """The diagram with a plan's block rows (a result's ``blocks``) on it:
     each block's interval, and a proof-tested block's first test; a
     replacement that is never made (``never``) removes the block's schedule,
-    as RePyability's ``with_intervals`` does. Nothing else changes. The app
-    does the same on the canvas (``applyIntervals`` in RbdIntervals.jsx)."""
+    as RePyability's ``with_intervals`` does. An n-identical block whose units
+    are tested at different times is drawn as its units. Nothing else changes.
+    The app does the same on the canvas (``applyIntervals`` in
+    rbdIntervals.js)."""
+    from backend.services import rbd_repairable_expand
+
     out = copy.deepcopy(graph)
+    for bid in dict.fromkeys(r["unit_of"]["id"] for r in rows if r.get("unit_of")):
+        node = next((n for n in out.get("nodes") or [] if n.get("id") == bid), None)
+        if node is not None:
+            out["nodes"], out["edges"] = rbd_repairable_expand.drawn_out(out["nodes"], out.get("edges") or [], node)
     by_id = {r["id"]: r for r in rows}
     for node in out.get("nodes") or []:
         row = by_id.get(node.get("id"))
@@ -521,19 +629,24 @@ def optimise(graph: dict, resolve_model=None, **raw) -> dict:
     the crews and common-cause notes; or ``status: "crews_limited"`` when the
     crews are limited and ``assume_unlimited_crews`` wasn't given. Raises
     :class:`AnalysisError`."""
-    from backend.services import rbd_repairable_expand
-    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks
+    as_saved = graph or {}
+    given = options(**raw)
+    graph, started = start_ages(graph, given.get("blocks"))
+    graph = _expand(graph, resolve_model)
     ra.require_blocks(graph)
     if not (graph or {}).get("repairable"):
         raise AnalysisError("Interval optimisation is for repairable (availability) diagrams.")
-    opts = options(**raw)
     from backend.services.rbd_costs import _as_drawn
 
     drawn = _as_drawn(graph)
+    units = _units(drawn)
+    opts = _by_unit(given, units)
     found = maintained(drawn)
     schedule = _schedule(opts, found)
     chosen = _chosen(opts, found, schedule)
     ids = [r["id"] for r in chosen]
+    # The units (an n-identical block's are its own) that run to failure as the diagram is drawn.
+    unset = {i for i in ids if (units.get(i) or {"id": i})["id"] in started}
     safety = bool(graph.get("safety_function"))
     unit = (graph.get("unit") or "").strip()
     min_av, max_cost, target = _target(opts, safety)
@@ -560,13 +673,13 @@ def optimise(graph: dict, resolve_model=None, **raw) -> dict:
     partial = found["partial"] if schedule == "proof_test" else []
     try:
         result = _choose(drawn, resolve_model, with_ccf, schedule, ids, allowed, stagger, min_av, max_cost,
-                         opts, safety, unit, partial)
+                         opts, safety, unit, partial, unset)
     except NotImplementedError as exc:
         if not (with_ccf and str(exc).startswith(("Common-cause", "Node(s)"))):
             raise
         common_cause = left_out(ra._component_message(client_message(exc), labels))
         result = _choose(drawn, resolve_model, False, schedule, ids, allowed, stagger, min_av, max_cost, opts,
-                         safety, unit, partial)
+                         safety, unit, partial, unset)
     if groups and common_cause is None:
         status = result.pop("common_cause_status", None) or {}
         common_cause = ({"groups": groups, "included": True, "note": None} if status.get("included")
@@ -578,9 +691,25 @@ def optimise(graph: dict, resolve_model=None, **raw) -> dict:
     intervals, offsets = result.pop("intervals"), result.pop("offsets")
     rows = _rows(chosen, intervals, offsets, schedule)
     for row in rows:
+        if row["id"] in unset:
+            row.update(interval_now=None, never_now=True, changed=not row["never"])
         own = next((p for p in partial if p["id"] == row["id"]), None)
         if own is not None:
             row["coverage"], row["full_test"] = own["coverage"], _full_test(own)
+    # The blocks with this schedule left out of the choice (#257): kept as drawn.
+    fixed = [{k: r[k] for k in ("id", "label", "interval", "offset", "coverage", "basis")
+              if r.get(k) is not None and not (k == "basis" and r[k] == "calendar")}
+             for r in found[schedule] if r["id"] not in ids]
+    together = result.pop("together", None)
+    best = []
+    if together is not None:
+        t_int, t_off = together.pop("intervals"), together.pop("offsets")
+        best = _rows(chosen, t_int, t_off, schedule) if together["met"] else []
+    # The units of an n-identical block as the block that's drawn, so the plan can be written on it.
+    rows, fixed, best = _as_blocks(units, rows, fixed, best)
+    if together is not None:
+        together["blocks"] = best
+    _elsewhere(as_saved, rows)
     for row in rows:
         if row.get("coverage") is not None and row.get("full_test"):
             notes.append(f"{row['label']}'s tests find {row['coverage']:.0%} of failures and a full test every "
@@ -591,15 +720,7 @@ def optimise(graph: dict, resolve_model=None, **raw) -> dict:
         if row["basis"] == "operating" and row.get("interval") is not None:
             notes.append(f"{row['label']}'s {'test' if schedule == 'proof_test' else 'replacement'} is counted in "
                          f"running hours: best every {row['interval']:,.4g}{unit_words(unit, 'operating')}.")
-    # The blocks with this schedule left out of the choice (#257): kept as drawn.
-    fixed = [{k: r[k] for k in ("id", "label", "interval", "offset", "coverage", "basis")
-              if r.get(k) is not None and not (k == "basis" and r[k] == "calendar")}
-             for r in found[schedule] if r["id"] not in ids]
     changed = any(r["changed"] for r in rows)
-    together = result.pop("together", None)
-    if together is not None:
-        t_int, t_off = together.pop("intervals"), together.pop("offsets")
-        together["blocks"] = _rows(chosen, t_int, t_off, schedule) if together["met"] else []
     out = {
         "kind": "maintenance_intervals",
         "status": "ok",
@@ -652,7 +773,7 @@ def _untested(planned, partial: list, safety: bool, cost, availability) -> list:
 
 
 def _choose(drawn: dict, resolve_model, with_ccf: bool, schedule: str, ids: list, allowed: Optional[dict],
-            stagger: bool, min_av, max_cost, opts: dict, safety: bool, unit: str, partial=()) -> dict:
+            stagger: bool, min_av, max_cost, opts: dict, safety: bool, unit: str, partial=(), unset=frozenset()) -> dict:
     """The library's choice on the diagram (with or without its common-cause
     groups), and the figures as drawn and with the plan, exactly (as if every
     repair started at once where the crews are limited)."""
@@ -717,7 +838,16 @@ def _choose(drawn: dict, resolve_model, with_ccf: bool, schedule: str, ids: list
         raise _friendly(exc, labels, safety, min_av, max_cost, unit) from exc
     except ValueError as exc:
         raise _friendly(exc, labels, safety, min_av, max_cost, unit) from exc
-    now_cost, now_av, now_reason = _exact(twin)
+    never = None
+    if schedule == "replacement":
+        # What the planned replacements save, all told: the diagram with none of these.
+        try:
+            with np.errstate(all="ignore"):
+                cost0, av0, _ = _exact(twin.with_intervals({n: math.inf for n in ids}))
+            never = _figures(cost0, av0, safety, min_av, max_cost) if av0 is not None else None
+        except (ValueError, NotImplementedError):
+            never = None
+    now_cost, now_av, now_reason = _exact(twin.with_intervals({n: math.inf for n in unset}) if unset else twin)
     current = _figures(now_cost, now_av, safety, min_av, max_cost) if now_av is not None else None
     try:
         basis = planned.analysis_routes()["mean_availability"].route
@@ -730,6 +860,7 @@ def _choose(drawn: dict, resolve_model, with_ccf: bool, schedule: str, ids: list
         "untested": _untested(planned, list(partial), safety, cost, availability),
         "current": current,
         "current_note": None if current is not None else now_reason,
+        "run_to_failure": never,
         "together": together,
         "basis": basis,
         "crews": crews,

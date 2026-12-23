@@ -82,6 +82,7 @@ def _degradation_report(results: dict, top: int = 20) -> dict:
         "measurement_unit": results.get("measurement_unit"),
         "counts": {"n_units": results.get("n_units"), "n_measurements": results.get("n_measurements"),
                    "n_censored": sum(1 for u in units if u.get("censored"))},
+        **({"left_out": results["left_out"]} if results.get("left_out") else {}),
         "path_model": (results.get("path_model") or {}).get("name"),
         "path_selection": [{"name": p.get("name"), "aicc": _sig(_finite(p.get("aicc")))}
                            for p in (results.get("path_selection") or [])[:6]],

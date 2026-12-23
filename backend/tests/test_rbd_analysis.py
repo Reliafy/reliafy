@@ -1151,3 +1151,36 @@ def test_a_sub_system_block_never_needs_a_model_of_its_own():
         {"id": "s", "type": "component", "data": {"label": "Gimbal", "rbd": {"id": "r1"}}},
         {"id": "c", "type": "component", "data": {"label": "Comms"}}]}
     assert blocks_needing_models(graph) == [{"id": "c", "label": "Comms"}]
+
+
+def test_a_block_set_to_failed_in_a_common_cause_group_is_named_before_and_at_calculate():
+    """RePyability doesn't work a beta-factor group out with a member held: the check said "Valid"
+    and Calculate failed with nothing to act on. A shock group takes one, so it isn't refused."""
+    def graph(group, state="failed"):
+        return {
+            "nodes": [*_io_nodes(),
+                      
+                      _component("a", "Compressor A", "weibull", [("alpha", 1000), ("beta", 2.0)]), _component("b", "Compressor B", "weibull", [("alpha", 1000), ("beta", 2.0)])],
+            "edges": [{"source": "input", "target": n} for n in "ab"] + [{"source": n, "target": "output"} for n in "ab"],
+            "ccf_groups": [{"id": "g1", "members": ["a", "b"], **group}],
+            "held": state,
+        }
+
+    def held(g):
+        next(n for n in g["nodes"] if n["id"] == "a")["data"]["state"] = g.pop("held")
+        return g
+
+    for state in ("failed", "working"):
+        g = held(graph({"beta": 0.1}, state))
+        out = validate_graph(g)
+        assert not out["valid"] and not out["can_calculate"]
+        assert out["errors"] == [
+            f"Compressor A is set to {state} and is in a common-cause group with Compressor B. The two can't be "
+            "worked out together yet: set its status back to Not set, or take it out of the group "
+            "(Common-cause groups in the builder)."]
+        with pytest.raises(AnalysisError) as exc:
+            analyze(g)
+        assert str(exc.value) == out["errors"][0]
+    shocks = held(graph({"shocks": {"rate": 1e-4, "p": 0.5}}))
+    assert validate_graph(shocks)["valid"]
+    assert analyze(shocks)["mttf"] > 0

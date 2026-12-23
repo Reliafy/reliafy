@@ -5,7 +5,7 @@ a sheet made by hand.
 One file format for both directions. The workbook's sheets:
 
 * ``Hierarchy``: one row per position (the functional tree), with the item fitted
-  there now. Columns: COLUMNS.
+  there now. Columns: COLUMNS (hierarchy_columns.py).
 * ``Locations`` (optional): the physical tree, one row per location: ID, Path,
   Description. Locations no position names still come across.
 * ``Classes`` (optional): the item class taxonomy: ID, Path, Code, Description.
@@ -38,9 +38,15 @@ How a row finds its place and its match (the same rules the Read me sheet gives)
   hand (a point.added event), and the reading goes on it (reading.added), as adding them on the
   position's Measurements does. One already there takes the reading when it's later than its
   last; the same reading again changes nothing, and an earlier one is left alone with a note.
+* Items built from a product's design (Dec 2026) are on a sheet of their own, Built items: their
+  positions with each counter and its last reading. Rows about them, there or among the Hierarchy
+  rows, take a reading and nothing else (item_readings.py); the design says what positions they have.
 
 Every row is checked before anything is written; with any problem nothing is
-written. ``dry_run`` reports what would happen. Redundancy sets, RCM, tasks and
+written. ``dry_run`` reports what would happen. A Free account's limit on the tree's lines is
+part of that check: a file that doesn't fit is refused whole (FreeCapReached), never cut short.
+An account with the asset tree alone (``cmms`` off, access.py) exports and imports it without
+counters and item classes, which it can't set by hand either. Redundancy sets, RCM, tasks and
 measurements other than a counter's reading aren't in the file (export leaves them where they are; import
 never touches them).
 """
@@ -51,91 +57,23 @@ import csv
 import io
 import re
 
+from backend.codes import code_key, near_name
+from backend.maintenance import item_readings
+from backend.maintenance.core import free_caps
+from backend.maintenance.hierarchy_columns import (
+    CLASS_COLUMNS, COLUMNS, LOCATION_COLUMNS, SIDE_ALIASES, _columns, _norm, columns_read, hierarchy_columns,
+)
 from backend.maintenance.service import (
-    MAX_ITEM_CLASSES, MAX_ITEMS, MAX_POSITIONS, USAGE_UNITS, Invalid, Maintenance, NotFound, _is_calendar,
-    _norm_unit, _readings, _text, dated,
+    MAX_ITEM_CLASSES, MAX_ITEMS, MAX_POSITIONS, USAGE_UNITS, Invalid, Maintenance, NotFound,
+    _norm_unit, _text, dated,
 )
 
-HIERARCHY, LOCATIONS, CLASSES, README = "Hierarchy", "Locations", "Classes", "Read me"
+HIERARCHY, BUILT, LOCATIONS, CLASSES, README = "Hierarchy", "Built items", "Locations", "Classes", "Read me"
 SEP = " > "
 MAX_ROWS = 20_000  # a whole register's positions (MAX_POSITIONS) in one file
 MAX_COLS = 50
 MAX_CELL = 2000
 MAX_PROBLEMS = 200  # listed; the count says how many in all
-
-# The Hierarchy sheet's columns, in order: (field, heading, what it is).
-COLUMNS = [
-    ("id", "ID", "Reliafy's id for the position. Leave it as exported: it's how a row finds its position again "
-                 "when a name or path changes. Blank for a new position (or your own codes: an ID only needs to "
-                 "be unique in the file, for Parent ID)."),
-    ("parent_id", "Parent ID", "The ID of the position it sits inside. Used only when Path is blank; written for "
-                               "reference and for sheets from systems that list a parent rather than a path."),
-    ("path", "Path", "Where it sits: every level from the top, separated by ' > ' (Plant 1 > Unit 2 > Feed pump A). "
-                     "Change it to move a position. Its parent must be in the file or already in Reliafy."),
-    ("name", "Name", "The position's name. Blank: the last part of the Path. Change it to rename (keep the Path "
-                     "as it was, or change both)."),
-    ("tag", "Tag", "Its tag or functional location code (P-101)."),
-    ("position_class", "Position class", "What kind of position it is, to compare like with like "
-                                         "(Centrifugal pump)."),
-    ("description", "Description", "A short line on what it is."),
-    ("location", "Location", "Where it physically is, as a path (Site A > Pump house), when set on the position "
-                             "itself; positions inside it are there too. Made if it doesn't exist."),
-    ("item_id", "Item ID", "Reliafy's id for the item fitted there now (as exported)."),
-    ("item", "Fitted item", "The item fitted there now (its name)."),
-    ("serial", "Item serial", "The item's serial number."),
-    ("part_number", "Item part number", "The item's part number."),
-    ("manufacturer", "Item manufacturer", "Who made it."),
-    ("model", "Item model", "Its model."),
-    ("item_class", "Item class", "The item's class, as a path in the class taxonomy (Rotating > Pump). Made if "
-                                 "it doesn't exist."),
-    ("installed_on", "Installed on", "When the item went in: a date (2024-03-15), or a month (2024-03) or year "
-                                     "(2024) when that's all that's known, or unknown when nobody knows (its age is then counted "
-                                     "from the import, the least it can be, and results say so). Required "
-                                     "for a newly fitted item."),
-    ("counter", "Counter", "Optional: what the position's counter counts, its unit (hours, cycles, km, starts). "
-                           "With a Reading, a counter read by hand is added where the position has none in "
-                           "that unit."),
-    ("reading", "Reading", "The counter's reading, a number (3000). Counters only go up: one earlier than the "
-                           "counter's last reading is left alone."),
-    ("read_on", "Read on", "When it was read: a date (2026-12-06). Blank: the day of the import."),
-]
-HEADINGS = [h for _, h, _ in COLUMNS]
-LOCATION_COLUMNS = [("id", "ID", "Reliafy's id for the location."),
-                    ("path", "Path", "Where it sits, every level from the top (Site A > Pump house)."),
-                    ("description", "Description", "A short line on what it is.")]
-CLASS_COLUMNS = [("id", "ID", "Reliafy's id for the item class."),
-                 ("path", "Path", "Its place in the taxonomy (Rotating > Pump > Centrifugal)."),
-                 ("code", "Code", "Your own code for it (to map to a standard you hold)."),
-                 ("description", "Description", "A short line on what it is.")]
-
-# Other names a column may go by in a sheet made elsewhere (matched without case or punctuation).
-ALIASES = {
-    "id": ("id", "position id", "floc id", "key"),
-    "parent_id": ("parent id", "parent", "parent key", "superior", "superior floc"),
-    "path": ("path", "position path", "position", "functional location", "floc", "hierarchy"),
-    "name": ("name", "position name", "position name only", "title"),
-    "tag": ("tag", "tag number", "floc code", "code"),
-    "position_class": ("position class", "class", "equipment class", "type"),
-    "description": ("description", "notes", "note"),
-    "location": ("location", "location path", "site", "physical location"),
-    "item_id": ("item id",),
-    "item": ("fitted item", "item", "equipment", "item name"),
-    "serial": ("item serial", "serial", "serial number", "serial no", "sn"),
-    "part_number": ("item part number", "part number", "part no", "pn"),
-    "manufacturer": ("item manufacturer", "manufacturer", "make", "oem"),
-    "model": ("item model", "model", "model number"),
-    "item_class": ("item class",),
-    "installed_on": ("installed on", "installed", "install date", "fitted", "fitted on", "in service"),
-    "counter": ("counter", "counter unit", "meter", "meter unit"),
-    "reading": ("reading", "counter reading", "meter reading"),
-    "read_on": ("read on", "reading date", "read date", "reading on"),
-}
-SIDE_ALIASES = {"id": ("id",), "path": ("path", "location", "class", "name"), "code": ("code",),
-                "description": ("description", "notes")}
-
-
-def _norm(text) -> str:
-    return re.sub(r"[^a-z0-9]+", " ", str(text or "").lower()).strip()
 
 
 def split_path(value) -> list[str]:
@@ -153,23 +91,6 @@ def _squash(text) -> str:
 
 def _key(parts) -> str:
     return "\x1f".join(_norm(p) or p.lower() for p in parts)
-
-
-def _columns(header, aliases) -> dict[str, str]:
-    """Which sheet column feeds each field: the exact heading first, then an alias."""
-    normed: dict[str, str] = {}
-    for h in header:
-        normed.setdefault(_norm(h), h)
-    out: dict[str, str] = {}
-    taken: set[str] = set()
-    for field, names in aliases.items():
-        for name in names:
-            h = normed.get(_norm(name))
-            if h is not None and h not in taken:
-                out[field] = h
-                taken.add(h)
-                break
-    return out
 
 
 # ---- the workspace as the sheet sees it -------------------------------------------------
@@ -333,21 +254,30 @@ def _is_unknown(text) -> bool:
     return str(text or "").strip().lower() in (UNKNOWN_TEXT, "date unknown", "not known")
 
 
-def export(m: Maintenance, position_id: str | None = None) -> dict:
-    """The tree as the sheet's rows: {hierarchy, locations, classes, counts,
+def export(m: Maintenance, position_id: str | None = None, fetch=None) -> dict:
+    """The tree as the sheet's rows: {hierarchy, built_items, locations, classes, counts,
     branch}. With position_id, that branch alone (full paths, so it imports back
-    to where it is), with the locations and classes its rows name."""
+    to where it is), with the locations and classes its rows name. A branch of an item built from
+    a design, or of the design, is its built items' rows (``fetch``: the saved lives, whose unit each
+    meter still to be read counts)."""
     reg = Register(m)
+    built: list[dict] = []
+    path = SEP.join(reg.path(position_id)) if position_id in reg.positions else ""
     if position_id:
         if position_id not in reg.positions:
             node = m.s.node(m.org, position_id)
             if node is None or node.get("label") != "Position":
                 raise NotFound(f"Position {position_id}")
-            raise Invalid("That position can't be exported on its own: it's retired, part of a product's design "
-                          "or an item built from one, or sits on an item. Export the tree it's in.")
-        tops = [position_id]
+            if m.cmms and not node.get("retired"):
+                built = item_readings.export_rows(m, fetch, position_id)
+            if not built:
+                raise Invalid("That position can't be exported on its own: it's retired, part of a product's design "
+                              "with no items built from it, or sits on an item. Export the tree it's in.")
+            path = node["name"]
+        tops = [position_id] if not built else []
     else:
         tops = reg.children.get(None, [])
+        built = item_readings.export_rows(m, fetch) if m.cmms else []
     pids = [p for top in tops for p in reg.inside(top)]
     rows = []
     used_locs: set[str] = set()
@@ -366,14 +296,15 @@ def export(m: Maintenance, position_id: str | None = None) -> dict:
         if fitted:
             item, f = fitted
             cid = reg.item_class.get(item["id"])
-            cid = cid if cid in reg.classes else None
+            cid = cid if cid in reg.classes and m.cmms else None
             if cid:
                 used_classes.add(cid)
             row |= {"item_id": item["id"], "item": item.get("name", ""), "serial": item.get("serial", ""),
                     "part_number": item.get("part_number", ""), "manufacturer": item.get("manufacturer", ""),
                     "model": item.get("model", ""), "item_class": SEP.join(reg.class_path(cid)) if cid else "",
                     "installed_on": _installed(f)}
-        row |= _counter_export(m, pid)
+        if m.cmms:
+            row |= _counter_export(m, pid)
         rows.append({field: row.get(field, "") for field, _, _ in COLUMNS})
 
     def tree(parent_of, ids, path_of, wanted=None):
@@ -387,15 +318,16 @@ def export(m: Maintenance, position_id: str | None = None) -> dict:
         return sorted(ids, key=lambda x: [s.lower() for s in path_of(x)] + [x])
 
     loc_ids = tree(reg.loc_parent, list(reg.locations), reg.loc_path, used_locs if position_id else None)
-    class_ids = tree(reg.class_parent, list(reg.classes), reg.class_path, used_classes if position_id else None)
+    class_ids = tree(reg.class_parent, list(reg.classes) if m.cmms else [], reg.class_path,
+                     used_classes if position_id else None)
     locations = [{"id": lid, "path": SEP.join(reg.loc_path(lid)),
                   "description": reg.locations[lid].get("description", "")} for lid in loc_ids]
     classes = [{"id": cid, "path": SEP.join(reg.class_path(cid)), "code": reg.classes[cid].get("code", ""),
                 "description": reg.classes[cid].get("description", "")} for cid in class_ids]
-    return {"hierarchy": rows, "locations": locations, "classes": classes,
+    return {"hierarchy": rows, "built_items": built, "locations": locations, "classes": classes,
             "counts": {"positions": len(rows), "items": sum(1 for r in rows if r["item"]),
                        "locations": len(locations), "classes": len(classes)},
-            "branch": {"id": position_id, "path": SEP.join(reg.path(position_id))} if position_id else None}
+            "branch": {"id": position_id, "path": path} if position_id else None}
 
 
 def _readme_rows() -> list[list[str]]:
@@ -416,16 +348,22 @@ def _readme_rows() -> list[list[str]]:
            ["Counters", "Optional: a Counter (hours, cycles, km…) with its Reading adds a counter read by hand "
                         "where the position has none in that unit, with that reading; a later reading goes on the "
                         "counter it has, and an earlier one is left alone."],
-           ["Not in this file", "Redundancy sets, RCM, tasks, other measurements and history. An import leaves them "
-                                "as they are."],
+           ["Items built from a design", "On the Built items sheet: one row per position for each counter read by "
+                                         "hand, with its last reading. Type the new Reading and its Read on, and "
+                                         "import: nothing else about them changes this way."],
+           ["Not in this file", "Products' designs, redundancy sets, RCM, tasks, other measurements and history. An "
+                                "import leaves them as they are."],
            ["", ""],
            ["Hierarchy sheet", "One row per position (the functional tree), with the item fitted there now."]]
     out += [[h, what] for _, h, what in COLUMNS]
+    out += [["", ""], ["Built items sheet", "The positions of the items built from a product's design, and their counters."]]
+    out += [[h, what] for _, h, what in item_readings.BUILT_COLUMNS]
     out += [["", ""], ["Locations sheet", "The physical tree. Locations named in the Hierarchy sheet are made too."]]
     out += [[h, what] for _, h, what in LOCATION_COLUMNS]
     out += [["", ""], ["Classes sheet", "The item class taxonomy. Classes named in the Hierarchy sheet are made too."]]
     out += [[h, what] for _, h, what in CLASS_COLUMNS]
-    out += [["", ""], ["CSV", "A CSV file holds the Hierarchy sheet alone, with the same columns."]]
+    out += [["", ""], ["CSV", "A CSV file holds the Hierarchy sheet alone, with the same columns (of a built item or a "
+                              "design: its Built items rows)."]]
     return out
 
 
@@ -455,6 +393,10 @@ def to_xlsx(data: dict) -> bytes:
     ws = wb.active
     ws.title = HIERARCHY
     sheet(ws, COLUMNS, data["hierarchy"])
+    if data.get("built_items"):
+        sheet(wb.create_sheet(BUILT), item_readings.BUILT_COLUMNS, data["built_items"])
+        if not data["hierarchy"]:  # it opens on the sheet with rows in it
+            wb.active = 1
     sheet(wb.create_sheet(LOCATIONS), LOCATION_COLUMNS, data["locations"])
     sheet(wb.create_sheet(CLASSES), CLASS_COLUMNS, data["classes"])
     readme = wb.create_sheet(README)
@@ -476,9 +418,11 @@ def to_xlsx(data: dict) -> bytes:
 def to_csv(data: dict) -> bytes:
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\r\n")
-    w.writerow(HEADINGS)
-    for r in data["hierarchy"]:
-        w.writerow([r.get(field, "") for field, _, _ in COLUMNS])
+    of_built = bool(data.get("branch") and data.get("built_items"))
+    columns = item_readings.BUILT_COLUMNS if of_built else COLUMNS
+    w.writerow([h for _, h, _ in columns])
+    for r in data["built_items"] if of_built else data["hierarchy"]:
+        w.writerow([r.get(field, "") for field, _, _ in columns])
     return buf.getvalue().encode("utf-8-sig")  # the BOM: Excel opens it as UTF-8
 
 
@@ -517,7 +461,7 @@ def _table(header, rows, numbers) -> list[tuple[int, dict]]:
 
 
 def read_file(data: bytes, name: str = "") -> dict:
-    """A workbook or CSV as {hierarchy, locations, classes}: each a list of
+    """A workbook or CSV as {hierarchy, built_items, locations, classes}: each a list of
     (sheet row number, {heading: text})."""
     from backend.services import excel
 
@@ -525,13 +469,14 @@ def read_file(data: bytes, name: str = "") -> dict:
         try:
             sheets = [s["name"] for s in excel.inspect(data, name)["sheets"]]
             lower = {s.strip().lower(): s for s in sheets}
+            built = lower.get(BUILT.lower())
             main = lower.get(HIERARCHY.lower()) or next(
-                (s for s in sheets if s.strip().lower() not in (LOCATIONS.lower(), CLASSES.lower(), README.lower())),
-                None)
-            if main is None:
+                (s for s in sheets if s.strip().lower() not in (LOCATIONS.lower(), CLASSES.lower(), README.lower(),
+                                                                BUILT.lower())), None)
+            if main is None and built is None:
                 raise Invalid("The workbook has no Hierarchy sheet.")
             out = {}
-            for key, sheet in (("hierarchy", main), ("locations", lower.get(LOCATIONS.lower())),
+            for key, sheet in (("hierarchy", main), ("built_items", built), ("locations", lower.get(LOCATIONS.lower())),
                                ("classes", lower.get(CLASSES.lower()))):
                 if sheet is None:
                     out[key] = []
@@ -539,7 +484,7 @@ def read_file(data: bytes, name: str = "") -> dict:
                 try:
                     t = excel.read_table(data, sheet=sheet, header_row=1, filename=name, max_rows=MAX_ROWS + 1)
                 except excel.ExcelError:
-                    if key == "hierarchy":
+                    if key == "hierarchy" and built is None:
                         raise
                     out[key] = []  # an empty Locations or Classes sheet
                     continue
@@ -626,7 +571,13 @@ class _Plan:
         self.class_new: dict[str, dict] = {}
         self.class_update: dict[str, dict] = {}
         self.cols: dict[str, str] = {}
+        self.header: list[str] = []
         self.matched: dict[str, _Row] = {}
+        self.left_out: dict[str, int] = {}  # column -> rows that filled it in, for an account without it
+        self.built = item_readings.Built(m)
+        self.built_rows: list[item_readings.Row] = []  # about items built from a design: a reading each, at most
+        self.built_extra = 0  # of those, the Hierarchy rows with more in them than a reading
+        self.by_id: dict[str, _Row] = {}
 
     def problem(self, sheet: str, n: int | None, text: str) -> None:
         self.n_problems += 1
@@ -682,6 +633,9 @@ class _Plan:
                                     (CLASSES, sheets.get("classes") or [], False)):
             if not rows:
                 continue
+            if not is_loc and not self.m.cmms:
+                self.note(sheet, None, "Left out: this account's asset tree has no item classes.")
+                continue
             cols = _columns(list(rows[0][1].keys()), SIDE_ALIASES)
             if "path" not in cols:
                 self.problem(sheet, None, f"The {sheet} sheet has no Path column.")
@@ -723,22 +677,47 @@ class _Plan:
                 else:
                     self.item_class(parts, n, sheet, code, desc)
 
+    def _leave_out(self, r: _Row) -> None:
+        """What an account with the asset tree alone can't set by hand, an import doesn't either:
+        a row's item class and its counter go unread, each said once (report)."""
+        if r.item["class"]:
+            r.item["class"] = []
+            self.left_out["Item class"] = self.left_out.get("Item class", 0) + 1
+        if any(str(v or "").strip() for v in r.counter.values()):
+            r.counter = dict.fromkeys(r.counter, "")
+            self.left_out["Counter"] = self.left_out.get("Counter", 0) + 1
+
     # -- the hierarchy rows
 
-    def hierarchy(self, rows: list[tuple[int, dict]]) -> None:
+    def _built_items(self, sheet: str, rows: list[tuple[int, dict]], cols: dict, only: bool = False) -> list:
+        """The rows left once those about items built from a design are taken out (built_rows)."""
+        reg = self.reg
+        if not self.m.cmms:  # no counters to read into: its Built items sheet, from another account, goes unread
+            return [] if only else rows
+        return item_readings.take(self, rows, cols, sheet, split_path, only=only, theirs=lambda pid, parts: (
+            pid in reg.positions or bool(parts) and (_key(parts) in reg.by_key or _key(parts[:1]) in reg.by_key)))
+
+    def hierarchy(self, rows: list[tuple[int, dict]], built: list[tuple[int, dict]] = ()) -> None:
         reg, m = self.reg, self.m
+        if built:
+            self._built_items(BUILT, built, hierarchy_columns(list(built[0][1])), only=True)
         if not rows:
-            self.problem(HIERARCHY, None, "The Hierarchy sheet has no rows.")
+            if not built:
+                self.problem(HIERARCHY, None, "The Hierarchy sheet has no rows.")
             return
         header: dict[str, None] = {}
         for _, raw in rows:  # rows given directly may each name a few columns
             header.update(dict.fromkeys(raw))
-        cols = _columns(list(header), ALIASES)
+        cols = hierarchy_columns(list(header))
         self.cols = cols
+        self.header = list(header)
         if "path" not in cols and "name" not in cols:
-            self.problem(HIERARCHY, None, "There's no Path column (Plant 1 > Unit 2 > Feed pump A), or Name with "
-                                          "Parent ID.")
+            self.problem(HIERARCHY, None, "There's no column with the positions' names: call it Path (Plant 1 > "
+                                          "Unit 2 > Feed pump A), Name or Equipment. Two columns that place it "
+                                          "between them (unit and door) go in one Path, joined with >. An age or a "
+                                          "meter goes in Counter (its unit, km), Reading and Read on.")
             return
+        rows = self._built_items(HIERARCHY, rows, cols)
         for n, raw in rows:
             r = _Row(n, raw)
             get = lambda f: raw.get(cols[f], "") if f in cols else ""  # noqa: E731
@@ -753,6 +732,8 @@ class _Plan:
                                          "installed_on")}
             r.item["class"] = split_path(get("item_class"))
             r.counter = {f: get(f) for f in ("counter", "reading", "read_on")}
+            if not m.cmms:
+                self._leave_out(r)
             try:
                 if not r.name:
                     raise Invalid("The position's name is blank: give a Path or a Name.")
@@ -898,8 +879,12 @@ class _Plan:
                     # row wasn't edited): its Parent ID says where it sits.
                     r.parent = ref
                 elif not options:
-                    self.problem(HIERARCHY, r.n, f"Its parent {SEP.join(up)} isn't in the file or in Reliafy: add a "
-                                                 "row for it, or correct the path.")
+                    # The names there are: a slip in the last one is the likeliest reason.
+                    beside = [x.parts for x in self.rows if x.parts and not x.bad] + [reg.path(p) for p in reg.positions]
+                    near = near_name(up[-1], [b[-1] for b in beside if b and _key(b[:-1]) == _key(up[:-1])])
+                    self.problem(HIERARCHY, r.n, f"Its parent {SEP.join(up)} isn't in the file or in Reliafy" + (
+                        f". Did you mean {SEP.join([*up[:-1], near])}? Correct the path, or add a row for it." if near
+                        else ": add a row for it, or correct the path."))
                     r.bad = True
                 else:
                     self.problem(HIERARCHY, r.n, f"More than one position is {SEP.join(up)}: give this row a Parent "
@@ -1020,10 +1005,14 @@ class _Plan:
                                                  "items (move it in the app).")
                     r.bad = True
                     continue
+            if not it["installed_on"] and r.counter and r.counter.get("value") is not None:
+                # No date, but what it has run since it was fitted (a km a door engine): that's its age.
+                it["installed_on"] = UNKNOWN_TEXT
             if not it["installed_on"]:
                 self.problem(HIERARCHY, r.n, f"Installed on is blank for {it['item'] or it['item_id']}: give the "
                                              "date it went in (2024-03-15, or 2024-03 or 2024 if that's all that's "
-                                             "known), or write unknown. Left blank it would count as new today.")
+                                             "known), or what it has run since then (its unit in Counter, the figure "
+                                             "in Reading), or write unknown. Left blank it would count as new today.")
                 r.bad = True
                 continue
             unknown = it["installed_on"] == UNKNOWN_TEXT
@@ -1042,6 +1031,7 @@ class _Plan:
         """Each row's counter and reading against what the position has: a new counter, a reading on
         one already there, nothing (the same reading again), or a note (an earlier reading)."""
         m = self.m
+        item_readings.check_rows(self)
         for r in self.rows:
             c = r.counter
             if r.bad or not c:
@@ -1051,38 +1041,27 @@ class _Plan:
                 point = next((p for p in m.s.inn(m.org, r.match, "ON") if p["label"] == "MeasurementPoint"
                               and not p.get("retired") and p.get("kind") == "counter"
                               and _norm_unit(p.get("unit")) == c["unit"]), None)
-            if point is None:
-                c["action"] = "add"
-                continue
-            c["point"] = point["id"]
-            if point.get("source") == "automated":
-                self.note(HIERARCHY, r.n, f"{point['name']} is read by a feed: its reading is left alone.")
-                continue
-            readings = _readings(m.s, m.org, point, m.tz)
-            last = readings[-1] if readings else None
-            if last is None or last["on"] < c["on"]:
-                if last is not None and c["value"] < float(last["value"]):
-                    self.problem(HIERARCHY, r.n, f"Reading {c['value']:g} is below {point['name']}'s last "
-                                                 f"({float(last['value']):g} on {last['on']}): a counter only "
-                                                 "goes up.")
-                    r.bad = True
-                    continue
-                c["action"] = "read"
-            elif not any(x["on"] == c["on"] and float(x["value"]) == c["value"] for x in readings):
-                self.note(HIERARCHY, r.n, f"{point['name']} already has a reading on or after {c['on']} "
-                                          f"({float(last['value']):g} on {last['on']}): this one is left alone.")
+            found = item_readings.step(m, point, c)
+            c |= {"action": found["action"], "point": point and point["id"]}
+            if found["problem"]:
+                self.problem(HIERARCHY, r.n, found["problem"])
+                r.bad = True
+            elif found["note"]:
+                self.note(HIERARCHY, r.n, found["note"])
 
     def tag_notes(self) -> None:
         """A tag on two rows, or on a position the file doesn't name: noted, not stopped (a tag
-        needn't be unique, but two usually means a typing slip)."""
+        needn't be unique, but two usually means a typing slip). DP-1A and DP1A are one tag."""
         reg = self.reg
         first: dict[str, _Row] = {}
         for r in self.rows:
-            tag = _norm(r.fields["tag"])
+            tag = code_key(r.fields["tag"])
             if not tag:
                 continue
             if tag in first:
-                self.note(HIERARCHY, r.n, f"The tag {r.fields['tag']} is on row {first[tag].n} too.")
+                other = first[tag].fields["tag"]
+                self.note(HIERARCHY, r.n, f"The tag {r.fields['tag']} is on row {first[tag].n} too"
+                                          f"{'' if other == r.fields['tag'] else f', as {other}'}.")
             else:
                 first[tag] = r
         if not first:
@@ -1090,11 +1069,28 @@ class _Plan:
         in_file = {r.id for r in self.rows if r.id} | {pid for r in self.rows if r.path for pid in
                                                         reg.by_key.get(_key(r.path), [])}
         for pid, p in reg.positions.items():
-            tag = _norm(p.get("tag"))
+            tag = code_key(p.get("tag"))
             if tag in first and pid not in in_file:
                 r = first.pop(tag)
                 self.note(HIERARCHY, r.n, f"The tag {r.fields['tag']} is on {SEP.join(reg.path(pid))} in Reliafy "
                                           "already.")
+
+    def serial_notes(self) -> None:
+        """One serial fitted twice: on two rows, or on an item in Reliafy already. Noted, not
+        stopped (two makers can use one number), but it's usually the same item listed twice."""
+        first: dict[str, _Row] = {}
+        known = {_norm(i.get("serial")): i for i in self.reg.items.values() if i.get("serial") and not i.get("retired")}
+        for r in self.rows:
+            serial = _norm(r.item["serial"])
+            if r.bad or not serial or (r.item.get("action") or ("",))[0] != "fit" or r.item["action"][1]:
+                continue
+            if serial in first:
+                self.note(HIERARCHY, r.n, f"Serial {r.item['serial']} is on row {first[serial].n} too: importing both "
+                                          "makes two items with that serial. If it's one item, remove a row.")
+            elif serial in known:
+                self.note(HIERARCHY, r.n, f"{known[serial].get('name')} in Reliafy has the serial {r.item['serial']} "
+                                          "already: importing this makes a second item with it.")
+            first.setdefault(serial, r)
 
     def updates(self, r: _Row) -> dict:
         """What changes on a matched position (blank cells change nothing)."""
@@ -1140,8 +1136,13 @@ class _Plan:
         items_updated = sum(1 for r in good if r.item.get("action") and r.item["action"][0] == "update"
                             and (r.item["action"][2] or self._class_change(r)))
         defaulted = sum(1 for r in good if r.item.get("defaulted") and r.item.get("action"))
-        counters_new = sum(1 for r in good if r.counter and r.counter.get("action") == "add")
-        readings_new = sum(1 for r in good if r.counter and r.counter.get("action") in ("add", "read"))
+        read = [r.counter for r in (*good, *self.built_rows) if r.counter]
+        counters_new = sum(1 for c in read if c.get("action") == "add")
+        readings_new = sum(1 for c in read if c.get("action") in ("add", "read"))
+        if self.built_extra:
+            self.note(HIERARCHY, None, f"{_n(self.built_extra, 'row')} {'is' if self.built_extra == 1 else 'are'} about "
+                                       "items built from a design: a Counter, Reading and Read on there are read, "
+                                       "and nothing else is. Their names, tags and positions come from the design.")
         m = self.m
         limits = {
             "positions": {"now": m.s.count(m.org, "Position"), "adding": len(created),
@@ -1158,10 +1159,30 @@ class _Plan:
                 self.problem(HIERARCHY, None, f"This workspace can hold {lim['max']:,} {what}; it has "
                                               f"{lim['now']:,}, so there's room for {lim['room']:,} and the file "
                                               f"adds {lim['adding']:,}.")
+        # The Free plan's limit on the tree's lines, on its own (``cap``): Pro lifts it, or a smaller file.
+        lines = free_caps.room(m, "tree_lines", len(created) + items_new + len(self.loc_new))
+        cap = None
+        if lines is not None:
+            limits["tree_lines"] = lines
+            if not lines["fits"]:
+                cap = (f"The Free plan holds {lines['max']:,} lines in the asset tree (positions, items and "
+                       f"locations together). You have {lines['now']:,} and the file adds {lines['adding']:,}, so "
+                       "nothing is imported. Pro has unlimited lines, or import a smaller file.")
+        for column, rows in self.left_out.items():
+            self.note(HIERARCHY, None, f"{column} is left out ({_n(rows, 'row')}): this account's asset tree has "
+                                       f"no {'item classes' if column == 'Item class' else 'counters'}.")
         if defaulted:
+            # A reading is the age, counted from the counter's 0 (forecast._use_age): said, so nobody works
+            # dates back from their meters.
+            metered = sum(1 for r in good if r.item.get("defaulted") and r.item.get("action")
+                          and r.counter and r.counter.get("value") is not None)
+            ages = ": its age counts" if defaulted == 1 else ": their ages count"
+            if metered:
+                which = "" if metered == defaulted else f"{metered} of them {'has' if metered == 1 else 'have'} a Reading. "
+                ages = (f". {which}In the counter's unit the reading is the age, counted from the counter's 0. "
+                        f"In days{'' if metered == defaulted else ', and without a reading'}, {ages[2:]}")
             self.note(HIERARCHY, None, f"{defaulted} item{'s' if defaulted != 1 else ''} with Installed on unknown "
-                                       f"go in as fitted on or before today ({m.today()}): "
-                                       f"{'its age counts' if defaulted == 1 else 'their ages count'} from today, "
+                                       f"{'goes' if defaulted == 1 else 'go'} in as fitted on or before today ({m.today()}){ages} from today, "
                                        "the least it can be, and results say the date is unknown.")
         counts = {
             "rows": len(self.rows),
@@ -1170,13 +1191,13 @@ class _Plan:
             "locations_created": len(self.loc_new), "locations_updated": len(self.loc_update),
             "classes_created": len(self.class_new), "classes_updated": len(self.class_update),
             "items_created": items_new, "items_fitted": items_fitted, "items_updated": items_updated,
-            "counters_created": counters_new, "readings_added": readings_new,
+            "counters_created": counters_new, "readings_added": readings_new, "built_rows": len(self.built_rows),
         }
-        out = {"dry_run": dry_run, "ok": self.n_problems == 0, **counts,
+        out = {"dry_run": dry_run, "ok": self.n_problems == 0 and cap is None, "cap": cap, **counts,
                "problems": self.problems, "problem_count": self.n_problems, "notes": self.notes,
-               "limits": limits, "moves": [{"row": r.n, "name": r.name, "from": SEP.join(reg.path(r.match)),
+               "limits": limits, "columns": columns_read(self.header, self.cols), "moves": [{"row": r.n, "name": r.name, "from": SEP.join(reg.path(r.match)),
                                             "to": SEP.join(self.final_path(r))} for r in moved[:50]],
-               "summary": summary_text(counts, self.n_problems, dry_run)}
+               "summary": summary_text(counts, self.n_problems, dry_run, fits=cap is None)}
         return out
 
     def final_path(self, r: _Row) -> list[str]:
@@ -1301,14 +1322,10 @@ class _Plan:
             if cid:
                 m.assign_item_class(item_id, cid)
 
-        for r in self.rows:
-            c = r.counter
-            if not c or c.get("action") not in ("add", "read"):
-                continue
-            point = c.get("point")
-            if c["action"] == "add":
-                point = m.add_point(r.match or r.new_id, "", kind="counter", unit=c["unit"])["id"]
-            m.record_reading(point, c["value"], on=c["on"])
+        for pid, c in [*((r.match or r.new_id, r.counter) for r in self.rows),
+                       *((r.position_id, r.counter) for r in self.built_rows)]:
+            if c and c.get("action"):
+                item_readings.write(m, pid, c)
 
 
 def _counter_cell(cells: dict, m: Maintenance) -> dict | None:
@@ -1319,22 +1336,11 @@ def _counter_cell(cells: dict, m: Maintenance) -> dict | None:
     if not unit_text or not value_text:
         raise Invalid("A counter needs both its Counter (the unit, such as hours) and a Reading: give both, or "
                       "clear them.")
-    unit = _norm_unit(unit_text)
-    if not unit or _is_calendar(unit):
+    unit = item_readings.use_unit(unit_text)
+    if not unit:
         raise Invalid(f"Counter '{unit_text}' isn't a unit of use: a counter counts use, such as "
                       f"{', '.join(USAGE_UNITS[:4])}.")
-    try:
-        value = float(value_text.replace(",", ""))
-    except ValueError:
-        raise Invalid(f"Reading '{value_text}' isn't a number.") from None
-    if not (value >= 0 and value < float("inf")):
-        raise Invalid(f"Reading '{value_text}' must be 0 or more.")
-    day = m.today()
-    if on_text:
-        day, _ = dated(on_text, None, "Read on date", today=m.today())
-        if day > m.latest_day():
-            raise Invalid(f"Read on ({day}) is in the future.")
-    return {"unit": unit, "value": value, "on": day}
+    return {"unit": unit, "value": item_readings.number(value_text), "on": item_readings.read_day(m, on_text)}
 
 
 def _counter_export(m: Maintenance, pid: str) -> dict:
@@ -1342,7 +1348,7 @@ def _counter_export(m: Maintenance, pid: str) -> dict:
     for p in sorted((x for x in m.s.inn(m.org, pid, "ON") if x["label"] == "MeasurementPoint"
                      and not x.get("retired") and x.get("kind") == "counter" and x.get("source") != "automated"),
                     key=lambda x: (x["name"].lower(), x["id"])):
-        readings = _readings(m.s, m.org, p, m.tz)
+        readings = item_readings.shown(m, p)
         if readings:
             return {"counter": p.get("unit", ""), "reading": f"{float(readings[-1]['value']):g}",
                     "read_on": readings[-1]["on"]}
@@ -1372,7 +1378,7 @@ def _n(count: int, one: str, many: str | None = None) -> str:
     return f"{count:,} {one if count == 1 else many or one + 's'}"
 
 
-def summary_text(c: dict, problems: int, dry_run: bool) -> str:
+def summary_text(c: dict, problems: int, dry_run: bool, fits: bool = True) -> str:
     """One line: 'Will create 312 positions, 40 locations, 18 classes and 290 items; 3 problems.'"""
     made = [_n(c[k], one, many) for k, one, many in (
         ("positions_created", "position", None), ("locations_created", "location", None),
@@ -1393,6 +1399,8 @@ def summary_text(c: dict, problems: int, dry_run: bool) -> str:
         line = line[0].upper() + line[1:]
     if problems:
         return f"Fix {_n(problems, 'problem')} first: nothing is imported until then."
+    if not fits:
+        return "Too big for the Free plan: nothing is imported."
     return line + "."
 
 
@@ -1402,17 +1410,20 @@ def _join(xs: list[str]) -> str:
 
 def run(m: Maintenance, sheets: dict, dry_run: bool = True) -> dict:
     """Check every row, then (not dry_run, and only with no problem) write it all.
-    sheets: {hierarchy, locations?, classes?} as read_file gives them."""
+    sheets: {hierarchy, built_items?, locations?, classes?} as read_file gives them."""
     plan = _Plan(m)
     plan.side_sheets(sheets)
-    plan.hierarchy(sheets.get("hierarchy") or [])
+    plan.hierarchy(sheets.get("hierarchy") or [], sheets.get("built_items") or [])
     plan.counters()
+    plan.serial_notes()
     out = plan.report(dry_run)
     if dry_run:
         return out
     if plan.n_problems:
         first = "; ".join((f"Row {p['row']}: " if p["row"] else "") + p["text"] for p in plan.problems[:5])
         raise Invalid(f"Nothing imported: {_n(plan.n_problems, 'problem')} to fix first. {first}")
+    if out["cap"]:
+        raise free_caps.FreeCapReached(out["cap"])
     plan.apply()
     out["dry_run"] = False
     out["summary"] = summary_text({k: out[k] for k in out if isinstance(out[k], int)}, 0, False)

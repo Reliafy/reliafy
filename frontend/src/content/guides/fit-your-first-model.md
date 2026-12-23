@@ -65,7 +65,7 @@ Upload it under [Data](/data) → **New dataset**: drop a CSV or Excel file (for
 a workbook, choose the sheet and the header row), **Paste the data** from a
 spreadsheet, **Type it in** (below), or bring a **Warranty table** (below).
 Reliafy shows the first rows, then asks once how the columns are read.
-Each column's name carries a small tag (text, integer, number, date): the way
+Each column's name carries a small tag (text, integer, number, date, year): the way
 Reliafy read it. A column of times tagged *text* is the sign to look at the
 file: a value like `14,010` with a thousands separator, or a stray letter, is
 read as text, so clean it in your spreadsheet first, or hand it to the agent.
@@ -74,7 +74,8 @@ table, numbered from 1, a couple of hundred at a time, to find a single value
 (a time ten times the others, say) before you fit.
 
 The dataset's **Life data** tab also shows how its columns are read, in one
-line (*How “Bearings” is read: x = Age (hours) · c = Status*). If it's wrong,
+line (*How “Bearings” is read: Time to failure (x) = Age (hours) · Failed or
+still running (c) = Status*). If it's wrong,
 press **Change** beside it, fix the selectors and press **Save the reading**:
 later models use the new reading, models already made keep the one they were
 fitted with, and the rows themselves never change. You don't need to delete
@@ -100,6 +101,9 @@ write the lives as text, separated by commas:
   records began);
 - one unit's repeated failures go on a line of their own, its id first:
   `P1: 120, 310, 1000+` (repairable data).
+
+The **Paste or type** box on a new model takes `1000+`, `<50` and `3*200` too.
+Windows, late entry and a unit's repeated failures need **Type it in**.
 
 **What can I type?** under the box lists the same. As you type, Reliafy says
 what it read (*4 units: 2 failed, 1 in a window 400–450, 1 still running at
@@ -177,41 +181,58 @@ is always of every unit. On a phone the chart scrolls inside its card.
 
 ### How the columns are read
 
-One selector for each thing a model can use, labelled with SurPyval's name for
-it and a few plain words. Reliafy fills them in from the column names and
-values, so for most files you only check them.
+Most files need three things: the **time**, its **unit**, and whether each row
+**failed or is still running**. Reliafy fills them in from the column names and
+values, so you usually only check them. The letter after each name is SurPyval's
+own, the one the API uses.
 
-- **x**: *the value when it failed or was removed*. Required: every model is
-  built on it. It needn't be time: days, operating hours, cycles, kilometres,
-  volts or a load all work. Beside it, the **unit** (pick one or type your
-  own; guessed from the column name where it can be), or **no unit** if the
-  values really have none. The unit flows through to every chart and result.
-- **where x is blank, a range: xl to xr**: for failures found at an
-  inspection. **xl** is the last value the unit was seen working, **xr** the
-  value it was found failed (blank **xr**: still running). Map only the range
-  when every row is one. Map **x** as well when some rows have an exact value
+- **Time to failure (x)**: how long each unit ran before it failed, or has run
+  so far if it's still running. Required: every model is built on it. It needn't
+  be time: operating hours, cycles or kilometres all work, and so does a
+  strength or a load, which the form then calls **Value at failure (x)**.
+  With dates or calendar years instead (*installed*, *failed*), the form works
+  the ages out: **Add the days** counts from another column on the row or from a
+  start date, and **Add the ages** does the same for years. A row with no end
+  date is read as still running on the day you give.
+- **Unit**: pick one or type your own (guessed from the column name where it
+  can be), or tick **no unit** if the values really have none. It flows
+  through to every chart and result.
+- **Or a range, if found at an inspection**: one line under the time, open by
+  itself when your file has a range or some times are blank. **Last seen working
+  (xl)** is the last value the unit was seen working, **Found failed (xr)** the
+  value it was found failed (blank: still running). Pick only the range when
+  every row is one. Pick the time as well when some rows have an exact value
   and others only a range: each row is read on its own.
-- **c**: *failed or still running*, `0` = failed and `1` = still running.
+- **Failed or still running (c)**: `0` = failed and `1` = still running.
   Required too: pick the column, or tick **No status column: every row
   failed**, because without it a model can't tell failures from units still
   running. If your column uses `1` for a failure, tick **my column uses 1 =
   failed**. A column of words (*Failed*, *Running*) is read for you, and the
-  line under **c** shows how (*Failed → 0, Running → 1*), with a switch to
+  line under it shows how (*Failed → 0, Running → 1*), with a switch to
   flip any one.
-- **n**: *how many units the row stands for*, if one row represents several
-  identical units.
-- **tl**: *late entry, observed only from this value*, for units already in
-  service when records began (*Entered at (h)*).
-- **tr**: *observed only up to this value*, when records stop (*Observed
-  until*). Same unit as **x**; a blank cell is no limit on that row.
-- **i**: *which item each row belongs to* (a tag, a serial). Optional: a
+
+The rest wait under **More columns**, which opens by itself when your file uses
+one of them:
+
+- **How many units (n)**: how many units the row stands for, if one row
+  represents several identical units. It moves up beside the time and status when
+  your file has a count. When another column of whole numbers might be one, the
+  form says it's used as a covariate, and **Use it as the count** changes that.
+- **Observed from (tl)**: late entry, for units already in service when records
+  began (*Entered at (h)*).
+- **Observed up to (tr)**: when records stop (*Observed until*). Same unit as
+  the time; a blank cell is no limit on that row.
+- **Item (i)**: which item each row belongs to (a tag, a serial). Optional: a
   repairable model, readings and rows that follow an item over time need it.
-- **m**: *a measured value*, for readings (wear, vibration), with its unit.
-- **failure mode**: when units fail in more than one way, each mode is a
+- **Reading (m)**: a measured value (wear, vibration), with its unit.
+- **Failure mode**: when units fail in more than one way, each mode is a
   competing risk (see [competing risks](/guides/competing-risks)).
-- **s**: *the state the unit was in during this row*, for data that moves
+- **State (s)**: the state the unit was in during this row, for data that moves
   between several states. Optional; it is kept with the dataset for later.
-- **Z**, the covariates: every column not used above, such as a load, a site
+- **Second clock**: a second measure of use, such as starts beside hours (see
+  [two clocks](/guides/two-clocks)).
+
+Last come the **Covariates (Z)**: every column not used above, such as a load, a site
   or a duty. A plain life model ignores them; a regression offers them. Columns
   that are rarely covariates start as **not used**, greyed, each with why (*an
   id*, *a date*, *free text*, *one value*), and one tap includes any of them.
@@ -275,7 +296,8 @@ first, through the same **New dataset** screen, so it's read the same way.
 ![The new-model flow: pick a saved dataset, see its first rows and how its columns are read](/guides/img/fit-01-new.png)
 
 The **Model** step opens with the dataset's reading in one line, for example
-*x = Age (hours) · c = Status · i = Tag · failure mode = Mode · Z: Load, Site*,
+*Time to failure (x) = Age (hours) · Failed or still running (c) = Status ·
+Covariates (Z): Load, Site*,
 with the failures and units still running counted under it. Roles this model
 doesn't use are shown quieter. **Change** opens the same selectors as the
 upload: what you keep there is saved with the dataset and used by every later
@@ -402,6 +424,21 @@ ran the same time, the reliability over that time is the success run,
 (1 − confidence)^(1/units), whatever the shape. **Download as Python** gives
 the same numbers from SurPyval.
 
+<a id="reading-the-fit"></a>
+
+## Only a count: failures in a total running time
+
+Fleet records often come down to two numbers: 11 failures in 9.1 million unit-hours. That's all a
+constant failure rate needs. Go to **Models › New model › Enter parameters**, pick **Exponential**, press
+**Give failures in a total time instead**, and type the failures and every unit's running time added up
+(*9.1 million* is fine). The model's failure rate is the failures over the time, 1.209 per million hours,
+with exact 90% bounds of 0.678 to 2.001 from the chi-square distribution, and the same in **FIT** (failures
+per billion hours, how electronics rates are quoted): 1,209 FIT, 678 to 2,001. Tick **The test stopped at its last failure** for a test ended by a
+failure; leave it unticked for field data or a test run for a set time.
+
+It works wherever a fitted model does, bounds included. It says nothing about wear: if you have each
+unit's age, fit those instead.
+
 ## Reading the fit
 
 The figures come first, in one line under the model's name: the distribution,
@@ -486,7 +523,15 @@ systematically, or fall into two distinct groups, that's telling you something
 real — often that you have two failure modes mixed together and would be better
 off splitting the data.
 
-To fit the line on the paper itself, as by hand, set **Fit method** under
+The key says where the points sit (**Data (Nelson-Aalen)**), and **Fit method**
+in the panel says what chose the line. Hover over the plot to save it (PNG, SVG):
+the picture carries the parameters to four figures, B10 life, data and method.
+
+A line fitted by hand on Weibull paper gives different numbers from maximum
+likelihood, as the two weigh the points differently, and suspensions most of all.
+**Fit by probability plot** under the panel of a saved model opens the same
+data with median ranks set; the model you have stays as it is. From a new fit, set
+**Fit method** under
 Advanced fit options to **Probability plot (MPP)**. Two more choices then
 appear. **Plotting position** is how each failure's point is placed:
 Nelson-Aalen by default, or median ranks (Benard), Kaplan-Meier and others.
@@ -505,7 +550,7 @@ distribution by that method, and **Would another distribution fit better?** on
 Diagnostics compares with fits by the same method as the model.
 
 For the sample bearing model, 30 failures fit a Weibull with shape **β = 2.50**
-(90% 1.96–3.17) and scale **α = 1,440 hours**. For a Weibull fit, **β is the
+(90% 1.96–3.17) and scale **η = 1,440 hours**. For a Weibull fit, **β is the
 number worth understanding**:
 
 - **β < 1** — failures are *decreasing* over time. Infant mortality: bad
@@ -516,10 +561,11 @@ number worth understanding**:
 - **β > 1** — wear-out. Risk rises with age, and preventive replacement starts
   to make sense.
 
-**α, the scale**, says how long lives are: it is the *characteristic life*, the
-age by which about 63% of units have failed, whatever β is. Double α and every
+**η, the scale**, says how long lives are: it is the *characteristic life*, the
+age by which about 63% of units have failed, whatever β is. Double η and every
 life doubles; the shape stays the same. For the bearings, about 63% have failed
-by 1,440 hours. **What do these mean?** beside the parameters opens this guide.
+by 1,440 hours. **What do these mean?** beside the parameters says each
+figure in a line, on a shared page too.
 
 That single parameter, β, often changes the maintenance decision more than anything
 else on the page. Read it with its interval: the bearings' whole 90% interval
@@ -533,10 +579,11 @@ by which a given fraction will have failed — the B-lives, with **B1**, **B5**,
 **B10** and **B50** one click each. **At a time** starts at the middle failure
 time in the data. A time can carry its unit: *1 year* on a model in hours is
 8,766 hours (a year is 365.25 days, running all the time). Every answer comes
-with its confidence bound.
+with its confidence bound. A saved model opens on what you last asked it, in the
+same browser.
 
 For a unit that is still running, type its age in **Age now**: the box below
-it becomes **Further time**, and the answer is the chance it survives that much
+it, **At age**, becomes **Further time**, and the answer is the chance it survives that much
 longer, with its bound. The ages it covers sit beside the answer, so a bearing
 that has run 1,000 hours, asked about another 500, shows *ages 1,000 → 1,500
 hours*; if you typed the end age as the further time by mistake, the window
@@ -639,21 +686,25 @@ A model fitted on one fleet, or taken from a handbook, may be for conditions mil
 than yours: a pump run hotter, a dustier site. **Adjust for conditions…**, in a saved model's
 **⋯** menu, makes a copy for those conditions; the original stays as it is.
 
-Give a **hazard ratio**: 1.5 means 1.5 times the hazard at every age (harsher), 0.8 milder.
-For a Weibull or an exponential you can say how long it lasts instead ("about 2/3 as long"),
-which Reliafy turns into the hazard ratio that does exactly that for the model's shape. For
-other distributions a life scale isn't a fixed hazard ratio, so only the hazard ratio is taken,
-and the form says so.
+Say how in one of three ways:
 
-Before you save, it shows the B10 life and mean life now and adjusted. A Weibull with α 1,000 h
+- **Hazard ratio**: 1.5 means 1.5 times the hazard at every age (harsher), 0.8 milder.
+- **How long it lasts**: 0.67 is about 2/3 as long, 8 is 8 times as long. Every life and its
+  bounds move by that factor.
+- **Temperature**: the test's temperature and the one in use, with the rate doubling every
+  10 °C unless you change it. [Shelf life from an accelerated ageing
+  test](/guides/shelf-life-from-accelerated-ageing) works one through.
+
+Before you save, it shows the B10 life and mean life now and adjusted. A Weibull with η 1,000 h
 and β 2 has a B10 of 325 h; at 1.5 times the hazard its B10 is 265 h
 (1,000 × (−ln 0.9 ÷ 1.5)^½), 18% sooner. It assumes the conditions multiply the hazard by the
 same factor at every age, so the shape stays the same.
 
-The adjusted model is saved as "<name> (×1.5 hazard)", says which model it came from and the
-ratio, and goes anywhere a model goes: an RBD block, a position, a forecast, Optimise, a
-mission. A fitted model keeps its fit, so its B-lives and its mean life keep their 90% one-sided
-lower bounds, with the hazard ratio held fixed as a known number. To refit an adjusted model,
+The adjusted model is saved as "<name> (×1.5 hazard)" or "<name> (life ×8)", says which model it
+came from, the factor and where you said it comes from, and goes anywhere a model goes: an RBD
+block, a position, a forecast, Optimise, a mission. A fitted model keeps its fit, so its B-lives
+and its mean life keep their 90% one-sided lower bounds, with the factor held fixed as a known
+number. To refit an adjusted model,
 refit the original and adjust it again.
 
 ## Build your own library
