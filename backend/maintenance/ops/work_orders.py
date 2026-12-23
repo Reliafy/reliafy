@@ -24,7 +24,10 @@ class WorkOrderOps:
     # ---- work orders ------------------------------------------------------------------
 
     def _next_number(self) -> int:
-        return 1 + max((w.get("number", 0) for w in self.s.nodes(self.org, "WorkOrder")), default=0)
+        """The next work order's number, from the event log's counter (so two server processes sharing
+        one log never give out the same number), seeded from the highest in the graph."""
+        highest = max((w.get("number", 0) for w in self.s.nodes(self.org, "WorkOrder")), default=0)
+        return self.s.next_number(self.org, "WorkOrder", highest)
 
     SUBJECT_KINDS = ("position", "item", "location")
 
