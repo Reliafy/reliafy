@@ -210,3 +210,10 @@ test("words from aviation find the page that does the work", () => {
   assert.equal(first("alert level"), "/models/recurrent");
   assert.equal(first("prior"), "/models/life");
 });
+
+test("outages and a mission profile are found on the diagrams that hold them", () => {
+  const features = featureList({ live: liveEntries(ALL), has: ALL, billing: true });
+  for (const q of ["outage", "outages", "outage history", "mission profile", "phased mission"]) {
+    assert.ok(searchFeatures(features, q).results.some((r) => r.path === "/systems/rbds"), q);
+  }
+});
