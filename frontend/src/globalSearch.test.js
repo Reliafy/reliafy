@@ -88,7 +88,8 @@ test("a feature is found by the words people use for it", () => {
   assert.ok(!searchFeatures(featureList({ live: liveEntries({}), has: {} }), "spares short").results.some((r) => r.path === "/home"));
   assert.equal(top("spares to hold").path, "/forecasts/spares");
   assert.equal(top("spares").tier, 0);
-  assert.ok(["/forecasts", "tab:spares"].includes(top("spares").id));
+  // The page that opens as it is, before the Explorer's Spares tab, which needs an item class picked first.
+  for (const q of ["spares", "stock", "inventory"]) assert.equal(top(q).id, "/forecasts/spares", q);
   // An airline's words for repeat failures, and a check's findings.
   for (const q of ["removal rate", "unscheduled removals", "MTBUR", "mean time between unscheduled removals"]) assert.equal(top(q).path, "/models/recurrent", q);
   assert.equal(top("chance per check").path, "/models/life");
