@@ -17,7 +17,7 @@ from backend.maintenance.access import (
 from backend.maintenance.service import Maintenance
 from backend.services.access import FROZEN_MSG, MEMBER_PRO_MSG, get_access
 from backend.tests.maintenance_people import (
-    ENDED, FREE, LAPSED, LISTED, M, MEMBER_FREE, MEMBER_PRO, OPERATOR, OWNER, PRO, deployment, params, routes, seed,
+    ENDED, FREE, LAPSED, LISTED, M, MARK, MEMBER_FREE, MEMBER_PRO, OPERATOR, OWNER, PRO, deployment, params, routes, seed,
     user_of,
 )
 
@@ -328,3 +328,32 @@ def test_every_route_with_maintenance_in_pro(on, uid, team, expected):
 @pytest.mark.parametrize("uid,team,expected", WALK_OFF, ids=lambda v: v if isinstance(v, str) else None)
 def test_every_route_with_the_setting_off(off, uid, team, expected):
     _walk(off, uid, team, expected)
+
+
+# ---- another workspace's records -------------------------------------------------------------------
+
+@pytest.mark.parametrize("uid,team", [(PRO, None), (MEMBER_PRO, None), (OPERATOR, None), (PRO, "t-live"),
+                                      (FREE, None)])
+def test_no_route_answers_with_another_workspaces_records(on, uid, team):
+    """Every route, asked with the ids of a team's records in its path and its query, by someone outside
+    the team, by a member in their own workspace, and by someone naming the team in the header."""
+    ids = _had_pro(on, "team:t-live", OWNER)
+    before = on["store"].event_count("team:t-live")
+    headers = on["as_"](uid, team)
+    wrong = []
+    for route in routes(on["app"]):
+        path = route.path
+        for name in params(path):
+            path = path.replace("{" + name + "}", str(ids.get(name, "nope")))
+        query = {q.alias: str(ids[q.alias]) for q in route.dependant.query_params if q.alias in ids}
+        for method in sorted(route.methods - {"HEAD"}):
+            body = {} if method == "GET" else {"json": {k: v for k, v in ids.items() if k.endswith("_id")}}
+            got = on["client"].request(method, path, params=query, headers=headers, **body)
+            if got.status_code >= 500 and body and MARK.encode() not in got.content:
+                # A route that takes any fields fails on ones it doesn't know, before it looks anything
+                # up: asked again with the ids in its path alone, so it does.
+                got = on["client"].request(method, path, params=query, headers=headers, json={})
+            if MARK.encode() in got.content or got.status_code >= 500:
+                wrong.append((method, route.path, got.status_code, got.text[:200]))
+    assert not wrong, "\n".join(map(str, wrong))
+    assert on["store"].event_count("team:t-live") == before
