@@ -370,7 +370,7 @@ def _settle(db, key: str, status: str, attempts: list[dict]) -> None:
 
 
 def switch_off(db, doc: dict, reason: str) -> bool:
-    """Turn an endpoint off, saying why, and email whoever set it up. False (and no email)
+    """Turn an endpoint off, saying why, and email the workspace's owner. False (and no email)
     when it had already been turned off, paused or moved on."""
     done = db.webhook_endpoints.update_one(
         _held(doc) | {"status": ON},
@@ -384,12 +384,26 @@ def switch_off(db, doc: dict, reason: str) -> bool:
     return done
 
 
+def _runs(db, owner: str) -> str | None:
+    """Who runs a workspace now: its owner; for a team, its owner. On a server with its own
+    accounts the team's owner on record is always its first administrator: once they aren't
+    one, or can't sign in, it's another who is and can."""
+    if not owner.startswith("team:"):
+        return owner
+    team = db.teams.find_one({"_id": owner[len("team:"):]}) or {}
+    uids = [m["uid"] for m in team.get("members", []) if m.get("role") == "owner"]
+    gone = {a["_id"] for a in db.local_accounts.find({"_id": {"$in": uids}, "disabled": True}, {"_id": 1})}
+    here = [uid for uid in uids if uid not in gone]
+    return team["owner_uid"] if team.get("owner_uid") in here else next(iter(here), None)
+
+
 def _tell(db, doc: dict, reason: str) -> None:
     from backend.services import email as email_service, email_trust
 
-    user = db.users.find_one({"_id": doc.get("created_by")}, {"email": 1, "email_verified": 1}) or {}
+    uid = _runs(db, doc["owner_id"])
+    user = db.users.find_one({"_id": uid}, {"email": 1, "email_verified": 1}) or {}
     to = user.get("email")
-    if not to or email_trust.status(db, doc["created_by"], user.get("email_verified")) != email_trust.VERIFIED:
+    if not to or email_trust.status(db, uid, user.get("email_verified")) != email_trust.VERIFIED:
         return
     host = urlsplit(doc["url"]).netloc
     email_service.send(

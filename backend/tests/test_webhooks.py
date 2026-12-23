@@ -358,7 +358,7 @@ def test_retries_wait_longer_each_time_then_it_goes_off(db, m, receiver, clock, 
 
     mails = []
     monkeypatch.setattr(email_service, "send", lambda to, subject, body, **kw: mails.append((to, subject, body)))
-    db.users.insert_one({"_id": "user-1", "email": "owner@example.org"})
+    db.users.insert_one({"_id": ORG, "email": "owner@example.org"})
     pid = m.create_position("Pump")["id"]
     ep = hook(db, m)
     raise_work(m, pid)
@@ -505,6 +505,49 @@ def test_the_secret_is_never_read_back(db, m, receiver, caplog):
     from backend.log_redaction import redact_secrets
     assert secret not in redact_secrets(f"boom {secret} here")
     assert secret not in caplog.text
+
+
+@pytest.fixture()
+def mails(db, monkeypatch):
+    """Who was told a webhook went off."""
+    from backend import config
+    from backend.services import email as email_service
+
+    sent = []
+    monkeypatch.setattr(config, "AUTH_DISABLED", False)
+    monkeypatch.setattr(email_service, "send", lambda to, subject, body, **kw: sent.append(to))
+    for uid, verified in (("left", True), ("owner", True), ("second", True), ("unsure", False)):
+        db.users.insert_one({"_id": uid, "email": f"{uid}@example.org", "email_verified": verified})
+    return sent
+
+
+def goes_off(db, workspace, made_by):
+    ep, _ = webhooks.create(db, workspace, made_by, URL, ALL, webhook_events.EVENT_TYPES, 0)
+    assert webhooks.switch_off(db, ep, "It didn't answer.") is True
+
+
+def test_the_teams_owner_is_told_not_whoever_set_it_up(db, receiver, mails):
+    db.teams.insert_one({"_id": "t1", "name": "Crew", "owner_uid": "owner", "members": [
+        {"uid": "owner", "role": "owner"}, {"uid": "second", "role": "member"}]})
+    goes_off(db, "team:t1", made_by="left")
+    assert mails == ["owner@example.org"]
+
+
+def test_a_personal_workspaces_owner_is_told_at_a_verified_address_only(db, receiver, mails):
+    goes_off(db, "owner", made_by="owner")
+    goes_off(db, "unsure", made_by="unsure")
+    assert mails == ["owner@example.org"]
+
+
+@pytest.mark.parametrize("first", [{"role": "member"}, {"role": "owner", "disabled": True}])
+def test_another_administrator_is_told_once_the_first_has_stopped(db, receiver, mails, first):
+    """A server with its own accounts: the first administrator stays the team's owner on record."""
+    db.teams.insert_one({"_id": "t1", "name": "Works", "organisation": True, "owner_uid": "owner", "members": [
+        {"uid": "owner", "role": first["role"]}, {"uid": "second", "role": "owner"}]})
+    db.local_accounts.insert_one({"_id": "owner", "disabled": first.get("disabled", False)})
+    db.local_accounts.insert_one({"_id": "second", "disabled": False})
+    goes_off(db, "team:t1", made_by="owner")
+    assert mails == ["second@example.org"]
 
 
 # ---- the plan ----------------------------------------------------------------------------

@@ -1276,7 +1276,7 @@ To check your own code: with the secret `whsec_test_secret`, the timestamp `1767
 - **An event can arrive more than once**, when an answer is lost or a server stops between sending and writing
   it down. Keep the ids you've handled and drop a repeat.
 - **What isn't delivered is tried again** after 1, 5 and 15 minutes, then 1, 3, 6 and 12 hours: 8 tries over
-  about 22 hours. Then the webhook is switched off, with the reason, and whoever set it up is emailed. When you
+  about 22 hours. Then the webhook is switched off, with the reason, and the workspace's owner is emailed. When you
   turn it back on you choose: carry on from where it stopped, or start from now.
 - **The log** keeps what was sent, each try's answer and how long it took, for 30 days.
 - If the workspace leaves Pro, its webhooks wait for a day and then switch off.
