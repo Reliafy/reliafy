@@ -59,6 +59,14 @@ def test_many_ages_still_running_are_marked_by_an_even_pick():
     assert (running["t"][0], running["t"][-1]) == (100.0, 599.0)
 
 
+def test_a_two_group_fit_marks_its_still_running_units_too():
+    early = "".join(f"{v},0\n" for v in (20, 32, 38, 45, 51, 55, 60, 66, 72, 80))
+    late = "".join(f"{v},0\n" for v in (700, 780, 820, 860, 900, 930, 960, 990, 1020, 1060))
+    plot = fit("mixture", _df("hours,censored\n" + early + late + "1100,1\n1100,1\n"),
+               {"x": "hours", "c": "censored"})["plot"]
+    assert plot["running"] == {"t": [1100.0], "x": [pytest.approx(np.log(1100.0))], "n": [2], "total": 2}
+
+
 # Inspection data: every failure lies between two checks, none is seen exactly.
 INSPECTIONS = "last_ok,found_failed,count\n0,100,2\n100,200,5\n200,300,8\n300,400,4\n400,,6\n"
 
