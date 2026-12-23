@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import FormModal from "../components/ui/FormModal.jsx";
 import { RollupBadges } from "../components/RcmStatusBadge.jsx";
-import { listRcmStudies, createRcmStudy, deleteRcmStudy, getWorkspaceRcm } from "../api.js";
+import { listFailureReports, listRcmStudies, createRcmStudy, deleteRcmStudy, getWorkspaceRcm } from "../api.js";
 import { rcmDecidedText, rcmTreeRoots } from "../rcmTreeRoots.js";
 import { explorerPath } from "../assetTree.js";
 import { relativeTime } from "../instrument.js";
@@ -48,6 +48,16 @@ export default function RcmHome() {
       .catch(setLoadError);
   }, []);
   useEffect(() => refresh(), [refresh]);
+  // Somebody looking for a failure that was reported comes to Maintenance first: with no studies here, the page
+  // says where the reports are. Not said when there are none, or where the asset tree isn't.
+  const none = studies?.length === 0;
+  const [reports, setReports] = useState(0);
+  useEffect(() => {
+    if (!none) return undefined;
+    let on = true;
+    listFailureReports({ limit: 1 }).then((d) => { if (on) setReports(d?.total || 0); }, () => {});
+    return () => { on = false; };
+  }, [none]);
   const { hit: full, last } = usePlaces("rcm_studies", studies); // the Free plan's place for one
 
   // FormModal sends it once, says "Creating…" and shows a refusal, the free plan's limit too.
@@ -91,7 +101,12 @@ export default function RcmHome() {
         fields={(s) => [s.name, s.system]}
         empty={{
           title: "No RCM studies yet",
-          body: "Create one and build its worksheet: each function, how it fails, what causes the failure, and the decision for each cause.",
+          body: (
+            <>
+              Create one and build its worksheet: each function, how it fails, what causes the failure, and the decision for each cause.
+              {reports > 0 && <><br />{reports === 1 ? "1 failure report is" : `${formatCount(reports)} failure reports are`} on your assets, under History: <Link to={explorerPath("positions", { tab: "reports" })}>open Assets</Link>.</>}
+            </>
+          ),
           action: newStudy,
         }}
         head={[
