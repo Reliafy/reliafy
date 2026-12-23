@@ -130,6 +130,8 @@ test("a report is shared from its own page and from its row", async ({ page, pro
   await page.getByRole("menuitem", { name: "Share…" }).click();
   const dialog = page.getByRole("dialog", { name: `Share — ${REVIEW}` });
   await expect(dialog.getByRole("textbox", { name: "Link URL" }).first()).toHaveValue(new RegExp(`/p/${reportToken}$`));
+  // The records under the figures go with the link: said here, before one is made.
+  await expect(dialog.getByTestId("share-page-data")).toHaveText(/a life model's failure times, a dataset's rows/);
   await dialog.getByRole("button", { name: "Done" }).click();
   await row.getByRole("link", { name: REVIEW }).click();
   // Beside Print, whether it's being read or edited.

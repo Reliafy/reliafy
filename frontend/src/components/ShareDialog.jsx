@@ -25,6 +25,17 @@ const PUBLIC_LINKABLE = new Set([
   "recurrent_models",
 ]);
 
+// What of the data itself a page shows, said before the link is sent: a result is easy to share without
+// thinking of the records under it. Each is what the page has (views/PublicArtifact.jsx).
+const PAGE_DATA = {
+  models: "The data behind it shows too: the time of each failure and, for a condition and life model, each running unit by name.",
+  degradation_models: "The data behind it shows too: each item by name, with its readings.",
+  recurrent_models: "The data behind it shows too: each system by name, with its failures.",
+  datasets: "The page shows the data's own rows, up to the first 1,000.",
+  fleets: "The page lists each item by name, with its use so far.",
+  reports: "The data behind it shows too: a life model's failure times, a dataset's rows, a forecast's items by name.",
+};
+
 // Expiry choices for a new public link ("" = until revoked).
 const EXPIRY_OPTIONS = [
   ["", "Never"],
@@ -216,6 +227,7 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
         first. They can't change it, and you can revoke a link at any time. It shows the analyses this one relies on too,
         and it always shows the latest version: your later changes appear on it.
       </p>
+      {PAGE_DATA[collection] && <p className="text-muted" data-testid="share-page-data">{PAGE_DATA[collection]}</p>}
       {collection === "rbds" && <DiagramTime rbdId={artifactId} />}
 
       {(links || []).map((link) => (
