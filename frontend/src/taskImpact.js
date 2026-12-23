@@ -143,7 +143,8 @@ export async function openingAnswer(change, first, read) {
 }
 
 const count = (n) => (n == null ? "–" : `${formatCount(n)} ${n === 1 ? "time" : "times"}`);
-const due = (x) => (!x ? "–" : x.next_due ? dayText(x.next_due) : x.next_at_reading != null ? `at ${formatCount(x.next_at_reading)} ${x.unit}` : "–");
+const due = (x) => (!x ? "–" : x.next_due ? dayText(x.next_due) : x.next_at_reading != null ? `at ${formatCount(x.next_at_reading)} ${x.unit}`
+  : x.next_counted ? `${dayText(x.next_counted)}, counted from the day it was added` : "–");
 
 // A task's rows, now and after: [{label, now, after}]. Retired: nothing after it.
 export function taskFacts(row, months) {

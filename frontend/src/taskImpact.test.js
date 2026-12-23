@@ -85,6 +85,11 @@ test("asked for more often than its package visits: what gives that is picked, a
   assert.deepEqual(fixChoices(rare).map((c) => c.hint), ["every 250 hours, next due 12 Jan 2027", "every 500 hours: less often than every 250 hours"]);
 });
 
+test("a task never recorded as done says the day it's counted to, not a dash beside a fix with a date", () => {
+  const row = { ...OIL, after: { ...OIL.after, next_due: null, next_at_reading: null, next_counted: "2027-01-12" } };
+  assert.equal(taskFacts(row, 12).find((r) => r.label === "Next due").after, "12 Jan 2027, counted from the day it was added");
+});
+
 test("the question opens on the answer with its fix picked, read until the lines that come off agree", async () => {
   const job = (needed) => ({ id: "w1", number: 1, needed, can_take_off: true, taken_off: false });
   const answer = (needed) => ({ tasks: [{ ...OIL, jobs: [job(needed)] }] });

@@ -193,6 +193,15 @@ def test_visited_too_rarely_the_fix_that_gives_the_interval_wanted_is_suggested(
     _rebuilds_the_same(m)
 
 
+def test_out_of_its_package_a_task_never_done_says_the_day_it_s_counted_to(x):
+    # No record of an oil change: no due date is claimed, and the fix and the table name the same day.
+    m = x["m"]
+    own = _one(m.task_impact(x["oil"], {"interval": 250}))["fixes"][-1]
+    after = _one(m.task_impact(x["oil"], {"interval": 250, "package": {"do": "own"}}))["after"]
+    assert (after["next_due"], after["next_at_reading"]) == (None, None)
+    assert after["next_counted"] == own["next_due"] == "2027-01-12"
+
+
 def test_every_visit_that_isn_t_the_interval_wanted_is_offered_not_suggested(x):
     m = x["m"]
     m.update_task(x["oil"], **THOUSAND)

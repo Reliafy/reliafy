@@ -237,6 +237,8 @@ def _side(m, task_id: str, dates: dict, why: dict) -> dict | None:
         "how_often": words(view), "interval": view.get("interval"), "unit": view.get("unit"),
         "next_due": (view.get("next") or {}).get("on"), "next_at_reading": (view.get("next") or {}).get("at_reading"),
         "times": None if dates.get(task_id) is None else len(dates[task_id]), "package": None}
+    if (view.get("next") or {}).get("counted"):
+        out["next_counted"] = view["next"]["counted"]  # never recorded as done: the day the schedule counts to
     if why.get(task_id):
         out["times_note"] = why[task_id]
     entry = m._package_index().get(task_id)
