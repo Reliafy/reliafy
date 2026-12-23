@@ -41,6 +41,7 @@ MYPY_MODULES = [
     "backend/maintenance/class_lives.py",
     "backend/maintenance/forecasting/counts.py",
     "backend/maintenance/hierarchy_columns.py",
+    "backend/maintenance/item_readings.py",
     "backend/maintenance/skip_log.py",
     "backend/services/compare_windows.py",
     "backend/services/decisions/strategy/demonstration_result.py",

@@ -624,7 +624,8 @@ class ProductOps:
         out = {"dry_run": dry_run, "product": {"id": design["id"], "name": design["name"]}, "serial": serial,
                "rev": rev_text, "name": top_name, "built_on": built_on, "date_unknown": bool(date_unknown),
                "item": {"name": top_name, "serial": serial, "part": self._part_view(part and part["id"])},
-               "counts": counts, "positions": rows[:SHOWN_PATHS], "top_position_id": None}
+               "counts": counts, "meters": len(self.design_meters(design["id"])),
+               "positions": rows[:SHOWN_PATHS], "top_position_id": None}
         if dry_run:
             return out
         self._quota("Item", _limits.MAX_ITEMS)
@@ -646,6 +647,7 @@ class ProductOps:
         # Its missions are copied by built_missions.sync (they're RBDs, outside the graph).
         self._copy_model_links(mapping)
         self._copy_design_groups(mapping)
+        self._copy_design_meters(mapping)
         # Each copied task knows the design task it came from (design_apply.py: Apply finds it by that).
         self._stamp_task_copies(task_map)
         for row in rows:

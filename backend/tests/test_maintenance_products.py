@@ -473,7 +473,9 @@ def api(monkeypatch):
 
 
 def test_the_routes(api):
+    from backend import db
     from backend.auth import get_current_user
+    from backend.services import models as models_service
     from backend.main import app
 
     M = "/api/maintenance"
@@ -498,6 +500,27 @@ def test_the_routes(api):
     assert again.status_code == 422 and "already used" in again.json()["detail"]
     [row] = api.get(f"{M}/products/{pid}/items").json()["items"]
     assert row["serial"] == "0007" and row["top_position_id"] == built["top_position_id"]
+
+    # The design's meters, and every built item's readings at once: the unit from the life saved on the motor.
+    model = models_service.import_model(db._db, UID, "Motor life", "weibull", unit="Kilometres", params=[
+        {"name": "alpha", "value": 9000}, {"name": "beta", "value": 2}]).id
+    assert api.post(f"{M}/positions/{motor}/models", json={"model_type": "model", "model_id": model}).status_code == 200
+    meters = api.post(f"{M}/products/{pid}/meters", json={"unit": "hours"}).json()["design_meters"]
+    assert [(x["whole"], x["name"]) for x in meters] == [(True, "Hour meter")]
+    table = api.get(f"{M}/products/{pid}/readings").json()
+    assert [(x["whole"], x["name"], x["unit"]) for x in table["meters"]] == [
+        (True, "UAV Mk2", "hours"), (True, "UAV Mk2", "km"), (False, "Motor 1", "km")]
+    cells = table["items"][0]["cells"]
+    sent = {"readings": [{"position_id": cells[x["key"]]["position_id"], "unit": x["unit"], "value": 40 + i}
+                         for i, x in enumerate(table["meters"])]}
+    assert api.post(f"{M}/products/{pid}/readings", json=sent).json() == {"ok": True, "saved": 3, "counters": 3,
+                                                                          "problems": []}
+    assert [c["value"] for c in api.get(f"{M}/products/{pid}/readings").json()["items"][0]["cells"].values()] == [40, 41, 42]
+    assert api.post(f"{M}/products/{pid}/readings", json={"readings": []}).status_code == 422
+    assert api.delete(f"{M}/products/{pid}/meters/{meters[0]['id']}").json() == {"design_meters": []}
+    assert api.delete(f"{M}/products/{pid}/meters/nope").status_code == 404
+    book = api.get(f"{M}/hierarchy/export", params={"position_id": built["top_position_id"], "format": "csv"})
+    assert book.status_code == 200 and "UAV Mk2 · 0007 > Propulsion > Motor 1,0007,km,42" in book.text
 
     roll = api.get(f"{M}/positions/{motor}/design-rollup").json()
     assert [x["serial"] for x in roll["items"]] == ["0007"]

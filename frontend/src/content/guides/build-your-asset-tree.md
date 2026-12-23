@@ -170,6 +170,15 @@ To export one part of the tree, choose **Export this branch…** from a
 position's row menu. A CSV holds the Hierarchy sheet alone; Excel also has the
 Locations sheet.
 
+Items built from a product's design are on a sheet of
+their own, **Built items**: every position of each one, with its counters and
+their last readings. Type new readings there and import the file to record them.
+A built item's row is found by its **ID**, or by a **Path** that starts with its
+name or its serial (`HT-01 > Engine`), on that sheet or on Hierarchy. An import
+records readings on a built item and nothing else: its parts, names and classes
+come from its design, so change them there. The export leaves out the designs
+themselves, tasks, failure modes and history.
+
 ## If you have all of Reliafy Maintenance
 
 Accounts with all of Reliafy Maintenance have more tabs in the Explorer and more on each

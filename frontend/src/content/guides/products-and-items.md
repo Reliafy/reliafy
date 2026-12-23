@@ -60,6 +60,17 @@ under **⋯** at the end of the row):
     To fit its parts, open the built item and use **Fit every empty
     position…** on its Summary: a new item in every empty position, on the
     date they went in (the build date to start with).
+  - **Meters**: what each item counts, such as an hour meter on the whole
+    item or one on its engine. **Add a meter…** asks where it goes and what it
+    counts. Every item built from then on has it, with no reading yet. An item
+    built already gets the counter with the first reading you type for it below.
+    **Remove…** in a meter's **⋯** takes it off the design; the items built keep theirs.
+  - **Readings**: every built item's meters in one table, the items down and
+    the meters across. Type what each one reads and the day it was **Read on**,
+    or paste a block from a spreadsheet: it fills right and down from the box
+    you paste in, or goes by serial when its first column has them. **Save
+    readings** records them all, or none while one needs putting right. The
+    whole item's meter ages every part with no counter of its own.
   - **Failure reports on the built items**: every report on the items built
     from it, with the item and the place in the design. A report is filed on
     an item's own tree, not on the design.
