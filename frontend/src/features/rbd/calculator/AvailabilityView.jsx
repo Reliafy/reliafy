@@ -23,7 +23,7 @@ import ColumnTip from "../../../components/ui/ColumnTip.jsx";
 import Card from "../../../components/ui/Card.jsx";
 import Button from "../../../components/ui/Button.jsx";
 import MethodTag from "../../../components/MethodTag.jsx";
-import { pctOf, headlineMethod, hoursText, weakestLink, methodLine, noDowntimeText, simulatedWindow, windowDownUp, windowWords, startChanceText, downPerYear, plainWhy, crewWork, routeLine, runningCost } from "./availabilityText.js";
+import { chanceText, chanceTitle, pctOf, headlineMethod, hoursText, weakestLink, methodLine, noDowntimeText, simulatedWindow, windowDownUp, windowWords, startChanceText, downPerYear, plainWhy, crewWork, routeLine, runningCost } from "./availabilityText.js";
 import { DowntimeBars, AvailabilityChart, SimulatedChart } from "./AvailabilityCharts.jsx";
 import { AnswerCard, SifAnswer, AtTimeAnswer } from "./AvailabilityAnswers.jsx";
 import { SimulationActions, QuickTag } from "./SimulationActions.jsx";
@@ -165,7 +165,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
   const each = !safety && (met ? {
     label: met.label,
     value: <><b>{met.value}</b><span className="text-muted sm"> {met.detail}</span></>,
-  } : guarantee && !hasSim ? {
+  } : guarantee && (!hasSim || result.contract_due) ? {
     label: `Periods below ${formatNumber(guarantee, { sig: 4 })}%`,
     value: (
       <>
@@ -272,7 +272,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           label: `No stoppage ${over}`,
           value: (
             <>
-              <b>{pctOf(noStop.value)}</b>
+              <b title={chanceTitle(noStop.value)}>{chanceText(noStop.value)}</b>
               <span className="text-muted sm"> chance the system doesn&rsquo;t fail at all{noStop.from === "now" ? ", from the blocks\u2019 states now" : ""}</span>
             </>
           ),
@@ -375,7 +375,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
       label: `Mean PFD (${fromNow ? "next" : "first"} ${span})`, value: formatNumber(exact.mission_unavailability),
     },
     fromNow && { label: "Lowest A(t)", value: pctOf(exact.availability_min) },
-    noStop?.status === "ok" && { label: `Chance of no stoppage (${fromNow ? "next" : "first"} ${span})`, value: pctOf(noStop.value) },
+    noStop?.status === "ok" && { label: `Chance of no stoppage (${fromNow ? "next" : "first"} ${span})`, value: chanceText(noStop.value) },
     { label: "Expected failures", value: formatExpected(exact.expected_failures), title: expectedTitle(exact.expected_failures) },
     { label: "Expected outages", value: formatExpected(exact.expected_outages), title: expectedTitle(exact.expected_outages) },
     { label: "Expected downtime", value: windowDownUp(exact.window, exact.downtime, unit).down },

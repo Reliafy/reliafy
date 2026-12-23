@@ -98,7 +98,7 @@ def overhaul_replace_endpoint(
     from backend.services import recurrent as recurrent_service
 
     inputs = dict(body or {})
-    live = None
+    live, data_end = None, None
     try:
         mid = inputs.get("recurrent_model_id")
         if mid:
@@ -107,7 +107,8 @@ def overhaul_replace_endpoint(
                 return JSONResponse(status_code=404, content={"detail": "Repairable model not found."})
             live = recurrent_service.get_live_model(session, doc.id, [*ctx.read_owners, doc.owner_id])
             inputs["unit"] = (doc.results or {}).get("unit") or inputs.get("unit") or ""
-        return JSONResponse(content=overhaul_replace.from_inputs(inputs, live))
+            data_end = (doc.results or {}).get("end_of_observation")
+        return JSONResponse(content=overhaul_replace.from_inputs(inputs, live, data_end=data_end))
     except recurrent_service.ModelNotFound:
         return JSONResponse(status_code=404, content={"detail": "Repairable model not found."})
     except (FitError, StrategyError, ValueError, TypeError) as exc:
@@ -499,6 +500,10 @@ def save_analysis(
                 return JSONResponse(status_code=404, content={"detail": "Repairable model not found."})
             live, about, others = found
             inputs = {**{k: v for k, v in inputs.items() if k in strategy_store.RELEASE_INPUTS}, **about}
+        if kind == "overhaul_replace" and (found := _growth_model(session, ctx, (inputs or {}).get("model_id"))):
+            # Worked out from the parameters sent, with the range and the length of record of the fit they came from.
+            live, about, _ = found
+            inputs = {**inputs, "data_end": about["data_end"]}
         doc = strategy_store.save_analysis(session, name, kind, inputs, ctx.write_owner, live, others)
         access_service.stamp_editor(session, "strategy_analyses", doc.id, ctx)
     except StrategyError as exc:

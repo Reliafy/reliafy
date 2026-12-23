@@ -4,7 +4,7 @@ import {
   rateWords, trialsRange, trialsReliability, trialsShare,
   constantRateCheck, observedSteps, cvmCheck, duanePoints, fittedToData, growingCheck, logSlope, mtbfWords, planViews, recurrentAnswer, recurrentTabs,
   lastStep, resolveRecurrentTab, systemsCheck, trendCheck, poissonUpperTail, scaledParam,
-  beyondDataWords, boundsWords, restoresRange, clippedPct, signedPct, dataText, fitSystemsHref, ratioCiText, familyOf, growthReading, orderedParams, paramLabel, pct, perUnit, ratioText, terminationText,
+  beyondDataWords, boundsWords, intervalRangeText, restoresRange, clippedPct, signedPct, dataText, fitSystemsHref, ratioCiText, familyOf, growthReading, orderedParams, paramLabel, pct, perUnit, ratioText, terminationText,
 } from "./recurrentResults.js";
 
 test("paramLabel: plain names with the unit, per model", () => {
@@ -410,4 +410,11 @@ test("on success or failure trials the rate is said as the reliability of a tria
   assert.equal(trialsReliability("trials", null), null);
   assert.equal(mtbfWords({ unit: "Trials", mtbf: 8.37, rocof: 0.11942, rocof_ci: [0.0668, 0.214], ci_level: 0.9 }),
     "reliability now 88.1% a trial (78.6% to 93.3%, 90% two-sided)");
+});
+
+test("intervalRangeText: both ends, or no upper limit; nothing without a range", () => {
+  assert.equal(intervalRangeText({ ci: [18512, null] }, "hours"), "18,500 hours to no upper limit");
+  assert.equal(intervalRangeText({ ci: [18512, 60210] }, "hours"), "18,500 hours to 60,200 hours");
+  assert.equal(intervalRangeText({ ci: null, reason: "No range: built from parameters." }), null);
+  assert.equal(intervalRangeText(undefined), null);
 });

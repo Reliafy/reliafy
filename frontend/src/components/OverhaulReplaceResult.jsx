@@ -9,6 +9,8 @@ import { unitInText } from "./unitText.js";
 import { useCurrency } from "../WorkspaceProvider.jsx";
 import { formatCostRate } from "../money.js";
 import { vsBestPct, vsBestWords } from "../overhaulReplace.js";
+import { beyondDataWords, intervalRangeText } from "../recurrentResults.js";
+import { LEVEL_TEXT } from "../levels.js";
 
 // An overhaul-and-replace answer (POST /api/strategy/overhaul-replace, or a saved analysis's
 // stored results): the plan as labelled figures, the cost rate against X for a few N, the comparisons,
@@ -38,6 +40,9 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
   }
 
   const only = !!result.replace_only; // repaired and replaced, never overhauled
+  // From the fit, when the model is a saved one: the interval's range, and how far past its record it is.
+  const range = intervalRangeText(result.interval_range, ut);
+  const beyond = beyondDataWords(result.beyond_data, ut);
   const cheaper = (result.comparisons || []).find((c) => c.id === result.cheaper) || null;
   // "Run to failure: repair, then replace at the 13th failure".
   const planOf = (c) => (c.failure_count ? c.label.replace(/at a failure$/, `at the ${ordinal(c.failure_count)} failure`) : c.label);
@@ -62,16 +67,18 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
   return (
     <>
       <ResultSummary
-        tone={cheaper ? "caveat" : "neutral"}
+        tone={cheaper || beyond ? "caveat" : "neutral"}
         stats={[
           !only && { label: "Overhaul every", value: best.overhauls ? formatWithUnit(best.interval, ut) : "None" },
           only ? { label: "Replace every", value: formatWithUnit(best.interval, ut) } : { label: "Replace after", value: best.overhauls ? `${best.overhauls} overhaul${best.overhauls === 1 ? "" : "s"}` : formatWithUnit(best.interval, ut),
             hint: `every ${formatWithUnit(best.replace_every, ut)}` },
           { label: "Cost rate", value: rate(best.cost_rate), hint: "Long-run average, not discounted" },
+          range && { label: `Replace every, ${LEVEL_TEXT} two-sided range`, value: range, hint: result.interval_range.reason || "From the fit's uncertainty" },
           { label: "Repairs per replacement cycle", value: `≈ ${formatNumber(best.repairs_per_cycle)}` },
         ]}
       >
         {/* Labelled figures: the plan, when its failure comes, its cost rate and that against this plan's. */}
+        {beyond}{beyond && cheaper ? " " : ""}
         {cheaper ? <>A plan with a lower cost rate{only ? "" : ", outside those searched"}: {lowerFirst(planOf(cheaper).replace(/^Run to failure: /, ""))}
           {cheaper.expected_time != null ? `, about ${formatWithUnit(cheaper.expected_time, ut)} in` : ""}.{" "}
           <b>{rate(cheaper.cost_rate)}</b>, {vsBestWords(vsBest(cheaper)).replace(/^costs /, "")} than this plan.</> : null}

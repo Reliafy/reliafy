@@ -178,3 +178,22 @@ def test_the_periods_hold_every_target(target):
     assert sum(got["shares"]) == pytest.approx(1.0) and target / 100 in got["edges"]
     below = sum(s for s, hi in zip(got["shares"], got["edges"][1:]) if hi <= target / 100 + 1e-12)
     assert below == pytest.approx({100.0: 0.6, 50.0: 0.2, 0.5: 0.0}[target])
+
+
+def test_the_chance_a_month_falls_short_is_the_exact_one():
+    """One truck failing every 120 h and repaired in 8 h, both at a constant rate, from working. It's down
+    more than d = 8% of 720 h when, by 720 - d hours of running, its N repairs add up to more than d: N is
+    Poisson(5.52) and N repairs Gamma(N, 8), so the chance is 26.94%. Each diagram draws its own months
+    (its block's id seeds them), so several are pooled, and the 90% upper bound covers it in most."""
+    from scipy.stats import gamma, poisson
+
+    down, n = 0.08 * 720, range(1, 60)
+    exact = sum(poisson.pmf(k, (720 - down) / 120) * gamma.sf(down, k, scale=8) for k in n)
+    assert exact == pytest.approx(0.26935, abs=1e-5)
+    met = []
+    for k in range(12):
+        g = _series(_node(f"truck{k}", 200, 0, model=_exp(1 / 120), repair=_exp(1 / 8)),
+                    costs={"contract": {"target": 92, "period": 720}})
+        met.append(ra.analyze_availability(g, t_simulation=80)["contract"]["met"])
+    assert sum(1 - m["probability"] for m in met) / 12 == pytest.approx(exact, abs=0.007)
+    assert sum(1 - m["lower"] >= exact for m in met) >= 9

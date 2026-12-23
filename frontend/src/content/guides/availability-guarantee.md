@@ -32,7 +32,7 @@ can stop it.
    for each month or period**.
 2. Type the **Target availability** (92) and the **Contract period**: 720 hours
    for a 30-day month. Leave the penalty empty unless you want it priced.
-3. Press **Set target**, then **Calculate again**.
+3. Press **Set target**. The availability stays as it was.
 
 The guarantee is saved with the diagram. It's also under **⋯ › Costs…**, in the
 diagram's toolbar, with the penalty, bonus and cap.

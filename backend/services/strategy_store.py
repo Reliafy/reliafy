@@ -78,8 +78,8 @@ def compute(kind: str, inputs: dict, live=None, others=None) -> dict:
     """Run the calculator for ``kind`` on ``inputs`` (the endpoint body shape,
     including a fitted model's ``extras`` — offset, LFP fraction, zero
     inflation — so a saved analysis matches what the calculator showed).
-    ``live``: the fitted repairable model a release time is worked out on (its
-    range needs the fit, not only the parameters), read by the caller, and
+    ``live``: the fitted repairable model a release time or a replacement interval is
+    worked out on (its range needs the fit, not only the parameters), read by the caller, and
     ``others`` the growth models fitted beside it, for their own answers."""
     if kind == "release_time":
         from backend import recurrent_software
@@ -155,7 +155,7 @@ def compute(kind: str, inputs: dict, live=None, others=None) -> dict:
         from backend.services import overhaul_replace
 
         try:
-            return overhaul_replace.from_inputs(inputs)
+            return overhaul_replace.from_inputs(inputs, fit=live, data_end=inputs.get("data_end"))
         except FitError as exc:
             raise StrategyError(str(exc)) from exc
     if kind == "demonstration_test":

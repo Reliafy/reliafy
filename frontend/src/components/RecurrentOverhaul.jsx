@@ -13,7 +13,7 @@ import { TextInput } from "./ui/Controls.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { formatDecimals, formatNumber, formatWithUnit } from "../format.js";
 import { costLabel, formatCost, workspaceCurrency } from "../money.js";
-import { beyondDataWords } from "../recurrentResults.js";
+import { beyondDataWords, intervalRangeText } from "../recurrentResults.js";
 import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import useShowAnswer from "../useShowAnswer.js";
@@ -149,10 +149,7 @@ export default function RecurrentOverhaul({ modelId, unit: rawUnit, name = null,
                   },
                   {
                     label: `Interval, ${LEVEL_TEXT} two-sided range`,
-                    value: result.interval_range?.ci
-                      ? `${formatWithUnit(result.interval_range.ci[0], ut)} to ${result.interval_range.ci[1] != null
-                        ? formatWithUnit(result.interval_range.ci[1], ut) : "no upper limit"}`
-                      : "—",
+                    value: intervalRangeText(result.interval_range, ut) || "—",
                     hint: result.interval_range?.reason || "From the fit's uncertainty",
                   },
                   { label: "Repairs between renewals", value: `≈ ${formatNumber(opt.expected_failures_per_cycle)}` },

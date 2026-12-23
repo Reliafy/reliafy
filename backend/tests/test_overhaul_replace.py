@@ -290,3 +290,50 @@ def test_the_saved_list_gives_the_interval_as_the_page_rounds_it():
                                  cost_replace=60000, unit="Hours")
     assert r["best"]["interval"] == pytest.approx(4000 * (12 / 0.9) ** (1 / 1.9), rel=1e-4)
     assert headline(r) == "Optimal replacement interval: 15,600 hours"
+
+
+def test_a_saved_replacement_keeps_the_fits_range_and_how_far_past_the_record_it_is(monkeypatch):
+    """One unit, five failures, its record ending at 24,000 h: the saved answer has the range and the
+    distance past the record that Plan ahead › Overhaul interval gives, and typed parameters have neither."""
+    from backend.auth import get_current_user
+    from backend.tests.test_recurrent import _client
+
+    test_db = mongomock.MongoClient()["reliafy_test"]
+    client, app = _client(monkeypatch, test_db)
+    app.dependency_overrides[get_current_user] = lambda: {"uid": "u1", "email": "a@x.com", "name": "A"}
+    try:
+        csv = "unit,hours\n" + "\n".join(f"T-4,{t}" for t in (6100, 11800, 16200, 19900, 22300))
+        fit = client.post("/api/recurrent/models", files={"file": ("t4.csv", csv.encode(), "text/csv")},
+                          data={"name": "Final drive", "i": "unit", "x": "hours", "record_end": "24000", "unit": "hours"})
+        assert fit.status_code == 200, fit.text
+        doc = fit.json()
+        params = [{"name": p["name"], "value": p["value"]} for p in doc["results"]["params"]]
+        costs = {"cost_repair": 25000, "cost_replace": 180000}
+        plan = client.post(f"/api/recurrent/models/{doc['id']}/overhaul",
+                           json={"cost_repair": 25000, "cost_overhaul": 180000}).json()
+        assert plan["interval_range"]["ci"][1] is None and plan["beyond_data"]["data_end"] == 24000
+        inputs = {**costs, "form": "crow_amsaa", "params": params, "unit": "hours", "model_id": doc["id"]}
+
+        def save(extra):
+            r = client.post("/api/strategy/analyses", json={"name": "Drive", "kind": "overhaul_replace",
+                                                            "inputs": {**inputs, **extra}})
+            assert r.status_code == 200, r.text
+            return r.json()["results"]
+
+        live = client.post("/api/strategy/overhaul-replace", json={**costs, "recurrent_model_id": doc["id"]}).json()
+        for out in (save({}), live):
+            assert out["best"]["interval"] == pytest.approx(plan["optimal"]["interval"], rel=1e-3)
+            assert out["interval_range"]["ci"][0] == pytest.approx(plan["interval_range"]["ci"][0], rel=1e-6)
+            assert out["interval_range"]["ci"][1] is None and "no upper end" in out["interval_range"]["reason"]
+            assert out["beyond_data"]["times"] == pytest.approx(plan["beyond_data"]["times"], rel=1e-3)
+        # Downtime is part of each cost, so of the range too: it follows the interval.
+        down = save({"downtime_replace": 100, "downtime_cost": 900})
+        assert down["interval_range"]["ci"][0] > plan["interval_range"]["ci"][0]
+        # Other parameters than the model's (it has been fitted again since): no range that isn't theirs.
+        assert "interval_range" not in save({"params": [params[0], {"name": "beta", "value": 2.5}]})
+        assert "interval_range" not in save({"model_id": None})
+        # Overhauled on the way: how far past the record its replacement is, no range for the plan's X.
+        both = save({"cost_overhaul": 60000, "overhaul_restores": 50})
+        assert "interval_range" not in both and both["beyond_data"]["times"] > 1
+    finally:
+        app.dependency_overrides.clear()

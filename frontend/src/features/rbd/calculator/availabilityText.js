@@ -3,7 +3,7 @@
 import { availabilityPct, downPct, HIGH_AVAILABILITY, pctAt, pctDigits } from "../../../components/availabilityPrecision.js";
 import { jobStatusLine } from "../../../rbdRuns.js";
 import { unitInText } from "../../../components/unitText.js";
-import { formatBound, formatChanceSig, formatCount, formatNumber, roundSig } from "../../../format.js";
+import { formatBound, formatChanceSig, formatCount, formatNumber, formatReadable, roundSig } from "../../../format.js";
 import { formatDate } from "../../../dates.js";
 import { hoursPerUnit } from "../../../components/rbdModelText.js";
 import { downtimeText, upDownSplit } from "../../../rbdCalcText.js";
@@ -16,6 +16,12 @@ export const pctOf = (v, spread = null) => {
   if (spread != null) return pctAt(v, Math.max(3, pctDigits(spread)));
   return v > HIGH_AVAILABILITY ? `${availabilityPct(v)} (down ${downPct(v)})` : availabilityPct(v);
 };
+
+// The chance of no stoppage: as pctOf, and one under 0.0001% reads "< 0.0001%", as an expected count under
+// 0.0001 does (format.js, formatExpected), its value in the title (chanceTitle): a year at 73 failures
+// expected gave "0.000000000000%".
+export const chanceText = (v) => (v > 0 && v < 1e-6 ? "< 0.0001%" : pctOf(v));
+export const chanceTitle = (v) => (v > 0 && v < 1e-6 ? `${formatReadable(100 * v)}%` : undefined);
 
 // "106 h", "17.3 min": downtime in hours, small values in minutes (rbdCalcText).
 export const hoursText = downtimeText;

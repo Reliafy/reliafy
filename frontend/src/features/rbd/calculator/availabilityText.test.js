@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { costBasis, downPerYear, runningCost, firstFailureStartsText, headlineMethod, noDowntimeText, routeLine, simulatedWindow, startChanceText, weakestLink, crewWork, windowDownUp, windowWords } from "./availabilityText.js";
+import { chanceText, chanceTitle, costBasis, downPerYear, runningCost, firstFailureStartsText, headlineMethod, noDowntimeText, routeLine, simulatedWindow, startChanceText, weakestLink, crewWork, windowDownUp, windowWords } from "./availabilityText.js";
 
 test("down per year comes from the long-run availability, not a short window (#1139)", () => {
   // ANA-CVR-08: a from-now week at 99.8676% read "≈ 11.6 h down per year"; the long run is
@@ -138,4 +138,11 @@ test("the repair work that comes in, against the crews there are", () => {
   assert.equal(crewWork({ crews: 1, limited: true }, "Days"), null); // not known
   assert.equal(crewWork({ crews: 60, limited: false, work: 2.78 }, "Days"), null); // no repair waits
   assert.equal(crewWork(null), null);
+});
+
+test("a chance of no stoppage too small to write in figures says so, with its value in the title", () => {
+  const year = Math.exp(-73); // a year at 73 failures expected
+  assert.deepEqual([chanceText(year), chanceTitle(year)], ["< 0.0001%", "1.98 × 10⁻³⁰%"]);
+  assert.deepEqual([chanceText(0.002454), chanceTitle(0.002454)], ["0.2454%", undefined]);
+  assert.equal(chanceText(0), "0.0000%");
 });

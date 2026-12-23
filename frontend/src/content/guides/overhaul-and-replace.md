@@ -64,6 +64,10 @@ plan has no overhauls (replace only). When the failures don't get more frequent
 with age, the result is **Minimum cost rate: Run to failure**, with its cost
 rate.
 
+On a saved model fitted to data, a **Repaired only** answer also gives the
+interval's 90% two-sided range from the fit, and any plan says when its replacement
+is past the longest record in the data. A saved analysis keeps both.
+
 The chart shows the cost rate against the overhaul interval for no overhauls
 (replace only) and for a few numbers of overhauls, with the best plan marked.
 
