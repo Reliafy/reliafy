@@ -20,6 +20,7 @@ import { Fragment, useLayoutEffect, useRef } from "react";
 import PageHeader from "../ui/PageHeader.jsx";
 import Tabs, { panelId, tabId } from "../ui/Tabs.jsx";
 import Card from "../ui/Card.jsx";
+import { answerFigure } from "../../modelFrame.js";
 import "./ModelFrame.css";
 
 const PHONE = "(max-width: 720px)";
@@ -59,21 +60,26 @@ function useFillHeight(ref, enabled) {
   }, [ref, enabled]);
 }
 
-// The answer line: short phrases (modelFrame.js answerParts), one line where
-// it fits.
+// The answer line: short phrases (modelFrame.js answerParts), each figure in bold with its range under it.
 export function AnswerLine({ parts, children }) {
   const list = (parts || []).filter(Boolean);
   if (!list.length && !children) return null;
   return (
-    <p className="mf-answer" aria-label="The answer">
-      {/* The separator sits between the phrases, outside them, so a long line
-          wraps there (each phrase is kept whole). */}
-      {list.map((p, i) => (
-        <Fragment key={i}>
-          {i > 0 && <span className="mf-sep" aria-hidden="true"> · </span>}
-          <span className="mf-answer-part">{p}</span>
-        </Fragment>
-      ))}
+    <p className="mf-answer cluster items-start" aria-label="The answer">
+      {/* The dots and brackets are for a copy, a print and a screen reader; the layout says the same by eye. */}
+      {list.map((p, i) => {
+        const figure = typeof p === "string" ? answerFigure(p) : null;
+        return (
+          <Fragment key={i}>
+            {i > 0 && <span className="sr-only"> · </span>}
+            {figure ? (
+              <span className="mf-answer-part stack gap-0">
+                <b>{figure[0]}</b><span className="mf-answer-range text-muted xs"><span className="sr-only"> (</span>{figure[1]}<span className="sr-only">)</span>{figure[2]}</span>
+              </span>
+            ) : <span className="mf-answer-part">{p}</span>}
+          </Fragment>
+        );
+      })}
       {children}
     </p>
   );

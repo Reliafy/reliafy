@@ -65,6 +65,17 @@ function starts({ sampleModelId }, { upload = false } = {}) {
   return list;
 }
 
+// The other ways in, under the starts: each named, with what you'd bring to it.
+const others = ({ assets }) => [
+  { to: "/models/recurrent/new", name: "Repairable models", what: "Equipment that fails, is repaired and runs again" },
+  ...(assets ? [{ to: "/asset-register", name: "Assets", what: "An equipment list, or a failure to record" }] : []),
+  { to: "/forecasts", name: "Forecasts", what: "A fleet's failures, and the spares to hold" },
+  { to: "/strategy/test-planning", name: "Test planning", what: "How many units to test, and for how long" },
+  { to: "/models/alt/new", name: "Accelerated life", what: "Units tested harder or hotter than in use" },
+  { to: "/models/degradation", name: "Degradation", what: "Readings on their way to a limit" },
+  { to: "/models/joint/new", name: "Condition and life", what: "Readings and failures of the same units" },
+];
+
 function AgentLine() {
   const { mcp } = useAppConfig();
   if (!mcp) {
@@ -110,24 +121,11 @@ export function StartHere({ info, sampleModelId = null }) {
           </Card>
         ))}
       </div>
-      <p className="first-run-more text-muted sm">
-        Equipment that fails, is repaired and runs again?{" "}
-        <Link to="/models/recurrent/new">Repairable models</Link> give its MTBF, and whether failures are coming faster or slower.
-      </p>
-      {(has.tree || has.maintenance) && (
-        <p className="first-run-more text-muted sm">
-          An equipment list, or a failure to record? <Link to="/asset-register">Assets</Link> holds the equipment, what's
-          fitted where, and its failure reports.
-        </p>
-      )}
-      <p className="first-run-more text-muted sm">
-        Other models:{" "}
-        <Link to="/models/alt/new">Accelerated life</Link> ·{" "}
-        <Link to="/models/degradation">Degradation</Link> ·{" "}
-        <Link to="/models/joint/new">Condition and life</Link>
-      </p>
-      <p className="first-run-more text-muted sm">Sizing spares? <Link to="/forecasts">Forecasts</Link> gives the failures of a fleet from a life or a supplier's rate, and how many to hold.</p>
-      <p className="first-run-more text-muted sm">Planning a test? <Link to="/strategy/test-planning">Test planning</Link> works out how many units to test, and for how long.</p>
+      <ul className="first-run-others">
+        {others({ assets: has.tree || has.maintenance }).map((o) => (
+          <li key={o.to} className="stack items-start gap-0"><Link to={o.to}>{o.name}</Link><span className="text-muted sm">{o.what}</span></li>
+        ))}
+      </ul>
       {first && (
         <p className="first-run-more text-muted sm">
           Take a tour, on a sample:{" "}

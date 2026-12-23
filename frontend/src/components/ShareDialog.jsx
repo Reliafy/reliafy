@@ -77,6 +77,12 @@ function PassphraseNote({ phrase, onDismiss }) {
   );
 }
 
+// What a model's own page shows besides the model: the data in its charts and its Data tab. Said before a link is made.
+const DATA_SHOWN = {
+  models: "the failure times it was fitted to", recurrent_models: "the failure times it was fitted to",
+  alt_models: "the test results it was fitted to", degradation_models: "the readings it was fitted to",
+};
+
 // One existing public link: its URL, label, expiry and password state, with
 // copy, password changes and revoke.
 function LinkRow({ link, phrase, busy, onCopy, copied, onChange, onRevoke, onDismissPhrase, openable }) {
@@ -212,9 +218,9 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
     <div className="pl-section">
       <label className="field-label">Public links</label>
       <p className="text-muted" style={{ margin: "0.2rem 0 0.5rem" }}>
-        Anyone with a link can view it, no account needed; a link with a password asks for that
-        first. They can't change it, and you can revoke a link at any time. It shows the analyses this one relies on too,
-        and it always shows the latest version: your later changes appear on it.
+        Anyone with a link can view it, no account needed, and can't change it. It shows {DATA_SHOWN[collection] ? `${DATA_SHOWN[collection]} and ` : ""}the
+        analyses it relies on too, always as they are now: your later changes appear on it. You can revoke a link at any
+        time.{collection !== "reports" ? " To send it with a note of your own, add it to a report, below." : ""}
       </p>
       {collection === "rbds" && <DiagramTime rbdId={artifactId} />}
 

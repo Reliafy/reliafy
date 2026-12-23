@@ -186,7 +186,10 @@ export function Body({ collection, a, framed = false, inApp = false }) {
       // A condition and life model is shared from the models collection too.
       const view = a.kind === "joint"
         ? <JointResultView results={a.results} name={a.name} />
-        : <ResultView result={a.results} name={a.name} split={a.results?.split || null} />;
+        // On a page of its own a fitted life opens on the Calculator, its reliability by age: whoever was sent the
+        // link reads that first, and the probability plot (is it a good fit?) is a tab away.
+        : <ResultView result={a.results} name={a.name} split={a.results?.split || null}
+                      tab={framed && (a.results?.kind || "distribution") === "distribution" ? "calc" : undefined} />;
       if (framed) return view;
       // A model in a report: the same tabs, in a card of their own height.
       return <div className="mf-standalone">{view}</div>;

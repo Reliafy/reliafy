@@ -153,7 +153,7 @@ divided by its hours a year (9,790 ÷ 1,393 = 7.03; the shape stays as it is), a
 
 ### A worked example
 
-A part whose life follows a Weibull distribution with **α = 365 days** and
+A part whose life follows a Weibull distribution with **η = 365 days** and
 **β = 2** (it wears out). The plant shuts every **180 days**, and changing the
 part at a shut costs **100**. A failure costs **400**, and a planned change
 between shuts costs **150**. Press **Calculate**:

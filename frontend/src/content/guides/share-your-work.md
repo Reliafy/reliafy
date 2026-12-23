@@ -34,6 +34,9 @@ the report" — the link *is* the report, and unlike a PDF it doesn't go stale i
 someone's inbox: reopen it later and it reflects the current state of the
 analysis.
 
+A shared model opens on its **Calculator**, the reliability by age, with the
+probability plot a tab away. The page also shows the data the model was fitted to.
+
 Treat the URL as the access control. Anyone holding it can view, so share it as
 deliberately as you'd share the file itself. For something sensitive, tick **Require
 password** and type one, or leave it blank and Reliafy makes one and shows it

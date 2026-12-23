@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  SHARED_SHAPE_NOTE, answerParts, baseLevels, bothWaysRows, chartRow, countsSummary, sharesShape, curveSummary, dataWords, effectText, forestRows, hazardShape, modelTabs,
+  SHARED_SHAPE_NOTE, answerFigure, answerParts, baseLevels, bothWaysRows, chartRow, countsSummary, sharesShape, curveSummary, dataWords, effectText, forestRows, hazardShape, modelTabs,
   groupTestWords, intervalLevel, listN, nextTabIndex, oddUnits, ppSummary, ratioSign, resolveTab, termName,
 } from "./modelFrame.js";
 
@@ -87,7 +87,7 @@ test("the arrow keys move between tabs and wrap round", () => {
 
 test("the answer line gives the distribution, the shape, B10 with its bound, the mean and the data", () => {
   assert.deepEqual(answerParts(weibull, { saved: "saved 3 min ago" }), [
-    "Weibull", "β 2.50 (1.88 to 3.32, 95% two-sided)", "B10 582 hours (at least 467, 90% one-sided)", "mean 1,270 hours (at least 1,150, 90% one-sided)", "30 failed",
+    "Weibull", "shape β 2.50 (1.88 to 3.32, 95% two-sided)", "B10 582 hours (at least 467, 90% one-sided)", "mean 1,270 hours (at least 1,150, 90% one-sided)", "30 failed",
     "saved 3 min ago",
   ]);
 });
@@ -270,7 +270,7 @@ test("a Bayesian update: credible intervals at its level, Model characteristics,
   // Saved before it carried its life figures: the tab still shows (they come from the life path).
   assert.ok(labels(modelTabs({ ...bayes, life: undefined })).includes("Model characteristics"));
   const parts = answerParts(bayes);
-  assert.ok(parts.includes("β 3.03 (2.33 to 3.93, 90% two-sided credible)"), parts.join(" | "));
+  assert.ok(parts.includes("shape β 3.03 (2.33 to 3.93, 90% two-sided credible)"), parts.join(" | "));
   // Which of a posterior's figures the B10 is: the Calculator's curve is the average over it.
   assert.ok(parts.some((p) => /^posterior median B10 .* \(at least .*, 90% one-sided credible\)/.test(p)), parts.join(" | "));
   assert.ok(answerParts(weibull).some((p) => /^B10 /.test(p)));
@@ -402,4 +402,13 @@ test("a model whose life was scaled for its conditions carries the factor, and t
   assert.equal(lifeFactorFact({ adjusted: { hazard_ratio: 1.5 } }), null); // a ratio has its own row
   assert.deepEqual(lifeFactorFact({ adjusted: { life_scale: 8, total_life_scale: 8, reason: "Rate doubles every 10 °C" } }),
     { key: "life-factor", label: "Life factor", value: "×8, assumed", bound: "Rate doubles every 10 °C" });
+});
+
+test("a phrase of the answer line splits into its figure and its range", () => {
+  assert.deepEqual(answerFigure("B10 582 hours (at least 467, 90% one-sided)"), ["B10 582 hours", "at least 467, 90% one-sided", ""]);
+  assert.deepEqual(answerFigure("mean 1,270 hours (at least 1,150, 90% one-sided), past the data's oldest age of 900 hours"),
+    ["mean 1,270 hours", "at least 1,150, 90% one-sided", ", past the data's oldest age of 900 hours"]);
+  // No figure before the bracket, no bracket, or several: the phrase stays whole.
+  for (const p of ["Crow-AMSAA (NHPP)", "11 failed, 4 running", "record ends at the last failure (983 days): failure-terminated",
+    "inland vs coastal: 0.5 (0.4 to 0.6); coastal vs inland: 2 (1.6 to 2.5)", null]) assert.equal(answerFigure(p), null);
 });

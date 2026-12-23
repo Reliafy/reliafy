@@ -221,7 +221,7 @@ function shapeWords(result) {
   const beta = (result.params || []).find((p) => p.name === "beta");
   if (String(result.distribution_id) !== "weibull" || !beta) return null;
   const lv = intervalLevel(result);
-  return `β ${formatBound(beta.value, { lower: beta.ci?.[0], upper: beta.ci?.[1] }, { level: lv.pct, form: "sentence", fmt: shape3, credible: lv.credible })}`;
+  return `shape β ${formatBound(beta.value, { lower: beta.ci?.[0], upper: beta.ci?.[1] }, { level: lv.pct, form: "sentence", fmt: shape3, credible: lv.credible })}`;
 }
 
 // A constant rate as the trade quotes it, with its interval: "1,209 FIT (677.9 to 2,001, 90% two-sided)", or per
@@ -251,6 +251,14 @@ export function groupTestWords(g) {
   if (!g || g.p_value == null) return null;
   const p = g.p_value < 0.001 ? "p < 0.001" : `p = ${formatNumber(g.p_value, { sig: 2 })}`;
   return `log-rank test ${p}`;
+}
+
+// A phrase of the answer line as its figure and what goes with it, so the figure can lead:
+// "B10 582 hours (at least 467, 90% one-sided)" is ["B10 582 hours", "at least 467, 90% one-sided", ""].
+// null for a phrase with no figure before a bracket, or with several brackets.
+export function answerFigure(part) {
+  const m = /^([^()]*\d[^()]*) \(([^()]+)\)([^()]*)$/.exec(String(part ?? ""));
+  return m ? [m[1], m[2], m[3]] : null;
 }
 
 // The three or four numbers that answer "what does this model say?", as
