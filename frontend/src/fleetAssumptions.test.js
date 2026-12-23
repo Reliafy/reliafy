@@ -13,6 +13,15 @@ test("a forecast's assumptions, in the words its page and its shared copy use", 
     ["1 km of use a month per item", "12 months", "starting 1 Jan 2027", "failed items replaced"]);
 });
 
+test("use in years, month by month, is said by the year", () => {
+  const use = (default_rate, unit, period_label = "months") => forecastAssumptions({ settings: { ...settings, default_rate, period_label }, items: [{}], unit, today })[0];
+  assert.equal(use(1 / 12, "Years"), "1 year of use a year per item");
+  assert.equal(use(0.083333, "Years"), "1 year of use a year per item");
+  assert.equal(use(0.125, "Years", "quarters"), "0.5 years of use a year per item");
+  assert.equal(use(1, "Years", "years"), "1 year of use a year per item");
+  assert.equal(use(600, "Hours"), "600 hours of use a month per item");
+});
+
 test("a repairable forecast counts every failure, not first failures", () => {
   assert.equal(countingText({ settings: { method: "single" }, repairable: true }), "every failure counted (repairable)");
   assert.equal(countingText({ settings: { strategy: "age", replace_at: 4500 }, unit: "Hours" }), "replaced at 4,500 hours or on failure");

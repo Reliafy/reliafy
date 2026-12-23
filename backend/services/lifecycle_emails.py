@@ -121,7 +121,7 @@ def ensure_indexes(db) -> None:
 
 def handled(db, kind: str, uid: str) -> bool:
     """Sent, being sent, or out of retries: nothing more to do."""
-    row = db.lifecycle_emails.find_one({"_id": _log_id(kind, uid)}, {"status": 1, "attempts": 1})
+    row = db.lifecycle_emails.find_one({"_id": {"$eq": _log_id(kind, uid)}}, {"status": 1, "attempts": 1})
     if not row:
         return False
     return row.get("status") != "failed" or int(row.get("attempts") or 0) >= MAX_ATTEMPTS
@@ -434,7 +434,7 @@ def maybe_send_pro_welcome(db, uid: str) -> bool:
     has had one (either version) or is skipped. True when started."""
     if not enabled():
         return False
-    if account_skip_reason(db.users.find_one({"_id": uid})):
+    if account_skip_reason(db.users.find_one({"_id": {"$eq": str(uid)}})):
         return False
     if handled(db, PRO_WELCOME, uid):
         return False

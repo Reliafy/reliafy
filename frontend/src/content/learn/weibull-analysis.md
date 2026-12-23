@@ -5,6 +5,7 @@ description: "What Weibull analysis is, what the shape and scale parameters actu
 cta_text: "Everything on this page — MLE fitting, censored data, probability plots, confidence bounds, B-lives — is what Reliafy does from a CSV upload. Free to start, open source at the core."
 cta_label: "Run a Weibull analysis on your data"
 cta_href: "/weibull-analysis-software"
+cta_start: "/models/new?mode=paste"
 ---
 
 Weibull analysis is the workhorse of reliability engineering: a method for

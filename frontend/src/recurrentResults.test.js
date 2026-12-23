@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   rateWords, trialsRange, trialsReliability, trialsShare,
-  constantRateCheck, observedSteps, cvmCheck, duanePoints, fittedToData, growingCheck, logSlope, mtbfWords, planViews, recurrentAnswer, recurrentTabs,
-  lastStep, resolveRecurrentTab, systemsCheck, trendCheck, poissonUpperTail, scaledParam,
+  constantRateCheck, observedSteps, PLAN_LABELS, PLAN_STEPS, cvmCheck, duanePoints, fittedToData, growingCheck, logSlope, mtbfWords, planViews, recurrentAnswer, recurrentTabs,
+  halvesWords, lastStep, resolveRecurrentTab, systemsCheck, trendCheck, trendMissing, poissonUpperTail, scaledParam,
   beyondDataWords, boundsWords, intervalRangeText, restoresRange, clippedPct, signedPct, dataText, fitSystemsHref, ratioCiText, familyOf, growthReading, orderedParams, paramLabel, pct, perUnit, ratioText, terminationText,
   hasSpreadBand,
 } from "./recurrentResults.js";
@@ -97,18 +97,22 @@ test("recurrentTabs: only the tabs that apply, in order", () => {
 
 test("planViews: next failure, growth projection, overhaul where each applies", () => {
   // Deteriorating: the overhaul first; a growth test: the projection first.
-  assert.deepEqual(planViews(crow, { modelId: "m1" }).map((v) => v.value), ["overhaul", "replace", "projection"]);
+  assert.deepEqual(planViews(crow, { modelId: "m1" }).map((v) => v.value), ["overhaul", "replace", "projection", "reach"]);
   assert.deepEqual(planViews({ ...crow, growth: "improving" }, { modelId: "m1" }).map((v) => v.value),
-    ["projection", "overhaul", "replace"]);
+    ["reach", "projection", "overhaul", "replace"]);
+  // A constant rate gets to no target, and blocks of trials have nothing to overhaul.
+  assert.ok(!planViews({ ...crow, model: { id: "hpp" } }, { modelId: "m1" }).some((v) => v.value === "reach"));
+  assert.deepEqual(planViews({ ...crow, unit: "Trials", growth: "improving", trials: { blocks: [] } }, { modelId: "m1" }),
+    [{ value: "reach", label: "Reliability and target" }]);
   // Too few failures to be sure (its range includes 1), but a shape above 1: the overhaul still comes first.
   const unsure = (estimate) => planViews({ ...crow, growth: "stable", growth_basis: { estimate, no_trend: 1 } }, { modelId: "m1" })[0].value;
   assert.equal(unsure(1.83), "overhaul");
-  assert.equal(unsure(0.9), "projection");
+  assert.equal(unsure(0.9), "reach");
   const grp = { ...crow, family: "renewal", next_failure: { units: [{ system: "A" }] } };
   assert.deepEqual(planViews(grp, { modelId: "m1" }).map((v) => v.value), ["next", "projection"]);
   assert.deepEqual(planViews(grp).map((v) => v.value), ["next"]);
   assert.deepEqual(planViews({ ...crow, from_params: true }, { modelId: "m1", paramsOnly: true }).map((v) => v.value),
-    ["overhaul", "replace"]);
+    ["overhaul", "replace", "reach"]);
 });
 
 test("resolveRecurrentTab: ids, names and the old tab ids", () => {
@@ -124,7 +128,7 @@ test("resolveRecurrentTab: ids, names and the old tab ids", () => {
 
 test("recurrentAnswer: the verdict, the shape, MTBF now and the data", () => {
   assert.deepEqual(recurrentAnswer(crow, { saved: "saved now" }), [
-    "Crow-AMSAA (NHPP)", "β 2.06 (1.44 to 2.95, 95% two-sided)", "MTBF now 323 hours (at least 230, 90% one-sided)", "4 systems, 30 failures", "saved now",
+    "Crow-AMSAA (NHPP)", "shape β 2.06 (1.44 to 2.95, 95% two-sided)", "MTBF now 323 hours (at least 230, 90% one-sided)", "4 systems, 30 failures", "saved now",
   ]);
   assert.equal(mtbfWords({ ...crow, demonstrated_mtbf: null, mtbf_ci: [195, 577], rates_at: "x" }),
     "MTBF now 323 hours (195 to 577, 95% two-sided), at the fleet's average covariates");
@@ -179,6 +183,10 @@ test("trendCheck: each test's statistic and p-value, no verdict or tone", () => 
   const hpp = trendCheck({ ...crow, model: { id: "hpp" } });
   assert.equal(hpp.tone, undefined);
   assert.equal(trendCheck({ trend_tests: [] }), null);
+  // With none, why: both tests need the time of each failure.
+  assert.match(trendMissing({ panel: {}, trials: {} }), /need the time of each failure, and these are counted a block of trials at a time\.$/);
+  assert.match(trendMissing({ panel: {} }), /counted between inspections\.$/);
+  assert.match(trendMissing({ from_params: true }), /made from parameters/);
   // Which way, as numbers: the failures in each half of the record.
   const radar = { n_systems: 1, model: { id: "hpp" }, trend_tests: [{ id: "laplace", test: "Laplace", statistic: -2.49, p_value: 0.013, halves: [6, 0] }] };
   assert.equal(trendCheck(radar).words, "Laplace trend test: U = −2.49, p = 0.013. Null hypothesis: a constant failure rate. "
@@ -367,9 +375,9 @@ test("the growth projection labels the demonstrated MTBF by its basis and marks 
   const { projectionStats } = await import("./recurrentResults.js");
   const f = (v) => String(v);
   const crow = projectionStats({ demonstrated_basis: "crow_amsaa", demonstrated: { mtbf: 313.6 },
-    projected: { mtbf: 736, at_most: true }, growth_potential: { mtbf: 888.9, at_most: true } }, "hours", f);
-  assert.equal(crow[0].label, "Demonstrated at T (hours)");
-  assert.match(crow[0].hint, /Crow-AMSAA at T/);
+    projected: { mtbf: 736, at_most: true }, growth_potential: { mtbf: 888.9, at_most: true } }, "hours", f, 291);
+  assert.equal(crow[0].label, "Demonstrated at T, shape corrected for bias (hours)");
+  assert.match(crow[0].hint, /Crow-AMSAA at T.* The model’s MTBF now, 291, uses the shape as fitted\.$/); // why the two differ
   assert.equal(crow[1].label, "Projected MTBF, at most (hours)");
   assert.equal(crow[2].label, "Growth potential, at most (hours)");
   const plain = projectionStats({ demonstrated_basis: "average", demonstrated: { mtbf: 36.36 },
@@ -396,6 +404,15 @@ test("a cause was last seen at its curve's last step, not where the record ends"
   assert.equal(lastStep({ x: [10], mcf: [1] }), 10);
   assert.equal(lastStep({ x: [100], mcf: [0] }), null);
   assert.equal(lastStep(null), null);
+});
+
+test("trials one block a row are said as blocks, with their own first tab", () => {
+  const r = { unit: "Trials", n_systems: 1, n_events: 21, end_of_observation: 100, rocof: 0.12, mtbf: 8.4, model: { id: "crow_amsaa", name: "Crow-AMSAA (NHPP)" },
+    termination: { kind: "time", end: 100, source: "inspections" }, trials: { blocks: [{}, {}, {}, {}, {}], ahead: [] },
+    faults: { finite: true, remaining: 3 } };
+  assert.equal(recurrentAnswer(r).join(" · "), "Crow-AMSAA (NHPP) · reliability now 88.0% a trial · 21 failures in 100 trials, 5 blocks");
+  assert.equal(recurrentTabs(r)[0].label, "Reliability by block");
+  assert.equal(recurrentTabs({ ...r, trials: undefined })[0].label, "Failures over time");
 });
 
 test("on success or failure trials the rate is said as the reliability of a trial", () => {
@@ -425,4 +442,19 @@ test("one system has no spread between systems, so no band is drawn or named", (
   assert.equal(hasSpreadBand({ n_systems: 1 }, mcf), false);
   assert.equal(hasSpreadBand({ n_systems: 5 }, mcf), true);
   assert.equal(hasSpreadBand({ n_systems: 5 }, { x: [1], mcf: [1] }), false);
+});
+
+test("every Plan ahead view has a line for Use this model", () => {
+  assert.deepEqual(Object.keys(PLAN_STEPS).sort(), Object.keys(PLAN_LABELS).sort());
+});
+
+test("one system's headline counts the failures in each half of its record; a fleet's doesn't", () => {
+  const one = { n_systems: 1, trend_tests: [{ id: "laplace", halves: [8, 15] }] };
+  assert.equal(halvesWords(one), "8 failures in the first half of the record, 15 in the second");
+  assert.equal(halvesWords({ ...one, trend_tests: [{ id: "laplace", halves: [1, 4] }] }), "1 failure in the first half of the record, 4 in the second");
+  assert.equal(halvesWords({ ...one, n_systems: 4 }), null);
+  assert.equal(halvesWords({ n_systems: 1 }), null);
+  assert.ok(recurrentAnswer(one).includes("8 failures in the first half of the record, 15 in the second"));
+  // Counted from the first failure: the count agrees with a list that has that one too.
+  assert.ok(recurrentAnswer({ ...one, n_events: 23 }, { afterFirst: true }).includes("1 system, 23 failures after the first"));
 });

@@ -75,8 +75,8 @@ const REGISTER = "position,site,install_year,replaced_year\nPS-01,North,2003,202
 
 test("columns of calendar years are dates too, by their names and their values", () => {
   assert.deepEqual(dateColumns(REGISTER), [
-    { name: "install_year", years: true, order: "", first: "1998", last: "2021", blanks: 0 },
-    { name: "replaced_year", years: true, order: "", first: "1998", last: "2021", blanks: 1 },
+    { name: "install_year", years: true, order: "", first: "1998", atFirst: { n: 1, of: 3 }, last: "2021", blanks: 0 },
+    { name: "replaced_year", years: true, order: "", first: "1998", atFirst: { n: 1, of: 2 }, last: "2021", blanks: 1 },
   ]);
   // Hours that happen to look like years, and an age in years, are lengths of time.
   assert.deepEqual(dateColumns("hours,age_years,year_no\n1998,12,1\n2004,15,2\n"), []);

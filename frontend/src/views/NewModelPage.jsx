@@ -24,11 +24,12 @@ const N_SAMPLES = 3;
 // Dedicated page for building a new model. First question: where does the
 // model come from — data (a saved dataset, values pasted in or a file: one
 // choice, the fit flow's source step), known parameters, or one of the
-// built-in sample datasets, or counts of checks or demands (Per-demand,
-// Binomial; also reached from the parameters panel and the fit flow).
+// built-in sample datasets, or counts: failures in a running time (a constant
+// rate: the parameters panel, opened on its counts), or of checks or demands
+// (Per-demand, Binomial; also reached from the parameters panel and the fit flow).
 //
 // ?mode=: saved (the fit flow on the saved-data list), paste, upload (also
-// "data", the older name for it), params, perdemand.
+// "data", the older name for it), params (&life=counts: on the counts), perdemand.
 const FIT_SOURCE = { saved: "saved", paste: "paste", upload: "upload", data: "upload" };
 export default function NewModelPage() {
   const navigate = useNavigate();
@@ -38,10 +39,10 @@ export default function NewModelPage() {
   // fit flow pre-loaded with a dataset (used by the activation panel).
   const queryDatasetId = query.get("dataset") || null;
   const autoFit = query.get("auto") === "1";
-  const [mode, setMode] = useState(
-    queryDatasetId ? "saved"
-    : (FIT_SOURCE[initialMode] || ["params", "perdemand"].includes(initialMode)) ? initialMode : null
-  ); // null | "saved" | "paste" | "upload" | "data" | "params" | "perdemand"
+  const asked = queryDatasetId ? "saved"
+    : initialMode === "params" && query.get("life") === "counts" ? "counts"
+    : (FIT_SOURCE[initialMode] || ["params", "perdemand"].includes(initialMode)) ? initialMode : null;
+  const [mode, setMode] = useState(asked); // null | "saved" | "paste" | "upload" | "data" | "params" | "counts" | "perdemand"
   // Dataset the fit flow should open on (a sample picked here, or the deep link).
   const [datasetId, setDatasetId] = useState(queryDatasetId);
   const [samples, setSamples] = useState(null); // null: not read yet; none in a team's workspace, or hidden
@@ -53,6 +54,8 @@ export default function NewModelPage() {
       setMode("saved");
     }
   }, [queryDatasetId]);
+  // The same for a way in found by searching while the page is open.
+  useEffect(() => { if (asked === "counts") setMode(asked); }, [asked]);
 
   useEffect(() => {
     listDatasets()
@@ -92,11 +95,13 @@ export default function NewModelPage() {
   const fitting = !!FIT_SOURCE[mode];
   const heading =
     mode === "params" ? "From parameters"
+    : mode === "counts" ? "Failures in a running time"
     : mode === "perdemand" ? "Per check or demand"
     : fitting ? "Fit to data"
     : "New model";
   const sub =
     mode === "params" ? "Enter known parameters to build the model."
+    : mode === "counts" ? "A constant failure rate from the failures seen and the time the units ran, with exact bounds."
     : mode === "perdemand" ? "The chance of a finding at a check, or of failing on demand, from how many there were and how many failed."
     : fitting ? "Pick the data, choose a model and fit, then review and save."
     : "Where does the model come from?";
@@ -116,7 +121,7 @@ export default function NewModelPage() {
           points — none of them needs a file. */}
       {mode === null && (
         <Card>
-          <ChoiceTile label="How do you want to build the model?" columns={3} moveOnly value={null}
+          <ChoiceTile label="How do you want to build the model?" columns={2} moveOnly value={null}
                       onChange={(v) => start(v)}
                       options={[
                         { value: "saved", title: "Fit to data",
@@ -125,6 +130,9 @@ export default function NewModelPage() {
                         { value: "params", title: "Enter parameters",
                           body: "Already know the shape and scale — a handbook or report value, or a fit done elsewhere? "
                             + "Enter them for the reliability functions and life metrics." },
+                        { value: "counts", title: "Count failures in a running time",
+                          body: "The failures seen and the hours the units ran, or stood between proof tests, added up: "
+                            + "a constant failure rate with exact bounds." },
                         { value: "perdemand", title: "Count checks or demands",
                           body: "Each check finds something or doesn't; each demand works or fails. From how many, and how "
                             + "many failed, the chance per check with exact bounds." },
@@ -177,18 +185,21 @@ export default function NewModelPage() {
         />
       )}
 
-      {mode === "params" && (
+      {(mode === "params" || mode === "counts") && (
         <ParamsPanel
+          key={mode}
+          asCounts={mode === "counts"}
           initialName={forFleet ? `${forFleet}: life` : query.get("name") || ""}
           asRate={query.get("life") === "rate"}
           onCreated={openModel}
           onCancel={() => start(null)}
           onPerDemand={perDemand}
+          onFit={() => start("saved")}
         />
       )}
 
       {mode === "perdemand" && (
-        <PerDemandPanel initial={counts} onCreated={openModel} onBack={() => start(null)} />
+        <PerDemandPanel initial={counts} onCreated={openModel} onBack={() => start(null)} onCounts={() => start("counts")} />
       )}
     </div>
   );

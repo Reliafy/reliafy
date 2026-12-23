@@ -1,7 +1,7 @@
 // Run with: node --test src/
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NO_BLOCKS, NOT_CONNECTED, diagramGap, modelsToAdd } from "./rbdReadiness.js";
+import { NO_BLOCKS, NOT_CONNECTED, diagramGap, modelsToAdd, hasBlocks } from "./rbdReadiness.js";
 
 const io = [
   { id: "input", type: "input" },
@@ -59,4 +59,10 @@ test("a diagram only waiting for life models counts them as a next step; any oth
   assert.equal(modelsToAdd({ ...base, valid: true }), 0);
   assert.equal(modelsToAdd({ valid: false, errors: ["Pump C isn't connected."] }), 0);
   assert.equal(modelsToAdd(null), 0);
+});
+
+test("a block on the canvas, wired or not, is something to save and share; Input and Output alone aren't", () => {
+  assert.equal(hasBlocks({ nodes: [{ id: "input", type: "input" }, { id: "output", type: "output" }] }), false);
+  assert.equal(hasBlocks({ nodes: [{ id: "input", type: "input" }, block("a"), { id: "output", type: "output" }] }), true);
+  assert.equal(hasBlocks(null), false);
 });

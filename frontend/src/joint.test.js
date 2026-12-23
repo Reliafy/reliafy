@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  covariateParts, fleetAnswer, rankColumn, guessLifetimeColumns, lifeLeftNumber, riskText, sortRiskRows, guessReadingColumns, jointBlockLine, jointBlockModel, medianText,
+  covariateParts, fittedPastAge, fleetAnswer, rankColumn, guessLifetimeColumns, lifeLeftNumber, riskText, sortRiskRows, guessReadingColumns, jointBlockLine, jointBlockModel, medianText,
   paramGroups, parseReadings, positionFacts, positionRisk, medianLowerText, readingsText, riskBoundNote, riskTone, riskUpperText, sortColumn, elapsedWords, fitTimeWords, riskCsvRows,
 } from "./joint.js";
 
@@ -279,6 +279,13 @@ test("jointFitSentence: the How it was fitted note, words joined with spaces", a
   assert.match(jointFitSentence({ ...base, covariates: [] }), /by the reading's current value\.$/);
   assert.doesNotMatch(jointFitSentence(base), /valueand|\s{2}/);
   assert.match(jointFitSentence({ link: "slope" }), /^The reading follows its path for each unit/);
+});
+
+test("a unit entered at an earlier age than the data runs to says what the model was fitted to", () => {
+  assert.equal(fittedPastAge({ age: 5000, fitted_to: 12000 }, "Hours"),
+    "Fitted to data up to 12,000 hours. For what was known at this age, fit a dataset that stops at it.");
+  assert.equal(fittedPastAge({ age: 12000, fitted_to: 12000 }, "Hours"), "");
+  assert.equal(fittedPastAge({ age: 5000 }, "Hours"), ""); // a running unit of the model's own, or an older answer
 });
 
 test("the running units as CSV: every stretch, each chance and life left with its 90% bound", () => {

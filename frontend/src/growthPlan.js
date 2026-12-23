@@ -19,6 +19,28 @@ export function mtbfAt({ alpha, beta }, t) {
   return positive(t) ? 1 / ((beta / alpha) * (Number(t) / alpha) ** (beta - 1)) : null;
 }
 
+// The time on the curve at which the MTBF reaches a target: the inverse of mtbfAt.
+export function timeToMtbf({ alpha, beta }, target) {
+  return positive(target) && beta < 1 ? alpha * (alpha / (beta * Number(target))) ** (1 / (beta - 1)) : null;
+}
+
+const POINTS = 120;
+
+// The plan as MtbfPlot and targetStats (mtbfTarget.js) read it, the same shape as a saved model's answer: the curve
+// past the planned time and the target, and when it gets there. ``total``: the planned test time, if it's settled.
+export function growthPlanCurve(plan, { target = null, total = null } = {}) {
+  if (!plan) return null;
+  const at = timeToMtbf(plan, target);
+  const end = positive(total) ? Number(total) : null;
+  const until = 1.15 * Math.max(end ?? 0, at ?? 0) || 10 * plan.alpha;
+  const t = Array.from({ length: POINTS }, (_, i) => (until * (i + 1)) / POINTS);
+  return {
+    fitted: false, end, mtbf_at_end: end == null ? null : mtbfAt(plan, end),
+    reach: at == null ? null : { target: Number(target), at, ci: null, rising: true },
+    curve: { t, mtbf: t.map((v) => mtbfAt(plan, v)) },
+  };
+}
+
 // What each field still needs, for the line beside Save.
 export function growthPlanMissing({ hours, mtbf, rate }) {
   const r = Number(rate);

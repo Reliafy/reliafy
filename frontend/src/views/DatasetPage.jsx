@@ -82,7 +82,9 @@ export default function DatasetPage() {
   const comparing = compareBy !== null;
   const compareOpen = useRef(comparing); // an answer that arrives after Close doesn't open it again
   compareOpen.current = comparing;
-  const part = params.get("part") === "measurements" ? "measurements" : "life";
+  // A dataset of readings alone opens on them, not on the life data it hasn't got.
+  const firstPart = datasetParts(ds).readingsOnly ? "measurements" : "life";
+  const part = ["life", "measurements"].includes(params.get("part")) ? params.get("part") : firstPart;
   const setAll = (values) => {
     const next = new URLSearchParams(window.location.search); // as it is now: a comparison can finish after a tab changed
     for (const [key, value] of Object.entries(values)) {
@@ -94,7 +96,7 @@ export default function DatasetPage() {
   const setParam = (key, value) => setAll({ [key]: value });
   // The comparison's own settings are in the address too (compareMemory.js), and go with it.
   const setComparing = (on) => setAll({ ...Object.fromEntries(COMPARE_PARAMS.map((k) => [k, null])), compare: on ? "" : null });
-  const setPart = (p) => { setAllRows(false); setAsText(false); setParam("part", p === "life" ? null : p); };
+  const setPart = (p) => { setAllRows(false); setAsText(false); setParam("part", p === firstPart ? null : p); };
 
   // How the columns are read, with Change: kept with the dataset for later fits.
   const rd = useDatasetReading(ds);
@@ -213,13 +215,9 @@ export default function DatasetPage() {
           </>
         )}
         meta={ds && (
-          <>
-            {/* The list's count ("20 bearings · 14 failed") and time unit first. */}
-            {ds.summary && <>{ds.summary} · </>}
-            {ds.time_unit && <>{unitsNamed(ds.time_unit)} · </>}
-            {datasetMeta(ds)}
-            {!ds.is_sample && <> · added {relativeTime(ds.created_at)}</>}
-          </>
+          // The list's count ("20 bearings · 14 failed", with the readings when they're all it has) and time unit first.
+          [ds.summary, ds.time_unit && unitsNamed(ds.time_unit), !(ds.summary && parts.readingsOnly) && datasetMeta(ds),
+            !ds.is_sample && `added ${relativeTime(ds.created_at)}`].filter(Boolean).join(" · ")
         )}
         primary={fit && (
           // While comparing, Compare is the view's next step.

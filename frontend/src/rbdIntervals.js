@@ -32,6 +32,16 @@ export function unplannedBlocks(graph) {
     && (!n.data.preventive || unfinishedAge(n.data)) && !n.data.inspection);
 }
 
+// Whether the Design tab would work out this block's age or interval: it has one already (a block replacement's
+// fixed times aside), or it fails, is repaired and has no planned work yet. ``model`` and ``repair``: as its open
+// dialog has them.
+export function choosesInterval(type, data, { model, repair } = {}) {
+  const d = data || {};
+  if (!KINDS.has(type) || d.repeat_of) return false;
+  if (d.preventive) return (d.preventive.policy || "age") === "age";
+  return !!d.inspection || !!(model && repair);
+}
+
 // The groups the Design tab doesn't work on (a repairable diagram), named: "Pumps, Motors stay as drawn:
 // Design doesn't work on standby groups." Null with none.
 const LEFT_OUT = { standby: "standby groups", loadshare: "load-sharing groups", subsystem: "sub-systems" };
@@ -46,11 +56,11 @@ export function designLeavesOut(graph) {
 
 // The Design tab's heading and line with nothing for it to work on: {title, body, calc}. With only groups it
 // leaves out, the heading says so instead of offering them the cheapest copies; `calc`: the Calculator says
-// what one more standby unit gains.
+// what one more spare gains.
 export function designNeeds(graph) {
   const left = designLeavesOut(graph);
   const calc = !!left?.standby;
-  const gains = calc ? " The Calculator's Which change gains most? shows what one more standby unit gains." : "";
+  const gains = calc ? " The Calculator's Which change gains most? shows what one more spare gains; give each spare its price there (Add costs to change…) to rank them by benefit per cost." : "";
   if (left && !(graph.nodes || []).some((n) => KINDS.has(n.type))) {
     return { calc, title: `Design doesn't work on ${left.kinds}`,
       body: `${left.line.split(":")[0]}.${gains} Design finds the cheapest copies, and the best maintenance intervals, of single, series and parallel blocks.` };

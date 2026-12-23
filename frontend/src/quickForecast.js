@@ -11,6 +11,7 @@ import { parseAges } from "./sparesForecast.js";
 import { typedNumber } from "./typedNumber.js";
 import { expectedTitle, formatBound, formatCount, formatDecimals, formatExpected, formatNumber, formatPercent } from "./format.js";
 import { LEVEL_TEXT } from "./levels.js";
+import { lengthUnit } from "./sparesPlan.js";
 
 export const RUNNING = [
   { value: "all", label: "all the time" },
@@ -51,7 +52,7 @@ export const ON_REPLACE = [
   { value: "keep", label: "Keep its schedule (block replacement)" },
 ];
 export const BLANK = {
-  units: "1", runPer: "all", runHours: "", horizon: "12", horizonUnit: "months",
+  partName: "", units: "1", runPer: "all", runHours: "", horizon: "12", horizonUnit: "months",
   work: null, part: false, ages: "", partUnit: "hours", hoursIfFails: "", costIfFails: "", spareCost: "", usePerDay: "", spares: {},
   budget: "",
 };
@@ -67,7 +68,7 @@ export const isCalendar = (unit) => CALENDAR.has(String(unit || "").trim().toLow
 // What blocks a calculation, field by field: [{field, text}] (empty: ready). `field` names the input to mark
 // and focus (ForecastTool.jsx gives each that id: "ft-<field>"). Calculate is never disabled for these:
 // pressed, it says them beside their fields.
-export function problems(f, model, unit) {
+export function problems(f, model, unit, view = null) {
   const out = [];
   const add = (field, text) => out.push({ field, text });
   if (!f.work && !f.part) add("add", "Add work on a schedule, or a part that fails.");
@@ -100,6 +101,12 @@ export function problems(f, model, unit) {
     if (a.error && !(ageless(model) && blankAges(f))) add("age", "Enter how old it is now: one age, or one per unit under More options.");
     if (unit && !isHours(unit) && !isCalendar(unit) && !(num(f.usePerDay) > 0)) {
       add("usePerDay", `Enter the ${unit} a unit adds a day.`);
+    }
+    // The stock question, where it's asked: started (a stock typed, repairable ticked) and without its time.
+    const sp = f.spares || {};
+    if (view === "spares" && sp.repairable && !(num(sp.turnaround) > 0)) add("turnaround", "Enter how long a repair takes.");
+    if (view === "spares" && !sp.repairable && num(sp.stock) != null && !(num(sp.lead_time) > 0)) {
+      add("leadTime", "Enter how long a new one takes to arrive.");
     }
   }
   return out;
@@ -161,7 +168,8 @@ export function requestOf(f, model, unit, start = null) {
     if (ages.length > 1) body.units = ages.length;
     // Each length of time goes with its own unit (lead_time_unit…): the server converts.
     const spares = f.spares && Object.entries(f.spares).some(([k, v]) => !k.endsWith("_unit") && v != null && v !== "") ? f.spares : null;
-    if (spares) body.spares = spares;
+    // One price of a spare: what the hold is worth and what each failure uses.
+    if (spares) body.spares = num(f.spareCost) != null ? { ...spares, unit_cost: num(f.spareCost) } : spares;
   }
   return body;
 }
@@ -193,6 +201,20 @@ export function formWindowWords(f) {
   const v = typedNumber(f.horizon);
   const one = v === 1 && hu.endsWith("s") ? hu.slice(0, -1) : hu;
   return `the next ${Number.isFinite(v) ? formatDecimals(v) : f.horizon} ${one}`;
+}
+
+// What the stock to hold was worked out for, under its title: "10 units · lead time 6 weeks · stock checked every 2 weeks".
+export function heldFor(spares, units) {
+  const sp = spares || {};
+  const span = (key) => {
+    const v = num(sp[key]);
+    const unit = lengthUnit(sp, key);
+    return `${formatDecimals(v)} ${v === 1 ? unit.replace(/s$/, "") : unit}`;
+  };
+  return [`${formatCount(units)} ${units === 1 ? "unit" : "units"}`,
+    sp.repairable ? `back from repair in ${span("turnaround")}` : `lead time ${span("lead_time")}`,
+    num(sp.review) > 0 ? `stock checked every ${span("review")}` : null,
+    num(sp.per_failure) > 1 ? `${formatCount(num(sp.per_failure))} a failure` : null].filter(Boolean).join(" · ");
 }
 
 // A view's figures, as labelled tiles: {tiles [{label, value, hint?}] (at most 4), note (what's missing, or

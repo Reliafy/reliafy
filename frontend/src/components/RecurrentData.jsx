@@ -21,7 +21,8 @@ export function howWords(r) {
   } else {
     out.push(r.fit_method?.text || `${r.model?.name || "Model"}, fitted by maximum likelihood.`);
   }
-  if (fam === "nhpp") out.push("Minimal repair: each repair puts a system back as it was just before the failure (as bad as old).");
+  if (r.trials) out.push("Each block of trials is a count of failures; the clock is the number of trials so far.");
+  else if (fam === "nhpp") out.push("Minimal repair: each repair puts a system back as it was just before the failure (as bad as old).");
   if (fam === "regression") {
     out.push(`Covariates scale one ${r.baseline?.name || "Crow-AMSAA"} failure rate up or down for each system. Rates "now" are for each level of the first category, and for a system at the fleet's average covariates (no real system).`);
   }
@@ -46,7 +47,7 @@ export function howWords(r) {
 function Counts({ r, datasetId }) {
   const unit = String(r.unit || "").trim().toLowerCase();
   const rows = [
-    ["Systems", r.subset?.systems?.length ? `${r.subset.systems.join(", ")} (${r.subset.systems.length} of ${r.subset.of})` : r.n_systems],
+    r.trials?.blocks ? ["Blocks", r.trials.blocks.length] : ["Systems", r.subset?.systems?.length ? `${r.subset.systems.join(", ")} (${r.subset.systems.length} of ${r.subset.of})` : r.n_systems],
     ["Failures", r.n_events],
     [r.from_params ? "Horizon" : "Observed to", r.end_of_observation ?? r.horizon, unit, true],
     r.windows && ["Observation windows", r.windows.windows],

@@ -53,7 +53,8 @@
 .ft-life .picker-grid > .picker-seg { grid-column: 1 / -1; justify-self: start; }
 .ft-life .picker-grid > p { grid-column: 1 / -1; margin: 0; }
 .ft-life + .ft-fields { margin-top: var(--space-3); }
-.ft-fields .ctl-group { width: 100%; }
+.ft-fields .ctl-group, .ft-life .picker-grid .ctl-group { width: 100%; }
+.ft-fields .ctl-group.qty > .ctl.qty-num, .ft-life .picker-grid .ctl-group.qty > .ctl.qty-num { flex-grow: 1; }
 .ft-inputs .ft-sec { margin-top: var(--space-6); }
 .ft-quiet { margin: var(--space-2) 0 0; }
 .ft-fixed { display: flex; align-items: center; min-height: var(--control-md); color: var(--text); font-size: var(--fs-14); line-height: var(--lh-14); }
@@ -66,5 +67,14 @@
 /* Spares: how many to hold (a forecast opened from the Explorer): the service level, then the stock per part. */
 .ft-hold { margin: var(--space-4) 0; }
 .ft-hold .table th[scope="row"] { white-space: normal; min-width: 7em; }
-.ft-hold-level { max-width: 34rem; margin-bottom: var(--space-3); }
+.ft-hold-level { max-width: 54rem; margin-bottom: var(--space-3); }
+.ft-runs { flex-direction: column; align-items: flex-start; justify-content: center; }
 .ft-hold .table thead th.num { white-space: normal; }
+/* Parts worked out here: a part's name opens it, and wraps from the left on a phone. The cells sit closer there, so
+   the chance of running out, the hold and the stock are seen without a swipe. */
+.ft-short { margin: var(--space-3) 0; font-size: var(--fs-14); line-height: var(--lh-14); }
+@media (max-width: 720px) {
+  .spares-parts .table :where(th, td) { padding-inline: var(--space-2); }
+}
+.spares-parts th[scope="row"] { white-space: normal; min-width: 8em; }
+.spares-parts th[scope="row"] button { text-align: left; }

@@ -112,6 +112,7 @@
   margin-bottom: var(--space-4);
 }
 .rc-bar .rc-bar-title { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); min-width: 0; overflow-wrap: anywhere; flex: 1 1 200px; }
+.rc-bar .rc-bar-saved { flex: 1 0 100%; margin: 0; }
 .rc-view { min-width: 0; }
 /* Read inside the app, a report's reader is signed in: "Sign in to change this" is for the shared page. */
 .rc-view .sign-in-note { display: none; }

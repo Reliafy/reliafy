@@ -548,14 +548,29 @@ def _p_text(p: float) -> str:
     return f"p = {p:.2g}" if p < 0.01 else f"p = {p:.2f}"
 
 
-def step_curve(km) -> dict:
-    """A non-parametric estimate's step curve from (0, 1), thinned for plotting."""
+def step_curve(km, band: bool = False) -> dict:
+    """A non-parametric estimate's step curve from (0, 1), thinned for plotting. ``band``: with its 90% two-sided
+    ``lower`` and ``upper`` at each point (SurPyval's own, as a non-parametric model's page draws them)."""
     xs = np.concatenate([[0.0], np.asarray(km.x, dtype=float)])
     R = np.concatenate([[1.0], np.asarray(km.R, dtype=float)])
     if xs.size > _CURVE_POINTS:
         idx = np.unique(np.linspace(0, xs.size - 1, _CURVE_POINTS).round().astype(int))
         xs, R = xs[idx], R[idx]
-    return {"x": [float(v) for v in xs], "R": [float(v) for v in R]}
+    out = {"x": [float(v) for v in xs], "R": [float(v) for v in R]}
+    return {**out, **_curve_band(km, xs)} if band else out
+
+
+def _curve_band(km, xs) -> dict:
+    try:
+        with ignore_warnings():
+            ends = np.asarray(km.cb(xs, on="sf", alpha_ci=CI_ALPHA, bound="two-sided"), dtype=float)
+    except Exception:  # noqa: BLE001 - a curve with no band beats no curve
+        left_out("compare_groups._curve_band")
+        return {}
+    if ends.shape != (len(xs), 2):
+        return {}
+    return {k: [None if v is None else min(max(v, 0.0), 1.0) for v in map(_num, ends[:, i])]
+            for i, k in enumerate(("lower", "upper"))}
 
 
 def _median(km) -> Optional[float]:
@@ -653,16 +668,17 @@ def _rate(x, n, failures: int, tl=None) -> dict:
             "ci": [float(v) for v in exact_exponential.rate_interval(info, CI_ALPHA)]}
 
 
-def _weibull(x, c, n, unit: Optional[str], tl=None) -> dict:
+def _weibull(x, c, n, unit: Optional[str], tl=None, tau: Optional[float] = None) -> dict:
     """A plain Weibull of one group's rows, as the fit page gives it: the shape and scale with their 90%
-    two-sided intervals and the B10 with its 90% one-sided lower bound; or ``{"reason"}`` where there's none."""
+    two-sided intervals, the B10 with its 90% one-sided lower bound and the fraction failed by ``tau`` with its
+    90% one-sided upper one, as the Calculator gives it; or ``{"reason"}`` where there's none."""
     rows, roles = {"x": x, "c": c, "n": n}, {"x": "x", "c": "c", "n": "n"}
     if tl is not None:
         rows["tl"], roles["tl"] = np.where(np.isfinite(tl), tl, np.nan), "tl"
-    return weibull_of(pd.DataFrame(rows), roles, int(n[c == 0].sum()), unit)
+    return weibull_of(pd.DataFrame(rows), roles, int(n[c == 0].sum()), unit, tau)
 
 
-def weibull_of(rows: pd.DataFrame, roles: dict, failures: int, unit: Optional[str]) -> dict:
+def weibull_of(rows: pd.DataFrame, roles: dict, failures: int, unit: Optional[str], tau: Optional[float] = None) -> dict:
     """:func:`_weibull` for rows whose columns take the ``roles`` a fit reads."""
     if failures < 2:
         return {"reason": "needs at least 2 failures"}
@@ -678,7 +694,19 @@ def weibull_of(rows: pd.DataFrame, roles: dict, failures: int, unit: Optional[st
     b10 = next((b for b in (fit.get("life") or {}).get("b_lives") or [] if b["label"] == "B10"), {})
     return {"beta": params["beta"]["value"], "beta_ci": params["beta"].get("ci"),
             "alpha": params["alpha"]["value"], "alpha_ci": params["alpha"].get("ci"),
-            "b10": b10.get("value"), "b10_lower": b10.get("lower")}
+            "b10": b10.get("value"), "b10_lower": b10.get("lower"), **_weibull_failed_by(params, fit, tau)}
+
+
+def _weibull_failed_by(params: dict, fit: dict, tau: Optional[float]) -> dict:
+    if tau is None:
+        return {}
+    share = float(-np.expm1(-((tau / params["alpha"]["value"]) ** params["beta"]["value"])))
+    try:
+        upper = fitting.confidence_bounds(fit["functions"]["model_id"], "ff", CI_ALPHA, "upper", at=[tau])["upper"][0]
+    except Exception:  # noqa: BLE001 - no bound beats a wrong one
+        left_out("compare_groups._weibull_failed_by")
+        upper = None
+    return {"failed_by_tau": share, "failed_by_tau_upper": upper}
 
 
 def window(tau: Optional[float], longest: dict) -> tuple[float, str, list[str]]:
@@ -810,9 +838,9 @@ def compare_groups(
             "failed_by_tau": share,
             "failed_by_tau_upper": exact[g]["one_sided"] if exact[g] else _failed_by_upper(kms[g], tau),
             "failed_by_tau_exact": exact[g] is not None,
-            "curve": step_curve(kms[g]),
+            "curve": step_curve(kms[g], band=True),
             "rate": _rate(x[m], n[m], failures, _of(tl, m)),
-            "weibull": _weibull(x[m], c[m], n[m], unit, _of(tl, m)),
+            "weibull": _weibull(x[m], c[m], n[m], unit, _of(tl, m), tau),
         })
         notes += few_failures(g, failures)
 

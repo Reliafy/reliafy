@@ -217,7 +217,7 @@ export function Investigation({ report, editable, onSave, busy, said, next }) {
           </Select>
         </Field>
         <Field label="Root cause" text={rootCause} max={LONG_TEXT}>
-          <TextArea value={rootCause} placeholder="e.g. Misaligned coupling after the last overhaul" onChange={(e) => setRootCause(e.target.value)} />
+          <TextArea value={rootCause} placeholder="e.g. Fan belt fitted too tight at the last service" onChange={(e) => setRootCause(e.target.value)} />
         </Field>
       </div>
       <fieldset className="fr-whys">
@@ -352,7 +352,7 @@ export function Actions({ report, editable, today, members, onAdd, onUpdate, onR
       {editable && form && (
         <div className="rcm-form fr-form fr-add-action">
           <Field label="What will be done" text={what} max={LONG_TEXT}>
-            <TextArea value={what} placeholder="e.g. Replace the coupling and align to 0.05 mm" onChange={(e) => setWhat(e.target.value)} />
+            <TextArea value={what} placeholder="e.g. Fit a new belt and set its tension to 40 N" onChange={(e) => setWhat(e.target.value)} />
           </Field>
           <div className={workOrders ? "fr-modal-row fr-row-3" : "fr-modal-row"}>
             <div><PersonField label="Owner" value={owner} onChange={setOwner} members={members} /></div>
@@ -592,7 +592,7 @@ function NoFaultFound({ onSave, busy }) {
         <TextArea value={finding} placeholder="e.g. Passed every test, no fault found" onChange={(e) => setFinding(e.target.value)} />
       </Field>
       <Field label="How it was tested (optional)" text={tested} max={SHORT_TEXT}>
-        <TextInput value={tested} placeholder="e.g. Depot test set TS-2, with thermal soak" onChange={(e) => setTested(e.target.value)} />
+        <TextInput value={tested} placeholder="e.g. Bench rig 4, switched on cold, then run for two hours" onChange={(e) => setTested(e.target.value)} />
       </Field>
       <div className="actions flex-nowrap items-stretch justify-end">
         <button type="button" className="secondary" disabled={busy || !finding.trim() || tooLong(tested)}

@@ -573,8 +573,9 @@
    scrolls around it) followed by the same results the builder's Calculator
    tab shows. */
 .public-rbd-canvas {
-  height: 56vh;
-  min-height: 320px;
+  /* As tall as its blocks need (--diagram-h, RbdDiagramView.jsx), once they're measured. */
+  height: var(--diagram-h, 56vh);
+  min-height: min(var(--diagram-h, 320px), 320px);
   max-height: 640px;
   border-radius: var(--radius-lg);
   overflow: hidden;
@@ -583,6 +584,8 @@
 }
 .public-rbd-canvas .react-flow__node { cursor: default; }
 .public-rbd-canvas .react-flow__handle { pointer-events: none; }
+/* Along the bottom, in the room the canvas keeps under its blocks: stacked, they covered the first one. */
+.public-rbd-canvas .react-flow__controls { display: flex; }
 .public-rbd-meta {
   display: flex;
   flex-wrap: wrap;
@@ -592,7 +595,7 @@
 .public-rbd-meta b { color: var(--text); font-weight: 600; }
 @media (max-width: 720px) {
   /* A diagram is wide, so on a phone a tall box is mostly blank and pushes the figures off the screen. */
-  .public-rbd-canvas { height: 30vh; min-height: 220px; }
+  .public-rbd-canvas { height: var(--diagram-h, 30vh); min-height: min(var(--diagram-h, 220px), 220px); max-height: 50vh; }
   /* Its zoom buttons would cover the first block: pinch, or open it full screen. */
   .public-rbd-canvas-wrap:not(.is-full) .react-flow__controls { display: none; }
 }

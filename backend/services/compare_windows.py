@@ -129,11 +129,11 @@ def _median(model) -> tuple[Optional[float], Optional[float]]:
     return (float(max(x[k - 1], 0.0)) if k else 0.0), float(x[k])
 
 
-def _weibull(lo, hi, c, n, unit: Optional[str]) -> dict:
+def _weibull(lo, hi, c, n, unit: Optional[str], tau: float) -> dict:
     """The Weibull the fit page gives these windows."""
     frame = pd.DataFrame({"xl": np.where(np.isfinite(lo), lo, np.nan), "xr": np.where(np.isfinite(hi), hi, np.nan),
                           "c": c, "n": n})
-    return cg.weibull_of(frame, {"xl": "xl", "xr": "xr", "c": "c", "n": "n"}, int(round(float(n[c != 1].sum()))), unit)
+    return cg.weibull_of(frame, {"xl": "xl", "xr": "xr", "c": "c", "n": "n"}, int(round(float(n[c != 1].sum()))), unit, tau)
 
 
 def _test(lo, hi, n, lab, scores: str):
@@ -170,7 +170,7 @@ def compare(data: dict, *, order: list, reference: str, tau: Optional[float], un
             "median": late, "median_from": early, "rmst": None, "rmst_lower": None, "rmst_upper": None,
             "failed_by_tau": share, "failed_by_tau_upper": upper, "failed_by_tau_exact": exact is not None,
             "curve": cg.step_curve(curves[g]),
-            "rate": {"watched": None, "value": None, "ci": None}, "weibull": _weibull(lo[m], hi[m], c[m], n[m], unit),
+            "rate": {"watched": None, "value": None, "ci": None}, "weibull": _weibull(lo[m], hi[m], c[m], n[m], unit, tau),
         })
         notes += cg.few_failures(g, failures)
 

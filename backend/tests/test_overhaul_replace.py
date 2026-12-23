@@ -158,6 +158,29 @@ def test_a_unit_thats_never_overhauled_is_replaced_at_the_two_cost_optimum():
     assert two["at_end"] == {"t": 2000.0, "cost_rate": pytest.approx(0.7), "above_pct": pytest.approx(10.68, abs=0.01)}
 
 
+def test_how_far_the_interval_can_move_and_what_sooner_or_later_costs():
+    """Alpha 1000, beta 2, a repair 100 and a replacement 1,000: g(T) = T / 10,000 + 1,000 / T, 0.63246 at
+    3,162.3. Half or twice that interval costs 1.25 times as much; within 1% is where g(T) = 1.01 g*."""
+    m = {"model_id": "crow_amsaa", "params": [1000.0, 2.0]}
+    out = optimal_overhaul_replace(m, cost_repair=100, cost_replace=1000, unit="hours", use_per_year=8000)
+    half, twice = out["either_side"]
+    best = out["best"]
+    assert (half["id"], twice["id"]) == ("half", "twice")
+    assert half["interval"] == pytest.approx(best["interval"] / 2) and twice["interval"] == pytest.approx(best["interval"] * 2)
+    assert half["vs_best_pct"] == pytest.approx(25.0, abs=1e-6) and twice["vs_best_pct"] == pytest.approx(25.0, abs=1e-6)
+    near, g = out["near_best"], 1.01 * best["cost_rate"]
+    # T^2 / 10,000 - g T + 1,000 = 0
+    ends = sorted(np.roots([1e-4, -g, 1000.0]).real)
+    assert near["pct"] == 1.0 and [near["from"], near["to"]] == pytest.approx(ends, rel=1e-6)
+    assert out["use_per_year"] == 8000
+    # An overhaul-and-replace plan has the range at its own number of overhauls, and no half or twice.
+    out = optimal_overhaul_replace(CROW, **COSTS, unit="hours", max_overhauls=4)
+    assert out["either_side"] == [] and out["use_per_year"] is None
+    assert out["near_best"]["from"] < out["best"]["interval"] < out["near_best"]["to"]
+    with pytest.raises(FitError, match="use a year"):
+        optimal_overhaul_replace(m, cost_repair=100, cost_replace=1000, use_per_year=0)
+
+
 def test_a_replacement_cheaper_than_a_repair_is_refused():
     with pytest.raises(FitError, match="more than a repair"):
         optimal_overhaul_replace(CROW, cost_repair=100, cost_replace=50)
@@ -326,6 +349,23 @@ def test_a_saved_replacement_keeps_the_fits_range_and_how_far_past_the_record_it
             assert out["interval_range"]["ci"][0] == pytest.approx(plan["interval_range"]["ci"][0], rel=1e-6)
             assert out["interval_range"]["ci"][1] is None and "no upper end" in out["interval_range"]["reason"]
             assert out["beyond_data"]["times"] == pytest.approx(plan["beyond_data"]["times"], rel=1e-3)
+            # One system, so where its record ends against the interval is said too, and the plan that counts
+            # failures is the same one on both.
+            assert out["at_end"]["t"] == 24000
+            assert out["at_end"]["above_pct"] == pytest.approx(plan["at_end"]["above_pct"], rel=1e-3)
+            assert out["at_end"]["failures"] == 5  # so "at the 9th failure" can be read against the ones it has had
+            counted = next(c for c in out["comparisons"] if c["id"] == "run_to_failure")
+            assert counted["failure_count"] == plan["failure_limit"]["failure_count"]
+            assert counted["cost_rate"] == pytest.approx(plan["failure_limit"]["cost_rate"], rel=1e-3)
+            assert "either" not in out and "repairs_only" not in out
+        # Saved from Plan ahead › Overhaul interval, where the renewal may be either: kept, so it's worded the same.
+        # What repairs alone cost is kept too: the page it's saved from compares the interval with that.
+        either = save({"either": True})
+        assert either["either"] is True
+        assert "An overhaul or a replacement makes it as good as new." in either["assumptions"]
+        assert either["repairs_only"]["horizon"] == pytest.approx(plan["never_overhaul"]["horizon"], rel=1e-3)
+        assert either["repairs_only"]["cost_rate"] == pytest.approx(plan["never_overhaul"]["cost_rate"], rel=1e-3)
+        assert either["repairs_only"]["saving_pct"] == pytest.approx(plan["saving_pct"], rel=1e-3)
         # Downtime is part of each cost, so of the range too: it follows the interval.
         down = save({"downtime_replace": 100, "downtime_cost": 900})
         assert down["interval_range"]["ci"][0] > plan["interval_range"]["ci"][0]

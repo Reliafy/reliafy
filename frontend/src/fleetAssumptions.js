@@ -2,9 +2,9 @@
 // failure, any warranty limit. The forecast's own page and its shared copy (a public link, a report) say it
 // with these words. Also why some saved models aren't in a new forecast's list. Pure functions.
 import { formatDate } from "./dates.js";
-import { formatCount, formatNumber } from "./format.js";
+import { formatCount, formatNumber, roundSig } from "./format.js";
 import { itemsWithoutUsage, laterStart, periodsText } from "./fleetUsage.js";
-import { horizonWords } from "./fleetPeriods.js";
+import { horizonWords, periodStep } from "./fleetPeriods.js";
 import { unitInText } from "./components/unitText.js";
 
 const blank = (v) => v === null || v === undefined || v === "";
@@ -84,13 +84,22 @@ export function itemChanceText(forecast = {}, today) {
   return `The chance a unit fails at least once in the ${horizonWords(forecast, today)}, from its use today.${before}${how}`;
 }
 
+// "1,500 hours of use a month per item"; a use in years, which a shorter period makes a long decimal
+// (0.083333 years a month), by the year: "1 year of use a year per item".
+function perItemText(rate, unit, period, word) {
+  const months = periodStep(period)?.months;
+  const u = String(unit || "").toLowerCase();
+  if (/^years?$/.test(u) && months && months < 12) return `${inUnit(roundSig(rate * (12 / months), 4), unit)} of use a year per item`;
+  return `${inUnit(rate, unit)} of use a ${word} per item`;
+}
+
 export function forecastAssumptions({ settings = {}, items = [], repairable = false, unit = "", today }) {
   const period = String(settings.period_label || "periods");
   const word = period.replace(/s$/i, "");
   const start = laterStart(settings.start_date, today);
   return [
     Number(settings.default_rate) > 0
-      ? `${inUnit(settings.default_rate, unit)} of use a ${word} per item`
+      ? perItemText(Number(settings.default_rate), unit, period, word)
       : items.length > 0 && itemsWithoutUsage(settings, items) === 0 ? "each item at its own rate" : `no usage per ${word} yet`,
     periodsText(settings.periods ?? 12, period),
     start ? `starting ${formatDate(settings.start_date)}` : null,

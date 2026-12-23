@@ -105,13 +105,14 @@ Say what testing scheme the factors were counted under: **one after another
 (staggered)**, which most tables use, or **all at once (non-staggered)**. The
 two count a failure of several members differently, so the same factors mean a
 different share of shared failures. The dialog shows that share as it goes,
-and the group's chip keeps it as its β (5% for factors of 0.95, 0.035 and
-0.015, staggered).
+and the group's chip keeps it as its β (4% for factors of 0.96, 0.025, 0.01 and
+0.005, staggered).
 
-For example, take a 2-out-of-3 level trip whose transmitters each fail 0.4% on
-demand. Independent, the trip fails on 0.0048% of demands. With multiple Greek
-letter factors β 8% and γ 0.35 it fails on 0.046%, and with alpha factors 0.95,
-0.035 and 0.015 on 0.031%. Set the group to split each component's failure
+For example, take a burglar alarm that sounds when any two of its four motion
+sensors see someone, and each sensor misses 1% of the time. Independent, the
+alarm misses 0.0004% of break-ins. With multiple Greek letter factors β 6%, γ 0.4
+and δ 0.5 it misses 0.030%, and with alpha factors 0.96, 0.025, 0.01 and 0.005,
+0.020%. Set the group to split each component's failure
 probability for one demand like this.
 
 The fault tree draws beta-factor groups only. A group with alpha factors (or
