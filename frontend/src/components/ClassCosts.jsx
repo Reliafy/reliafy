@@ -120,7 +120,7 @@ export default function ClassCosts({ position = null, positionId = null, designR
           {field("failure_cost", "A failure costs to put right", "Repair, parts and any damage.")}
           {field("planned_cost", "A planned replacement costs", "Changed before it fails, as planned.")}
           {field("downtime_hours", "A failure keeps it out of use (hours)", null, true)}
-          {field("downtime_rate", "An hour out of use costs", null, true)}
+          {field("downtime_rate", "An hour out of use costs", "Lost work, a hired stand-in. Leave it empty if a failure's cost already covers it.", true)}
           {(problem || said) && (
             <p className={problem || said?.error ? "field-error" : "text-muted sm m-0"} role={problem || said?.error ? "alert" : "status"}>
               {problem || said.text}

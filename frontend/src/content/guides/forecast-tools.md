@@ -150,7 +150,9 @@ A position's **Summary** tab in the Explorer has a **Forecast** section with **C
 **Maintenance** tab, a position, a task or a work package has **Open in ›** in
 its menu: **Optimise**, **Spares forecast**, **Hours forecast** and **Cost
 forecast**. Each opens the tool on that row and everything below it,
-with a line naming where it came from and a link back. There is no form: the
+with a line naming where it came from and a link back to the tab you were on. From
+the menu, pick the position in **From a position in your assets**, over the form:
+it opens the same thing. There is no form: the
 records are the inputs, and the answer is set out **by owner**:
 
 - **Each task** has its own line: how many times it falls due in the horizon
@@ -245,8 +247,9 @@ rigs each have their own, it shows each position's hours instead (up to four
 columns on screen). Where the lives go by distance or a count (door engines on
 a life in km, with the km a week in the operating plan), the table leads with
 the failures and gives each one's **Distance** in the month instead of hours
-nothing goes by. On **Spares** a chart above it shows the failures month by
-month. **Export CSV** saves the table with every column. Nothing
+nothing goes by. On **Spares** a chart higher up shows the failures month by
+month, and on **Hours** the operating hours, with their total first in the
+answer. **Export CSV** saves the table with every column. Nothing
 is written back to the Explorer.
 
 **Operating plan: what if** tries a different way of running without

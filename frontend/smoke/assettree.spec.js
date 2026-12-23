@@ -493,6 +493,7 @@ test("Add a counter… on an asset's Summary says which parts it ages and saves 
       await expect(listed).toContainText("2,900 starts");
       await listed.getByRole("button", { name: /^Add a reading to Starts counter/ }).click();
       const add = page.getByRole("form", { name: "Add a reading to Starts counter" });
+      await expect(add).toContainText("counted from the start of that day");
       await add.getByRole("textbox", { name: "Reading" }).fill("3 100");
       await add.getByLabel("Read on").fill("01/09/2025");
       await add.getByLabel("Read on").press("Tab");
