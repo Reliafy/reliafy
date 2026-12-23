@@ -40,10 +40,10 @@ export function adjustRequest(mode, form) {
   if (mode === "temperature") return temperatureRequest(form || {});
   const v = plain(form);
   if (v == null) {
-    return { waiting: true, error: mode === "life" ? "Enter how many times as long it lasts, e.g. 0.67 or 8." : "Enter a hazard ratio, e.g. 1.5." };
+    return { waiting: true, error: mode === "life" ? "Enter how many times as long it lasts, e.g. 0.67 or 5." : "Enter a hazard ratio, e.g. 1.5." };
   }
   if (!Number.isFinite(v) || v <= 0) {
-    return { error: mode === "life" ? "Enter a number above 0, e.g. 0.67 or 8." : "Enter a hazard ratio above 0, e.g. 1.5 for harsher conditions." };
+    return { error: mode === "life" ? "Enter a number above 0, e.g. 0.67 or 5." : "Enter a hazard ratio above 0, e.g. 1.5 for harsher conditions." };
   }
   if (v < 0.001 || v > 1000) return { error: `Enter a ${mode === "life" ? "number" : "hazard ratio"} between 0.001 and 1,000.` };
   return mode === "life" ? { lifeScale: v } : { hazardRatio: v };

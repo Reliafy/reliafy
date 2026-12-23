@@ -120,14 +120,14 @@ export default function OneShotFields({ value, onChange, unit = "" }) {
       )}
       {how === "count" && (
         <Field size="compact" label="Demands over the mission" help="Works on all of them: its chance to the power of this number.">
-          <TextInput inputMode="numeric" value={count} placeholder="e.g. 42"
+          <TextInput inputMode="numeric" value={count} placeholder="e.g. 30"
                      onChange={(e) => { setCount(e.target.value); emit({ count: e.target.value }); }} />
         </Field>
       )}
       {how === "rate" && (
         <div className="param-fields">
           <Field size="compact" label="Demands">
-            <TextInput inputMode="decimal" value={rate} placeholder="e.g. 40"
+            <TextInput inputMode="decimal" value={rate} placeholder="e.g. 12"
                        onChange={(e) => { setRate(e.target.value); emit({ rate: e.target.value }); }} />
           </Field>
           <Field size="compact" label="Per">
