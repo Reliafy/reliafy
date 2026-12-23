@@ -75,7 +75,7 @@ test("partsCsv: every part with how many go into one, and what the planned tasks
     { id: "p1", level: "SRU", part_number: "CE-42", name: "Coupling element", total: 2, unit: "each", unit_cost: 65 }] };
   const rows = table(partsCsv(structure, skid));
   assert.deepEqual(rows[0], PART_COLUMNS);
-  assert.deepEqual(rows[1], ["LRU", "CPL", "Coupling", "", "2", "each", "", "0", ""]);
+  assert.deepEqual(rows[1], ["LRU", "CPL", "Coupling", "", "2", "each", "", "", "No planned task"]);
   // Two sets, two elements each, once a year.
   assert.deepEqual(rows[2], ["SRU", "CE-42", "Coupling element", "", "2", "each", "65", "4", "Replace coupling"]);
   // With no design to read tasks from the planned use is blank; a task by use has no yearly figure.

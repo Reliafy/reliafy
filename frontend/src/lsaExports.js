@@ -84,7 +84,8 @@ export const PART_COLUMNS = ["Level", "Part number", "Name", "Manufacturer", "Qu
   "Planned use a year in one", "Tasks that use it"];
 
 // structure: a part's (GET /api/maintenance/parts/{id}/structure). tasks: its design's (the task table),
-// null where there's no design to read them from: planned use is then left blank, never 0.
+// null where there's no design to read them from. Planned use is blank, never 0, then and for a part no planned
+// task uses: a 0 read as "none needed", for a pump that is replaced when it fails. "No planned task" says which.
 export function partsCsv(structure, tasks = null) {
   const use = new Map();
   for (const t of tasks || []) {
@@ -100,8 +101,8 @@ export function partsCsv(structure, tasks = null) {
   return toCsv([PART_COLUMNS, ...(structure?.rollup || []).map((p) => {
     const u = use.get(p.id);
     // Only by use, or on an event: used, with no yearly figure to give.
-    const year = !tasks ? "" : u ? (u.year || !u.uncounted ? csvNumber(u.year) : "by use") : 0;
+    const year = !tasks ? "" : u ? (u.year || !u.uncounted ? csvNumber(u.year) : "by use") : "";
     return [p.level || "", p.part_number, p.name || "", p.manufacturer || "", csvNumber(p.total), p.unit || "each",
-      p.unit_cost ?? "", year, u ? [...u.tasks].join("; ") : ""];
+      p.unit_cost ?? "", year, u ? [...u.tasks].join("; ") : tasks ? "No planned task" : ""];
   })]);
 }
