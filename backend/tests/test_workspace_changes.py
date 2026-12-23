@@ -90,6 +90,14 @@ def test_new_and_changed_items_are_the_workspaces_own(client):
     assert [(r["id"], r.get("by")) for r in out["changed"]] == [("skid-diagram", "Bob")]
     assert out["counts"]["items"] == 3
     assert out["sentence"] == "In the last 30 days: 1 item was added and 1 changed."
+    # Its last save says so when it was one's own.
+    put(db, "rbds", "my-diagram", A, ago(minutes=50), ago(minutes=5), updated_by={"uid": A, "name": "Ann"})
+    put(db, "rbds", "just-drawn", A, ago(seconds=50), ago(seconds=20), updated_by={"uid": A, "name": "Ann"})
+    drawn, mine = changes(client)["new"][:2]
+    assert (drawn["id"], drawn["by_you"], "saved_at" in drawn) == ("just-drawn", True, False)
+    # Edited since it was made: the row it's listed on once says when.
+    assert (mine["id"], mine["by_you"], mine["saved_at"][:16]) == ("my-diagram", True, ago(minutes=5).isoformat()[:16])
+    db.rbds.delete_many({"_id": {"$in": ["my-diagram", "just-drawn"]}})
     # A shorter period leaves the five-day-old model out.
     short = changes(client, days=4)
     assert short["new"] == [] and [r["id"] for r in short["changed"]] == ["skid-diagram"]
