@@ -6,8 +6,8 @@ import { useAppConfig } from "../ConfigProvider.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import {
   createReport, deleteReport, draftReportNotes, listReportItems, listReports, renameAltModel, renameDataset,
-  renameDegradationModel, renameFaultTree, renameFleet, renameModel, renameRbd, renameRecurrentModel,
-  renameStrategyAnalysis, updatePrediction, updateReport,
+  renameDegradationModel, renameFaultTree, renameFleet, renameMaintainabilityPrediction, renameModel, renameRbd,
+  renameRecurrentModel, renameStrategyAnalysis, updatePrediction, updateReport,
 } from "../api.js";
 import { changedText, renamePrompt } from "../confirm.js";
 import { formatDate, formatDateTime } from "../dates.js";
@@ -36,6 +36,7 @@ const RENAME = {
   rbds: renameRbd,
   fault_trees: renameFaultTree,
   reliability_predictions: (id, name) => updatePrediction(id, { name }),
+  maintainability_predictions: renameMaintainabilityPrediction,
   strategy_analyses: renameStrategyAnalysis,
   fleets: renameFleet,
   datasets: renameDataset,

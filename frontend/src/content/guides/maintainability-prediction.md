@@ -92,8 +92,8 @@ availability and the MTBF behind it.
 
 Below it:
 
-- **Where the repair time goes**: each element's share of Mct across every
-  line. If most of it is *Access*, the design needs better access, not faster
+- **Where the repair time goes**, when at least one repair is split into its
+  elements: each element's share of Mct across every line. If most of it is *Access*, the design needs better access, not faster
   technicians.
 - **What takes the time**: the lines, largest share first, with the running
   total. The top few lines are where a shorter repair, or a more reliable part,

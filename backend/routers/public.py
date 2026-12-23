@@ -110,7 +110,8 @@ def revoke_link(
 # Detail handlers per collection, replayed under the guest ctx. Imported
 # lazily inside the endpoint to avoid circular imports at module load.
 def _detail_handler(collection: str):
-    from backend.routers import alt, degradation, fault_trees, fleet, models, predictions, rbds, recurrent, strategy
+    from backend.routers import (
+        alt, degradation, fault_trees, fleet, maintainability, models, predictions, rbds, recurrent, strategy)
 
     return {
         "models": models.get_model,
@@ -124,6 +125,7 @@ def _detail_handler(collection: str):
         "alt_models": alt.get_model,
         "fault_trees": fault_trees.get_fault_tree,
         "reliability_predictions": predictions.get_prediction,
+        "maintainability_predictions": maintainability.get_prediction,
     }[collection]
 
 

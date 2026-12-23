@@ -29,6 +29,10 @@ test.beforeAll(async ({ request }) => {
   const firstId = async (path, key) => (await (await request.get(path)).json())[key][0].id;
   const treeId = await firstId("/api/fault-trees", "fault_trees");
   const predictionId = await firstId("/api/predictions", "predictions");
+  const repair = await request.post("/api/maintainability/predictions", { data: {
+    name: "Smoke share — booster pump repairs",
+    inputs: { lines: [{ name: "Pump", quantity: 2, failure_rate: 135, mttr: 4 }, { name: "Coupling", quantity: 2, failure_rate: 15, mttr: 1.5 }] } } });
+  expect(repair.ok(), `maintainability: ${await repair.text()}`).toBeTruthy();
   const report = await request.post("/api/reports", {
     data: {
       title: "Smoke share — November review", author: "Smoke test",
@@ -37,6 +41,7 @@ test.beforeAll(async ({ request }) => {
         { collection: "alt_models", artifact_id: "sample-alt-fluid" },
         { collection: "fault_trees", artifact_id: treeId },
         { collection: "reliability_predictions", artifact_id: predictionId },
+        { collection: "maintainability_predictions", artifact_id: (await repair.json()).id },
       ],
     },
   });
@@ -107,7 +112,7 @@ test("a shared diagram leads with its answer, and its Share says the time a link
 test("a shared report opens with every kind it holds", async ({ page, problems }) => {
   await open(page, `/p/${reportToken}`);
   await expect(page.getByRole("heading", { name: "Smoke share — November review" })).toBeVisible();
-  for (const kind of ["Non-repairable model", "Accelerated life model", "Fault tree", "Reliability prediction"]) {
+  for (const kind of ["Non-repairable model", "Accelerated life model", "Fault tree", "Reliability prediction", "Maintainability prediction"]) {
     await expect(page.locator(".report-section-kind", { hasText: kind })).toBeVisible();
   }
   await expect(page.getByText(/^Top event probability/).first()).toBeVisible();

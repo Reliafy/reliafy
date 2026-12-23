@@ -122,7 +122,7 @@ export function renameItem(list, item, name) {
 // Collections a report's items come from that can be renamed from the picker.
 export const RENAMABLE = new Set([
   "models", "recurrent_models", "alt_models", "degradation_models", "rbds", "fault_trees",
-  "reliability_predictions", "strategy_analyses", "fleets", "datasets",
+  "reliability_predictions", "maintainability_predictions", "strategy_analyses", "fleets", "datasets",
 ]);
 
 // Reports' address for one report (#30): ``?open=<id>`` shows it as readers

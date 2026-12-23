@@ -52,6 +52,7 @@ ITEM_KINDS = {
     "rbds": "Block diagram",
     "fault_trees": "Fault tree",
     "reliability_predictions": "Reliability prediction",
+    "maintainability_predictions": "Maintainability prediction",
     "strategy_analyses": "Strategy analysis",
     "fleets": "Fleet forecast",
     "datasets": "Dataset",

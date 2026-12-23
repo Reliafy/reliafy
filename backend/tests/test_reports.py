@@ -43,6 +43,7 @@ REPORT_ONLY = {
     "alt_models": "sample-alt-fluid",
     "fault_trees": None,
     "reliability_predictions": None,
+    "maintainability_predictions": None,
 }
 
 
@@ -337,6 +338,9 @@ def test_report_only_kinds_render_in_a_report(client):
         "fault_trees": lambda: client.post("/api/fault-trees", json={"name": "Water supply", "tree": tree}),
         "reliability_predictions": lambda: client.post("/api/predictions", json={
             "name": "Box", "inputs": {"lines": lines, "environment": "GF"}}),
+        "maintainability_predictions": lambda: client.post("/api/maintainability/predictions", json={
+            "name": "Skid", "inputs": {"lines": [{"name": "Pump", "quantity": 2, "failure_rate": 135, "mttr": 4},
+                                                 {"name": "Coupling", "quantity": 2, "failure_rate": 15, "mttr": 1.5}]}}),
     }
     ids = {}
     for coll, sid in REPORT_ONLY.items():
@@ -349,7 +353,7 @@ def test_report_only_kinds_render_in_a_report(client):
     rep = _report(client, [{"collection": c, "artifact_id": i} for c, i in ids.items()])
     assert rep.status_code == 200, rep.text
     assert [s["kind"] for s in rep.json()["sections"]] == [
-        "Accelerated life model", "Fault tree", "Reliability prediction"]
+        "Accelerated life model", "Fault tree", "Reliability prediction", "Maintainability prediction"]
     page = _view(client, _link(client, rep.json()["id"])["token"]).json()["artifact"]
     by_coll = {s["collection"]: s for s in page["sections"]}
     for coll in REPORT_ONLY:
@@ -359,6 +363,8 @@ def test_report_only_kinds_render_in_a_report(client):
     assert tree["analysis_error"] is None and 0 < tree["analysis"]["top_event_probability"] < 1
     assert tree["analysis"]["cut_sets"]["count"] > 0 and "tree" not in tree
     assert by_coll["reliability_predictions"]["artifact"]["results"]
+    # (270 × 4 + 30 × 1.5) ÷ 300 hours.
+    assert by_coll["maintainability_predictions"]["artifact"]["results"]["mct"] == pytest.approx(3.75)
     assert "owner_id" not in set(_strings(page))
 
     # Still no link of their own.
