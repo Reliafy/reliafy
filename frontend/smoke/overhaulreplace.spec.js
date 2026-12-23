@@ -184,7 +184,7 @@ test("overhaul and replace: a cheaper plan is said as a share of the best plan's
   await page.getByRole("button", { name: "Calculate", exact: true }).click();
   // Overhaul only at about 37.34 an hour against the best plan's 39.31: 5.0% less, never "5.3%".
   const summary = page.locator(".result-summary").first();
-  await expect(summary).toContainText("Cheaper still, outside the plans searched: overhaul only, never replace. It costs 5.0% less.");
+  await expect(summary).toContainText(/A plan with a lower cost rate, outside those searched: overhaul only, never replace\. \$37\.34 per hour, 5\.0% less than this plan\./);
   const table = page.locator(".or-scroll .table").first();
   await expect(table.getByRole("columnheader", { name: "Against this plan" })).toBeVisible();
   await expect(table.getByRole("row", { name: /Overhaul only, never replace/ })).toContainText("costs 5.0% less");

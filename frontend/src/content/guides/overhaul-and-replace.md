@@ -71,7 +71,8 @@ The chart shows the cost rate against the overhaul interval for no overhauls
 each at its own best:
 
 - **Run to failure**: repair each failure and replace the unit at the n-th
-  failure (the best n), with no planned work.
+  failure (the best n), with no planned work. Its interval, marked ≈, is when
+  that failure comes, on average.
 - **Overhaul only, never replace.**
 - **Replace only, no overhauls.**
 

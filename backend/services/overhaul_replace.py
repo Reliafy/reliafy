@@ -339,18 +339,23 @@ def _repair_forever(model, rep, cr: float) -> dict[str, Any]:
 def _run_to_failure(model, cr: float, cp: float) -> dict[str, Any]:
     """Repair each failure and replace at the n-th (the best n): RePyability's failure-limit
     policy with the replacement as the renewal. A replacement no dearer than a repair means
-    replacing at every failure."""
+    replacing at every failure. ``expected_time``: when that failure comes, on average, so the plan
+    can be read beside one that replaces at a time."""
     out: dict[str, Any] = {"id": "run_to_failure", "label": "Run to failure: repair, then replace at a failure"}
     try:
         with np.errstate(all="ignore"):
             if cp <= cr:
                 rep = _unit(model, cp * 0.5, cp) if cp > 0 else None
                 t1 = float(rep.expected_time_to_nth_failure(1)) if rep is not None else math.nan
-                out.update(failure_count=1, cost_rate=cp / t1 if t1 > 0 else None)
+                out.update(failure_count=1, cost_rate=cp / t1 if t1 > 0 else None,
+                           expected_time=t1 if t1 > 0 and math.isfinite(t1) else None)
             else:
                 rep = _unit(model, cr, cp)
                 p = rep.optimal_failure_limit_policy()
-                out.update(failure_count=int(p.failure_count), cost_rate=float(p.cost_rate))
+                n = int(p.failure_count)
+                at = float(rep.expected_time_to_nth_failure(n))
+                out.update(failure_count=n, cost_rate=float(p.cost_rate),
+                           expected_time=at if math.isfinite(at) else None)
     except (ValueError, ArithmeticError) as exc:
         out.update(cost_rate=None, reason=f"No long-run cost: {exc}")
     return out

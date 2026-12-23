@@ -1,5 +1,6 @@
 import "./OverhaulReplace.css";
 import { CardHeader } from "./ui/Card.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 import Plot from "./Plot.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { formatNumber, formatWithUnit } from "../format.js";
@@ -40,6 +41,7 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
   const cheaper = (result.comparisons || []).find((c) => c.id === result.cheaper) || null;
   // "Run to failure: repair, then replace at the 13th failure".
   const planOf = (c) => (c.failure_count ? c.label.replace(/at a failure$/, `at the ${ordinal(c.failure_count)} failure`) : c.label);
+  const timed = (result.comparisons || []).some((c) => c.expected_time != null);
   // Every other plan against this one, as a % of this plan's cost rate (from the rates, so a saved
   // analysis from before reads the same way).
   const vsBest = (c) => vsBestPct(c?.cost_rate, best.cost_rate);
@@ -69,7 +71,10 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
           { label: "Repairs per replacement cycle", value: `≈ ${formatNumber(best.repairs_per_cycle)}` },
         ]}
       >
-        {cheaper ? <>{only ? "Cheaper still" : "Cheaper still, outside the plans searched"}: {lowerFirst(planOf(cheaper).replace(/^Run to failure: /, ""))}. It {vsBestWords(vsBest(cheaper))}.</> : null}
+        {/* Labelled figures: the plan, when its failure comes, its cost rate and that against this plan's. */}
+        {cheaper ? <>A plan with a lower cost rate{only ? "" : ", outside those searched"}: {lowerFirst(planOf(cheaper).replace(/^Run to failure: /, ""))}
+          {cheaper.expected_time != null ? `, about ${formatWithUnit(cheaper.expected_time, ut)} in` : ""}.{" "}
+          <b>{rate(cheaper.cost_rate)}</b>, {vsBestWords(vsBest(cheaper)).replace(/^costs /, "")} than this plan.</> : null}
       </ResultSummary>
       {(result.warnings || []).filter((w) => !cheaper || !w.includes(cheaper.label)).map((w) => (
         <p key={w} className="text-muted" role="note">! {w}</p>
@@ -81,14 +86,14 @@ export default function OverhaulReplaceResult({ result, name = null, actions = n
       <CardHeader level={3} spaced title="Against the other plans" />
       <div className="maint-scroll or-scroll">
         <table className="table table-numbers">
-          <thead><tr><th scope="col">Plan</th><th scope="col">Interval{u}</th><th scope="col" className="num">Cost rate</th><th scope="col" className="num">Against this plan</th></tr></thead>
+          <thead><tr><th scope="col">Plan</th><th scope="col">Interval{u}{timed && <> <ColumnTip about="Interval">≈ is when that failure comes, on average</ColumnTip></>}</th><th scope="col" className="num">Cost rate</th><th scope="col" className="num">Against this plan</th></tr></thead>
           <tbody>
             <tr className="or-best"><th scope="row">This plan: {best.overhauls ? `overhaul every X, replace after ${best.overhauls}` : only ? "replace at the best interval" : "replace every X"}</th>
               <td>{formatNumber(best.interval)}</td><td className="num">{rate(best.cost_rate)}</td><td className="num">—</td></tr>
             {(result.comparisons || []).map((c) => (
               <tr key={c.id}>
                 <th scope="row">{planOf(c)}</th>
-                <td>{c.interval != null ? formatNumber(c.interval) : "—"}</td>
+                <td>{c.interval != null ? formatNumber(c.interval) : c.expected_time != null ? `≈ ${formatNumber(c.expected_time)}` : "—"}</td>
                 <td className="num">{c.cost_rate != null ? rate(c.cost_rate) : c.reason || "—"}</td>
                 <td className="num">{vsBestWords(vsBest(c))}</td>
               </tr>

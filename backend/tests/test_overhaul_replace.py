@@ -141,8 +141,13 @@ def test_a_unit_thats_never_overhauled_is_replaced_at_the_two_cost_optimum():
     by = {c["id"]: c for c in out["comparisons"]}
     assert set(by) == {"run_to_failure", "now"}
     assert by["now"]["cost_rate"] == pytest.approx(0.7) and by["now"]["vs_best_pct"] == pytest.approx(10.68, abs=0.01)
-    # Replacing at the 10th failure is a little cheaper here: said, with nothing about overhauls.
+    # Replacing at the n-th failure is a little cheaper here: said, with nothing about overhauls. For a power
+    # law the n-th comes, on average, at alpha Gamma(n + 1/beta) / Gamma(n).
     assert out["cheaper"] == "run_to_failure"
+    rtf = by["run_to_failure"]
+    n = rtf["failure_count"]
+    assert rtf["expected_time"] == pytest.approx(1000 * math.exp(math.lgamma(n + 0.5) - math.lgamma(n)), rel=1e-6)
+    assert rtf["cost_rate"] == pytest.approx((100 * (n - 1) + 1000) / rtf["expected_time"], rel=1e-6)
     said = " ".join([out["sentence"], *out["warnings"], *out["assumptions"]])
     assert "overhaul-and-replace" not in said and "not discounted" in said
     assert out["costs"]["overhaul"] is None and len(out["by_overhauls"]) == 1
