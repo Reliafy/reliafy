@@ -798,6 +798,24 @@ test("targets for a diagram with no block data", async ({ page, problems }) => {
   await expect(page.getByText(/these have no life yet: Component 1, Component 2\./)).toBeVisible();
   // The table on show was the other method's.
   await expect(page.locator(".rbd-targets-result")).toContainText("The settings have changed since: allocate again to update.");
+  // One block bought in at a fixed 98%, the other still empty: the time is still asked for, and with none
+  // typed there's no mean life (it was worked out over one hour, unsaid).
+  await page.getByRole("tab", { name: "Builder" }).click();
+  await page.locator(".react-flow__node-component").first().dblclick();
+  await page.getByRole("dialog").getByText("Fixed reliability", { exact: true }).click();
+  await page.getByRole("textbox", { name: /^Chance it works/ }).fill("99.8%");
+  await page.getByRole("dialog").getByRole("button", { name: "Save block" }).click();
+  await page.getByRole("tab", { name: "Targets" }).click();
+  await page.getByRole("combobox", { name: "Method" }).click();
+  await page.getByRole("option", { name: "Equal" }).click();
+  const time = page.getByRole("spinbutton", { name: /^Mission time/ });
+  await time.fill("");
+  await page.getByRole("button", { name: "Allocate" }).click();
+  await expect(page.locator(".rbd-targets-result tbody tr")).toHaveCount(2);
+  await expect(page.locator(".rbd-targets-result")).not.toContainText("As a mean life");
+  await time.fill("500");
+  await page.getByRole("button", { name: "Allocate" }).click();
+  await expect(page.locator(".rbd-targets-result tbody tr", { hasText: "Component 2" })).toContainText(/\d{2,3},\d00/);
   await expectHealthy(page, problems, { label: "targets with no block data" });
 });
 
