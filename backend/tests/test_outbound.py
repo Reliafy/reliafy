@@ -16,12 +16,13 @@ from backend.tests.test_oauth_cimd_limits import HOST, _self_signed
 @pytest.mark.parametrize("ip", [
     "10.0.0.1", "172.16.5.4", "192.168.1.1", "127.0.0.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "224.0.0.1",
     "255.255.255.255", "192.0.2.1", "198.18.0.1", "::1", "::", "fe80::1", "fe80::1%eth0", "fc00::1", "ff02::1",
-    "::ffff:10.0.0.1", "::ffff:127.0.0.1", "64:ff9b::a9fe:a9fe", "2002:7f00:1::", "2001:0:4136:e378:8000:63bf:3fff:fdd2"])
+    "::ffff:10.0.0.1", "::ffff:127.0.0.1", "64:ff9b::a9fe:a9fe", "2002:7f00:1::", "2001:0:4136:e378:8000:63bf:3fff:fdd2",
+    "fec0::1", "feff:ffff::1", "192.88.99.1", "192.88.99.255", "::ffff:192.88.99.1"])
 def test_addresses_that_arent_public(ip):
     assert outbound.public_ip(ip) is False
 
 
-@pytest.mark.parametrize("ip", ["8.8.8.8", "93.184.216.34", "2606:4700:4700::1111", "::ffff:8.8.8.8"])
+@pytest.mark.parametrize("ip", ["8.8.8.8", "93.184.216.34", "192.88.98.1", "192.88.100.1", "2606:4700:4700::1111", "::ffff:8.8.8.8"])
 def test_public_addresses(ip):
     assert outbound.public_ip(ip) is True
 
@@ -37,7 +38,9 @@ def test_public_addresses(ip):
     ("https://db.internal/", "public internet"), ("https://intranet/", "public internet"),
     ("https://10.0.0.8/", "public internet"), ("https://127.0.0.1:8443/", "public internet"),
     ("https://[::1]/", "public internet"), ("https://[::ffff:192.168.0.1]/", "public internet"),
-    ("https://2130706433/", "public internet"), ("https://127.1/", "public internet")])
+    ("https://2130706433/", "public internet"), ("https://127.1/", "public internet"),
+    ("https://0x7f.1/", "public internet"), ("https://0x7f.0.0.0x1/", "public internet"),
+    ("https://tool.example.0x1/", "public internet"), ("https://0177.0.0.01./", "public internet")])
 def test_addresses_refused_as_written(url, why):
     with pytest.raises(outbound.Refused, match=why):
         outbound.clean_url(url)
@@ -49,6 +52,7 @@ def test_an_address_is_tidied():
     assert outbound.clean_url("https://example.com:443/a") == "https://example.com/a"
     assert outbound.clean_url("https://example.com:8443/a") == "https://example.com:8443/a"
     assert outbound.clean_url("https://bücher.example/") == "https://xn--bcher-kva.example/"
+    assert outbound.clean_url("https://1.2.tools4u.example/") == "https://1.2.tools4u.example/"  # digits before the last part
 
 
 def _answers(monkeypatch, *ips):

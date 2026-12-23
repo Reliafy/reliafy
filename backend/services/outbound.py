@@ -36,6 +36,7 @@ MAX_ADDRESSES = 3        # of a host's addresses, tried in turn when one can't b
 NOT_PUBLIC = "That address isn't on the public internet. Give an https address other systems can reach."
 _LOCAL_NAMES = ("localhost", "local", "internal", "intranet", "lan", "home", "corp", "localdomain")
 _NAT64 = ipaddress.ip_network("64:ff9b::/96")
+_RELAY_6TO4 = ipaddress.ip_network("192.88.99.0/24")
 
 
 class Refused(ValueError):
@@ -65,9 +66,11 @@ def public_ip(ip: str) -> bool:
     ``ip`` isn't an address at all."""
     addr = ipaddress.ip_address(ip.split("%", 1)[0])
     if isinstance(addr, ipaddress.IPv6Address):
-        if addr.sixtofour is not None or addr.teredo is not None:
-            return False  # tunnels to an IPv4 address: retired, and never a web address
+        if addr.sixtofour is not None or addr.teredo is not None or addr.is_site_local:
+            return False  # tunnels to an IPv4 address, and a site's own: retired, and never a web address
         addr = _stands_for(addr) or addr
+    if addr in _RELAY_6TO4:
+        return False  # retired with the tunnels it was for
     return addr.is_global and not (addr.is_multicast or addr.is_reserved or addr.is_loopback
                                    or addr.is_link_local or addr.is_private or addr.is_unspecified)
 
@@ -107,7 +110,9 @@ def clean_url(url) -> str:
             name = host.encode("idna").decode("ascii")
         except UnicodeError:
             raise Refused("The address's host name isn't valid.") from None
-        if "." not in name or name.rsplit(".", 1)[-1] in _LOCAL_NAMES or name.replace(".", "").isdigit():
+        last = name.rsplit(".", 1)[-1]
+        # No top-level domain starts with a digit: that's an IP address written another way (0x7f.1).
+        if "." not in name or last in _LOCAL_NAMES or last[:1].isdigit():
             raise Refused(NOT_PUBLIC) from None
     if port == 0:
         raise Refused("The address's port isn't valid.")
