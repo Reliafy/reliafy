@@ -412,7 +412,9 @@ discount_rate); capacities the production availability; scheduled replacements o
 (unplanned and planned: unavailability, share, hours_a_year; its method). The Monte-Carlo simulation adds only the spread \
 (percentiles, P(no outage) where no_stoppage isn't exact, criticality; from current_state the time to the next \
 failure; downtime_risk (every simulation): the window's downtime, mean, 90% band and p90 (the worst 1 window in 10), its cost and P(above costs.downtime_threshold) once set; \
-contract: P(a period meets costs.contract's target) and the expected penalty per period) and is Pro; it runs \
+contract: P(a period meets costs.contract's target) and the expected penalty per period, both counting the hours \
+the system is up; with capacities, hours with any output, and contract.output has the same chance counted on \
+output: the share of the demand, or of full output, delivered. Say which one you quote) and is Pro; it runs \
 only where a figure needs it unless simulate=true. A saved result is served when one matches. When a response \
 says figures are simulation-only (e.g. one crew for wear-out lives), say so; offer rbd_export_python to run it \
 locally. summary_only gives the headline figures.

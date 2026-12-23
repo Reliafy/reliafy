@@ -79,6 +79,11 @@ under Production, ranks the blocks by output: one inverter down for 2.6% of
 the time is 150 kW short each time. Use it when output is what you are paid
 for.
 
+The average can meet a guaranteed output that single years miss. **Guaranteed
+output or availability**, in the answer, takes the target, and the simulation
+then gives the chance a year's output falls below it. See
+[check an availability guarantee](/guides/availability-guarantee).
+
 On a non-repairable diagram the section reads the capacity at a time (**At
 time**) instead: the chance the demand is fully met then, and the average
 output.

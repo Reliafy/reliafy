@@ -8,6 +8,7 @@ import { formatNumber, roundSig } from "../format.js";
 import { keepTab, tabSettings } from "../tabSettings.js";
 import { sameAtAnyTime } from "../oneShot.js";
 import { csvFileName } from "../csv.js";
+import { hasCapacity } from "../rbdCapacity.js";
 import CsvButton from "./CsvButton.jsx";
 import RbdEmptyState from "./RbdEmptyState.jsx";
 import Select from "./Select.jsx";
@@ -265,7 +266,10 @@ export default function RbdTargets({ graph, onBuild, needsLife = [], kept = null
     <div className="rbd-targets">
       <p className="text-muted rbd-targets-intro">
         Set a target for the whole system and see what each block needs to meet it. Exact, and free.
-        {repairable && <> To check a guarantee month by month, use <b>Guaranteed availability</b> on the Calculator tab.</>}
+        {repairable && (hasCapacity(graph)
+          ? <> The target here is the share of time with any output in the long run, not the share of the output. To check
+              a guarantee on output or on hours, month by month, use <b>Guaranteed output or availability</b> on the Calculator tab.</>
+          : <> To check a guarantee month by month, use <b>Guaranteed availability</b> on the Calculator tab.</>)}
       </p>
 
       <div className="calc-controls rbd-targets-controls">

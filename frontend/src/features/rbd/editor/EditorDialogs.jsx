@@ -14,6 +14,7 @@ import RbdCostsModal from "../../../components/RbdCostsModal.jsx";
 import RbdCrewsModal from "../../../components/RbdCrewsModal.jsx";
 import { BLOCK_TYPES } from "../../../components/RbdNodes.jsx";
 import { blockName, connectTargets } from "../../../rbdBuilderOps.js";
+import { hasCapacity } from "../../../rbdCapacity.js";
 import { treeRow } from "../../../rbdTreePlan.js";
 import ConnectToModal from "./ConnectToModal.jsx";
 import { SAMPLE_SUFFIX, policyFields } from "./constants.js";
@@ -130,6 +131,7 @@ export default function EditorDialogs({
       {(modal === "costs" || modal === "contract") && (
         <RbdCostsModal
           only={modal === "contract" ? "contract" : null}
+          capacities={hasCapacity({ nodes })}
           initial={diagramCosts}
           unit={rbdUnit}
           onClose={() => setModal(null)}

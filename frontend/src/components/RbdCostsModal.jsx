@@ -21,8 +21,9 @@ import { contractFieldsMissing, costsFromForm, isBlank, nonNegative } from "../r
 const CALENDAR = /^(s|secs?|seconds?|mins?|minutes?|h|hrs?|hours?|d|days?|wks?|weeks?|mo|mths?|months?|y|yrs?|years?)$/i;
 
 // ``only="contract"``: opened from the Calculator to check a guaranteed availability: the contract's
-// fields alone, the other costs kept as they are.
-export default function RbdCostsModal({ initial, unit, onClose, onSubmit, only = null }) {
+// fields alone, the other costs kept as they are. ``capacities``: the blocks have them, so the target is
+// counted on output as well as on hours, and the window says so.
+export default function RbdCostsModal({ initial, unit, onClose, onSubmit, only = null, capacities = false }) {
   const [rate, setRate] = useState(initial?.downtime_rate ?? "");
   const [horizon, setHorizon] = useState(initial?.horizon ?? "");
   const [discount, setDiscount] = useState(initial?.discount_rate ?? "");
@@ -47,7 +48,7 @@ export default function RbdCostsModal({ initial, unit, onClose, onSubmit, only =
   const submit = () => onSubmit(costsFromForm({ rate, horizon, discount, threshold, contract }));
 
   return (
-    <FormModal title={target ? "Guaranteed availability" : "Diagram costs"} submitLabel={target ? "Set target" : "Set costs"} canSubmit={valid}
+    <FormModal title={!target ? "Diagram costs" : capacities ? "Guaranteed output or availability" : "Guaranteed availability"} submitLabel={target ? "Set target" : "Set costs"} canSubmit={valid}
                missing={valid ? null : `Fix the ${target ? "figures" : "costs"} listed above to set them.`}
                note={target ? "Then calculate again and run the simulation." : "Block costs: double-click a block."}
                onClose={onClose} onSubmit={submit}>
@@ -74,12 +75,17 @@ export default function RbdCostsModal({ initial, unit, onClose, onSubmit, only =
       <div className="ds-section-h mt-3">Availability contract</div>
       </>}
       <p className="text-muted sm mt-0">
-        A target availability over each period (a contract month, say), with an optional penalty for every
+        A target {capacities ? "" : "availability "}over each period (a contract month, say), with an optional penalty for every
         percentage point short. The Calculator's simulation gives the chance a period meets it and the chance it
         falls below, and the expected penalty when there is one. All optional.
       </p>
+      <p className="text-muted sm mt-0">
+        {capacities
+          ? "The blocks have capacities, so the target is counted twice: by output, the share of the demand (or of the full output) a period delivers, and by hours, where any output counts as up. The penalty and bonus go by hours."
+          : "The target is the share of the hours the system is up."}
+      </p>
       <div className="param-fields">
-        <Field label="Target availability" help="% · e.g. 95" size="compact">
+        <Field label={capacities ? "Target output or availability" : "Target availability"} help={capacities ? "% of the output, and of the hours · e.g. 95" : "% of the hours up · e.g. 95"} size="compact">
           <TextInput type="number" inputMode="decimal" step="any" min="0" max="100" value={contract.target ?? ""} placeholder="—" onChange={setTerm("target")} />
         </Field>
         <Field label={costLabel("Penalty per point short", workspaceCurrency())} help="optional: per percentage point, per period" size="compact">

@@ -51,7 +51,31 @@ Each month starts from the same state: every block new, or the blocks' states
 today with **As of now** ticked. The number a year takes every month as like that
 one.
 
-## 4. Price it, or change it
+## 4. A guarantee on output or energy
+
+With no capacities on the blocks, the target counts the hours the system is up.
+A solar farm with one inverter of four down is up, but short of power, so a
+contract on energy needs the output counted instead.
+
+1. Give each block its **Capacity**, as in
+   [Measure production, not just uptime](/guides/production-availability).
+2. Set the target on the **Guaranteed output or availability** line and run the
+   simulation as above.
+
+The answer then has two chances, each saying what it counts:
+
+- **Chance a year falls below 97%, by output**: what the year delivers, as a
+  share of the demand (of the full output with no demand set). An hour at half
+  output counts as half.
+- **Chance a year falls below 97%, by hours**: the hours with any output at all.
+  An hour at half output counts in full.
+
+They can be far apart. Four inverters failing every 4,380 hours and repaired in
+66.7, feeding a transformer that fails every 43,800 hours and is repaired in
+87.8, miss 97% in about 8.4% of years by output and about 1.2% by hours. A
+penalty is priced on the hours.
+
+## 5. Price it, or change it
 
 - With a **Penalty per point short**, the answer adds the expected penalty a
   month and its 95th percentile.
@@ -63,4 +87,5 @@ one.
 ## Next
 
 - [Repairable systems and availability](/guides/repairable-availability)
+- [Measure production, not just uptime](/guides/production-availability)
 - [Costs, intervals and what to improve](/guides/rbd-costs-and-intervals)

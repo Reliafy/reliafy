@@ -262,6 +262,12 @@ def analyze_availability(
                                                            bool(antithetic), sim_overrides, seed=seed)
                 if contract is not None:
                     extras["contract"] = contract
+                    # With capacities, the same target counted on output beside the hours.
+                    made = rbd_downtime_risk.contract_output(
+                        graph, resolve_model, state, contract, sim_overrides, seed=seed,
+                        budget=float(time_budget_s) if quick else None)
+                    if made is not None:
+                        contract["output"] = made
         except AnalysisError as exc:
             extras["downtime_risk_error"] = str(exc)
         except Exception:  # noqa: BLE001 - never lose the availability result

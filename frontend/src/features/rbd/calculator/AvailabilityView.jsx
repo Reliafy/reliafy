@@ -27,8 +27,8 @@ import { pctOf, headlineMethod, hoursText, weakestLink, methodLine, noDowntimeTe
 import { DowntimeBars, AvailabilityChart, SimulatedChart } from "./AvailabilityCharts.jsx";
 import { AnswerCard, SifAnswer, AtTimeAnswer } from "./AvailabilityAnswers.jsx";
 import { SimulationActions, QuickTag } from "./SimulationActions.jsx";
-import { outputAnswer } from "../../../rbdCapacity.js";
-import { contractAnswer } from "../../../rbdDowntimeRisk.js";
+import { hasCapacity, outputAnswer } from "../../../rbdCapacity.js";
+import { contractAnswers, contractRoutes } from "../../../rbdDowntimeRisk.js";
 import { meanMovesText } from "../../../rbdImportance.js";
 
 // Per-block importance columns for a repairable diagram. Birnbaum / share of
@@ -161,22 +161,27 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
   // A guaranteed availability in each period (graph.costs.contract): its answer here once
   // simulated; until then why the simulation is needed, or the way to set one.
   const guarantee = Number(graph?.costs?.contract?.target) || null;
-  const met = contractAnswer(result.contract, unit, hpu);
-  const each = !safety && (met ? {
-    label: met.label,
-    value: <><b>{met.value}</b><span className="text-muted sm"> {met.detail}</span></>,
-  } : guarantee && !hasSim ? {
+  // With capacities it has two answers, on output and on hours: each row says which.
+  const capacities = !safety && (!!made || !!result.contract?.output || hasCapacity(graph));
+  const met = contractAnswers(result.contract, unit, hpu, { capacities });
+  const each = safety ? [] : met.length ? met.map((m) => ({
+    label: m.label,
+    value: m.note ? <span className="text-muted">{m.note}</span>
+      : <><b>{m.value}</b><span className="text-muted sm"> {m.detail}</span></>,
+  })) : [guarantee && !hasSim ? {
     label: `Periods below ${formatNumber(guarantee, { sig: 4 })}%`,
     value: (
       <>
-        <span className="text-muted">The average can meet a target while single periods miss it. The simulation counts them.</span>
+        <span className="text-muted">
+          The average can meet a target while single periods miss it. The simulation counts them{capacities && ", by output and by hours with any output"}.
+        </span>
         <SimulationActions {...simulateProps} />
       </>
     ),
   } : !guarantee && onCosts && {
-    label: "Guaranteed availability",
+    label: capacities ? "Guaranteed output or availability" : "Guaranteed availability",
     value: <Button variant="link" size="sm" onClick={() => onCosts("contract")}>Check a target for each month or period</Button>,
-  });
+  }];
   let best = null;
   if (top && top.lever) {
     const d = top.lever.effect?.availability;
@@ -287,7 +292,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
             </>
           ),
         },
-        each,
+        ...each,
         noDown && noStop?.status !== "ok" && {
           label: `No downtime at all ${simOver}`,
           value: <><b>{noDown.value}</b><span className="text-muted sm"> {noDown.detail}</span></>,
@@ -381,7 +386,10 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
     { label: "Expected downtime", value: windowDownUp(exact.window, exact.downtime, unit).down },
     exact.cost && { label: "Expected cost", value: formatNumber(exact.cost.mean) },
   ].filter(Boolean) : [];
-  const routes = Object.entries(exact?.routes || {});
+  const routes = [
+    ...Object.entries(exact?.routes || {}).map(([k, r]) => routeLine(k, r)),
+    ...(safety ? [] : contractRoutes(result.contract, unit, hpu, { capacities })),
+  ];
 
   const tasksChanged = result.simulation_status?.tasks_changed || null;
   const atAnswer = !needsSim && exact?.at_times ? (
@@ -420,7 +428,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
       {/* Production availability (#122), for a diagram with capacities: a
           second answer, so it sits under the first. */}
       {production}
-      <ContractResult result={result} unit={unit} />
+      <ContractResult result={result} unit={unit} capacities={capacities} />
       {chart}
       {!needsSim && improve}
       {/* Compare with another design, in view rather than at the foot of Details. */}
@@ -570,10 +578,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
         {routes.length > 0 && (
           <Fold className="rbd-routes text-muted xs" title="How each figure is computed">
             <ul>
-              {routes.map(([k, r]) => {
-                const line = routeLine(k, r);
-                return <li key={k}><b>{line.figure}</b>: {line.how}. {line.why}</li>;
-              })}
+              {routes.map((line) => <li key={line.figure}><b>{line.figure}</b>: {line.how}. {line.why}</li>)}
             </ul>
           </Fold>
         )}
