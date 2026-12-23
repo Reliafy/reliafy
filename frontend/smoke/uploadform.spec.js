@@ -443,3 +443,29 @@ test("a file of trials and failures fits as counts, and one with no system colum
   await expect(page.getByText(/8\.37/).first()).toBeVisible({ timeout: 30_000 });
   await expectHealthy(page, problems, { label: "growth from trials", chart: true });
 });
+
+// Which supplier is worse: from the fit page to the comparison, which is there again on coming back.
+test("a supplier column leads from the fit to a comparison, kept on coming back and named in Share", async ({ page, problems }) => {
+  const rows = ["A", "B"].flatMap((s, k) => Array.from({ length: 12 }, (_, i) => `${s}${i},${s},${20 + i * 5 - k * 9},${i < 8 ? "Failed" : "Running"}`));
+  await open(page, "/models/new?mode=data");
+  await page.getByText("Upload a file", { exact: true }).first().click();
+  await page.locator('input[type="file"]').first().setInputFiles(csv(`two-suppliers-${Date.now()}.csv`, `serial,supplier,months,status\n${rows.join("\n")}`));
+  await page.getByRole("dialog").getByRole("button", { name: "Create dataset" }).click({ timeout: 20_000 });
+  await expect(page.getByText("A life for each supplier, side by side:")).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("link", { name: "compare the groups ›" }).click();
+  const card = page.locator(".cg-card");
+  await expect(card.getByText("Log-rank p-value")).toBeVisible({ timeout: 30_000 });
+  // A shorter window, compared: that's the comparison to come back to.
+  await card.getByLabel("Window").fill("30");
+  await card.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(card.getByText(/Failed by 30 months, B/).first()).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("link", { name: "Reports" }).first().click();
+  await expect(page).toHaveURL(/\/reports/);
+  await page.goBack();
+  await expect(card.getByText(/Failed by 30 months, B/).first()).toBeVisible({ timeout: 30_000 });
+  await expect(card.getByLabel("Window")).toHaveValue("30");
+  await page.getByRole("button", { name: "More actions" }).first().click();
+  await page.locator(".ovm-item", { hasText: "Share" }).first().click();
+  await expect(page.getByRole("dialog")).toContainText("The comparison isn't included");
+  await expectHealthy(page, problems, { label: "compare from the fit" });
+});

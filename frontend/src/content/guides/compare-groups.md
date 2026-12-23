@@ -25,7 +25,8 @@ Reliafy answers that three ways:
 ## Compare the groups in a dataset
 
 Open the dataset under [Data](/data) and press **Compare groups** at the
-top of the page. The panel on the right asks for:
+top of the page. When you fit a model to data with a column such as *supplier*,
+the fit page has a link to the comparison too. The panel on the right asks for:
 
 - **Time column**: the time to failure or removal. It starts at the dataset's own x (the column its reading uses for time), else a column named like a time (hours, cycles); check it before you compare.
 - **Group by**: the column that names each unit's group.
@@ -40,7 +41,8 @@ top of the page. The panel on the right asks for:
   running, just as when you fit a competing-risks model.
 - **Unit**, and an optional **Window** (more on that shortly).
 
-Press **Compare**. The sample *Valve seal life vs. temperature & load* grouped by
+Press **Compare**. Your settings are kept while the browser tab is open, so the
+comparison is there again when you come back to it. The sample *Valve seal life vs. temperature & load* grouped by
 `load` gives:
 
 > **Failed by 1,560 hours, 0.5:** 68.8% · **Failed by 1,560 hours, 0.9:** 100% ·

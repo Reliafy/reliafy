@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { urlAsk } from "../urlAsks.js";
+import { keepCompare, lastCompare } from "../compareMemory.js";
 import { Link } from "react-router-dom";
 import Select from "./Select.jsx";
 import { LEVEL_TEXT } from "../levels.js";
@@ -94,19 +95,21 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
   // The status column the data has is preselected: still-running units are
   // never counted as failures by default.
   const firstCensor = statusCol || first.censor;
-  const [timeCol, setTimeCol] = useState(first.time);
-  const [groupCol, setGroupCol] = useState(first.group);
-  const [censorCol, setCensorCol] = useState(firstCensor);
+  // Compared before in this tab: the same settings, worked out again as it opens (compareMemory.js).
+  const [kept] = useState(() => lastCompare(dataset.id, columns, splitBy));
+  const [timeCol, setTimeCol] = useState(kept ? kept.timeCol : first.time);
+  const [groupCol, setGroupCol] = useState(kept ? kept.groupCol : first.group);
+  const [censorCol, setCensorCol] = useState(kept ? kept.censorCol : firstCensor);
   // What each status value means: { c_invert, c_map } (lifeData.js). A
   // "failed"-style 0/1 column is 1 = failed, so it starts inverted.
-  const [status, setStatus] = useState(() => statusFor(firstCensor, facts, first.invert));
-  const [causeCol, setCauseCol] = useState(modeCol);
+  const [status, setStatus] = useState(() => kept?.status || statusFor(firstCensor, facts, first.invert));
+  const [causeCol, setCauseCol] = useState(kept ? kept.causeCol : modeCol);
   // The dataset's own unit ("hour" → "hours") when it names one.
   // Failing that, the unit the last model fitted to it used, or the time column's name ("Hours run").
-  const [unit, setUnit] = useState(first.unit || (dataset.time_unit ? `${String(dataset.time_unit).toLowerCase()}s` : "")
+  const [unit, setUnit] = useState(kept ? kept.unit : first.unit || (dataset.time_unit ? `${String(dataset.time_unit).toLowerCase()}s` : "")
     || unitInText(dataset.last_mapping?.unit || "") || unitInText(guessUnit(first.time) || ""));
-  const [tau, setTau] = useState("");
-  const [reference, setReference] = useState(null);
+  const [tau, setTau] = useState(kept ? kept.tau : "");
+  const [reference, setReference] = useState(kept ? kept.reference : null);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -138,6 +141,7 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
       });
       setResult(out);
       setReference(out.reference);
+      keepCompare(dataset.id, { timeCol, groupCol, censorCol, causeCol, status, unit, tau, reference: out.reference });
       // On a phone the answer comes first, above the settings Compare was pressed under.
       if (window.matchMedia?.(NARROW).matches) card.current?.scrollIntoView({ block: "start" });
     } catch (e) {
@@ -149,7 +153,7 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
   };
 
   // ?compare=<column>&run=1 (urlAsks.js): compared once as it opens, as if Compare were pressed.
-  const autoRun = useRef(!!splitBy && urlAsk("run") === "1");
+  const autoRun = useRef(!!kept || (!!splitBy && urlAsk("run") === "1"));
   useEffect(() => {
     if (!autoRun.current || !timeCol || !groupCol || !dataset?.id) return;
     autoRun.current = false;
@@ -157,7 +161,12 @@ export default function CompareGroups({ dataset, splitBy, onClose }) {
   }, [timeCol, groupCol, dataset?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A new split starts from the default reference group.
-  useEffect(() => { setReference(null); }, [groupCol, timeCol]);
+  const split = useRef(`${groupCol} ${timeCol}`);
+  useEffect(() => {
+    if (split.current === `${groupCol} ${timeCol}`) return;
+    split.current = `${groupCol} ${timeCol}`;
+    setReference(null);
+  }, [groupCol, timeCol]);
 
   // A new censor column: guess what its values mean again.
   const pickCensor = (v) => {

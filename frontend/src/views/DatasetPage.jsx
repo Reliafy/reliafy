@@ -253,6 +253,7 @@ export default function DatasetPage() {
               artifactId={ds.id}
               name={ds.name}
               readOnly={ds.read_only}
+              notice={comparing ? "This shares the dataset, with every row in it. The comparison isn't included: download its CSV, or put its figures in a report's text." : null}
               className="ovm-item"
             />
             <button className="ovm-item danger" onClick={onDelete}>

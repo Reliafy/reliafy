@@ -463,6 +463,8 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
 
   // What stops the fit, from the reading: said under its summary, with Change.
   const facts = useMemo(() => (csv ? columnFacts(csv) : {}), [csv]);
+  const splitCol = datasetId && !itemTimeline
+    ? (fromReading?.z || []).find((c) => facts[c] && !isNumeric(facts[c].dtype) && facts[c].nUnique >= 2 && facts[c].nUnique <= 8) : null;
   const issues = useMemo(
     () => (!csv ? [] : tvc ? tvcProblems(mapping, facts, tvc, hasCovariates ? 1 : 0).map((text) => ({ col: null, text }))
       : itemLives ? [] : dataStepIssues(mapping, facts, csv.n_rows, unit)),
@@ -1035,6 +1037,13 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
                   units={covUnits}
                   onSetUnit={(col, u) => setCovUnits((prev) => ({ ...prev, [col]: u }))}
                 />
+              )}
+              {/* A supplier, a site: a life for each, side by side, is Compare groups on the dataset's page. */}
+              {splitCol && (
+                <p className="text-muted m-0">
+                  A life for each {splitCol}, side by side:{" "}
+                  <Link to={`/data/${encodeURIComponent(datasetId)}?compare=${encodeURIComponent(splitCol)}&run=1`}>compare the groups ›</Link>
+                </p>
               )}
               {useZ && itemTimeline && (
                 <p className="text-muted m-0">Each item's covariates follow its rows over time.</p>

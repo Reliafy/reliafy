@@ -277,7 +277,8 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
 // Share an artifact (view-only) with any registered user by email, and manage
 // existing shares. Linked evidence/datasets are readable for recipients too,
 // resolved live server-side.
-export default function ShareDialog({ collection, artifactId, name, onClose }) {
+// ``notice``: what on the page isn't in what's shared (a comparison open over its dataset).
+export default function ShareDialog({ collection, artifactId, name, notice, onClose }) {
   const [shares, setShares] = useState(null);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
@@ -341,6 +342,7 @@ export default function ShareDialog({ collection, artifactId, name, onClose }) {
         </>
       }
     >
+      {notice && <Callout tone="info">{notice}</Callout>}
       {/* The link first: it needs no account, and is what most people come for (NEW-J19). */}
       {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
       {linkable && <PublicLinks collection={collection} artifactId={artifactId} onError={setError} />}
@@ -400,7 +402,7 @@ export function ReportShareDialog({ reportId, title, unsaved = false, onClose })
 
 // The share button that opens the dialog — render on detail pages when the
 // artifact is the user's own (not read-only, personal workspace).
-export function ShareButton({ collection, artifactId, name, readOnly, className = "secondary" }) {
+export function ShareButton({ collection, artifactId, name, readOnly, notice, className = "secondary" }) {
   const { workspace } = useWorkspace();
   const [open, setOpen] = useState(false);
   // Only your own personal artifacts are sharable (team artifacts are already
@@ -414,6 +416,7 @@ export function ShareButton({ collection, artifactId, name, readOnly, className 
           collection={collection}
           artifactId={artifactId}
           name={name}
+          notice={notice}
           onClose={() => setOpen(false)}
         />
       )}
