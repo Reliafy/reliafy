@@ -9,7 +9,7 @@ order: 28
 hidden: true
 ---
 
-A **product** is something you design and build: a pump skid, a gearbox, a
+A **product** is something you design and build: a packing machine, a gearbox, a
 control panel. In Reliafy a product is its design: the **functional
 structure** (what each part of it does, with its FME(C)A and RCM) and the
 **part** it is, whose bill of materials is the product's parts list.
