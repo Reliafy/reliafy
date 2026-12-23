@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getTaskTwins, updateMaintenanceTask } from "../api.js";
+import { asOneSave } from "../approvalAsk.js";
 import { saveErrorText } from "../confirm.js";
 import { twinApplyLabel, twinLabel, twinOfferText, twinWrites, twinsToOffer } from "../taskTwins.js";
 
@@ -30,7 +31,9 @@ export default function TaskTwins({ taskId, name, interval, unit, onDone }) {
     setBusy(true);
     setFailed(null);
     try {
-      for (const w of twinWrites(twins, interval, unit)) await updateMaintenanceTask(w.id, w.body);
+      await asOneSave(async () => {
+        for (const w of twinWrites(twins, interval, unit)) await updateMaintenanceTask(w.id, w.body);
+      });
     } catch (e) {
       setBusy(false);
       setFailed(saveErrorText(e, { offline: navigator.onLine === false }));

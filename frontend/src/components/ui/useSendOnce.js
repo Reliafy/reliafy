@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { asOneSave } from "../../approvalAsk.js";
 
 // What a failed send says: the server's own words, or what to do when there
 // was no answer at all (no connection).
@@ -12,6 +13,7 @@ export function sendErrorText(err) {
 // sent once while it's in flight, a refusal kept in the server's words (or what
 // to do when there was no answer at all). {busy, error, failure, submit}:
 // `failure` is the refusal itself (its `code` says a Free plan limit, say).
+// All it sends is one save, for a change that needs approval (approvalAsk.js).
 // `onSubmit` may also be synchronous (no promise): then it's never busy.
 export function useSendOnce(onSubmit, canSubmit = true) {
   const [busy, setBusy] = useState(false);
@@ -26,7 +28,7 @@ export function useSendOnce(onSubmit, canSubmit = true) {
     // it's done at once, with no busy wording; one that throws shows its words.
     let result;
     try {
-      result = onSubmit();
+      result = asOneSave(onSubmit);
     } catch (err) {
       setError(sendErrorText(err));
       setFailure(err || null);

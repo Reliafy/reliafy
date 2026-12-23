@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  answerAs, approvalPath, blankRule, blankTry, conditionsOf, groupLabel, joinNames, needText, personText, placeOptions, requestLine,
+  answerAs, approvalPath, blankRule, blankTry, conditionsOf, groupLabel, joinNames, needText, personText, placeOptions, requestLine, whatText,
   ruleForm, ruleMissing, ruleSent, standInText, stepText, subjectLink, trySent, waitingRows, whoOptions,
 } from "./approvals.js";
 
@@ -132,4 +132,10 @@ test("names, groups and stand-ins", () => {
   assert.equal(standInText({ ...x, to: x.from }), "Sam stands in for Alex, 3 Jan 2027");
   assert.equal(subjectLink({ label: "WorkOrder", id: "w" }), "/maintenance/work-orders/w");
   assert.equal(subjectLink({ label: "Task", id: "t" }), "");
+});
+
+test("what a request changes, in one line", () => {
+  assert.equal(whatText({ what: "“Walk round”: every 3 months", whats: 1 }), "“Walk round”: every 3 months");
+  assert.equal(whatText({ what: "“Walk round”: every 3 months", whats: 3 }), "“Walk round”: every 3 months, and 2 more");
+  assert.equal(whatText({ what: null, whats: 0 }), "");
 });

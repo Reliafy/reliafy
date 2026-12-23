@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { editPlanDraft, getPlanDraft, issuePlanDraft, previewPlanDraft, withdrawPlanDraft } from "../api.js";
+import { approvals, editPlanDraft, getPlanDraft, issuePlanDraft, previewPlanDraft, withdrawPlanDraft } from "../api.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { usePageGuide } from "../components/HelpButton.jsx";
@@ -23,6 +23,7 @@ import { PageTitle } from "../components/usePageTitle.js";
 import {
   JOB_CHOICES, PACKAGE_STATES, PLANS_PATH, beforeAfterRows, changeWords, changedYearRows, conflictRows, draftMeta, draftStatus, jobLines, leavesOut, planPath, plural,
 } from "../maintenancePlans.js";
+import { approvalPath, requestLine } from "../approvals.js";
 import { workOrderPath } from "../maintenanceOrders.js";
 import { PLANS_LABEL } from "../navigation.js";
 import "./Maintenance.css";
@@ -70,6 +71,8 @@ export default function MaintenancePlanDraft() {
   if (!draft) return <div className="app"><Loading card /></div>;
 
   const open = draft.status === "open" && draft.can_edit;
+  // Approved, and somebody changed the same things first: its author can take those in and make it.
+  const waitsForUs = draft.status === "sent" && draft.can_edit && draft.approval?.status === "approved";
   const status = draftStatus(draft);
   const conflicts = draft.conflicts || [];
   const say = (text, tone = null) => setSaid({ text, tone, at: Date.now() });
@@ -120,9 +123,10 @@ export default function MaintenancePlanDraft() {
         ) : null}
       />
       {draft.reason && <p className="mt-3">{draft.reason}</p>}
-      {draft.status === "sent" && <Callout tone="info" className="mb-4">Sent for approval{draft.sent_on ? ` on ${fmtDate(draft.sent_on)}` : ""}. It can&apos;t be changed meanwhile.</Callout>}
+      <Approval draft={draft} busy={busy} blocked={conflicts.length > 0 || preview?.ok === false} onMade={() => { say("Made."); load(); }} />
       {draft.status === "issued" && <Issued draft={draft} />}
-      {conflicts.length > 0 && <Conflicts rows={conflictRows(preview?.conflicts?.length ? preview.conflicts : conflicts)} canTake={open} busy={busy} onTake={() => load(true)} />}
+      {open && preview?.needs_approval && <Callout tone="info" className="mb-4">Issuing it needs approval: {preview.needs_approval.who}.</Callout>}
+      {conflicts.length > 0 && <Conflicts rows={conflictRows(preview?.conflicts?.length ? preview.conflicts : conflicts)} canTake={open || waitsForUs} busy={busy} onTake={() => load(true)} />}
       {preview?.failed && (
         <Callout tone="danger" title="A change can't be made any more" className="mb-4">
           <p className="m-0">{preview.failed.error} Take it out of the draft, or change the plan so it can be made.</p>
@@ -144,6 +148,47 @@ export default function MaintenancePlanDraft() {
                                        onDone={() => { setModal(null); say("Issued."); load(); }} />}
       {said && <Toast key={said.at} message={said.text} tone={said.tone} onClose={() => setSaid(null)} />}
     </div>
+  );
+}
+
+// Where its approval stands: waiting, sent back, or given and still to be made.
+function Approval({ draft, busy, blocked, onMade }) {
+  const [making, setMaking] = useState(false);
+  const [error, setError] = useState(null);
+  const r = draft.approval;
+  if (!r) return draft.status === "sent" ? <Callout tone="info" className="mb-4">Sent for approval{draft.sent_on ? ` on ${fmtDate(draft.sent_on)}` : ""}. It can&apos;t be changed meanwhile.</Callout> : null;
+  const line = <Link className="link" to={approvalPath(r.id)}>{requestLine(r)}</Link>;
+  if (draft.status === "sent" && r.status === "approved") {
+    const make = async () => {
+      setMaking(true);
+      setError(null);
+      try {
+        const now = await approvals.retry(r.id);
+        if (now.done) onMade(); else setError(now.why_not_done);
+      } catch (e) {
+        setError(e.message);
+      } finally {
+        setMaking(false);
+      }
+    };
+    return (
+      <Callout tone="warning" role={null} title="Approved, but not made yet" className="mb-4"
+               actions={draft.can_edit && <Button variant="secondary" size="sm" disabled={blocked || busy || making} onClick={make}
+                                                  reason={blocked ? "Preview it again first" : null}>{making ? "Making it…" : "Make it now"}</Button>}>
+        <p className="m-0">{error || r.why_not_done}</p>
+        <p className="m-0">Changing it here means sending it for approval again.</p>
+        <p className="m-0"><Link className="link" to={approvalPath(r.id)}>See who approved it</Link></p>
+      </Callout>
+    );
+  }
+  if (draft.status === "sent") return <Callout tone="info" className="mb-4">{line}. It can&apos;t be changed meanwhile.</Callout>;
+  if (draft.status !== "open" || !["sent_back", "rejected"].includes(r.status)) return null;
+  const why = [...(draft.history || [])].reverse().find((h) => h.what === "returned")?.note;
+  return (
+    <Callout tone="warning" role={null} className="mb-4">
+      <p className="m-0">{line}{why ? `: ${why}` : "."}</p>
+      <p className="m-0">Change it and issue it again, or withdraw it.</p>
+    </Callout>
   );
 }
 
@@ -171,6 +216,7 @@ function Issued({ draft }) {
     <Panel.Section title="Issued" headingLevel={2} page fold={false} className="mb-4">
       <dl className="maint-dl">
         <dt>When</dt><dd>{fmtDate(draft.issued_on)}{draft.issued_by_name && ` by ${draft.issued_by_name}`}</dd>
+        {draft.approval && <><dt>Approval</dt><dd><Link className="link quiet" to={approvalPath(draft.approval.id)}>{requestLine(draft.approval)}</Link></dd></>}
         {result?.version && <><dt>Version</dt><dd>{plan ? <Link className="link quiet" to={`${planPath(plan.id)}?tab=versions`}>Version {result.version}</Link> : result.version}</dd></>}
         {draft.note && <><dt>Note</dt><dd>{draft.note}</dd></>}
         {jobs.length > 0 && <><dt>Open work orders</dt><dd>{jobs.map((j) => (
@@ -205,8 +251,9 @@ function Changes({ draft, preview, canEdit, home, onDrop }) {
         <div className="maint-scroll"><table className="table">
           <thead><tr><th>Change</th><th>Task or package</th><th>Detail</th>{canEdit && <th><span className="sr-only">Actions</span></th>}</tr></thead>
           <tbody>{draft.changes.map((op, i) => {
-            const w = changeWords(op, draft.names, draft.changes);
-            const failed = preview?.changes?.[i]?.status === "failed";
+            const tried = preview?.changes?.[i];
+            const w = changeWords(op, draft.names, draft.changes, tried?.says);
+            const failed = tried?.status === "failed";
             return (
               <tr key={i}>
                 <td>{w.what}{failed && <> <Chip tone="danger">Can&apos;t be made</Chip></>}</td><td>{w.subject || "—"}</td><td className="plan-words">{w.detail || "—"}</td>

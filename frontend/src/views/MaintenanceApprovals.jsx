@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { approvals } from "../api.js";
-import { STATUS_TONES, approvalPath, requestLine, stepText } from "../approvals.js";
+import { STATUS_TONES, approvalPath, requestLine, stepText, whatText } from "../approvals.js";
 import ApprovalRequest from "../components/approvals/ApprovalRequest.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import { RowLink } from "../components/LibRows.jsx";
@@ -97,7 +97,9 @@ function RequestTable({ rows, asked = false, why = null }) {
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>
-              <td><RowLink to={approvalPath(r.id)}>{r.subject.name}</RowLink><div className="text-muted sm">{r.kind_label}{asked && stepText(r) ? ` · ${stepText(r).toLowerCase()}` : ""}</div></td>
+              <td><RowLink to={approvalPath(r.id)}>{r.subject.name}</RowLink>
+                {r.what && <div className="type-small">{whatText(r)}</div>}
+                <div className="text-muted sm">{r.kind_label}{asked && stepText(r) ? ` · ${stepText(r).toLowerCase()}` : ""}</div></td>
               <td className="text-muted sm" data-label="Sent">{dayText(r.on)} by {r.asked_by.name}</td>
               {!asked && (
                 <td><Chip tone={STATUS_TONES[r.status] || "neutral"}>{r.status_label}</Chip>

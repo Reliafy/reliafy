@@ -48,6 +48,27 @@ is asked once.
 **Try it** shows who would be asked about a made-up change, before you save the
 rule. A rule nobody could ever meet isn't saved, and the message says why.
 
+## Make a change that needs approval
+
+Make it as you always do. If a rule covers it, saving says **This needs
+approval**, with who would be asked and what would change. Nothing has been
+changed at that point.
+
+- **Send for approval**, with a reason if you like. Everything in that save goes
+  as one request, and the page shows what waits.
+- **Cancel** goes back to what you typed.
+- Where the rule allows it, choose **Now, approve it after**. It's done straight
+  away, and a rejection is recorded without undoing it.
+
+While a deferral waits, the visit stays due on its first date, so the work goes
+on. While a plan change waits, the plan stays as it was. One change to a task
+waits at a time: withdraw the request to send a different one.
+
+A draft of plan changes works the same way. **Issue** it, and if a rule covers
+anything in it, the whole draft is sent.
+
+## Changing the rules
+
 Changing a rule affects new requests only. One already sent keeps the steps it
 was sent with. **Who changed the rules** lists every change, before and after.
 
@@ -57,7 +78,8 @@ What waits for you is on **Home** under **Waiting for me**, and on
 **Approvals** in the Maintenance menu, with a count. Open a request to see what
 changes, why, and who has answered.
 
-- **Approve** it. On the last yes the change is made.
+- **Approve** it. On the last yes the change is made, in the name of whoever sent
+  it. The task, package or job shows who approved it and when.
 - **Reject** it, with a reason. That ends it.
 - **Send back** with a comment, so whoever sent it can change it and send it
   again.
@@ -81,9 +103,10 @@ rules.
 
 ## If an approved change can't be made
 
-The plan can change while a request waits. If the change no longer fits, the
-request says so and none of it is made. Put it right and choose **Try the
-change again**; it needs no new approval.
+The plan can change while a request waits. If somebody has changed the same
+thing meanwhile, the request says so and none of it is made. Open its draft to
+see what changed, choose **Preview it again with these in**, then **Make it now**;
+it needs no new approval. If you change what's in the draft, it does.
 
 Approvals record who said yes to what, and when. They aren't a certified
 electronic signature.

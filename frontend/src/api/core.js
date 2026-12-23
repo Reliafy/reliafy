@@ -5,6 +5,7 @@ import { trackEvent } from "../telemetry.js";
 import { mappingFields } from "../lifeData.js";
 import { saveBlob } from "../download.js";
 import { forgetRecord } from "../recentOpened.js";
+import { throughApproval } from "../approvalAsk.js";
 
 // SSE streaming (the metered assistant) is served straight from Cloud Run to
 // bypass Firebase Hosting's CDN, which buffers Server-Sent Events. Cross-origin
@@ -107,8 +108,9 @@ async function authedFetch(url, opts = {}) {
   return res;
 }
 
+// A change an approval rule holds is asked about, and sent again saying so, on its way (approvalAsk.js).
 async function request(url, opts = {}) {
-  const res = await authedFetch(url, opts);
+  const res = await throughApproval(authedFetch, url, opts);
   // Deleted, or no longer there: not offered again among what was opened lately.
   if (res.status === 404 || (res.ok && opts.method === "DELETE")) forgetRecord(workspaceId, url);
   return readJson(res);

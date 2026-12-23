@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { approvals } from "../../api.js";
 import { APPROVALS_PATH, STATUS_TONES, answerAs, approvalPath, requestLine, stepText, subjectLink } from "../../approvals.js";
 import { dayText } from "../../dates.js";
+import { planDraftPath } from "../../maintenancePlans.js";
 import { APPROVALS_LABEL } from "../../navigation.js";
 import { sentence } from "../../plotTheme.js";
 import { useNavCrumbs } from "../../RolesProvider.jsx";
@@ -54,6 +55,7 @@ export default function ApprovalRequest({ id }) {
             <dt>Change</dt><dd>{r.kind_label}{r.done ? " (made)" : r.after ? " (made already, approved after)" : ""}</dd>
             <dt>To</dt><dd>{to ? <Link className="link quiet" to={to}>{r.subject.name}</Link> : r.subject.name}</dd>
             {r.says.length > 0 && <><dt>What changes</dt><dd>{r.says.map((x, i) => <div key={i} className="appr-said">{x}</div>)}</dd></>}
+            {r.draft_id && !r.done && <><dt>What it does</dt><dd><Link className="link quiet" to={planDraftPath(r.draft_id)}>The next 12 months, before and after</Link></dd></>}
             {r.reason && <><dt>Reason</dt><dd className="appr-said">{r.reason}</dd></>}
             {r.facts.length > 0 && <><dt>About it</dt><dd>{sentence(r.facts.join(" · "))}</dd></>}
             <dt>Rules it met</dt><dd>{r.rules.map((x) => x.title).join(" · ")}</dd>

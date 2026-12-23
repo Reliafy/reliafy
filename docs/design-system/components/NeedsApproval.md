@@ -1,0 +1,41 @@
+# NeedsApproval
+
+What a save becomes when one of the team's approval rules covers it. One dialog for the whole app, over whatever is open. A page never draws its own, and doesn't check for rules: any request that comes back held opens it (`approvalAsk.js`, called by `request()` in `api/core.js`).
+
+## What it shows
+
+**This needs approval**, a [`FormModal`](FormModal.md):
+
+- Who must say yes, in order, and that nothing has been changed yet.
+- What would change, a line each: six, then "and 4 more".
+- The team's rule or rules, quietly.
+- A reason, optional, already holding the one the change came with (a deferral's "Why"). It's shown to whoever approves.
+- Only where the rules allow it, when to do it, as [`ChoiceChips`](ChoiceChips.md): **Once it's approved**, or **Now, approve it after**. The one submit follows the choice: "Send for approval" or "Do it now".
+- A change to the same thing waiting already: a warning `Callout` with a link to that request. The submit is greyed, and says why.
+
+**Cancel** goes back to the form as it was, with the refusal in its usual error place. **Send** ends on **Sent for approval**: who it waits for, and a link to the request. The page behind is read again, so the form closes, the old values show, and [`ApprovalLine`](#approvalline) says what waits.
+
+## What a page has to do
+
+Nothing, when its save is one request, or goes through `FormModal`, `useSendOnce` or `useConfirm`'s `run`. Everything sent between the start and end of those is one save: it's asked about once, and goes as one request, however many calls it takes.
+
+A save of several requests that goes through none of them says where it starts and ends:
+
+```jsx
+await asOneSave(async () => {
+  for (const w of writes) await updateMaintenanceTask(w.id, w.body);
+});
+```
+
+Once it has been sent, `asOneSave` throws `SentForApproval`, so "Saved" isn't said and the new record isn't opened.
+
+## ApprovalLine
+
+`<ApprovalLine about={task.id} at={task} />`, at the top of a task, a package or a job: what waits (an info `Callout`, linked to the request), then how the latest request ended ("Approved by Eli Fox, 4 Jan 2027: …"), with the earlier ones a press away. It draws nothing for a record nobody was ever asked about, and reads nothing for a team with no approvals.
+
+## Don't
+
+- Catch a held change in a page, or say "needs approval" beside a button before it's pressed: whether a rule covers it depends on what changed. A draft is the exception. Its page has worked that out already, and says who will be asked.
+- Say "saved" or "done" of something that waits.
+
+Source: `frontend/src/components/approvals/NeedsApproval.jsx`, `ApprovalLine.jsx`, `frontend/src/approvalAsk.js`.

@@ -156,6 +156,10 @@ export function requestLine(r, { sent = true } = {}) {
   return r.why_not_done ? `${end}, and not done yet: ${r.why_not_done}` : end;
 }
 
+export const moreText = (n) => `and ${n} more`;
+// What a request changes, in one line: the first thing it says, and how many more.
+export const whatText = (r) => (r.whats > 1 ? `${r.what}, ${moreText(r.whats - 1)}` : r.what || "");
+
 // "2 of 3" for a request with more than one step.
 export const stepText = (r) => (r.step && r.of > 1 ? `Step ${r.step} of ${r.of}` : "");
 

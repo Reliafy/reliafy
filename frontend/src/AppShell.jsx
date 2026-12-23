@@ -7,6 +7,7 @@ import Sidebar from "./components/Sidebar.jsx";
 import ChatPanel from "./components/ChatPanel.jsx";
 import VerifyEmailBanner from "./components/VerifyEmailBanner.jsx";
 import NoticeBanner from "./components/NoticeBanner.jsx";
+import NeedsApproval from "./components/approvals/NeedsApproval.jsx";
 import { useAuth } from "./AuthProvider.jsx";
 import { LOCAL_AUTH } from "./firebase.js";
 import { WalkthroughProvider } from "./components/Walkthrough.jsx";
@@ -226,6 +227,8 @@ function Shell() {
   // Keying the routed content on the workspace remounts every view on switch,
   // so all lists refetch under the new X-Workspace-Id without any per-view code.
   const { workspace } = useWorkspace();
+  // And once a change on the page has gone for approval: it shows what waits.
+  const [round, setRound] = useState(0);
   const { user } = useAuth();
   const { mounts: extensionMounts, loaded: extensionsLoaded } = useExtensions();
   useEffect(() => {
@@ -261,7 +264,7 @@ function Shell() {
           open={phone && menuOpen}
           onClose={closeMenu}
         />
-        <main className="content" id="main-content" tabIndex={-1} key={workspace}>
+        <main className="content" id="main-content" tabIndex={-1} key={`${workspace} ${round}`}>
           <ErrorBoundary>
           <Suspense fallback={<Loading card />}>
           <Routes>
@@ -428,6 +431,7 @@ function Shell() {
         </main>
         {ai && <ChatPanel />}
       </div>
+      <NeedsApproval onChanged={() => setRound((n) => n + 1)} />
     </WalkthroughProvider>
     </RolesProvider>
   );
