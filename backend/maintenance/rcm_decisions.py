@@ -419,6 +419,7 @@ def _with_conversion(result: dict, decision: dict, evidence_unit, amount=None) -
     except (TypeError, ValueError):
         amount = None
     note = running_clock.note(conv, amount if conv.get("clock") is not None else None, "task interval", "evidence")
+    note += running_clock.built_note(evidence_unit, decision.get("interval_unit"), decision.get("_built_clock"), amount)
     out = {**result, "unit_conversion": note}
     if out.get("summary"):
         out["summary"] = f"{out['summary']} ({note[:1].upper()}{note[1:]}.)"
@@ -831,14 +832,15 @@ def finish_rollup(rollup: dict) -> dict:
     return {**rollup, "undecided": max(0, rollup["modes"] - rollup["decided"]), "state": rollup_state(rollup)}
 
 
-def resolve_decision(decision: dict, fetch, clock=None) -> dict:
+def resolve_decision(decision: dict, fetch, clock=None, built=None) -> dict:
     """A decision's evidence status ({status, reason or summary, artifact_name,
     artifact_link_path, expected_evidence, evidence_kind}) against what
     ``fetch`` finds. A combination of tasks is checked member by member
     (_resolve_combination). ``clock``: the position's (running_clock.for_position),
-    so running hours meet a calendar interval at its duty; None off a position."""
+    so running hours meet a calendar interval at its duty; None off a position. ``built``:
+    on a design, the duty of the items built from it (running_clock.for_built), said beside it."""
     if clock is not None:
-        decision = {**decision, "_clock": clock}
+        decision = {**decision, "_clock": clock, "_built_clock": built}
     if len(decision.get("outcomes") or []) > 1:
         return _resolve_combination(decision, fetch)
     out = _resolve_decision(decision, fetch)
@@ -965,7 +967,8 @@ def _resolve_member(member: dict, decision: dict, fetch) -> dict:
     if outcome == "redesign" and not (evidence and evidence["type"] in LINKED_TYPES):
         return {"status": None}
     as_one = {"outcome": outcome, "interval": member.get("interval"), "interval_unit": member.get("interval_unit"),
-              "evidence": evidence, "working": working, "linked": linked, "_clock": _clock(decision)}
+              "evidence": evidence, "working": working, "linked": linked, "_clock": _clock(decision),
+              "_built_clock": decision.get("_built_clock")}
     out = _resolve_decision(as_one, fetch)
     if evidence:
         out |= {"evidence_kind": evidence_kind(evidence["type"]), "evidence_from": source}

@@ -248,6 +248,37 @@ def for_position(m, position_id: Optional[str], root: Optional[str] = None) -> C
     return clock
 
 
+def for_built(m, position_id: Optional[str]) -> Optional[tuple]:
+    """(clock, how many) of the items built from a design's position, when the design has no duty of its
+    own and every one of them runs to the same one; else None. A design is the drawing, not a machine:
+    its hours meet the calendar at the duty its items run to."""
+    if not position_id or m is None or for_position(m, position_id).basis != "continuous":
+        return None
+    memo = m._memo.setdefault("built_clock", {})
+    if position_id not in memo:
+        clocks = [for_position(m, p["id"]) for p in m.s.inn(m.org, position_id, "IMPLEMENTS")
+                  if p.get("label") == "Position" and not p.get("retired")]
+        same = {(c.basis, round(c.hours_per_day, 6), c.plan) for c in clocks}
+        memo[position_id] = (clocks[0], len(clocks)) if len(same) == 1 and clocks[0].basis == "duty" else None
+    return memo[position_id]
+
+
+def built_note(from_unit, to_unit, built: Optional[tuple], amount: Optional[float]) -> str:
+    """What ``amount`` comes to at the duty of the items built from the design (:func:`for_built`), to
+    follow the design's own conversion: "; 17 months at the duty of the 3 items built from it (about
+    4,000 hours a year)". "" when there's none to say."""
+    if built is None or amount is None:
+        return ""
+    clock, n = built
+    conv = conversion(from_unit, to_unit, clock)
+    if conv is None:
+        return ""
+    plan = clock.plan or clock.rate_words()
+    words = plan[:1].lower() + plan[1:] if plan.startswith("About ") else plan
+    whose = "the item built from it" if n == 1 else f"the {n} items built from it"
+    return f"; {_amount(amount * conv['factor'], conv['to'])} at the duty of {whose} ({words})"
+
+
 def _clock_of(m, position_id: str, root: Optional[str]) -> Clock:
     try:
         duty = m.duty_of(position_id, root)

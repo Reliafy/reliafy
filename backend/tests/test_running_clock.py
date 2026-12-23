@@ -151,6 +151,49 @@ def test_rcm_evidence_in_hours_meets_a_task_in_days_at_the_positions_duty(db):
     assert note == "evidence in hours, task interval in days: converted at 1 day = 24 hours (running all the time)"
 
 
+def test_a_designs_evidence_also_says_the_interval_at_the_duty_its_items_run_to(db):
+    """A design isn't operated, so its hours meet the calendar at 24 a day; the items built from it run
+    8 h a day, three times as long. Said beside it only while every item runs to the same duty."""
+    from backend.services.samples import SAMPLE_OWNER
+
+    m = Maintenance(GraphStore(":memory:", PROJECTORS), "user-clock-built", "tester")
+    owners = ["user-clock-built", SAMPLE_OWNER]
+    t = float(_sample_analysis(db)["results"]["optimal_time"])
+    skid = m.create_product("Fuel skid", part_number="FS-1", rev="A")
+    pump = m.create_position("Pump", parent_id=skid["id"])["id"]
+    ff = m.add_functional_failure(m.add_function(pump, "Pump")["id"], "Seized")
+    mode = m.add_failure_mode(pump, "Bearing fatigue", functional_failure_id=ff["id"])
+    m.decide_failure_mode(mode["id"], "operational", {
+        "outcome": "fixed_interval", "interval": round(t / 8), "interval_unit": "days",
+        "evidence": {"type": "strategy_analysis", "id": "sample-strategy-bearing-replacement"}})
+
+    def got():
+        m._memo.clear()
+        sheet = rcm_graph.resolve(db, m.rcm_worksheet(pump, "this"), owners, m=m)
+        whole = sheet["positions"][0]["functions"][0]["failures"][0]["modes"][0]["decision"]
+        one = rcm_graph.mode_status(db, m.rcm_mode(mode["id"]), owners, m=m, position_id=pump)["decision"]
+        assert one["unit_conversion"] == whole["unit_conversion"]
+        assert "_built_clock" not in whole
+        return whole
+
+    alone = f"{strategy.fmt_num(t)} h ≈ {strategy.fmt_num(t / 24)} days, assuming it runs all the time (no duty set for this position)"
+    before = got()
+    assert before["unit_conversion"] == alone
+    tops = [m.build_item(skid["id"], f"FS-{n}", dry_run=False)["top_position_id"] for n in (1, 2)]
+    assert got()["unit_conversion"] == alone  # built, with no duty of their own
+    for top in tops:
+        m.set_operating_plan(top, {"background": {"kind": "rate", "amount": 8, "per": "day"}})
+    both = got()
+    words = f"{alone}; {strategy.fmt_num(t / 8)} days at the duty of the 2 items built from it (about 8 hours a day)"
+    assert both["unit_conversion"] == words and words in both["summary"]
+    assert both["status"] == before["status"]  # the check itself is as it was
+    m.set_operating_plan(tops[1], {"background": {"kind": "rate", "amount": 4, "per": "day"}})
+    assert got()["unit_conversion"] == alone  # they differ: neither is the design's
+    m.set_operating_plan(pump, {"background": {"kind": "rate", "amount": 12, "per": "day"}})
+    # A duty on the design itself is the one it's read at.
+    assert got()["unit_conversion"].endswith(" days at this position's duty (12 h a day)")
+
+
 def test_rcm_evidence_in_hours_and_a_task_in_flight_hours_are_one_clock_at_a_position(db):
     from backend.services.samples import SAMPLE_OWNER
 
