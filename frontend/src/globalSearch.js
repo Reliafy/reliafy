@@ -173,6 +173,15 @@ const OTHER_PAGES = [
   { label: "Data model", path: "/data-model", needs: "dataModel" },
 ];
 
+// A section of a guide that answers something people look for as if it were a command. The guide itself is out of
+// the index until Maintenance opens (hidden), so with Maintenance on its section is found here, by its words.
+const GUIDE_SECTIONS = [
+  { label: "Copy an RCM to a like position", guide: "rcm-on-your-asset-tree", anchor: "same-analysis", needs: "maintenance",
+    context: "In the RCM guide", words: ["copy rcm", "copy the rcm", "copy analysis", "copy fmea", "copy failure modes", "copy tasks", "duplicate rcm",
+      "same analysis", "same rcm", "like pump", "like pumps", "like position", "like equipment", "identical pumps", "identical equipment", "reuse an rcm",
+      "rcm template"] },
+];
+
 // Every page and tab this viewer can open, as search entries {id, label, path, context, words,
 // tab?}. `live`: the live menu (navigation.js liveEntries / useRoles().live); `has` its needs;
 // `billing`, `team`: the deployment has billing, a team workspace is open.
@@ -235,6 +244,9 @@ export function featureList({ live = [], has = {}, billing = false, team = false
       words: ["s3000l", "geia-std-0007", "geia std 0007", "mil-std-1388", "lsar", "lsa data", "lsa export", "exchange format",
         "data exchange", "structured export", "support equipment list", "task analysis records"],
     });
+  }
+  for (const { needs, ...s } of GUIDE_SECTIONS) {
+    if (has[needs]) out.push({ kind: "feature", id: `guide:${s.anchor}`, path: `/guides/${s.guide}#${s.anchor}`, ...s });
   }
   return out;
 }

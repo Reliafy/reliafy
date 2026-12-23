@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   contextLine, featureHref, featureList, flatResults, highlight, matchTier, mergeGroups, moveActive, near, searchFeatures, searchGuides, SYNONYMS, noRecordsLine, pageAnswers,
 } from "./globalSearch.js";
@@ -227,4 +228,17 @@ test("a support-data standard finds what can be taken out, and says it isn't tha
   }
   assert.deepEqual(searchFeatures(features, "LSA").results.slice(0, 2).map((r) => r.id), ["tab:maintenance", "export:support"]);
   assert.ok(!searchFeatures(featureList({ live: liveEntries({}), has: {} }), "S3000L").results.length);
+});
+
+test("someone after a way to copy an RCM finds the guide's section that says how, with Maintenance on", () => {
+  const list = featureList({ live: liveEntries(ALL), has: ALL });
+  for (const q of ["copy RCM", "same analysis", "like pump", "duplicate rcm"]) {
+    assert.equal(searchFeatures(list, q).results[0]?.label, "Copy an RCM to a like position", q);
+  }
+  const hit = list.find((f) => f.guide);
+  assert.equal(hit.path, "/guides/rcm-on-your-asset-tree#same-analysis");
+  // The section is there to open at.
+  const guide = readFileSync(new URL("./content/guides/rcm-on-your-asset-tree.md", import.meta.url), "utf8");
+  assert.ok(guide.includes(`<a id="${hit.anchor}"></a>`));
+  assert.ok(!featureList({ live: liveEntries({}), has: {} }).some((f) => f.guide));
 });

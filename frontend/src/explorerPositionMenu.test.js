@@ -111,7 +111,7 @@ test("the Maintenance tab opens the shared import in plan mode, and says how man
   assert.match(src, /<RcmImportPane[^>]*position=\{sheetFor\} mode=\{sheetFor\.mode \|\| "rcm"\}/);
   assert.match(src, /pos\.mode === "plan"\) \{\s*ptasks\.load\(\);\s*say\(planImportedText\(/);
   // The RCM tab keeps Import worksheet… (the FMEA / RCM worksheet), in the RCM mode.
-  assert.match(src, /id: "import-sheet", label: "Import worksheet…", onSelect: \(\) => setSheetFor\(\{ id: posRow\.key, name: posRow\.ref\.name \}\)/);
+  assert.match(src, /\.\.\.IMPORT_SHEET, onSelect: \(\) => setSheetFor\(\{ id: posRow\.key, name: posRow\.ref\.name \}\)/);
   const modal = readFileSync(new URL("./components/RcmImportPane.jsx", import.meta.url), "utf8");
   assert.match(modal, /"Import a maintenance plan"/);
   // It opens in the table area, the tree beside it (a pane, not a dialog), on the tab it belongs to.

@@ -35,10 +35,11 @@ A long press (500 ms) opens the menu under the finger; lifting the finger leaves
 
 ## Props
 
-- `items` — `[{id, label, danger?, disabled?, reason?, pro?, items?, checked?} | {separator: true} | {heading: true, label}]`.
+- `items` — `[{id, label, danger?, disabled?, reason?, note?, pro?, items?, checked?} | {separator: true} | {heading: true, label}]`.
   - `pro` — a Pro-only action (making libraries, for example): the small `pro-tag` after its label, shown only to users without Pro (`ProTag`). The item still opens; what it opens explains Pro.
   - `danger` — a destructive action in `danger-text`, last in the menu.
   - `disabled` + `reason` — the item stays in the menu, greyed, with the reason in `help` type under it (and as its description to a screen reader). Don't hide what can't be used now; say why.
+  - `note` — a few words under an item that can be used, in the same `help` type (and as its description to a screen reader): what else it takes, where the name can't say it (**Import worksheet…**: "A sheet you have, or a like position's export"). Rare: a label that says it all has none.
   - `items` — a submenu ("Focus to a depth ›"). It opens beside the menu on a wide screen, in place under its item on a phone.
   - `checked` (true | false) — a radio in a submenu, ticked with ✓.
   - `separator` — a `border` line between groups; the arrow keys pass over it.

@@ -137,6 +137,8 @@ test("a pump's exported RCM goes on a like pump, each row at the same place insi
   const said = page.getByTestId("rcm-import-result");
   await expect(said).toContainText(`The sheet is for “Pump set 1 ${tag}”: each row goes on the same place in Pump set 2 ${tag}.`);
   await expect(said).toContainText("1 decision on a failure mode already there");
+  // The entry says it takes the other pump's export.
+  await expect(direct).toContainText("a like position's export");
   await expect(page.getByTestId("rcm-import-positions")).toContainText("Mechanical seal — 1 decision · 1 task");
   await page.getByRole("button", { name: new RegExp(`^Add to “Pump set 2 ${tag}`) }).click();
   await expect(said).toHaveCount(0);

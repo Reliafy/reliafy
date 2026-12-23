@@ -18,6 +18,7 @@ import { standardsShown } from "./rcmStandards.js";
 import { withPositionDelete } from "./rcmDelete.js";
 import { FIELDS as FMEA_FIELDS } from "./fmeaWorksheet.js";
 import { formatCount } from "./format.js";
+import { IMPORT_SHEET } from "./rcmImport.js";
 
 export const RCM_TYPES = new Set(["fn", "std", "nostd", "fail", "mode", "unassigned", "cause", "nofail", "task"]);
 export const isRcmRow = (r) => !!r && RCM_TYPES.has(r.type);
@@ -354,7 +355,7 @@ export function rowActions(r, { canRename = true, moves = true, viewOnly = null 
   if (r.type === "pos") {
     return withPositionDelete([
       { id: "add-fn", label: "Add function" },
-      { id: "import-sheet", label: "Import worksheet…" },
+      IMPORT_SHEET,
       { id: "export-csv", label: "Export CSV" },
     ], { viewOnly });
   }

@@ -4,6 +4,7 @@ import Modal from "./Modal.jsx";
 import "./GlobalSearch.css";
 import { searchEverything } from "../api.js";
 import { guides } from "../guides.js";
+import { openGuide } from "./HelpButton.jsx";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import { useRoles } from "../RolesProvider.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
@@ -109,6 +110,10 @@ function SearchDialog({ onClose }) {
     onClose();
     if (r.kind === "guide") {
       window.dispatchEvent(new CustomEvent("reliafy:help", { detail: { guide: r.slug } }));
+      return;
+    }
+    if (r.guide) { // a guide's section: the help drawer, at it
+      openGuide(r.guide, r.anchor);
       return;
     }
     navigate(r.kind === "feature" ? featureHref(r, pathname, search) : r.path);

@@ -47,6 +47,9 @@ export function importSummary(counts) {
   return { adds, there, nothing: !c.functions && !c.failures && !c.modes && !c.modes_decided && !c.modes_placed && !c.links && !c.plain_tasks };
 }
 
+// The RCM and FME(C)A tabs' way in, in a position's menus (its row's and its heading's).
+export const IMPORT_SHEET = { id: "import-sheet", label: "Import worksheet…", note: "A sheet you have, or a like position's export" };
+
 // The Maintenance tab's Import maintenance plan…: the same import, reading only a
 // task's own columns (each row a task on the position, no failure modes). The
 // columns the plain-task path reads, in the order the mapper shows them: Task

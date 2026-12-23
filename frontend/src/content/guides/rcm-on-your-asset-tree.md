@@ -195,10 +195,11 @@ fields, then the quieter things at the foot:
   measurement…** (the measuring point it reads, picked or made there, one
   line: *Reads: Belt deflection, mm*); **Serves**, the failure modes it serves here, each a link
   with **Remove** at its right, and **Link to another failure mode…**; and
-  **Cost and needs**: its **Cost**, **Labour**, **Parts** and **Tools and
-  method**, the same fold-outs as its details on the Maintenance tab, each with
-  the way to change them there. How it's done (its
-  instructions) belongs to the LSA, not here. Raising a task on an event is set
+  **Cost and needs**: its **Labour**, **Parts**, **Tools, permits and method**
+  and **Cost**, the same fold-outs and fields as its details on the Maintenance
+  tab, filled in here with **Save**. A spare typed by name has no price: **Give
+  it one…** makes it a part. The step-by-step instructions are on the
+  Maintenance tab. Raising a task on an event is set
   on the Maintenance tab. At its foot, **Retire the task** (when it serves only this failure
   mode) or **Remove from this failure mode** (when it serves others too).
 
@@ -710,7 +711,9 @@ its bearing. The export writes it. The preview says how much goes on each
 position, and a name it can't find there is a row to fix before anything is
 added.
 
-### The same analysis on like positions
+<a id="same-analysis"></a>
+
+### Copy an RCM: the same analysis on like positions
 
 Four pumps that fail the same way need the analysis written once:
 
@@ -719,10 +722,17 @@ Four pumps that fail the same way need the analysis written once:
 3. Check the preview (*The sheet is for “High-lift pump HLP-01”: each row goes
    on the same place in High-lift pump HLP-02*), then press **Add to “…”**.
 
-Each pump gets its own functions, failure modes, decisions and tasks, with its
-own due dates; changing one later doesn't change the others. The evidence
-linked to a decision and the measuring point a check reads aren't in the file:
-link each pump's own.
+**What comes with it:** functions, performance standards, functional failures,
+failure modes and their causes, effects, FME(C)A scores, decisions, notes, and
+each task with its interval and how it's done (labour, trade, tools, spares,
+consumables, permits, downtime and cost).
+
+**What doesn't:** the evidence linked to a decision, life models, the measuring
+point a check reads, counters and readings, when each task was last done, and
+work packages. Link or add each pump's own: a task counted in hours needs an
+hours counter on the pump it's on.
+
+Each pump then has its own copy. Changing one later doesn't change the others.
 
 ### Start from the plan you have
 

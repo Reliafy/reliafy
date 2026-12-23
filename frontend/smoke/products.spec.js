@@ -233,7 +233,7 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     const menu = page.getByRole("menu", { name: new RegExp(`^Actions for ${SMOKE_PRODUCT}`) });
     // As on the Explorer's FME(C)A tab: the general section, Add function, Import worksheet… (Export CSV and
     // Print view under More ›), Delete… last.
-    await expect(menu.getByRole("menuitem")).toHaveText(["Open", /^Rename…/, /^Move to…/, "Focus", "Pin this branch", "Copy link", "Add function", "Import worksheet…", "More", "Delete…"]);
+    await expect(menu.getByRole("menuitem")).toHaveText(["Open", /^Rename…/, /^Move to…/, "Focus", "Pin this branch", "Copy link", "Add function", /^Import worksheet…/, "More", "Delete…"]);
     await page.keyboard.press("Escape");
     // The RCM tab: Focus on incomplete rows on the design (the winding mode has no decision, on purpose).
     await page.getByRole("tab", { name: "RCM" }).click();

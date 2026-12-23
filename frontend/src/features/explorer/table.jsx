@@ -10,6 +10,7 @@ import {
   tableCols as fmeaTableCols, usualCols as fmeaUsualCols, withTableCols as withFmeaCols,
 } from "../../fmeaWorksheet.js";
 import { explorerCmms } from "../../explorerTabs.js";
+import { IMPORT_SHEET } from "../../rcmImport.js";
 import { openGuide } from "../../components/HelpButton.jsx";
 import { HELP_FMEA, FMEA_ROLLUP_COLS } from "./pieces.js";
 
@@ -110,7 +111,7 @@ export function useExplorerTable(scope) {
   // position panel's button).
   const rcmMenu = rcmOn && posRow?.type === "pos" ? [
     // The worksheet's import brings in the RCM's decisions too: with the rest of Maintenance only.
-    explorerCmms() && { id: "import-sheet", label: "Import worksheet…", onSelect: () => setSheetFor({ id: posRow.key, name: posRow.ref.name }) },
+    explorerCmms() && { ...IMPORT_SHEET, onSelect: () => setSheetFor({ id: posRow.key, name: posRow.ref.name }) },
     { id: "export-csv", label: "Export CSV", onSelect: () => exportRcm(posRow) },
     fmeaOn && excel && { id: "export-excel", label: "Export Excel", onSelect: () => exportExcel(posRow) },
     !phone && { id: "columns", label: "Columns…", onSelect: () => setColsOpen(true) },

@@ -412,7 +412,7 @@ test("the RCM tab's heading is two slim rows: the way up and the name with the �
   // The "…": the row's own menu (the menu standard) with the heading's Columns… and Open the full page.
   await bar.getByRole("button", { name: "More actions" }).click();
   expect(await menuLabels(page, page.getByRole("menu", { name: "More actions", exact: true })))
-    .toEqual(expect.arrayContaining(["Import worksheet…", "Export CSV", "Columns…", "Open the full page"]));
+    .toEqual(expect.arrayContaining([expect.stringMatching(/^Import worksheet…/), "Export CSV", "Columns…", "Open the full page"]));
   await page.keyboard.press("Escape");
   await expect(bar.locator(".ovm-menu")).toBeHidden();
   await expect(bar.getByRole("tab")).toHaveCount(0);
