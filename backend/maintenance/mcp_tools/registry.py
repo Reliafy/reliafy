@@ -12,6 +12,8 @@ import functools
 import inspect
 from typing import Any, Callable
 
+import anyio
+
 from backend.maintenance import mcp_guide
 from backend.maintenance.mcp_tables import HEAVY_CALLS, PRO_FIT_CALLS, WORK_MANAGEMENT_ACTIONS
 from backend.mcp_actions import Table, check
@@ -20,9 +22,11 @@ TOOL_NAMES: list[str] = []
 # The graph query actions: a narrower audience than the rest (graph_query_allowed).
 GRAPH_TOOL_NAMES: list[str] = []
 #: Actions that answer but aren't in the maintenance tool's listing (its action enum is at its cap, Dec 2026):
-#: guide topic products names them, with their arguments (packages.set_overlap and get.package_strategy: topic plan).
+#: guide topic products names them, with their arguments (packages.set_overlap and get.package_strategy: topic plan;
+#: workspace.work_orders: topic data).
 GUIDE_ONLY = frozenset({"products.changes", "products.apply", "products.undo", "products.revise",
-                        "products.follow_design", "packages.set_overlap", "get.package_strategy"})
+                        "products.follow_design", "packages.set_overlap", "get.package_strategy",
+                        "workspace.work_orders"})
 # The one tool's table, as the REST layer and guide(action=...) read it: {"maintenance": (selector, table)}.
 TOOL_TABLES: dict = {}
 # Each area function (maintenance positions.…, ...): (function, selector or None, table or None, read?).
@@ -96,10 +100,9 @@ def register() -> None:
     from mcp.types import CallToolResult
     from pydantic import ValidationError
 
-    from backend.maintenance.access import allowed, graph_query_allowed
-    from backend.maintenance.mcp_tools.shared import work_orders_gate
+    from backend.maintenance.access import access_payload
+    from backend.maintenance.mcp_tools.shared import access_gate, work_orders_gate
     from backend.maintenance.mcp_tools.tools import AREA_FUNCTIONS
-    from backend.maintenance.service import work_management_on
     from backend.mcp_server import (ACTION_SCHEMAS, LISTED_SCHEMAS, UNLISTED, _READ, _WRITE, _listed_description,
                                     _listed_schema, _pointer, _takes, _validation_message, args_tool, mcp)
 
@@ -142,8 +145,9 @@ def register() -> None:
 
     def run_action(ctx, action, args):
         name, selector, verb = entries[action]
+        access_gate(ctx, write=keys[action] not in READ_KEYS)
         if action in WORK_MANAGEMENT_ACTIONS or action.startswith("work_orders."):
-            work_orders_gate()
+            work_orders_gate(ctx)
         try:
             check("action", action, {action: table[action]}, args)
         except ValueError as exc:
@@ -195,10 +199,10 @@ def register() -> None:
 
     async def list_tools(ctx, params):
         result = await entry.handler(ctx, params)
-        user = user_of(ctx)
-        if not allowed(user):
+        may = await anyio.to_thread.run_sync(access_payload, user_of(ctx))
+        if not may["allowed"]:
             return result.model_copy(update={"tools": [t for t in result.tools if t.name not in TOOL_NAMES]})
-        schema, text = listings[(graph_query_allowed(user), work_management_on())]
+        schema, text = listings[(may["graph"], may["work_orders"])]
         tools = [t.model_copy(update={"input_schema": schema, "description": text}) if t.name == "maintenance" else t
                  for t in result.tools]
         return result.model_copy(update={"tools": tools})
@@ -211,12 +215,14 @@ def register() -> None:
     # protocol's equivalent).
     async def instructions(ctx, call_next):
         result = await call_next(ctx)
-        if ctx.method in ("initialize", "server/discover") and isinstance(result, dict) \
-                and allowed(user_of(ctx)):
+        if ctx.method in ("initialize", "server/discover") and isinstance(result, dict):
+            may = await anyio.to_thread.run_sync(access_payload, user_of(ctx))
+            if not may["allowed"]:
+                return result
             section = mcp_guide.INSTRUCTIONS
-            if not work_management_on():
+            if not may["work_orders"]:
                 section = f"{section}{mcp_guide.WORK_MANAGEMENT_OFF_INSTRUCTIONS}"
-            if graph_query_allowed(user_of(ctx)):
+            if may["graph"]:
                 section = f"{section}{mcp_guide.GRAPH_INSTRUCTIONS}"
             base = result.get("instructions") or ""
             result = {**result, "instructions": f"{base}\n{section}" if base else section}

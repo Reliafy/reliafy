@@ -178,16 +178,14 @@ def bayes_update(
 def _bayes_class_prior(user, db, baseline: dict, x, c, trust, age) -> dict[str, Any]:
     """analyse bayes_update with a position's class's pooled history as the power prior (Maintenance
     users only): the data given, else the position's own history."""
-    from backend import config
     from backend.maintenance import fit_life
-    from backend.maintenance.access import allowed
-    from backend.maintenance.service import Invalid, Maintenance, NotFound
-    from backend.maintenance.runtime import get_store
-    from backend.services import bayes_life, time_zones
+    from backend.maintenance.service import Invalid, NotFound
+    from backend.maintenance.runtime import own_maintenance
+    from backend.services import bayes_life
 
-    if not (config.MAINTENANCE_ENABLED and allowed(user)):
+    m = own_maintenance(user)
+    if m is None:
         raise ToolError("class_power_prior needs Reliafy Maintenance, which isn't on for your account.")
-    m = Maintenance(get_store(), user["uid"], user["uid"], time_zone=time_zones.of_owner(db, user["uid"]))
     owners, hidden = _auth._owners(user["uid"]), samples_service.hidden_sample_ids(db, user["uid"])
     try:
         if x:

@@ -928,6 +928,9 @@ WORKSPACE: Table = {
     "time_zone": ("time_zone", "", """Where the workspace is, so today, due dates and overdue follow its
         local calendar: an IANA name ('Australia/Brisbane', 'Europe/London'); '' clears it (UTC). Ask the user
         rather than guessing."""),
+    "work_orders": ("work_orders", "", """Whether this workspace uses work orders: false hides work orders,
+        visits and the to-do list and raises none; plans, schedules, forecasts and the record of work done stay, and
+        nothing is deleted (true shows them again as they were). Ask the user first."""),
     "import_history": ("rows", "dry_run sheet", """Bring an existing history in: positions (made from their paths),
         items, when they were fitted and removed and whether they failed. Every row is checked first; with any
         error nothing is written. dry_run (default true) reports what would be made: show it, then run with

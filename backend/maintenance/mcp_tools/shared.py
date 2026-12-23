@@ -10,28 +10,38 @@ from pydantic import Field
 
 from backend import config
 from backend.maintenance import apply as apply_mod
-from backend.maintenance.access import allowed
+from backend.maintenance.access import PRO_MSG, access_of
 from backend.maintenance.mcp_helpers import _choice_words, _not_found
-from backend.maintenance.runtime import get_store, remove_document, remove_photo
+from backend.maintenance.runtime import own_maintenance, remove_document, remove_photo
 from backend.maintenance.runtime import remove_function as remove_function_and_documents
 from backend.maintenance.service import (
-    Invalid, Maintenance, NeedsChoice, NotFound, WorkManagementOff, work_management_on,
+    Invalid, Maintenance, NeedsChoice, NotFound, ReadOnly, work_management_on, work_orders_off,
 )
 from backend.mcp.auth import _caller
-from backend.mcp.context import _db
-from backend.services import time_zones
+from backend.mcp.plans import Refusal
+
+
+NOT_YOURS = "Reliafy Maintenance isn't available on your account yet."
+NOT_YOURS_PRO = f"{PRO_MSG} (get kind upgrade_link gives a payment link.)"
+
+
+def _not_yours() -> ToolError:
+    """Someone without Maintenance: what Pro adds, where Pro has it."""
+    if config.MAINTENANCE_FOR_PRO and config.MAINTENANCE_ENABLED:
+        return Refusal(NOT_YOURS_PRO, "pro_only")
+    return ToolError(NOT_YOURS)
 
 
 def m_for(ctx: Context) -> Maintenance:
-    user = _caller(ctx)
-    if not allowed(user):
-        raise ToolError("Reliafy Maintenance isn't available on your account yet.")
     # Inside a batch, every operation acts on the batch's Maintenance (the dry
     # pass's throwaway copy, then the live one).
     active = apply_mod.ACTIVE_M.get()
     if active is not None:
         return active
-    return Maintenance(get_store(), user["uid"], user["uid"], time_zone=time_zones.of_owner(_db(), user["uid"]))
+    m = own_maintenance(_caller(ctx))
+    if m is None:
+        raise _not_yours()
+    return m
 
 
 def run(fn, *args, **kwargs):
@@ -44,17 +54,34 @@ def run(fn, *args, **kwargs):
         failed = ToolError(f"{err} {_choice_words(err.choice)}")
         failed.choice = err.choice
         raise failed from None
+    except ReadOnly as err:
+        raise Refusal(str(err), "pro_only") from None
     except Invalid as err:
         # The people's message, then the tool call that does it, when there is one.
         raise ToolError(" ".join(filter(None, [str(err), getattr(err, "agent", "")]))) from None
 
 
-def work_orders_gate() -> None:
-    """Work management turned off (WORK_MANAGEMENT): its actions and reads refuse,
-    saying so."""
+def work_orders_gate(ctx: Context) -> None:
+    """Work orders turned off (on the deployment, or in the caller's workspace): their actions and
+    reads refuse, saying so."""
     if not work_management_on():
-        err = WorkManagementOff()
-        raise ToolError(f"{err} {err.agent}")
+        m = None
+    else:
+        m = m_for(ctx)
+        if work_management_on(m):
+            return
+    err = work_orders_off(m)
+    raise ToolError(f"{err} {err.agent}")
+
+
+def access_gate(ctx: Context, write: bool) -> None:
+    """Whether the caller may make this call at all, asked before any of it is worked out: someone
+    without Maintenance, or a change by someone who may only read it (their plan ended)."""
+    a = access_of(_caller(ctx))
+    if not a.all:
+        raise _not_yours()
+    if write and not a.edit:
+        raise Refusal(a.why or PRO_MSG, "pro_only")
 
 
 # Bytes kept outside the event log (a PDF's, a photo's) are deleted only on a

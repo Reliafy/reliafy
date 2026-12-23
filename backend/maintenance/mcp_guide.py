@@ -721,6 +721,9 @@ critical replacement part has no usable spare at all (include_unlisted adds posi
 Data rules.
 - Dates are calendar days in the workspace's time zone: maintenance overview gives time_zone and today; \
 maintenance workspace.time_zone sets it (ask the user rather than guess). A date left out means today.
+- A workspace that plans without running work can turn work orders off: maintenance workspace.work_orders \
+{work_orders: false} hides work orders, visits and the to-do list and raises none; plans, schedules, forecasts and \
+the record of work done stay, nothing is deleted, and true shows them again. Ask the user first.
 - A date known roughly keeps its precision: '2022' (year), '2022-03' (month), or a day with precision \
 'estimated' ('about 6 months ago'). Never invent a day (2022-07-01 for 'sometime in 2022'): life data then \
 treats the life as a range. Item dates also take a source ('receipt', 'serial date code').

@@ -293,8 +293,20 @@ async def _body(request: Request) -> dict:
 async def _tool_for(user: dict, name: str):
     tool = next((t for t in await visible_tools(user) if t.name == name), None)
     if tool is None:
+        if name == "maintenance":
+            raise _without_maintenance(f"No tool '{name}'. GET /api/v1/tools lists them.")
         raise HTTPException(status_code=404, detail=f"No tool '{name}'. GET /api/v1/tools lists them.")
     return tool
+
+
+def _without_maintenance(otherwise: str) -> HTTPException:
+    """What a caller without Maintenance meets here: what Pro adds, on a deployment where it comes with
+    Pro, else ``otherwise``, not found."""
+    from backend.maintenance.access import PRO_MSG
+
+    if config.MAINTENANCE_ENABLED and config.MAINTENANCE_FOR_PRO:
+        return HTTPException(status_code=402, detail=PRO_MSG)
+    return HTTPException(status_code=404, detail=otherwise)
 
 
 # ---- routes --------------------------------------------------------------------
@@ -331,6 +343,28 @@ async def openapi(request: Request) -> JSONResponse:
     return JSONResponse(content=build_spec(await visible_tools(user)))
 
 
+async def own_workspace(user: dict, scope: str):
+    """The caller's own Maintenance workspace for a call that needs ``scope``, for the routes that are
+    not tools (photos, offline sync, field reports): 404 where they haven't Maintenance (402 where Pro
+    would add it), 403 for a token without the scope, and 402 for a change to a workspace they may only
+    read (its plan ended), before any of it is taken, so a device keeps what it has queued."""
+    from starlette.concurrency import run_in_threadpool
+
+    from backend.maintenance.core.errors import ReadOnly
+    from backend.maintenance.runtime import own_maintenance
+    from backend.services import tokens as tokens_service
+
+    try:
+        m = await run_in_threadpool(own_maintenance, user, scope != "read")
+    except ReadOnly as err:
+        raise HTTPException(status_code=err.status, detail=client_message(err)) from None
+    if m is None:
+        raise _without_maintenance("Not found.")
+    if not tokens_service.has_scope(user, scope):
+        raise HTTPException(status_code=403, detail=tokens_service.scope_message(scope))
+    return m
+
+
 @router.post("/maintenance/photos")
 async def add_photo(request: Request, target_id: str = "", caption: str = "") -> JSONResponse:
     """A photo for a position, item, location or work order: the twin of the
@@ -340,18 +374,11 @@ async def add_photo(request: Request, target_id: str = "", caption: str = "") ->
     from starlette.concurrency import run_in_threadpool
 
     from backend.maintenance import photos as photos_mod
-    from backend.maintenance.access import allowed
-    from backend.maintenance.service import Maintenance
     from backend.routers import maintenance as maintenance_router
-    from backend.services import time_zones
-    from backend.services import tokens as tokens_service
     from backend.services import usage as usage_service
 
     user = await _caller(request)
-    if not allowed(user):
-        raise HTTPException(status_code=404, detail="Not found.")
-    if not tokens_service.has_scope(user, "write"):
-        raise HTTPException(status_code=403, detail=tokens_service.scope_message("write"))
+    m = await own_workspace(user, "write")
     if not target_id:
         raise HTTPException(status_code=422, detail="Say what the photo shows: ?target_id=<position, item, "
                                                     "location or work order id>.")
@@ -369,8 +396,6 @@ async def add_photo(request: Request, target_id: str = "", caption: str = "") ->
         return JSONResponse(status_code=422, content={"detail": "The request had no image."})
 
     def ingest():
-        m = Maintenance(maintenance_router.get_store(), user["uid"], user["uid"],
-                        time_zone=time_zones.of_owner(_db(), user["uid"]))
         return maintenance_router._run(maintenance_router.ingest_photo, m, target_id, raw, caption[:200], "api")
 
     # Decoding is CPU-bound: off the event loop (photos.clean limits how many at once).
@@ -405,12 +430,15 @@ async def call_action(tool: str, action: str, request: Request) -> JSONResponse:
     acts = actions_of(t)
     if action not in acts and tool == "maintenance":
         from backend.maintenance.mcp_tools import WORK_MANAGEMENT_ACTIONS
-        from backend.maintenance.service import WorkManagementOff, work_management_on
+        from backend.maintenance.runtime import own_maintenance
+        from backend.maintenance.service import work_management_on, work_orders_off
 
-        if not work_management_on() and (action in WORK_MANAGEMENT_ACTIONS or action.startswith("work_orders.")):
-            # Not listed while work management is turned off: say so, and what to do instead.
-            err = WorkManagementOff()
-            raise HTTPException(status_code=409, detail=f"{err} {err.agent}")
+        if action in WORK_MANAGEMENT_ACTIONS or action.startswith("work_orders."):
+            m = await anyio.to_thread.run_sync(own_maintenance, user)
+            if not work_management_on(m):
+                # Not listed while work orders are turned off: say so, and what to do instead.
+                err = work_orders_off(m)
+                raise HTTPException(status_code=409, detail=f"{err} {err.agent}")
     if action not in acts:
         raise HTTPException(status_code=404, detail=(
             f"'{tool}' has no {selector} '{action}'. It has: {', '.join(acts)}."))

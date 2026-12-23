@@ -64,7 +64,7 @@ def maintenance_work_orders(
     {action: 'close', work_order_id: '<id>', actions: [{kind: 'replace', failure_mode_id: '<the
     position's 'Bearing worn' mode>', new_item: {name: 'Pump', serial: 'N2'}}]}."""
     m = m_for(ctx)
-    work_orders_gate()
+    work_orders_gate(ctx)
     if action == "open":
         return run(m.open_work_order, position_id, title, _d(type, "corrective"), task_id, due, notes or "",
                    trade, item_id, location_id, include_positions)

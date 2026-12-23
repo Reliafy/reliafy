@@ -112,26 +112,13 @@ def spec_paths(_ERROR: dict) -> dict:
 
 async def _maintenance(request: Request, scope: str = "write"):
     """The caller's Maintenance; 401/402/403/404/429 as on /api/v1."""
-    from backend.maintenance.access import allowed
-    from backend.maintenance.service import Maintenance
     from backend.routers import api_tools
-    from backend.routers import maintenance as maintenance_router
-    from backend.services import time_zones
-    from backend.services import tokens as tokens_service
     from backend.services import usage as usage_service
 
     user = await api_tools._caller(request)
-    if not allowed(user):
-        raise HTTPException(status_code=404, detail="Not found.")
-    if not tokens_service.has_scope(user, scope):
-        raise HTTPException(status_code=403, detail=tokens_service.scope_message(scope))
+    m = await api_tools.own_workspace(user, scope)
     usage_service.note_user(user, channel="api")
-
-    def make():
-        return Maintenance(maintenance_router.get_store(), user["uid"], user["uid"],
-                           time_zone=time_zones.of_owner(api_tools._db(), user["uid"]))
-
-    return await run_in_threadpool(make)
+    return m
 
 
 @router.post("/push")

@@ -304,12 +304,16 @@ def _excel_rcm_position(db, user, doc, data, sheet, mapping, header_row, positio
     """An FMEA / RCM worksheet added to a maintenance position's RCM (only adds;
     backend/maintenance/rcm_sheet.py)."""
     from backend.maintenance import rcm_sheet
-    from backend.maintenance.access import allowed
-    from backend.maintenance.service import Invalid, Maintenance, NotFound
-    from backend.maintenance.runtime import get_store
-    from backend.services import excel, rcm_import, time_zones
+    from backend.maintenance.core.errors import ReadOnly
+    from backend.maintenance.service import Invalid, NotFound
+    from backend.maintenance.runtime import own_maintenance
+    from backend.services import excel, rcm_import
 
-    if not allowed(user):
+    try:
+        m = own_maintenance(user, write=True)
+    except ReadOnly as err:
+        raise ToolError(str(err)) from None
+    if m is None:
         raise ToolError("position_id: positions aren't available on your account.")
     table = rcm_sheet.read_table(data, doc["filename"], sheet, header_row)
     if mapping and any(k in mapping for k in _RCM_OPTION_KEYS):
@@ -327,7 +331,6 @@ def _excel_rcm_position(db, user, doc, data, sheet, mapping, header_row, positio
             f"{{field: column}} with fields {', '.join(rcm_import.FIELD_IDS)} (mode is required). Its "
             "columns: " + ", ".join(table.header) + ".")
     options.setdefault("extra_columns", rcm_import.default_extra_columns(table.header, options["mapping"]))
-    m = Maintenance(get_store(), user["uid"], user["uid"], time_zone=time_zones.of_owner(db, user["uid"]))
     try:
         result = rcm_sheet.run(m, position_id, table, options, dry_run=bool(dry_run))
     except NotFound:

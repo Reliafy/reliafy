@@ -23,6 +23,8 @@ from backend.services import time_zones
 def maintenance_workspace(action: _choice(WORKSPACE), ctx: Context,
                           time_zone: Annotated[str | None, Field(description=(
                               "An IANA name such as 'Australia/Brisbane'; '' clears it (UTC)."))] = None,
+                          work_orders: Annotated[bool | None, Field(description=(
+                              "Whether the workspace uses work orders."))] = None,
                           rows: Annotated[list[dict[str, str]] | None, Field(description=(
                               "import_history: one row per item per position: {position: 'House > Pool > "
                               "Pump', class?, item?, serial?, manufacturer?, model?, part number?, fitted?: "
@@ -34,7 +36,10 @@ def maintenance_workspace(action: _choice(WORKSPACE), ctx: Context,
                               "import_history: history (default), tree (the asset tree) or failure_reports (past "
                               "reports, one a row; columns: maintenance guide topic failures)."))] = None,
                           ) -> dict[str, Any]:
-    """The maintenance workspace as a whole: its time zone, and bringing an existing history or tree in."""
+    """The maintenance workspace as a whole: its time zone, whether it uses work orders, and bringing an
+    existing history or tree in."""
+    if action == "work_orders":
+        return run(m_for(ctx).set_work_orders, work_orders)
     if action == "time_zone":
         user = _caller(ctx)
         m_for(ctx)  # Maintenance is on for this account

@@ -39,7 +39,7 @@ def maintenance_overview(ctx: Context) -> dict[str, Any]:
     m = m_for(ctx)
     def read():
         # Work management off: no to-do list (what's due, late, open work orders).
-        on = work_management_on()
+        on = work_management_on(m)
         due, wos = (m.due_tasks(30), m.work_orders("open")) if on else ([], [])
         return {"summary": summary(m), "time_zone": m.time_zone, "today": m.today(), "tree": m.tree(),
                 "due": due, "open_work_orders": wos, "late": m.late_counts(wos, due),
@@ -66,9 +66,9 @@ def maintenance_guide(ctx: Context, topic: Annotated[Topic | None, Field(descrip
     (failure reports: from a report to its closure), products (design trees and the items built from
     them), apply (many changes in one call: build a branch, bulk
     edit, delete with confirm, undo). Read the one you need before a task you haven't done here yet."""
-    m_for(ctx)  # Maintenance is on for this account
+    m = m_for(ctx)  # Maintenance is on for this account
     pages = dict(mcp_guide.TOPICS)
-    if not work_management_on():
+    if not work_management_on(m):
         pages.pop("run", None)
         pages["plan"] = (pages["plan"][0], pages["plan"][1] + mcp_guide.PLAN_WITHOUT_WORK_MANAGEMENT)
     if graph_query_allowed(_caller(ctx)):
@@ -76,8 +76,8 @@ def maintenance_guide(ctx: Context, topic: Annotated[Topic | None, Field(descrip
     topics = {name: summary_ for name, (summary_, _) in pages.items()}
     if topic is None:
         return {"topics": topics}
-    if topic == "run" and not work_management_on():
-        work_orders_gate()
+    if topic == "run":
+        work_orders_gate(ctx)
     if topic not in pages:
         raise ToolError(f"Unknown topic {topic!r}: the topics are {', '.join(pages)}.")
     return {"topic": topic, "guide": pages[topic][1], "topics": topics}
@@ -331,7 +331,7 @@ def maintenance_list(kind: _choice(LIST_KINDS), ctx: Context,
         sheet = run(m.rcm_worksheet, target_id, "below") if target_id else run(m.rcm_all)
         return rcm_graph.gaps(rcm_graph.resolve(_db(), sheet, _reader(_caller(ctx)).read_owners))
     if kind == "work_orders":
-        work_orders_gate()
+        work_orders_gate(ctx)
         return {"work_orders": run(m.work_orders, status, location_id)}
     if kind == "packages":
         return run(m.packages, status)
