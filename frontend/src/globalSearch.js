@@ -131,7 +131,7 @@ export const SYNONYMS = {
   "/forecasts/spares": ["spares", "spare parts", "critical spares", "spares to hold", "how many to hold", "stock to hold", "stock on hand", "lead time",
     "repair turnaround", "spares availability", "minimum stock"],
   "/risk": ["condition monitoring", "remaining life", "rul", "alarms", "tracked items"],
-  "/reports": ["report", "share", "export", "evidence", "evidence pack", "design review", "gate review", "sign off", "approve", "approval",
+  "/reports": ["report", "share", "export", "evidence", "evidence pack", "design review", "gate review",
     "customer", "print"],
   "/agent": ["ai", "assistant", "chat"],
   "/settings?tab=api": ["api keys", "api key", "tokens", "access token"],
@@ -145,7 +145,7 @@ export const SYNONYMS = {
   "tab:fmea": ["fmea", "fmeca", "criticality", "rpn", "failure modes"],
   "tab:maintenance": ["maintenance tasks", "tasks", "pm", "work packages", "packages", "lsa", "logistic support analysis", "consumables", "spares for the year", "maintenance forecast",
     "support equipment", "tools", "task analysis", "lsa record", "trade rates", "labour hours", "what it needs"],
-  "tab:reports": ["failures", "defects", "failure reports"],
+  "tab:reports": ["failures", "defects", "failure reports", "sign off", "sign-off"],
   "tab:models": ["life models", "modelling"],
   "tab:missions": ["missions", "mission", "phases", "sortie", "what if"],
   "tab:condition": ["condition monitoring", "risk", "alarms", "remaining life"],
@@ -234,6 +234,20 @@ export function featureList({ live = [], has = {}, billing = false, team = false
         words: [...(SYNONYMS[`tab:${t.id}`] || [])], about: t.title, classOnly: !t.kinds.includes("pos"),
       });
     }
+  }
+  // Only a failure report has a sign-off. Someone after one for a report, a model or an RCM is told so, with
+  // what there is, not sent to a page that hasn't got it.
+  out.push({
+    kind: "feature", id: "report:signoff", saysWhy: true, label: "A report to be signed or accepted", path: "/reports",
+    context: "Share it by link or print it: no sign-off or acceptance is recorded, except on a failure report",
+    words: ["sign off", "sign-off", "sign it off", "approve", "approval", "acceptance", "accept", "customer acceptance", "customer comments"],
+  });
+  if (has.maintenance) {
+    out.push({
+      kind: "feature", id: "export:parts", saysWhy: true, label: "A product's parts list as a file", path: "/products",
+      context: "CSV, from Export on its Maintenance tab: quantities and planned use. How many spares to hold is under Forecasts",
+      words: ["parts list", "provisioning", "provisioning list", "initial provisioning list", "bom export", "export a bom", "quantities rolled up"],
+    });
   }
   // What a customer's support-data contract asks for: what can be taken out, and that it isn't the exchange
   // file itself, so a search for the standard's name doesn't end at "Nothing matches" or promise the format.

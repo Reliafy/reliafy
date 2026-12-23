@@ -219,6 +219,23 @@ test("a page found by another word says which, and the note on saved records goe
   assert.ok(!pageAnswers([]));
 });
 
+test("signing off and accepting: what there is, and that a report records neither", () => {
+  const features = featureList({ live: liveEntries(ALL), has: ALL });
+  for (const q of ["approve", "acceptance", "sign off"]) {
+    const { results } = searchFeatures(features, q);
+    const hit = results.find((r) => r.id === "report:signoff");
+    assert.match(contextLine(hit), /no sign-off or acceptance is recorded, except on a failure report/, q);
+    assert.ok(!results.some((r) => r.path === "/reports" && r.id !== "report:signoff"), q); // never the bare page
+  }
+  assert.equal(searchFeatures(featureList({ live: liveEntries({}), has: {} }), "approval").results[0].id, "report:signoff");
+});
+
+test("provisioning: the forecasts that size spares, then the product's parts list", () => {
+  const ids = searchFeatures(featureList({ live: liveEntries(ALL), has: ALL }), "provisioning").results.map((r) => r.id);
+  assert.ok(ids.indexOf("export:parts") > 0, ids.join());
+  assert.equal(searchFeatures(featureList({ live: liveEntries(ALL), has: ALL }), "provisioning").results[0].path, "/forecasts");
+});
+
 test("a support-data standard finds what can be taken out, and says it isn't that format", () => {
   const features = featureList({ live: liveEntries(ALL), has: ALL });
   for (const q of ["S3000L", "GEIA-STD-0007", "LSAR", "exchange format"]) {
