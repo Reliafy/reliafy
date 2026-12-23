@@ -173,6 +173,15 @@
 .plot-fill.plot-dl-own > .plot-dl + .plot-fill-inner { top: 24px; }
 .plot-dl-own > .plot-dl .plot-dl-btn { height: 24px; }
 .plot-dl-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); border-color: var(--accent); }
+/* The keys that read a chart, said on it while the keyboard is on it (Plot.jsx). */
+.plot-keys {
+  position: absolute; right: var(--space-1); bottom: var(--space-0-5); z-index: var(--z-sticky);
+  padding: var(--space-0-5) var(--space-2);
+  background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-md);
+  font-size: var(--fs-12); line-height: var(--lh-12);
+  pointer-events: none;
+}
+.js-plotly-plot:focus-visible { outline-offset: -2px; border-radius: var(--radius-md); }
 /* Reset zoom: shown only while the chart is zoomed or panned, always visible (never on hover
    only) in the plot area's top right corner (Plot.jsx places it from the plot's margins). A secondary
    button: bordered, on the chart's ground, so the data under it doesn't read through. */

@@ -87,6 +87,40 @@ def _empirical_points(model, data: dict, keep, heuristic: str) -> dict | None:
         return None
 
 
+#: Marks for still-running units a plot carries at most; more ages than this are an even pick.
+RUNNING_MARKS = 200
+
+
+def _running_points(model, data: dict, tx) -> dict | None:
+    """The units still running (right-censored), which have no plotting position: each age ``t`` on
+    the time scale, ``x`` on the plot's own axis and ``n`` units, with ``total`` of them. A plot of
+    the failures alone doesn't say how many units it leaves out. None when every unit failed."""
+    held = getattr(model, "data", None)
+    if held is None:
+        return None
+    try:
+        gamma = float(data.get("gamma") or 0.0)
+        c = np.asarray(held["c"])
+        t = np.asarray(held["x"], dtype=float)
+        n = np.asarray(held["n"], dtype=float)
+        if t.ndim > 1:  # windows of time: both ends of a running unit are the age it was last seen
+            t = t[:, 0]
+        with np.errstate(all="ignore"):
+            x = np.asarray(tx(t - gamma), dtype=float)
+        ok = (c == 1) & (n > 0) & np.isfinite(t) & np.isfinite(x)
+        if not ok.any():
+            return None
+        t, x, n = t[ok], x[ok], n[ok]
+        total = int(round(float(n.sum())))
+        if t.size > RUNNING_MARKS:
+            pick = np.unique(np.linspace(0, t.size - 1, RUNNING_MARKS).round().astype(int))
+            t, x, n = t[pick], x[pick], n[pick]
+        return {"t": t.tolist(), "x": x.tolist(), "n": [int(round(v)) for v in n], "total": total}
+    except Exception:  # noqa: BLE001 - a mark on a chart, never a reason to fail the fit
+        left_out("fitting.curves._running_points")
+        return None
+
+
 #: Fractions failed that make round tick labels on a plot with its own axes.
 _TICKS = (0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9, 0.99)
 
@@ -176,6 +210,7 @@ def _shape_plot(model, dist, heuristic: str = "Nelson-Aalen", paper_params=None)
     return {
         "scatter": {"x": scatter_x.tolist(), "y": scatter_y.tolist()},
         "empirical": _empirical_points(model, data, keep, heuristic),
+        "running": _running_points(model, data, tx),
         "line": {"x": line_x.tolist(), "y": line_y.tolist()},
         "bounds": None if not has_bounds else {
             "x": line_x.tolist(),

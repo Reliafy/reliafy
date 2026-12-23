@@ -70,3 +70,33 @@ test("model tabs: old links and the keyboard", async ({ page, problems }) => {
   await expect(page.getByRole("tabpanel")).toBeVisible();
   await expectHealthy(page, problems, { label: "model tabs", chart: true });
 });
+
+// A chart is read without a mouse: one stop for Tab, the arrow keys go from point to point, and its
+// numbers open as a table. The probability plot marks the units still running, which have no plotting
+// position, so nobody takes its points for the whole sample.
+test("a chart's points by keyboard, and its numbers as a table", async ({ page, problems }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, "/models/m/sample-model-pumps-weibull");
+  const chart = page.getByLabel(/probability plot: .*Still running \(7\)/);
+  await expect(chart).toBeVisible({ timeout: 30_000 });
+  await chart.focus();
+  await page.keyboard.press("ArrowRight");
+  const said = page.locator(".plot-frame [aria-live]").first();
+  await expect(said).toHaveText(/^Data \(Nelson-Aalen\)\. 4 months · 3\.92% failed$/i);
+  await page.keyboard.press("ArrowDown");
+  await expect(said).toHaveText(/36 months · 7 still running$/i);
+  await page.keyboard.press("Escape");
+  await expect(said).toHaveText("");
+  // The buttons at the chart's corner come next.
+  await page.keyboard.press("Tab");
+  const table = page.getByRole("button", { name: /probability plot as a table$/ });
+  await table.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("columnheader")).toHaveText(["Time (Months)", "Data (Nelson-Aalen)", "Time (Months)", "Still running (7)"]);
+  await expect(dialog.locator("tbody tr").first()).toHaveText(/4 Months\s*3\.92% failed/);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(table).toBeFocused();
+  await expectHealthy(page, problems, { label: "a chart by keyboard" });
+});

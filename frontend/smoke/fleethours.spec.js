@@ -107,7 +107,7 @@ test("a life in km: spares by the duty's km a week, and one line where nothing s
   await expect(page.locator(".ft-result .stat", { hasText: "Like items to replace failures" })).toContainText("90% two-sided");
   await expect(gaps).not.toContainText("5 positions");
   // A chart of the failures each month, over the months folded: the failures first, then the km, never the hours.
-  await expect(page.getByRole("img", { name: /Failures expected each month/ })).toBeVisible();
+  await expect(page.getByLabel(/Failures expected each month/).first()).toBeVisible();
   await page.getByText("By month", { exact: true }).click();
   const months = page.locator("table", { has: page.getByRole("columnheader", { name: "Distance, each" }) });
   await expect(months.getByRole("columnheader")).toHaveText(["Month", "Failures", "Distance, each", "Tasks", "Labour hours", "Planned", "Unplanned"]);

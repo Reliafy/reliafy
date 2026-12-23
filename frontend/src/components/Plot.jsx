@@ -22,11 +22,18 @@
 // still reads a point (the browser passes it on as a mouse's move and click). A
 // chart made to be dragged on says so with a `dragmode` in its layout, and keeps
 // the finger.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+//
+// Keyboard: a chart is one stop for Tab. Left and right go along a line and show
+// each point's label as the pointer would, up and down change line, Home and End
+// go to its ends, Escape puts the label away. "Table", beside PNG and SVG, lists
+// the numbers drawn (chartNumbers.js reads both out of the traces).
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import createPlotlyComponent from "react-plotly.js/factory";
 import Plotly from "plotly.js-basic-dist-min";
+import { chartSeries, chartTables, keyMove, pointWords, readable } from "../chartNumbers.js";
 import { downloadCsv } from "../csv.js";
 import { saveUrl } from "../download.js";
+import ChartTable from "./ChartTable.jsx";
 import {
   DATE_LOCALE, DOWNLOAD_ROW, INK, SURFACE, axisRanges, chartFileName, chartName, downloadCorner, minPlotSize, ownHeight, reachesCorner,
   resetZoomUpdate, shorterBy, smallValueAxes, themedConfig, themedLayout, zoomedAxes,
@@ -203,13 +210,64 @@ export default function Plot({
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
   }, [fill]);
 
-  // Plotly's graph is a stack of unnamed drawings: one image with a name, for a screen reader.
+  // Plotly's graph is a stack of unnamed drawings: one image with a name, for a screen reader. One whose
+  // points can be read takes the arrow keys itself ("application": a screen reader hands them over).
   const said = useMemo(() => chartName(label || download, merged, rest.data), [label, download, merged, rest.data]);
+  const lines = useMemo(() => readable(chartSeries(rest.data, merged)), [rest.data, merged]);
+  const helpId = useId();
   const name = useCallback((div) => {
-    div.setAttribute("role", "img");
     div.setAttribute("aria-label", said);
-  }, [said]);
+    div.setAttribute("role", lines.length ? "application" : "img");
+    for (const [k, v] of [["tabindex", "0"], ["aria-roledescription", "chart"], ["aria-describedby", helpId]]) {
+      if (lines.length) div.setAttribute(k, v);
+      else div.removeAttribute(k);
+    }
+  }, [said, lines, helpId]);
   useEffect(() => { if (gd.current) name(gd.current); }, [name]);
+
+  // Where the arrow keys are ({ line, step }), what's read out there, and whether the keys' help shows.
+  const place = useRef(null);
+  const [spoken, setSpoken] = useState("");
+  const [keysShown, setKeysShown] = useState(false);
+  useEffect(() => { place.current = null; }, [lines]);
+  const leavePoint = () => {
+    if (!place.current) return false;
+    place.current = null;
+    setSpoken("");
+    if (gd.current) Plotly.Fx.unhover(gd.current);
+    return true;
+  };
+  const onKeyDown = (e) => {
+    const el = gd.current;
+    if (!el || e.target !== el || !lines.length || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.key === "Escape") { if (leavePoint()) e.preventDefault(); return; }
+    const to = keyMove(e.key, place.current, lines);
+    if (!to) return;
+    e.preventDefault();
+    place.current = to;
+    const s = lines[to.line];
+    const i = s.at[to.step];
+    const axis = (key) => key[0] + key.slice(5);
+    Plotly.Fx.hover(el, [{ curveNumber: s.curve, pointNumber: i }], axis(s.xaxis) + axis(s.yaxis));
+    setSpoken(pointWords(s, i, merged));
+  };
+  const keyed = lines.length ? {
+    onKeyDown,
+    onFocus: (e) => { if (e.target === gd.current) setKeysShown(e.target.matches(":focus-visible")); },
+    onBlur: (e) => { if (e.target === gd.current) { setKeysShown(false); leavePoint(); } },
+  } : {};
+  const help = lines.length > 0 && (
+    <>
+      <span id={helpId} className={keysShown ? "plot-keys text-muted" : "sr-only"}>
+        {lines.length > 1 ? "← → along a line, ↑ ↓ to another" : "← → read the points"}
+      </span>
+      <span className="sr-only" aria-live="polite">{spoken}</span>
+    </>
+  );
+  // The chart's numbers as tables, worked out when they're asked for.
+  const [tables, setTables] = useState(null);
+  const showTable = lines.length ? () => setTables(chartTables(rest.data, merged)) : null;
+  const table = tables && <ChartTable title={download || label || said} tables={tables} onClose={() => setTables(null)} />;
 
   const plot = (
     <PlotlyPlot
@@ -247,19 +305,23 @@ export default function Plot({
   const height = () => (gd.current?.offsetHeight || 0) + (ownRow ? DOWNLOAD_ROW : 0);
   if (fill) {
     return (
-      <div className={"plot-fill plot-frame" + own + (className ? " " + className : "")} ref={frame} onTouchStartCapture={scrolls}>
-        {download && <DownloadButtons title={download} caption={caption} gd={gd} height={height} csv={csv} />}
+      <div className={"plot-fill plot-frame" + own + (className ? " " + className : "")} ref={frame} onTouchStartCapture={scrolls} {...keyed}>
+        {download && <DownloadButtons title={download} caption={caption} gd={gd} height={height} csv={csv} onTable={showTable} />}
         <div className="plot-fill-inner" ref={box}>{plot}{reset}</div>
+        {help}
+        {table}
       </div>
     );
   }
   // Always framed, even without downloads, so the reset button can show over
   // the chart without remounting it (a remount would drop the zoom).
   return (
-    <div className={"plot-frame" + own} ref={frame} onTouchStartCapture={scrolls}>
-      {download && <DownloadButtons title={download} caption={caption} gd={gd} height={height} csv={csv} />}
+    <div className={"plot-frame" + own} ref={frame} onTouchStartCapture={scrolls} {...keyed}>
+      {download && <DownloadButtons title={download} caption={caption} gd={gd} height={height} csv={csv} onTable={showTable} />}
       {plot}
       {reset}
+      {help}
+      {table}
     </div>
   );
 }
@@ -273,10 +335,16 @@ function ResetIcon() {
   );
 }
 
-function DownloadButtons({ title, caption, gd, height, csv = null }) {
+function DownloadButtons({ title, caption, gd, height, csv = null, onTable = null }) {
   return (
     <div className="plot-dl" role="group" aria-label={`Download ${title}`}>
       <DownloadIcon />
+      {onTable && (
+        <button type="button" className="plot-dl-btn" title="The numbers drawn, as a table"
+                aria-label={`Show ${title} as a table`} onClick={onTable}>
+          Table
+        </button>
+      )}
       {["png", "svg"].map((format) => (
         <button
           key={format}

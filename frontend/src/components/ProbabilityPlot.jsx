@@ -1,8 +1,8 @@
 import Plot from "./Plot.jsx";
-import { GRID, band, dataPoints, fitLine, probabilityHoverText as hoverText, legendBg, percentTicks } from "../plotTheme.js";
+import { DATA_INK, GRID, band, dataPoints, fitLine, probabilityHoverText as hoverText, legendBg, percentTicks } from "../plotTheme.js";
 import { levelPct } from "../levels.js";
 import { valueAxisTitle } from "../lifeData.js";
-import { formatDecimals } from "../format.js";
+import { formatCount, formatDecimals, formatWithUnit } from "../format.js";
 import { pointsName } from "../fitMethods.js";
 
 // Renders a probability plot from the backend payload. The backend has already
@@ -21,6 +21,18 @@ const hover = (text, name) => (text
   ? { text, hovertemplate: `%{text}<extra>${name}</extra>` }
   : { hoverinfo: "skip" });
 
+// The units still running have an age but no fraction failed, so they stand along the foot of the plot,
+// as the open triangles the Lifetimes chart draws them with. Null on a model saved before its plot had them.
+export function runningPoints(running, y_range, unit) {
+  if (!running?.x?.length) return null;
+  const foot = y_range[0] + 0.02 * (y_range[1] - y_range[0]);
+  return dataPoints({
+    x: running.x, y: running.x.map(() => foot), name: `Still running (${formatCount(running.total)})`, cliponaxis: false,
+    marker: { symbol: "triangle-up-open", size: 8, color: DATA_INK, line: { color: DATA_INK, width: 1.5 } },
+    ...hover(running.t.map((t, i) => `${formatWithUnit(t, unit, { sig: 4 })} · ${formatCount(running.n[i])} still running`), "Still running"),
+  });
+}
+
 export default function ProbabilityPlot({ plot, unit, download = null, fill = false, bandName = null, lineName = "Fit", caption = undefined }) {
   // The band's level as the fit gives it (90% two-sided; 95% on a plot saved before the rule).
   bandName = bandName || `${levelPct(plot?.bounds?.level ?? 0.95)} CI`;
@@ -28,6 +40,8 @@ export default function ProbabilityPlot({ plot, unit, download = null, fill = fa
   const xTitle = valueAxisTitle(unit);
   // Where the points sit, in the key: median ranks and Nelson-Aalen put the same failures at different heights.
   const points = pointsName(plot);
+
+  const running = runningPoints(plot.running, y_range, unit);
 
   const traces = [
     // Confidence bounds, when the fit produced a covariance matrix. A mixture
@@ -40,6 +54,7 @@ export default function ProbabilityPlot({ plot, unit, download = null, fill = fa
     fitLine({ x: line.x, y: line.y, name: lineName, ...hover(line.x.length === line.t?.length ? hoverText(line.t, line.F, unit) : null, lineName) }),
     dataPoints({ x: scatter.x, y: scatter.y, name: points ? `Data (${points})` : "Data",
                  ...hover(scatter.x.length === plot.empirical?.x?.length ? hoverText(plot.empirical.x, plot.empirical.F, unit) : null, "Data") }),
+    ...(running ? [running] : []),
   ];
 
   const layout = {

@@ -154,11 +154,12 @@ def seed_samples(db) -> None:
                     continue
                 # Upgrade older seeds whose cached results predate newer payload
                 # fields (parameter CIs / the randomness verdict / the failures
-                # on the time scale that the model page's checks draw).
+                # on the time scale that the model page's checks draw / the units
+                # still running that its probability plot marks).
                 old_results = existing.get("results") or {}
                 old_params = old_results.get("params") or []
                 old_plot = old_results.get("plot")
-                has_points = not old_plot or "empirical" in old_plot
+                has_points = not old_plot or ("empirical" in old_plot and "running" in old_plot)
                 if old_params and "ci" in old_params[0] and has_points:
                     continue
             ds_doc = db.datasets.find_one({"_id": spec["dataset_id"]})
