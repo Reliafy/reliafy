@@ -117,7 +117,7 @@ export default function ClassForecastList() {
                     </td>
                     <td className="lib-n lib-opt">{c.positions}</td>
                     <td className="lib-n">{c.model ? cell(c.class_key || c.position_class)
-                      : <span className="text-muted sm">On its positions, not the class</span>}</td>
+                      : <span className="text-muted sm">Forecast by position: open it</span>}</td>
                     <td className="text-muted sm lib-opt">{c.model ? familyName(c.model.distribution) || "—" : c.own_lives.lives[0].name || "—"}</td>
                     <RowActions name={c.position_class}
                                 onOpen={() => setOpen(c.class_key || c.position_class)}
