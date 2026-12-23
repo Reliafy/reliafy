@@ -43,7 +43,7 @@ export function designLeavesOut(graph) {
 export function designNeeds(graph) {
   const left = designLeavesOut(graph);
   const calc = !!left?.standby;
-  const gains = calc ? " The Calculator's Which change gains most? shows what one more spare gains." : "";
+  const gains = calc ? " The Calculator's Which change gains most? shows what one more spare gains; give each spare its price there (Add costs to change…) to rank them by benefit per cost." : "";
   if (left && !(graph.nodes || []).some((n) => KINDS.has(n.type))) {
     return { calc, title: `Design doesn't work on ${left.kinds}`,
       body: `${left.line.split(":")[0]}.${gains} Design finds the cheapest copies, and the best maintenance intervals, of single, series and parallel blocks.` };
