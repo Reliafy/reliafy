@@ -84,6 +84,9 @@ test("a feature is found by the words people use for it", () => {
   const top = (q) => searchFeatures(features, q).results[0];
   assert.equal(top("test planning").path, "/strategy/test-planning");
   for (const q of ["critical spares", "stock on hand", "spares availability"]) assert.equal(top(q)?.id, "/forecasts/spares", q);
+  for (const q of ["spares short", "critical spares short"]) assert.equal(top(q)?.path, "/home", q); // its card
+  assert.ok(!searchFeatures(featureList({ live: liveEntries({}), has: {} }), "spares short").results.some((r) => r.path === "/home"));
+  assert.equal(top("spares to hold").path, "/forecasts/spares");
   assert.equal(top("spares").tier, 0);
   assert.ok(["/forecasts", "tab:spares"].includes(top("spares").id));
   // An airline's words for repeat failures, and a check's findings.

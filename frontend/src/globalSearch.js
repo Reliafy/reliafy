@@ -204,6 +204,8 @@ export function featureList({ live = [], has = {}, billing = false, team = false
       add({ label: t.label, path: t.path, context: "Strategy › Test planning", words: ["test planning", "test plan"] });
     }
   }
+  // Home's "Critical spares short" card is there with Maintenance alone.
+  if (has.maintenance) seen.get("/home")?.words.push("critical spares short", "spares short", "short spares", "spares below minimum");
   const ok = { billing, team, dataModel: !!(has.graph && has.preview) };
   for (const p of OTHER_PAGES) if (!p.needs || ok[p.needs]) add({ ...p, context: p.context ? `Page in ${p.context}` : "Page" });
   // With the asset tree alone: its own tabs (explorerTabs.js TREE_ONLY_TABS).
