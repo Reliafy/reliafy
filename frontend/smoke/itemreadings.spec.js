@@ -43,7 +43,8 @@ for (const width of [1440, 400]) {
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await table.getByRole("button", { name: "Save 2 readings" }).click();
     await expect(table.getByRole("status")).toContainText("Saved 2 readings on");
-    await expect(table.getByRole("row", { name: new RegExp(`${tag}-1`) })).toContainText("8,000 on");
+    await expect(table.getByRole("row", { name: new RegExp(`${tag}-1`) })).toContainText("8,000");
+    await expect(table).toContainText("Under each box, what it read on"); // the day, once, above the grid
 
     // An item built now has the design's meter on it, with no reading yet.
     const built = await postOk(request, `${M}/products/${truck.id}/build`, { serial: `${tag}-3`, date_unknown: true, dry_run: false });

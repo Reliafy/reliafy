@@ -72,6 +72,10 @@ Under **It runs**, pick the kind that fits how the position really works:
 - **Runs**: only the runs you list, one a line, each an on time then an off
   time (*2026-11-14 12:31, 2026-11-15 03:27*). Paste two columns from a
   spreadsheet or use **Import a CSV…**. It is off between the runs.
+- **Km or cycles**: for what wears by distance or by counts, not by hours:
+  *About 3,220 km a week*. It shows what that comes to a day, a month and a
+  year, and in each of the next 12 months. Anything there that does go by
+  hours is taken to run around the clock.
 - **All the time**: around the clock, every day.
 
 Under the controls, **Reads as** says what you have entered in words, so a
@@ -80,8 +84,8 @@ the hours in a typical week and a strip of the next two weeks, one bar a day.
 
 Two optional parts:
 
-- **Other use** is for use that isn't time: *About 400 km a day*, or cycles,
-  or landings. A life counted in km or cycles goes on dates through it: its
+- **Other use** adds use that isn't time to a plan of hours: *About 400 km a
+  day*, or cycles, or landings. A life counted in km or cycles goes on dates through it: its
   forecast and spares take the km a day from here, else from its km counter's
   readings.
   Hours and starts come from how it runs, so they are not entered here.

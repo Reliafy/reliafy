@@ -57,6 +57,8 @@ under **⋯** at the end of the row):
     fitted new on that day, so its age and its tasks count from it. The
     list says **build date unknown** for one built with Date unknown, until
     you correct the date on its tree.
+    A serial opens the item's own tree, with its hours and missions; **Its
+    details** opens its nameplate, notes and documents.
     To fit its parts, open the built item and use **Fit every empty
     position…** on its Summary: a new item in every empty position, on the
     date they went in (the build date to start with).
@@ -67,8 +69,9 @@ under **⋯** at the end of the row):
     **Remove…** in a meter's **⋯** takes it off the design; the items built keep theirs.
   - **Readings**: every built item's meters in one table, the items down and
     the meters across. Type what each one reads and the day it was **Read on**,
-    or paste a block from a spreadsheet: it fills right and down from the box
-    you paste in, or goes by serial when its first column has them. **Save
+    or paste a block from a spreadsheet: each row goes by serial when its first
+    column has them, and each column by part when its first row names them, in
+    any order; otherwise it fills right and down from the box you paste in. **Save
     readings** records them all, or none while one needs putting right. The
     whole item's meter ages every part with no counter of its own.
   - **Failure reports on the built items**: every report on the items built

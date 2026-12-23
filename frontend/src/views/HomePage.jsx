@@ -158,7 +158,7 @@ function RoleCard({ card, recent, attention, maintenance, rcm, has, failedParts,
       return (
         <HomeList id={id} title="Your fleets" all={{ to: "/forecasts", label: "Forecasts" }}
                   rows={first(fleetRows(attention, recent))} failed={listFailed}
-                  empty={<>No fleets of your own yet. <Link to="/forecasts?new=1">Forecast one</Link>.</>} />
+                  empty={<>No fleet forecasts of your own yet. <Link to="/forecasts?new=1">Forecast one</Link>.</>} />
       );
     case "due": {
       if (!has.maintenance) return null;

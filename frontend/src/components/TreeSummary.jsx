@@ -22,7 +22,7 @@ import { getMaintenanceLocation, getOperatingPlan, getPositionCondition, getRoll
 import { headline, inUseWords } from "../explorerModels.js";
 import { builtAsTitle, carriedAsTitle, classLabel, isDesignClass } from "../positionClass.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
-import { bookedRuns, hoursWords, planWords } from "../operatingPlan.js";
+import { bookedRuns, dutyWords, hoursWords, onlyByUse } from "../operatingPlan.js";
 import { meterDutyText } from "../explorerOperations.js";
 import Loading from "./ui/Loading.jsx";
 import { formatCount, formatDecimals } from "../format.js";
@@ -125,8 +125,9 @@ function StatusChips({ r, position, version }) {
 }
 
 // The counts here and below (GET /rollup), read once for the row: the Here and below chips and the
-// Measurements list (the points below it, each with where it lives) both use them.
-function useRollup(r, on = true) {
+// Measurements list (the points below it, each with where it lives) both use them. `version`: counted again
+// when the tree is read again (five parts added under it); the last counts stand until then.
+function useRollup(r, on = true, version = null) {
   const { search } = useLocation();
   const root = new URLSearchParams(search).get("root");
   const wanted = on && (r.type === "pos" || r.type === "loc");
@@ -138,7 +139,7 @@ function useRollup(r, on = true) {
     getRollup(r.key, root).then((d) => live && setState({ key, data: d, error: null }),
       (e) => live && setState({ key, data: null, error: e.message }));
     return () => { live = false; };
-  }, [key, wanted]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, wanted, version]); // eslint-disable-line react-hooks/exhaustive-deps
   return wanted && state.key === key ? state : null;
 }
 
@@ -659,7 +660,7 @@ function OperatingPlanLine({ r }) {
   q.set("arrange", "positions");
   q.set("sel", r.key);
   if (kind === "position") q.set("plan", r.key);
-  const words = plan ? `${planWords(plan.plan, { runs: false })}${plan.hours_per_week != null ? ` · ${hoursWords(plan.hours_per_week)}` : ""}` : null;
+  const words = plan ? `${dutyWords(plan.plan, { runs: false })}${plan.hours_per_week != null && !onlyByUse(plan.plan) ? ` · ${hoursWords(plan.hours_per_week)}` : ""}` : null;
   const meter = data.meter;
   // No duty, but readings with a rate: dates by use come from that rate, so say it (a duty-less
   // position isn't treated as running all day when its readings say otherwise).
@@ -892,7 +893,7 @@ export default function TreeSummary({
   // alone), the Summary is what the row is, what's fitted and what's inside it: no status, roll-up,
   // costs, work, plans, forecasts, counters or documents (each read is the rest of Maintenance's).
   const cmms = explorerCmms();
-  const rolled = useRollup(row, cmms);
+  const rolled = useRollup(row, cmms, version);
   return (
     <div className="td-sum">
       {!design && cmms && <StatusChips r={row} position={row.type === "pos" ? position : null} version={version} />}

@@ -3,7 +3,7 @@ import { getItemReadings, saveItemReadings } from "../api.js";
 import { saveErrorText } from "../confirm.js";
 import { formatDay } from "../dates.js";
 import { formatCount, formatDecimals } from "../format.js";
-import { cellKey, pasteBlock, pastedReadings, pasteText, problemsByCell, typedCells } from "../itemReadings.js";
+import { cellKey, pasteBlock, pastedReadings, pasteText, problemsByCell, readOn, typedCells } from "../itemReadings.js";
 import { unitWordsOf } from "../lifeUnits.js";
 import { workspaceToday } from "../workspaceDate.js";
 import { TextInput } from "./ui/Controls.jsx";
@@ -83,6 +83,7 @@ export default function ItemReadings({ productId, version = 0, onSaved }) {
       setBusy(false);
     }
   };
+  const day = readOn(items); // one day for all of them: said once, so the parts fit across
   const nameOf = (mt) => (mt.whole ? "Whole item" : mt.name);
   return (
     <>
@@ -90,8 +91,9 @@ export default function ItemReadings({ productId, version = 0, onSaved }) {
     <Section title="Readings" id="item-readings"
              tip="What each meter reads: the use since it was new. The whole item's meter ages every part with no counter of its own; a part changed since it was built takes its own.">
       <form className="stack gap-3" onSubmit={submit} aria-label="Readings of the built items">
-        <p className="text-muted sm m-0">Type each meter&apos;s reading, or paste a block from a spreadsheet: it fills right and down from the box, or goes
-          by serial when the first column has them. Boxes left blank stay as they are.</p>
+        <p className="text-muted sm m-0">Type each meter&apos;s reading, or paste a block from a spreadsheet: it goes by serial when the first column has
+          them and by part when the first row has them, else right and down from the box. Boxes left blank stay as they are.</p>
+        {day && <p className="m-0">Under each box, what it read on {formatDay(day)}.</p>}
         <div className="maint-scroll item-readings">
           <table className="table">
             <thead>
@@ -107,7 +109,7 @@ export default function ItemReadings({ productId, version = 0, onSaved }) {
                   {meters.map((mt, j) => {
                     const cell = it.cells[mt.key], key = cellKey(it, mt);
                     if (!cell) return <td key={mt.key} className="num text-muted">Not on it</td>;
-                    const last = cell.value != null ? `${formatDecimals(cell.value)} on ${formatDay(cell.on)}` : "No reading yet";
+                    const last = cell.value != null ? day ? formatDecimals(cell.value) : `${formatDecimals(cell.value)} on ${formatDay(cell.on)}` : "No reading yet";
                     const problem = bad.has(key) ? "Type a number, 0 or more." : wrong[key];
                     return (
                       <td key={mt.key} className="num">

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dailyRuns, dayRuns, formFromPlan, hoursByDay, hoursWords, parseRuns, planFromForm, planWords, typicalWeek, otherUseWords } from "./operatingPlan.js";
+import { dailyRuns, dayRuns, formFromPlan, hoursByDay, hoursWords, parseRuns, planFromForm, planWords, typicalWeek, otherUseWords, onlyByUse, ratesOfUse, monthsOfUse } from "./operatingPlan.js";
 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
 
@@ -141,4 +141,31 @@ test("a campaign of the same run every day fills the runs box, one line a day", 
   assert.match(dailyRuns({ from: "2026-12-08", to: "2026-12-07", start: "06:00", stop: "02:00" }).problem, /before the first/);
   assert.match(dailyRuns({ from: "2026-12-07", to: "2026-12-20", start: "06:00", stop: "06:00" }).problem, /length/);
   assert.match(dailyRuns({ from: "", to: "2026-12-20", start: "06:00", stop: "02:00" }).problem, /first and last days/);
+});
+
+test("km or cycles alone: entered without saying when it runs, saved in the same shape, and read back the same", () => {
+  const blank = { ...formFromPlan(null, "2026-12-23"), kind: "use" };
+  assert.equal(planFromForm(blank).empty, true);
+  assert.match(planFromForm(blank).problem, /how many km, cycles or landings/);
+  assert.equal(planFromForm({ ...blank, use: { amount: "0", meter: "km", per: "week" } }).empty, false);
+  assert.equal(planFromForm({ ...blank, use: { amount: "3220", meter: "", per: "week" } }).problem, "Say what it counts: km, cycles, landings.");
+  // Runs and a utilisation entered for another way of running aren't carried into it.
+  const { plan } = planFromForm({ ...blank, specific: "2026-12-24 06:00, 2026-12-24 08:00", utilisation: 0.5, use: { amount: "3220", meter: "km", per: "week" } });
+  assert.deepEqual(plan, { version: 1, background: { kind: "continuous" }, specific: [], meters: [{ meter: "km", amount: 3220, per: "week" }] });
+  assert.equal(onlyByUse(plan), true);
+  const back = formFromPlan({ plan }, "2026-12-23");
+  assert.equal(back.kind, "use");
+  assert.deepEqual(planFromForm(back).plan, plan);
+  // With hours of its own (shifts, set runs or a utilisation) it's a duty that also counts km.
+  assert.equal(onlyByUse({ ...plan, background: { kind: "shifts", shifts: [] } }), false);
+  assert.equal(onlyByUse({ ...plan, utilisation: 0.8 }), false);
+  assert.equal(onlyByUse({ ...plan, meters: [] }), false);
+});
+
+test("a rate at other lengths of time, and month by month as the forecast counts it", () => {
+  const km = { meter: "km", amount: 3220, per: "week" };
+  assert.equal(ratesOfUse(km), "460 km a day · 3,220 km a week · 14,000 km a month · 168,000 km a year");
+  const months = monthsOfUse(km, "2026-12-23");
+  assert.deepEqual([months.length, months[0], months[1], months[11].month],
+    [12, { month: "2027-01-01", amount: 14260 }, { month: "2027-02-01", amount: 12880 }, "2027-12-01"]);
 });

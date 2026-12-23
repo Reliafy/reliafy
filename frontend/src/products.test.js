@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildProblem, builtText, designActions, explorerHere, hoursText, isDesignScope, itemTreePath, productViewPath, productPath,
+  buildItems, buildProblem, builtText, designActions, explorerHere, hoursText, isDesignScope, itemTreePath, productViewPath, productPath,
   itemsBuiltText, productRbds, productTab, productTreeIds, scopeTree, serialsOf, serialsText,
 } from "./products.js";
 
@@ -79,6 +79,10 @@ test("the product's own row offers Build an item…, first; the rows inside don'
   // View only: there, greyed with the reason.
   const greyed = designActions(actions, true, { row: product, viewOnly: "View only." })[0];
   assert.deepEqual([greyed.id, greyed.disabled, greyed.reason], ["build-item", true, "View only."]);
+  // The tabs with a short menu of their own offer it alone.
+  assert.deepEqual(buildItems(true, { row: product }).map((a) => a.id), ["build-item"]);
+  assert.deepEqual(buildItems(true, { row: product, viewOnly: "View only." })[0].reason, "View only.");
+  assert.deepEqual([buildItems(true, { row: inside }), buildItems(false, { row: product })], [[], []]);
   // Not a design (an item's tree): never.
   assert.equal(designActions(actions, false, { row: product }), actions);
 });

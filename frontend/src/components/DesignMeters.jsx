@@ -68,7 +68,8 @@ export default function DesignMeters({ productId, table, onChanged }) {
           </table>
         </div>
       ) : !adding && (
-        <EmptyState inline>No meters yet. Add one, such as an hour meter on the whole item, and each item built from this design gets it.</EmptyState>
+        <EmptyState inline>No meters yet. Add one, such as an hour meter on the whole item, and each item built from this design gets it. A
+          part whose life counts use needs none: once an item is built, its box is under Readings here.</EmptyState>
       )}
       {adding && (
         <form className="stack gap-3" onSubmit={add} aria-label="Add a meter to the design">

@@ -85,6 +85,7 @@ function BuiltItems({ product, version, onBuild }) {
     getDesignChanges(product.id).then(setChanges).catch(() => setChanges(null));
   }, [product.id, version]);
   const rows = data?.items || [];
+  const hours = rows.some((r) => r.hours?.value != null); // each item's own meter; its parts' are under Readings
   const behind = new Map((changes?.items || []).map((r) => [r.top_position_id, r.behind]));
   const openApply = (top) => setParams((q) => { q.set("apply", product.id); q.set("applyitem", top); return q; });
   return (
@@ -98,12 +99,12 @@ function BuiltItems({ product, version, onBuild }) {
         ) : (
           <div className="maint-scroll">
             <table className="table">
-              <thead><tr><th>Serial</th><th>Revision</th><th className="num">Behind the design</th><th className="num">Hours</th><th>Where</th><th className="num">Open failure reports</th></tr></thead>
+              <thead><tr><th>Serial</th><th>Revision</th><th className="num">Behind the design</th>{hours && <th className="num">Hours</th>}<th>Where</th><th className="num">Open failure reports</th></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.top_position_id}>
-                    <td>{r.item ? <Link to={itemPagePath(r.item.id)}>{r.serial || "(no serial)"}</Link> : (r.serial || "(no serial)")}
-                      <div className="text-muted sm"><Link to={itemTreePath(r.top_position_id)}>Its tree</Link>
+                    <td><Link to={itemTreePath(r.top_position_id)}>{r.serial || "(no serial)"}</Link>
+                      <div className="text-muted sm">{r.item && <Link to={itemPagePath(r.item.id)}>Its details</Link>}
                         {r.built?.precision === "unknown" ? " · build date unknown"
                           : r.built_on && ` · built ${fmtDated(r.built?.on || r.built_on, r.built?.precision)}`}</div></td>
                     <td data-label="Revision">{r.rev || <span className="text-muted sm">—</span>}</td>
@@ -111,7 +112,7 @@ function BuiltItems({ product, version, onBuild }) {
                       ? <button type="button" className="plain link" onClick={() => openApply(r.top_position_id)}>
                           {behindText(behind.get(r.top_position_id))} ›</button>
                       : <span className="text-muted sm">{behindText(0)}</span>}</td>
-                    <td className="num" data-label="Hours">{hoursText(r.hours)}</td>
+                    {hours && <td className="num" data-label="Hours">{hoursText(r.hours)}</td>}
                     <td data-label="Where" className="text-muted sm">{r.location?.display || "Not at a location"}</td>
                     <td className="num" data-label="Open failure reports">{r.open_reports > 0
                       ? <Link to={`${itemTreePath(r.top_position_id)}&tab=reports`}>{r.open_reports}</Link> : <span className="text-muted sm">0</span>}</td>
@@ -332,7 +333,7 @@ export default function ProductSummary({ row, version: treeVersion = 0, actions 
   return (
     <>
       {/* Build an item… is the Built items section's button here, not a footer one. */}
-      <TreeSummary row={row} {...props} actions={actions.filter((a) => a.id !== "build-item")} design facts={facts}>
+      <TreeSummary row={row} {...props} version={treeVersion} actions={actions.filter((a) => a.id !== "build-item")} design facts={facts}>
         {said && <p className="pp-said" role="status">{said}</p>}
         {product && (
           <>

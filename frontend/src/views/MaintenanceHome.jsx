@@ -91,6 +91,7 @@ export function NewPositionModal({ positions, parentId = null, parentName = "", 
     <FormModal
       title="New position"
       submitLabel="Create position"
+      submitOnEnter
       pendingLabel="Adding…"
       canSubmit={!full.why && !nameMissing(name)}
       missing={full.why || nameMissing(name, "the position")}
