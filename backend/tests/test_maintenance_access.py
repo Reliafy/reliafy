@@ -440,10 +440,6 @@ def test_no_route_answers_with_another_workspaces_records(on, uid, team):
         for method in sorted(route.methods - {"HEAD"}):
             body = {} if method == "GET" else {"json": {k: v for k, v in ids.items() if k.endswith("_id")}}
             got = on["client"].request(method, path, params=query, headers=headers, **body)
-            if got.status_code >= 500 and body and MARK.encode() not in got.content:
-                # A route that takes any fields fails on ones it doesn't know, before it looks anything
-                # up: asked again with the ids in its path alone, so it does.
-                got = on["client"].request(method, path, params=query, headers=headers, json={})
             if MARK.encode() in got.content or got.status_code >= 500:
                 wrong.append((method, route.path, got.status_code, got.text[:200]))
     assert not wrong, "\n".join(map(str, wrong))

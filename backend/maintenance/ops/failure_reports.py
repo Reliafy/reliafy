@@ -38,7 +38,7 @@ def one_at_a_time(fn):
     events (GraphStore.exclusive). Without it, two people filing at once read the same
     "next number" and both reports got it; two closing at once both signed off."""
     @functools.wraps(fn)
-    def alone(self, *args, **kwargs):
+    def alone(self, /, *args, **kwargs):
         with self.s.exclusive():
             self._memo.clear()  # anything read before the wait may be out of date
             return fn(self, *args, **kwargs)
@@ -181,7 +181,7 @@ class FailureReportOps:
         return self.failure_report(rid)
 
     @one_at_a_time
-    def update_failure_report(self, report_id: str, by=None, **changes) -> dict:
+    def update_failure_report(self, report_id: str, /, by=None, **changes) -> dict:
         """Change a report's own fields while it's open: title, description, occurred_on,
         found_by, consequence, failure_mode_id or failure_mode_text (none clears the
         mode), item_id (none clears the item; the snapshot is taken again)."""
@@ -388,7 +388,7 @@ class FailureReportOps:
         return self.failure_report(report_id)
 
     @one_at_a_time
-    def update_corrective_action(self, report_id: str, action_id: str, by=None, **changes) -> dict:
+    def update_corrective_action(self, report_id: str, action_id: str, /, by=None, **changes) -> dict:
         """Change one corrective action: what, owner, due, status (open, done or
         dropped), done_on (default today when marked done), done_note (what was done and
         how it was checked, or why it was dropped), work_order_id, work_order_ref."""

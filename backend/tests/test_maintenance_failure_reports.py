@@ -9,6 +9,7 @@ import mongomock
 import pytest
 
 from backend.maintenance import service as service_mod
+from backend.maintenance.projectors.failure_reports import _ACTION_FIELDS
 from backend.maintenance.service import PROJECTORS, Invalid, LimitReached, Maintenance, NotFound
 from backend.maintenance.store import GraphStore
 from backend.tests.test_maintenance_mcp import _do, _get, _list, _ok, _session
@@ -1218,3 +1219,36 @@ def test_import_and_export_over_mcp(env):  # noqa: F811
     assert bad.is_error and "Row 2, position: no position 'Nowhere'" in bad.content[0].text
     assert sheet["sheet"] == "failure_reports" and sheet["rows"][0]["reference"] == "OLD-1"
     assert sheet["rows"][0]["status"] == "closed" and "data_notice" in sheet
+
+
+#: What a request may put in any field: each is taken, or refused with a reason.
+ODD_VALUES = (5, True, [], ["x"], {}, {"a": 1}, "nope", None)
+
+
+def test_a_field_a_change_doesnt_take_is_named(api):
+    """Whatever a request calls a field, the names the route itself uses included, the answer says
+    which one is wrong and nothing changes."""
+    M = "/api/maintenance"
+    pump = api.post(f"{M}/positions", json={"name": "Pump"}).json()
+    rid = api.post(f"{M}/failure-reports", json={"position_id": pump["id"], "title": "Seal leaking"}).json()["id"]
+    report = api.post(f"{M}/failure-reports/{rid}/actions", json={"what": "New seal"}).json()
+    paths = {f"{M}/failure-reports/{rid}": "title", f"{M}/failure-reports/{rid}/actions/{report['actions'][0]['id']}": "what"}
+    for path, known in paths.items():
+        for name in ("report_id", "action_id", "self", "fn", "args", "position_id", "nope"):
+            r = api.patch(path, json={known: "Changed", name: "x"})
+            assert r.status_code == 422 and name in r.json()["detail"], (path, name, r.text)
+    assert api.get(f"{M}/failure-reports/{rid}").json()["history"] == report["history"]
+
+
+def test_a_value_a_change_cant_use_is_refused(api):
+    M = "/api/maintenance"
+    pump = api.post(f"{M}/positions", json={"name": "Pump"}).json()
+    rid = api.post(f"{M}/failure-reports", json={"position_id": pump["id"], "title": "Seal leaking"}).json()["id"]
+    action = api.post(f"{M}/failure-reports/{rid}/actions", json={"what": "New seal"}).json()["actions"][0]["id"]
+    fields = {f"{M}/failure-reports/{rid}": Maintenance._REPORT_EDITS,
+              f"{M}/failure-reports/{rid}/actions/{action}": _ACTION_FIELDS}
+    for path, names in fields.items():
+        for name in (*names, "by"):
+            for value in ODD_VALUES:
+                r = api.patch(path, json={name: value})
+                assert r.status_code in (200, 404, 422), (path, name, value, r.text)
