@@ -57,6 +57,8 @@ test("running units ranked over a stretch of your own, and a unit looked at the 
   await expect(card.getByRole("columnheader", { name: "Fails in next 45 days" })).toBeVisible();
   await expect(card.getByRole("columnheader", { name: /^Fails in next/ })).toHaveCount(1);
   await expect(page.locator(".joint-unit-sum").getByRole("row", { name: /^45 days / })).toContainText("%");
+  // The line under the name goes by the same stretch.
+  await expect(page.getByText(/highest risk: unit \S+, .* in the next 45 days/)).toBeVisible();
   // Back to one of the usual three.
   await card.getByRole("radio", { name: "30 days" }).click();
   await expect(own).toHaveValue("");
@@ -74,4 +76,20 @@ test("running units ranked over a stretch of your own, and a unit looked at the 
   expect(left.x + left.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await expectHealthy(page, problems);
+});
+
+test("a unit entered at an earlier age says what the model was fitted to, and the ? opens this model's guide", async ({ page, problems }) => {
+  await open(page, `${FEED}?tab=calc`);
+  await page.getByLabel(/^Age now/).fill("40");
+  await page.getByLabel(/^Readings so far/).fill("0 2.1\n20 2.6");
+  await page.getByRole("button", { name: "Predict" }).click();
+  await expect(page.getByText(/^Fitted to data up to [\d,.]+ days\. For what was known at this age/)).toBeVisible({ timeout: 30_000 });
+  await page.getByLabel(/^Age now/).fill("100000");
+  await page.getByLabel(/^Readings so far/).fill("");
+  await page.getByRole("button", { name: "Predict" }).click();
+  await expect(page.getByText(/^Fitted to data up to/)).toHaveCount(0, { timeout: 30_000 });
+  await page.getByRole("button", { name: /^(Help|Guides)/ }).first().click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: /condition/i }).first()).toBeVisible();
+  problems.splice(0, problems.length, ...problems.filter((x) => !/status of 422/.test(x)));
+  await expectHealthy(page, problems, { label: "an earlier age" });
 });

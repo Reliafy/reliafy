@@ -643,6 +643,11 @@ def test_fitting_is_pro_and_the_saved_model_reads_back(client):
     entered = client.post(f"/api/joint/models/{mid}/predict",
                           json={"age": 50, "markers": [[0, 2.0], [40, 3.1]], "covariates": {"load": 1}})
     assert entered.status_code == 200 and entered.json()["age"] == 50
+    # With the last age in the data it was fitted to, worked out for a model saved before it was kept.
+    results = detail["results"]
+    assert entered.json()["fitted_to"] == results["last_age"] == joint.last_age(results) > 50
+    older = {k: v for k, v in results.items() if k != "last_age"}
+    assert joint.last_age(older) == pytest.approx(results["last_age"], rel=1e-5)
     bad = client.post(f"/api/joint/models/{mid}/predict", json={"age": 50, "markers": [[0, 2.0]]})
     assert bad.status_code == 422 and "load" in bad.json()["detail"]
     py = client.get(f"/api/joint/models/{mid}/export.py")

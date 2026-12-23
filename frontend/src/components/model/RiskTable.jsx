@@ -2,7 +2,7 @@ import Plot from "../Plot.jsx";
 import Chip from "../ui/Chip.jsx";
 import { formatNumber } from "../../format.js";
 import { bandPair, dataPoints, fitLine, referenceShape } from "../../plotTheme.js";
-import { bandLevel, medianLowerText, medianText, rankColumn, riskText, riskTone, riskUpperText, sortColumn, sortRiskRows } from "../../joint.js";
+import { bandLevel, fittedPastAge, medianLowerText, medianText, rankColumn, riskText, riskTone, riskUpperText, sortColumn, sortRiskRows } from "../../joint.js";
 import { PlotCard } from "./ModelLayouts.jsx";
 import ChartPair from "./ChartPair.jsx";
 import ScrollCue from "../ui/ScrollCue.jsx";
@@ -166,6 +166,8 @@ export function UnitSummary({ view, results, what = "Unit" }) {
         age {n3(view.age)}{unit ? ` ${unit.toLowerCase()}` : ""}, {view.markers.length} reading{view.markers.length === 1 ? "" : "s"}.{" "}
         Median life left: {medianText(view, unit)}.
       </p>
+      {/* A unit entered at an earlier age than the data runs to: right for a younger unit, hindsight for a look back. */}
+      {fittedPastAge(view) && <p className="text-muted sm m-0">{fittedPastAge(view, unit)}</p>}
       <ScrollCue label="Chance of failing">
         <table className="table table-numbers table-compact">
           <thead>

@@ -390,7 +390,9 @@ def unit_view(model: Model, unit_id: str, within=None) -> dict:
 
 def predict(model: Model, body: dict) -> dict:
     """The prediction of a unit given by its values: ``{"age", "markers":
-    [[age, value], ...], "covariates": {name: value}, "within"?: a stretch of its own to look ahead}``."""
+    [[age, value], ...], "covariates": {name: value}, "within"?: a stretch of its own to look ahead}``.
+    ``fitted_to`` in the answer: the last age in the data the model was fitted to, so a prediction from an earlier
+    age can say the model knows what came after it."""
     body = body or {}
     age = body.get("age")
     try:
@@ -401,7 +403,7 @@ def predict(model: Model, body: dict) -> dict:
     out = joint.unit_view(jm, body.get("covariates") or {}, body.get("markers") or [], age,
                           (model.results or {}).get("unit") or "", _horizons(model, jm, body.get("within")),
                           life_bound=True)
-    return {"unit_id": None, "source": "entered", **out}
+    return {"unit_id": None, "source": "entered", "fitted_to": joint.last_age(model.results), **out}
 
 
 def export_python(db, model: Model, owners) -> tuple[str, str]:

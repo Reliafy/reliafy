@@ -1163,6 +1163,10 @@ def risk_over(model, inputs: dict, rows: list[dict], h: list[float],
     return out
 
 
+# A new unit's curves run this far past the last age in the data.
+GRID_PAST = 1.25
+
+
 def results_payload(model, items: list[dict], covariates: list[str], *, path_model: str, unit: str,
                     marker: str, marker_unit: str = "", notes: Optional[list] = None,
                     summary: Optional[dict] = None) -> dict:
@@ -1177,12 +1181,12 @@ def results_payload(model, items: list[dict], covariates: list[str], *, path_mod
     h = horizons(unit, alpha)
     inputs = unit_inputs(items, covariates)
     risk, risk_notes = risk_table(model, inputs, h["values"])
-    max_age = max(_end(it) for it in items)
+    max_age = max(_end(it) for it in items)  # kept as last_age: a prediction from an earlier age says so
     # A new unit at the fleet's mean covariates: the population's path and
     # survival curve.
     typical = _mean_covariates(model)
     new = predict(model, typical, None, None)
-    grid = np.linspace(0.0, max_age * 1.25, 101)
+    grid = np.linspace(0.0, max_age * GRID_PAST, 101)
     with np.errstate(all="ignore"):
         new_dict = new.to_dict(x=grid, alpha_ci=ALPHA_CI)
     new_path = _lift_band(new_dict["marker"], level)
@@ -1221,6 +1225,7 @@ def results_payload(model, items: list[dict], covariates: list[str], *, path_mod
         "n_events": int(round(model.n_events)),
         "n_readings": int(round(model.n_readings)),
         "n_running": len(inputs),
+        "last_age": _f(max_age),
         "maximum": model.maximum,
         "fit_ok": model.maximum == "verified",
         "log_likelihood": _f(-model.neg_ll()) if hasattr(model, "neg_ll") else None,
@@ -1238,6 +1243,15 @@ def results_payload(model, items: list[dict], covariates: list[str], *, path_mod
         "risk": risk,
         "notes": all_notes,
     }
+
+
+def last_age(results: Optional[dict]) -> Optional[float]:
+    """The last age in the data a model was fitted to; for one saved before it was kept, from the curves' grid."""
+    r = results or {}
+    if r.get("last_age") is not None:
+        return float(r["last_age"])
+    x = (r.get("survival_new") or {}).get("x") or []
+    return float(f"{x[-1] / GRID_PAST:.6g}") if x else None
 
 
 def _lift_band(marker: dict, level: float) -> dict:

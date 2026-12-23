@@ -234,6 +234,13 @@ for a unit that wasn't in the fit at all: give its age now, its covariates and
 its readings so far. Until you predict, the Calculator shows a new unit's
 survival with typical covariates.
 
+A unit entered at an age before the last one in the data says **Fitted to data
+up to** that last age. For a younger unit that is what you want: the model has
+seen where such units go. Looking back, to check what you would have said at
+5,000 hours, it isn't: the model already knows what happened next. Make a copy
+of the data that stops at that age (units that ran past it are still running
+at it, and later readings go), and fit that.
+
 ## Use a unit in an RBD
 
 A unit's risk can drive a block in a reliability block diagram, so the system's
