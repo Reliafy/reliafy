@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { countingText, forecastAssumptions, itemChanceText, notListedText, enteredUseText, equalUseText, carriedUseText, plannedFromText,
+import { countingText, forecastAssumptions, itemChanceText, modelDataText, notListedText, enteredUseText, equalUseText, carriedUseText, plannedFromText,
   usageText, warrantyLeftOutText, warrantyText } from "./fleetAssumptions.js";
 
 const today = "2026-12-22";
@@ -30,6 +30,12 @@ test("the use says each item's own rate, not the fleet's for all", () => {
 test("a repairable forecast counts every failure, not first failures", () => {
   assert.equal(countingText({ settings: { method: "single" }, repairable: true }), "every failure counted (repairable)");
   assert.equal(countingText({ settings: { strategy: "age", replace_at: 4500 }, unit: "Hours" }), "replaced at 4,500 hours or on failure");
+});
+
+test("the life a forecast was worked out from is said with its data", () => {
+  assert.equal(modelDataText({ failed: 31, running: 29, other: 0 }), " · 31 failed, 29 running");
+  assert.equal(modelDataText({ failed: 1200, running: 0, other: 3 }), " · 1,200 failed, 3 other censored");
+  assert.equal(modelDataText(null), "");
 });
 
 test("a warranty limit is said only where the forecast applies it", () => {

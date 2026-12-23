@@ -9,6 +9,7 @@ from datetime import date
 
 from backend.schema import Fleet
 from backend.services import models as models_service
+from backend.services.model_split import split_for_model
 
 from backend.services.decisions.fleet.validation import (
     FleetValidationError,
@@ -130,6 +131,7 @@ def _compute(db, fleet: Fleet, owners, *, item_periods: bool = False, spares_opt
         db, model, owners, len(results.get("params") or []))
     if cov is not None:
         life_results["covariance"] = cov  # the ranges allow for the fit's uncertainty (fit_spread.py)
+    life_results["split"] = split_for_model(db, model)  # said with the model's name, wherever the forecast is read
     inputs = _LifeInputs(model.id, model.name, life_results,
                          fleet.settings or {}, fleet.items or [], item_periods, spares_opts)
     return _LIFE_MEMO.get_or_compute(inputs.key(), lambda: _life._compute_life(inputs))

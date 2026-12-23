@@ -262,3 +262,23 @@ def test_periods_that_are_not_time_have_no_years(session):
     fleet = fs.replace_items(session, fleet.id, {**fleet.settings, "period_label": "shifts"}, fleet.items, A)
     st = fs.compute(session, fleet, [A])["strategy"]
     assert st["yearly"] is None and st["total"]["failures"]["expected"] > 0
+
+
+def test_a_forecast_says_the_data_its_life_was_fitted_to(session):
+    """The model's failed and still-running counts go with its name wherever the forecast is read; a life
+    typed in has none."""
+    from backend.services import fleet as fs
+    from backend.services import models as ms
+
+    fitted, _times, _failed = _life_model(session)
+    settings = {"periods": 12, "period_label": "months", "default_rate": 100, "method": "renewals"}
+
+    def worked_out(model_id):
+        fleet = fs.create_fleet(session, "Seals", model_id, A)
+        fs.replace_items(session, fleet.id, settings, [{"name": "S1", "current_use": 0}], A)
+        return fs.compute(session, fs.get_fleet(session, fleet.id), A)
+
+    assert worked_out(fitted.id)["model_split"] == {"failed": 12, "running": 8, "other": 0}
+    typed = ms.import_model(session, A, "Seals, data sheet", "weibull", "hours",
+                            params=[{"name": "alpha", "value": 5000.0}, {"name": "beta", "value": 2.0}])
+    assert worked_out(typed.id)["model_split"] is None

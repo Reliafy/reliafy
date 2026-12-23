@@ -40,7 +40,7 @@ import "./Maintainability.css";
 import "./PublicPage.css";
 import Loading from "../components/ui/Loading.jsx";
 import { formatCount, formatFailureChance, formatNumber, formatRange } from "../format.js";
-import { forecastAssumptions, carriedUseText, warrantyLeftOutText } from "../fleetAssumptions.js";
+import { forecastAssumptions, carriedUseText, modelDataText, warrantyLeftOutText } from "../fleetAssumptions.js";
 import { chartBars } from "../fleetStrategy.js";
 import { workspaceToday } from "../workspaceDate.js";
 import { formatDate } from "../dates.js";
@@ -121,9 +121,10 @@ function FleetView({ a, inApp }) {
           {warrantyLeftOutText(f)}
         </ResultSummary>
       )}
+      {/* The life it was worked out from, by name and data: beside a report's other models it may not be the same one. */}
+      {f.status === "ok" && f.model_name && <p className="text-muted mb-0" data-testid="forecast-model">Model: <b>{f.model_name}</b>{modelDataText(f.model_split)}</p>}
       {f.status === "ok" && (
-        <p className="text-muted">
-          {f.model_name ? `Model: ${f.model_name}. ` : ""}
+        <p className="text-muted mt-0">
           Assumes {forecastAssumptions({ settings: a.settings, items: a.items, repairable: a.model_kind === "recurrent", unit, today }).join(" · ")}
           {f.start_date ? `. From ${formatDate(f.start_date)}` : ""}
         </p>

@@ -40,7 +40,7 @@ import { formatDate } from "../dates.js";
 import { modelChangedText } from "../modelChanged.js";
 import { capReason } from "../plan.js";
 import { usePlaces } from "../components/StorageCap.jsx";
-import { forecastAssumptions, itemChanceText, enteredUseText, equalUseText, carriedUseText, warrantyLeftOutText } from "../fleetAssumptions.js";
+import { forecastAssumptions, itemChanceText, enteredUseText, equalUseText, carriedUseText, modelDataText, warrantyLeftOutText } from "../fleetAssumptions.js";
 import ForecastChart from "../components/ForecastChart.jsx";
 import ForecastPeriods from "../components/ForecastPeriods.jsx";
 import { workspaceToday } from "../workspaceDate.js";
@@ -430,6 +430,7 @@ export default function FleetForecastPage() {
             <Link to={modelUrl} className="link">
               {forecast.model_name || "the linked model"}
             </Link>
+            {modelDataText(forecast.model_split)}
             {forecast.model_kind === "alt" ? " (ALT)" : forecast.model_kind === "regression" ? " (regression)" : ""}
             {unit ? ` · time in ${unitInText(unit)}` : ""}
             {fleet.updated_by ? ` · last edited by ${fleet.updated_by}` : ""}

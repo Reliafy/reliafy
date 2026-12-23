@@ -35,6 +35,14 @@ export function warrantyText({ settings = {}, repairable = false, unit = "", tod
   return limits.length ? `warranty ${limits.join(" or ")}` : null;
 }
 
+// The data the forecast's life was fitted to, after its name: " · 31 failed, 29 running". Empty for a life typed in,
+// or a model whose data aren't units failed and still running.
+export function modelDataText(split) {
+  if (!split) return "";
+  const parts = [[split.failed, "failed"], [split.running, "running"], [split.other, "other censored"]].filter(([n]) => n > 0);
+  return parts.length ? ` · ${parts.map(([n, word]) => `${formatCount(n)} ${word}`).join(", ")}` : "";
+}
+
 // What the warranty limit leaves out, as labelled counts: "Already out of warranty: 12 units. Warranty ends
 // during the forecast: 0 units." Null without a limit the forecast applies.
 export function warrantyLeftOutText(forecast = {}) {
