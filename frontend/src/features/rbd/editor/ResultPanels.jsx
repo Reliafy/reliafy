@@ -61,6 +61,7 @@ export default function ResultPanels({
         onConditions={setConditions}
         onTime={setCalcTime}
         savedTime={savedCalcTime}
+        kept={tabKept}
       />
       )}
       <RbdPhasesResult

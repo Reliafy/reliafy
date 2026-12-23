@@ -59,7 +59,10 @@ A report can hold models of every kind (accelerated life included), block
 diagrams, fault trees, reliability and maintainability predictions, forecasts,
 analyses and datasets. Give each an optional note, reorder them with the arrows, then
 **Save report**. On the shared page a model leads with its answer line: its
-figures and bounds, labelled.
+figures and bounds, labelled. Two or more block diagrams come first side by side:
+their figures, the blocks that differ and their reliability curves on one chart. A
+diagram whose blocks say where their figures came from lists those sources under
+its result.
 
 Nothing is public until you create a link: once the report is saved, **Share**
 beside its title (or **Share…** in its **⋯** on Reports) makes a public link the

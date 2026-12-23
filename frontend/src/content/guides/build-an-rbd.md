@@ -479,8 +479,11 @@ system's: 90.48% × 84.52% × 91.33% = 69.85%. It isn't shown where they wouldn'
 block drawn in two of the parts, or a common-cause group across them.
 
 **Compare with other designs**, under the results, puts this diagram beside
-other saved non-repairable designs: the reliability at your **Running time**,
-MTTF, B10, B50 and single points of failure for each, side by side.
+other saved non-repairable designs. Choose one and it's compared at once: the
+reliability at your **Running time**, MTTF, B10, B50 and single points of failure
+for each, the blocks that differ, and the reliability curves on one chart. With a
+target for that time on the **Targets** tab, each design says whether it's met and
+by how many percentage points.
 
 **Minimal cut sets** are the smallest groups of components whose combined failure
 takes the system down. A cut set of size one is a single point of failure, and

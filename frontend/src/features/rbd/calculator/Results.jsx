@@ -3,7 +3,7 @@
 import Fold from "../../../components/ui/Fold.jsx";
 import { useMemo, useRef, useState } from "react";
 import Plot from "../../../components/Plot.jsx";
-import { COLORWAY, DATA_INK, fitLine, pointMarker, referenceShape, seriesDash } from "../../../plotTheme.js";
+import { COLORWAY, DATA_INK, fitLine, legendBg, pointMarker, referenceShape, seriesDash } from "../../../plotTheme.js";
 import { takenAsNew } from "../../../rbdAgesNow.js";
 import { BandNote, BandTargets, bandTraces, hasBand } from "../../../components/RbdBand.jsx";
 import MethodTag from "../../../components/MethodTag.jsx";
@@ -19,6 +19,7 @@ import { heldSaidBeside } from "../../../covariateMethod.js";
 import { ProLink } from "../../../components/ui/ProPrompt.jsx";
 import ColumnTip from "../../../components/ui/ColumnTip.jsx";
 import Card from "../../../components/ui/Card.jsx";
+import { againstTarget, targetName, typedTarget } from "../../../reportDesigns.js";
 import { exactAt } from "./calcInputs.js";
 import SeriesParts from "./SeriesParts.jsx";
 import { firstFailureStartsText } from "./availabilityText.js";
@@ -172,10 +173,11 @@ function FirstFailureMethod({ result }) {
 // ``bandAsked`` / ``bandReason``: whether the confidence band was on for this run, and why not
 // (bandDefault), for the one statement on bounds every result carries. ``graphNodes``:
 // the diagram's blocks, for the Blocks card's units. ``voteNodes`` / ``onFixVote``: the check's
-// vote nodes and the builder's fix, for "Make it 1 of 2" beside a 2-of-2 warning.
+// vote nodes and the builder's fix, for "Make it 1 of 2" beside a 2-of-2 warning. ``kept``: the diagram's
+// tab_settings; a target typed there for the time answered at is set beside the answer and on the chart.
 export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBandTargets = null, onRankAt = null, ranking = false,
                           bandAsked = null, bandReason = null, timeChosen = true, graphNodes = null, voteNodes = null, onFixVote = null,
-                          covUsed = null }) {
+                          covUsed = null, kept = null }) {
   const x = result.time;
   const [active, setActive] = useState("sf");
   const answered = useRef({ result: null, t: null }); // the last time this result answered at
@@ -291,6 +293,10 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
     shot: shot?.sf_lower && rAtT != null ? { low: anyTime ? shot.sf_lower[0] : exactAt(x, shot.sf_lower, tTold), blocks: shot.blocks || [], level: shot.level } : null,
   });
 
+  const aim = target && rAtT != null && Number(tTold) === Number(t) ? againstTarget(rAtT, target) : null;
+  const tiles = figures.tiles.map((tile) => (tile.key === "answer" && aim
+    ? { ...tile, hint: [tile.hint, `${targetName(target)}: ${aim.value.toLowerCase()}, ${aim.hint}`].filter(Boolean).join(" · ") } : tile));
+
   return (
     <div className="calc">
       {(result.warnings || []).filter((w) => !(anyTime && w.startsWith("No mean life")) && (t == null || t === "" || !heldBesideAnswer(w, result))).map((w) => (
@@ -302,7 +308,7 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
       ))}
       {(now || result.as_of_all_new) && <AsOfNote result={result} idToLabel={idToLabel} />}
       <JointAgesNote result={result} />
-      <ResultSummary className="rbd-key-figures" stats={figures.tiles.map(({ key, ...tile }) => (key === "mttf" && now && result.mean_residual_life
+      <ResultSummary className="rbd-key-figures" stats={tiles.map(({ key, ...tile }) => (key === "mttf" && now && result.mean_residual_life
         ? { ...tile, label: <>{tile.label} <MethodTag method={result.mean_residual_life.method} /></> } : tile))} />
       {/* A block on a covariate schedule: how the changing value is applied (proportional hazards and
           cumulative wear give different answers) and what is held at the fitted range, by the number. */}

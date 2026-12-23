@@ -53,7 +53,7 @@ const VIEWS = [
 export default function RbdCalculator({
   graph, validation, stale: checkStale, onValidate = null, rbdId = null, name = null, onBuild, onProduction = null,
   onNodeData = null, onConditions = null, onCurrentState = null, onTime = null, savedTime = null, onOpenBlock = null,
-  onFixVote = null, onCosts = null,
+  onFixVote = null, onCosts = null, kept = null,
 }) {
   const [calculated, setResult] = useState(null);
   // The diagram the shown result is for. A result is never shown as current
@@ -749,6 +749,7 @@ export default function RbdCalculator({
           tMax={tSent}
           conditionalAge={result.conditional_age || 0}
           name={name}
+          kept={kept}
           bandAsked={result.band ? true : runBand ? runBand.asked : false}
           bandReason={runBand?.reason ?? null}
           covUsed={covUsed}
@@ -768,7 +769,7 @@ export default function RbdCalculator({
         <RbdProduction graph={graph} t={evalT === "" ? null : Number(evalT)} onProduction={onProduction} />
       )}
       {result && !stale && result.kind !== "repairable" && result.kind !== "network" && !graph.repairable && (
-        <RbdCompareDesigns graph={graph} rbdId={rbdId} anyTime={!!result.any_time} t={evalT === "" ? null : Number(evalT)}
+        <RbdCompareDesigns graph={graph} rbdId={rbdId} kept={kept} anyTime={!!result.any_time} t={evalT === "" ? null : Number(evalT)}
                            covariates={covNodes.length ? covPayload() : null}
                            covariatesText={covNodes.length
                              ? covariatesInUse(covNodes, covValues).text.replace(/^Covariates used: /, "") : null} />
