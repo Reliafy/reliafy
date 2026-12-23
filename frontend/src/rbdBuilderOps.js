@@ -244,7 +244,7 @@ export function inPlaceItems(nodes, edges, { repeats = true } = {}) {
         { key: "after", label: "New block after it (in series)", reason: end },
         { key: "beside", label: "New block beside it (in parallel)", reason: beside },
         { key: "alongside", label: copyBesideLabel(voteFedBy(nodes, edges, n.id)), reason: beside,
-          title: "Another unit like it, with its own failures: two pumps where either is enough" },
+          title: "Another unit like it, with its own failures: a second lamp, say, where one lights the room" },
         { key: "repeat", label: "Repeat it elsewhere (the same unit)",
           reason: end || (n.type !== "component" ? "Only a component can be repeated."
             : !repeats ? "A repairable or network diagram can't draw one unit twice: each block is its own unit." : null),

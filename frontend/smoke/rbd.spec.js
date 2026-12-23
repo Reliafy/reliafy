@@ -759,7 +759,7 @@ test("a new diagram: figures as quoted, Save from the leaving question, the weak
     await page.getByRole("button", { name: "Add block" }).click();
     await page.locator(".ovm-item", { hasText: /^Component/ }).click();
     const dlg = page.getByRole("dialog");
-    await expect(dlg.getByText("As quoted: 27,500, 12 years, 5e-4 per hour or 35 per million hours.")).toBeVisible();
+    await expect(dlg.getByText("As quoted: 26,500, 11 years, 5e-4 per hour or 85 per million hours.")).toBeVisible();
     await dlg.getByLabel("Block name").fill(name);
     // A failure rate typed bare, on the first block of an empty diagram too: asked about, as a rate per hour.
     await dlg.getByLabel(/^Mean life/).fill("5e-4");

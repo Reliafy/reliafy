@@ -109,9 +109,9 @@ export const medianOf = (mu) => (mu == null || !Number.isFinite(mu) ? "" : Strin
 // Why a typed number box isn't a number, else null (blank is "not given yet", not an error).
 export function numberEntryError(text, unit = "", kind = null) {
   if (!String(text ?? "").trim() || readEntry(text, unit, kind)) return null;
-  if (!kind || !calendarUnit(unit)) return "Type a number only (like 105120 or 1.2e5), in the unit shown.";
-  return kind === "rate" ? "Type a number (like 0.000035), or one with its unit (like 35 per million hours)."
-    : "Type a number (like 105120), or one with its unit (like 12 years).";
+  if (!kind || !calendarUnit(unit)) return "Type a number only (like 26500 or 2.65e4), in the unit shown.";
+  return kind === "rate" ? "Type a number (like 0.000085), or one with its unit (like 85 per million hours)."
+    : "Type a number (like 26500), or one with its unit (like 11 years).";
 }
 
 // What a half-typed distribution still needs, in its boxes' own words ("Spread σ (log-std)"), or null

@@ -420,7 +420,7 @@ export default function ModelPicker({ label, value: stored, onChange, rbdBlock =
             <Field label={`${meanEntry}${u ? ` (${u})` : ""}`} size="compact" className="param-mean" error={numberEntryError(meanVal, unit, "mean")}
                    // Before anything's typed: that it takes a figure as the supplier quotes it.
                    help={readEntry(meanVal, unit, "mean")?.note || (String(meanVal).trim() ? null
-                     : repairEntry ? "As quoted: 8, 30 min or 2 days." : "As quoted: 27,500, 12 years, 5e-4 per hour or 35 per million hours.")}>
+                     : repairEntry ? "As quoted: 8, 30 min or 2 days." : "As quoted: 26,500, 11 years, 5e-4 per hour or 85 per million hours.")}>
               <TextInput
                 type="text" inputMode="decimal"
                 value={meanVal}

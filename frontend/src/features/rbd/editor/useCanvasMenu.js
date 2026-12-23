@@ -128,7 +128,7 @@ export default function useCanvasMenu({
         // Worded as "+ Add block" does: a second unit like it, or the same one drawn again. "Repeat
         // block" alone was taken for the first, and dropped an unwired block.
         ...(t !== "knode" && !menu.repeat ? [{ id: "node-alongside", label: copyBesideLabel(network ? null : voteFedBy(nodes, edges, id)),
-          title: "Another unit like it, with its own failures: two pumps where either is enough",
+          title: "Another unit like it, with its own failures: a second lamp, say, where one lights the room",
           onSelect: () => addInPlaceRef.current?.("alongside", id) }] : []),
         ...(t === "component" && !repairable && !network ? [{ id: "node-repeat", label: "Repeat it elsewhere (the same unit)", onSelect: () => repeatNode(id),
           title: "Draw the same component again elsewhere (e.g. one power supply feeding two trains): it works or fails in every place at once" }] : []),

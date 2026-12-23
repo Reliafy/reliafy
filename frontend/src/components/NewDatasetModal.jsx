@@ -710,7 +710,7 @@ export default function NewDatasetModal({
               </div>
               {!split.active && (
                 <Field label="Dataset name">
-                  <TextInput value={name} placeholder="e.g. Pump bearing lives"
+                  <TextInput value={name} placeholder="e.g. Wiper motor lives"
                              onChange={(e) => setName(e.target.value)} />
                 </Field>
               )}
@@ -758,7 +758,7 @@ export default function NewDatasetModal({
             ]}
           />
           <Field label="Dataset name">
-            <TextInput autoFocus value={name} placeholder="e.g. Pump bearing lives"
+            <TextInput autoFocus value={name} placeholder="e.g. Wiper motor lives"
                        onChange={(e) => setName(e.target.value)} />
           </Field>
 

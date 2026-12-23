@@ -16,10 +16,10 @@ Two in parallel, each 90%, gives 99%. An RBD makes those interactions explicit.
 
 The important thing to understand up front: an RBD is about **logical
 dependency, not physical layout**. Blocks go in series if *both* are needed for
-the system to work, and in parallel if *either one* is enough. Two pumps sitting
-side by side in the plant room are in series on the diagram if you need them
-both, and in parallel if either alone can carry the duty. Draw the logic, not the
-pipework.
+the system to work, and in parallel if *either one* is enough. Two escalators
+next to each other in a station are in series on the diagram if you need them
+both, and in parallel if one alone can carry everyone. Draw the logic, not the
+building.
 
 ## Laying out the diagram
 
@@ -54,7 +54,7 @@ menu starts with four choices, next to that block:
 - **New block after it (in series)** puts a new block between that block and
   whatever it fed.
 - **New block beside it (in parallel)** puts a new, empty block beside it: fed
-  by what feeds it and merged with it through a junction, so either one is
+  by what feeds it and merged with it through a junction, so one of them is
   enough. Give it its own model. This is how you build two different trains
   side by side.
 - **Copy of it beside it (a separate unit, in parallel)** does the same with a

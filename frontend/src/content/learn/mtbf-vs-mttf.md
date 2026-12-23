@@ -107,7 +107,7 @@ which convention a number in front of you used.
 ### Can I convert MTBF to failure rate?
 
 Under a constant-failure-rate (exponential) assumption, failure rate
-λ = 1/MTBF. An MTBF of 50,000 hours is a rate of 2×10⁻⁵ failures per hour.
+λ = 1/MTBF. An MTBF of 125,000 hours is a rate of 8×10⁻⁶ failures per hour.
 The conversion is only as valid as the constant-rate assumption — it fails
 for wear-out and infant-mortality patterns.
 

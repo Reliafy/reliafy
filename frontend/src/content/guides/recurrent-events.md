@@ -11,7 +11,7 @@ order: 16
 Life-data analysis models **time to a single failure** — an item is born, it
 lives, it dies, and that's the end of its story. That's the wrong frame for a
 repairable system, which fails, gets fixed, goes back into service, and fails
-again. A compressor that's been repaired eleven times doesn't have "a life"; it
+again. A forklift truck that's been repaired eleven times doesn't have "a life"; it
 has a *history*.
 
 The questions change too. Not "how long will it last?" but: **is it getting
@@ -26,10 +26,10 @@ repairable equipment.
 Long format: one row per event, saying which system failed and when.
 
 ```
-compressor,hours,test_end
-CMP-1,1150,5000
-CMP-1,2050,5000
-CMP-2,1400,5000
+truck,hours,test_end
+FT-1,1150,5000
+FT-1,2050,5000
+FT-2,1400,5000
 ```
 
 Each dataset keeps how its columns are read, set when it is saved, so the fit
@@ -74,7 +74,8 @@ the times between failures. **Sum the gaps** saves a new dataset with the gaps
 added up within each system, in row order, and fits from it; the dataset you
 uploaded stays as it is. A column Reliafy made itself from the file's dates (*Days
 since the failure before*) is added up without asking, and the step says so. Those times count from the first
-failure on file, which is day 0: the step gives its date, and 24 failure dates are 23 failures after the first. A fit on such a column also carries a warning.
+failure on file, which is day 0. The step gives its date, and nine dates are fitted as
+eight failures after the first. A fit on such a column also carries a warning.
 
 ### A test in phases
 
