@@ -4,10 +4,10 @@ import { saveErrorText } from "../confirm.js";
 import { formatDate } from "../dates.js";
 import {
   PLAN_KINDS, RATE_PER, WEEKDAYS, bookedRuns, bookedWords, dailyRuns, dayAfter, formFromPlan, hoursByDay, hoursByMonth, hoursShort, hoursWords,
-  overnightTimes, parseRuns, planFromForm, planWords, stripStart, typicalWeek, otherUseWords,
+  overnightTimes, parseRuns, planFromForm, planWords, runsBefore, stripStart, typicalWeek, otherUseWords,
 } from "../operatingPlan.js";
 import { today as workspaceToday } from "./MaintenanceParts.jsx";
-import { timeZoneOptions } from "../workspaceDate.js";
+import { timeZoneOptions, workspaceTimeZone } from "../workspaceDate.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { ShowMe } from "./SectionPage.jsx";
 import MonthHours from "./MonthHours.jsx";
@@ -21,6 +21,7 @@ import "./OperatingPlanPane.css";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
 import { formatCount } from "../format.js";
+import Callout from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import { CardHeader } from "./ui/Card.jsx";
 import Legend from "./ui/Legend.jsx";
@@ -285,6 +286,11 @@ function Overnight({ form }) {
   );
 }
 
+// "4,296 h in 12 months", the total of the bars under it.
+const yearHours = (months) => `${hoursShort(months.reduce((t, m) => t + m.hours, 0))} in ${months.length} months`;
+// "The 14 set runs", "3 of the 14 set runs".
+const runsSaid = ({ n, of }) => (n === of ? `The ${of === 1 ? "set run" : `${formatCount(of)} set runs`}` : `${formatCount(n)} of the ${formatCount(of)} set runs`);
+
 const STATUS = { current: "Running now", planned: "From", ended: "Ended" };
 
 export default function OperatingPlanPane({ position, root = null, phone = false, headingRef = null, onClose, onDirty, onChanged,
@@ -334,6 +340,7 @@ export default function OperatingPlanPane({ position, root = null, phone = false
   const months = useMemo(() => (preview ? hoursByMonth(preview, { from: form.from, today: now }) : null), [said, now]); // eslint-disable-line react-hooks/exhaustive-deps
   const days = preview ? hoursByDay(preview, stripFrom || stripStart(preview, { from: form.from, today: now }), STRIP_DAYS) : null;
   const week = preview ? typicalWeek(preview) : null;
+  const early = preview ? runsBefore(preview, form.from || now) : null;
 
   const save = async () => {
     if (!preview) return;
@@ -403,7 +410,7 @@ export default function OperatingPlanPane({ position, root = null, phone = false
                 )}
                 {data.months?.length > 0 && (
                   <>
-                    <CardHeader level={3} spaced title="Hours each month" subtitle={`By the plan, from ${formatDate(data.months[0].start)}${data.months[0].start < now ? ", the days gone included" : ""}`} />
+                    <CardHeader level={3} spaced title={`Hours each month · ${yearHours(data.months)}`} subtitle={`By the plan, from ${formatDate(data.months[0].start)}${data.months[0].start < now ? ", the days gone included" : ""}`} />
                     <MonthHours months={data.months} />
                   </>
                 )}
@@ -465,7 +472,7 @@ export default function OperatingPlanPane({ position, root = null, phone = false
                 <DateInput id="op-from" value={form.from} min={own ? plan.from : undefined} onChange={(e) => set({ from: e.target.value })} disabled={saving} />
                 <label htmlFor="op-zone">Time zone</label>
                 <Select id="op-zone" className="op-per" value={form.timeZone} disabled={saving} onChange={(e) => set({ timeZone: e.target.value })}>
-                  <option value="">The workspace&apos;s</option>
+                  <option value="">{`The workspace's (${workspaceTimeZone() || "UTC"})`}</option>
                   {(form.timeZone && !zones.includes(form.timeZone) ? [form.timeZone, ...zones] : zones).map((z) => <option key={z} value={z}>{z}</option>)}
                 </Select>
                 <label htmlFor="op-name">Name <span className="field-opt">optional</span></label>
@@ -480,6 +487,14 @@ export default function OperatingPlanPane({ position, root = null, phone = false
                   {otherUseWords(preview) && <><strong>{otherUseWords(preview)}</strong>{" · "}</>}
                   <strong>{week != null ? hoursWords(week)[0].toUpperCase() + hoursWords(week).slice(1) : "Runs only when listed"}</strong>
                 </p>
+                <CardHeader level={3} spaced title={`Hours each month · ${yearHours(months)}`} subtitle={`From ${formatDate(months[0].start)}`} />
+                {early && (
+                  <Callout tone="warning" role="status">
+                    {own ? `${runsSaid(early)} before ${formatDate(form.from)} ${early.n === 1 ? "stays" : "stay"} with the plan this one follows.`
+                      : `${runsSaid(early)} ${early.n === 1 ? "starts" : "start"} before From, ${formatDate(form.from || now)}, and ${early.n === 1 ? "isn't" : "aren't"} counted.`}
+                    {!own && <> <button type="button" className="link" disabled={saving} onClick={() => set({ from: early.first })}>Start from {formatDate(early.first)}</button></>}
+                  </Callout>
+                )}
                 <MonthHours months={months} />
                 <StripHead days={days} today={now} onFrom={setStripFrom} />
                 <Strip days={days} />

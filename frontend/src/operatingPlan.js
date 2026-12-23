@@ -292,6 +292,13 @@ export function stripStart(plan, { from = "", today }) {
   return first || (from > today ? from : today);
 }
 
+// The set runs that start before the plan's own first day, so aren't in it: {n, of, first} (null for none).
+export function runsBefore(plan, from) {
+  const runs = plan.background.kind === "runs" ? plan.background.runs : (plan.specific || []).flatMap((s) => s.runs);
+  const early = runs.map((r) => r[0].slice(0, 10)).filter((d) => from && d < from).sort();
+  return early.length ? { n: early.length, of: runs.length, first: early[0] } : null;
+}
+
 // The preview's hours in each of 12 calendar months from this one (from the plan's own first month when
 // that's ahead), the days gone since it began included: [{start, hours}], as the server gives a saved plan's.
 export function hoursByMonth(plan, { from = "", today, months = 12 }) {

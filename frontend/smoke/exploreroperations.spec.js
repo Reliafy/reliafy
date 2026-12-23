@@ -100,6 +100,22 @@ for (const width of [1440, 400]) {
   });
 }
 
+test("a campaign that starts before the plan does is said to be left out, and one press starts the plan with it", async ({ page, request, problems }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const pump = await (await request.post(`${M}/positions`, { data: { name: `Early pump ${Date.now()}` } })).json();
+  await open(page, `/asset-register/explorer?arrange=positions&root=${pump.id}&sel=${pump.id}&tab=operations&plan=${pump.id}`);
+  const pane = page.getByRole("region", { name: "Operations" });
+  await pane.getByRole("radio", { name: "All the time" }).click();
+  await expect(pane.getByLabel("Time zone").or(pane.getByRole("combobox", { name: "Time zone" })).first()).toContainText("The workspace's (");
+  await pane.getByText("Add runs on top (optional)").click();
+  await pane.getByLabel("Runs on top of the plan").fill("2026-01-05 06:00, 2026-01-06 02:00\n2026-01-06 06:00, 2026-01-07 02:00");
+  const left = pane.getByText(/The 2 set runs start before From, .* and aren't counted\./);
+  await expect(left).toBeVisible();
+  await pane.getByRole("button", { name: "Start from 5 Jan 2026" }).click();
+  await expect(left).toHaveCount(0);
+  await expectHealthy(page, problems);
+});
+
 test("a forecast opened from Operations goes back to Operations", async ({ page, request, problems }) => {
   const pump = await (await request.post(`${M}/positions`, { data: { name: `Back pump ${Date.now()}` } })).json();
   await request.put(`${M}/positions/${pump.id}/operating-plan`, { data: { plan: { background: { kind: "rate", amount: 5, per: "day" } } } });

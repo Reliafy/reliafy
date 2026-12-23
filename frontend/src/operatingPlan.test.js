@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dailyRuns, dayAfter, dayRuns, formFromPlan, hoursByDay, hoursByMonth, hoursWords, parseRuns, planFromForm, planWords, stripStart, typicalWeek, otherUseWords } from "./operatingPlan.js";
+import { dailyRuns, dayAfter, dayRuns, formFromPlan, hoursByDay, hoursByMonth, hoursWords, parseRuns, planFromForm, planWords, runsBefore, stripStart, typicalWeek, otherUseWords } from "./operatingPlan.js";
 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
 
@@ -167,4 +167,12 @@ test("the preview's two weeks start at the first set run, a later start, or toda
   assert.equal(stripStart(campaign, { from: "2026-12-01", today: "2026-12-23" }), "2026-12-07");
   assert.equal(dayAfter("2026-12-23", 14), "2027-01-06");
   assert.equal(dayAfter("2027-01-06", -14), "2026-12-23");
+});
+
+test("set runs that start before the plan does are counted, so the page can say they're left out", () => {
+  const runs = [["2026-12-07T06:00", "2026-12-08T02:00"], ["2026-12-22T06:00", "2026-12-23T02:00"], ["2026-12-23T06:00", "2026-12-24T02:00"]];
+  const plan = { background: { kind: "continuous" }, specific: [{ runs }] };
+  assert.deepEqual(runsBefore(plan, "2026-12-23"), { n: 2, of: 3, first: "2026-12-07" });
+  assert.equal(runsBefore(plan, "2026-12-07"), null);
+  assert.equal(runsBefore({ background: { kind: "continuous" } }, "2026-12-23"), null);
 });
