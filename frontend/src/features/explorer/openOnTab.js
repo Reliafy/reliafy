@@ -5,14 +5,28 @@ import { isMissionRow, openForMissions } from "../../explorerMissions.js";
 import { openForTasks } from "../../explorerTasks.js";
 import { isModelRow, openForModels } from "../../explorerModels.js";
 import { newStandardRows, openFor, standardKeys } from "../../explorerRcm.js";
+import { firstSight, openDown } from "../../explorerOpenDown.js";
 import { levelSet } from "../../assetTree.js";
 
 // What opens in the tree when a tab opens: the position picked, down to that tab's rows.
 export function useOpenOnTab(scope) {
   const {
-    rcmOn, measOn, modelsOn, missionsOn, tasksOn, mode, openBy, setOpenBy, selected, rcm, meas, pmodels, strategyList, pmissions, ptasks, whole,
+    root, tab, byHand, rcmOn, measOn, modelsOn, missionsOn, tasksOn, mode, openBy, setOpenBy, selected, rcm, meas, pmodels, strategyList, pmissions, ptasks, whole,
     display, defaultOpen,
   } = scope;
+
+  // Seen for the first time: remembered on this device where the open rows are (the whole Explorer's), and
+  // for as long as the page is open where they aren't (one asset's or a product's tree, tabSwitch.js). Never
+  // once rows have been opened or closed by hand on the page.
+  const sights = useRef(new Set());
+  const first = (key) => {
+    if (byHand.current) return false;
+    if (!root) return firstSight(tab, key);
+    const id = `${tab}:${key}`;
+    if (sights.current.has(id)) return false;
+    sights.current.add(id);
+    return true;
+  };
 
   // Opening the RCM tab opens the position picked down to its failure modes
   // (once each time the tab opens; what's open after that is yours). Before the
@@ -25,9 +39,11 @@ export function useOpenOnTab(scope) {
     }
     if (!rcm || openedRcm.current || !display.rows.has(selected.positions)) return;
     openedRcm.current = true;
-    const more = openFor(display, selected.positions);
+    // Seen for the first time and with few rows below: open all the way down (explorerOpenDown.js).
+    const down = openDown(display, selected.positions, "modes");
+    const more = down && first(selected.positions) ? [...openFor(display, selected.positions), ...down] : openFor(display, selected.positions);
     setOpenBy((o) => ({ ...o, positions: new Set([...(o.positions || levelSet(whole, 2)), ...more]) }));
-  }, [rcmOn, rcm, display, whole, selected.positions, setOpenBy]);
+  }, [rcmOn, rcm, display, whole, selected.positions, setOpenBy, tab, root]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A standard row (or a "No standard" row) that arrives with a read under a
   // function that is open opens too, so the functional failures on show stay
@@ -98,7 +114,8 @@ export function useOpenOnTab(scope) {
     if (!tasksOn) { openedTasks.current = false; return; }
     if (!ptasks.tasks || openedTasks.current || !display.rows.has(selected[mode])) return;
     openedTasks.current = true;
-    const more = openForTasks(display, selected[mode]);
+    const down = openDown(display, selected[mode], "tasks");
+    const more = down && first(selected[mode]) ? [...openForTasks(display, selected[mode]), ...down] : openForTasks(display, selected[mode]);
     setOpenBy((o) => ({ ...o, [mode]: new Set([...(o[mode] || levelSet(whole, 2)), ...more]) }));
-  }, [tasksOn, ptasks.tasks, display, whole, selected, mode, setOpenBy]);
+  }, [tasksOn, ptasks.tasks, display, whole, selected, mode, setOpenBy, tab, root]); // eslint-disable-line react-hooks/exhaustive-deps
 }

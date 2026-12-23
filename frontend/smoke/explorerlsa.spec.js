@@ -43,7 +43,7 @@ test("Package the tasks… on a level makes every draft; each package sits where
   await post(`${M}/positions/${alternator.id}/tasks`, { name: `Load bank test ${tag}`, interval: 6, unit: "months", trade: "Electrician" });
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, `/asset-register/explorer?arrange=positions&root=${set.id}&sel=${set.id}&tab=maintenance`);
-  await expect(nameRow(page, `Battery ${tag}`)).toBeVisible();
+  await expect(page.locator(`[id="tp-${battery.id}"]`)).toBeVisible();
   await nameRow(page, `Genset ${tag}`).first().locator(".tp-nm").click({ button: "right" });
   // Package the tasks… is under More › (with Import maintenance plan…).
   await (await subItem(page, page.getByRole("menu").first(), "More", "Package the tasks…")).click();
@@ -55,8 +55,7 @@ test("Package the tasks… on a level makes every draft; each package sits where
   const made = await (await request.get(`${M}/packages?position_id=${set.id}`)).json();
   expect(made.packages).toHaveLength(2);
   // The packages are rows: one at the battery, one at the alternator (where each one's task is).
-  await nameRow(page, `Battery ${tag}`).locator(".tp-chev").click();
-  await nameRow(page, `Alternator ${tag}`).locator(".tp-chev").click();
+  // (A tree this small opened down to its tasks when the tab did.)
   const pkgRows = page.locator('[id^="tp-MP:"]');
   await expect(pkgRows).toHaveCount(2);
   await shot(page, "lsa-package-made");
@@ -339,4 +338,31 @@ test("What it needs at 400 px: the task's LSA fits, nothing scrolls sideways", a
   await side(page).getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: `Saved Skim well ${tag}.` })).toBeVisible();
   expect(await sideways(page)).toBeLessThanOrEqual(0);
+});
+
+test("the first time a tab opens on a small asset, the tree opens down to its tasks; what's closed after that stays closed", async ({ page, request, problems }) => {
+  const tag = `n${Date.now()}`;
+  const skid = await postOk(request, `${M}/positions`, { name: `Small skid ${tag}` });
+  const pump = await postOk(request, `${M}/positions`, { name: `Pump ${tag}`, parent_id: skid.id });
+  const motor = await postOk(request, `${M}/positions`, { name: `Motor ${tag}`, parent_id: pump.id });
+  await postOk(request, `${M}/positions`, { name: `Panel ${tag}`, parent_id: skid.id });
+  const late = await postOk(request, `${M}/positions/${motor.id}/tasks`, { name: `Grease ${tag}`, interval: 1, unit: "months" });
+  const done = await request.patch(`${M}/tasks/${late.id}`, { data: { last_done: "2026-01-10" } });
+  expect(done.ok(), await done.text()).toBeTruthy();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${skid.id}&sel=${skid.id}&tab=maintenance`);
+  const task = page.getByRole("row", { name: new RegExp(`Grease ${tag}`) });
+  await expect(task).toBeVisible(); // two levels down, nothing clicked
+  // Its Next due says overdue, all of the word.
+  const due = task.getByText(/10 Feb 2026 · overdue/);
+  await expect(due).toBeVisible();
+  expect(await due.evaluate((el) => { const c = el.closest(".rw-c") || el; return c.scrollWidth - c.clientWidth; })).toBeLessThanOrEqual(0);
+  // The pump closed, another tab and back: still closed.
+  await page.getByRole("row", { name: new RegExp(`Pump ${tag}`) }).locator(".tp-chev").first().click();
+  await expect(task).toHaveCount(0);
+  await page.getByRole("tab", { name: "Summary", exact: true }).click();
+  await page.getByRole("tab", { name: "Maintenance", exact: true }).click();
+  await expect(page.getByRole("row", { name: new RegExp(`Panel ${tag}`) })).toBeVisible();
+  await expect(task).toHaveCount(0);
+  await expectHealthy(page, problems, { label: "Maintenance opened down" });
 });

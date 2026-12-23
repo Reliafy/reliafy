@@ -10,11 +10,12 @@ import { ancestorsOf, filterOpen } from "../../assetTree.js";
 // Bringing a row into view (`reveal`) and picking one (`pick`).
 export function useReveal(scope) {
   const {
-    navigate, location, params, phone, fmeaOn, rcmOn, tasksOn, opsOn, tableOn, data, mode, setQuery_, setOpenBy, selected, setSelected, setFopen,
+    navigate, location, params, phone, fmeaOn, rcmOn, tasksOn, opsOn, tableOn, data, mode, setQuery_, byHand, setOpenBy, selected, setSelected, setFopen,
     setScrollTo, pending, setRcmFocus, setPanel, ptasks, whole, pinKey, display, setPinNote, filter, defaultOpen,
   } = scope;
 
   const setOpenSet = (next) => {
+    byHand.current = true;
     if (filter) setFopen(next);
     else setOpenBy((o) => ({ ...o, [mode]: next }));
   };

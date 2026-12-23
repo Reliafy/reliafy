@@ -45,8 +45,7 @@ test("packages sit where their tasks meet; Next due by row and by level, sorted;
   await expect(svc).toBeVisible();
   await expect(svc).toHaveAttribute("aria-level", "2");
   // The engine-only package was made on the mower, but sits at the engine.
-  await expect(eng).toHaveCount(0);
-  await nameRow(page, `Engine ${tag}`).locator(".tp-chev").click();
+  // (A tree this small opens down to its tasks when the tab does.)
   await expect(eng).toBeVisible();
   await expect(eng).toHaveAttribute("aria-level", "3");
   // No task under it (no double up): its tasks show under their own positions only, marked Packaged.
@@ -123,7 +122,6 @@ test("Add to package… takes a task from another branch of the asset; the packa
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, `/asset-register/explorer?arrange=positions&root=${p.top.id}&sel=${p.top.id}&tab=maintenance`);
   const eng = page.locator(`[id="tp-MP:${p.engineOnly.id}"]`);
-  await nameRow(page, `Deck ${tag}`).locator(".tp-chev").click();
   await nameRow(page, `Clean under the deck ${tag}`).locator(".tp-nm").click({ button: "right" });
   // Open in › keeps its place in the menu; Add to package… is under More ›.
   await page.getByRole("menu").getByRole("menuitem", { name: /^More/ }).click();

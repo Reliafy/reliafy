@@ -100,6 +100,8 @@ export function useExplorerState(scope) {
   // fresh. `paneDirty`: whether anything in it has been changed
   // (leaving it for another row asks first only then).
   const [paneSeed, setPaneSeed] = useState(null);
+  // Rows opened or closed by hand (a chevron, a level, a focus) since the page opened: nothing opens by itself after that.
+  const byHand = useRef(false);
   const paneDirty = useUnsavedRef("explorer-pane"); // also the update bar's unsaved signal
   const taskDirty = useUnsavedRef("explorer-task"); // the Maintenance tab's task form, changed and not saved
   const paneKindRef = useRef(null); // the pane open now, for the leave guard (set where it's worked out)
@@ -112,7 +114,7 @@ export function useExplorerState(scope) {
   // A row whose details are open on the RCM tab (?fm=) is the one to bring back, before ?sel= (its position).
   const pending = useRef((rcmOn && params.get("fm")) || params.get("sel") || paneFromQuery(params)?.id || location.state?.treeReveal || null);
   Object.assign(scope, {
-    error, setError, setVersion, version, openBy, setOpenBy, selected, setSelected, width, widthSet, onWidth, collapsed, setCollapsed, query,
+    error, setError, setVersion, version, byHand, openBy, setOpenBy, selected, setSelected, width, widthSet, onWidth, collapsed, setCollapsed, query,
     setQuery, chips, setChips, rpnRaw, setRpnRaw, levelBy, setLevelBy, fopen, setFopen, scrollTo, setScrollTo, modal, setModal, setSheet, sheet,
     mergeHeading, sheetHeading, newParent, setNewParent, newAt, setNewAt, fresh, askDismissed, setAskDismissed, askBusy, setAskBusy, rowModal,
     setRowModal, reportFor, setReportFor, eventFor, setEventFor, buildFor, setBuildFor, headingRef, detailsHeading, frame, fullBtn, setTabMenu,
