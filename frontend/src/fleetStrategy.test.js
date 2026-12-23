@@ -28,10 +28,12 @@ test("the forecast CSV carries the strategy's periods and years, with ranges", (
     } },
   });
   const lines = csv.split("\n");
-  assert.ok(lines.includes("strategy,age,replace_at,2000"));
-  assert.ok(lines.includes("period,failures,failures_p5,failures_p95,planned,planned_p5,planned_p95,parts,parts_p5,parts_p95,cost,cost_p5,cost_p95"));
+  const head = ["Failures", "Planned replacements", "Parts", "Cost"].map((k) => `"${k}, expected","${k}, 5% (low)","${k}, 95% (high)"`).join(",");
+  assert.equal(lines[0], `Period,${head}`);
+  assert.ok(lines.includes("Strategy,Replace at an age"));
+  assert.ok(lines.includes("Replace at age,2000"));
   assert.ok(lines.includes("1,1,0,3,8,7,9,9,7,11,34000,20000,50000"));
-  assert.ok(lines.includes("year,from_period,to_period,failures,failures_p5,failures_p95,planned,planned_p5,planned_p95,parts,parts_p5,parts_p95,cost,cost_p5,cost_p95"));
+  assert.ok(lines.includes(`Year,First period,Last period,${head}`));
   assert.ok(lines.includes("1,1,12,1,0,3,8,7,9,9,7,11,34000,20000,50000"));
 });
 

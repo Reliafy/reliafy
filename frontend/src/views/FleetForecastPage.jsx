@@ -9,8 +9,8 @@ import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { afterRename, changedText, deleteOrRemoveConfirm, leaveConfirm, renamePrompt } from "../confirm.js";
 import { useLeaveGuard } from "../useLeaveGuard.js";
 import { deleteFleet, duplicateFleet, getFleet, putFleetItems, renameFleet } from "../api.js";
-import { fleetForecastCsv } from "../fleetCsv.js";
-import { saveBlob } from "../download.js";
+import { fleetForecastRows } from "../fleetCsv.js";
+import { csvFileName, downloadCsv } from "../csv.js";
 import { workspaceCurrency } from "../money.js";
 import { rangeLevelText } from "../levels.js";
 import Chip from "../components/ui/Chip.jsx";
@@ -345,13 +345,11 @@ export default function FleetForecastPage() {
   };
 
   const exportCsv = () => {
-    const text = fleetForecastCsv({ items, perItem, fields, defaultRate: settings.default_rate,
-                                    covariateDefault: fleetDefault, forecast, repairable, name: fleet.name,
-                                    unit, currency: workspaceCurrency(),
-                                    warranty: warrantyOn ? { periods: settings.warranty_periods, use: settings.warranty_use, unit } : null });
-    // The byte-order mark, as downloadCsv: Excel reads "—" and "°C" right with it.
-    const blob = new Blob(["\ufeff" + text], { type: "text/csv;charset=utf-8" });
-    saveBlob(blob, `${fleet.name.replace(/[^\w\- ]+/g, "").trim() || "fleet-forecast"}.csv`, { append: false, revokeAfterMs: null });
+    const rows = fleetForecastRows({ items, perItem, fields, defaultRate: settings.default_rate,
+                                     covariateDefault: fleetDefault, forecast, repairable, name: fleet.name,
+                                     unit, currency: workspaceCurrency(),
+                                     warranty: warrantyOn ? { periods: settings.warranty_periods, use: settings.warranty_use, unit } : null });
+    downloadCsv(rows, csvFileName(fleet.name, "forecast"));
   };
 
   // Whether its periods have dates ("Jul 2027"): a period with no calendar length is numbered.
