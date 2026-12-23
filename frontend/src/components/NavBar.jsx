@@ -8,6 +8,7 @@ import GlobalSearch from "./GlobalSearch.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { askToLeave } from "../useLeaveGuard.js";
 import { nameEnds, placeAfterSwitch } from "../workspaceSwitch.js";
+import { waitingChip } from "../teamOffers.js";
 import { createTeam } from "../api.js";
 import Chip from "./ui/Chip.jsx";
 import Field from "./ui/Field.jsx";
@@ -69,10 +70,9 @@ export function CreateTeamModal({ onClose, onCreated }) {
             private.
           </p>
           <p className="text-muted m-0">
-            You&rsquo;ll be its owner. An owner can&rsquo;t leave a team or pass it on, and if your Pro plan
-            lapses the team is read-only for everyone. For a client&rsquo;s work, ask the client to create the
-            team and invite you.{" "}
-            <button type="button" className="link" onClick={() => openGuide("work-as-a-team", "work-that-will-belong-to-someone-else")}>Working for a client</button>
+            You&rsquo;ll be its owner. If your Pro plan ends, the team is read-only for everyone. You can hand it to
+            another member later, such as a client whose work it is.{" "}
+            <button type="button" className="link" onClick={() => openGuide("work-as-a-team", "hand-a-team-to-someone-else")}>Handing a team over</button>
           </p>
         </>
       )}
@@ -90,7 +90,8 @@ const MenuIcon = () => (
 const CutName = ({ start, end }) => <span className="nav-cut"><span className="nav-cut-start">{start}</span><span className="nav-cut-end">{end}</span></span>;
 
 export default function NavBar({ menuOpen = false, onMenu, menuButtonRef }) {
-  const { workspace, setWorkspaceId, teams, activeTeam, refreshTeams, invites } = useWorkspace();
+  const { workspace, setWorkspaceId, teams, activeTeam, refreshTeams, invites, offers } = useWorkspace();
+  const waiting = waitingChip(invites, offers);
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
   const [creatingTeam, setCreatingTeam] = useState(false);
@@ -110,7 +111,7 @@ export default function NavBar({ menuOpen = false, onMenu, menuButtonRef }) {
   };
 
   return (
-    <nav className={"navbar" + (activeTeam || invites.length > 0 ? " needs-room" : "")}>
+    <nav className={"navbar" + (activeTeam || waiting ? " needs-room" : "") + (waiting ? " is-asked" : "")}>
       <div className="navbar-inner">
         {/* Phone only (CSS): opens the sidebar as an off-canvas drawer. */}
         {onMenu && (
@@ -134,21 +135,14 @@ export default function NavBar({ menuOpen = false, onMenu, menuButtonRef }) {
         <div className="nav-workspace">
           <GlobalSearch />
           <HelpButton />
-          {invites.length > 0 && (
-            <Chip
-              tone="accent"
-              onClick={() => navigate("/home")}
-              title="Team invitations waiting for your answer: accept or decline them on Home."
-            >
-              {invites.length === 1 ? "Team invitation" : `${invites.length} team invitations`}
-            </Chip>
-          )}
+          {waiting && <Chip tone="accent" onClick={() => navigate("/home")} title={waiting.title}>{waiting.label}</Chip>}
           {activeTeam && (activeTeam.frozen || activeTeam.can_edit === false) && (
             <Chip
               tone="warning"
+              className="nav-view-only"
               onClick={() => navigate("/team")}
               title={activeTeam.frozen
-                ? "The team owner's Pro plan has lapsed — the workspace is read-only until it's renewed."
+                ? "This team is read-only until its owner has Pro."
                 : "You can view everything in this team. Editing needs a Pro plan."}
             >
               View only

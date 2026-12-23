@@ -35,6 +35,8 @@ the upgrade instead.
 The [team page](/team), opened while you're in your personal workspace, also
 offers **Create a team**, and switches you into any team you already belong to.
 
+<a id="invite-people"></a>
+
 ## Invite people
 
 In the team's settings (the gear beside the workspace menu), type a colleague's
@@ -65,10 +67,12 @@ A team has two roles.
 | Invite people, cancel invitations | Yes | No |
 | Remove members | Yes | No |
 | Rename the team, set its time zone | Yes | No |
-| Leave the team | No (delete it instead) | Yes |
+| Make another member the owner | Yes, if they accept | No |
+| Leave the team | Once someone else is the owner | Yes |
 | Delete the team | Yes | No |
 
-The person who creates the team is its owner.
+The person who creates the team is its owner, until they
+[hand it to another member](#hand-a-team-to-someone-else).
 
 **Editing needs Pro; viewing doesn't.** A member on a free account can open
 everything in the team, but not change it. Their row in the member list shows a
@@ -80,8 +84,8 @@ item in it, whoever made it: the owner, and every member with their own Pro
 plan. A deleted item is gone for everyone in the team, and there's no bin to
 bring it back from. A member who should only look can stay on a free account.
 
-If the owner's Pro plan lapses, the whole team becomes read-only for everyone
-until it's renewed. Nothing is deleted.
+While the owner has no Pro, the whole team is read-only for everyone. Nothing is
+deleted, and it opens again as soon as they have Pro.
 
 ## Work in the team
 
@@ -123,26 +127,51 @@ Your personal items don't move into a team, but you can copy them there:
   use first: a block is linked to the team's model of the same name and
   parameters, and the import notes name any block that has none.
 
-## Work that will belong to someone else
+<a id="hand-a-team-to-someone-else"></a>
 
-A team can't be passed to another owner, and its owner can't leave it. So when
-the work will belong to someone else in the end, such as a client you're
-advising, start in a team of theirs:
+## Hand a team to someone else
 
-1. They create the team, on their own Pro plan, and invite you.
-2. You work in it as a member. Editing needs your own Pro plan.
-3. When you're done, choose **Leave team**. The team and everything in it stay
-   with them, and your personal workspace and libraries stay with you.
+A team can change owner. So work that will belong to someone else in the end,
+such as a client you're advising, can be built in your team and handed over. The
+new owner has to be a member of the team already, and has to accept.
 
-If you've already made the team yourself, ask them to create one and invite
-you, then copy the items across as above.
+**If you own the team:**
+
+1. Open the team's settings. If the person isn't in the team yet,
+   [invite them](#invite-people) and wait until they've joined.
+2. Open the **⋯** menu on their row and choose **Make owner…**. The box says
+   what changes for each of you.
+3. Press **Send the offer**. The page then says it's waiting for their answer.
+   You're still the owner until they accept, and **Take the offer back** ends
+   it. A team can be offered to one person at a time.
+4. Once they accept, you're a member. If you've finished there, choose **Leave
+   team** in the **⋯** menu at the top of the page.
+
+**If you're asked to be the owner:**
+
+1. You get an email, and a **Team offer** chip appears at the top of Reliafy when
+   you sign in. It opens Home, where the offer says who asks you and what an
+   owner does. It's on the team's page too.
+2. Choose **Accept** or **Decline**. Only you can answer, and nothing changes
+   unless you accept.
+
+Everything in the team stays where it is, and invitations already sent still
+work. The old owner's personal workspace and libraries stay with them.
+
+**What Pro means here.** A team is read-only while its owner has no Pro. You can
+still hand it to someone without it. You're both told first that the team will
+be read-only until they have Pro, and it opens as soon as they do. Whoever owns
+the team, each member edits with their own Pro plan.
+
+Or start in a team of theirs: they create it on their own Pro plan and invite
+you, and you leave it when you're done.
 
 ## Leave, remove or delete
 
 - **Leave a team:** in its settings, open the **⋯** menu and choose **Leave
   team**. You lose access to its workspace; nothing in it is deleted. The
-  owner can't leave: there's no transfer of ownership (see
-  [work that will belong to someone else](#work-that-will-belong-to-someone-else)).
+  owner can leave once
+  [another member is the owner](#hand-a-team-to-someone-else).
 - **Remove a member:** the owner opens the **⋯** menu on their row and chooses
   **Remove from team…**.
 - **Delete the team:** the owner opens the **⋯** menu, chooses **Delete team**,

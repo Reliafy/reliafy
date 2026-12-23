@@ -444,3 +444,344 @@ def test_free_members_edit_when_billing_disabled(client, monkeypatch):
     monkeypatch.setattr(config, "BILLING_ENABLED", False)
     client.act_as(B)
     assert _save_model(client, tid).status_code == 200
+
+
+# ---- Handing the team to another member --------------------------------------------
+
+@pytest.fixture()
+def sent(monkeypatch):
+    """The emails that would go out."""
+    from backend.services import email
+
+    out = []
+    monkeypatch.setattr(email, "send", lambda to, subject, body, **kw: out.append({"to": to, "subject": subject, "body": body}))
+    return out
+
+
+def _team_of(client, *members, pro=(A,), name="Crew"):
+    """A's team with ``members`` in it; those in ``pro`` have Pro."""
+    for uid in (A, *members):
+        (_make_pro if uid in pro else _register)(client.db, uid)
+    client.act_as(A)
+    tid = _create_team(client, name)
+    for uid in members:
+        _join(client, tid, uid)
+    return tid
+
+
+def _offer(client, tid, to):
+    return client.post(f"/api/teams/{tid}/offer", json={"member_uid": to})
+
+
+def _owners(client, tid):
+    """The team's owner, and every member whose role is owner."""
+    team = client.db.teams.find_one({"_id": tid})
+    return team["owner_uid"], [m["uid"] for m in team["members"] if m["role"] == "owner"]
+
+
+def test_owner_hands_the_team_over_and_leaves(client, sent):
+    tid = _team_of(client, B, C, pro=(A, B))
+    mid = _save_model(client, tid).json()["id"]
+    before = client.db.models.find_one({"_id": mid})
+    sent.clear()
+
+    # The offer: the owner sees it waiting, and is still the owner.
+    r = _offer(client, tid, B)
+    assert r.status_code == 200, r.json()
+    assert r.json()["offer"] == {"to": B, "to_name": "B", "offered_by": "A", "read_only": False,
+                                 "offered_at": r.json()["offer"]["offered_at"]}
+    assert r.json()["role"] == "owner" and _owners(client, tid) == (A, [A])
+    assert [m["to"] for m in sent] == ["b@x.com"] and "A asks you to be the owner of Crew" in sent[0]["subject"]
+    assert "read-only" not in sent[0]["body"]
+
+    # The member sees it where invitations are, and on the team; the third member doesn't.
+    client.act_as(B)
+    waiting = client.get("/api/teams/invites").json()
+    assert waiting["invites"] == []
+    assert [(o["team_id"], o["team_name"], o["offered_by"], o["read_only"]) for o in waiting["offers"]] == [
+        (tid, "Crew", "A", False)]
+    me = client.get("/api/me").json()
+    assert me["team_offers"] == waiting["offers"] and me["teams"][0]["role"] == "member"
+    assert client.get(f"/api/teams/{tid}").json()["offer"]["to"] == B
+    client.act_as(C)
+    assert client.get("/api/teams/invites").json()["offers"] == []
+    assert client.get(f"/api/teams/{tid}").json()["offer"] is None
+
+    # Accepted: one owner, everyone still in, nothing moved.
+    client.act_as(B)
+    r = client.post(f"/api/teams/{tid}/offer/accept")
+    assert r.status_code == 200 and r.json()["role"] == "owner"
+    assert _owners(client, tid) == (B, [B])
+    team = client.get(f"/api/teams/{tid}").json()
+    assert [(m["uid"], m["role"]) for m in team["members"]] == [(A, "member"), (B, "owner"), (C, "member")]
+    assert team["offer"] is None and client.get("/api/teams/invites").json()["offers"] == []
+    assert client.db.models.find_one({"_id": mid}) == before
+    assert sent[-1]["to"] == "a@x.com" and "B is now the owner of Crew" in sent[-1]["subject"]
+
+    # The new owner runs the team; the old one doesn't, and can leave.
+    assert client.patch(f"/api/teams/{tid}", json={"name": "Crew 2"}).status_code == 200
+    assert client.post(f"/api/teams/{tid}/leave").status_code == 400
+    client.act_as(A)
+    assert client.get("/api/teams").json()["teams"][0]["role"] == "member"
+    assert client.patch(f"/api/teams/{tid}", json={"name": "x"}).status_code == 403
+    assert client.delete(f"/api/teams/{tid}").status_code == 403
+    assert _offer(client, tid, C).status_code == 403
+    assert client.post(f"/api/teams/{tid}/leave").status_code == 200
+    assert client.get(f"/api/models/{mid}").status_code == 404
+    client.act_as(B)
+    assert [m["uid"] for m in client.get(f"/api/teams/{tid}").json()["members"]] == [B, C]
+    assert client.get(f"/api/models/{mid}", headers={"X-Workspace-Id": tid}).json()["read_only"] is False
+    assert client.patch(f"/api/models/{mid}", json={"name": "Mine now"}, headers={"X-Workspace-Id": tid}).status_code == 200
+
+
+def test_only_the_member_asked_can_answer_an_offer(client, sent):
+    tid = _team_of(client, B)
+    _register(client.db, C)
+    assert _offer(client, tid, B).status_code == 200
+    _join(client, tid, C)
+    sent.clear()
+    # The owner themself, and another member; then someone outside the team.
+    for uid in (A, C):
+        client.act_as(uid)
+        for answer in ("accept", "decline"):
+            assert client.post(f"/api/teams/{tid}/offer/{answer}").status_code == 404
+    client.act_as(C)
+    assert client.delete(f"/api/teams/{tid}/offer").status_code == 403
+    assert client.post(f"/api/teams/{tid}/leave").status_code == 200
+    assert client.post(f"/api/teams/{tid}/offer/accept").status_code == 404
+    assert client.delete(f"/api/teams/{tid}/offer").status_code == 404
+    # The member asked, but with an address that isn't verified: not shown or answered.
+    USERS[B]["email_verified"] = False
+    try:
+        client.act_as(B)
+        assert client.get("/api/teams/invites").json()["offers"] == []
+        for answer in ("accept", "decline"):
+            assert client.post(f"/api/teams/{tid}/offer/{answer}").status_code == 403
+    finally:
+        USERS[B]["email_verified"] = True
+    assert _owners(client, tid) == (A, [A]) and sent == []
+    assert client.post(f"/api/teams/{tid}/offer/accept").status_code == 200
+
+
+def test_an_offer_declined_or_taken_back_changes_nothing(client, sent):
+    tid = _team_of(client, B, C)
+    assert _offer(client, tid, B).status_code == 200
+    # One at a time, and never to yourself or somebody who isn't in the team.
+    r = _offer(client, tid, C)
+    assert r.status_code == 409 and "already offered this team to B" in r.json()["detail"]
+    assert _offer(client, tid, B).status_code == 409
+    assert _offer(client, tid, A).status_code == 409
+    assert _offer(client, tid, "user-z").status_code == 404
+
+    client.act_as(B)
+    assert client.post(f"/api/teams/{tid}/offer/decline").status_code == 200
+    assert sent[-1]["to"] == "a@x.com" and "B declined" in sent[-1]["subject"]
+    assert client.post(f"/api/teams/{tid}/offer/accept").status_code == 404
+    client.act_as(A)
+    assert client.get(f"/api/teams/{tid}").json()["offer"] is None and _owners(client, tid) == (A, [A])
+
+    # Taken back: the member can't accept it any more, and another can be asked.
+    assert _offer(client, tid, B).status_code == 200
+    assert client.delete(f"/api/teams/{tid}/offer").status_code == 200
+    assert client.delete(f"/api/teams/{tid}/offer").status_code == 409
+    client.act_as(B)
+    assert client.get("/api/teams/invites").json()["offers"] == []
+    r = client.post(f"/api/teams/{tid}/offer/accept")
+    assert r.status_code == 404 and "taken back" in r.json()["detail"]
+    client.act_as(A)
+    assert _offer(client, tid, C).status_code == 200
+    assert _owners(client, tid) == (A, [A])
+
+
+def test_an_offer_ends_when_the_member_goes(client, sent):
+    tid = _team_of(client, B, C)
+    # Removed by the owner.
+    _offer(client, tid, B)
+    assert client.delete(f"/api/teams/{tid}/members/{B}").status_code == 200
+    assert client.get(f"/api/teams/{tid}").json()["offer"] is None
+    client.act_as(B)
+    assert client.get("/api/teams/invites").json()["offers"] == []
+    assert client.post(f"/api/teams/{tid}/offer/accept").status_code == 404
+    # Back in the team, it isn't waiting for them again.
+    _join(client, tid, B)
+    client.act_as(B)
+    assert client.get("/api/teams/invites").json()["offers"] == []
+    # Leaving ends it too; somebody else leaving doesn't.
+    client.act_as(A)
+    assert _offer(client, tid, B).status_code == 200
+    client.act_as(C)
+    client.post(f"/api/teams/{tid}/leave")
+    client.act_as(B)
+    assert len(client.get("/api/teams/invites").json()["offers"]) == 1
+    assert client.post(f"/api/teams/{tid}/leave").status_code == 200
+    assert "offer" not in client.db.teams.find_one({"_id": tid})
+    assert _owners(client, tid) == (A, [A])
+
+
+def _meanwhile(monkeypatch, db, change):
+    """Make ``change()`` happen between the next read of a team and the write
+    that follows it, once."""
+    from backend.services import teams
+
+    real, waiting = teams.get_team, [change]
+
+    def get_team(*args):
+        team = real(*args)
+        if waiting:
+            waiting.pop()()
+        return team
+
+    monkeypatch.setattr(teams, "get_team", get_team)
+
+
+def test_answers_that_cross_leave_one_owner(client, monkeypatch, sent):
+    from backend.services import billing, teams
+
+    db = client.db
+
+    def handed(change):
+        """A fresh team offered to B, who accepts as ``change`` happens."""
+        tid = _team_of(client, B, C)
+        assert _offer(client, tid, B).status_code == 200
+        with monkeypatch.context() as m:
+            _meanwhile(m, db, lambda: change(tid))
+            client.act_as(B)
+            r = client.post(f"/api/teams/{tid}/offer/accept")
+        client.act_as(A)
+        return tid, r
+
+    # Taken back, or offered to somebody else instead, while it's being accepted.
+    tid, r = handed(lambda t: teams.take_back_offer(db, db.teams.find_one({"_id": t})))
+    assert r.status_code == 404 and _owners(client, tid) == (A, [A])
+
+    def offered_elsewhere(t):
+        teams.take_back_offer(db, db.teams.find_one({"_id": t}))
+        teams.offer_team(db, db.teams.find_one({"_id": t}), C, USERS[A], billing)
+
+    tid, r = handed(offered_elsewhere)
+    assert r.status_code == 404 and _owners(client, tid) == (A, [A])
+    assert db.teams.find_one({"_id": tid})["offer"]["to"] == C
+
+    # The member removed.
+    tid, r = handed(lambda t: teams.remove_member(db, db.teams.find_one({"_id": t}), B))
+    assert r.status_code == 404 and _owners(client, tid) == (A, [A])
+
+    # Accepted twice at once (two tabs): the second finds it answered.
+    tid, r = handed(lambda t: teams.accept_team(db, t, USERS[B], billing))
+    assert r.status_code == 404 and _owners(client, tid) == (B, [B])
+
+    # Somebody else leaves at that moment: it's read again, and they stay out.
+    tid, r = handed(lambda t: teams.leave_team(db, db.teams.find_one({"_id": t}), C))
+    assert r.status_code == 200 and _owners(client, tid) == (B, [B])
+    assert [m["uid"] for m in db.teams.find_one({"_id": tid})["members"]] == [A, B]
+
+
+def test_what_the_old_owner_does_as_its_accepted(client, monkeypatch, sent):
+    """The owner's own request, read just before the member accepts."""
+    from backend.services import billing, teams
+
+    db = client.db
+
+    def crossed(request):
+        tid = _team_of(client, B, C)
+        _save_model(client, tid)
+        assert _offer(client, tid, B).status_code == 200
+        with monkeypatch.context() as m:
+            _meanwhile(m, db, lambda: teams.accept_team(db, tid, USERS[B], billing))
+            r = request(f"/api/teams/{tid}")
+        assert r.status_code == 409, r.json()
+        assert _owners(client, tid) == (B, [B])
+        assert db.models.count_documents({"owner_id": f"team:{tid}"}) == 1
+
+    crossed(lambda team: client.delete(f"{team}/members/{B}"))
+    crossed(lambda team: client.delete(f"{team}/offer"))
+    crossed(lambda team: client.delete(team))
+
+
+def test_read_only_line_follows_the_new_owners_pro(client, sent, monkeypatch):
+    from backend import config
+
+    def said(read_only):
+        """What the offer says to both, and what the emails say."""
+        client.act_as(A)
+        assert client.get(f"/api/teams/{tid}").json()["offer"]["read_only"] is read_only
+        client.act_as(B)
+        assert client.get("/api/teams/invites").json()["offers"][0]["read_only"] is read_only
+        assert client.get(f"/api/teams/{tid}").json()["offer"]["read_only"] is read_only
+
+    # Without Pro: said to both first, and allowed.
+    tid = _team_of(client, B)
+    assert _offer(client, tid, B).json()["offer"]["read_only"] is True
+    assert "This team will be read-only until you have Pro." in sent[-1]["body"]
+    said(True)
+    # The answer is worked out when it's asked, not when it was offered.
+    _make_pro(client.db, B)
+    said(False)
+    client.db.users.update_one({"_id": B}, {"$set": {"plan": "free"}})
+    said(True)
+    # An operator, or billing off (a self-hosted install): never read-only.
+    monkeypatch.setattr(config, "ADMIN_EMAILS", {"b@x.com"})
+    said(False)
+    monkeypatch.setattr(config, "ADMIN_EMAILS", set())
+    monkeypatch.setattr(config, "BILLING_ENABLED", False)
+    said(False)
+    monkeypatch.setattr(config, "BILLING_ENABLED", True)
+
+    assert client.post(f"/api/teams/{tid}/offer/accept").json()["frozen"] is True
+    assert "read-only until B has Pro" in sent[-1]["body"]
+    # Read-only for everyone, the old owner on Pro too, until the new owner has Pro.
+    client.act_as(A)
+    r = _save_model(client, tid)
+    assert r.status_code == 402 and r.json()["code"] == "team_frozen" and "until its owner has Pro" in r.json()["detail"]
+    _make_pro(client.db, B)
+    assert _save_model(client, tid).status_code == 200
+
+
+def test_a_new_owner_sees_the_invitations_already_sent(client, sent):
+    tid = _team_of(client, B)
+    client.post(f"/api/teams/{tid}/members", json={"email": "c@x.com"})
+    _offer(client, tid, B)
+    client.act_as(B)
+    assert client.post(f"/api/teams/{tid}/offer/accept").status_code == 200
+    assert [i["email"] for i in client.get(f"/api/teams/{tid}").json()["invites"]] == ["c@x.com"]
+    # It says who sent it while they're in the team, then who owns the team; it still works.
+    client.act_as(C)
+    assert client.get("/api/teams/invites").json()["invites"][0]["invited_by"] == "A"
+    client.act_as(A)
+    client.post(f"/api/teams/{tid}/leave")
+    client.act_as(C)
+    assert client.get("/api/teams/invites").json()["invites"][0]["invited_by"] == "B"
+    assert client.post(f"/api/teams/invites/{tid}/accept").status_code == 200
+
+
+def test_offers_count_with_the_invitations_sent(client, sent, monkeypatch):
+    from backend.services import teams
+
+    tid = _team_of(client, B)
+    monkeypatch.setattr(teams, "INVITES_PER_TEAM", 3)  # one invitation so far
+    for _ in range(2):
+        assert _offer(client, tid, B).status_code == 200
+        assert client.delete(f"/api/teams/{tid}/offer").status_code == 200
+    sent.clear()
+    r = _offer(client, tid, B)
+    assert r.status_code == 429 and "offers" in r.json()["detail"]
+    assert sent == [] and client.get(f"/api/teams/{tid}").json()["offer"] is None
+
+
+def test_an_offer_is_only_emailed_to_a_verified_address(client, sent):
+    tid = _team_of(client, B)
+    sent.clear()
+    client.db.users.update_one({"_id": B}, {"$set": {"email_verified": False}})
+    assert _offer(client, tid, B).status_code == 200
+    assert [m["to"] for m in sent] == [""]
+    client.db.users.update_one({"_id": A}, {"$set": {"email_verified": False}})
+    client.act_as(B)
+    assert client.post(f"/api/teams/{tid}/offer/decline").status_code == 200
+    assert [m["to"] for m in sent] == ["", ""]
+
+
+def test_the_organisations_team_isnt_handed_over_here(client):
+    tid = _team_of(client, B)
+    client.db.teams.update_one({"_id": tid}, {"$set": {"organisation": True}})
+    r = _offer(client, tid, B)
+    assert r.status_code == 409 and "administrators" in r.json()["detail"]

@@ -14,6 +14,8 @@ import {
   leaveTeam,
 } from "../api.js";
 import TeamInvites from "../components/TeamInvites.jsx";
+import TeamOfferStanding from "../components/TeamOfferStanding.jsx";
+import useMakeOwner from "../components/useMakeOwner.js";
 import TimeZonePicker from "../components/TimeZonePicker.jsx";
 import CurrencyPicker from "../components/CurrencyPicker.jsx";
 import { CreateTeamModal } from "../components/NavBar.jsx";
@@ -30,6 +32,7 @@ import ProPrompt from "../components/ui/ProPrompt.jsx";
 import Field from "../components/ui/Field.jsx";
 import { TextInput } from "../components/ui/Controls.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import { Cluster } from "../components/ui/Layout.jsx";
 import { RowActions } from "../components/LibRows.jsx";
 
 const CRUMBS = [{ label: "Settings", to: "/settings" }];
@@ -92,6 +95,7 @@ export default function TeamSettingsPage() {
   useEffect(() => refresh(), [refresh]);
   const confirm = useConfirm();
   const askText = useAskText();
+  const makeOwner = useMakeOwner(team, setTeam);
 
   if (workspace === "personal") return <NoTeam />;
   if (error && !team) return <div className="app"><LoadFailed what="Couldn't load the team." error={error} header /></div>;
@@ -192,7 +196,9 @@ export default function TeamSettingsPage() {
           <>
             <button className="ovm-item" disabled>
               Leave team
-              <span className="ovm-why">An owner can't leave or pass a team on. The guide says how to work for a client</span>
+              <span className="ovm-why">
+                {team.organisation ? "People join and leave the organisation on the Organisation page" : "Make another member the owner first, in the ⋯ on their row"}
+              </span>
             </button>
             <button className="ovm-item danger" onClick={onDelete}>
               Delete team
@@ -205,11 +211,11 @@ export default function TeamSettingsPage() {
 
       {team.frozen && (isOwner ? (
         <ProPrompt role={null}>
-          Your Pro plan has ended, so this team is read-only for everyone until you have Pro again. Nothing in it is lost.
+          This team is read-only for everyone until you have Pro. Nothing in it is lost.
         </ProPrompt>
       ) : (
         <Callout tone="warning" role={null}>
-          The team owner's Pro plan has lapsed — the workspace is read-only until it's renewed.
+          This team is read-only until its owner has Pro. Nothing in it is lost.
         </Callout>
       ))}
       {!team.frozen && activeTeam?.can_edit === false && (
@@ -218,6 +224,7 @@ export default function TeamSettingsPage() {
 
       {error && <Callout tone="danger">{error}</Callout>}
 
+      <TeamOfferStanding team={team} onChanged={refresh} onError={setError} />
       <Card>
         <CardHeader title="Members" />
         {isOwner && (
@@ -261,15 +268,16 @@ export default function TeamSettingsPage() {
                 <td><div className="lib-name">{m.name || "—"}{m.uid === user?.uid ? " (you)" : ""}</div></td>
                 <td className="text-muted sm">{m.email || "—"}</td>
                 <td className="text-muted sm">
-                  {m.role}
-                  {m.can_edit === false && (
-                    <Chip style={{ marginLeft: 8 }} title="Free account — can view the workspace; editing needs Pro.">
-                      View only
-                    </Chip>
-                  )}
+                  <Cluster gap={1}>
+                    {m.role}
+                    {m.can_edit === false && (
+                      <Chip title="Free account — can view the workspace; editing needs Pro.">View only</Chip>
+                    )}
+                    {team.offer?.to === m.uid && <Chip>Asked to be owner</Chip>}
+                  </Cluster>
                 </td>
                 {isOwner && m.role !== "owner" ? (
-                  <RowActions name={m.name || m.email} deleteLabel="Remove from team…" onDelete={() => onRemoveMember(m)} />
+                  <RowActions name={m.name || m.email} actions={makeOwner(m)} deleteLabel="Remove from team…" onDelete={() => onRemoveMember(m)} />
                 ) : <td />}
               </tr>
             ))}

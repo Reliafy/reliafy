@@ -138,7 +138,7 @@ export function freeStorageLines(caps = FREE_CAPS) {
 
 // A save refused for want of Pro: past a storage limit (the server's 402 with ``code: "cap"``), or in a
 // team's workspace by a member on Free. Plain-string errors and other refusals aren't (a team whose
-// owner's Pro lapsed: only the owner can change that).
+// owner has no Pro: only the owner can change that).
 export function isCapRefusal(error) {
   return !!error && typeof error === "object" && (error.code === "cap" || error.code === "member_pro_required");
 }
