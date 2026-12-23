@@ -8,7 +8,7 @@ import RbdMaintenancePlan from "../../../components/RbdMaintenancePlan.jsx";
 import RbdPhasesPane from "../../../components/RbdPhasesPane.jsx";
 import {
   RbdCcfContext, RbdCountedContext, RbdRenameContext, RbdRepairableContext, RbdUnitContext, RbdVoteFixContext, RbdModelNamesContext,
-  RbdCalcDataContext,
+  RbdCalcDataContext, RbdSafetyContext,
 } from "../../../components/RbdNodes.jsx";
 import SegmentedControl from "../../../components/ui/SegmentedControl.jsx";
 import { cardClass } from "../../../components/ui/Card.jsx";
@@ -206,6 +206,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     <RbdUnitContext.Provider value={rbdUnit}>
     <RbdCountedContext.Provider value={countedMeasures}>
     <RbdRepairableContext.Provider value={repairable}>
+    <RbdSafetyContext.Provider value={repairable && !!policies.safety_function}>
     <RbdCcfContext.Provider value={ccfMap}>
     <RbdRenameContext.Provider value={rename}>
     <RbdVoteFixContext.Provider value={savedRbdReadOnly ? null : fixVote}>
@@ -364,6 +365,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     </RbdVoteFixContext.Provider>
     </RbdRenameContext.Provider>
     </RbdCcfContext.Provider>
+    </RbdSafetyContext.Provider>
     </RbdRepairableContext.Provider>
     </RbdCountedContext.Provider>
     </RbdUnitContext.Provider>

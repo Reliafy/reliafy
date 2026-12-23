@@ -12,7 +12,7 @@ import { openGuide } from "./HelpButton.jsx";
 import { CostFields, ExtrasErrors, PriorityField, costsSummary, useBlockExtras } from "./RbdBlockCosts.jsx";
 import { dutyWords, hasDuty, intervalBasis, taskOf, taskSummary } from "../rbdMaintenancePlan.js";
 import { RbdUnitContext } from "./RbdNodes.jsx";
-import { meanLifeName, unitAbbr } from "./rbdModelText.js";
+import { meanLifeName, rateText, unitAbbr } from "./rbdModelText.js";
 import useModelSummary from "./useModelSummary.js";
 import { formatNumber, formatPlain, roundSig } from "../format.js";
 import { echoUnits, needsUsageRate } from "../unitConvert.js";
@@ -37,7 +37,7 @@ import Reason from "./ui/Reason.jsx";
 // In the model's own unit when it has one (a days model: "Mean life 133 d"),
 // with the diagram's figure beside it when the analysis converts it
 // ("133 d (3,201 h)"); else in the diagram's unit.
-export function MeanEcho({ model, unit, label = "Mean" }) {
+export function MeanEcho({ model, unit, label = "Mean", rate = false }) {
   const summary = useModelSummary(model);
   if (summary?.mean == null) return null;
   const { own, other, factor } = echoUnits(model, unit);
@@ -54,6 +54,7 @@ export function MeanEcho({ model, unit, label = "Mean" }) {
     <Panel.Facts label={`${label} and median`} className="rbd-dlg-facts" facts={[
       { key: "mean", label, value: text(summary.mean) },
       summary.median != null && { key: "median", label: "Median", value: text(summary.median) },
+      rate && rateText(model, own) && { key: "rate", label: "Failure rate, λ", value: rateText(model, own) },
     ]} />
   );
 }
@@ -337,7 +338,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
             {needsUsageRate(model, unit, { withRate: true }) && (
               <UsageRateField key={model.modelId || model.name || "rate"} model={model} unit={unit} onChange={setModel} />
             )}
-            {model?.kind !== "per_demand" && model?.kind !== "wear" && <MeanEcho model={model} unit={unit} label="Mean life" />}
+            {model?.kind !== "per_demand" && model?.kind !== "wear" && <MeanEcho model={model} unit={unit} label="Mean life" rate={safety} />}
           </>
         )}
         {!keepBound && !processBlock && !degrading && model?.kind !== "per_demand" && model?.kind !== "wear" && <RbdMixtureBuilder on={mixture} initial={initial?.model} unit={unit} onChange={setModel}
@@ -351,7 +352,8 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
       {repairable && safety && maintenance}
       {repairable && (
         <Panel.Section title="Repair" fold={false}>
-          <Checkbox className="rbd-instant-repair" title="Parts swapped much faster than the timescale you're studying, or no repair-time data: the block still fails and costs, but is never down."
+          <Checkbox className="rbd-instant-repair" title={safety ? "The repair takes no time once a proof test finds the failure: the block is still down, unseen, from the failure to that test."
+                      : "Parts swapped much faster than the timescale you're studying, or no repair-time data: the block still fails and costs, but is never down."}
                     checked={instant} onChange={(e) => setInstant(e.target.checked)}
                     label={<>Repaired instantly <span className="text-muted">{safety
                       ? "— once a proof test finds the failure" : "— still fails and costs, never down"}</span></>} />

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import ReactFlow, { Background, Controls, ReactFlowProvider, getNodesBounds, useReactFlow } from "reactflow";
 import "reactflow/dist/style.css";
 import { chipValue } from "../ccfModels.js";
-import { RBD_NODE_TYPES, RbdCcfContext, RbdCountedContext, RbdRepairableContext, RbdUnitContext } from "./RbdNodes.jsx";
+import { RBD_NODE_TYPES, RbdCcfContext, RbdCountedContext, RbdRepairableContext, RbdSafetyContext, RbdUnitContext } from "./RbdNodes.jsx";
 import { normalizeRbdGraph } from "../rbdGraph.js";
 import { countedUnits, isNetwork, undirectedEdges } from "../rbdMission.js";
 import { normalizeUnit } from "../unitConvert.js";
@@ -88,11 +88,13 @@ export default function RbdDiagramView({ graph, full = false, dim = null, label 
     <RbdUnitContext.Provider value={graph?.unit || ""}>
       <RbdCountedContext.Provider value={counted}>
       <RbdRepairableContext.Provider value={!!graph?.repairable}>
+      <RbdSafetyContext.Provider value={!!graph?.repairable && !!graph?.safety_function}>
         <RbdCcfContext.Provider value={ccfById}>
           <div className={"rbd-canvas rbd-diagram-view" + (className ? ` ${className}` : "")} role="img" aria-label={label}>
             <RbdDiagramCanvas graph={graph || { nodes: [], edges: [] }} full={full} dim={dim} />
           </div>
         </RbdCcfContext.Provider>
+      </RbdSafetyContext.Provider>
       </RbdRepairableContext.Provider>
       </RbdCountedContext.Provider>
     </RbdUnitContext.Provider>

@@ -3,6 +3,7 @@ import { useMemo, useRef } from "react";
 import {
   RbdCcfContext,
   RbdRepairableContext,
+  RbdSafetyContext,
   RbdUnitContext,
 } from "./RbdNodes.jsx";
 import { AvailabilityView, Results, savedOn } from "./RbdCalculator.jsx";
@@ -47,6 +48,7 @@ export default function PublicRbd({ a }) {
   return (
     <RbdUnitContext.Provider value={unit}>
       <RbdRepairableContext.Provider value={repairable}>
+      <RbdSafetyContext.Provider value={repairable && !!graph.safety_function}>
         <RbdCcfContext.Provider value={ccfById}>
           <Card className="p-3">
             <div ref={fullRef} className={"public-rbd-canvas-wrap" + (full ? " is-full" : "")}>
@@ -96,6 +98,7 @@ export default function PublicRbd({ a }) {
             </Card>
           )}
         </RbdCcfContext.Provider>
+      </RbdSafetyContext.Provider>
       </RbdRepairableContext.Provider>
     </RbdUnitContext.Provider>
   );

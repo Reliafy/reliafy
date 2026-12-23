@@ -36,6 +36,8 @@ export const RbdUnitContext = createContext("");
 // Whether the RBD is repairable — component blocks then also show/prompt for a
 // repair-time distribution.
 export const RbdRepairableContext = createContext(false);
+// Whether the RBD is a safety function: its constant rates then read as λ per hour.
+export const RbdSafetyContext = createContext(false);
 // The measures (normalised: "landing") the diagram's phases or missions count (rbdMission.countedUnits):
 // a block in one of them runs on that count, so it isn't asked for a usage rate (#990).
 export const RbdCountedContext = createContext(null);
@@ -209,6 +211,7 @@ function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false 
   const rbdUnit = useContext(RbdUnitContext);
   const counted = useContext(RbdCountedContext);
   const repairable = useContext(RbdRepairableContext);
+  const rate = useContext(RbdSafetyContext);
   const ccf = useContext(RbdCcfContext);
   const modelNames = useContext(RbdModelNamesContext);
   const calcData = useContext(RbdCalcDataContext)[id];
@@ -222,7 +225,7 @@ function ComponentCard({ id, nodeId = id, data, repeat = false, missing = false 
   // The block shows its name and its life (and, repairable, its repair) in
   // plain words, each on a line of its own that reads at fit-to-view (#314);
   // the full models are on its tooltip.
-  const life = data.model ? lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: repairable, repairable }) : "";
+  const life = data.model ? lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: repairable, repairable, rate }) : "";
   const rep = !repairable ? "" : data.instant_repair ? "instant repair" : repairLine(data.repair, rbdUnit);
   const detail = [
     linkedName ? `Saved model: ${linkedName}` : null,
@@ -389,6 +392,7 @@ export function StructureNode({ id, data: nodeData, type }) {
   const rbdUnit = useContext(RbdUnitContext);
   const counted = useContext(RbdCountedContext);
   const repairs = useContext(RbdRepairableContext);
+  const rate = useContext(RbdSafetyContext);
   const repairable = repairs && data.kind === "standby";
   // Series/parallel/standby carry a non-repairable model whose unit can be checked.
   const warn = unitWarning(data.model, rbdUnit, counted);
@@ -400,7 +404,7 @@ export function StructureNode({ id, data: nodeData, type }) {
     body = data.model && repairs ? (
       // On a repairable diagram, as a single block: a unit's life, then its repair.
       <>
-        <div className="rbd-block-model one-line">{lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: true, repairable: true })}</div>
+        <div className="rbd-block-model one-line">{lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: true, repairable: true, rate })}</div>
         {rep ? <div className="rbd-block-model one-line">{rep}</div> : <div className="rbd-comp-empty warn">No repair time — double-click</div>}
       </>
     ) : data.model ? (
@@ -431,7 +435,7 @@ export function StructureNode({ id, data: nodeData, type }) {
               .filter(Boolean).join(" · ")}
           </div>
         )}
-        {data.model && <div className="rbd-block-model one-line">{lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: true, repairable })}</div>}
+        {data.model && <div className="rbd-block-model one-line">{lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: true, repairable, rate })}</div>}
         {repairable && data.repair && <div className="rbd-block-model one-line">{repairLine(data.repair, rbdUnit)}</div>}
         {repairable && !data.repair && (
           <div className="rbd-comp-empty warn">No repair time — double-click</div>
