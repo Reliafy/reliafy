@@ -123,12 +123,15 @@ export const stageOf = (report) => report?.status || "reported";
 // server's ({kind, positions: n}; a design's: {kind: "design", items: n}); `counts` its totals ({open, ...} over the
 // scope with the filters but status applied). `total` is what the status
 // filter left. A location or item: "at this location" / "on this item".
-// `notFailures`: how many of them don't count as a failure (no fault found, rejected, only looked at).
-export function countsSentence(counts, scope, { kind = "pos", notFailures = 0 } = {}) {
+// `notFailures`: how many of them don't count as a failure (no fault found, rejected, only looked at);
+// `undecided`: how many of those are still to be looked at, so nobody has said yet.
+export function countsSentence(counts, scope, { kind = "pos", notFailures = 0, undecided = 0 } = {}) {
   const c = counts || {};
   const all = ALL_STATUSES.reduce((t, k) => t + (c[k] || 0), 0);
   const n = (x, one, many = `${one}s`) => `${formatCount(x || 0)} ${x === 1 ? one : many}`;
-  const head = `${formatCount(c.open || 0)} open · ${formatCount(all)} in all${notFailures ? ` (${formatCount(notFailures)} not ${notFailures === 1 ? "a failure" : "failures"})` : ""}`;
+  const decided = notFailures - undecided;
+  const apart = [undecided && `${formatCount(undecided)} to look at`, decided && `${formatCount(decided)} not ${decided === 1 ? "a failure" : "failures"}`].filter(Boolean).join(", ");
+  const head = `${formatCount(c.open || 0)} open · ${formatCount(all)} in all${apart ? ` (${apart})` : ""}`;
   const positions = Math.max(0, (scope?.positions ?? 1) - (kind === "pos" ? 1 : 0));
   let where;
   // A product's design position: the reports on the items built from the product.
@@ -249,6 +252,13 @@ export const DESIGN_FILTERS = { ...DEFAULT_FILTERS, status: "all", sort: "status
 export function filtering(filters, defaults = DEFAULT_FILTERS) {
   const f = { ...defaults, ...(filters || {}) };
   return f.status !== defaults.status || !!f.consequence || !!f.failure_mode_id || !!f.part_id || !!f.since || !!f.until || !!(f.q && f.q.trim());
+}
+
+// How many of the list's own controls are in force (the search, the pick-lists, the dates and the order), for the
+// button they're folded behind on a phone. The stage chips are never folded.
+export function filtersOn(filters, q = "", defaults = DEFAULT_FILTERS) {
+  const f = { ...defaults, ...(filters || {}) };
+  return [f.consequence, f.failure_mode_id, f.part_id, f.since, f.until, q.trim(), f.sort !== defaults.sort].filter(Boolean).length;
 }
 
 // The built items a failure report can be filed on from a product's design
