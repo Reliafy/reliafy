@@ -6,7 +6,7 @@ import {
   pickerRows, readAtHint, removeSection, renameItem, reportBody, setAt, setNote,
 } from "./reportComposer.js";
 import { parseAdd, reportHref } from "./reportComposer.js";
-import { printStrip, printZoom } from "./printFit.js";
+import { boundsOf, diagramFit, printZoom } from "./printFit.js";
 
 const item = (id, extra = {}) => ({ collection: "models", artifact_id: id, name: `M${id}`, kind: "Non-repairable model", ...extra });
 
@@ -68,12 +68,28 @@ test("print zoom shrinks a drawing to its room and never enlarges it", () => {
   assert.ok(printZoom(683, 655) * 683 <= 655);
 });
 
-test("a printed diagram keeps the strip its blocks are in, not the blank box around them", () => {
-  const row = [{ top: 200, bottom: 240 }, { top: 210, bottom: 290 }];
-  assert.deepEqual(printStrip(row, 500, 20), { top: 180, height: 130 });
-  // Panned so a block is cut off: as it is on the screen.
-  assert.equal(printStrip([...row, { top: -10, bottom: 30 }], 500), null);
-  assert.equal(printStrip([], 500), null);
+test("a printed diagram takes a landscape page only when its text would be small and gain by it", () => {
+  const column = { width: 700, height: 760 };
+  const landscape = { width: 960, height: 500 };
+  const at = (width, height = 300, room = landscape) => diagramFit({ width, height }, column, room, 18);
+  // A few blocks: upright, and not blown up past an easy size.
+  assert.deepEqual(at(500), { scale: 0.75, wide: false });
+  assert.equal(at(1000).wide, false); // 8.9 pt as it is
+  const eight = at(1700);
+  assert.equal(eight.wide, true);
+  assert.ok(eight.scale * (1700 + 56) <= 960); // all of it, its margins too
+  // Tall as well as wide: turning the page would gain nothing.
+  assert.equal(at(1700, 1400).wide, false);
+  // A browser that can't turn one page alone keeps it upright, whole.
+  const upright = at(1700, 300, null);
+  assert.equal(upright.wide, false);
+  assert.ok(upright.scale * (1700 + 56) <= 700);
+});
+
+test("a diagram's bounds hold every block, wherever the screen has panned to", () => {
+  assert.deepEqual(boundsOf([{ left: -40, right: 100, top: 200, bottom: 240 }, { left: 60, right: 300, top: 210, bottom: 290 }]),
+    { left: -40, top: 200, width: 340, height: 90 });
+  assert.equal(boundsOf([]), null);
 });
 
 test("the picker finds items by words in their name or kind, of one kind, own first", () => {

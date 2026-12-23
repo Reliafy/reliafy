@@ -34,6 +34,7 @@ import ReportView from "./PublicReport.jsx";
 import { PYTHON_EXPORT_TIP, downloadPublicModelPython, downloadPublicRbdPython, getPublicArtifact, unlockPublicLink } from "../api.js";
 import DownloadPythonItem from "../components/model/DownloadPythonItem.jsx";
 import { installPrintFit } from "../printFit.js";
+import { drawChartAt } from "../chartRedraw.js";
 import { rangeLevelText } from "../levels.js";
 import "./Predictions.css";
 import "./Maintainability.css";
@@ -378,7 +379,7 @@ export default function PublicArtifact() {
   }, []);
 
   // Charts and diagrams fit the paper when the page is printed.
-  useEffect(() => installPrintFit(".public-page"), []);
+  useEffect(() => installPrintFit(".public-page", drawChartAt), []);
 
   // Name the tab after the shared artifact (the SPA shell's title is generic).
   useEffect(() => {
