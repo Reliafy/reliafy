@@ -19,6 +19,13 @@
 
 .pred-scroll { overflow-x: auto; position: relative; max-width: 100%; }
 .pred-scroll > .table { min-width: 640px; }
+/* On paper nothing scrolls: the units under the headings wrap, and the last column (the share) stays on the page. */
+@media print {
+  .pred-scroll { overflow: visible; }
+  .pred-scroll > .table { min-width: 0; font-size: var(--fs-12); line-height: var(--lh-12); }
+  .pred-scroll > .table th, .pred-scroll > .table td { padding-inline: var(--space-1); white-space: normal; }
+  .pred-scroll > .table .th-unit { white-space: normal; }
+}
 .pred-unassigned td { color: var(--text-secondary); }
 .pred-sub td:first-child { color: var(--text-secondary); }
 
@@ -95,7 +102,7 @@
   .pred-pareto { grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); }
 }
 .pred-field-form { align-items: end; }
-.pred-field-scroll { max-width: 46rem; }
+.pred-field-scroll, .pred-field-chart { max-width: 46rem; }
 .pred-source { margin-top: var(--space-2); }
 .pred-source ul { margin: var(--space-1) 0 0; padding-left: var(--space-5); }
 .pred-notes { white-space: pre-line; }

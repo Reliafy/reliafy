@@ -125,9 +125,19 @@ each group**. Each group becomes a dataset of its own, named after yours
 straight to its fit.
 
 **Download CSV** saves the whole comparison: a row for each group with everything
-above, then the tests.
+above, in the units on the page, then the tests, each pair's own, and where a
+pair's rates swap.
 
 ### When the curves cross
+
+Two groups can have the same number of failures and very different lives: one
+fails early, the other wears out. The log-rank test adds the two halves up and
+gives a large p-value. When that happens, a line under the chart says so and at
+what age: *Failure rates swap with age … HX-8 vs TS-12: HX-8 fails faster up to
+837 days, TS-12 after.* The age is where the running count of failures, less those
+the log-rank test expected, turns back, and it's given only when each side of it
+is beyond chance by itself. If you keep the units longer than that age, the one
+that fails faster after it is the one to look at.
 
 Open **Tests of the difference** for the full set of tests:
 
@@ -141,13 +151,12 @@ Open **Tests of the difference** for the full set of tests:
 With three or more groups, **Each pair (log-rank)** lists every pair's own
 log-rank test, with its p-value and the p-value adjusted by Holm's method for
 the number of pairs. Read the adjusted one when you look at several pairs at
-once.
+once. **Rates swap** gives the age for a pair whose failure rates change places.
 
 If the tests disagree, look at the chart. Curves that cross mean one group is
 better early and the other later: a new design that cures infant mortality but
-wears out sooner, for example. The log-rank test can miss that, because the two
-halves cancel out. Trust the plot and the average-life difference over the
-p-value then.
+wears out sooner, for example. Trust the plot, the swap's age and the average-life
+difference over the p-value then.
 
 ### By failure mode
 

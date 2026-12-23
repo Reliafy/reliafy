@@ -250,7 +250,12 @@ export function againstField(results, field) {
   return {
     failures: `${formatCount(field.failures)} ${field.failures === 1 ? "failure" : "failures"}`,
     hours: `${formatNumber(field.hours, { sig: 12 })} hours`,
+    // In FIT, for the picture beside the table.
+    chart: { predicted: predicted * 1000, rate: rate * 1000, lower: lower * 1000, upper: upper * 1000 },
     rows: [
+      // What the prediction would have led to over the same running time, beside what was seen.
+      { key: "failures", label: "Failures", unit: "in that running time", predicted: formatNumber((predicted * field.hours) / 1e6),
+        field: { value: formatCount(field.failures), range: "" } },
       scaled("million", "Per million hours", null, 1),
       scaled("fit", "FIT", "per billion hours", 1000, (v) => formatNumber(v, { sig: 4 })),
       scaled("year", "A year, per 100 units", "running all the time", YEAR_HOURS / 1e4, (v) => formatNumber(v)),

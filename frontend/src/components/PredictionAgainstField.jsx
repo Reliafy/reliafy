@@ -5,11 +5,35 @@ import { countsProblem, totalTime } from "../constantRate.js";
 import { againstField, fieldModelPath } from "../predictions.js";
 import { keepField, lastField } from "../fieldMemory.js";
 import { LEVEL_TEXT } from "../levels.js";
+import { ACCENT, DATA_INK, INK, referenceShape } from "../plotTheme.js";
+import { formatNumber } from "../format.js";
+import Plot from "./Plot.jsx";
 import Button from "./ui/Button.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import { InlineError } from "./ui/Callout.jsx";
+
+// The two rates on one scale, in FIT: the prediction (and a line down from it) against the field's rate with its
+// 90% interval, so a reader sees at a glance whether the interval reaches the prediction.
+function RatesChart({ chart, name }) {
+  const { predicted, rate, lower, upper } = chart;
+  const fit = (v) => `${formatNumber(v, { sig: 4 })} FIT`;
+  const data = [{
+    type: "scatter", mode: "markers", x: [predicted, rate], y: ["Predicted", "Field"], cliponaxis: false,
+    marker: { color: [INK, ACCENT], size: 11, symbol: ["diamond", "square"] },
+    error_x: { type: "data", symmetric: false, color: DATA_INK, thickness: 1.5, width: 6, array: [0, upper - rate], arrayminus: [0, rate - lower] },
+    text: [fit(predicted), `${fit(rate)} (${formatNumber(lower, { sig: 4 })} to ${formatNumber(upper, { sig: 4 })})`],
+    hovertemplate: "%{y}: %{text}<extra></extra>",
+  }];
+  const layout = {
+    height: 170, showlegend: false, margin: { l: 10, r: 20, t: 10, b: 44 },
+    xaxis: { title: { text: "Failure rate (FIT, per billion hours)" }, range: [0, 1.06 * Math.max(predicted, upper)] },
+    yaxis: { type: "category", automargin: true, autorange: "reversed", showgrid: false, ticks: "" },
+    shapes: [referenceShape({ x: predicted, line: { dash: "dot" } })],
+  };
+  return <Plot data={data} layout={layout} download={`${name || "Prediction"} — against the field`} />;
+}
 
 // Under a saved prediction: the failures seen in the field over the running time they were seen in, beside the
 // predicted rate in the same units (per million hours, FIT, MTBF), with the field's exact interval. What was
@@ -71,6 +95,7 @@ export default function PredictionAgainstField({ results, name = "", id = null }
       {error && <InlineError>{error}</InlineError>}
       {seen && (
         <>
+          <div className="pred-field-chart"><RatesChart chart={seen.chart} name={name} /></div>
           <div className="maint-scroll pred-field-scroll">
             <table className="table table-numbers">
               <thead>
@@ -92,7 +117,7 @@ export default function PredictionAgainstField({ results, name = "", id = null }
             </table>
           </div>
           <p className="text-muted sm m-0">
-            In brackets: exact {LEVEL_TEXT} two-sided intervals (chi-square), for a constant rate watched for a set time. The predicted rate has no interval.
+            In brackets: exact {LEVEL_TEXT} two-sided intervals (chi-square), for a constant rate watched for a set time: the range chance alone allows. The predicted rate has no interval.
             {model && <>{" "}To use the field rate in a diagram or a forecast, <Link to={model}>enter it as a model</Link>.</>}
           </p>
         </>

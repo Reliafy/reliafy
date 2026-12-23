@@ -31,9 +31,27 @@ test("each pair's log-rank with Holm's adjustment, and the unadjusted note (ANA-
     { a: "Low duty", b: "High duty", statistic: 30, p_value: 0.0001, p_adjusted: 0.0003 },
   ] } };
   const rows = pairwiseRows(result, (p) => String(p), (v) => String(v));
-  assert.deepEqual(rows[1], { key: "Low duty|High duty", pair: "Low duty vs High duty", chi2: "30", p: "0.0001", adjusted: "0.0003" });
+  assert.deepEqual(rows[1], { key: "Low duty|High duty", pair: "Low duty vs High duty", chi2: "30", p: "0.0001", adjusted: "0.0003", swap: "—" });
   assert.deepEqual(pairwiseRows({}, String, String), []);
   assert.match(UNADJUSTED_NOTE, /not adjusted for multiple comparisons/);
+});
+
+test("pairs whose failure rates swap with age say where, beside their p-value and in the file", async () => {
+  const { comparisonRows, pairwiseRows, swapText } = await import("./compareWindow.js");
+  const swaps = [{ a: "HX-8", b: "TS-12", at: 837, faster_before: "HX-8", faster_after: "TS-12" }];
+  const pairs = [{ a: "HX-8", b: "KV-10", statistic: 20, p_value: 1e-5, p_adjusted: 2e-5 }, { a: "HX-8", b: "TS-12", statistic: 0.02, p_value: 0.87, p_adjusted: 0.87 }];
+  const result = { unit: "Days", tau: 900, groups: [], swaps, pairwise: { method: "Holm", count: 3, pairs } };
+  assert.equal(swapText(swaps[0], "days"), "HX-8 vs TS-12: HX-8 fails faster up to 837 days, TS-12 after");
+  assert.deepEqual(pairwiseRows(result, String, String).map((r) => r.swap), ["—", "at 837 days: HX-8 before, TS-12 after"]);
+  const rows = comparisonRows(result);
+  assert.deepEqual(rows.find((r) => r[0] === "HX-8 vs TS-12"), ["HX-8 vs TS-12", 0.02, 0.87, 0.87]);
+  assert.deepEqual(rows.at(-1), ["HX-8 vs TS-12", 837, "HX-8", "TS-12"]);
+});
+
+test("a window typed in reads back as typed", async () => {
+  const { tauNumber } = await import("./compareWindow.js");
+  assert.equal(tauNumber({ tau: 1826, tau_source: "given" }), "1,826");
+  assert.equal(tauNumber({ tau: 1233.4, tau_source: "auto" }), "1,230");
 });
 
 test("a comparison downloads as one row per group, with its Weibull, then the tests", async () => {
@@ -53,8 +71,9 @@ test("a comparison downloads as one row per group, with its Weibull, then the te
   assert.equal(head.length, b.length);
   assert.equal(a[head.indexOf("Weibull shape β")], 1.57);
   assert.equal(b[head.indexOf("Weibull shape β")], "");
-  assert.equal(a[head.indexOf("Failures per unit of time (months)")], 0.0021);
-  assert.equal(b[head.indexOf("Difference from A")], 0.09);
+  assert.equal(a[head.indexOf("Failures a year (% of units): 90% upper")], 0.0027 * 1200); // as the page quotes it
+  assert.equal(b[head.indexOf("Failed by 24 (months), difference from A: 90% lower")], 0.016);
+  assert.equal(new Set(head).size, head.length); // no two columns share a name
   assert.deepEqual(gap, []);
   assert.equal(tests[0], "Test");
   assert.deepEqual(first, ["Log-rank", 4.53, 1, 0.033]);

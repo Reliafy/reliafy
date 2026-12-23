@@ -1,4 +1,5 @@
-import { formatCount, formatDecimals, formatNumber, formatRange } from "./format.js";
+import { formatCount, formatDecimals, formatNumber, formatRange, formatWithUnit } from "./format.js";
+import { unitInText } from "./components/unitText.js";
 import { calendarUnit } from "./friendlyTime.js";
 // Compare groups: what the average-life window is and why, in words. The
 // window is where every group's curve still has data: by default the last
@@ -53,10 +54,21 @@ export function pointsRange(lo, hi, unit = " points") {
 // interval, not adjusted for the number of comparisons; said under the table.
 export const UNADJUSTED_NOTE = "Differences: each pair on its own, not adjusted for multiple comparisons.";
 
-// Each pair's log-rank test with Holm's adjustment, as table rows: [{key, pair, chi2, p, adjusted}].
+// A window typed in reads back as it was typed ("1,826"); one found in the data to three figures.
+export const tauNumber = (result) => formatNumber(result.tau, { sig: result.tau_source === "given" ? 6 : 3 });
+
+// The pairs where the group that fails faster changes with age (the server's ``swaps``), in words: a log-rank
+// test adds the two halves up, so such a pair can have a large p-value and very different lives.
+const swapAt = (s, unit) => formatWithUnit(s.at, unit);
+export const swapText = (s, unit = "") => `${s.a} vs ${s.b}: ${s.faster_before} fails faster up to ${swapAt(s, unit)}, ${s.faster_after} after`;
+export const swapCell = (s, unit = "") => (s ? `at ${swapAt(s, unit)}: ${s.faster_before} before, ${s.faster_after} after` : "—");
+
+// Each pair's log-rank test with Holm's adjustment, as table rows: [{key, pair, chi2, p, adjusted, swap}].
 export function pairwiseRows(result, fmtP, fmtN) {
+  const swap = Object.fromEntries((result?.swaps || []).map((s) => [`${s.a}|${s.b}`, s]));
   return (result?.pairwise?.pairs || []).map((x) => ({
     key: `${x.a}|${x.b}`, pair: `${x.a} vs ${x.b}`, chi2: fmtN(x.statistic), p: fmtP(x.p_value), adjusted: fmtP(x.p_adjusted),
+    swap: swapCell(swap[`${x.a}|${x.b}`], unitInText(result.unit || "")),
   }));
 }
 
@@ -121,25 +133,36 @@ export function chartFloor(groups) {
   return low <= 0.5 ? 0 : Math.floor((low - 0.02) * 10) / 10;
 }
 
-// The comparison as a file: one row per group, then the tests (csv.js's toCsv takes rows of cells).
+// The comparison as a file: one row per group, every range's ends naming their level, the failure rate as the
+// page quotes it (percent a year, per million hours), then the tests, each pair's own and where a pair's
+// rates swap (csv.js's toCsv takes rows of cells).
 export function comparisonRows(result) {
   const u = result.unit ? ` (${result.unit})` : "";
   const level = `${Math.round((result.ci_level ?? 0.9) * 100)}%`;
   const by = `Failed by ${result.tau}${u}`;
   const failed = Object.fromEntries((result.failed_by_tau_differences || []).map((d) => [d.group, d]));
   const life = Object.fromEntries((result.rmst_differences || []).map((d) => [d.group, d]));
+  const scale = rateScale(result);
+  const rate = scale ? `${scale.label}${scale.percent ? " (% of units)" : ""}` : `Failures per unit of time${u}`;
+  const quoted = (v) => (v == null || !scale ? v : v * scale.factor);
+  const ranged = (name) => [name, `${name}: ${level} lower`, `${name}: ${level} upper`];
   const head = [result.group_column || "Group", "Units", "Failed", by, `${by}: ${level} one-sided upper`,
-    `Difference from ${result.reference}`, "Lower", "Upper", `Median${u}`, `Average life within ${result.tau}${u}`, "Lower", "Upper",
-    `Difference from ${result.reference}${u}`, "Lower", "Upper",
-    `Failures per unit of time${u}`, "Lower", "Upper",
-    "Weibull shape β", "Lower", "Upper", `Weibull scale η${u}`, "Lower", "Upper", `B10 life${u}`, `B10 ${level} one-sided lower${u}`];
+    ...ranged(`${by}, difference from ${result.reference}`), `Median${u}`, ...ranged(`Average life within ${result.tau}${u}`),
+    ...ranged(`Average life, difference from ${result.reference}${u}`), ...ranged(rate),
+    ...ranged("Weibull shape β"), ...ranged(`Weibull scale η${u}`), `B10 life${u}`, `B10 life${u}: ${level} one-sided lower`];
+  const pairs = result.pairwise?.pairs || [];
   const pair = (d) => [d?.difference, d?.lower, d?.upper];
   const rows = result.groups.map((g) => {
     const w = g.weibull || {};
     return [g.group, g.units, g.failures, g.failed_by_tau, g.failed_by_tau_upper, ...pair(failed[g.group]), g.median, g.rmst, g.rmst_lower,
-      g.rmst_upper, ...pair(life[g.group]), g.rate?.value, ...(g.rate?.ci || [null, null]), w.beta, ...(w.beta_ci || [null, null]), w.alpha, ...(w.alpha_ci || [null, null]), w.b10, w.b10_lower]
+      g.rmst_upper, ...pair(life[g.group]), quoted(g.rate?.value), ...(g.rate?.ci || [null, null]).map(quoted), w.beta, ...(w.beta_ci || [null, null]), w.alpha, ...(w.alpha_ci || [null, null]), w.b10, w.b10_lower]
       .map((v) => v ?? "");
   });
   return [head, ...rows, [], ["Test", "Chi-squared", "Degrees of freedom", "p-value"],
-    ...(result.tests || []).map((t) => [t.label, t.statistic, t.dof, t.p_value])];
+    ...(result.tests || []).map((t) => [t.label, t.statistic, t.dof, t.p_value]),
+    ...(result.trend ? [[`Log-rank for trend (scores: ${result.trend.scores})`, result.trend.statistic, result.trend.dof, result.trend.p_value]] : []),
+    ...(pairs.length ? [[], ["Pair (log-rank)", "Chi-squared", "p-value", `p-value, ${result.pairwise.method}-adjusted`],
+      ...pairs.map((p) => [`${p.a} vs ${p.b}`, p.statistic, p.p_value, p.p_adjusted])] : []),
+    ...(result.swaps?.length ? [[], ["Failure rates swap", `At${u}`, "Fails faster before", "Fails faster after"],
+      ...result.swaps.map((s) => [`${s.a} vs ${s.b}`, s.at, s.faster_before, s.faster_after])] : [])];
 }

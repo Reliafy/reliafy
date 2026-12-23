@@ -130,6 +130,57 @@ def _pairwise(x, c, n, lab, order, tl=None) -> Optional[dict]:
     return {"method": "Holm", "pairs": pairs, "count": k}
 
 
+#: How strong each half must be, in standard errors, for a pair's failure rates to be said to swap: with the age
+#: they swap at chosen from the data, fewer than one in a hundred pairs of groups with one and the same life do.
+_Z_SWAP = 2.2
+
+
+def _at_risk(x, n, tl, t):
+    """How many units are being watched just before each of the times ``t``: in by then, and not yet out."""
+    def before(v, side):
+        o = np.argsort(v)
+        return np.concatenate([[0.0], np.cumsum(n[o])])[np.searchsorted(v[o], t, side=side)]
+    entered = before(tl, "left") if tl is not None else np.full(t.size, float(n.sum()))
+    return entered - before(x, "left")
+
+
+def _swaps(x, c, n, lab, order, tl=None) -> list:
+    """The pairs where the group that fails faster changes with age: one has more failures than its share up to
+    ``at`` and fewer after it, each half beyond chance on its own. The log-rank test adds the two halves up, so
+    such a pair can have a large p-value and very different lives. ``at`` is where the running sum of failures
+    seen less those expected (the log-rank's own numerator) turns back."""
+    out = []
+    for i, a in enumerate(order):
+        for b in order[i + 1:]:
+            ma, mb = lab == a, lab == b
+            t = np.unique(np.concatenate([x[ma & (c == 0)], x[mb & (c == 0)]]))
+            if not t.size:
+                continue
+            ra, rb = (_at_risk(x[m], n[m], _of(tl, m), t) for m in (ma, mb))
+            da, db = (np.bincount(np.searchsorted(t, x[m & (c == 0)]), weights=n[m & (c == 0)], minlength=t.size)
+                      for m in (ma, mb))
+            both = (ra > 0) & (rb > 0)
+            t, ra, rb, da, db = t[both], ra[both], rb[both], da[both], db[both]
+            if t.size < 2:
+                continue
+            r, d = ra + rb, da + db
+            u = np.cumsum(da - d * ra / r)
+            v = np.cumsum(d * ra * rb / r**2 * np.where(r > 1, (r - d) / np.maximum(r - 1, 1), 0.0))
+            # It turns back at its highest point or its lowest, whichever has the stronger halves.
+            best = (_Z_SWAP, None)
+            for k in {int(np.argmax(u)), int(np.argmin(u))}:
+                if k == t.size - 1 or v[k] <= 0 or v[-1] - v[k] <= 0:
+                    continue
+                early, late = u[k] / np.sqrt(v[k]), (u[-1] - u[k]) / np.sqrt(v[-1] - v[k])
+                if early * late < 0 and min(abs(early), abs(late)) > best[0]:
+                    best = (min(abs(early), abs(late)), {
+                        "a": a, "b": b, "at": float(t[k]), "faster_before": a if early > 0 else b,
+                        "faster_after": a if late > 0 else b})
+            if best[1]:
+                out.append(best[1])
+    return out
+
+
 def _trend(x, c, n, lab, order, tl=None) -> Optional[dict]:
     """The log-rank test for trend across ordered groups (three or more, every group a number, the
     numbers its scores): U = Σ s_j (O_j − E_j), V = Σ over event times of d (r − d) / (r − 1) ×
@@ -671,6 +722,8 @@ def compare_groups(
         # Each pair's log-rank with Holm's adjustment, and the trend test over number groups (ANA-NRP-31).
         "pairwise": pairwise,
         "trend": trend,
+        # The pairs whose failure rates swap with age: what each pair's log-rank p-value can hide.
+        "swaps": _swaps(x, c, n, lab, order, tl),
         # The differences from the reference are each pair on its own: not adjusted for multiple comparisons.
         "differences_adjusted": False,
         "groups": summaries,

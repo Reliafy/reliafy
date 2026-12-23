@@ -16,7 +16,7 @@ import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { ciPct } from "../levels.js";
 import {
   UNADJUSTED_NOTE, chartFloor, comparisonRows, failedPct, fromNewText, pairwiseRows, pointsRange, pointsText, rateScale, rateText,
-  readAsText, statusCounts, windowText,
+  readAsText, statusCounts, swapText, tauNumber, windowText,
 } from "../compareWindow.js";
 import "./Datasets.css";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
@@ -29,6 +29,7 @@ import EmptyState from "./ui/EmptyState.jsx";
 import Loading from "./ui/Loading.jsx";
 import Swatch from "./ui/Swatch.jsx";
 import Reason from "./ui/Reason.jsx";
+import ScrollCue from "./ui/ScrollCue.jsx";
 
 import { itemName } from "./LibRows.jsx";
 import Card from "./ui/Card.jsx";
@@ -330,7 +331,7 @@ function WeibullByGroup({ result, dataset, colorOf, u }) {
   return (
     <section className="stack gap-2" aria-label="Failure rate and Weibull for each group" data-testid="cg-weibull">
       <div className="ds-section-h cg-h">Failure rate and Weibull for each group</div>
-      <div className="demo-table-wrap">
+      <ScrollCue className="demo-table-wrap">
         <table className="table table-numbers">
           <thead>
             <tr>
@@ -357,7 +358,7 @@ function WeibullByGroup({ result, dataset, colorOf, u }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollCue>
       {error && <Callout tone="danger">{error}</Callout>}
       {made ? (
         <p className="text-muted sm m-0" role="status">
@@ -381,12 +382,11 @@ function CompareGroupsResult({ result, dataset, reference, onReference }) {
   const u = result.unit ? ` ${unitInText(result.unit)}` : "";
   const colorOf = Object.fromEntries(result.groups.map((g, i) => [g.group, COLORS[i % COLORS.length]]));
   const diffs = Object.fromEntries(result.rmst_differences.map((d) => [d.group, d]));
-  const v = result.verdict || {};
   // The fraction failed by the end of the window (Kaplan–Meier) and each group's difference from the reference.
   const failedDiffs = Object.fromEntries((result.failed_by_tau_differences || []).map((d) => [d.group, d]));
   const f0 = (result.failed_by_tau_differences || [])[0];
   const hasFailed = result.groups.some((g) => g.failed_by_tau != null);
-  const tauText = `${formatNumber(result.tau)}${u}`;
+  const tauText = `${tauNumber(result)}${u}`;
 
   const traces = result.groups.map((g) => ({
     x: g.curve.x, y: g.curve.R, type: "scatter", mode: "lines", name: g.group,
@@ -429,7 +429,7 @@ function CompareGroupsResult({ result, dataset, reference, onReference }) {
             hint: `${ciPct(result)} CI ${pointsRange(f0.lower, f0.upper)}`,
           },
           result.logrank?.p_value != null && { label: "Log-rank p-value", value: fmtP(result.logrank.p_value),
-            hint: "One test over the whole time: curves that cross can cancel out" },
+            hint: "One test over the whole time: rates that swap with age cancel out" },
         ]}
       >
         {result.comparable === false
@@ -442,10 +442,19 @@ function CompareGroupsResult({ result, dataset, reference, onReference }) {
         <p className="text-muted sm cg-read-as">{readAsText(result.read_as)}</p>
       )}
       <Plot data={traces} layout={layout} />
+      {result.swaps?.length > 0 && (
+        <div className="text-muted cg-window" data-testid="cg-swaps">
+          <p className="m-0">Failure rates swap with age, which a log-rank test over the whole time can miss:</p>
+          <ul className="cg-notes">
+            {result.swaps.slice(0, 3).map((x) => <li key={`${x.a}|${x.b}`}>{swapText(x, unitInText(result.unit || ""))}</li>)}
+            {result.swaps.length > 3 && <li>{formatCount(result.swaps.length - 3)} more under Tests of the difference</li>}
+          </ul>
+        </div>
+      )}
 
       <div className="ds-section-h cg-h">Groups</div>
-      <p className="text-muted cg-window" data-testid="cg-window">{windowText(result, formatNumber(result.tau) + u)}</p>
-      <div className="demo-table-wrap cg-wide">
+      <p className="text-muted cg-window" data-testid="cg-window">{windowText(result, tauText)}</p>
+      <ScrollCue className="demo-table-wrap cg-wide">
         <table className="table table-numbers">
           <thead>
             <tr>
@@ -479,7 +488,7 @@ function CompareGroupsResult({ result, dataset, reference, onReference }) {
             {result.groups.map((g) => {
               const d = diffs[g.group];
               return (
-                <tr key={g.group} className={v.significant && v.better === g.group ? "strategy-best" : ""}>
+                <tr key={g.group}>
                   <td className={String(g.group).length <= 16 ? "cg-name" : undefined}><Swatch color={colorOf[g.group]}>{g.group}</Swatch></td>
                   <td>{formatCount(g.units)}</td>
                   <td>{formatCount(g.failures)}</td>
@@ -518,14 +527,14 @@ function CompareGroupsResult({ result, dataset, reference, onReference }) {
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollCue>
 
       {result.groups.length > 2 && result.differences_adjusted === false && (
         <p className="text-muted sm mb-0" data-testid="cg-unadjusted">{UNADJUSTED_NOTE}</p>
       )}
       {hasFailed && (
         <p className="text-muted sm" data-testid="cg-failed-method">
-          Failed by {tauText}: Kaplan–Meier, 1 − R({formatNumber(result.tau)}), with its {LEVEL_TEXT} one-sided upper bound;
+          Failed by {tauText}: Kaplan–Meier, 1 − R({tauNumber(result)}), with its {LEVEL_TEXT} one-sided upper bound;
           the difference from {result.reference} in percentage points, {ciPct(result)} two-sided interval from Greenwood's variances.
         </p>
       )}
@@ -534,7 +543,7 @@ function CompareGroupsResult({ result, dataset, reference, onReference }) {
 
       <ResultDetails summary="Tests of the difference">
         <div className="ds-section-h cg-h">Tests</div>
-        <div className="demo-table-wrap">
+        <ScrollCue className="demo-table-wrap">
           <table className="table table-numbers">
             <thead>
               <tr><th>Test</th><th>χ²</th><th>dof</th><th>p-value</th></tr>
@@ -558,7 +567,7 @@ function CompareGroupsResult({ result, dataset, reference, onReference }) {
               )}
             </tbody>
           </table>
-        </div>
+        </ScrollCue>
         <p className="text-muted sm mt-1 mb-0">
           ★ the one to quote, unless you chose another before seeing the data: it counts every failure alike, and it's
           the p-value given with the answer. The others count early failures more. Significance level α = {result.alpha}.
@@ -567,20 +576,21 @@ function CompareGroupsResult({ result, dataset, reference, onReference }) {
         {result.pairwise && (
           <>
             <div className="ds-section-h cg-h">Each pair (log-rank)</div>
-            <div className="demo-table-wrap">
+            <ScrollCue className="demo-table-wrap">
               <table className="table table-numbers">
                 <thead>
-                  <tr><th>Pair</th><th>χ²</th><th>p-value</th><th>p-value, {result.pairwise.method}-adjusted</th></tr>
+                  <tr><th>Pair</th><th>χ²</th><th>p-value</th><th>p-value, {result.pairwise.method}-adjusted</th><th className="lbl">Rates swap</th></tr>
                 </thead>
                 <tbody>
                   {pairwiseRows(result, fmtP, formatNumber).map((r) => (
-                    <tr key={r.key}><td>{r.pair}</td><td>{r.chi2}</td><td>{r.p}</td><td>{r.adjusted}</td></tr>
+                    <tr key={r.key}><td>{r.pair}</td><td>{r.chi2}</td><td>{r.p}</td><td>{r.adjusted}</td><td className="lbl">{r.swap}</td></tr>
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollCue>
             <p className="text-muted sm mt-1 mb-0">
               Each pair's log-rank test (1 dof); the adjusted p-values use {result.pairwise.method}'s method over the {result.pairwise.count} pairs.
+              Rates swap: the age where the group that fails faster changes, each side of it beyond chance.
             </p>
           </>
         )}
@@ -590,7 +600,7 @@ function CompareGroupsResult({ result, dataset, reference, onReference }) {
             <div className="ds-section-h cg-h">By failure mode (Gray's test)</div>
             {result.competing_risks.available ? (
               <>
-                <div className="demo-table-wrap">
+                <ScrollCue className="demo-table-wrap">
                   <table className="table table-numbers">
                     <thead>
                       <tr><th>Failure mode</th><th>Failures</th><th>χ²</th><th>p-value</th><th className="lbl">Test at α</th></tr>
@@ -607,7 +617,7 @@ function CompareGroupsResult({ result, dataset, reference, onReference }) {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </ScrollCue>
                 <p className="text-muted sm mt-1 mb-0">
                   Gray's test per failure mode, with the other modes competing.{result.competing_risks.note ? ` ${result.competing_risks.note}` : ""}
                 </p>

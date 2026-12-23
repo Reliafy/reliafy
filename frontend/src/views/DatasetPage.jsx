@@ -33,6 +33,7 @@ import LifetimesView from "../components/LifetimesView.jsx";
 import { formatCount } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import Loading from "../components/ui/Loading.jsx";
 
 import Card from "../components/ui/Card.jsx";
 // Where each kind of model fitted to a dataset opens.
@@ -282,6 +283,9 @@ export default function DatasetPage() {
 
       {error && (ds ? <Callout tone="danger">{error}</Callout>
         : <LoadFailed onRetry={() => setAttempt((n) => n + 1)} error={error} to="/data" label="See all your data" />)}
+
+      {/* A file of 100,000 rows takes a few seconds to open: the page says it's on its way. */}
+      {!ds && !error && <Loading card label="Opening the dataset…" />}
 
       {ds && (
         <>

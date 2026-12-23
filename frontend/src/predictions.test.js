@@ -186,6 +186,8 @@ test("a prediction beside the field: the same units, the field's interval, and t
   const seen = againstField({ failure_rate_per_million_hours: 0.412 }, field);
   const by = Object.fromEntries(seen.rows.map((r) => [r.key, r]));
   assert.deepEqual([seen.failures, seen.hours], ["11 failures", "9,100,000 hours"]);
+  assert.deepEqual([by.failures.predicted, by.failures.field.value], ["3.75", "11"]); // 0.412 a million hours over 9.1 million
+  assert.deepEqual(Object.values(seen.chart).map(Math.round), [412, 1209, 678, 2001]); // FIT
   assert.deepEqual([by.million.predicted, by.fit.predicted, by.mtbf.predicted], ["0.412", "412", "2,430,000"]);
   assert.deepEqual([by.fit.field.value, by.fit.field.range, by.mtbf.field.value], ["1,209", "677.9–2,001", "827,000"]);
   assert.equal(by.mtbf.field.range, "500,000–1,480,000");

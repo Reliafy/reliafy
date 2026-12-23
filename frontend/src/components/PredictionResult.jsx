@@ -27,6 +27,14 @@ export default function PredictionResult({ results, name = "Reliability predicti
   const assemblies = r.assemblies || [];
   const warnings = r.warnings || [];
 
+  // A column nothing fills in (no assemblies, or every rate given by hand) isn't drawn.
+  const lines = r.lines || [];
+  const has = {
+    assembly: lines.some((l) => l.assembly_label),
+    environment: lines.some((l) => l.assigned && (l.generic_rate || l.environment_factor != null)),
+    quality: lines.some((l) => l.assigned && l.quality_factor != null),
+  };
+
   const envText = env.name ? `${env.name} (${env.code})` : env.code;
 
   const chart = bars.length ? {
@@ -139,21 +147,21 @@ export default function PredictionResult({ results, name = "Reliability predicti
           <table className="table">
             <thead>
               <tr>
-                <th>Part</th><th>Assembly</th><th className="num">Qty</th><th>Handbook part type</th>
+                <th>Part</th>{has.assembly && <th>Assembly</th>}<th className="num">Qty</th><th>Handbook part type</th>
                 <th className="num">Base rate <ColumnTip about="Base rate">The handbook's base failure rate for the part type (λb), or its parts-count generic rate for the environment (λg, environment included), per million hours</ColumnTip><span className="th-unit">λb or λg, per million hours</span></th>
-                <th className="num">Environment <ColumnTip about="Environment">The handbook's factor for the environment</ColumnTip><span className="th-unit">πE</span></th>
-                <th className="num">Quality <ColumnTip about="Quality">The quality factor: the line's, else the part type's default grade (1, or the lowest grade for a parts-count type)</ColumnTip><span className="th-unit">πQ</span></th>
+                {has.environment && <th className="num">Environment <ColumnTip about="Environment">The handbook's factor for the environment</ColumnTip><span className="th-unit">πE</span></th>}
+                {has.quality && <th className="num">Quality <ColumnTip about="Quality">The quality factor: the line's, else the part type's default grade (1, or the lowest grade for a parts-count type)</ColumnTip><span className="th-unit">πQ</span></th>}
                 <th className="num">Failure rate<span className="th-unit">per million hours</span></th><th className="num">Share</th>
               </tr>
             </thead>
             <tbody>
-              {(r.lines || []).map((l, i) => (
+              {lines.map((l, i) => (
                 <tr key={i} className={l.assigned ? "" : "pred-unassigned"}>
                   <td>
                     {l.name}
                     {l.reference && <div className="text-muted xs">{l.reference}</div>}
                   </td>
-                  <td className="text-muted xs">{l.assembly_label || "—"}</td>
+                  {has.assembly && <td className="text-muted xs">{l.assembly_label || "—"}</td>}
                   <td className="num">{fmtQuantity(l.quantity)}</td>
                   <td>
                     {l.assigned ? (
@@ -169,12 +177,16 @@ export default function PredictionResult({ results, name = "Reliability predicti
                       : <span className="text-muted xs">No handbook part type: left out of the total</span>}
                   </td>
                   <td className="num">{l.assigned ? fmtPerMillion(l.base_rate_per_million_hours) : "—"}</td>
-                  <td className="num" title={l.generic_rate ? "Included in the generic rate λg" : undefined}>
-                    {l.assigned ? (l.generic_rate ? "in λg" : l.environment_factor == null ? "—" : fmtQuantity(l.environment_factor)) : "—"}
-                  </td>
-                  <td className="num" title={l.quality_factor_range ? `Handbook range ${l.quality_factor_range[0]}–${l.quality_factor_range[1]}` : undefined}>
-                    {l.assigned && l.quality_factor != null ? fmtQuantity(l.quality_factor) : "—"}
-                  </td>
+                  {has.environment && (
+                    <td className="num" title={l.generic_rate ? "Included in the generic rate λg" : undefined}>
+                      {l.assigned ? (l.generic_rate ? "in λg" : l.environment_factor == null ? "—" : fmtQuantity(l.environment_factor)) : "—"}
+                    </td>
+                  )}
+                  {has.quality && (
+                    <td className="num" title={l.quality_factor_range ? `Handbook range ${l.quality_factor_range[0]}–${l.quality_factor_range[1]}` : undefined}>
+                      {l.assigned && l.quality_factor != null ? fmtQuantity(l.quality_factor) : "—"}
+                    </td>
+                  )}
                   <td className="num">{l.assigned ? fmtPerMillion(l.rate_per_million_hours) : "—"}</td>
                   <td className="num">{l.assigned ? fmtShare(l.share) : "—"}</td>
                 </tr>

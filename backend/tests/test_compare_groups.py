@@ -496,6 +496,47 @@ def test_each_pair_s_log_rank_with_holm_s_adjustment():
     assert two["pairwise"] is None and two["trend"] is None and res["trend"] is None
 
 
+def test_a_pair_whose_failure_rates_swap_says_at_what_age():
+    # A fails early (falling rate), B wears out: near the same count of failures overall, so the log-rank test
+    # sees little; the Weibulls' failure rates are equal at the age worked out by hand.
+    rng = np.random.default_rng(3)
+    early, wear = 1000 * rng.weibull(0.8, 3000), 1000 * rng.weibull(2.0, 3000)
+    x = np.concatenate([early, wear])
+    df = pd.DataFrame({"t": np.minimum(x, 1000), "s": (x > 1000).astype(int), "g": ["A"] * 3000 + ["B"] * 3000})
+    out = cg.compare_groups(cg.prepare(df, time_column="t", group_column="g", censor_column="s"), unit="hours")
+    [swap] = out["swaps"]
+    assert (swap["a"], swap["b"], swap["faster_before"], swap["faster_after"]) == ("A", "B", "A", "B")
+    same_rate = 1000 * (0.8 / 2.0) ** (1 / 1.2)  # 0.8 (t/1000)^-0.2 = 2 (t/1000)
+    assert swap["at"] == pytest.approx(same_rate, rel=0.12)
+    # One group simply worse, and two groups alike: nothing swaps.
+    worse = np.concatenate([600 * rng.weibull(2.0, 500), 1000 * rng.weibull(2.0, 500)])
+    alike = 1000 * rng.weibull(2.0, 1000)
+    for lives in (worse, alike):
+        d = pd.DataFrame({"t": lives, "g": ["A"] * 500 + ["B"] * 500})
+        assert cg.compare_groups(cg.prepare(d, time_column="t", group_column="g"), unit="hours")["swaps"] == []
+
+
+def test_the_swap_is_the_log_ranks_own_sum_with_late_entry():
+    # U(t) worked out unit by unit against _swaps' quick count, on units first watched part-way.
+    rng = np.random.default_rng(8)
+    life = np.concatenate([100 * rng.weibull(0.7, 400), 100 * rng.weibull(2.5, 400)])
+    tl = np.where(np.arange(800) % 2 == 0, 0.0, 20.0)
+    keep = life > tl
+    x, tl, lab, n = life[keep], tl[keep], np.repeat(["A", "B"], 400)[keep], np.ones(int(keep.sum()))
+    c = np.zeros(x.size, dtype=int)
+    [swap] = cg._swaps(x, c, n, lab, ["A", "B"], tl)
+    u, best, at = 0.0, 0.0, None  # A fails faster first, so it turns back at its highest
+    for t in np.unique(x):
+        risk = (x >= t) & (tl < t)
+        if not ((lab == "A") & risk).any() or not ((lab == "B") & risk).any():
+            continue
+        died = x == t
+        u += (died & (lab == "A")).sum() - died.sum() * (risk & (lab == "A")).sum() / risk.sum()
+        if u > best + 1e-9:
+            best, at = u, t
+    assert swap["at"] == pytest.approx(at)
+
+
 def test_the_trend_test_over_number_groups():
     from backend.services import samples
 
