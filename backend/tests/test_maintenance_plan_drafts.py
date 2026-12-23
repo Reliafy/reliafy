@@ -52,6 +52,7 @@ def test_a_draft_is_a_list_of_changes_and_the_plan_stays_as_it_was(m):
         "number": 1, "title": "Longer grease interval", "reason": "Oil samples are clean", "plan_id": None,
         "status": "open", "by": "alex", "issued_on": None, "count": 1}
     assert d["changes"] == [_longer(p)] and d["conflicts"] == [] and d["on"] == m.today()
+    assert d["names"] == {p["grease"]: "Grease bearings"}  # what its changes name, for people
     assert _without_drafts(m) == before and _task(m, p["grease"])["interval"] == 3
     assert [x["id"] for x in m.drafts()] == [d["id"]] == [x["id"] for x in m.drafts("open")]
     assert m.drafts("issued") == []

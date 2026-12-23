@@ -34,8 +34,10 @@ def _plan_changed(s: GraphStore, org: str, p: dict) -> None:
     from backend.maintenance.projectors.packages import _line_record, _package_lines
 
     wo = s.node(org, p["id"])
-    note = {"on": p["on"], "by": p.get("by"), "reason": p.get("reason") or "", "draft": p.get("draft"),
-            "left": bool(p.get("left")), "cancelled": bool(p.get("cancelled")), "added": [x["name"] for x in p.get("added") or []],
+    note = {"on": p["on"], "by": p.get("by"), "by_name": p.get("by_name") or "",
+            "reason": p.get("reason") or "", "draft": p.get("draft"),
+            "left": bool(p.get("left")), "cancelled": bool(p.get("cancelled")),
+            "added": [x["name"] for x in p.get("added") or []],
             "removed": [{"name": x["name"], "reason": x.get("reason") or ""} for x in p.get("removed") or []],
             "changed": [{"name": x["name"], "what": x.get("what") or []} for x in p.get("changed") or []]}
     changes: dict = {"plan_changes": [*(wo.get("plan_changes") or []), note]}
@@ -221,7 +223,7 @@ def write(m, jobs: list[dict], draft: dict) -> None:
         change, left = j["_change"], j["choice"] == LEAVE
         cancel = change["cancel"] and not left
         m._emit("work_order.plan_changed", {
-            "id": j["id"], "on": m.today(), "by": m.actor, "reason": draft.get("reason") or "",
+            "id": j["id"], "on": m.today(), **m._signed_by(), "reason": draft.get("reason") or "",
             "draft": {"id": draft["id"], "number": draft["number"], "title": draft["title"]}, "left": left,
             "cancelled": cancel,
             "added": change["added"], "removed": change["removed"], "changed": change["changed"],

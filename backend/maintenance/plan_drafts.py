@@ -5,7 +5,7 @@ that ``maintenance apply`` takes (apply.py). It is never a copy of the plan: unt
 is what it was, and every read of it answers as if the draft weren't there.
 
 ``draft_context`` and the preview run the changes on a throwaway copy of the workspace
-(store.scratch_copy), through the same actions as anywhere else (write_actions.py), so what a draft shows
+(store.scratch_copy), through the same actions as anywhere else (mcp_tools/write_actions.py), so what a draft shows
 is what issuing it writes.
 
 **Someone else changed the same thing.** With each save the draft keeps its *starting point*: for every
@@ -55,7 +55,8 @@ _LONG = 200  # a longer value is kept as its fingerprint
 
 
 def _history(node: dict, what: str, p: dict) -> list[dict]:
-    entry = {"what": what, "on": p.get("on"), "by": p.get("by"), "note": p.get("note") or ""}
+    entry = {"what": what, "on": p.get("on"), "by": p.get("by"), "by_name": p.get("by_name") or "",
+             "note": p.get("note") or ""}
     return [*(node.get("history") or []), entry]
 
 
@@ -63,7 +64,8 @@ def _opened(s: GraphStore, org: str, p: dict) -> None:
     s.put_node(org, p["id"], "PlanDraft", {
         "number": p["number"], "title": p["title"], "reason": p.get("reason") or "", "plan_id": p.get("plan_id"),
         "changes": p.get("changes") or [], "basis": p.get("basis") or {}, "jobs": {}, "status": "open",
-        "by": p.get("by"), "on": p["on"], "issued_on": None, "history": _history({}, "opened", p)})
+        "by": p.get("by"), "by_name": p.get("by_name") or "", "on": p["on"], "issued_on": None,
+        "history": _history({}, "opened", p)})
     if p.get("plan_id"):
         s.put_edge(org, "DRAFT_OF", p["id"], p["plan_id"])
 
@@ -107,7 +109,8 @@ def _issued(s: GraphStore, org: str, p: dict) -> None:
     for e in p["events"]:
         every[e["type"]](s, org, e["payload"])
     s.patch_node(org, p["id"], {
-        "status": "issued", "issued_on": p["on"], "issued_by": p.get("by"), "issue_id": p["issue_id"],
+        "status": "issued", "issued_on": p["on"], "issued_by": p.get("by"), "issued_by_name": p.get("by_name") or "",
+        "issue_id": p["issue_id"],
         "approval_id": p.get("approval_id"), "note": p.get("note") or "", "result": p.get("result") or {},
         "history": _history(node, "issued", p)})
 
@@ -258,19 +261,36 @@ _WHERE = {
 class PlanDraftOps:
     """Mixed into :class:`~backend.maintenance.service.Maintenance`: drafts of changes to the plan."""
 
+    #: The signed-in person's name, for people to read (the routes and tools set it from the session, never
+    #: from what's sent). ``actor`` is their account's id.
+    signed_in_as = ""
+
+    def _signed_by(self) -> dict:
+        return {"by": self.actor, "by_name": self.signed_in_as}
+
     # -- reading ----------------------------------------------------------------------------
 
     def _draft_view(self, d: dict, full: bool = True) -> dict:
-        out = {k: d.get(k) for k in ("id", "number", "title", "reason", "plan_id", "status", "by", "on", "issued_on",
-                                     "issued_by", "edited_on", "edited_by", "previewed_on", "sent_on", "approval_id",
-                                     "withdrawn_on", "note")}
+        out = {k: d.get(k) for k in (
+            "id", "number", "title", "reason", "plan_id", "status", "by", "by_name", "on", "issued_on", "issued_by",
+            "issued_by_name", "edited_on", "edited_by", "previewed_on", "sent_on", "approval_id", "withdrawn_on", "note")}
         changes = d.get("changes") or []
         out["count"] = len(changes)
         plan = self.s.node(self.org, d["plan_id"]) if d.get("plan_id") else None
         out["plan"] = {"id": plan["id"], "name": plan.get("name")} if plan else None
         if full:
-            out |= {"changes": changes, "jobs": d.get("jobs") or {}, "history": d.get("history") or [],
-                    "result": d.get("result") or None}
+            out |= {"changes": changes, "names": self._names_in(changes), "jobs": d.get("jobs") or {},
+                    "history": d.get("history") or [], "result": d.get("result") or None}
+        return out
+
+    def _names_in(self, changes) -> dict[str, str]:
+        """{id: its name}, for every record the changes name: for people to read them by."""
+        out = {}
+        for op in changes:
+            for v in (op.get("args") or {}).values():
+                node = self.s.node(self.org, v) if isinstance(v, str) and v not in out else None
+                if node is not None:
+                    out[v] = _name_of(node)
         return out
 
     def drafts(self, status: str | None = None, plan_id: str | None = None) -> list[dict]:
@@ -340,7 +360,7 @@ class PlanDraftOps:
         numbers from the real workspace's counters (issuing), so none is given twice."""
         copy = type(self)(scratch_copy(self.s, self.org), self.org, self.actor, limited=self.limited,
                           time_zone=self.time_zone, as_of=self.as_of)
-        copy.free_caps, copy.cmms = self.free_caps, self.cmms
+        copy.free_caps, copy.cmms, copy.signed_in_as = self.free_caps, self.cmms, self.signed_in_as
         copy._checked = True  # the caller's own limits were checked on the way in
         # Readings from feeds aren't in the graph: the copy reads the real ones.
         for shared in ("series", "snapshots"):
@@ -351,7 +371,7 @@ class PlanDraftOps:
         return copy
 
     def _try_changes(self, changes, numbers: bool = False) -> Trial:
-        from backend.maintenance import write_actions
+        from backend.maintenance.mcp_tools import write_actions
 
         copy = self._rehearsal_copy(numbers)
         if not changes:
@@ -403,7 +423,7 @@ class PlanDraftOps:
         floor = max((d["number"] for d in self.s.nodes(self.org, "PlanDraft")), default=0)
         self._emit("plan_draft.opened", {
             "id": did, "number": self.s.next_number(self.org, "PlanDraft", floor), "title": title, "reason": reason,
-            "plan_id": plan_id or None, "changes": stored, "basis": trial.basis(), "by": self.actor,
+            "plan_id": plan_id or None, "changes": stored, "basis": trial.basis(), **self._signed_by(),
             "on": self.today()})
         return self.draft(did)
 
@@ -439,7 +459,7 @@ class PlanDraftOps:
             now, before = trial.basis(), d.get("basis") or {}
             said["basis"] = {part: {k: (before.get(part) or {}).get(k, v) for k, v in now[part].items()}
                              for part in ("records", "links")}
-        self._emit("plan_draft.edited", {"id": d["id"], **said, "by": self.actor, "on": self.today()})
+        self._emit("plan_draft.edited", {"id": d["id"], **said, **self._signed_by(), "on": self.today()})
         return self.draft(d["id"])
 
     def _job_choices(self, d: dict, jobs) -> dict:
@@ -462,7 +482,7 @@ class PlanDraftOps:
         d = self._get(str(draft_id or ""), "PlanDraft")
         if d["status"] not in ("open", "sent"):
             raise Invalid(f"This draft has been {d['status']} already.")
-        self._emit("plan_draft.withdrawn", {"id": d["id"], "note": _text(note, "reason"), "by": self.actor,
+        self._emit("plan_draft.withdrawn", {"id": d["id"], "note": _text(note, "reason"), **self._signed_by(),
                                             "on": self.today()})
         return self.draft(d["id"])
 
@@ -473,7 +493,7 @@ class PlanDraftOps:
         if not d.get("changes"):
             raise Invalid("There's nothing in this draft yet: add a change first.")
         self._emit("plan_draft.sent", {"id": d["id"], "approval_id": approval_id, "note": _text(note, "reason"),
-                                       "by": self.actor, "on": self.today()})
+                                       **self._signed_by(), "on": self.today()})
         return self.draft(d["id"])
 
     def return_draft(self, draft_id: str, note: str = "") -> dict:
@@ -481,7 +501,7 @@ class PlanDraftOps:
         d = self._get(str(draft_id or ""), "PlanDraft")
         if d["status"] != "sent":
             raise Invalid("Only a draft waiting for approval can be sent back.")
-        self._emit("plan_draft.returned", {"id": d["id"], "note": _text(note, "reason"), "by": self.actor,
+        self._emit("plan_draft.returned", {"id": d["id"], "note": _text(note, "reason"), **self._signed_by(),
                                            "on": self.today()})
         return self.draft(d["id"])
 
@@ -507,7 +527,7 @@ class PlanDraftOps:
         out |= self._draft_effects(trial, d)
         basis = trial.basis()
         if record and basis != (d.get("basis") or {}):
-            self._emit("plan_draft.previewed", {"id": d["id"], "basis": basis, "by": self.actor, "on": self.today()})
+            self._emit("plan_draft.previewed", {"id": d["id"], "basis": basis, **self._signed_by(), "on": self.today()})
         return out
 
     def _draft_effects(self, trial: Trial, d: dict) -> dict:
@@ -526,7 +546,7 @@ class PlanDraftOps:
     def _draft_scope(self, m, trial: Trial, d: dict) -> set[str]:
         """The positions and places a preview's year is over, on ``m`` (the workspace or the copy)."""
         if d.get("plan_id"):
-            return m._plan_scope(m.s.out(m.org, d["plan_id"], "PLAN_FOR")[0])[0]
+            return m._plan_scope(m._plan_subject(d["plan_id"]))[0]
         tops = set()
         for nid in trial.touched():
             for side in (self, trial.copy):
@@ -611,7 +631,7 @@ class PlanDraftOps:
             result = self._before_issue(trial, d, note)
             events = trial.events(d["id"])
             payload = {"id": d["id"], "draft_id": d["id"], "issue_id": new_id(), "approval_id": approval_id,
-                       "note": note, "by": self.actor, "on": self.today(), "result": result, "events": events}
+                       "note": note, **self._signed_by(), "on": self.today(), "result": result, "events": events}
             if len(json.dumps(payload, default=str)) > MAX_ISSUE_BYTES:
                 raise Invalid("This draft comes to too much to write in one go: split it into two drafts.")
             self._emit("plan_draft.issued", payload)

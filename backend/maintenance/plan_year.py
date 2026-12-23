@@ -25,6 +25,13 @@ def _roots(m) -> dict:
     return {tid: entry["root"] for tid, entry in m._package_index().items() if entry["active"]}
 
 
+def hours_each(task: dict) -> float | None:
+    """The labour hours of doing a task once (a read of it, with its resources); None when none are entered."""
+    from backend.maintenance.forecasting.tasks import _labour_hours
+
+    return _labour_hours(task)
+
+
 def visit_costs(m, tasks) -> float:
     """What the visits these tasks make cost besides the tasks, as the forecast counts it."""
     from backend.maintenance.forecasting.costs import visit_list

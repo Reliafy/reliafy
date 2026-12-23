@@ -27,6 +27,8 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from backend.maintenance import plan_tables
+
 MAX_OPS = 200
 MAX_DELETES = 50
 AUTO_DRY_RUN_OVER = 25  # a bigger batch dry-runs unless told otherwise
@@ -51,7 +53,7 @@ EXCLUDED = {
     "positions.adopt_placements", "attachments.photo_link",
     "failure_modes.split_standard", "signals.add_snapshot", "signals.add_band", "signals.add_level", "signals.update_band",
     "signals.storage_cap", "products.build", "models.link", "positions.add_many",
-    "fitments.fit_empty",
+    "fitments.fit_empty", *plan_tables.NOT_IN_A_BATCH,
 }
 
 #: Delete-type actions: the argument naming what goes, for the confirm check.

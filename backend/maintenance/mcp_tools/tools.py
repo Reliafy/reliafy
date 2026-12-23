@@ -29,12 +29,14 @@ from backend.maintenance.mcp_tools.actions.rcm import maintenance_rcm
 from backend.maintenance.mcp_tools.actions.reads import (
     maintenance_get, maintenance_guide, maintenance_list, maintenance_overview, maintenance_view_photo,
 )
+from backend.maintenance.mcp_tools.actions.plans import maintenance_plan_data, maintenance_plans
 from backend.maintenance.mcp_tools.actions.reliability import maintenance_models, maintenance_reliability
 from backend.maintenance.mcp_tools.actions.tasks import maintenance_proposals, maintenance_tasks
 from backend.maintenance.mcp_tools.actions.topology import maintenance_topology
 from backend.maintenance.mcp_tools.actions.work_orders import maintenance_work_orders
 from backend.maintenance.mcp_tools.actions.workspace import maintenance_apply, maintenance_workspace
 from backend.maintenance.mcp_tools.registry import _area
+from backend.maintenance.plan_tables import PLAN_DATA, PLANS
 from backend.maintenance.progression import PROGRESSION
 from backend.mcp.server import _READ, _WRITE
 
@@ -91,6 +93,10 @@ AREA_FUNCTIONS = (
           PROGRESSION),
     _area("maintenance_rcm", _READ, "How often to do an RCM task", maintenance_rcm, RCM),
     _area("maintenance_workspace", _WRITE, "Workspace settings and history import", maintenance_workspace, WORKSPACE),
+    # ---- plans, and changes to one prepared together
+    _area("maintenance_plans", _WRITE, "Maintenance plans, and drafts of changes to them", maintenance_plans, PLANS),
+    _area("maintenance_plan_data", _READ, "Read maintenance plans, versions and drafts", maintenance_plan_data,
+          PLAN_DATA),
     # ---- many changes in one call
     _area("maintenance_apply", _WRITE, "Many maintenance changes in one call", maintenance_apply),
 )

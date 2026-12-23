@@ -517,7 +517,19 @@ get.package (tasks with next due, next visits, open work order) and list.package
 late).
 - A whole RCM in one call (every function, functional failure, mode and decision for a position, or a new \
 branch with its positions): maintenance apply, with @refs from each add to the next (topic apply has the \
-worked example). Deleted by mistake: maintenance failure_modes.restore, maintenance tasks.restore."""),
+worked example). Deleted by mistake: maintenance failure_modes.restore, maintenance tasks.restore.
+- The plan of one asset or place: maintenance plan_data.plan (id): every task and why it exists, its package, dates, \
+a year's hours, parts and cost, the next visits, failure modes with no task, open drafts and versions. plans.create \
+(subject_id) gives it a record: owner, how often it's reviewed, versions. A part inside with a plan of its own is left \
+out of the plan above it. None of these is in the tool's action list; guide(action=...) has their arguments.
+- Several changes to agree first: a draft. maintenance plans.open_draft (title, changes: what apply takes, \
+[{do, args, ref?}]; plan_id when it's for a plan) changes nothing yet; plans.edit_draft replaces the list; \
+plans.preview_draft shows due dates, visits, jobs, labour hours and cost for the next 12 months before and after, \
+and the jobs already raised (not started: they take the change; started: left as they are; edit_draft's jobs says \
+otherwise for one). Show the user, and plans.issue_draft only when they say so: every change is written, or none. \
+Refused when somebody has changed the same thing since the preview: preview again. Issuing gives the draft's plan its \
+next version; plans.mark_version names the plan as it stands; plan_data.compare says what changed between two. One \
+change needs no draft: make it as usual."""),
     "run": ("Generate and close work orders (a work package's too): failure modes, parts, labour, corrections.", """\
 Running the work.
 - maintenance work_orders.generate opens a preventive work order for every task due within horizon_days \

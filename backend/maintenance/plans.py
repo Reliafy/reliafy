@@ -38,6 +38,7 @@ SUMMARY = 1
 #: Past this many tasks a version keeps its totals only, and comparing it rebuilds it.
 MAX_SUMMARY_TASKS = 3000
 NEXT_VISITS = 12
+MAX_PARTS = 2000
 
 # ---- the projectors ------------------------------------------------------------------
 
@@ -47,7 +48,7 @@ def _created(s: GraphStore, org: str, p: dict) -> None:
         "name": p["name"], "owner": p.get("owner") or "", "reason": p.get("reason") or "",
         "review_every": p.get("review_every"), "review_unit": p.get("review_unit"),
         "next_review": p.get("next_review"), "last_review": None, "version": 0, "issued_on": None,
-        "created": p["on"], "by": p.get("by"), "retired": False})
+        "created": p["on"], "by": p.get("by"), "by_name": p.get("by_name") or "", "retired": False})
     s.put_edge(org, "PLAN_FOR", p["id"], p["subject"]["id"])
 
 
@@ -68,7 +69,8 @@ def _issued(s: GraphStore, org: str, p: dict) -> None:
     if s.node(org, nid) is not None:
         return  # marked twice at the same moment: the first in the log counts
     s.put_node(org, nid, "PlanVersion", {
-        "plan_id": p["id"], "version": p["version"], "on": p["on"], "by": p.get("by"), "note": p.get("note") or "",
+        "plan_id": p["id"], "version": p["version"], "on": p["on"], "by": p.get("by"),
+        "by_name": p.get("by_name") or "", "note": p.get("note") or "",
         "draft": p.get("draft"), "summary": p.get("summary")})
     s.put_edge(org, "VERSION_OF", nid, p["id"])
     s.patch_node(org, p["id"], {"version": p["version"], "issued_on": p["on"]})
@@ -115,17 +117,17 @@ class _LogUpTo:
     """A workspace's own events up to a version, numbered from 1: a log a scratch graph is built from."""
 
     def __init__(self, org: str, events: list[dict]):
-        self._events = [{**e, "org": org, "seq": i} for i, e in enumerate(events, 1)]
+        self._org, self._events = org, events  # the list may grow: a graph on it then catches up
 
     def since(self, seq: int, limit: int | None = None) -> list[dict]:
-        return self._events[seq:seq + limit if limit else None]
+        return [{**e, "org": self._org, "seq": i}
+                for i, e in enumerate(self._events[seq:seq + limit if limit else None], seq + 1)]
 
     def count(self, org: str) -> int:
         return len(self._events)
 
     def recent(self, org: str, limit: int, since: int | None = None, type: str | None = None) -> list[dict]:
-        return [e for e in reversed(self._events) if (since is None or e["seq"] > since)
-                and (type is None or e["type"] == type)][:limit]
+        return [e for e in reversed(self.since(since or 0)) if type is None or e["type"] == type][:limit]
 
     def next_number(self, org: str, kind: str, floor: int = 0) -> int:
         return floor + 1
@@ -177,17 +179,14 @@ class PlanOps:
             found = set(self.positions_inside(on["id"], read)) | {on["id"]}
             return found | set(self._location_ids_in(on["id"])) if on["label"] == "Location" else found
 
+        # A part inside; or, for a place, an asset with its own plan that has only some positions there.
+        others = [(plan, on, below(on)) for plan, on in self._plans_live() if on["id"] != node["id"]
+                  and (on["id"] in ids or (node["label"] == "Location" and on["label"] == "Position"))]
         left_out = []
-        for plan, on in self._plans_live():
-            if on["id"] == node["id"]:
-                continue
-            # A part inside; or, for a place, an asset with its own plan that has only some positions there.
-            if on["id"] in ids or (node["label"] == "Location" and on["label"] == "Position"):
-                theirs = below(on)
-                if theirs & ids:
-                    ids -= theirs
-                    left_out.append({"plan": {"id": plan["id"], "name": plan["name"]},
-                                     "subject": self._subject_brief(on)})
+        for plan, on, theirs in sorted(others, key=lambda x: -len(x[2])):  # one inside another is left out with it
+            if theirs & ids:
+                ids -= theirs
+                left_out.append({"plan": {"id": plan["id"], "name": plan["name"]}, "subject": self._subject_brief(on)})
         return ids, sorted(left_out, key=lambda x: x["subject"]["name"].lower())
 
     # -- the record ------------------------------------------------------------------------------
@@ -198,12 +197,15 @@ class PlanOps:
             raise Invalid("That plan has been retired.")
         return plan
 
+    def _plan_subject(self, plan_id: str) -> dict:
+        """The asset or place a plan is for."""
+        return self.s.out(self.org, plan_id, "PLAN_FOR")[0]
+
     def _plan_view(self, plan: dict) -> dict:
-        on = self.s.out(self.org, plan["id"], "PLAN_FOR")
         due = plan.get("next_review")
         return {k: plan.get(k) for k in ("id", "name", "owner", "reason", "review_every", "review_unit", "next_review",
-                                         "last_review", "version", "issued_on", "created", "by")} | {
-            "subject": self._subject_brief(on[0]) if on else None, "retired": bool(plan.get("retired")),
+                                         "last_review", "version", "issued_on", "created", "by", "by_name")} | {
+            "subject": self._subject_brief(self._plan_subject(plan["id"])), "retired": bool(plan.get("retired")),
             "review_due": bool(due and due <= self.today())}
 
     def plans(self) -> list[dict]:
@@ -218,7 +220,7 @@ class PlanOps:
 
     def _plan_versions(self, plan_id: str) -> list[dict]:
         found = sorted(self.s.inn(self.org, plan_id, "VERSION_OF"), key=lambda v: v["version"], reverse=True)
-        return [{k: v.get(k) for k in ("version", "on", "by", "note", "draft")}
+        return [{k: v.get(k) for k in ("version", "on", "by", "by_name", "note", "draft")}
                 | {"year": (v.get("summary") or {}).get("year")} for v in found]
 
     def _review(self, every, unit) -> dict:
@@ -255,7 +257,7 @@ class PlanOps:
         self._emit("plan.created", {
             "id": pid, "subject": {"kind": node["label"].lower(), "id": node["id"]},
             "name": _text(name, "name") or node["name"], "owner": _text(owner, "owner"),
-            "reason": _text(reason, "reason"), **review, "next_review": due, "by": self.actor, "on": self.today()})
+            "reason": _text(reason, "reason"), **review, "next_review": due, **self._signed_by(), "on": self.today()})
         return self.plan(pid)
 
     def update_plan(self, plan_id: str, name=None, owner=None, reason=None, review_every=..., review_unit=None,
@@ -282,7 +284,7 @@ class PlanOps:
             changes["next_review"] = _day(next_review, "next review") if next_review else None
         changes = {k: v for k, v in changes.items() if v != plan.get(k)}
         if changes:
-            self._emit("plan.updated", {"id": plan["id"], "changes": changes, "by": self.actor, "on": self.today()})
+            self._emit("plan.updated", {"id": plan["id"], "changes": changes, **self._signed_by(), "on": self.today()})
         return self.plan(plan["id"])
 
     def retire_plan(self, plan_id: str, reason: str = "") -> dict:
@@ -293,7 +295,7 @@ class PlanOps:
         if waiting:
             raise Invalid(f"Draft {waiting[0]['number']} (“{waiting[0]['title']}”) is still to be issued for this "
                           "plan: issue or withdraw it first.")
-        self._emit("plan.retired", {"id": plan["id"], "reason": _text(reason, "reason"), "by": self.actor,
+        self._emit("plan.retired", {"id": plan["id"], "reason": _text(reason, "reason"), **self._signed_by(),
                                     "on": self.today()})
         return {"retired": plan["id"], "name": plan["name"]}
 
@@ -318,12 +320,14 @@ class PlanOps:
         visits; failure modes with no task, tasks with no failure mode or no package; the drafts and
         versions. A figure nobody has entered is None, and counted in ``year`` (no_cost, no_hours)."""
         node = self.s.node(self.org, str(subject_id or ""))
+        if node is not None and node["label"] == "Plan" and not node.get("retired"):
+            node = self._plan_subject(node["id"])
         if node is None or node.get("retired") or node["label"] not in ("Position", "Location"):
             raise NotFound(subject_id)
         ids, left_out = self._plan_scope(node)
         plan = self._plan_of_node(node["id"])
         over = None if plan else self._plan_over(node)
-        year = plan_year.year_of(self, ids)
+        year, year_note = self._plan_year(ids)
         tasks = self._plan_tasks(node, ids, year)
         packages = self._plan_packages(ids, year, {t["package"]["id"] for t in tasks if t["package"]})
         index = self._rcm_index()
@@ -338,15 +342,33 @@ class PlanOps:
             "subject": self._subject_brief(node), "path": self._position_path(node["id"]),
             "plan": self._plan_view(plan) if plan else None,
             "covered_by": {"id": over["id"], "name": over["name"],
-                           "subject": self._subject_brief(self.s.out(self.org, over["id"], "PLAN_FOR")[0])} if over else None,
-            "covers": {"positions": len(ids) - places, "places": places, "left_out": left_out},
+                           "subject": self._subject_brief(self._plan_subject(over["id"]))} if over else None,
+            "covers": {"positions": len(ids) - places, "places": places, "left_out": left_out,
+                       "on": self._plan_parts(node, ids)},
             "tasks": tasks, "packages": packages, "modes": len(modes),
             "modes_without_task": sorted(no_task, key=lambda x: (x["position"]["name"].lower(), x["text"].lower())),
             "item_tasks": self._plan_item_tasks(ids),
-            "year": {**year["totals"], "from": year["from"], "to": year["to"], "no_cost": year["no_cost"],
-                     "no_hours": year["no_hours"], "not_on_dates": year["not_on_dates"]},
+            # None when there are too many tasks to add up in one go; year_note says so.
+            "year": None if year_note else {
+                **year["totals"], "from": year["from"], "to": year["to"], "no_cost": year["no_cost"],
+                "no_hours": year["no_hours"], "not_on_dates": year["not_on_dates"]},
+            "year_note": year_note,
             "next_visits": _next_visits(year), "drafts": drafts,
             "versions": self._plan_versions(plan["id"]) if plan else []}
+
+    def _plan_parts(self, node: dict, ids: set[str]) -> list[dict]:
+        """What a task here can be on: the asset or place itself, then what's inside it, by name (the first
+        MAX_PARTS)."""
+        inside = sorted((self._subject_brief(self.s.node(self.org, i)) for i in ids if i != node["id"]),
+                        key=lambda p: (p["name"].lower(), p["id"]))
+        return [self._subject_brief(node), *inside[:MAX_PARTS]]
+
+    def _plan_year(self, ids: set[str]) -> tuple[dict, str | None]:
+        """(the year over ``ids``, None), or an empty one and why it couldn't be added up."""
+        try:
+            return plan_year.year_of(self, ids), None
+        except Invalid as err:
+            return {"tasks": {}, "packages": {}}, str(err)
 
     def _draft_is_here(self, draft_id: str, ids: set[str]) -> bool:
         """Whether a draft for no plan in particular changes something among ``ids``."""
@@ -359,7 +381,8 @@ class PlanOps:
             node = self.s.node(self.org, nid)
             if node is not None and any(p["id"] in ids for p in _places(self, node)):
                 return True
-        return any(isinstance(v, str) and v in ids for op in d.get("changes") or [] for v in (op.get("args") or {}).values())
+        return any(isinstance(v, str) and v in ids
+                   for op in d.get("changes") or [] for v in (op.get("args") or {}).values())
 
     def _plan_tasks(self, node: dict, ids: set[str], year: dict) -> list[dict]:
         out = []
@@ -371,7 +394,7 @@ class PlanOps:
             out.append({k: row[k] for k in ("id", "name", "subject", "modes", "kind", "source", "reference", "package",
                                             "trade", "next_due", "overdue", "next", "why_not", "on_event", "support")} | {
                 "every": self._plan_every(task), "year": line and {**line, "parts": _parts(y)},
-                "hours_each": y["hours_each"] if y else None, "cost_each": (row["cost"] or {}).get("amount")})
+                "hours_each": plan_year.hours_each(row), "cost_each": (row["cost"] or {}).get("amount")})
         return out
 
     def _plan_packages(self, ids: set[str], year: dict, holding: set[str]) -> list[dict]:
@@ -415,7 +438,7 @@ class PlanOps:
     def _plan_summary(self, node: dict, wording: bool = False) -> dict:
         """The plan on ``node`` as a version keeps it. wording: the long texts in full too (a rebuild)."""
         ids, _ = self._plan_scope(node)
-        year = plan_year.year_of(self, ids)
+        year, year_note = self._plan_year(ids)
         tasks = []
         for tid, row in ((t["id"], t) for t in self._plan_tasks(node, ids, year)):
             task = self.s.node(self.org, tid)
@@ -431,15 +454,16 @@ class PlanOps:
                     for p in self._plan_packages(ids, year, set())]
         full = wording or len(tasks) <= MAX_SUMMARY_TASKS
         return {"format": SUMMARY, "tasks": tasks if full else None, "packages": packages if full else None,
-                "count": len(tasks), "year": {**{k: year["totals"][k] for k in ("visits", "jobs", "labour_hours", "cost")},
-                                              "from": year["from"], "to": year["to"]}}
+                "count": len(tasks), "year": None if year_note else {
+                    **{k: year["totals"][k] for k in ("visits", "jobs", "labour_hours", "cost")},
+                    "from": year["from"], "to": year["to"]}}
 
     def _issue_version(self, plan: dict, note: str, draft: dict | None = None) -> int:
         """Give the plan its next number, as it is now."""
         version = int(plan.get("version") or 0) + 1
-        node = self.s.out(self.org, plan["id"], "PLAN_FOR")[0]
+        node = self._plan_subject(plan["id"])
         self._emit("plan.issued", {
-            "id": plan["id"], "version": version, "note": note, "by": self.actor, "on": self.today(),
+            "id": plan["id"], "version": version, "note": note, **self._signed_by(), "on": self.today(),
             "draft": {k: draft[k] for k in ("id", "number", "title")} if draft else None,
             "summary": self._plan_summary(node)})
         return version
@@ -461,43 +485,47 @@ class PlanOps:
             raise Invalid(f"{plan['name']} has no version {version}.")
         return node
 
-    def _plan_as_at(self, plan: dict, version: int):
-        """A Maintenance on the workspace as it was when the plan got that version, rebuilt from the log on
-        a graph of its own."""
-        events = []
-        for e in reversed(self.s.events(self.org, self.s.event_count(self.org))):
-            events.append(e)
-            if _marks(e, plan["id"], version):
-                break
-        else:
-            raise Invalid(f"Version {version} isn't in the log any more.")
-        store = GraphStore(":memory:", self.s._projectors, log=_LogUpTo(self.org, events), series=self.s.series,
+    def _as_at_versions(self, plan: dict, versions):
+        """For each of a plan's versions, lowest first, ``(version, m)``: a Maintenance on the workspace as it
+        was when the plan got that version, rebuilt from the log on a graph of its own. One replay serves
+        them all, so ``m`` is only good until the next is asked for."""
+        wanted, taken = sorted(set(versions)), []
+        store = GraphStore(":memory:", self.s._projectors, log=_LogUpTo(self.org, taken), series=self.s.series,
                            snapshots=self.s.snapshots, version=getattr(self.s, "version", 1))
-        store.sync()
-        day = next(e["payload"]["on"] for e in reversed(
-            [x for e in events[-1:] for x in (e["payload"].get("events") or [e])]) if e["type"] == "plan.issued")
-        return type(self)(store, self.org, self.actor, time_zone=self.time_zone, as_of=day)
+        for e in reversed(self.s.events(self.org, self.s.event_count(self.org))):
+            taken.append(e)
+            if not wanted or not _marks(e, plan["id"], wanted[0]):
+                continue
+            store.sync()
+            on = self.s.node(self.org, _version_id(plan["id"], wanted[0]))["on"]
+            yield wanted.pop(0), type(self)(store, self.org, self.actor, time_zone=self.time_zone, as_of=on)
+        if wanted:
+            raise Invalid(f"Version {wanted[0]} isn't in the log any more.")
 
-    def _version_summary(self, plan: dict, version, wording: bool) -> tuple[dict, dict, bool]:
-        """(the version as listed, its summary, whether it had to be rebuilt). "now": the plan as it is."""
-        if version in (None, "", "now"):
-            node = self.s.out(self.org, plan["id"], "PLAN_FOR")[0]
-            return {"version": None, "on": self.today()}, self._plan_summary(node, wording), False
-        found = self._plan_version(plan, version)
-        listed = {k: found.get(k) for k in ("version", "on", "by", "note")}
-        kept = found.get("summary") or {}
-        if not wording and kept.get("format") == SUMMARY and kept.get("tasks") is not None:
-            return listed, kept, False
-        then = self._plan_as_at(plan, found["version"])
-        return listed, then._plan_summary(then.s.out(self.org, plan["id"], "PLAN_FOR")[0], wording), True
+    def _version_summaries(self, plan: dict, versions, wording: bool) -> tuple[list[tuple[dict, dict]], bool]:
+        """([(the version as listed, its summary)], whether any had to be rebuilt from the log). A version is
+        its number, or "now": the plan as it is."""
+        nodes = [None if v in (None, "", "now") else self._plan_version(plan, v) for v in versions]
+        kept: dict = {}
+        for v in filter(None, nodes):
+            had = v.get("summary") or {}
+            if not wording and had.get("format") == SUMMARY and had.get("tasks") is not None:
+                kept[v["version"]] = had
+        missing = {v["version"] for v in nodes if v} - set(kept)
+        if missing:
+            for version, then in self._as_at_versions(plan, missing):
+                kept[version] = then._plan_summary(then._plan_subject(plan["id"]), wording)
+        if None in nodes:
+            kept[None] = self._plan_summary(self._plan_subject(plan["id"]), wording)
+        return [({k: v.get(k) for k in ("version", "on", "by", "by_name", "note")}, kept[v["version"]]) if v else
+                ({"version": None, "on": self.today()}, kept[None]) for v in nodes], bool(missing)
 
     def compare_plan_versions(self, plan_id: str, a, b="now", wording: bool = False) -> dict:
         """What changed in a plan between two versions (``b`` "now": the plan as it is): tasks and packages
         added, taken out and changed, field by field, and the year each came to. wording: also the words of
         instructions, steps and needs that changed, which rebuilds each version from the log."""
         plan = self._plan_node(plan_id)
-        one, was, r1 = self._version_summary(plan, a, wording)
-        two, now, r2 = self._version_summary(plan, b, wording)
+        ((one, was), (two, now)), rebuilt = self._version_summaries(plan, (a, b), wording)
         tasks = _compared(was["tasks"] or [], now["tasks"] or [], TASK_FIELDS, WORDING)
         if wording:
             texts = [{t["id"]: t["texts"] for t in side["tasks"] or []} for side in (was, now)]
@@ -511,7 +539,7 @@ class PlanOps:
         return {"plan": {"id": plan["id"], "name": plan["name"]}, "a": {**one, "year": was["year"]},
                 "b": {**two, "year": now["year"]}, "tasks": tasks,
                 "packages": _compared(was["packages"] or [], now["packages"] or [], PACKAGE_FIELDS),
-                "rebuilt": r1 or r2}
+                "rebuilt": rebuilt}
 
 
 # ---- helpers -------------------------------------------------------------------------------------------------

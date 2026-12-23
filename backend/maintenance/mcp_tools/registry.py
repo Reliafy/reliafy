@@ -12,7 +12,7 @@ import functools
 import inspect
 from typing import Any, Callable
 
-from backend.maintenance import mcp_guide
+from backend.maintenance import mcp_guide, plan_tables
 from backend.maintenance.mcp_tables import HEAVY_CALLS, PRO_FIT_CALLS, WORK_MANAGEMENT_ACTIONS
 from backend.mcp_actions import Table, check
 
@@ -22,7 +22,8 @@ GRAPH_TOOL_NAMES: list[str] = []
 #: Actions that answer but aren't in the maintenance tool's listing (its action enum is at its cap, Dec 2026):
 #: guide topic products names them, with their arguments (packages.set_overlap and get.package_strategy: topic plan).
 GUIDE_ONLY = frozenset({"products.changes", "products.apply", "products.undo", "products.revise",
-                        "products.follow_design", "packages.set_overlap", "get.package_strategy"})
+                        "products.follow_design", "packages.set_overlap", "get.package_strategy",
+                        *plan_tables.GUIDE_ONLY})
 # The one tool's table, as the REST layer and guide(action=...) read it: {"maintenance": (selector, table)}.
 TOOL_TABLES: dict = {}
 # Each area function (maintenance positions.…, ...): (function, selector or None, table or None, read?).

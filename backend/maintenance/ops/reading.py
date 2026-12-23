@@ -990,6 +990,7 @@ class ReadingOps:
             "assignee": w.get("assignee", ""), "planned_for": w.get("planned_for"),
             "instructions": w.get("instructions", ""), "checklist": w.get("checklist") or [],
             "status_history": w.get("status_history") or [],
+            "plan_changes": w.get("plan_changes") or [],  # what changes to the plan did to it (plan_jobs.py)
             # The item fitted when it was raised (an item's: the item), if under warranty
             # then: a claim may cover it.
             "warranty": warranty,

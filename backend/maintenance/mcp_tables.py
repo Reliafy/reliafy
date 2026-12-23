@@ -10,6 +10,7 @@ from typing import Annotated, Any
 
 from pydantic import Field
 
+from backend.maintenance.plan_tables import PLAN_DATA, PLANS
 from backend.maintenance.progression import PROGRESSION
 from backend.mcp_actions import Table
 
@@ -960,4 +961,5 @@ TABLES: dict[str, tuple[str, Table]] = {
     "maintenance_item_classes": ("action", ITEM_CLASSES), "maintenance_manufacturers": ("action", MANUFACTURERS),
     "maintenance_attachments": ("action", ATTACHMENTS), "maintenance_workspace": ("action", WORKSPACE),
     "maintenance_progression": ("action", PROGRESSION), "maintenance_rcm": ("action", RCM),
+    "maintenance_plans": ("action", PLANS), "maintenance_plan_data": ("action", PLAN_DATA),
 }

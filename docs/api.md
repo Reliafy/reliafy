@@ -751,6 +751,41 @@ recorded only: due dates, visits, work orders and forecasts don't use them.
 Both actions answer over MCP, REST and the CLI but aren't in the maintenance
 tool's action list (its size cap); `guide(action=…)` gives their arguments.
 
+Maintenance plans (the `plans` area: `create`, `update`, `retire`, `mark_version`,
+`open_draft`, `edit_draft`, `preview_draft`, `issue_draft`, `withdraw_draft`; reads:
+`plan_data` with `plan`, `plans`, `compare`, `drafts` and `draft`). They answer over
+MCP, REST and the CLI; like the two above they aren't in the tool's action list.
+
+`plan_data.plan` (`id`: a position, a location or a plan; `GET
+/api/maintenance/plans/on/{subject_id}`) is the plan there, whether or not it has a
+record: each task with why it exists, its package, how often, its next date and what
+a year of it takes; the packages; the next visits; failure modes with no task; the
+year's totals; open drafts and versions. A figure nobody has entered is `null`, and
+the totals say how many tasks have none (`no_cost`, `no_hours`). `plans.create`
+(`subject_id`) adds a record: owner, reason, how often it's reviewed. It covers
+everything below what it's for, except a part with a plan of its own, and holds no
+copy of the tasks.
+
+A **draft** is a list of changes, the same `{do, args, ref?}` that `maintenance
+apply` takes. It changes nothing until it's issued. `plans.preview_draft` runs it on
+a copy and gives the next 12 months before and after (due dates, visits, jobs, labour
+hours, cost), the open jobs it affects, and `conflicts`: what somebody else has
+changed since the draft was saved. `plans.issue_draft` writes every change or none,
+and answers 409 when there's a conflict until the draft is previewed again. A job
+not started takes the changes; one that has started is left as it is, with a note on
+it; `edit_draft` with `jobs` (`{work order id: "update" | "leave"}`) says otherwise
+for one. Issuing a draft for a plan gives the plan its next version;
+`plans.mark_version` names the plan as it stands. `plan_data.compare` (`plan_id`,
+`version`, `with_version`: left out, the plan as it is) lists what was added, taken
+out and changed; `wording` adds the changed words of instructions, steps and needs,
+which rebuilds each version from the log and takes longer.
+
+The app's own routes: `GET`/`POST /api/maintenance/plans`, `GET`/`PATCH
+/api/maintenance/plans/{plan_id}`, `POST …/retire`, `POST …/versions`, `GET
+…/compare?version=&with_version=`; `GET`/`POST /api/maintenance/plan-drafts`,
+`GET`/`PATCH /api/maintenance/plan-drafts/{draft_id}`, `GET …/preview` (to look;
+records nothing), `POST …/preview`, `POST …/issue` and `POST …/withdraw`.
+
 ### Things only the API can do
 
 MCP tool calls carry JSON, not files, and an agent calls an action when it wants it done, not later. These
