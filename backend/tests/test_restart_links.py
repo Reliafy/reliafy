@@ -465,8 +465,8 @@ def test_credits_that_cant_be_given(m, today):
 
 KEPT = "Required by law: it keeps its dates until it's done."
 NAMED = "Required by law. A restart doesn't record it as done."
-PACKAGE_KEPT = "Pressure test, in it, is required by law: the package keeps its dates until it's done."
-PACKAGE_NAMED = "Pressure test, in it, is required by law. A restart doesn't record it as done."
+PACKAGE_KEPT = "It has a task required by law, Pressure test: it keeps its dates until that is done."
+PACKAGE_NAMED = "It has a task required by law, Pressure test. A restart doesn't record it as done."
 
 
 def _vessel(m):
@@ -522,6 +522,12 @@ def test_a_package_with_a_layer_required_by_law_stays_whole(m, today):
     m.set_restart_links(x["overhaul"], everything=True)
     _, out = _overhaul_done(m, today, x)
     assert _laws(out) == {"Monthly": PACKAGE_KEPT.replace("Pressure test", "Guard inspection")}
+    # Each one is named, up to three.
+    for name in ("Alarm test", "Brake test"):
+        m.add_package_task(top, m.create_task(x["engine"], name, 1, "months", source="statutory")["id"])
+    [row] = m.restart_schedule("package", top, None, dry_run=True)["restarted"]
+    assert row["note"] == ("It has tasks required by law, Alarm test, Brake test and Guard inspection. A restart "
+                           "doesn't record them as done.")
     assert [r["name"] for r in out["restarted"]] == ["Inspect engine"]
 
 

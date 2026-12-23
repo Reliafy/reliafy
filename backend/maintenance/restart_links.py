@@ -161,16 +161,15 @@ def cause_words(cause: dict | None, reason: str = "") -> str:
 def _law_words(kind: str, names: list[str], kept: bool) -> str:
     """What's said beside a task required by law, or a package with some in it (``names``): why
     "everything" leaves it as it is (``kept``), or what restarting it doesn't do."""
+    if kind == "task":
+        return ("Required by law: it keeps its dates until it's done." if kept
+                else "Required by law. A restart doesn't record it as done.")
     one = len(names) == 1
-    who = ""
-    if kind == "package":
-        some = names if len(names) < 4 else [*names[:2], f"{len(names) - 2} more"]
-        listed = some[0] if one else f"{', '.join(some[:-1])} and {some[-1]}"
-        who = f"{listed}, in it, {'is' if one else 'are'} required by law"
-    done = "it's done" if one else "they're done"
-    if kept:
-        return f"{who or 'Required by law'}: {'the package' if who else 'it'} keeps its dates until {done}."
-    return f"{who or 'Required by law'}. A restart doesn't record {'it' if one else 'them'} as done."
+    some = names if len(names) < 4 else [*names[:2], f"{len(names) - 2} more"]
+    listed = some[0] if one else f"{', '.join(some[:-1])} and {some[-1]}"
+    has = f"It has {'a task' if one else 'tasks'} required by law, {listed}"
+    return (f"{has}: it keeps its dates until {'that is' if one else 'they are'} done." if kept
+            else f"{has}. A restart doesn't record {'it' if one else 'them'} as done.")
 
 
 def _unique(rows: list[dict]) -> list[dict]:

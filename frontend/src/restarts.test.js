@@ -101,11 +101,11 @@ test("what stays as it is, and why", () => {
 test("what the law requires stays as it is: one line for its tasks, one for each package with some in it", () => {
   const task = (name) => ({ kind: "task", name, by_law: true, why: "Required by law: it keeps its dates until it's done." });
   const visit = { kind: "package", name: "Yearly visit", by_law: true,
-    why: "Pressure test, in it, is required by law: the package keeps its dates until it's done." };
+    why: "It has a task required by law, Pressure test: it keeps its dates until that is done." };
   assert.deepEqual(restNotes({ kept: [task("Vessel certificate"), { kind: "task", name: "Oil" }, visit] }), [
     "Oil keeps its dates.",
     "Vessel certificate isn't restarted. Required by law: it keeps its dates until it's done.",
-    "Yearly visit isn't restarted. Pressure test, in it, is required by law: the package keeps its dates until it's done."]);
+    "Yearly visit isn't restarted. It has a task required by law, Pressure test: it keeps its dates until that is done."]);
   assert.deepEqual(restNotes({ kept: ["A", "B", "C", "D"].map(task) }),
     ["A, B, C and 1 more aren't restarted. Required by law: they keep their dates until they're done."]);
   assert.equal(hasRestarts({ restarted: [], kept: [visit] }), true);
