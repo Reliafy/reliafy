@@ -657,6 +657,8 @@ export function bridgeEdges(edges, removedIds) {
 // The Calculator's "Running time" (a number, or null), told to the builder so
 // Download as Python ranks importance at the same time.
 export const RBD_EVALUATE_AT_EVENT = "reliafy:rbd-evaluate-at";
+// The page's ⋯ menu asks the open editor for a picture of its canvas (detail: "png" or "svg").
+export const RBD_PICTURE_EVENT = "reliafy:rbd-picture";
 
 // A non-repairable calculation at a typed "Running time" ({ rbdId, evaluate_at, band }), told to
 // the builder so its next save keeps that time and band as the diagram's calculation settings (its

@@ -455,6 +455,12 @@ adds its own range of plausible parameters, so the band is then a *credible*
 band (or "confidence and credible" when the diagram has both kinds of block),
 and the note under the chart says so.
 
+**Parts in series**, under the chart, is the working behind the answer: each
+block every path goes through, or group of blocks side by side, with how many of
+it must work and its reliability at your **Running time**. They multiply to the
+system's: 90.48% × 84.52% × 91.33% = 69.85%. It isn't shown where they wouldn't: a
+block drawn in two of the parts, or a common-cause group across them.
+
 **Compare with other designs**, under the results, puts this diagram beside
 other saved non-repairable designs: the reliability at your **Running time**,
 MTTF, B10, B50 and single points of failure for each, side by side.
@@ -503,9 +509,13 @@ whole system and works out what each block needs to meet it, and **Outage
 history** checks the diagram against the outages it really had (see
 [checking a diagram against its outage history](/guides/outage-history)).
 
-## Take it with you: download as Python
+## Take it with you: a picture, or Python
 
-Once a diagram is saved, **⋯ → Download as Python** in the toolbar gives you a
+**⋯ → Download picture** saves the diagram as it's drawn, every block whether in
+view or not, on white under its name: PNG for a report or slides, SVG to print
+or edit (in the toolbar's ⋯). It works before the diagram is saved too.
+
+Once a diagram is saved, **⋯ → Download as Python** gives you a
 standalone script that rebuilds the same diagram with the open-source
 [SurPyval](https://github.com/derrynknife/SurPyval) and
 [RePyability](https://github.com/derrynknife/RePyability) libraries and runs the

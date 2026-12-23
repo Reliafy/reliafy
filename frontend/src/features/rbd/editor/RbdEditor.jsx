@@ -38,6 +38,7 @@ import useDiagramHistory from "./useDiagramHistory.js";
 import useDiagramState from "./useDiagramState.js";
 import useEditorKeys from "./useEditorKeys.js";
 import useExport from "./useExport.js";
+import { pictureWords } from "../../../diagramPicture.js";
 import useOpenDiagram from "./useOpenDiagram.js";
 import useSaving from "./useSaving.js";
 import useTreePlan from "./useTreePlan.js";
@@ -145,7 +146,10 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     fullSeen.current = full;
     fitWhenMeasured();
   }, [full, fitWhenMeasured]);
-  const { exporting, exportAs } = useExport({ savedRbdId, setConnectHint });
+  const { exporting, exportAs, exportPicture } = useExport({
+    savedRbdId, setConnectHint, wrapper, toCanvas: toBuilder, name: (savedRbdName || "").replace(SAMPLE_SUFFIX, ""),
+    about: pictureWords({ network, repairable, safety: repairable && !!policies.safety_function, unit: rbdUnit }),
+  });
   const {
     loadedRef, lastCalcRef, onSaveRbd, saveError, quickSave, autosavePref, autosave, saveStatus, saverRef,
     toggleAutosave, navigate,
@@ -247,7 +251,8 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
           autosavePref={autosavePref} autosaveHeld={autosaveHeld} autosave={autosave} toggleAutosave={toggleAutosave}
           autoLayout={autoLayout} network={network} repairable={repairable} setPhasesOpen={setPhasesOpen}
           mission={mission} everyInstant={everyInstant} toggleAllInstant={toggleAllInstant} diagramCosts={diagramCosts}
-          rbdUnit={rbdUnit} policies={policies} exportAs={exportAs} exporting={exporting} pane={pane}
+          rbdUnit={rbdUnit} policies={policies} exportAs={exportAs} exporting={exporting}
+          exportPicture={exportPicture} pane={pane}
         />
       }
       history={history} undo={undo} redo={redo} dirtySinceStep={dirtySinceStep} rbdUnit={rbdUnit} setRbdUnit={setRbdUnit}

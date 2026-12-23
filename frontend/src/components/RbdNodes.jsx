@@ -419,17 +419,19 @@ export function StructureNode({ id, data: nodeData, type }) {
   const warn = unitWarning(data.model, rbdUnit, counted);
   const converted = BLOCK_HAS_MODEL(data.kind) || data.kind === "standby" ? blockConversion(data.model, rbdUnit) : null;
 
+  const count = BLOCK_HAS_MODEL(data.kind) && data.n ? data.n : null;
   let body;
   if (BLOCK_HAS_MODEL(data.kind)) {
     const rep = !repairs ? "" : data.instant_repair ? "instant repair" : data.repair ? repairLine(data.repair, rbdUnit) : "";
     body = data.model && repairs ? (
       // On a repairable diagram, as a single block: a unit's life, then its repair.
       <>
-        <div className="rbd-block-model one-line">{lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: true, repairable: true, rate })}</div>
+        <div className="rbd-block-model one-line">{lifeLine(data.model, lineUnit(data.model, rbdUnit), { short: true, repairable: true, rate })}{count > 1 && " each"}</div>
         {rep ? <div className="rbd-block-model one-line">{rep}</div> : <div className="rbd-comp-empty warn">No repair time — double-click</div>}
       </>
     ) : data.model ? (
-      <div className="rbd-block-model">{lifeLine(data.model, lineUnit(data.model, rbdUnit))}</div>
+      // The life is one unit's, not the group's: "MTTF 2,000 h each".
+      <div className="rbd-block-model">{lifeLine(data.model, lineUnit(data.model, rbdUnit))}{count > 1 && " each"}</div>
     ) : data.state === "working" ? (
       <div className="rbd-block-sub">Never fails</div>
     ) : (
@@ -484,7 +486,6 @@ export function StructureNode({ id, data: nodeData, type }) {
     body = <div className="rbd-block-sub">{meta.sub}</div>;
   }
 
-  const count = BLOCK_HAS_MODEL(data.kind) && data.n ? data.n : null;
   const placeholder = !!data.model?.placeholder;
   const title = [
     data.label,

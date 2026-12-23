@@ -41,6 +41,7 @@ MYPY_MODULES = [
     "backend/maintenance/hierarchy_columns.py",
     "backend/maintenance/skip_log.py",
     "backend/services/decisions/strategy/demonstration_result.py",
+    "backend/services/rbd_analysis/stages.py",
     "backend/services/rbd_network_layout.py",
     "backend/services/save_requests.py",
     "backend/services/text_tables.py",

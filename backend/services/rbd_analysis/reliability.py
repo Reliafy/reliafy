@@ -25,6 +25,7 @@ from backend.services.rbd_analysis.structure import (
     _LISTED_SETS, _LOW_ORDER_CUT_MAX, _ccf_importance, _fussell_vesely, _joint_mttf, _structure_sets, _system_mttf,
     _with_common_cause_cuts, block_failure_order, common_cause_label, is_common_cause_event, single_points,
 )
+from backend.services.rbd_analysis.stages import series_parts
 from backend.services.rbd_analysis.given_state import (
     _GivenState, _design_life, _mean_residual_life, parse_nonrepairable_state, parse_target, refuse_counts,
 )
@@ -445,6 +446,9 @@ def _analyze(graph, resolve_subsystem, t_max, covariates, resolve_model, conditi
         "ccf": ccf,
         "repyability_version": _repyability_version(),
     }
+    parts = None if state else series_parts(rbd, graph, node_types, grid, s, working_nodes, broken_nodes, system_sf)
+    if parts:
+        result["parts"] = parts
     if scheduled:
         result["covariate_schedules"] = scheduled
     if not state and rbd_one_shot.same_at_any_time(graph):

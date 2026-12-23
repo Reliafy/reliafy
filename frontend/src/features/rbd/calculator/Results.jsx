@@ -20,6 +20,7 @@ import { ProLink } from "../../../components/ui/ProPrompt.jsx";
 import ColumnTip from "../../../components/ui/ColumnTip.jsx";
 import Card from "../../../components/ui/Card.jsx";
 import { exactAt } from "./calcInputs.js";
+import SeriesParts from "./SeriesParts.jsx";
 import { firstFailureStartsText } from "./availabilityText.js";
 
 // Linear interpolation of y at xq on the (x, y) grid (null y = gap).
@@ -318,6 +319,8 @@ export function Results({ result, t, tMax, conditionalAge = 0, name = null, onBa
 
       {!anyTime && <Plot data={traces} layout={layout} download={`${name || "System"} — ${activeLabel}`} />}
       {figures.rows.length > 0 && <ResultDetails rows={figures.rows} />}
+      <SeriesParts result={result} t={tTold} reliability={rAtT} anyTime={anyTime}
+                   when={anyTime || tTold == null ? "" : `${timeInWords(roundSig(tTold, 4), unit)}${cond ? ` past ${sLabel}` : ""}`} />
       <BandNote band={band} />
       <BandTargets band={band} unit={unit} onChange={onBandTargets} />
 

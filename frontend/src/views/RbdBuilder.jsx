@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import RbdEditor, { SAMPLE_SUFFIX } from "../components/RbdEditor.jsx";
 import { ShareButton } from "../components/ShareDialog.jsx";
@@ -11,7 +11,9 @@ import { RBDS_LABEL, RBDS_PATH } from "../navigation.js";
 import { plainLoadError } from "../components/loadFailed.js";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, renamePrompt } from "../confirm.js";
-import { deleteRbd } from "../api.js";
+import { PYTHON_EXPORT_TIP, deleteRbd, downloadRbdPython } from "../api.js";
+import DownloadPythonItem from "../components/model/DownloadPythonItem.jsx";
+import { RBD_EVALUATE_AT_EVENT, RBD_PICTURE_EVENT } from "../rbdBuilderOps.js";
 import { rbdDeleteConfirm, rbdDeleteLabel } from "../rbdDelete.js";
 import { lastEditedText } from "../rbdSaveState.js";
 
@@ -88,6 +90,13 @@ export default function RbdBuilder() {
       setDeleting(false);
     }
   };
+  // The Calculator's running time, which the script ranks importance at (as the editor's own ⋯ does).
+  const evaluateAt = useRef(null);
+  useEffect(() => {
+    const onAt = (e) => { evaluateAt.current = e.detail ?? null; };
+    window.addEventListener(RBD_EVALUATE_AT_EVENT, onAt);
+    return () => window.removeEventListener(RBD_EVALUATE_AT_EVENT, onAt);
+  }, []);
   const [tab, setTab] = useState("builder");
   const [loadError, setLoadError] = useState(null); // { id, missing, message }
   const onLoadError = useCallback((err) => setLoadError({
@@ -143,6 +152,9 @@ export default function RbdBuilder() {
         menu={meta.id && (
           <>
             {!meta.readOnly && <button type="button" className="ovm-item" onClick={onRename}>Rename…</button>}
+            <DownloadPythonItem download={() => downloadRbdPython(meta.id, evaluateAt.current)} onError={setRenameError} title={PYTHON_EXPORT_TIP} />
+            <button type="button" className="ovm-item"
+                    onClick={() => window.dispatchEvent(new CustomEvent(RBD_PICTURE_EVENT, { detail: "png" }))}>Download picture (PNG)</button>
             {meta.saveAsNew && <button type="button" className="ovm-item" onClick={meta.saveAsNew}>Save as new…</button>}
             <button type="button" className="ovm-item danger" onClick={onDelete} disabled={deleting}>{rbdDeleteLabel(meta)}</button>
           </>

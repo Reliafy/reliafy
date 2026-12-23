@@ -11,7 +11,8 @@ import ToolbarMenu from "./ToolbarMenu.jsx";
 export default function MoreMenu({
   moreBtnRef, full, toggleFull, undo, redo, history, dirtySinceStep, saveStatus, savedRbdId, setModal, autosavePref,
   autosaveHeld, autosave, toggleAutosave, autoLayout, network, repairable, setPhasesOpen, mission, everyInstant,
-  toggleAllInstant, diagramCosts, rbdUnit, policies, exportAs, exporting, pane,
+  toggleAllInstant, diagramCosts, rbdUnit, policies, exportAs, exporting, exportPicture,
+  pane,
 }) {
   return (
     <ToolbarMenu label={<MoreIcon />} title="More" aria="More" caret={false} look="ghost sm" triggerRef={moreBtnRef}>
@@ -96,6 +97,9 @@ export default function MoreMenu({
       >
         Safety function…{repairable && policies.safety_function ? " ✓" : ""}
       </button>
+      {/* The canvas as it's drawn, saved or not. */}
+      <button className="ovm-item" onClick={() => exportPicture("png")}>Download picture (PNG)</button>
+      <button className="ovm-item" onClick={() => exportPicture("svg")}>Download picture (SVG)</button>
       {/* The saved diagram as a script or a RePyability file. Shown before
           it's saved too, greyed, with the reason under it. */}
       {[
