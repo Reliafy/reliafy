@@ -381,6 +381,8 @@
     height: calc(100dvh - 58px);
     border-right: 0;
   }
+  /* A swipe on a tree that fits scrolls the page. */
+  .tx.phone .tp-scroll { overscroll-behavior: auto; }
   .tx.phone .tx-detail {
     display: none;
     overflow: visible;

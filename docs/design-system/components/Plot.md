@@ -29,6 +29,7 @@ Every chart can be zoomed (drag a box over it) and panned. A zoomed chart must a
 - Reset puts each axis back as drawn: an autoranged axis autoranges again; an axis drawn with a fixed `range` (a 0–1 probability axis) gets that range back.
 - Look: a secondary button on the chart's ground (`bg-surface`, `border`, `radius-md`, `shadow-sm`, `fs-12`, a reset icon then the words), `control-sm` high on a desktop and `control-lg` (40px) on a touch screen or at 720px and under. Hover is `accent-subtle` with `accent-text`. It isn't printed.
 - The chart is always inside a `plot-frame`, so the button comes and goes without remounting the chart (a remount would drop the zoom).
+- **A finger scrolls the page, never zooms.** On a touch screen a swipe that starts on a chart scrolls as it does anywhere else, and a tap reads the point under it. The zoom is for a mouse or a trackpad. A chart made to be dragged on (the Signals spectrum, where a drag picks a frequency range) sets a `dragmode` in its layout and keeps the finger.
 - Don't add a reset control of your own to a chart, and don't turn zoom off (`fixedrange`) to avoid the question.
 
 ## Behaviour

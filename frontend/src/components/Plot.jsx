@@ -16,6 +16,12 @@
 // axis is off the range it was drawn with, a "Reset zoom" button shows in the
 // plot area's top right corner; it, a double-click on the chart, or Escape
 // with the button focused, puts the axes back.
+//
+// Touch: a finger that starts on a chart scrolls the page, as anywhere else on
+// it: Plotly isn't given the touch, so no zoom box is drawn under a swipe. A tap
+// still reads a point (the browser passes it on as a mouse's move and click). A
+// chart made to be dragged on says so with a `dragmode` in its layout, and keeps
+// the finger.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import createPlotlyComponent from "react-plotly.js/factory";
 import Plotly from "plotly.js-basic-dist-min";
@@ -37,6 +43,8 @@ const NARROW = "(max-width: 720px)";
 const ROW_ALWAYS = "(max-width: 720px), (hover: none)";
 // Clear space kept between legend text and the buttons.
 const CORNER_GAP = 6;
+
+const keepFromPlotly = (e) => e.stopPropagation();
 
 const media = (query) => (typeof window !== "undefined" && window.matchMedia ? window.matchMedia(query) : null);
 
@@ -234,11 +242,12 @@ export default function Plot({
     </button>
   );
   const own = ownRow ? " plot-dl-own" : "";
+  const scrolls = layout?.dragmode ? undefined : keepFromPlotly;
   // The saved image is as tall as the chart was before it gave up that row.
   const height = () => (gd.current?.offsetHeight || 0) + (ownRow ? DOWNLOAD_ROW : 0);
   if (fill) {
     return (
-      <div className={"plot-fill plot-frame" + own + (className ? " " + className : "")} ref={frame}>
+      <div className={"plot-fill plot-frame" + own + (className ? " " + className : "")} ref={frame} onTouchStartCapture={scrolls}>
         {download && <DownloadButtons title={download} caption={caption} gd={gd} height={height} csv={csv} />}
         <div className="plot-fill-inner" ref={box}>{plot}{reset}</div>
       </div>
@@ -247,7 +256,7 @@ export default function Plot({
   // Always framed, even without downloads, so the reset button can show over
   // the chart without remounting it (a remount would drop the zoom).
   return (
-    <div className={"plot-frame" + own} ref={frame}>
+    <div className={"plot-frame" + own} ref={frame} onTouchStartCapture={scrolls}>
       {download && <DownloadButtons title={download} caption={caption} gd={gd} height={height} csv={csv} />}
       {plot}
       {reset}
