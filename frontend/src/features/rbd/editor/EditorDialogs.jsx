@@ -13,7 +13,7 @@ import RbdSaveModal from "../../../components/RbdSaveModal.jsx";
 import RbdCostsModal from "../../../components/RbdCostsModal.jsx";
 import RbdCrewsModal from "../../../components/RbdCrewsModal.jsx";
 import { BLOCK_TYPES } from "../../../components/RbdNodes.jsx";
-import { blockName, connectTargets } from "../../../rbdBuilderOps.js";
+import { blockName, connectTargets, modelsAmong } from "../../../rbdBuilderOps.js";
 import { hasCapacity } from "../../../rbdCapacity.js";
 import { treeRow } from "../../../rbdTreePlan.js";
 import ConnectToModal from "./ConnectToModal.jsx";
@@ -21,7 +21,7 @@ import { SAMPLE_SUFFIX, policyFields } from "./constants.js";
 
 export default function EditorDialogs({
   modal, setModal, nodes, edges, rbdUnit, repairable, policies, setPolicies, setRepairable, conditions, groupNames,
-  treePlan, pane, modalNodeId, setModalNodeId, setNodeModel, openPlanFor, ccfCtx, setCcfCtx, labelFor, submitCcf,
+  treePlan, pane, modalNodeId, setModalNodeId, setNodeModel, openPlanFor, togglePlan, ccfCtx, setCcfCtx, labelFor, submitCcf,
   unitIds = null, setUnitIds, togetherIds = null, setTogetherIds, knodeCtx, setKnodeCtx, submitKnode, countCtx, setCountCtx, submitCount, loadshareCtx, setLoadshareCtx,
   submitLoadshare, standbyCtx, setStandbyCtx, submitStandby, connectFrom, setConnectFrom, connectTo,
   setSubsystemNodeId, pickSubsystem, diagramCosts, setDiagramCosts, savedRbdId, savedRbdName, saveError, onSaveRbd,
@@ -33,6 +33,7 @@ export default function EditorDialogs({
           initial={togetherIds ? { ...nodes.find((n) => n.id === modalNodeId)?.data, label: null } : unitIds ? { ...nodes.find((n) => n.id === modalNodeId)?.data, label: "Unit" } : nodes.find((n) => n.id === modalNodeId)?.data}
           units={unitIds?.length ?? null}
           together={togetherIds?.length ?? null}
+          togetherModels={togetherIds ? modelsAmong(nodes, togetherIds) : 1}
           repairable={repairable}
           crews={Number(policies.repair_crews?.crews ?? policies.repair_crews) || 0}
           groups={groupNames}
@@ -43,7 +44,7 @@ export default function EditorDialogs({
           canNeverFail={nodes.find((n) => n.id === modalNodeId)?.type === "component"}
           conditions={conditions}
           nodeId={modalNodeId}
-          startSource={(meanEntry) => sourceLikeOthers(nodes, modalNodeId, meanEntry)}
+          startSource={(meanEntry, rateFirst) => sourceLikeOthers(nodes, modalNodeId, meanEntry, rateFirst)}
           otherLives={nodes.filter((n) => n.id !== modalNodeId).map((n) => typicalLife(n.data?.model)).filter(Boolean)}
           onClose={() => {
             setModal(null);
@@ -58,6 +59,7 @@ export default function EditorDialogs({
           onEditPlan={repairable && !togetherIds && nodes.find((n) => n.id === modalNodeId)?.type === "component"
             ? (payload) => { const id = modalNodeId; setNodeModel(payload); openPlanFor(id); }
             : null}
+          onPlan={repairable && togetherIds ? () => { setModal(null); setModalNodeId(null); setTogetherIds(null); togglePlan(true); } : null}
         />
       )}
       {modal === "ccf" && ccfCtx && (
