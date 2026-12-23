@@ -36,8 +36,8 @@ def _sensitivity_summary(payload: dict, limit: int) -> dict:
     out: dict[str, Any] = {k: payload.get(k) for k in ("basis", "basis_reason", "unit") if k in payload}
     if status != "ok":
         return {**out, "available": False, "code": status, "message": payload.get("message")}
-    rows = []
-    for row in (payload.get("levers") or [])[:limit]:
+
+    def said(row: dict) -> dict:
         r = {k: row.get(k) for k in _SENSITIVITY_ROW_KEYS if row.get(k) is not None}
         effect = row.get("effect") or {}
         if effect.get("availability") is not None:
@@ -46,12 +46,16 @@ def _sensitivity_summary(payload: dict, limit: int) -> dict:
             r["cost_rate_change"] = effect["cost_rate"]
         d = row.get("derivative") or {}
         r["derivative"] = {k: v for k, v in d.items() if v is not None}
-        rows.append(r)
+        return r
+
     keep = ("of", "window", "step", "rank_by", "order", "availability", "cost_rate", "priced", "derivative_basis",
             "t_simulation", "n_simulations", "common_random_numbers", "pinned", "notes", "top")
     out.update({k: payload[k] for k in keep if payload.get(k) not in (None, [], {})})
     out["available"] = True
-    out["levers"] = rows
+    out["levers"] = [said(row) for row in (payload.get("levers") or [])[:limit]]
+    # Blocks that are alike, moved all at once: beside the ranking of one lever at a time.
+    if payload.get("together"):
+        out["together"] = [said(row) for row in payload["together"][:limit]]
     out["n_levers"] = len(payload.get("levers") or [])
     out["units_note"] = ("availability_points is the change in availability in percentage points; cost_rate_change "
                          "the change in running cost per unit of the diagram's time unit; derivative is "
@@ -260,8 +264,9 @@ def rbd_sensitivity(
     mean repair time and intervals, its coverage, one more crew) moved a step (default 10%) the way that helps,
     ranked by the gain in availability (or cost), in plain words; with costs_to_change and
     order='benefit_per_cost', by benefit per cost. Quote `top` with its basis (exact or numerical: free;
-    simulation: Pro, with an interval). measure gives over_time, shares, joint, rate or uncertainty, each with a
-    plain answer first. May return a job_id."""
+    simulation: Pro, with an interval). `together` has the blocks that are alike (32 units at one vote) moved all
+    at once. measure gives over_time, shares, joint, rate or uncertainty, each with a plain answer first. May
+    return a job_id."""
     from backend.services.rbd_requests import sensitivity_payload
     from backend.services.access import PERSONAL, AccessCtx
 

@@ -50,3 +50,24 @@ export function leversOnce(levers, groups) {
   let rank = 0;
   return out.sort((a, b) => place.get(a.id) - place.get(b.id)).map((r) => (r.rank == null ? r : { ...r, rank: (rank += 1) }));
 }
+
+// The same table with each group's blocks moved all at once ("All 32 together": what a faster repair, or a better
+// unit, bought for them all gains), each beside the single levers where its own gain puts it. The server works
+// those out from the diagram with every one of them moved (``together``): a group's gain isn't one block's times 32.
+export function withTogether(levers, together, order = "benefit") {
+  // The server's own order (rbd_sensitivity._rank).
+  const place = (r) => {
+    if (r.benefit == null) return [3, 0];
+    if (r.distinguishable === false || r.benefit <= 0) return [2, -r.benefit];
+    return order === "benefit_per_cost" && r.benefit_per_cost != null ? [0, -r.benefit_per_cost] : [1, -r.benefit];
+  };
+  const before = (a, b) => a[0] - b[0] || a[1] - b[1];
+  const out = [...levers];
+  for (const lever of together || []) {
+    const row = { ...lever, block: lever.block.replace(/^[ab]/, (c) => c.toUpperCase()), together: lever.block_ids?.length };
+    const at = out.findIndex((r) => before(place(row), place(r)) < 0);
+    out.splice(at < 0 ? out.length : at, 0, row);
+  }
+  if (out.length === levers.length) return levers;
+  return out.map((r, i) => ({ ...r, rank: i + 1 }));
+}
