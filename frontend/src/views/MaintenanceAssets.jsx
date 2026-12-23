@@ -36,6 +36,7 @@ const HELP = { guide: "build-your-asset-tree" };
 // inside them; the items of your products (built from one) are one row at the end
 // too, opening in place to list them.
 export default function MaintenanceAssets() {
+  const treeOnly = useViewOnly({ tree: true });
   const navigate = useNavigate();
   const [view, setView] = useState(null);
   const [modal, setModal] = useState(false);
@@ -98,7 +99,6 @@ export default function MaintenanceAssets() {
     </div>
   );
 
-  const treeOnly = useViewOnly({ tree: true });
   const workOrders = useWorkManagementOn();
   const stray = strayPositions(view);
   const all = useMemo(() => assetRows(view), [view]);
