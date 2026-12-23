@@ -176,7 +176,7 @@ test("one failure in the data: the Model step offers a prior and the chance per 
   try {
     await open(page, `/models/new?dataset=${made.id}`);
     const offers = page.getByRole("group", { name: "One failure or none" });
-    await expect(offers).toContainText("One failure in 12 rows");
+    await expect(offers).toContainText("One failure among 12");
     await expect(offers.getByRole("button", { name: "Fit with a prior" })).toBeVisible();
     await offers.getByRole("button", { name: "Chance per check (1 in 12)" }).click();
     await expect(page.getByRole("heading", { name: "Per check or demand" })).toBeVisible();

@@ -175,7 +175,7 @@ def uses_codes(df: pd.DataFrame, mapping: dict) -> bool:
 
 # Named so the MCP server can say which action each is (backend/mcp/actions/fitting.py).
 PRIOR_WAY = "a fit with a prior (a life you already have, updated by these rows)"
-PER_CHECK_WAY = "if each row is one check or one demand, the chance per check"
+PER_CHECK_WAY = "if each one is a check or a demand, the chance per check"
 
 
 def few_failures_ways(kwargs: dict, failures: int, total: int) -> str:

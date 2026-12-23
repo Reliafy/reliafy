@@ -26,7 +26,7 @@ Go to **Modelling → Models → Non-repairable**, press **New model** and choos
 **Count checks or demands**. Give the model a name.
 
 Life data with one failure or none gets here too: the Model step offers
-**Chance per check** with its counts filled in, if each of its rows is one check.
+**Chance per check** with its counts filled in, for data where each row is one check.
 
 Under **Source**, choose **Enter counts** and type the **Checks or demands** and the
 **Failures or findings**. If your counts come from several places (sites, lots, test
