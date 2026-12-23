@@ -105,8 +105,14 @@ def test_the_parts_page_says_the_age_its_missions_start_from(m, db):
     item = _item_at(m, out["top_position_id"])
     [before] = pm.ages_now(m, pm.fetcher(db, OWNERS), at["Engine"])
     assert before["age"] is None and "mission_age" not in before
-    _meter(m, item["id"], 2000)
+    # What would give it one: a reading alone, on a counter nobody has added yet, or on one with none.
+    assert before["needs"] == {"reading": True, "design": False, "counter": None}
+    point = m.add_point(None, "Hour meter", kind="counter", unit="hours", item_id=item["id"])
+    [unread] = pm.ages_now(m, pm.fetcher(db, OWNERS), at["Engine"])
+    assert unread["needs"]["counter"]["name"] == "Hour meter" and "mission_age" not in unread
+    m.record_reading(point["id"], 2000, on=TODAY)
     [row] = pm.ages_now(m, pm.fetcher(db, OWNERS), at["Engine"])
+    assert "needs" not in row
     # What it said stays (nothing is fitted there); the age is beside it.
     assert row["age"] is None and row["reason"] == "nothing is fitted at Engine"
     assert row["mission_age"]["age"] == 2000

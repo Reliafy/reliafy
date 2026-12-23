@@ -8,6 +8,18 @@ import { formatDecimals } from "./format.js";
 const num = (x) => formatDecimals(x, { max: Math.abs(x) >= 100 ? 0 : 1 });
 const unitText = (u) => String(u || "").trim().toLowerCase();
 
+// Nothing fitted, so no age: what would give it one. A meter alone does for a life in a measure of use.
+function neededText(row, here) {
+  const { reading, counter, design } = row.needs;
+  if (design) return "None on a design: each item built from it has its own.";
+  if (!reading) return "No age yet: fit an item here, with the day it went in.";
+  if (counter) {
+    const at = counter.on && counter.on.id !== here ? ` on ${counter.on.name}` : "";
+    return `No age yet: enter a reading for ${counter.name}${at}, or fit an item here.`;
+  }
+  return `No age yet: add a counter in ${unitText(row.unit)} with its reading, here or on what it's inside, or fit an item here.`;
+}
+
 // "1,850 flight hours, on Airframe flight hours (on Survey aircraft)", or the reason there's none.
 // Read some days ago, it says the age is projected from that reading: "2,626 hours, projected by its
 // operating plan from Hours (2,610 hours on 1 Dec 2026)", so it doesn't look like a different number.
@@ -21,7 +33,7 @@ export function ageText(row, here = null) {
       const at = taken.counter.on && taken.counter.on.id !== here ? ` on ${taken.counter.on.name}` : "";
       return `${`${num(taken.age)} ${unitText(row.unit)}`.trim()}, from ${taken.counter.name}${at}. Nothing is fitted here, so it's counted from that counter's 0.`;
     }
-    return row.reason ? `No age yet: ${row.reason}.` : "";
+    return row.needs ? neededText(row, here) : row.reason ? `No age yet: ${row.reason}.` : "";
   }
   const unit = unitText(row.unit);
   const value = `${num(row.age)} ${unit}`.trim();
