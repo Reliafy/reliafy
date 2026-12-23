@@ -9,7 +9,7 @@ import { costLabel, workspaceCurrency } from "../money.js";
 import Card, { CardHeader } from "./ui/Card.jsx";
 import SparesAnswer from "./SparesAnswer.jsx";
 import SparesWhatIf from "./SparesWhatIf.jsx";
-import { SERVICE_LEVELS, fleetSparesCsv, leadTimeHint, levelText, overText, saveText } from "../sparesPlan.js";
+import { LENGTH_UNITS, SERVICE_LEVELS, fleetSparesCsv, leadTimeHint, lengthUnit, levelText, overText, saveText } from "../sparesPlan.js";
 import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
@@ -21,8 +21,9 @@ const fileName = (name) => `${String(name).replace(/[^\w\- ]+/g, "").trim() || "
 // A fleet's spares question and answer: the replacement part's lead time and
 // service level (saved with the fleet, in its periods) → how many to hold.
 // `runWord`: what updates the answer (null: it follows the inputs as you type, the quick tool; "Save & forecast" on a saved fleet; "Forecast" on the quick,
-// unsaved forecast tool).
-export default function FleetSparesCard({ fleet, settings, forecast, readOnly, dirty, onChange, runWord = "Save & forecast" }) {
+// unsaved forecast tool). `ownUnits`: each length of time is typed in a unit of its own (the quick tool), not
+// in the forecast's periods.
+export default function FleetSparesCard({ fleet, settings, forecast, readOnly, dirty, onChange, runWord = "Save & forecast", ownUnits = false }) {
   const sp = settings.spares || {};
   const label = String(settings.period_label || "periods");
   const answer = !dirty ? forecast.spares : null;
@@ -38,7 +39,19 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
       )}
     </Field>
   );
-  const leadHint = leadTimeHint(sp.lead_time, label);
+  // A length of time: in its own unit beside the number, or in the fleet's periods.
+  const length = (key, text, extra = {}) => {
+    if (!ownUnits) return field(key, `${text} (${label})`, extra, label);
+    const unit = lengthUnit(sp, key);
+    return (
+      <Field label={text} className="fleet-fld-spares">
+        <QuantityInput label={text} min="0" units={LENGTH_UNITS} unit={unit} value={sp[key] ?? ""} {...extra}
+                       onChange={(v) => onChange({ ...sp, [key]: v === "" ? null : v, [`${key}_unit`]: unit })}
+                       onUnitChange={(u) => onChange({ ...sp, [`${key}_unit`]: u })} />
+      </Field>
+    );
+  };
+  const leadHint = ownUnits ? "" : leadTimeHint(sp.lead_time, label);
   const ok = answer?.status === "ok";
   const over = overText(answer?.repairable, answer?.review);
   return (
@@ -52,7 +65,7 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
         Over a window: it gives the stock to hold for that window.
       </p>
       <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap", marginTop: 0 }}>
-        {field("lead_time", `Lead time (${label})`, { placeholder: sp.repairable ? "not used" : "required", chars: 9 }, label)}
+        {length("lead_time", "Lead time", { placeholder: sp.repairable ? "not used" : "required", chars: 9 })}
         <Field label="Service level" className="fleet-fld-spares">
           <Select value={sp.service_level ?? ""} disabled={readOnly}
                   onChange={(e) => set("service_level", e.target.value === "" ? "" : Number(e.target.value))}>
@@ -60,17 +73,17 @@ export default function FleetSparesCard({ fleet, settings, forecast, readOnly, d
             {SERVICE_LEVELS.map((l) => <option key={l} value={l}>{levelText(l)}</option>)}
           </Select>
         </Field>
-        {field("review", `Review every (${label})`, { placeholder: "0" }, label)}
+        {length("review", "Review every", { placeholder: "0" })}
         {field("per_failure", "Parts per failure", { placeholder: "1" }, "parts")}
         {field("stock", "In stock now", {}, "parts")}
         {field("unit_cost", costLabel("Cost each", workspaceCurrency()))}
       </div>
       {!readOnly && leadHint && <p className="text-muted" data-testid="fleet-spares-lead-hint" style={{ margin: "0.4rem 0 0" }}>Lead time: {leadHint}.</p>}
-      <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap" }}>
+      <div className="row mb-4" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap" }}>
         <Checkbox checked={!!sp.repairable} disabled={readOnly}
                   onChange={(e) => set("repairable", e.target.checked || null)}
                   label="Repairable: failed ones are repaired and come back" />
-        {sp.repairable && field("turnaround", `Repair turnaround (${label})`, { placeholder: "required", chars: 9 }, label)}
+        {sp.repairable && length("turnaround", "Repair turnaround", { placeholder: "required", chars: 9 })}
       </div>
       {dirty && runWord && <p className="text-muted">{runWord} to update the answer.</p>}
       {!dirty && !answer && (

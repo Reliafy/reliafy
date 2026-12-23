@@ -159,8 +159,8 @@ export function requestOf(f, model, unit, start = null) {
       use_per_day: num(f.usePerDay),
     };
     if (ages.length > 1) body.units = ages.length;
-    // The period its durations were typed in (time_unit) goes with them: the server converts (SPC-J02).
-    const spares = f.spares && Object.entries(f.spares).some(([k, v]) => k !== "time_unit" && v != null && v !== "") ? f.spares : null;
+    // Each length of time goes with its own unit (lead_time_unit…): the server converts.
+    const spares = f.spares && Object.entries(f.spares).some(([k, v]) => !k.endsWith("_unit") && v != null && v !== "") ? f.spares : null;
     if (spares) body.spares = spares;
   }
   return body;
