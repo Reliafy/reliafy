@@ -14,7 +14,7 @@ import pandas as pd
 import pytest
 import surpyval as surv
 
-from backend.services import rbd_uncertainty
+from backend.services import rbd_block_check, rbd_uncertainty
 from backend.services.rbd_analysis import AnalysisError, analyze
 
 # A pump population fitted to a handful of failures: a wide covariance.
@@ -477,6 +477,31 @@ def test_a_load_sharing_group_is_redrawn_and_widens_the_band():
                                   "model_ids": ["L"], "kind": "confidence"}]
     assert _width(band) > 0.05
     assert band["mttf"]["lower"] < res["mttf"] < band["mttf"]["upper"]
+
+
+def test_a_load_sharing_group_is_read_in_the_diagrams_unit():
+    """Its load-life model in days on an hours diagram: the days were read as hours, so a group lasting
+    three months read as four days."""
+    entry = _aft_entry()
+    model = {"source": "saved", "modelId": "L", "name": "Pump load-life"}
+    data = {"label": "Pump bank", "model": model, "load": 3.0, "units": 3, "k": 2}
+
+    def run(unit, model_unit, fit_unit=None):
+        ls = {"id": "ls", "type": "loadshare", "data": {**data, "model": {**model, "unit": model_unit}}}
+        entry["model"].unit = fit_unit
+        graph = {**_graph([ls], _edges(("input", "ls"), ("ls", "output"))), "unit": unit}
+        return analyze(graph, resolve_model=lambda mid: entry, band={}), ls
+
+    days, _ = run("days", "days")
+    for given in ((("days", None)), ((None, "Days"))):  # kept on the block, or only on the fit (saved before)
+        hours, ls = run("hours", *given)
+        assert hours["mttf"] == pytest.approx(24 * days["mttf"], rel=1e-3)
+        assert hours["band"]["mttf"]["lower"] == pytest.approx(24 * days["band"]["mttf"]["lower"], rel=0.02)
+        mean = rbd_block_check.check_mean(ls, lambda mid: entry, unit="hours", samples=2000)
+        assert mean["exact_mean"] == pytest.approx(24 * days["mttf"], rel=1e-2) and mean["within"]
+    with pytest.raises(AnalysisError, match="load-life model in cycles"):
+        run("hours", None, "cycles")
+    entry["model"].unit = None
 
 
 def test_a_condition_and_life_block_stays_fixed_and_is_named():

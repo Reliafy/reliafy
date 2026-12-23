@@ -30,6 +30,11 @@ export default function LoadShareModal({ initial, onClose, onSubmit }) {
   const loadNum = Number(load);
   const valid = modelId && Number.isFinite(loadNum) && loadNum > 0 && kk <= nUnits;
 
+  // With its name and unit, as every block keeps them: a model in days is converted on a diagram in hours.
+  const picked = models.find((m) => m.id === modelId);
+  const model = { source: "saved", modelId, name: picked?.name || initial?.model?.name || "",
+    unit: picked ? picked.unit || "" : initial?.model?.unit || "" };
+
   let missing = null;
   if (!modelId) missing = "Pick the load-life model to set load-sharing.";
   else if (!(Number.isFinite(loadNum) && loadNum > 0)) missing = "Enter the total shared load, more than 0.";
@@ -39,7 +44,7 @@ export default function LoadShareModal({ initial, onClose, onSubmit }) {
     <FormModal title="Load-sharing node" submitLabel="Set load-sharing" canSubmit={!!valid} missing={missing}
                note="The units share the load; survivors carry more and fail faster."
                onClose={onClose}
-               onSubmit={() => { onSubmit({ model: { source: "saved", modelId }, load: loadNum, units: nUnits, k: kk }); }}>
+               onSubmit={() => { onSubmit({ model, load: loadNum, units: nUnits, k: kk }); }}>
       <Field label="Load-life model" size="compact">
         <Select
           value={modelId}
@@ -71,7 +76,7 @@ export default function LoadShareModal({ initial, onClose, onSubmit }) {
       {kk > nUnits && <p className="text-muted">k can't exceed the number of units.</p>}
       <RbdMeanCheck unit={unit} node={valid ? {
         type: "loadshare",
-        data: { label: initial?.label, model: { source: "saved", modelId }, load: loadNum, units: nUnits, k: kk },
+        data: { label: initial?.label, model, load: loadNum, units: nUnits, k: kk },
       } : null} />
     </FormModal>
   );

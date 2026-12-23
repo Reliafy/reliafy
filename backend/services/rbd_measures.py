@@ -46,6 +46,7 @@ from typing import Any, Optional
 
 import numpy as np
 
+from backend.services import model_units
 from backend.services import rbd_analysis as ra
 from backend.method_labels import route_reason
 from backend.services.rbd_analysis import AnalysisError
@@ -264,6 +265,8 @@ def analyze_measure(graph: dict, resolve_model=None, *, measure: str, window: Op
     from); without them they're looked up with ``resolve_model``."""
     from backend.services import rbd_repairable_expand
     graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks
+    # Blocks fitted in another unit, converted as the diagram is built: the uncertainty puts the fits back in.
+    graph, _ = model_units.convert_graph(graph)
     started = time.perf_counter()
     opts = options(measure=measure, window=window, group_by=group_by, method=method, times=times, level=level)
     rbd, labels, gates, working, broken, n_blocks = _build(graph, resolve_model)
@@ -614,7 +617,8 @@ def _has_share(model, share: str) -> bool:
 def _with_fits(rbd, graph: dict, fits: dict, labels: dict) -> tuple[Any, list, list]:
     """The diagram rebuilt with each fitted block's life (or repair) the
     saved model with its fit's covariance — one object per saved model, so
-    the blocks sharing it are one population — and the inputs:
+    the blocks sharing it are one population, on the diagram's clock as
+    the block is — and the inputs:
     ``(rbd, uncertainty, inputs)``, ``uncertainty`` RePyability's
     ``{node or tuple: {role: "fit"}}`` and ``inputs`` their plain names."""
     from repyability import RepairableRBD
@@ -644,23 +648,33 @@ def _with_fits(rbd, graph: dict, fits: dict, labels: dict) -> tuple[Any, list, l
                 continue
             if role not in spec:
                 continue
-            if mid not in objects:
+            # The fit is in its own unit. Two blocks that use it at different rates are two lives.
+            c = float((model.get("converted") or {}).get("factor") or 1.0)
+            shared = mid if c == 1.0 else (mid, c)
+            if shared not in objects:
                 entry = DISTRIBUTIONS.get(model.get("distribution_id"))
                 if entry is None:
                     continue
-                obj = entry["dist"].from_params(list(fits[mid]["params"]), **surpyval_extras(model.get("extras")))
+                values = list(fits[mid]["params"])
                 # What RePyability's "fit" draws from: SurPyval's covariance()
                 # (since RePyability 0.14; it read ``hess_inv`` before).
                 cov = fits[mid].get("covariance", fits[mid].get("hess_inv"))
+                if c != 1.0:
+                    values = model_units.scale_values(model["distribution_id"], values, c)
+                    cov = model_units.scale_covariance(model["distribution_id"], cov, c)
+                    if cov is None:  # no parameter rule: the block stays as built, on the diagram's clock
+                        objects[shared] = None
+                        continue
+                obj = entry["dist"].from_params(values, **surpyval_extras(model.get("extras")))
                 obj._covariance = np.asarray(cov, dtype=float)
-                objects[mid] = obj if is_fit(obj) else None
-            if objects[mid] is None:
+                objects[shared] = obj if is_fit(obj) else None
+            if objects[shared] is None:
                 continue
             components[nid] = {**spec, **(components[nid] if isinstance(components[nid], dict) else {}),
-                               role: objects[mid]}
+                               role: objects[shared]}
             spec = components[nid]
-            users.setdefault((role, mid), []).append(nid)
-            names[mid] = model.get("name") or "saved model"
+            users.setdefault((role, shared), []).append(nid)
+            names[shared] = model.get("name") or "saved model"
     if not users:
         return rbd, {}, []
     rebuilt = RepairableRBD(**{**rbd._init_args, "components": components})

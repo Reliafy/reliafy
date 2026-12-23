@@ -542,8 +542,9 @@ def _draw_graph(
                 collector.fixed.append({"id": nid, "label": label, "reason": f"{_LOADSHARE} ({got})"})
                 continue
             refits[ls_id] = got
-            drawn[nid] = [ra._node_reliability(node, None, set(), _resolver_at(resolve_model, refits, i),
-                                               covariates)[0] for i in range(n)]
+            with ra.in_unit(graph.get("unit")):
+                drawn[nid] = [ra._node_reliability(node, None, set(), _resolver_at(resolve_model, refits, i),
+                                                   covariates)[0] for i in range(n)]
             collector.uncertain.append({"id": nid, "label": label,
                                         "models": [ls_model.get("name") or "saved load-life model"],
                                         "model_ids": [ls_id], "kind": CONFIDENCE})

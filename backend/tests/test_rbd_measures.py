@@ -210,6 +210,28 @@ def test_uncertainty_sobol_and_several_times():
             (m_lo[i], m_hi[i]))
 
 
+def test_uncertainty_converts_a_model_fitted_in_another_unit():
+    """A saved model in days on an hours diagram: the panel read its days as hours, and gave a long-run
+    availability far below the page's own."""
+    hours = _train()
+    want = rm.analyze_measure(hours, _resolver(MODELS), measure="uncertainty")["availability"]
+    days = {mid: surv.Weibull.from_params([float(fit.params[0]) / 24, float(fit.params[1])])
+            for mid, fit in MODELS.items()}
+    for mid, fit in MODELS.items():
+        cov = np.array(fit.covariance(), dtype=float)
+        days[mid]._covariance = cov * np.outer([1 / 24, 1], [1 / 24, 1])
+    graph = _train()
+    for node in graph["nodes"]:
+        model = (node.get("data") or {}).get("model") or {}
+        if model.get("source") == "saved":
+            model["unit"] = "days"
+            model["params"][0]["value"] /= 24
+    out = rm.analyze_measure(graph, _resolver(days), measure="uncertainty")
+    assert out["status"] == "ok", out
+    assert out["availability"]["nominal"] == pytest.approx(_built(hours).mean_availability())
+    assert out["availability"] == pytest.approx(want, rel=1e-6)
+
+
 def test_no_fitted_blocks_say_so():
     graph = _train()
     out = rm.analyze_measure(graph, None, measure="uncertainty")
