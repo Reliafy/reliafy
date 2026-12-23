@@ -199,7 +199,8 @@ function PathsTab({ r, name, design, onDiag, onCalc, onData }) {
           <BoundsCaveat r={r} />
           <p className="life-method text-muted xs">
             Each item's path is extended to the threshold; the {r.life_model?.distribution || "life"} model is fitted
-            to those crossing times. A path is paler past its item's last reading.{!fewItems(units.length) && " Hover a point for its item."}
+            to those crossing times, and gives a new item's life: one with no readings yet. These items have their own
+            times, on the Data tab. A path is paler past its item's last reading.{!fewItems(units.length) && " Hover a point for its item."}
           </p>
         </>
       }
@@ -214,7 +215,7 @@ function FirstToCross({ r, onData }) {
   const unit = r.unit ? unitInText(r.unit) : "";
   return (
     <>
-      <Panel mode="inline" compact title="First to reach the threshold"
+      <Panel mode="inline" compact title="First of these items to reach the threshold"
              facts={rows.slice(0, 3).map((x) => ({
                key: x.id, label: x.id, value: formatWithUnit(x.time ?? x.own, unit),
                bound: x.lower != null ? formatBound(null, { lower: x.lower }, { side: "lower", level: x.level, unit }) : null,
@@ -241,7 +242,7 @@ function DesignLife({ design, onCalc }) {
     : { key: "b", label, value: `Not reached within the curve (${pct(relPct)}% survival)` };
   return (
     <>
-      <Panel mode="inline" compact title="Design life" facts={[fact]} />
+      <Panel mode="inline" compact title="Design life of a new item" facts={[fact]} />
       {onCalc && <button type="button" className="link quiet deg-to-calc" onClick={onCalc}>Another reliability or confidence ›</button>}
     </>
   );

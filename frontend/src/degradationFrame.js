@@ -211,12 +211,16 @@ export function processBLife(results, p) {
   return (results?.life?.b_lives || []).find((b) => Math.abs(b.p - p) < 1e-9) || null;
 }
 
+// B10 in the answer line is for an item with no readings yet, drawn from the whole population. The items the
+// model was fitted to have times of their own, which can all be later.
+const NEW_ITEM = "a new item's B10";
+
 // The answer line: the process to its limit, B10 with its 90% one-sided lower bound, the mean life.
 export function processAnswer(r, saved = null) {
   const parts = [`${processLabel(r)} to ${thresholdText(r)}`];
   const b10 = processBLife(r, 0.1);
   if (b10?.value != null) {
-    parts.push(`B10 ${lifeWithBound(b10, b10.level || 0.9, r.unit)}`);
+    parts.push(`${NEW_ITEM} ${lifeWithBound(b10, b10.level || 0.9, r.unit)}`);
   }
   if (r.life?.mean != null) parts.push(`mean ${withUnit(r.life.mean, r.unit)}`);
   if (saved) parts.push(saved);
@@ -233,7 +237,7 @@ export function degradationAnswer(results, { saved = null } = {}) {
   const curves = curvesOf(r);
   const b10 = timeAtReliability(curves, 0.9);
   if (b10?.value != null) {
-    add(`B10 ${lifeWithBound(b10, lifeBoundLevel(curves), r.unit)}`);
+    add(`${NEW_ITEM} ${lifeWithBound(b10, lifeBoundLevel(curves), r.unit)}`);
     // SurPyval's caveat on the population covariance (CMA-J08): the bound is marked where it is stated.
     if (r.bounds_caveat) add("life bounds unreliable: the readings scatter too much");
   }

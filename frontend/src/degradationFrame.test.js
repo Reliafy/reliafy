@@ -102,7 +102,7 @@ test("the answer line: the path, the life, B10 with its band, the mean and the d
   assert.deepEqual(parts, [
     "Linear path to 8 mm",
     "Weibull life",
-    "B10 100 hours (at least 0, 95% one-sided)",
+    "a new item's B10 100 hours (at least 0, 95% one-sided)",
     "mean 5,960 hours",
     "3 items, 9 readings, 1 not heading to the threshold",
     "saved just now",
@@ -115,7 +115,7 @@ test("the answer line: the path, the life, B10 with its band, the mean and the d
   // SurPyval warned the between-unit covariance is on its boundary (CMA-J08): B10's bound is marked.
   const clipped = degradationAnswer({ ...results, bounds_caveat: "…" });
   assert.equal(clipped[3], "life bounds unreliable: the readings scatter too much");
-  assert.equal(clipped[2], "B10 100 hours (at least 0, 95% one-sided)");
+  assert.equal(clipped[2], "a new item's B10 100 hours (at least 0, 95% one-sided)");
 });
 
 test("the life-bound caveat sits beside every life bound on the page (CMA-J08)", async () => {
@@ -181,7 +181,7 @@ test("processAnswer: a wear process to its limit, B10 with its 90% one-sided low
   };
   const parts = degradationAnswer(r, { saved: "saved just now" });
   assert.equal(parts[0].startsWith("Gamma wear to "), true);
-  assert.match(parts[1], /^B10 6,650 landings \(at least 6,400, 90% one-sided\)$/);
+  assert.match(parts[1], /^a new item's B10 6,650 landings \(at least 6,400, 90% one-sided\)$/);
   assert.match(parts[2], /^mean 7,180 landings$/);
   assert.equal(parts[3], "saved just now");
   assert.equal(processLabel({ process: "wiener" }), "Wiener wear");

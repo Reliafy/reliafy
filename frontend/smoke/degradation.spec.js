@@ -19,7 +19,7 @@ async function model(request, name, times) {
 test("the items soonest at the threshold, with a lower bound, then all of them tracked in one press", async ({ page, request, problems }) => {
   const m = await model(request, `Walls ${Date.now()}`, [4, 8, 12]);
   await open(page, `/models/degradation/${m.id}`);
-  const first = page.getByLabel("First to reach the threshold");
+  const first = page.getByLabel("First of these items to reach the threshold");
   await expect(first.getByText("SP-01")).toBeVisible();
   await expect(first.getByText(/^≥ .* years · 90% one-sided$/).first()).toBeVisible();
   await page.getByRole("button", { name: "All 6 items ›" }).click();

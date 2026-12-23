@@ -29,6 +29,9 @@ export function healthBadge(pred) {
   return { label: "Inside limits", tone: "success" };
 }
 
+// Its label: the count starts at the item's last reading, not today, which can be years later.
+export const LIFE_LEFT = "Life left after the last reading";
+
 export function rulText(pred, unit) {
   // Life left with its 90% one-sided lower bound (lifeBound.js), never a two-sided range.
   return rulBoundText(pred, unit ? unitInText(unit) : "");
@@ -89,9 +92,10 @@ export default function TrackedItemsPanel({ model, fleetId, items, selectedId, o
               <tr>
                 <th>Item</th>
                 <th>Health</th>
-                <th>Remaining life</th>
+                <th>{LIFE_LEFT}</th>
                 <th>At least (90%)</th>
                 <th>Predicted crossing</th>
+                <th>Last read at</th>
                 <th>Readings</th>
                 <th />
               </tr>
@@ -113,6 +117,7 @@ export default function TrackedItemsPanel({ model, fleetId, items, selectedId, o
                     <td className="lib-n">{formatWithUnit(pred.method === "error" ? null : pred.rul, u)}</td>
                     <td className="lib-n">{rulLowerText(pred, u)}</td>
                     <td className="lib-n">{formatWithUnit(pred.failure_time, u)}</td>
+                    <td className="lib-n">{formatWithUnit(pred.last_t ?? it.measurements?.at(-1)?.t, u)}</td>
                     <td className="lib-n">{it.n_measurements}</td>
                     {(it.read_only ?? it.is_sample) ? <td /> : (
                       <RowActions item={it} onDelete={() => onDelete(it)}
