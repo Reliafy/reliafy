@@ -608,6 +608,27 @@ test("a check's measurement: a new measuring point is made from its Outcome, and
   await expect(outcome).toContainText(`Reads: Pool pH ${tag}, pH`);
   const pool = await (await request.get(`${M}/positions/${p.pool.id}`)).json();
   expect(pool.tasks.find((t) => t.id === p.own).resources.tools.map((x) => x.name)).toEqual([`Pool pH ${tag}`]);
+  // Its labour and a tool filled in under it, in the same details: the check still reads its point (the point
+  // is a tool line, and an older list of tools once went over it).
+  const needs = section(page, "Cost and needs");
+  const tools = async () => (await (await request.get(`${M}/tasks/${p.own}/lsa`)).json()).task.resources.tools.map((x) => x.name);
+  await needs.getByRole("button", { name: /^Labour/ }).click();
+  await needs.getByLabel("Trade, line 1").fill(`Technician ${tag}`);
+  await needs.getByLabel("Hours each, line 1").fill("0.5");
+  await needs.getByRole("button", { name: /^Tools, permits and method/ }).click();
+  await expect(needs.getByLabel("Tool, line 1")).toHaveValue(`Pool pH ${tag}`); // it shows here too
+  await needs.getByRole("button", { name: "+ Add a tool" }).click();
+  await needs.getByLabel("Tool, line 2").fill("pH probe");
+  await needs.getByLabel("Tool, line 2").press("Tab");
+  await expect.poll(tools).toEqual([`Pool pH ${tag}`, "pH probe"]);
+  await expect(outcome).toContainText(`Reads: Pool pH ${tag}, pH`);
+  // The other way round: the point taken off leaves the tool, and the tool's box goes from here with it.
+  await outcome.getByRole("button", { name: "Change…" }).click();
+  await choose(outcome.getByRole("combobox", { name: "Measuring point it reads" }), "None: pass or fail");
+  await outcome.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(outcome).toContainText("Pass or fail, found or not");
+  await expect.poll(tools).toEqual(["pH probe"]);
+  await expect(needs.getByLabel("Tool, line 1")).toHaveValue("pH probe");
   await expectHealthy(page, problems, { label: "a check's new measuring point" });
 });
 

@@ -318,7 +318,7 @@ export function num(v) {
 export function lineText(kind, x) {
   if (kind === "labour") return `${x.people || 1} × ${x.trade || "anyone"} for ${num(x.hours)} h`;
   if (kind === "tools") return `${x.qty ? `${num(x.qty)} × ` : ""}${x.name}${x.point ? ` (reads ${x.point.name})` : ""}`;
-  if (kind === "spares") return `${num(x.qty)} × ${x.part_number ? `${x.part_number} ` : ""}${x.name}`;
+  if (kind === "spares") return `${num(x.qty)} × ${partLabel(x)}`;
   if (kind === "consumables") return `${num(x.qty)}${x.unit ? ` ${x.unit}` : ""} ${x.name}`;
   return "";
 }
@@ -751,6 +751,12 @@ export function sectionDraft(kind, resources = {}) {
   if (kind === "method") return resources.method || "";
   if (kind === "duration_hours") return s(resources.duration_hours);
   return "";
+}
+
+// A part in one line: "PK-7 Probe kit"; its name alone when the number is already in it.
+export function partLabel(p) {
+  const [number, name] = [String(p?.part_number || "").trim(), String(p?.name || "").trim()];
+  return !number || name.toLowerCase().includes(number.toLowerCase()) ? name : `${number} ${name}`.trim();
 }
 
 // A spare typed on a task, as a new part's fields: the code in it ("DK-40") as the part number.

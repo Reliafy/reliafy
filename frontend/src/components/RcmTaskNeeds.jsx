@@ -34,7 +34,9 @@ const isTyping = (el) => !!el?.matches?.("input:not([type=checkbox]):not([type=r
 //   ops.editTask     saves them (and reads the RCM again)
 //   onLost           (why) a save refused once these details have gone
 //   dirtyRef         set while something typed can't be saved yet, so leaving asks first
-export default function RcmTaskNeeds({ taskId, positionId, ops, readOnly = false, onLost = null, dirtyRef = null }) {
+//   toolsAt, onSaved `toolsAt` goes up when the task's tools changed elsewhere in these details (the measuring
+//                    point it reads is a tool line): they're read again under what's typed; onSaved says so back
+export default function RcmTaskNeeds({ taskId, positionId, ops, readOnly = false, onLost = null, dirtyRef = null, toolsAt = 0, onSaved = null }) {
   // On a product's page the link stays there (its design's record); elsewhere the Explorer's.
   const location = useLocation();
   const [state, setState] = useState({ data: null, error: null });
@@ -60,6 +62,12 @@ export default function RcmTaskNeeds({ taskId, positionId, ops, readOnly = false
   }, [taskId]); // eslint-disable-line react-hooks/exhaustive-deps
   const { data, error } = state;
   const needs = useNeeds(start);
+  const seen = useRef(toolsAt);
+  useEffect(() => {
+    if (seen.current === toolsAt) return;
+    seen.current = toolsAt;
+    read().then((newer) => { if (alive.current) needs.rebase(newer); }).catch(() => {}); // saving reads it again
+  }, [toolsAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const task = data?.task || null;
   const lsa = task?.cost?.lsa || {};
   const can = !readOnly && !!ops?.editTask;
@@ -67,9 +75,10 @@ export default function RcmTaskNeeds({ taskId, positionId, ops, readOnly = false
   const changed = can && needs.ready && (costChanged || Object.values(rates).some((v) => v !== "") || Object.keys(needs.body()).length > 0);
   const problem = badAmount(cost) || Object.values(rates).some(badAmount) ? "Enter the costs as numbers, 0 or more." : needsUnfinished(needs.draft);
   const send = useSendOnce(async () => {
-    const body = needs.body();
     const given = amount(cost);
+    let body;
     try {
+      body = needs.rebase(await getTaskLsa(taskId)); // never an old list of tools over a newer one
       for (const [trade, rate] of Object.entries(rates)) if (rate !== "") await setTradeRate(trade, Number(rate));
       await ops.editTask(taskId, { ...body, ...(costChanged ? { cost: given } : {}) });
     } catch (e) {
@@ -82,6 +91,7 @@ export default function RcmTaskNeeds({ taskId, positionId, ops, readOnly = false
     setKept(given);
     setRates((now) => Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== rates[k])));
     setSaved((n) => n + 1);
+    if (body.resources?.tools !== undefined) onSaved?.();
     await read().catch(() => {}); // its cost worked out again
   }, changed && !problem);
   // Only what can't be saved is worth asking about on the way out: the rest is sent as the focus leaves it.

@@ -686,6 +686,7 @@ export function Details({
   // Link evidence… (step 3's Evidence): the evidence picker alone, in a small dialog.
   // {at}: a combination's member's own evidence (its index), or the decision's (at null).
   const [linkingEvidence, setLinkingEvidence] = useState(null);
+  const [toolsAt, setToolsAt] = useState(0); // a task's tools changed in one of the two places that hold them
   useEffect(() => setLinkingEvidence(null), [r.key]);
   // A failure mode's Rationale row (Derryn, 9 Nov 2026): its first line "Based on:" the
   // evidence as citations (the linked model, analysis, report or function notes, with Link… /
@@ -895,7 +896,8 @@ export function Details({
         {/* A task (the tree's fifth level): what it is and how often, what's done when its check
             finds it, its instructions, then its evidence, the failure modes it serves and what doing
             it needs (its LSA record, changed on the LSA tab). */}
-        {isTask && modeRow && <RcmTaskSections key={`${r.key}:task`} r={r} mode={modeRow} ops={ops} readOnly={readOnly} onSaid={said} basis={taskBasis} rows={whole.rows} />}
+        {isTask && modeRow && <RcmTaskSections key={`${r.key}:task`} r={r} mode={modeRow} ops={ops} readOnly={readOnly} onSaid={said} basis={taskBasis} rows={whole.rows}
+                                                 toolsAt={toolsAt} onTools={() => setToolsAt((n) => n + 1)} />}
         {isTask && (
           <section className="rw-sg rw-serves" aria-label="Serves">
             <StepLabel>Serves</StepLabel>
@@ -931,7 +933,8 @@ export function Details({
           </section>
         )}
         {isTask && <RcmTaskNeeds key={r.ref.task_id} taskId={r.ref.task_id} positionId={r.ref.task?.position_id || r.ref.position_id}
-                                 ops={ops} readOnly={readOnly} onLost={(why) => onSaid?.(`Cost and needs not saved: ${why}`, "error")} dirtyRef={dirtyRef} />}
+                                 ops={ops} readOnly={readOnly} onLost={(why) => onSaid?.(`Cost and needs not saved: ${why}`, "error")} dirtyRef={dirtyRef}
+                                 toolsAt={toolsAt} onSaved={() => setToolsAt((n) => n + 1)} />}
         {/* 3. The quieter things, last. */}
         {/* Which standard a failure breaches is where it sits in the tree (moved by drag or Move
             to…); said here only when the way up doesn't show it (a pinned branch, say). */}

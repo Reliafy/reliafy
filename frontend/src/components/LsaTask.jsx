@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import UiSection from "./ui/Section.jsx";
 import { CardHeader } from "./ui/Card.jsx";
 import { getTaskLsa, listMaintenanceParts, updateMaintenanceTask } from "../api.js";
-import { cleanSection, kindText, modeLine, num, sectionDraft } from "../lsaTab.js";
+import { cleanSection, kindText, modeLine, num, partLabel, sectionDraft } from "../lsaTab.js";
 import { whenText } from "../rcmWorksheet.js";
 import { formatCost, workspaceCurrency } from "../money.js";
 import { Link, useLocation } from "react-router-dom";
@@ -167,7 +167,6 @@ export default function LsaTask({ taskId, onBack, onChanged, backLabel = "← Al
   const kind = kindText({ ...t, kind: t.outcome });
   const when = t.on_event ? "" : whenText({ interval: t.interval, interval_unit: t.unit, trigger: t.trigger });
   const register = [...(data.parts || []), ...((parts || []).filter((p) => !(data.parts || []).some((q) => q.id === p.id)))];
-  const partLabel = (p) => `${p.part_number} ${p.name}`;
   return (
     <div className="lsa-task">
       {back}
@@ -228,7 +227,7 @@ export default function LsaTask({ taskId, onBack, onChanged, backLabel = "← Al
               render={(x, patch, i) => (
                 <>
                   <Cell label="Spare" className="lsa-wide"><TextInput list="lsa-parts" aria-label={`Spare, line ${i + 1}`} placeholder="Part number or name"
-                         value={x.part_id ? `${x.part_number ? `${x.part_number} ` : ""}${x.name}` : x.name} maxLength={200} onFocus={needParts}
+                         value={x.part_id ? partLabel(x) : x.name} maxLength={200} onFocus={needParts}
                          onChange={(e) => {
                            const hit = register.find((p) => partLabel(p) === e.target.value);
                            patch(hit ? { part_id: hit.id, name: hit.name, part_number: hit.part_number } : { part_id: "", name: e.target.value, part_number: "" });

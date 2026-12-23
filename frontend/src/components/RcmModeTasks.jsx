@@ -1048,7 +1048,7 @@ function TaskList({ r, lines, label, onPick, ops = null, can = false, onSaid = n
 // Based on, Serves and Logistics are the rows Details adds after them.
 //   r     the task's row; mode: its failure mode's row (the decision and the saves go through it)
 //   ops   the Explorer's ops (editTask, decide, set)
-export function RcmTaskSections({ r, mode, ops, readOnly = false, onSaid, basis = null, rows = null }) {
+export function RcmTaskSections({ r, mode, ops, readOnly = false, onSaid, basis = null, rows = null, toolsAt = 0, onTools = null }) {
   const t = r.ref.task || {};
   const outcome = r.ref.outcome || null;
   const d = mode?.ref.decision || null;
@@ -1146,7 +1146,7 @@ export function RcmTaskSections({ r, mode, ops, readOnly = false, onSaid, basis 
       {(outcome === "on_condition" || outcome === "failure_finding") && t.id && (
         <section className="rw-sg" aria-label="Outcome">
           <StepLabel>Outcome</StepLabel>
-          <div className="rw-sc rim-tcell"><TaskReading task={t} can={can} onSaid={onSaid} /></div>
+          <div className="rw-sc rim-tcell"><TaskReading task={t} can={can} onSaid={onSaid} toolsAt={toolsAt} onTools={onTools} /></div>
         </section>
       )}
       {canSupport(outcome) && t.id && mode?.ref.id && (
@@ -1175,8 +1175,9 @@ export function RcmTaskSections({ r, mode, ops, readOnly = false, onSaid, basis 
 // A check's outcome (Derryn, 23 Nov 2026): qualitative by default (pass or fail, found or not), or a
 // reading of a measuring point, an optional extra: "Add a measurement…" picks the point, then one
 // line, "Reads: Belt deflection, mm · Change…". Which instrument reads it is the LSA's (a tool line
-// naming the point, TaskNeeds), so this is the same record, set from here.
-function TaskReading({ task, can, onSaid }) {
+// naming the point, TaskNeeds), so this is the same record, set from here: `onTools` says it changed, and
+// `toolsAt` goes up when the tools were changed under Cost and needs.
+function TaskReading({ task, can, onSaid, toolsAt = 0, onTools = null }) {
   const [data, setData] = useState(null);
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState("");
@@ -1188,7 +1189,7 @@ function TaskReading({ task, can, onSaid }) {
     let on = true;
     getTaskLsa(task.id).then((d) => on && setData(d), () => on && setData({ failed: true }));
     return () => { on = false; };
-  }, [task.id, tick]);
+  }, [task.id, tick, toolsAt]);
   if (!data) return <Loading inline label="Reading…" />;
   if (data.failed) return null;
   const tools = data.task?.resources?.tools || [];
@@ -1201,11 +1202,13 @@ function TaskReading({ task, can, onSaid }) {
     setFailed(null);
     try {
       const chosen = made || (data.points || []).find((p) => p.id === pointId);
-      const kept = tools.filter((x) => !x.point_id);
+      const now = (await getTaskLsa(task.id)).task?.resources?.tools || []; // a tool added since stays
+      const kept = now.filter((x) => !x.point_id);
       const next = chosen ? [...kept, { name: chosen.name, qty: 1, note: "", point_id: chosen.id }] : kept;
       await updateMaintenanceTask(task.id, { resources: { tools: next } });
       setOpen(false);
       setTick((n) => n + 1);
+      onTools?.();
       onSaid?.(chosen ? `It reads ${chosen.name}.` : "It's pass or fail again.");
     } catch (e) {
       setFailed(saveErrorText(e, { offline: navigator.onLine === false }));

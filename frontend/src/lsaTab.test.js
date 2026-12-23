@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  TASK_COLUMNS, lsaColumns, cadenceFor, cadenceWords, cantJoin, cellText, daysLate, freeTasks, kindText, lateText, nextSort, nextVisit, ordinal, packageScope, parseSort, searchTasks, sortParam, sortTasks, tickAll, tickState, proposalBatch, proposalProblem, proposalRows, renameRow, toggleRow, visitRuleText, nthVisitsText, annualLsa, annualText, cleanSection, labourYear, labourYearText, countTitle, lsaCsv, lsaRollup, rollupLines, sectionDraft, partStart,
+  TASK_COLUMNS, lsaColumns, cadenceFor, cadenceWords, cantJoin, cellText, daysLate, freeTasks, kindText, lateText, nextSort, nextVisit, ordinal, packageScope, parseSort, searchTasks, sortParam, sortTasks, tickAll, tickState, proposalBatch, proposalProblem, proposalRows, renameRow, toggleRow, visitRuleText, nthVisitsText, annualLsa, annualText, cleanSection, labourYear, labourYearText, countTitle, lsaCsv, lsaRollup, rollupLines, sectionDraft, partLabel, partStart,
 } from "./lsaTab.js";
 
 const pkg = (over) => ({ id: "x", name: "X", status: "active", parent: null, task_count: 0, cadence: { text: "every Saturday" }, ...over });
@@ -349,4 +349,11 @@ test("a trade with no hours yet waits for them, where a task's needs are kept as
   assert.equal(needsUnfinished({ labour: [{ trade: "", people: "1", hours: "" }] }), null);
   assert.equal(needsUnfinished({ labour: [{ trade: "Fitter", people: "1", hours: "0" }] }), null);
   assert.equal(needsUnfinished(null), null);
+});
+
+test("a part's label has its number once", () => {
+  assert.equal(partLabel({ part_number: "PK-7", name: "Probe kit" }), "PK-7 Probe kit");
+  assert.equal(partLabel({ part_number: "PK-7", name: "PK-7" }), "PK-7"); // named by its number
+  assert.equal(partLabel({ part_number: "PK-7", name: "Probe kit PK-7" }), "Probe kit PK-7");
+  assert.equal(partLabel({ part_number: "", name: "Probe kit" }), "Probe kit");
 });

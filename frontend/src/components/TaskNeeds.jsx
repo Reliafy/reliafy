@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { listMaintenanceParts } from "../api.js";
-import { cleanSection, modeLine, money, num, partStart, sectionDraft } from "../lsaTab.js";
+import { modeLine, money, num, partLabel, partStart } from "../lsaTab.js";
+import { needsBody, needsSent, needsState, rebaseNeeds } from "../taskNeedsDraft.js";
 import { NewPartModal } from "./PartForms.jsx";
 import { workspaceCurrency } from "../money.js";
 import { Link, useLocation } from "react-router-dom";
@@ -19,45 +20,19 @@ import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
 // draft and gives the changed parts (needsBody) to the panel's Save, which sends them with the
 // rest of the task.
 
-const SECTIONS = ["labour", "tools", "spares", "consumables", "access", "method", "duration_hours"];
-
 // The draft of a task's needs, from getTaskLsa's answer (null until it has loaded): `body()` is what
 // changed (cleaned, as the server keeps it) for updateMaintenanceTask, or {} when nothing did.
+//   markSaved(sent)  what was just sent is what's kept now (a panel that saves as you go, RcmTaskNeeds)
+//   rebase(data)     a newer answer taken in under what's typed; gives the body to send against it
 export function useNeeds(data) {
-  const [draft, setDraft] = useState(null);
-  const [instructions, setInstructions] = useState("");
-  const [base, setBase] = useState(null);
-  useEffect(() => {
-    if (!data) { setDraft(null); return; }
-    const r = data.task.resources || {};
-    const d = Object.fromEntries(SECTIONS.map((k) => [k, sectionDraft(k, r)]));
-    setDraft(d);
-    setInstructions(data.task.instructions || "");
-    setBase({
-      ...Object.fromEntries(SECTIONS.map((k) => [k, JSON.stringify(cleanSection(k, d[k]))])),
-      instructions: data.task.instructions || "",
-    });
-  }, [data]);
-  const set = (key, value) => setDraft((d) => ({ ...d, [key]: value }));
-  const body = () => {
-    if (!draft || !base) return {};
-    const resources = {};
-    for (const k of SECTIONS) {
-      const clean = cleanSection(k, draft[k]);
-      if (JSON.stringify(clean) !== base[k]) resources[k] = clean;
-    }
-    return {
-      ...(Object.keys(resources).length ? { resources } : {}),
-      ...(instructions !== base.instructions ? { instructions } : {}),
-    };
-  };
-  // What was just sent is what's kept now, the draft left as it is (a line being typed stays): for a panel
-  // that saves as you go (RcmTaskNeeds).
-  const markSaved = (sent) => setBase((b) => b && ({
-    ...b, ...Object.fromEntries(Object.entries(sent.resources || {}).map(([k, v]) => [k, JSON.stringify(v)])),
-    ...("instructions" in sent ? { instructions: sent.instructions } : {}),
-  }));
-  return { draft, instructions, setInstructions, set, body, markSaved, ready: !!draft };
+  const [state, setState] = useState(null);
+  useEffect(() => { setState(needsState(data)); }, [data]);
+  const { draft = null, instructions = "" } = state || {};
+  const setInstructions = (value) => setState((x) => x && ({ ...x, instructions: value }));
+  const set = (key, value) => setState((x) => x && ({ ...x, draft: { ...x.draft, [key]: value } }));
+  const markSaved = (sent) => setState((x) => needsSent(x, sent));
+  const rebase = (newer) => { setState((x) => rebaseNeeds(x, newer)); return needsBody(rebaseNeeds(state, newer)); };
+  return { draft, instructions, setInstructions, set, body: () => needsBody(state), markSaved, rebase, ready: !!draft };
 }
 
 // The line under the heading: what is saved for the task now (its labour and parts are said in
@@ -193,7 +168,6 @@ export function SparesRows({ data, needs, disabled = false }) {
   // A spare typed by name has no price: its price is a part's, so it's made one here (the line's index).
   const [pricing, setPricing] = useState(null);
   const register = [...(data.parts || []), ...((parts || []).filter((p) => !(data.parts || []).some((q) => q.id === p.id)))];
-  const partLabel = (p) => `${p.part_number} ${p.name}`;
   const priceOf = (x) => [...register.map((p) => ({ part_id: p.id, unit_cost: p.unit_cost })), ...(data.task.resources?.spares || [])]
     .find((p) => p.part_id === x.part_id && p.unit_cost != null)?.unit_cost ?? null;
   return (
@@ -202,7 +176,7 @@ export function SparesRows({ data, needs, disabled = false }) {
             render={(x, patch, i) => (
               <>
                 <Cell label="Spare" className="lsa-wide"><TextInput list="lsa-parts" aria-label={`Spare, line ${i + 1}`} placeholder="Part number or name"
-                       value={x.part_id ? `${x.part_number ? `${x.part_number} ` : ""}${x.name}` : x.name} maxLength={200} disabled={disabled} onFocus={needParts}
+                       value={x.part_id ? partLabel(x) : x.name} maxLength={200} disabled={disabled} onFocus={needParts}
                        onChange={(e) => {
                          const hit = register.find((p) => partLabel(p) === e.target.value);
                          patch(hit ? { part_id: hit.id, name: hit.name, part_number: hit.part_number } : { part_id: "", name: e.target.value, part_number: "" });
