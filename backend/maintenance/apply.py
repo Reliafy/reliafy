@@ -51,7 +51,7 @@ EXCLUDED = {
     "positions.adopt_placements", "attachments.photo_link",
     "failure_modes.split_standard", "signals.add_snapshot", "signals.add_band", "signals.add_level", "signals.update_band",
     "signals.storage_cap", "products.build", "models.link", "positions.add_many",
-    "fitments.fit_empty",
+    "fitments.fit_empty", "approvals.answer", "approvals.withdraw",
 }
 
 #: Delete-type actions: the argument naming what goes, for the confirm check.

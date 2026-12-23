@@ -172,5 +172,11 @@ from backend.routers.maintenance.phone_upload import (
     create_photo_link, _link_or_none, _creator_may_write, _open_link, upload_page,
     open_document_link, _reserve, _by_link, _store_by_link, upload_by_link, answer_location,
 )
+from backend.routers.maintenance.approvals import (
+    approval_settings, approval_history, add_approval_group, save_approval_group, remove_approval_group,
+    add_approval_rule, save_approval_rule, remove_approval_rule, try_approval, set_stand_in, remove_stand_in,
+    approvals_waiting, approvals_about, list_approvals, get_approval, answer_approval, withdraw_approval,
+    ask_approval_again, retry_approved,
+)
 
 from backend.routers import maintenance_progression  # noqa: E402,F401  (adds its routes to the router)

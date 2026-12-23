@@ -113,7 +113,8 @@ def _local_user(request: Request | None) -> dict:
             raise HTTPException(status_code=403, detail="This page is out of date: reload it and try again.")
         if account.get("must_change_password") and not path.startswith("/api/auth/local/"):
             raise HTTPException(status_code=403, detail="Choose a new password first.")
-        if account.get("role") == "read_only" and read_only.changes_something(method, path):
+        if account.get("role") == "read_only" and read_only.changes_something(method, path) \
+                and not read_only.account_may(path):
             raise HTTPException(status_code=403, detail=read_only.READ_ONLY_MESSAGE)
     return local_accounts.user_of(account)
 

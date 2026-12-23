@@ -7,10 +7,11 @@ actions are the maintenance tool's ``<area>.<action>``; without, the function is
 (registry.py) reads this when the tool is registered.
 """
 from backend.maintenance.mcp_tables import (
-    ATTACHMENTS, FAILURE_MODES, FAILURE_REPORTS, FITMENTS, GET_KINDS, ITEMS, ITEM_CLASSES, LIST_KINDS, LOCATIONS,
+    APPROVALS, ATTACHMENTS, FAILURE_MODES, FAILURE_REPORTS, FITMENTS, GET_KINDS, ITEMS, ITEM_CLASSES, LIST_KINDS, LOCATIONS,
     MANUFACTURERS, MEASUREMENTS, PACKAGES, PARTS, POSITIONS, POSITION_MODELS, PRODUCTS, PROPOSALS, RCM, RELIABILITY,
     SIGNALS, SIGNAL_DATA, TASKS, TOPOLOGY, WORKSPACE, WORK_ORDERS,
 )
+from backend.maintenance.mcp_tools.actions.approvals import maintenance_approvals
 from backend.maintenance.mcp_tools.actions.attachments import maintenance_attachments
 from backend.maintenance.mcp_tools.actions.failure_modes import maintenance_failure_modes
 from backend.maintenance.mcp_tools.actions.failure_reports import maintenance_failure_reports
@@ -60,6 +61,7 @@ AREA_FUNCTIONS = (
     _area("maintenance_tasks", _WRITE, "Create and change scheduled tasks", maintenance_tasks, TASKS),
     _area("maintenance_proposals", _WRITE, "Accept or reject a proposed plan change", maintenance_proposals,
           PROPOSALS),
+    _area("maintenance_approvals", _WRITE, "Requests for approval", maintenance_approvals, APPROVALS),
     # ---- work
     _area("maintenance_work_orders", _WRITE, "Open, progress and close work orders", maintenance_work_orders,
           WORK_ORDERS),

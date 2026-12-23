@@ -64,7 +64,7 @@ def maintenance_guide(ctx: Context, topic: Annotated[Topic | None, Field(descrip
     classes (position classes vs item classes, taxonomies, manufacturers), conditions (what things are
     exposed to, inherited), structure (parts made of parts: BOMs, indenture levels, where used), failures
     (failure reports: from a report to its closure), products (design trees and the items built from
-    them), apply (many changes in one call: build a branch, bulk
+    them), approvals (a team's own rules on which changes wait, and for whom), apply (many changes in one call: build a branch, bulk
     edit, delete with confirm, undo). Read the one you need before a task you haven't done here yet."""
     m_for(ctx)  # Maintenance is on for this account
     pages = dict(mcp_guide.TOPICS)
@@ -234,7 +234,7 @@ def maintenance_get(kind: _choice(GET_KINDS), ctx: Context,
             "where_used": m.where_used, "function": m.function, "package": m.package,
             "failure_report": m.failure_report, "product": m.product,
             "design_rollup": m.design_rollup, "support_fit": m.fit_support,
-            "package_strategy": m.package_strategy}[kind]
+            "package_strategy": m.package_strategy, "approval": m.approval_request}[kind]
     return run(read, rid)
 
 
@@ -242,13 +242,15 @@ def maintenance_list(kind: _choice(LIST_KINDS), ctx: Context,
                      status: Annotated[Literal["open", "planned", "in_progress", "waiting", "closed", "cancelled",
                                                "pending", "accepted", "rejected", "superseded", "all", "active",
                                                "paused", "retired", "reported", "investigating",
-                                               "corrective_action", "verifying"] | None,
+                                               "corrective_action", "verifying", "approved", "sent_back",
+                                               "withdrawn"] | None,
                                        Field(description=(
                                            "work_orders: open (every one not done), planned, in_progress, "
                                            "waiting, closed or cancelled. proposals: pending (default), "
                                            "accepted, rejected, superseded or all. packages: active, paused, "
                                            "retired or all. failure_reports: open, one status, or all "
-                                           "(default)."))] = None,
+                                           "(default). approvals: waiting, approved, rejected, sent_back or "
+                                           "withdrawn."))] = None,
                      location_id: str | None = None,
                      item_class_id: Annotated[str | None, Field(description=(
                          "Only this item class or one inside it; 'none' for those with no class."))] = None,
@@ -286,6 +288,7 @@ def maintenance_list(kind: _choice(LIST_KINDS), ctx: Context,
     statuses = {"work_orders": ("open", "planned", "in_progress", "waiting", "closed", "cancelled"),
                 "proposals": ("pending", "accepted", "rejected", "superseded", "all"),
                 "packages": ("active", "paused", "retired", "all"),
+                "approvals": ("waiting", "approved", "rejected", "sent_back", "withdrawn"),
                 "failure_reports": ("open", "reported", "investigating", "corrective_action", "verifying",
                                     "closed", "rejected", "no_fault_found", "all")}
     if status is not None and status not in statuses[kind]:
@@ -319,6 +322,8 @@ def maintenance_list(kind: _choice(LIST_KINDS), ctx: Context,
         reader = _reader(_caller(ctx))
         return run(rcm_evidence.candidates, m, _db(), reader.read_owners, reader.hidden, position_id,
                    failure_mode_id, q or "", type or None, _d(limit, 100))
+    if kind == "approvals":
+        return run(m.approvals, status, _d(limit, 100))
     if kind == "products":
         return run(m.products)
     if kind == "product_items":

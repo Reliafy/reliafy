@@ -126,6 +126,19 @@ def _run_org(db, store, org: str, result: dict, dry_run: bool, email_service) ->
     result["emails"] += 1
 
 
+def _approval_reminders(db, store) -> int:
+    """Move on the requests for approval a leaver held up, and work out who is due a reminder. Each is
+    recorded on its request, which the app shows; none is emailed."""
+    reminded = 0
+    for org in store.orgs_with("ApprovalRequest"):
+        try:
+            m = Maintenance(store, org, "scheduler", limited=False, time_zone=time_zones.of_owner(db, org))
+            reminded += len(m.remind_approvals())
+        except Exception:  # noqa: BLE001 - one team's trouble mustn't stop the others'
+            logger.exception("approval reminders failed for %s", org)
+    return reminded
+
+
 def run(db, store, *, today: date | None = None, dry_run: bool = False) -> dict:
     """One daily run over every organisation with tasks."""
     from backend.services import email as email_service
@@ -144,6 +157,7 @@ def run(db, store, *, today: date | None = None, dry_run: bool = False) -> dict:
             logger.exception("maintenance daily run failed for %s", org)
             result["failed"] = result.get("failed", 0) + 1
     if not dry_run:
+        result["approval_reminders"] = _approval_reminders(db, store)
         # Field reports past their keep-until day: their content is deleted (captures.py).
         try:
             from backend.maintenance import runtime

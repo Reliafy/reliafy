@@ -161,6 +161,8 @@ GET_KINDS: Table = {
         k-th (deep_task_id), the cost a year now, the best interval and k, and running both to failure."""),
     "package_strategy": ("id", "", """id = a position. Every live top package on its asset, longest interval
         first: cadence, window and links (packages.set_overlap), with flags on the links. No dates."""),
+    "approval": ("id", "", """id = a request for approval (list.approvals): what it asks, its steps, who has
+        answered and who hasn't, and whether the change was made."""),
     "class_life_data": ("id", "unit", """id = a position class's name. Every fitment at every position of the
         class, pooled: x = days in service, c = 0 failed or 1 censored; rough dates add xl / xr (a failure is
         then c = 2, interval censored). unit = a counter's unit (hours, km) for lives by use; excluded lists
@@ -232,6 +234,8 @@ LIST_KINDS: Table = {
     "manufacturers": ("", "", "The manufacturer register: each maker, its aliases and how many items and parts."),
     "conditions": ("", "format", """The condition register as a tree, with where each is applied (format json or
         csv: for import)."""),
+    "approvals": ("", "status limit", """A team's requests for approval, newest first, or those with one status:
+        waiting, approved, rejected, sent_back, withdrawn."""),
     "photos": ("target_id", "", "The photos of a position, location, item or work order (ids, captions, dates)."),
     "proposals": ("", "status", """Changes the non-repairable models propose (a task's interval, or retiring a task),
         each with its reason; status pending (default), accepted, rejected, superseded or all. Show them to the
@@ -543,6 +547,12 @@ PROPOSALS: Table = {
     "accept": ("proposal_id", "note", """Apply a change the non-repairable models proposed (maintenance list.proposals
         ). Only when the user says so."""),
     "reject": ("proposal_id", "note", "Turn a proposed change down, optionally saying why."),
+}
+
+APPROVALS: Table = {
+    "answer": ("request_id answer", "text", """Approve, reject or send back a request. Always refused here: only a
+        person signed in to the app can answer (guide topic approvals)."""),
+    "withdraw": ("request_id", "reason", "Take back a request of yours that's still waiting."),
 }
 
 WORK_ORDERS: Table = {
@@ -950,6 +960,7 @@ TABLES: dict[str, tuple[str, Table]] = {
     "maintenance_positions": ("action", POSITIONS), "maintenance_fitments": ("action", FITMENTS),
     "maintenance_items": ("action", ITEMS), "maintenance_failure_modes": ("action", FAILURE_MODES),
     "maintenance_tasks": ("action", TASKS), "maintenance_proposals": ("action", PROPOSALS),
+    "maintenance_approvals": ("action", APPROVALS),
     "maintenance_work_orders": ("action", WORK_ORDERS), "maintenance_packages": ("action", PACKAGES),
     "maintenance_failure_reports": ("action", FAILURE_REPORTS), "maintenance_products": ("action", PRODUCTS),
     "maintenance_measurements": ("action", MEASUREMENTS), "maintenance_signals": ("action", SIGNALS),

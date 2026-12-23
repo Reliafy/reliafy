@@ -48,6 +48,7 @@ FAILED = {
     "maintenance_overview": "Couldn't load your maintenance work.",
     "rcm_rollup": "Couldn't load the RCM.",
     "maintenance_recent": "Couldn't load your recent maintenance work.",
+    "approvals": "Couldn't load what waits for your approval.",
 }
 
 
@@ -78,6 +79,8 @@ def _parts(session, ctx: AccessCtx, maintenance_on: bool, rcm=None, horizon_days
             session, ctx, maintenance_router.maintenance(ctx), rcm=rcm_read())
         # The packages and tasks this viewer changed lately, for Recent.
         parts["maintenance_recent"] = lambda: recent_work(maintenance_router.maintenance(ctx), ctx.uid)
+        # The requests waiting for this person's answer: "Waiting for me".
+        parts["approvals"] = lambda: maintenance_router.maintenance(ctx).approvals_waiting_for_me()
     return parts
 
 
