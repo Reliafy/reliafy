@@ -6,10 +6,17 @@
 // explains a Weibull's shape). In each group the guides whose title or task
 // match come first, then those that match in their text only. Groups left with
 // no guide drop out; nothing typed keeps every group as it was.
+// A word of three letters or fewer counts at the start of a word only ("a" is in every guide, "pro" in
+// "improve"), and guides with every word whole in their title lead ("pro plan" before "Products").
 export function filterGuideGroups(groups = [], query = "") {
   const words = String(query || "").toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return groups;
-  const all = (text) => words.every((w) => text.includes(w));
+  const starts = words.map((w) => (/^[a-z]{1,3}$/.test(w) ? new RegExp(`\\b${w}`) : null));
+  const all = (text) => words.every((w, i) => (starts[i] ? starts[i].test(text) : text.includes(w)));
+  const whole = (g) => {
+    const title = String(g.title || "").toLowerCase().split(/[^a-z0-9]+/);
+    return words.every((w) => title.includes(w));
+  };
   return groups
     .map((group) => {
       const head = [];
@@ -19,7 +26,7 @@ export function filterGuideGroups(groups = [], query = "") {
         if (all(named)) head.push(g);
         else if (all(`${named} ${String(g.body || "").toLowerCase()}`)) body.push(g);
       }
-      return { ...group, items: [...head, ...body] };
+      return { ...group, items: [...head.filter(whole), ...head.filter((g) => !whole(g)), ...body] };
     })
     .filter((group) => group.items.length > 0);
 }

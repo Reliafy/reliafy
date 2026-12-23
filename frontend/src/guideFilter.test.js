@@ -76,3 +76,12 @@ test("the ? opens the page's guide: its own first, else the longest related link
   assert.equal(guideForPath(guides, "/home", "", "rbds"), "rbds");
   assert.equal(guideForPath(guides, "/models/new", "", "gone"), "first");
 });
+
+test("a short word counts at a word's start, and whole words in the title lead", () => {
+  const group = { category: "", items: [
+    { slug: "products", title: "Products and improvements", task: "", body: "" },
+    { slug: "ends", title: "What you keep if your Pro plan ends", task: "", body: "" },
+    { slug: "improve", title: "Improve a design", task: "", body: "" },
+  ] };
+  assert.deepEqual(filterGuideGroups([group], "pro")[0].items.map((g) => g.slug), ["ends", "products"]);
+});

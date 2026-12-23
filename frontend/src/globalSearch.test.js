@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   contextLine, featureHref, featureList, flatResults, highlight, matchTier, mergeGroups, moveActive, near,
   searchFeatures, searchGuides, SYNONYMS,
+  noRecordsLine,
 } from "./globalSearch.js";
 import { flatEntries, liveEntries } from "./navigation.js";
 import { OFFERED_TABS } from "./explorerTabs.js";
@@ -162,4 +163,13 @@ test("a tab only an item class has says so in its context line", () => {
   assert.equal(tabs.find((f) => f.tab === "rcm").context, "Tab in the Explorer, on an asset");
   // Tabs switched off (Parts and stock, Classes) aren't offered at all.
   assert.ok(!tabs.some((f) => f.tab === "parts" || f.tab === "classes"));
+});
+
+test("a single letter isn't marked in every word, and nothing saved here is said", () => {
+  assert.deepEqual(highlight("Share with a client", "Client A").filter((p) => p.hit).map((p) => p.text), ["client"]);
+  assert.deepEqual(highlight("Bay A", "a").filter((p) => p.hit).map((p) => p.text), ["a", "A"]);
+  const guides = [{ kind: "guide", results: [{ id: "g" }] }];
+  assert.equal(noRecordsLine([], guides, "Client A", "Client B"), "Nothing saved in Client B matches “Client A”.");
+  assert.equal(noRecordsLine([{ kind: "data", results: [{ id: "d" }] }], guides, "Client A", "Client B"), "");
+  assert.equal(noRecordsLine([], [], "zzz", "Client B"), ""); // "Nothing matches" has its own line
 });

@@ -8,7 +8,8 @@ import { useAppConfig } from "../ConfigProvider.jsx";
 import { useRoles } from "../RolesProvider.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import {
-  contextLine, featureHref, featureList, flatResults, highlight, mergeGroups, moveActive, recentGroup, searchFeatures, searchGuides,
+  contextLine, featureHref, featureList, flatResults, highlight, mergeGroups, moveActive, noRecordsLine, recentGroup, searchFeatures,
+  searchGuides,
 } from "../globalSearch.js";
 import { placeOf } from "../pageTitle.js";
 import { pagesOpened } from "../recentOpened.js";
@@ -94,6 +95,7 @@ function SearchDialog({ onClose }) {
     if (!words) return recentGroup(pagesOpened(workspace), pathname, placeOf);
     return mergeGroups(server.q === words ? server.groups : [], searchFeatures(features, words), searchGuides(guides, words));
   }, [words, server, features, workspace, pathname]);
+  const none = waiting || server.error ? "" : noRecordsLine(server.groups, groups, words, activeTeam?.name || "your personal workspace");
   const flat = useMemo(() => flatResults(groups), [groups]);
   useEffect(() => setActive(0), [words]);
   const shown = Math.min(active, Math.max(flat.length - 1, 0));
@@ -165,6 +167,7 @@ function SearchDialog({ onClose }) {
         {words && !waiting && !flat.length && !server.error && (
           <p className="gsearch-hint text-muted sm" role="status">Nothing matches “{words}”. Try fewer words, or another spelling.</p>
         )}
+        {none && <p className="gsearch-hint text-muted sm" role="status">{none}</p>}
         <div id={listId} role="listbox" aria-label="Search results">
           {groups.map((g, gi) => (
             <div key={g.kind} role="group" aria-labelledby={`${listId}-g${gi}`} className="gsearch-group">

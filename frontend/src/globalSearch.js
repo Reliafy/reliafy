@@ -121,7 +121,7 @@ export const SYNONYMS = {
   "/api-docs/cli": ["cli", "command line"],
   "/api-docs/mcp": ["mcp", "claude", "agent tools"],
   "/changes": ["history", "activity", "audit"],
-  "/billing": ["upgrade", "price", "pricing", "plan", "pro", "invoice", "subscription"],
+  "/billing": ["upgrade", "price", "pricing", "plan", "pro", "invoice", "subscription", "cancel", "downgrade", "free plan"],
   "tab:rcm": ["rcm", "failure modes", "functions", "decisions"],
   "tab:fmea": ["fmea", "fmeca", "criticality", "rpn", "failure modes"],
   "tab:maintenance": ["maintenance tasks", "tasks", "pm", "work packages", "packages", "lsa", "logistic support analysis", "consumables", "spares for the year", "maintenance forecast"],
@@ -279,6 +279,14 @@ export function recentGroup(opened = [], pathname = "", place = () => "", limit 
   return results.length ? [{ kind: "recent", label: "Opened lately", results, total: results.length }] : [];
 }
 
+// Said over pages and guides when none of the workspace's own records match: without it, a search for
+// another client's name shows guides and never says that nothing saved here has it. "" when some do,
+// or when nothing at all matches (that has its own line).
+export function noRecordsLine(server = [], groups = [], q = "", workspace = "") {
+  if (!q || !groups.length || server.some((g) => g.results?.length)) return "";
+  return `Nothing saved in ${workspace || "this workspace"} matches “${q}”.`;
+}
+
 // Every result in panel order, each with its group's index ({group, result, index}).
 export function flatResults(groups) {
   const out = [];
@@ -308,7 +316,9 @@ export function moveActive(groups, active, key, shift = false) {
 // `text` cut where the words typed are, for highlighting: [{text, hit}].
 export function highlight(text, q) {
   const s = String(text ?? "");
-  const words = queryWords(q).sort((a, b) => b.length - a.length);
+  const typed = queryWords(q).sort((a, b) => b.length - a.length);
+  // "Client A": the "a" of every word would be marked, so a single letter is only when it's all there is.
+  const words = typed.some((w) => w.length > 1) ? typed.filter((w) => w.length > 1) : typed;
   if (!words.length || !s) return [{ text: s, hit: false }];
   const low = s.toLowerCase();
   const marks = new Array(s.length).fill(false);
