@@ -32,9 +32,9 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
       await expect(run).toBeVisible({ timeout: 30_000 });
       await run.click();
       await expect(answer).toContainText(over, { timeout: 90_000 });
-      await expect(answer).toContainText("Any one of the 32 (Unit 1 to Unit 32)");
+      await expect(answer).not.toContainText("Weakest link"); // all 32 are alike: none of them is
     }
-    await expect(answer).toContainText(/1\.\d+%.*h down in that time/);
+    await expect(answer).toContainText(/1\.\d+%.*days down in that time/);
     await expect(answer).not.toContainText("down per year");
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/rbd-crews-${width}.png` });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);

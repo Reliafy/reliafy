@@ -183,7 +183,7 @@ export function AtTimeAnswer({ at, unit, fromNow, safety = false }) {
               value: <b>{pctOf(r.mission_availability)}</b>,
             },
             r.expected_failures != null && {
-              label: `Failures by ${formatNumber(r.t, { sig: 4 })}${u}`,
+              label: `Times the system fails by ${formatNumber(r.t, { sig: 4 })}${u}`,
               value: <><b title={expectedTitle(r.expected_failures)}>{formatExpected(r.expected_failures)}</b> expected</>,
             },
             r.downtime != null && {

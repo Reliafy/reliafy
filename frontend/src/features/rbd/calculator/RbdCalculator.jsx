@@ -41,6 +41,7 @@ import { AsOfToggle, AsOfPanel, CalculateAction, ReliabilityInputs, WindowContro
 import { autoWindowText, covNodesOf, currentStatePayload, presetAt, stateBlocksOf, windowLabelOf } from "./calcInputs.js";
 import LastRun from "./LastRun.jsx";
 import { shownAnswer } from "./shownAnswer.js";
+import { quickExact } from "./quickExact.js";
 import { useAnswerBefore } from "./useAnswerBefore.js";
 import { LastAnswer, beforeFigure } from "./BeforeAnswer.jsx";
 import { askedOf, keepAsked } from "../../../calcMemory.js";
@@ -304,8 +305,8 @@ export default function RbdCalculator({
                 simulate: simulate || force || quick,
                 quick,
                 currentState: now,
-                // Keep large diagrams' exact figures once asked for.
-                exact: exact || result?.exact?.status === "ok",
+                // Asked for unasked where they're quick (quickExact.js); a large diagram's are kept once asked for.
+                exact: exact || quickExact(graph) || result?.exact?.status === "ok",
                 runToken: token,
                 times: atTimeSent != null ? [atTimeSent] : null,
               }

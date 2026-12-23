@@ -24,7 +24,7 @@ import ColumnTip from "../../../components/ui/ColumnTip.jsx";
 import Card from "../../../components/ui/Card.jsx";
 import Button from "../../../components/ui/Button.jsx";
 import MethodTag from "../../../components/MethodTag.jsx";
-import { chanceText, chanceTitle, pctOf, headline, hoursText, weakestLink, methodLine, noDowntimeText, simulatedWindow, windowDownUp, windowWords, startChanceText, downPerYear, plainWhy, crewWork, routeLine, runningCost, downInWindow } from "./availabilityText.js";
+import { chanceText, chanceTitle, pctOf, headline, downText, weakestLink, methodLine, noDowntimeText, simulatedWindow, windowDownUp, windowWords, startChanceText, downPerYear, plainWhy, crewWork, routeLine, runningCost, downInWindow } from "./availabilityText.js";
 import { DowntimeBars, AvailabilityChart, SimulatedChart } from "./AvailabilityCharts.jsx";
 import { AnswerCard, SifAnswer, AtTimeAnswer } from "./AvailabilityAnswers.jsx";
 import { SimulationActions, QuickTag } from "./SimulationActions.jsx";
@@ -130,10 +130,15 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
   const { a, over, played, horizonOn, method: headMethod } = headline(result, unit, windowLabel);
   // Down per year from the long-run availability, never a short window's (#1139).
   const downHours = downPerYear({ steady: played?.longRun ? a : steady, hpu });
-  const downYear = downHours != null ? hoursText(downHours) : null;
+  const downYear = downHours != null ? downText(downHours, unit) : null;
   const downYearWords = steady != null && over !== "in the long run" ? " in the long run" : "";
   // A simulated window says its own hours down, never a year's.
   const inWindow = played?.window ? downInWindow({ availability: a, window: played.window, hpu }) : null;
+  // A window was chosen and its own figure waits to be asked for (a large diagram): said under the long run's, with the way to it.
+  const windowDue = !!windowLabel && !safety && !simulatedOnly && !horizonOn && exact?.status === "on_request" && !!onCompute;
+  const askExact = (
+    <Button size="sm" onClick={onCompute} disabled={busy === "exact"}>{busy === "exact" ? "Calculating…" : "Calculate exact figures"}</Button>
+  );
   const noStop = exact?.no_stoppage || null;
   // Blocks that may not start when the window starts (a generator 98% to start): counted once, at its start.
   const starts = startChanceText(exact?.start_chance || result.start_chance);
@@ -178,7 +183,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
     const d = top.lever.effect?.availability;
     const base = top.of === "window" ? exact?.mission_availability : steady;
     if (d != null && Number.isFinite(d)) {
-      const yearGain = hpu ? hoursText(Math.abs(d) * 8760) : null;
+      const yearGain = hpu ? downText(Math.abs(d) * 8760, unit) : null;
       best = (
         <>
           <b>{top.lever.block}</b>: {top.lever.change || top.lever.name}
@@ -244,11 +249,15 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
               {!(result.quick && simulatedOnly) && <MethodTag method={headMethod} />}
               <span className="text-muted sm">
                 {over}{simRange && <> · {simRange}</>}{downYear && <> · ≈ {downYear} down per year{downYearWords}</>}
-                {inWindow != null && <> · ≈ {hoursText(inWindow)} down in that time</>}
+                {inWindow != null && <> · ≈ {downText(inWindow, unit)} down in that time</>}
               </span>
               {result.quick && simulatedOnly && <QuickTag />}
             </span>
           ),
+        },
+        windowDue && {
+          label: `Over the ${fromNow ? "next" : "first"} ${windowWords(null, unit, windowLabel)}`,
+          value: <>{askExact}<span className="text-muted sm"> Not worked out yet: {formatCount(exact.n_blocks)} blocks take from several seconds to a minute or so.</span></>,
         },
         beforeRow(before),
         played?.missing && {
@@ -268,7 +277,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
         crewRow,
         // Out to the horizon: what the window holds besides its average (exact, so no range).
         horizonOn && exact.expected_failures != null && {
-          label: `Failures ${over}`,
+          label: `Times the system fails ${over}`,
           value: <><b title={expectedTitle(exact.expected_failures)}>{formatExpected(exact.expected_failures)}</b> expected</>,
         },
         // The chance of no stoppage at all (#936): exact where the structure allows, else why only the simulation gives it.
@@ -286,7 +295,7 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
           label: `No stoppage ${over}`,
           value: (
             <>
-              <span className="text-muted">{noStop.reason}</span>
+              <span className="text-muted">{plainWhy(noStop.reason)}</span>
               {!hasSim && <SimulationActions {...simulateProps} />}
             </>
           ),
@@ -380,8 +389,8 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
     },
     fromNow && { label: "Lowest A(t)", value: pctOf(exact.availability_min) },
     noStop?.status === "ok" && { label: `Chance of no stoppage (${fromNow ? "next" : "first"} ${span})`, value: chanceText(noStop.value) },
-    { label: "Expected failures", value: formatExpected(exact.expected_failures), title: expectedTitle(exact.expected_failures) },
-    { label: "Expected outages", value: formatExpected(exact.expected_outages), title: expectedTitle(exact.expected_outages) },
+    { label: "Expected system failures", value: formatExpected(exact.expected_failures), title: expectedTitle(exact.expected_failures) },
+    { label: "Expected system outages", value: formatExpected(exact.expected_outages), title: expectedTitle(exact.expected_outages) },
     { label: "Expected downtime", value: windowDownUp(exact.window, exact.downtime, unit).down },
     exact.cost && { label: "Expected cost", value: formatNumber(exact.cost.mean) },
   ].filter(Boolean) : [];
@@ -412,14 +421,12 @@ export function AvailabilityView({ result, unit, graph = null, onSimulate = null
       {/* No exact figures over time: said once, by the answer card or the
           simulated chart, unless the exact ones are there to be asked for (with the crews' queue too
           large to solve, asking gives none). */}
-      {exact && !(simulatedOnly && result.repair_crews?.limited && result.long_run_method?.route === "refused") && (exact.status === "on_request" || (exact.status !== "ok" && exact.status !== "simulation_only" && !needsSim && exact.message)) && (
+      {exact && !windowDue && !(simulatedOnly && result.repair_crews?.limited && result.long_run_method?.route === "refused") && (exact.status === "on_request" || (exact.status !== "ok" && exact.status !== "simulation_only" && !needsSim && exact.message)) && (
         <Card className="note rbd-exact-note" role="status">
           <p className="m-0">{exact.message}</p>
           {exact.status === "on_request" && onCompute && (
             <div className="rbd-upgrade-actions">
-              <button type="button" onClick={onCompute} disabled={busy === "exact"}>
-                {busy === "exact" ? "Calculating…" : "Calculate exact figures"}
-              </button>
+              {askExact}
             </div>
           )}
         </Card>

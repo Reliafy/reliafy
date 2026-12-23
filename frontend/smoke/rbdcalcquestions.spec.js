@@ -31,7 +31,7 @@ test("the repairable calculator answers out to a horizon and at a time", async (
     const at = page.locator(".rbd-at-time").first();
     await expect(at).toContainText("90.95", { timeout: 30_000 });
     await expect(at).toContainText("Exact");
-    await expect(page.locator(".rbd-answer").first()).toContainText(/Failures over the first 200/);
+    await expect(page.locator(".rbd-answer").first()).toContainText(/Times the system fails over the first 200/);
     await shot(page, `rbd-calc-questions-${width}`);
     expect(await sideways(page)).toBeLessThanOrEqual(1);
   }
