@@ -77,7 +77,10 @@ test("a target needs its mission time as soon as one block has no life yet", () 
   const shot = { id: "a", type: "component", data: { model: { kind: "per_demand", reliability: 0.98, demands: 1 } } };
   const ends = [{ id: "input", type: "input" }, { id: "output", type: "output" }, { id: "k", type: "knode", data: {} }];
   assert.equal(needsNoTime([...ends, shot, { id: "a2", type: "component", data: { repeat_of: "a" } }]), true);
-  for (const blank of [{ type: "component", data: { label: "B" } }, { type: "subsystem", data: {} }, { type: "standby", data: { units: [{}, {}] } }]) {
+  // As the builder adds them: a load-sharing block keeps its number of units in ``units``.
+  for (const blank of [{ type: "component", data: { label: "B" } }, { type: "subsystem", data: { rbd: null } },
+    { type: "standby", data: { model: null, spares: 1, cold: true, standbyModel: null } },
+    { type: "loadshare", data: { model: null, load: "", units: 2, k: 1 } }]) {
     assert.equal(needsNoTime([...ends, shot, { id: "b", ...blank }]), false);
   }
   assert.equal(needsNoTime([...ends, shot, { id: "b", type: "component", data: { model: { distribution_id: "weibull" } } }]), false);

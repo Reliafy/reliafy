@@ -816,6 +816,21 @@ test("targets for a diagram with no block data", async ({ page, problems }) => {
   await time.fill("500");
   await page.getByRole("button", { name: "Allocate" }).click();
   await expect(page.locator(".rbd-targets-result tbody tr", { hasText: "Component 2" })).toContainText(/\d{2,3},\d00/);
+  // Both fixed: no time to ask for. A load-sharing block with nothing set brings it back.
+  await page.getByRole("tab", { name: "Builder" }).click();
+  await page.locator(".react-flow__node-component").nth(1).dblclick();
+  await page.getByRole("dialog").getByText("Fixed reliability", { exact: true }).click();
+  await page.getByRole("textbox", { name: /^Chance it works/ }).fill("99.8%");
+  await page.getByRole("dialog").getByRole("button", { name: "Save block" }).click();
+  await page.getByRole("tab", { name: "Targets" }).click();
+  await expect(page.getByRole("button", { name: "Allocate" })).toBeVisible();
+  await expect(time).toHaveCount(0);
+  await page.getByRole("tab", { name: "Builder" }).click();
+  await page.getByRole("button", { name: "Add block" }).click();
+  await page.locator(".ovm-item", { hasText: /^Load-sharing/ }).click();
+  await expect(page.locator(".react-flow__node-loadshare")).toHaveCount(1);
+  await page.getByRole("tab", { name: "Targets" }).click();
+  await expect(time).toBeVisible();
   await expectHealthy(page, problems, { label: "targets with no block data" });
 });
 

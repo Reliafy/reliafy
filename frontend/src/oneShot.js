@@ -20,8 +20,7 @@ export function sameAtAnyTime(nodes) {
 }
 
 // A block still to be filled in: no life, and no diagram chosen for a sub-system.
-export const isBlank = (n) => !["input", "output", "knode"].includes(n.type) && !n.data?.repeat_of && !n.data?.model && !n.data?.rbd
-  && !(n.data?.units || []).some((u) => u?.model);
+export const isBlank = (n) => !["input", "output", "knode"].includes(n.type) && !n.data?.repeat_of && !n.data?.model && !n.data?.rbd;
 
 // Whether a target for the whole system needs no time beside it. Stricter than sameAtAnyTime: a block with
 // no life yet may be given one that depends on the time, and its target is asked for as a mean life over it.
