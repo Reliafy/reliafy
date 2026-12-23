@@ -18,6 +18,11 @@ import { explorerPath } from "./assetTree.js";
 import { TEST_PLAN_TABS, TEST_PLANNING_PATH } from "./testPlanning.js";
 import { formatDate } from "./dates.js";
 
+// The words people use for one of Test planning's tabs, beside the page's own.
+const TEST_PLAN_WORDS = {
+  growth: ["growth plan", "growth curve", "growth test", "planned growth", "duane", "crow-amsaa", "mil-hdbk-189", "target mtbf", "hours to reach an mtbf"],
+};
+
 // ---- ranking (the server's, word for word) --------------------------------------------------
 
 const SPLIT = /[\s›/,;:()[\]·|]+/;
@@ -205,7 +210,7 @@ export function featureList({ live = [], has = {}, billing = false, team = false
   }
   if (seen.has("/strategy")) {
     for (const t of TEST_PLAN_TABS.slice(1)) {
-      add({ label: t.label, path: t.path, context: "Strategy › Test planning", words: ["test planning", "test plan"] });
+      add({ label: t.label, path: t.path, context: "Strategy › Test planning", words: ["test planning", "test plan", ...(TEST_PLAN_WORDS[t.id] || [])] });
     }
   }
   // Home's "Critical spares short" card is there with Maintenance alone.

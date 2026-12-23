@@ -230,7 +230,9 @@ data can't support says why instead, with no Try again.
 You can also build one **from parameters**, with no data: type α and β, or
 choose **MTBF and growth rate** to enter a growth plan the way it's usually
 written. A first phase of 200 hours averaging 120 hours between failures, growing
-at 0.35, is α 91.15 and β 0.65: an MTBF of 324 hours at 1,000 hours of test.
+at 0.35, is α 91.14 and β 0.65: an MTBF of 324 hours at 1,000 hours of test.
+[Test planning › Reliability growth](/strategy/test-planning/growth) writes the same plan
+from a target MTBF: the test time it takes, drawn as it is typed, and saved as a model.
 
 ![Mapping a repair history and choosing a growth model](/guides/img/recurrent-01-new.png)
 
