@@ -140,7 +140,10 @@ adding positions one by one.
    (with its serial, part number and **Installed on** date) if you know them.
    A newly fitted item needs its **Installed on**: a date, a month or a year,
    or `unknown` when nobody knows. A blank one is refused, so an old part
-   never goes in as new today.
+   never goes in as new today. If what you have is how far or how long it has
+   run since it was fitted, leave **Installed on** blank and give that instead:
+   its unit in **Counter** (`km`) and the figure in **Reading** (`357940`), which
+   is then its age.
    A row's parent must be in the file or already in Reliafy.
 3. Choose **Import from Excel…** in the same menu
    and pick the file. Reliafy checks every row first and shows what will

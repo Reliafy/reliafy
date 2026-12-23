@@ -49,7 +49,7 @@ test("a life in km: spares by the duty's km a week, and one line where nothing s
   const fleet = await postOk(request, `${M}/positions`, { name: `Class fleet ${tag}` });
   const model = await life(request, `Door engine life ${tag}`, "Kilometres", 900000, 2.2);
   for (let n = 1; n <= 5; n += 1) {
-    const p = await postOk(request, `${M}/positions`, { name: `Door engine D0${n} ${tag}`, parent_id: fleet.id });
+    const p = await postOk(request, `${M}/positions`, { name: `Door engine D0${n} ${tag}`, parent_id: fleet.id, position_class: `Door engine ${tag}` });
     await postOk(request, `${M}/positions/${p.id}/fit`, { new_item: { name: `Engine ${n} ${tag}` }, on: "2024-11-05" });
     await postOk(request, `${M}/positions/${p.id}/models`, { model_type: "model", model_id: model });
   }
@@ -68,5 +68,51 @@ test("a life in km: spares by the duty's km a week, and one line where nothing s
   await expect(page.locator(".ft-result")).toContainText("Km from the operating plan (All the time; about 3,220 km a week");
   await expect(page.locator(".ft-result .stat", { hasText: "Like items to replace failures" })).toContainText("90% two-sided");
   await expect(gaps).not.toContainText("5 positions");
+  // A chart of the failures each month, over the months folded: the failures first, then the km, never the hours.
+  await expect(page.getByRole("img", { name: /Failures expected each month/ })).toBeVisible();
+  await page.getByText("By month", { exact: true }).click();
+  const months = page.locator("table", { has: page.getByRole("columnheader", { name: "Distance, each" }) });
+  await expect(months.getByRole("columnheader")).toHaveText(["Month", "Failures", "Distance, each", "Tasks", "Labour hours", "Planned", "Unplanned"]);
+  await expect(months.locator("tfoot")).toContainText("km");
+  // A window from later on: cut out of the forecast from today, the old answer put away while it's worked out.
+  const like = page.locator(".ft-result .stat", { hasText: "Like items to replace failures" });
+  const later = new Date(Date.now() + 200 * 86400000).toISOString().slice(0, 10);
+  await page.getByLabel("The window's first day").fill(later);
+  await expect(page.locator(".ft-result")).toContainText("counting only what falls inside it", { timeout: 30_000 });
+  const cut = Number((await like.locator(".v").innerText()).replace(/[^\d.]/g, ""));
+  await page.getByRole("checkbox", { name: "Take every item fitted today as working when the window starts" }).check();
+  await expect(page.locator(".ft-result")).toContainText("taken to be working then", { timeout: 30_000 });
+  expect(Number((await like.locator(".v").innerText()).replace(/[^\d.]/g, ""))).toBeGreaterThan(cut);
+  // What if the timetable changed: the km a week can be tried there.
+  await page.getByLabel("The window's first day").fill(new Date().toISOString().slice(0, 10));
+  await page.getByText("Operating plan: what if", { exact: true }).click();
+  await page.getByRole("textbox", { name: "How much" }).or(page.getByRole("spinbutton", { name: "How much" })).fill("4000");
+  await page.getByRole("button", { name: "Compare" }).click();
+  await expect(page.getByRole("row", { name: /Distance, each/ }).first()).toContainText("+", { timeout: 30_000 });
+  // The class of those positions: which life they carry, and the way to that forecast.
+  await open(page, `/forecasts?class=${encodeURIComponent(`Door engine ${tag}`)}`);
+  const card = page.locator(".class-forecast-open");
+  await expect(card).toContainText("5 of 5 positions", { timeout: 30_000 });
+  await card.getByRole("link", { name: "Failures and spares" }).click();
+  await expect(page).toHaveURL(new RegExp(`/forecasts/spares\\?from=position:${fleet.id}`));
+  await expect(page.locator(".ft-lines")).toContainText("5 positions", { timeout: 30_000 });
+  await expectHealthy(page, problems);
+});
+
+test("a use a week with nothing said of when it runs: why Save is greyed, beside it", async ({ page, request, problems }) => {
+  const tag = `op${Date.now()}`;
+  const fleet = await postOk(request, `${M}/positions`, { name: `Units ${tag}` });
+  await page.setViewportSize({ width: 400, height: 900 });
+  await open(page, `/asset-register/explorer?root=${fleet.id}&sel=${fleet.id}&arrange=positions&tab=operations&plan=${fleet.id}`);
+  const row = page.locator(".op-actions", { has: page.getByRole("button", { name: "Save" }) });
+  await expect(row).toContainText("Pick how it runs, at the top, to save.", { timeout: 30_000 });
+  await expect(row.getByRole("button", { name: "It runs all the time" })).toHaveCount(0);
+  await page.getByLabel("How much").fill("3220");
+  await page.getByLabel("Unit, such as km or cycles").fill("km");
+  await expect(row.getByRole("button", { name: "Save" })).toBeDisabled();
+  await row.getByRole("button", { name: "It runs all the time" }).click();
+  await row.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("About 3,220 km a day").first()).toBeVisible({ timeout: 30_000 });
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
   await expectHealthy(page, problems);
 });

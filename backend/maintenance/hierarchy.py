@@ -963,10 +963,14 @@ class _Plan:
                                                  "items (move it in the app).")
                     r.bad = True
                     continue
+            if not it["installed_on"] and r.counter and r.counter.get("value") is not None:
+                # No date, but what it has run since it was fitted (a km a door engine): that's its age.
+                it["installed_on"] = UNKNOWN_TEXT
             if not it["installed_on"]:
                 self.problem(HIERARCHY, r.n, f"Installed on is blank for {it['item'] or it['item_id']}: give the "
                                              "date it went in (2024-03-15, or 2024-03 or 2024 if that's all that's "
-                                             "known), or write unknown. Left blank it would count as new today.")
+                                             "known), or what it has run since then (its unit in Counter, the figure "
+                                             "in Reading), or write unknown. Left blank it would count as new today.")
                 r.bad = True
                 continue
             unknown = it["installed_on"] == UNKNOWN_TEXT
