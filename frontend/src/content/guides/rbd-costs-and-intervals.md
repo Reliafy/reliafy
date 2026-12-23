@@ -77,9 +77,9 @@ system is up) and the **Purchase price**. A per-failure cost can be a
 
 ## 2. Price the downtime
 
-In the **⋯** menu, choose **Costs…**. Set the **System downtime cost** per
-unit of time the whole system is down, the **Ownership horizon**, and an
-optional **Discount rate** (% a year, which needs the diagram in hours,
+In the **⋯** menu at the right of the diagram's toolbar (not the one beside the
+page's title), choose **Costs…**. Set the **System downtime cost** per unit of
+time the whole system is down, the **Ownership horizon**, and an optional **Discount rate** (% a year, which needs the diagram in hours,
 days, weeks, months or years).
 
 ![Diagram costs: 2,000 an hour of downtime, owned for 87,600 hours, at 7% a year](/guides/img/costs-02-diagram.png)

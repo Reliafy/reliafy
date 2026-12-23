@@ -121,8 +121,9 @@ hours). Until one of these is set, the block is flagged ("! count cycles on
 phases") and no number is worked out: Reliafy never reads cycles as hours. A new diagram asks its unit, and whether a block that fails **Stays failed** or **Is
 repaired**, above the canvas. **Kind** says what the diagram is: **Non-repairable** (reliability over
 time, this guide), **Repairable** (availability) or **Network**. The **Safety
-function** switch is there too. The **⋯** menu at the right holds the rest,
-including **Auto-arrange** to tidy the layout.
+function** switch is there too. The **⋯** menu at the right of the
+toolbar holds the rest: costs, crews, phases, downloads, and **Auto-arrange** to tidy the
+layout. (The **⋯** beside the page's title has other actions: rename, download, delete.)
 
 To change several blocks at once, select them (Shift-click, or `Ctrl+A`, `⌘A`
 on a Mac, for all) and press **Edit … together**. Right-click one block and

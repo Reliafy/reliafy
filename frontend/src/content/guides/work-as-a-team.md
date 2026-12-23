@@ -114,8 +114,8 @@ Your personal items don't move into a team, but you can copy them there:
   and choose **Use this data** or **Use this model** on it. Your own
   libraries are listed for you in every team you're in. Your teammates see one
   only if you share it.
-- **A block diagram:** open its **⋯** menu and choose **Download as RePyability
-  JSON**. Switch to the team and
+- **A block diagram:** open the **⋯** menu in its toolbar and choose **Download as
+  RePyability JSON**. Switch to the team and
   [import the file](/guides/import-a-diagram).
 
 ## Work that will belong to someone else

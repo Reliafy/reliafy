@@ -15,7 +15,7 @@ export default function MoreMenu({
   pane,
 }) {
   return (
-    <ToolbarMenu label={<MoreIcon />} title="More" aria="More" caret={false} look="ghost sm" triggerRef={moreBtnRef}>
+    <ToolbarMenu label={<MoreIcon />} title="More for the diagram: costs, crews, phases, auto-arrange" aria="More" caret={false} look="ghost sm" triggerRef={moreBtnRef}>
       {/* What a narrow toolbar had no room for (shown by the builder's width, rbdEditorLayout.js). */}
       {!full && (
         <button className="ovm-item rbd-mi-tight" onClick={toggleFull} aria-keyshortcuts="F" title="Full screen (F)">Full screen</button>

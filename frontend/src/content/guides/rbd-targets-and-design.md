@@ -141,7 +141,7 @@ as staying as drawn.
 On a repairable diagram, more copies cost more to buy but save downtime.
 The Design tab weighs the two over the time you own the system. It needs a
 **Purchase price** on at least one block (double-click it → **Costs**) and
-the **System downtime cost** (**⋯** → **Costs…**). Set the **Ownership
+the **System downtime cost** (the diagram toolbar's **⋯** → **Costs…**). Set the **Ownership
 horizon**, an optional **Minimum availability** and **Discount rate**, and
 press **Find the cheapest design**. This part is in Pro.
 
