@@ -342,7 +342,7 @@ export default function FleetForecasts() {
             <p className="text-muted sm m-0">
               Know the life already?{" "}
               <Link to={`/models/new?${new URLSearchParams({ mode: "params", then: "forecast", ...(name.trim() ? { fleet: name.trim() } : {}) })}`}>
-                Enter its shape and scale
+                Enter its shape and scale, or a failure rate
               </Link>, then come back here with it chosen.
             </p>
           )}

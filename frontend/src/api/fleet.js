@@ -55,6 +55,15 @@ export function getFleet(id) {
   return request(`/api/fleet/fleets/${id}`);
 }
 
+// The same forecast worked out from another saved life in the same unit (a refit): its items and settings kept.
+export function changeFleetModel(id, modelId) {
+  return request(`/api/fleet/fleets/${id}/model`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model_id: modelId }),
+  });
+}
+
 export function renameFleet(id, name) {
   return request(`/api/fleet/fleets/${id}`, {
     method: "PATCH",

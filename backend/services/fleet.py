@@ -128,6 +128,7 @@ from backend.services.decisions.fleet.repairable import (  # noqa: F401
 )
 from backend.services.decisions.fleet.store import (  # noqa: F401
     create_fleet,
+    change_model,
     duplicate_fleet,
     list_fleets,
     get_fleet,

@@ -165,3 +165,40 @@ test("forecast: from a typed shape and scale to a month-by-month table", async (
   await expect(rows.last().locator("td").last()).toHaveText(Math.round(forecast.expected).toLocaleString("en-US"));
   await expectHealthy(page, problems, { label: "fleet forecast, month by month" });
 });
+
+test("forecast: its spares answer is on the shared page, and it changes to a refit keeping its items", async ({ page, request, problems }) => {
+  const tag = `m${Date.now()}`;
+  const life = async (name, alpha) => {
+    const res = await request.post("/api/models/from-params", { data: { name: `${name} ${tag}`, distribution: "weibull", unit: "hours",
+      params: [{ name: "alpha", value: alpha }, { name: "beta", value: 2.2 }] } });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    return (await res.json()).id;
+  };
+  const fid = await fleetOn(request, await life("Tyres", 3000), `Tyre fleet ${tag}`);
+  await life("Tyres refit", 2700);
+  const saved = await request.put(`/api/fleet/fleets/${fid}/items`, { data: { items: [{ name: "Drive tyres", current_use: 0, count: 32 }],
+    settings: { periods: 60, period_label: "months", default_rate: 125, spares: { lead_time: 1, service_level: 0.95, unit_cost: 420 } } } });
+  expect(saved.ok(), await saved.text()).toBeTruthy();
+  const link = await request.post("/api/public-links", { data: { collection: "fleets", artifact_id: fid } });
+  await page.setViewportSize({ width: 400, height: 850 });
+  await open(page, `/p/${(await link.json()).token}`);
+  const spares = page.getByTestId("shared-spares");
+  await expect(spares.getByText("0 → 4", { exact: true })).toBeVisible();
+  await expect(spares.getByText("$0 → $1,680")).toBeVisible();
+  await expect(spares.getByText("Lead time 1 month · $420 each")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/forecasts/${fid}`);
+  await page.getByRole("button", { name: "More actions" }).last().click();
+  await page.getByRole("button", { name: /^Change model…/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Change the model" });
+  await dialog.getByRole("combobox").click();
+  await page.getByRole("option", { name: new RegExp(`Tyres refit ${tag}`) }).click();
+  await dialog.getByRole("button", { name: "Change and forecast" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("link", { name: `Tyres refit ${tag}` })).toBeVisible();
+  await expect(page.getByText(/^Model changed since .+Last figure ≈/)).toBeVisible();
+  await expect(page.getByText("1 item · 32 units")).toBeVisible();
+  await expectHealthy(page, problems, { label: "fleet forecast, another model" });
+});

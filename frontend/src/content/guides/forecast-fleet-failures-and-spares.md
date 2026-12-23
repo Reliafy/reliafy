@@ -271,6 +271,12 @@ CSV** includes every period and every year with their ranges. The replacement
 age itself comes from
 [find the optimal replacement interval](/guides/optimal-replacement-interval).
 
+When the life is refitted later, with six more months of removals say, choose
+**Change model…** in the same menu and pick the new one: the items, usage and
+spares settings stay, and the page says what the model was, what it is now and
+the last figure. Only lives in the forecast's unit are offered. (Refitting the
+same saved model needs nothing here: its forecasts follow it.)
+
 Forecasts that count first failures only, or every failure of repairable
 items, show their years too, and take a **Cost of a failure** under **Change
 settings** for what failures cost each year.
