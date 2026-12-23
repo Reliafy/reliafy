@@ -149,7 +149,8 @@ date, horizon and period, how failures were counted, and when it was exported.
    already know the life (a handbook value, a supplier's figure), press **Enter
    its shape and scale**, and the form opens again with that model chosen.
 2. Add the units in service, each with its **Current use** (its age in the
-   model's time unit). An item can have its **Own rate** if it runs harder or
+   model's time unit), as it is today: a forecast that starts later carries it on
+   to its start date at the item's usage rate. An item can have its **Own rate** if it runs harder or
    lighter than the rest, and **Units**: how many identical units the row stands
    for (a batch of 830 drives all 12 months old is one row with 830 units). A
    forecast holds 500 rows and 20,000 units. Three ways save typing them one by

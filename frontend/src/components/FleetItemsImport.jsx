@@ -45,7 +45,7 @@ export function useRunningUnits(fleetId, enabled) {
 
 export default function FleetItemsImport({
   mode, onMode, existing, onApply, unit, fields = [], repairable = false, warranty = false, defaultRate,
-  periodLabel, runningUnits,
+  periodLabel, runningUnits, useNote = null,
 }) {
   const [text, setText] = useState("");
   const [fileNote, setFileNote] = useState(null);
@@ -195,6 +195,8 @@ export default function FleetItemsImport({
           {runningUnits.grouped ? ` ${runningUnits.grouped}` : ""}
         </p>
       )}
+      {/* The ages asked for are today's, whatever day the forecast starts. */}
+      {mode !== "model" && useNote && <p className="text-muted mb-0" data-testid="fleet-import-use">{useNote}</p>}
       {error && <Callout tone="danger">{error}</Callout>}
       {pastedRows > 0 && (
         <Callout tone="warning" data-testid="fleet-import-cap">

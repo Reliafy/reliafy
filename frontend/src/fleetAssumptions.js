@@ -44,6 +44,20 @@ export function warrantyLeftOutText(forecast = {}) {
   return `Already out of warranty: ${units(out)}.${ends == null ? "" : ` Warranty ends during the forecast: ${units(ends)}.`}`;
 }
 
+// Which day the items' use is as at when the forecast starts later: today, carried on to the start (someone
+// typed the ages expected at the start, and the forecast aged them again). Null when it starts today.
+export function carriedUseText({ start, today }) {
+  const later = laterStart(start, today);
+  return later ? `Each item’s use is as it is today: the forecast carries it on to ${formatDate(later)} at its usage rate.` : null;
+}
+
+// The same where the ages are read in (a paste, a file), before they're typed.
+export function enteredUseText({ start, today }) {
+  const later = laterStart(start, today);
+  return later ? `Give each item’s use as it is today, not at ${formatDate(later)}: the forecast carries it on to then at its usage rate.`
+    : "Give each item’s use as it is today.";
+}
+
 // What an item's chance of failing covers and how it's worked out, for its column: the same chance asked of the
 // model's Calculator starts at the age typed there, not at the forecast's start.
 export function itemChanceText(forecast = {}, today) {

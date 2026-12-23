@@ -40,7 +40,7 @@ import { formatDate } from "../dates.js";
 import { modelChangedText } from "../modelChanged.js";
 import { capReason } from "../plan.js";
 import { usePlaces } from "../components/StorageCap.jsx";
-import { forecastAssumptions, itemChanceText, warrantyLeftOutText } from "../fleetAssumptions.js";
+import { forecastAssumptions, itemChanceText, enteredUseText, carriedUseText, warrantyLeftOutText } from "../fleetAssumptions.js";
 import { periodBands } from "../fleetStrategy.js";
 import ForecastPeriods from "../components/ForecastPeriods.jsx";
 import { workspaceToday } from "../workspaceDate.js";
@@ -367,6 +367,8 @@ export default function FleetForecastPage() {
   // The day the horizon starts: today unless one is set (a calendar-year budget from 1 Jan).
   const today = workspaceToday();
   const startsLater = laterStart(forecast.start_date, today);
+  // A later one: the ages in the table are today's, carried on to it.
+  const carried = carriedUseText({ start: settings.start_date, today });
   // A start day already gone: the forecast starts today, said beside the box.
   const startPassed = !blank(settings.start_date) && settings.start_date < today;
   const windowText = startsLater ? `${horizon} from ${formatDate(forecast.start_date)}` : `next ${horizon}`;
@@ -539,6 +541,7 @@ export default function FleetForecastPage() {
               {formatDate(settings.start_date)} has passed: the forecast starts today, with each item’s use carried on to today.
             </p>
           )}
+          {carried && <p className="text-muted mb-0">{carried}</p>}
           {periodNote && <p className="text-muted mb-0" data-testid="fleet-period-note">{periodNote}</p>}
           {noUsage > 0 && (
             <Callout tone="warning" id="fleet-usage-missing" role={null} className="mb-0">
@@ -735,8 +738,9 @@ export default function FleetForecastPage() {
           <FleetItemsImport mode={importMode} onMode={setImportMode} existing={items} onApply={replaceItems}
                             unit={unit} fields={fields} repairable={repairable} warranty={showService}
                             defaultRate={settings.default_rate} periodLabel={settings.period_label || "months"}
-                            runningUnits={runningUnits} />
+                            runningUnits={runningUnits} useNote={enteredUseText({ start: settings.start_date, today })} />
         )}
+        {items.length > 0 && !importMode && carried && <p className="text-muted mt-0" data-testid="fleet-use-carried">{carried}</p>}
         {items.length === 0 ? (
           !importMode && (
             <EmptyState card={false} title="No items yet"

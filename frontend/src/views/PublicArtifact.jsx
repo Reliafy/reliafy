@@ -40,7 +40,7 @@ import "./Predictions.css";
 import "./PublicPage.css";
 import Loading from "../components/ui/Loading.jsx";
 import { formatCount, formatFailureChance, formatNumber, formatRange } from "../format.js";
-import { forecastAssumptions, warrantyLeftOutText } from "../fleetAssumptions.js";
+import { forecastAssumptions, carriedUseText, warrantyLeftOutText } from "../fleetAssumptions.js";
 import { periodAxis, periodLabels } from "../fleetPeriods.js";
 import { workspaceToday } from "../workspaceDate.js";
 import { formatDate } from "../dates.js";
@@ -91,6 +91,7 @@ function FleetView({ a }) {
   const unit = f.unit || "";
   const today = workspaceToday();
   const dated = periodLabels(f.start_date, f.period_label, f.periods || 0);
+  const carried = carriedUseText({ start: f.start_date, today });
   const returns = f.out_of_warranty != null; // a warranty limit applied: the failures counted are returns
   // How many units each row stands for, when any stands for more than one.
   const counted = (a.items || []).some((it) => Number(it.count) > 1);
@@ -144,6 +145,7 @@ function FleetView({ a }) {
       {(a.items || []).length > 0 && (
         <Card className="mt-4">
           <h2>Items</h2>
+          {carried && <p className="text-muted">{carried}</p>}
           <table className="table">
             <thead>
               <tr>

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { countingText, forecastAssumptions, itemChanceText, notListedText, warrantyLeftOutText, warrantyText } from "./fleetAssumptions.js";
+import { countingText, forecastAssumptions, itemChanceText, notListedText, enteredUseText, carriedUseText,
+  warrantyLeftOutText, warrantyText } from "./fleetAssumptions.js";
 
 const today = "2026-12-22";
 const settings = { periods: 12, period_label: "months", default_rate: 1, method: "single", warranty_periods: 12, warranty_use: 20000 };
@@ -48,4 +49,12 @@ test("an item's chance says the window it covers and how it's worked out", () =>
   assert.match(itemChanceText({ ...f, method: "single", start_date: "2027-07-01" }, today), /before then isn’t counted\./);
   assert.match(itemChanceText({ ...f, model_kind: "recurrent" }, today), /from its use today\.$/);
   assert.match(itemChanceText({ ...f, prob_any_method: "simulated", per_item_sims: 2000 }, today), /Simulated \(2,000 runs\)\.$/);
+});
+
+test("the day the items' use is as at is said when the forecast starts later", () => {
+  assert.equal(carriedUseText({ start: "2027-07-01", today }),
+    "Each item’s use is as it is today: the forecast carries it on to 1 Jul 2027 at its usage rate.");
+  for (const start of [null, today, "2026-01-01"]) assert.equal(carriedUseText({ start, today }), null);
+  assert.equal(enteredUseText({ start: null, today }), "Give each item’s use as it is today.");
+  assert.match(enteredUseText({ start: "2027-07-01", today }), /as it is today, not at 1 Jul 2027/);
 });
