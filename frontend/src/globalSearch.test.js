@@ -1,9 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  contextLine, featureHref, featureList, flatResults, highlight, matchTier, mergeGroups, moveActive, near,
-  searchFeatures, searchGuides, SYNONYMS,
-  noRecordsLine,
+  contextLine, featureHref, featureList, flatResults, highlight, matchTier, mergeGroups, moveActive, near, searchFeatures, searchGuides, SYNONYMS, noRecordsLine, pageAnswers,
 } from "./globalSearch.js";
 import { flatEntries, liveEntries } from "./navigation.js";
 import { OFFERED_TABS } from "./explorerTabs.js";
@@ -88,7 +86,8 @@ test("a feature is found by the words people use for it", () => {
   assert.ok(!searchFeatures(featureList({ live: liveEntries({}), has: {} }), "spares short").results.some((r) => r.path === "/home"));
   assert.equal(top("spares to hold").path, "/forecasts/spares");
   assert.equal(top("spares").tier, 0);
-  assert.ok(["/forecasts", "tab:spares"].includes(top("spares").id));
+  // The pages that size spares before the tab only an item class has.
+  assert.deepEqual(searchFeatures(features, "spares").results.slice(0, 3).map((r) => r.id), ["/forecasts", "/forecasts/spares", "tab:spares"]);
   // An airline's words for repeat failures, and a check's findings.
   for (const q of ["removal rate", "unscheduled removals", "MTBUR", "mean time between unscheduled removals"]) assert.equal(top(q).path, "/models/recurrent", q);
   assert.equal(top("chance per check").path, "/models/life");
@@ -206,4 +205,26 @@ test("words from aviation find the page that does the work", () => {
   for (const q of ["soft life", "opportunity", "shop visit"]) assert.equal(first(q), "/strategy/replacement", q);
   assert.equal(first("alert level"), "/models/recurrent");
   assert.equal(first("prior"), "/models/life");
+});
+
+test("a page found by another word says which, and the note on saved records goes under a page that answers", () => {
+  const features = featureList({ live: liveEntries(ALL), has: ALL });
+  const [page] = searchFeatures(features, "provisioning").results;
+  assert.equal(contextLine(page), "Page in Decisions · provisioning");
+  assert.equal(contextLine(searchFeatures(features, "products").results[0]), "Page"); // its own name: nothing to add
+  const groups = (q) => mergeGroups([], searchFeatures(features, q), { kind: "guide", label: "Guides", results: [{ tier: 3, name: "A guide" }] });
+  assert.ok(pageAnswers(groups("provisioning")));
+  assert.ok(!pageAnswers(groups("Client A"))); // a name nothing here has: said first
+  assert.ok(!pageAnswers([]));
+});
+
+test("a support-data standard finds what can be taken out, and says it isn't that format", () => {
+  const features = featureList({ live: liveEntries(ALL), has: ALL });
+  for (const q of ["S3000L", "GEIA-STD-0007", "LSAR", "exchange format"]) {
+    const [r] = searchFeatures(features, q).results;
+    assert.equal(r.id, "export:support", q);
+    assert.match(contextLine(r), /CSV .* or the API\. No S3000L or GEIA-STD-0007 file/, q);
+  }
+  assert.deepEqual(searchFeatures(features, "LSA").results.slice(0, 2).map((r) => r.id), ["tab:maintenance", "export:support"]);
+  assert.ok(!searchFeatures(featureList({ live: liveEntries({}), has: {} }), "S3000L").results.length);
 });

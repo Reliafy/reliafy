@@ -128,7 +128,7 @@ export const SYNONYMS = {
   "/forecasts": ["fleet forecast", "forecast", "spares", "spare parts", "demand", "how many failures", "warranty returns", "financial year", "budget",
     "provisioning", "initial provisioning list", "initial spares", "recommended spares", "stock level",
     "rotable pool", "repair pool", "depot", "deliveries", "fleet entering service"],
-  "/forecasts/spares": ["critical spares", "spares to hold", "how many to hold", "stock to hold", "stock on hand", "lead time",
+  "/forecasts/spares": ["spares", "spare parts", "critical spares", "spares to hold", "how many to hold", "stock to hold", "stock on hand", "lead time",
     "repair turnaround", "spares availability", "minimum stock"],
   "/risk": ["condition monitoring", "remaining life", "rul", "alarms", "tracked items"],
   "/reports": ["report", "share", "export", "evidence", "evidence pack", "design review", "gate review", "sign off", "approve", "approval",
@@ -222,9 +222,19 @@ export function featureList({ live = [], has = {}, billing = false, team = false
         // (SPC-J07 looked for Spares there).
         context: t.kinds.includes("pos") ? "Tab in the Explorer, on an asset"
           : "Tab in the Explorer, on an item class (an asset arranged by Classes)",
-        words: [...(SYNONYMS[`tab:${t.id}`] || [])], about: t.title,
+        words: [...(SYNONYMS[`tab:${t.id}`] || [])], about: t.title, classOnly: !t.kinds.includes("pos"),
       });
     }
+  }
+  // What a customer's support-data contract asks for: what can be taken out, and that it isn't the exchange
+  // file itself, so a search for the standard's name doesn't end at "Nothing matches" or promise the format.
+  if (has.maintenance) {
+    out.push({
+      kind: "feature", id: "export:support", saysWhy: true, label: "Tasks, their needs and support equipment as files", path: "/products",
+      context: "CSV from the Maintenance tab of a product or an asset, or the API. No S3000L or GEIA-STD-0007 file",
+      words: ["s3000l", "geia-std-0007", "geia std 0007", "mil-std-1388", "lsar", "lsa data", "lsa export", "exchange format",
+        "data exchange", "structured export", "support equipment list", "task analysis records"],
+    });
   }
   return out;
 }
@@ -235,7 +245,14 @@ export function searchFeatures(features, q, limit = 5) {
   features.forEach((f, i) => {
     const tier = matchTier(q, [f.label, ...(f.words || [])], [f.context, f.about]);
     // On a tie, a page named so beats one that only has it among its other words.
-    if (tier != null) hits.push({ ...f, name: f.label, tier, i, named: matchTier(q, [f.label]) === tier ? 0 : 1 });
+    if (tier == null) return;
+    const named = matchTier(q, [f.label]) === tier;
+    // Found by one of its other words: said under it, so "provisioning" isn't answered by a bare "Fleet forecasts".
+    // As typed when it's that very word ("LSA", not "lsa").
+    const word = !named && !f.saysWhy && matchTier(q, [f.label], [f.context]) == null ? (f.words || []).find((w) => matchTier(q, [w]) === tier) : null;
+    const via = word && norm(word) === norm(q) ? String(q).trim() : word;
+    // A tab only an item class has needs an asset arranged by Classes first: after the pages that answer directly.
+    hits.push({ ...f, name: f.label, tier, i, named: f.classOnly ? 2 : named ? 0 : 1, ...(via ? { via } : {}) });
   });
   hits.sort((a, b) => a.tier - b.tier || a.named - b.named || a.i - b.i);
   return { kind: "feature", label: "Pages and tabs", total: hits.length, results: hits.slice(0, limit) };
@@ -315,6 +332,10 @@ export function noRecordsLine(server = [], groups = [], q = "", workspace = "") 
   return `Nothing saved in ${workspace || "this workspace"} matches “${q}”.`;
 }
 
+// Whether a page or tab is what was typed (its name or one of its words, or the start of one): then the line
+// above goes under the results, not over the answer.
+export const pageAnswers = (groups = []) => groups[0]?.kind === "feature" && (groups[0].results[0]?.tier ?? 9) <= 1;
+
 // Every result in panel order, each with its group's index ({group, result, index}).
 export function flatResults(groups) {
   const out = [];
@@ -365,6 +386,6 @@ export function highlight(text, q) {
 // The line under a result: what it is and where (the server's context), when it last changed,
 // whether it's a shared sample.
 export function contextLine(r) {
-  return [r.context, r.updated_at && `updated ${formatDate(r.updated_at)}`, r.sample && "Sample"]
+  return [r.context, r.via, r.updated_at && `updated ${formatDate(r.updated_at)}`, r.sample && "Sample"]
     .filter(Boolean).join(" · ");
 }
