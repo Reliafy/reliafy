@@ -8,6 +8,7 @@ from backend.maintenance.core.errors import Invalid, NotFound
 from backend.maintenance.core.helpers import _flat_events, _number, _text
 from backend.maintenance.core.limits import MAX_AMOUNT
 from backend.maintenance.core.terms import CALENDAR_UNITS
+from backend.maintenance.decision_timing import words
 from backend.maintenance.projectors.records import class_id
 
 
@@ -108,7 +109,9 @@ class LoopOps:
             out.append({k: pr.get(k) for k in ("id", "kind", "current", "proposed", "status",
                                                 "made_on", "decided_on", "class_name")} | {
                 "reason": plain_reason(pr.get("reason")),
-                "task": {"id": task[0]["id"], "name": task[0]["name"]} if task else None,
+                "task": {"id": task[0]["id"], "name": task[0]["name"],
+                         # How often it's done now, in words: a pattern or a second limit the interval alone doesn't say.
+                         **({"how_often": words(task[0])} if pr.get("status") == "pending" else {})} if task else None,
                 "position": where,
             })
         return sorted(out, key=lambda p: p["made_on"] or "", reverse=True)

@@ -161,6 +161,12 @@ GET_KINDS: Table = {
         k-th (deep_task_id), the cost a year now, the best interval and k, and running both to failure."""),
     "package_strategy": ("id", "", """id = a position. Every live top package on its asset, longest interval
         first: cadence, window and links (packages.set_overlap), with flags on the links. No dates."""),
+    "task_impact": ("", "id change changes months", """What changing a task's timing, or retiring it, touches: how
+        often and when next, its package (and whether its visits still suit it, with fixes), the open work
+        orders it's on, the other failure modes it's done for, and the planned times, hours and cost over
+        months (default 12), before and after. id = the task, change = its new timing ({interval, unit,
+        rule, ...} or {retire: true}); or changes = a list, each with its task_id, or {failure_mode_id,
+        consequence, decision}, or {proposal_id}. Saves nothing; tasks.settle does the follow-up."""),
     "class_life_data": ("id", "unit", """id = a position class's name. Every fitment at every position of the
         class, pooled: x = days in service, c = 0 failed or 1 censored; rough dates add xl / xr (a failure is
         then c = 2, interval censored). unit = a counter's unit (hours, km) for lives by use; excluded lists
@@ -536,6 +542,10 @@ TASKS: Table = {
     "set_last_done": ("task_id on", "last_done_reading", """When it was last done: a plan input the forecasts
         and simulations count from (no work is recorded). on 'none' clears it (then they count from when the
         task was added or a new item fitted since). last_done_reading: a task by use's counter then."""),
+    "settle": ("task_id", "package take_off reason", """The follow-up to a change (get.task_impact offers it): how
+        the task sits in its package, package {do: every_nth, every_nth: 2} (every 2nd visit), {do: move,
+        package_id, every_nth?} or {do: own} (out of it); take_off: ids of open work orders to take its line
+        off (one that's only for it is cancelled; refused once the work has started). All or nothing."""),
     "set_resources": ("task_id resources", "trade_rates", """What doing it needs (its LSA record): labour, tools, spares,
         consumables, access, method, duration_hours. Each section given replaces that one (null clears it);
         guide topic plan has an example. trade_rates: hourly rates by trade for the whole workspace

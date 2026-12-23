@@ -499,6 +499,12 @@ package); links may not loop. Recorded only: due dates, visits and forecasts don
 back (overlap, with covered_by, joined_by, needed_by); get.package_strategy (id = a position) lists the asset's top \
 packages, longest first, with flags (same_day_only, needs_not_a_shutdown, linked_package_paused / retired). Both \
 answer but aren't in the tool's action list.
+  - Before changing a task's timing or retiring it: maintenance get.task_impact (id = the task, change {interval, \
+unit, ...} or {retire: true}; or changes, a list, an RCM decision {failure_mode_id, decision} included) says what \
+it touches, before and after: its package (fit: visited more or less often than it's wanted, with fixes), open \
+work orders (started or not), other failure modes, and the year's times, hours and cost. Show the user, make the \
+change, then maintenance tasks.settle (task_id; package {do: every_nth | move | own}; take_off: work order ids, not \
+ones that have started). Both answer but aren't in the tool's action list.
   - add_task / remove_task (a removed task is raised on its own again), update (cadence, tolerance, members' visit \
 rules with tasks: [{task_id, visit_rule, every_nth, suppresses}]), retire (with its layers; not while its work \
 order is open) / restore.

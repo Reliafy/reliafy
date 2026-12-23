@@ -885,7 +885,7 @@ class ReadingOps:
             if subject and subject["kind"] == "position" and subject not in positions:
                 positions.append(subject)
         released = [{**r, "name": (self.s.node(self.org, r["task_id"]) or {}).get("name")} for r in w.get("released") or []]
-        return {"lines": lines, "line_positions": positions, "released": released,
+        return {"lines": lines, "line_positions": positions, "released": released, "taken_off": w.get("taken_off") or [],
                 "visit_number": w.get("visit_number"), "covers_to": w.get("covers_to")}
 
     def work_orders(self, status: str | None = None, location_id: str | None = None,

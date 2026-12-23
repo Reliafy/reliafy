@@ -1,0 +1,92 @@
+"""A task's line on a work order that hasn't started, taken off when the plan changes (Dec 2026).
+
+A task retired, or made less often, can already be on an open work order: a package's visit with a
+line for it, or a work order of its own. While nobody has started the work the line can come off,
+with the reason kept. Once it has started it's left as it is: whoever is doing it decides at the
+job.
+
+This isn't ``work_order.task_released`` (a line not done at a visit, taken off at close): that task
+is owed from the visit. One taken off here isn't owed: it's due by its own schedule again.
+
+New event (older logs replay unchanged): ``work_order.line_taken_off {id, task_id, name, reason, on,
+by}``. It removes the task's line and its steps from the work order, and keeps who, when and why
+under ``taken_off``. A work order that was only for that task is cancelled instead
+(``work_order.cancelled``), with the same reason.
+"""
+
+from __future__ import annotations
+
+from backend.maintenance.store import GraphStore
+from backend.maintenance.core.errors import Invalid, work_management_on
+from backend.maintenance.core.helpers import _text
+from backend.maintenance.core.terms import OPEN_STATUSES
+
+
+def _line_taken_off(s: GraphStore, org: str, p: dict) -> None:
+    wo = s.node(org, p["id"])
+    s.delete_edge(org, "FOR", p["id"], p["task_id"])
+    s.patch_node(org, p["id"], {
+        "checklist": [dict(c) for c in wo.get("checklist") or [] if c.get("task_id") != p["task_id"]],
+        "lines": [dict(x) for x in wo.get("lines") or [] if x.get("task_id") != p["task_id"]],
+        "taken_off": list(wo.get("taken_off") or []) + [
+            {k: p.get(k) for k in ("task_id", "name", "reason", "on", "by")}]})
+
+
+PROJECTORS = {"work_order.line_taken_off": _line_taken_off}
+
+
+class JobLineOps:
+    """Mixed into :class:`~backend.maintenance.service.Maintenance`: whether a work order has started, and
+    a task's line taken off one that hasn't."""
+
+    def _job_started(self, wo: dict) -> str | None:
+        """Why an open work order counts as started, in words ("it's in progress"), or None. Being
+        assigned or planned for a day isn't a start."""
+        if wo.get("status") == "in_progress":
+            return "it's in progress"
+        if wo.get("status") == "waiting":
+            return "it's waiting for parts or access"
+        marked = sum(1 for c in wo.get("checklist") or [] if c.get("done") or c.get("mark"))
+        if marked:
+            return f"{marked} line{'s are' if marked != 1 else ' is'} ticked"
+        if self.s.out(self.org, wo["id"], "INCLUDES"):
+            return "work is recorded on it"
+        costs = self._wo_costs(wo["id"])
+        for key, words in (("labour", "labour is recorded on it"), ("parts", "parts are recorded on it"),
+                           ("other_costs", "a cost is recorded on it")):
+            if costs[key]:
+                return words
+        if self._wo_readings_taken(wo["id"]):
+            return "readings were taken at it"
+        return None
+
+    def _open_jobs_for(self, task_id: str) -> list[dict]:
+        """The open work orders a task is on, the lowest number first (none with work orders off)."""
+        if not work_management_on():
+            return []
+        return sorted((w for w in self.s.inn(self.org, task_id, "FOR")
+                       if w["label"] == "WorkOrder" and w.get("status") in OPEN_STATUSES), key=lambda w: w["number"])
+
+    def take_line_off(self, work_order_id: str, task_id: str, reason="") -> dict:
+        """Take a task's line off an open work order that hasn't started: the plan changed, so it
+        isn't wanted on this visit. A work order for that task alone is cancelled. Refused once the
+        work has started (in progress or waiting, a line ticked, or labour, parts, costs or readings
+        recorded), saying which. Returns {work_order: {id, number}, task: {id, name}, cancelled}."""
+        self._need_work_management()
+        wo = self._open_wo(work_order_id)
+        task = self._get(task_id, "Task")
+        on = {t["id"] for t in self.s.out(self.org, wo["id"], "FOR")}
+        if task["id"] not in on:
+            raise Invalid(f"{task['name']} isn't on work order #{wo['number']}.")
+        started = self._job_started(wo)
+        if started:
+            raise Invalid(f"Work order #{wo['number']} has started ({started}), so {task['name']} stays on it. "
+                          "Whoever is doing it can mark the line not done.")
+        reason = _text(reason, "reason") or "The plan changed"
+        if len(on) == 1:
+            self.cancel_work_order(wo["id"], reason)
+        else:
+            self._emit("work_order.line_taken_off", {"id": wo["id"], "task_id": task["id"], "name": task["name"],
+                                                     "reason": reason, "on": self.today(), "by": self.actor})
+        return {"work_order": {"id": wo["id"], "number": wo["number"]}, "task": {"id": task["id"], "name": task["name"]},
+                "cancelled": len(on) == 1}

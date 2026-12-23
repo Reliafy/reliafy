@@ -133,7 +133,12 @@ def maintenance_get(kind: _choice(GET_KINDS), ctx: Context,
                         "spares_year, package_parts: task ids taken off their next visit."))] = None,
                     layers: Annotated[bool | None, Field(description=(
                         "package: true for its layered visits in place of the package record."))] = None,
-                    light_task_id: str | None = None, deep_task_id: str | None = None
+                    light_task_id: str | None = None, deep_task_id: str | None = None,
+                    change: Annotated[dict[str, Any] | None, Field(description=(
+                        "task_impact: what changes on the task, as tasks.update takes it, or {retire: true}; "
+                        "package and take_off as tasks.settle takes them, to see it with the follow-up."))] = None,
+                    changes: Annotated[list[dict[str, Any]] | None, Field(description=(
+                        "task_impact: several changes, made in order."))] = None
                     ) -> dict[str, Any]:
     """One maintenance record, or one answer about a record, by kind and id. Ids come from
     maintenance overview, maintenance list.… and the records themselves."""
@@ -190,6 +195,8 @@ def maintenance_get(kind: _choice(GET_KINDS), ctx: Context,
 
         reader = _reader(_caller(ctx))
         return run(tv.layered, m, _db(), reader.read_owners, reader.hidden, rid, light_task_id, deep_task_id)
+    if kind == "task_impact":
+        return run(m.task_impact, rid, change, changes, _d(months, 12))
     if kind == "operating_plan":
         return run(m.operating_plan, rid, root)
     if kind == "operations":

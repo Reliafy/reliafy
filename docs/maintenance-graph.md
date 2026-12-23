@@ -1161,6 +1161,7 @@ Events (all new; no existing event changed meaning or shape, and
 | `service.stopped` | id (a position or an item), from, until?, reason, on, by? | `out_of_service`, a `service_history` entry |
 | `service.resumed` | id, on, by? | `out_of_service` cleared, the entry's `ended` |
 | `work_order.line_marked` | id, task_id, state (todo, done, not_done, problem), reason?, finding?, on | the task line's `done` and `mark` {state, reason?, finding?, on} (replaced each time; todo and done clear it) |
+| `work_order.line_taken_off` | id, task_id, name, reason, on, by | the task's line, its steps and its `FOR` edge removed from a work order that hasn't started (the plan changed); kept under `taken_off`. The task isn't owed, unlike `work_order.task_released`. A work order only for that task is `work_order.cancelled` instead |
 
 Projectors write only through `put_node`, `patch_node`, `put_edge` and
 `delete_edge`, so both stores stay in step; no store method was added.

@@ -764,6 +764,41 @@ recorded only: due dates, visits, work orders and forecasts don't use them.
 Both actions answer over MCP, REST and the CLI but aren't in the maintenance
 tool's action list (its size cap); `guide(action=…)` gives their arguments.
 
+What a change to a task touches, before it's made: `get task_impact` (`id`, the
+task, and `change`: `{interval, unit, also_interval, also_unit, rule, season,
+excluding, start, trigger}` or `{retire: true}`; or `changes`, a list made in
+order, each a task's with its `task_id`, an RCM decision's `{failure_mode_id,
+consequence, decision}` or an accepted proposal's `{proposal_id}`). Over HTTP:
+`POST /api/maintenance/tasks/{task_id}/impact` (the body is the change) and
+`POST /api/maintenance/plan/impact` (`changes`). Nothing is saved: the change is
+made on a copy with the same operation, so what it would refuse is refused here.
+For each task touched it answers `what` (`changed`, `retired`, `new`, `kept`),
+`before` and `after` (how often in words, next due, its package, `times` over
+`months`, default 12), `fit` (its package visits it more or less often than it's
+wanted, by hours when it's wanted by the calendar, or not on its pattern) with
+`fixes`, `jobs` (the open work orders it's on: `started` and `why`, `needed`,
+`can_take_off`) and `modes` (the other failure modes it's done for). `totals` has
+the planned times, labour hours and cost before and after, for these tasks and
+those on the same visits.
+
+`tasks.settle` (`POST /api/maintenance/tasks/{task_id}/settle`) does the
+follow-up: `package` (one of the `fixes`: `{do: every_nth, every_nth: 2}`,
+`{do: move, package_id, every_nth}` or `{do: own}`) and `take_off` (ids of open
+work orders its line comes off, with a `reason`). A work order that was only for
+that task is cancelled. One that has started (in progress or waiting, a line
+ticked, or labour, parts, costs or readings recorded) is left alone, and the
+call says why. All of it happens, or none. Neither is in the tool's action list.
+
+A corrective action on a failure report can change the plan. `failure_reports.propose_change`
+(`POST /api/maintenance/failure-reports/{report_id}/plan-changes`) keeps the `change` on an
+open action (`action_id`, or a new one): a task's new timing, `{failure_mode_id, add_task}` or
+`{failure_mode_id, decision}`, as `get task_impact` takes them. One the plan would refuse is
+refused then. Nothing in the plan changes until `failure_reports.make_change`
+(`POST …/plan-changes/{action_id}/make`); `withdraw_change` (`DELETE …/plan-changes/{action_id}`)
+takes a proposal back. The action's `plan` then has `state` (`proposed`, `made`), `from` and `to`
+in words, who and when, and once made its `tasks` as they stand now: `how_often`, `last_done`,
+`done_since` and `retired`. These three aren't in the tool's action list either.
+
 ### Things only the API can do
 
 MCP tool calls carry JSON, not files, and an agent calls an action when it wants it done, not later. These

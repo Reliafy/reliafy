@@ -94,6 +94,9 @@ POST /api/maintenance/tasks/{task_id}/retire
 POST /api/maintenance/positions/{position_id}/retire
 POST /api/maintenance/fitments/{fitment_id}/void
 PATCH /api/maintenance/fitments/{fitment_id}
+POST /api/maintenance/tasks/{task_id}/impact
+POST /api/maintenance/plan/impact
+POST /api/maintenance/tasks/{task_id}/settle
 GET /api/maintenance/classes/one
 PUT /api/maintenance/classes/costs
 PUT /api/maintenance/classes/replacement-cost

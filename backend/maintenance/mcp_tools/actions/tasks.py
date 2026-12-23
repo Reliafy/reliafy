@@ -60,7 +60,12 @@ def maintenance_tasks(action: _choice(TASKS), ctx: Context, task_id: str | None 
                           "{start: 'MM-DD', end: 'MM-DD'}; {} clears."))] = None,
                       excluding: Annotated[list[Any] | None, Field(description=(
                           "update: dates it isn't done on, '2026-12-25' or ['2026-12-24', '2027-01-02'] "
-                          "ranges; [] clears."))] = None) -> dict[str, Any]:
+                          "ranges; [] clears."))] = None,
+                      package: Annotated[dict[str, Any] | None, Field(description=(
+                          "settle: {do: 'every_nth', every_nth: 2}, {do: 'move', package_id, every_nth?} or "
+                          "{do: 'own'}."))] = None,
+                      take_off: Annotated[list[str] | None, Field(description=(
+                          "settle: open work order ids to take its line off."))] = None) -> dict[str, Any]:
     """Scheduled tasks: they fall due and raise work orders (maintenance work_orders.generate). A task
     is on a position (the job; it counts again from each new item fitted), an item (follows the serial
     number, into a store too) or a location (a round). A task from an RCM decision comes with
@@ -114,6 +119,8 @@ def maintenance_tasks(action: _choice(TASKS), ctx: Context, task_id: str | None 
         return run(lambda: (m.retire_task(task_id, reason or ""), {"retired": task_id})[1])
     if action == "restore":
         return run(m.restore_task, task_id)
+    if action == "settle":
+        return run(m.settle_task, task_id, package, take_off, reason or "")
     if action == "set_resources":
         def set_resources():
             for trade_name, rate in (trade_rates or {}).items():
