@@ -632,7 +632,12 @@ def _one(body: dict) -> dict:
                                        "in the life's unit to replace the part at that age.")
 
     if work is not None and replace_at is None:
-        dates = _work_dates(work, run, hz)
+        # A day further than the window: a job due at its very end (four quarters of a year) belongs to the
+        # next window, and the answer says when it falls.
+        after = hz["end"] + timedelta(days=1)
+        dates = _work_dates(work, run, {**hz, "end": after})
+        due_after = bool(dates) and dates[-1] == after
+        dates = [d for d in dates if d <= hz["end"]]
         each = len(dates)
         times = each * units
         for d in dates:
@@ -642,6 +647,7 @@ def _one(body: dict) -> dict:
                 "times": {"expected": times, "interval": None, "each_unit": each},
                 "every": {"value": work["every"], "unit": work["unit"]},
                 "first": dates[0].isoformat() if dates else None, "last": dates[-1].isoformat() if dates else None,
+                **({"next_due": after.isoformat()} if due_after else {}),
                 "hours": None, "cost": None, "spares": None, "gaps": []}
         for key, view, word in (("hours_each", "hours", "no hours each time"), ("cost_each", "cost", "no cost each time"),
                                 ("spares_each", "spares", "no spares each time")):
@@ -662,6 +668,9 @@ def _one(body: dict) -> dict:
         notes.append(f"{work['name']}: assumed just done at the start, then every {work['every']:g} {work['unit']}"
                      + (f", through the running hours ({run['text']})" if work["unit"] == "hours" else
                         " on the calendar") + ".")
+        if due_after:
+            notes.append(f"The next one falls due on {after.isoformat()}, the day after this forecast ends "
+                         f"({hz['end'].isoformat()}): it isn't counted.")
 
     if part is not None:
         rate = _rate(part, run, hz)

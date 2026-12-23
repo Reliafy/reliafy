@@ -211,3 +211,12 @@ test("the stock question: a time it needs is asked for once it's started, and th
   assert.equal(heldFor({ lead_time: "8", review: "1", review_unit: "months", per_failure: "2" }, 24), "24 units · lead time 8 weeks · stock checked every 1 month · 2 a failure");
   assert.equal(heldFor({ repairable: true, turnaround: "30", turnaround_unit: "days" }, 1), "1 unit · back from repair in 30 days");
 });
+
+test("the window says its last day, and the job due the day after it, which isn't counted", async () => {
+  const { nextDueText, windowToWords } = await import("./quickForecast.js");
+  const out = { months: 12, end: "2027-11-23", lines: [{ owner_kind: "failure" }, { owner_kind: "task", next_due: "2027-11-24" }] };
+  assert.equal(windowToWords(out), "the next 12 months, to 23 Nov 2027");
+  assert.equal(nextDueText(out), "The next one falls due on 24 Nov 2027, the day after this forecast ends: it isn\u2019t counted.");
+  assert.equal(nextDueText({ ...out, lines: [{ owner_kind: "task" }] }), null);
+  assert.equal(windowToWords({ months: 12 }), "the next 12 months");
+});

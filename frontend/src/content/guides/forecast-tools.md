@@ -146,6 +146,11 @@ card's header. Then:
   cost if it fails, no hours each time). The total then says it's the known
   total. Nothing is guessed.
 
+The line under the heading gives the last day of the forecast. A job due the
+day after it isn't counted: it belongs to the next forecast, and the answer
+says so with its date. Every quarter over 12 months is three jobs for that
+reason, not four.
+
 The chart shows each period with its likely range as whiskers, and **By
 month** gives the same numbers in a table. **Export CSV** saves them. On
 **Spares**, **When next** gives the period by which each of the first spares is
