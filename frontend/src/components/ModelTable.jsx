@@ -687,7 +687,7 @@ export function ParamsPanel({ position, phone = false, onCancel, onDone, onFit =
 function LifeActions({ label, busyLabel, busy, ok, missing, onSubmit, onCancel }) {
   return (
     <>
-      <div className="cluster gap-2">
+      <div className="cluster gap-2 mt-4">
         <button type="button" onClick={onSubmit} disabled={busy || !ok} aria-busy={busy || undefined}>{busy ? busyLabel : label}</button>
         <button type="button" className="secondary" onClick={onCancel} disabled={busy}>Cancel</button>
       </div>

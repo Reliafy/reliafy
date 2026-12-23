@@ -748,8 +748,8 @@ button.rw-cklink {
   text-overflow: ellipsis;
 }
 .tp-table .tp-body { min-width: 100%; }
-/* What was just done, read whole: the way up beside it gives way (its steps cut
-   short, their names in their tooltips). One too long for the line is a toast. */
+/* What was just done, read whole: the way up beside it gives way (its upper steps
+   behind "…"). One too long for the line is cut short, its Show all beside it. */
 .tt-msg {
   flex: 0 0 auto;
   max-width: 100%;
@@ -765,6 +765,9 @@ button.rw-cklink {
 .tt-msg.error { color: var(--danger-text); font-weight: 600; }
 /* A message with one next step (#1013: "Use it on other positions too…"): never cut off. */
 .tt-msg.has-act { white-space: normal; }
+.tt-msg.is-long { display: flex; flex: 1 1 0; gap: var(--space-2); }
+.tt-msg-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tt-msg.is-long .tt-msg-act { flex: none; }
 .tt-msg .tt-msg-act { font-size: inherit; padding: 0; min-height: 0; }
 .tt-main {
   position: relative; /* the table's scroll shadows sit over it */
@@ -1175,15 +1178,16 @@ button.rw-cklink {
 .tp-row.tt.tt-cause .tp-nm { font-weight: 400; }
 .tt-cause .tp-ic { color: var(--accent-text); }
 .tp-on {
-  flex: 0 1 auto;
+  /* Gives way before the name: "Check the seal for leakage" is what the row is, not "Then, if found: …"
+     nor "in Pump". All of it: at 1000 to 1 the name still lost a tenth of a pixel, and with it three
+     letters to an ellipsis. */
+  flex: 0 100000 auto;
   min-width: 0;
   margin-left: var(--space-1-5);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* A check's "Then, if found" gives way first: the task's name is what the row is. */
-.tp-found { flex-shrink: 1000; }
 .tp-mini.up { background: transparent; color: var(--text-secondary); border-color: var(--border); font-weight: 500; }
 .tp-mini.up.go { cursor: pointer; }
 .tp-mini.up.go:hover { color: var(--accent-text); border-color: var(--accent-border); }

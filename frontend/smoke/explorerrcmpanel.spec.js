@@ -671,5 +671,15 @@ test("a position's '1 to decide' opens the way down to it; a linked failure belo
     .map((el) => el.parentElement.textContent));
   expect(cut).toEqual([]);
   expect(await overflow(page)).toBe(0);
+  // Its way up in the heading is whole; with less room the upper steps go behind "…", none cut to a letter or
+  // two; and a row with nothing above it has none.
+  const way = page.locator(".tt-headslot").getByRole("navigation", { name: "Breadcrumb" });
+  await expect(way.getByRole("button")).toHaveText([`Panel plant ${tag}`, `Panel pump ${tag}`]);
+  await page.locator(".tt-headslot .tt-name").evaluate((el) => { el.style.maxWidth = "220px"; });
+  await expect(way.getByRole("button")).toHaveText(["…", `Panel pump ${tag}`]);
+  await expect(way.getByRole("button", { name: `Up to Panel plant ${tag}` })).toHaveAttribute("title", `Panel plant ${tag}`);
+  await trow(page, `^Panel plant ${tag}`).locator(".tp-nm").click();
+  await expect(page.getByRole("heading", { level: 1, name: `Panel plant ${tag}` })).toBeVisible();
+  await expect(way).toHaveCount(0);
   await expectHealthy(page, problems, { label: "rcm to decide" });
 });

@@ -351,7 +351,7 @@ function TreeBit({ r, v, open, phone, query, rcm, pinRoot, onGoto, info = null }
       })()}
       {/* A check's task: what's done when it finds it, quietly after its name (the rows are one line high). */}
       {r.type === "task" && r.ref.on_found && !phone && (
-        <span className="tp-on text-muted xs tp-found" title={`${ROLE[r.ref.outcome]?.then || "Then, if found:"} ${r.ref.on_found}`}>
+        <span className="tp-on text-muted xs" title={`${ROLE[r.ref.outcome]?.then || "Then, if found:"} ${r.ref.on_found}`}>
           {ROLE[r.ref.outcome]?.then || "Then, if found:"} {r.ref.on_found}
         </span>
       )}

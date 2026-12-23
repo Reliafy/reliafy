@@ -13,11 +13,9 @@ import "./Breadcrumbs.css";
 //   lead   a node before the first step, with no "/" after it (the RCM
 //          worksheet's "in" and its "…")
 //   size   "sm": 12px, for a pane's heading (13px otherwise)
-//   fit    "wrap" (default) wraps onto more lines; "shrink" keeps one line and
-//          shortens each step with an ellipsis, the nearest last (its whole
-//          name in its tooltip), so every step stays on show and clickable;
-//          "fold" keeps one line with whole names (the nearest cut short),
-//          clipped, for a caller that folds the steps above into "…"
+//   fit    "wrap" (default) wraps onto more lines; "fold" keeps one line with
+//          whole names (the nearest cut short), clipped, for a caller that
+//          folds the steps above into "…" (useFoldedCrumbs.js)
 //   title  the navigation's tooltip (the whole way up)
 const Breadcrumbs = forwardRef(function Breadcrumbs(
   { items = [], label = "Breadcrumb", lead = null, size, fit = "wrap", title, className },
@@ -25,7 +23,7 @@ const Breadcrumbs = forwardRef(function Breadcrumbs(
 ) {
   const steps = items.filter(Boolean);
   if (!steps.length && !lead) return null;
-  const cls = ["crumb", size === "sm" ? "crumb-sm" : "", fit === "shrink" ? "crumb-shrink" : fit === "fold" ? "crumb-fold" : "", className || ""]
+  const cls = ["crumb", size === "sm" ? "crumb-sm" : "", fit === "fold" ? "crumb-fold" : "", className || ""]
     .filter(Boolean).join(" ");
   return (
     <nav ref={ref} className={cls} aria-label={label} title={title}>

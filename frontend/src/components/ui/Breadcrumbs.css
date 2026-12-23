@@ -44,30 +44,26 @@
 /* In a pane's heading: 12px, no space under it. */
 .crumb-sm { font-size: var(--fs-12); line-height: var(--lh-12); margin-bottom: 0; }
 
-/* One line ("shrink" and "fold"), clipped so a caller can measure what
-   doesn't fit and fold it into a "…" step; padded for a focus ring. */
-.crumb-shrink, .crumb-fold {
+/* One line ("fold"), clipped so a caller can measure what doesn't fit and
+   fold it into a "…" step (useFoldedCrumbs.js); padded for a focus ring. */
+.crumb-fold {
   overflow: hidden;
   padding: var(--space-0-5);
   margin: calc(-1 * var(--space-0-5));
 }
-.crumb-shrink .crumb-list, .crumb-fold .crumb-list { flex-wrap: nowrap; white-space: nowrap; }
-.crumb-shrink .crumb-lead, .crumb-fold .crumb-lead { flex: none; }
-.crumb-shrink :is(.crumb-link, .crumb-here), .crumb-fold :is(.crumb-link, .crumb-here) {
+.crumb-fold .crumb-list { flex-wrap: nowrap; white-space: nowrap; }
+.crumb-fold .crumb-lead { flex: none; }
+.crumb-fold :is(.crumb-link, .crumb-here) {
   display: block;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* shrink: each step shrinks (the nearest one last) so every step stays on
-   show and can be clicked; the full name is in its tooltip. */
-.crumb-shrink .crumb-step { flex: 0 4 auto; min-width: 2em; }
-.crumb-shrink .crumb-step:last-child { flex-shrink: 1; min-width: 3em; }
-/* fold: steps keep their whole names; only the nearest is cut short, and the
+/* Steps keep their whole names; only the nearest is cut short, and the
    caller folds the ones above into "…" while they don't fit. */
 .crumb-fold .crumb-step { flex: none; max-width: 100%; }
-.crumb-fold .crumb-step:last-child { flex: 0 1 auto; min-width: min(100%, 8em); }
+.crumb-fold .crumb-step:last-child { flex: 0 1 auto; min-width: 0; }
 
 /* The Explorer's 47px heading row can't grow, so its one-line crumbs keep no
    phone touch padding (as before). */
-.crumb-sm.crumb-shrink .crumb-link { padding-block: 0; margin-block: 0; }
+.crumb-sm.crumb-fold .crumb-link { padding-block: 0; margin-block: 0; }

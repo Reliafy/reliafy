@@ -67,8 +67,14 @@ test("import a worksheet onto a position from the RCM tab, then again: nothing m
   await shot(page, "rcm-import-2-preview-1280");
   await d.getByRole("button", { name: `Add to “${name}”` }).click();
   await expect(d).toHaveCount(0);
-  // Too long for the heading's one line: a toast, read whole.
-  await expect(page.locator(".toast-msg")).toContainText(`Added 2 functions, 3 functional failures, 4 failure modes, 3 tasks to “${name}”.`);
+  // Too long for the heading's one line: cut short there, over no row, and read whole with Show all.
+  const said = `Added 2 functions, 3 functional failures, 4 failure modes, 3 tasks to “${name}”.`;
+  await expect(page.locator(".tt-msg")).toContainText(said);
+  await expect(page.locator(".toast-msg")).toHaveCount(0);
+  await shot(page, "rcm-import-3-said-1280");
+  await page.locator(".tt-msg").getByRole("button", { name: "Show all" }).click();
+  await expect(page.locator(".toast-msg")).toHaveText(said);
+  await page.locator(".toast-screen").getByRole("button", { name: "Dismiss" }).click();
 
   // The rows are on the RCM tab, the position opened down to its failure modes.
   await expect(trow(page, "^Function: Move grain from the pit to the silo")).toBeVisible();

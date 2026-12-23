@@ -133,7 +133,7 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   await found.fill(`Dose acid by hand ${tag}`);
   await found.press("Enter");
   await expect(section(page, "Then, if found").getByRole("status").filter({ hasText: "✓ Saved" })).toBeVisible();
-  await expect(checkRow.locator(".tp-found")).toHaveText(`Then, if found: Dose acid by hand ${tag}`);
+  await expect(checkRow.locator(".tp-on")).toHaveText(`Then, if found: Dose acid by hand ${tag}`);
   await expect(section(page, "Serves").getByRole("listitem")).toHaveCount(1);
   await expect(section(page, "Serves")).toContainText("Serves 1 failure mode here");
   await expect(section(page, "Interval based on")).toContainText("Every 1 week · not worked out yet");

@@ -108,8 +108,8 @@ export function useExplorerTable(scope) {
     } : null,
   } : null;
   const msg = message && (
-    <p className={"tt-msg " + message.tone + (message.action ? " has-act" : "")} role="status" title={message.text}>
-      {message.text}
+    <p className={"tt-msg " + message.tone + (message.long ? " is-long" : message.action ? " has-act" : "")} role="status" title={message.text}>
+      {message.long ? <span className="tt-msg-t">{message.text}</span> : message.text}
       {message.action && <>{" "}<button type="button" className="link tt-msg-act" onClick={() => { const a = message.action; setMessage(null); a.onSelect(); }}>{message.action.label}</button></>}
     </p>
   );

@@ -21,6 +21,7 @@ import { withFullPage } from "../panelMenu.js";
 import Loading from "./ui/Loading.jsx";
 import Panel from "./Panel.jsx";
 import Breadcrumbs from "./ui/Breadcrumbs.jsx";
+import useFoldedCrumbs from "./useFoldedCrumbs.js";
 import "./TreeDetail.css";
 import IconButton from "./ui/IconButton.jsx";
 
@@ -210,6 +211,10 @@ export function SlimHeader({
   heading = 1, actions = null,
 }) {
   const crumbs = ancestorsOf(display, row.key).map((k) => ({ key: k, label: display.rows.get(k).ref.name, above: !!above?.(k) }));
+  // The way up on one line: names whole, the upper steps behind "…" when they don't all fit (a message
+  // beside it takes its room first).
+  const { ref: way, skip } = useFoldedCrumbs(crumbs.map((c) => c.key).join("/") + (message ? "+" : ""), crumbs.length);
+  const behind = crumbs[skip - 1];
   const p = row.ref;
   const H = heading === 2 ? "h2" : "h1";
   return (
@@ -218,10 +223,14 @@ export function SlimHeader({
         {(crumbs.length > 0 || message) && (
           <div className="tt-sub">
             {crumbs.length > 0 && (
-              <Breadcrumbs size="sm" fit="shrink" items={crumbs.map((c) => ({
-                key: c.key, label: c.label, onClick: () => onCrumb(c.key),
-                title: c.above ? `${c.label}: pin this branch instead` : c.label,
-              }))} />
+              <Breadcrumbs ref={way} size="sm" fit="fold" items={[
+                behind && { key: "…", label: "…", onClick: () => onCrumb(behind.key), ariaLabel: `Up to ${behind.label}`,
+                  title: crumbs.slice(0, skip).map((c) => c.label).join(" / ") },
+                ...crumbs.slice(skip).map((c) => ({
+                  key: c.key, label: c.label, onClick: () => onCrumb(c.key),
+                  title: c.above ? `${c.label}: pin this branch instead` : c.label,
+                })),
+              ]} />
             )}
             {message}
           </div>

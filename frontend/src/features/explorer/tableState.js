@@ -105,14 +105,13 @@ export function useTableState(scope) {
   const [assigning, setAssigning] = useState(null); // a "No functional failure yet" row: Assign to a functional failure…
   const rowOpen = params.get("sel"), tabOpen = params.get("tab");
   // `action` {label, onSelect}: one next step offered with the message (a link after it).
-  // It's read in the heading's one line; one too long for it (an import's list of what it added) is a
-  // toast, which wraps, unless one with Undo is on show.
+  // It's read in the heading's one line; one too long for it (an import's list of what it added) is cut
+  // short there with Show all, which opens it whole as a toast until it's dismissed: a toast nobody
+  // asked for covered the rows just added.
   const say = (text, tone = "ok", { fade = false, action = null } = {}) => {
-    const wraps = !phone && tone === "ok" && !action && String(text || "").length > HEADING_LINE && !toast?.undo && !toast?.restore && !toast?.undoFn;
-    if (!wraps) { setMessage({ text, tone, at: Date.now(), fade, action }); return; }
-    setMessage(null);
-    setToast({ text, at: Date.now(), duration: 12000 });
-    announce(text);
+    const long = !phone && tone === "ok" && !action && String(text || "").length > HEADING_LINE;
+    setMessage({ text, tone, at: Date.now(), fade, long,
+      action: long ? { label: "Show all", onSelect: () => setToast({ text, at: Date.now(), stay: true }) } : action });
   };
   scope.say = say;
   // A message about a change made from the Summary tab's row menu goes after a while.

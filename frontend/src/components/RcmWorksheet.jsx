@@ -52,6 +52,7 @@ import { panelMode } from "./panel.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import { formatCount } from "../format.js";
 import Breadcrumbs from "./ui/Breadcrumbs.jsx";
+import useFoldedCrumbs from "./useFoldedCrumbs.js";
 import { RowMore } from "./LibRows.jsx";
 
 // The RCM worksheet's pieces, drawn by the Explorer's RCM tab (the asset tree
@@ -1176,28 +1177,11 @@ function LimitGroup({ r, readOnly, onComparator, onField, failed, saved }) {
 // into "…" when they don't fit (the whole path in its tooltip; a click on it
 // shows them all, wrapped).
 function Crumbs({ up, onSelect }) {
-  const box = useRef(null);
-  const [skip, setSkip] = useState(0);
   const [all, setAll] = useState(false);
   const path = up.map((a) => nameOf(a) || LEVEL_OF[a.type].label).join(" › ");
   const key = up.map((a) => a.key).join("/");
-  useEffect(() => { setSkip(0); setAll(false); }, [key]);
-  // Fold one more each pass until it fits (or only the nearest is left).
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (el && !all && el.scrollWidth > el.clientWidth + 1 && skip < up.length - 1) setSkip(skip + 1);
-  }, [skip, all, up.length, key]);
-  // A new width: start again from the whole path.
-  useEffect(() => {
-    const el = box.current;
-    if (!el || typeof ResizeObserver !== "function") return undefined;
-    let w = el.clientWidth;
-    const ro = new ResizeObserver(() => {
-      if (el.clientWidth !== w) { w = el.clientWidth; setSkip(0); }
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  useEffect(() => setAll(false), [key]);
+  const { ref: box, skip } = useFoldedCrumbs(key, up.length, all);
   const shown = all ? up : up.slice(skip);
   return (
     <Breadcrumbs ref={box} label="Inside" title={path} fit={all ? "wrap" : "fold"}
