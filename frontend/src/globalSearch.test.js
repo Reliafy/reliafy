@@ -96,6 +96,10 @@ test("a feature is found by the words people use for it", () => {
   assert.equal(top("availability").tier, 0);
   // One machine's failure log: the repairable fit, by the words its owner uses.
   for (const q of ["MTBF", "failure rate", "keeps failing"]) assert.equal(top(q).path, "/models/recurrent", q);
+  // A supportability engineer's words: none of these found anything.
+  for (const q of ["provisioning", "initial spares", "depot", "rotable pool", "how many to hold"]) assert.equal(top(q).path, "/forecasts", q);
+  for (const q of ["support equipment", "task analysis", "trade rates"]) assert.equal(top(q).tab, "maintenance", q);
+  assert.equal(top("parts and stock").path, "/products");
   // The reliability prediction keeps its own way in.
   assert.ok(searchFeatures(features, "MTBF").results.some((r) => r.path === "/predictions"));
   // Methods, by the name an engineer types (persona runs, Dec 2026).
