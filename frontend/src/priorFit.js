@@ -9,10 +9,11 @@ export const DATASET_PRIOR_CHOICES = PRIOR_CHOICES.filter((p) => p.value !== "cl
 
 // Why the data can't be fitted with a prior (null when it can): a fit with a prior takes one time
 // column and a status column, as the Explorer's does.
-export function priorBlocked(mapping = {}, { hasCovariates = false, tvc = null } = {}) {
+export function priorBlocked(mapping = {}, { hasCovariates = false, tvc = null, foundBefore = false } = {}) {
   if (tvc || hasCovariates) return "A fit with a prior takes no covariates: choose “Life model, no covariates” to use one.";
   if (mapping.e) return "A fit with a prior takes no failure-mode column: change the reading (no failure mode) to use one.";
   if (mapping.xl || mapping.xr) return "A fit with a prior takes one time column, not the earliest and latest possible failure times.";
+  if (foundBefore) return "A fit with a prior takes failures at a known time, not ones found at an inspection (failed some time before).";
   if (mapping.n) return "A fit with a prior takes one row per unit, not a count column.";
   if (mapping.tl || mapping.tr) return "A fit with a prior doesn't take truncation (observed from / until) yet.";
   if (mapping.u) return "A fit with a prior reads every time in one unit and can't convert each row's unit yet: fit without a prior, or put the times in one unit in your sheet.";

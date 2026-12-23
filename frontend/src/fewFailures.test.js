@@ -9,7 +9,9 @@ test("one failure or none: said with the counts, whatever way the failure was en
   // Found failed at its first inspection: a failure all the same.
   assert.deepEqual(fewFailures({ failed: 0, running: 45, left: 1, interval: 0 }).failures, 1);
   assert.match(fewFailures({ failed: 0, running: 12 }).words, /^No failure among 12:/);
-  assert.match(one.words, /chance per check/);
+  assert.match(one.words, /A prior adds a life you already have\. If each one is a check or a demand, the counts give the chance per check/);
+  // Data that can't take a prior isn't told to use one.
+  assert.doesNotMatch(fewFailures({ failed: 1, running: 45 }, { prior: false }).words, /prior/);
 });
 
 test("two failures, a single unit or no counts: nothing is said", () => {
