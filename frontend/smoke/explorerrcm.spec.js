@@ -557,6 +557,18 @@ test("one search, and Show only in the tree's ⋯ menu: the RCM's text, Needs a 
   await expectHealthy(page, problems, { label: "rcm chips" });
 });
 
+test("evidence against a decision says why under the failure mode's name; its rationale stays at the foot", async ({ page, request, problems }) => {
+  const tag = `w${Date.now()}`;
+  const p = await plant(request, tag);
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${p.pump.id}&tab=rcm`);
+  await (await reveal(page, trow(page, `Coupling fails ${tag}`))).click();
+  const panel = page.locator("aside.rw-panel");
+  await expect(panel.getByRole("heading", { level: 2, name: `Coupling fails ${tag}` })).toBeVisible();
+  await expect(panel.locator(".pnl-answer")).toContainText(/β = [\d.]+ .* excludes 1/);
+  await expect(panel.getByRole("region", { name: "Rationale", exact: true })).toContainText("Based on:");
+  await expectHealthy(page, problems, { label: "a decision its evidence contradicts" });
+});
+
 test("full screen: F, a dialog on top, Esc, the row and tab kept", async ({ page, request, problems }) => {
   await page.addInitScript(() => {
     // The page's own full screen (as on an iPhone): Escape leaves it, as the app handles it.

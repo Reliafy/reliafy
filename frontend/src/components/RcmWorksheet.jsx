@@ -748,7 +748,7 @@ export function Details({
     ? field("What's done on failure", "task", { area: true, optional: true, labelHidden: true, placeholder: "Corrective action on failure" }) : null;
   // Evidence that contradicts the decision says why under the title, beside its chip; the rest of what it's
   // based on is at the foot, with the rationale.
-  const against = r.type === "mode" && d?.status === "contradicted" ? d.reason || d.summary : null;
+  const against = r.type === "mode" && d?.status === "contradicted" ? d.summary || d.reason : null;
   const rationale = r.type === "mode" && cmms && (
     <section className="rw-sg rw-rationale" aria-label="Rationale">
       <StepLabel>Rationale</StepLabel>
