@@ -16,11 +16,13 @@ export default function RbdPfdChart({ exact, safety, unit }) {
   if (!(c.t?.length > 1)) return null;
   const fromLibrary = Array.isArray(c.unavailability) && c.unavailability.length === c.t.length;
   const raw = fromLibrary ? c.unavailability : c.availability.map((a) => (a == null ? null : 1 - a));
-  // A log axis has no 0: the first instant (every block new) drops out.
-  const pfd = raw.map((v) => (v != null && v > 0 ? v : null));
+  // A log axis has no 0, which is what a perfect test leaves (and a new block has): the line runs
+  // down to the axis's foot there, and says 0 on hover.
+  const positive = raw.map((v) => (v != null && v > 0 ? v : null));
   const limit = safety.target_sil ?? safety.sil;
-  const range = pfdRange(pfd, safety.pfd_avg, limit);
+  const range = pfdRange(positive, safety.pfd_avg, limit);
   if (!range) return null;
+  const pfd = raw.map((v) => (v == null ? null : Math.max(v, 10 ** range[0])));
   const u = unit ? ` ${unitInText(unit)}` : "";
   const xTitle = unit ? `Time ${exact.from === "now" ? "from now" : "from new"} (${unit})` : "Time";
   // The SIL bands inside the axis, alternately shaded, labelled in the right
@@ -54,7 +56,8 @@ export default function RbdPfdChart({ exact, safety, unit }) {
       download="PFD over time"
       data={[fitLine({
         x: c.t, y: pfd, name: "PFD(t)", connectgaps: false,
-        hovertemplate: `t = %{x:,.4~g}${u}<br>PFD(t) = %{y:.3~e}<extra></extra>`,
+        customdata: raw,
+        hovertemplate: `t = %{x:,.4~g}${u}<br>PFD(t) = %{customdata:.3~e}<extra></extra>`,
       })]}
       layout={{
         height: 300,

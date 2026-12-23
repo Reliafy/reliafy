@@ -593,7 +593,7 @@ def exact_availability(graph: dict, resolve_model=None, horizon: Optional[float]
         "curve": {"t": _clean(grid), "availability": _clean(curve),
                   **({"unavailability": pfd["unavailability"]} if pfd else {})},
         # Whether the curve has the short dips of planned work that takes time.
-        "planned_dips": any(first <= window for first, _, _ in work),
+        "planned_dips": any(first <= window for first, _, _ in planned_work(graph, node_states, resolve_model, False)),
         **({"mission_unavailability": pfd["mission_unavailability"]} if pfd else {}),
         # A safety function's highest PFD(t), just before a proof test (FSE-J01).
         **(_safety_pfd_at(rbd, graph, [], [], overrides, state_kw) if pfd else {}),
