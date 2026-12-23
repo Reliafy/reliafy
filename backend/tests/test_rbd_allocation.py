@@ -176,6 +176,21 @@ def test_one_shot_blocks_need_no_mission_time():
     assert [b["current"] for b in out["blocks"]] == pytest.approx([0.95] * 4)
 
 
+def test_no_mean_life_without_a_mission_time():
+    """A block with a fixed chance among blocks with no life: the reliabilities, and no mean life until
+    the time is stated (a mean life at a time nobody typed was 500 times too short)."""
+    graph = _bare("b", "c", "d")
+    next(n for n in graph["nodes"] if n["id"] == "a")["data"]["model"] = {"kind": "per_demand", "reliability": 0.98,
+                                                                          "demands": 1}
+    for method in ("equal", "simple"):
+        out = ra.allocate(graph, 0.95, method)
+        assert out["t"] is None
+        assert [b["required_mttf"] for b in out["blocks"]] == [None] * 4
+        timed = {b["id"]: b for b in ra.allocate(graph, 0.95, method, t=500.0)["blocks"]}
+        assert timed["a"]["required_mttf"] is None
+        assert timed["b"]["required_mttf"] == pytest.approx(500 / -math.log(timed["b"]["required"]))
+
+
 def test_inputs_are_checked():
     with pytest.raises(AllocationError, match="mission time"):
         ra.allocate(_pumps(), 0.99, "cost_based")
