@@ -10,7 +10,7 @@ A task's optional extras, **Cost**, **Labour**, **Parts** and **Tools and method
 
 ## Rules
 
-- The summary says what's set, in the words of `taskExtras.js`; nothing set, the title alone. A cost from the LSA (nothing typed) says so: "$45 each time, from its LSA".
+- The summary says what's set, in the words of `taskExtras.js`; nothing set, the title alone. A cost worked out (nothing typed) says so, and what it leaves out: "$45 each time, from its labour and parts", "$180 each time, without 1.5 h Fitter (no rate)" (`taskCosts.js` `workedCostLine`).
 - Folds sit `space-1` apart; don't add help paragraphs between them.
 - On the RCM tab nothing else in the panel waits for a Save, so theirs comes up under the folds only once something in them has changed, with **Cancel**. Leaving with it unsaved (another row, another tab, the panel's close) asks first. "Open in Maintenance ›" goes to the whole task.
 - Labour and Parts opened with nothing set start on a blank line. A blank line is never saved and isn't a change.

@@ -1312,10 +1312,12 @@ rather than asking for it again (`backend/maintenance/task_costs.py`).
   `unit_cost` and consumables' `cost`. `trade.rate_set {id, trade, rate}` puts
   a `TradeRate` node (id from the trade's name, case and spacing aside, so a
   trade has one rate; `rate: null` clears it). What can't be priced is listed
-  (`missing_rates`, `missing_prices`) and the figure is marked partial.
+  (`missing_rates`, `missing_prices`, and `unpriced_labour`: the hours of each
+  trade with no rate) and the figure is marked partial.
 - **Reads:** every task view and task-table row has `cost` {amount, source
   (`typed` | `lsa` | null), typed, lsa}. A failure mode's tasks in the RCM
-  reads carry `cost` {amount, source, complete}. A decision whose linked
+  reads carry `cost` {amount, source, complete}, with `unpriced_labour` and
+  `missing_prices` where the amount leaves something out. A decision whose linked
   saved calculation (on-condition, failure-finding, optimal replacement) used
   another figure for its task than the task has now gets `cost_changed`; the
   decision keeps its saved figures until it's calculated again.
