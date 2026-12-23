@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { countIsOld, countedText } from "../sparesYear.js";
+import { formatCount } from "../format.js";
 import { workspaceToday } from "../workspaceDate.js";
 import { Link, useParams } from "react-router-dom";
 import LoadFailed from "../components/LoadFailed.jsx";
@@ -90,7 +91,9 @@ export default function MaintenancePart() {
           <dt>Lead time</dt><dd>{part.lead_time_days != null ? `${qtyNumber(part.lead_time_days)} days`
             : <span className="text-muted">not set · stock levels assume 30 days</span>}
             {part.repairable && <span className="text-muted"> · repairable{part.turnaround_days != null ? `, back in ${qtyNumber(part.turnaround_days)} days` : ""}</span>}</dd>
-          <dt>Items of it</dt><dd>{part.items}</dd>
+          {/* The same items as the list under Where used: linked to the part, or with its part number typed in. */}
+          <dt>Items of it</dt><dd>{formatCount(used.counts.items)}{used.counts.items > part.items && (
+            <span className="text-muted"> · {formatCount(used.counts.items - part.items)} with the part number typed in, not linked</span>)}</dd>
           {part.superseded_by && <><dt>Superseded by</dt><dd><Link to={`/asset-register/parts/${part.superseded_by.id}`}>{part.superseded_by.part_number}</Link></dd></>}
           {part.notes && <><dt>Notes</dt><dd>{part.notes}</dd></>}
         </dl>
