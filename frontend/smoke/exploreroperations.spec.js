@@ -100,6 +100,17 @@ for (const width of [1440, 400]) {
   });
 }
 
+test("a forecast opened from Operations goes back to Operations", async ({ page, request, problems }) => {
+  const pump = await (await request.post(`${M}/positions`, { data: { name: `Back pump ${Date.now()}` } })).json();
+  await request.put(`${M}/positions/${pump.id}/operating-plan`, { data: { plan: { background: { kind: "rate", amount: 5, per: "day" } } } });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${pump.id}&sel=${pump.id}&tab=operations`);
+  await page.getByRole("button", { name: /^Hours forecast for Back pump/ }).click();
+  await expect(page.locator(".ft-result .result-summary")).toContainText("Operating hours", { timeout: 30_000 });
+  await page.locator(".ft-from").getByRole("link").click();
+  await expect(page.getByRole("tab", { name: "Operations", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expectHealthy(page, problems);
+});
+
 test("operations at phone width: each row says where its duty comes from", async ({ page, request, problems }) => {
   await page.setViewportSize({ width: 400, height: 800 });
   const tag = `opsp${Date.now()}`;

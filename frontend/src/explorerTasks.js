@@ -717,5 +717,7 @@ export function openInLink(r, id, root = null, opts = {}) {
   if (!src || !it) return null;
   const q = new URLSearchParams({ from: `${src.kind}:${src.id}` });
   if (root) q.set("root", root);
+  // The tab it was opened from, so the forecast's way back is to there.
+  if (it.view && opts.tab) q.set("tab", opts.tab);
   return `${it.view ? `/forecasts/${it.view}` : "/strategy/replacement"}?${q}`;
 }

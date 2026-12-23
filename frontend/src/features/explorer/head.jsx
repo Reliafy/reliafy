@@ -56,7 +56,7 @@ export function buildHead(scope) {
                     <button type="button" className="secondary sm" onClick={openDuty}
                             aria-label={`${dutyWord} for ${posRow.ref.name || "this position"}`}>{dutyWord}…</button>
                   )}
-                  {!designScope && <ForecastLinks row={posRow} root={root || null} />}
+                  {!designScope && <ForecastLinks row={posRow} root={root || null} tab={tab} />}
                 </> : null}
                 menu={headMenu(posRow, posRow.type === "pos" && !viewOnly ? [{ id: "ops-plan", label: "Operating plan…", onSelect: openDuty }] : [])} />
   ) : tasksOn ? taskHolder && (

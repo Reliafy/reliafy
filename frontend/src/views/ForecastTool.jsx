@@ -24,7 +24,7 @@ import { ACCENT, INK } from "../plotTheme.js";
 import { costLabel, formatCost, workspaceCurrency } from "../money.js";
 import { downloadCsv } from "../csv.js";
 import { unitInText } from "../components/unitText.js";
-import { VIEWS, fromParam, parseAges, viewOf, whenNext, whenText } from "../sparesForecast.js";
+import { VIEWS, backLink, fromParam, parseAges, viewOf, whenNext, whenText } from "../sparesForecast.js";
 import {
   ageless, BLANK, BLANK_WORK, CALENDAR_WINDOW, EFFECTS, HOURS_WINDOW, ON_REPLACE, PART_UNITS, RUNNING, WHATIFS, WORK_UNITS, answerOf, noFailureTile,
   changeText, formWindowWords, isCalendar, isHours, kindWords, lineCells, problems, requestOf, seriesOf, viewKey, windowUnits, windowWords,
@@ -266,7 +266,7 @@ function useMoney() {
 }
 
 // Opened from the Explorer (Open in ›): no form; the records are the inputs, shown as lines by owner.
-function FromRecords({ view, from, root }) {
+function FromRecords({ view, from, root, tab }) {
   const money = useMoney();
   // The window: 12 months to start with; or so many days, weeks, months or operating hours (the hours go on
   // dates through the position's own duty or hours rate, said under the answer; refused with neither).
@@ -355,7 +355,7 @@ function FromRecords({ view, from, root }) {
       {/* A refusal or failure shows once, in the error box: the note is only for where it came from. */}
       {!out && !got.error && <Loading inline as="p" label={slow ? "Reading the records… Several hundred lives can take up to a minute." : "Reading the records…"} />}
       {out && (!got.error || refused) && <p className="ft-from text-muted sm" role="note">
-        From: <Link to={out.from.link} title="Back to the Explorer">{out.from.path || out.from.name}</Link>
+        From: <Link to={backLink(out.from, tab)} title="Back to the Explorer">{out.from.path || out.from.name}</Link>
         {out.from.kind === "task" ? ` · ${out.from.name}` : out.from.kind === "package" ? ` · ${out.from.name} (package)` : " and everything below it"}
       </p>}
       {got.error && !out && <LoadFailed what="Couldn't forecast it from the Explorer." error={got.error} />}
@@ -750,7 +750,7 @@ export default function ForecastTool() {
   const [params] = useSearchParams();
   const view = viewOf(location.pathname);
   const from = fromParam(params);
-  if (from) return <FromRecords key={`${from.kind}:${from.id}`} view={view} from={from} root={params.get("root")} />;
+  if (from) return <FromRecords key={`${from.kind}:${from.id}`} view={view} from={from} root={params.get("root")} tab={params.get("tab")} />;
   return <SentenceTool view={view} />;
 }
 

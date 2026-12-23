@@ -173,7 +173,7 @@ export function buildPaneSide(scope) {
                          onChanged={(text) => { say(text); setVersion((v) => v + 1); pops.load(); }}>
         {/* On a phone the heading (and its Forecast ›) isn't drawn: the pane carries it. */}
         {opsOn && phone && !designScope && (
-          <ForecastLinks row={{ type: "pos", key: panePosition.id, ref: { name: panePosition.name } }} root={root || null} className="fc-links-pane" />
+          <ForecastLinks row={{ type: "pos", key: panePosition.id, ref: { name: panePosition.name } }} root={root || null} className="fc-links-pane" tab="operations" />
         )}
         {opsOn && pops.byId.get(panePosition.id) && (
           <OperationsShutdowns op={pops.byId.get(panePosition.id)} position={panePosition} readOnly={viewOnly || null} today={pops.data?.today}

@@ -28,6 +28,15 @@ export function toolLink(view = "spares", { kind = null, id = null, root = null 
   const text = q.toString();
   return `${(VIEWS.find((v) => v.value === view) || VIEWS[0]).path}${text ? `?${text}` : ""}`;
 }
+// The way back to the Explorer from a position's forecast: to the tab it was opened from (?tab=), where the
+// address says one; else the server's own link. A task's or package's stays on the Maintenance tab, its own.
+export function backLink(from, tab) {
+  if (!from?.link || from.kind !== "position" || !/^[a-z]+$/.test(tab || "")) return from?.link || "";
+  const [path, query] = from.link.split("?");
+  const q = new URLSearchParams(query);
+  q.set("tab", tab);
+  return `${path}?${q}`;
+}
 // The asset a position is in: the top of its tree, from the tree's rows ([{id, parent_id}]). A forecast opened
 // from it stays inside that asset.
 export function assetOf(rows, id) {

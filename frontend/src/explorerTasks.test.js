@@ -354,6 +354,8 @@ test("Open in › on a position, a task and a package opens the left-menu tools 
   assert.equal(openInLink(pos, "open-in-spares", "mw"), "/forecasts/spares?from=position%3Aen&root=mw");
   assert.equal(openInLink(t, "open-in-optimise"), "/strategy/replacement?from=task%3Aoil");
   assert.equal(openInLink(p, "open-in-costs"), "/forecasts/costs?from=package%3As50");
+  // It takes the tab it was opened from, for the way back.
+  assert.equal(openInLink(pos, "open-in-hours", "mw", { tab: "operations" }), "/forecasts/hours?from=position%3Aen&root=mw&tab=operations");
   // Not on a place, a reference or a product's design.
   assert.deepEqual(openInItem({ type: "loc", key: "l" }), []);
   assert.equal(openInSource(pos, { design: true }), null);

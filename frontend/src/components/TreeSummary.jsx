@@ -633,7 +633,7 @@ function Forecast({ r }) {
   const root = new URLSearchParams(search).get("root");
   return (
     <Section title="Forecast" tip="Failures, spares, labour hours and costs to expect, from the models, ages, operating plan and costs recorded here and below. Opens the forecast tool filled in; nothing here changes.">
-      <ForecastLinks row={r} root={root} lead={false} />
+      <ForecastLinks row={r} root={root} lead={false} tab="summary" />
     </Section>
   );
 }

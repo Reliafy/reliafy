@@ -7,9 +7,10 @@ import { forecastLinks } from "../explorerTasks.js";
 // where people look for them. Nothing in the Explorer changes; the tool names where it came from.
 // The lead "Forecast" is a plain label, not a link (the persona runs, Dec 2026: "Forecast ›" read as one
 // and did nothing); `lead={false}` drops it where a heading already says Forecast (the Summary's Section).
-export default function ForecastLinks({ row, root = null, design = false, className = "", lead = true }) {
+// `tab`: the tab it's on, where the tool's "From:" goes back to.
+export default function ForecastLinks({ row, root = null, design = false, className = "", lead = true, tab = null }) {
   const navigate = useNavigate();
-  const links = forecastLinks(row, root, { design });
+  const links = forecastLinks(row, root, { design, tab });
   if (!links.length) return null;
   const name = row.ref?.name || "this position";
   return (

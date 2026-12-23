@@ -72,3 +72,12 @@ test("the asset a position is in: the top of its tree", async () => {
   assert.equal(assetOf(rows, "b1"), "b");
   assert.equal(assetOf(rows, "gone"), null);
 });
+
+test("the way back from a position's forecast is to the tab it was opened from", async () => {
+  const { backLink } = await import("./sparesForecast.js");
+  const link = "/asset-register/explorer?arrange=positions&tab=maintenance&sel=p1&root=a";
+  assert.equal(backLink({ kind: "position", link }, "operations"), "/asset-register/explorer?arrange=positions&tab=operations&sel=p1&root=a");
+  assert.equal(backLink({ kind: "position", link }, null), link);
+  assert.equal(backLink({ kind: "task", link }, "operations"), link); // a task is on the Maintenance tab
+  assert.equal(backLink({ kind: "position", link }, "a&b=1"), link);
+});
