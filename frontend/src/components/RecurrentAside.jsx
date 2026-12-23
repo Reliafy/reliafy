@@ -56,7 +56,7 @@ export default function RecurrentAside({ r, onStats = null, onData = null, onNex
     reading = null;
   } else if (r.renewal) {
     reading = r.renewal.method ? { title: "Method", text: r.renewal.method } : null;
-  } else if (r.faults) {
+  } else if (r.faults && !r.trials) {
     reading = faultsReading(r);
   } else {
     reading = growthReading(r);
@@ -64,7 +64,7 @@ export default function RecurrentAside({ r, onStats = null, onData = null, onNex
 
   return (
     <>
-      {r.faults?.finite && <FaultsCard r={r} unit={unit} share={share} />}
+      {r.faults?.finite && !r.trials && <FaultsCard r={r} unit={unit} share={share} />}
       {fam !== "renewal" && r.mtbf != null && <NowCard r={r} unit={unit} />}
       {fam === "renewal" && rest && <RepairCard rest={rest} level={ciPct(r)} />}
       {fam === "renewal" && r.next_failure?.units?.length > 0 && <NextCard nf={r.next_failure} unit={unit} onNext={onNext} />}
@@ -130,7 +130,8 @@ function NowCard({ r, unit }) {
                bound: g.mtbf_lower != null ? boundText({ lo: sig(g.mtbf_lower), level: 0.9, side: "lower" }) : null,
              })),
              {
-               key: "mtbf", label: `MTBF${unit ? ` (${unit})` : ""}`, value: sig(r.mtbf), title: `${mtbfTitle}.`,
+               // A tried design has trials between failures, not a time.
+               key: "mtbf", label: trial ? "Trials between failures" : `MTBF${unit ? ` (${unit})` : ""}`, value: sig(r.mtbf), title: `${mtbfTitle}.`,
                bound: dm?.lower != null ? boundText({ lo: sig(dm.lower), level, side: "lower" }) : twoSided(r.mtbf_ci, r),
              },
              {

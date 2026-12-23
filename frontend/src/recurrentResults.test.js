@@ -402,6 +402,15 @@ test("on success or failure trials the rate is said as the reliability of a tria
   const now = trialsReliability("Trials", 0.11942, 1, [0.0668, 0.214]);
   assert.equal(trialsShare(now), "88.1%");
   assert.equal(trialsRange(now), "78.6%–93.3%");
+test("trials one block a row are said as blocks, with their own first tab", () => {
+  const r = { unit: "Trials", n_systems: 1, n_events: 21, end_of_observation: 100, rocof: 0.12, mtbf: 8.4, model: { id: "crow_amsaa", name: "Crow-AMSAA (NHPP)" },
+    termination: { kind: "time", end: 100, source: "inspections" }, trials: { blocks: [{}, {}, {}, {}, {}], ahead: [] },
+    faults: { finite: true, remaining: 3 } };
+  assert.equal(recurrentAnswer(r).join(" · "), "Crow-AMSAA (NHPP) · reliability now 88.0% a trial · 21 failures in 100 trials, 5 blocks");
+  assert.equal(recurrentTabs(r)[0].label, "Reliability by block");
+  assert.equal(recurrentTabs({ ...r, trials: undefined })[0].label, "Failures over time");
+});
+
   // Twenty trials ahead, 2.008 failures expected.
   const next = trialsReliability("trials", 2.008, 20, [0.895, 3.28]);
   assert.equal(trialsShare(next), "90.0%");

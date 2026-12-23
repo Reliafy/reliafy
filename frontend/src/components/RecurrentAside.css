@@ -23,3 +23,19 @@ button.rec-cause-row.on .rec-cause-k { color: var(--text); font-weight: 500; }
 @media (max-width: 720px) {
   .rec-growth-plot .plot-fill { height: 440px; }
 }
+/* Success or failure trials: every block's figures beside the chart (RecurrentTrials.jsx), five columns wide. */
+.detail-panel .aside.mf-side.rec-trials-side { width: 400px; }
+.rec-trials .table :is(th, td) { white-space: nowrap; }
+.rec-trials .table .col-tip-text { white-space: normal; }
+@container mfresult (max-width: 900px) { .detail-panel .aside.mf-side.rec-trials-side { width: 340px; } }
+/* Stacked, the blocks' figures come straight after the chart, before the models set beside each other. */
+@media (max-width: 720px) {
+  .detail-panel.rec-trials > .mf-main, .detail-panel.rec-trials > .aside.mf-side { display: contents; }
+  .rec-trials .rec-trials-blocks { order: 1; }
+  .rec-trials .rec-trials-models { order: 2; }
+  .rec-trials > .aside > :not(.rec-trials-blocks) { order: 3; }
+  .rec-trials .rec-trials-blocks .table :is(th, td) { padding-inline: var(--space-1); font-size: var(--fs-12); line-height: var(--lh-12); }
+  .rec-trials .rec-trials-blocks .table :is(th, td):first-child { padding-left: var(--space-3); }
+  .rec-trials .rec-trials-blocks .table :is(th, td):last-child { padding-right: var(--space-3); }
+}
+@container mfresult (max-width: 680px) { .detail-panel .aside.mf-side.rec-trials-side { width: auto; } }

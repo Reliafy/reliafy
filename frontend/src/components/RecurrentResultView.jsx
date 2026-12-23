@@ -9,6 +9,7 @@ import RecurrentDiagnostics from "./RecurrentDiagnostics.jsx";
 import RecurrentData from "./RecurrentData.jsx";
 import { CausesPlot, McfPlot, NextFailureView, RecurrentEffects } from "./RecurrentCharts.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
+import { TrialsModels, TrialsPlot, TrialsTable } from "./RecurrentTrials.jsx";
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { PlotCard, PlotPanel } from "./model/ModelLayouts.jsx";
 import { PLAN_LABELS, planViews, recurrentTabs, resolveRecurrentTab } from "../recurrentResults.js";
@@ -18,7 +19,8 @@ import { repairableRef } from "./ModelPicker.jsx";
 // A fitted recurrent-event (repairable-system) model in the model frame's
 // tabs (components/model/), those that apply:
 //   Failures over time  the MCF with the fitted curve [All failures | By cause]
-//                       beside the failure rate and MTBF now and the model in words
+//                       beside the failure rate and MTBF now and the model in words; success or
+//                       failure trials open on the reliability of each block [By block | Failures so far]
 //   Effects             what changes the failure rate (covariate models)
 //   Calculator          expected failures, failure rate and MTBF, at a time or over a window
 //   Plan ahead          [Next failure | Release time | Growth projection | Overhaul interval | Overhaul and replace]
@@ -64,6 +66,9 @@ export default function RecurrentResultView({
       const byCause = causes && causeView === "cause";
       const controls = causes && (
         <SegmentedControl size="sm" label="Which failures" value={causeView} onChange={setCauseView}
+  const byBlock = !!r.trials?.blocks?.length;
+  const [trialsView, setTrialsView] = useState("blocks");
+
                           options={[{ value: "all", label: "All failures" }, { value: "cause", label: "By cause" }]} />
       );
       body = (
@@ -71,6 +76,26 @@ export default function RecurrentResultView({
           sideClassName="rec-side"
           plot={
             <PlotCard controls={controls} className={!byCause && r.faults?.others?.length ? "rec-growth-plot" : undefined}>
+      if (byBlock) {
+        const blocks = trialsView === "blocks";
+        body = (
+          <PlotPanel
+            className="rec-trials"
+            sideClassName="rec-side rec-trials-side"
+            plot={
+              <PlotCard className="rec-growth-plot" controls={
+                <SegmentedControl size="sm" label="What the chart shows" value={trialsView} onChange={setTrialsView}
+                                  options={[{ value: "blocks", label: "Reliability by block" }, { value: "all", label: "Failures so far" }]} />
+              }>
+                {blocks ? <TrialsPlot r={r} name={label} /> : <McfPlot r={r} name={label} />}
+              </PlotCard>
+            }
+            below={<TrialsModels r={r} />}
+            side={<><TrialsTable r={r} /><RecurrentAside r={r} onStats={onStats} onData={onData} /></>}
+          />
+        );
+        break;
+      }
               {byCause ? <CausesPlot r={r} name={label} chosen={chosen} /> : <McfPlot r={r} name={label} share={share} />}
             </PlotCard>
           }

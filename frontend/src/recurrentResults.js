@@ -255,6 +255,7 @@ export function intervalRangeText(range, unit = "") {
 export function dataText(r) {
   if (r?.n_systems == null) return null;
   const f = r.n_events === 1 ? "1 failure" : `${formatCount(r.n_events ?? 0)} failures`;
+  if (r.trials?.blocks?.length) return `${f} in ${formatCount(r.end_of_observation)} trials, ${formatCount(r.trials.blocks.length)} blocks`;
   const sub = r.subset;
   if (sub?.systems?.length) {
     const of = sub.of ? ` of ${formatCount(sub.of)}` : "";
@@ -301,7 +302,7 @@ export const endWords = (v, r) => `${endNumber(v)}${unitWord(r) ? ` ${unitWord(r
 // last failure (940 hours): failure-terminated". A fit saved before this was said
 // shows it only when its warning tells (null otherwise).
 export function terminationText(r) {
-  if (!r || r.from_params) return null;
+  if (!r || r.from_params || r.trials) return null; // trials are counted, not timed: their record has no end to say
   const term = r.termination
     || ((r.warnings || []).some((w) => w.id === "no_record_end") ? { kind: "failure", end: r.end_of_observation } : null);
   if (!term) return null;
@@ -381,7 +382,8 @@ export function recurrentTabs(r, ctx = {}) {
     fittedToData(r) && "diag",
     "data",
   ].filter(Boolean);
-  return ids.map((id) => ({ id, label: REC_TAB_LABELS[id] }));
+  // Success or failure trials open on the reliability of each block, not on failures against time.
+  return ids.map((id) => ({ id, label: id === "failures" && r?.trials ? "Reliability by block" : REC_TAB_LABELS[id] }));
 }
 
 // The tabs' ids before the frame (and their old names), to the tab that holds
@@ -489,7 +491,7 @@ export function recurrentAnswer(r, { saved = null } = {}) {
   } else {
     add(r?.model?.id === "hpp" || r?.baseline?.id === "hpp" ? "Constant failure rate" : r?.model?.name);
     add(fam === "regression" ? strongestCoefficient(r) : shapeWords(r));
-    if (r?.faults?.finite && r.faults.remaining != null) {
+    if (r?.faults?.finite && r.faults.remaining != null && !r.trials) {
       add(`about ${withCi(`${formatNumber(r.faults.remaining, { sig: 3 })} faults left${r.faults.per_system ? " per system" : ""}`,
         ciText(r.faults.remaining_ci) ? r.faults.remaining_ci : null, ciLevelOf(r))}`);
     }

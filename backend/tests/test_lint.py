@@ -59,6 +59,7 @@ MYPY_MODULES = [
     "backend/services/text_tables.py",
     "backend/startup_once.py",
     "backend/units.py",
+    "backend/stats/recurrent/trials.py",
 ]
 
 
