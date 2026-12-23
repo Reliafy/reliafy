@@ -84,6 +84,12 @@ or product. The form asks for its name, then, under **Clock and length** and **W
   design (no items) starts New. Switching between them works the answers
   out again at once, without saving; **Save** keeps the choice. As today on
   a design has no age to read, and the answers say it's the from-new figure.
+  - **Enter readings…** (As today, by the figure when a part has no age, and
+    under **Starting ages**) opens one box for each meter the ages are read
+    from, all on one day. A part with no counter gets one with its first
+    reading; parts counted on the same meter share a box. Where one hour meter
+    serves the whole asset, its box stands for every part with no counter of
+    its own. **Save readings** works the answers out again.
   - **Before the mission** (As today, once the answers have read the ages): a
     row for each block with an age. **Renew** is a what-if: that part starts
     the mission new (nothing is recorded against the item), and **Starting
@@ -185,14 +191,20 @@ name it: give it a model in its RBD, then open the mission again.
 
 On a product's design (**Products**, then the product, then its **Missions**
 tab), a mission that has items built from the design shows **Built items**
-under its answers: one table with the design's own figure (from new), then each
+above its answers: one table with the design's own figure (from new), then each
 built item's chance of completing, each flown on its own copy of the mission
 from its own starting state (as today, with that copy's renewals and stress so
-far). An item with no age to read anywhere (no counter readings, nothing
-fitted) says **From new (no ages recorded)** rather than As today, since its
-figure is the from-new one. Then **All N together**: the product of the items' chances, taking the
-items to fail independently of each other. Each item's name opens its copy of
-the mission.
+far), the lowest chance first. For a mission of one phase it also names each
+item's **Weakest part**: the one behind most of its failures, with its share.
+
+Where hours are missing, the row says so. **As today, 2 of 5 parts taken as new
+(no age recorded)** has some of its hours and not others. **From new (no ages
+recorded)** has none (no counter readings, nothing fitted), so its figure is
+the design's, not its own. Both come after the items whose ages are all read.
+Last is **All N together**: the product of the items' chances, taking the items
+to fail independently of each other, naming any it counts with parts taken as
+new. Each item's name opens its copy of the mission, where **Enter readings…**
+takes the hours that are missing.
 
 ## Rename or delete
 
