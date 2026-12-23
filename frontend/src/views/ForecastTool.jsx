@@ -17,6 +17,7 @@ import Select from "../components/Select.jsx";
 import ResultSummary, { ResultDetails } from "../components/ui/ResultSummary.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import ModelPicker from "../components/ModelPicker.jsx";
+import ForecastFromPosition from "../components/ForecastFromPosition.jsx";
 import { SparesOut } from "../components/FleetSparesCard.jsx";
 import SparesField from "../components/SparesField.jsx";
 import SparesParts from "../components/SparesParts.jsx";
@@ -26,7 +27,7 @@ import { ACCENT, INK } from "../plotTheme.js";
 import { costLabel, formatCost, workspaceCurrency } from "../money.js";
 import { csvFileName, downloadCsv } from "../csv.js";
 import { unitInText } from "../components/unitText.js";
-import { VIEWS, fromParam, parseAges, viewOf, whenNext, whenText } from "../sparesForecast.js";
+import { VIEWS, backLink, fromParam, parseAges, viewOf, whenNext, whenText } from "../sparesForecast.js";
 import {
   ageless, BLANK, BLANK_WORK, CALENDAR_WINDOW, EFFECTS, HOURS_WINDOW, ON_REPLACE, PART_UNITS, RUNNING, WHATIFS, WORK_UNITS, answerOf, noFailureTile,
   changeText, formWindowWords, isCalendar, heldFor, isHours, kindWords, lineCells, problems, requestOf, seriesOf, viewKey, windowUnits, windowToWords, windowWords, nextDueText,
@@ -34,8 +35,10 @@ import {
 import { formatCount, formatDecimals, formatNumber, formatRange, roundSig } from "../format.js";
 import usePhone from "../usePhone.js";
 import { formatDate, formatMonth } from "../dates.js";
+import { workspaceToday as today } from "../workspaceDate.js";
+import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { periodLabel } from "../positionForecast.js";
-import { assumes24hText, byPeriodCsv, cells, countText, headline, holdRows, holdSpan, hourColumns, hoursText, metaLine, notCountedLines, planCompareRows, spanToDay, tableRows, tidyMoney, runningWords, windowLastDay, windowNote, RANGE_NOTE, windowProblem, hoursCount, countedColumns, countedText, enoughText } from "../forecastLines.js";
+import { assumes24hText, byPeriodCsv, cells, countText, headline, holdGap, holdRows, holdSpan, hourColumns, hoursText, metaLine, notCountedLines, planCompareRows, spanToDay, tableRows, tidyMoney, runningWords, windowLastDay, windowNote, RANGE_NOTE, windowProblem, hoursCount, countedColumns, countedText, enoughText } from "../forecastLines.js";
 import { SERVICE_LEVELS, levelText } from "../sparesPlan.js";
 import { PARTS_KEY, keepPart, partRow } from "../sparesParts.js";
 import { formFromPlan, planFromForm } from "../operatingPlan.js";
@@ -62,10 +65,6 @@ import Fold from "../components/ui/Fold.jsx";
 
 const HELP = { guide: "forecast-tools" };
 const sig3 = (v) => formatNumber(v, { sig: 3 });
-const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
 
 function Lines({ out, view, money }) {
   const key = viewKey(view);
@@ -290,7 +289,7 @@ function useMoney() {
 }
 
 // Opened from the Explorer (Open in ›): no form; the records are the inputs, shown as lines by owner.
-function FromRecords({ view, from, root }) {
+function FromRecords({ view, from, root, tab }) {
   const money = useMoney();
   // The window: 12 months to start with; or so many days, weeks, months or operating hours (the hours go on
   // dates through the position's own duty or hours rate, said under the answer; refused with neither).
@@ -298,15 +297,19 @@ function FromRecords({ view, from, root }) {
   const windowKey = `forecast:${from.kind}:${from.id}`;
   const [kept] = useState(() => lastTyped(windowKey));
   const [span, setSpan] = useState(kept.span || { value: "12", unit: "months" });
-  // The window's first day: today, or later (a campaign on its own: what falls inside it of the forecast
-  // from today). Sent only when it isn't today.
-  const [firstDay, setFirstDay] = useState(kept.firstDay > today() ? kept.firstDay : today());
+  // The window's first day: today (the workspace's day, as the server counts it, not the device's), or later
+  // (a campaign on its own: what falls inside it of the forecast from today). Only a day that was picked is
+  // held, so today stays today once the workspace's time zone is read (useWorkspace draws this again then).
+  useWorkspace();
+  const [picked, setPicked] = useState(kept.firstDay > today() ? kept.firstDay : "");
+  const firstDay = picked || today();
+  const setFirstDay = (day) => setPicked(day === today() ? "" : day);
   // Later: every item in place today taken to be working then instead, if ticked.
   const [workingThen, setWorkingThen] = useState(!!kept.workingThen);
   // The time to hold stock for (a part's lead time), when it isn't the page's window: its own forecast from the
   // same first day, so the months on the page stay as they are. null: the window's.
   const [lead, setLead] = useState(kept.lead || null);
-  useEffect(() => keepTyped(windowKey, { span, firstDay, workingThen, lead }), [windowKey, span, firstDay, workingThen, lead]);
+  useEffect(() => keepTyped(windowKey, { span, firstDay: picked, workingThen, lead }), [windowKey, span, picked, workingThen, lead]);
   const [level, setLevel] = useState(0.95); // the service level of the stock to hold
   const [got, setGot] = useState({ key: "", out: null, error: null });
   // Supporting tasks changed for a what-if (step 7): {task_id: {mode: "" | "stretch" | "drop", every}}.
@@ -380,18 +383,18 @@ function FromRecords({ view, from, root }) {
       {/* A refusal or failure shows once, in the error box: the note is only for where it came from. */}
       {!out && !got.error && <Loading inline as="p" label={slow ? "Reading the records… Several hundred lives can take up to a minute." : "Reading the records…"} />}
       {out && (!got.error || refused) && <p className="ft-from text-muted sm" role="note">
-        From: <Link to={out.from.link} title="Back to the Explorer">{out.from.path || out.from.name}</Link>
+        From: <Link to={backLink(out.from, tab)} title="Back to the Explorer">{out.from.path || out.from.name}</Link>
         {out.from.kind === "task" ? ` · ${out.from.name}` : out.from.kind === "package" ? ` · ${out.from.name} (package)` : " and everything below it"}
       </p>}
       {got.error && !out && <LoadFailed what="Couldn't forecast it from the Explorer." error={got.error} />}
       {out && (
         <Card className={"ft-result" + (busy && !moved ? " is-busy" : "")} aria-busy={busy || undefined}>
-          <CardHeader title={view.title} subtitle={metaLine(out)}
+          <CardHeader subtitle={metaLine(out)}
                       actions={(
                         <div className="cluster" role="group" aria-label="The forecast's window">
                           <span className="text-muted sm">From</span>
                           <DateInput aria-label="The window's first day" value={firstDay} min={today()} aria-invalid={firstDay < today() ? "true" : undefined}
-                                     onChange={(e) => setFirstDay(e.target.value || today())} />
+                                     onChange={(e) => setFirstDay(e.target.value)} />
                           <span className="text-muted sm">for</span>
                           {windowField("Next", "Unit of the window")}
                           {/* The last day, shown and editable: a campaign (14 to 24 Dec) is asked by its dates; picking
@@ -413,12 +416,13 @@ function FromRecords({ view, from, root }) {
           {view.value === "spares" && assumed && <Callout tone="warning" role="note">{assumed} <Link to={out.assumes_24h.link}>Set a duty in Operations</Link></Callout>}
           {view.value === "spares" && <RecordsHold out={out} level={level} setLevel={setLevel} span={span} lead={lead} setLead={setLead} firstDay={firstDay} hold={holdFor} />}
           <ResultSummary stats={h.tiles}>
-            {h.gap ? `${h.gap} ` : ""}{RANGE_NOTE} Each task is counted from its schedule; failures from
-            each life model, as the plan leaves them. Nothing here is written back.
+            {h.gap ? `${h.gap} ` : ""}{RANGE_NOTE} Each task is counted by the dates it falls due in the window
+            (a weekly one can fall 53 times in a year); failures from each life model, as the plan leaves them. Nothing here is written back.
             {out.of?.starts_text ? ` ${out.of.starts_text}` : ""}
           </ResultSummary>
           {h.more?.length > 0 && <ResultDetails summary="More figures" rows={h.more} />}
           {view.value !== "spares" && assumed && <Callout tone="warning" role="note">{assumed} <Link to={out.assumes_24h.link}>Set a duty in Operations</Link></Callout>}
+          {view.value === "hours" && <HoursByPeriod out={out} />}
           {view.value === "spares" && <FailuresByPeriod out={out} />}
           {(out.lines.worth || []).length > 0 && (
             <SupportWhatIf worth={out.lines.worth} changes={changes} setChanges={setChanges} alt={alt} busy={busy} money={money} />
@@ -426,7 +430,7 @@ function FromRecords({ view, from, root }) {
           <ScrollCue className="maint-scroll ft-scroll ft-lines">
             <table className="table">
               <caption className="sr-only">The forecast by task and failure</caption>
-              <thead><tr><th scope="col">Task or failure</th><th scope="col" className="num">Times</th>{!none.hours && <th scope="col" className="num">Hours</th>}
+              <thead><tr><th scope="col">Task or failure</th><th scope="col" className="num">Times<span className="th-unit">in {holdSpan(out.of)}</span></th>{!none.hours && <th scope="col" className="num">Hours</th>}
                 {!none.cost && <th scope="col" className="num">Cost</th>}{alt && <th scope="col" className="num">With your changes</th>}
                 {!none.spares && <th scope="col">Spares</th>}<th scope="col">How it&apos;s counted</th></tr></thead>
               <tbody>{rows.map((r) => {
@@ -527,6 +531,7 @@ function RecordsHold({ out: page, level, setLevel, span, lead, setLead, firstDay
   const length = holdSpan(out.of);
   const put = (patch) => setDraft({ ...shown, ...patch });
   const one = rows.length === 1 ? rows[0] : null;
+  const gap = holdGap(out);
   // The hours the answer rests on, whether a duty gives them or nothing does: beside it, with where to change them.
   const runs = runningWords(out.running);
   return (
@@ -556,7 +561,7 @@ function RecordsHold({ out: page, level, setLevel, span, lead, setLead, firstDay
       )}
       {hold.busy ? <Loading inline as="p" label={`Working out the stock for ${shown.value} ${shown.unit}\u2026`} />
         : hold.error ? <LoadFailed what="Couldn't work out the stock for that time." error={hold.error} />
-          : !rows.length ? <EmptyState inline>No part here has a count of failures worked out, so there&apos;s nothing to hold for yet.</EmptyState> : (
+          : !rows.length ? <EmptyState inline>{gap.text}{gap.link && <> <Link to={gap.link}>{gap.fix}</Link></>}</EmptyState> : (
             <>
               {draft && <p className="mt-0 mb-2" role="status">Inputs changed: Calculate again to update this answer.</p>}
               <div className={draft ? "is-stale" : undefined}>
@@ -604,7 +609,8 @@ function PlanWhatIf({ out, root, money, asked, onAsk, busy }) {
   const positions = (out.by_position || []).map((x) => x.position);
   const [who, setWho] = useState(out.position?.id || positions[0]?.id || "");
   const [form, setForm] = useState(null);
-  const [from, setFrom] = useState(today());
+  const [picked, setFrom] = useState("");
+  const from = picked || today();
   const [problem, setProblem] = useState(null);
   const [loadError, setLoadError] = useState(null);
   useEffect(() => {
@@ -645,7 +651,7 @@ function PlanWhatIf({ out, root, money, asked, onAsk, busy }) {
           <SetRunsFirst form={form} set={set} />
           <div className="cluster items-end justify-between gap-3">
             <Field label="What-if from" help="The what-if takes over that day; before it, the plan as recorded. Not the forecast window's From.">
-              <DateInput value={from} min={today()} onChange={(e) => setFrom(e.target.value || today())} />
+              <DateInput value={from} min={today()} onChange={(e) => setFrom(e.target.value)} />
             </Field>
             <div className="actions flex-nowrap">
               {asked && <button type="button" className="secondary sm" onClick={() => onAsk(null)}>Clear</button>}
@@ -700,24 +706,38 @@ function PlanWhatIf({ out, root, money, asked, onAsk, busy }) {
   );
 }
 
-// The failures (the changes to make) in each month, or week, of the window: what By month lists, as bars, with
-// each bar's number on it while there's room (on its end on a phone, where a bar is narrower than its number).
+// The failures (the changes to make) in each month, or week, of the window; and on the Hours forecast the
+// hours it runs in each, from its own plan or counter.
 function FailuresByPeriod({ out }) {
+  return <PeriodBars out={out} values={(out.rows || []).map((r) => r.failures)} title="Failures expected each" axis="Failures a" fmt={countText} />;
+}
+function HoursByPeriod({ out }) {
+  const cols = hoursCount(out) ? hourColumns(out) : [];
+  if (cols.length !== 1) return null;
+  return <PeriodBars out={out} values={cols[0].hours} title="Operating hours each" axis="Operating hours a" fmt={(v) => formatCount(v)} unit="h" />;
+}
+
+// One figure for each month, or week: what By month lists, as bars, with each bar's number on it while there's
+// room (on its end on a phone, where a bar is narrower than its number). A month the window covers only part of
+// says so when it's pointed at, as its row in the table does.
+function PeriodBars({ out, values, title, axis, fmt, unit = "" }) {
   const phone = usePhone();
   const rows = out.rows || [];
-  if (rows.length < 2 || !rows.some((r) => r.failures > 0)) return null;
+  if (rows.length < 2 || !values.some((v) => v > 0)) return null;
   const word = out.of?.period === "week" ? "week" : "month";
   const years = new Set(rows.map((r) => r.start.slice(0, 4))).size;
   const x = rows.map((r) => (word === "week" ? formatDate(r.start, { year: false }) : years > 1 ? formatMonth(r.start) : formatMonth(r.start).split(" ")[0]));
-  const y = rows.map((r) => r.failures || 0);
+  const y = values.map((v) => v || 0);
+  const said = (v) => `${fmt(v)}${unit && ` ${unit}`}`;
   return (
-    <Plot label={`Failures expected each ${word}`} download={`Failures expected each ${word}`}
+    <Plot label={`${title} ${word}`} download={`${title} ${word}`}
           data={[{ type: "bar", x: rows.map((_, k) => k), y, marker: { color: ACCENT },
-            ...(rows.length <= 14 ? { text: y.map(countText), textposition: "outside", cliponaxis: false, constraintext: "none", textangle: phone ? -90 : 0 } : {}),
-            customdata: rows.map((r, k) => `${periodLabel(r, word, k === 0)}: ${countText(r.failures)}`), hovertemplate: "%{customdata}<extra></extra>" }]}
+            ...(rows.length <= 14 ? { text: y.map(fmt), textposition: "outside", cliponaxis: false, constraintext: "none", textangle: phone ? -90 : 0 } : {}),
+            customdata: rows.map((r, k) => `${periodLabel(r, word, k === 0, k === rows.length - 1)}: ${said(y[k])}`), hovertemplate: "%{customdata}<extra></extra>" }]}
           layout={{ height: 240, bargap: 0.35, showlegend: false, ...(phone ? {} : { uniformtext: { mode: "hide", minsize: 10 } }),
             xaxis: { ...barTicks(x), title: { text: word === "week" ? "Week starting" : years > 1 ? "Month" : `Month of ${rows[0].start.slice(0, 4)}` } },
-            yaxis: { title: { text: `Failures a ${word}` }, ...(phone ? { range: [0, Math.max(...y) * 1.25] } : { rangemode: "tozero" }) } }} />
+            // Room over the tallest bar for its number, so none sits on the top gridline.
+            yaxis: { title: { text: `${axis} ${word}` }, range: [0, Math.max(...y) * (phone ? 1.25 : 1.12)] } }} />
   );
 }
 // At most a dozen or so labels under the bars, evenly spaced.
@@ -749,8 +769,23 @@ function ByPeriodRecords({ out, money, hoursView = false, costsView = false }) {
   const has = { tasks: some("tasks"), labour: some("labour_hours") || hoursView, planned: some("planned_cost") || costsView,
     unplanned: some("unplanned_cost") || costsView };
   // A month reads "Dec 2026", the first one "Dec 2026 (from 2 Dec)" when the window starts part way
-  // through it; a week "Week of 7 Dec 2026".
-  const label = (r, k) => periodLabel(r, word, k === 0);
+  // through it, the last "Dec 2027 (to 1 Dec)" when it ends there; a week "Week of 7 Dec 2026".
+  const label = (r, k) => periodLabel(r, word, k === 0, k === rows.length - 1);
+  const failureCol = failures ? [{ key: "failures", label: "Failures", cell: (r) => (r.failures == null ? "—" : countText(r.failures)), total: countText(sum("failures")) }] : [];
+  const runs = [
+    ...use.map((u) => ({ key: u.key, label: u.label, cell: (r, k) => countedText(u.amounts[k], u.unit), total: countedText(u.total, u.unit) })),
+    ...cols.map((c) => ({ key: c.key, label: c.label, cell: (r, k) => (c.hours[k] == null ? "—" : `${sig3(c.hours[k])} h`),
+      total: c.total == null ? "—" : `${formatNumber(c.total, { sig: 5 })} h` })),
+  ];
+  // Each view's own question comes straight after the month: the hours it runs on the Hours forecast, else the failures.
+  const columns = [
+    ...(hoursView ? [...runs, ...failureCol] : [...failureCol, ...runs]),
+    has.tasks && { key: "tasks", label: "Tasks", cell: (r) => sig3(r.tasks), total: sig3(sum("tasks")) },
+    has.labour && { key: "labour", label: "Labour hours", cell: (r) => `${sig3(r.labour_hours || 0)} h`, total: `${sig3(sum("labour_hours"))} h` },
+    has.planned && { key: "planned", label: "Planned", cell: (r) => money(r.planned_cost || 0), total: money(sum("planned_cost")) },
+    has.unplanned && { key: "unplanned", label: "Unplanned", cell: (r) => (r.unplanned_cost == null ? "—" : money(r.unplanned_cost)),
+      total: unplanned ? money(sum("unplanned_cost")) : "—" },
+  ].filter(Boolean);
   const noLabour = rows.every((r) => !(Number(r.labour_hours) > 0));
   const hoursOnly = hoursView && noLabour && all.length > 0;
   return (
@@ -760,28 +795,14 @@ function ByPeriodRecords({ out, money, hoursView = false, costsView = false }) {
         {all.length > 0 && <span className="text-muted sm">{all.length > cols.length ? `Hours for the first ${cols.length} of ${all.length} positions with hours of their own; all are in the CSV. ` : ""}Operating hours from {all[0].key === "own" ? "this position's" : "each position's"} operating plan or hours counter.</span>}
         <button type="button" className="secondary sm" onClick={() => downloadCsv(byPeriodCsv(out), csvFileName("Forecast", `by ${word}`))}>Export CSV</button>
       </div>
-      <ScrollCue className="maint-scroll ft-scroll">
-        <table className="table">
+      <ScrollCue className="maint-scroll ft-scroll ft-periods">
+        <table className="table table-pin">
           <caption className="sr-only">By {word}</caption>
-          <thead><tr><th scope="col">{word === "month" ? "Month" : "Week"}</th>
-            {failures && <th scope="col" className="num">Failures</th>}{use.map((u) => <th key={u.key} scope="col" className="num">{u.label}</th>)}{cols.map((c) => <th key={c.key} scope="col" className="num">{c.label}</th>)}
-            {has.tasks && <th scope="col" className="num">Tasks</th>}{has.labour && <th scope="col" className="num">Labour hours</th>}
-            {has.planned && <th scope="col" className="num">Planned</th>}{has.unplanned && <th scope="col" className="num">Unplanned</th>}</tr></thead>
+          <thead><tr><th scope="col">{word === "month" ? "Month" : "Week"}</th>{columns.map((c) => <th key={c.key} scope="col" className="num">{c.label}</th>)}</tr></thead>
           <tbody>{rows.map((r, k) => (
-            <tr key={r.start}><td>{label(r, k)}</td>
-              {failures && <td className="num">{r.failures == null ? "—" : countText(r.failures)}</td>}
-              {use.map((u) => <td key={u.key} className="num">{countedText(u.amounts[k], u.unit)}</td>)}
-              {cols.map((c) => <td key={c.key} className="num">{c.hours[k] == null ? "—" : `${sig3(c.hours[k])} h`}</td>)}
-              {has.tasks && <td className="num">{sig3(r.tasks)}</td>}{has.labour && <td className="num">{sig3(r.labour_hours || 0)} h</td>}
-              {has.planned && <td className="num">{money(r.planned_cost || 0)}</td>}
-              {has.unplanned && <td className="num">{r.unplanned_cost == null ? "—" : money(r.unplanned_cost)}</td>}</tr>
+            <tr key={r.start}><td>{label(r, k)}</td>{columns.map((c) => <td key={c.key} className="num">{c.cell(r, k)}</td>)}</tr>
           ))}</tbody>
-          <tfoot><tr><th scope="row">Total</th>{failures && <td className="num">{countText(sum("failures"))}</td>}
-            {use.map((u) => <td key={u.key} className="num">{countedText(u.total, u.unit)}</td>)}
-            {cols.map((c) => <td key={c.key} className="num">{c.total == null ? "—" : `${formatNumber(c.total, { sig: 5 })} h`}</td>)}
-            {has.tasks && <td className="num">{sig3(sum("tasks"))}</td>}{has.labour && <td className="num">{sig3(sum("labour_hours"))} h</td>}
-            {has.planned && <td className="num">{money(sum("planned_cost"))}</td>}
-            {has.unplanned && <td className="num">{unplanned ? money(sum("unplanned_cost")) : "—"}</td>}</tr></tfoot>
+          <tfoot><tr><th scope="row">Total</th>{columns.map((c) => <td key={c.key} className="num">{c.total}</td>)}</tr></tfoot>
         </table>
       </ScrollCue>
     </ResultDetails>
@@ -846,7 +867,7 @@ export default function ForecastTool() {
   const [params] = useSearchParams();
   const view = viewOf(location.pathname);
   const from = fromParam(params);
-  if (from) return <FromRecords key={`${from.kind}:${from.id}`} view={view} from={from} root={params.get("root")} />;
+  if (from) return <FromRecords key={`${from.kind}:${from.id}`} view={view} from={from} root={params.get("root")} tab={params.get("tab")} />;
   return <SentenceTool view={view} />;
 }
 
@@ -896,7 +917,9 @@ function SentenceTool({ view }) {
   // A saved model brings its unit; typed parameters take the unit picked (hours by default).
   const unit = form.part ? (model?.unit || (source === "params" ? form.partUnit : "")) : "";
   const probs = problems(form, form.part ? model : null, unit, view.value);
-  const body = useMemo(() => (probs.length ? null : requestOf(form, model, unit, today())), [probs.length, form, model, unit]); // eslint-disable-line react-hooks/exhaustive-deps
+  useWorkspace(); // today is the workspace's, once its time zone is read
+  const day = today();
+  const body = useMemo(() => (probs.length ? null : requestOf(form, model, unit, day)), [probs.length, form, model, unit, day]); // eslint-disable-line react-hooks/exhaustive-deps
   const errorOf = (field) => (asked.has(field) ? probs.find((p) => p.field === field)?.text || null : null);
   const stale = !!run.out && !!run.sent && JSON.stringify(body) !== run.sent;
 
@@ -1085,7 +1108,8 @@ function SentenceTool({ view }) {
 
   return (
     <ToolFrame view={view}>
-      {spares && <SparesParts rows={parts} current={held ? run.typed.form.partName.trim() : null} like={form} start={today()}
+      <ForecastFromPosition view={view.value} />
+      {spares && <SparesParts rows={parts} current={held ? run.typed.form.partName.trim() : null} like={form} start={day}
                               onAdd={(rows) => setParts((list) => rows.reduce(keepPart, list))}
                               onNext={nextPart} onOpen={(r) => restart(r.typed.form, r.typed.model)}
                               onRemove={(r) => setParts((rows) => rows.filter((x) => x !== r))} />}

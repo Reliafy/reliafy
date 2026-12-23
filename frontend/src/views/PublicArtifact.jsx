@@ -40,8 +40,8 @@ import "./Predictions.css";
 import "./Maintainability.css";
 import "./PublicPage.css";
 import Loading from "../components/ui/Loading.jsx";
-import { expectedTitle, formatCount, formatExpected, formatFailureChance, formatRange } from "../format.js";
-import { forecastAssumptions, carriedUseText, warrantyLeftOutText } from "../fleetAssumptions.js";
+import { expectedTitle, formatCount, formatExpected, formatFailureChance, formatNumber, formatRange } from "../format.js";
+import { forecastAssumptions, carriedUseText, modelDataText, warrantyLeftOutText } from "../fleetAssumptions.js";
 import { formatCost, workspaceCurrency } from "../money.js";
 import { chartBars, firstYear, rangeText } from "../fleetStrategy.js";
 import { workspaceToday } from "../workspaceDate.js";
@@ -113,6 +113,8 @@ function FleetView({ a, inApp }) {
   const returns = f.out_of_warranty != null; // a warranty limit applied: the failures counted are returns
   // How many units each row stands for, when any stands for more than one.
   const counted = (a.items || []).some((it) => Number(it.count) > 1);
+  // Rates that differ between the items: each row says its own.
+  const ownRates = new Set((f.per_item || []).map((r) => r.rate_used).filter((v) => v != null)).size > 1;
   // Next year's budget first, then the whole horizon. The cost only where the cost table is.
   const year = f.status === "ok" ? firstYear(f) : null;
   const money = (v) => formatCost(v, workspaceCurrency(), { sig: 3 });
@@ -147,9 +149,10 @@ function FleetView({ a, inApp }) {
           {warrantyLeftOutText(f)}
         </ResultSummary>
       )}
+      {/* The life it was worked out from, by name and data: beside a report's other models it may not be the same one. */}
+      {f.status === "ok" && f.model_name && <p className="text-muted mb-0" data-testid="forecast-model">Model: <b>{f.model_name}</b>{modelDataText(f.model_split)}</p>}
       {f.status === "ok" && (
-        <p className="text-muted">
-          {f.model_name ? `Model: ${f.model_name}. ` : ""}
+        <p className="text-muted mt-0">
           Assumes {forecastAssumptions({ settings: a.settings, items: a.items, repairable: a.model_kind === "recurrent", unit, today }).join(" · ")}
           {f.start_date ? `. From ${formatDate(f.start_date)}` : ""}
         </p>
@@ -189,6 +192,7 @@ function FleetView({ a, inApp }) {
                 <th>Item</th>
                 {counted && <th>Units</th>}
                 <th>Current use{unit ? ` (${unit})` : ""}</th>
+                {ownRates && <th>Use a {String(f.period_label || "periods").replace(/s$/i, "")}{unit ? ` (${unit})` : ""}</th>}
                 <th>P(failure)</th>
                 <th>Expected {returns ? "returns" : "failures"}</th>
               </tr>
@@ -201,6 +205,7 @@ function FleetView({ a, inApp }) {
                     <td>{it.name}</td>
                     {counted && <td className="lib-n">{formatCount(it.count ?? 1)}</td>}
                     <td className="lib-n">{formatCount(it.current_use)}</td>
+                    {ownRates && <td className="lib-n">{r.rate_used == null ? "—" : formatNumber(r.rate_used, { sig: 6 })}</td>}
                     <td className="lib-n">{formatFailureChance(r.prob_any)}</td>
                     <td className="lib-n" title={expectedTitle(r.expected)}>{formatExpected(r.expected)}</td>
                   </tr>
@@ -243,7 +248,7 @@ export function Body({ collection, a, framed = false, inApp = false }) {
     case "reliability_predictions":
       return <Card><PredictionResult results={a.results} name={a.name} /></Card>;
     case "maintainability_predictions":
-      return <Card><MaintainabilityResult result={a.results} /></Card>;
+      return <Card><MaintainabilityResult result={a.results} shared /></Card>;
     case "degradation_models": {
       const view = <DegradationResultView results={a.results} name={a.name} timeZero={a.time_zero} />;
       // A shared page: the model frame's tabs; a model in a report: the same

@@ -108,13 +108,14 @@ replacements against fleet hours, use **Stock to hold** in the Calculator of a
 
 Press **Save & forecast**. For the delivery trucks with a two-month lead time,
 the tiles read **Hold: 11** (the stock that covers the 2-month lead time at a
-95% service level), **Reorder at: one for one** (replace each as it's used) and
-the **Expected use** over the lead time. With 5 in stock now, a fourth tile,
-**Runs out with 5**, gives the chance of running out (close to 100%) and how
+95% service level), the **Expected use** over the lead time and **Reorder at: one for
+one** (replace each as it's used). With 5 in stock now, another
+tile, **Runs out with 5**, gives the chance of running out (close to 100%) and how
 many to order (6). The figures come from simulating the fleet, so they count
 replacements that fail again. When items wearing out need more stock in a later
 period, the Hold tile's hint says so ("rising to 3 from quarter 2"), and **Stock to hold by month** (or
-quarter) lists each period. **Export spares plan (CSV)** downloads the plan.
+quarter) lists the periods it changes, with every one a press away. **Export spares plan (CSV)**
+downloads the plan, every period with when to reorder.
 
 ### Spares for the year: what to order and buy
 
@@ -151,9 +152,10 @@ date, horizon and period, how failures were counted, and when it was exported.
 ## Build your own forecast
 
 1. On **Forecasts**, press **New forecast**. Give it a name,
-   say **What happens when one fails** — **Replaced** (a life, regression or
-   ALT model) or **Repaired** (a repairable model) — and choose the **Life
-   model to forecast with**. With a regression
+   say **What happens when one fails** — **Replaced or swapped** (another one
+   goes in, new or from a repair pool: a life, regression or ALT model) or
+   **Repaired in place** (the same one runs on: a repairable model) — and choose
+   the **Life model to forecast with**. With a regression
    or ALT model each item is forecast at its own conditions or stress. If you
    already know the life (a handbook value, a supplier's figure), press **Enter
    its shape and scale**, and the form opens again with that model chosen.
@@ -170,11 +172,13 @@ date, horizon and period, how failures were counted, and when it was exported.
      unit is taken: a row of the data with a count (say 450 units still running
      at 6 months) becomes one item for 450 **Units**, and when there are more
      ages than a forecast's 500 rows, units of close ages share a row at their
-     average age, and the preview says so.
+     average age, and the preview says so. They are the units the model was fitted to:
+     when its life came from another fleet's records, add your own instead.
    - **Paste from Excel** — copy the rows (a name and an age; a header row is
      optional) and paste them in. Columns are matched by their headers, and you
-     can change each one: name, current use, the date it was last replaced
-     (turned into an age at the usage rate), its own rate, **Units (count)** for a
+     can change each one: name, current use, the date it went into service or
+     was last replaced (turned into an age at the usage rate; a date after today is
+     left out, as a forecast counts every item from its first day), its own rate, **Units (count)** for a
      batch (a column headed Units, Qty or Count is matched to it), and for a
      regression model its covariates. A column with no place, such as a site, is
      named under the list as not kept; **Add to the name** puts it after each
@@ -185,7 +189,7 @@ date, horizon and period, how failures were counted, and when it was exported.
      were read and why any row was skipped, before you **Add** them or
      **Replace** the list.
    - **Upload file** — the same from a CSV or Excel file. A column of dates or of
-     years on their own (an install year, 1994) goes in as **Last replaced**: each
+     years on their own (an install year, 1994) goes in as **In service since, or last replaced**: each
      item's age is worked out from it, a year counting from its middle, 1 July.
 
    To change many items at once, tick them (or tick the header to select all)

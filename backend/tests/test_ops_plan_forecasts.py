@@ -108,7 +108,7 @@ def test_hours_by_month_from_the_plan_set_runs_first(setting):
     # Hours by position: only P-201's own (the impeller takes P-201's plan: the same hours, not repeated).
     assert [x["position"]["name"] for x in out["hours_by_position"]] == ["Dredge pump P-201"]
     assert out["hours_by_position"][0]["total"] == pytest.approx(4296)
-    assert "14 set runs first" in out["hours_basis"]
+    assert "14 set runs on top, to 21 Dec 2026, 02:00" in out["hours_basis"]
     by = {x["position"]["name"]: x for x in out["by_position"]}
     assert by["Impeller"]["hours"] == pytest.approx(4296) and by["Dredge pump P-201"]["hours"] == pytest.approx(4296)
 

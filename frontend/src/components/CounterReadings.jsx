@@ -62,7 +62,7 @@ export default function CounterReadings({ point: brief, onChanged }) {
           <QuantityInput type="text" label="Reading" value={value} onChange={setValue} chars={8} suffix={unit || null}
                          invalid={bad} disabled={busy} />
         </Field>
-        <Field label="Read on" help="Today, or an earlier day for a past entry.">
+        <Field label="Read on" help="Today, or an earlier day for a past entry. What it runs after that is counted from the start of that day.">
           <DateInput value={on} max={today} onChange={(e) => setOn(e.target.value)} disabled={busy} />
         </Field>
         {error && <p className="field-error" role="alert">{error}</p>}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
+import { holdWay,
   bomFormatText, bomImportSummary, bomIsIndented, levelsIn, partsForest, positionsPlanSummary, qtyNumber, qtyText,
 } from "./maintenanceStructure.js";
 
@@ -70,4 +70,16 @@ test("a BOM import and positions from a structure, each in a sentence", () => {
     "It would make 5 positions, put the part on 5 parts lists.");
   assert.equal(positionsPlanSummary({ dry_run: false, counts: { create: 0, reuse: 5, parts_list: 0, skipped: 2 } }),
     "Made 0 positions, used 5 positions already there; 2 lines with part quantities (a consumable?) left off.");
+});
+
+test("a part with a lead time says where its stock to hold is worked out", () => {
+  const used = (...ps) => ({ positions: ps.map((name) => ({ position: { id: name, name, path: ["Tractor 1"] } })) });
+  assert.equal(holdWay({}, used("Tyre 1")), null); // nothing asked of its stock yet
+  const none = holdWay({ lead_time_days: 30 }, used());
+  assert.match(none.text, /on no position's parts list, and no item of it is fitted/);
+  assert.equal(none.links[0].to, "/forecasts?new=1");
+  // Listed at a position and fitted there: one link.
+  assert.deepEqual(holdWay({ service_level: 0.95 }, used("Tyre 1", "Tyre 1")).links,
+    [{ to: "/forecasts/spares?from=position%3ATyre%201", label: "Tractor 1 \u203a Tyre 1" }]);
+  assert.equal(holdWay({ turnaround_days: 60 }, used("a", "b", "c", "d")).links.at(-1).label, "Size all 4 as a fleet");
 });

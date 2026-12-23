@@ -3,7 +3,7 @@ import {
   useExplorerAddress, useExplorerState, useTreeRead, useTableState, useExplorerRows, useShownRows, useSelection, useOpenOnTab, useAddressRows,
   useTabSwitch, useReveal, usePane, rcmRowActions, pinAndFocus, useRcmMoves, useMeasurementActions, modelActions, missionActions, taskActions,
   rowMenus, useDetailsAcross, useTreeLevels, treeChanges, useExplorerStatus, buildColumns, buildMeasurementTable, buildModelTable, buildMissionTable,
-  buildTaskTable, buildOperationsTable, useExplorerTable, buildMeasurementMenu, buildModelMenu, buildTaskMenu, buildHead, useRcmSide, buildSummary,
+  buildTaskTable, buildOperationsTable, useExplorerTable, buildMeasurementMenu, buildModelMenu, buildTaskMenu, buildExports, buildHead, useRcmSide, buildSummary,
   buildMeasurementSide, buildModelSide, buildMissionSide, buildTaskSide, buildPaneSide, buildSide, useTreeAsk, explorerLayout,
 } from "../features/explorer/index.js";
 
@@ -118,6 +118,7 @@ export default function AssetExplorer({ root: rootProp = null, tabKey = "tab", t
   buildMeasurementMenu(scope);
   buildModelMenu(scope);
   buildTaskMenu(scope);
+  buildExports(scope);
   buildHead(scope);
   useRcmSide(scope);
   buildSummary(scope);

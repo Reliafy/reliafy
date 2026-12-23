@@ -45,6 +45,12 @@
   box-shadow: var(--shadow-lg);
 }
 
+/* On a phone a dialog reaches down to where a toast sits: the toast waits under it, so it never
+   covers the dialog's own buttons. */
+@media (max-width: 720px) {
+  body:has(.overlay .modal) .toast-screen { visibility: hidden; }
+}
+
 .toast-inline {
   flex-wrap: wrap;
   padding: var(--space-1-5) var(--space-3);

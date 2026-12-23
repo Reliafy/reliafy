@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EXPORT_HEADER, FMEA_HEADER, PLAN_FIELDS, causedBy, exportFilename, importSummary, isCsvFile, planFields, planImportedText, planMapping, planSummary, positionRcmCsv, positionRcmRows } from "./rcmImport.js";
+import { EXPORT_HEADER, FMEA_HEADER, PLAN_FIELDS, causedBy, columnsAllMatched, exportFilename, fmeaCells, importSummary, isCsvFile, planFields, planImportedText, planMapping, planSummary, positionRcmCsv, positionRcmRows } from "./rcmImport.js";
+import { CHECK_HEADER, COST_HEADER, NEEDS_HEADER, needsCells } from "./taskNeedsCells.js";
 
 const F = FMEA_HEADER.length;
 // A row's cells by column name.
@@ -20,6 +21,8 @@ test("the preview's counts in words: what it adds, and what's there already", ()
   assert.deepEqual(importSummary({ modes: 1, modes_existing: 2, modes_decided: 1, tasks: 2 }), {
     adds: ["1 failure mode", "1 decision on a failure mode already there", "2 tasks"], there: ["1 failure mode"], nothing: false });
   assert.equal(importSummary({ modes: 0, modes_existing: 1, modes_decided: 1 }).nothing, false);
+  assert.deepEqual(importSummary({ modes_existing: 1, modes_placed: 1 }), {
+    adds: ["1 failure mode already there put under its functional failure"], there: ["1 failure mode"], nothing: false });
   // A plain plan: tasks with no failure mode.
   const plain = importSummary({ functions: 0, modes: 0, tasks: 0, plain_tasks: 6 });
   assert.deepEqual(plain.adds, ["0 failure modes", "6 tasks"]);
@@ -202,6 +205,9 @@ test("the FME(C)A's columns: scores, effects, the action, the criticality figure
   const long = positionRcmRows({ positions: [{ id: "p", name: "UAV", depth: 0, unassigned: [], functions: [
     { id: "f", text: "Provide thrust", failures: [], modes: [{ ...m, cm: 0.012000000000000002 }] }] }] });
   assert.equal(at(long[1], "Mode criticality"), 0.012);
+  // An action nobody has given a status reads Open, as the tab and the print have it; no action, no status.
+  const status = (over) => fmeaCells({ ...m, ...over })[FMEA_HEADER.indexOf("Action status")];
+  assert.deepEqual([status({ action_status: null }), status({ action_status: null, action: "" }), status({ action_status: "done" })], ["Open", "", "Done"]);
   // Not scored: RPN, AP and Cm blank, never 0 or NaN.
   assert.deepEqual(["Severity", "RPN", "Action priority", "Mode criticality"].map((h) => at(rows[2], h)), ["", "", "", ""]);
   assert.equal(exportFilename("UAV", { what: "FMECA", ext: "xlsx" }), "UAV FMECA.xlsx");
@@ -236,22 +242,25 @@ const SERVER_FIELDS = [
   { id: "consequence", label: "Consequence" }, { id: "outcome", label: "Decision / task type", help: "x" },
   { id: "task", label: "Task", help: "The proposed RCM task" }, { id: "interval", label: "Interval" },
   { id: "interval_unit", label: "Interval unit" }, { id: "task_ref", label: "Task ID" },
-  { id: "labour_hours", label: "Labour hours" }, { id: "trade", label: "Trade" }, { id: "notes", label: "Notes" },
+  { id: "labour_hours", label: "Labour hours" }, { id: "trade", label: "Trade" }, { id: "tools", label: "Tools" }, { id: "spares", label: "Spares" },
+  { id: "consumables", label: "Consumables" }, { id: "permits", label: "Permits" }, { id: "downtime_hours", label: "Downtime hours" },
+  { id: "cost_each", label: "Cost each time" }, { id: "notes", label: "Notes" },
 ];
 
 test("a plan maps a task's own columns only: Task and Interval required, the decision column is the task type", () => {
   const f = planFields(SERVER_FIELDS);
-  assert.deepEqual(f.map((x) => x.id), ["task", "interval", "interval_unit", "outcome", "task_ref", "trade", "labour_hours"]);
+  assert.deepEqual(f.map((x) => x.id), ["task", "interval", "interval_unit", "outcome", "task_ref", "trade", "labour_hours",
+    "tools", "spares", "consumables", "permits", "downtime_hours", "cost_each"]);
   assert.deepEqual(f.filter((x) => x.required).map((x) => x.id), ["task", "interval"]);
   assert.equal(f.find((x) => x.id === "outcome").label, "Task type");
   assert.ok(!f.some((x) => ["mode", "function", "consequence", "notes"].includes(x.id)));
   assert.deepEqual(planFields(null), []);
-  assert.deepEqual(PLAN_FIELDS.length, 7);
+  assert.deepEqual(PLAN_FIELDS.length, 13);
 });
 
 test("a plan keeps only the guessed task columns (a Failure mode column in the file is left out)", () => {
-  assert.deepEqual(planMapping({ mode: "Failure mode", function: "Function", task: "Task", interval: "Every", trade: "Craft" }),
-    { task: "Task", interval: "Every", trade: "Craft" });
+  assert.deepEqual(planMapping({ mode: "Failure mode", function: "Function", task: "Task", interval: "Every", trade: "Craft", spares: "Parts needed" }),
+    { task: "Task", interval: "Every", trade: "Craft", spares: "Parts needed" });
   assert.deepEqual(planMapping(null), {});
 });
 
@@ -261,4 +270,59 @@ test("a plan's preview and result say tasks only", () => {
   assert.equal(planImportedText({ plain_tasks: 1 }, "Pump 1"), "Added 1 task to “Pump 1”.");
   assert.equal(planImportedText({ plain_tasks: 1200 }, "Pump 1"), "Added 1,200 tasks to “Pump 1”.");
   assert.equal(planImportedText({ plain_tasks: 0 }, "Pump 1"), "Nothing new to add to “Pump 1”.");
+});
+
+test("how each task is done goes in the last columns, on its own row", () => {
+  assert.deepEqual(EXPORT_HEADER.slice(-NEEDS_HEADER.length - CHECK_HEADER.length - COST_HEADER.length), [...NEEDS_HEADER, ...CHECK_HEADER, ...COST_HEADER]);
+  const check = { id: "t1", name: "Seal check", text: "Seal check", interval: 2, unit: "weeks", outcome: "on_condition", trade: "Operator",
+    cost: { amount: 6, source: "lsa", complete: false, unpriced_labour: [{ trade: "Operator", hours: 0.1 }], missing_prices: ["Wipes"] }, resources: { labour: [{ trade: "Operator", people: 1, hours: 0.1 }] } };
+  const change = { id: "t2", name: "Change the seal", text: "Change the seal", interval: 24, unit: "months", outcome: "fixed_interval", cost: { amount: 1800, source: "typed" },
+    resources: { labour: [{ trade: "Fitter", people: 2, hours: 1.5 }, { trade: "Electrician", people: 1, hours: 0.5 }],
+      tools: [{ name: "Torque wrench" }, { name: "Feeler gauge", qty: 2 }], spares: [{ part_id: "p", name: "Seal kit SK-75", qty: 1 }],
+      consumables: [{ name: "Oil; VG 68", qty: 0.5, unit: "L", cost: 4.5 }], access: { permits: ["Isolation", "Hot work"], downtime_hours: 4 } } };
+  const rows = positionRcmRows({ positions: [{ id: "p", name: "Pump", depth: 0, functions: [], unassigned: [
+    { id: "m", text: "Seal worn", decision: { outcome: "on_condition", task: "Seal check", interval: 2, interval_unit: "weeks", task_id: "t1", tasks: [check, change] } },
+    { id: "n", text: "Cracks", decision: { outcome: "accept" } }] }] });
+  assert.deepEqual(cells(rows[1], ...NEEDS_HEADER), [0.1, "Operator", "", "", "", "", "", ""]);
+  // A cost that's worked out is said in columns of its own, with what it leaves out: never read back.
+  assert.deepEqual(cells(rows[1], ...COST_HEADER), [6, "0.1 h Operator (no rate); Wipes (no price)"]);
+  assert.deepEqual(cells(rows[2], ...COST_HEADER), ["", ""]);
+  assert.equal(columnsAllMatched(["Task", "Interval", ...COST_HEADER], { task: "Task", interval: "Interval" }), 2);
+  // Read back by backend/services/task_needs.py: test_task_needs.py has the same cells.
+  assert.deepEqual(cells(rows[2], ...NEEDS_HEADER), ["2 × 1.5; 0.5", "Fitter; Electrician", "Torque wrench; Feeler gauge × 2",
+    "Seal kit SK-75 × 1", "Oil, VG 68 × 0.5 L @ 4.5", "Isolation; Hot work", 4, 1800]);
+  assert.deepEqual(cells(rows[3], ...NEEDS_HEADER), NEEDS_HEADER.map(() => ""));
+  assert.equal(needsCells({ resources: { tools: [{ name: "Shim × 2" }] } })[2], "Shim × 2 × 1"); // its own quantity after it
+  // An account with the FME(C)A alone has no tasks: none of these columns.
+  assert.ok(!positionRcmCsv({ fmea_only: true, positions: [] }).includes("Labour hours"));
+});
+
+test("a check's measuring point and what its interval was worked out from are the last columns", () => {
+  const reads = { id: "p", name: "P-1-VIB", unit: "mm/s", alarm_above: 7.1 };
+  const check = { id: "t1", name: "Vibration check", text: "Vibration check", interval: 4, unit: "weeks", outcome: "on_condition", reads,
+    resources: { tools: [{ name: "Analyser", qty: 1 }, { name: "P-1-VIB", qty: 1, point_id: "p" }] } };
+  const sample = { id: "t2", name: "Oil sample", text: "Oil sample", interval: 12, unit: "weeks", outcome: "on_condition" };
+  const one = { outcome: "on_condition", task: "Vibration check", interval: 4, interval_unit: "weeks", task_id: "t1", tasks: [check, sample] };
+  const from = { pf_interval: 8, pf_unit: "weeks", act_time: 1 };
+  const members = [{ outcome: "on_condition", task: "Vibration check", task_id: "t1", interval: 4, interval_unit: "weeks", check_from: from },
+    { outcome: "on_condition", task: "Oil sample", task_id: "t2", interval: 12, interval_unit: "weeks", check_from: { pf_interval: 24, pf_unit: "weeks" } }];
+  const rows = positionRcmRows({ positions: [{ id: "p", name: "Pump", depth: 0, functions: [], unassigned: [
+    { id: "m", text: "Bearing wears", decision: { ...one, check_from: from } }, { id: "n", text: "Oil fouls", decision: { ...one, outcomes: members } }] }] });
+  const point = ["P-1-VIB", "mm/s", 7.1, "", "8 weeks", "1 week"];
+  // The same cells as the Excel file's: backend/tests/test_task_needs.py.
+  assert.deepEqual(cells(rows[1], ...CHECK_HEADER), point);
+  assert.deepEqual(cells(rows[1], "Tools"), ["Analyser × 1"]); // the point isn't a tool a like position would get
+  assert.deepEqual(cells(rows[3], ...CHECK_HEADER), point);
+  assert.deepEqual(cells(rows[4], ...CHECK_HEADER), ["", "", "", "", "24 weeks", ""]);
+  assert.ok(!positionRcmCsv({ fmea_only: true, positions: [] }).includes("P-F interval"));
+});
+
+test("a file whose columns all matched needs no looking over: the app's own export, or a plain one", () => {
+  const columns = ["Function", "Failure mode", "Evidence check", "Action priority"];
+  assert.equal(columnsAllMatched(columns, { function: "Function", mode: "Failure mode" }), 2);
+  assert.equal(columnsAllMatched([...columns, "Notes from Sam"], { function: "Function", mode: "Failure mode" }), 0);
+  assert.equal(columnsAllMatched(["Task", "Interval"], { task: "Task", interval: "Interval" }), 2);
+  assert.equal(columnsAllMatched(["Task"], { task: "Task", action: "Task" }), 0); // one column used twice: worth a look
+  assert.equal(columnsAllMatched([], {}), 0);
+  assert.equal(columnsAllMatched(null, null), 0);
 });

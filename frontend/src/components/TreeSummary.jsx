@@ -184,7 +184,9 @@ function Facts({ r, display, fittedFrom, fitments = null, lives = null, reports 
   if (r.type === "pos" && !design) {
     // Built from a product's design: its design position is its class (by product and path).
     rows.push(["Position class", isDesignClass(p) ? (
-      <>{classLabel(p)}<span className="text-muted xs td-sub">From its product's design</span></>
+      <>{classLabel(p)}<span className="text-muted xs td-sub">
+        {/* The class typed on the design is only its text: like positions go by the design's own place, so it's said beside it. */}
+        From its product&apos;s design{p.position_class?.trim() ? `, where its class reads ${p.position_class.trim()}` : ""}</span></>
     ) : p.position_class && !explorerCmms() ? p.position_class : p.position_class ? (
       <Link to={positionClassPath(p.position_class)} title="Its class: the class's forecast, spares and how many to hold">{p.position_class}</Link>
     ) : quiet("None")]);
@@ -623,7 +625,7 @@ function LifeModel({ r, add, open, version, onChanged = null, ages = null }) {
       ) : null}
       {link && age ? <p className="text-muted sm m-0">Age now: {age}</p> : null}
       {!link ? (
-        <p className="text-muted sm m-0">None yet. Add one from numbers you have (a data sheet, an MTBF) or fit one from its failure history.</p>
+        <p className="text-muted sm m-0">None yet. Add one: a saved model, or numbers you have (a data sheet, an MTBF). Or fit one from its failure history.</p>
       ) : null}
     </Section>
   );
@@ -637,7 +639,7 @@ function Forecast({ r }) {
   const root = new URLSearchParams(search).get("root");
   return (
     <Section title="Forecast" tip="Failures, spares, labour hours and costs to expect, from the models, ages, operating plan and costs recorded here and below. Opens the forecast tool filled in; nothing here changes.">
-      <ForecastLinks row={r} root={root} lead={false} />
+      <ForecastLinks row={r} root={root} lead={false} tab="summary" />
     </Section>
   );
 }

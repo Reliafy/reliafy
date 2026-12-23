@@ -23,6 +23,8 @@
 
 /* Add a life model… beside the Models tab's table (#1005): the parameters form in the empty state's card. */
 .ml-add-life-form { align-self: stretch; display: flex; flex-direction: column; gap: var(--space-3); }
+/* On a phone it is a sheet over the page (TablePane.css), with the page's own margin. */
+.ml-add-life.table-pane-phone { padding: var(--space-4); }
 /* Why Save is off (#1013): one quiet line by the buttons. */
 .ml-why { margin: 0; }
 .ml-existing { margin: var(--space-1) 0 0; }

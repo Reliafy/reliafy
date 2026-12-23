@@ -12,6 +12,7 @@ from backend.services import time_zones
 from backend.maintenance.core.cadence import _meter_map, meter_words
 from backend.maintenance.core.dates_costs import add_interval
 from backend.maintenance.core.errors import work_management_on
+from backend.maintenance.core.helpers import _a
 from backend.maintenance.core.limits import MAX_LIST
 from backend.maintenance.core.measurements import (
     _is_calendar, _item_usage, _moment, _on_event_only, _rate, _reading_at, _readings, _short_day, _subject,
@@ -132,7 +133,8 @@ class TaskOps:
         if meter is None and subject.get("label") == "Item":
             return {"limit": limit, **self._item_use_due(task, subject, interval, unit, base)}
         if meter is None:
-            return {"limit": limit, "next_due": None, "note": f"needs a {unit} counter on the position"}
+            # needs_counter: the unit, so a page can offer to add one there and then.
+            return {"limit": limit, "next_due": None, "note": f"needs {_a(unit)} counter on the position", "needs_counter": unit}
         readings = _readings(self.s, self.org, meter, self.tz)
         if not readings:
             return {"limit": limit, "next_due": None, "note": "needs counter readings"}
@@ -294,7 +296,7 @@ class TaskOps:
         fitted = self._current_fitment_of_item(item["id"])
         if not used["rows"]:
             return {"next_due": None,
-                    "note": f"needs a {unit} counter on the item, or on the position it's fitted to (with readings)"}
+                    "note": f"needs {_a(unit)} counter on the item, or on the position it's fitted to (with readings)"}
         out = self._due_from(task, interval, used["rows"], base,
                              {"id": None, "name": f"{unit} while fitted", "unit": unit, "derived": True},
                              accruing=bool(fitted))

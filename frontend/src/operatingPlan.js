@@ -102,7 +102,7 @@ export function dailyRuns({ from, to, start, stop } = {}) {
   const b = day(to);
   if (!Number.isFinite(a) || !Number.isFinite(b)) return { problem: "Give the first and last days." };
   if (b < a) return { problem: "The last day is before the first." };
-  if (!time(start) || !time(stop)) return { problem: "Give the start and stop times, like 06:00 and 02:00." };
+  if (!time(start) || !time(stop)) return { problem: "Give the start and stop times, like 08:30 and 17:00." };
   if (start === stop) return { problem: "The stop time is the start time: give it a length." };
   const n = Math.round((b - a) / 86400000) + 1;
   if (n > 366) return { problem: "At most a year of days at once." };
@@ -158,7 +158,7 @@ export function planFromForm(form) {
     if (!form.shifts.length) return { problem: "Add a shift." };
     for (const [i, s] of form.shifts.entries()) {
       if (!s.days.length) return { problem: `Shift ${i + 1}: tick the days it runs.` };
-      if (!CLOCK.test(s.start) || !CLOCK.test(s.stop)) return { problem: `Shift ${i + 1}: times are like 06:00.` };
+      if (!CLOCK.test(s.start) || !CLOCK.test(s.stop)) return { problem: `Shift ${i + 1}: times are like 08:30.` };
       if (s.start === s.stop) return { problem: `Shift ${i + 1}: the start and stop are the same. For all day, pick All the time.` };
     }
     background = { kind: "shifts", shifts: form.shifts.map((s) => ({ days: WEEKDAYS.filter((d) => s.days.includes(d)), start: s.start, stop: s.stop })) };
@@ -288,6 +288,38 @@ export function hoursByDay(plan, startIso, days = 14) {
   return Array.from({ length: days }, (_, k) => dayRuns(plan, isoDay(dayMs(startIso) + k * DAY_MS)));
 }
 
+// A day some days on (or back, below zero) from another.
+export const dayAfter = (iso, days) => isoDay(dayMs(iso) + days * DAY_MS);
+
+// Where the preview's two weeks start: at the first set run (a campaign is what's being added, whether it's
+// to come or already running), else the plan's own first day when that's still ahead, else today.
+export function stripStart(plan, { from = "", today }) {
+  const runs = plan.background.kind === "runs" ? plan.background.runs : (plan.specific || []).flatMap((s) => s.runs);
+  const first = runs.map((r) => r[0].slice(0, 10)).sort()[0];
+  return first || (from > today ? from : today);
+}
+
+// The set runs that start before the plan's own first day, so aren't in it: {n, of, first} (null for none).
+export function runsBefore(plan, from) {
+  const runs = plan.background.kind === "runs" ? plan.background.runs : (plan.specific || []).flatMap((s) => s.runs);
+  const early = runs.map((r) => r[0].slice(0, 10)).filter((d) => from && d < from).sort();
+  return early.length ? { n: early.length, of: runs.length, first: early[0] } : null;
+}
+
+// The preview's hours in each of 12 calendar months from this one (from the plan's own first month when
+// that's ahead), the days gone since it began included: [{start, hours}], as the server gives a saved plan's.
+export function hoursByMonth(plan, { from = "", today, months = 12 }) {
+  const month = `${today.slice(0, 7)}-01`;
+  const start = from > month ? from : month;
+  const [y, m] = start.split("-").map(Number);
+  const ends = Array.from({ length: months }, (_, k) => isoDay(Date.UTC(y, m + k, 1)));
+  return ends.map((end, k) => {
+    const first = k ? ends[k - 1] : start;
+    const days = hoursByDay(plan, first, Math.round((dayMs(end) - dayMs(first)) / DAY_MS));
+    return { start: first, hours: days.reduce((t, d) => t + d.hours, 0) };
+  });
+}
+
 // The background's hours in an ordinary week (null for runs only).
 export function typicalWeek(plan) {
   const bg = plan.background;
@@ -372,7 +404,7 @@ export function planWords(plan, { runs = true, use = true } = {}) {
   if (plan.utilisation) text += `, ${Math.round(plan.utilisation * 100)}% utilisation`;
   for (const m of (use && plan.meters) || []) text += `; about ${formatDecimals(m.amount)} ${m.meter} a ${m.per}`;
   const n = (plan.specific || []).reduce((t, s) => t + s.runs.length, 0);
-  if (n && runs) text += `; ${n} set run${n === 1 ? "" : "s"} first`;
+  if (n && runs) text += `; ${n} set run${n === 1 ? "" : "s"} on top`;
   return text;
 }
 

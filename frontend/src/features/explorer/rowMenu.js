@@ -170,7 +170,7 @@ export function rowMenus(scope) {
       // Open in ›: a left-menu tool, filled in from this row (nothing in the Explorer changes).
       if (isOpenIn(id)) {
         // Only the asset opened (?root=) isolates: with the whole register open, a row of any asset opens.
-        const to = openInLink(r, id, root, { design: !!designScope });
+        const to = openInLink(r, id, root, { design: !!designScope, tab });
         if (to) navigate(to);
         return;
       }

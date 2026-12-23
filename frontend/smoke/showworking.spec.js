@@ -66,7 +66,7 @@ for (const width of [1440, 400]) {
     await page.getByRole("button", { name: /^Calculate/ }).first().click();
     const parts = page.getByRole("region", { name: "Parts in series" });
     await expect(parts).toContainText("Parts in series at 1,000 hours");
-    for (const row of [/Inlet valve\s*1 of 1\s*90\.48%/, /Feed pumps\s*1 of 2\s*84\.52%/, /Sensor 1, Sensor 2, Sensor 3\s*2 of 3\s*91\.33%/, /all multiplied\)\s*69\.85%/]) {
+    for (const row of [/Inlet valve\s*1 of 1\s*—\s*90\.48%/, /Feed pumps\s*1 of 2\s*60\.65%\s*84\.52%/, /Sensor 1, Sensor 2, Sensor 3\s*2 of 3\s*81\.87%\s*91\.33%/, /all multiplied\)\s*69\.85%/]) {
       await expect(parts).toContainText(row);
     }
     expect(await sideways(page)).toBeLessThanOrEqual(0);

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  TASK_COLUMNS, lsaColumns, cadenceFor, cadenceWords, cantJoin, cellText, daysLate, freeTasks, kindText, lateText, nextSort, nextVisit, ordinal, packageScope, parseSort, searchTasks, sortParam, sortTasks, tickAll, tickState, proposalBatch, proposalProblem, proposalRows, renameRow, toggleRow, visitRuleText, nthVisitsText, annualLsa, annualText, cleanSection, labourYear, labourYearText, countTitle, lsaCsv, lsaRollup, rollupLines, sectionDraft,
+  TASK_COLUMNS, lsaColumns, cadenceFor, cadenceWords, cantJoin, cellText, daysLate, freeTasks, kindText, lateText, nextSort, nextVisit, ordinal, packageScope, parseSort, searchTasks, sortParam, sortTasks, tickAll, tickState, proposalBatch, proposalProblem, proposalRows, renameRow, toggleRow, visitRuleText, nthVisitsText, annualLsa, annualText, cleanSection, labourYear, labourYearText, countTitle, lsaCsv, lsaRollup, rollupLines, sectionDraft, partLabel, partStart,
 } from "./lsaTab.js";
 
 const pkg = (over) => ({ id: "x", name: "X", status: "active", parent: null, task_count: 0, cadence: { text: "every Saturday" }, ...over });
@@ -222,8 +222,8 @@ test("the CSV names the tools, spares and consumables and gives the labour in fu
 
 test("the CSV's Instructions column carries each task's instructions (the task-table rows have them)", () => {
   const csv = lsaCsv([{ ...clean1, subject: { name: "Chlorinator" }, modes: [], instructions: "Isolate, then lift the cell out." }]).split("\n");
-  assert.match(csv[0], /,Instructions$/);
-  assert.match(csv[1], /,"Isolate, then lift the cell out\."$/);
+  assert.match(csv[0], /,Instructions,Position path$/);
+  assert.match(csv[1], /,"Isolate, then lift the cell out\.",Chlorinator$/);
 });
 
 test("a design's LSA table leaves out Next due and Package: they belong to the built items", () => {
@@ -330,10 +330,30 @@ test("a new package's tasks: a whole multiple of its interval on every Nth visit
 });
 
 // PLN-HND-01: labour typed on a new task is saved with it, as its LSA keeps labour.
-import { typedLabour } from "./lsaTab.js";
+import { needsUnfinished, typedLabour } from "./lsaTab.js";
 test("labour typed on a new task becomes its LSA labour", () => {
   assert.deepEqual(typedLabour("3.5", " Fitter "), [{ trade: "Fitter", people: 1, hours: 3.5 }]);
   assert.deepEqual(typedLabour(3.5), [{ trade: "", people: 1, hours: 3.5 }]);
   assert.equal(typedLabour(""), null);
   assert.equal(typedLabour("0"), null);
+});
+
+test("a spare typed on a task starts a new part: its code as the part number, or its name", () => {
+  assert.deepEqual(partStart(" Diaphragm kit DK-40 "), { part_number: "DK-40", name: "Diaphragm kit DK-40" });
+  assert.deepEqual(partStart("O-ring 40 mm"), { part_number: "O-ring 40 mm", name: "O-ring 40 mm" });
+  assert.deepEqual(partStart(""), { part_number: "", name: "" });
+});
+
+test("a trade with no hours yet waits for them, where a task's needs are kept as you go; a blank line, or 0 hours typed, doesn't", () => {
+  assert.equal(needsUnfinished({ labour: [{ trade: "Fitter", people: "1", hours: "2" }, { trade: " Rigger ", people: "1", hours: "" }] }), "Give the hours for Rigger to save it.");
+  assert.equal(needsUnfinished({ labour: [{ trade: "", people: "1", hours: "" }] }), null);
+  assert.equal(needsUnfinished({ labour: [{ trade: "Fitter", people: "1", hours: "0" }] }), null);
+  assert.equal(needsUnfinished(null), null);
+});
+
+test("a part's label has its number once", () => {
+  assert.equal(partLabel({ part_number: "PK-7", name: "Probe kit" }), "PK-7 Probe kit");
+  assert.equal(partLabel({ part_number: "PK-7", name: "PK-7" }), "PK-7"); // named by its number
+  assert.equal(partLabel({ part_number: "PK-7", name: "Probe kit PK-7" }), "Probe kit PK-7");
+  assert.equal(partLabel({ part_number: "", name: "Probe kit" }), "Probe kit");
 });

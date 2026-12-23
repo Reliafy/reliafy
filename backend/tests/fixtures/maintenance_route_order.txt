@@ -134,6 +134,7 @@ GET /api/maintenance/proposals
 POST /api/maintenance/proposals/{proposal_id}/{decision}
 GET /api/maintenance/tasks/{task_id}/explain
 GET /api/maintenance/tasks/{task_id}/measurement
+GET /api/maintenance/positions/{position_id}/counter-need
 POST /api/maintenance/import
 GET /api/maintenance/hierarchy/export
 POST /api/maintenance/hierarchy/import

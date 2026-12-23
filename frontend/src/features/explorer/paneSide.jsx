@@ -163,7 +163,7 @@ export function buildPaneSide(scope) {
                         onClose={() => closePane()} onUsed={(text) => { say(text); ptasks.load(); }} />
     </div>
   ) : paneKind === "plan" ? (
-    <div className="rw tt-side">
+    <div className="rw tt-side op-side">
       <OperatingPlanPane key={`${panePosition.id}:${seed?.n || 0}:${pops.byId.get(panePosition.id)?.duty?.plan?.id || ""}`} position={panePosition} root={root || null} phone={phone}
                          headingRef={paneHeading} readOnly={viewOnly || null}
                          title={opsOn ? "Operations" : "Operating plan"}
@@ -173,7 +173,7 @@ export function buildPaneSide(scope) {
                          onChanged={(text) => { say(text); setVersion((v) => v + 1); pops.load(); }}>
         {/* On a phone the heading (and its Forecast ›) isn't drawn: the pane carries it. */}
         {opsOn && phone && !designScope && (
-          <ForecastLinks row={{ type: "pos", key: panePosition.id, ref: { name: panePosition.name } }} root={root || null} className="fc-links-pane" />
+          <ForecastLinks row={{ type: "pos", key: panePosition.id, ref: { name: panePosition.name } }} root={root || null} className="fc-links-pane" tab="operations" />
         )}
         {opsOn && pops.byId.get(panePosition.id) && (
           <OperationsShutdowns op={pops.byId.get(panePosition.id)} position={panePosition} readOnly={viewOnly || null} today={pops.data?.today}

@@ -126,6 +126,8 @@ def _compute_life(inputs: _LifeInputs) -> dict:
         "model_name": inputs.model_name,
         "model_id": inputs.model_id,
         "model_kind": "life",
+        # How many failed and how many were still running in the data it was fitted to; None when it was typed in.
+        "model_split": results.get("split"),
         "unit": results.get("unit", ""),
         "n_items": len(items),
         "rate_source": settings.get("rate_source", "manual"),
