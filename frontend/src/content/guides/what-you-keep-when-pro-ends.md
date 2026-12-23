@@ -1,6 +1,6 @@
 ---
 title: "What you keep if your Pro plan ends"
-task: "I want Pro for one job. What happens to my work when I cancel, downgrade or go back to Free?"
+task: "What happens to my work when I cancel Pro, downgrade or go back to Free?"
 category: "Getting started"
 prerequisites: "None. Your own numbers are on the Billing page."
 related_href: "/billing"
@@ -31,8 +31,8 @@ account is on Free again, with everything still in it.
 - **Full availability simulations.** Free has quick runs, a set number each day.
   A quick run never replaces a full simulation a diagram already keeps.
 - **Teams you own.** The team's workspace goes read-only for everyone in it.
-  Nothing in it is lost, and it opens again when you have Pro. If clients or
-  colleagues work in it, tell them before you cancel.
+  Nothing in it is lost, and it opens again when you have Pro. If anyone
+  else works in it, tell them before you cancel.
 - **API tokens.** They stop working but aren't deleted: the same tokens work
   again with Pro.
 - **Adding to or sharing your libraries.**

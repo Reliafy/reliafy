@@ -1028,10 +1028,10 @@ async function main() {
     { file: "targets-03-design.png", url: `/systems/b/${fx.design?.train}`, settle: 1600,
       async act(page) {
         await rbdTab(page, "Design");
-        await page.getByLabel("Mission time (hours)").fill("500");
+        await page.getByRole("spinbutton", { name: "Mission time (hours)" }).fill("500"); // the Targets tab's, hidden, has the same name
         await press(page, "Cheapest to reach a target"); await wait(300);
         const costs = page.locator(".rbd-design-grid tbody tr input.rbd-design-num:not(.sm)");
-        for (const [i, v] of ["4000", "6000", "15000"].entries()) await costs.nth(i).fill(v);
+        for (const [i, v] of ["3200", "8500", "21000"].entries()) await costs.nth(i).fill(v);
         await page.getByRole("button", { name: /^Find design$/ }).click();
         await page.locator(".rbd-design-result").waitFor({ timeout: 60000 }); await wait(1500);
         await scrollTo(page.locator(".rbd-design-result"), 120);

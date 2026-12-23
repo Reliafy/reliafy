@@ -110,10 +110,10 @@ second unit. On a non-repairable diagram the **Design** tab works this out.
 
 ![The cheapest design reaching 99% at 500 hours, and the cost–reliability trade-off](/guides/img/targets-03-design.png)
 
-With unit costs of 4,000 for the controller, 6,000 for a pump and 15,000
+With unit costs of 3,200 for the controller, 8,500 for a pump and 21,000
 for the heat exchanger, the cheapest design that reaches 99% adds a second
 controller and a third pump. Reliability at 500 hours goes from 0.9388 to
-0.9947, and the cost from 31,000 to 41,000. The heat exchanger is already
+0.9947, and the cost from 41,200 to 52,900. The heat exchanger is already
 good enough on its own.
 
 The **Cost–reliability trade-off** chart shows the most reliable design for
@@ -128,7 +128,7 @@ copies can be of different types.
 Press **Apply to diagram** to draw the design on the canvas. Review it on the
 Builder tab; nothing is saved yet, and autosave waits. **Save** keeps the design
 in this diagram; **Save as new…** (in the ⋯ menu) keeps it as a copy and leaves
-this diagram as it was, so you can keep rev A and rev B side by side. **Undo**
+this diagram as it was, so you have both to compare. **Undo**
 (`Ctrl+Z`) takes it back. The Design tab keeps what you typed while the diagram
 is open.
 

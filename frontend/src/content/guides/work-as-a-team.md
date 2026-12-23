@@ -126,8 +126,8 @@ Your personal items don't move into a team, but you can copy them there:
 ## Work that will belong to someone else
 
 A team can't be passed to another owner, and its owner can't leave it. So when
-the work will belong to someone else in the end, such as a client you're
-advising, start in a team of theirs:
+the work will belong to someone else in the end, such as the operator of a plant
+you're commissioning, start in a team of theirs:
 
 1. They create the team, on their own Pro plan, and invite you.
 2. You work in it as a member. Editing needs your own Pro plan.

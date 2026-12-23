@@ -411,12 +411,12 @@ the box holds the automatic time), a note above the table says so, with a
 A saved diagram's shared pages and report sections show it at one time, kept
 with the diagram. The first time you calculate at a typed **Running time**
 sets it, and a line under the result says which time that is and who kept it
-("If you share this diagram or put it in a report, it shows at 2,000 hours").
+("If you share this diagram or put it in a report, it shows at 1,550 hours").
 
 Once the diagram has a public link, or is in a report, somebody may already be
 reading it, so calculating or saving never changes that time. A note beside
 **Running time** says so before you press Calculate: "On 1 public link and 2
-reports. Shared pages and reports show this diagram at 2,000 hours." To move
+reports. Shared pages and reports show this diagram at 1,550 hours." To move
 it, calculate at the time you want, then press **Show … on shared pages** in
 that note. **Share** shows the same time, and changes it there too, before or
 after you make a link. A report's section with a time of its own keeps its own.
@@ -429,9 +429,9 @@ With **Confidence band** on, the MTTF, B-lives and design life each get a
 one-sided lower bound under the value ("≥ 1,880 hours · 90% one-sided": at
 least that long, 90% sure), as on a model's page. So does the reliability
 over the time in **Running time**, a chance of surviving: the **Reliability over
-the first 2,000 hours** tile shows 93.59% with "≥ 89.21% · 90% one-sided" under
+the first 1,550 hours** tile shows 95.553% with "≥ 92.264% · 90% one-sided" under
 it, and **Details** gives the failure probability with its upper bound
-("≤ 11% · 90% one-sided", the cautious side of a chance of failing). The shaded band on the curve is
+("≤ 7.7% · 90% one-sided", the cautious side of a chance of failing). The shaded band on the curve is
 two-sided 90%, and its legend says so. Say a drive train is a bearing and a motor, each fitted to
 its own lives, and a coupling from a supplier's MTBF: its B10 life is 2,657
 hours, and the B10 tile adds "≥ 1,880 hours · 90% one-sided", because the

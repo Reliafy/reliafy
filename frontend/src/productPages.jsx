@@ -193,7 +193,7 @@ export const PRODUCT_PAGES = [
         <h2>Every structure you actually use</h2>
         <p>
           Series and parallel, k-of-n voting groups, standby redundancy with its own standby life
-          model, and nested sub-systems so a "pump skid" block can itself be a diagram. The canvas
+          model, and nested sub-systems so a "packing line" block can itself be a diagram. The canvas
           validates as you build — dangling blocks and impossible k-of-n configurations are flagged
           before you compute, not after.
         </p>
