@@ -1106,7 +1106,8 @@ test("the outage timeline's table gives each outage's start, end and hours", asy
   await open(page, `/systems/b/${id}`);
   await page.getByRole("tab", { name: "Outage history" }).click();
   await page.getByRole("button", { name: /^Show .* as a table$/ }).first().click();
-  const table = page.getByRole("dialog").locator("table").first();
+  // Under the system's own ups and downs, which are drawn first.
+  const table = page.getByRole("dialog").locator("table", { has: page.getByRole("columnheader", { name: "Block" }) });
   await expect(table.getByRole("columnheader")).toHaveText(["Block", "Start", "End", "Down (hours)"]);
   await expect(table.getByRole("row").nth(1)).toContainText(/Pump.*3 Feb 2026, 08:00.*5 Feb 2026, 14:00.*54/);
   await expect(table.getByRole("row").nth(2)).toContainText(/10 Mar 2026.*10 Mar 2026, 06:30.*6\.5/);

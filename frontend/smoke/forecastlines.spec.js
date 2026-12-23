@@ -185,7 +185,7 @@ for (const width of [1440, 400]) {
     await hold.getByRole("button", { name: "Calculate" }).click();
     await expect(hold).toContainText("For 14 weeks", { timeout: 30_000 });
     await expect(hold.locator(".is-stale")).toHaveCount(0);
-    await expect(hold.getByRole("img", { name: "Chance of running out over 14 weeks, by how many are held" })).toBeVisible();
+    await expect(hold.getByRole("application", { name: "Chance of running out over 14 weeks, by how many are held" })).toBeVisible();
     await expect(page.getByLabel("Next", { exact: true })).toHaveValue("12");
     await hold.getByRole("button", { name: "Use the page's window" }).click();
     await expect(hold).toContainText("For 12 months");

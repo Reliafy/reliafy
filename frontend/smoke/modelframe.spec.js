@@ -93,8 +93,8 @@ test("a chart's points by keyboard, and its numbers as a table", async ({ page, 
   await table.focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("columnheader")).toHaveText(["Time (Months)", "Data (Nelson-Aalen)", "Time (Months)", "Still running (7)"]);
-  await expect(dialog.locator("tbody tr").first()).toHaveText(/4 Months\s*3\.92% failed/);
+  await expect(dialog.getByRole("columnheader")).toHaveText(["Time (Months)", "Data (Nelson-Aalen)fraction failed", "Time (Months)", "Still runningunits"]);
+  await expect(dialog.locator("tbody tr").first()).toHaveText(/^4\s*3\.92%$/);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(table).toBeFocused();
