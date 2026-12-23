@@ -5,11 +5,13 @@ import { costsClassKey } from "../classCosts.js";
 import Field from "./ui/Field.jsx";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
+import Button from "./ui/Button.jsx";
 import Section from "./ui/Section.jsx";
 import { FailureModePicker, fmtDate } from "./MaintenanceParts.jsx";
-import { failureModeBody, failureModeReady } from "../maintenanceModes.js";
+import { failureModeBody, failureModeReady, modeFromReports } from "../maintenanceModes.js";
 import { saveErrorText } from "../confirm.js";
 import { fitInsideNote } from "../fittingRequest.js";
+import { TreeCapNotice, useCapReached } from "./StorageCap.jsx";
 
 // What's fitted at a position, changed from the Explorer's Summary (#989): Replace (a renewal: the
 // old item out with how it ended, the new one in the same day), Remove, or Fit an item. Shown in the
@@ -40,7 +42,9 @@ export default function FittedChange({ kind, position, today = "", onDone, onCan
   const [on, setOn] = useState(kind === "fit" ? "" : today);
   const [unknown, setUnknown] = useState(false);
   const [why, setWhy] = useState(kind === "replace" ? "failure" : "planned");
-  const [mode, setMode] = useState(null);
+  // Its failure report has already said how it failed: the form starts from it.
+  const said = modeFromReports(position);
+  const [mode, setMode] = useState(said?.value ?? null);
   const [name, setName] = useState("");
   const [serial, setSerial] = useState("");
   // A position with no class can be given one here (#1011): what kind of part goes in, so its
@@ -51,6 +55,9 @@ export default function FittedChange({ kind, position, today = "", onDone, onCan
   const [error, setError] = useState(null);
   useEffect(() => { setError(null); }, [kind]);
 
+  // A new item is a line of the tree: a full Free tree says so before the form is filled in.
+  const hit = useCapReached("tree_lines");
+  const full = kind !== "remove" ? hit : null;
   const ending = kind !== "fit";
   const dated = unknown || !!on;
   const ready = dated && (!ending || why !== "failure" || failureModeReady(mode)) && (kind !== "fit" || !!name.trim());
@@ -85,8 +92,18 @@ export default function FittedChange({ kind, position, today = "", onDone, onCan
     }
   };
 
+  const title = `${TITLES[kind]}${old && kind !== "fit" ? ` ${old.name}` : ""} ${kind === "remove" ? "from" : kind === "fit" ? "in" : "at"} ${position?.name || "this position"}`;
+  // Full: said on its own. The fields could be filled in and never saved.
+  if (full) {
+    return (
+      <Section title={title}>
+        <TreeCapNotice hit={full} />
+        <div className="actions"><Button variant="secondary" size="sm" onClick={onCancel}>Close</Button></div>
+      </Section>
+    );
+  }
   return (
-    <Section title={`${TITLES[kind]}${old && kind !== "fit" ? ` ${old.name}` : ""} ${kind === "remove" ? "from" : kind === "fit" ? "in" : "at"} ${position?.name || "this position"}`}>
+    <Section title={title}>
       <form className="td-fit-form stack gap-3" onSubmit={submit} aria-label={`${TITLES[kind]} at ${position?.name || "this position"}`}>
         <p className="text-muted sm m-0">
           {kind === "replace" ? "A renewal: the old item comes out with how it ended and the new one goes in the same day, so this position's tasks and its life data start again from then."
@@ -106,7 +123,7 @@ export default function FittedChange({ kind, position, today = "", onDone, onCan
           </Field>
         )}
         {ending && why === "failure" && (
-          <Field label="How it failed" help="Named failures are the life data its models are fitted to.">
+          <Field label="How it failed" help={said && mode === said.value ? `From ${said.report}.` : "Named failures are the life data its models are fitted to."}>
             <FailureModePicker modes={position?.failure_modes || []} classModes={position?.class_failure_modes || []} value={mode} onChange={setMode} />
           </Field>
         )}

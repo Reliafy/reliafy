@@ -5,6 +5,7 @@ import { bandPair, dataPoints, fitLine, referenceShape } from "../../plotTheme.j
 import { bandLevel, medianLowerText, medianText, rankColumn, riskText, riskTone, riskUpperText, sortColumn, sortRiskRows } from "../../joint.js";
 import { PlotCard } from "./ModelLayouts.jsx";
 import ChartPair from "./ChartPair.jsx";
+import ScrollCue from "../ui/ScrollCue.jsx";
 import { unitInText } from "../unitText.js";
 import "./ModelFrame.css";
 
@@ -58,8 +59,8 @@ export function MarkerChart({ pred, results, name, fill = false }) {
 }
 
 // Each chance, with its 90% one-sided upper bound under it where the row has one.
-function RiskCells({ row, n = 3 }) {
-  return Array.from({ length: n }, (_, i) => {
+function RiskCells({ row, cols }) {
+  return cols.map((i) => {
     const up = riskUpperText(row.risk_upper?.[i]);
     return (
       <td key={i} className="num">
@@ -88,24 +89,26 @@ export function riskOrder(rows, labels, col = null, first = null) {
 // row with no `risk` has none to show: a dash in each cell, or `whyNot(row)`
 // in words across them). `lead`: the columns before the risk ([{id, label,
 // num, cell(row)}]); `unit`: the time unit the median life left is in. `first`: a
-// row's id that leads the table (riskOrder).
+// row's id that leads the table (riskOrder). `only`: show this one horizon's column (a phone, where
+// the ranked one would otherwise be off the side).
 export function RiskTable({
   rows: given, labels = [], unit = "", lead, selected, onPick, live = true, whyNot = null,
-  empty = "No units are still running in the data.", sortCol = null, first = null,
+  empty = "No units are still running in the data.", sortCol = null, first = null, only = null,
 }) {
   const rows = riskOrder(given, labels, sortCol, first);
   if (!rows.length) return <p className="text-muted sm mf-pad">{empty}</p>;
+  const cols = labels.map((_, i) => i).filter((i) => only == null || i === only);
   const columns = lead || [
     { id: "unit", label: "Unit", cell: (r) => r.id },
-    { id: "age", label: `Age${unit ? ` (${unit})` : ""}`, num: true, cell: (r) => n3(r.age) },
+    { id: "age", label: `Age${unit ? ` (${unitInText(unit)})` : ""}`, num: true, cell: (r) => n3(r.age) },
   ];
   return (
     <table className="table">
       <thead>
         <tr>
           {columns.map((c) => <th key={c.id} className={`col-${c.id}${c.num ? " num" : ""}`}>{c.label}</th>)}
-          {labels.map((l) => <th key={l} className="num">Fails in next {l}</th>)}
-          <th className="num">Median life left</th>
+          {cols.map((i) => <th key={i} className="num joint-risk-h">Fails in next {labels[i]}</th>)}
+          <th className="num joint-life-h">Median life left{unit ? ` (${unitInText(unit)})` : ""}</th>
           <th><span className="sr-only">View</span></th>
         </tr>
       </thead>
@@ -118,25 +121,25 @@ export function RiskTable({
               {columns.map((c) => <td key={c.id} className={`col-${c.id}${c.num ? " num" : ""}`}>{c.cell(r)}</td>)}
               {r.risk ? (
                 <>
-                  <RiskCells row={r} n={labels.length} />
+                  <RiskCells row={r} cols={cols} />
                   <td className="num">
-                    {medianText({ ...r, life_level: null }, unit)}
-                    {medianLowerText(r, unit) && (
-                      <span className="joint-risk-up text-muted xs" title="90% lower bound: at least this">{medianLowerText(r, unit)}</span>
+                    {medianText({ ...r, life_level: null })}
+                    {medianLowerText(r) && (
+                      <span className="joint-risk-up text-muted xs" title="90% lower bound: at least this">{medianLowerText(r)}</span>
                     )}
                   </td>
                 </>
               ) : why ? (
-                <td colSpan={labels.length + 1} className="joint-risk-why text-muted sm">{why}</td>
+                <td colSpan={cols.length + 1} className="joint-risk-why text-muted sm">{why}</td>
               ) : (
                 <>
-                  {labels.map((l) => <td key={l} className="num">—</td>)}
+                  {cols.map((i) => <td key={i} className="num">—</td>)}
                   <td className="num">—</td>
                 </>
               )}
               <td>
                 {r.risk && (
-                  <button type="button" className="link" aria-pressed={selected === r.id}
+                  <button type="button" className="link screen-only" aria-pressed={selected === r.id}
                           onClick={(e) => { e.stopPropagation(); onPick(r.id); }}>
                     {selected === r.id && live ? "Shown" : "View"}
                   </button>
@@ -150,29 +153,51 @@ export function RiskTable({
   );
 }
 
-// A unit's prediction in words. `what`: what it's called here ("Unit", or
-// the Explorer's "Position").
+// A unit's prediction: who it is, its chance of failing over each stretch, and its median life left.
+// `what`: what it's called here ("Unit", or the Explorer's "Position").
 export function UnitSummary({ view, results, what = "Unit" }) {
   const unit = results.unit || "";
+  const labels = view.horizons?.labels || results.horizons?.labels || [];
+  const bounds = labels.some((_, i) => view.risk_upper?.[i] != null);
   return (
-    <p className="joint-unit-sum" role="status">
-      {view.unit_id ? <>{what} <b>{view.unit_id}</b>, </> : "This unit, "}
-      age {n3(view.age)}{unit ? ` ${unit.toLowerCase()}` : ""}, {view.markers.length} reading{view.markers.length === 1 ? "" : "s"}.{" "}
-      {(results.horizons?.labels || []).map((l, i) => `${riskText(view.risk?.[i])} chance of failing in the next ${l}`
-        + (view.risk_upper?.[i] != null ? ` (at most ${riskText(view.risk_upper[i])}, 90%)` : "")).join("; ")}.
-      {" "}Median life left: {medianText(view, unit)}.
-    </p>
+    <div className="joint-unit-sum" role="status">
+      <p className="m-0">
+        {view.unit_id ? <>{what} <b>{view.unit_id}</b>, </> : "This unit, "}
+        age {n3(view.age)}{unit ? ` ${unit.toLowerCase()}` : ""}, {view.markers.length} reading{view.markers.length === 1 ? "" : "s"}.{" "}
+        Median life left: {medianText(view, unit)}.
+      </p>
+      <ScrollCue label="Chance of failing">
+        <table className="table table-numbers table-compact">
+          <thead>
+            <tr>
+              <th>Fails in the next</th>
+              <th className="num">Chance</th>
+              {bounds && <th className="num">At most (90%)</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {labels.map((l, i) => (
+              <tr key={l}>
+                <td>{l}</td>
+                <td className="num"><Chip tone={riskTone(view.risk?.[i])}>{riskText(view.risk?.[i])}</Chip></td>
+                {bounds && <td className="num">{view.risk_upper?.[i] != null ? riskText(view.risk_upper[i]) : "—"}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollCue>
+    </div>
   );
 }
 
 // Its two charts, read together (its survival from now follows from where
 // its reading is heading): side by side where each is wide enough to read,
-// else one under the other (ChartPair).
-export function UnitCharts({ view, results, name }) {
+// else one under the other, or one at a time (`together` false: beside a ranking) (ChartPair).
+export function UnitCharts({ view, results, name, together = true }) {
   const unit = results.unit || "";
   return (
     <ChartPair
-      together
+      together={together}
       items={[
         { id: "survival", label: "Survival from now", node: (
           <PlotCard title="Survival from now">

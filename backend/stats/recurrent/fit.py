@@ -31,7 +31,7 @@ from backend.stats.recurrent.models import (
 )
 from backend.stats.recurrent.panel import is_panel, panel_boots, panel_inputs, panel_observed
 from backend.stats.recurrent.projection import failure_modes
-from backend.stats.recurrent.software_growth import growth_faults, no_slowing_note
+from backend.stats.recurrent.software_growth import growth_faults, no_slowing_note, other_growth
 from backend.units import canonical_unit
 from backend.warn_capture import ignore_warnings
 
@@ -45,7 +45,7 @@ def fit_spec(df: pd.DataFrame, spec: dict, gof_test: bool = True) -> tuple[dict,
 
 
 def _fit_panel(df: pd.DataFrame, mapping: dict, model_id: str, unit: str, gof_test: bool, windows,
-               chosen) -> tuple[dict, str]:
+               chosen, others=True) -> tuple[dict, str]:
     """A minimal-repair model fitted to counts at inspections: the Poisson
     process's likelihood of each count over its interval."""
     from backend import recurrent_models as extra
@@ -71,6 +71,7 @@ def _fit_panel(df: pd.DataFrame, mapping: dict, model_id: str, unit: str, gof_te
     except Exception as exc:  # noqa: BLE001 - surface SurPyval's message
         raise FitError(extra.plain_error(exc)) from exc
     payload = _build_payload(None, para, fit_in, model_id, unit, gof_test=False, obs=panel_observed(inputs, band=gof_test))
+    _add_other_growth(payload, para, model_id, fit_in, unit, others)
     payload["data_layout"] = "panel"
     payload["panel"] = {
         "inspections": int(len(inputs["times"])),
@@ -92,7 +93,7 @@ def _fit_panel(df: pd.DataFrame, mapping: dict, model_id: str, unit: str, gof_te
 @hides_solver_names
 def fit(df: pd.DataFrame, mapping: dict, model_id: str = "crow_amsaa", unit: str = "",
         gof_test: bool = True, options: dict | None = None, windows=None,
-        record_end=None, systems=None) -> tuple[dict, str]:
+        record_end=None, systems=None, others=True) -> tuple[dict, str]:
     """Fit the recurrent model and build the JSON-safe results payload.
 
     Returns ``(payload, cache_id)`` addressing the live parametric model.
@@ -105,6 +106,7 @@ def fit(df: pd.DataFrame, mapping: dict, model_id: str = "crow_amsaa", unit: str
     every system with no end of record of its own (:func:`with_record_end`).
     ``systems`` fits only those systems (one, or a chosen set) by themselves
     (:func:`backend.recurrent_systems.only_systems`); empty fits every system.
+    ``others=False`` leaves out what the other software growth models say.
     """
     from backend import recurrent_models as extra
     from backend import recurrent_systems as per
@@ -118,7 +120,8 @@ def fit(df: pd.DataFrame, mapping: dict, model_id: str = "crow_amsaa", unit: str
     given = mapping
     df, chosen = per.only_systems(df, mapping, systems)
     if is_panel(mapping):
-        return _fit_panel(df, mapping, model_id, unit, gof_test=gof_test, windows=windows, chosen=chosen)
+        return _fit_panel(df, mapping, model_id, unit, gof_test=gof_test, windows=windows, chosen=chosen,
+                          others=others)
     df, mapping = with_record_end(df, mapping, record_end)
     # Rows with a blank failure mode aren't failures, as the dataset reads them (SUP-J15); the
     # data notes keep the dataset's own rows and their numbers.
@@ -171,6 +174,7 @@ def fit(df: pd.DataFrame, mapping: dict, model_id: str = "crow_amsaa", unit: str
         raise FitError(extra.plain_error(exc)) from exc
 
     payload = _build_payload(np_model, para, inputs, model_id, unit, gof_test=gof_test)
+    _add_other_growth(payload, para, model_id, inputs, unit, others)
     if gaps:
         payload["windows"] = gaps
     _add_marks(payload, df, mapping, inputs=None if gaps else inputs)
@@ -209,9 +213,9 @@ BEST_LEFT_OUT = (
 # Jelinski-Moranda and Littlewood-Verrall take one test campaign, not a fleet: compared by their predictions.
 BEST_LEFT_OUT += (
     {"id": "jelinski_moranda", "name": "Jelinski-Moranda",
-     "reason": "takes one test campaign's failures: compare it under Diagnostics › Prediction check"},
+     "reason": "takes one test campaign's failures: compare it under Diagnostics › Which software model predicts best?"},
     {"id": "littlewood_verrall", "name": "Littlewood-Verrall",
-     "reason": "takes one test campaign's failures: compare it under Diagnostics › Prediction check"},
+     "reason": "takes one test campaign's failures: compare it under Diagnostics › Which software model predicts best?"},
 )
 #: Counts at inspections: the models that need each failure's time are left out.
 PANEL_LEFT_OUT = (
@@ -252,7 +256,7 @@ def fit_best(df: pd.DataFrame, mapping: dict, unit: str = "", gof_test: bool = T
         try:
             with ignore_warnings(), np.errstate(all="ignore"):
                 payload, _ = fit(df, mapping, model_id, unit, gof_test=False, options=opts or None,
-                                 windows=windows, record_end=record_end, systems=systems)
+                                 windows=windows, record_end=record_end, systems=systems, others=False)
         except FitError as exc:
             failed.append({"id": cid, "name": name, "reason": plain_fit_reason(client_message(exc), df, mapping, unit)})
             continue
@@ -268,9 +272,15 @@ def fit_best(df: pd.DataFrame, mapping: dict, unit: str = "", gof_test: bool = T
         if not np.isfinite(gof.get(BEST_CRITERION, np.nan)):
             failed.append({"id": cid, "name": name, "reason": "no finite AIC (no likelihood to rank it by)"})
             continue
-        ranking.append({"id": cid, "name": name, "model_id": model_id, "options": opts,
-                        "k": len(payload.get("params") or []), "aic": gof["aic"], "bic": gof.get("bic"),
-                        "neg_ll": gof.get("neg_ll")})
+        row = {"id": cid, "name": name, "model_id": model_id, "options": opts,
+               "k": len(payload.get("params") or []), "aic": gof["aic"], "bic": gof.get("bic"),
+               "neg_ll": gof.get("neg_ll")}
+        faults = payload.get("faults") or {}
+        if faults.get("finite"):
+            # Models an AIC point or two apart can leave very different numbers of faults: kept with each.
+            row["faults_left"] = faults.get("remaining")
+            row["faults_found_by"] = (faults.get("to_share") or {}).get("at")
+        ranking.append(row)
     if not ranking:
         reasons = "; ".join(f"{f['name']}: {f['reason']}" for f in failed[:3])
         raise FitError(f"None of the repairable models could be fitted to this data ({reasons}).")
@@ -367,8 +377,8 @@ def _per_system(payload: dict, df: pd.DataFrame, mapping: dict, windows, chosen:
 
 RECORD_END_NOTE = ("No end of record is given, so each system's record is taken to end at its last failure "
                    "(failure-terminated). That makes failures look closer together at the end than they were if "
-                   "the test ran on: enter when the test ended, or map the column that says how far each "
-                   "system's records go (End of record), for a fair trend and MTBF.")
+                   "it ran on: enter when the record ended (for equipment still in service, its age today), or "
+                   "pick the column that says how far each system's record goes, for a fair trend and MTBF.")
 
 
 def _termination(payload: dict, mapping: dict, record_end) -> None:
@@ -394,7 +404,7 @@ def _record_end_note(payload: dict, df: pd.DataFrame, mapping: dict, windows=Non
         return
     col = mapping.get("c")
     if col and col in df.columns:
-        flags = censor_flags(df, col)
+        flags = censor_flags(df, col, mapping)
         if (flags == 1).any():
             return
     payload.setdefault("warnings", []).append({"id": "no_record_end", "text": RECORD_END_NOTE})
@@ -465,6 +475,13 @@ def _fit_nhpp(model_id: str, inputs: dict, unit: str | None = None):
         left_out("recurrent._fit_nhpp")
         return para
     return retry if -retry.neg_ll() >= -para.neg_ll() or not np.all(np.isfinite(para.params)) else para
+
+
+def _add_other_growth(payload: dict, para, model_id: str, inputs: dict, unit: str, wanted: bool) -> None:
+    """On a software growth model: what the others say of the faults left, from the same data."""
+    if wanted and model_id in SOFTWARE_GROWTH:
+        payload["faults"]["others"] = _json_safe(other_growth(
+            model_id, para, payload["end_of_observation"], lambda m: note_fit(_fit_nhpp(m, inputs, unit))))
 
 
 def _add_marks(payload: dict, df: pd.DataFrame, mapping: dict, inputs: dict | None = None) -> None:

@@ -65,7 +65,7 @@ export function planRows(nodes = []) {
 }
 
 // An n-identical block's number of units (2 when it isn't set, as the analysis reads it).
-function unitsOf(data = {}) {
+export function unitsOf(data = {}) {
   const n = Number(data?.n ?? 2);
   return Number.isInteger(n) && n > 0 ? n : 2;
 }
@@ -361,4 +361,19 @@ export function planCounts(rows) {
     withDuty: rows.filter((r) => hasDuty(r.data) && Number(r.data.duty) < 1).length,
     problems: rows.filter((r) => rowProblems(r.data).length > 0).length,
   };
+}
+
+// One proof-test interval for every block of a safety function: a tested block keeps its test's other
+// settings (its cover, its time), the rest get a test. A block whose task is read from the tree is left.
+//   nodes     the diagram's nodes; interval  in the diagram's unit; skip  ids to leave
+export function testEvery(nodes, interval, skip = []) {
+  const rows = new Set(planRows(nodes).map((r) => r.id).filter((id) => !skip.includes(id)));
+  return nodes.map((n) => (rows.has(n.id)
+    ? { ...n, data: setInterval(n.data?.inspection ? n.data : setTask(n.data || {}, "test"), interval, "calendar") } : n));
+}
+// The interval they all share now, or null.
+export function sharedTest(nodes, skip = []) {
+  const rows = planRows(nodes).filter((r) => !skip.includes(r.id));
+  const first = rows[0]?.data?.inspection?.interval ?? null;
+  return first != null && rows.every((r) => r.data?.inspection?.interval === first && intervalBasis(r.data) !== "operating") ? first : null;
 }

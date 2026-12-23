@@ -31,6 +31,15 @@ def _cond_prob(dist, age, extra):
     return np.clip(np.nan_to_num(p, nan=0.0), 0.0, 1.0)
 
 
+def own_use(ages, rates, lead: float = 0.0, limits=None, every=None) -> np.ndarray:
+    """The use from now within which each item's own failure (not a replacement's) counts: up to its warranty
+    end (``limits``, in periods from now) and, with planned replacement at age ``every`` from a start ``lead``
+    periods from now, up to that. Infinite with neither."""
+    ages, rates = np.asarray(ages, dtype=float), np.asarray(rates, dtype=float)
+    out = np.full(ages.shape, np.inf) if limits is None else rates * np.asarray(limits, dtype=float)
+    return out if every is None else np.minimum(out, np.maximum(rates * lead, every - ages))
+
+
 # The single (first-failure) forecast's interval: P5–P95 (90% two-sided, the
 # app's rule), the same level as the renewals simulation's percentile interval.
 INTERVAL_LEVEL = 0.9
@@ -100,6 +109,16 @@ def _period_limits(settings: dict, items, ages, rates, periods: int, lead: float
         ])
         out = np.minimum(out, float(calendar) - served)
     return np.clip(out, 0.0, far)
+
+
+def warranty_counts(limits, periods: int, lead: float = 0.0) -> dict:
+    """What a warranty limit leaves out, in units: those out of warranty when the forecast starts
+    (``out_of_warranty``) and those whose warranty ends during it (``warranty_ends``). Both 0: the limit
+    takes nothing off."""
+    limits = np.asarray(limits, dtype=float)
+    end = float(lead) + float(periods)
+    return {"out_of_warranty": int((limits <= lead).sum()),
+            "warranty_ends": int(((limits > lead) & (limits < end)).sum())}
 
 
 def _rows(Z, keep):
@@ -174,8 +193,9 @@ def _forecast_single(model, ages, rates, periods, items, *, Z=None, limits=None,
     }
     if year_groups is not None:
         out["yearly_interval"] = _window_intervals(prob, year_groups)
+    out["_variance"] = _window_variances(prob, year_groups)
     if warranty:
-        out["out_of_warranty"] = int((limits <= 0).sum())
+        out.update(warranty_counts(limits, periods))
     if n_doomed:
         names = ", ".join(list(dict.fromkeys(items[i]["name"] for i in np.flatnonzero(doomed)))[:5])
         many = n_doomed != 1
@@ -237,8 +257,9 @@ def _forecast_single_later(model, ages, rates, periods, items, *, Z, limits, ite
     }
     if year_groups is not None:
         out["yearly_interval"] = _window_intervals(prob, year_groups)
+    out["_variance"] = _window_variances(prob, year_groups)
     if warranty:
-        out["out_of_warranty"] = int((limits <= lead).sum())
+        out.update(warranty_counts(limits, periods, lead))
     return out
 
 
@@ -248,31 +269,43 @@ def _pmf_quantile(pmf, q: float) -> float:
     return float(min(int(np.searchsorted(cdf, q - 1e-12)), len(pmf) - 1))
 
 
+def _in_windows(prob, groups) -> np.ndarray:
+    """Each item's chance of failing in each window (windows × items): its chance by the window's end less
+    its chance by the start. ``prob``: its chance (items × periods) by the end of every period; ``groups``
+    the periods (0-based) in each window."""
+    return np.array([np.clip(prob[:, g[-1]] - (prob[:, g[0] - 1] if g[0] > 0 else 0.0), 0.0, 1.0) for g in groups])
+
+
+def _window_variances(prob, years) -> dict:
+    """The variance of the count of first failures over the horizon, in each year (None without years) and in
+    each period, for the fit's uncertainty (fit_spread.py); not part of the answer."""
+    def of(groups) -> list[float]:
+        chance = _in_windows(prob, groups)
+        return (chance * (1.0 - chance)).sum(axis=1).tolist()
+
+    periods = range(prob.shape[1])
+    return {"total": of([periods])[0], "yearly": of(years) if years else None, "per_period": of([[k] for k in periods])}
+
+
 def _window_intervals(prob, groups) -> list[list[float]]:
-    """Each window's exact P5–P95 count of first failures: ``prob`` is each
-    item's chance (items × periods) of failing by the end of every period,
-    ``groups`` the periods (0-based) in each window. An item fails in a window
-    with its chance by the window's end less its chance by the start; the
-    count is Poisson-binomial over the items."""
+    """Each window's exact P5–P95 count of first failures (``_in_windows``): Poisson-binomial over the items."""
     prob = np.asarray(prob, dtype=float)
     if not prob.size:
         return [[0.0, 0.0] for _ in groups]
-    windows = []
-    for g in groups:
-        start = prob[:, g[0] - 1] if g[0] > 0 else np.zeros(prob.shape[0])
-        windows.append(np.clip(prob[:, g[-1]] - start, 0.0, 1.0))
-    pmfs = spares.bernoulli_sum_pmfs(np.array(windows))
+    pmfs = spares.bernoulli_sum_pmfs(_in_windows(prob, groups))
     lo, hi = (1.0 - INTERVAL_LEVEL) / 2, 1.0 - (1.0 - INTERVAL_LEVEL) / 2
     return [[_pmf_quantile(pmf, lo), _pmf_quantile(pmf, hi)] for pmf in pmfs]
 
 
-def _forecast_renewals(dist, ages, uses, rates, periods, items, *, weights=None) -> dict:
+def _forecast_renewals(dist, ages, uses, rates, periods, items, *, weights=None, own_draws: bool = False) -> dict:
     """Failures with renewals, by Monte Carlo. ``weights`` (items × columns,
     optional) also tallies, per simulation and period, what each failure
     weighs in each column: a column of ones counts failures, a column of an
     item's parts per job counts the parts its failures use. The tally
     (sims × periods × columns) comes back as ``tally``, for per-period
-    distributions (a class's spares demand, #407)."""
+    distributions (a class's spares demand, #407). ``own_draws``: each item draws from its own seeded
+    stream, a fixed number a round, so a longer horizon only adds failures after the shorter one's and the
+    first year reads the same in both."""
     n = len(items)
     sims = max(200, min(_SIMS, _MAX_DRAWS // max(n, 1)))
     rng = np.random.default_rng(12345)  # deterministic: same fleet -> same forecast
@@ -289,6 +322,8 @@ def _forecast_renewals(dist, ages, uses, rates, periods, items, *, weights=None)
         a, u, rate = float(ages[i]), float(uses[i]), float(rates[i])
         if u <= 0:
             continue
+        if own_draws:
+            rng = np.random.default_rng([12345, i])
         sf_a = max(float(dist.sf(a)), 1e-12)
         ff_a = float(dist.ff(a))
         remaining = np.full(sims, u)
@@ -307,7 +342,8 @@ def _forecast_renewals(dist, ages, uses, rates, periods, items, *, weights=None)
                 if tally is not None:
                     np.add.at(tally, (np.flatnonzero(alive), idx), weights[i])
             # Replacement: a fresh unit's full life.
-            fresh = np.asarray(dist.qf(rng.uniform(size=int(alive.sum()))), dtype=float)
+            chance = rng.uniform(size=sims)[alive] if own_draws else rng.uniform(size=int(alive.sum()))
+            fresh = np.asarray(dist.qf(chance), dtype=float)
             fresh = np.nan_to_num(fresh, nan=np.inf, posinf=np.inf)
             nxt = elapsed[alive] + fresh
             elapsed[alive] = nxt

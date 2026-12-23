@@ -1,6 +1,8 @@
+import Button from "../components/ui/Button.jsx";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { listItemsOfProducts, listMaintenancePlaces } from "../api.js";
+import { TreeCapNotice, useCapReached } from "../components/StorageCap.jsx";
 import RegisterList, { CountCell } from "../components/RegisterList.jsx";
 import { ListFilter } from "../components/SectionToolbar.jsx";
 import { PlusIcon } from "../components/LibRows.jsx";
@@ -15,7 +17,9 @@ import {
   ASSET_TYPES, NOT_PLACED_PATH, assetNameText, assetOpenPath, assetRows, assetsSummary, dueText, itemHitText, openWorkPath,
   placePath, strayPositions,
 } from "../maintenanceAssets.js";
+import { pickAssetText } from "../explorerTabs.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
+import { useCmms } from "../RolesProvider.jsx";
 import { DUE_HORIZON_KEY, dueDays, dueHorizonOf, dueWithinText } from "../maintenanceOrders.js";
 import { rememberHorizon, rememberedHorizon } from "../horizon.js";
 import DueHorizon from "../components/DueHorizon.jsx";
@@ -38,8 +42,11 @@ const HELP = { guide: "build-your-asset-tree" };
 export default function MaintenanceAssets() {
   const treeOnly = useViewOnly({ tree: true });
   const navigate = useNavigate();
+  // With the tree and failure reports alone: no due dates, open work or products, the rest of Maintenance's.
+  const cmms = useCmms();
   const [view, setView] = useState(null);
   const [modal, setModal] = useState(false);
+  const full = useCapReached("tree_lines", view); // the Free plan's limit on the tree
   const [error, setError] = useState(null);
   // How far ahead the Due column looks: this viewer's choice (the same as Orders' and Home's), else 30 days.
   const [horizon, setHorizon] = useState(() => dueHorizonOf(rememberedHorizon(DUE_HORIZON_KEY)));
@@ -57,8 +64,8 @@ export default function MaintenanceAssets() {
   const [productItems, setProductItems] = useState(null);
   const [itemsOpen, setItemsOpen] = useState(false);
   useEffect(() => {
-    listItemsOfProducts().then((d) => setProductItems(d.items || [])).catch(() => setProductItems([]));
-  }, []);
+    if (cmms) listItemsOfProducts().then((d) => setProductItems(d.items || [])).catch(() => setProductItems([]));
+  }, [cmms]);
   // Delete… on a row: the asset with everything at it ({id, name}), then the toast with Undo.
   const deleteTree = useDeleteTree();
   const onDelete = async (p) => {
@@ -99,7 +106,7 @@ export default function MaintenanceAssets() {
     </div>
   );
 
-  const workOrders = useWorkManagementOn();
+  const workOrders = useWorkManagementOn() && cmms;
   const stray = strayPositions(view);
   const all = useMemo(() => assetRows(view), [view]);
   // The type filter: shown when both places and equipment with no place are listed.
@@ -110,7 +117,7 @@ export default function MaintenanceAssets() {
   );
   // The horizon the answer was read for, in words ("30 days", "6 weeks").
   const within = dueWithinText(view?.horizon_days, horizon);
-  const filters = <>{typeFilter || null}<DueHorizon label="Due within" value={horizon} onChange={changeHorizon} /></>;
+  const filters = <>{typeFilter || null}{cmms && <DueHorizon label="Due within" value={horizon} onChange={changeHorizon} />}</>;
   const newAsset = <button disabled={!!treeOnly} onClick={() => setModal(true)}><PlusIcon /> New asset</button>;
   const columns = [
     { key: "positions", label: "Positions", num: true, cell: (p) => p.positions },
@@ -121,7 +128,7 @@ export default function MaintenanceAssets() {
       cell: (p) => <CountCell n={p.open_work_orders} to={p.id && p.kind === "place" ? openWorkPath(p.id) : null}
                               label={`${p.open_work_orders} open work order${p.open_work_orders === 1 ? "" : "s"} at ${p.name}`} />,
     },
-    { key: "due", label: `Due in ${within}`, cell: (p) => <Due row={p} today={view?.today} /> },
+    cmms && { key: "due", label: `Due in ${within}`, cell: (p) => <Due row={p} today={view?.today} /> },
   ].filter(Boolean);
   // Only with every kind shown: the row is about positions at no place.
   const notPlaced = stray > 0 && type !== "place" && (
@@ -175,9 +182,9 @@ export default function MaintenanceAssets() {
     <>
       <RegisterList
         title="Assets"
-        purpose={fromExplorer != null ? "Pick an asset to open it in the Explorer. Each asset opens on its own."
+        purpose={fromExplorer != null ? pickAssetText(fromExplorer)
           : "The places and equipment you look after, and everything in each."}
-        help={HELP} primary={newAsset} menu={menu} pane={sheetPane} note={<MaintenanceNote />}
+        help={HELP} primary={newAsset} menu={menu} pane={sheetPane} note={!sheet && <><MaintenanceNote proSaid={!!full} />{full && <TreeCapNotice hit={full} />}</>}
         loadError={error} onRetry={reload} rows={all} noun={["asset", "assets"]} filter={filters}
         keep={type ? (p) => p.kind === type : null}
         count={assetsSummary(view)} search={(p) => [p.name, p.tag, p.description, p.kind === "unplaced" ? "not at a place yet" : ""]}
@@ -198,7 +205,8 @@ export default function MaintenanceAssets() {
         ]}
         empty={{
           title: "No assets yet",
-          text: "An asset is a place you look after: a house, a site, a plant. Add one, then add the rooms or areas inside it and say where each position is.",
+          text: "An asset is a place you look after: a house, a site, a plant. Add one, then add the rooms or areas inside it and say where each position is. Have an equipment list already? Import it from Excel or CSV.",
+          sample: <Button variant="secondary" onClick={() => openSheet("import")}>Import from Excel…</Button>,
           guide: "How the asset tree works",
         }}
       />

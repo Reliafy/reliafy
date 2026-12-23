@@ -324,10 +324,12 @@ async function seedNetworkRbd() {
     { id: "input", type: "input", position: { x: 0, y: 160 }, data: { label: "Plant" } },
     line("l1", "Line 1", 220, 40, 40), line("l2", "Line 2", 220, 280, 40), line("tie", "Tie line", 420, 160, 30),
     line("l3", "Line 3", 620, 40, 40), line("l4", "Line 4", 620, 280, 40),
+    { id: "north", type: "knode", position: { x: 492, y: 40 }, data: { label: "North", n: 1 } },
+    { id: "south", type: "knode", position: { x: 492, y: 280 }, data: { label: "South", n: 1 } },
     { id: "output", type: "output", position: { x: 840, y: 160 }, data: { label: "Town" } },
   ];
-  const links = [["input", "l1"], ["input", "l2"], ["l1", "tie"], ["l3", "tie"], ["tie", "l2"], ["tie", "l4"],
-                 ["l1", "l3"], ["l2", "l4"], ["l3", "output"], ["l4", "output"]];
+  const links = [["input", "l1"], ["l1", "north"], ["north", "l3"], ["l3", "output"], ["input", "l2"],
+                 ["l2", "south"], ["south", "l4"], ["l4", "output"], ["north", "tie"], ["tie", "south"]];
   const graph = {
     unit: "Years", network: { source: "input", target: "output" }, nodes,
     edges: links.map(([source, target], i) => ({ id: `n${i}`, source, target })),
@@ -588,8 +590,8 @@ async function fillPerDemand(page) {
   const batches = [["Site A", 120, 1], ["Site B", 80, 0], ["Proof tests 2025", 46, 1]];
   for (const [i, [label, demands, failures]] of batches.entries()) {
     await page.getByLabel(`Batch ${i + 1} name`).fill(label);
-    await page.getByLabel("Demands", { exact: true }).nth(i).fill(String(demands));
-    await page.getByLabel("Failures", { exact: true }).nth(i).fill(String(failures));
+    await page.getByLabel("Checks or demands", { exact: true }).nth(i).fill(String(demands));
+    await page.getByLabel("Failures or findings", { exact: true }).nth(i).fill(String(failures));
   }
   await page.getByLabel("Confidence", { exact: true }).fill("90");
   await wait(500);
@@ -1026,6 +1028,7 @@ async function main() {
     { file: "targets-03-design.png", url: `/systems/b/${fx.design?.train}`, settle: 1600,
       async act(page) {
         await rbdTab(page, "Design");
+        await page.getByLabel("Mission time (hours)").fill("500");
         await press(page, "Cheapest to reach a target"); await wait(300);
         const costs = page.locator(".rbd-design-grid tbody tr input.rbd-design-num:not(.sm)");
         for (const [i, v] of ["4000", "6000", "15000"].entries()) await costs.nth(i).fill(v);

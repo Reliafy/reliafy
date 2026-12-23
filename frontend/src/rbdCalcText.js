@@ -1,10 +1,11 @@
 // Plain words for the RBD calculator's figures: a reliability that keeps the
 // digits that matter near 1, a failure probability with its "1 in N", and the
 // time it's over. Display only: every number comes from the calculation.
-import { formatBound, formatChanceSig, formatCount, formatDecimals, formatNumber, formatPercent, formatPlain, formatTarget, roundSig } from "./format.js";
+import { formatBound, formatChanceSig, formatCount, formatDecimals, formatNumber, formatPercent, formatPlain, formatTarget, formatWithUnit, roundSig } from "./format.js";
 import { unitInText } from "./components/unitText.js";
 import { windowWords } from "./lifeResults.js";
 import { LEVEL_TEXT } from "./levels.js";
+import { reliabilityPercent } from "./rbdMission.js";
 
 const MISSING = "—";
 // Below this a failure probability is rounding, not a result.
@@ -150,8 +151,8 @@ export function reliabilityRow(b, fn = "sf") {
     : formatBound(null, { upper: 1 - b.value }, { side: "upper", level: b.level });
 }
 
-// Is the importance table at a different time from the one in "Evaluate at
-// t"? Compared at the four figures both are shown to, so a time typed as
+// Is the importance table at a different time from the one in "Running
+// time"? Compared at the four figures both are shown to, so a time typed as
 // shown never counts as different.
 export function importanceOutOfDate(impTime, evalT) {
   const a = Number(impTime);
@@ -160,17 +161,30 @@ export function importanceOutOfDate(impTime, evalT) {
   return roundSig(a, 4) !== roundSig(b, 4);
 }
 
+// The importance table's rows: the most to gain first, by improvement potential (Birnbaum where a
+// diagram has none); equal ones keep the diagram's order.
+export function importanceOrder(importance) {
+  const ids = Object.keys(importance?.birnbaum || {});
+  const by = importance?.improvement_potential || importance?.birnbaum || {};
+  const v = (id) => (Number.isFinite(by[id]) ? by[id] : -Infinity);
+  return ids.map((id, i) => [id, i]).sort((a, b) => (v(b[0]) - v(a[0]) || 0) || a[1] - b[1]).map(([id]) => id);
+}
+
 // The importance table's heading: the time it's at, and why that time —
-// the "Evaluate at t" asked for, or (none typed) where the system
-// reliability falls to 90%.
-export function importanceHeading(importance, unit) {
-  if (!importance || importance.time == null) return null;
+// the "Running time" asked for, or (none typed) where the system
+// reliability falls to 90%. ``shared``: on a page with no Evaluate box (a shared link), so it isn't
+// told to type in one.
+export function importanceHeading(importance, unit, shared = false, anyTime = false) {
+  if (anyTime || !importance || importance.time == null) return null;
   const at = timeInWords(roundSig(Number(importance.time), 4), unit);
-  if (importance.time_basis === "given") return { at, why: "the time you asked about (Evaluate at t)" };
-  if (importance.time_basis === "reliability_90") {
-    return { at, why: "where the system reliability falls to 90%: type an Evaluate at t to rank at another time" };
+  if (shared) {
+    return { at, why: importance.time_basis === "reliability_90" ? "where the system reliability falls to 90%" : null };
   }
-  return { at, why: "type an Evaluate at t to rank at another time" };
+  if (importance.time_basis === "given") return { at, why: "the time you asked about (Running time)" };
+  if (importance.time_basis === "reliability_90") {
+    return { at, why: "where the system reliability falls to 90%: type a Running time to rank at another time" };
+  }
+  return { at, why: "type a Running time to rank at another time" };
 }
 
 // The confidence band's default: on where every block with a life model uses a saved one
@@ -233,16 +247,19 @@ function bandBoundsStatement({ band, asked, reason = null }) {
       if (!parts.length) parts.push(`no block has a fit's uncertainty to draw from (${why[0]})`);
       return { bounds: false, text: `No bounds: ${parts.join("; ")}.` };
     }
-    return { bounds: false, text: "No bounds: every block's model was entered by hand, so there is no fit uncertainty to carry through. Pick saved, fitted models for the blocks to get them." };
+    return { bounds: false, text: "No bounds: they come from blocks with a model fitted to data, and every block here was typed in." };
   }
   if (asked) {
     return { bounds: false, text: "No bounds: the confidence band isn't worked out for this diagram (see the notes)." };
+  }
+  if (reason === "shared-hand") {
+    return { bounds: false, text: "No bounds: they come from blocks with a model fitted to data, and every block here was typed in." };
   }
   if (reason === "shared") {
     return { bounds: false, text: "No bounds: this result was worked out without the confidence band, so it shows point values only." };
   }
   if (reason === "hand") {
-    return { bounds: false, text: `No bounds: the blocks' models were entered by hand, so there is no fit uncertainty to carry through. Pick saved, fitted models for a ${LEVEL_TEXT} one-sided lower bound on lives and on reliability.` };
+    return { bounds: false, text: `No bounds: they come from blocks with a model fitted to data, and every block here was typed in. With fitted models, lives and reliability get a ${LEVEL_TEXT} one-sided lower bound.` };
   }
   const why = reason === "mixed" ? "some blocks' models were entered by hand, so the band is off"
     : reason === "big" ? `the band is off by default on a diagram this size (over ${BAND_AUTO_MAX_BLOCKS} blocks), as it takes a while`
@@ -317,11 +334,12 @@ const KEY_FIGURES = 4;
 //                    ({ value, level }, reliabilityBoundOf)
 //   ccf         result.ccf ({ time, reliability_with, reliability_without, groups, mttf_without? }); with
 //               one, every life is labelled "with common cause" and the one without goes to Details
+//   timeChosen  false: ``t`` is a default nobody chose (a shared page), so the lives lead
 //   mttf, blife, band, designLife, counts, shot ({ low, blocks, level }) as on the result
 // Returns { tiles: [{ key, label, value, hint? }], rows: [{ label, value }] }.
 export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 0, t = null, r = null, bound = null,
                                 ccf = null, mttf = null, blife = null, band = null, designLife = null,
-                                counts = null, shot = null } = {}) {
+                                counts = null, shot = null, anyTime = false, timeChosen = true } = {}) {
   const u = unitInText(unit || "");
   const time = (v) => `${formatNumber(v, { sig: 4 })}${u ? ` ${u}` : ""}`;
   const level = band?.level;
@@ -338,6 +356,14 @@ export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 
   // The common-cause figures are at the time the importances are for: the time asked about when
   // one was typed, so the answer is already the "with" figure.
   const ccfAtT = hasCcf && a && !importanceOutOfDate(ccf.time, t);
+  // One-shot blocks alone: one chance, whatever the running time, and no life to read.
+  if (anyTime) {
+    const both = relBound(bound) || (shot?.low != null ? relBound({ value: shot.low, level: shot.level }) : null);
+    const tiles = [{ key: "answer", label: "Reliability", value: reliabilityPct(r), hint: both }];
+    if (hasCcf) tiles[0].label += ", with common cause";
+    if (hasCcf) tiles.push({ key: "ccf-without", label: "Reliability, without common cause", value: reliabilityPct(ccf.reliability_without) });
+    return { tiles, rows: [{ label: "Failure probability", value: formatChanceSig(1 - r) }] };
+  }
   if (a) {
     cands.push({ key: "answer", label: `${chance} over ${a.over}${ccfAtT ? ", with common cause" : ""}`, value: reliabilityPct(r), hint: relBound(bound) });
   }
@@ -348,7 +374,7 @@ export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 
   // Beside the with/without reliabilities, the lives say which they are: all with common cause.
   const withCc = hasCcf ? ", with common cause" : "";
   const mttfLabel = kind === "first_failure" ? `Mean time to first failure${from}`
-    : now ? "Mean remaining life" : survived > 0 ? "Mean residual life" : "MTTF";
+    : now ? "Mean remaining life" : survived > 0 ? "Mean residual life" : "Mean life (MTTF)";
   if (mttf != null && Number.isFinite(Number(mttf))) {
     cands.push({ key: "mttf", label: `${mttfLabel}${withCc}`, value: time(mttf), hint: lifeHint(band?.mttf) });
   }
@@ -356,12 +382,19 @@ export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 
   // At 90% the design life is the B10 life: shown once.
   const dl = designLife;
   if (dl && !(dl.time != null && blife?.b10 != null && Math.abs(dl.target - 0.9) < 1e-9)) {
-    const label = `Design life at R = ${formatTarget(dl.target)}${dl.from === "now" ? ", from now" : dl.from === "age" ? ", past the age survived" : ""}${withCc}`;
+    const label = `Design life at ${formatTarget(dl.target)} reliability${dl.from === "now" ? ", from now" : dl.from === "age" ? ", past the age survived" : ""}${withCc}`;
     if (dl.time != null) cands.push({ key: "design", label, value: time(dl.time), hint: lifeHint(band?.design_life) });
     else if (dl.message) rows.push({ label, value: dl.message });
   }
   if (blife?.b50 != null) cands.push({ key: "b50", label: `B50 life${from}${withCc}`, value: time(blife.b50), hint: lifeHint(band?.blife?.b50) });
 
+  // Nobody chose the time (a shared page of a diagram not calculated at one): the lives, which need
+  // none, come first, and the reliability says how its time came about. A customer's page led with
+  // "Reliability over the first 28,430 hours 6.876%".
+  if (!timeChosen && cands[0]?.key === "answer" && cands.length > 1) {
+    const answer = cands.shift();
+    cands.push({ ...answer, hint: ["no time was chosen: this is the middle of the chart", answer.hint].filter(Boolean).join(" · ") });
+  }
   const tiles = cands.slice(0, KEY_FIGURES);
   const more = cands.slice(KEY_FIGURES).map((c) => ({ label: c.label, value: c.hint ? `${c.value} (${c.hint})` : c.value }));
   if (a) {
@@ -398,11 +431,34 @@ export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 
 
 // The time a shared diagram's R(t) is read at (PublicRbd): the time its owner calculated it at
 // (``evaluated_at`` from the server), else the middle of the computed axis, as the builder
-// prefills. Either way the figure is labelled with its time.
+// prefills. Either way the figure is labelled with its time; one nobody chose doesn't lead.
+export const timeWasChosen = (evaluatedAt) => Number.isFinite(evaluatedAt) && evaluatedAt > 0;
 export function publicEvalTime(evaluatedAt, time) {
-  if (Number.isFinite(evaluatedAt) && evaluatedAt > 0) return evaluatedAt;
+  if (timeWasChosen(evaluatedAt)) return evaluatedAt;
   if (!time?.length) return null;
   return roundSig(time[time.length - 1] / 2, 4);
+}
+
+// A shared diagram's answer line under its name (views/PublicArtifact.jsx), as a shared model's: the
+// reliability at the time it's read at, then its mean life and B10 life (the lives alone when nobody
+// chose a time). Empty for a repairable
+// diagram (its availability leads its own card) and where nothing could be calculated.
+export function publicRbdAnswer(a) {
+  const r = a?.analysis;
+  if (r?.kind === "network") {
+    const time = (v) => formatWithUnit(v, unitInText(r.unit || ""));
+    return [`Reliability at ${time(r.t)} ${reliabilityPercent(r.reliability)}`,
+      ...(r.mttf == null ? [] : [`Mean time until its points part ${time(r.mttf)}`])];
+  }
+  if (!r || r.kind === "repairable" || !r.system?.sf) return [];
+  const t = publicEvalTime(a.evaluated_at, r.time);
+  const i = (r.time || []).findIndex((x) => Math.abs(x - t) <= 1e-9 * Math.max(1, Math.abs(t)));
+  const { tiles } = rbdKeyFigures({
+    kind: r.kind, unit: r.unit, now: !!r.current_state, survived: r.conditional_age || 0,
+    t: i < 0 ? null : t, r: r.any_time ? r.system.sf[0] : i < 0 ? null : r.system.sf[i], ccf: r.ccf, mttf: r.mttf, blife: r.blife,
+    anyTime: !!r.any_time, timeChosen: timeWasChosen(a.evaluated_at),
+  });
+  return tiles.slice(0, 3).map((f) => `${f.label} ${f.value}`);
 }
 
 // A non-repairable diagram's result card: how its figures were found, and whether that's free, said
@@ -412,6 +468,9 @@ export function publicEvalTime(evaluatedAt, time) {
 // (a repairable diagram's first failure).
 export function reliabilityMethod(result) {
   if (!result || result.first_failure) return null;
+  if (result.any_time) {
+    return { method: "exact", text: "From each block's chance of working. Every block is one-shot, so the running time doesn't change it. No simulation. Free." };
+  }
   const runs = result.simulated?.blocks || [];
   if (runs.length) {
     const names = runs.map((b) => `“${b.label}”`).join(", ");
@@ -423,7 +482,7 @@ export function reliabilityMethod(result) {
     };
   }
   return { method: "exact", text: "R(t) from each block's exact reliability; MTTF and B-lives worked out from that "
-    + "curve. No simulation. Free." };
+    + "curve. No simulation. Free. Nothing is repaired: a failed block stays failed." };
 }
 
 // "106 h", "17.3 min": a downtime per year (or a gain in it) to three
@@ -431,6 +490,7 @@ export function reliabilityMethod(result) {
 // 106.4 h; the house rule is 3–4 significant figures).
 export function downtimeText(h) {
   if (h == null || !Number.isFinite(h)) return null;
+  if (h > 0 && h * 60 < 1) return `${formatNumber(h * 3600, { sig: 3 })} s`;
   if (h > 0 && h < 1) return `${formatNumber(h * 60, { sig: 3 })} min`;
   return `${formatNumber(h, { sig: 3 })} h`;
 }

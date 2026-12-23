@@ -1,11 +1,19 @@
 import { useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { backGuard } from "./backGuard.js";
 
 // Asks before leaving with changes not yet kept: a click on a link to another page (the menu, a
-// breadcrumb, a link in the text) and closing or reloading the tab. `isDirty()` is read at the
+// breadcrumb, a link in the text), the browser's Back and Forward (a swipe on a phone), and closing
+// or reloading the tab. `isDirty()` is read at the
 // moment (a ref's current); `ask()` resolves true to leave (the app's confirm dialog). The app runs
 // on a plain BrowserRouter, which has no route blocker, so links are caught as they're clicked.
 export function useLeaveGuard(isDirty, ask) {
+  useBackGuard(isDirty, ask);
+  useLinkGuard(isDirty, ask);
+}
+
+// Links and closing the tab, without Back.
+function useLinkGuard(isDirty, ask) {
   const navigate = useNavigate();
   const latest = useRef({ isDirty, ask });
   latest.current = { isDirty, ask };
@@ -16,10 +24,10 @@ export function useLeaveGuard(isDirty, ask) {
       const a = e.target?.closest?.("a[href]");
       if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download")) return;
       const url = new URL(a.href, window.location.href);
-      if (!leavesPage(url, window.location)) return;
+      if (!leavesPage(url, window.location) || opensBeside(a, e)) return;
       e.preventDefault();
       e.stopPropagation();
-      Promise.resolve(latest.current.ask()).then((ok) => {
+      askOnce(latest.current.ask).then((ok) => {
         if (ok) navigate(url.pathname + url.search + url.hash);
       });
     };
@@ -35,6 +43,44 @@ export function useLeaveGuard(isDirty, ask) {
       window.removeEventListener("beforeunload", onUnload);
     };
   }, [navigate]);
+}
+
+// A link a person reads and comes back from (the plans, their datasets, from a form that's half
+// filled in: `data-new-tab`) opens beside the page, so what's typed stays and nothing is asked.
+export function opensBeside(a, e, win = globalThis.window) {
+  if (a.dataset?.newTab == null) return false;
+  e.preventDefault();
+  e.stopPropagation();
+  win.open(a.href, "_blank", "noopener");
+  return true;
+}
+
+// The question, once: Back pressed while it's up for a link or an Escape doesn't ask it again.
+export const askOnce = (ask) => (backGuard ? backGuard.question(ask) : Promise.resolve(ask()));
+
+// Asks what every page and dialog open now would ask, before something that takes them all down
+// (changing workspace). Resolves true to go ahead.
+export const askToLeave = () => (backGuard ? backGuard.leave() : Promise.resolve(true));
+
+// useLeaveGuard for a pane beside a page (Edit fit). On a phone the pane is the whole screen, so the
+// phone's Back closes it, as ‹ Back does, and the page under it stays; `close()` is the pane's own
+// close, which asks first when something would be lost.
+export function usePaneGuard({ isDirty, ask, close, phone = false }) {
+  useBackGuard(() => phone || isDirty(), phone ? async () => { await close(); return false; } : ask, () => phone);
+  useLinkGuard(isDirty, ask);
+}
+
+// Back and Forward alone, for a page that holds its links itself (the RBD editor).
+export function useBackGuard(isDirty, ask, anyMove = null) {
+  const location = useLocation();
+  const latest = useRef({ isDirty, ask, anyMove });
+  latest.current = { isDirty, ask, anyMove };
+  const at = useRef({ pathname: location.pathname });
+  useEffect(() => { at.current = { pathname: window.location.pathname, idx: window.history.state?.idx }; }, [location]);
+  useEffect(() => backGuard?.hold({
+    at: () => at.current, isDirty: () => latest.current.isDirty(), ask: () => latest.current.ask(),
+    anyMove: () => !!latest.current.anyMove?.(),
+  }), []);
 }
 
 // useLeaveGuard for a dialog: asks once anything has been typed or changed inside the element
@@ -60,7 +106,7 @@ export function useTypedLeaveGuard(selector, ask) {
 // useTypedLeaveGuard returns (DES-J10: Escape on the block dialog threw the edits away unasked).
 export function guardedClose(typed, ask, close) {
   return async () => {
-    if (typed?.current && !(await ask())) return;
+    if (typed?.current && !(await askOnce(ask))) return;
     close?.();
   };
 }

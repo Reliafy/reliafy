@@ -550,7 +550,10 @@ def _unfitted_age(m: Maintenance, position: dict, u: str) -> dict:
     counter = m._use_counter(position["id"], u)
     readings = svc._readings(m.s, m.org, counter, m.tz) if counter is not None else []
     if not readings:
-        return {"reason": f"nothing is fitted at {name} and it has no {u} counter with a reading"}
+        # A counter there and never read: named, so a reading goes on it rather than on a second one.
+        unread = {"counter": {"id": counter["id"], "name": counter["name"], "reading": None, "read_on": None}} \
+            if counter is not None else {}
+        return {"reason": f"nothing is fitted at {name} and it has no {u} counter with a reading", **unread}
     last = readings[-1]
     counter_row = {"id": counter["id"], "name": counter["name"], "reading": last["value"], "read_on": last["on"]}
     return {"position": name, "item": None, "fitted_on": None, "no_item": True,

@@ -3,7 +3,7 @@
 // picked, the Locations, Items and Flat arrangements, the old Positions,
 // Items and Locations addresses, and the phone's slide to the panel and back.
 // Each test makes its own small plant through the API.
-import { test, expect, open, expectHealthy } from "./health.js";
+import { test, expect, open, expectHealthy, postOk } from "./health.js";
 import { details, headItem, phoneTree } from "./explorer.js";
 import { expectChosen } from "./select.js";
 
@@ -323,6 +323,19 @@ async function ctxPlant(request, tag) {
 }
 
 const contextOf = async (request, id) => (await (await request.get(`${M}/positions/${id}`)).json()).operating_context;
+
+test("Position inside, on a position's page: once made, its form closes on the new position's page", async ({ page, request, problems }) => {
+  const tag = `in${Date.now()}`;
+  const pump = await postOk(request, "/api/maintenance/positions", { name: `Dredge pump ${tag}` });
+  await open(page, `/asset-register/positions/${pump.id}`);
+  await page.getByRole("button", { name: "Position inside" }).click();
+  const form = page.getByRole("dialog", { name: "New position" });
+  await form.getByRole("textbox", { name: "Name" }).fill(`Impeller ${tag}`);
+  await form.getByRole("button", { name: "Create position" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `Impeller ${tag}` })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0); // left open, a second press made a second one
+  await expectHealthy(page, problems, { label: "position inside" });
+});
 
 test("add, edit, cancel and clear a position's operating context", async ({ page, request, problems }) => {
   const tag = `o${Date.now()}`;

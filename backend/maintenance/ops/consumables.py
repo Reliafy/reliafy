@@ -231,6 +231,7 @@ class ConsumableOps:
         where = self.whereabouts(id)
         placed_now = (self._placement_now(id) or ({},))[0].get("id")
         own = [c for c in self.s.inn(self.org, id, "PART_OF") if c["label"] == "Position" and not c.get("retired")]
+        failed = self._reported_failures(fitments)
         fitted_to = current and self._fitment_view(current)["position"]
         position = fitted_to and self.s.node(self.org, fitted_to["id"])
         cls = self._class_key(position) if position else ""
@@ -249,7 +250,9 @@ class ConsumableOps:
             "documents": self.documents_of(id),
             "fitted_to": fitted_to,
             **where,
-            "history": [self._fitment_view(f) for f in fitments],
+            # Each fitment, and the failure a report gives it (it can still be fitted).
+            "history": [{**self._fitment_view(f), **({"failed": failed[f["id"]]} if f["id"] in failed else {})}
+                        for f in fitments],
             # Every placement; current marks the one that says where it is now (none while
             # it's fitted: older placements of a fitted item stay here as history).
             "placements": [{"from": p["from"], "to": p.get("to"), "current": p["id"] == placed_now,

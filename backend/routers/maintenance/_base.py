@@ -23,6 +23,7 @@ from backend.maintenance.service import (
 from backend.maintenance.access import access_of
 from backend.maintenance.core.errors import Changed, ReadOnly, work_orders_off
 from backend.maintenance.core.free_caps import FreeCapReached
+from backend.services import access as access_service
 from backend.services.access import AccessCtx, get_access
 from backend.errors import client_message
 
@@ -90,7 +91,7 @@ def maintenance_write(ctx: AccessCtx = Depends(get_access)) -> Maintenance:
     refused like any other write in a frozen team or to a team member who may
     only view."""
     m = maintenance(ctx)
-    denied = access_of(ctx).refusal()
+    denied = access_service.workspace_write_denial(ctx) or access_of(ctx).refusal()
     if denied is not None:
         raise WriteDenied(*denied)
     return m
@@ -111,7 +112,7 @@ def tree_maintenance_write(ctx: AccessCtx = Depends(get_access)) -> Maintenance:
     m = maintenance_or_none(ctx, tree=True, write=True)
     if m is None:
         raise HTTPException(status_code=404, detail="Not found.")
-    denied = access_of(ctx).refusal(tree=True)
+    denied = access_service.workspace_write_denial(ctx) or access_of(ctx).refusal(tree=True)
     if denied is not None:
         raise WriteDenied(*denied)
     return m

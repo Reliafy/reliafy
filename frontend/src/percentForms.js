@@ -21,6 +21,7 @@ export const PERCENT_FORMS = {
   comparison: { power: T, confidence: T, drop: SMALL_OK, eventPct: SHARE },
   requirement: { bLife: SMALL_OK },
   rbdTargets: { target: P },
+  rbdDesign: { target: P },
   rbdIntervals: { availability: P },
   rbdCheapest: { floor: opt(P) },
   rbdDesignLife: { reliability: opt(P) },

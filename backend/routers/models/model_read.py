@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import Body, Depends
+from fastapi import Body, Depends, Query
 from fastapi.responses import JSONResponse
 from backend.db import get_session
 from backend.fitting import FitError
@@ -37,6 +37,7 @@ def get_model(
 
         model.results = competing_risks.refreshed(session, model)
     detail = _model_detail(model, ctx)
+    detail["figures_changed_at"] = models_service.figures_changed_at(session, model)
     # "5 failed, 7 running" (#303), for a model saved before fits recorded it.
     split = model_split.split_for_model(session, model)
     if split is not None:
@@ -87,10 +88,15 @@ def model_validation(
 
 @router.get("/models/{model_id}/export.py")
 def export_model_python(
-    model_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)
+    model_id: str, at: float | None = Query(default=None, gt=0, allow_inf_nan=False),
+    age: float | None = Query(default=None, gt=0, allow_inf_nan=False),
+    times: str | None = Query(default=None, max_length=200),
+    session=Depends(get_session), ctx: AccessCtx = Depends(get_access)
 ):
     """Download as Python: a script that refits the model with SurPyval from
     the data it was fitted to (embedded) and prints the numbers on its page.
+    ``at`` and ``age``: the time and the age survived asked in its Calculator;
+    ``times``: one per life ("4000,3000"), of a correlated-lives model.
     Free for anyone who can view the model."""
     from backend.routers.rbds import python_download
     from backend.services import model_export
@@ -99,7 +105,7 @@ def export_model_python(
     if model is None or model.id in ctx.hidden:
         return JSONResponse(status_code=404, content={"detail": "Model not found."})
     try:
-        filename, source = model_export.export_python(session, model)
+        filename, source = model_export.export_python(session, model, at, age, times)
     except FitError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
     except Exception:  # pragma: no cover - defensive

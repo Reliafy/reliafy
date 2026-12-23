@@ -27,6 +27,7 @@ export function optimalReplacement(distributionId, params, plannedCost, unplanne
       extras: extras || null,
       use_per_year: more.use_per_year ?? null,
       units: more.units ?? null,
+      current_interval: more.current_interval ?? null,
       // From a position (the Explorer's Strategy pane): running hours on the calendar at its duty.
       ...(more.position_id ? { position_id: more.position_id } : {}),
       // A saved model: its fit's covariance gives the best age a 90% interval (strategy_uncertainty.py).

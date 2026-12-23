@@ -4,10 +4,11 @@
 // list draws (components/WhatChanged.jsx), so the three lists look alike.
 import { rcmDetail } from "./changes.js";
 import { dayText } from "./dates.js";
-import { formatNumber } from "./format.js";
+import { formatCount, formatNumber } from "./format.js";
 import { datasetPath } from "./navigation.js";
 
 import { partsPath, partsShown } from "./redirects.js";
+import { statusLabel } from "./failureReports.js";
 import { ORDERS_PATH, PACKAGES_PATH, daysLate, lateText, lateWorkText, ordersPath, workOrderPath } from "./maintenanceOrders.js";
 
 // A saved diagram in the Recent list, named as the menu names them ("RBDs").
@@ -35,7 +36,10 @@ export function startersPlace(ownCount) {
 // "20 Oct 2026" for a workspace date ("2026-10-20"), read as a calendar day (dates.js).
 export { dayText };
 
-const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const plural = (n, one, many = `${one}s`) => `${typeof n === "number" ? formatCount(n) : n} ${n === 1 ? one : many}`;
+
+// What a task or work order is on, with what it's inside: "High-lift pump HLP-01 › Pump › Drive-end bearing".
+const subjectPlace = (s) => [s?.within, s?.name].filter(Boolean).join(" › ") || null;
 
 // Reliafy Maintenance's work, from its overview: every open work order,
 // however it was raised (from a task, a package's visit or by hand), and the
@@ -54,7 +58,7 @@ export function maintenanceRows(maintenance) {
       name: `#${w.number} ${w.title}`,
       url: workOrderPath(w.id),
       detail: [w.due ? `Due ${dayText(w.due)}` : "No due date", lateText(daysLate(w, today)) || null,
-        w.subject?.name || null].filter(Boolean).join(" · "),
+        subjectPlace(w.subject)].filter(Boolean).join(" · "),
       due: w.due || null,
       at: null,
     });
@@ -67,7 +71,8 @@ export function maintenanceRows(maintenance) {
       tone: t.overdue ? "danger" : null,
       name: t.name,
       url: ordersPath("due"),
-      detail: `Due ${dayText(t.next_due)} · no work order yet`,
+      // Which one: four like pumps have the same check.
+      detail: [subjectPlace(t.subject), `Due ${dayText(t.next_due)}`, "no work order yet"].filter(Boolean).join(" · "),
       due: t.next_due,
       at: null,
     });
@@ -85,9 +90,10 @@ export const lateSummary = (maintenance) => lateWorkText(maintenance?.late);
 // for replacement (the tracked fleets' health), and — for Maintenance
 // operators — critical spares short today (sparesRows), readings past their
 // alarm limit (alarmRows), every open work order and the tasks due with no
-// work order yet (maintenanceRows). Worst first: danger, then warning, then the rest; within
+// work order yet (maintenanceRows). For an account with the asset tree alone, its open failure
+// reports (reportRows). Worst first: danger, then warning, then the rest; within
 // each, in the order given (the maintenance rows oldest due first).
-export function attentionRows({ changes = null, tracked = [], maintenance = null } = {}) {
+export function attentionRows({ changes = null, tracked = [], maintenance = null, reports = [] } = {}) {
   const rows = [];
   for (const a of changes?.alerts || []) {
     rows.push({ key: `alert-${a.fleet_id}-${a.at}`, kind: "Fleet alert", tone: "warning", name: a.fleet,
@@ -107,12 +113,43 @@ export function attentionRows({ changes = null, tracked = [], maintenance = null
         url: `/risk/${f.id}`, detail: `${plural(t.plan, "item")} past the plan threshold`, at: null });
     }
   }
-  rows.push(...sparesRows(maintenance), ...alarmRows(maintenance), ...maintenanceRows(maintenance));
+  rows.push(...sparesRows(maintenance), ...alarmRows(maintenance), ...maintenanceRows(maintenance), ...reportRows(reports));
   const rank = { danger: 0, warning: 1 };
   return rows
     .map((r, i) => ({ r, i }))
     .sort((a, b) => (rank[a.r.tone] ?? 2) - (rank[b.r.tone] ?? 2) || a.i - b.i)
     .map(({ r }) => r);
+}
+
+// Open failure reports (GET /api/home/summary open_reports), in warning colours once one is past its
+// date. One that waits on the person reading (`mine`: given to them, or an action of theirs is open)
+// says so first, with what they're asked and by when (Home lists it on its own, first); any
+// other says who has it, how far it has got and its open actions with the next date.
+export function reportRows(reports) {
+  return (reports || []).map((r) => {
+    const late = r.overdue > 0;
+    const due = r.next_due && `${late ? "was due" : "due"} ${dayText(r.next_due)}`;
+    const by = (d) => d && `${d.late ? "was due" : "due"} ${dayText(d.on)}`;
+    // Given to them, and actions of theirs in it too: each says its own date.
+    const own = r.given && (r.own_actions || []).map((a) => [`Your action: ${a.what}`, by(a.due)].filter(Boolean).join(", "));
+    const detail = r.mine
+      ? [r.asked ? `For you: ${r.asked}` : "With you", r.given && r.own_actions ? by(r.given_due) : due, ...(own || []), r.position, statusLabel(r.status),
+        r.given && r.actions > 0 && `${plural(r.actions, "open action")}${r.actions_late ? `, ${r.actions_late} past ${r.actions_late === 1 ? "its date" : "their dates"}` : ""}`]
+      : [r.position, r.to_look_at ? "Something to look at" : statusLabel(r.status), r.with ? `with ${r.with}` : r.status === "reported" && "with nobody yet",
+        r.actions > 0 && plural(r.actions, "open action"),
+        late ? `${r.overdue} past ${r.overdue === 1 ? "its date" : "their dates"}` : r.next_due && `next due ${dayText(r.next_due)}`,
+        r.reported_by && `reported by ${r.reported_by}${r.reported_on ? `, ${dayText(r.reported_on)}` : ""}`];
+    return {
+      key: `report-${r.id}`,
+      kind: "Failure report",
+      tone: late ? "warning" : null,
+      mine: !!r.mine,
+      name: r.name,
+      url: r.path,
+      detail: detail.filter(Boolean).join(" · "),
+      at: null,
+    };
+  });
 }
 
 // Whether everything "Needs attention" reads has answered, so "nothing" is
@@ -131,8 +168,9 @@ export function attentionReady({ changes, tracked, access, maintenance } = {}) {
 // answered: then Home says it couldn't load what needs you, with Try again,
 // never "Nothing needs you" nor the new-account welcome (an empty answer that
 // would be a guess).
-export function attentionFailed({ changes, tracked, access, maintenance } = {}) {
-  return changes === null || tracked === null || access === null || (access === true && maintenance === null);
+export function attentionFailed({ changes, tracked, access, maintenance, reports } = {}) {
+  return changes === null || tracked === null || access === null || reports === null
+    || (access === true && maintenance === null);
 }
 
 // The page that lists every row of a kind, by the row key's prefix.
@@ -163,8 +201,8 @@ export function attentionRest(rows = [], shown = ATTENTION_ROWS, parts = partsSh
 
 const when = (x) => x.updated_at || x.created_at || null;
 
-// The user's own items, most recently saved or edited first. Reliafy
-// doesn't record which items a user opened, so "recent" is by save time.
+// The user's own items, most recently opened, saved or edited first (`opened`: the records opened
+// on this device, recentOpened.js pagesOpened).
 // ``models`` are allModels.js rows; the rest are the API lists as returned.
 // The maintenance packages and tasks a user changed (`changed`, from the server)
 // or opened (`opened`, remembered on this device), each once at its latest.
@@ -181,10 +219,12 @@ export function maintenanceRecent(changed = [], opened = []) {
   return [...latest.values()];
 }
 
-const MAINTENANCE_KIND = { package: "Maintenance package", task: "Maintenance task" };
+const MAINTENANCE_KIND = { package: "Maintenance package", task: "Maintenance task", asset: "Asset",
+  failure_report: "Failure report" };
 
 export function recentRows({
-  models = [], datasets = [], rbds = [], forecasts = [], analyses = [], tracked = [], maintenance = [],
+  models = [], datasets = [], rbds = [], forecasts = [], analyses = [], tracked = [], predictions = [], maintainability = [], reports = [],
+  maintenance = [], opened = [],
 } = {}) {
   const own = (xs) => (xs || []).filter((x) => !x.is_sample);
   const rows = [
@@ -200,12 +240,21 @@ export function recentRows({
       url: `/strategy/analyses/${a.id}`, detail: a.headline || null, at: when(a) })),
     ...own(tracked).map((f) => ({ key: `track-${f.id}`, kind: "Tracked fleet", name: f.name,
       url: `/risk/${f.id}`, detail: f.model_name || null, at: when(f) })),
-    // Operators only: Home passes these only to a viewer with Maintenance.
+    ...own(predictions).map((p) => ({ key: `pred-${p.id}`, kind: "Reliability prediction", name: p.name,
+      url: `/predictions/${p.id}`, detail: null, at: when(p) })),
+    ...own(maintainability).map((p) => ({ key: `maint-pred-${p.id}`, kind: "Maintainability prediction", name: p.name,
+      url: `/maintainability/${p.id}`, detail: null, at: when(p) })),
+    ...own(reports).map((r) => ({ key: `report-${r.id}`, kind: "Report", name: r.title, url: `/reports?open=${r.id}`,
+      detail: r.sections ? plural(r.sections.length, "section") : null, at: when(r) })),
+    // Packages and tasks for a viewer with Maintenance, assets and failure reports with the tree alone.
     ...(maintenance || []).filter((r) => MAINTENANCE_KIND[r.kind]).map((r) => ({
       key: `mnt-${r.kind}-${r.id}`, kind: MAINTENANCE_KIND[r.kind], name: r.name, url: r.path,
       detail: r.detail || null, at: r.at })),
   ];
-  return rows.map((r) => ({ ...r, tone: null })).sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
+  // Opened since it was last saved: at the time it was opened.
+  const openedAt = new Map((opened || []).map((r) => [r.path, r.at]));
+  const last = (r) => [r.at, openedAt.get(String(r.url).split("?")[0])].filter(Boolean).sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null;
+  return rows.map((r) => ({ ...r, at: last(r), tone: null })).sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
 }
 
 // ---- Role cards ---------------------------------------------------------------
@@ -347,6 +396,21 @@ export function waitingFigures(rollup = null, maintenance = null) {
   return figures;
 }
 
+// What the spares cards say with none short: nothing marked critical is not an all-clear (`critical_marked`
+// counts the parts-list entries marked critical; an answer without it says nothing about how many).
+export function sparesNoneShort(maintenance) {
+  const marked = maintenance?.critical_marked;
+  if (marked === 0) return "No critical spares marked yet, so there's no stock to check. Mark one on a position's Parts list.";
+  if (!marked) return "No critical spare is short.";
+  return `0 of ${marked} critical spare${marked === 1 ? "" : "s"} short.`;
+}
+
+// The figure beside them: how many are short, or that none is marked.
+export function sparesFigure(maintenance, to) {
+  if (maintenance?.critical_marked === 0) return { label: "critical spares marked", n: 0, to: null };
+  return { label: "critical spares short", n: (maintenance?.critical_spares || []).length, to, alert: true };
+}
+
 // The "plan" card's figures (work management turned off: the maintenance plan is
 // hypothetical, so no due, late or open work): what the records propose changing,
 // critical spares short, and the forecasts to look at.
@@ -354,7 +418,7 @@ export function planFigures(maintenance) {
   if (!maintenance) return [];
   return [
     { label: "changes proposed", n: (maintenance.proposals || []).length, to: PACKAGES_PATH, alert: true },
-    { label: "critical spares short", n: (maintenance.critical_spares || []).length, to: shortSparesPath(maintenance), alert: true },
+    sparesFigure(maintenance, shortSparesPath(maintenance)),
     { label: "planned tasks", n: maintenance.summary?.tasks ?? 0, to: PACKAGES_PATH },
   ];
 }

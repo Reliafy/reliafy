@@ -12,7 +12,9 @@ import {
   updateFailureMode,
   getMaintenanceOverview,
   getMaintenancePosition,
+  getMaintenanceTree,
   listMaintenanceLocations,
+  listPositionModels,
   addMeasurementPoint,
   addItemMeasurementPoint,
   recordMeasurementReading,
@@ -38,9 +40,11 @@ import { rowOpenProps } from "../rowLinks.js";
 import { DocumentsCard, FailureModePicker, Field, LifeTable, LocationPicker, OUTCOME_LABELS, PositionPicker, RoughDateField, flatten, fmtDate, fmtDated, roughDate, today } from "../components/MaintenanceParts.jsx";
 import FormModal from "../components/ui/FormModal.jsx";
 import { failureModeBody, failureModeReady } from "../maintenanceModes.js";
+import { positionChoices } from "../positionChoices.js";
 import { roughDateValue } from "../maintenanceFields.js";
-import { deviceClockDiffers, workspaceClock, workspaceMoment, workspaceZoneName } from "../workspaceDate.js";
-import { NewPositionModal } from "./MaintenanceHome.jsx";
+import { deviceClockDiffers, shouldSuggestTimeZone, workspaceClock, workspaceMoment, workspaceTimeZone, workspaceZoneName } from "../workspaceDate.js";
+import { NewPositionModal, TimeZoneNudge } from "./MaintenanceHome.jsx";
+import { useWorkspace } from "../WorkspaceProvider.jsx";
 import Modal from "../components/Modal.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { liveReadings, readingSavedAs, readingTimeFor, readingWhen, readingWhere } from "../maintenanceReadings.js";
@@ -63,14 +67,17 @@ import { ASSETS_LIST_PATH } from "../maintenanceAssets.js";
 import { NO_PARTS_TEXT, partsCatalogueLinked, partsPath } from "../redirects.js";
 import { classLabel, isDesignClass } from "../positionClass.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
+import { useCmms } from "../RolesProvider.jsx";
 import { DateInput, TimeInput } from "../components/ui/DateTimeInput.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, Select, TextInput } from "../components/ui/Controls.jsx";
 import QuantityInput from "../components/ui/QuantityInput.jsx";
 import { COUNTER_UNITS, UNIT_LABELS } from "../lifeUnits.js";
 import { typedNumber } from "../typedNumber.js";
-import { firstReading } from "../addCounter.js";
+import { counterName, firstReading, startUnit } from "../addCounter.js";
 import Panel from "../components/Panel.jsx";
+import { FailedLine, OpenReports } from "../components/ReportedFailure.jsx";
+import { TreeCapNotice, useTreeFull } from "../components/StorageCap.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import { useViewOnly, ViewOnlyNote } from "../components/MaintenanceDoor.jsx";
@@ -80,8 +87,11 @@ import { useViewOnly, ViewOnlyNote } from "../components/MaintenanceDoor.jsx";
 export default function MaintenancePosition() {
   const viewOnly = useViewOnly();
   const treeOnly = useViewOnly({ tree: true });
+  // With the tree and failure reports alone (RolesProvider useCmms): what's fitted, where it is, its
+  // failure modes and its lives; no tasks, parts, measurements, connections, photos or documents.
+  const cmms = useCmms();
   // Work management off (workManagement.js): no work orders here; history comes from fitments.
-  const workOrders = useWorkManagementOn();
+  const workOrders = useWorkManagementOn() && cmms;
   const { id } = useParams();
   const navigate = useNavigate();
   const deleteTree = useDeleteTree();
@@ -97,12 +107,15 @@ export default function MaintenancePosition() {
 
   const openChild = () => {
     setPositions(null);
-    getMaintenanceOverview().then((d) => setPositions(flatten(d.tree))).catch(() => {});
+    getMaintenanceTree().then((d) => setPositions(positionChoices(d.positions))).catch(() => {});
     setModal("child");
   };
 
   if (error && !p) return <div className="app"><LoadFailed header onRetry={() => { setError(null); refresh(); }} error={error} notFound="Position not found." to="/asset-register" label="See all assets" /></div>;
   if (!p) return <div className="app"><Loading card /></div>;
+
+  // The item fitted now, when a failure report says it has failed.
+  const failure = (p.life_data || []).find((x) => !x.to && x.report);
 
   return (
     <div className="app">
@@ -153,9 +166,16 @@ export default function MaintenancePosition() {
             <strong>{p.fitted.item ? <Link to={`/asset-register/items/${p.fitted.item.id}`}>{p.fitted.item.name}</Link> : "?"}</strong>
             {p.fitted.item?.serial && <span className="text-muted"> · serial {p.fitted.item.serial}</span>}
             <span className="text-muted"> · since {fmtDated(p.fitted.from, p.fitted.from_precision)}</span>
+            {failure && <span className="maint-overdue"> · <FailedLine row={failure} positionId={p.id} /></span>}
           </p>
         ) : (
           <EmptyState inline>Nothing fitted. Fit the item doing this job, with the date it went in.</EmptyState>
+        )}
+        {p.open_failure_reports?.length > 0 && (
+          <>
+            <p className="text-muted m-0">{p.failure_reports.open === 1 ? "Open failure report" : "Open failure reports"}</p>
+            <OpenReports reports={p.open_failure_reports} open={p.failure_reports.open} positionId={p.id} />
+          </>
         )}
       </Panel.Section>
 
@@ -180,20 +200,22 @@ export default function MaintenancePosition() {
         )}
       </Panel.Section>
 
-      <ConditionsCard target={{ id: p.id, name: p.name, kind: "Position" }} view={p} onChanged={refresh} />
+      {cmms && <>
+        <ConditionsCard target={{ id: p.id, name: p.name, kind: "Position" }} view={p} onChanged={refresh} />
 
-      {p.fitted?.item && (
-        <MaintenancePhotos title={`Photos of the ${p.fitted.item.name}`} targetId={p.fitted.item.id} targetKind="Item"
-                           targetName={p.fitted.item.name} photos={p.item_photos} onChanged={refresh}
-                           related={[{ id: p.id, kind: "Position", name: p.name },
-                             p.location && { ...p.location, kind: "Location" }]} />
-      )}
-      <MaintenancePhotos title={p.fitted?.item ? `Photos of the ${p.name} position` : "Photos"} targetId={p.id} targetKind="Position"
-                         targetName={p.name} photos={p.photos} onChanged={refresh}
-                         related={[p.location && { ...p.location, kind: "Location" },
-                           p.fitted?.item && { ...p.fitted.item, kind: "Item" }]} />
-      <DocumentsCard documents={p.documents} target={{ target_id: p.id }} onChanged={refresh}
-                     title={p.fitted?.item ? `Documents for the ${p.name} position` : "Documents"} />
+        {p.fitted?.item && (
+          <MaintenancePhotos title={`Photos of the ${p.fitted.item.name}`} targetId={p.fitted.item.id} targetKind="Item"
+                             targetName={p.fitted.item.name} photos={p.item_photos} onChanged={refresh}
+                             related={[{ id: p.id, kind: "Position", name: p.name },
+                               p.location && { ...p.location, kind: "Location" }]} />
+        )}
+        <MaintenancePhotos title={p.fitted?.item ? `Photos of the ${p.name} position` : "Photos"} targetId={p.id} targetKind="Position"
+                           targetName={p.name} photos={p.photos} onChanged={refresh}
+                           related={[p.location && { ...p.location, kind: "Location" },
+                             p.fitted?.item && { ...p.fitted.item, kind: "Item" }]} />
+        <DocumentsCard documents={p.documents} target={{ target_id: p.id }} onChanged={refresh}
+                       title={p.fitted?.item ? `Documents for the ${p.name} position` : "Documents"} />
+      </>}
       {p.coordinates && (
         <p className="text-muted">
           Location: {p.coordinates.lat}, {p.coordinates.lon}
@@ -201,16 +223,18 @@ export default function MaintenancePosition() {
         </p>
       )}
 
-      <PartsListCard p={p} onChanged={refresh} />
+      {cmms && <>
+        <PartsListCard p={p} onChanged={refresh} />
 
-      <TasksCard subject={{ kind: "position", id: p.id, name: p.name }} tasks={p.tasks} itemTasks={p.item_tasks || []}
-                 modes={p.failure_modes} counters={p.measurements.filter((mp) => mp.kind === "counter")}
-                 onChanged={refresh}
-                 emptyText="No scheduled tasks. Add one (from the maker's manual, a regulation or your own practice), or decide the position's failure modes on the Explorer's RCM tab: a decision with an interval schedules its task." />
+        <TasksCard subject={{ kind: "position", id: p.id, name: p.name }} tasks={p.tasks} itemTasks={p.item_tasks || []}
+                   modes={p.failure_modes} counters={p.measurements.filter((mp) => mp.kind === "counter")}
+                   onChanged={refresh}
+                   emptyText="No scheduled tasks on this position itself. Add one (from the maker's manual, a regulation or your own practice), or decide the position's failure modes on the Explorer's RCM tab: a decision with an interval schedules its task." />
 
-      <MeasurementsCard measurements={p.measurements} target={{ kind: "position", id: p.id }} onChanged={refresh} />
+        <MeasurementsCard measurements={p.measurements} target={{ kind: "position", id: p.id }} onChanged={refresh} />
 
-      <ConnectionsCard p={p} onChanged={refresh} />
+        <ConnectionsCard p={p} onChanged={refresh} />
+      </>}
 
       {workOrders && <Panel.Section title="Work orders" headingLevel={2} page>
         {p.work_orders.length === 0 ? (
@@ -234,18 +258,18 @@ export default function MaintenancePosition() {
 
       <Panel.Section title="Failure modes" headingLevel={2} page aside={<><button disabled={!!treeOnly} className="secondary" onClick={() => setModal({ mode: {} })}><PlusIcon /> Add failure mode</button></>}>
         {p.failure_modes.length === 0 ? (
-          <EmptyState inline>None yet. They are added here or on the Explorer's RCM tab, or are recorded when
+          <EmptyState inline>None yet. They are added here or on the Explorer's {cmms ? "RCM" : "FME(C)A"} tab, or are recorded when
             something fails.</EmptyState>
         ) : (
           <div className="maint-scroll"><table className="table">
-            <thead><tr><th>Failure mode</th><th>Functional failure</th><th>Consequence</th><th>Decision</th><th><span className="sr-only">Actions</span></th></tr></thead>
+            <thead><tr><th>Failure mode</th><th>Functional failure</th><th>Consequence</th>{cmms && <th>Decision</th>}<th><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>
               {p.failure_modes.map((m) => (
                 <tr key={m.id} {...(treeOnly ? {} : rowOpenProps(() => setModal({ mode: m })))}>
-                  <td>{m.text}{m.ad_hoc && <> <span className="maint-badge" title="Recorded at a failure: confirm it or merge it into another">ad hoc</span></>}</td>
+                  <td>{m.text}{m.ad_hoc && <> <span className="maint-badge" title={cmms ? "Recorded at a failure: confirm it or merge it into another" : "Recorded at a failure: confirm it"}>ad hoc</span></>}</td>
                   <td className="text-muted sm">{m.failure || "—"}</td>
                   <td className="text-muted sm">{m.consequence || "—"}</td>
-                  <td className="text-muted sm">{(m.outcomes?.length > 1 ? m.outcomes : [m.outcome]).map((o) => OUTCOME_LABELS[o]).filter(Boolean).join(" + ") || "—"}</td>
+                  {cmms && <td className="text-muted sm">{(m.outcomes?.length > 1 ? m.outcomes : [m.outcome]).map((o) => OUTCOME_LABELS[o]).filter(Boolean).join(" + ") || "—"}</td>}
                   <RowActions name={m.text} actions={[!treeOnly && { id: "edit", label: "Edit…", onSelect: () => setModal({ mode: m }) }]} />
                 </tr>
               ))}
@@ -261,11 +285,11 @@ export default function MaintenancePosition() {
         {p.life_data.length === 0 ? (
           <EmptyState inline>No fitments yet.</EmptyState>
         ) : (
-          <LifeTable rows={p.life_data} onFix={treeOnly ? null : (r) => setModal({ fix: r })} />
+          <LifeTable rows={p.life_data} positionId={p.id} onFix={treeOnly ? null : (r) => setModal({ fix: r })} />
         )}
       </Panel.Section>
 
-      {p.children.length > 0 && <RbdCard p={p} onChanged={refresh} />}
+      {cmms && p.children.length > 0 && <RbdCard p={p} onChanged={refresh} />}
       {p.children.length > 0 && (
         <Panel.Section title="Positions inside" headingLevel={2} page>
           <ul className="maint-list">
@@ -288,7 +312,7 @@ export default function MaintenancePosition() {
       )}
       {modal === "child" && (
         <NewPositionModal positions={positions} parentId={id} parentName={p.name} onClose={() => setModal(null)}
-                          onCreated={(c) => navigate(`/asset-register/positions/${c.id}`)} />
+                          onCreated={(c) => { setModal(null); navigate(`/asset-register/positions/${c.id}`); }} />
       )}
       </Panel>
     </div>
@@ -296,6 +320,7 @@ export default function MaintenancePosition() {
 }
 
 function FitModal({ positionId, position = null, onClose, onDone }) {
+  const cmms = useCmms();
   const [name, setName] = useState("");
   const [serial, setSerial] = useState("");
   const [partNumber, setPartNumber] = useState("");
@@ -304,12 +329,14 @@ function FitModal({ positionId, position = null, onClose, onDone }) {
   const [on, setOn] = useState(roughDate(""));
   const [unknown, setUnknown] = useState(false);
   const onText = roughDateValue(on.text, on.precision);
+  const full = useTreeFull();
   return (
-    <FormModal title={`Fit an item at ${position?.name || "this position"}`} submitLabel="Fit" canSubmit={!!name.trim() && (unknown || !!onText)} onClose={onClose}
+    <FormModal title={`Fit an item at ${position?.name || "this position"}`} submitLabel="Fit" canSubmit={!full.why && !!name.trim() && (unknown || !!onText)} missing={full.why} onClose={onClose}
                onSubmit={async () => onDone(await fitMaintenanceItem(positionId, {
                  new_item: { name, serial, part_number: partNumber, manufacturer },
                  ...(unknown ? { date_unknown: true } : { on: onText, from_precision: on.precision }),
                }))}>
+      <TreeCapNotice hit={full.hit} />
       {/* The target named (a pump's Fit an item was taken for its impeller's): a part inside goes in at its own position. */}
       {fitInsideNote(position) && <p className="text-muted">{fitInsideNote(position)}</p>}
       {/* Item vs serial (a serial typed into Item became the item's name, with no serial). */}
@@ -324,14 +351,15 @@ function FitModal({ positionId, position = null, onClose, onDone }) {
       {!unknown && <RoughDateField label="Fitted on" value={on} onChange={setOn} max={today()} />}
       <Checkbox label="Date unknown" checked={unknown} onChange={(e) => setUnknown(e.target.checked)} />
       <p className="text-muted">{unknown
-        ? "Its age is counted from today, the least it can be, and every forecast says the fitted date is unknown. A fitted date can't be edited afterwards, so find it first if you can."
-        : "A new item counts as a renewal: this position's tasks count from the day it went in. Known only to the year or month? Say so: its life data becomes a range rather than a guessed day."}</p>
+        ? "Its age in days is counted from today, the least it can be; with a counter, the reading is its age. Every forecast says the fitted date is unknown. A fitted date can't be edited afterwards, so find it first if you can."
+        : `A new item counts as a renewal: ${cmms ? "this position's tasks count" : "its life counts"} from the day it went in. Known only to the year or month? Say so: its life data becomes a range rather than a guessed day.`}</p>
     </FormModal>
   );
 }
 
 function RemoveModal({ position, onClose, onDone }) {
-  const workOrders = useWorkManagementOn();
+  const cmms = useCmms();
+  const workOrders = useWorkManagementOn() && cmms;
   const [on, setOn] = useState(roughDate(today()));
   const [reason, setReason] = useState("planned");
   const [mode, setMode] = useState(null);
@@ -365,6 +393,8 @@ function RemoveModal({ position, onClose, onDone }) {
 // Add a failure mode, or edit one added here or recorded at a failure (and
 // merge it into another).
 function FailureModeModal({ p, mode, onClose, onDone }) {
+  // Merging two failure modes is the rest of Maintenance's (it moves their tasks too).
+  const cmms = useCmms();
   const adding = !mode.id;
   const [f, setF] = useState({ text: mode.text || "", failure: mode.failure || "", consequence: mode.consequence || "" });
   const [into, setInto] = useState("");
@@ -377,11 +407,11 @@ function FailureModeModal({ p, mode, onClose, onDone }) {
                onSubmit={async () => onDone(into ? await mergeFailureMode(mode.id, into)
                  : adding ? await addFailureMode(p.id, f) : await updateFailureMode(mode.id, f))}>
       {mode.ad_hoc && <p className="text-muted">Recorded when something failed. Confirm it (edit the words if
-        you like), or merge it into the failure mode it really is.</p>}
+        you like){cmms ? ", or merge it into the failure mode it really is" : ""}.</p>}
       <Field label="How it fails"><TextInput autoFocus value={f.text} placeholder="e.g. Bearing worn" onChange={set("text")} disabled={!!into} /></Field>
       <Field label="Functional failure (optional)"><TextInput value={f.failure} placeholder="e.g. No flow" onChange={set("failure")} disabled={!!into} /></Field>
       <Field label="Consequence (optional)"><TextInput value={f.consequence} placeholder="e.g. operational" onChange={set("consequence")} disabled={!!into} /></Field>
-      {!adding && others.length > 0 && (
+      {cmms && !adding && others.length > 0 && (
         <Field label="Or merge it into (its failures and tasks move across)">
           <Select value={into} onChange={(e) => setInto(e.target.value)}>
             <option value="">Don't merge</option>
@@ -395,6 +425,7 @@ function FailureModeModal({ p, mode, onClose, onDone }) {
 
 // An earlier item into the history: in and out, with why it came out.
 function PastFitmentModal({ p, onClose, onDone }) {
+  const cmms = useCmms();
   const [items, setItems] = useState(null);
   const [f, setF] = useState({ item_id: "", name: "", serial: "", reason: "planned" });
   const [start, setStart] = useState(roughDate(""));
@@ -416,7 +447,7 @@ function PastFitmentModal({ p, onClose, onDone }) {
                  ...(f.reason === "failure" ? failureModeBody(mode) : {}),
                }))}>
       <p className="text-muted">An item that was here before (from old records). It must not overlap another
-        fitment here; what's fitted now and the tasks stay as they are.</p>
+        fitment here; {cmms ? "what's fitted now and the tasks stay as they are" : "what's fitted now stays as it is"}.</p>
       {items?.length > 0 && (
         <Field label="Item">
           <Select value={f.item_id} onChange={set("item_id")}>
@@ -536,8 +567,11 @@ function FixModal({ row, onClose, onDone }) {
 // The position's parts list (its bill of materials): the part that replaces
 // what's fitted, and the components and consumables its maintenance uses, each
 // with the stock on hand, what to use if it's been superseded, and alternatives.
+// A part's own page holds its stock (Stock…) and lead time.
+const partPath = (id) => `/asset-register/parts/${id}`;
 function PartsListCard({ p, onChanged }) {
   const viewOnly = useViewOnly();
+  const navigate = useNavigate();
   const [modal, setModal] = useState(null); // {} to add, or the entry to change
   const [error, setError] = useState(null);
   const list = p.parts_list || [];
@@ -560,7 +594,7 @@ function PartsListCard({ p, onChanged }) {
           <tbody>
             {list.map((e) => (
               <tr key={e.id} {...(viewOnly ? {} : rowOpenProps(() => setModal(e)))}>
-                <td>{e.part.part_number}: {e.part.name}
+                <td><Link to={partPath(e.part.id)}>{e.part.part_number}</Link>: {e.part.name}
                   {e.use_instead && <div className="text-muted sm"><strong>Superseded: use {e.use_instead.part_number}</strong>
                     {` · ${stockText(e.use_instead)}`}</div>}
                   {e.alternatives.length > 0 && (
@@ -574,7 +608,8 @@ function PartsListCard({ p, onChanged }) {
                     {e.critical_text || `Critical spare · keep ${e.min_on_hand} · usable ${e.usable_on_hand}`}</div>}</td>
                 <td className="text-muted sm" style={{ whiteSpace: "pre-wrap" }}>{e.notes || "—"}</td>
                 <RowActions name={`${e.part.part_number}: ${e.part.name}`} deleteLabel="Remove from parts list…" onDelete={viewOnly ? null : () => remove(e)}
-                            actions={[!viewOnly && { id: "edit", label: "Edit…", onSelect: () => setModal(e) }]} />
+                            actions={[!viewOnly && { id: "edit", label: "Edit…", onSelect: () => setModal(e) },
+                              { id: "part", label: "Stock and lead time", onSelect: () => navigate(partPath(e.part.id)) }]} />
               </tr>
             ))}
           </tbody>
@@ -858,6 +893,17 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const counter = f.kind === "counter";
   const setting = f.kind === "setting";
+  // A counter starts on the unit the lives at the position are in: the counter a life model reads.
+  const [lifeUnit, setLifeUnit] = useState("");
+  useEffect(() => {
+    if (target.kind === "item") return undefined;
+    let alive = true;
+    listPositionModels(null, { within: target.id }).then((d) => alive && setLifeUnit(startUnit({ rootKey: target.id, units: COUNTER_UNITS,
+      models: (d.links || []).filter((l) => l.model && l.model_type !== "rbd").map((l) => ({ position_id: l.position_id, unit: l.model.unit })) })),
+    () => {});
+    return () => { alive = false; };
+  }, [target.kind, target.id]);
+  const unit = counter ? f.unit || lifeUnit : f.unit;
   const blank = (v) => (v === "" ? null : v);
   // A counter read by hand takes its First reading here (FLT-J02), optional: a value and its day,
   // saved as the counter's first reading (the same reading event Record makes).
@@ -867,7 +913,7 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
   const firstGot = takesFirst ? firstReading(first, firstOn, today()) : { reading: null, error: null };
   const submit = async () => {
     const point = await (target.kind === "item" ? addItemMeasurementPoint : addMeasurementPoint)(target.id, {
-      ...f, alarm_above: f.kind === "condition" ? blank(f.alarm_above) : null,
+      ...f, unit, alarm_above: f.kind === "condition" ? blank(f.alarm_above) : null,
       alarm_below: f.kind === "condition" ? blank(f.alarm_below) : null,
       range_min: setting ? blank(f.range_min) : null, range_max: setting ? blank(f.range_max) : null,
     });
@@ -876,7 +922,7 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
   };
   return (
     <FormModal title={kind === "setting" ? "Add a setting" : kind === "counter" ? "Add a counter" : "Add a measuring point"} submitLabel="Add"
-               canSubmit={(counter ? !!f.unit : !!f.name.trim()) && !tooLong(f.name) && (f.source === "manual" || !!f.tag.trim()) && !firstGot.error}
+               canSubmit={(counter ? !!unit : !!f.name.trim()) && !tooLong(f.name) && (f.source === "manual" || !!f.tag.trim()) && !firstGot.error}
                onClose={onClose} onSubmit={submit}>
       <Field label="What it is">
         <Select value={f.kind} onChange={set("kind")}>
@@ -885,10 +931,10 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
           <option value="setting">Setting (output %, hours a day, a setpoint)</option>
         </Select>
       </Field>
-      <Field label="Name" text={f.name}><TextInput value={f.name} placeholder={counter ? "e.g. Hour meter" : setting ? "e.g. Chlorinator output" : "e.g. Vibration"} onChange={set("name")} /></Field>
+      <Field label="Name" text={f.name} optional={counter} help={counter ? `Blank: ${counterName(unit) || "named for what it counts"}.` : null}><TextInput value={f.name} placeholder={counter ? "e.g. Hour meter" : setting ? "e.g. Chlorinator output" : "e.g. Vibration"} onChange={set("name")} /></Field>
       {counter ? (
         <>
-          <Field label="Counts"><Select value={f.unit} onChange={set("unit")}>
+          <Field label="Counts"><Select value={unit} onChange={set("unit")}>
             <option value="">Choose…</option>
             {COUNTER_UNITS.map((u) => <option key={u} value={u}>{UNIT_LABELS[u] || u}</option>)}
           </Select></Field>
@@ -918,7 +964,7 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
         <>
           <Field label="First reading" optional error={firstGot.field === "value" ? firstGot.error : null}
                  help="What it reads now, or on the day the item was fitted: 0 if it went in new. Blank: record it later.">
-            <QuantityInput label="First reading" type="text" value={first} suffix={f.unit ? (UNIT_LABELS[f.unit] || f.unit) : null} chars={8}
+            <QuantityInput label="First reading" type="text" value={first} suffix={unit ? (UNIT_LABELS[unit] || unit) : null} chars={8}
                            placeholder="e.g. 6100" onChange={setFirst} invalid={firstGot.field === "value"} />
           </Field>
           {first.trim() !== "" && (
@@ -948,7 +994,12 @@ export function PointReadingModal({ point, onClose, onDone }) {
   // that day; the line under it says what will be stored.
   const [time, setTime] = useState(() => workspaceClock());
   const [timeTouched, setTimeTouched] = useState(false);
+  useWorkspace(); // draws again when the workspace's zone is set from here
   const zone = workspaceZoneName();
+  // The zone set while the form is open: now, on its clock, unless the time was typed.
+  useEffect(() => {
+    if (!timeTouched && time) { setOn(today()); setTime(workspaceClock()); }
+  }, [zone]); // eslint-disable-line react-hooks/exhaustive-deps
   const setting = point.kind === "setting";
   const where = readingWhere(point);
   const pickDay = (day) => {
@@ -966,7 +1017,11 @@ export function PointReadingModal({ point, onClose, onDone }) {
       <Field label={`At, ${zone} time (clear it if not known)`} help={readingSavedAs(on ? fmtDate(on) : "", time, zone)}>
         <TimeInput value={time} onChange={(e) => { setTimeTouched(true); setTime(e.target.value); }} />
       </Field>
-      {deviceClockDiffers() && (
+      {/* No zone set yet: say so where it first matters, with the way to set it (one click for this device's). */}
+      {!workspaceTimeZone() ? (shouldSuggestTimeZone(null)
+        ? <TimeZoneNudge zone={null} />
+        : <p className="text-muted">This workspace has no time zone set, so its times are UTC. <Link to="/settings" target="_blank">Set its time zone</Link></p>
+      ) : deviceClockDiffers() && (
         <p className="text-muted">The date and time are on this workspace&apos;s clock ({zone}), not this device&apos;s.</p>
       )}
     </FormModal>

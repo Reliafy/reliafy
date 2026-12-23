@@ -50,7 +50,8 @@ export default function MaintainabilityResult({ result, actions }) {
       </ResultSummary>
       {actions && <div className="mp-actions">{actions}</div>}
 
-      <section className="mp-section">
+      {/* With one repair time a line and no elements, this table would be five zeros and a total. */}
+      {elementCols.length > 0 && <section className="mp-section">
         <h3>Where the repair time goes</h3>
         <p className="text-muted">Each element's share of the mean repair time, over every line, weighted the same way.</p>
         <div className="maint-scroll">
@@ -68,7 +69,7 @@ export default function MaintainabilityResult({ result, actions }) {
             </tbody>
           </table>
         </div>
-      </section>
+      </section>}
 
       <section className="mp-section">
         <h3>What takes the time: the lines, largest share first</h3>

@@ -367,7 +367,7 @@ def _budget_words(message: str) -> Optional[str]:
     except ValueError:
         return None
     words = (f"The cost budget is the total cost of the design, and {m.group('what')} designed block already "
-             f"costs {_money(need)}. Enter a total above that")
+             f"costs {_money(need)}. Enter at least that")
     if got > 0:
         words += f": to spend {_money(got)} more, enter {_money(need + got)}"
     return words + "."

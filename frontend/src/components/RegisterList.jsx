@@ -45,7 +45,7 @@ import EmptyState from "./ui/EmptyState.jsx";
 // `found(query, shown)`: what else the query finds, drawn under the list while
 // there's a query (Assets: the positions and items inside the assets); it then
 // says "nothing matches" itself, with `shown` the rows the list kept.
-// `note`: said under the header (why it can only be read, what Pro adds).
+// `note`: said under the header (why it can only be read, what Pro adds, Assets' Free-plan limit).
 // `filter`: a type filter beside the search (a ListFilter, the section pages'
 // "All types" drop-down), with `keep(row)` the rows it keeps.
 export default function RegisterList({
@@ -64,6 +64,7 @@ export default function RegisterList({
       <SectionHeader title={title} purpose={purpose} help={help} primary={primary} actions={actions} menu={menu} />
       {note}
       {pane}
+      {note}
       {error && <Callout tone="danger">{error}</Callout>}
       {loadError ? (
         <LoadFailed what={`Couldn't load your ${many}.`} error={loadError} onRetry={onRetry} />

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { nestRbds, rbdNames } from "./rbdList.js";
+import { blocksIn, nestRbds, rbdNames } from "./rbdList.js";
 
 test("a sub-diagram and a mission's copy are listed under their diagram, not at the top", () => {
   const rows = [
@@ -53,4 +53,10 @@ test("the sub-system picker says each diagram's kind and greys out what a repair
     ["Repairable", null], ["Non-repairable", SUBSYSTEM_NOT_REPAIRABLE]]);
   // In a non-repairable diagram either kind can be picked.
   assert.ok(subsystemRows(rows).every((r) => r.reason === null));
+});
+
+test("a diagram's blocks leave out Input, Output and its votes", () => {
+  const graph = { nodes: ["input", "component", "standby", "knode", "output"].map((type, i) => ({ id: String(i), type })) };
+  assert.equal(blocksIn(graph), 2);
+  assert.equal(blocksIn(null), 0);
 });

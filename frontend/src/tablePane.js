@@ -7,6 +7,12 @@
 // A fit and a prediction are for a position (?fit=<position id>); an RBD is a diagram linked to a
 // position (?rbd=<RBD id>&on=<position id>): `on` names the position whose row it opens beside.
 
+// Leaving a task's form (the Maintenance tab) with something typed and not saved.
+export const TASK_DISCARD = {
+  title: "Discard the changes to this task?", body: "What you've typed in it isn't saved.",
+  confirmLabel: "Discard the changes", cancelLabel: "Keep editing",
+};
+
 export const TABLE_PANES = {
   // A fit can start from a model row as its prior (&prior=<row>: fitDialog.priorFrom). `extra`:
   // what the pane calls it, and its key in the address. The key is the pane's own word, never a

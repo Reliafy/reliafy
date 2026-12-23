@@ -31,10 +31,11 @@ export function ViewOnlyNote({ tree = false }) {
 }
 
 // Under the heading of a page everyone has (Assets): what Pro adds to it for someone Pro would open the rest
-// to; else why it can only be read, where that's so (ViewOnlyNote).
-export function MaintenanceNote() {
+// to; else why it can only be read, where that's so (ViewOnlyNote). `proSaid`: another notice on the page
+// already leads to Pro (the tree's limit), so this one isn't a second.
+export function MaintenanceNote({ proSaid = false }) {
   const { access } = useRoles();
-  if (doorOf(access) === "pro") return <ProPrompt role={null}>{PRO_ADDS}</ProPrompt>;
+  if (doorOf(access) === "pro") return proSaid ? null : <ProPrompt role={null}>{PRO_ADDS}</ProPrompt>;
   return <ViewOnlyNote />;
 }
 

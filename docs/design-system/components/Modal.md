@@ -25,6 +25,7 @@ Every form in a dialog is [`FormModal`](FormModal.md) (`components/ui/FormModal.
 A question before an action ("Delete this diagram?", "Remove this PDF?") is the app's confirm, `useConfirm()` (`components/ConfirmProvider.jsx`), never a dialog or an inline "Remove? Yes/No" of its own:
 
 - `title` asks the question; `body` says what happens; `confirmLabel` names the action ("Delete 3 positions", never "OK"); Cancel first, the action last (red when `destructive`, the default).
+- `other` (`{label, value}`) adds a third button after them, the way out that loses nothing ("Save…" beside "Leave without saving"); the question then answers with `value`. Only for a question about leaving unsaved work.
 - A delete names what goes and what goes with it: `lines` (one each, counts in words), a quiet `note` (it can be undone, the history is kept) and an amber `warning`.
 - When the server has to be asked first (a dry run), pass `load`: the dialog opens at once saying `loadingLabel` ("Counting what's inside it…"), then shows the answer's `title`, `body`, `lines`, `note`, `warning` and `confirmLabel`; its `blocked` (why it can't go yet) or a refusal keeps the action greyed, with the reason.
 - `run` (with `pendingLabel`) does the work in the dialog: it stays open, the button saying "Deleting…", until it settles; a refusal shows in it.

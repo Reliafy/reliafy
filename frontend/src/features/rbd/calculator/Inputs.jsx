@@ -1,4 +1,5 @@
 // The calculator's inputs: the reliability inputs row, the "As of now" tick and each block's state now.
+import usePhone from "../../../usePhone.js";
 import { Fragment } from "react";
 import JointBlockSource from "../../../components/JointBlockSource.jsx";
 import { BandControls } from "../../../components/RbdBand.jsx";
@@ -11,7 +12,7 @@ import Reason from "../../../components/ui/Reason.jsx";
 import SegmentedControl from "../../../components/ui/SegmentedControl.jsx";
 import { roundSig } from "../../../format.js";
 import { jobStatusText } from "./availabilityText.js";
-import { WINDOW_PRESETS } from "./calcInputs.js";
+import { WINDOW_PRESETS, presetChip } from "./calcInputs.js";
 
 // "As of now", said in words beside the box: tick it to give each block its
 // state today (its age, or that it has failed) and run the results from now
@@ -124,27 +125,29 @@ export function AsOfPanel({ blocks, states, onChange, unitLabel, repairable, sou
 
 // The reliability view's settings: one component for both kinds of diagram, a non-repairable
 // diagram's reliability and a repairable one's Reliability view (the time to its first system
-// failure). The horizon (``horizon``: the x-axis limit, or a repairable diagram's presets and
-// Custom), the time the answer is read at, the system's age (non-repairable only: ``ageNow``),
-// the design life, the confidence band and "As of now"; then the action.
-export function ReliabilityInputs({ horizon, unitLabel, unitWords = null, evalT, onEvalT, evalLabel, tMax, ageNow = null, targetPct, onTargetPct,
-                             targetCheck, band, onBand, asOf, onAsOf, action, className = "" }) {
+// failure). A repairable diagram's presets and Custom (``horizon``), the time the answer is read at,
+// the system's age (non-repairable only: ``ageNow``), the design life, the confidence band, how far
+// a non-repairable diagram's chart runs (``chartTo``) and "As of now"; then the action. ``anyTime``
+// (one-shot blocks alone): nothing about time is asked.
+export function ReliabilityInputs({ horizon = null, chartTo = null, unitLabel, unitWords = null, evalT, onEvalT, evalLabel, tMax, ageNow = null, targetPct, onTargetPct,
+                             targetCheck, band, onBand, asOf, onAsOf, action, className = "", anyTime = false }) {
   return (
     <div className={"calc-controls rbd-calc-inputs" + (className ? ` ${className}` : "")}>
       {horizon}
-      <Field label={evalLabel}>
+      {!anyTime && <Field label={evalLabel}>
         <QuantityInput label={`${evalLabel}${unitLabel}`} unit={unitWords} chars={8} min="0" max={tMax || undefined}
                        value={evalT} onChange={onEvalT} />
-      </Field>
-      {ageNow && (
+      </Field>}
+      {ageNow && !anyTime && (
         <Field label="Age now">
           <QuantityInput label={`Age now${unitLabel}`} unit={unitWords} chars={8} min="0" placeholder="0"
                          value={ageNow.value} onChange={ageNow.onChange} />
         </Field>
       )}
-      <PercentField label="Design life at R" title="The design life: how long system reliability stays at or above this"
-        value={targetPct} onChange={onTargetPct} check={targetCheck} placeholder="90" />
+      {!anyTime && <PercentField label="Design life at reliability" title="The design life: how long system reliability stays at or above this"
+        value={targetPct} onChange={onTargetPct} check={targetCheck} placeholder="90" />}
       <BandControls value={band} onChange={onBand} />
+      {!anyTime && chartTo}
       <AsOfToggle checked={asOf} onChange={onAsOf} />
       {!asOf && action}
     </div>
@@ -201,6 +204,8 @@ export function CalculateAction({ result, stale, dirty, blocked, countedOnly, ch
 // ``answerAtHorizon`` also reads the answer at a horizon picked in the Reliability view.
 export function WindowControl({ asOf, relView, windowPreset, hpu, unitLabel, unitWords, autoWindow, tMax, tMaxAuto,
                                 setCustomWindow, setTMax, setTMaxAuto, answerAtHorizon }) {
+  // On a phone the hours go in the title: with them the five options broke in the middle of "Custom".
+  const phone = usePhone();
   return (
     <>
       <SegmentedControl
@@ -220,7 +225,10 @@ export function WindowControl({ asOf, relView, windowPreset, hpu, unitLabel, uni
           if (p) answerAtHorizon(value);
         }}
         options={[
-          ...(hpu ? WINDOW_PRESETS.map((w) => ({ value: w.id, label: w.chip })) : []),
+          ...(hpu ? WINDOW_PRESETS.map((w) => {
+            const chip = presetChip(w, hpu, unitWords);
+            return { value: w.id, label: phone ? w.short : chip, title: phone ? chip : undefined };
+          }) : []),
           relView
             ? { value: "long", label: "Auto", title: "An automatic horizon, sized to the system" }
             : { value: "long", label: "Long run", title: "The long-run (steady-state) availability; figures over time use an automatic horizon" },

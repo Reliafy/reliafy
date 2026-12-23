@@ -48,7 +48,10 @@ def block_count(graph: dict) -> int:
 
 
 def _summary(rbd, ctx: AccessCtx) -> dict:
+    """``updated_at`` is the last save (what the next save names); ``edited_at`` and ``edited_by``
+    are the last change to the diagram itself."""
     graph = rbd.graph or {}
+    edited_at, edited_by = rbds_service.last_edited(rbd)
     return {
         "id": rbd.id,
         "name": rbd.name,
@@ -56,11 +59,14 @@ def _summary(rbd, ctx: AccessCtx) -> dict:
         "n_blocks": block_count(graph),
         "n_edges": len(graph.get("edges", [])),
         "repairable": bool(graph.get("repairable")),
+        "network": bool(graph.get("network")),
         "created_at": rbd.created_at.isoformat(),
         "updated_at": rbd.updated_at.isoformat(),
         "is_sample": samples_service.is_sample(rbd.owner_id),
         "read_only": not access_service.can_write(ctx, rbd.owner_id),
         "updated_by": (rbd.updated_by or {}).get("name"),
+        "edited_at": edited_at.isoformat(),
+        "edited_by": (edited_by or {}).get("name"),
     }
 
 
@@ -291,6 +297,7 @@ def import_rbd_file(
             "name": d.name,
             "source_format": d.source_format,
             "warnings": d.warnings,
+            "non_repairable_notes": d.non_repairable_notes,
             "graph": graph,
             "n_nodes": len(graph["nodes"]),
             "n_edges": len(graph["edges"]),
@@ -312,8 +319,10 @@ def get_rbd(
     # Its unit in the one spelling the app shows (#265); the stored one is kept.
     # The saved models its blocks link to, by their names now (a block keeps the name it was linked with).
     names = rbds_service.linked_model_names(session, rbd.graph or {}, [*ctx.read_owners, rbd.owner_id])
+    # The time it was last calculated at (what its shared page is read at): the Calculator opens there.
+    calc = rbds_service.saved_calc(session.rbds.find_one({"_id": rbd.id}))
     return JSONResponse(content={**_summary(rbd, ctx), "graph": rbds_service.display_graph(rbd.graph),
-                                 "model_names": names})
+                                 "model_names": names, "calc_time": calc["evaluate_at"]})
 
 
 @router.patch("/rbds/{rbd_id}")
@@ -380,14 +389,37 @@ def _remember_calc(session, ctx: AccessCtx, rbd_id: str, graph: dict, evaluate_a
         logger.exception("Couldn't keep the RBD's calculation settings")
 
 
+def _shared_graph(session, ctx: AccessCtx, rbd: Rbd) -> tuple[dict, dict]:
+    """An availability diagram as its shared page reads it (with the planned work of the positions its
+    blocks come from), and its models: what its saved figures are looked up by."""
+    from backend.maintenance import rbd_tree_plan
+
+    graph = rbd_tree_plan.for_shared_rbd(session, ctx.uid, rbd.owner_id, rbd.id, rbd.graph)
+    return graph, rbds_service.model_fingerprints(session, graph, [*ctx.read_owners, rbd.owner_id])
+
+
 @router.get("/rbds/{rbd_id}/calc")
 def get_rbd_calc(rbd_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
     """The time (and band) the diagram's shared pages and report sections show it at, and who kept
-    it: ``{"evaluate_at", "band", "set_by", "set_at"}`` (None each when not kept)."""
+    it: ``{"evaluate_at", "band", "set_by", "set_at"}`` (None each when not kept). An availability
+    diagram has no time to keep: ``availability`` says whether its page has figures to show ("kept",
+    "changed" since they were calculated, or "none")."""
     rbd, _ = access_service.fetch_readable(session, "rbds", Rbd, rbd_id, ctx)
     if rbd is None or rbd.id in ctx.hidden:
         return JSONResponse(status_code=404, content={"detail": "RBD not found."})
-    return JSONResponse(content=rbds_service.saved_calc(session.rbds.find_one({"_id": rbd_id}, {"calc": 1})))
+    doc = session.rbds.find_one({"_id": rbd_id})
+    kept = rbds_service.saved_calc(doc)
+    if (rbd.graph or {}).get("repairable"):
+        graph, models = _shared_graph(session, ctx, rbd)
+        kept = {**kept, "availability": rbds_service.availability_kept(doc, graph, models)}
+    return JSONResponse(content=kept)
+
+
+def _last_window(session, ctx: AccessCtx, rbd: Rbd) -> float | None:
+    if not (rbd.graph or {}).get("repairable"):
+        return None
+    graph, models = _shared_graph(session, ctx, rbd)
+    return rbds_service.last_window(session.rbds.find_one({"_id": rbd.id}), graph, models)
 
 
 @router.put("/rbds/{rbd_id}/calc")
@@ -642,9 +674,11 @@ def analyze_rbd(
 
 
 def python_download(filename: str, source: str) -> Response:
-    """A generated script as a file download."""
+    """A generated script as a file download, its run line naming the file."""
+    from backend.services import python_export
+
     return Response(
-        content=source,
+        content=python_export.with_name(source, filename),
         media_type="text/x-python; charset=utf-8",
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
@@ -662,14 +696,16 @@ def export_rbd_python(
     Free for anyone who can view the diagram (owner, team, share recipient,
     samples) — not metered and not plan-gated. Sub-systems and saved models
     resolve in the same scope as the diagram's analysis. ``t`` (the
-    Calculator's "Evaluate at t") is the time the script ranks importance at.
+    Calculator's "Running time") is the time the script ranks importance at; an availability diagram's
+    script covers the window it was last calculated over.
     """
     rbd, _ = access_service.fetch_readable(session, "rbds", Rbd, rbd_id, ctx)
     if rbd is None or rbd.id in ctx.hidden:
         return JSONResponse(status_code=404, content={"detail": "RBD not found."})
     try:
         filename, source = rbds_service.export_python(
-            session, rbd.name, rbd.graph or {}, [*ctx.read_owners, rbd.owner_id], evaluate_at=t
+            session, rbd.name, rbd.graph or {}, [*ctx.read_owners, rbd.owner_id], evaluate_at=t,
+            window=_last_window(session, ctx, rbd),
         )
     except Exception:  # pragma: no cover - defensive
         logger.exception("Failed to export RBD %s as Python", rbd_id)

@@ -76,7 +76,7 @@ export default function DegradationModelPage() {
       menu={model && (
         <>
           <DownloadPythonItem download={() => downloadModelPython("degradation", model.id)} onError={setError} />
-          {!model.read_only && <button className="ovm-item" onClick={onRename}>Rename</button>}
+          {!model.read_only && <button className="ovm-item" onClick={onRename}>Rename…</button>}
           <button className="ovm-item danger" onClick={onDelete}>
             {model.read_only ? "Remove from my view" : "Delete"}
           </button>

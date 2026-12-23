@@ -397,6 +397,17 @@ test("an MTBF typed as a rate is warned, in hours where the unit is time (#1010)
   assert.equal(exponentialOther("rate", "0.0005", ""), "MTBF 2,000");
 });
 
+test("an exponential's figure takes its own words: FIT, per million hours, years", async () => {
+  const { exponentialRate, exponentialOther, implausibleExponential } = await import("./explorerModels.js");
+  const near = (got, want) => assert.ok(Math.abs(got / want - 1) < 1e-9, `${got} for ${want}`);
+  near(exponentialRate("rate", "412 FIT", "hours"), 4.12e-7);
+  near(exponentialRate("rate", "35 per million hours", "hours"), 3.5e-5);
+  near(exponentialRate("mtbf", "2 years", "hours"), 1 / (2 * 8766));
+  assert.equal(exponentialOther("rate", "412 FIT", "hours"), "MTBF 2,427,000 hours");
+  assert.equal(implausibleExponential("rate", "412 FIT", "hours"), null);
+  near(enteredParams("exponential", [["failure_rate", "Failure rate"]], { failure_rate: "412 FIT" }, "rate", "hours")[0].value, 4.12e-7);
+});
+
 test("Assign a saved model groups by where each model is used: this tree's first, then elsewhere, unused, samples", async () => {
   const { assignGroups, sameNamed, ASSIGN_KINDS } = await import("./explorerModels.js");
   const list = [

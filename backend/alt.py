@@ -58,6 +58,7 @@ from backend.stats.alt.store import (  # noqa: F401
 from backend.stats.alt.inputs import (  # noqa: F401
     _time_column,
     build_inputs,
+    with_status_codes,
     is_interval,
     _lower_times,
     bounds_methods,

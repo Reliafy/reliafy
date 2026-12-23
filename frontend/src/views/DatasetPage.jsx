@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AddedToLibrary } from "../components/DatasetSplit.jsx";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import LoadFailed from "../components/LoadFailed.jsx";
@@ -16,7 +16,8 @@ import { distColor, relativeTime } from "../instrument.js";
 import Chip from "../components/ui/Chip.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import { itemName } from "../components/LibRows.jsx";
-import { dtypeLabel, nameSaysDistribution } from "../datasetGuess.js";
+import { COMPARE_PARAMS } from "../compareMemory.js";
+import { columnTypeLabel, nameSaysDistribution } from "../datasetGuess.js";
 import { datasetActions, datasetMeta, datasetParts, splitText } from "../datasetFit.js";
 import "../components/Datasets.css";
 import Panel from "../components/Panel.jsx";
@@ -31,8 +32,10 @@ import ReadingSummary, { ReadingChange } from "../components/ReadingSummary.jsx"
 import { useDatasetReading } from "../useDatasetReading.js";
 import LifetimesView from "../components/LifetimesView.jsx";
 import { formatCount } from "../format.js";
+import { unitsNamed } from "../components/unitText.js";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import Loading from "../components/ui/Loading.jsx";
 
 import Card from "../components/ui/Card.jsx";
 // Where each kind of model fitted to a dataset opens.
@@ -77,14 +80,20 @@ export default function DatasetPage() {
   const [params, setParams] = useSearchParams();
   const compareBy = params.get("compare");
   const comparing = compareBy !== null;
+  const compareOpen = useRef(comparing); // an answer that arrives after Close doesn't open it again
+  compareOpen.current = comparing;
   const part = params.get("part") === "measurements" ? "measurements" : "life";
-  const setParam = (key, value) => {
-    const next = new URLSearchParams(params);
-    if (value == null) next.delete(key);
-    else next.set(key, value);
+  const setAll = (values) => {
+    const next = new URLSearchParams(window.location.search); // as it is now: a comparison can finish after a tab changed
+    for (const [key, value] of Object.entries(values)) {
+      if (value == null) next.delete(key);
+      else next.set(key, value);
+    }
     setParams(next, { replace: true });
   };
-  const setComparing = (on) => setParam("compare", on ? "" : null);
+  const setParam = (key, value) => setAll({ [key]: value });
+  // The comparison's own settings are in the address too (compareMemory.js), and go with it.
+  const setComparing = (on) => setAll({ ...Object.fromEntries(COMPARE_PARAMS.map((k) => [k, null])), compare: on ? "" : null });
   const setPart = (p) => { setAllRows(false); setAsText(false); setParam("part", p === "life" ? null : p); };
 
   // How the columns are read, with Change: kept with the dataset for later fits.
@@ -181,7 +190,9 @@ export default function DatasetPage() {
   const writable = ds && !ds.read_only;
   const split = ds && writable && !keepOne && ds.profile?.split;
   const shown = parts[part];
-  const types = shown ? Object.fromEntries(Object.entries(shown.types).map(([c, t]) => [c, dtypeLabel(t)])) : {};
+  // A column's first value: dates are stored as text, and the preview calls them dates.
+  const sampleOf = (table, c) => table.preview.map((r) => r[table.columns.indexOf(c)]).find((v) => v != null && v !== "");
+  const types = shown ? Object.fromEntries(Object.entries(shown.types).map(([c, t]) => [c, columnTypeLabel({ dtype: t, sample: sampleOf(shown, c) })])) : {};
   const modelPath = (m) => (m.kind === "joint" ? `/models/joint/${m.id}` : `/models/m/${m.id}`);
 
   return (
@@ -205,7 +216,7 @@ export default function DatasetPage() {
           <>
             {/* The list's count ("20 bearings · 14 failed") and time unit first. */}
             {ds.summary && <>{ds.summary} · </>}
-            {ds.time_unit && <>{ds.time_unit}s · </>}
+            {ds.time_unit && <>{unitsNamed(ds.time_unit)} · </>}
             {datasetMeta(ds)}
             {!ds.is_sample && <> · added {relativeTime(ds.created_at)}</>}
           </>
@@ -229,7 +240,7 @@ export default function DatasetPage() {
         id={ds?.id}
         menu={ds && (
           <>
-            {!ds.read_only && <button className="ovm-item" onClick={onRename}>Rename</button>}
+            {!ds.read_only && <button className="ovm-item" onClick={onRename}>Rename…</button>}
             {writable && !parts.readingsOnly && (
               <button className="ovm-item" onClick={() => setPartModal({ part: "measurements", replacing: !!parts.measurements })}>
                 {parts.measurements ? "Replace measurements" : "Add measurements"}
@@ -251,6 +262,7 @@ export default function DatasetPage() {
               artifactId={ds.id}
               name={ds.name}
               readOnly={ds.read_only}
+              notice={comparing ? "This shares the dataset, with every row in it. The comparison isn't included: download its CSV, or put its figures in a report's text." : null}
               className="ovm-item"
             />
             <button className="ovm-item danger" onClick={onDelete}>
@@ -280,10 +292,13 @@ export default function DatasetPage() {
       {error && (ds ? <Callout tone="danger">{error}</Callout>
         : <LoadFailed onRetry={() => setAttempt((n) => n + 1)} error={error} to="/data" label="See all your data" />)}
 
+      {/* A file of 100,000 rows takes a few seconds to open: the page says it's on its way. */}
+      {!ds && !error && <Loading card label="Opening the dataset…" />}
+
       {ds && (
         <>
           {comparing && (
-            <CompareGroups dataset={ds} splitBy={compareBy || null} onClose={() => setComparing(false)} />
+            <CompareGroups dataset={ds} splitBy={compareBy || null} onCompared={(p) => compareOpen.current && setAll(p)} onClose={() => setComparing(false)} />
           )}
 
           {split && (
@@ -303,7 +318,7 @@ export default function DatasetPage() {
                 {part === "life" && parts.life && rd.reading && (
                   <div className="ds-reading">
                     {!rd.editing && (
-                      <ReadingSummary name={itemName(ds)} reading={rd.reading} source={rd.source}
+                      <ReadingSummary name={itemName(ds)} reading={rd.reading} source={rd.source} kind={rd.kind}
                                       onChange={writable && !ds.is_sample ? rd.startChange : undefined}
                                       onConfirm={writable && !ds.is_sample ? async () => { if (await rd.confirm()) reload(); } : undefined}
                                       confirming={rd.saving} readOnly={!writable || ds.is_sample} />

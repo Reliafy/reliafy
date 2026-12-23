@@ -12,6 +12,7 @@ import ListSearch from "./ListSearch.jsx";
 import Callout from "./ui/Callout.jsx";
 import Card from "./ui/Card.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
+import { UploadCapNotice } from "./StorageCap.jsx";
 
 // Pick one saved dataset for a fit: a searchable list (yours, then samples),
 // each row its name, rows, tags and the date it was added, beside a pane for
@@ -57,7 +58,7 @@ export default function DatasetPicker({ kind, datasets, value, onPick, children,
           <Loading inline as="p" label="Loading your datasets…" />
         ) : out.total === 0 ? (
           <EmptyState inline>
-            No saved data yet. Paste values or upload a file instead, or add a dataset under <Link to="/data">Data</Link>.
+            No saved data yet. Add a dataset under <Link to="/data">Data</Link>: upload a file, or paste or type the values.
           </EmptyState>
         ) : out.shown === 0 ? (
           <EmptyState inline>Nothing matches “{query.trim()}”.</EmptyState>
@@ -171,7 +172,12 @@ export function DataSourceStep({ kind, datasets, onUse, upload, extra = null, pa
             </DatasetGlance>
           )}
         </DatasetPicker>
-      ) : upload}
+      ) : (
+        <>
+          <UploadCapNotice fit />
+          {upload}
+        </>
+      )}
     </>
   );
 }

@@ -1,11 +1,14 @@
 // The fit wizard's Data step (#291): what each column holds, what each status
 // value means, the failures-and-running count before a fit, and what is wrong
 // with a mapping, in plain words. Pure, so `node --test src/` covers it.
+import { readMarks } from "./pasteNotation.js";
 import {
   CONVERTIBLE_UNITS, flagHeaderMeaning, guessIntervalPair, guessLateEntry, guessLifeColumns,
-  guessStatusMeaning, guessUnit, guessUnitColumn, isNumeric, likelyStatusColumns, timeUnitOf, unitlessTimeName,
+  guessStatusMeaning, guessUnit, guessUnitColumn, holdsDates, isNumeric, likelyStatusColumns, looksLikeDate, timeUnitOf,
+  unitlessTimeName,
 } from "./datasetGuess.js";
 import { formatCount, formatDecimals } from "./format.js";
+import { roleName, roleNames } from "./roleNames.js";
 
 // ``e`` names each failure's mode and ``g`` the groups to compare (#177):
 // competing risks only. ``u``: a column giving each row's time unit (sent as
@@ -47,7 +50,7 @@ export function mappingFields(mapping) {
 // isn't one, for a message.
 export function columnFacts(csv) {
   const { columns = [], dtypes, blanks, values, n_unique: nUnique, whole, nonpositive, low_rows: lowRows, bad_numbers: badNumbers,
-    value_totals: valueTotals, preview = [] } = csv || {};
+    value_totals: valueTotals, years, preview = [] } = csv || {};
   return Object.fromEntries(
     columns.map((name, i) => {
       const sample = preview.map((r) => r[i]).filter((v) => v !== null && v !== "");
@@ -59,6 +62,7 @@ export function columnFacts(csv) {
         totals: valueTotals?.[i] ?? null,
         whole: whole?.[i] ?? (decimal !== undefined ? false : undefined), decimal,
         nonpositive: nonpositive?.[i] ?? null,
+        years: !!years?.[i], // calendar years ("install_year"): when, not how long
         lowRows: lowRows?.[i] ?? null,
         // A column of numbers held back by a few cells that aren't numbers: { n, cells: [{ row, value }], values }.
         badNumbers: badNumbers?.[name] ?? null,
@@ -86,6 +90,16 @@ export function setMappingField(mapping, field, value, facts = {}) {
   if (field === "e" && !value) next.g = "";
   if (field === "c") Object.assign(next, guessStatus(value, facts));
   return next;
+}
+
+// What a status column's values mean where a saved dataset is read again (Compare groups): as the dataset's own
+// reading says, so a word given a meaning when the data came in isn't asked about twice; else guessed from the
+// values; else, with none known (an older dataset), the 0/1 direction.
+export function statusFromReading(column, reading, facts, invert = false) {
+  if (!column) return { c_invert: false, c_map: null };
+  if (reading?.c === column && (reading.c_map || reading.c_invert)) return { c_invert: !!reading.c_invert, c_map: reading.c_map || null };
+  if (facts[column]?.values) return guessStatus(column, facts);
+  return { c_invert: !!invert, c_map: null };
 }
 
 // How a status value is matched (as the server does): trimmed and
@@ -183,14 +197,24 @@ export function savedMapping(saved, columns) {
   };
 }
 
+// The one-time column read beside a range ("age_months" beside "last_ok_months" and "found_failed_months"):
+// only when some rows have neither end of the range, so their time must be somewhere else, and only one with
+// a value on some of them; else "". The server's _beside_a_range (dataset_reading.py) says the same.
+function besideARange(cols, pair, nRows) {
+  const blanks = Object.fromEntries(cols.map((c) => [c.name, c.blanks || 0]));
+  if (!nRows || blanks[pair.xl] + blanks[pair.xr] <= nRows) return "";
+  const { x } = guessLifeColumns(cols.filter((c) => c.name !== pair.xl && c.name !== pair.xr));
+  return x && blanks[x] < Math.min(blanks[pair.xl], blanks[pair.xr]) ? x : "";
+}
+
 // A first mapping from the column facts, and its unit.
 // Two inspection times ("last ok", "found failed") are read as the interval
 // the failure lies in, in place of a single time.
-export function guessMapping(columns, facts) {
+export function guessMapping(columns, facts, nRows = 0) {
   const cols = columns.map((name) => ({ name, ...facts[name] }));
   const g = guessLifeColumns(cols);
   const pair = guessIntervalPair(cols, [g.c, g.n].filter(Boolean));
-  const times = pair ? { x: "", ...pair } : { x: g.x };
+  const times = pair ? { x: besideARange(cols, pair, nRows), ...pair } : { x: g.x };
   // A column of per-row units ("hrs" / "days"): converted to the most common.
   const mixed = !pair && unitColumnIsAnothers(g.x, columns, facts) ? null : guessUnitColumn(cols, [g.c, g.n, g.x, pair?.xl, pair?.xr].filter(Boolean));
   // A text column named for the failure mode or cause ("Failure mode") beside
@@ -216,7 +240,7 @@ export function guessMapping(columns, facts) {
 // status, say, without the meanings that went with it. Returns
 // { mapping, unit, from } (``from``: the model it was kept from, or null).
 export function startingMapping(saved, columns, facts, nRows) {
-  const guess = guessMapping(columns, facts);
+  const guess = guessMapping(columns, facts, nRows);
   const kept = savedMapping(saved, columns);
   if (!kept) return { ...guess, from: null };
   const unsettled = (m, unit) => dataStepIssues(m, facts, nRows, unit).length
@@ -530,12 +554,23 @@ function negativeTimeIssues(mapping, facts) {
     if (!low?.negative || out.some((o) => o.col === col)) continue;
     const one = low.negative === 1;
     out.push({
-      col,
+      // ``kind``/``n``: the new-dataset dialog offers to leave those rows out (one click).
+      col, kind: "below-zero", n: low.negative,
       text: `${rowsPhrase(low.negative_rows, low.negative, low.negative_values)} ${one ? "has a value" : "have values"} below 0 in “${col}”. `
         + `No unit fails, or is removed, before it starts, so no model can use ${one ? "it" : "them"}: correct or remove ${one ? "that row" : "those rows"}.`,
     });
   }
   return out;
+}
+
+// Rows with nothing in the time or its range, named: ``rows`` are data rows from 1 under the header.
+export function noTimeIssue([x, xl, xr], rows) {
+  const one = rows.length === 1;
+  return {
+    col: x, kind: "no-time", n: rows.length, rows,
+    text: `${rowsPhrase(rows.slice(0, 6), rows.length)} ${one ? "has" : "have"} no time: “${x}”, “${xl}” and “${xr}” are all blank. `
+      + `Fill ${one ? "it" : "them"} in in the file, or leave ${one ? "that row" : "those rows"} out.`,
+  };
 }
 
 // What may stop some fits without stopping all, said on its column: a 0 in
@@ -554,7 +589,7 @@ export function dataStepNotes(mapping, facts) {
       col,
       text: `${rowsPhrase(low.zero_rows, low.zero)} ${one ? "has" : "have"} 0 in “${col}”. A unit still running at 0 is fine, but no model `
         + `can use a failure at 0. If 0 stands for a missing value, correct or remove ${one ? "that row" : "those rows"}; if a unit was `
-        + "dead on arrival, give it a range from 0 to its first check (xl to xr).",
+        + `dead on arrival, give it a range from 0 to its first check: ${roleNames(["xl", "xr"])}.`,
     }];
   }
   // An older response: only the count of values at or below 0.
@@ -584,11 +619,34 @@ export function badNumberIssue(col, bad) {
 // Column names that say which item a row is about (a tag, a serial, a gearbox).
 const ITEM_LIKE = /\b(id|tag|serial|sn|asset|equipment|unit|item|pump|motor|gearbox|machine|vehicle|truck|engine|compressor|component|system|specimen|sample)\b/i;
 
+// Dates where a time goes: what to do now (Reliafy fits lengths of time, not dates).
+// ``to``: what the time runs to; ``then``: how to come back with it.
+export const dateInsteadOfTime = (what, { to = "failure (or to today, if it's still running)", then = "pick that column" } = {}) => (
+  `${what}, not numbers. Reliafy needs the time from fitting to ${to} as a number of hours or days: work it out in the spreadsheet, then ${then}.`
+);
+
+// The note while no time column is picked, naming its row and what goes in it.
+export function pickValue(kind = "life") {
+  const what = {
+    readings: "when each reading was taken (hours, cycles, days…)",
+    events: "the hours, cycles or km each system had run at each failure, counted from new",
+    items: "the hours, cycles or km each item had run at each row",
+    value: "the value each unit failed at",
+  }[kind] || "the hours, cycles or km each unit had run when it failed, or has run so far";
+  return `Pick a column for ${roleName("x", kind)}: ${what}.`;
+}
+
+// What to give instead where there's no exact value: the range, on the same row of the form.
+export const pickRange = (kind = "life") => (["life", "value"].includes(kind)
+  ? " If you only know it was found failed at an inspection, give a range instead." : "");
+
 // The same, each with the column it comes from (``col``; null when it is
 // about no one column, such as a missing x), so the Data step can show it
 // beside the selector it concerns (issueRow): [{ col, text }]. The words
 // never assume time: x may be hours, cycles, km, volts…
-export function dataStepIssues(mapping, facts, nRows, unit = undefined) {
+// ``kind``: what the rows hold (roleNames.js), so each note names a row as the form does.
+export function dataStepIssues(mapping, facts, nRows, unit = undefined, { kind = "life" } = {}) {
+  const name = (role) => roleName(role, kind);
   const out = [];
   const add = (col, text) => out.push({ col: col || null, text });
   const perRow = unit === undefined ? null : unitColumnWords(mapping, facts, unit);
@@ -600,33 +658,50 @@ export function dataStepIssues(mapping, facts, nRows, unit = undefined) {
   // or its repeated values), so the fix is named, not only the mistake (persona runs, Dec 2026).
   const itemLike = (col) => ITEM_LIKE.test(String(col).replace(/[_\-.]+/g, " "))
     || (f(col).n_unique != null && nRows > 0 && f(col).n_unique < nRows);
+  // ``short``: the same problem in a line, for the footer (the whole note is beside the selector).
+  const dates = (col) => (f(col).years ? {
+    col, kind: "dates", short: `“${col}” holds calendar years, not ages`,
+    text: `“${col}” holds calendar years${sample(col)}, not how long each one ran. Pick a column of ages, or upload the file again as a new dataset: it works the ages out from the years. If they are ages, rename the column.`,
+  } : {
+    col, kind: "dates", short: `“${col}” holds dates, not numbers`,
+    text: dateInsteadOfTime(`“${col}” holds dates${sample(col)}`, kind === "readings" ? { to: "each reading" } : {}),
+  });
   const numericCol = (col, what) => {
     if (col && !isNumeric(f(col).dtype) && f(col).badNumbers) {
       out.push(badNumberIssue(col, f(col).badNumbers));
+    } else if (col && holdsDates(f(col))) {
+      out.push(dates(col));
     } else if (col && !isNumeric(f(col).dtype)) {
       add(col, `“${col}” holds text${sample(col)}, not ${what}. ${itemLike(col) && col !== mapping.i
-        ? "It looks like the item column: give it i (which item each row is) instead." : "Pick another column."}`);
+        ? `It looks like the item column: give it ${name("i")} instead.` : "Pick another column."}`);
     }
   };
   // x and a range (xl to xr) are read per row: x where it is filled, the
   // range where x is blank. Either alone works too.
   const range = !!(mapping.xl || mapping.xr);
   if (range && (!mapping.xl || !mapping.xr)) {
-    add(null, "Pick both xl and xr for the range, or neither.");
+    add(null, `Pick both ${name("xl")} and ${name("xr")} for the range, or neither.`);
   }
   numericCol(mapping.xl, "numbers");
   numericCol(mapping.xr, "numbers");
+  // Rows with neither end of the range and no time of their own: at least this many (586 of 606).
+  const neither = !mapping.x && mapping.xl && mapping.xr ? (f(mapping.xl).blanks || 0) + (f(mapping.xr).blanks || 0) - nRows : 0;
+  if (nRows && neither > 0) {
+    add(mapping.xl, `At least ${rows(neither)} neither “${mapping.xl}” nor “${mapping.xr}”. Pick ${neither === 1 ? "its" : "their"} time under ${name("x")}: a row is read from it where the range is blank.`);
+  }
   if (!mapping.x && !range) {
-    add(null, "Pick x: the column with the value when each unit failed or was removed.");
+    out.push({ col: null, kind: "no-x", text: pickValue(kind) + pickRange(kind), short: pickValue(kind) });
   } else if (mapping.x && !isNumeric(f(mapping.x).dtype) && f(mapping.x).badNumbers) {
     out.push(badNumberIssue(mapping.x, f(mapping.x).badNumbers));
+  } else if (mapping.x && holdsDates(f(mapping.x))) {
+    out.push(dates(mapping.x));
   } else if (mapping.x && !isNumeric(f(mapping.x).dtype)) {
     add(mapping.x, `“${mapping.x}” holds text${sample(mapping.x)}, not numbers. Pick the column with the values (hours, cycles, km…).`);
   } else if (mapping.x && !range && f(mapping.x).blanks) {
     // ``kind``/``n``: the new-dataset dialog offers to leave those rows out (one click).
     const n = f(mapping.x).blanks;
     out.push({ col: mapping.x, kind: "blank-x", n,
-      text: `${rows(n)} no value in “${mapping.x}”. Fill them in, give those rows a range (xl to xr), or delete them.` });
+      text: `${rows(n)} no value in “${mapping.x}”. Fill ${n === 1 ? "it" : "them"} in, give ${n === 1 ? "that row" : "those rows"} a range (${roleNames(["xl", "xr"], kind)}), or delete ${n === 1 ? "it" : "them"}.` });
   }
   if (mapping.c) {
     const values = f(mapping.c).values;
@@ -645,22 +720,25 @@ export function dataStepIssues(mapping, facts, nRows, unit = undefined) {
   }
   if (mapping.e && (mapping.xl || mapping.xr || mapping.tl || mapping.tr)) {
     // ``kind``: a saved dataset keeps the two together (datasetReading.readingIssues skips it).
-    const what = [mapping.xl || mapping.xr ? "a range (xl to xr)" : "", mapping.tl ? "late entry (tl)" : "", mapping.tr ? "an end of observation (tr)" : ""]
-      .filter(Boolean).join(" and ");
+    const what = [...(mapping.xl || mapping.xr ? ["xl", "xr"] : []), ...(mapping.tl ? ["tl"] : []), ...(mapping.tr ? ["tr"] : [])];
+    const rangeOnly = mapping.xl || mapping.xr ? (mapping.x ? f(mapping.x).blanks || 0 : nRows || 0) : 0;
     out.push({
       col: mapping.e, kind: "mode-exact",
-      text: `A fit by failure mode needs one exact value per unit, and this reading also has ${what}. To fit every failure as one, `
-        + "set the failure mode to none for this fit; to fit by failure mode, set those to none instead.",
+      text: `A fit by failure mode needs one exact value per unit, and this reading also has ${roleNames(what, kind)}. To fit every failure as one, `
+        + `set the failure mode to none for this fit; to fit by failure mode, ${rangeOnly
+          // Setting the range to none would leave these rows with no time at all (sent round in a circle).
+          ? `give ${rangeOnly === 1 ? "the row" : `the ${formatCount(rangeOnly)} rows`} known only to a range one time each in the file (the middle of the range, say).`
+          : "set those to none instead."}`,
     });
   }
   numericCol(mapping.n, "counts");
   if (mapping.n && countProblem(f(mapping.n)) === "decimals") {
     const eg = f(mapping.n).decimal != null ? ` (e.g. “${f(mapping.n).decimal}”)` : "";
-    add(mapping.n, `“${mapping.n}” holds decimals${eg}, so it can't be a count: a count says how many units share each row, in whole numbers. Set n to none, or pick a column of whole numbers.`);
+    add(mapping.n, `“${mapping.n}” holds decimals${eg}, so it can't be a count: a count says how many units share each row, in whole numbers. Set ${name("n")} to none, or pick a column of whole numbers.`);
   }
   numericCol(mapping.tl, "numbers");
   numericCol(mapping.tr, "numbers");
-  for (const i of negativeTimeIssues(mapping, facts)) add(i.col, i.text);
+  for (const i of negativeTimeIssues(mapping, facts)) out.push(i);
   const s = statusSummary(mapping, facts, nRows);
   if (!out.length && s && s.failed + s.left + s.interval === 0 && s.running > 0) {
     add(mapping.c || null, "No row is marked failed, so there is nothing to fit. Check what each status means.");
@@ -687,8 +765,8 @@ export function statusCodesOnly(values) {
 // How a 0/1 status column is read, with each code's rows, failures first:
 // "0 = failed (28 rows) · 1 = still running (12 rows)", or with ``invert``
 // "1 = failed (12 rows) · 0 = still running (28 rows)". Null without values.
-// The reading in effect, counted: "Read as 30 failed · 18 still running" (and
-// how many rows still need a meaning). Null with no rows.
+// The reading in effect, counted: "Read as 30 failed · 18 still running", or "Read as 21 rows failed · 6
+// rows still running" with a count column (and how many rows still need a meaning). Null with no rows.
 export function readCounts(rows, mapping) {
   let failed = 0;
   let running = 0;
@@ -702,7 +780,8 @@ export function readCounts(rows, mapping) {
     else other += v.rows;
   }
   if (!failed && !running && !other && !open) return null;
-  const n = (k) => formatCount(k);
+  // With a count column a row stands for many units, so the line says it counts rows.
+  const n = (k) => (mapping?.n ? plural(k, "row", "rows") : formatCount(k));
   return [`Read as ${n(failed)} failed`, `${n(running)} still running`,
     other ? `${n(other)} found failed or between two times` : null,
     open ? `${n(open)} not yet read` : null].filter(Boolean).join(" · ");
@@ -773,14 +852,55 @@ const pastedNumber = (t) => {
   return Number.isFinite(v) ? v : null;
 };
 
-// The non-blank lines of a paste with their line numbers in the text, a
-// leading header line (no digits) dropped.
-function pastedLines(text) {
+// "3,845" or "1,234,567.5": a comma grouping thousands, as a spreadsheet shows and copies numbers.
+const GROUPED = /^-?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/;
+const ungrouped = (t) => (GROUPED.test(t) ? t.replace(/,/g, "") : t);
+const splitCells = (raw) => raw.trim().split(/[\s,;]+/).filter(Boolean);
+// "3,845 failed", "1250, still running": a number, then words.
+const NUMBER_THEN_WORDS = /^(-?\d[\d.,]*?)[\s,;]+([a-z][^\d]*)$/i;
+
+// A line's cells. Where the cells are certain (a spreadsheet's tabs, or a number and then words), a
+// comma in the number groups thousands and the words stay together; otherwise a comma separates.
+function lineCells(raw) {
+  const line = raw.trim();
+  if (line.includes("\t")) {
+    return line.split("\t").map((t) => t.trim()).filter(Boolean)
+      .flatMap((t) => (GROUPED.test(t) ? [ungrouped(t)] : /\d/.test(t) ? splitCells(t) : [t]));
+  }
+  const worded = NUMBER_THEN_WORDS.exec(line);
+  if (worded && pastedNumber(ungrouped(worded[1])) !== null) return [ungrouped(worded[1]), worded[2].trim()];
+  return splitCells(line);
+}
+
+// The non-blank lines of a paste with their line numbers in the text, and the header: a leading
+// line without a number ("Hours", "Status (0 = failed)").
+function pastedTable(text) {
   const lines = String(text || "").split(/\r?\n/)
-    .map((raw, i) => ({ n: i + 1, cells: raw.trim().split(/[\s,;]+/).filter(Boolean) }))
+    .map((raw, i) => ({ n: i + 1, raw, cells: lineCells(raw) }))
     .filter((l) => l.cells.length);
-  if (lines.length && !/[0-9]/.test(lines[0].cells.join(" "))) lines.shift();
-  return lines;
+  if (!lines.length || /[0-9]/.test(lines[0].raw.replace(/-?\d\s*=|=\s*-?\d/g, ""))) return { header: null, lines };
+  const { n, raw } = lines[0];
+  const cells = raw.split("\t").map((t) => t.trim()).filter(Boolean);
+  // Without tabs, where one name ends isn't known: the whole line is looked in for the unit.
+  const [time, flag] = cells.length > 1 ? [cells[0], cells.slice(1).join(" ")] : [cells[0], splitCells(raw).slice(1).join(" ")];
+  return { header: { n, time, flag }, lines: lines.slice(1) };
+}
+
+// Commas that could group thousands or separate values ("3,845" on a line of its own): asked, never
+// guessed. ``fix`` lets the paste box offer to read them as thousands.
+function thousandsError(lines) {
+  const commas = lines.flatMap((l) => l.raw.split(/[\s;]+/).filter((t) => t.includes(",")).map((t) => ({ n: l.n, t })));
+  if (!commas.length || !commas.every(({ t }) => GROUPED.test(t))) return null;
+  const { n, t } = commas[0];
+  const err = new Error(`Line ${n} holds “${t}”. A comma separates values here, so it reads as ${t.split(",").length} of them.`);
+  err.fix = "thousands";
+  err.example = t;
+  return err;
+}
+
+// The paste with its thousands commas taken out, for that button.
+export function dropThousands(text) {
+  return String(text || "").split(/([\s;]+)/).map(ungrouped).join("");
 }
 
 // Some lines are "time flag" and others a bare time: the flags can't be
@@ -801,39 +921,63 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // Turn pasted values into CSV text. Accepts one value per line, or values
 // separated by commas / spaces / tabs / semicolons on any number of lines. When
-// every line carries exactly two numbers the second is read as the censoring
-// flag (0 = failed, 1 = still running; -1 left, 2 interval also pass). A
-// leading non-numeric line (a header) is ignored. Returns { csv, rows, cols }
-// or throws with a message fit to show inline.
+// every line carries exactly two the second is read as the censoring flag:
+// 0 = failed, 1 = still running (-1 left, 2 interval also pass), or the words
+// and the column's name as an upload reads them ("failed", "running"). A
+// leading line without a number is the header: it names the time's unit when it
+// can ("Hours"). Returns { csv, rows, cols, unit } or throws with a message fit
+// to show inline.
 export function parsePastedValues(text) {
-  const lines = pastedLines(text);
+  const { header, lines } = pastedTable(text);
+  const unit = guessUnit(header?.time || "");
+  const flagOf = (c) => {
+    const v = pastedNumber(c);
+    return v !== null && !FLAGS.includes(v) ? null : guessStatusMeaning(c, header?.flag || "");
+  };
   if (!lines.length) throw new Error("Paste at least a few values first.");
+  // Dates, on their own or in a table copied with its other columns: say what to paste instead, not
+  // that the first cell of the row (an item's tag) isn't a number.
+  const date = lines.flatMap((l) => [...l.cells, l.cells.join(" ")]).find(looksLikeDate);
+  if (date) {
+    // ``fix``: the upload form works the days out from the dates, so the paste box offers it.
+    const err = new Error(`This paste holds dates (e.g. “${date}”). A fit needs lengths of time: the hours or days from one date to another.`);
+    err.fix = "dates";
+    throw err;
+  }
+  // The marks Type it in teaches (1000+, <50, 3*200), written out as a time and its flag.
+  const marked = readMarks(lines);
+  if (marked) {
+    if (marked.length < 2) throw new Error("Paste at least two values.");
+    return { csv: `time,censored\n${marked.map((r) => r.join(",")).join("\n")}\n`, rows: marked.length, cols: 2, unit };
+  }
   const rows = lines.map((l) => l.cells);
   if (rows.every((r) => r.length === 2)) {
     const out = [];
     for (const { n, cells: [t, c] } of lines) {
       const tv = pastedNumber(t);
-      const cv = pastedNumber(c);
+      const cv = flagOf(c);
       if (tv === null) throw new Error(`Line ${n}: "${t}" isn't a number.`);
-      if (cv === null || !FLAGS.includes(cv)) {
-        throw new Error(`Line ${n}: censoring flag "${c}" should be 0 (failed) or 1 (still running).`);
+      if (cv === null) {
+        throw thousandsError(lines) || new Error(`Line ${n}: “${c}” should say whether it failed: use failed or running, or 0 (failed) and 1 (still running).`);
       }
       out.push(`${tv},${cv}`);
     }
-    return { csv: `time,censored\n${out.join("\n")}\n`, rows: out.length, cols: 2 };
+    return { csv: `time,censored\n${out.join("\n")}\n`, rows: out.length, cols: 2, unit };
   }
   // Lines of one value mixed with lines of two whose second value is a flag:
   // the way people add suspensions to a list of failures.
   const bare = lines.filter((l) => l.cells.length === 1);
   const flagged = lines.filter((l) => l.cells.length === 2);
   if (bare.length && flagged.length && bare.length + flagged.length === lines.length
-      && flagged.every((l) => FLAGS.includes(pastedNumber(l.cells[1])))) {
+      && flagged.every((l) => flagOf(l.cells[1]) !== null)) {
     throw mixedFlagsError(bare, flagged);
   }
   // Other mixed line shapes are ambiguous: point at the first line that breaks
   // the pattern of the first one.
   const bad = lines.findIndex((l) => l.cells.length !== lines[0].cells.length);
   if (bad !== -1 && lines.length > 1 && lines[0].cells.length <= 2) {
+    const commas = thousandsError(lines);
+    if (commas) throw commas;
     const n = lines[bad].cells.length;
     const first = lines[0].cells.length;
     throw new Error(
@@ -844,22 +988,36 @@ export function parsePastedValues(text) {
   const out = [];
   for (const t of rows.flat()) {
     const tv = pastedNumber(t);
-    if (tv === null) throw new Error(`"${t}" isn't a number.`);
+    if (tv === null) {
+      throw new Error(`"${t}" isn't a number. Paste the times alone, or each with its 0 or 1.`
+        + (lines[0].cells.length > 2 ? " For a table with more columns, choose Upload a file." : ""));
+    }
     out.push(String(tv));
   }
   if (out.length < 2) throw new Error("Paste at least two values.");
-  return { csv: `time\n${out.join("\n")}\n`, rows: out.length, cols: 1 };
+  return { csv: `time\n${out.join("\n")}\n`, rows: out.length, cols: 1, unit };
+}
+
+// The lines of a paste that weren't values, said once it's read (were the heading and the
+// gaps counted?), or null when every line was.
+export function pasteLeftOut(text) {
+  const { header } = pastedTable(text);
+  const all = String(text || "").trimEnd().split(/\r?\n/);
+  const blank = all.filter((l) => !l.trim()).length;
+  const out = [header && `line ${header.n} (“${all[header.n - 1].trim().replace(/\s+/g, " ")}”) as the heading`,
+    blank > 0 && `${blank} blank ${blank === 1 ? "line" : "lines"}`].filter(Boolean);
+  return out.length ? `Not counted as values: ${out.join(", and ")}.` : null;
 }
 
 // The paste with " 0" (failed) added to every line that holds a single time,
 // for the "Add 0 (failed) to lines without a flag" button. Other lines, blank
 // lines and a header line are kept as they were.
 export function addMissingFlags(text) {
-  const header = pastedLines(text)[0]?.n;
+  const header = pastedTable(text).lines[0]?.n;
   return String(text || "").split(/(\r?\n)/).map((part, i) => {
     if (i % 2) return part; // a line break
     const n = i / 2 + 1;
-    const cells = part.trim().split(/[\s,;]+/).filter(Boolean);
+    const cells = lineCells(part);
     if (cells.length !== 1 || pastedNumber(cells[0]) === null || (n < header)) return part;
     const sep = /\t/.test(text) ? "\t" : /,/.test(text) ? "," : " ";
     return `${part.replace(/\s+$/, "")}${sep}0`;

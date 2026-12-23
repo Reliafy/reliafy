@@ -1,4 +1,4 @@
-"""Planned outages and shutdowns in next due and the forecasts (planning #1181; PLN-J03, PLN-J09).
+"""Planned outages and shutdowns in next due and the forecasts.
 
 High-lift pump HLP-02 runs all the time and is away for overhaul from 1 Dec 2026, back 1 Mar 2027.
 Its seal-flush check is every 2,000 h or 6 months, last done 23 Nov 2026; its seal leak check every

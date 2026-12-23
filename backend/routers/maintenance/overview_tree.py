@@ -54,12 +54,16 @@ def overview_payload(m: Maintenance, tree: bool = True, horizon_days: int = 30) 
 
 def _overview(m: Maintenance, tree: bool, on: bool, days: int = 30) -> dict:
     # Work management off: no to-do list (what's due, late, open work orders).
-    due, wos = (m.due_tasks(days), m.work_orders("open")) if on else ([], [])
+    (due, undated), wos = (m.due_and_undated(days), m.work_orders("open")) if on else (([], []), [])
     out = {"summary": summary(m), "time_zone": m.time_zone, "today": m.today(), "horizon_days": days}
     if tree:
         out["tree"] = m.tree()
-    return {**out, "due": due, "open_work_orders": wos, "late": m.late_counts(wos, due),
-            "proposals": m.proposals("pending"), "critical_spares": m.critical_spares_short(),
+    critical = m.critical_spares()
+    # undated: tasks that can't be on the due list until their counter is added or read.
+    return {**out, "due": due, "undated": undated, "open_work_orders": wos, "late": m.late_counts(wos, due),
+            # How many are marked critical at all: none short out of none marked isn't an all-clear.
+            "proposals": m.proposals("pending"), "critical_spares": [v for v in critical if v["short"]],
+            "critical_marked": len(critical),
             "alarms": m.readings_past_alarm(), "work_management": on}
 
 

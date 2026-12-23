@@ -4,10 +4,11 @@ import { RunButton } from "./ToolPage.jsx";
 import { useState } from "react";
 import Plot from "./Plot.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
-import { Assumptions, Choice, Field, PlanAnswer, SimulationCheck, usePlan } from "./TestPlanShared.jsx";
+import { Assumptions, Choice, Field, PlanAnswer, PlanAnswerFor, SimulationCheck, usePlan } from "./TestPlanShared.jsx";
 import { formatNumber, formatWithUnit } from "../format.js";
 import { optimumMarker, fitLine } from "../plotTheme.js";
 import { PLAN_DISTRIBUTIONS, logTicks, num } from "../testPlanning.js";
+import { samePlan } from "../savedPlans.js";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { unitInText } from "./unitText.js";
@@ -69,7 +70,7 @@ export default function LifeTestPlan() {
     "confidence", ...(quantity === "b_life" ? ["bLife"] : []),
     ...(solveFor !== "length" && testEnd === "failures" ? ["share"] : []),
   ]);
-  const compute = () => {
+  const request = () => {
     const names = PARAMS[distribution];
     const body = {
       solve_for: solveFor,
@@ -85,8 +86,9 @@ export default function LifeTestPlan() {
     if (solveFor !== "precision") body.precision = num(precision);
     if (solveFor !== "length" && testEnd === "time") body.censor_time = num(censorTime);
     if (solveFor !== "length" && testEnd === "failures") body.failure_fraction = pcts.fractions.share;
-    run(body);
+    return body;
   };
+  const stale = !!result && !samePlan(request(), inputs);
 
   const u = result?.unit ? unitInText(result.unit) : "";
   const stats = result && [
@@ -172,12 +174,12 @@ export default function LifeTestPlan() {
           Precision here means the width of the confidence interval: ±30% means the interval runs from about the
           estimate ÷ 1.3 to the estimate × 1.3.
         </p>
-        <RunButton onClick={compute} busy={loading} disabled={!pcts.ready} />
+        <RunButton onClick={() => run(request())} busy={loading} stale={stale} disabled={!pcts.ready} />
       </div>
 
       {error && <Callout tone="danger">{error}</Callout>}
       {result && (
-        <>
+        <PlanAnswerFor stale={stale}>
           <PlanAnswer kind="life" inputs={inputs} result={result} stats={stats} />
           <PrecisionCurve result={result} />
           <SimulationCheck kind="life" inputs={inputs} />
@@ -189,7 +191,7 @@ export default function LifeTestPlan() {
               { label: "Precision factor", value: formatNumber(result.precision) },
             ]}
           />
-        </>
+        </PlanAnswerFor>
       )}
     </div>
   );

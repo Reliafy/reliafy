@@ -23,6 +23,7 @@ from backend.services.rbd_analysis.simulation import (
     count_block_shares, system_downtime_shares,
 )
 from backend.services.rbd_analysis.exact import _window_exact
+from backend.services.rbd_analysis.settled import LONG_RUN_COST, settled_availability
 from backend.optional import left_out
 
 
@@ -116,6 +117,10 @@ def analyze_availability(
     else:
         tolerance = _availability_tolerance(
             rbd_maintenance.estimated_unavailability(rbd, float(t_simulation), overrides))
+    # Only a simulation can say, and no window was chosen: the long run is what's asked for, so it's
+    # simulated past its start (settled.py), out of the same time.
+    long_run = None
+    wants_long_run = bool(simulate and steady is None and not user_horizon)
     expect_downtime = bool(steady is None or (np.isfinite(steady) and steady < 1.0))
 
     res = None
@@ -130,8 +135,8 @@ def analyze_availability(
             n_sims = 0
         elif quick:
             res, antithetic, batches = _quick_simulation(
-                mixed, float(t_simulation), sim_overrides, float(time_budget_s),
-                max_replications, seed)
+                mixed, float(t_simulation), sim_overrides,
+                float(time_budget_s) / (LONG_RUN_COST if wants_long_run else 1.0), max_replications, seed)
         elif fixed_n:
             res, antithetic = _simulate(mixed, float(t_simulation), sim_overrides, n_sims, seed=seed)
         else:
@@ -154,6 +159,8 @@ def analyze_availability(
             if exact_window is not None:
                 precision["window_availability"] = exact_window
             precision["window_availability_basis"] = window_basis
+        if wants_long_run:
+            long_run = settled_availability(mixed, res, float(t_simulation), sim_overrides, seed, bool(antithetic))
         sim = {
             "mean_up_time": _f(getattr(res, "mean_up_time", None)),
             "mean_down_time": _f(getattr(res, "mean_down_time", None)),
@@ -262,6 +269,12 @@ def analyze_availability(
                                                            bool(antithetic), sim_overrides, seed=seed)
                 if contract is not None:
                     extras["contract"] = contract
+                    # With capacities, the same target counted on output beside the hours.
+                    made = rbd_downtime_risk.contract_output(
+                        graph, resolve_model, state, contract, sim_overrides, seed=seed,
+                        budget=float(time_budget_s) if quick else None)
+                    if made is not None:
+                        contract["output"] = made
         except AnalysisError as exc:
             extras["downtime_risk_error"] = str(exc)
         except Exception:  # noqa: BLE001 - never lose the availability result
@@ -315,6 +328,8 @@ def analyze_availability(
         **({"time_budget_s": float(time_budget_s), "batches": batches} if quick else {}),
         "horizon_shortened": horizon_shortened,
         "precision": precision,
+        # The long run of a diagram only simulation can answer: past the start, or not settled yet.
+        **({"simulated_long_run": long_run} if long_run is not None else {}),
         "per_node": per_node,
         "importance": importance,
         "criticality": criticality,

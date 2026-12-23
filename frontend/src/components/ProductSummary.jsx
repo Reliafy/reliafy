@@ -18,13 +18,14 @@ import { useConfirm } from "./ConfirmProvider.jsx";
 import RedundancyAsk from "./RedundancyAsk.jsx";
 import { useViewOnly } from "./MaintenanceDoor.jsx";
 import { arrangementsFrom, askProblem } from "../redundancyAsk.js";
-import { fmtDate } from "./MaintenanceParts.jsx";
+import { fmtDate, fmtDated } from "./MaintenanceParts.jsx";
 import { RollupCard, StructureTree } from "./MaintenanceStructure.jsx";
+import ItemReadings from "./ItemReadings.jsx";
 import { BuildItemModal, DesignReports } from "./ProductPanels.jsx";
 import TreeSummary from "./TreeSummary.jsx";
 import { newPredictionPath } from "../predictions.js";
 import {
-  hoursText, itemPagePath, itemTreePath, itemsBuiltText, productRbds, revText,
+  builtText, hoursText, itemPagePath, itemTreePath, itemsBuiltText, productRbds, revText,
 } from "../products.js";
 import "../views/MaintenanceProducts.css";
 import LoadFailed from "./LoadFailed.jsx";
@@ -104,7 +105,8 @@ function BuiltItems({ product, version, onBuild }) {
                   <tr key={r.top_position_id}>
                     <td>{r.item ? <Link to={itemPagePath(r.item.id)}>{r.serial || "(no serial)"}</Link> : (r.serial || "(no serial)")}
                       <div className="text-muted sm"><Link to={itemTreePath(r.top_position_id)}>Its tree</Link>
-                        {r.built_on && ` · built ${fmtDate(r.built_on)}`}</div></td>
+                        {r.built?.precision === "unknown" ? " · build date unknown"
+                          : r.built_on && ` · built ${fmtDated(r.built?.on || r.built_on, r.built?.precision)}`}</div></td>
                     <td data-label="Revision">{r.rev || <span className="text-muted sm">—</span>}</td>
                     <td className="num" data-label="Behind the design">{behind.get(r.top_position_id)
                       ? <button type="button" className="plain link" onClick={() => openApply(r.top_position_id)}>
@@ -167,7 +169,7 @@ function BillOfMaterials({ product }) {
           <>
             <p className="text-muted sm m-0">As designed: what {part.part_number} ({part.name}) is made of.</p>
             <div className="maint-scroll"><StructureTree tree={structure.tree} /></div>
-            <RollupCard structure={structure} design />
+            <RollupCard structure={structure} design designId={product.id} rev={product.rev} />
           </>
         )}
     </Section>
@@ -325,7 +327,7 @@ export default function ProductSummary({ row, version: treeVersion = 0, actions 
   const { product, error } = useProduct(row.key, `${treeVersion}:${version}`);
   const built = useCallback((out) => {
     setBuilding(false);
-    setSaid(`Built ${out.name}: ${out.counts.positions} positions, with the item (serial ${out.serial}) fitted at the top.`);
+    setSaid(builtText(out));
     setVersion((v) => v + 1);
   }, []);
   const facts = error ? <p className="field-error" role="alert">The product didn't load: {error}</p>
@@ -338,6 +340,7 @@ export default function ProductSummary({ row, version: treeVersion = 0, actions 
         {product && (
           <>
             <BuiltItems product={product} version={version} onBuild={viewOnly ? null : () => setBuilding(true)} />
+            <ItemReadings productId={product.id} version={`${treeVersion}:${version}`} onSaved={() => setVersion((v) => v + 1)} />
             <Section title="Failure reports on the built items" count={product.open_reports || null} id="design-reports"
                      tip="A report is about an item, filed on its tree; here they roll up to the design.">
               <DesignReports positionId={product.id} />
@@ -380,7 +383,7 @@ export function ProductPartsList({ productId }) {
         {empty ? <p>Nothing inside {part.part_number} yet: add what goes in it on the part's page, or import a BOM below.</p>
           : <div className="maint-scroll"><StructureTree tree={structure.tree} /></div>}
       </Panel.Section>
-      {!empty && <RollupCard structure={structure} design />}
+      {!empty && <RollupCard structure={structure} design designId={productId} rev={product.rev} />}
     </>
   );
 }

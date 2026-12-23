@@ -23,11 +23,12 @@ import { ImportModal, NewPositionModal, SubjectCell, TimeZoneNudge } from "./Mai
 import {
   DUE_HORIZON_KEY, ORDER_TABS, createDetail, createLabel, createPlan, daysLate, doneText, dueDays, dueHorizon, dueHorizonParams,
   dueSearchText, groupDue,
-  inArea, lateText, linesText, orderCardMeta, orderKind, orderTab, ordersSummary, packagePath, splitOpen, workOrderPath,
+  inArea, lateText, linesText, orderCardMeta, orderKind, orderTab, ordersSummary, packagePath, splitOpen, undatedRows, workOrderPath,
 } from "../maintenanceOrders.js";
 import { horizonText, rememberHorizon, rememberedHorizon } from "../horizon.js";
 import DueHorizon from "../components/DueHorizon.jsx";
 import usePhone from "../usePhone.js";
+import { explorerPath } from "../assetTree.js";
 import { ORDERS_LABEL } from "../navigation.js";
 import { subjectPath } from "../maintenanceSubjects.js";
 import "./Maintenance.css";
@@ -152,7 +153,7 @@ export default function MaintenanceOrders() {
                        onLocation={(v) => setParam("location", v)} navigate={navigate} onChanged={refresh} />
             )}
             {tab === "due" && (
-              <DueTab rows={due} horizon={horizon} days={days} onHorizon={setHorizon}
+              <DueTab rows={due} undated={data?.undated} horizon={horizon} days={days} onHorizon={setHorizon}
                       locations={locations} locationId={locationId} onLocation={(v) => setParam("location", v)}
                       onCreated={refresh} onError={setError} navigate={navigate} />
             )}
@@ -347,8 +348,28 @@ function dueRowActions(t, pkg, navigate) {
   ].filter(Boolean);
 }
 
+const UNDATED_SHOWN = 5;
+
+// What Due soon can't list: tasks with nothing to date them by, each with what it needs and the way there.
+function Undated({ rows }) {
+  return (
+    <section aria-label="Tasks with no due date">
+      <p className="text-muted m-0">{rows.length === 1 ? "1 task has no due date, so it isn't listed:" : `${rows.length} tasks have no due date, so they aren't listed:`}</p>
+      <ul className="text-muted m-0">
+        {rows.slice(0, UNDATED_SHOWN).map((t) => (
+          <li key={t.id} className="wrap-anywhere">
+            {t.position ? <Link to={explorerPath("positions", { sel: t.position, tab: "maintenance", mtask: t.id })}>{t.name}</Link> : t.name}
+            {t.where ? ` on ${t.where}` : ""}: needs {t.why}
+          </li>
+        ))}
+        {rows.length > UNDATED_SHOWN && <li>{rows.length - UNDATED_SHOWN} more</li>}
+      </ul>
+    </section>
+  );
+}
+
 // Due soon: the tasks coming due in the window, grouped by package, then those in none.
-function DueTab({ rows, horizon, days, onHorizon, locations, locationId, onLocation, onCreated, onError, navigate }) {
+function DueTab({ rows, undated, horizon, days, onHorizon, locations, locationId, onLocation, onCreated, onError, navigate }) {
   const viewOnly = useViewOnly();
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
@@ -359,6 +380,7 @@ function DueTab({ rows, horizon, days, onHorizon, locations, locationId, onLocat
   const here = (rows || []).filter((t) => inArea(t, locationId));
   const shown = here.filter((t) => matches(query, ...dueSearchText(t)));
   const where = locationId && locations?.find((l) => l.id === locationId)?.name;
+  const missing = undatedRows(undated, locationId);
   // One package's visit on its own: nothing else that's due is raised.
   const raise = async (pkg) => {
     setRaising(pkg.id);
@@ -423,6 +445,7 @@ function DueTab({ rows, horizon, days, onHorizon, locations, locationId, onLocat
         )}
         <DueHorizon value={horizon} onChange={onHorizon} />
       </SectionToolbar>
+      {missing.length > 0 && <Undated rows={missing} />}
       {rows == null ? null : rows.length === 0 ? (
         <EmptyState inline>Nothing due.</EmptyState>
       ) : shown.length === 0 ? (

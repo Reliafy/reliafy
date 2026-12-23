@@ -6,7 +6,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  blankWarning, parseCsv, readSheet, splitNames, splitPlan, splitRoom, splitSheet, sourceStem, withoutBlankRows, withoutValueRows,
+  blankWarning, emptyRows, parseCsv, readSheet, splitNames, splitPlan, splitRoom, splitSheet, sourceStem, withoutBlankRows, withoutRowsBelowZero,
+  withoutValueRows,
 } from "./datasetSplit.js";
 
 // A sheet shaped like a joint industry template: one row per unit, the
@@ -101,4 +102,13 @@ test("the rows whose number cell isn't a number are left out by their values, th
   assert.equal(out.left, 1);
   assert.equal(out.text, 'tag,hrs,status\nSP-101,"14,010",Running\nSP-104,"11,190",Failed');
   assert.deepEqual(withoutValueRows(text, "nope", ["l0,740"]), { text, left: 0 });
+});
+
+test("rows below 0 and rows with no time at all are found and left out, the rest as written", () => {
+  const text = "id,age,ok,bad\na,-3,,\nb,,,\nc,14,,\nd,,2,5\ne,0,,\nf,-0.5,,";
+  const out = withoutRowsBelowZero(text, "age");
+  assert.equal(out.left, 2);
+  assert.equal(out.text, "id,age,ok,bad\nb,,,\nc,14,,\nd,,2,5\ne,0,,");
+  assert.deepEqual(emptyRows(text, ["age", "ok", "bad"]), [2]);
+  assert.deepEqual(emptyRows(text, ["age", "nope"]), []);
 });

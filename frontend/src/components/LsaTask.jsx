@@ -200,11 +200,11 @@ export default function LsaTask({ taskId, onBack, onChanged, backLabel = "← Al
                 <>
                   <Cell label="Trade" className="lsa-wide"><TextInput aria-label={`Trade, line ${i + 1}`} placeholder="e.g. Fitter" value={x.trade} maxLength={200} onChange={(e) => patch({ trade: e.target.value })} /></Cell>
                   <Cell label="People" className="lsa-num"><TextInput type="number" min="1" step="1" inputMode="numeric" aria-label={`People, line ${i + 1}`} value={x.people} onChange={(e) => patch({ people: e.target.value })} /></Cell>
-                  <Cell label="Hours each" className="lsa-num"><QuantityInput label={`Hours each, line ${i + 1}`} min="0" step="0.25" value={x.hours} onChange={(v) => patch({ hours: v })} suffix="h" chars={4} /></Cell>
+                  <Cell label="Hours each" className="lsa-num"><QuantityInput label={`Hours each, line ${i + 1}`} min="0" value={x.hours} onChange={(v) => patch({ hours: v })} suffix="h" chars={4} /></Cell>
                 </>
               )} />
         <Cell label="Elapsed, start to finish (empty: not set)" className="lsa-duration">
-          <QuantityInput label="Elapsed hours" min="0" step="0.25" value={draft.duration_hours} onChange={(v) => set("duration_hours", v)} suffix="h" chars={5} />
+          <QuantityInput label="Elapsed hours" min="0" value={draft.duration_hours} onChange={(v) => set("duration_hours", v)} suffix="h" chars={5} />
         </Cell>
       </Section>
 
@@ -235,7 +235,7 @@ export default function LsaTask({ taskId, onBack, onChanged, backLabel = "← Al
                            const hit = register.find((p) => partLabel(p) === e.target.value);
                            patch(hit ? { part_id: hit.id, name: hit.name, part_number: hit.part_number } : { part_id: "", name: e.target.value, part_number: "" });
                          }} /></Cell>
-                  <Cell label="Quantity" className="lsa-num"><TextInput type="number" min="0" step="1" inputMode="decimal" aria-label={`Quantity, line ${i + 1}`} value={x.qty} onChange={(e) => patch({ qty: e.target.value })} /></Cell>
+                  <Cell label="Quantity" className="lsa-num"><TextInput type="number" min="0" step="any" inputMode="decimal" aria-label={`Quantity, line ${i + 1}`} value={x.qty} onChange={(e) => patch({ qty: e.target.value })} /></Cell>
                   {x.part_id ? <span className="text-muted sm">from the register</span> : null}
                 </>
               )} />
@@ -257,7 +257,7 @@ export default function LsaTask({ taskId, onBack, onChanged, backLabel = "← Al
       <Section title="Access and downtime" state={saved.access} onLeave={() => leave(["access"])}>
         <div className="lsa-grid">
           <Field label="Downtime (empty: none)" size="compact">
-            <QuantityInput label="Downtime" min="0" step="0.25" value={draft.access.downtime_hours} onChange={(v) => set("access", { ...draft.access, downtime_hours: v })} suffix="h" chars={5} /></Field>
+            <QuantityInput label="Downtime" min="0" value={draft.access.downtime_hours} onChange={(v) => set("access", { ...draft.access, downtime_hours: v })} suffix="h" chars={5} /></Field>
           <Field label="Permits (comma between)" size="compact">
             <TextInput value={draft.access.permits} placeholder="e.g. Hot work, Confined space" onChange={(e) => set("access", { ...draft.access, permits: e.target.value })} /></Field>
           <Field label="Isolation" size="compact">

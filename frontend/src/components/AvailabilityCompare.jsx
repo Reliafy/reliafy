@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { urlAsk } from "../urlAsks.js";
+import { capReason } from "../plan.js";
+import { copyAsked } from "../calcMemory.js";
+import { useCapReached } from "./StorageCap.jsx";
 import { useLocation, useNavigate } from "react-router-dom";
 import Select from "./Select.jsx";
 import { compareRbds, listRbds, saveRbd } from "../api.js";
@@ -14,6 +17,7 @@ import ProPrompt from "./ui/ProPrompt.jsx";
 import Reason from "./ui/Reason.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
 import { downtimeSplitRows } from "../rbdCompareSplit.js";
+import RbdCompareOutput from "./RbdCompareOutput.jsx";
 
 // "Compare with…" on a repairable diagram's availability results (#104): pick
 // another saved repairable diagram — typically a copy of this one with one
@@ -65,6 +69,52 @@ const QUANTITIES = [
 // Design A: whatever is in the builder, saved or not.
 const THIS = "This diagram";
 
+// Safety functions side by side: the figures the diagram's own page leads with.
+function SafetyTable({ designs, nameA, nameB, unit }) {
+  const a = designs.a.safety;
+  const b = designs.b.safety;
+  const peak = a?.peak_pfd || b?.peak_pfd;
+  const less = (x, y) => (x == null || y == null ? "—" : signed(y - x, (v) => formatNumber(v)));
+  const u = unit ? ` ${unitInText(unit)}` : "";
+  return (
+    <ScrollCue className="rbd-avail-imp-scroll" arrows arrowLabel="Scroll the comparison">
+      <table className="table table-numbers">
+        <thead>
+          <tr>
+            <th>Design</th><th>PFDavg</th><th>SIL</th><th>Risk reduction (RRF)</th>
+            {peak && <th>Peak PFD <ColumnTip about="Peak PFD">The highest it gets between tests, just before one</ColumnTip></th>}
+          </tr>
+        </thead>
+        <tbody>
+          {[["A", nameA, a], ["B", nameB, b]].map(([tag, name, s]) => (
+            <tr key={tag}>
+              <td className="rbd-compare-name"><span className="rbd-compare-tag">{tag}</span>{name}</td>
+              <td>{s?.pfd_avg == null ? "—" : formatNumber(s.pfd_avg)}</td>
+              <td>{!s ? "—" : s.sil ? `SIL ${s.sil}` : "No SIL"}</td>
+              <td>{s?.pfd_avg > 0 ? formatNumber(1 / s.pfd_avg) : "—"}</td>
+              {peak && (
+                <td>
+                  {s?.peak_pfd ? formatNumber(s.peak_pfd.value) : "—"}
+                  {s?.peak_pfd && <span className="text-muted sm"> at {formatNumber(s.peak_pfd.t, { sig: 5 })}{u}</span>}
+                </td>
+              )}
+            </tr>
+          ))}
+          {a && b && (
+            <tr className="rbd-compare-diff">
+              <td className="rbd-compare-name">Difference (B − A)</td>
+              <td>{less(a.pfd_avg, b.pfd_avg)}</td>
+              <td />
+              <td>{a.pfd_avg > 0 && b.pfd_avg > 0 ? less(1 / a.pfd_avg, 1 / b.pfd_avg) : "—"}</td>
+              {peak && <td>{less(a.peak_pfd?.value, b.peak_pfd?.value)}</td>}
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </ScrollCue>
+  );
+}
+
 // ``tMax`` is the window the Calculator used (null: the long run, when the
 // comparison picks its own simulated window); ``windowLabel`` names it ("1 year").
 export default function AvailabilityCompare({ graph, rbdId, result: availability, tMax = null, windowLabel = null }) {
@@ -77,6 +127,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
   const asked = useRef(urlAsk("compare"));
   const [otherId, setOtherId] = useState(location.state?.compareWith || asked.current || "");
   const [copying, setCopying] = useState(false);
+  const full = capReason("rbds", useCapReached("rbds")) || null; // no room for a copy: greyed, with why
   const [phase, setPhase] = useState("idle"); // idle | running
   const [comparison, setComparison] = useState(null);
   const [error, setError] = useState(null);
@@ -135,6 +186,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
     try {
       const name = (rbds || []).find((d) => d.id === rbdId)?.name || "Diagram";
       const saved = await saveRbd(`${name.replace(/\s*\(sample\)\s*$/i, "")} (copy)`, graph, null, null);
+      copyAsked(`rbd:${rbdId}`, `rbd:${saved.id}`);
       navigate(`/systems/b/${saved.id}`, { state: { compareWith: rbdId } });
     } catch (err) {
       setError(err.message);
@@ -166,6 +218,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
         <button type="button" onClick={run} disabled={!otherId || phase === "running"}>
           {phase === "running" ? "Comparing…" : <>Compare<ProTag /></>}
         </button>
+        {!otherId && options.length > 0 && <Reason>Choose the diagram to compare with first</Reason>}
       </div>
       {!c && !error && !needsPro && (
         <p className="text-muted m-0">
@@ -176,12 +229,12 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
             type="button"
             className="link"
             onClick={duplicate}
-            disabled={!rbdId || copying}
+            disabled={!rbdId || copying || !!full}
             title={rbdId ? "Save a copy of this diagram as it is now and open it" : undefined}
           >
             {copying ? "Duplicating…" : "Duplicate and change one thing →"}
           </button>
-          {!rbdId && <> <Reason>Save this diagram first</Reason></>}
+          {(!rbdId || full) && <> <Reason>{rbdId ? full : "Save this diagram first"}</Reason></>}
         </p>
       )}
       {needsPro && (
@@ -190,6 +243,8 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
       {error && <Callout tone="danger">{error}</Callout>}
       {c?.cost_note && <p className="text-muted m-0">{c.cost_note}</p>}
 
+      {c && (c.designs.a.safety || c.designs.b.safety) && <SafetyTable designs={c.designs} nameA={nameA} nameB={nameB} unit={graph.unit} />}
+      {c && <RbdCompareOutput comparison={c} nameA={nameA} nameB={nameB} unit={graph.unit} windowText={windowText} />}
       {c && <DowntimeSplitTable comparison={c} nameA={nameA} nameB={nameB} unit={graph.unit} />}
       {c && QUANTITIES.filter((q) => c.differences?.[q.key]).map((q) => {
         const diff = c.differences[q.key];
@@ -203,14 +258,16 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
         const longRunB = q.designValue(b);
         const longRun = longRunA != null || longRunB != null;
         const longRunBoth = longRunA != null && longRunB != null;
+        // With capacities the output table comes first: say what this one counts.
+        const longRunLabel = c.output && q.key === "availability" ? "Long-run availability, any output" : q.longRun;
         return (
           <div className="stack" key={q.key}>
-            <ScrollCue className="rbd-avail-imp-scroll">
+            <ScrollCue className="rbd-avail-imp-scroll" arrows arrowLabel="Scroll the comparison">
               <table className="table table-numbers">
                 <thead>
                   <tr>
                     <th>Design</th>
-                    {longRun && <th>{q.longRun} <ColumnTip about={q.longRun}>Exact long-run (steady-state) value</ColumnTip></th>}
+                    {longRun && <th>{longRunLabel} <ColumnTip about={longRunLabel}>Exact long-run (steady-state) value</ColumnTip></th>}
                     <th>
                       {q.key === "cost" ? `Owning it for ${windowText}` : `Over ${windowText}`}
                     <ColumnTip about={q.key === "cost" ? `Owning it for ${windowText}` : `Over ${windowText}`}>{`${diff.method === "exact" ? "Exact" : "Simulated"} mean over ${windowText} from new`}</ColumnTip></th>
@@ -248,7 +305,7 @@ export default function AvailabilityCompare({ graph, rbdId, result: availability
                   ? ", exact"
                   : `, from the same paired simulations as the availability${c.common_random_numbers ? " (common random numbers)" : ""}`}.
                 {longRun
-                  ? "The running cost per unit time is the long-run rate, exact where RePyability has it. "
+                  ? " The running cost per unit time is the long-run rate, exact where RePyability has it. "
                   : ""}
                 Costs aren&rsquo;t discounted.
               </p>
@@ -291,7 +348,7 @@ function DowntimeSplitTable({ comparison, nameA, nameB, unit }) {
   if (!rows) return null;
   return (
     <div className="stack">
-      <ScrollCue className="rbd-avail-imp-scroll">
+      <ScrollCue className="rbd-avail-imp-scroll" arrows arrowLabel="Scroll the comparison">
         <table className="table table-numbers">
           <thead>
             <tr>

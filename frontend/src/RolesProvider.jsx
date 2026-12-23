@@ -17,6 +17,7 @@ const RolesContext = createContext({
   has: {},
   access: NO_ANSWER,
   refreshAccess: () => Promise.resolve(),
+  accessLoaded: false,
   noteUse: () => {},
   live: liveEntries({}),
   menu: { main: liveEntries({}), more: [] },
@@ -57,7 +58,7 @@ export function RolesProvider({ children }) {
   const noteUse = useCallback((key) => setUses((u) => (u[key] ? u : { ...u, [key]: true })), []);
 
   const {
-    reliability_agent: agentEnabled, maintenance: maintenanceEnabled, menu_preview: previewOn, menu_roles: rolesOn,
+    reliability_agent: agentEnabled, maintenance: maintenanceEnabled, menu_preview: previewOn, menu_roles: rolesOn, loaded: configLoaded,
   } = useAppConfig();
   const workOrders = useWorkManagementOn();
   // What this person may do with Maintenance in the active workspace (maintenanceAccess.js): all of it,
@@ -101,10 +102,11 @@ export function RolesProvider({ children }) {
     const inUse = rolesInUse(state, !!rolesOn);
     return {
       ...state, ...inUse, saveRoles, dismissOffer, has, access, refreshAccess, noteUse,
+      accessLoaded: access.loaded || (!!configLoaded && !maintenanceEnabled),
       live: liveEntries(has),
       menu: buildMenu({ roles: inUse.roles, has }),
     };
-  }, [state, saveRoles, dismissOffer, noteUse, uses, maintenanceEnabled, access, refreshAccess, agentEnabled,
+  }, [state, saveRoles, dismissOffer, noteUse, uses, maintenanceEnabled, access, refreshAccess, agentEnabled, configLoaded,
     previewOn, rolesOn, workOrders]);
   return (
     <RolesContext.Provider value={value}>
@@ -115,6 +117,14 @@ export function RolesProvider({ children }) {
 
 export function useRoles() {
   return useContext(RolesContext);
+}
+
+// Does this account have all of Maintenance (tasks, work orders, parts, measurements, conditions,
+// photos, documents), or the asset tree and failure reports alone (backend/maintenance/access.py)?
+// The Assets, place, position and item pages show only what the server lets it do. False until the
+// answer comes, so an account without it never sees a button it can't use.
+export function useCmms() {
+  return !!useContext(RolesContext).has?.maintenance;
 }
 
 // The breadcrumbs for the page shown: its menu entry, and (`childTo`) the

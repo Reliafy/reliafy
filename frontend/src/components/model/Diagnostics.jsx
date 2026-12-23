@@ -86,11 +86,10 @@ function useComparison(result, compare, key) {
 
 // Optional, for other model families (a repairable Fit best): ``currentId``
 // names this model's row among the candidates (no "this model" row is
-// added); ``showParams`` adds each candidate's parameter count k;
-// ``showReasons`` gives why each failed candidate couldn't be fitted, and
+// added); ``showReasons`` gives why each failed candidate couldn't be fitted, and
 // lists ``selection.left_out`` with why each was left out.
 export function CompareCheck({ result, compare, onPick, cacheKey, question = "Would another distribution fit better?",
-  currentId = null, showParams = false, showReasons = false }) {
+  currentId = null, showReasons = false }) {
   const aic = (result.gof || []).find((g) => g.id === "aic")?.value;
   // Kept per model and fit: an edited fit compares again.
   const { selection, busy, error } = useComparison(result, compare, cacheKey ? `${cacheKey}:${result.n}:${aic}` : null);
@@ -107,6 +106,12 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
   // Each candidate's Anderson-Darling statistic, where the ranking carries it (a column, added only then).
   const adOf = Object.fromEntries(candidates.filter((c) => c.ad != null).map((c) => [c.id, c.ad]));
   const hasAd = Object.keys(adOf).length > 0;
+  // Software growth models: the faults each leaves and when it has 95% of them found, a line under its name (two
+  // more columns didn't fit the panel).
+  const faultsOf = Object.fromEntries(candidates.filter((c) => c.faults_left != null).map((c) => [c.id, c]));
+  const faultUnit = result.unit ? ` ${unitInText(result.unit)}` : "";
+  const faultWords = (c) => `${formatNumber(c.faults_left)} faults left`
+    + (c.faults_found_by != null ? ` · 95% found by ${formatNumber(c.faults_found_by)}${faultUnit}` : "");
   const mine = rows.find((r) => r.current);
   let finding;
   if (!selection) {
@@ -114,8 +119,9 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
       : error ? `Couldn't compare: ${error}`
       : "Comparing needs the model's data, which isn't here.";
   } else if (rows.length) {
-    finding = `Lowest ${label}: ${rows[0].name}`
-      + (mine && mine.delta > 0 ? ` · this model Δ${label}: +${formatDecimals(mine.delta, { min: 1, max: 1 })}` : "");
+    const score = (r) => formatDecimals(r.value, { min: 1, max: 1 });
+    finding = `Lowest ${label}: ${rows[0].name}, ${score(rows[0])}`
+      + (mine && mine.delta > 0 ? ` · this model: ${score(mine)}` : "");
   }
   return (
     <CheckCard question={question} term={`${label} ranking`} finding={finding} className="mf-check-compare"
@@ -127,8 +133,9 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
                )}>
       {rows.length > 0 && (
         <table className="table table-compact table-numbers">
-          <thead><tr><th>Model</th>{showParams && <th>k <ColumnTip about="k">Number of parameters</ColumnTip></th>}<th>Δ{label}</th>
-            {hasAd && <th>A-D <ColumnTip about="A-D">Anderson-Darling statistic: how far the data sit from each curve, tails weighted. Lower is closer.</ColumnTip></th>}</tr></thead>
+          <thead><tr><th>Model</th><th>k <ColumnTip about="k">Number of parameters</ColumnTip></th><th>Δ{label}</th>
+            {hasAd && <th>A-D <ColumnTip about="A-D">Anderson-Darling statistic: how far the data sit from each curve, tails weighted. Lower is closer.</ColumnTip></th>}
+</tr></thead>
           <tbody>
             {rows.map((r) => {
               const pick = onPick && !r.current && r.id !== "self" && !String(r.id).includes(":");
@@ -140,8 +147,9 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
                               title={`Fit ${r.name} to these data instead`}>{r.name}</button>
                     ) : r.name}
                     {r.current && r.id !== "self" && <span className="text-muted xs"> · this model</span>}
+                    {faultsOf[r.id] && <div className="text-muted xs">{faultWords(faultsOf[r.id])}</div>}
                   </td>
-                  {showParams && <td>{r.k ?? "—"}</td>}
+                  <td>{r.k ?? "—"}</td>
                   <td>{r.delta === 0 ? "0 (lowest)" : `+${formatDecimals(r.delta, { min: 1, max: 1 })}`}</td>
                   {hasAd && <td>{formatAd(adOf[r.id])}</td>}
                 </tr>
@@ -174,7 +182,7 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
 
 function WarningCard({ result }) {
   const warnings = [result.fit_warning && !result.no_finite_maximum ? result.fit_warning : null, ...(result.warnings || [])]
-    .filter(Boolean);
+    .filter((w) => w && w !== result.unit_conversion?.note); // a note, said beside the parameters
   if (!warnings.length) return null;
   return (
     <div className="life-reading caveat">
@@ -342,7 +350,7 @@ function DiscreteDiagnostics({ result, name }) {
       <WarningCard result={result} />
       {/* Best fit for counts: the ranking of every discrete model on the same counts. */}
       {(result.selection?.candidates?.length || 0) > 1 && (
-        <CompareCheck result={result} currentId={result.distribution_id} showParams showReasons
+        <CompareCheck result={result} currentId={result.distribution_id} showReasons
                       question="Would another count model fit better?" />
       )}
       <FitStatsCard gof={result.gof} n={result.n} />

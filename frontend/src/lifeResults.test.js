@@ -245,6 +245,8 @@ test("exponentialMean: an offset exponential's mean is γ + 1/λ, not 1/λ", () 
   assert.equal(Math.round(exponentialMean({ params, extras: { gamma: 1764 } })), 3574);
   assert.equal(Math.round(exponentialMean({ params })), 1810);
   assert.equal(exponentialMean({ params: [] }), null);
+  // An updated model's λ is a middle value; its mean life is its own, as the heading quotes it.
+  assert.equal(exponentialMean({ method: "bayesian_update", params, metrics: { mttf: 1900 } }), 1900);
 });
 
 test("medianLife: the model's own B50, an inspection interval, never the drawn curve when B-lives exist", () => {

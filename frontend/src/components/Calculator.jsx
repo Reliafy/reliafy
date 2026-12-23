@@ -258,9 +258,9 @@ function CovariateRow({ series, covariates, onUpdate, onAdd, canAdd, onEdit, lab
 // `paramLabel(p)`: a parameter's on-screen label; without it, the shared label for `distribution`
 // (paramLabels.js: "Scale η (hours)", "Shape β"), never SurPyval's raw name.
 export default function Calculator({ functions, unit, params, state, setState, nextIdRef, name = null,
-                                     paramLabel = null, distribution = null, fill = false, ciLabel = "90%", ciNote = null,
+                                     paramLabel = null, rates = [], exactRate = false, distribution = null, fill = false, ciLabel = "90%", ciNote = null,
                                      credible = false, spread = null, bases = {}, dataRange = null,
-                                     stressStrengthId = null, stressStrengthParams = [] }) {
+                                     stressStrengthId = null, stressStrengthParams = [], sourceWords = null }) {
   const { meta, evaluate_path: evaluatePath } = functions;
   const labelOfParam = (p) => (paramLabel ? paramLabel(p) : sharedParamLabel(distribution, p.name, unit));
   const tLabel = unit ? `t (${unitInText(unit)})` : "t";
@@ -734,11 +734,11 @@ export default function Calculator({ functions, unit, params, state, setState, n
     }
   });
 
-  // One curve needs no legend: the axis names it and the read-out above gives
-  // the band. Several (covariate combinations) get one inside the plot, in the
-  // corner the curves leave empty — top right where they fall (reliability,
-  // density), top left where they rise.
-  const showLegend = multi;
+  // One curve alone needs no legend: the axis names it. With a band or a bound (a
+  // dashed line nothing on screen named), or several curves (covariate combinations),
+  // one goes inside the plot, in the corner the curves leave empty — top right where
+  // they fall (reliability, density), top left where they rise.
+  const showLegend = multi || traces.some((tr) => tr.name && tr.name !== baseLabel);
   const falling = active === "sf" || active === "df";
 
   // Plot axis range: a single manual bound falls back to the data extent for
@@ -1048,7 +1048,7 @@ export default function Calculator({ functions, unit, params, state, setState, n
                     onChange={setCondAge}
                   />
                 </Field>
-                <Field size="compact" label={cond > 0 ? "Further time" : "Age"}
+                <Field size="compact" label={cond > 0 ? "Further time" : "At age"}
                        error={!tCheck.ok ? tCheck.message : null}
                        help={(() => {
                          // The ages it covers from the age now, where it started (until
@@ -1057,7 +1057,8 @@ export default function Calculator({ functions, unit, params, state, setState, n
                            ageWindow ? `Time past the age now: ages ${ageWindow}.` : null,
                            tCheck.note || null,
                            !tCheck.note && state.tFrom && STARTING_WORDS[state.tFrom] && String(t) === String(state.tStart)
-                             ? STARTING_WORDS[state.tFrom] : null,
+                             ? STARTING_WORDS[credible && state.tFrom === "b10" ? "average" : state.tFrom] : null,
+                           tCheck.ok && !cond && sourceWords ? sourceWords(tCheck.value) : null,
                            !tCheck.note && calendarUnit(unit) ? "A unit works too, e.g. 6 months or 1 year." : null,
                          ].filter(Boolean);
                          return words.length ? words.join(" ") : null;
@@ -1111,13 +1112,13 @@ export default function Calculator({ functions, unit, params, state, setState, n
                                          params: params.map((p) => ({ ...p, label: labelOfParam(p) })),
                                          ciLabel: ciLabel || "90%",
                                        })} />}
-                     facts={params.map((p) => ({
+                     facts={[...params.map((p) => ({
                        key: p.name,
                        label: labelOfParam(p),
                        value: formatNumber(p.value, { sig: 4 }),
                        bound: p.ci ? paramBound(formatNumber(p.ci[0]), formatNumber(p.ci[1]), ciLabel) : null,
-                     }))}>
-                {ciNote ? <p className="param-ci-note text-muted xs">{ciNote}</p> : <CiNote params={params} level={ciLabel} />}
+                     })), ...rates.map((q) => ({ key: q.key, label: q.label, value: q.value, bound: q.ci && paramBound(q.lower, q.upper, ciLabel) }))]}>
+                {ciNote ? <p className="param-ci-note text-muted xs">{ciNote}</p> : <CiNote params={params} level={ciLabel} exact={exactRate} />}
               </Panel>
             )}
             {/* A saved single-distribution model: its stress-strength interference with another. */}

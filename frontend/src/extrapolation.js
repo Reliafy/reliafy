@@ -25,6 +25,16 @@ export function timeExtrapolation(range, lo, hi, unit = "") {
   return null;
 }
 
+// A repairable model's answer past the end of its record: ``end``, how far the systems were followed;
+// ``at``, the time asked. Null when inside, or when the end isn't known (a model typed in).
+export function recordExtrapolation(end, at, unit = "") {
+  const last = end == null ? NaN : Number(end);
+  if (!(last > 0) || !Number.isFinite(at) || at <= last) return null;
+  const t = (v) => `${typedNum(v)}${unit ? ` ${unit}` : ""}`;
+  return `${t(at)} is past the end of the record (${t(last)}). The answer carries the fitted trend on: `
+    + "it holds only if use and repairs stay as they were.";
+}
+
 // An accelerated life model's use stress outside the tested ones: ``parts``,
 // one phrase per stress ("20 kV is well below the tested 30–36 kV");
 // ``factor``: the acceleration factor, if known.

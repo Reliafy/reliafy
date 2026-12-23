@@ -453,6 +453,38 @@ def test_fraction_failed_by_the_window_and_its_difference():
     assert d["upper"] == pytest.approx(diff + half, abs=1e-12)
 
 
+def test_none_or_all_failed_by_the_window_has_exact_bounds_not_a_point():
+    """Three of three failed against none of 16: Greenwood's variance is 0 for both, but neither is certain. By hand
+    (Clopper-Pearson): none of 16 is up to 1 - 0.1^(1/16) = 13.4% (90% one-sided); three of three is at least
+    0.05^(1/3) = 36.8% and none of 16 at most 1 - 0.05^(1/16) = 17.1% (90% two-sided)."""
+    rows = [{"hours": h, "off": 0, "clean": "new"} for h in (1940.0, 2180.0, 2610.0)]
+    rows += [{"hours": 4000.0 + 100 * k, "off": 0, "clean": "old"} for k in range(12)]
+    rows += [{"hours": 5000.0, "off": 1, "clean": "old"}] * 4 + [{"hours": 900.0, "off": 1, "clean": "old"}] * 2
+    out = _run(pd.DataFrame(rows), time_column="hours", group_column="clean", censor_column="off", reference="old", tau=2610.0)
+    by = {g["group"]: g for g in out["groups"]}
+    assert (by["old"]["failed_by_tau"], by["new"]["failed_by_tau"]) == (0.0, pytest.approx(1.0))
+    assert by["old"]["failed_by_tau_exact"] and by["new"]["failed_by_tau_exact"]
+    # The two stopped at 900 h say nothing about 2,610 h: 16 units, not 18.
+    assert by["old"]["failed_by_tau_upper"] == pytest.approx(1 - 0.1 ** (1 / 16)) == pytest.approx(0.134, abs=5e-4)
+    assert by["new"]["failed_by_tau_upper"] == 1.0
+    (d,) = out["failed_by_tau_differences"]
+    low = 1 - np.hypot(1 - 0.05 ** (1 / 3), 1 - 0.05 ** (1 / 16))
+    assert (d["difference"], d["upper"]) == (pytest.approx(1.0), 1.0)
+    assert d["lower"] == pytest.approx(low) == pytest.approx(0.345, abs=1e-3)
+    # The average life within the window: every one lasted it, but fewer than all might have.
+    old = by["old"]
+    assert (old["rmst"], old["rmst_upper"]) == (pytest.approx(2610.0), pytest.approx(2610.0))
+    assert old["rmst_lower"] == pytest.approx(2610 * 0.05 ** (1 / 16))
+    (life,) = out["rmst_differences"]
+    assert life["lower"] < life["difference"] < life["upper"] and life["p_value"] is None
+    assert life["upper"] > by["new"]["rmst_upper"] - old["rmst"]
+
+
+def test_some_failed_keeps_greenwoods_bounds():
+    out = _run(_aml(), time_column="weeks", group_column="arm", censor_column="censored", tau=20.0)
+    assert not any(g["failed_by_tau_exact"] for g in out["groups"])
+
+
 # ---- ANA-NRP-31: order, pairwise tests with Holm's adjustment, trend ----------------------------
 
 def _seals():
@@ -496,6 +528,47 @@ def test_each_pair_s_log_rank_with_holm_s_adjustment():
     assert two["pairwise"] is None and two["trend"] is None and res["trend"] is None
 
 
+def test_a_pair_whose_failure_rates_swap_says_at_what_age():
+    # A fails early (falling rate), B wears out: near the same count of failures overall, so the log-rank test
+    # sees little; the Weibulls' failure rates are equal at the age worked out by hand.
+    rng = np.random.default_rng(3)
+    early, wear = 1000 * rng.weibull(0.8, 3000), 1000 * rng.weibull(2.0, 3000)
+    x = np.concatenate([early, wear])
+    df = pd.DataFrame({"t": np.minimum(x, 1000), "s": (x > 1000).astype(int), "g": ["A"] * 3000 + ["B"] * 3000})
+    out = cg.compare_groups(cg.prepare(df, time_column="t", group_column="g", censor_column="s"), unit="hours")
+    [swap] = out["swaps"]
+    assert (swap["a"], swap["b"], swap["faster_before"], swap["faster_after"]) == ("A", "B", "A", "B")
+    same_rate = 1000 * (0.8 / 2.0) ** (1 / 1.2)  # 0.8 (t/1000)^-0.2 = 2 (t/1000)
+    assert swap["at"] == pytest.approx(same_rate, rel=0.12)
+    # One group simply worse, and two groups alike: nothing swaps.
+    worse = np.concatenate([600 * rng.weibull(2.0, 500), 1000 * rng.weibull(2.0, 500)])
+    alike = 1000 * rng.weibull(2.0, 1000)
+    for lives in (worse, alike):
+        d = pd.DataFrame({"t": lives, "g": ["A"] * 500 + ["B"] * 500})
+        assert cg.compare_groups(cg.prepare(d, time_column="t", group_column="g"), unit="hours")["swaps"] == []
+
+
+def test_the_swap_is_the_log_ranks_own_sum_with_late_entry():
+    # U(t) worked out unit by unit against _swaps' quick count, on units first watched part-way.
+    rng = np.random.default_rng(8)
+    life = np.concatenate([100 * rng.weibull(0.7, 400), 100 * rng.weibull(2.5, 400)])
+    tl = np.where(np.arange(800) % 2 == 0, 0.0, 20.0)
+    keep = life > tl
+    x, tl, lab, n = life[keep], tl[keep], np.repeat(["A", "B"], 400)[keep], np.ones(int(keep.sum()))
+    c = np.zeros(x.size, dtype=int)
+    [swap] = cg._swaps(x, c, n, lab, ["A", "B"], tl)
+    u, best, at = 0.0, 0.0, None  # A fails faster first, so it turns back at its highest
+    for t in np.unique(x):
+        risk = (x >= t) & (tl < t)
+        if not ((lab == "A") & risk).any() or not ((lab == "B") & risk).any():
+            continue
+        died = x == t
+        u += (died & (lab == "A")).sum() - died.sum() * (risk & (lab == "A")).sum() / risk.sum()
+        if u > best + 1e-9:
+            best, at = u, t
+    assert swap["at"] == pytest.approx(at)
+
+
 def test_the_trend_test_over_number_groups():
     from backend.services import samples
 
@@ -511,3 +584,209 @@ def test_the_trend_test_over_number_groups():
     res = _run(df, time_column="minutes", group_column="kV", unit="minutes")
     t = res["trend"]
     assert t["dof"] == 1 and t["scores"] == "the group values" and t["p_value"] < 0.001
+
+
+def test_each_group_carries_the_weibull_the_fit_page_gives_its_own_rows():
+    from backend import fitting
+
+    rng = np.random.default_rng(3)
+    x = rng.weibull(1.5, 200) * 60
+    df = pd.DataFrame({"months": np.minimum(x, 24), "still_in_service": (x > 24).astype(int),
+                       "supplier": ["A"] * 100 + ["B"] * 98 + ["C"] * 2})
+    df.loc[df.supplier == "C", "still_in_service"] = 1
+    out = cg.compare_groups(cg.prepare(df, time_column="months", group_column="supplier", censor_column="still_in_service"),
+                            unit="months")
+    own = df[df.supplier == "B"]
+    fit = fitting.fit("weibull", own, {"x": "months", "c": "still_in_service"}, unit="months")
+    params = {p["name"]: p for p in fit["params"]}
+    got = {g["group"]: g["weibull"] for g in out["groups"]}
+    assert got["B"]["beta"] == pytest.approx(params["beta"]["value"], rel=1e-6)
+    assert got["B"]["alpha_ci"] == pytest.approx(params["alpha"]["ci"], rel=1e-6)
+    b10 = next(b for b in fit["life"]["b_lives"] if b["label"] == "B10")
+    assert (got["B"]["b10"], got["B"]["b10_lower"]) == pytest.approx((b10["value"], b10["lower"]), rel=1e-6)
+    assert got["C"] == {"reason": "needs at least 2 failures"}
+
+
+def test_still_in_service_is_read_as_running_not_as_every_row_failed():
+    df = pd.DataFrame({"months_in_service": [3.0, 9.0, 24.0, 24.0, 5.0, 24.0], "still_in_service": [0, 0, 1, 1, 0, 1],
+                       "supplier": list("AAABBB")})
+    col, note, invert = cg.auto_status(df, time_column="months_in_service", group_column="supplier", censor_column=None,
+                                       cause_column=None)
+    assert (col, invert) == ("still_in_service", False) and "still running" in note
+    back = df.rename(columns={"still_in_service": "Returned"})
+    assert cg.auto_status(back, time_column="months_in_service", group_column="supplier", censor_column=None,
+                          cause_column=None)[::2] == ("Returned", True)
+    # Whole years, all 1 or 2, are a time.
+    years = pd.DataFrame({"hours": [1.5, 2.5, 3.5, 4.5], "years_in_service": [1, 2, 1, 2], "site": list("AABB")})
+    assert cg.auto_status(years, time_column="hours", group_column="site", censor_column=None, cause_column=None)[0] is None
+
+
+def test_a_dataset_for_each_group_keeps_the_reading_and_is_made_once(client):
+    client.act_as("user-a")
+    csv = "supplier,months,still_in_service\n" + "".join(f"{'AB'[i % 2]},{i + 1},{i % 3 // 2}\n" for i in range(12))
+    ds = client.post("/api/datasets/paste", json={
+        "name": "Controllers", "content": csv, "reading": {"x": "months", "c": "still_in_service", "unit": "Months", "z": ["supplier"]}}).json()
+    url = f"/api/datasets/{ds['id']}/by-group"
+    out = client.post(url, json={"column": "supplier"}).json()
+    assert [(d["name"], d["n_rows"]) for d in out["datasets"]] == [("Controllers – A", 6), ("Controllers – B", 6)]
+    part = client.get(f"/api/datasets/{out['datasets'][0]['id']}").json()
+    assert (part["reading"]["x"], part["reading"]["c"], part["reading"].get("z") or []) == ("months", "still_in_service", [])
+    again = client.post(url, json={"column": "supplier"}).json()
+    assert [d.get("reused") for d in again["datasets"]] == [True, True]
+    assert client.post(url, json={"column": "nope"}).status_code == 422
+    client.act_as("user-b")
+    assert client.post(url, json={"column": "supplier"}).status_code == 404
+
+
+# ---- units that entered late, and rows that stand for several units ------------------------
+
+def _late(seed=7, size=240) -> pd.DataFrame:
+    """Two makes whose units were already in service when the records began: true lives, an entry age
+    each had survived to, and a last look."""
+    rng = np.random.default_rng(seed)
+    make = np.repeat(["A", "B"], size)
+    life = np.where(make == "A", 100, 130) * rng.weibull(2.0, 2 * size)
+    entry = rng.uniform(0, 80, 2 * size) * (rng.random(2 * size) < 0.8)
+    seen = life > entry
+    end = entry + rng.uniform(20, 80, 2 * size)
+    x, failed = np.minimum(life, end), (life <= end).astype(int)
+    df = pd.DataFrame({"make": make, "entry_age": entry.round(3), "exit_age": x.round(3), "failed": failed})[seen]
+    return df.reset_index(drop=True)
+
+
+def _by_hand(x, c, tl, lab, a, b):
+    """The two-sample log-rank with late-entry risk sets, summed over the failure times."""
+    o_e = v = 0.0
+    for t in np.unique(x[c == 0]):
+        risk, died = (x >= t) & (tl < t), (x == t) & (c == 0)
+        r, d, ra = risk.sum(), died.sum(), (risk & (lab == a)).sum()
+        if r > 1:
+            o_e += (died & (lab == a)).sum() - d * ra / r
+            v += d * (r - d) / (r - 1) * (ra / r) * (1 - ra / r)
+    return o_e**2 / v
+
+
+def test_units_that_entered_late_are_at_risk_only_from_then_on():
+    df = _late()
+    kw = dict(time_column="exit_age", group_column="make", censor_column="failed", c_invert=True)
+    res = cg.compare_groups(cg.prepare(df, entry_column="entry_age", **kw), unit="days")
+    x, c, tl = df["exit_age"].to_numpy(), 1 - df["failed"].to_numpy(), df["entry_age"].to_numpy()
+    assert res["logrank"]["statistic"] == pytest.approx(_by_hand(x, c, tl, df["make"].to_numpy(), "A", "B"), rel=1e-9)
+    # Each group's Weibull is the fit page's, late entry and all, near the lives drawn (shape 2, 100 and 130).
+    a, b = res["groups"]
+    fit = sp.Weibull.fit(x[df["make"] == "A"], c=c[df["make"] == "A"], tl=tl[df["make"] == "A"])
+    assert a["weibull"]["beta"] == pytest.approx(fit.params[1], rel=1e-4)
+    assert a["weibull"]["alpha"] == pytest.approx(100, rel=0.1) and b["weibull"]["alpha"] == pytest.approx(130, rel=0.12)
+    # Read as new units, the ages nobody saw count as survived: the lives come out longer.
+    new = cg.compare_groups(cg.prepare(df, **kw), unit="days")
+    assert new["groups"][0]["weibull"]["beta"] > a["weibull"]["beta"] * 1.1
+    assert res["read_as"]["entry_column"] == "entry_age" and res["read_as"]["entered_late"] == int((tl > 0).sum())
+    # Failures over the time watched, with exact bounds.
+    rows = df["make"] == "A"
+    watched, r = float((x - tl)[rows].sum()), int(df["failed"][rows].sum())
+    from scipy.stats import chi2
+    assert a["rate"]["watched"] == pytest.approx(watched) and a["rate"]["value"] == pytest.approx(r / watched)
+    assert a["rate"]["ci"] == pytest.approx([chi2.ppf(0.05, 2 * r) / 2 / watched, chi2.ppf(0.95, 2 * r + 2) / 2 / watched])
+
+
+def test_late_entry_in_pairs_the_trend_and_the_notes():
+    df = _late()
+    df["level"] = np.where(df["make"] == "A", 2, 1)
+    df.loc[df.index[::3], "level"] = 3
+    df.loc[df["level"] == 3, "entry_age"] = np.minimum(df["entry_age"], df["exit_age"] - 1).clip(lower=2.0)
+    df = df[df["exit_age"] > df["entry_age"]]
+    res = cg.compare_groups(cg.prepare(df, time_column="exit_age", group_column="level", censor_column="failed",
+                                       c_invert=True, entry_column="entry_age"), unit="days")
+    x, c, tl, lab = df["exit_age"].to_numpy(), 1 - df["failed"].to_numpy(), df["entry_age"].to_numpy(), df["level"].to_numpy()
+    pair = next(p for p in res["pairwise"]["pairs"] if (p["a"], p["b"]) == ("1", "2"))
+    two = lab != 3
+    assert pair["statistic"] == pytest.approx(_by_hand(x[two], c[two], tl[two], lab[two], 1, 2), rel=1e-9)
+    # With two groups the trend test is the log-rank test, late entry included.
+    trend = cg._trend_test(x[two], c[two], np.ones(two.sum()), lab[two].astype(str), {"1": 1.0, "2": 2.0}, tl[two])
+    assert trend["statistic"] == pytest.approx(pair["statistic"], rel=1e-9)
+    assert any("Nobody in group '3' was watched before 2 days" in n for n in res["notes"])
+
+
+def test_an_entry_age_that_cant_be_is_named_by_its_row():
+    kw = dict(time_column="t", group_column="g", entry_column="from")
+    df = pd.DataFrame({"t": [5, 6, 7, 8], "g": ["a", "a", "b", "b"], "from": [0, 6, None, 9]})
+    with pytest.raises(CompareGroupsError, match=r"2 rows have an age first watched \(Entry age column 'from'\) .* rows 2, 4"):
+        cg.prepare(df, **kw)
+    with pytest.raises(CompareGroupsError, match="found: soon"):
+        cg.prepare(df.assign(**{"from": [0, "soon", None, 1]}), **kw)
+    # Blank is watched from new; a mode column's Gray's test says why it isn't given.
+    df = pd.DataFrame({"t": [5, 6, 7, 8], "g": ["a", "a", "b", "b"], "from": [0, 1, None, 2], "mode": ["w", "s", "w", None]})
+    gray = cg.compare_groups(cg.prepare(df, cause_column="mode", **kw))["competing_risks"]
+    assert gray["available"] is False and "watched from new" in gray["reason"]
+
+
+def test_the_dataset_s_own_entry_and_count_columns_are_used_unless_turned_off(client):
+    df = _late()
+    client.act_as("user-a")
+    did = client.post("/api/datasets/paste", json={"name": "Drives", "content": df.assign(count=2).to_csv(index=False)}).json()["id"]
+    body = {"time_column": "exit_age", "group_column": "make", "censor_column": "failed", "c_invert": True, "unit": "days"}
+    res = client.post(f"/api/datasets/{did}/compare-groups", json=body).json()
+    assert res["read_as"]["entry_column"] == "entry_age" and res["read_as"]["count_column"] == "count"
+    assert res["groups"][0]["units"] == 2 * int((df["make"] == "A").sum())
+    off = client.post(f"/api/datasets/{did}/compare-groups", json={**body, "entry_column": "", "count_column": ""}).json()
+    assert off["read_as"]["entry_column"] is None and off["read_as"]["count_column"] is None
+    assert off["groups"][0]["units"] == int((df["make"] == "A").sum())
+    # Counting every unit from new halves a rate, so the answer says how many units entered late; nothing is said
+    # when the entry ages are used, or for data with none.
+    assert res["read_as"].get("entry_set_aside") is None
+    assert off["read_as"]["entry_set_aside"] == {"column": "entry_age", "entered_late": 2 * int((df["entry_age"] > 0).sum())}
+    plain = client.post("/api/datasets/paste", json={"name": "New", "content": df.drop(columns="entry_age").to_csv(index=False)}).json()["id"]
+    assert client.post(f"/api/datasets/{plain}/compare-groups", json={**body, "entry_column": ""}).json()["read_as"].get("entry_set_aside") is None
+
+
+def test_the_profile_gives_a_status_s_units_by_the_count_column(client):
+    """The settings' "Read as" counts units, as the answer does, not the file's rows."""
+    client.act_as("user-a")
+    did = client.post("/api/datasets/paste", json={"name": "Grouped", "content":
+                      "age,failed,units,make\n100,1,3,A\n200,0,40,A\n150,1,2,B\n220,0,55,B\n"}).json()["id"]
+    profile = client.get(f"/api/datasets/{did}").json()["profile"]
+    assert profile["values"]["failed"] == {"0": 2, "1": 2}
+    assert profile["value_totals"]["failed"]["units"] == {"0": 95, "1": 5}
+
+
+def test_a_reading_s_columns_are_used_only_with_its_own_time():
+    r = {"x": "exit", "tl": "entry", "n": "qty"}
+    ask = lambda reading, **k: cg.read_as_the_data_is(reading, **{"time_column": "exit", "group_column": "make",  # noqa: E731
+                                                                  "count_column": None, "entry_column": None, **k})
+    assert ask(r) == ("qty", "entry")
+    assert ask(r, time_column="cycles") == (None, None)  # another clock: its entry age isn't known
+    assert ask(r, group_column="entry") == ("qty", None)
+    assert ask(r, entry_column="", count_column="") == (None, None)
+    assert ask(r, entry_column="other") == ("qty", "other")
+    # Start and stop rows: each stretch counts from its start.
+    assert ask({"i": "pump", "xl": "start", "xr": "stop"}, time_column="stop") == (None, "start")
+    assert ask(None) == (None, None)
+
+
+def test_mcp_compare_groups_takes_entry_ages(mcp_env):
+    from backend.tests.test_mcp import _call, _ok
+
+    tok, df = mcp_env.token["user-a"], _late()
+    want = cg.compare_groups(cg.prepare(df, time_column="exit_age", group_column="make", censor_column="failed", c_invert=True,
+                                        entry_column="entry_age"))["logrank"]["statistic"]
+    out = _ok(_call(tok, "analyse", {"action": "compare_groups", "data": df["exit_age"].tolist(), "group": df["make"].tolist(),
+                                     "censored": (1 - df["failed"]).tolist(), "trunc_left": df["entry_age"].tolist()}))
+    assert out["logrank"]["statistic"] == pytest.approx(want, rel=1e-6)
+
+
+def test_a_status_word_s_meaning_comes_from_the_dataset_s_own_reading():
+    """“changed at shutdown” was said to mean still running as the data came in: a comparison doesn't ask again."""
+    df = pd.DataFrame({"hours": [100.0, 200.0, 300.0, 400.0, 150.0, 250.0], "clean": ["old", "old", "old", "new", "new", "new"],
+                       "ended": ["failed", "changed at shutdown", "failed", "failed", "still running", "failed"]})
+    ask = dict(time_column="hours", group_column="clean")
+    with pytest.raises(cg.CompareGroupsError, match="changed at shutdown"):
+        cg.from_dataset(df, None, **ask, censor_column="ended")
+    said = {"x": "hours", "c": "ended", "c_map": {"failed": 0, "still running": 1, "changed at shutdown": 1}}
+    for more in ({}, {"censor_column": "ended"}):
+        assert cg.from_dataset(df, said, **ask, **more)["c"].tolist() == [0, 1, 0, 0, 1, 0]
+    # A 0/1 column the reading says is 1 = failed, not named by the caller either.
+    flags = df.assign(ended=[1, 0, 1, 1, 0, 1])
+    assert cg.from_dataset(flags, {"x": "hours", "c": "ended", "c_invert": True}, **ask)["c"].tolist() == [0, 1, 0, 0, 1, 0]
+    # What the caller says still wins.
+    mine = {"failed": 0, "still running": 1, "changed at shutdown": 0}
+    assert cg.from_dataset(df, said, **ask, censor_column="ended", c_map=mine)["c"].tolist() == [0, 0, 0, 0, 1, 0]

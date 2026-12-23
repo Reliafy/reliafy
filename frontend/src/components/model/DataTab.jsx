@@ -3,6 +3,8 @@
 // options, the notes that used to sit under "Details") and every parameter
 // with its interval.
 import { extraParamView } from "../../paramLabels.js";
+import { modelRateReadings } from "../../constantRate.js";
+import { everyParameter } from "../../correlatedLives.js";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import CiNote from "../CiNote.jsx";
@@ -13,8 +15,9 @@ import Panel from "../Panel.jsx";
 import { getDataset } from "../../api.js";
 import { formatCount, formatNumber, formatPercent } from "../../format.js";
 import { bestFitSentence, compareRows } from "../../lifeResults.js";
-import { dataWords, intervalLevel, ratioSign } from "../../modelFrame.js";
+import { dataWords, intervalLevel, lifeFactorFact, ratioSign } from "../../modelFrame.js";
 import { ciPct, levelPct } from "../../levels.js";
+import { failedValues } from "../../datasetReading.js";
 import { unitInText } from "../unitText.js";
 import { fmtP } from "../RegressionChecks.jsx";
 import Loading from "../ui/Loading.jsx";
@@ -83,7 +86,8 @@ function howWords(result) {
       break;
     default:
   }
-  if (result.params_only) out.push("Made from parameters, not fitted to data: the functions and life figures work, but there's nothing to check it against.");
+  if (result.rate_evidence) out.push(`A constant rate: the failures over the total running time. ${result.ci_note || ""}`.trim());
+  else if (result.params_only) out.push("Made from parameters, not fitted to data: the functions and life figures work, but there's nothing to check it against.");
   if (result.tvc) {
     const t = result.tvc;
     out.push(`Each item's covariates follow its rows (${t.layout === "timeline" ? "timeline rows" : "start and stop rows"}).`);
@@ -92,6 +96,13 @@ function howWords(result) {
 }
 
 function Counts({ result, split, datasetId }) {
+  const [name, setName] = useState(null);
+  useEffect(() => {
+    if (!datasetId) return undefined;
+    let live = true;
+    getDataset(datasetId).then((d) => live && setName(d.name || null)).catch(() => {}); // the link stays
+    return () => { live = false; };
+  }, [datasetId]);
   const s = split || result.split;
   const rows = [];
   if (result.tvc) {
@@ -101,13 +112,16 @@ function Counts({ result, split, datasetId }) {
     if (s.running) rows.push(["Still running", s.running]);
     if (s.other) rows.push(["Other censored", s.other]);
   }
+  if (result.rate_evidence) rows.push(["Failures", result.rate_evidence.r], ["Total running time", result.rate_evidence.T]);
   if (result.n != null) rows.push(["Observations", result.n]);
   if (result.frailty) rows.push([`Groups (${result.frailty.group_column})`, result.frailty.n_groups]);
   return (
     <Panel mode="inline" compact className="mf-flex-none" title="What it was fitted to"
            aside={datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
            facts={[
+             name && { key: "dataset", label: "Dataset", value: name },
              ...rows.filter(([, v]) => v != null).map(([k, v]) => ({ key: k, label: k, value: formatCount(Number(v)) })),
+             failedValues(result.options) && { key: "failed-values", label: "Status read as", value: failedValues(result.options) },
              result.unit && { key: "unit", label: "Time unit", value: unitInText(result.unit) },
            ]}>
       {!rows.length && <p className="text-muted sm mf-pad">{result.params_only ? "No data: made from parameters." : dataWords(result, s) || "—"}</p>}
@@ -135,11 +149,13 @@ export function DatasetRows({ datasetId }) {
   );
 }
 
-function FailuresTable({ result }) {
+function FailuresTable({ result, split = null }) {
   const e = result.plot?.empirical;
+  // One row for each time: failures at the same time share it.
+  const failed = Number((split || result.split)?.failed);
   const u = result.unit ? ` (${unitInText(result.unit)})` : "";
   return (
-    <ScrollCard title="The failures" sub={`${e.x.length} · fraction failed by each, from the data (${e.method}) and the model`}>
+    <ScrollCard title="The failures" sub={`${failed > e.x.length ? `${formatCount(failed)} at ${formatCount(e.x.length)} times` : e.x.length} · fraction failed by each, from the data (${e.method}) and the model`}>
       <table className="table table-compact">
         <thead><tr><th>Time{u}</th><th className="mf-num">Data</th><th className="mf-num">Model</th></tr></thead>
         <tbody>
@@ -261,7 +277,7 @@ function Parameters({ result }) {
       </ScrollCard>
     );
   }
-  const params = result.params || [];
+  const params = result.kind === "correlated_lives" ? everyParameter(result) : result.params || [];
   const extra = result.extra_params || [];
   const coefs = result.coefficients || [];
   if (!params.length && !extra.length && !coefs.length) {
@@ -272,6 +288,7 @@ function Parameters({ result }) {
     );
   }
   const lv = intervalLevel(result);
+  const factor = lifeFactorFact(result);
   // A regression's standard errors and Wald p-values, where the fit gives them.
   const showSe = !lv.credible && [...params, ...coefs].some((p) => p.se != null);
   const showP = coefs.some((c) => c.p != null);
@@ -293,10 +310,16 @@ function Parameters({ result }) {
             const v = paramView(result.kind === "regression" ? base : result, p);
             return <tr key={p.name}><td>{v.label}</td><td className="mf-num">{formatNumber(p.value, { sig: 4 })}</td>{se(p)}<td className="mf-num">{v.ci || "—"}</td>{pCell(null)}</tr>;
           })}
+          {modelRateReadings(result).map((q) => (
+            <tr key={q.key}><td>{q.label}</td><td className="mf-num">{q.value}</td>{se({})}<td className="mf-num">{q.ci || "—"}</td>{pCell(null)}</tr>
+          ))}
           {extra.map((p) => {
             const v = extraParamView(p.name, p.value, result.unit, (x) => formatNumber(x, { sig: 4 }), p.ci);
             return <tr key={p.name}><td>{v.label}</td><td className="mf-num">{v.value}</td>{se(p)}<td className="mf-num">{v.ci || "—"}</td>{pCell(null)}</tr>;
           })}
+          {factor && (
+            <tr><td>{factor.label}</td><td className="mf-num">{factor.value}</td>{se({})}<td className="mf-num">—</td>{pCell(null)}</tr>
+          )}
           {coefs.map((c) => (
             <tr key={`c-${c.name}`}>
               <td>{c.name}{c.covariate_unit ? <span className="text-muted sm"> (per {c.covariate_unit})</span> : null}</td>
@@ -310,7 +333,7 @@ function Parameters({ result }) {
       </table>
       {lv.credible || result.method === "library"
         ? result.ci_note && <p className="param-ci-note text-muted xs">{result.ci_note}</p>
-        : <CiNote params={params} note={result.ci_note} level={lv.label} />}
+        : <CiNote params={params} note={result.ci_note} level={lv.label} exact={result.bounds_method?.id === "chi_square"} />}
     </ScrollCard>
   );
 }
@@ -337,7 +360,7 @@ function GroupFrailties({ frailty }) {
 export default function DataTab({ result, split, datasetId = null }) {
   const notes = howWords(result);
   let table = null;
-  if (result.plot?.empirical) table = <FailuresTable result={result} />;
+  if (result.plot?.empirical) table = <FailuresTable result={result} split={split} />;
   else if (result.estimate?.x?.length) table = <LifeTable result={result} />;
   else if (result.counts?.k?.length) table = <CountsTable result={result} />;
   else if (datasetId) table = <DatasetRows datasetId={datasetId} />;

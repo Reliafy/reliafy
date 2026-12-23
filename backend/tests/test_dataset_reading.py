@@ -70,6 +70,16 @@ def test_the_guess_on_a_plant_sheet_and_its_z_guard():
                              "Z: Equipment class, Load, Site · not used: ID, Remarks")
 
 
+def test_a_column_that_counts_the_rows_is_not_a_covariate():
+    from backend.services import dataset_reading as dr
+
+    fact = {"name": "defect", "dtype": "int64", "n_unique": 85, "whole": True, "sample": 1}
+    assert dr.not_used_reason(fact, 85) == "a row number"
+    assert dr.not_used_reason({**fact, "sample": 40}, 85) is None
+    assert dr.not_used_reason({**fact, "n_unique": 12}, 85) is None
+    assert dr.not_used_reason({**fact, "whole": False, "dtype": "float64"}, 85) is None
+
+
 def test_normalize_checks_roles_against_the_columns():
     from backend.services import dataset_reading as dr
 
@@ -330,6 +340,9 @@ def test_a_status_column_needs_both_meanings_unless_its_header_says_status():
     assert c_of("Equipment state", ["Operating", "Operating"]) == ""
     assert c_of("Operating state", ["Running", "Running"]) == ""
     # A header that plainly says status keeps a one-sided column.
+    # A test's result reads as one too, by its words; a column of measured results doesn't.
+    assert c_of("result", ["passed", "found failed", "Pass"]) == "result"
+    assert c_of("Result", ["passed", "passed"]) == "" and c_of("result", ["12.5", "13.1"]) == ""
     assert c_of("Status", ["Failed", "Failed"]) == "Status"
     assert c_of("Status", ["Running", "Running"]) == "Status"
 
@@ -367,3 +380,76 @@ def test_mcp_fit_counts_status_words_the_fit_reads_itself(env):
                                               "censor_column": "State", "distribution": "weibull",
                                               "unit": "hours"}))
     assert fit["censoring"]["n_failed"] == 24 and fit["censoring"]["n_right_censored"] == 16
+
+
+def test_a_reading_for_one_fit_never_becomes_the_datasets(web):
+    """A sample read another way "for this fit only" went from 50 failed to 15 once that fit was saved."""
+    client, db = web
+    d = _upload(client, {"name": "Pumps"}).json()
+    db.datasets.update_one({"_id": d["id"]}, {"$unset": {"reading": ""}})
+
+    def fit(name, **form):
+        r = client.post("/api/models", data={"name": name, "distribution": "weibull", "dataset_id": d["id"], "x": "Age (h)",
+                                             "c": "Status", "c_map": json.dumps({"Failed": 0, "Running": 0}), **form})
+        assert r.status_code == 200, r.text
+
+    def source():
+        listed = next(x for x in client.get("/api/datasets").json()["datasets"] if x["id"] == d["id"])
+        return client.get(f"/api/datasets/{d['id']}").json()["reading_source"], listed["summary"]
+
+    before = source()
+    assert before[0] == "guessed"
+    fit("Once", reading_once="true")
+    assert source() == before
+    # Someone else's dataset (a sample, a view-only share): the reader's own models say nothing about it.
+    owner = db.datasets.find_one({"_id": d["id"]})["owner_id"]
+    fit("Theirs")
+    db.models.update_one({"name": "Theirs"}, {"$set": {"owner_id": "someone-else"}})
+    from backend.services import dataset_reading
+    from backend.services.data import datasets as datasets_service
+    ds = datasets_service.get_dataset(db, d["id"], owner_id=owner)
+    models = datasets_service.models_for_dataset(db, d["id"], [owner, "someone-else"])
+    assert {m.name for m in models} == {"Once", "Theirs"}
+    assert dataset_reading.last_model_mapping(models, ds.columns, owner) is None
+    # The owner's own fit, read as the dataset's: as before.
+    db.models.update_one({"name": "Theirs"}, {"$set": {"owner_id": owner}})
+    assert source()[0] == "last_model"
+
+
+def test_a_calendar_year_is_when_not_how_long():
+    """A register of install and replaced years: no year is read as an age (a pump would have lived 1,998 years)."""
+    from backend import fitting
+    from backend.services import dataset_reading as dr
+
+    r = dr.guess_for_bytes(b"position,site,install_year,replaced_year\nPS-01,North,2003,2021\nPS-01,North,2021,\n"
+                           b"PS-02,South,1998,2015\n")
+    assert r["x"] == "" and r["xl"] == "" and r["i"] == "position"
+    assert r["not_used"] == ["install_year", "replaced_year"] and r["z"] == ["site"]
+    # With an age beside them, the age is the time.
+    aged = dr.guess_for_bytes(b"pump,install_year,age_years,failed\nA,1998,14,1\nB,2003,21,0\nC,2001,9,1\n")
+    assert (aged["x"], aged["unit"]) == ("age_years", "Years") and "install_year" in aged["not_used"]
+    # Readings by survey year: the item and the value are read, and the time waits for an age.
+    wall = dr.guess_for_bytes(b"unit,survey_year,thickness_mm\nSP-01,2016,11.86\nSP-01,2020,11.14\nSP-02,2016,11.9\nSP-02,2020,11.5\n")
+    assert (wall["i"], wall["m"], wall["x"]) == ("unit", "thickness_mm", "")
+    import pandas as pd
+    held = lambda name, *v: fitting.calendar_years(name, pd.Series(v))  # noqa: E731
+    assert held("Installed", 1998, 2003) and held("SurveyYear", 2016.0, None)
+    assert not held("hours", 1998, 2003) and not held("age_years", 1998) and not held("install_year", 98, 3)
+
+
+def test_a_table_of_readings_is_read_by_what_it_shares_with_the_life_data():
+    """The unit is the column both tables have, the value the one number left: neither needs a known name."""
+    from backend import fitting
+    from backend.services import dataset_reading as dr
+
+    rows = [f"GB-{i:02d},{t},{10 + i + t / 200:.1f}" for i in range(1, 13) for t in (500, 1500, 2500)]
+    preview = fitting.preview(("gearbox,hours,vibration\n" + "\n".join(rows)).encode(), distinct=True)
+    life = {"i": "gearbox", "x": "hours", "c": "status"}
+    got = dr.guess_measurements(preview, life, ["gearbox", "hours", "status"])
+    assert (got["i"], got["x"], got["m"], got["source"]) == ("gearbox", "hours", "vibration", "guessed")
+    # The life data's item not picked yet: the text column in both.
+    assert dr.guess_measurements(preview, {"i": ""}, ["gearbox", "hours", "status"])["i"] == "gearbox"
+    # Two numbers left: which one is the reading is for the reader to say.
+    two = fitting.preview(("gearbox,hours,vibration,oil\n" + "\n".join(r + ",3.5" if i % 2 else r + ",4.5"
+                           for i, r in enumerate(rows))).encode(), distinct=True)
+    assert dr.guess_measurements(two, life, ["gearbox", "hours", "status"])["m"] == ""

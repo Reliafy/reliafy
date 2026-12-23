@@ -77,5 +77,6 @@ test("what a next date rests on, to follow the date", () => {
     "from its running-hours readings, about 3.66 h a day (no duty set)");
   assert.equal(dueBasisText({ next: { on: null, basis: null, why: "No record" } }), null);
   assert.equal(dueBasisText({ next_due: "2027-01-01" }), null);
+  assert.equal(dueBasisText({ next_due: "2027-01-01", next: { on: null, counted: "2027-01-01" } }), "counted from the day it was added");
   assert.equal(dueBasisText(null), null);
 });

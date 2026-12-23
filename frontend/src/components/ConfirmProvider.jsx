@@ -32,6 +32,8 @@ import Loading from "./ui/Loading.jsx";
 // dry run), `load` (and `loadingLabel`) fills those in once the dialog is open;
 // `blocked` in its answer, or a refusal, keeps the button greyed with the reason.
 // `typeToConfirm` ({label, value}): the button waits for the name typed exactly.
+// `other` ({label, value}): a third button, the way that loses nothing ("Save…"); the dialog
+// resolves to its value.
 const ConfirmContext = createContext(null);
 
 export function useConfirm() {
@@ -264,6 +266,15 @@ function ConfirmDialog({ request: asked, onAnswer }) {
             >
               {busy ? request.pendingLabel : request.confirmLabel}
             </button>
+            {request.other && (
+              <button type="button" className={buttonClass("primary") || undefined} disabled={busy} onClick={() => {
+                if (answered.current) return;
+                answered.current = true;
+                onAnswer(request.other.value);
+              }}>
+                {request.other.label}
+              </button>
+            )}
           </div>
         </div>
       </form>

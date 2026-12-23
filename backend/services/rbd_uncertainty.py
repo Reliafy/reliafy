@@ -33,6 +33,10 @@ own), and each draw is the plain distribution that draw's life at the block's ra
 is in hours (``two_clocks.as_distribution``): the band carries the uncertainty in
 ``k`` as well as in the life.
 
+A block on a saved constant rate (exponential) fit draws it from the exact chi-square bounds the
+model's own page gives (``exact_exponential.RateSpread``), not from the covariance, whose bounds are
+too narrow with few failures: four failures put the lower end 29% too high.
+
 A saved model from a library rate record (NRC/INL) has no fit to draw from:
 its source gives the failure rate as a gamma (or lognormal) across plants, and
 each draw takes its rate from that (``rate_draws``); the block says so.
@@ -82,6 +86,7 @@ from typing import Any, Callable, Optional
 
 import numpy as np
 
+from backend import exact_exponential
 from backend.fitting import DISTRIBUTIONS
 from backend.levels import LIFE_BOUND
 from backend.services import rbd_analysis as ra, rbd_one_shot
@@ -350,6 +355,12 @@ class _Collector:
             draws = rate_draws(rate, self.n_draws, rng)
             if draws is not None:
                 return _SavedDraws(model_id, live, [[float(v)] for v in draws], from_source=True)
+        exact = exact_exponential.life_data(live)
+        if exact:
+            # A constant rate: drawn so that a block alone gets its model's own exact (chi-square) bounds.
+            rng = np.random.default_rng([self.seed, zlib.crc32(model_id.encode())])
+            return _SavedDraws(model_id, live,
+                               [[float(v)] for v in exact_exponential.RateSpread(exact).draws(self.n_draws, rng)])
         from backend.fitting import _covariance_of
 
         if _covariance_of(live) is None:
@@ -542,8 +553,9 @@ def _draw_graph(
                 collector.fixed.append({"id": nid, "label": label, "reason": f"{_LOADSHARE} ({got})"})
                 continue
             refits[ls_id] = got
-            drawn[nid] = [ra._node_reliability(node, None, set(), _resolver_at(resolve_model, refits, i),
-                                               covariates)[0] for i in range(n)]
+            with ra.in_unit(graph.get("unit")):
+                drawn[nid] = [ra._node_reliability(node, None, set(), _resolver_at(resolve_model, refits, i),
+                                                   covariates)[0] for i in range(n)]
             collector.uncertain.append({"id": nid, "label": label,
                                         "models": [ls_model.get("name") or "saved load-life model"],
                                         "model_ids": [ls_id], "kind": CONFIDENCE})

@@ -121,7 +121,7 @@ def test_reliability_at_a_time_gets_its_one_sided_lower_bound(result, package):
 
 
 def test_the_reliability_curve_carries_its_one_sided_lower_bound(result):
-    """The R(t) answer the Calculator states (Evaluate at t) takes the one-sided lower bound along the
+    """The R(t) answer the Calculator states (Running time) takes the one-sided lower bound along the
     curve, ``sf_bound``: the draws' 10th percentile, the 80% two-sided band's lower end; the band drawn
     stays 90% two-sided."""
     band = result["band"]

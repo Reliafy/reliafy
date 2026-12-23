@@ -393,7 +393,7 @@ def test_over_the_routes_with_the_excel_export(api):  # noqa: F811
     row = dict(zip(header, [c.value for c in ws[2]]))
     assert row["Failure mode"] == "Bearing seizure" and row["Functional failure"] is None  # directly under the function
     assert (row["Severity"], row["Occurrence"], row["Detection"], row["RPN"], row["Action priority"]) == (9, 4, 6, 216, "High")
-    assert row["Mode criticality"] == pytest.approx(1.2e-3) and row["Severity class"] == "I" and row["Effects"] == "Pump stops"
+    assert row["Mode criticality"] == 0.0012 and row["Severity class"] == "I" and row["Effects"] == "Pump stops"
     assert api.get(f"{M}/positions/nope/fmea.xlsx").status_code == 404
     assert api.get(f"{M}/positions/{plant['id']}/fmea.xlsx?scope=nope").status_code == 422
 

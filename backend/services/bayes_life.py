@@ -169,8 +169,9 @@ def about(value: float, low: float, high: float, positive: bool = True):
 
 
 def widened(low: float, high: float, built: tuple[float, float]) -> bool:
-    """Whether the range built (``about``) is wider than the one said, beyond rounding."""
-    return abs(built[0] - low) > 1e-3 * abs(low or 1) or abs(built[1] - high) > 1e-3 * abs(high or 1)
+    """Whether the range built (``about``) reads as wider than the one said: 1.58 to 3.063 is
+    1.58 to 3.06 in words, so there's nothing to say."""
+    return num(built[0]) != num(low) or num(built[1]) != num(high)
 
 
 def belief_note(base: dict) -> str:
@@ -555,6 +556,19 @@ def chance_at_least(model, p: float, life: float) -> float | None:
     return _f(float((w[ok] * (vals[ok] >= float(life))).sum() / w[ok].sum()))
 
 
+def prior_failures(dist_id: str, prior: list[dict]) -> float | None:
+    """What an exponential's prior weighs, as the failures that would tell as much: a rate from ``n``
+    failures is uncertain by 1/√n on the log scale, so ``n`` is one over the prior's variance there.
+    None for a family with a shape, whose two parameters have no one count."""
+    row = next((p for p in prior if p["name"] == "failure_rate"), None) if dist_id == "exponential" else None
+    if not row or not (row.get("lower") or 0) > 0 or not (row.get("upper") or 0) > row["lower"]:
+        return None
+    from scipy.stats import norm
+
+    sd = math.log(row["upper"] / row["lower"]) / (2 * norm.ppf((1 + LEVEL) / 2))
+    return _f(1 / sd ** 2)
+
+
 def update(base: dict, trust: str, rows: list[dict], age: float | None = None,
            priors=None, need: float | None = None) -> tuple[Any, dict, Any]:
     """The update: (the SurPyval model or None with no data, the result for the reader, the prior).
@@ -592,6 +606,8 @@ def update(base: dict, trust: str, rows: list[dict], age: float | None = None,
                                                                           "words": "the earlier update's prior"},
         "counts": {"failures": failures, "suspensions": suspensions}, "prior": prior,
         "rows": rows, "label": label_for(base, failures, suspensions),
+        # What the prior weighs beside the data: the first thing a reviewer asks of an updated rate.
+        "prior_failures": prior_failures(dist_id, prior),
     }
     if not len(c):
         # No history: the baseline stands as given (the prior is the answer).
@@ -649,7 +665,10 @@ def update(base: dict, trust: str, rows: list[dict], age: float | None = None,
     def with_u(v):
         return f"{num(v, 3)}{(' ' + u) if u else ''}"
 
+    weighs = result["prior_failures"]
     result["words"] = (f"{result['moved']} Prior: {base['name']} ({how})."
+                       + (f" The prior weighs as much as about {num(weighs, 2)} failure{'' if weighs == 1 else 's'}; "
+                          f"the data has {failures}." if weighs else "")
                        + (f" Prior B10: {with_u(prior_b10)}." if prior_b10 is not None else "")
                        + f" Posterior B10: {with_u(b['point'])} (≥ {with_u(b['lower'])}, "
                          f"{LEVEL:.0%} one-sided credible).")
@@ -707,7 +726,7 @@ def plot_for(model, dist_id: str, x, c) -> dict | None:
     dist = DISTS[dist_id]
     try:
         plain = dist.fit(x, c)
-        data = plain.get_plot_data(heuristic="Nelson-Aalen")
+        data = fitting.plot_data(plain, "Nelson-Aalen")
         shaped = fitting._shape_plot(plain, dist)
         params = list(np.ravel(model.params))
         grid = np.asarray(data["x_model"], dtype=float)

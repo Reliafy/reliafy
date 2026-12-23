@@ -188,16 +188,21 @@ export function formatPercent(fraction, { sig } = {}) {
 // → "95.12%"; for figures shown to a precision chosen for them (a simulation's
 // tolerance, a column lined up to the same decimals). A chance short of 1 never
 // shows as "100%", nor one above 0 as "0%": it keeps more decimals until it
-// doesn't (0.999996 at 2 → "99.9996%"). ``trim`` drops trailing zeros ("12.5%").
+// doesn't (0.999996 at 2 → "99.9996%"), and one no decimals show reads "< 0.0001%". Nearer 1 than twelve
+// decimals can tell apart is rounding left by a sum, and keeps its decimals ("100.0%"). ``trim`` drops trailing zeros ("12.5%").
 // ``signed`` writes "+" or "−" before a difference (not a chance, so kept at its decimals).
 export function formatPercentDecimals(fraction, { decimals = 1, trim = false, signed = false } = {}) {
   if (fraction == null || fraction === "") return MISSING;
   const v = Number(fraction);
   if (!Number.isFinite(v)) return MISSING;
   const p = v * 100;
-  let d = Math.max(0, Math.min(12, Math.floor(decimals)));
+  const asked = Math.max(0, Math.min(12, Math.floor(decimals)));
+  let d = asked;
   const r = (n) => Math.round(Math.abs(p) * 10 ** n) / 10 ** n;
-  if (!signed && v > 0 && v < 1) while (d < 12 && (r(d) >= 100 || r(d) <= 0)) d += 1;
+  const flat = () => r(d) >= 100 || r(d) <= 0;
+  if (!signed && v > 0 && v < 1) while (d < 12 && flat()) d += 1;
+  if (!signed && v > 0 && r(d) <= 0) return "< 0.0001%"; // too small for any number of decimals (2e-32)
+  if (d > asked && flat()) d = asked;
   const text = formatDecimals(Math.abs(p), { min: trim ? 0 : d, max: d });
   const sign = text.replace(/[0.,]/g, "") === "" ? "" : p < 0 ? (signed ? "−" : "-") : signed && p > 0 ? "+" : "";
   return `${sign}${text}%`;
@@ -213,6 +218,13 @@ export function formatChance(fraction) {
   if (r >= 100 && v < 1) return ">99%";
   if (r <= 0 && v > 0) return "<1%";
   return `${r}%`;
+}
+
+// The chance an item fails, from its life model: as formatPercent, except that a model is never sure, so
+// what would round to 100% (or is 1 only because the rest is too small to store) reads ">99%".
+export function formatFailureChance(fraction) {
+  if (fraction == null || fraction === "") return MISSING;
+  return Number(fraction) >= 0.995 ? ">99%" : formatPercent(fraction);
 }
 
 // A target percentage as it was typed: 0.995 → "99.5%", 0.9999 → "99.99%"
@@ -248,9 +260,10 @@ export function formatWithUnit(v, unit, opts) {
   return `${s} ${s === "1" ? singularUnit(unit) : unit}`;
 }
 
-// A data cell for a preview table: a number with a long fraction reads at
-// four significant figures ("3.438740588637919" → "3.439"); whole numbers,
-// short decimals and text stay as they were, so ids and codes aren't touched.
+// A data cell for a preview table: as it was recorded ("13447.2"), so it can be checked against the
+// file; only a computed number's long fraction is rounded, to four figures or one place past the point
+// ("3.438740588637919" → "3.439", "13447.21234567" → "13,447.2"). Ids, codes and text aren't touched.
+const RECORDED_DIGITS = 8;
 export function formatCell(cell) {
   if (cell == null) return "";
   const text = String(cell);
@@ -258,7 +271,8 @@ export function formatCell(cell) {
   const n = Number(cell);
   if (!Number.isFinite(n) || Number.isInteger(n)) return text;
   const digits = text.replace(/e.*$/i, "").replace(/[-.\s]/g, "").replace(/^0+/, "");
-  return digits.length > 4 ? formatNumber(n, { sig: 4 }) : text;
+  if (digits.length <= RECORDED_DIGITS) return text;
+  return formatNumber(n, { sig: Math.max(4, String(Math.trunc(Math.abs(n))).length + 1) });
 }
 
 // ---------------------------------------------------------------------------
@@ -307,7 +321,8 @@ export function formatRange(lo, hi, fmt = formatNumber) {
   const [a, b] = rangeEnds(lo, hi, fmt);
   if (a == null || b == null) return MISSING;
   if (a === b) return a;
-  return /^[-−]/.test(a) || /^[-−]/.test(b) ? `${a} to ${b}` : `${a}–${b}`;
+  // A true minus, as a signed difference has beside it: a hyphen by a dash reads as neither.
+  return /^[-−]/.test(a) || /^[-−]/.test(b) ? `${a.replace(/^-/, "−")} to ${b.replace(/^-/, "−")}` : `${a}–${b}`;
 }
 
 // The level as shown: 0.9 → "90%"; a percentage (95) is read as one; anything

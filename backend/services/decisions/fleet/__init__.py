@@ -47,6 +47,7 @@ from backend.services.decisions.fleet.methods import (
 from backend.services.decisions.fleet.store import (
     create_fleet,
     delete_fleet,
+    change_model,
     duplicate_fleet,
     get_fleet,
     headline,
@@ -78,6 +79,7 @@ __all__ = [
     "compute",
     "create_fleet",
     "delete_fleet",
+    "change_model",
     "duplicate_fleet",
     "get_fleet",
     "headline",

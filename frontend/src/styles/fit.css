@@ -314,7 +314,7 @@
 .ds-flag-notice .link { font-size: inherit; }
 
 /* The Data step's selectors (ColumnMapper): one row per SurPyval input, its
-   label (x, c, n, xl, xr, tl) and plain words, then the column picker. */
+   plain name with its letter, quieter, and a line of help, then the column picker. */
 .xcn { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-3); min-width: 0; }
 .xcn-row {
   display: grid;
@@ -326,24 +326,27 @@
   min-width: 0;
 }
 .xcn-row:last-child { border-bottom: 0; padding-bottom: 0; }
-/* "More columns": the less common roles folded after x, c and n (ResultDetails). */
-.xcn > .rs-details { margin-top: 0; }
+/* "More columns": the less common roles folded after x and c (ResultDetails). */
+.xcn > .rs-details { margin-top: 0; border-top: 0; padding-top: 0; }
 .xcn > .rs-details .rs-details-body > .xcn { margin-top: 0; }
-.xcn-key { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
-.xcn-key code, .xcn-pair code, .xcn-fields > code { font-weight: 600; color: var(--text); font-size: var(--fs-14); line-height: var(--lh-14); white-space: nowrap; }
-/* A row named in words ("Stress 1", "Path"), not a column key: the body face. */
-.xcn-key .xcn-name { font-weight: 600; color: var(--text); font-size: var(--fs-14); line-height: var(--lh-14); white-space: nowrap; }
+.xcn-key { display: flex; flex-direction: column; min-width: 0; }
+.xcn-name { font-weight: 600; color: var(--text); font-size: var(--fs-14); line-height: var(--lh-14); }
+/* The letter an analyst and the API use, after the name. */
+.xcn-letter { font-weight: 400; font-size: var(--fs-13); line-height: var(--lh-13); white-space: nowrap; }
 .xcn-fields { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; }
 .xcn-pick { min-width: 0; width: 15rem; max-width: 100%; }
 .xcn-sub, .xcn-below, .xcn-row > .xcn-x-range, .xcn-note-line { grid-column: 2; min-width: 0; }
-.xcn-sub { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-.xcn-pair { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
-.xcn-pair .xcn-pick { width: 12rem; }
+.xcn-sub { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2) var(--space-3); }
+.xcn-range > .rs-details { flex: 1 1 100%; margin-top: 0; border-top: 0; padding-top: 0; }
+.xcn-range > .rs-details .fold-body { padding-left: 0; }
+/* The range's two pickers share a line where both column names fit. */
+.xcn-pairs { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); flex: 1 1 100%; min-width: 0; margin-top: var(--space-2); }
+.xcn-pair { flex: 1 1 12rem; min-width: 0; max-width: 15rem; }
+.xcn-pair .xcn-pick { width: 100%; }
 .xcn-hint { flex-basis: 100%; }
-/* A row with a labelled field (a unit, a use stress): its pickers line up with the field's box,
-   and the unit sits at the row's end. */
+/* A row with a labelled field (a unit, a use stress): its pickers line up with the field's box, or,
+   where there's no room for both, the field starts a line under them. */
 .xcn-fields:has(> .field) { align-items: flex-end; }
-.xcn-fields > .xcn-end { margin-left: auto; }
 .xcn-inline .ds-unitless { font-size: var(--fs-12); line-height: var(--lh-12); }
 .xcn-tick { display: inline-flex; align-items: center; gap: var(--space-1-5); font-size: var(--fs-13); line-height: var(--lh-13); min-height: var(--control-md); }
 .xcn-note-line { margin: 0; }
@@ -367,13 +370,15 @@
 .ds-status-compact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-width: 0; }
 .ds-status-pair { display: inline-flex; align-items: center; gap: var(--space-1-5); min-width: 0; font-size: var(--fs-13); line-height: var(--lh-13); }
 .ds-status-pair .ds-status-value { overflow-wrap: anywhere; }
+/* A long status wraps; its two-way switch never does ("0 faile d"). */
+.ds-status-pair .seg { flex: none; }
 .ds-next-why { max-width: 420px; }
 /* A phone: each row's label above its pickers. */
 @media (max-width: 720px) {
   .xcn-row { grid-template-columns: minmax(0, 1fr); }
   .xcn-sub, .xcn-below, .xcn-row > .xcn-x-range, .xcn-note-line { grid-column: 1; }
-  .xcn-pick, .xcn-pair .xcn-pick { width: 100%; }
-  .xcn-fields > .xcn-end { margin-left: 0; }
+  .xcn-pick { width: 100%; }
+  .xcn-pair { max-width: none; }
   .xcn-tick { min-height: var(--control-touch); }
 }
 
@@ -414,7 +419,7 @@
 .fit-save-cta-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
 @media (max-width: 720px) {
   .fit-save-cta > button, .unsaved-fit-actions > button, .fit-save-cta-actions > button { min-height: var(--control-touch); }
-  .fit-save-cta > button, .fit-save-cta-actions, .fit-save-cta-actions > button { width: 100%; }
+  .fit-save-cta > button, .fit-save-cta-actions, .fit-save-cta-actions > button { width: 100%; justify-content: center; }
   .ds-header-note .link { min-height: var(--control-touch); }
 }
 @media (max-width: 720px) {

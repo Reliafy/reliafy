@@ -9,7 +9,7 @@ import { ColumnChooser } from "../../components/RcmWorksheet.jsx";
 import { liveKids } from "../../treeRowMenu.js";
 import { useViewOnly } from "../../components/MaintenanceDoor.jsx";
 import { TREE_ONLY_TABS } from "../../explorerTabs.js";
-import { isDesignScope } from "../../products.js";
+import { designRev as revisionOf, isDesignScope } from "../../products.js";
 
 // What a measurement row's menu does (and `viewOnly`, `designScope` and `kids`, which the other tabs' menus read).
 export function useMeasurementActions(scope) {
@@ -19,6 +19,7 @@ export function useMeasurementActions(scope) {
   // failure reports can still be changed then).
   const viewOnly = useViewOnly({ tree: TREE_ONLY_TABS.has(tab) });
   const designScope = isDesignScope(data, root);
+  const designRev = revisionOf(data, root);
   const kids = useMemo(() => liveKids(data?.positions), [data]);
   // A measurement row's ⋯ (the Measurements tab).
   // A measurement row's details spread across the table, the tree kept (as an
@@ -32,7 +33,8 @@ export function useMeasurementActions(scope) {
   // Adding under a position (its row's menu, or the heading's "…": explorerMeasurements.js measAddActions).
   const measAdd = (r, id) => {
     const target = { kind: "position", id: r.key };
-    if (id === "add-point") setMeasModal({ kind: "add", target, preset: "condition" });
+    if (id === "add-counter") setMeasModal({ kind: "add", target, preset: "counter" });
+    else if (id === "add-point") setMeasModal({ kind: "add", target, preset: "condition" });
     else if (id === "add-setting") setMeasModal({ kind: "add", target, preset: "setting" });
     else if (id === "add-consumable") setMeasModal({ kind: "consumable", position: { id: r.key, name: r.ref.name || "(no name)" } });
     else if (id === "add-channel") setMeasModal({ kind: "channel", target });
@@ -47,7 +49,7 @@ export function useMeasurementActions(scope) {
     else if (id === "move") setMeasModal({ kind: "move", item: row.item });
     else if (id === "retire") retireMeasurement(confirm, row, (text) => { say(text); meas.load(); });
   };
-  Object.assign(scope, { viewOnly, designScope, kids, openMeas, measAdd, measAction });
+  Object.assign(scope, { viewOnly, designScope, designRev, kids, openMeas, measAdd, measAction });
 }
 
 // The Measurements tab's table.
@@ -78,7 +80,7 @@ export function buildMeasurementMenu(scope) {
   } = scope;
   // The Measurements tab's "…": add one of each kind on the position picked,
   // the columns, the CSV of everything under it; and the row picked's own
-  // (Add reading…, Edit limits…, Move…, from its details).
+  // (Record a reading…, Edit limits…, Move…, from its details).
   const exportMeas = (r) => {
     const out = [];
     const walk = (k) => {

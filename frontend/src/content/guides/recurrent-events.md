@@ -34,42 +34,41 @@ CMP-2,1400,5000
 
 Each dataset keeps how its columns are read, set when it is saved, so the fit
 asks no column questions: it shows that reading in one line at the top of the
-**Model** step, with **Change** to read the columns differently. The key columns are **i** (*which item each
-row belongs to*: this is what groups events into per-machine histories) and
-**x** (*the value at each failure, counted from new*: hours, cycles or
+**Model** step, with **Change** to read the columns differently. The key columns are **Item (i)**
+(which item each row belongs to: this is what groups events into per-machine histories) and
+**Time of each failure (x)** (counted from new: hours, cycles or
 kilometres from that system's start, not a calendar date). With no item
 column, because every row is an event of one stream (one fleet's replacements
 against cumulative fleet hours, one system's failures), tick **No item column:
-every row is one stream of events** under i: it fits as one system, with no
-column to add. The dataset page shows the same reading, with **Change**. **c** (a failure, 0,
-or the end of the record, 1), **n** (how many failures the row stands for) and
-**tl** (start of record) are there if your data has them. There is no range
-(xl to xr): a repairable fit takes each failure's own value.
+every row is one stream of events** under **Item (i)**: it fits as one system, with no
+column to add. The dataset page shows the same reading, with **Change**. **Failed or still running (c)** (a failure, 0,
+or the end of the record, 1), **How many failures (n)** (the row stands for) and
+**Observed from (tl)** (start of record) are there if your data has them. There is no
+inspection range: a repairable fit takes each failure's own value.
 
-You should also give each system's **tr** (*end of record: observed only up to
-this value*) — how long you watched
+You should also give each system's end of record, **Observed up to (tr)** — how long you watched
 it, whether or not it failed again. Without it the analysis
 can't tell the difference between a machine that stopped failing and a machine
 you stopped watching, and it will quietly read the gap as a fleet whose failures are slowing.
 The upload guesses it from names like "observed to", "records end" or "end
 of record", and the Model step says so while the reading has none. With no
 such column, enter the time in **Where the record ends** when you set the
-dataset's reading (More columns, under i), so the dataset itself carries it,
+dataset's reading (under **Item (i)**), so the dataset itself carries it,
 for example 216,000 fleet hours, and says so on its page. Every fit then
-starts from it; **When did the test end?** on the Model step can still give
+starts from it; **When did the record end?** on the Model step (as a number, or as a date where the data keeps its dates beside the days) can still give
 another end for one fit. Either way it is one value for every system (a growth
 test on one prototype that ran to 1,000 hours, say). Leave it empty only if
 the test stopped at the last failure. The
 result says which it is: *time-terminated at 1,000 hours*, or
-*failure-terminated: ended at the last failure*. A dataset
+*record ends at the last failure: failure-terminated*. A dataset
 saved before it kept a reading starts from the columns and unit its last
-repairable model used. With no **i** in the reading, the Model step says so and
+repairable model used. With no **Item (i)** in the reading, the Model step says so and
 offers **Change the reading** instead of fitting.
 
 ### Times between failures
 
-The fit reads **x** as each failure's time counted from the start, not the gap
-since the one before. When **x** is named like gaps (gap, interval, between,
+The fit reads **Time of each failure (x)** as counted from the start, not the gap
+since the one before. When that column is named like gaps (gap, interval, between,
 TBF) and its values fall within a system, the Model step asks whether it holds
 the times between failures. **Sum the gaps** saves a new dataset with the gaps
 added up within each system, in row order, and fits from it; the dataset you
@@ -80,7 +79,7 @@ uploaded stays as it is. A fit on such a column also carries a warning.
 Sometimes you never see when each failure happened, only how many were found
 at each inspection: a pump checked every few hundred hours, a fleet surveyed
 each quarter. That's **panel-count data**. Lay it out one row per inspection:
-the system (**i**), the time of the inspection (**x**) and how many failures it
+the item (**i**), the time of the inspection (**x**) and how many failures it
 found since the one before (**n**, with 0 when it found none: those rows count).
 
 ```
@@ -91,7 +90,7 @@ P02,180,1
 ```
 
 On the Model step, **How the failures are recorded** starts at **Counts at
-inspections** when the dataset's **n** has a 0 count or is named like counts
+inspections** when the dataset's **How many failures (n)** has a 0 count or is named like counts
 found (crashes, defects, found since the last one) and there's no status or end
 of record; otherwise set it yourself. Each count then covers the time since that system's previous
 inspection (from 0 at its first), and each system is watched to its last
@@ -101,6 +100,29 @@ others need each failure's time. The chart's observed curve is the panel-count
 MCF (maximum likelihood, Wellner and Zhang) with its 90% two-sided band from
 resampling the systems.
 
+#### Success or failure trials
+
+Firings, launches or starts that either work or don't are counts too: the clock is
+the number of trials. Give each block of trials one row, with the trials so far
+and the failures in that block. Columns named trials and failures are read that
+way, as counts at inspections with trials as the unit. Five versions of an igniter,
+each fired 20 times:
+
+```
+item,trials,failures
+igniter,20,8
+igniter,40,5
+igniter,60,4
+igniter,80,2
+igniter,100,2
+```
+
+Crow-AMSAA gives a shape β of 0.569 and a **Reliability, each trial** of 88.0% at
+the end of the data (78.6% to 93.3%, 90% two-sided): 1 less the failure rate per trial. In the
+calculator, **Over a window** from 140 to 160 gives 2.0 expected failures in 20:
+90.0% for the eighth version, if the fixes keep coming at the same pace. This model lets the failure rate keep falling, so it doesn't give a
+reliability the design is levelling off at.
+
 Three optional columns add more:
 
 - **failure mode** (*each failure's cause*, such as seal or bearing): the MCF of
@@ -108,7 +130,7 @@ Three optional columns add more:
   failure mode isn't a failure (the system is still running, as the dataset reads
   it), and the result says how many rows that left out.
 - **Covariates** (site, duty, operating condition), constant for each system: what
-  drives the repair rate. They are the reading's **Z**, used by the **Covariates** models.
+  drives the repair rate. They are the reading's **Covariates (Z)**, used by the **Covariates** models.
 - **Observation windows**, under **Gaps in the records (optional)** on the Model step,
   when a system wasn't watched for a while (mothballed, records lost): a
   window-start and window-end column, or type them in as `system, start, end`,
@@ -136,7 +158,7 @@ any new dataset, where you say how its columns are read. Then choose a model. Th
   inflection S-shaped and Musa-Okumoto (NHPP)** — for faults found in testing
   (software, firmware, or any test-fix programme working down a fixed stock of
   faults). The data is the same: one row per failure found, at its test time,
-  with **When did the test end?** set to the hours tested. Crow-AMSAA keeps
+  with **When did the record end?** set to the hours tested. Crow-AMSAA keeps
   predicting new failures for ever; Goel-Okumoto and the two S-shaped models
   expect a finite number of faults, so they say **how many are left**.
   Goel-Okumoto is the usual first choice (finds fastest at the start); the
@@ -180,7 +202,9 @@ parameters, so a model pays for each parameter it adds. Lower is better;
 models under 2 apart fit about equally well, and the data can't choose
 between them. The saved model is the winner. **Diagnostics › Which repairable
 model fits best?** shows the ranking with each model's k and its distance from
-the best. It lists any model that couldn't be fitted, with why in plain words
+the best, and, for the software growth models, the faults each expects to be
+left and the testing time by which it expects 95% of them found: models close
+in AIC can differ widely there. It lists any model that couldn't be fitted, with why in plain words
 (imperfect repair and renewal need each system watched without a break, and
 a time above 0 between failures, so two failures at the same time are named).
 It also lists the models it leaves out: Duane, which is Crow-AMSAA written
@@ -195,10 +219,14 @@ If a fit gets no answer (the connection dropped, or the server failed), it says
 so in plain words with **Try again**, which runs the same fit again. A fit the
 data can't support says why instead, with no Try again.
 
-You can also build one **from parameters** if you already know α and β and just
-want the calculator — handy for growth planning before you have data.
+You can also build one **from parameters**, with no data: type α and β, or
+choose **MTBF and growth rate** to enter a growth plan the way it's usually
+written. A first phase of 200 hours averaging 120 hours between failures, growing
+at 0.35, is α 91.15 and β 0.65: an MTBF of 324 hours at 1,000 hours of test.
 
 ![Mapping a repair history and choosing a growth model](/guides/img/recurrent-01-new.png)
+
+<a id="reading-the-result"></a>
 
 ## Reading the result
 
@@ -248,14 +276,25 @@ coming faster while the rest are steady.
 **A software growth model** adds a **Faults** card beside the chart: the
 faults **left** after the test and the number **expected in all**, each with
 its 90% two-sided range, how many were **found**, and the testing that would
-find **95% of all faults** (its 90% two-sided range from the fit's
-uncertainty). The
-**Now** card gives the failure rate at the end of the test; the
+find **95% of all faults** and how much **more testing** that is (each with
+its 90% two-sided range from the fit's uncertainty). The chart carries the
+model on past the **End of test**, dashed, to the point where that share is
+found, with its range, and draws the other growth models fitted to the same
+data over the same time. **Growth models on this data**, under the chart,
+lists them all, lowest AIC first: the faults each leaves and when it has that
+share of them found. Choose **90% found** or **99% found** there if that's your
+target: the card and the chart follow. Models less than 2 apart on AIC fit about equally well,
+so the data can't choose between them: say both answers. The **Now** card gives the failure rate at the end of the test; the
 **Calculator**'s window gives the failures to expect over more testing (for
 example from 400 to 600 hours). The range on the faults left is a Wald
 range: with few faults found, or little of the levelling off seen yet, its
 upper end is too low. The range on the number expected in all starts no
-lower than the faults already found. Musa-Okumoto shows no Faults card, and says why.
+lower than the faults already found. Each range is worked out on its own, so
+the faults left and found don't add up to the range in all. Musa-Okumoto shows
+no Faults card, and says why.
+
+To fit another model to the same failures, open **⋯ › Fit another model** on
+the saved model: it starts from the same data, columns and end of test.
 
 Goel-Okumoto refuses data whose failures don't come slower as time goes on.
 The S-shaped models (Yamada delayed and inflection) can still be fitted to
@@ -289,7 +328,11 @@ The **Diagnostics** tab holds the checks, each titled with its question:
   reading noise. If you fitted a constant-rate model (HPP), compare it with
   Crow-AMSAA by AIC.
 - **Is reliability growing?** The **Duane plot**: the cumulative MTBF against
-  time on log scales, with its slope and the growth shape β.
+  time on log scales, with the growth shape β and two slopes: a straight line
+  through the data's points, and the model's own line (1 − β for Crow-AMSAA).
+  A slope above 0 means failures are getting further apart, below 0 closer
+  together. The two differ when the points don't lie on a line: the early
+  points, from few failures, pull the first one most.
 - **Do the failure times follow the model?** A **Cramér-von Mises** test of the
   fitted model against the event times.
 - **Does any system fail more than the model expects?** Each system's failures
@@ -304,7 +347,9 @@ The **Diagnostics** tab holds the checks, each titled with its question:
   on how well it predicted the next failure. It takes up to a minute and is
   kept with the model. The table gives each model's steps predicted, its
   prequential log-likelihood below the highest (Δ; a difference of 0.69 is a
-  likelihood ratio of 2), the **u-plot** distance (whether the failures came
+  likelihood ratio of 2). Models are scored over the steps they all predicted,
+  so one whose fit was refused at most of them is left out and marked **not
+  scored**. It also gives the **u-plot** distance (whether the failures came
   sooner or later than predicted, against its 5% limit) and the **y-plot**
   distance (a bias that changes over the test).
 - **Is repair as good as new, or as bad as old?** (imperfect repair) The repair
@@ -373,7 +418,18 @@ the model at that tool.
   long the software stays in use (Musa-Okumoto needs it: its failures never
   stop) and a reliability target with its mission. The answer gives the
   release time with its 90% two-sided range, the testing still to do past the
-  data, the expected total cost, and the times within 1% of the least cost.
+  data (in weeks too, if you give the **testing in a week**), the expected total
+  cost, and the times within 1% of the least cost. A
+  table sets **Release now** beside **At the least cost**: the expected cost,
+  how much of it is still to come (the testing done and the faults found by now
+  are spent either way), what that saves on releasing now, the faults left for
+  use and the failure rate then. Under it, the release time and cost by each
+  **other growth model** fitted to the same data. If
+  the least-cost time is before the testing already done, it's labelled so and
+  only releasing now is shown. The testing cost is per unit of the model's
+  clock: for a clock in hours, divide a week's cost by the hours tested in a
+  week. **Save analysis** keeps the answer under Strategy, where you can share
+  it or put it in a report.
 - **Overhaul interval** (minimal repair): if you're deciding whether to keep
   repairing or overhaul or replace, the cost-optimal interval from the
   **Repair cost per failure** and the **Overhaul or replacement cost** (either

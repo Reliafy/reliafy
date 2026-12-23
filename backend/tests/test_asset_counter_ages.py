@@ -105,6 +105,9 @@ def test_a_landings_life_forecast_names_the_asset_counter(m, db):
 
     _, ids = _build(m, db, as_place=True)
     fc = position_forecast.position_forecast(m, ids["b2"], ids["b2"], "month", 12, pm.fetcher(db, OWNERS))
-    (left,) = fc["not_forecast"]
-    assert "Landings on Survey aircraft VH-RSQ gives its age" in left["reason"]
-    assert "Set a duty" not in left["reason"]
+    # 60 landings since it was fitted, and the counter's own rate: a landings life goes on dates by both.
+    assert fc["not_forecast"] == []
+    (row,) = fc["models"]
+    assert row["unit"] == "landings" and row["age"] == pytest.approx(60)
+    assert "landings from the readings of Landings on Survey aircraft VH-RSQ, about" in row["rests_on"]
+    assert "Set a duty" not in row["rests_on"]

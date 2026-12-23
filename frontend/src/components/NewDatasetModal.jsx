@@ -3,8 +3,15 @@ import Fold from "./ui/Fold.jsx";
 import { LibraryChoice, libraryChoiceReady, resolveLibraryChoice } from "./LibraryParts.jsx";
 import Modal from "./Modal.jsx";
 import FormModal from "./ui/FormModal.jsx";
+import { useConfirm } from "./ConfirmProvider.jsx";
+import DatesToDays from "./DatesToDays.jsx";
+import WholeAges from "./WholeAges.jsx";
+import { dateColumns } from "../datesToDays.js";
+import { holdsDates } from "../datasetGuess.js";
+import { guardedClose, useTypedLeaveGuard } from "../useLeaveGuard.js";
 import Button from "./ui/Button.jsx";
-import { ErrorNotice } from "./StorageCap.jsx";
+import { ErrorNotice, UploadCapNotice, usePlaces } from "./StorageCap.jsx";
+import { capReason } from "../plan.js";
 import PreviewTable from "./PreviewTable.jsx";
 import { useSpreadsheet } from "./ExcelSheetPicker.jsx";
 import {
@@ -15,15 +22,16 @@ import NotationEntry, { useNotationReading } from "./NotationEntry.jsx";
 import WarrantyTableEntry, { useWarrantyReading } from "./WarrantyTableEntry.jsx";
 import Callout from "./ui/Callout.jsx";
 import { looksLikeWarrantyTable } from "../warrantyTable.js";
-import { unitSettled } from "../lifeData.js";
+import { wholeAges } from "../wholeAges.js";
+import { noTimeIssue, unitSettled } from "../lifeData.js";
 import { useDatasetSplit } from "./DatasetSplit.jsx";
-import { sourceStem, withoutBlankRows, withoutValueRows } from "../datasetSplit.js";
+import { emptyRows, sourceStem, withoutBlankRows, withoutRowsBelowZero, withoutValueRows } from "../datasetSplit.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import DatasetPartInput, { EMPTY_PART, PART_WORDS, partHasData, submitPart } from "./DatasetPartInput.jsx";
-import { dtypeLabel, fileStem, firstRowIsData, parsePreview } from "../datasetGuess.js";
+import { columnTypeLabel, fileStem, firstRowIsData, parsePreview } from "../datasetGuess.js";
 import ReadingEditor, { readingWaiting } from "./ReadingEditor.jsx";
 import { useUploadReading } from "../useUploadReading.js";
-import { emptyReading, readingPayload, withoutColumn } from "../datasetReading.js";
+import { ITEM_NAMES, emptyReading, readingPayload, withItem, withoutColumn } from "../datasetReading.js";
 import "./Datasets.css";
 import { Checkbox, TextArea, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
@@ -45,6 +53,13 @@ const FIELDS = {
   tl: { label: "Observed from", title: "Left truncation: a single value applies to every row" },
   tr: { label: "Observed until", title: "Right truncation: a single value applies to every row" },
 };
+// What the rows left out had, one and several, by the issue they were left out for.
+const LEFT_OUT = {
+  blank: ["no value", "no value"],
+  "bad-number": ["a cell that isn't a number", "cells that aren't numbers"],
+  "below-zero": ["a value below 0", "values below 0"],
+  "no-time": ["no time", "no time"],
+};
 const splitList = (s) => String(s || "").split(",").map((v) => v.trim());
 const listLen = (s) => {
   const parts = splitList(s);
@@ -65,7 +80,7 @@ function serverPreview(up) {
   // A column of numbers held back by a few cells that aren't numbers says so, not "text".
   const typeOf = (c) => {
     const bad = up.facts?.[c]?.badNumbers;
-    return bad ? `number · ${bad.n} to fix` : dtypeLabel(up.facts?.[c]?.dtype);
+    return bad ? `number · ${bad.n} to fix` : columnTypeLabel(up.facts?.[c]);
   };
   const types = Object.fromEntries(cols.columns.map((c) => [c, typeOf(c)]));
   // Number columns written with thousands separators or decimal commas: read as numbers, and said.
@@ -113,11 +128,22 @@ function ListField({ f, v, onChange, disabled, placeholder, broadcast, bad }) {
 // dataset of a split), so building a model from it asks nothing about columns.
 // ``readings``: the file is a table of readings (Measurements), read as which item, when and the
 // value, with no failure status needed (Degradation's "Save the readings as a dataset").
+// ``repairable``: it is saved for a repairable fit, which needs to know which system each row
+// belongs to: asked here, not after the save.
 export default function NewDatasetModal({
   onClose, onCreated, onSplit = null, withMeasurements = true, measurementsOpen = false,
   initialFile = null, initialName = "", title = "New dataset", libraryChoice = false, libraryId: presetLibrary = null,
-  readings = false,
+  readings = false, repairable = false,
 }) {
+  // A file chosen and read, or rows typed, is work: Escape, Cancel, × and a link away ask first.
+  const confirm = useConfirm();
+  const askLeave = () => confirm({
+    title: "Discard this dataset?", body: "What you've entered here isn't saved yet.",
+    confirmLabel: "Discard", cancelLabel: "Keep editing",
+  });
+  const typedIn = useTypedLeaveGuard(".ds-new", askLeave);
+  const close = guardedClose(typedIn, askLeave, onClose);
+  const { hit: full, last } = usePlaces("datasets"); // the Free plan's places
   // Opens on the dropzone; "paste or type" switches to entering data.
   const [step, setStep] = useState("upload"); // upload | enter
   // paste | notation (typed text) | warranty (a warranty table, a Nevada chart) | form (by column)
@@ -166,18 +192,18 @@ export default function NewDatasetModal({
   // text for the preview; an Excel workbook its chosen sheet (the sheet picker
   // already showed its rows).
   const [picked, setPicked] = useState(null); // { file, text?, excel? }
-  // An Excel sheet as CSV, for the split's preview and save: { file, text }
-  // (read only when the split is offered; the plain upload sends the workbook).
+  // An Excel sheet as CSV, for the split's preview and save, the row checks and the days worked out
+  // from dates: { file, text } (the plain upload sends the workbook).
   const [sheetCsv, setSheetCsv] = useState(null);
   useEffect(() => {
     setSheetCsv(null);
-    if (!onSplit || !picked?.excel) return undefined;
+    if (!picked?.excel) return undefined;
     let live = true;
     excelToCsvFile(picked.file, picked.excel.sheet, picked.excel.headerRow)
       .then(async (file) => { const text = await file.text(); if (live) setSheetCsv({ file, text }); })
       .catch(() => {});
     return () => { live = false; };
-  }, [picked, onSplit]);
+  }, [picked]);
   // paste
   const [text, setText] = useState("");
   // typed in: SurPyval's notation, read live; the unit is needed, as for an upload
@@ -226,7 +252,7 @@ export default function NewDatasetModal({
     if (step === "enter" && enterMode === "paste" && text.trim()) return { text, noHeader, keep };
     return null;
   }, [step, picked, noHeader, enterMode, text, keep]);
-  const up = useUploadReading(readingSource);
+  const up = useUploadReading(readingSource, { events: repairable });
   // The split column has no role: it's left out of every dataset.
   const splitCol = split.active ? split.column : "";
   const lastSplit = useRef("");
@@ -242,25 +268,34 @@ export default function NewDatasetModal({
   // sheet as its CSV) or the paste is read again without them, the reading
   // kept, and the dialog says how many went.
   // Also rows whose cell in a number column isn't a number (``issue.kind`` "bad-number"), named by the server.
-  const [leftOut, setLeftOut] = useState(null); // { n, col, bad }
+  const [leftOut, setLeftOut] = useState([]); // [{ n, col, kind }], one a reason
+  // The file or paste as CSV text, to work on: an Excel sheet as the CSV it's stored as.
+  const putText = (next, pasted) => {
+    setHeaderChoice(false);
+    if (pasted) setText(next);
+    else setPicked({ file: new File([next], `${fileStem(picked.file.name)}.csv`, { type: "text/csv" }), text: next });
+  };
   const leaveOutBlank = async (col, issue = null) => {
-    const bad = issue?.kind === "bad-number";
+    const kind = issue?.kind === "bad-number" || issue?.kind === "below-zero" || issue?.kind === "no-time" ? issue.kind : "blank";
     setError(null);
     try {
       const pasted = step === "enter";
       const source = pasted ? text
         : picked.excel ? (sheetCsv?.text ?? await (await excelToCsvFile(picked.file, picked.excel.sheet, picked.excel.headerRow)).text())
           : picked.text;
-      const what = bad ? "a cell that isn't a number" : "no value";
+      const what = LEFT_OUT[kind][0];
       if (source == null) throw new Error(`This file can't be changed here. Delete the rows with ${what} in the file, then choose it again.`);
       const header = pasted || !picked.excel ? noHeader : false;
-      const out = bad ? withoutValueRows(source, col, issue.values, header) : withoutBlankRows(source, col, header);
+      const out = kind === "bad-number" ? withoutValueRows(source, col, issue.values, header)
+        : kind === "below-zero" ? withoutRowsBelowZero(source, col, header)
+          : kind === "no-time" ? withoutRows(source, issue.rows, header) : withoutBlankRows(source, col, header);
       if (!out.left) throw new Error(`No rows with ${what} in “${col}” could be found to leave out. Delete them in the file, then choose it again.`);
       setKeep(reading);
-      setHeaderChoice(false);
-      if (pasted) setText(out.text);
-      else setPicked({ file: new File([out.text], `${fileStem(picked.file.name)}.csv`, { type: "text/csv" }), text: out.text });
-      setLeftOut((cur) => ({ col, bad, n: out.left + (cur?.col === col && !!cur?.bad === bad ? cur.n : 0) }));
+      putText(out.text, pasted);
+      setLeftOut((cur) => {
+        const same = (l) => l.col === col && l.kind === kind;
+        return [...cur.filter((l) => !same(l)), { col, kind, n: out.left + (cur.find(same)?.n || 0) }];
+      });
     } catch (e) { setError(e); }
   };
   // Readings that look wrong (CMA-J06): exact repeated rows and readings far out of scale for their item,
@@ -277,6 +312,12 @@ export default function NewDatasetModal({
       ? suspectReadings(checkText, { noHeader: checkNoHeader, i: reading.i || "", m: reading.m || "" }) : null),
     [checkText, checkNoHeader, reading?.i, reading?.m, reading?.x, reading?.xl],
   );
+  // Rows with a blank time and a blank range (a running unit with no age, never mentioned).
+  const noTime = useMemo(() => {
+    const cols = reading?.x && reading.xl && reading.xr ? [reading.x, reading.xl, reading.xr] : null;
+    const rows = cols && checkText ? emptyRows(checkText, cols, checkNoHeader) : [];
+    return rows.length ? [noTimeIssue(cols, rows)] : [];
+  }, [checkText, checkNoHeader, reading?.x, reading?.xl, reading?.xr]);
   const [fixed, setFixed] = useState(null);
   const applyFix = (kind) => {
     const pasted = step === "enter";
@@ -285,18 +326,58 @@ export default function NewDatasetModal({
       ? inchesToMm(source, suspects.scale.map((x) => x.row), reading.m, checkNoHeader)
       : withoutRows(source, kind === "duplicates" ? suspects.duplicates : suspects.scale.map((x) => x.row), checkNoHeader);
     setKeep(reading);
-    setHeaderChoice(false);
-    if (pasted) setText(out.text);
-    else setPicked({ file: new File([out.text], `${fileStem(picked.file.name)}.csv`, { type: "text/csv" }), text: out.text });
+    putText(out.text, pasted);
     const n = out.left ?? out.changed;
     setFixed(kind === "inches" ? `Converted ${n === 1 ? "1 reading" : `${formatCount(n)} readings`} from inches (× 25.4).`
       : `Left out ${n === 1 ? "1 row" : `${formatCount(n)} rows`}. The dataset is saved without ${n === 1 ? "it" : "them"}.`);
   };
+  // Dates or calendar years and no lengths of time: the ages are worked out here and added as a column.
+  const wantsDays = reading && !reading.xl && (!reading.x || holdsDates(up.facts[reading.x]));
+  const ofReadings = readings || !!reading?.m;
+  const dateCols = useMemo(() => (wantsDays && checkText ? dateColumns(checkText, checkNoHeader) : []), [wantsDays, checkText, checkNoHeader]);
+  const itemCols = useMemo(() => (reading?.i ? [reading.i] : (up.cols?.columns || []).filter((c) => ITEM_NAMES.test(c.replace(/[_\-.]+/g, " ")) && !dateCols.some((d) => d.name === c))),
+    [reading?.i, up.cols, dateCols]);
+  const inYears = dateCols.some((d) => d.years) && (dateCols.every((d) => d.years) || !!up.facts[reading?.x]?.years);
+  const onDays = (out, { item, kind, years }) => {
+    if (ofReadings) setKeep({ ...reading, x: out.column, unit: years ? "Years" : "Days" });
+    else setKeep({
+      ...reading, x: out.column, unit: years ? "Years" : "Days", i: item || reading.i,
+      // One line of failures with no column naming what failed is one stream of events.
+      one_stream: kind === "start" && !item && !reading.i,
+      ...(out.recordEnd != null ? { record_end: out.recordEnd } : {}),
+      ...(out.status ? { c: out.status, c_map: { failed: 0, running: 1 }, c_invert: false, all_failed: false }
+        : { all_failed: !reading.c }),
+      ...(out.observed ? { tl: out.observed } : {}),
+    });
+    putText(out.text, step === "enter");
+    setFixed(`Added “${out.column}” to ${formatCount(out.n)} rows${out.running ? `, ${formatCount(out.running)} of them still running` : ""}`
+      + `${out.observed ? `, and “${out.observed}”: ${formatCount(out.late)} in service before the record started` : ""}`
+      + `${out.half ? `. ${out.half === 1 ? "1 that came and went in one year counts" : `${formatCount(out.half)} that came and went in one year count`} half a year` : ""}`
+      + `${out.left ? `. ${out.left === 1 ? "1 row with nothing" : `${formatCount(out.left)} rows with nothing`} to count from ${out.left === 1 ? "is" : "are"} left out` : ""}.`);
+  };
+  // Failures heaped on a few whole months: exact ages, or "during that month"? Asked, not assumed.
+  const heaped = useMemo(() => (!readings && checkText && reading ? wholeAges(checkText, reading, checkNoHeader) : null),
+    [readings, checkText, reading, checkNoHeader]);
+  const onRanges = (out) => {
+    setKeep({ ...reading, x: "", xl: out.xl, xr: out.xr });
+    putText(out.text, step === "enter");
+    setFixed(`${formatCount(out.n)} failures are read as ranges, from “${out.xl}” to “${out.xr}”.`);
+  };
   const suspectBox = (busy) => <SuspectReadingsNotice suspects={suspects} m={reading?.m} busy={busy} onFix={applyFix} />;
-  const readingWait = reading ? readingWaiting(reading, up.facts, up.nRows, { readings })
+  // With readings of the same units beside it, each row has to say which unit it is: the id is read as the item.
+  const withReadings = withMeasurements && partHasData(measurements);
+  useEffect(() => {
+    if (!withReadings || !up.reading) return;
+    const next = withItem(up.reading, up.facts, up.nRows);
+    if (next !== up.reading) up.setReading(next);
+  }, [withReadings, up.reading]); // eslint-disable-line react-hooks/exhaustive-deps
+  const forFit = repairable ? { need: ["i"], events: true } : withReadings ? { need: ["i"] } : {};
+  const readingWait = reading ? readingWaiting(reading, up.facts, up.nRows, { readings, dates: inYears ? "years" : dateCols.length > 0, ...forFit })
     : up.error ? "The columns couldn't be read." : readingSource ? "Reading the columns…" : null;
   const readingBox = (busy) => (readingSource || up.reading) && (
     <section className="ds-reading" aria-label="How the columns are read">
+      {/* Under the table, not after the columns, where it was below the fold and the form's button. */}
+      {suspectBox(busy)}
       <div className="ds-section-h">How the columns are read for modelling</div>
       <p className="text-muted m-0">
         Checked once, here: every model built from this dataset reads it this way. You can change it later.
@@ -304,16 +385,25 @@ export default function NewDatasetModal({
       {up.loading && !reading && <Loading inline as="p" label="Reading the columns…" />}
       <ErrorNotice error={up.error} />
       {reading && (
-        <ReadingEditor columns={readingCols} facts={up.facts} nRows={up.nRows} reading={reading}
+        <>
+        {dateCols.length > 0 && (
+          <DatesToDays key={dateCols.map((d) => d.name).join("|")} text={checkText} noHeader={checkNoHeader} dates={dateCols}
+                       picked={reading.x} items={itemCols} readings={ofReadings} disabled={busy} onAdd={onDays} />
+        )}
+        {heaped && (
+          <WholeAges text={checkText} noHeader={checkNoHeader} reading={reading} found={heaped} disabled={busy} onRead={onRanges} />
+        )}
+        {fixed && <p className="text-muted m-0" role="status">✓ {fixed}</p>}
+        {leftOut.map((l) => (
+          <p key={`${l.kind} ${l.col}`} className="text-muted m-0" role="status">
+            ✓ Left out {l.n === 1 ? "1 row" : `${formatCount(l.n)} rows`} with {LEFT_OUT[l.kind][l.n === 1 ? 0 : 1]} in “{l.col}”{l.kind === "no-time" ? " or its range" : ""}. The dataset is saved without {l.n === 1 ? "it" : "them"}.
+          </p>
+        ))}
+        <ReadingEditor key={fixed || ""} columns={readingCols} facts={up.facts} nRows={up.nRows} reading={reading}
                        onChange={up.setReading} disabled={busy} readings={readings}
-                       onLeaveOut={readings ? null : leaveOutBlank} />
-      )}
-      {suspectBox(busy)}
-      {fixed && <p className="text-muted" role="status">✓ {fixed}</p>}
-      {leftOut && (
-        <p className="text-muted" role="status">
-          ✓ Left out {leftOut.n === 1 ? "1 row" : `${formatCount(leftOut.n)} rows`} with {leftOut.bad ? (leftOut.n === 1 ? "a cell that isn't a number" : "cells that aren't numbers") : "no value"} in “{leftOut.col}”. The dataset is saved without {leftOut.n === 1 ? "it" : "them"}.
-        </p>
+                       onLeaveOut={readings ? null : leaveOutBlank} onDates={inYears ? "years" : dateCols.length > 0}
+                       extra={readings ? [] : noTime} {...forFit} />
+        </>
       )}
     </section>
   );
@@ -339,7 +429,7 @@ export default function NewDatasetModal({
     if (!file) return;
     setError(null);
     setKeep(null);
-    setLeftOut(null);
+    setLeftOut([]);
     setFixed(null);
     let next = { file };
     if (isSpreadsheetFile(file)) {
@@ -478,7 +568,7 @@ export default function NewDatasetModal({
     submitLabel: "Create dataset", pendingLabel: "Creating…", onSubmit: run,
     // Entering data: Back to the file drop.
     onBack: enter ? () => go("upload") : null,
-    canSubmit: !!valid, missing: valid ? null : createWait || "Settle the notes above first.",
+    canSubmit: !!valid, missing: valid ? null : createWait || "Settle the notes above first.", note: last,
   };
 
   // The optional second table: readings on the dataset's units.
@@ -511,10 +601,14 @@ export default function NewDatasetModal({
   );
 
   // Saved as several datasets: the list of them (links to each), and Done.
+  if (split.saved) typedIn.current = false; // saved: its links and Done just go
   if (split.saved) return <SplitSavedDialog title={title} list={split.savedList} onClose={onClose} />;
   return (
-    <FormModal title={title} className="ds-new" onClose={onClose} {...submit}>
+    <FormModal title={title} className="ds-new" onClose={close} {...submit}
+               {...(full ? { canSubmit: false, missing: capReason("datasets", full) } : null)}>
       {({ busy }) => (<>
+      {/* A fit's page has said it already, beside the file drop this dialog came from. */}
+      {!initialFile && <UploadCapNotice onNavigate={close} />}
       {step === "upload" && (
         <div className="fit-step">
           {!picked ? (
@@ -527,7 +621,7 @@ export default function NewDatasetModal({
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileRef.current?.click(); } }}
                 onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
                 onDragLeave={() => setDragging(false)}
-                onDrop={(e) => { e.preventDefault(); setDragging(false); onFile(e.dataTransfer.files?.[0]); }}
+                onDrop={(e) => { e.preventDefault(); setDragging(false); typedIn.current = true; onFile(e.dataTransfer.files?.[0]); }}
               >
                 <span className="dz-ic">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -563,12 +657,12 @@ export default function NewDatasetModal({
                   <button className="link" disabled={busy}
                           onClick={async () => {
                             const excel = await chooseSheet(picked.file);
-                            if (excel) { setError(null); setKeep(null); setLeftOut(null); setPicked({ file: picked.file, excel }); }
+                            if (excel) { setError(null); setKeep(null); setLeftOut([]); setPicked({ file: picked.file, excel }); }
                           }}>
                     Change sheet
                   </button>
                 )}
-                <button className="link" onClick={() => { setPicked(null); setHeaderChoice(null); setError(null); setKeep(null); setLeftOut(null); }}
+                <button className="link" onClick={() => { setPicked(null); setHeaderChoice(null); setError(null); setKeep(null); setLeftOut([]); }}
                         disabled={busy}>
                   Choose another file
                 </button>
@@ -645,7 +739,7 @@ export default function NewDatasetModal({
               <Field label="Data">
                 <TextArea className="paste-area" value={text} spellCheck={false}
                           placeholder={"hours,failed\n1240,1\n980,1\n1500,0"}
-                          onChange={(e) => { setText(e.target.value); setKeep(null); setLeftOut(null); }} />
+                          onChange={(e) => { setText(e.target.value); setKeep(null); setLeftOut([]); }} />
               </Field>
               {preview ? (
                 <div>

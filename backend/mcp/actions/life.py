@@ -12,6 +12,7 @@ from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from backend import correlated_lives
 from backend import fitting
 from backend import levels
 from backend import life_bounds
@@ -223,6 +224,28 @@ def _reliability_at_rate(db, m, times, owners, usage_rate, conditional_age) -> d
                       f"uncertainty in what one {out['clocks']['second_one']} is worth."]}
 
 
+def _joint_reliability_at(db, m, times, owners, each_life: bool) -> dict[str, Any]:
+    """reliability_at on correlated lives: at each time, every life at that time; or, with ``each_life``, one
+    question with a time per life. The chance every life survives and the chance every life has failed, with
+    their 90% one-sided bounds, each life's own reliability, and both chances if the lives were unrelated."""
+    lives = [life.get("column") for life in (m.results or {}).get("lives") or []]
+    try:
+        live = models_service.live_model(db, m, owners)
+        asked = [list(times)] if each_life else [[t] * len(live.margins) for t in times]
+        points = [correlated_lives.joint(live, at) for at in asked]
+    except (correlated_lives.CorrelatedLivesError, models_service.ModelNotFound) as exc:
+        raise ToolError(str(exc) or "Model not found.") from None
+    return {"model": m.name, "model_id": m.id, "unit": (m.results or {}).get("unit", ""), "method": "exact",
+            "lives": lives,
+            "points": [{**({"times": p["at"]} if each_life else {"t": p["at"][0]}),
+                        "every_life_survives": p["reliability"], "every_life_survives_lower_90": p["lower"],
+                        "every_life_fails": p["all_fail"], "every_life_fails_upper_90": p["all_fail_upper"],
+                        "each_life_reliability": p["each"],
+                        "if_unrelated": {"every_life_survives": p["independent"],
+                                         "every_life_fails": p["all_fail_independent"]}} for p in points],
+            "notes": ["Exact, from each life's distribution and the copula; bounds are 90% one-sided."]}
+
+
 def reliability_at(
     ctx: Context,
     model_id: Annotated[str, Field(description="A saved non-repairable model id (list kind models).")],
@@ -252,12 +275,16 @@ def reliability_at(
     usage_rate: Annotated[Optional[float], Field(
         ge=0, description="Two-clock models only: <second clock> per <first clock unit>, e.g. starts per hour "
                           "(0.125 = 1 every 8); default the fleet's typical rate.")] = None,
+    each_life: Annotated[bool, Field(
+        description="Correlated-lives models only: read times as one time per life, in the lives' order, instead "
+                    "of every life at each time.")] = False,
 ) -> dict[str, Any]:
     """A saved non-repairable model at given times: R(t), F(t), hazard, cumulative hazard and density;
     conditional_age adds the chance a unit that age survives a further t. Parametric models are exact,
     non-parametric and mixtures interpolated (method says which). Gives R(t)'s one-sided lower bound
     and F(t)'s upper one (90% unless confidence says), with the two-sided intervals (null with bounds_note where a model has none). Regression models take covariates (or a
-    covariate_schedule that changes over time) and add `life` at them: B-lives with lower bounds and the MTTF."""
+    covariate_schedule that changes over time) and add `life` at them: B-lives with lower bounds and the MTTF.
+    Correlated lives give the chance every life survives, and every life has failed, at each time."""
     user, db = _auth._caller(ctx), _db()
     owners = _auth._owners(user["uid"])
     m = models_service.get_model(db, model_id, owners)
@@ -268,6 +295,15 @@ def reliability_at(
             raise ToolError(f"times must be finite and ≥ 0 (in the model's unit); got {t:g}.")
     if conditional_age is not None and (not np.isfinite(conditional_age) or conditional_age < 0):
         raise ToolError(f"conditional_age must be finite and ≥ 0; got {conditional_age:g}.")
+    if m.kind == correlated_lives.KIND:
+        given = [k for k, v in (("conditional_age", conditional_age), ("covariates", covariates),
+                                ("covariate_schedule", covariate_schedule), ("usage_rate", usage_rate),
+                                ("confidence", confidence if confidence != levels.LEVEL else None)) if v]
+        if given:
+            raise ToolError(f"“{m.name}” is correlated lives: drop {', '.join(given)}. Its bounds are 90% one-sided.")
+        return _joint_reliability_at(db, m, times, owners, each_life)
+    if each_life:
+        raise ToolError(f"“{m.name}” is one life: drop each_life.")
     if covariates and m.kind != "regression":
         raise ToolError(f"“{m.name}” is a {m.kind} model with no covariates — drop `covariates`, or pick a "
                         "proportional-hazards model (get kind model lists its covariates).")

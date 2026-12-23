@@ -291,12 +291,38 @@ export function startLine(answers) {
   return `Blocks start at their items' ages today, except ${names}: taken as new, with no age to read.`;
 }
 
+// What the answers assumed, without the line naming the blocks that start new: Starting ages lists
+// each of them, with why, right above it.
+export function assumedLines(answers) {
+  const listed = answers?.setup?.from === "today" && (answers.start_ages || []).length > 0;
+  return (answers?.assumed || []).filter((a) => !(listed && String(a).startsWith("Starts new, with no age to read")));
+}
+
 // A built item's Starting state in a design mission's Built items table (FLT-J02): "As today" only
-// where some block had an age to read; with none, its figure is the from-new one, said.
+// where some block had an age to read; with none, its figure is the from-new one, said. With some, how
+// many of its parts had none and were taken as new.
 export function builtStartLabel(row) {
   if (row?.message) return row.message;
   if (row?.start !== "today") return "New";
-  return row.no_ages ? "From new (no ages recorded)" : "As today";
+  if (row.no_ages) return "From new (no ages recorded)";
+  const n = row.taken_as_new?.length || 0;
+  return n ? `As today, ${n} of ${row.parts} parts taken as new (no age recorded)` : "As today";
+}
+
+// The Built items rows as the table shows them: the lowest chance first, then those worked out with a
+// part taken as new (their figure isn't the item's own yet), then those with no figure.
+export function builtOrder(items) {
+  const rank = (r) => (r.chance == null ? 2 : r.taken_as_new?.length || r.no_ages ? 1 : 0);
+  return [...(items || [])].sort((a, b) => rank(a) - rank(b) || (a.chance ?? 0) - (b.chance ?? 0));
+}
+
+// Beside All N together: which of them count parts with no age recorded as new, or that it takes the
+// items to fail independently.
+export function togetherLabel(together) {
+  const names = together?.taken_as_new || [];
+  if (!names.length) return "Independent";
+  const shown = names.slice(0, 4).join(", ") + (names.length > 4 ? ` and ${names.length - 4} more` : "");
+  return `Counts ${shown} with parts taken as new (no age recorded)`;
 }
 
 // Whether a mission is out of date (a position's model in use changed since it was built), from

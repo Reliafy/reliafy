@@ -79,6 +79,7 @@ const RcmStudyPage = lazy(() => import("./views/RcmStudyPage.jsx"));
 const MaintenanceAssets = lazy(() => import("./views/MaintenanceAssets.jsx"));
 const MaintenancePosition = lazy(() => import("./views/MaintenancePosition.jsx"));
 const FmeaPrint = lazy(() => import("./views/FmeaPrint.jsx"));
+const FailureReportPrint = lazy(() => import("./views/FailureReportPrint.jsx"));
 const MaintenanceWorkOrder = lazy(() => import("./views/MaintenanceWorkOrder.jsx"));
 const MaintenanceItem = lazy(() => import("./views/MaintenanceItem.jsx"));
 const AssetExplorer = lazy(() => import("./views/AssetExplorer.jsx"));
@@ -117,13 +118,15 @@ import Loading from "./components/ui/Loading.jsx";
 // An earlier address (redirects.js): to the page's new place, with the same
 // ids, query, #hash and navigation state.
 function Moved({ row }) {
-  // Work orders off, here or in this workspace: Maintenance opens on Packages.
-  const to = movedTarget(row, { workOrders: useWorkManagementOn() });
-  const { access } = useRoles();
-  const { maintenance } = useAppConfig();
+  // Work orders off, here or in this workspace: Maintenance opens on Packages; with the asset tree alone, on
+  // RCM studies. A row that depends on either waits for the answer.
+  const workOrders = useWorkManagementOn();
+  const { has, accessLoaded } = useRoles();
+  const byAccess = movedTarget(row, { cmms: false }) !== row.to || movedTarget(row, { workOrders: false }) !== row.to;
+  const to = movedTarget(row, { workOrders, cmms: !byAccess || has.maintenance });
   const params = useParams();
   const { search, hash, state } = useLocation();
-  if (maintenance && !access.loaded && movedTarget(row, { workOrders: false }) !== row.to) return null;
+  if (byAccess && !accessLoaded) return null;
   const encoded = Object.fromEntries(Object.entries(params).map(([k, v]) => [k, encodeURIComponent(v ?? "")]));
   return <Navigate to={movedHref(fillMoved(to, encoded), search, hash)} state={state} replace />;
 }
@@ -282,6 +285,7 @@ function Shell() {
             {maintenanceEnabled && <Route path="/asset-register/explorer" element={<AssetExplorer />} />}
             {maintenanceEnabled && <Route path="/asset-register/positions/:id" element={<MaintenancePosition />} />}
             {maintenanceEnabled && <Route path="/asset-register/positions/:id/fmea" element={<FmeaPrint />} />}
+            {maintenanceEnabled && <Route path="/asset-register/failure-reports/:id/print" element={<FailureReportPrint />} />}
             {maintenanceEnabled && <Route path="/asset-register/items/:id" element={<MaintenanceItem />} />}
             {maintenanceEnabled && <Route path="/asset-register/locations/:id" element={<MaintenanceLocation />} />}
             {maintenanceEnabled && <Route path="/asset-register/parts/:id" element={<MaintenanceDoor title="Part"><MaintenancePart /></MaintenanceDoor>} />}

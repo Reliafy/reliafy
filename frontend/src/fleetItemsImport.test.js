@@ -4,6 +4,7 @@ import {
   MAX_ITEMS, capBlock, targets, unitTotal,
   calendarUnit, guessAgeUnit, guessMapping, hasHeader, mergeItems, patchSelected, readBlock, readDate, readItems,
   readNumber, removeSelected, sniffDelimiter, splitRows, summary, unitFactor,
+  ADD_TO_NAME, leftOutText, mapColumn,
 } from "./fleetItemsImport.js";
 
 const TODAY = Date.UTC(2026, 10, 12); // 12 Nov 2026
@@ -163,4 +164,26 @@ test("a paste longer than the forecast holds is cut before it is read", () => {
   const fits = capBlock(lines.slice(0, 501).join("\n"));
   assert.equal(fits.cut, false);
   assert.equal(readBlock(fits.text).rows.length, 500);
+});
+
+test("a site column is said to be left out, and can go on the name", () => {
+  const block = readBlock("Pump,Site,Zone,Age\nPS-09,South,A,42\nPS-28,,B,41");
+  const options = targets();
+  assert.deepEqual(block.mapping, ["name", "", "", "current_use"]);
+  assert.equal(leftOutText(block.headers, block.mapping, options),
+    "Not kept: Site, Zone. Choose Add to the name to see it on each item and in the CSV.");
+  const one = mapColumn(block.mapping, 1, ADD_TO_NAME, options);
+  const both = mapColumn(one, 2, ADD_TO_NAME, options);
+  assert.deepEqual(both, ["name", ADD_TO_NAME, ADD_TO_NAME, "current_use"]);
+  assert.equal(leftOutText(block.headers, both, options), null);
+  // A column with no site on a row adds nothing to its name.
+  assert.deepEqual(readItems(block.rows, both, {}).items.map((it) => it.name), ["PS-09 · South · A", "PS-28 · B"]);
+  // Every other target is still one column's: the age moved to Zone leaves Age.
+  assert.deepEqual(mapColumn(one, 2, "current_use", options), ["name", ADD_TO_NAME, "current_use", ""]);
+});
+
+test("a repairable item's name is kept as it is: it can be one of the model's systems", () => {
+  const options = targets({ repairable: true });
+  assert.ok(!options.some((t) => t.key === ADD_TO_NAME));
+  assert.equal(leftOutText(["Pump", "Site"], ["name", ""], options), "Not kept: Site.");
 });

@@ -29,6 +29,7 @@ import MaintenancePhotos from "../components/MaintenancePhotos.jsx";
 import { PlusIcon, RowLink, rowOpen } from "../components/LibRows.jsx";
 import { DocumentsCard, Field, LifeTable, Proposals, fmtDate, today as workspaceToday } from "../components/MaintenanceParts.jsx";
 import FormModal from "../components/ui/FormModal.jsx";
+import { TreeCapNotice, useTreeFull } from "../components/StorageCap.jsx";
 import { NewPositionModal } from "./MaintenanceHome.jsx";
 import { costText, costValue } from "../maintenanceFields.js";
 import { roleLabel } from "../maintenanceSpares.js";
@@ -37,6 +38,7 @@ import { ASSETS_LIST_PATH, openWorkPath } from "../maintenanceAssets.js";
 import { subjectBadge } from "../maintenanceSubjects.js";
 import { TasksCard, WorkOrdersCard } from "../components/MaintenanceTasks.jsx";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
+import { useCmms } from "../RolesProvider.jsx";
 import {
   ItemClassesSection, KindFilters, PartKindModal, useKinds,
 } from "../components/MaintenanceItemClasses.jsx";
@@ -74,6 +76,7 @@ import { paramLabel } from "../paramLabels.js";
 import { modelDistId } from "../explorerModelSide.js";
 import { LEVEL_TEXT } from "../levels.js";
 import Callout from "../components/ui/Callout.jsx";
+import Button from "../components/ui/Button.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import Section from "../components/ui/Section.jsx";
 import { useViewOnly, ViewOnlyNote } from "../components/MaintenanceDoor.jsx";
@@ -125,12 +128,14 @@ export function NewLocationModal({ locations, parentId = null, asset = false, de
   const [name, setName] = useState("");
   const [parent, setParent] = useState(parentId || "");
   const top = (!asset && parent) || null;
+  const full = useTreeFull();
   return (
     <FormModal title={asset ? "New asset" : "New location"} submitLabel="Create" pendingLabel="Adding…"
-               canSubmit={!nameMissing(name)} missing={nameMissing(name, asset ? "the asset" : "the location")} onClose={onClose}
+               canSubmit={!full.why && !nameMissing(name)} missing={full.why || nameMissing(name, asset ? "the asset" : "the location")} onClose={onClose}
                onSubmit={async () => onDone(await createMaintenanceLocation({
                  name, parent_id: top, ...(designOf && !top ? { design_of: designOf } : {}),
                }), { parentId: top })}>
+      <TreeCapNotice hit={full.hit} />
       {designOf && (
         <p className="text-muted">A part of the product's physical layout (an arm, a bay). Place its positions there;
           items built from it carry a copy.</p>
@@ -157,7 +162,10 @@ export function NewLocationModal({ locations, parentId = null, asset = false, de
 
 export function MaintenanceLocation() {
   const treeOnly = useViewOnly({ tree: true });
-  const workOrders = useWorkManagementOn();
+  // With the tree and failure reports alone (RolesProvider useCmms): the place, what's inside it, its
+  // positions and items; no work, conditions or photos.
+  const cmms = useCmms();
+  const workOrders = useWorkManagementOn() && cmms;
   const { id } = useParams();
   const navigate = useNavigate();
   const deleteTree = useDeleteTree();
@@ -250,13 +258,13 @@ export function MaintenanceLocation() {
           </ul>
         )}
       </Panel.Section>}
-      {!loc.design_of && <TasksCard subject={{ kind: "location", id: loc.id, name: loc.name }} tasks={loc.tasks || []} onChanged={refresh}
+      {!loc.design_of && cmms && <TasksCard subject={{ kind: "location", id: loc.id, name: loc.name }} tasks={loc.tasks || []} onChanged={refresh}
                  emptyText={"No tasks on this place. Add a round or walkdown, an Ex (hazardous-area) inspection, or a "
                    + (workOrders ? "building or area check: it raises one work order here, and can list every position here to check."
                      : "building or area check, in the plan for this place.")} />}
-      {(loc.work_orders || []).length > 0 && <WorkOrdersCard workOrders={loc.work_orders} />}
-      <ConditionsCard target={{ id: loc.id, name: loc.name, kind: "Location" }} view={loc} onChanged={refresh} />
-      <MaintenancePhotos targetId={loc.id} targetKind="Location" targetName={loc.name} photos={loc.photos} onChanged={refresh} />
+      {cmms && (loc.work_orders || []).length > 0 && <WorkOrdersCard workOrders={loc.work_orders} />}
+      {cmms && <ConditionsCard target={{ id: loc.id, name: loc.name, kind: "Location" }} view={loc} onChanged={refresh} />}
+      {cmms && <MaintenancePhotos targetId={loc.id} targetKind="Location" targetName={loc.name} photos={loc.photos} onChanged={refresh} />}
       {loc.coordinates && <p className="text-muted">Coordinates: {loc.coordinates.lat}, {loc.coordinates.lon}</p>}
       {modal === "child" && <NewLocationModal locations={all} parentId={loc.id} onClose={() => setModal(null)}
                                               onDone={(l) => { setModal(null); navigate(`/asset-register/locations/${l.id}`); }} />}
@@ -307,7 +315,8 @@ function OpenWorkHere({ loc }) {
 // The positions at a location (set on them or inherited, here or inside it), by the
 // system each belongs to, with what's fitted to each.
 function LocationPositions({ loc, onAdd = null }) {
-  const workOrders = useWorkManagementOn();
+  const cmms = useCmms();
+  const workOrders = useWorkManagementOn() && cmms;
   return (
     <Panel.Section title="Positions here" headingLevel={2} page aside={<>{onAdd && loc.systems.length > 0 && (
           <button type="button" className="secondary sm" onClick={onAdd}><PlusIcon /> Add a position here</button>
@@ -660,7 +669,8 @@ function EconomicsCard({ name, label = name, modelUnit = "days" }) {
 // the periods, the positions most at risk, the spares and the budget. `show`
 // "spares": the spares and their stock levels alone (an item class's Spares tab
 // in the Explorer), with `note` (what the demand counts) under the heading.
-export function ForecastCard({ name, label = name, show = "all", note = null }) {
+// `refused`: shown under a refusal (where else its positions are counted).
+export function ForecastCard({ name, label = name, show = "all", note = null, refused = null }) {
   const sparesOnly = show === "spares";
   const [period, setPeriod] = useState("month");
   const [periods, setPeriods] = useState(12);
@@ -693,6 +703,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
         <button className="secondary" onClick={load}>Forecast</button>
       </div>
       {error && <Callout tone="danger">{error}</Callout>}
+      {error && refused}
       {data === null && !error && <Loading inline as="p" label="Calculating…" />}
       {/* Fitted on other records than today's: said beside every number it feeds (never refitted for them). */}
       {data?.model?.out_of_date && (
@@ -1003,7 +1014,10 @@ function SparesCoverCard({ parts }) {
 
 // A part's stock at a location: receive or issue, or record a count (what was on the shelf on the
 // day it was counted: anything booked after that day still stands), and its reorder point.
-export function StockModal({ part, locations, onClose, onDone }) {
+export function StockModal({ part, locations: given, onClose, onDone }) {
+  const [made, setMade] = useState([]); // a store added from here, before the list is read again
+  const [adding, setAdding] = useState(false); // the New location form, in this one's place
+  const locations = [...given, ...made];
   const [loc, setLoc] = useState(part.stock[0]?.location.id || "");
   const [mode, setMode] = useState("move");
   const [qty, setQty] = useState("");
@@ -1012,8 +1026,13 @@ export function StockModal({ part, locations, onClose, onDone }) {
   const [reorder, setReorder] = useState("");
   const counting = mode === "count";
   const here = part.stock.find((st) => st.location.id === loc);
+  if (adding) {
+    return <NewLocationModal locations={locations} onClose={() => setAdding(false)}
+                             onDone={(l) => { setMade((cur) => [...cur, l]); setLoc(l.id); setAdding(false); }} />;
+  }
+  const missing = !loc ? "Choose where it's kept to save." : qty === "" && reorder === "" ? "Give a quantity or a reorder point to save." : null;
   return (
-    <FormModal title={`Stock: ${part.part_number}`} submitLabel="Save" canSubmit={!!loc && (qty !== "" || reorder !== "")}
+    <FormModal title={`Stock: ${part.part_number}`} submitLabel="Save" canSubmit={!missing} missing={missing}
                onClose={onClose}
                onSubmit={async () => {
                  if (qty !== "" && counting) {
@@ -1025,12 +1044,17 @@ export function StockModal({ part, locations, onClose, onDone }) {
                  if (reorder !== "") await setMaintenanceReorder(part.id, { location_id: loc, reorder_point: Number(reorder) });
                  onDone();
                }}>
-      <Field label="Location">
-        <Select value={loc} onChange={(e) => setLoc(e.target.value)}>
-          <option value="">{locations.length ? "Choose…" : "Add a location first"}</option>
-          {locations.map((l) => <option key={l.id} value={l.id}>{l.parent ? `${l.parent.name} › ` : ""}{l.name}</option>)}
-        </Select>
-      </Field>
+      <div className="stack gap-2">
+        {locations.length === 0 ? <EmptyState inline>No location yet: add the store it's kept in.</EmptyState> : (
+          <Field label="Location">
+            <Select value={loc} onChange={(e) => setLoc(e.target.value)}>
+              <option value="">Choose…</option>
+              {locations.map((l) => <option key={l.id} value={l.id}>{l.parent ? `${l.parent.name} › ` : ""}{l.name}</option>)}
+            </Select>
+          </Field>
+        )}
+        <div><Button variant="secondary" size="sm" onClick={() => setAdding(true)}><PlusIcon /> New location</Button></div>
+      </div>
       <SegmentedControl label="What happened" value={mode} onChange={(v) => { setMode(v); setQty(""); }}
                         options={[{ value: "move", label: "Received or issued" }, { value: "count", label: "Counted" }]} />
       {counting ? (

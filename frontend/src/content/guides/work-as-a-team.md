@@ -44,8 +44,9 @@ address under **Invite by email** and press **Invite**.
 
 The invitation shows as **Pending** until they accept it. They get an email,
 and a **Team invitation** chip appears at the top of Reliafy when they sign in
-with that address. They accept or decline under **Settings**. If they don't
-have an account yet, the invitation waits for one made with that address.
+with that address. It opens Home, where they accept or decline (**Settings**
+has the invitation too). If they don't have an account yet, the invitation
+waits for one made with that address.
 
 Nobody joins a team without accepting. An invitation only works for the address
 it was sent to, and that address must be verified. To withdraw an invitation
@@ -105,13 +106,38 @@ Things a team does differently from your personal workspace:
 - **Time zone.** The owner sets the team's **Time zone** in its settings, so
   "today" means the same day for everyone in the team. Not set, it's UTC.
 
-Your personal items don't move into a team. To use one there, rebuild it in the
-team workspace; for a model, fit it again from its dataset.
+Your personal items don't move into a team, but you can copy them there:
+
+- **A dataset or a model:** in your personal workspace, open its **⋯** menu and
+  choose **Add to library…**. Switch to the team, open that
+  [library](/guides/build-and-share-a-library) under **[Libraries](/libraries)**
+  and choose **Use this data** or **Use this model** on it. Your own
+  libraries are listed for you in every team you're in. Your teammates see one
+  only if you share it.
+- **A block diagram:** open the **⋯** menu in its toolbar and choose **Download as
+  RePyability JSON**. Switch to the team and
+  [import the file](/guides/import-a-diagram).
+
+## Work that will belong to someone else
+
+A team can't be passed to another owner, and its owner can't leave it. So when
+the work will belong to someone else in the end, such as a client you're
+advising, start in a team of theirs:
+
+1. They create the team, on their own Pro plan, and invite you.
+2. You work in it as a member. Editing needs your own Pro plan.
+3. When you're done, choose **Leave team**. The team and everything in it stay
+   with them, and your personal workspace and libraries stay with you.
+
+If you've already made the team yourself, ask them to create one and invite
+you, then copy the items across as above.
 
 ## Leave, remove or delete
 
 - **Leave a team:** in its settings, open the **⋯** menu and choose **Leave
-  team**. You lose access to its workspace; nothing in it is deleted.
+  team**. You lose access to its workspace; nothing in it is deleted. The
+  owner can't leave: there's no transfer of ownership (see
+  [work that will belong to someone else](#work-that-will-belong-to-someone-else)).
 - **Remove a member:** the owner opens the **⋯** menu on their row and chooses
   **Remove from team…**.
 - **Delete the team:** the owner opens the **⋯** menu, chooses **Delete team**,

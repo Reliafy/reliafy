@@ -75,7 +75,7 @@ export default function WearFields({ value, onChange, unit = "", onPosition = fa
                help="A gamma or Wiener wear process fitted on the Degradation page. The block follows it if it is refitted.">
           <Select value={linked?.id || ""} onChange={pickSaved} placeholder="Type the numbers below, or pick one"
                   options={[{ value: "", label: "None: type the numbers below" },
-                            ...saved.map((m) => ({ value: m.id, label: m.name, hint: m.path_model || undefined }))]} />
+                            ...saved.map((m) => ({ value: m.id, label: m.name, hint: m.path_model || undefined, savedAt: m.created_at }))]} />
         </Field>
       )}
       {linked && <p className="text-muted">Linked to “{linked.name}”: its numbers fill the fields below. Change one to use your own instead.</p>}

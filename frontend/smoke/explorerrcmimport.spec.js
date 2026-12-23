@@ -101,12 +101,49 @@ test("import a worksheet onto a position from the RCM tab, then again: nothing m
     + "Action status,Failure rate,Time unit,Rate source,Mode ratio,Loss probability,Operating time,Mode criticality,Severity class";
   expect(text.split("\n")[0]).toBe("Position,Function,Function notes,Performance standard,Standard notes,Standard working,Functional failure,"
     + "Functional failure notes,Caused by (below),Failure mode,Effects,"
-    + `Consequence,${fmea},Decision,Run-to-failure basis,Task,Interval,Interval unit,On found,Evidence check,Failure mode notes`);
+    + `Consequence,${fmea},Decision,Run-to-failure basis,Task,Interval,Interval unit,On found,Evidence check,Failure mode notes,Evidence,What the evidence shows`);
   // The sheet's Severity column is read as the score now (7), not kept as a note.
   expect(text).toContain(`${name},Move grain from the pit to the silo,,At least 40 t/h,,,Moves no grain,,,Belt torn,Line stops,`
     + `Operational,,,,,7${",".repeat(17)}On condition,,Walk the belt and look for damage,1,weeks,,`);
 
   await expectHealthy(page, problems, { label: "rcm worksheet import", root: ".tx" });
+});
+
+test("a pump's exported RCM goes on a like pump, each row at the same place inside it", async ({ page, request, problems }) => {
+  const tag = `l${Date.now()}`;
+  const make = async (path, data) => {
+    const res = await request.post(`/api/maintenance/${path}`, { data });
+    expect(res.ok()).toBeTruthy();
+    return res.json();
+  };
+  const pumps = [];
+  for (const n of [1, 2]) {
+    const top = await make("positions", { name: `Pump set ${n} ${tag}` });
+    const seal = await make("positions", { name: "Mechanical seal", parent_id: top.id });
+    await make(`positions/${seal.id}/failure-modes`, { text: "Seal faces worn" }); // nothing decided yet
+    pumps.push({ top, seal });
+  }
+  const csv = ["Position,Function,Functional failure,Failure mode,Consequence,Decision,Task,Interval,Interval unit",
+    `Pump set 1 ${tag},Pump water,Delivers less,Shaft bends,Operational,,,,`,
+    `Pump set 1 ${tag} › Mechanical seal,,,Seal faces worn,Operational,On condition,Check the seal ${tag},11,days`].join("\n");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${pumps[1].top.id}&tab=rcm`);
+  await page.getByRole("button", { name: `Actions for Pump set 2 ${tag}` }).first().click();
+  const direct = page.getByRole("menuitem", { name: "Import worksheet…" });
+  if (!(await direct.count())) await page.getByRole("menuitem", { name: "More", exact: true }).hover();
+  await direct.click();
+  await page.locator("input[type=file][aria-label='Worksheet file']").setInputFiles({ name: "Pump set 1 RCM.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  const said = page.getByTestId("rcm-import-result");
+  await expect(said).toContainText(`The sheet is for “Pump set 1 ${tag}”: each row goes on the same place in Pump set 2 ${tag}.`);
+  await expect(said).toContainText("1 decision on a failure mode already there");
+  await expect(page.getByTestId("rcm-import-positions")).toContainText("Mechanical seal — 1 decision · 1 task");
+  await page.getByRole("button", { name: new RegExp(`^Add to “Pump set 2 ${tag}`) }).click();
+  await expect(said).toHaveCount(0);
+  const seal = await (await request.get(`/api/maintenance/positions/${pumps[1].seal.id}`)).json();
+  expect(seal.tasks.map((t) => [t.name, t.interval, t.unit])).toEqual([[`Check the seal ${tag}`, 11, "days"]]);
+  const first = await (await request.get(`/api/maintenance/positions/${pumps[0].seal.id}`)).json();
+  expect(first.tasks).toEqual([]);
+  await expectHealthy(page, problems, { label: "a like pump's RCM" });
 });
 
 test("a phone: the row's ⋯ menu imports a workbook, and the pane fits 400 px", async ({ page, request, problems }) => {

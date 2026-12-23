@@ -77,9 +77,9 @@ system is up) and the **Purchase price**. A per-failure cost can be a
 
 ## 2. Price the downtime
 
-In the **⋯** menu, choose **Costs…**. Set the **System downtime cost** per
-unit of time the whole system is down, the **Ownership horizon**, and an
-optional **Discount rate** (% a year, which needs the diagram in hours,
+In the **⋯** menu at the right of the diagram's toolbar (not the one beside the
+page's title), choose **Costs…**. Set the **System downtime cost** per unit of
+time the whole system is down, the **Ownership horizon**, and an optional **Discount rate** (% a year, which needs the diagram in hours,
 days, weeks, months or years).
 
 ![Diagram costs: 2,000 an hour of downtime, owned for 87,600 hours, at 7% a year](/guides/img/costs-02-diagram.png)
@@ -158,23 +158,23 @@ For one pump that fails on average every 1,000 hours and isn't repaired within a
 pump failing in the first 90 hours: 1 − e^−0.09), and the band runs from 0 to
 about 49 hours.
 
-**Availability contract** prices the contract on each simulated period, from
-the same start as the window: the **Chance a period meets** the target (with
+**Availability against** the target, above the details, prices the contract on
+each simulated period, from the same start as the window: the **Chance a period
+meets** the target (with
 its 90% one-sided lower bound), the **Chance a period falls below** it (with
 its 90% one-sided upper bound), the **Expected penalty per period** (and its
 95th percentile) when a penalty is set, the **Expected bonus per period** when there is one, and the
-**Availability per period** with its 90% band. A point is one percentage point
+**Availability per period** with its 90% band, with the periods drawn either
+side of the target. When the blocks have capacities, the chances come twice: **by
+output** (the share of the demand, or of the full output, delivered) and **by hours**
+(any output counts as up). The penalty goes by hours. A period of 28 to 31 days is called a month. A point is one percentage point
 of availability; part points pay in proportion, and the cap limits each period.
 For the same pump with a 95% target over 100 hours at 1,000 a point short, the
 chance of meeting it is about 91% (e^−0.095) and the expected penalty about
 4,370 a period. Nothing here is discounted.
 
-The penalty is optional: a **Target availability** alone checks a guarantee.
-Set the **Contract period** to the contract's month (720 hours, say; the
-Calculator's **1 month (730 h)** chip is 730 hours) and run the simulation: for
-one truck that fails on average every 120 hours and takes 8 hours to repair, a
-92% target against a long-run availability of 93.75%: about 27% of 720-hour months
-fall below it.
+The penalty is optional: a **Target availability** alone checks a guarantee. See
+[check an availability guarantee](/guides/availability-guarantee).
 
 ## 4. Choose the intervals
 
@@ -253,7 +253,10 @@ numerical or simulated). Two tools add the spread:
   copy with one change (a faster repair, a spare unit). Where both allow
   it, the difference is exact; otherwise both are simulated with the same
   random numbers, so the interval measures the change itself. It compares
-  over the window you calculated (1 year, say).
+  over the window you calculated (1 year, say). Where the blocks have
+  capacities it starts with what each design delivers: its production
+  availability, the average output, and, with a guarantee set, the chance a
+  period's output falls below it.
 
 For a non-repairable diagram, the **Confidence band** on the Calculator
 carries the fitted blocks' uncertainty through to the system: see

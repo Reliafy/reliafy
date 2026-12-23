@@ -54,6 +54,16 @@ def test_optimal_replacement_script_prints_the_page_numbers(client, tmp_path, sa
     close(got["high"], ci["upper"])
 
 
+def test_the_script_prices_the_interval_in_use_now(client, tmp_path, saved_fit):  # noqa: F811
+    body = {"distribution_id": "weibull", "params": saved_fit, "planned_cost": 100, "unplanned_cost": 1000,
+            "unit": "hours", "current_interval": 700}
+    page, out = _both(client, tmp_path, "optimal-replacement", body)
+    assert page["current"]["above_minimum"] > 0
+    close(out["Interval now"]["value"], 700)
+    close(out["Cost rate now"]["value"], page["current"]["cost_rate"])
+    close(out["Cost rate now, share above the lowest"]["value"], page["current"]["above_minimum"])
+
+
 def test_typed_parameters_give_no_interval_in_the_script(client, tmp_path):  # noqa: F811
     body = {"distribution_id": "weibull", "params": [{"name": "alpha", "value": 4146.7}, {"name": "beta", "value": 3.073}],
             "planned_cost": 2500, "unplanned_cost": 14000, "unit": "hours"}

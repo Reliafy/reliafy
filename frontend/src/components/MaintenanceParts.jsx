@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { taskEveryText } from "../taskEvery.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { Link } from "react-router-dom";
+import { reportLink } from "../failureReports.js";
 import {
   addMaintenanceDocument, decideProposal, getMaintenanceDocumentBlob, removeMaintenanceDocument,
   uploadMaintenanceDocument,
@@ -316,7 +317,8 @@ export const OUTCOME_LABELS = {
 
 // The Maintenance section's own tabs.
 // unit: what the lives are counted in (days, or a counter's unit such as hours).
-export function LifeTable({ rows, showPosition = false, onFix, unit = "days" }) {
+// `positionId`: whose rows these are, when they don't say (a class's rows name theirs).
+export function LifeTable({ rows, showPosition = false, positionId = null, onFix, unit = "days" }) {
   return (
     <div className="maint-scroll"><table className="table">
       <thead>
@@ -334,7 +336,11 @@ export function LifeTable({ rows, showPosition = false, onFix, unit = "days" }) 
             <td className="text-muted sm">{fmtDated(r.from, r.from_precision)}</td>
             <td className="text-muted sm">{fmtDated(r.to, r.to_precision)}</td>
             <td title={unit === "days" ? daysTitle(r) : usageLifeTitle(r)}>{daysText(r)}</td>
-            <td>{lifeOutcomeText(r, fmtDate)}</td>
+            <td>
+              {lifeOutcomeText(r, fmtDate)}
+              {r.report && <> (<Link className="link" to={reportLink({ id: r.report.id, position_id: r.position_id || positionId })}
+                state={{ treeDetail: r.position_id || positionId }}>{r.report.label}</Link>)</>}
+            </td>
             <td className="text-muted sm">{r.failure_mode || "—"}</td>
             {onFix && <td><Button variant="link" size="sm" onClick={() => onFix(r)}>Fix</Button></td>}
           </tr>
