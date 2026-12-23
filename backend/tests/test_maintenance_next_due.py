@@ -146,3 +146,23 @@ def test_a_plan_saved_after_the_only_reading_keeps_the_hours_in_between(monkeypa
     assert nxt["at_reading"] == 34110
     assert nxt["on"] == "2027-03-15"
     assert "at 24 h a day" in nxt["basis"]
+
+
+def test_a_task_nothing_can_date_is_said_beside_whats_due(monkeypatch):
+    """A task by hours with no hours counter has no due date: the list of what's due says so, not nothing."""
+    _clock(monkeypatch)
+    m = _m()
+    dosing = m.create_position("Chemical dosing")["id"]
+    pump = m.create_position("CD-201", parent_id=dosing)["id"]
+    t = m.create_task(pump, "Replace the diaphragm", 2860, "hours")["id"]
+    m.create_task(pump, "Grease it", 1, "weeks")
+    m.create_task(pump, "After a storm", None, None, trigger={"kind": "event", "event_type": "Storm"})
+    due, undated = m.due_and_undated(30)
+    assert [x["name"] for x in due] == ["Grease it"] and due == m.due_tasks(30)
+    assert [(x["id"], x["name"], x["subject"]["within"], x["why"]) for x in undated] == [
+        (t, "Replace the diaphragm", "Chemical dosing", "needs a hours counter on the position")]
+    # Once its counter is there and read, it has a date and leaves the list.
+    meter = m.add_point(pump, "Hours", kind="counter", unit="hours")["id"]
+    m.record_reading(meter, 0, on="2026-11-01")
+    m.record_reading(meter, 500, on="2026-11-30")
+    assert m.due_and_undated(30)[1] == []
