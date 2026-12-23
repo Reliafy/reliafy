@@ -299,6 +299,16 @@ POST /api/maintenance/{kind}/{target_id}/back-in-service
 POST /api/maintenance/packages/{package_id}/tasks
 DELETE /api/maintenance/packages/{package_id}/tasks/{task_id}
 POST /api/maintenance/packages/{package_id}/{change}
+GET /api/maintenance/visits/{target_id}
+GET /api/maintenance/visits/{target_id}/history
+POST /api/maintenance/visits/{target_id}/defer
+POST /api/maintenance/visits/{target_id}/skip
+POST /api/maintenance/visits/{target_id}/put-back
+PUT /api/maintenance/visits/{target_id}/settings
+POST /api/maintenance/first-dates/spread
+GET /api/maintenance/working-days
+PUT /api/maintenance/working-days
+GET /api/maintenance/{kind}/{target_id}/service-return
 POST /api/maintenance/photos
 GET /api/maintenance/photos/{photo_id}
 DELETE /api/maintenance/photos/{photo_id}

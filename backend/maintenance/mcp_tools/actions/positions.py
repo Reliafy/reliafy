@@ -45,7 +45,12 @@ def maintenance_positions(action: _choice(POSITIONS), ctx: Context, position_id:
                               "name?, time_zone?, from?, notes?}; guide topic operating_plan."))] = None,
                           never_fails: bool | None = None,
                           end_operating_plan: Annotated[bool | None, Field(description=(
-                              "update: stop its own operating plan from until (default today)."))] = None
+                              "update: stop its own operating plan from until (default today)."))] = None,
+                          dates: Annotated[Literal["keep", "carry_on", "restart"] | None, Field(description=(
+                              "in_service: every task's date: keep (default: one that came due is due now), carry_on (the "
+                              "time out doesn't count) or restart (those that came due: due the day it's back)."))] = None,
+                          task_dates: Annotated[dict[str, str] | None, Field(description=(
+                              "in_service: {task_id: keep | carry_on | restart} for the ones that differ."))] = None
                           ) -> dict[str, Any]:
     """Positions: the functional tree (functional locations, SAP's FLOC): the slot, by what it does.
     Items are fitted to them; tasks, failure modes, parts lists and life data belong to them."""
@@ -93,7 +98,7 @@ def maintenance_positions(action: _choice(POSITIONS), ctx: Context, position_id:
     if action == "out_of_service":
         return run(m.take_out_of_service, position_id, reason, until, start)
     if action == "in_service":
-        return run(m.return_to_service, position_id)
+        return run(m.return_to_service, position_id, dates, task_dates)
     if action == "log_event":
         return run(m.log_position_event, position_id, event_type, note or "", on)
     return run(m.adopt_placements, _d(dry_run, True))

@@ -40,7 +40,12 @@ def maintenance_items(action: _choice(ITEMS), ctx: Context, item_id: str | None 
                       until: Annotated[str | None, Field(description=(
                           "out_of_service: the return date (none: open-ended)."))] = None,
                       start: Annotated[str | None, Field(description=(
-                          "out_of_service: the first day out (default today)."))] = None) -> dict[str, Any]:
+                          "out_of_service: the first day out (default today)."))] = None,
+                      dates: Annotated[Literal["keep", "carry_on", "restart"] | None, Field(description=(
+                          "in_service: every task's date: keep (default: one that came due is due now), carry_on (the "
+                          "time out doesn't count) or restart (those that came due: due the day it's back)."))] = None,
+                      task_dates: Annotated[dict[str, str] | None, Field(description=(
+                          "in_service: {task_id: keep | carry_on | restart} for the ones that differ."))] = None) -> dict[str, Any]:
     """Items: the physical, serial-numbered things. Their details, nameplate, dates, warranty and
     attributes, which catalogue part (make and model) they are, and where an unfitted one is. To
     fit, remove or move one: maintenance fitments.… The nameplate flow is in maintenance guide topic
@@ -65,7 +70,7 @@ def maintenance_items(action: _choice(ITEMS), ctx: Context, item_id: str | None 
     if action == "out_of_service":
         return run(m.take_out_of_service, item_id, reason, until, start)
     if action == "in_service":
-        return run(m.return_to_service, item_id)
+        return run(m.return_to_service, item_id, dates, task_dates)
     if action == "update":
         details = {k: v for k, v in (("purchase_date", purchase_date), ("in_service_date", in_service_date),
                                      ("manufacture_date", manufacture_date),

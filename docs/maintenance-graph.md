@@ -1160,10 +1160,32 @@ Events (all new; no existing event changed meaning or shape, and
 | `work_order.task_released` | id, task_id, reason, on, visit_on | `FOR` removed, `released`, the task's `owed_from` |
 | `service.stopped` | id (a position or an item), from, until?, reason, on, by? | `out_of_service`, a `service_history` entry |
 | `service.resumed` | id, on, by? | `out_of_service` cleared, the entry's `ended` |
+| `service.dates_set` | id, on, by, out {from, to}, tasks [{task_id, choice, was, due, work_order_id?, owed_from?}] | after a return: each task's `first_due` and `rescheduled_on` (as `task.rescheduled`), its open job's `due` and `visit`, or `owed_from`. Not written when every date is kept |
+| `visit.deferred` | task_id or package_id, basis, original_due, original_reading?, on_time_until, from, to, to_reading?, reason, number, on, by, work_order_id?, approval | an entry on `visit_changes`; the open job's `due` and `visit` |
+| `visit.skipped` | task_id or package_id, basis, original_due, original_reading?, through, through_reading?, missed, reason, on, by, work_order_id?, approval | an entry on `visit_changes`; the job's `visit.skipped` (its cancelling is `work_order.cancelled`, after) |
+| `visit.put_back` | task_id or package_id, basis, was, due, on, by, work_order_id? | an entry on `visit_changes`; the open job's `due` and `visit` back |
+| `work_order.visit_set` | id, visit {original_due, due, on_time_until, moved, deferrals} | `visit`, on a job raised for a visit that had already moved |
+| `task.counts_from_set` | id, from, done | `counts_from`: done on the day its visit moved to, the next one counts from the visit's own date |
+| `workspace.working_days_set` / `workspace.working_days_cleared` | location_id (null: the workspace's), days, holidays, moves, on, by? | a `WorkingDays` node, or its `cleared` |
+| `task.non_working_set` / `package.non_working_set` | id, moves (null: as its place says) | `non_working` |
+| `task.notice_set` / `package.notice_set` | id, days (null: the usual 14) | `notice_days` |
 | `work_order.line_marked` | id, task_id, state (todo, done, not_done, problem), reason?, finding?, on | the task line's `done` and `mark` {state, reason?, finding?, on} (replaced each time; todo and done clear it) |
 
 Projectors write only through `put_node`, `patch_node`, `put_edge` and
 `delete_edge`, so both stores stay in step; no store method was added.
+
+**A visit that moved.** `visit_changes` on a task or a top package lists every
+deferral, skip and undo. Each carries its `basis`: what the next visit counted
+from when it was made (last done, a date set, the last finished job and the
+cadence). A change stands only while that's still so: once the task is done, or
+its schedule is changed, the next visit is worked out as it always was. A
+deferral moves the visit's date and nothing else: lists, counts and lateness go
+by it, and the job's `visit` keeps the original date, every deferral and the end
+of the original window, which `visit_history` judges it by. A skip counts as held
+on its own date, for the next one's sake only (visits already past by then are
+missed with it). Working days are worked out on read, so changing them moves only
+visits still to come: a job already raised keeps its date. `visit_moves.py`,
+`working_days.py`, `service_return.py`.
 
 Pauses, seasons and equipment out of service (nothing about them runs on a
 clock: each is worked out on read from its dates and the workspace's today):

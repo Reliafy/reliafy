@@ -158,6 +158,10 @@ from backend.routers.maintenance.packages import (
     node_forecast_lines, position_forecast, position_forecast_details, set_operating_plan,
     end_operating_plan, back_in_service, add_package_task, remove_package_task, change_package,
 )
+from backend.routers.maintenance.visits import (
+    get_visit, visit_history, defer_visit, skip_visit, put_visit_back, set_visit_settings, spread_first_dates,
+    get_working_days, set_working_days, service_return,
+)
 from backend.routers.maintenance.photos import (
     add_photo, get_photo, delete_photo, link_photo, unlink_photo, move_photo, set_coordinates,
     clear_coordinates,

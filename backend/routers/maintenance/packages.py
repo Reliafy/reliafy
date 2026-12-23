@@ -292,10 +292,13 @@ def end_operating_plan(position_id: str, body: dict = Body(default={}),
 
 
 @router.post("/{kind}/{target_id}/back-in-service")
-def back_in_service(kind: str, target_id: str, m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def back_in_service(kind: str, target_id: str, body: dict | None = Body(default=None),
+                    m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Back in service now: {choice?: keep (default) | carry_on | restart, tasks?: {task id: choice}}, what
+    its tasks' dates do (GET .../service-return lists them)."""
     if kind not in ("positions", "items"):
         raise HTTPException(status_code=404, detail="Not found.")
-    return _run(m.return_to_service, target_id)
+    return _run(m.return_to_service, target_id, (body or {}).get("choice"), (body or {}).get("tasks"))
 
 
 @router.post("/packages/{package_id}/tasks")

@@ -512,7 +512,22 @@ up; full_visit (default true) makes the first visit back carry every task that f
 every-Nth task's turn and a layer's included; false carries on from the next visit. resume ends it early.
   - Equipment out of service isn't a pause either: maintenance positions.out_of_service or items.out_of_service \
 (reason, until, start) holds the tasks on it and on positions inside it (not due, raised or late; a package leaves \
-their lines off its visits and raises the rest); in_service ends it early, and it ends by itself on until. Reads: maintenance \
+their lines off its visits and raises the rest); in_service ends it early, and it ends by itself on until. Before \
+in_service, read maintenance get.service_return (id: the position or item): each task on it with its date kept, \
+carried on and started again. Then in_service with dates: keep (default: one that came due meanwhile is due now, and \
+late), carry_on (the time out doesn't count) or restart (those that came due are due the day it's back); task_dates \
+{task_id: choice} for the ones that differ. A task from a law, regulation or standard always keeps its date, one by \
+use isn't changed, and one in a package goes on its next visit. Ask which when anything came due.
+  - Notice: maintenance visits.set_notice (target_id: a task or package; days 0-366) raises its job that many days \
+before it's due in the daily run; left out, the usual 14. work_orders.generate still goes by horizon_days.
+  - Working days: maintenance visits.set_working_days (weekdays, holidays [{from, to?, name?}], moves) for the \
+workspace, or a place's own with location_id (read: get.working_days). moves is what a visit on a non-working day \
+does: stay (default, nothing moves), before or after (the working day before or after; there's no nearest). A visit \
+moved this way isn't late for it, and the next one counts from its original date. visits.set_non_working (target_id, \
+moves) sets one task's or package's own. Tasks by use, tasks done at shutdowns and jobs already raised don't move.
+  - The same task or package on several assets: maintenance visits.spread (ids in the order they start, start, dry_run \
+default true) spreads their first dates evenly across the interval, so they don't all fall on one day: four 3-monthly \
+from 1 Feb 2027 are 1 Feb, 24 Feb, 19 Mar and 10 Apr. products.apply takes spread_from for the tasks it adds. Reads: maintenance \
 get.package (tasks with next due, next visits, open work order) and list.packages (next visit, open work orders, \
 late).
 - A whole RCM in one call (every function, functional failure, mode and decision for a position, or a new \
@@ -539,6 +554,15 @@ stays due and goes on the next work order). A line ticked that found a problem: 
 the life data stays right. The result's packages, lines_added and packages_skipped say what happened. \
 work_orders.generate with package_id raises that package's next visit now and nothing else. A task overdue when it went \
 into a package stays overdue from its own due date until it's done (overdue_before_package).
+- Moving a visit: maintenance get.visit (id: a task, a package or an open work order) says when it's due, its \
+original date, every time it was put off, and what a skip would do. visits.defer (target_id, reason, to: a later \
+date, or to_reading for a task by use) puts it off: lists and lateness go by the new date, and the record keeps the \
+original one with every deferral, who and why. On a fixed pattern it stays before the next one. visits.skip \
+(target_id, reason) doesn't hold it: the next is the next in its pattern, and an open job for it is cancelled; one \
+that's been started is closed instead. visits.put_back undoes the last of either. When a law, regulation or standard \
+requires a task on it (get.visit's law), both refuse without legal_ok: ask the person responsible, never assume. \
+get.visit_history lists the visits done, late and skipped by their original windows. A task in a package moves with \
+its package.
 - A paused package's open work order shows paused and isn't late (list.packages counts it out); out of season \
 the same. A task on equipment out of service shows out_of_service and isn't overdue.
 - During a visit, save each line as it's done: work_orders.mark (work_order_id, task_id, state done, not_done \

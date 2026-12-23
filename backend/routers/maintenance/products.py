@@ -62,9 +62,10 @@ def design_changes(product_id: str, m: Maintenance = Depends(maintenance)) -> JS
 def apply_design(product_id: str, body: dict = Body(default={}),
                  m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     """Apply the design's changes to items built from it (items: their tops; changes: change keys;
-    rev: the revision they're marked with). dry_run (the default) writes nothing."""
+    rev: the revision they're marked with; spread_from: a date to spread the new tasks' first dates
+    from, over the items). dry_run (the default) writes nothing."""
     return _run(m.apply_design, product_id, body.get("items"), body.get("changes"), body.get("rev"),
-                body.get("dry_run", True) is not False)
+                body.get("dry_run", True) is not False, body.get("spread_from"))
 
 
 @router.post("/products/{product_id}/revisions")

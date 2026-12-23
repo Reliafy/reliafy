@@ -50,7 +50,7 @@ EXCLUDED = {
     "item_classes.load_starter", "item_classes.import_conditions", "manufacturers.link_names",
     "positions.adopt_placements", "attachments.photo_link",
     "failure_modes.split_standard", "signals.add_snapshot", "signals.add_band", "signals.add_level", "signals.update_band",
-    "signals.storage_cap", "products.build", "models.link", "positions.add_many",
+    "signals.storage_cap", "products.build", "models.link", "positions.add_many", "visits.spread",
     "fitments.fit_empty",
 }
 
@@ -115,11 +115,13 @@ def _without_none(**kw) -> dict:
     return {k: v for k, v in kw.items() if v is not None}
 
 
-def _service_undo(area: str, arg: str, a: dict, r: dict) -> dict:
+def _service_undo(area: str, arg: str, a: dict, r: dict) -> dict | None:
     """The reverse of an out-of-service change: back to the mark it replaced, or none."""
     previous = r.get("previous")
     if not previous:
         return {"do": f"{area}.in_service", "args": {arg: a.get(arg)}}
+    if r.get("dates"):
+        return None  # its tasks' dates moved with it: nothing puts those back
     return {"do": f"{area}.out_of_service", "args": _without_none(**{arg: a.get(arg)}, reason=previous.get("reason"),
                                                                     until=previous.get("until"),
                                                                     start=previous.get("from"))}
@@ -176,6 +178,9 @@ MOVES = {
     "packages.resume": lambda a, r: {"do": "packages.pause", "args": _without_none(
         package_id=a.get("package_id"), reason=(r.get("previous") or {}).get("reason") or "resumed by mistake",
         until=(r.get("previous") or {}).get("until"))},
+    # A visit put off or skipped: put back (a job a skip cancelled isn't reopened: it's raised again).
+    "visits.defer": lambda a, r: {"do": "visits.put_back", "args": {"target_id": a.get("target_id")}},
+    "visits.skip": lambda a, r: {"do": "visits.put_back", "args": {"target_id": r.get("id") or a.get("target_id")}},
     # Out of service and back: each put back by the other, with the mark it replaced.
     "positions.out_of_service": lambda a, r: _service_undo("positions", "position_id", a, r),
     "items.out_of_service": lambda a, r: _service_undo("items", "item_id", a, r),

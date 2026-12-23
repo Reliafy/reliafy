@@ -20,9 +20,13 @@ TOOL_NAMES: list[str] = []
 # The graph query actions: a narrower audience than the rest (graph_query_allowed).
 GRAPH_TOOL_NAMES: list[str] = []
 #: Actions that answer but aren't in the maintenance tool's listing (its action enum is at its cap, Dec 2026):
-#: guide topic products names them, with their arguments (packages.set_overlap and get.package_strategy: topic plan).
+#: guide topic products names them, with their arguments (packages.set_overlap and get.package_strategy: topic plan;
+#: visits.… and what they read: topics run and plan).
 GUIDE_ONLY = frozenset({"products.changes", "products.apply", "products.undo", "products.revise",
-                        "products.follow_design", "packages.set_overlap", "get.package_strategy"})
+                        "products.follow_design", "packages.set_overlap", "get.package_strategy",
+                        "visits.defer", "visits.skip", "visits.put_back", "visits.set_notice", "visits.set_non_working",
+                        "visits.set_working_days", "visits.spread", "get.visit", "get.visit_history",
+                        "get.service_return", "get.working_days"})
 # The one tool's table, as the REST layer and guide(action=...) read it: {"maintenance": (selector, table)}.
 TOOL_TABLES: dict = {}
 # Each area function (maintenance positions.…, ...): (function, selector or None, table or None, read?).

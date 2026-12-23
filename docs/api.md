@@ -751,6 +751,29 @@ recorded only: due dates, visits, work orders and forecasts don't use them.
 Both actions answer over MCP, REST and the CLI but aren't in the maintenance
 tool's action list (its size cap); `guide(action=…)` gives their arguments.
 
+The next visit of a task, a work package or an open job (`{target_id}` is any of
+the three ids) can be put off or skipped:
+
+| Route (`/api/maintenance`) | MCP and CLI | Does |
+|---|---|---|
+| `GET /visits/{target_id}` | `get visit` | When it's due, its original date, every deferral, what a skip would do, what a law requires on it, its notice and non-working days. `can` false, with `why`, when there's nothing to move |
+| `GET /visits/{target_id}/history?limit=` | `get visit_history` | Its visits, newest first: done, skipped or open, judged by the original window |
+| `POST /visits/{target_id}/defer` | `visits.defer` | `to` (a later date) or `to_reading` (by use), `reason`, `legal_ok` |
+| `POST /visits/{target_id}/skip` | `visits.skip` | `reason`, `legal_ok`. The next one is the next in its pattern; an open job is cancelled |
+| `POST /visits/{target_id}/put-back` | `visits.put_back` | Undoes the last deferral or skip |
+| `PUT /visits/{target_id}/settings` | `visits.set_notice`, `visits.set_non_working` | `notice_days` (0 to 366; null: the usual 14) and `non_working` (`stay`, `before`, `after`; null: as its place says) |
+| `GET`, `PUT /working-days` | `get working_days`, `visits.set_working_days` | `days`, `holidays` (`[{from, to?, name?}]`), `moves` (`stay`, the default, `before` or `after`), for the workspace or `location_id`; `clear` |
+| `GET /positions/{id}/service-return`, `/items/{id}/service-return` | `get service_return` | Each task on something out of service, with its date kept, carried on and started again |
+| `POST /positions/{id}/back-in-service`, `/items/{id}/back-in-service` | `positions.in_service`, `items.in_service` (`dates`, `task_dates`) | Back now: `choice` for every task (`keep`, the default, `carry_on`, `restart`), `tasks` `{task id: choice}` for the ones that differ |
+| `POST /first-dates/spread` | `visits.spread` | The same tasks or packages (`ids`) on several assets, begun evenly across their interval from `start`; `dry_run` (default true) |
+
+A reason is always needed. When a law, regulation or standard requires a task on
+the visit, both refuse without `legal_ok: true`. The original date is kept with
+every deferral (who, when, why), and lateness goes by the new one.
+`POST /products/{product_id}/apply` takes `spread_from`: a date to spread the new
+tasks' first dates from, over the items. The new actions answer everywhere but
+aren't in the tool's action list either.
+
 ### Things only the API can do
 
 MCP tool calls carry JSON, not files, and an agent calls an action when it wants it done, not later. These
