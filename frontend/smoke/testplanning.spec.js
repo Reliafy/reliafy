@@ -52,6 +52,7 @@ test("Demonstration: a finished test read back, saved, and opened again to chang
   await expect(answer).toContainText("≥ 91.6%", { timeout: 20_000 });
   await expect(answer).toContainText("66.5%");
   await expect(answer).toContainText("Not met");
+  await expect(answer).toContainText("More units to reach it, none failing: 32 (77 in all)");
   await expectHealthy(page, problems, { label: "finished test", chart: true });
 
   // A changed input marks the answer until it is calculated again.

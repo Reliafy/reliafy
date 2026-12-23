@@ -34,6 +34,24 @@ def test_one_failure_in_the_45_unit_test():
     assert strategy_store.demonstration_headline(out) == "R(5,000 cycles) ≥ 91.6% at 90% confidence"
 
 
+def test_a_missed_target_says_how_much_more_testing_would_reach_it():
+    """With no more failures: the smallest whole test that shows the target at the confidence."""
+    out = demonstration_test(finished=True, units=45, failures=1, reliability=0.95, confidence=0.9)
+    whole = next(n for n in range(46, 500) if _shown(n, 1, 0.9) >= 0.95)
+    assert out["more_needed"] == {"units": whole - 45, "in_all": whole} and whole == 77
+    assert demonstration_test(finished=True, units=whole, failures=1, reliability=0.95, confidence=0.9)["met"] is True
+    assert "agreed beforehand" in out["assumptions"][-1]
+    # An MTBF test runs on to a set time, even one that stopped at its last failure.
+    for stopped in (False, True):
+        out = demonstration_test(finished=True, method="mtbf", test_time=1945, failures=3, mtbf=500, confidence=0.9,
+                                 unit="hours", failure_terminated=stopped)
+        assert out["more_needed"]["in_all"] == pytest.approx(500 * stats.chi2.ppf(0.9, 8) / 2, rel=1e-9)
+        assert out["more_needed"]["test_time"] == pytest.approx(out["more_needed"]["in_all"] - 1945)
+    # Met, or no target: nothing more to run.
+    assert "more_needed" not in demonstration_test(finished=True, units=45, failures=0, reliability=0.95, confidence=0.9)
+    assert "more_needed" not in demonstration_test(finished=True, units=45, failures=1, confidence=0.9)
+
+
 def test_a_longer_test_is_read_back_to_one_mission():
     # Each unit ran k missions: its survival is R ** (k ** shape).
     out = demonstration_test(finished=True, units=20, failures=1, confidence=0.9, test_multiple=1.5, shape=2)

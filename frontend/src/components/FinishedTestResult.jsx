@@ -8,7 +8,7 @@ import { formatNumber, formatPercentDecimals, formatWithUnit, roundSigToward } f
 import { unitInText } from "./unitText.js";
 import { fitLine, optimumMarker, referenceShape } from "../plotTheme.js";
 import { bLabel } from "../requirement.js";
-import { finishedTiles, shownText, targetText } from "../finishedTest.js";
+import { finishedTiles, moreNeeded, shownText, targetText } from "../finishedTest.js";
 
 // The table's rows: a few round confidences and the one asked for (the chart draws them all).
 const TABLE = [0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.99];
@@ -40,6 +40,7 @@ export default function FinishedTestResult({ result, actions = null }) {
     annotations: target != null
       ? [{ text: "Target", x: 1, xref: "paper", xanchor: "right", y: y(target), yanchor: "bottom", showarrow: false }] : [],
   };
+  const more = moreNeeded(result);
   const over = result.mission_time != null ? ` over ${formatWithUnit(result.mission_time, unit)}` : "";
   const rows = [
     !mtbf && { label: "Units tested", value: formatNumber(result.units, { sig: 7 }) },
@@ -53,6 +54,7 @@ export default function FinishedTestResult({ result, actions = null }) {
     <>
       <ResultSummary stats={finishedTiles(result)}>
         {target != null ? `Target: ${targetText(result)}${mtbf ? "" : over}.` : !mtbf && over ? `Reliability${over}.` : null}
+        {more && <> {more.label}: <b>{more.value}</b>.</>}
       </ResultSummary>
       {actions && <div className="rs-actions">{actions}</div>}
       <Plot data={traces} layout={layout} />

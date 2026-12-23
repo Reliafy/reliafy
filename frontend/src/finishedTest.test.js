@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { finishedName, finishedTiles, shownText } from "./finishedTest.js";
+import { finishedName, finishedTiles, moreNeeded, shownText } from "./finishedTest.js";
 
 test("what a test shows rounds down, so it never claims more than the evidence", () => {
   assert.equal(shownText(0.91689), "≥ 91.6%");
@@ -17,6 +17,14 @@ test("a pass/fail test read back: the reliability shown, the estimate, the targe
   ]);
   assert.equal(finishedTiles({ ...r, reliability: null, confidence_in_target: null, met: null }).length, 2);
   assert.equal(finishedName(r), "Test result: 1 of 45 failed");
+});
+
+test("a missed target says how much more testing would reach it", () => {
+  assert.deepEqual(moreNeeded({ method: "attribute", more_needed: { units: 32, in_all: 77 } }),
+    { label: "More units to reach it, none failing", value: "32 (77 in all)" });
+  assert.equal(moreNeeded({ method: "mtbf", unit: "Hours", more_needed: { test_time: 1395.38, in_all: 3340.38 } }).value,
+    "1,396 hours (3,341 hours in all)"); // rounded up, never short
+  assert.equal(moreNeeded({ method: "attribute", met: true }), null);
 });
 
 test("an MTBF test read back, with no failures: a bound but no estimate", () => {

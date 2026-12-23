@@ -138,6 +138,11 @@ the lower bound the evidence supports, so it's the figure to quote. The chart
 gives it at every other confidence. Leave the target empty to see only what the
 test shows.
 
+When the target is missed, a line under the figures gives **More units to reach it,
+none failing**: 32 here, 77 in all, or the extra test time for an MTBF test. It's the
+size one test would need with that many failures. Agree the longer test before you go
+on: adding units after a failure gives a weak design a second chance to pass.
+
 If the units ran for different lengths of time, use an MTBF test when the failure
 rate is constant, or [fit their times as a model](/guides/fit-your-first-model).
 

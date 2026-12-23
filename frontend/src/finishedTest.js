@@ -1,6 +1,6 @@
 // A finished demonstration test's figures, worded for its tiles (FinishedTestResult.jsx). Bounds round down,
 // so a page never claims more than the test shows. Tested in finishedTest.test.js.
-import { formatPercentDecimals, formatWithUnit, roundSigToward } from "./format.js";
+import { formatCount, formatPercentDecimals, formatWithUnit, roundSigToward } from "./format.js";
 import { levelPct } from "./levels.js";
 import { unitInText } from "./components/unitText.js";
 
@@ -36,6 +36,16 @@ export function finishedTiles(result) {
       && { label: "Confidence in the target", value: formatPercentDecimals(Math.floor(result.confidence_in_target * 1000 + 1e-9) / 1000, { decimals: 1 }) },
     target != null && { label: `Target at ${levelPct(result.confidence)} confidence`, value: result.met ? "Met" : "Not met" },
   ].filter(Boolean);
+}
+
+// What reaches a missed target with no more failures: "32 (77 in all)". Null when it's met, or none was set.
+export function moreNeeded(result) {
+  const more = result.more_needed;
+  if (!more) return null;
+  if (more.units != null) return { label: "More units to reach it, none failing", value: `${formatCount(more.units)} (${formatCount(more.in_all)} in all)` };
+  const unit = unitInText(result.unit || "");
+  const up = (v) => formatWithUnit(Math.ceil(v), unit, { sig: 7 });
+  return { label: "More test time to reach it, no more failures", value: `${up(more.test_time)} (${up(more.in_all)} in all)` };
 }
 
 // The name a reading is saved under unless the user types one: "Test result: 1 of 45 failed".

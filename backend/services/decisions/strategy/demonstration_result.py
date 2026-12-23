@@ -17,6 +17,12 @@ from backend.services.decisions.strategy.common import StrategyError, fmt_num
 _LEVELS = (*(round(0.5 + 0.025 * i, 3) for i in range(20)), 0.99)
 
 
+#: Why the "more needed" figure isn't a free second go: said with the assumptions wherever it's given.
+_ADDED_LATER = ("The extra testing is what one test planned that long would need, with no more failures. Going on "
+                "after seeing a failure gives a design below the target a second chance to pass, so the confidence "
+                "is a little lower than stated unless the longer test was agreed beforehand.")
+
+
 def _floor_pct(p: float) -> str:
     """A lower bound as a percentage, rounded down: 0.91628 -> '91.6%'."""
     from math import floor
@@ -76,11 +82,18 @@ def _attribute(demo, target, b_life, c, r, n, t, k, beta, unit, levels) -> dict:
         assumptions.append(
             f"Lifetimes are Weibull with known shape β = {fmt_num(beta)}: the test's own length, {fmt_num(k)} × the "
             "mission, is read back to one mission through it.")
+    met = None if target is None else shown[c] >= target
+    more = None
+    if met is False:
+        whole = int(demo.demonstration_sample_size(target, c, r, **ext))
+        more = {"units": whole - n, "in_all": whole} if whole > n else None
+    if more:
+        assumptions.append(_ADDED_LATER)
     return {
         "reliability": target, "b_life": b_life, "mission_time": t, "test_multiple": k, "shape": beta,
         "test_time_per_unit": per_unit, "total_test_time": None,
         "demonstrated_reliability": shown[c], "best_estimate": estimate, "confidence_in_target": in_target,
-        "met": None if target is None else shown[c] >= target,
+        "met": met, **({"more_needed": more} if more else {}),
         "levels": {"confidence": levels, "shown": [shown[level] for level in levels]},
         "summary": summary, "assumptions": assumptions,
     }
@@ -100,10 +113,16 @@ def _mtbf(demo, target, c, r, total, unit, levels, failure_terminated) -> dict:
                f"{_time_phrase(shown[c], unit)} at {_pct(c)} confidence.")
     if in_target is not None:
         summary += f" Confidence in the target of {_time_phrase(target, unit)}: {_floor_pct(in_target)}."
+    met = None if target is None else shown[c] >= target
+    more = None
+    if met is False:
+        # Run on to a set time, with no more failures.
+        whole = float(demo.mtbf_test_time(target, c, r))
+        more = {"test_time": whole - total, "in_all": whole} if whole > total else None
     out = {
         "mtbf": target, "total_test_time": total, "test_time_per_unit": None,
         "demonstrated_mtbf": shown[c], "best_estimate": total / r if r else None, "confidence_in_target": in_target,
-        "met": None if target is None else shown[c] >= target,
+        "met": met, **({"more_needed": more} if more else {}),
         "levels": {"confidence": levels, "shown": [shown[level] for level in levels]},
         "summary": summary,
         "assumptions": [
@@ -112,6 +131,7 @@ def _mtbf(demo, target, c, r, total, unit, levels, failure_terminated) -> dict:
             ("The test stopped at its last failure (chi-squared bound, 2r degrees of freedom)." if failure_terminated
              else "The test stopped at a set time (chi-squared bound, 2r + 2 degrees of freedom)."),
             "Not for wear-out: if the failure rate rises with age, an MTBF from young units overstates reliability.",
+            *([_ADDED_LATER] if more else []),
         ],
     }
     if failure_terminated:
