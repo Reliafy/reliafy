@@ -419,6 +419,17 @@ def sanitize(value):
     return value
 
 
+def without_prices(collection: str, payload):
+    """A fleet forecast as its link gives it: what the page shows, without the prices kept with the forecast
+    (as a diagram's Design prices stay with the diagram). Any other item is given as it is."""
+    def drop(value):
+        if isinstance(value, dict):
+            return {k: drop(v) for k, v in value.items() if not (k in ("cost", "costs") or str(k).endswith("_cost"))}
+        return [drop(v) for v in value] if isinstance(value, list) else value
+
+    return drop(payload) if collection == "fleets" else payload
+
+
 def _iso(value):
     value = _aware(value)
     return value.isoformat() if hasattr(value, "isoformat") else value

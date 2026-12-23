@@ -392,7 +392,10 @@ def view_public(token: str, request: Request, session=Depends(get_session)) -> J
         # A report (#30): each section is rendered as its own share page would be.
         from backend.routers import report_view
 
-        return _shared(session, link, report_view.build(session, doc, link["grantor_uid"]))
+        report = report_view.build(session, doc, link["grantor_uid"])
+        for section in report["sections"]:
+            section["artifact"] = links_service.without_prices(section["collection"], section["artifact"])
+        return _shared(session, link, report)
 
     ctx = links_service.guest_ctx(doc["owner_id"], link["grantor_uid"])
     response = _detail_handler(link["collection"])(link["artifact_id"], session, ctx)
@@ -404,7 +407,7 @@ def view_public(token: str, request: Request, session=Depends(get_session)) -> J
         payload = _with_rbd_analysis(session, payload, link["artifact_id"], doc["owner_id"], ctx)
     elif link["collection"] == "datasets":
         payload = _with_dataset_rows(session, payload, link["artifact_id"], doc["owner_id"])
-    return _shared(session, link, links_service.sanitize(payload))
+    return _shared(session, link, links_service.without_prices(link["collection"], links_service.sanitize(payload)))
 
 
 #: A shared dataset shows its rows up to this many (scrolling inside the card), and says "first N of M"

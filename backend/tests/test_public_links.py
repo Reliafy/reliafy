@@ -313,6 +313,34 @@ def test_the_design_and_targets_settings_stay_off_the_shared_page():
     assert "tab_settings" in graph  # the saved diagram is untouched
 
 
+def test_a_shared_forecast_holds_what_its_page_shows(client):
+    """A forecast's prices stay with it, on its own link and in a report's; read in the app they're there."""
+    client.act_as(A)
+    mid = _save_model(client)
+    r = client.post("/api/fleet/fleets", json={"name": "Pumps", "model_id": mid})
+    fid = r.json()["id"]
+    settings = {"periods": 12, "period_label": "months", "default_rate": 40, "mode": "renewals", "strategy": "age",
+                "replace_at": 900, "failure_cost": 7777, "planned_cost": 3333}
+    r = client.put(f"/api/fleet/fleets/{fid}/items", json={"items": [{"name": "P1", "age": 100}, {"name": "P2", "age": 500}],
+                                               "settings": settings})
+    assert r.status_code == 200, r.text
+    mine = client.get(f"/api/fleet/fleets/{fid}").json()
+    assert mine["forecast"]["strategy"]["total"]["cost"]["expected"] > 0
+    report = client.post("/api/reports", json={"title": "Budget", "sections": [{"collection": "fleets", "artifact_id": fid}]})
+    assert report.status_code == 200, report.text
+    links = [client.post("/api/public-links", json={"collection": c, "artifact_id": i}).json()["token"]
+             for c, i in (("fleets", fid), ("reports", report.json()["id"]))]
+    client.act_as(None)
+    alone, inside = (client.get(f"/api/public/{t}") for t in links)
+    for page in (alone, inside):
+        assert page.status_code == 200, page.text
+        assert "cost" not in page.text and "7777" not in page.text and "3333" not in page.text
+    shown = alone.json()["artifact"]["forecast"]
+    assert shown["expected"] == pytest.approx(mine["forecast"]["expected"])
+    assert shown["strategy"]["total"]["failures"] == mine["forecast"]["strategy"]["total"]["failures"]
+    assert inside.json()["artifact"]["sections"][0]["artifact"]["forecast"]["expected"] == shown["expected"]
+
+
 def test_how_a_chance_was_typed_does_not_make_a_saved_result_out_of_date():
     from backend.services.rbds import canonical_analysis_graph
 
