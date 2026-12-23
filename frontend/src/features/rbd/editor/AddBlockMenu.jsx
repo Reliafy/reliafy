@@ -54,15 +54,15 @@ export default function AddBlockMenu({
       </button>
       {repairable && (
         <button className="ovm-item" onClick={addPairFromMenu}
-                title="Two components in parallel through a junction: the system stays up while one of them runs. Each is repaired on its own">
+                title="Two components side by side through a junction: either one keeps the system up. Each is repaired on its own">
           Parallel (two units, 1 of 2)
-          <What>Two units, each repaired on its own: the system needs one</What>
+          <What>Side by side: either one is enough</What>
         </button>
       )}
       {/* On a repairable diagram load-sharing is shown greyed, with why, rather than vanishing. */}
       {[["loadshare", "Load-sharing", "Units sharing a load: when one fails, the rest carry more"],
         ["series", "Series (n identical)", "In a line: every one must work"],
-        ["parallel", "Parallel (n identical)", "Copies of one unit: the system needs one, or as many as you say (2 of 3)"],
+        ["parallel", "Parallel (n identical)", "Side by side: any one is enough, or as many as you say (2 of 3)"],
         ["subsystem", "Sub-system", "Another saved diagram, as one block"]].map(([kind, text, what]) => {
         const greyed = repairable && kind === "loadshare";
         return (

@@ -219,7 +219,7 @@ export function PublicLinks({ collection, artifactId, onError, onReport = null, 
     <div className="pl-section">
       <label className="field-label">Public links</label>
       <p className="text-muted" style={{ margin: "0.2rem 0 0.5rem" }}>
-        A link is view-only and opens without signing in. It shows {DATA_SHOWN[collection] ? `${DATA_SHOWN[collection]} and ` : ""}the
+        Anyone with a link can view it, no account needed, and can't change it. It shows {DATA_SHOWN[collection] ? `${DATA_SHOWN[collection]} and ` : ""}the
         analyses it relies on too, always as they are now: your later changes appear on it. You can revoke a link at any
         time.
       </p>
