@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyIntervals, designLeavesOut, designNeeds, drawnApart, maintainedBlocks, savedOn, unitCount, unplannedBlocks, withPlannedJobs } from "./rbdIntervals.js";
+import { applyIntervals, choosesInterval, designLeavesOut, designNeeds, drawnApart, maintainedBlocks, savedOn, unitCount, unplannedBlocks, withPlannedJobs } from "./rbdIntervals.js";
 
 const age = (interval) => ({ policy: "age", interval, cost: 2000 });
 const graph = (task) => ({
@@ -78,4 +78,15 @@ test("Design with nothing to work on: groups it doesn't work on are said first, 
   assert.equal(designLeavesOut({ nodes: [pumps, fans, pumps, pumps] }).line,
     "Pumps, Fans, Pumps and 1 more stay as drawn: Design doesn't work on standby groups or load-sharing groups.");
   assert.equal(designLeavesOut({ nodes: [{ id: "a", type: "component" }] }), null);
+});
+
+test("a block's dialog leads to Design only where Design would work out its age or interval", () => {
+  const life = { model: { source: "params" }, repair: { source: "params" } };
+  assert.equal(choosesInterval("component", { preventive: { interval: 500 } }), true); // by age unless it says otherwise
+  assert.equal(choosesInterval("component", { preventive: { policy: "block", interval: 500 } }, life), false);
+  assert.equal(choosesInterval("parallel", { inspection: { interval: 8760 } }), true);
+  assert.equal(choosesInterval("component", {}, life), true); // no planned work yet: an age can be chosen
+  assert.equal(choosesInterval("component", {}, { model: life.model, repair: null }), false); // repaired instantly
+  assert.equal(choosesInterval("standby", { preventive: { interval: 500 } }, life), false);
+  assert.equal(choosesInterval("component", { repeat_of: "a", inspection: { interval: 1 } }), false);
 });

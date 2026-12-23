@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bandsIn, copiesText, horizonWords, pfdRange, silLimit } from "./rbdOwnership.js";
+import { bandsIn, copiesText, horizonWords, pfdRange, pfdText, pfdTicks, silLimit } from "./rbdOwnership.js";
 
 test("horizonWords: whole years, other times in the unit, and for ever", () => {
   assert.equal(horizonWords({ horizon: 43800, years: 5 }, "Hours"), "5 years");
@@ -17,6 +17,12 @@ test("copiesText lists only the blocks given copies", () => {
   // A block of identical units in parallel: its units now and in the design.
   assert.equal(copiesText([{ label: "Transfer pump", copies: 2, now: 2 }, { label: "Feed pump", copies: 1 }]), "As drawn");
   assert.equal(copiesText([{ label: "Transfer pump", copies: 4, now: 2 }]), "Transfer pump ×4 (now 2)");
+});
+
+test("a PFD axis is labelled between its powers of ten, and a PFD keeps four figures", () => {
+  assert.deepEqual(pfdTicks([-3, -1]), [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1]);
+  assert.deepEqual(pfdTicks([-6, -2]), [1e-6, 1e-5, 1e-4, 1e-3, 1e-2]);
+  assert.deepEqual([0.012966, 0.0028874, 0.02].map(pfdText), ["0.01297", "0.002887", "0.02"]);
 });
 
 test("pfdRange spans the PFDavg, the limit and the curve, on whole decades", () => {

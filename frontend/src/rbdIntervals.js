@@ -25,6 +25,16 @@ export function unplannedBlocks(graph) {
     && !n.data.preventive && !n.data.inspection);
 }
 
+// Whether the Design tab would work out this block's age or interval: it has one already (a block replacement's
+// fixed times aside), or it fails, is repaired and has no planned work yet. ``model`` and ``repair``: as its open
+// dialog has them.
+export function choosesInterval(type, data, { model, repair } = {}) {
+  const d = data || {};
+  if (!KINDS.has(type) || d.repeat_of) return false;
+  if (d.preventive) return (d.preventive.policy || "age") === "age";
+  return !!d.inspection || !!(model && repair);
+}
+
 // The groups the Design tab doesn't work on (a repairable diagram), named: "Pumps, Motors stay as drawn:
 // Design doesn't work on standby groups." Null with none.
 const LEFT_OUT = { standby: "standby groups", loadshare: "load-sharing groups", subsystem: "sub-systems" };

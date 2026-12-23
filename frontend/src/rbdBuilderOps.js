@@ -811,3 +811,9 @@ export function togetherWith(nodes, id) {
   const like = me.data?.model ? blocks.filter((n) => key(n) === key(me)) : [];
   return { ids: like.length > 1 ? like.map((n) => n.id) : [], selected: false };
 }
+
+// How many different failure models these blocks have: an edit together puts one on all of them.
+export function modelsAmong(nodes, ids) {
+  const what = (m) => JSON.stringify(m?.modelId ? m.modelId : [m?.distribution_id ?? null, m?.params ?? null, m?.kind ?? null]);
+  return new Set(nodes.filter((n) => ids.includes(n.id)).map((n) => what(n.data?.model))).size;
+}

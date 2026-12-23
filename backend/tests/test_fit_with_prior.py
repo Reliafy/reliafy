@@ -128,6 +128,29 @@ def test_a_prior_in_another_unit_gives_the_result_in_the_datas_unit(web):
     assert doc["results"]["params"][0]["value"] == pytest.approx(a_d, rel=0.03)
 
 
+def test_a_constant_rate_comes_beside_the_datas_own(web):
+    """5 failures in 1,000 unit-hours, and a prior rate of 0.002: the data alone gives 0.005 with its exact
+    chi-square interval, the two together land between, and the prior is named in words."""
+    rows = "time,c\n" + "\n".join(f"100,{0 if i < 5 else 1}" for i in range(10))
+    prior = {"kind": "params", "distribution": "exponential", "unit": "hours",
+             "params": [{"name": "failure_rate", "value": 0.002}]}
+    out = web.post("/api/models/fit-with-prior", json=_body(content=rows, prior=prior, distribution="exponential")).json()
+    alone = out["data_rate"]
+    assert (alone["value"], alone["failures"], alone["total_time"]) == (0.005, 5, 1000)
+    # chi2(0.05; 10) / 2000 and chi2(0.95; 12) / 2000
+    assert alone["lower"] == pytest.approx(0.0019702, rel=1e-3) and alone["upper"] == pytest.approx(0.010513, rel=1e-3)
+    both = out["posterior"][0]["median"]
+    assert 0.002 < both < 0.005
+    assert "Exponential (failure rate 0.002)" in out["words"] and "failure_rate" not in out["words"]
+    # Only a constant rate has one, and only with a failure to go on.
+    assert web.post("/api/models/fit-with-prior", json=_body(content=rows)).json()["data_rate"] is None
+    from backend.services.bayes_life import data_rate
+
+    assert data_rate("exponential", [10.0, 20.0], [1, 1]) is None
+    complete = data_rate("exponential", [10.0, 20.0], [0, 0])  # every unit failed: the record stops at a failure
+    assert complete["upper"] == pytest.approx(9.4877 / 60, rel=1e-3)
+
+
 def test_scale_param_moves_lives_rates_and_mu():
     import math
 

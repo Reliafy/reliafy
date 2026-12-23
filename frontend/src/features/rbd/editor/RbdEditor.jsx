@@ -315,12 +315,12 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
         modal={modal} setModal={setModal} nodes={nodes} edges={edges} rbdUnit={rbdUnit} repairable={repairable}
         policies={policies} setPolicies={setPolicies} setRepairable={setRepairable} conditions={conditions}
         groupNames={groupNames} treePlan={treePlan} pane={pane} modalNodeId={modalNodeId}
-        setModalNodeId={setModalNodeId} setNodeModel={setNodeModel} openPlanFor={openPlanFor} ccfCtx={ccfCtx}
+        setModalNodeId={setModalNodeId} setNodeModel={setNodeModel} openPlanFor={openPlanFor} togglePlan={togglePlan} ccfCtx={ccfCtx}
         setCcfCtx={setCcfCtx} labelFor={labelFor} submitCcf={submitCcf} knodeCtx={knodeCtx} setKnodeCtx={setKnodeCtx}
         submitKnode={submitKnode} fresh={!!freshId} unitIds={unitIds} setUnitIds={setUnitIds} togetherIds={togetherIds} setTogetherIds={setTogetherIds} countCtx={countCtx} setCountCtx={setCountCtx} submitCount={submitCount}
         loadshareCtx={loadshareCtx} setLoadshareCtx={setLoadshareCtx} submitLoadshare={submitLoadshare}
         standbyCtx={standbyCtx} setStandbyCtx={setStandbyCtx} submitStandby={submitStandby} connectFrom={connectFrom}
-        setConnectFrom={setConnectFrom} connectTo={connectTo} setSubsystemNodeId={setSubsystemNodeId}
+        setConnectFrom={setConnectFrom} connectTo={connectTo} onDesignTab={network ? null : () => setTab("design")} setSubsystemNodeId={setSubsystemNodeId}
         pickSubsystem={pickSubsystem} diagramCosts={diagramCosts} setDiagramCosts={setDiagramCosts}
         savedRbdId={savedRbdId} savedRbdName={savedRbdName} saveError={saveError} onSaveRbd={onSaveRbd}
       />

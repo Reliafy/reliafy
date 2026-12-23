@@ -26,7 +26,9 @@ Reliafy answers that three ways:
 
 Open the dataset under [Data](/data) and press **Compare groups** at the
 top of the page. When you fit a model to data with a column such as *supplier*,
-the fit page has a link to the comparison too. The panel on the right asks for:
+the fit page has a link to the comparison too. The panel on the right (above the
+answer on a phone) asks for the columns below; the optional ones are under
+**More columns**, open when your data has one:
 
 - **Time column**: the time to failure or removal. It starts at the dataset's own x (the column its reading uses for time), else a column named like a time (hours, cycles); check it before you compare.
 - **Found failed by (optional)**: for failures found at inspections, the age each
@@ -57,13 +59,13 @@ comparison is there again when you come back to it. The sample *Valve seal life 
 `load` gives:
 
 > **Failed by 1,560 hours, 0.5:** 68.8% · **Failed by 1,560 hours, 0.9:** 100% ·
-> **Difference:** +31.3 points (90% CI 12.2 to 50.3) · **Log-rank p-value:** 0.02
+> **Difference:** +31.3 points (4.96 to 50.3, 90% two-sided) · **Log-rank p-value:** 0.016
 
 ![Compare groups: the tiles, each group's reliability curve and the average-life table](/guides/img/cmp-01-groups.png)
 
 No model is fitted to compare them. Each group gets its own **Kaplan–Meier curve**, the
 step curve of the fraction still running at each time, worked out straight from
-the data. Units still running count up to the time they were last seen. That
+the data, with its 90% two-sided band when there are two or three groups. Units still running count up to the time they were last seen. That
 makes the comparison safe even when no distribution fits the data well.
 
 ### Read the answer
@@ -71,12 +73,13 @@ makes the comparison safe even when no distribution fits the data well.
 With two groups, the tiles at the top give the share of each that had failed by
 the end of the window, the difference between them, for by how much, and the
 log-rank p-value, for whether the groups really differ. The table under the
-chart adds the median and the average life.
+chart adds the median and the average life. Two or three groups stand side by
+side in it, a figure on each row; more take a row each.
 
 **Is the difference real?** That's the **log-rank test**. It asks: if both
 groups had the same life, how often would chance alone give a gap this big?
 That chance is the p-value. Below 0.05, the difference is unlikely to be
-luck. Here p = 0.02, so the seals at the lower load really do last longer.
+luck. Here p = 0.016, so the seals at the lower load really do last longer.
 
 **By how much, in life?** That's the **average life within the window**, also called the
 restricted mean survival time (RMST). It is the area under each group's curve
@@ -102,7 +105,7 @@ months is the share of units returned inside a 24-month warranty.
 
 The table lists each group's units, failures, median life, average life with
 its interval and the fraction failed by the window. With three or more groups,
-the last column's **vs** chooser picks the group every other group is measured
+the **Average life vs** chooser picks the group every other group is measured
 against. Each of those intervals is that pair on its own, not adjusted for
 multiple comparisons, and the table says so. Groups that are all numbers (30,
 32, 34 kV) are listed in numeric order; otherwise in the order they first
@@ -137,8 +140,10 @@ year** as a share of the units when the times are calendar time (the annualised 
 rate a fleet is tracked by), or per million hours for running hours. It's an average
 over the ages seen, so it moves as a fleet gets older unless the shape is near 1.
 
-Beside it are each group's own shape, scale and B10 life with their bounds, fitted to
-that group's rows alone: the figures you would get by splitting the file and fitting
+With it are each group's own shape, scale and B10 life with their bounds, fitted to
+that group's rows alone, and the fraction failed by the end of the window that
+Weibull gives. It won't match the Kaplan–Meier figure exactly: one is read off a smooth
+curve, the other off the steps of the data. The rest are the figures you would get by splitting the file and fitting
 each part. Read the shapes side by
 side. If they differ, the groups don't just last a different time, they fail in a
 different way, and a [regression](/guides/covariates-and-regression) with one

@@ -30,7 +30,9 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import { startChanceValue, startPctError } from "../rbdStartChance.js";
 import { CountField, countError } from "./CountModal.jsx";
 import { rateLooksLikeMean } from "../rateCheck.js";
+import { staleSource } from "../modelPickerSource.js";
 import { singular } from "../paramLabels.js";
+import { choosesInterval } from "../rbdIntervals.js";
 import Reason from "./ui/Reason.jsx";
 import ViewOnlyNote, { TRY_BLOCK, useViewOnly } from "./ViewOnlyNote.jsx";
 
@@ -88,8 +90,8 @@ export function BlockNameField({ value, onChange, placeholder = "e.g. Feed pump 
 export default function LifeModelModal({ initial, onClose, onSubmit, repairable = false, crews = 0,
                                          safety = false, capacity = false, jointBlock = false, conditions = [],
                                          nodeId = null, onEditPlan = null, onCrews = null, tree = null, onTreeLink = null,
-                                         canNeverFail = false, countKind = null, otherLives = null, units = null, together = null,
-                                         startSource = null, fresh = false }) {
+                                         canNeverFail = false, countKind = null, otherLives = null, units = null, together = null, togetherModels = 1,
+                                         startSource = null, fresh = false, onPlan = null, blockType = null, onDesign = null }) {
   // A Series or Parallel (n identical) block: its count is here as well as on its menu.
   const [count, setCount] = useState(String(initial?.n ?? 2));
   const countOk = !countKind || !countError(count);
@@ -142,7 +144,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
   const [mixture, setMixture] = useState(isMixture(initial?.model) && initial?.model?.source !== "saved");
   // The picker's tab and its last model: ticking Two failure modes or Degrades in stages hides the
   // picker, and unticking shows it again on the tab and values the user had (NET-J04), never back on Mean.
-  const picked = useRef({ source: startSource?.("mean") ?? null, model: undefined });
+  const picked = useRef({ source: startSource?.("mean", safety) ?? null, model: undefined });
   const onPickerSource = useCallback((src) => { picked.current.source = src; }, []);
   const onPickerModel = (m) => { picked.current.model = m; setModel(m); };
   const restorePick = () => (picked.current.model !== undefined ? picked.current.model : null);
@@ -258,10 +260,12 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
     </Panel.Section>
   ) : (
     <Panel.Section title={safety ? "Proof test" : "Maintenance"} fold={false} bodyClassName="rbd-dlg-plan">
-      <p className="rbd-dlg-plan-sum">
-        {safety && taskOf(initial || {}) === "none" ? "No proof test yet. " : ""}
-        {planLines.join(" · ")}
-      </p>
+      {!onPlan && (
+        <p className="rbd-dlg-plan-sum">
+          {safety && taskOf(initial || {}) === "none" ? "No proof test yet. " : ""}
+          {planLines.join(" · ")}
+        </p>
+      )}
       {onEditPlan ? (
         <div>
           <button type="button" className="secondary sm" onClick={editPlan} disabled={!valid}
@@ -271,7 +275,17 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
           {!valid && <Reason under>Finish the block first (it needs a failure model and a repair time)</Reason>}
         </div>
       ) : (
-        <p className="text-muted sm">Set in the diagram’s Maintenance plan.</p>
+        <p className="text-muted sm">
+          {onPlan ? "Each block keeps its own: set one or all of them in the " : "Set in the diagram’s Maintenance plan."}
+          {onPlan && <><Button variant="link" size="sm" onClick={onPlan}>Maintenance plan</Button>.</>}
+        </p>
+      )}
+      {/* The other way to a figure: worked out, not typed. Saves the block first, as the plan does. */}
+      {onDesign && valid && choosesInterval(blockType, initial, { model, repair: instant ? null : repair }) && (
+        <p className="text-muted sm">
+          To have the {safety || initial?.inspection ? "interval" : "age"} worked out, use the{" "}
+          <Button variant="link" size="sm" onClick={() => onDesign(payload())}>Design tab</Button>.
+        </p>
       )}
     </Panel.Section>
   );
@@ -291,7 +305,8 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
       {/* A block on the canvas has a name; a design alternative's model doesn't. */}
       {initial?.label != null && <BlockNameField value={name} onChange={setName} autoFocus={fresh} />}
       {/* Units added together ("2 of 3"): one name and one model, on each of them. */}
-      {together && <p className="text-muted sm m-0">These settings go on each of the {together} blocks, in place of its own. Each keeps its name.</p>}
+      {together && <p className="text-muted sm m-0">These settings go on each of the {together} blocks, in place of its own. Each keeps its name.
+        {togetherModels > 1 && <b> They have {togetherModels} different failure models now: saving gives them all this one.</b>}</p>}
       {units && <p className="text-muted sm m-0">Each of the {units} blocks gets this model, named {name.trim() || "Unit"} 1 to {name.trim() || "Unit"} {units}. Open one later to change it on its own.</p>}
       {countKind && (
         <Panel.Section>
@@ -337,7 +352,7 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
             <ModelPicker label={safety ? "Non-repairable model (dangerous undetected failures, λDU)"
                            : repairable ? "Failure model (time to failure, or a repairable model)" : "Non-repairable model (time to failure)"}
                          value={picked.current.model !== undefined ? picked.current.model : initial?.model}
-                         initialSource={picked.current.source} onSource={onPickerSource}
+                         initialSource={picked.current.source} onSource={onPickerSource} rateFirst={safety}
                          onChange={onPickerModel} rbdBlock unit={unit}
                          repairableModels={repairable && !safety && !!capacity}
                          oneShot={!repairable && !safety}
@@ -422,7 +437,8 @@ export default function LifeModelModal({ initial, onClose, onSubmit, repairable 
       {initial?.label != null && (
         <Panel.Section title="Source" fold={false}>
           <Field label="Where the figures came from" size="compact" optional
-                 help="A datasheet, a handbook or a person. It shows when you point at the block, and in a table on a page you share or a report.">
+                 help={staleSource({ source, before: initial?.model_source ?? "", model, wasModel: initial?.model })
+                   || "A datasheet, a handbook or a person. It shows when you point at the block, and in a table on a page you share or a report."}>
             <TextInput value={source} maxLength={200} placeholder="e.g. Maker’s datasheet, p. 4" onChange={(e) => setSource(e.target.value)} />
           </Field>
         </Panel.Section>

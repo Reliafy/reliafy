@@ -58,6 +58,8 @@ test("the pages come from the live menu, so a page this workspace lacks isn't of
   assert.equal(searchFeatures(plain, "which supplier").results[0].path, "/data?compare=1");
   assert.equal(searchFeatures(plain, "PFDavg formula").results[0].path, "/systems/rbds");
   assert.equal(searchFeatures(plain, "proof test results").results[0].path, "/models/life");
+  // Failures and hours added up: the form that takes them, not the list of models.
+  assert.equal(searchFeatures(plain, "failure rate from proof tests").results[0].path, "/models/new?mode=params&life=counts");
   // One entry per page: RBDs and System models share one.
   assert.equal(features.filter((f) => f.path === "/systems/rbds").length, 1);
 });

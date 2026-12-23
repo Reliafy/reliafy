@@ -86,9 +86,10 @@ export default function PredictionResult({ results, name = "Reliability predicti
       {chart && (
         <section className="pred-block">
           <h3>What drives it</h3>
-          <div className="pred-pareto">
+          {/* The parts by category only where there's more than one: one is 100% of the total. */}
+          <div className={byCategory.length > 1 ? "pred-pareto" : undefined}>
             <Plot data={chart.data} layout={chart.layout} download={`${name} — Pareto`} />
-            <table className="table table-compact" aria-label="Failure rate by part category">
+            {byCategory.length > 1 && <table className="table table-compact" aria-label="Failure rate by part category">
               <thead><tr><th>Category</th><th className="num">Lines</th><th className="num">Share</th></tr></thead>
               <tbody>
                 {byCategory.map((c) => (
@@ -99,7 +100,7 @@ export default function PredictionResult({ results, name = "Reliability predicti
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table>}
           </div>
         </section>
       )}

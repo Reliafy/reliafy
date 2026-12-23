@@ -116,12 +116,12 @@ times over. So read a parts count as it's meant to be read:
 
 Once units are running, the question is whether the prediction holds. On a saved prediction, under
 **Against the field**, type the **Failures seen** and the **Total running time** (every unit's hours added up;
-*9.1 million* is fine) and press **Compare**. The chart draws both rates on one scale, the field's with its 90%
+*4.2 million* is fine) and press **Compare**. The chart draws both rates on one scale, the field's with its 90%
 interval. The table gives the failures the prediction would have led to in that time beside those seen, and puts the predicted and the field failure rates in the same
 units: per million hours, in **FIT** (failures per billion hours), as failures a year per 100 units running all the
-time, and as an MTBF, with the field's exact 90% interval and how many times the prediction it is. A board predicted
-at 412 FIT that failed 11 times in 9.1 million hours shows 1,209 FIT (678 to 2,001), or 1.06% a year against 0.361%:
-2.93 times the prediction (1.65 to 4.86).
+time, and as an MTBF, with the field's exact 90% interval and how many times the prediction it is. A lighting
+controller predicted at 800 FIT that failed 6 times in 4.2 million hours shows 1,429 FIT (622 to 2,820), or 1.25% a
+year against 0.701%: 1.79 times the prediction (0.778 to 3.52).
 
 **Enter it as a model**, under the table, carries the failures and the hours over to a constant-rate model, for a
 block diagram or a forecast.
