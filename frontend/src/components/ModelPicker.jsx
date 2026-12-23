@@ -13,7 +13,7 @@ import { blockConversion } from "../unitConvert.js";
 import { formatNumber, formatPlain, roundSig } from "../format.js";
 import Button from "./ui/Button.jsx";
 import { rateLooksLikeMean } from "../rateCheck.js";
-import { exponentialMean, logMeanOf, meanLooksLikeRate, medianOf, numberEntryError, pickerStartSource, readEntry, smallRateText, stillToEnter } from "../modelPickerSource.js";
+import { exponentialMean, logMeanOf, meanLooksLikeRate, medianOf, numberEntryError, pickerStartSource, readEntry, smallRateText, stillToEnter, typedModel } from "../modelPickerSource.js";
 import ExponentialLifeField from "./ExponentialLifeField.jsx";
 import { exponentialRate } from "../explorerModels.js";
 import { DEG, degradationLifeRef, latestOnly, savedModelRef, twoClockAt } from "../modelNext.js";
@@ -83,12 +83,13 @@ function FieldOr({ grid, label, children }) {
 const REP = "rep:"; // a repairable model's id in the saved-model list
 const TYPE_ENTRY = "__type__"; // "Type parameters…" in the saved-model list (typeEntry)
 
-export default function ModelPicker({ label, value, onChange, rbdBlock = false, meanEntry = null, unit = "",
+export default function ModelPicker({ label, value: stored, onChange, rbdBlock = false, meanEntry = null, unit = "",
                                       preferSaved = false, wanted = null, autoPick = true, initialSavedId = "", wt,
                                       joint = null, onSource = null, repairableModels = false,
                                       degradationModels = false, typeEntry = false, layout = "stack",
                                       children = null, initialSource = null,
                                       oneShot = false, wear = false, otherLives = null, onMissing = null }) {
+  const value = useMemo(() => typedModel(stored), [stored]);
   const [source, setSource] = useState(() => pickerStartSource({ value, initialSource, oneShot, wear, joint, initialSavedId, preferSaved, meanEntry }));
 
   const [dists, setDists] = useState([]);

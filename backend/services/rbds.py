@@ -52,9 +52,10 @@ def save_rbd(db, name: str, graph: dict, owner_id: str, rbd_id: str | None = Non
     size or unit-count limits raises
     :class:`backend.services.rbd_graph.GraphError`.
     """
-    from backend.services.rbd_graph import check_limits
+    from backend.services.rbd_graph import check_limits, listed_params
 
     check_limits(graph)
+    graph = listed_params(graph)
     existing = db.rbds.find_one({"_id": rbd_id, "owner_id": owner_id}) if rbd_id else None
     # One spelling per known unit (#265), keeping an existing diagram's own.
     unit = stored_unit(graph.get("unit"), (existing or {}).get("graph"))
@@ -552,8 +553,10 @@ def stored_unit(unit, existing_graph: dict | None = None) -> str:
 
 
 def display_graph(graph: dict | None) -> dict:
-    """A stored graph as shown (#265): its unit in the canonical spelling."""
-    graph = graph or {}
+    """A stored graph as shown (#265): its unit in the canonical spelling, its parameters listed."""
+    from backend.services.rbd_graph import listed_params
+
+    graph = listed_params(graph or {})
     unit = canonical_unit(graph.get("unit"))
     return graph if unit == (graph.get("unit") or "") else {**graph, "unit": unit}
 

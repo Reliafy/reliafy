@@ -409,6 +409,29 @@ test("the maintenance plan edits planned work and duty in place", async ({ page,
 
 // A repairable model as a block (#367): its "Repairs and replacement" section says whether the model
 // wears out, pre-fills the suggested rule and says how the long-run availability is worked out.
+test("a block written by a script opens on its own numbers", async ({ page, request, problems }) => {
+  const block = (id, x, params) => ({ id, type: "component", position: { x, y: 0 }, data: { label: id, model: { kind: "parametric", distribution_id: "weibull", params } } });
+  const saved = await (await request.post("/api/rbds", { data: { name: "From a script", graph: { unit: "hours",
+    nodes: [{ id: "in", type: "input", position: { x: 0, y: 0 }, data: {} },
+            block("Seal", 200, [{ name: "alpha", value: 3200 }, { name: "beta", value: 2 }]),
+            block("Motor", 400, { alpha: 30000, beta: 1.2 }), // a mapping, which the page once couldn't open
+            { id: "out", type: "output", position: { x: 600, y: 0 }, data: {} }],
+    edges: [["in", "Seal"], ["Seal", "Motor"], ["Motor", "out"]].map(([source, target]) => ({ id: `${source}-${target}`, source, target })) } } })).json();
+  try {
+    for (const [name, eta, beta] of [["Seal", "3200", "2"], ["Motor", "30000", "1.2"]]) {
+      await open(page, `/systems/b/${saved.id}`);
+      await page.locator(".react-flow__node-component").filter({ hasText: name }).dblclick();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("radio", { name: "Type parameters" })).toBeChecked();
+      await expect(dialog.getByRole("textbox", { name: /η/ })).toHaveValue(eta);
+      await expect(dialog.getByRole("textbox", { name: /β/ })).toHaveValue(beta);
+    }
+    await expectHealthy(page, problems, { label: "a script's diagram" });
+  } finally {
+    await request.delete(`/api/rbds/${saved.id}`);
+  }
+});
+
 test("a repairable model's block: repairs and replacement", async ({ page, request, problems }) => {
   const doc = await (await request.get("/api/recurrent/models/sample-rec-compressors")).json();
   const model = {

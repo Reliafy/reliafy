@@ -10,6 +10,7 @@ import { unitInText } from "./components/unitText.js";
 export function pickerStartSource({ value = null, initialSource = null, oneShot = false, wear = false, joint = null,
   initialSavedId = "", preferSaved = false, meanEntry = null } = {}) {
   if (initialSource) return initialSource;
+  value = typedModel(value);
   const hasParams = value?.source === "params" && (value.params || []).length > 0;
   if (oneShot && value?.kind === "per_demand") return "oneshot";
   if (wear && value?.kind === "wear") return "wear";
@@ -20,6 +21,14 @@ export function pickerStartSource({ value = null, initialSource = null, oneShot 
   // next was saved as a rate, MTTR 0.0139 h).
   if (hasParams && meanEntry && exponentialMean(value) != null) return "mean";
   return hasParams || !meanEntry ? "params" : "mean";
+}
+
+// A model written by a script or another tool may hold a distribution and its parameters without
+// saying where they came from: they were typed. Without this the block read "Weibull · η 3,200 h" on
+// the diagram and opened on an empty mean. A placeholder (no life given yet) stays as it is.
+export function typedModel(value) {
+  if (!value || value.source || value.placeholder || !value.distribution_id || !Array.isArray(value.params)) return value;
+  return { ...value, source: "params" };
 }
 
 // A block with no model yet starts on the form the diagram's last filled block used: a diagram of

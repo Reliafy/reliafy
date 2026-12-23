@@ -190,6 +190,26 @@ def check_limits(graph) -> None:
         check_counts(str(raw.get("type") or ""), fields, f"node '{label}'")
 
 
+def listed_params(graph: dict) -> dict:
+    """The graph with each block's life and repair parameters as the list every reader takes. A client
+    that saved ``{"alpha": 3200, "beta": 2}`` had a diagram the builder couldn't open; the same graph
+    when there's nothing to change."""
+    def listed(node):
+        data = node.get("data") if isinstance(node, dict) else None
+        if not isinstance(data, dict):
+            return node
+        new = {key: {**data[key], "params": [{"name": str(k), "value": v} for k, v in data[key]["params"].items()]}
+               for key in ("model", "repair")
+               if isinstance(data.get(key), dict) and isinstance(data[key].get("params"), dict)}
+        return {**node, "data": {**data, **new}} if new else node
+
+    nodes = graph.get("nodes") if isinstance(graph, dict) else None
+    if not isinstance(nodes, list):
+        return graph
+    out = [listed(n) for n in nodes]
+    return graph if all(a is b for a, b in zip(out, nodes)) else {**graph, "nodes": out}
+
+
 # A diagram with nothing to analyse yet (#271): only Input and Output, or
 # blocks with no path through them from Input to Output. Every analysis
 # answers these in the same plain words (a 422 for the API and MCP callers);

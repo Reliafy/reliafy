@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { exponentialMean, meanLooksLikeRate, numberEntryError, pickerStartSource, smallRateText, sourceLikeOthers, readEntry, typicalLife } from "./modelPickerSource.js";
-import { logMeanOf, medianOf, stillToEnter } from "./modelPickerSource.js";
+import { logMeanOf, medianOf, stillToEnter, typedModel } from "./modelPickerSource.js";
 
 test("the picker reopens on the tab the user chose, not Mean (NET-J04)", () => {
   // A new RBD block: Mean first, as before.
@@ -14,6 +14,19 @@ test("the picker reopens on the tab the user chose, not Mean (NET-J04)", () => {
   assert.equal(pickerStartSource({ meanEntry: "Mean", value: typed }), "params");
   assert.equal(pickerStartSource({ meanEntry: "Mean", value: { source: "saved", modelId: "m1" } }), "saved");
   assert.equal(pickerStartSource({ oneShot: true, value: { kind: "per_demand" } }), "oneshot");
+});
+
+test("a block written by a script opens on the numbers it shows", () => {
+  const params = [{ name: "alpha", value: 3200 }, { name: "beta", value: 2 }];
+  const script = { kind: "parametric", distribution_id: "weibull", params };
+  assert.equal(pickerStartSource({ meanEntry: "Mean life, MTBF", value: script }), "params");
+  assert.deepEqual(typedModel(script), { ...script, source: "params" });
+  // An exponential without the word opens on its mean, like a typed one.
+  assert.equal(pickerStartSource({ meanEntry: "Mean", value: { distribution_id: "exponential", params: [{ name: "failure_rate", value: 0.01 }] } }), "mean");
+  // Left alone: a saved model, a stand-in for a life nobody has given, no model.
+  for (const m of [{ source: "saved", modelId: "m1" }, { placeholder: true, distribution_id: "exponential", params: [] }, null]) {
+    assert.equal(typedModel(m), m);
+  }
 });
 
 test("a typed exponential reopens as its mean where Mean is offered (NET-J07)", () => {
