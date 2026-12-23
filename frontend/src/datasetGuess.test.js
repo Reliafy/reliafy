@@ -249,6 +249,10 @@ test("guessLifeColumns: a state at detection on a failure log is never the statu
     { name: "Equipment state", dtype: "object", values }]).c;
   assert.equal(state({ Failed: 2, Running: 1 }), "Equipment state");
   assert.equal(state({ Operating: 3 }), "");
+  // A proof test's result, by its words.
+  assert.equal(guessLifeColumns([{ name: "days", dtype: "int64", values: null },
+    { name: "result", dtype: "object", values: { passed: 116, "found failed": 4 } }]).c, "result");
+  assert.equal(guessStatusMeaning("passed"), 1);
   // …a header that plainly says status doesn't.
   assert.equal(guessLifeColumns([{ name: "Hours", dtype: "int64", values: null },
     { name: "Status", dtype: "object", values: { Running: 3 } }]).c, "Status");

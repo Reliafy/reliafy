@@ -86,6 +86,12 @@ export default function DatesToDays({ text, noHeader = false, dates, picked = ""
           : kind === "start" ? "For something repaired and put back to work: its failures along one time line (a repairable model)."
           : "Each gap between failures is read as a life of its own, as if every repair left it as new (a non-repairable model)."}
       </p>
+      {/* A planned day read as if it had come: the row would count time that hasn't run. */}
+      {String(col.last) > workspaceToday() && (
+        <p className="text-muted sm m-0" role="note" data-testid="d2d-after-today">
+          The last {col.name} is {formatDate(col.last)}, after today: a row ending on it counts days that haven&apos;t run yet.
+        </p>
+      )}
       {either && (
         <p className="text-muted sm m-0">
           Dates are read {monthFirst ? "month first" : "day first"}: 03/04/2026 is {monthFirst ? "4 Mar" : "3 Apr"} 2026.{" "}

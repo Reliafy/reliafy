@@ -122,7 +122,7 @@ const TIME_WORDS = /\b(hours?|hrs?|hr|time|times|age|cycles?|km|kms|kilomet(?:re
 export const unitlessTimeName = (name) => TIME_WORDS.test(words(name)) && !guessUnit(name);
 
 // A failed / still-running flag: status, failed, censor, event, suspended…
-const STATUS_WORDS = /\b(status|state|fail|failed|failure|failures|censor|censored|censoring|cens|event|events|suspend|suspended|suspension|suspensions|running|outcome|survived|alive|dead)\b/i;
+const STATUS_WORDS = /\b(status|state|fail|failed|failure|failures|censor|censored|censoring|cens|event|events|suspend|suspended|suspension|suspensions|running|outcome|results?|survived|alive|dead)\b/i;
 // …but not a failure *mode*, cause or date.
 const NOT_STATUS = /\b(mode|modes|cause|causes|type|code|description|desc|reason|date|time|hours?|comment|comments|notes?|detection|detected|classification|severity|criticality|quality)\b/i;
 // A header that plainly names a failed / still-running flag. Any other name
@@ -147,7 +147,7 @@ const DATE_NAMES = /\b(date|dated|dates|timestamp|datetime|when|commissioned|ins
 // "running" column's yes is still running), and 0/1 codes, which follow
 // ``censorInverted``.
 const FAILED_VALUES = /^(f|fail|failed|failure|failures|fault|faulty|broken|broke|dead|died|event|down|u ?\/ ?s|unserviceable|defect|defective|tripped|failed in service)$/i;
-const RUNNING_VALUES = /^(s|r|run|running|still running|suspended|suspension|susp|censored|survived|survivor|alive|ok|okay|working|operating|operational|in service|in-service|active|serviceable|good|healthy|removed|retired|planned|preventive)$/i;
+const RUNNING_VALUES = /^(s|r|run|running|still running|suspended|suspension|susp|censored|survived|survivor|alive|ok|okay|working|operating|operational|in service|in-service|active|serviceable|good|healthy|removed|retired|planned|preventive|pass|passed)$/i;
 const YES = /^(y|yes|true|t)$/i;
 const NO = /^(n|no|false)$/i;
 const RUNNING_NAME = /\b(censor|censored|censoring|cens|suspend|suspended|suspension|running|survived|alive)\b/i;
@@ -172,7 +172,7 @@ const PHRASE_FAILED = new Set(["fail", "failed", "failure", "fault", "faulty", "
   "unserviceable", "defect", "defective", "tripped", "seized", "burst", "leaking", "leaked", "cracked", "worn"]);
 const PHRASE_RUNNING = new Set(["ok", "okay", "running", "suspended", "suspension", "censored", "survived", "alive",
   "working", "operating", "operational", "serviceable", "good", "healthy", "removed", "retired", "planned",
-  "preventive", "still", "active", "unfailed"]);
+  "preventive", "still", "active", "unfailed", "pass", "passed"]);
 const PHRASE_NEGATION = new Set(["not", "no", "non", "never", "without", "un", "nil"]);
 function phraseMeaning(v) {
   const tokens = String(v).toLowerCase().match(/[a-z]+/g) || [];

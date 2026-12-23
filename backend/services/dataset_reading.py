@@ -220,7 +220,7 @@ _TIME_WORDS = re.compile(
     re.IGNORECASE)
 _STATUS_WORDS = re.compile(
     r"\b(status|state|fail|failed|failure|failures|censor|censored|censoring|cens|event|events|suspend|suspended"
-    r"|suspension|suspensions|running|outcome|survived|alive|dead)\b", re.IGNORECASE)
+    r"|suspension|suspensions|running|outcome|results?|survived|alive|dead)\b", re.IGNORECASE)
 _NOT_STATUS = re.compile(
     r"\b(mode|modes|cause|causes|type|code|description|desc|reason|date|time|hours?|comment|comments|notes?"
     r"|detection|detected|classification|severity|criticality|quality)\b",

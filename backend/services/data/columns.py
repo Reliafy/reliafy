@@ -453,7 +453,7 @@ def _id_column(df: pd.DataFrame, unit: str | None) -> str | None:
 # for yes / no, by the column's name.
 _STATUS_NAME_RE = re.compile(
     r"\b(status|state|fail|failed|failure|failures|censor|censored|censoring|cens|event|events|suspend|suspended"
-    r"|suspension|suspensions|running|outcome|survived|alive|dead)\b", re.IGNORECASE)
+    r"|suspension|suspensions|running|outcome|results?|survived|alive|dead)\b", re.IGNORECASE)
 _NOT_STATUS_RE = re.compile(
     r"\b(mode|modes|cause|causes|type|code|description|desc|reason|date|time|hours?|comment|comments|notes?)\b",
     re.IGNORECASE)
@@ -463,7 +463,7 @@ _FAILED_VALUE_RE = re.compile(
 _RUNNING_VALUE_RE = re.compile(
     r"(s|r|run|running|still running|suspended|suspension|susp|censored|survived|survivor|alive|ok|okay|working"
     r"|operating|operational|in service|in-service|active|serviceable|good|healthy|removed|retired|planned"
-    r"|preventive)", re.IGNORECASE)
+    r"|preventive|pass|passed)", re.IGNORECASE)
 _YES_RE = re.compile(r"(y|yes|true|t)", re.IGNORECASE)
 _NO_RE = re.compile(r"(n|no|false)", re.IGNORECASE)
 _RUNNING_NAME_RE = re.compile(r"\b(censor|censored|censoring|cens|suspend|suspended|suspension|running|survived|alive)\b",
@@ -489,7 +489,7 @@ _PHRASE_FAILED = frozenset({"fail", "failed", "failure", "fault", "faulty", "bro
                             "leaked", "cracked", "worn"})
 _PHRASE_RUNNING = frozenset({"ok", "okay", "running", "suspended", "suspension", "censored", "survived", "alive",
                              "working", "operating", "operational", "serviceable", "good", "healthy", "removed",
-                             "retired", "planned", "preventive", "still", "active", "unfailed"})
+                             "retired", "planned", "preventive", "still", "active", "unfailed", "pass", "passed"})
 _PHRASE_NEGATION = frozenset({"not", "no", "non", "never", "without", "un", "nil"})
 
 

@@ -330,6 +330,9 @@ def test_a_status_column_needs_both_meanings_unless_its_header_says_status():
     assert c_of("Equipment state", ["Operating", "Operating"]) == ""
     assert c_of("Operating state", ["Running", "Running"]) == ""
     # A header that plainly says status keeps a one-sided column.
+    # A test's result reads as one too, by its words; a column of measured results doesn't.
+    assert c_of("result", ["passed", "found failed", "Pass"]) == "result"
+    assert c_of("Result", ["passed", "passed"]) == "" and c_of("result", ["12.5", "13.1"]) == ""
     assert c_of("Status", ["Failed", "Failed"]) == "Status"
     assert c_of("Status", ["Running", "Running"]) == "Status"
 
