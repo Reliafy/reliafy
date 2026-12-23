@@ -25,7 +25,7 @@ export function periodBands(forecast) {
 
 // More bars than this can't be told apart, so a long horizon is drawn by year (its periods are in the table
 // under the chart), when it makes enough years to show a shape.
-const MOST_BARS = 36;
+export const MOST_BARS = 36;
 const LEAST_YEARS = 3;
 
 // The years of a horizon: [{ from, to, expected, range }], from the forecast's own by-year answer, or its
@@ -72,6 +72,16 @@ export function chartBars(forecast) {
   return { byYear: true, word: "year", values: years.map((y) => y.expected),
     ranges: years.every((y) => y.range) ? years.map((y) => y.range) : null,
     ...(x[0] ? { x, xaxis: periodAxis(x, whole ? "Year" : "Year from") } : axis("Year", years.length)) };
+}
+
+// A chart of expected counts always reaches this far up: bars of 0.0001 failures a month filled the plot.
+export const COUNT_AXIS_FLOOR = 0.1;
+
+// The y-axis range for a chart whose every bar and range end is under that floor: { range }; else {} (the
+// chart's own fit, from 0).
+export function countAxisRange(values, bands = null) {
+  const top = Math.max(0, ...(values || []).map(Number).filter(Number.isFinite), ...(bands || []).map((b) => Number(b?.[1]) || 0));
+  return top < COUNT_AXIS_FLOOR ? { range: [0, COUNT_AXIS_FLOOR] } : {};
 }
 
 // The forecast period by period: [{ period, dates, expected, range, total }], ``dates`` "Jul 2027" (null when a

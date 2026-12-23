@@ -1,6 +1,6 @@
 // "What changed" (#41): the server computes every fact (GET /api/changes);
 // this turns them into rows for the panel, the page and the assistant.
-import { formatNumber, formatPercent } from "./format.js";
+import { formatExpected, formatNumber, formatPercent } from "./format.js";
 
 export const PERIODS = [
   { value: "30", label: "Last 30 days" },
@@ -68,7 +68,7 @@ export function refitDetail(r) {
 export function forecastDetail(f) {
   const label = f.after?.period_label || "periods";
   const pct = signedPercent(f.change);
-  return `Expected failures ${formatNumber(f.before?.expected)} → ${formatNumber(f.after?.expected)} over ${f.after?.periods ?? ""} ${label}${pct ? ` (${pct})` : ""}`.replace(/\s+/g, " ");
+  return `Expected failures ${formatExpected(f.before?.expected)} → ${formatExpected(f.after?.expected)} over ${f.after?.periods ?? ""} ${label}${pct ? ` (${pct})` : ""}`.replace(/\s+/g, " ");
 }
 
 const STATUS = {

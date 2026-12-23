@@ -9,15 +9,15 @@ import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { afterRename, changedText, deleteOrRemoveConfirm, leaveConfirm, renamePrompt } from "../confirm.js";
 import { useLeaveGuard } from "../useLeaveGuard.js";
 import { deleteFleet, duplicateFleet, getFleet, putFleetItems, renameFleet } from "../api.js";
-import { fleetForecastCsv } from "../fleetCsv.js";
-import { saveBlob } from "../download.js";
+import { fleetForecastRows } from "../fleetCsv.js";
+import { csvFileName, downloadCsv } from "../csv.js";
 import { workspaceCurrency } from "../money.js";
 import { rangeLevelText } from "../levels.js";
 import Chip from "../components/ui/Chip.jsx";
 import Card, { CardHeader } from "../components/ui/Card.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import ResultSummary, { ResultDetails } from "../components/ui/ResultSummary.jsx";
-import { formatCount, formatFailureChance, formatNumber, formatPercent } from "../format.js";
+import { expectedTitle, formatCount, formatExpected, formatFailureChance, formatNumber, formatPercent, formatRange } from "../format.js";
 import { PlusIcon, itemName } from "../components/LibRows.jsx";
 import { unitInText } from "../components/unitText.js";
 import { convertPeriod, horizonCheck, itemsWithoutUsage, periodDays, periodsText, periodWord as periodName, usageInputValue } from "../fleetUsage.js";
@@ -345,13 +345,11 @@ export default function FleetForecastPage() {
   };
 
   const exportCsv = () => {
-    const text = fleetForecastCsv({ items, perItem, fields, defaultRate: settings.default_rate,
-                                    covariateDefault: fleetDefault, forecast, repairable, name: fleet.name,
-                                    unit, currency: workspaceCurrency(),
-                                    warranty: warrantyOn ? { periods: settings.warranty_periods, use: settings.warranty_use, unit } : null });
-    // The byte-order mark, as downloadCsv: Excel reads "—" and "°C" right with it.
-    const blob = new Blob(["\ufeff" + text], { type: "text/csv;charset=utf-8" });
-    saveBlob(blob, `${fleet.name.replace(/[^\w\- ]+/g, "").trim() || "fleet-forecast"}.csv`, { append: false, revokeAfterMs: null });
+    const rows = fleetForecastRows({ items, perItem, fields, defaultRate: settings.default_rate,
+                                     covariateDefault: fleetDefault, forecast, repairable, name: fleet.name,
+                                     unit, currency: workspaceCurrency(),
+                                     warranty: warrantyOn ? { periods: settings.warranty_periods, use: settings.warranty_use, unit } : null });
+    downloadCsv(rows, csvFileName(fleet.name, "forecast"));
   };
 
   // Whether its periods have dates ("Jul 2027"): a period with no calendar length is numbered.
@@ -377,7 +375,7 @@ export default function FleetForecastPage() {
   const computed = (fleet.items || []).length > 0;
   const showAnswer = computed && forecast.status === "ok" && savedNoUsage === 0;
   const [lo, hi] = forecast.interval || [];
-  const range = lo != null && hi != null ? `${formatNumber(lo, { sig: 3 })}–${formatNumber(hi, { sig: 3 })}` : null;
+  const range = lo != null && hi != null ? formatRange(lo, hi, formatExpected) : null;
   const counted = repairable
     ? ", including repeat failures after repair"
     : forecast.strategy?.kind === "age" ? ", with planned replacement as well"
@@ -667,11 +665,11 @@ export default function FleetForecastPage() {
             stats={[
               { label: returns ? `Expected warranty returns, ${windowText}`
                 : single && !repairable ? `Expected items failing, ${windowText}` : `Expected failures, ${windowText}`,
-                value: `≈ ${formatNumber(forecast.expected)}`, hint: counted ? sentence(counted.replace(/^, /, "")) : undefined },
+                value: formatExpected(forecast.expected, { approx: true }), title: expectedTitle(forecast.expected), hint: counted ? sentence(counted.replace(/^, /, "")) : undefined },
               range && { label: `Likely range (${rangeLevelText(forecast.interval_level)} two-sided)`, value: range, hint: rangeHint },
               forecast.periods > 1 && {
                 label: `Average a ${periodWord}`,
-                value: `≈ ${formatNumber(forecast.expected / forecast.periods)}`,
+                value: formatExpected(forecast.expected / forecast.periods, { approx: true }), title: expectedTitle(forecast.expected / forecast.periods),
               },
             ]}
           >
@@ -829,8 +827,9 @@ export default function FleetForecastPage() {
                       <td className="num fleet-expected"
                           title={r.history && r.rate_factor != null && !itemFiguresStale
                             ? `${r.history.system}: ${formatNumber(r.history.failures)} failures where the fleet model expects ${formatNumber(r.history.expected, { sig: 3 })}, so ×${formatNumber(r.rate_factor, { sig: 2 })} the fleet rate`
-                            : r.from_new && !itemFiguresStale ? "Not in the model's data: taken as run since new with no failure yet" : undefined}>
-                        {r.expected === undefined || itemFiguresStale ? "—" : formatNumber(r.expected, { sig: 3 })}
+                            : r.from_new && !itemFiguresStale ? "Not in the model's data: taken as run since new with no failure yet"
+                            : itemFiguresStale ? undefined : expectedTitle(r.expected)}>
+                        {r.expected === undefined || itemFiguresStale ? "—" : formatExpected(r.expected)}
                         {!itemFiguresStale && r.rate_factor != null && Math.abs(r.rate_factor - 1) >= 0.1 && (
                           <div className="text-muted">×{formatNumber(r.rate_factor, { sig: 2 })} fleet rate</div>
                         )}

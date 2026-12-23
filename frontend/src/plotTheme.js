@@ -9,6 +9,7 @@
 // label. Several comparable series (covariate combinations, stress levels,
 // items) take COLORWAY in order.
 
+import { csvFileName } from "./csv.js";
 import { formatPercent, formatPlain, formatWithUnit, roundSig } from "./format.js";
 
 export const ACCENT = "#235edf"; // accent (blue-600)
@@ -401,21 +402,12 @@ export function shorterBy(layout = {}, px = DOWNLOAD_ROW) {
 // An axis title from the backend in sentence case: "test length" -> "Test length".
 export const sentence = (text) => (text ? String(text).charAt(0).toUpperCase() + String(text).slice(1) : text);
 
-// "Bearings — probability plot" -> "bearings-probability-plot".
-export function slugify(text) {
-  const s = String(text || "")
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
-  return s || "chart";
-}
-
-// A downloaded chart's file name: its title, slugged, with the format's extension.
+// A downloaded chart's file name, as the CSVs are named (csvFileName): what it's of, then what it is.
+// "Bearings — probability plot" -> "Bearings probability plot.png".
 export function chartFileName(title, format = "png") {
-  return `${slugify(title)}.${format}`;
+  const text = String(title || "").trim();
+  const at = text.lastIndexOf(" — ");
+  return at < 0 ? csvFileName(text || "Chart", "", format) : csvFileName(text.slice(0, at), text.slice(at + 3), format);
 }
 
 // Ticks for a log axis over [lo, hi] (values, not logs), labelled in full:

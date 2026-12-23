@@ -173,10 +173,17 @@ test("a shared report leads with the lives when nobody chose a time, and prints 
       { id: "output", type: "output", position: { x: 720, y: 0 }, data: {} },
     ],
     edges: [["input", "a"], ["a", "b"], ["b", "output"]].map(([source, target], i) => ({ id: `e${i}`, source, target })) } } })).json();
+  // A line of ten: too wide for its text to be read on an upright page.
+  const ids = Array.from({ length: 10 }, (_, i) => `n${i}`);
+  const line = await (await request.post("/api/rbds", { data: { name: `Printed line ${Date.now()}`, graph: { unit: "Hours",
+    nodes: [{ id: "input", type: "input", position: { x: 0, y: 0 }, data: {} },
+      ...ids.map((id, i) => ({ id, type: "component", position: { x: 240 * (i + 1), y: 0 }, data: { label: `Block ${i + 1}`, model: exp(60000) } })),
+      { id: "output", type: "output", position: { x: 2640, y: 0 }, data: {} }],
+    edges: ["input", ...ids].map((source, i) => ({ id: `e${i}`, source, target: [...ids, "output"][i] })) } } })).json();
   const { items } = await (await request.get("/api/reports/items")).json();
   const joint = items.find((i) => /condition and life/i.test(i.name));
   const fit = items.find((i) => /Pump life — Weibull/i.test(i.name));
-  const sections = [{ collection: "rbds", artifact_id: rbd.id }, joint, fit].map((i) => ({ collection: i.collection, artifact_id: i.artifact_id, note: "" }));
+  const sections = [{ collection: "rbds", artifact_id: rbd.id }, { collection: "rbds", artifact_id: line.id }, joint, fit].map((i) => ({ collection: i.collection, artifact_id: i.artifact_id, note: "" }));
   const report = await (await request.post("/api/reports", { data: { title: "Printed", author: "", introduction: "", sections } })).json();
   const link = await (await request.post("/api/public-links", { data: { collection: "reports", artifact_id: report.id } })).json();
   try {
@@ -184,16 +191,27 @@ test("a shared report leads with the lives when nobody chose a time, and prints 
     await page.goto(link.path);
     const first = page.locator(".rbd-calc .stat").first();
     await expect(first).toContainText("Mean life (MTTF)");
-    await expect(page.locator(".rbd-calc .stat", { hasText: "no time was chosen" })).toContainText("Reliability over the first");
+    await expect(page.locator(".rbd-calc .stat", { hasText: "no time was chosen" }).first()).toContainText("Reliability over the first");
     await expect(page.locator(".plot-fill .js-plotly-plot").first()).toBeVisible();
 
     await page.emulateMedia({ media: "print" });
-    // Every chart inside its frame, and every table as wide as the box it's in.
+    // Every chart fills its frame and stays inside it, every table is as wide as the box it's in, and
+    // every block of a diagram is in its drawing.
     const over = () => page.evaluate(() => {
       const out = [];
       for (const f of document.querySelectorAll(".plot-fill")) {
         const p = f.querySelector(".js-plotly-plot")?.getBoundingClientRect();
-        if (p && p.bottom > f.getBoundingClientRect().bottom + 2) out.push("a chart runs out of its frame");
+        if (!p) continue;
+        const r = f.getBoundingClientRect();
+        if (p.bottom > r.bottom + 2) out.push("a chart runs out of its frame");
+        if (f.querySelector(".main-svg").getBoundingClientRect().width < r.width - 24) out.push("a chart leaves its frame part empty");
+      }
+      for (const d of document.querySelectorAll(".public-rbd-canvas")) {
+        const r = d.getBoundingClientRect();
+        for (const n of d.querySelectorAll(".react-flow__node")) {
+          const b = n.getBoundingClientRect();
+          if (b.left < r.left || b.right > r.right || b.top < r.top || b.bottom > r.bottom) out.push(`cut: ${n.innerText.slice(0, 20)}`);
+        }
       }
       for (const t of document.querySelectorAll("table")) {
         if (t.offsetWidth && t.getBoundingClientRect().right > t.closest(".card").getBoundingClientRect().right + 1) out.push(`cut: ${t.innerText.slice(0, 40)}`);
@@ -201,13 +219,17 @@ test("a shared report leads with the lives when nobody chose a time, and prints 
       return out;
     });
     await expect.poll(over).toEqual([]);
+    // The line's section has a landscape page: its heading and its diagram, nothing else.
+    await expect(page.locator(".print-wide")).toHaveCount(2);
+    await expect(page.locator(".report-section", { hasText: "Printed line" }).locator(".print-wide")).toHaveCount(2);
 
-    // Back on screen the chart fills its frame again.
+    // Back on screen the chart fills its frame again, and nothing is left of the paper's layout.
     await page.emulateMedia({ media: "screen" });
     await expect.poll(() => page.locator(".plot-fill").evaluateAll((els) => els.filter((e) => e.style.height).length)).toBe(0);
+    await expect(page.locator(".print-wide, html.print-layout")).toHaveCount(0);
   } finally {
     await request.delete(`/api/public-links/${link.token}`);
     await request.delete(`/api/reports/${report.id}`);
-    await request.delete(`/api/rbds/${rbd.id}`);
+    for (const { id } of [rbd, line]) await request.delete(`/api/rbds/${id}`);
   }
 });

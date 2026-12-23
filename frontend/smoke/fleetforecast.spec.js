@@ -272,5 +272,8 @@ test("forecast: a report read in the app has the cost by year, and its shared li
   await expect(page.getByRole("heading", { name: `Pump plan ${tag}` })).toBeVisible();
   await expect(page.getByTestId("fleet-strategy")).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("$");
+  // Its chart has each month's range, as the owner's page has.
+  await expect(page.locator(".js-plotly-plot .errorbar").first()).toBeAttached();
+  await expect(page.getByText(/^Whiskers: each .* likely range/)).toBeVisible();
   await expectHealthy(page, problems, { label: "a shared report's forecast" });
 });

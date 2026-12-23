@@ -9,7 +9,7 @@ import { leaveConfirm } from "../confirm.js";
 import { useLeaveGuard } from "../useLeaveGuard.js";
 import { changedText, renamePrompt } from "../confirm.js";
 import { getRcmStudy, getRcmStudyOptions, putRcmTree, renameRcmStudy } from "../api.js";
-import { toCsv } from "../csv.js";
+import { csvFileName, downloadCsv } from "../csv.js";
 import Chip from "../components/ui/Chip.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import Tabs from "../components/ui/Tabs.jsx";
@@ -22,12 +22,9 @@ import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
 
 import Card from "../components/ui/Card.jsx";
-import { saveBlob } from "../download.js";
+
 function exportCsv(study, functions) {
-  const rows = worksheetCsvRows(functions);
-  const csv = toCsv(rows);
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-  saveBlob(blob, `${study.name.replace(/[^\w\- ]+/g, "").trim() || "rcm-study"}.csv`, { append: false, revokeAfterMs: null });
+  downloadCsv(worksheetCsvRows(functions), csvFileName(study.name, "RCM worksheet"));
 }
 
 // The views of a study: the worksheet (an outline grid, the main view) and

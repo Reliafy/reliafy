@@ -12,7 +12,7 @@
   "components/LoadFailed.jsx": 1,
   "components/MaintenanceStocking.jsx": 2,
   "components/MergeAssetPane.jsx": 1,
-  "components/OutageHistory.jsx": 2,
+  "components/OutageHistory.jsx": 1,
   "components/ParamsPanel.jsx": 3,
   "components/PerDemandPanel.jsx": 3,
   "components/PointMoveModal.jsx": 1,

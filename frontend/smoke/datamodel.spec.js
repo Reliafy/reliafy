@@ -36,7 +36,7 @@ test("with graph access: the diagram, the table, the three views and the details
 
   // The PNG and the Arrows file.
   const [png] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download as image" }).click()]);
-  expect(png.suggestedFilename()).toBe("data-model-built.png");
+  expect(png.suggestedFilename()).toBe("Data model built.png");
   const [arrows] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download for Arrows" }).click()]);
   const file = JSON.parse(await readFile(await arrows.path(), "utf8"));
   expect(file.nodes.map((n) => n.caption).sort()).toEqual(["Box", "Room", "Shelf", "Widget"]);

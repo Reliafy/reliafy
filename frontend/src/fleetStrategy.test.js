@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chartBars, firstPeriodsParts, periodBands, periodRows, rangeText } from "./fleetStrategy.js";
+import { COUNT_AXIS_FLOOR, chartBars, countAxisRange, firstPeriodsParts, periodBands, periodRows, rangeText } from "./fleetStrategy.js";
 import { fleetForecastCsv } from "./fleetCsv.js";
 
 const st = { per_period: [9, 8, 10, 7].map((p) => ({ parts: { expected: p } })) };
@@ -28,10 +28,16 @@ test("the forecast CSV carries the strategy's periods and years, with ranges", (
     } },
   });
   const lines = csv.split("\n");
+  // As a script reads it, then under plain headings.
   assert.ok(lines.includes("strategy,age,replace_at,2000"));
   assert.ok(lines.includes("period,failures,failures_p5,failures_p95,planned,planned_p5,planned_p95,parts,parts_p5,parts_p95,cost,cost_p5,cost_p95"));
-  assert.ok(lines.includes("1,1,0,3,8,7,9,9,7,11,34000,20000,50000"));
   assert.ok(lines.includes("year,from_period,to_period,failures,failures_p5,failures_p95,planned,planned_p5,planned_p95,parts,parts_p5,parts_p95,cost,cost_p5,cost_p95"));
+  const head = ["Failures", "Planned replacements", "Parts", "Cost"].map((k) => `"${k}, expected","${k}, 5% (low)","${k}, 95% (high)"`).join(",");
+  assert.ok(lines.includes(`Period,${head}`));
+  assert.ok(lines.includes("Strategy,Replace at an age"));
+  assert.ok(lines.includes("Replace at age,2000"));
+  assert.ok(lines.includes("1,1,0,3,8,7,9,9,7,11,34000,20000,50000"));
+  assert.ok(lines.includes(`Year,First period,Last period,${head}`));
   assert.ok(lines.includes("1,1,12,1,0,3,8,7,9,9,7,11,34000,20000,50000"));
 });
 
@@ -46,6 +52,14 @@ test("the forecast month by month: its dates, range and running total", () => {
   assert.deepEqual(periodBands({ ...f, per_period_interval: [[1, 2], [3, 4]] }), [[1, 2], [3, 4]]);
   assert.equal(periodBands({ per_period: [1, 2] }), null);
   assert.equal(periodRows({ per_period: [1, 2], period_label: "cycles" })[1].dates, null);
+});
+
+test("a chart of almost no failures keeps an axis tall enough that they look like it", () => {
+  assert.deepEqual(countAxisRange([2e-6, 6e-5], [[0, 0], [0, 0]]), { range: [0, COUNT_AXIS_FLOOR] });
+  assert.deepEqual(countAxisRange([0.02, null], null), { range: [0, COUNT_AXIS_FLOOR] });
+  // A bar or a range end past the floor: the chart's own fit.
+  assert.deepEqual(countAxisRange([0.02, 0.3], null), {});
+  assert.deepEqual(countAxisRange([0.02], [[0, 1]]), {});
 });
 
 test("a long horizon's chart is drawn by year, a short one by period", () => {

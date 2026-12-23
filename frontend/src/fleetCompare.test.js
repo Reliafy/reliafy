@@ -34,3 +34,11 @@ test("a stale forecast shows dashes, not zeros", () => {
   assert.deepEqual(rows.find((r) => r.label === "Model").values, ["—"]);
   assert.equal(rows.find((r) => r.label === "Failures, whole horizon"), undefined);
 });
+
+test("a forecast of almost no failures reads as its own page writes it", () => {
+  const quiet = { name: "Quiet", items: [], settings: {}, forecast: { status: "ok", expected: 0.000174, interval: [0, 0],
+    strategy: { kind: "run_to_failure", yearly: [{ failures: block(0.00003, 0, 0) }], total: {} } } };
+  const { rows } = compareRows([quiet], "USD");
+  assert.deepEqual(rows.find((r) => r.label === "Failures, whole horizon").values, ["≈ 0.000174 (0)"]);
+  assert.deepEqual(rows.find((r) => r.label === "Failures, year 1").values, ["< 0.0001 (0)"]);
+});

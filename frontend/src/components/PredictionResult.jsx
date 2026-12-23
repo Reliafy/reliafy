@@ -3,9 +3,10 @@ import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { ACCENT, REFERENCE } from "../plotTheme.js";
 import { saveBlob } from "../download.js";
 import {
-  csvFileName, factorsText, fmtFit, fmtHours, fmtPerHour, fmtPerMillion, fmtQuantity, fmtReliability, fmtShare, linesCsv,
+  factorsText, fmtFit, fmtHours, fmtPerHour, fmtPerMillion, fmtQuantity, fmtReliability, fmtShare, linesCsv,
   paretoBars,
 } from "../predictions.js";
+import { csvFileName } from "../csv.js";
 import Callout, { InlineError } from "./ui/Callout.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
 
@@ -219,5 +220,5 @@ export default function PredictionResult({ results, name = "Reliability predicti
 
 function downloadCsv(results, name) {
   const blob = new Blob([linesCsv(results)], { type: "text/csv;charset=utf-8" });
-  saveBlob(blob, csvFileName(name), { append: true, revokeAfterMs: null });
+  saveBlob(blob, csvFileName(name || "Prediction", "parts count"), { append: true, revokeAfterMs: null });
 }

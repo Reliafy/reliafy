@@ -75,7 +75,7 @@ for (const width of [1440, 400]) {
     await page.getByRole("button", { name: "More actions" }).first().click();
     await expect(page.locator(".ovm-item:visible", { hasText: "Download as Python" })).toBeVisible();
     const png = await Promise.all([page.waitForEvent("download"), page.locator(".ovm-item:visible", { hasText: "Download picture (PNG)" }).click()]);
-    expect(png[0].suggestedFilename()).toMatch(/^tutorial-.*\.png$/);
+    expect(png[0].suggestedFilename()).toMatch(/^Tutorial .*\.png$/);
     await page.locator('.rbd-toolbar [aria-label="More"]').first().click();
     const svg = await saved(page, () => page.locator(".ovm-item:visible", { hasText: "Download picture (SVG)" }).click());
     for (const words of ["Inlet valve", "Feed pumps", "Sensor 1", "Sensor 2", "Sensor 3", "2oo3", ">In<", ">Out<", "times in hours"]) expect(svg).toContain(words);

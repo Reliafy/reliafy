@@ -8,7 +8,7 @@ import { LEVEL_TEXT } from "../levels.js";
 import Plot from "./Plot.jsx";
 import { COLORWAY, referenceShape } from "../plotTheme.js";
 import { compareGroups, datasetsByGroup } from "../api.js";
-import { downloadCsv } from "../csv.js";
+import { csvFileName, downloadCsv } from "../csv.js";
 import { unitInText, unitsNamed } from "./unitText.js";
 import { guessCompareColumns, guessUnit } from "../datasetGuess.js";
 import { statusFromReading, statusMeaning, statusValues, statusValuesWithBlank } from "../lifeData.js";
@@ -203,7 +203,7 @@ export default function CompareGroups({ dataset, splitBy, onCompared = null, onC
         </h2>
         <div className="actions">
           {result && (
-            <Button variant="secondary" size="sm" onClick={() => downloadCsv(comparisonRows(result), `${itemName(dataset)} by ${result.group_column}.csv`)}>
+            <Button variant="secondary" size="sm" onClick={() => downloadCsv(comparisonRows(result), csvFileName(itemName(dataset), `by ${result.group_column}`))}>
               Download CSV
             </Button>
           )}
@@ -451,7 +451,7 @@ function CompareGroupsResult({ result, dataset, reference, onReference }) {
       {result.read_as && (
         <p className="text-muted sm cg-read-as">{readAsText(result.read_as)}</p>
       )}
-      <Plot data={traces} layout={layout} />
+      <Plot data={traces} layout={layout} download={`${itemName(dataset)} — reliability by ${result.group_column || "group"}`} />
       {result.swaps?.length > 0 && (
         <div className="text-muted cg-window" data-testid="cg-swaps">
           <p className="m-0">Failure rates swap with age, which a log-rank test over the whole time can miss:</p>

@@ -34,12 +34,13 @@ import ReportView from "./PublicReport.jsx";
 import { PYTHON_EXPORT_TIP, downloadPublicModelPython, downloadPublicRbdPython, getPublicArtifact, unlockPublicLink } from "../api.js";
 import DownloadPythonItem from "../components/model/DownloadPythonItem.jsx";
 import { installPrintFit } from "../printFit.js";
+import { drawChartAt } from "../chartRedraw.js";
 import { rangeLevelText } from "../levels.js";
 import "./Predictions.css";
 import "./Maintainability.css";
 import "./PublicPage.css";
 import Loading from "../components/ui/Loading.jsx";
-import { formatCount, formatFailureChance, formatNumber, formatRange } from "../format.js";
+import { expectedTitle, formatCount, formatExpected, formatFailureChance, formatRange } from "../format.js";
 import { forecastAssumptions, carriedUseText, warrantyLeftOutText } from "../fleetAssumptions.js";
 import { chartBars } from "../fleetStrategy.js";
 import { workspaceToday } from "../workspaceDate.js";
@@ -111,8 +112,8 @@ function FleetView({ a, inApp }) {
         <ResultSummary
           className="mt-4"
           stats={[
-            { label: returns ? "Expected warranty returns" : "Expected failures", value: formatNumber(f.expected) },
-            { label: `Likely range (${rangeLevelText(f.interval_level ?? "P10–P90")} two-sided)`, value: formatRange(f.interval?.[0], f.interval?.[1]) },
+            { label: returns ? "Expected warranty returns" : "Expected failures", value: formatExpected(f.expected), title: expectedTitle(f.expected) },
+            { label: `Likely range (${rangeLevelText(f.interval_level ?? "P10–P90")} two-sided)`, value: formatRange(f.interval?.[0], f.interval?.[1], formatExpected) },
             { label: "Horizon", value: `${f.periods} ${f.period_label}` },
           ]}
         >
@@ -130,8 +131,9 @@ function FleetView({ a, inApp }) {
       {f.status === "ok" && (f.per_period || []).some((v) => v > 0) && (
         <Card className="mt-4">
           <h2>Expected {returns ? "returns" : "failures"} per {chartBars(f).word}</h2>
-          <ForecastChart forecast={f} returns={returns} height={300} />
-          <ForecastPeriods forecast={f} returns={returns} />
+          <ForecastChart forecast={f} returns={returns} ranges height={300} />
+          {/* Open: on paper a folded table is left out, and its figures are what a reader copies. */}
+          <ForecastPeriods forecast={f} returns={returns} open />
         </Card>
       )}
       {inApp && f.status === "ok" && (f.strategy?.kind === "age" || f.strategy?.total?.cost) && (
@@ -167,7 +169,7 @@ function FleetView({ a, inApp }) {
                     {counted && <td className="lib-n">{formatCount(it.count ?? 1)}</td>}
                     <td className="lib-n">{formatCount(it.current_use)}</td>
                     <td className="lib-n">{formatFailureChance(r.prob_any)}</td>
-                    <td className="lib-n">{formatNumber(r.expected, { sig: 3 })}</td>
+                    <td className="lib-n" title={expectedTitle(r.expected)}>{formatExpected(r.expected)}</td>
                   </tr>
                 );
               })}
@@ -377,7 +379,7 @@ export default function PublicArtifact() {
   }, []);
 
   // Charts and diagrams fit the paper when the page is printed.
-  useEffect(() => installPrintFit(".public-page"), []);
+  useEffect(() => installPrintFit(".public-page", drawChartAt), []);
 
   // Name the tab after the shared artifact (the SPA shell's title is generic).
   useEffect(() => {

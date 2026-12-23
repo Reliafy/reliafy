@@ -4,7 +4,7 @@
 // unit, params: [{ name, value }] } (`was` null when what it was isn't known), `last` the figure it
 // gave then ({ expected, at, periods, period_label }, fleets only).
 import { formatDate } from "./dates.js";
-import { formatNumber } from "./format.js";
+import { formatExpected, formatNumber } from "./format.js";
 import { paramLabel } from "./paramLabels.js";
 
 const DIST_NAMES = { weibull: "Weibull", exponential: "Exponential", lognormal: "Lognormal", normal: "Normal",
@@ -30,6 +30,6 @@ export function modelChangedText(change, nowExpected = null) {
   const last = change.last;
   if (!last || last.expected == null) return head;
   const over = last.periods ? ` over ${last.periods} ${last.period_label || "periods"}` : "";
-  const today = nowExpected != null ? `; now ≈ ${formatNumber(nowExpected)}` : "";
-  return `${head} Last figure ≈ ${formatNumber(last.expected)}${over} (${formatDate(last.at)})${today}.`;
+  const today = nowExpected != null ? `; now ${formatExpected(nowExpected, { approx: true })}` : "";
+  return `${head} Last figure ${formatExpected(last.expected, { approx: true })}${over} (${formatDate(last.at)})${today}.`;
 }

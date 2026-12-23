@@ -4,7 +4,8 @@
 // (docs/design-system/components/ForecastChart.md).
 import Plot from "./Plot.jsx";
 import { ACCENT, INK, REFERENCE } from "../plotTheme.js";
-import { chartBars } from "../fleetStrategy.js";
+import { chartBars, countAxisRange } from "../fleetStrategy.js";
+import { formatExpected, formatRange } from "../format.js";
 import { rangeLevelText } from "../levels.js";
 
 export default function ForecastChart({ forecast, returns = false, ranges = false, height = 260 }) {
@@ -23,29 +24,34 @@ export default function ForecastChart({ forecast, returns = false, ranges = fals
             error_y: {
               type: "data",
               symmetric: false,
-              array: values.map((v, i) => Math.max(0, (bands[i]?.[1] ?? v) - v)),
-              arrayminus: values.map((v, i) => Math.max(0, v - (bands[i]?.[0] ?? v))),
+              // From the range's low end to its high one, wherever the bar's top is: a mean of 0.04 with a
+              // range of 0 has its whisker at 0, as the table says, not from 0 up to the bar.
+              array: values.map((v, i) => (bands[i]?.[1] ?? v) - v),
+              arrayminus: values.map((v, i) => v - (bands[i]?.[0] ?? v)),
               // Past two years of months they run into each other (a black wall on a phone): no caps, and lighter.
               color: values.length > 24 ? REFERENCE : INK,
               thickness: 1,
               width: values.length > 24 ? 0 : 3,
             },
-            customdata: bands,
-            hovertemplate: "%{y:.2f} expected (likely %{customdata[0]}–%{customdata[1]})<extra></extra>",
-          } : { hovertemplate: "%{y:.2f} expected<extra></extra>" }),
+          } : {}),
+          // As the table writes them: a tiny count is "< 0.0001", not "0.00".
+          customdata: values.map((v, i) => `${formatExpected(v)} expected${bands?.[i] ? ` (likely ${formatRange(bands[i][0], bands[i][1], formatExpected)})` : ""}`),
+          hovertemplate: "%{customdata}<extra></extra>",
         }]}
         layout={{
           height,
           bargap: 0.35,
           // Whole periods, at most about a dozen labels.
           xaxis,
-          yaxis: { title: { text: `Expected ${returns ? "returns" : "failures"} a ${word}` }, rangemode: "tozero" },
+          yaxis: { title: { text: `Expected ${returns ? "returns" : "failures"} a ${word}` }, rangemode: "tozero", ...countAxisRange(values, bands) },
         }}
       />
       {(bands || byYear) && (
         <p className="text-muted sm mt-1 mb-0">
           {bands && <>Whiskers: each {word}’s likely range ({rangeLevelText(forecast.interval_level)}){simulated ? ", simulated" : ""}.</>}
-          {byYear && ` Drawn by year; each ${String(forecast.period_label || "period").replace(/s$/i, "")} is in the table below.`}
+          {byYear && " Drawn by year."}
+          {/* The table is folded, so it isn't on paper. */}
+          {byYear && <span className="screen-only"> Each {String(forecast.period_label || "period").replace(/s$/i, "")} is in the table below.</span>}
         </p>
       )}
     </>

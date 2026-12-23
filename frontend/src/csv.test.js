@@ -39,3 +39,13 @@ test("export numbers are rounded to 4 significant figures, like the screen", asy
   assert.equal(csvNumber(null), null);
   assert.equal(csvNumber("Pump 1"), "Pump 1");
 });
+
+test("a figure just under 1 isn't rounded to 1, and floating-point noise is", async () => {
+  const { csvNumber } = await import("./csv.js");
+  assert.equal(csvNumber(0.99998123), 0.99998123);
+  assert.equal(csvNumber(0.9999999), 0.9999999);
+  assert.equal(csvNumber(0.951234567), 0.9512);
+  assert.equal(csvNumber(0.9999999999999997), 1);
+  assert.equal(csvNumber(1), 1);
+  assert.equal(csvNumber(1.00004), 1);
+});

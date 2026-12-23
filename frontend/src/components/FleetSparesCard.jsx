@@ -3,6 +3,7 @@
 // when to reorder and the chance the stock in hand runs out, read off the
 // forecast's own distribution.
 import { Link } from "react-router-dom";
+import { csvFileName } from "../csv.js";
 import { formatNumber } from "../format.js";
 import { LEVEL_TEXT } from "../levels.js";
 import { costLabel, workspaceCurrency } from "../money.js";
@@ -16,7 +17,7 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 import { workspaceToday } from "../workspaceDate.js";
 
 const blank = (v) => v === null || v === undefined || v === "";
-const fileName = (name) => `${String(name).replace(/[^\w\- ]+/g, "").trim() || "fleet"} — spares plan.csv`;
+const fileName = (name) => csvFileName(name || "Fleet", "spares plan");
 
 // A fleet's spares question and answer: the replacement part's lead time and
 // service level (saved with the fleet, in its periods) → how many to hold.

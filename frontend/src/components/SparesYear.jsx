@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getSparesYear, getSparesYearCsv } from "../api.js";
+import { csvFileName } from "../csv.js";
 import { formatNumber } from "../format.js";
 import { saveBlob } from "../sparesPlan.js";
 import { countIsOld, countedText, dayText, demandText, holdBasis, orderLines, splitText } from "../sparesYear.js";
@@ -65,7 +66,7 @@ export default function SparesYear({ id, root = null, name = "", design = false,
     setBusy(true);
     try {
       const blob = await getSparesYearCsv({ id, root, fleetSize: asked.size || null, hoursPerDay: asked.hours || null });
-      saveBlob(blob, `${String(name || "spares").replace(/[^\w\- ]+/g, "").trim() || "spares"} — spares for the year.csv`);
+      saveBlob(blob, csvFileName(name, "spares for the year"));
     } catch (e) {
       setState((s) => ({ ...s, error: e.message }));
     } finally {

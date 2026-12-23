@@ -1,15 +1,28 @@
-// Printing a share page (#30). Charts and block diagrams are drawn at the
-// screen's width, and paper is narrower: Plotly doesn't redraw for print and
-// a diagram keeps its screen zoom, so on A4 or Letter they'd be clipped.
+// Printing a share page (#30) or a report. Charts and block diagrams are drawn for the screen, and
+// paper is narrower: left alone, they'd be cut on A4 or Letter.
 //
-// Just before printing, `html.print-layout` switches the page to the printed
-// column's width (A4's, the narrower of the two; see views/PublicPage.css). Each
-// chart and diagram is then scaled down (CSS zoom) to the width its box has
-// in that layout, and put back after printing. Zoom scales the drawing and
-// its box together, so nothing is clipped and nothing overlaps.
+// Just before printing, `html.print-layout` switches the page to the printed column's width (A4's, the
+// narrower of the two; see views/PublicPage.css). Each chart is then drawn again as wide as its box is in
+// that layout, so it fills the column and its text keeps its size. A diagram is drawn around its own
+// blocks, whatever part of it the screen shows; when its text would come out small it gets a landscape
+// page of its own, with its heading. Everything is put back after printing.
 
-export const FIT_SELECTOR = ".js-plotly-plot, .public-rbd-canvas";
 const LAYOUT_CLASS = "print-layout";
+const MM = 96 / 25.4; // CSS px in a millimetre
+const PT = 0.75; // points in a CSS px
+
+// What both A4 and Letter have room for on a landscape page, inside the margins, with a little to spare.
+const LANDSCAPE = { width: 255 * MM, height: 180 * MM };
+// The most of a page's height a diagram takes on an upright page, and what a chart that fills a tall
+// window has: what's under it then fits on the same page.
+const DIAGRAM_MAX = 760;
+const CHART_HEIGHT = 320;
+// Text smaller than this (pt) is worth a page of its own to enlarge: 8 is easy to read, and a little
+// under it isn't worth a page. Where there's room for any size, a block's name is about 11 pt.
+const SMALL_PT = 7;
+const LARGEST = 0.75;
+// Room round a diagram's blocks for what hangs off them (a badge, a link's curve).
+const PAD = 28;
 
 // The scale that fits a drawing `width` px wide into `room` px: never above 1.
 export function printZoom(width, room) {
@@ -17,26 +30,24 @@ export function printZoom(width, room) {
   return Math.floor((room / width) * 1000) / 1000;
 }
 
-// A chart that fills a tall window is held to this height (px) on paper, so what's under it fits on the
-// same page.
-const CHART_MAX = 420;
-
-// The part of a diagram's box that has blocks in it: { top, height } of the strip to print,
-// or null to print the box as it is. A diagram is wide and the box on screen is tall, so most
-// of it would be blank paper. `boxes`: each block's { top, bottom } inside a box `height` tall.
-export function printStrip(boxes, height, pad = 28) {
-  if (!boxes.length || !(height > 0)) return null;
-  const top = Math.min(...boxes.map((b) => b.top)) - pad;
-  const bottom = Math.max(...boxes.map((b) => b.bottom)) + pad;
-  // Panned partly out of sight: what's on the screen is what prints.
-  if (top < 0 || bottom > height) return null;
-  return { top: Math.floor(top), height: Math.ceil(bottom - top) };
+// How a diagram is drawn on paper: { scale, wide }. `size` is its blocks' { width, height } at full size,
+// `column` the room on the upright page and `landscape` on one turned on its side (null where a browser
+// can't turn one page alone), `textPx` its smallest text at full size. The landscape page is taken only
+// when the text would be small without it and is a good deal larger with it.
+export function diagramFit(size, column, landscape, textPx) {
+  const at = (room) => Math.min(LARGEST, printZoom(size.width + 2 * PAD, room.width), printZoom(size.height + 2 * PAD, room.height));
+  const upright = at(column);
+  const turned = landscape ? at(landscape) : 0;
+  const wide = upright * textPx * PT < SMALL_PT && turned > upright * 1.15;
+  return { scale: wide ? turned : upright, wide };
 }
 
-function diagramStrip(el) {
-  const box = el.getBoundingClientRect();
-  const nodes = [...el.querySelectorAll(".react-flow__node")].map((n) => n.getBoundingClientRect());
-  return printStrip(nodes.map((r) => ({ top: r.top - box.top, bottom: r.bottom - box.top })), el.offsetHeight);
+// The box round every rectangle, or null for none.
+export function boundsOf(rects) {
+  if (!rects.length) return null;
+  const left = Math.min(...rects.map((r) => r.left));
+  const top = Math.min(...rects.map((r) => r.top));
+  return { left, top, width: Math.max(...rects.map((r) => r.right)) - left, height: Math.max(...rects.map((r) => r.bottom)) - top };
 }
 
 function contentWidth(el) {
@@ -45,76 +56,107 @@ function contentWidth(el) {
   return el.clientWidth - parseFloat(style.paddingLeft || 0) - parseFloat(style.paddingRight || 0);
 }
 
-function fit(root) {
-  const els = [...root.querySelectorAll(FIT_SELECTOR)];
-  // Measure every drawing at its screen size, then the room it has once the
-  // print layout applies.
-  const before = els.map((el) => ({ el, width: el.offsetWidth, height: el.offsetHeight,
-    strip: el.classList.contains("public-rbd-canvas") ? diagramStrip(el) : null }));
+// A diagram's blocks and links at full size, in its own coordinates, and its smallest text.
+function readDiagram(el) {
+  const pane = el.querySelector(".react-flow");
+  const view = el.querySelector(".react-flow__viewport");
+  if (!pane || !view) return null;
+  const { a: zoom, e: x, f: y } = new DOMMatrixReadOnly(getComputedStyle(view).transform);
+  const box = pane.getBoundingClientRect();
+  const drawn = [...view.querySelectorAll(".react-flow__node, .react-flow__edge-path")].map((n) => n.getBoundingClientRect())
+    .map((r) => ({ left: (r.left - box.left - x) / zoom, right: (r.right - box.left - x) / zoom,
+      top: (r.top - box.top - y) / zoom, bottom: (r.bottom - box.top - y) / zoom }));
+  const size = boundsOf(drawn);
+  if (!size || !(zoom > 0)) return null;
+  const texts = [...view.querySelectorAll(".react-flow__node *")]
+    .filter((n) => [...n.childNodes].some((c) => c.nodeType === 3 && c.data.trim()))
+    .map((n) => parseFloat(getComputedStyle(n).fontSize)).filter((px) => px > 0);
+  return { view, size, textPx: texts.length ? Math.min(...texts) : 16 };
+}
+
+// Only a browser that draws page numbers in the margin (@page margin boxes) can turn one page alone.
+const turnsPages = () => typeof window.CSSMarginRule !== "undefined";
+
+// What's above `el` in its report section, or on the page: its headings, which go with it.
+function headsAbove(el, root) {
+  const scope = el.closest(".report-section") || root;
+  const out = [];
+  for (let at = el; at && at !== scope; at = at.parentElement) {
+    for (let s = at.previousElementSibling; s; s = s.previousElementSibling) if (s.offsetHeight) out.push(s);
+  }
+  return out;
+}
+
+function fitDiagram(el, d, root, keep) {
+  const card = el.closest(".card") || el.parentElement;
+  const heads = headsAbove(card, root);
+  const rest = heads.reduce((h, n) => h + n.offsetHeight + parseFloat(getComputedStyle(n).marginBottom || 0), 0)
+    + card.offsetHeight - el.offsetHeight;
+  const column = { width: contentWidth(el.parentElement), height: DIAGRAM_MAX };
+  const landscape = turnsPages() ? { width: LANDSCAPE.width, height: LANDSCAPE.height - rest } : null;
+  const { scale, wide } = diagramFit(d.size, column, landscape, d.textPx);
+  const width = wide ? landscape.width : column.width;
+  if (wide) {
+    for (const n of [card, ...heads]) {
+      n.classList.add("print-wide");
+      keep(() => n.classList.remove("print-wide"));
+    }
+  }
+  const was = [el.style.cssText, d.view.style.transform];
+  el.style.width = `${width}px`;
+  el.style.height = `${Math.ceil((d.size.height + 2 * PAD) * scale)}px`;
+  el.style.minHeight = "0";
+  d.view.style.transform = `translate(${(width - d.size.width * scale) / 2 - d.size.left * scale}px, ${(PAD - d.size.top) * scale}px) scale(${scale})`;
+  keep(() => { [el.style.cssText, d.view.style.transform] = was; });
+}
+
+function fitChart(el, size, draw, keep) {
+  const room = contentWidth(el.parentElement) || size.width;
+  const frame = el.closest(".plot-fill");
+  const height = frame ? CHART_HEIGHT : size.height;
+  const was = [el.style.cssText, frame?.style.height];
+  const undraw = draw?.(el, { width: room, height });
+  el.style.width = `${undraw ? room : size.width}px`;
+  el.style.minWidth = "0";
+  el.style.height = `${undraw ? height : size.height}px`;
+  // Not drawn again: the drawing keeps its size on the screen, and is scaled down to its box.
+  const zoom = undraw ? 1 : Math.min(printZoom(size.width, room), printZoom(size.height, height));
+  if (!undraw) el.style.zoom = String(zoom);
+  if (frame) frame.style.height = `${undraw ? height : Math.ceil(size.height * zoom)}px`;
+  keep(() => {
+    el.style.cssText = was[0];
+    if (frame) frame.style.height = was[1];
+    undraw?.();
+  });
+}
+
+// Fit what's under `root`; returns what puts it back.
+function fit(root, draw) {
+  const undo = [];
+  // Every drawing is measured as it is on the screen, before the print layout applies.
+  const charts = [...root.querySelectorAll(".js-plotly-plot")].filter((el) => el.offsetWidth)
+    .map((el) => ({ el, width: el.offsetWidth, height: el.offsetHeight }));
+  const diagrams = [...root.querySelectorAll(".public-rbd-canvas")].map((el) => ({ el, d: readDiagram(el) }));
   document.documentElement.classList.add(LAYOUT_CLASS);
-  for (const { el, width, height, strip } of before) {
-    const room = contentWidth(el.parentElement) || width;
-    const frame = el.closest(".plot-fill");
-    const zoom = Math.min(printZoom(width, room), frame ? printZoom(height, CHART_MAX) : 1);
-    el.dataset.printFit = "1";
-    // Keep the screen size, so the drawing itself isn't redrawn, and scale it. A chart that fills
-    // its frame has the frame sized to the scaled drawing: it ran over the panel printed under it.
-    el.style.width = `${width}px`;
-    if (frame) {
-      frame.dataset.printFrame = "1";
-      frame.style.height = `${Math.ceil(height * zoom)}px`;
-    }
-    if (el.classList.contains("public-rbd-canvas")) {
-      el.style.height = `${strip?.height || height}px`;
-      el.style.minHeight = "0";
-      const flow = el.querySelector(".react-flow");
-      if (strip && flow) {
-        flow.dataset.printWas = flow.style.height; // its own ("100%"), put back after
-        flow.style.height = `${height}px`;
-        flow.style.marginTop = `${-strip.top}px`;
-      }
-    }
-    el.style.zoom = String(zoom);
-  }
+  for (const { el, d } of diagrams) if (d) fitDiagram(el, d, root, (f) => undo.push(f));
+  for (const { el, width, height } of charts) fitChart(el, { width, height }, draw, (f) => undo.push(f));
+  return () => {
+    document.documentElement.classList.remove(LAYOUT_CLASS);
+    for (const f of undo) f();
+  };
 }
 
-function unfit(root) {
-  document.documentElement.classList.remove(LAYOUT_CLASS);
-  for (const el of root.querySelectorAll("[data-print-fit]")) {
-    el.style.zoom = "";
-    el.style.width = "";
-    el.style.height = "";
-    el.style.minHeight = "";
-    const flow = el.querySelector("[data-print-was]");
-    if (flow) {
-      flow.style.height = flow.dataset.printWas;
-      flow.style.marginTop = "";
-      delete flow.dataset.printWas;
-    }
-    const frame = el.closest("[data-print-frame]");
-    if (frame) {
-      frame.style.height = "";
-      delete frame.dataset.printFrame;
-    }
-    delete el.dataset.printFit;
-  }
-}
-
-// Fit the page under `root` (a selector) for printing while the browser
-// prints it. Returns the cleanup for useEffect.
-export function installPrintFit(selector) {
+// Fit the page under `root` (a selector) for printing while the browser prints it. `draw` draws a chart
+// at a size (chartRedraw.js); without it charts are scaled down. Returns the cleanup for useEffect.
+export function installPrintFit(selector, draw = null) {
   if (typeof window === "undefined") return () => {};
-  let fitted = false;
-  const root = () => document.querySelector(selector) || document.body;
+  let unfit = null;
   const before = () => {
-    if (fitted) return;
-    fitted = true;
-    fit(root());
+    unfit ??= fit(document.querySelector(selector) || document.body, draw);
   };
   const after = () => {
-    if (!fitted) return;
-    fitted = false;
-    unfit(root());
+    unfit?.();
+    unfit = null;
   };
   // beforeprint/afterprint where supported; the print media query as well,
   // for browsers (and headless PDF renderers) that only switch the media.

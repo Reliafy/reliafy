@@ -141,8 +141,11 @@ plain numbers, ready for a spreadsheet.
 
 **Export CSV** downloads the forecast for a purchasing system or a budget sheet:
 each item's expected failures and chance of failing, the fleet's expectation and
-its range, and each month's expectation and range with its first and last day.
-The end of the file says what it is: the forecast's name, its model, its start
+its range, and each month's expectation and range with its first and last day,
+under short names a script can read. Below them the same figures come under plain
+headings with their units, in tables named **Month by month**, **Whole horizon**,
+**Year by year** and **Items**: the ones to copy into a budget sheet. The end of the
+file says what it is: the forecast's name, its model, its start
 date, horizon and period, how failures were counted, and when it was exported.
 
 ## Build your own forecast
