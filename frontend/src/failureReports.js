@@ -431,7 +431,7 @@ export function reportsCsv(list, unreported, today) {
   const head = ["Report", "What happened", "Position", "Item", "Serial", "Happened", "Reported", "Status", "Counts as a failure", "Failure mode",
     "Consequence", "With", "Open actions", "Signed off", "Days from report to sign-off", "Days open so far"];
   const rows = (list || []).map((r) => [r.label, r.title, (r.level?.length ? levelText(r.level) : r.position?.name) || "", r.item?.name || "", r.item?.serial || "",
-    r.occurred_on || "", r.filed_on || "", statusLabel(r.status), r.failure ? "Yes" : r.to_look_at ? "Not confirmed" : "No", r.failure_mode?.text || "",
+    r.occurred_on || "", r.filed_on || "", statusLabel(r.status), r.failure ? "Yes" : r.to_look_at && isOpen(r.status) ? "Not confirmed" : "No", r.failure_mode?.text || "",
     r.consequence ? consequenceLabel(r.consequence) : "", (isOpen(r.status) && r.with?.name) || "", r.open_actions || 0, r.status === "closed" ? r.closed_on || "" : "",
     r.status === "closed" ? days(r.filed_on, r.closed_on) : "", isOpen(r.status) ? days(r.filed_on, today) : ""]);
   const others = (unreported || []).map((x) => ["No report", x.how ? x.how[0].toUpperCase() + x.how.slice(1) : "", [...(x.position?.path || []).map((p) => p.name), x.position?.name].filter(Boolean).join(" › "),

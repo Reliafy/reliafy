@@ -281,7 +281,7 @@ test("the list as a sheet: how long each took, and the failures nobody reported 
     filed_on: "2026-01-03", failure: true, failure_mode: null, consequence: null, with: null, open_actions: 0 };
   const [head, closed, open, look, none] = reportsCsv([
     { ...base, label: "FR-1", status: "closed", closed_on: "2026-01-13" }, { ...base, label: "FR-2", status: "investigating", with: { name: "Alex Reid" }, open_actions: 2 },
-    { ...base, label: "FR-3", status: "closed", closed_on: "2026-01-03", failure: false, with: { name: "Robin Vale" } }],
+    { ...base, label: "FR-3", status: "closed", closed_on: "2026-01-03", failure: false, to_look_at: true, with: { name: "Robin Vale" } }],
   [{ position: { name: "P-304", path: [{ name: "Line 2" }] }, on: "2026-03-01", item: "Seal", serial: "S-9", failure_mode: "Leaks", how: "removed for a failure" }], "2026-02-02");
   const of = (row) => Object.fromEntries(head.map((h, i) => [h, row[i]]));
   assert.equal(of(closed)["Days from report to sign-off"], 10);
