@@ -26,6 +26,10 @@ Each token has **scopes**, chosen when you create it:
 | `read` | `/api/v1` reads and calculations: the read-only tools (`guide`, `get`, `list`, `analyse`, and Reliafy Maintenance's reads) |
 | `write` | `/api/v1` creates; every tool that saves, changes, deletes or shares (`change`, `report_problem`, Reliafy Maintenance's writes and `maintenance apply`), and photo uploads |
 
+A script that uploads data and fits saved models needs `read` and `write`;
+one that also adds rows to a dataset already there (`/api/ingest/datasets/…`)
+needs `ingest` too. A token's scopes can't be changed: make another.
+
 A request outside the token's scopes gets `403`. A token that only has
 `ingest` can push data but can never read your analyses; no token can touch
 your account, billing or tokens. Tokens created before scopes existed keep

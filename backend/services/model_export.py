@@ -538,6 +538,7 @@ def _distribution_script(model: Model, df: pd.DataFrame) -> str:
                              no_interval=param_intervals.FITTED_ENDS.get(results.get("distribution_id") or "", ())),
         *([""] + ["# The extra fitted quantities from the fit options."] + extras if extras else []),
         *_life_lines(unit, bounds=bounds, exact=exact),
+        *_fit_measure_lines(results),
         *_gof_test_lines(results),
     ]
     return px.assemble(
@@ -545,6 +546,23 @@ def _distribution_script(model: Model, df: pd.DataFrame) -> str:
                                                                      *_adjusted_notes(results), *head_notes], unit=unit),
         _imports(name, *(["from_dict"] if _hazard_ratio(results) else [])), px.PRINT_HELPERS, [""], _WALD,
         ["", ""], body)
+
+
+def _fit_measure_lines(results: dict) -> list[str]:
+    """The fit measures under the page's Diagnostics, with its labels: the log-likelihood, AIC, AICc and BIC.
+    Only those the page shows (a fit with no finite maximum has none, nor has a model adjusted for conditions,
+    which isn't fitted to the data)."""
+    shown = {g.get("id"): g.get("label") for g in results.get("gof") or [] if g.get("value") is not None}
+    if not shown or _hazard_ratio(results) is not None or _life_scale_of(results) is not None:
+        return []
+    lines = ["", "# How well it fits, to compare with other fits of the same data: a higher log-likelihood, or a",
+             "# lower AIC, AICc or BIC, is closer. BIC and AICc count the failures."]
+    if "log_likelihood" in shown:
+        lines += ["ll = getattr(model, \"log_likelihood\", None)",
+                  "ll = -model._neg_ll if ll is None else ll() if callable(ll) else ll",
+                  f"print_value({shown['log_likelihood']!r}, float(ll))"]
+    return lines + [f"print_value({shown[call]!r}, float(model.{call}()))"
+                    for call in ("aic", "aic_c", "bic") if call in shown]
 
 
 def _gof_test_lines(results: dict) -> list[str]:
@@ -701,6 +719,7 @@ def _mixture_script(model: Model, df: pd.DataFrame, mapping: dict, options: dict
         "        print_value(f\"{name}{j + 1}\", values[j][k])",
         "    print_value(f\"weight{j + 1}\", weights[j])",
         *_life_lines(unit, bounds=False, how="mixture"),
+        *_fit_measure_lines(model.results or {}),
     ]
     return px.assemble(
         px.header(model.name, f"a mixture of {m} {entry['name']} distributions.", notes=notes, unit=unit),
@@ -739,6 +758,7 @@ def _discrete_script(model: Model, df: pd.DataFrame) -> str:
         'print_value("Median", np.ravel(model.qf(0.5))[0])',
         'print_value("B10", np.ravel(model.qf(0.1))[0])',
         'print_value("Mean life", model.mean())',
+        *_fit_measure_lines(model.results or {}),
     ]
     return px.assemble(px.header(model.name, f"a {entry['name']} (discrete) life model.", notes=notes),
                        _imports(*imports), px.PRINT_HELPERS, [""], _WALD, ["", ""], body)

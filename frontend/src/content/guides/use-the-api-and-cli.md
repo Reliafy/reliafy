@@ -30,9 +30,14 @@ A script signs in with a personal API token. Open **Settings →**
 - **Write**: anything that saves, changes, shares or deletes (`change`):
   uploading a dataset, fitting and saving a model. A script that uploads data
   and fits saved models needs **Read** and **Write**.
-- **Push data**: the ingest routes only. A token that only pushes data can
-  never read your analyses, which makes it the safe choice for a job on a
-  shared server.
+- **Push data**: the ingest routes: meter readings, measurements, and new rows
+  for a dataset already in Reliafy, whose models are then refitted. A token that
+  only pushes data can never read your analyses, which makes it the safe choice
+  for a job on a shared server.
+
+A script that does all three (uploads a file, fits a model, adds next month's
+rows) needs all three. What a token can do can't be changed later; make another
+and revoke the first.
 
 Press **Create token** and copy it: it starts `rlf_` and is shown only once.
 Revoke it on the same page at any time. Scopes, limits and error codes are on
@@ -155,6 +160,22 @@ result = rf.fit(times, distribution="weibull", censored=flags, unit="Hours",
                 save_as="Bearing life")
 print(result["url"])
 ```
+
+Failures found at inspections go in as two columns, the last time each unit was
+seen working and the time it was found failed. This uploads such a file, fits
+it, and next month adds the new rows; the saved model is refitted in place, so
+its address and everything that uses it stay the same:
+
+```python
+data = rf.upload_dataset("valves.csv", name="Valves", unit="hours",
+                         xl_col="last_seen_working_h", xr_col="found_failed_h")
+model = rf.fit(dataset_id=data["id"], distribution="weibull", save_as="Valve life")
+print(rf.reliability(model["model_id"], [1000]))
+
+rf.push_lives(data["id"], file="next_month.csv")    # needs Push data on the token
+```
+
+A blank in the second column means still working when last seen.
 
 `rf.call(tool, action, ...)` reaches every tool, with the same arguments the
 command line takes:

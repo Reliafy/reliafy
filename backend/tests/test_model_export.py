@@ -88,6 +88,16 @@ def _check_life(printed, results):
     close(printed["Mean life"]["bound"], life["mttf"]["lower"])
 
 
+def _check_fit_measures(printed, results):
+    """The log-likelihood, AIC, AICc and BIC the page shows under Diagnostics, with the page's labels."""
+    if results.get("no_finite_maximum"):  # the page shows none
+        assert not results["gof"] and "AIC" not in printed
+        return
+    assert {"log_likelihood", "aic", "bic"} <= {g["id"] for g in results["gof"]}
+    for g in results["gof"]:
+        close(printed[g["label"]]["value"], g["value"])
+
+
 @pytest.mark.parametrize("form", [
     {"distribution": "weibull", "x": "months", "c": "censored", "unit": "months"},
     {"distribution": "lognormal", "x": "months", "c": "censored", "unit": "months"},
@@ -104,6 +114,7 @@ def test_a_fitted_distribution_prints_the_pages_numbers(client, tmp_path, form):
     results = model["results"]
     _check_params(printed, results)
     _check_life(printed, results)
+    _check_fit_measures(printed, results)
     for extra in results.get("extra_params") or []:
         got = printed[extra["name"]]
         close(got["value"], extra["value"])
@@ -137,6 +148,7 @@ def test_inspection_data_fits_on_intervals(client, tmp_path):
     printed = run(_script(client, model["id"]), tmp_path)
     _check_params(printed, model["results"])
     _check_life(printed, model["results"])
+    _check_fit_measures(printed, model["results"])
 
 
 def test_a_mixture_prints_each_component_and_its_lives(client, tmp_path):
@@ -145,6 +157,7 @@ def test_a_mixture_prints_each_component_and_its_lives(client, tmp_path):
     printed = run(_script(client, model["id"]), tmp_path)
     _check_params(printed, model["results"], intervals=False)
     _check_life(printed, model["results"])
+    _check_fit_measures(printed, model["results"])
 
 
 @pytest.mark.parametrize("estimator", ["kaplan_meier", "nelson_aalen"])
@@ -162,6 +175,7 @@ def test_a_discrete_fit_prints_its_parameters_and_metrics(client, tmp_path):
     close(printed["Median"]["value"], results["metrics"]["median"])
     close(printed["B10"]["value"], results["metrics"]["b10"])
     close(printed["Mean life"]["value"], results["metrics"]["mttf"])
+    _check_fit_measures(printed, results)
 
 
 def test_a_model_from_parameters_and_a_per_demand_model(client, tmp_path):

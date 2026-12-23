@@ -161,7 +161,10 @@ export default function ApiAccessPanel() {
                 />
               ))}
               <p className="text-muted">It works in your personal workspace only, never in a team's.</p>
-              <p className="text-muted">A script that uploads data and fits saved models needs Read and Write.</p>
+              <p className="text-muted">
+                A script that uploads data and fits saved models needs Read and Write; one that adds rows to a
+                dataset already here needs Push data too. What a token can do can&apos;t be changed later.
+              </p>
               {scopes.length === 0 && <p className="text-muted">Pick at least one.</p>}
             </fieldset>
             <div className="row token-form-acts">

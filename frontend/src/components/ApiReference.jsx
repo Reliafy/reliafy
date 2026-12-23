@@ -655,6 +655,36 @@ const EXAMPLES = [
         data=[120, 340, 510, 700, 980], censored=[0, 0, 1, 0, 0], unit="hours")`,
   },
   {
+    id: "refit",
+    label: "Upload a file, fit it, and refit as rows arrive",
+    note: "Failures found at inspections: one column for the last time each valve was seen working, one for when it was found failed (blank: still working). The last call adds next month’s rows and refits the saved model in place. The token needs Read, Write and Push data.",
+    curl: (base) => `# 1. Send the file: upload_create answers with url and upload_id
+curl -X POST ${base}/api/v1/change/upload_create \\
+  -H "Authorization: Bearer $RELIAFY_TOKEN" -H "Content-Type: application/json" \\
+  -d '{"purpose": "dataset", "filename": "valves.csv"}'
+curl -X PUT --data-binary @valves.csv "UPLOAD_URL"
+curl -X POST ${base}/api/v1/change/dataset_upload \\
+  -H "Authorization: Bearer $RELIAFY_TOKEN" -H "Content-Type: application/json" \\
+  -d '{"upload_id": "UPLOAD_ID", "name": "Valves", "unit": "hours",
+       "xl_col": "last_seen_working_h", "xr_col": "found_failed_h"}'
+
+# 2. Fit and save the model
+curl -X POST ${base}/api/v1/change/model_fit \\
+  -H "Authorization: Bearer $RELIAFY_TOKEN" -H "Content-Type: application/json" \\
+  -d '{"dataset_id": "DATASET_ID", "distribution": "weibull", "name": "Valve life"}'
+
+# 3. Next month: add the rows and refit
+curl -X POST ${base}/api/ingest/datasets/DATASET_ID/lives \\
+  -H "Authorization: Bearer $RELIAFY_TOKEN" -H "Content-Type: text/csv" \\
+  --data-binary @next_month.csv`,
+    python: `data = rf.upload_dataset("valves.csv", name="Valves", unit="hours",
+                         xl_col="last_seen_working_h", xr_col="found_failed_h")
+model = rf.fit(dataset_id=data["id"], distribution="weibull", save_as="Valve life")
+rf.reliability(model["model_id"], [1000])
+
+rf.push_lives(data["id"], file="next_month.csv")   # next month: adds the rows, refits`,
+  },
+  {
     id: "rbd",
     label: "Analyse an RBD",
     note: "System reliability, MTTF and importance for a saved diagram (list rbds gives the ids). With simulate, a long run answers with a job to poll.",
@@ -935,7 +965,7 @@ function Examples({ base }) {
   return (
     <div className="api-section">
       <p className="text-muted">
-        Three calls from start to finish. Pick a language; every example switches with it.
+        Four jobs from start to finish. Pick a language; every example switches with it.
       </p>
       <Tabs tabs={EXAMPLE_LANGS} value={lang} onChange={setLang} label="Example language" />
       {EXAMPLES.map((ex) => (
