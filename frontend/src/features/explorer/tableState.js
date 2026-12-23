@@ -10,6 +10,9 @@ import { loadPrefs as loadFmeaPrefs, savePrefs as saveFmeaPrefs } from "../../fm
 import { readFmeaOptions } from "../../fmea.js";
 import { useDeleteRcm, useDeleteTree } from "../../components/DeleteTree.jsx";
 
+// The longest message the panel's heading shows whole beside the row's name, in characters.
+const HEADING_LINE = 80;
+
 // The RCM's read and the state the tree-tables share: the row in focus, the details beside the table, prefs, the message and the toast.
 export function useTableState(scope) {
   const { params, root, phone, rcmOn, data, setQuery_, paneDirty, taskDirty, paneKindRef, load } = scope;
@@ -101,7 +104,15 @@ export function useTableState(scope) {
   const [assigning, setAssigning] = useState(null); // a "No functional failure yet" row: Assign to a functional failure…
   const rowOpen = params.get("sel"), tabOpen = params.get("tab");
   // `action` {label, onSelect}: one next step offered with the message (a link after it).
-  const say = (text, tone = "ok", { fade = false, action = null } = {}) => setMessage({ text, tone, at: Date.now(), fade, action });
+  // It's read in the heading's one line; one too long for it (an import's list of what it added) is a
+  // toast, which wraps, unless one with Undo is on show.
+  const say = (text, tone = "ok", { fade = false, action = null } = {}) => {
+    const wraps = !phone && tone === "ok" && !action && String(text || "").length > HEADING_LINE && !toast?.undo && !toast?.restore && !toast?.undoFn;
+    if (!wraps) { setMessage({ text, tone, at: Date.now(), fade, action }); return; }
+    setMessage(null);
+    setToast({ text, at: Date.now(), duration: 12000 });
+    announce(text);
+  };
   scope.say = say;
   // A message about a change made from the Summary tab's row menu goes after a while.
   useEffect(() => {

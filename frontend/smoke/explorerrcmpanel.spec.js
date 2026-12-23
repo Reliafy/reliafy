@@ -585,6 +585,11 @@ test("with a filter on, a save leaves the tree as it was: the row worked on open
   await expect(row).toBeVisible();
   await expect(row).toHaveAttribute("aria-selected", "true");
   await expect(trow(page, `Task: Replace the seal ${tag}`)).toBeVisible();
+  // "2 to decide" and "Explained below" read whole beside the panel.
+  const cut = await page.locator(".tp-row.tt .rw-todo, .tp-row.tt .rw-done, .tp-row.tt .rw-below").evaluateAll((els) => els
+    .filter((el) => { const c = el.closest(".rw-c") || el.parentElement; return el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > c.getBoundingClientRect().right + 1; })
+    .map((el) => el.textContent));
+  expect(cut).toEqual([]);
   // Under words only the failure mode has, a functional failure's new failure mode still shows.
   await page.getByPlaceholder(/^Filter: name/).fill(`No flow ${tag}`);
   await trow(page, `No flow ${tag}`).locator(".tp-nm").click();

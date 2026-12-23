@@ -847,6 +847,13 @@ export function belowDecisionText(r) {
   return `Explained below${b.undecided ? ` · ${formatCount(b.undecided)} to decide` : b.unfinished ? " · not finished" : ""}`;
 }
 
+// The same in a cell of the table, short enough to read whole in it (the whole words are its tooltip).
+export function belowCellText(r) {
+  const b = belowOf(r);
+  if (!b) return "";
+  return b.undecided ? `${formatCount(b.undecided)} to decide` : b.unfinished ? "Not done below" : "Explained below";
+}
+
 // Does what's below still need work (the amber part of the cell)?
 export const belowPending = (r) => {
   const b = belowOf(r);
@@ -943,7 +950,7 @@ export function taskRowWords(r, { found = false } = {}) {
 // Performance standard column just drops it (loadPrefs keeps known ids only).
 export const COLUMNS = [
   {
-    id: "effects", label: "Failure effects", width: 180, min: 112, on: true,
+    id: "effects", label: "Failure effects", width: 180, min: 100, on: true,
     title: "What happens when the failure mode occurs",
     text: (r) => (isMode(r) ? r.ref.effects || "" : ""),
     sort: (r) => (isMode(r) ? r.ref.effects || null : null),
@@ -964,14 +971,14 @@ export const COLUMNS = [
     sort: (r) => (isMode(r) ? (isHidden(r.ref) ? 0 : modeAnswers(r.ref).hidden === false ? 1 : null) : r.sum.hidden ? 0 : null),
   },
   {
-    id: "decision", label: "Decision", width: 150, min: 84, on: true,
+    id: "decision", label: "Decision", width: 150, min: 112, on: true,
     title: "The maintenance decision for the failure mode",
     text: (r) => (isTask(r) ? taskKindText(r) : isMode(r) ? (d(r) ? [decisionText(d(r)), r.ref.needs_review ? "Needs review" : ""].filter(Boolean).join(" · ") : "To decide")
       : [r.sum.modes ? decidedWords(r.sum, { cap: true }) : "", belowDecisionText(r)].filter(Boolean).join(" · ")),
     sort: (r) => (isTask(r) ? OUT_RANK[r.ref.outcome] ?? 9 : isMode(r) ? (d(r) ? OUT_RANK[d(r).outcome] ?? 9 : -1) : -r.sum.undecided),
   },
   {
-    id: "task", label: "Task", width: 190, min: 110, on: true,
+    id: "task", label: "Task", width: 190, min: 100, on: true,
     title: "What is done (the decision's own task, and how many more), and for run-to-failure the action on failure. Above a failure mode: the tasks, each counted once however many failure modes it serves",
     text: (r) => (isTask(r) ? taskRowWords(r) : isMode(r) ? [d(r)?.task || tasksOf(r.ref)[0]?.text || "", moreTasks(r.ref)].filter(Boolean).join(" · ")
       : [taskSumText(r), belowOf(r)?.tasks ? `${formatCount(belowOf(r).tasks)} with a task below` : ""].filter(Boolean).join(" · ")),
@@ -987,7 +994,7 @@ export const COLUMNS = [
     edit: "number", can: (r) => isMode(r) && INTERVAL_OUTCOMES.has(d(r)?.outcome) && !onEventOnly(d(r)), field: "interval", onDecision: true,
   },
   {
-    id: "check", label: "Evidence check", width: 126, min: 112, on: true,
+    id: "check", label: "Evidence check", width: 130, min: 124, on: true,
     title: "Whether the linked analysis backs the decision, checked each time the study opens (a linked report or working isn't checked)",
     text: (r) => (isMode(r) ? checkLabel(d(r)) : checkCounts(r).map((c) => `${c.n} ${c.label}`).join(", ")),
     sort: (r) => (isMode(r) ? STATUS_RANK[d(r)?.status] ?? null

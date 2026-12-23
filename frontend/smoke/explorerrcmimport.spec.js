@@ -67,7 +67,8 @@ test("import a worksheet onto a position from the RCM tab, then again: nothing m
   await shot(page, "rcm-import-2-preview-1280");
   await d.getByRole("button", { name: `Add to “${name}”` }).click();
   await expect(d).toHaveCount(0);
-  await expect(page.locator(".tt-msg")).toContainText(`Added 2 functions, 3 functional failures, 4 failure modes, 3 tasks to “${name}”.`);
+  // Too long for the heading's one line: a toast, read whole.
+  await expect(page.locator(".toast-msg")).toContainText(`Added 2 functions, 3 functional failures, 4 failure modes, 3 tasks to “${name}”.`);
 
   // The rows are on the RCM tab, the position opened down to its failure modes.
   await expect(trow(page, "^Function: Move grain from the pit to the silo")).toBeVisible();

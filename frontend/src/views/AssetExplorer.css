@@ -748,9 +748,11 @@ button.rw-cklink {
   text-overflow: ellipsis;
 }
 .tp-table .tp-body { min-width: 100%; }
+/* What was just done, read whole: the way up beside it gives way (its steps cut
+   short, their names in their tooltips). One too long for the line is a toast. */
 .tt-msg {
-  flex: 0 1 auto;
-  max-width: 60%;
+  flex: 0 0 auto;
+  max-width: 100%;
   margin: 0;
   line-height: var(--lh-12);
   min-width: 0;
@@ -761,12 +763,8 @@ button.rw-cklink {
   color: var(--success-text);
 }
 .tt-msg.error { color: var(--danger-text); font-weight: 600; }
-/* A save that didn't go through: the whole of what to do comes first; the
-   way up beside it gives way (its steps are cut short, their names in their
-   tooltips). */
-.tt-msg.error { flex: 0 0 auto; max-width: 100%; }
 /* A message with one next step (#1013: "Use it on other positions too…"): never cut off. */
-.tt-msg.has-act { max-width: 100%; white-space: normal; }
+.tt-msg.has-act { white-space: normal; }
 .tt-msg .tt-msg-act { font-size: inherit; padding: 0; min-height: 0; }
 .tt-main {
   position: relative; /* the table's scroll shadows sit over it */
@@ -862,9 +860,9 @@ button.rw-cklink {
    won, and a wide table (the FME(C)A's) squeezed the panel to under 200 px. */
 .tt-main > .tt-side {
   flex: none;
-  /* Wide enough to read, a little narrower on a laptop, so the table beside it
-     still shows its main columns (failure effects, consequence, decision, task). */
-  width: clamp(300px, 28vw, 420px);
+  /* Wide enough to read (400px at 1440), and 320px on a 1280px laptop, so the table
+     beside it still shows its main columns (failure effects, consequence, decision, task). */
+  width: clamp(300px, 50vw - 320px, 440px);
   display: flex;
   padding: var(--space-2);
   border-left: 1px solid var(--border);
@@ -1183,6 +1181,8 @@ button.rw-cklink {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A check's "Then, if found" gives way first: the task's name is what the row is. */
+.tp-found { flex-shrink: 1000; }
 .tp-mini.up { background: transparent; color: var(--text-secondary); border-color: var(--border); font-weight: 500; }
 .tp-mini.up.go { cursor: pointer; }
 .tp-mini.up.go:hover { color: var(--accent-text); border-color: var(--accent-border); }

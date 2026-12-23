@@ -15,7 +15,7 @@ Leave out what isn't needed; never draw a part by hand.
 
 `panelMode({ phone, expanded, inline })` (in `panel.js`) gives the mode from what the caller knows.
 
-- **side**: beside a table, tree or canvas; a click opens it. In the Explorer it takes 28% of the window, 300 to 420px, and 40%, up to 600px, while an interval is worked out in it: a calculator's fields sit side by side where they fit (`ivc-fields`), its answer over them with Use in it.
+- **side**: beside a table, tree or canvas; a click opens it. In the Explorer it is 320px wide in a 1280px window, 400px at 1440 and 440px at most (300px at the least), and takes 40%, up to 600px, while an interval is worked out in it: a calculator's fields sit side by side where they fit (`ivc-fields`), its answer over them with Use in it.
 - **wide**: across the table, the tree kept beside it; a double-click, Enter or Expand opens it, "Back to table" or Esc returns. Its content keeps a readable width (47.5rem).
 - **inline**: a card on a page. No kind line and no ×; the key facts run across. `compact` puts the facts flush in one card, one per row: the model page's side column.
 - **sheet**: a phone. The whole screen, with "‹ Back" first; never an Expand.

@@ -8,7 +8,7 @@ import {
 import { isolateOpen, levelsBelow } from "./treeIsolate.js";
 import { isolateItems } from "./treeRowMenu.js";
 import { dropZones } from "./rcmDrag.js";
-import { COLUMN, DEFAULT_COLUMNS, taskSumTip, belowDecisionText, checkValue, insideWords, phoneLine, failuresOn, loadPrefs, savePrefs } from "./rcmWorksheet.js";
+import { COLUMN, DEFAULT_COLUMNS, taskSumTip, belowCellText, belowDecisionText, checkValue, insideWords, phoneLine, failuresOn, loadPrefs, savePrefs } from "./rcmWorksheet.js";
 
 const DATA = {
   positions: [
@@ -209,6 +209,8 @@ test("the columns narrow to fit the pane before the table scrolls sideways, neve
   // The side panel open at 1280 px: the four main columns still fit.
   const mins = ids.reduce((t, id) => t + COLUMN[id].min, 0);
   assert.ok(mins <= 410, `the four columns at their least: ${mins} px`);
+  // Room for the longest thing said there: "12 to decide" as a chip, "Explained below".
+  assert.ok(COLUMN.decision.min >= 112);
   // A width already under its least (chosen narrower before) isn't widened.
   assert.equal(fitWidths(["task"], { task: 80 }, 60).task, 80);
   assert.deepEqual(fitWidths(ids, w, NaN), w);
@@ -319,6 +321,10 @@ test("the Decision and Task cells say what is below, and the panel and phone lin
   assert.equal(COLUMN.decision.text(cell("py")), "Explained below");
   assert.equal(COLUMN.task.text(cell("py")), "2 with a task below");
   assert.equal(belowDecisionText(cell("py")), "Explained below");
+  // In its cell, words that fit the column.
+  assert.equal(belowCellText(cell("py")), "Explained below");
+  const pending = { type: "fail", ref: { ...cell("py").ref, below: { ...cell("py").ref.below, undecided: 2 } }, sum: cell("py").sum };
+  assert.equal(belowCellText(pending), "2 to decide");
   assert.equal(insideWords(cell("py")), "Explained below");
   assert.equal(phoneLine(cell("py")), "Explained below");
   assert.equal(phoneLine(cell("px")), "1 failure mode · all decided · 1 to decide below");

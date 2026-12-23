@@ -16,7 +16,7 @@ import { Highlight } from "./OutlineBits.jsx";
 import { ancestorsOf } from "../outlineTree.js";
 import {
   CATEGORY_LABEL, COLUMN, COLUMNS, CONSEQUENCE_LABEL, DEFAULT_COLUMNS, EVIDENT_LABEL, consequenceText, FUNCTION_MAX, FUNCTION_NUDGE, LEVEL_OF, NAME_COLUMN, functionCount,
-  belowDecisionText, belowOf, decidedWords, decisionBody, belowPending, phoneLine, consequenceWords, checkCounts, decisionText, insideWords,
+  belowCellText, belowOf, decidedWords, decisionBody, belowPending, phoneLine, consequenceWords, checkCounts, decisionText, insideWords,
   intervalText, isCombination, memberEvidenceLine, moreTasks, nameOf, shownStatus, tasksOf, tasksTip, taskSumTip, checkValue,
   decisionWithMemberEvidence, everyText, taskKindText, taskServesTip, taskSharedText,
 } from "../rcmWorksheet.js";
@@ -142,7 +142,7 @@ export function Cell({ col, r, query, onDecision, readOnly, linkChecks, onWorkin
         const bb = belowOf(r);
         const below = bb ? (
           <span className={"rw-sum text-muted xs rw-below" + (bp ? " rw-todo" : "")} title={cellTip(col, r, false)}>
-            {own ? `· ${bp ? (bb.undecided ? `${formatCount(bb.undecided)} below` : "not done below") : "below"}` : belowDecisionText(r)}
+            {own ? `· ${bp ? (bb.undecided ? `${formatCount(bb.undecided)} below` : "not done below") : "below"}` : belowCellText(r)}
           </span>
         ) : null;
         if (!own && !below) return null;
