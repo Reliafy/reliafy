@@ -179,6 +179,15 @@ export function repeatSentence(check, fmt = (d) => d, today = null) {
   return `${head}, ${same} of the same failure mode.${open}`;
 }
 
+// What was in a position on a day, from its fitments ([{from, to, end_reason, item}]): the item a report of a failure
+// that day is about, by the server's own rule (ops/failure_reports.py _item_fitted_on). On a day it was swapped
+// for a failure, the one that came out. No day: what's there now.
+export function itemOn(fitments, day) {
+  const there = (fitments || []).filter((f) => (day ? f.from <= day && (!f.to || f.to >= day) : !f.to))
+    .sort((a, b) => a.from.localeCompare(b.from));
+  return (there.find((f) => f.to && f.to === day && f.end_reason === "failure") || there.at(-1))?.item || null;
+}
+
 // Why the report can't be closed now, in words (null: it can). The server's
 // own reasons come back in `can.reasons`; without a verification there's
 // nothing to sign off.

@@ -93,8 +93,8 @@ export default function ItemReadings({ productId, version = 0, onSaved }) {
              tip="What each meter reads: the use since it was new. The whole item's meter ages every part with no counter of its own; a part changed since it was built takes its own.">
       <form className="stack gap-3" onSubmit={submit} aria-label="Readings of the built items">
         {!viewOnly && (
-          <p className="text-muted sm m-0">Type each meter&apos;s reading, or paste a block from a spreadsheet: it fills right and down from the box, or goes
-            by serial when the first column has them. Boxes left blank stay as they are.</p>
+          <p className="text-muted sm m-0">Type each meter&apos;s reading, or paste a block from a spreadsheet: it goes by serial when the first column has
+            them and by part when the first row has them, else right and down from the box. Boxes left blank stay as they are.</p>
         )}
         <div className="maint-scroll item-readings">
           <table className="table">
