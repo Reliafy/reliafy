@@ -94,6 +94,8 @@ function apiDocsIds() {
     const end = rest.search(/^(function |const |export |\/\/ ----)/m);
     const body = rest.slice(0, end === -1 ? undefined : end);
     ids[page.slug] = new Set([...body.matchAll(/\bid="([\w-]+)"/g)].map((m) => m[1]));
+    // The examples' cards take their ids from the list of them.
+    if (body.includes("id={ex.id}")) for (const m of /^const EXAMPLES = \[([\s\S]*?)^\];/m.exec(src)[1].matchAll(/^ {4}id: "([\w-]+)"/gm)) ids[page.slug].add(m[1]);
   }
   return ids;
 }
@@ -155,6 +157,7 @@ test("guides: the dead-link check knows routes, redirects, content and anchors",
   assert.equal(deadReason("/api-docs/cli"), null);
   assert.equal(deadReason("/api-docs#mcp"), null); // an old anchor, redirected
   assert.equal(deadReason("/api-docs/tools#tool-list"), null);
+  assert.equal(deadReason("/api-docs/examples#needs"), null);
   assert.match(deadReason("/api-docs/tools#nowhere"), /no #nowhere/);
   assert.match(deadReason("/api-docs#nowhere"), /no #nowhere/);
   assert.match(deadReason("/strategy/no-such-page"), /no route/);
