@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assumes24hText, byPeriodCsv, cells, countText, headline, holdAt, holdRows, holdSpan, hourColumns, metaLine, notCountedLines, percentText, planCompareRows, RANGE_NOTE, spanToDay, tableRows, windowLastDay, windowNote, windowProblem, hoursCount, countedColumns, countedText } from "./forecastLines.js";
+import { assumes24hText, byPeriodCsv, cells, countText, headline, holdAt, holdGap, holdRows, holdSpan, hourColumns, metaLine, notCountedLines, percentText, planCompareRows, RANGE_NOTE, spanToDay, tableRows, windowLastDay, windowNote, windowProblem, hoursCount, countedColumns, countedText } from "./forecastLines.js";
 
 // The conveyor gearbox (planning values): one shift as now against two shifts from 1 March.
 test("an unsaved what-if plan beside the plan as it is: hours, failures, the chance of none, costs, services", () => {
@@ -414,4 +414,23 @@ test("spares: a life that couldn't be forecast is not known, never none recorded
   const tile = (o) => headline(o, "spares").tiles.find((t) => t.label === "Spares");
   assert.equal(tile(out([{ kind: "not_forecast", text: "Engine: this life is in km" }])).value, "Not known");
   assert.equal(tile(out([])).value, "None recorded");
+});
+
+test("nothing to hold: which positions have a life and nothing fitted, and where to fit an item", () => {
+  const link = (id) => `/asset-register/explorer?arrange=positions&root=r&sel=${id}&tab=models`;
+  const slot = (id, name) => ({ kind: "not_forecast", position: { id, name }, text: `${name}: nothing fitted here`, fix: "Open", link: link(id) });
+  const bare = (id, name) => ({ kind: "no_life_model", position: { id, name }, text: `${name}: no life model, so its failures are not forecast`, fix: "Link a model", link: link(id) });
+  const out = (...rows) => ({ lines: { not_counted: rows } });
+  // A built item: its couplings carry the design's life, and nothing says what is in them.
+  assert.deepEqual(holdGap(out(bare("s", "Pump set"), slot("c", "Coupling"))), {
+    text: "Nothing to hold for yet: Coupling has a life model and no item fitted, so there's no age to count failures from.",
+    link: "/asset-register/explorer?arrange=positions&root=r&sel=c&tab=summary", fix: "Fit an item" });
+  assert.equal(holdGap(out(slot("c", "Coupling 1"), slot("d", "Coupling 2"))).text,
+    "Nothing to hold for yet: 2 positions have a life model and no item fitted, so there's no age to count failures from.");
+  assert.equal(holdGap(out(slot("c", "Coupling 1"), slot("d", "Coupling 2"))).fix, "Fit an item at Coupling 1");
+  assert.equal(holdGap(out(bare("s", "Pump set"))).text, "Nothing to hold for yet: Pump set has no life model, so no failures are counted.");
+  assert.equal(holdGap(out()).link, null);
+  // The list below it goes to the same place, not to the life model that's already there.
+  assert.equal(notCountedLines([slot("c", "Coupling")])[0].fix, "Fit an item");
+  assert.match(notCountedLines([slot("c", "Coupling")])[0].link, /tab=summary$/);
 });

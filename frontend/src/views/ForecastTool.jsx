@@ -31,7 +31,7 @@ import {
 import { formatCount, formatDecimals, formatNumber, formatRange, roundSig } from "../format.js";
 import { formatDate, formatMonth } from "../dates.js";
 import { periodLabel } from "../positionForecast.js";
-import { assumes24hText, byPeriodCsv, cells, countText, headline, holdRows, holdSpan, hourColumns, hoursText, metaLine, notCountedLines, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay, windowNote, RANGE_NOTE, windowProblem, hoursCount, countedColumns, countedText } from "../forecastLines.js";
+import { assumes24hText, byPeriodCsv, cells, countText, headline, holdGap, holdRows, holdSpan, hourColumns, hoursText, metaLine, notCountedLines, percentText, planCompareRows, spanToDay, tableRows, tidyMoney, windowLastDay, windowNote, RANGE_NOTE, windowProblem, hoursCount, countedColumns, countedText } from "../forecastLines.js";
 import { SERVICE_LEVELS, levelText } from "../sparesPlan.js";
 import { formFromPlan, planFromForm } from "../operatingPlan.js";
 import { OtherUse, PlanKind, SetRunsFirst } from "../components/OperatingPlanPane.jsx";
@@ -455,6 +455,7 @@ function RecordsHold({ out, level, setLevel, window }) {
   const sp = out.lines?.totals?.spares;
   const rows = holdRows(sp, level);
   const span = holdSpan(out.of);
+  const gap = holdGap(out);
   return (
     <Section title="Spares: how many to hold" className="ft-hold">
       <div className="ft-hold-level ft-fields">
@@ -464,7 +465,7 @@ function RecordsHold({ out, level, setLevel, window }) {
                   options={SERVICE_LEVELS.map((l) => ({ value: String(l), label: levelText(l) }))} />
         </Field>
       </div>
-      {!rows.length ? <EmptyState inline>No part here has a count of failures worked out, so there&apos;s nothing to hold for yet.</EmptyState> : (
+      {!rows.length ? <EmptyState inline>{gap.text}{gap.link && <> <Link to={gap.link}>{gap.fix}</Link></>}</EmptyState> : (
         <>
           <ScrollCue className="maint-scroll ft-scroll">
             <table className="table">

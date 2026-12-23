@@ -248,7 +248,7 @@ export function metaLine(out) {
 // line (512 door engines with no km a day), with the first of them to open and `items`, each position with
 // its own link. [{text, link, fix, n, items?}]
 export function notCountedLines(rows) {
-  return byReason(rows, (x) => `${x.fix || ""}|${afterName(x)}`).flatMap((all) => {
+  return byReason((rows || []).map(withFix), (x) => `${x.fix || ""}|${afterName(x)}`).flatMap((all) => {
     if (all.length === 1) return [{ text: all[0].text, link: all[0].link || null, fix: all[0].fix || null, n: 1 }];
     const first = all[0];
     return [{ text: `${positionsText(all)}: ${afterName(first)}`,
@@ -257,6 +257,30 @@ export function notCountedLines(rows) {
   });
 }
 
+// A position with a life model and nothing fitted has no age to count failures from: the way on is its
+// Summary, where Fit an item… is.
+const nothingFitted = (x) => x.kind === "not_forecast" && afterName(x) === "nothing fitted here";
+const withFix = (x) => (nothingFitted(x) && x.link
+  ? { ...x, fix: "Fit an item", link: x.link.replace(/([?&])tab=[^&]*/, "$1tab=summary") } : x);
+
+// Why there's no stock to hold on a forecast opened from the Explorer, and where to put that right:
+// {text, link, fix}. Positions with a life model and nothing fitted come first (a built item's parts, until
+// what's in them is recorded), then positions with no life model.
+export function holdGap(out) {
+  const rows = (out?.lines?.not_counted || []).map(withFix);
+  const empty = rows.filter(nothingFitted);
+  const none = rows.filter((x) => x.kind === "no_life_model");
+  const at = (all) => (all.length === 1 ? all[0].position.name : `${formatCount(all.length)} positions`);
+  if (empty.length) {
+    return { text: `Nothing to hold for yet: ${at(empty)} ${empty.length === 1 ? "has" : "have"} a life model and no item fitted, so there's no age to count failures from.`,
+      link: empty[0].link || null, fix: empty.length === 1 ? "Fit an item" : `Fit an item at ${empty[0].position.name}` };
+  }
+  if (none.length) {
+    return { text: `Nothing to hold for yet: ${at(none)} ${none.length === 1 ? "has" : "have"} no life model, so no failures are counted.`,
+      link: none[0].link || null, fix: none.length === 1 ? "Link a model" : `Link a model at ${none[0].position.name}` };
+  }
+  return { text: "No part here has a count of failures worked out, so there's nothing to hold for yet.", link: null, fix: null };
+}
 // What's said of a position after its name ("Door engine D01: nothing fitted here"); null when the row
 // names none, or its words start another way.
 const afterName = (x) => {
