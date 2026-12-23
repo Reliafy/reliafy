@@ -42,6 +42,9 @@ test("forecast: every still-running unit in the model's data is forecast", async
   const fid = await fleetOn(request, (await res.json()).id, `Warranty fleet ${tag}`);
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, `/forecasts/${fid}`);
+  // The page's own next step leads; the model's units may be another fleet's, and it says so.
+  await expect(page.getByRole("button", { name: "Add item" })).not.toHaveClass(/secondary/);
+  await expect(page.getByText(/take them only if they're the fleet you're forecasting/)).toBeVisible();
   await page.getByRole("button", { name: /^Use the 2872 still-running units/ }).first().click();
   await expect(page.getByText("6 items · 2,872 units")).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Units" })).toBeVisible();

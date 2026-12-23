@@ -32,6 +32,14 @@ export function runningUnitsLabel(units) {
     : `Use the ${n} still-running unit${n === 1 ? "" : "s"} from this model's data`;
 }
 
+// Whose units those are: the ones the model was fitted to, which may be another fleet's.
+export function runningUnitsWhose(units) {
+  const n = units.running;
+  return units.kind === "systems"
+    ? `The model was fitted to ${n} system${n === 1 ? "" : "s"}: take ${n === 1 ? "it" : "them"} only if ${n === 1 ? "it's" : "they're"} the fleet you're forecasting.`
+    : `The data the model was fitted to has ${n} unit${n === 1 ? "" : "s"} still running: take ${n === 1 ? "it" : "them"} only if ${n === 1 ? "it's" : "they're"} the fleet you're forecasting, not another one's.`;
+}
+
 // modelId: asked again when the forecast changes to another model (the units are its data's).
 export function useRunningUnits(fleetId, enabled, modelId = null) {
   const [units, setUnits] = useState(null);

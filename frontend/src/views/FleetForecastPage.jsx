@@ -25,7 +25,7 @@ import ScrollCue from "../components/ui/ScrollCue.jsx";
 import FleetSparesCard from "../components/FleetSparesCard.jsx";
 import FleetModelModal from "../components/FleetModelModal.jsx";
 import FleetStrategyCard, { FailureCostField, FleetStrategyFields } from "../components/FleetStrategy.jsx";
-import FleetItemsImport, { runningUnitsLabel, useRunningUnits } from "../components/FleetItemsImport.jsx";
+import FleetItemsImport, { runningUnitsLabel, runningUnitsWhose, useRunningUnits } from "../components/FleetItemsImport.jsx";
 import { MAX_ITEMS, mergeItems, patchSelected, removeSelected, unitTotal } from "../fleetItemsImport.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import Loading from "../components/ui/Loading.jsx";
@@ -723,14 +723,16 @@ export default function FleetForecastPage() {
         {items.length === 0 ? (
           !importMode && (
             <EmptyState card={false} title="No items yet"
-                        body={`Paste a list from Excel, upload a file${runningUnits?.running ? ", use the units in the model's data" : ""}, or add each in-service unit with its accumulated use. A forecast holds ${MAX_ITEMS} rows, and one row can be a batch of identical units.`}
+                        body={<>
+                          Add each unit in service with its accumulated use, paste a list from Excel or upload a file. A forecast
+                          holds {MAX_ITEMS} rows, and one row can be a batch of identical units.
+                          {runningUnits?.running > 0 && ` ${runningUnitsWhose(runningUnits)}`}
+                        </>}
                         action={!readOnly && <>
-                          {runningUnits?.running > 0 && <button onClick={takeModelUnits}>{runningUnitsLabel(runningUnits)}</button>}
-                          <button className={runningUnits?.running ? "secondary" : undefined} onClick={() => setImportMode("paste")}>
-                            Paste from Excel
-                          </button>
+                          <button onClick={addItem}><PlusIcon /> Add item</button>
+                          <button className="secondary" onClick={() => setImportMode("paste")}>Paste from Excel</button>
                           <button className="secondary" onClick={() => setImportMode("file")}>Upload file</button>
-                          <button className="secondary" onClick={addItem}><PlusIcon /> Add item</button>
+                          {runningUnits?.running > 0 && <button className="secondary" onClick={takeModelUnits}>{runningUnitsLabel(runningUnits)}</button>}
                         </>} />
           )
         ) : (
