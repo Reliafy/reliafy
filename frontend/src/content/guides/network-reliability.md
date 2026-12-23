@@ -86,7 +86,7 @@ Open the **Calculator** tab. Choose what must **Stay connected**:
 
 Then give a time under **At t**. Left blank, the time is chosen where the connection is
 about 90% reliable. The time is kept with the diagram. Nothing is repaired: a block that has failed stays
-failed.
+failed. With repairs the chance of staying connected would be higher.
 
 ![The network's result: reliability at 10 years 93.2%, Plant to Town connected](/guides/img/network-02-result.png)
 
@@ -98,9 +98,11 @@ simulated) under them:
 - **Mean time until they part**: the expected time until no working path joins
   them, here **32.2 years**.
 - **Most important block(s)**: the blocks with the highest Birnbaum importance: the largest difference in the
-  connection's reliability between that block working and that block failed.
+  connection's reliability between that block working and that block failed, in percentage points. It's the
+  block you can least afford to have out.
 - **Most to gain**: the block that would add the most if it never failed, and how many percentage points. It
-  can be a different block, because a block that rarely fails has little left to improve.
+  can be a different block, because a block that rarely fails has little left to improve. It's the block to
+  spend on first.
 
 The curve shows the chance of staying connected over time.
 
@@ -121,8 +123,10 @@ even though it's the least reliable element in the network.
 - **Its own reliability** at that time.
 
 **What parts them** lists the smallest groups of blocks whose failing together is enough to part the points.
-In the example: Line 1 with Line 2, Line 3 with Line 4, and two groups of three that include the tie. Groups of
-up to three blocks are looked for (up to two on a network of more than 30 blocks).
+In the example: Line 1 with Line 2, Line 3 with Line 4, and two groups of three that include the tie. When no
+block alone parts them, the first line says so: **One block alone (N-1): none**. Every size of group is looked
+for on a network of up to 12 blocks. On a larger one the heading says how many together were looked for (three
+at 30 blocks).
 
 With three or more points, **Each two points** lists the chance each two of them are connected, the lowest first,
 so you can see which places are worst off (up to 12 points).

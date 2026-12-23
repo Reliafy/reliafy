@@ -462,7 +462,12 @@ export function wireNewBlock({ nodes, edges }, block, look = {}) {
 
 // The blocks no line reaches or leaves: every block but Input and Output
 // needs a line in and a line out to count in the diagram. Their ids.
-export function unwiredBlocks(nodes, edges) {
+// In a network (``network``) a line works both ways, so one line to anything is a place on it.
+export function unwiredBlocks(nodes, edges, { network = false } = {}) {
+  if (network) {
+    const joined = new Set(edges.flatMap((e) => [e.source, e.target]));
+    return nodes.filter((n) => !isEnd(n) && !n.parentId && !joined.has(n.id)).map((n) => n.id);
+  }
   const ins = new Set(edges.map((e) => e.target));
   const outs = new Set(edges.map((e) => e.source));
   return nodes.filter((n) => !isEnd(n) && !n.parentId && (!ins.has(n.id) || !outs.has(n.id))).map((n) => n.id);

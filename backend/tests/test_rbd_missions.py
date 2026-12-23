@@ -199,6 +199,31 @@ def test_network_matches_network_called_directly():
     assert out["curve"]["sf"] == pytest.approx(list(net.sf(np.array(out["curve"]["t"]))), abs=1e-12)
 
 
+def _lines(pairs, **network):
+    """Lines between named points: each line a block, each point a junction."""
+    points = sorted({p for pair in pairs for p in pair.split("-")})
+    nodes = _io() + [_node(pair, model=_wb(20, 1)) for pair in pairs] \
+        + [{"id": p, "type": "knode", "data": {"n": 1, "label": p}} for p in points]
+    edges = [_e(pair.split("-")[0], pair) for pair in pairs] + [_e(pair, pair.split("-")[1]) for pair in pairs]
+    return {"nodes": nodes, "edges": edges, "unit": "Years", "network": network}
+
+
+def test_every_group_that_parts_a_small_network_is_listed():
+    """Seven lines from S to H: two pairs, two threes and two fours part them, by hand; no line alone does."""
+    out = rbd_network.analyze_network(_lines(["S-A", "S-B", "A-B", "A-C", "B-C", "A-H", "C-H"], source="S", target="H"), t=1.0)
+    cuts = out["cut_sets"]
+    assert cuts["n"] == 6 and cuts["up_to"] is None
+    assert [sorted(s) for s in cuts["sets"]] == [
+        ["S-A", "S-B"], ["A-H", "C-H"], ["A-B", "B-C", "S-A"], ["A-C", "A-H", "B-C"],
+        ["A-B", "A-C", "C-H", "S-A"], ["A-B", "A-C", "A-H", "S-B"]]
+
+
+def test_a_larger_network_says_how_many_together_were_looked_for():
+    ring = [f"P{i}-P{(i + 1) % 20}" for i in range(20)]
+    cuts = rbd_network.analyze_network(_lines(ring, terminals="all"), t=1.0)["cut_sets"]
+    assert cuts["up_to"] == 3 and cuts["n"] == 20 * 19 / 2 and {len(s) for s in cuts["sets"]} == {2}
+
+
 def test_default_time_is_where_the_connection_is_about_90_percent():
     out = rbd_network.analyze_network(_bridge())
     assert out["t_given"] is False

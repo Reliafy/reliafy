@@ -3,7 +3,7 @@
 import { autoLayoutNodes } from "../src/features/rbd/editor/autoLayout.js";
 import { existsSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { test, expect, open, expectHealthy } from "./health.js";
+import { test, expect, open, expectHealthy, postOk } from "./health.js";
 import { choose, expectChosen } from "./select.js";
 
 const fixture = (name) => fileURLToPath(new URL(`fixtures/${name}`, import.meta.url));
@@ -375,6 +375,7 @@ test("a network asks whether two points, every point or some of them stay connec
   await expect(panel.locator("tbody tr").first()).toContainText("Z");
   await expect(panel.getByRole("columnheader", { name: /Points gained/ })).toBeVisible();
   await expect(panel).toContainText("What parts them");
+  await expect(panel).toContainText("One block alone (N-1): none"); // a ring: any one line can go
   await expect(panel).toContainText("Nothing is repaired");
   // The question and its time come back with the diagram, and the list says it's a network.
   await expect.poll(async () => (await (await request.get(`/api/rbds/${saved.id}`)).json()).graph.tab_settings?.network?.t).toBe("1");
@@ -395,6 +396,10 @@ test("a network asks whether two points, every point or some of them stay connec
   await expect(page.locator(".react-flow__node-input")).toHaveCount(0); // never wired in: nothing to show
   await page.getByText("Importance and details").click();
   await expect(panel.getByRole("row", { name: /Z2 to Z4/ })).toContainText("99.25%");
+  // On a phone both columns of the pairs are in view.
+  await page.setViewportSize({ width: 400, height: 860 });
+  const chance = await panel.getByRole("row", { name: /Z2 to Z4/ }).getByRole("cell").nth(1).boundingBox();
+  expect(chance.x + chance.width).toBeLessThanOrEqual(400);
   await expectHealthy(page, problems, { label: "a network's shared page", chart: true });
 });
 
@@ -414,6 +419,33 @@ test("New network on the RBDs page starts one, and its two ends can be named", a
   await page.getByLabel("Block name").fill("Works");
   await page.keyboard.press("Enter");
   await expect(end).toContainText("Works");
+});
+
+// An empty network canvas says how to bring in a list of lines, and a file chosen there opens at once. In and
+// Out, which a network made of its own points doesn't use, aren't drawn beside it.
+test("a network starts from a list of its lines", async ({ page, request, problems }) => {
+  const res = await request.get("/api/rbds/import/template.xlsx");
+  await open(page, "/systems/b?kind=network");
+  await expect(page.getByText("one row per line: Name, From, To")).toBeVisible();
+  await page.getByLabel("A list of lines in Excel").setInputFiles({ name: "lines.xlsx", mimeType: "application/octet-stream", buffer: await res.body() });
+  await expect(page.getByText("Imported from Excel")).toBeVisible();
+  await expect(page.locator(".react-flow__node-component").first()).toBeVisible();
+
+  const line = (id) => ({ id, type: "component", position: { x: 200, y: 60 }, data: { label: id, model: { source: "params", distribution: "Exponential", distribution_id: "exponential", params: [{ name: "failure_rate", value: 0.05 }] } } });
+  const graph = {
+    unit: "Years", network: { source: "S", target: "H" },
+    nodes: [{ id: "input", type: "input", position: { x: 0, y: 200 }, data: {} }, { id: "output", type: "output", position: { x: 600, y: 200 }, data: {} },
+      { id: "S", type: "knode", position: { x: 60, y: 80 }, data: { n: 1, label: "S" } }, { id: "H", type: "knode", position: { x: 480, y: 80 }, data: { n: 1, label: "H" } }, line("S-H")],
+    edges: [{ id: "e1", source: "S", target: "S-H" }, { id: "e2", source: "S-H", target: "H" }],
+  };
+  const saved = await postOk(request, "/api/rbds", { name: `One line ${Date.now()}`, graph });
+  await open(page, `/systems/b/${saved.id}`);
+  await expect(page.locator('.react-flow__node[data-id="S-H"]')).toBeVisible();
+  await expect(page.locator(".react-flow__node-input, .react-flow__node-output")).toHaveCount(0);
+  await expect(page.getByText(/connected ·/)).toHaveCount(0); // "2 blocks aren't connected": S and H are the ends
+  await page.getByRole("tab", { name: "Outage history" }).click();
+  await expect(page.getByText("An outage history is for block diagrams")).toBeVisible();
+  await expectHealthy(page, problems, { label: "a network from a list" });
 });
 
 // Lines that work both ways are drawn straight between what they join; a diagram still in the columns an

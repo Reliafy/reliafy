@@ -166,7 +166,18 @@ export function terminalOptions(nodes, edges = []) {
     .map((n) => ({ value: n.id, label: junctions.get(n.id) || (n.type === "knode" ? blockName(n) : nodeLabel(n)) }));
 }
 
-// The boxes to tick for "Some points": the points first (junctions, Input and Output once they're wired in),
+// Input and Output that a network doesn't use: nothing is wired to them, and they aren't the two points
+// asked about. They start on every diagram; on a network drawn or imported without them they'd sit loose
+// beside it, so the canvas leaves them out.
+export function idleEnds(graph) {
+  if (!isNetwork(graph)) return [];
+  const used = new Set((graph.edges || []).flatMap((e) => [e?.source, e?.target]));
+  const asked = new Set(askedPoints(graph) === "all" ? [] : networkPoints(graph));
+  const ends = (graph.nodes || []).filter((n) => isIo(n) && !used.has(n.id) && !asked.has(n.id)).map((n) => n.id);
+  return (graph.nodes || []).some((n) => !isIo(n)) ? ends : [];
+}
+
+// The boxes to tick for "Some points", and the From and To lists: the points first (junctions, Input and Output once they're wired in),
 // then the blocks, which are points of the network too where they stand for a station rather than a line.
 export function pointChoices(options, graph, chosen = []) {
   const points = new Set(networkPoints({ ...graph, network: { terminals: "all" } }));

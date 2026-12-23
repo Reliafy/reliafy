@@ -16,6 +16,7 @@ import { cardClass } from "../../../components/ui/Card.jsx";
 import Tabs from "../../../components/ui/Tabs.jsx";
 import { builderWidthClass } from "../../../rbdEditorLayout.js";
 import { rbdDirty } from "../../../rbdSaveState.js";
+import { idleEnds } from "../../../rbdMission.js";
 import { calcDataById } from "../../../rbdTreePlan.js";
 import { testEvery } from "../../../rbdMaintenancePlan.js";
 import { choiceAsk } from "../../../urlAsks.js";
@@ -120,6 +121,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   const { treePlan, calcNodes } = useTreePlan({ savedRbdId, nodes, rbdUnit, repairable, liveRef });
   // Tree-linked blocks' chips show the plan they're calculated with, not their own unused one.
   const calcData = useMemo(() => calcDataById(nodes, calcNodes), [nodes, calcNodes]);
+  const idle = useMemo(() => idleEnds({ nodes, edges, network: mission.network }), [nodes, edges, mission.network]);
   const { history, savedSnap, setSavedSnap, rebasing, dirty, dirtySinceStep, stepHistory, undo, redo } = useDiagramHistory({
     nodes, saveGraph, snapNow, saveGraphRef, rebaseRef, changedOnOpenRef, restoreGraph, setConnectHint,
   });
@@ -303,7 +305,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
       onNodeContextMenu={onNodeContextMenu} onNodeDoubleClick={onNodeDoubleClick} onEdgeContextMenu={onEdgeContextMenu}
       closeMenu={closeMenu} movedRef={movedRef} fitWhenMeasured={fitWhenMeasured} menu={menu}
       canvasMenuFor={canvasMenuFor} ccfOffered={ccfOffered} openCcfForSelection={openCcfForSelection}
-      selectedComponentIds={selectedComponentIds} ccfTip={ccfTip}
+      selectedComponentIds={selectedComponentIds} ccfTip={ccfTip} idle={idle}
       onSafety={!network && !(repairable && policies.safety_function) ? () => setSafety(true) : null}
     >
       <EditorDialogs

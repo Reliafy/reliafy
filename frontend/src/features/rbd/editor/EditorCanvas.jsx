@@ -8,6 +8,7 @@ import { RBD_NODE_TYPES } from "../../../components/RbdNodes.jsx";
 import { RBD_EDGE_TYPES } from "../../../components/NetworkLink.jsx";
 import { TipButton, TipText } from "../../../components/ui/Tip.jsx";
 import Button from "../../../components/ui/Button.jsx";
+import NetworkImport from "../../../components/NetworkImport.jsx";
 import { undirectedEdges } from "../../../rbdMission.js";
 import { CCF_TIP, EDGE_OPTIONS, PARALLEL_HINT, fitOptionsFor, unwiredText } from "./constants.js";
 
@@ -15,11 +16,13 @@ export default function EditorCanvas({
   wrapper, canvasSized, canvasH, embedded, network, nodes, edges, unwired, handleNodesChange, onEdgesChangeVotes,
   onSelectionChange, onConnect, onPaneContextMenu, onNodeContextMenu, onNodeDoubleClick, onEdgeContextMenu,
   closeMenu, movedRef, fitWhenMeasured, menu, canvasMenuFor, ccfOffered, openCcfForSelection, selectedComponentIds,
-  ccfTip, onSafety = null, children,
+  ccfTip, onSafety = null, idle = [], children,
 }) {
   const bare = nodes.every((n) => n.type === "input" || n.type === "output"); // nothing to connect yet
   // A network's connections are drawn without arrows (#160).
   const flowEdges = useMemo(() => (network ? undirectedEdges(edges) : edges), [network, edges]);
+  // ``idle``: In and Out where the network doesn't use them (rbdMission.js idleEnds), left out of the drawing.
+  const flowNodes = useMemo(() => (idle.length ? nodes.map((n) => (idle.includes(n.id) ? { ...n, hidden: true } : n)) : nodes), [nodes, idle]);
   return (
     <div
       className={"rbd-canvas" + (canvasSized ? " is-sized" : "")}
@@ -28,7 +31,7 @@ export default function EditorCanvas({
       style={canvasSized ? { height: canvasH } : undefined}
     >
       <ReactFlow
-        nodes={nodes}
+        nodes={flowNodes}
         defaultMarkerColor="var(--border-control)"
         edges={flowEdges}
         nodeTypes={RBD_NODE_TYPES}
@@ -102,6 +105,7 @@ export default function EditorCanvas({
         <div className="rbd-hint text-muted sm" role="note">
           <span className="rbd-hint-mouse">Add blocks with + Add block, or right-click the canvas</span>
           <span className="rbd-hint-touch">Add a block with the + above</span>
+          {network && !embedded && <>{" · "}<NetworkImport /></>}
           {/* Its switch is in the diagram settings, which nobody starting one knows to open. */}
           {onSafety && <>{" · "}<Button variant="link" size="sm" onClick={onSafety}>Make it a safety function (SIL)</Button></>}
         </div>

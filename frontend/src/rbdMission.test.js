@@ -257,6 +257,24 @@ test("the phases pane says a common-cause group stops the mission before any pha
   assert.match(phasesCcfNote([{ members: ["a", "b"] }, { members: ["c", "d"] }]), /^This diagram has 2 common-cause groups, .* while they're there/);
 });
 
+test("Input and Output a network doesn't use are left out of the drawing", async () => {
+  const { idleEnds, pointChoices, terminalOptions } = await import("./rbdMission.js");
+  const nodes = [{ id: "input", type: "input" }, { id: "a", type: "component", data: { label: "Line a" } },
+    { id: "S", type: "knode", data: { n: 1, label: "S" } }, { id: "H", type: "knode", data: { n: 1, label: "H" } }, { id: "output", type: "output" }];
+  const edges = [{ source: "S", target: "a" }, { source: "a", target: "H" }];
+  const of = (network, more = {}) => ({ nodes, edges, network, ...more });
+  assert.deepEqual(idleEnds(of({ source: "S", target: "H" })), ["input", "output"]);
+  assert.deepEqual(idleEnds(of({ terminals: "all" })), ["input", "output"]);
+  // One the question is about, one with a line to it, and both on a canvas with nothing else yet, are drawn.
+  assert.deepEqual(idleEnds(of({ source: "input", target: "H" })), ["output"]);
+  assert.deepEqual(idleEnds(of({ terminals: "all" }, { edges: [...edges, { source: "H", target: "output" }] })), ["input"]);
+  assert.deepEqual(idleEnds(of({ terminals: "all" }, { nodes: [nodes[0], nodes[4]], edges: [] })), []);
+  assert.deepEqual(idleEnds(of(undefined)), []); // a block diagram always has both
+  // From and To list the points first, then the lines.
+  const g = of({ source: "S", target: "H" });
+  assert.deepEqual(pointChoices(terminalOptions(nodes, edges), g, ["S", "H"]).map((o) => o.label), ["S", "H", "Line a"]);
+});
+
 test("a network asks about two points, every point or a chosen few", async () => {
   const { askNetwork, askedPoints, connectedWords, networkPoints } = await import("./rbdMission.js");
   const z = ["Z1", "Z2", "Z3"].map((id) => ({ id, type: "knode", data: { n: 1, label: id } }));

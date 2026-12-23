@@ -33,7 +33,7 @@ export default function useAddBlock({
   // It becomes the selection.
   const inPlace = useMemo(() => inPlaceItems(nodes, edges, { repeats: !repairable && !network }), [nodes, edges, repairable, network]);
   const gathering = useMemo(() => (network ? null : gatherable(nodes)), [nodes, network]);
-  const unwired = useMemo(() => unwiredBlocks(nodes, edges), [nodes, edges]);
+  const unwired = useMemo(() => unwiredBlocks(nodes, edges, { network }), [nodes, edges, network]);
   // ``at``: the block it's for (its right-click menu), else what's selected.
   const addInPlace = useCallback((key, at = null) => {
     const picked = at ? nodes.map((x) => ({ ...x, selected: x.id === at })) : nodes;

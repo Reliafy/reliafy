@@ -59,6 +59,7 @@ export default function RbdNetworkPanel({ graph, active, name, kept = null, onKe
   }, [active, gap, tOk, sig]);
 
   const unit = graph.unit || "";
+  const ends = pointChoices(options, graph, [source, target]); // the points before the lines
   const setTerminal = (key, value) => onNetworkChange?.({ ...terminals(graph), [key]: value });
   const asked = askedPoints(graph);
   const chosen = networkPoints(graph);
@@ -74,11 +75,11 @@ export default function RbdNetworkPanel({ graph, active, name, kept = null, onKe
         <>
           <Field label="From">
             <Select value={source} onChange={(v) => setTerminal("source", v)} title="The first terminal"
-                    options={options.map((o) => ({ ...o, disabled: o.value === target }))} />
+                    options={ends.map((o) => ({ ...o, disabled: o.value === target }))} />
           </Field>
           <Field label="To">
             <Select value={target} onChange={(v) => setTerminal("target", v)} title="The second terminal"
-                    options={options.map((o) => ({ ...o, disabled: o.value === source }))} />
+                    options={ends.map((o) => ({ ...o, disabled: o.value === source }))} />
           </Field>
         </>
       )}

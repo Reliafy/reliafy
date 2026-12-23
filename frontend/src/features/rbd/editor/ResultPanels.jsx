@@ -134,6 +134,7 @@ export default function ResultPanels({
     {tab === "outages" && (
       <div className="rbd-calc-panel">
         <Suspense fallback={<Loading />}>
+          {network ? <NetworkOnlyNote what="An outage history" onCalc={() => setTab("calc")} /> : (
           <OutageHistory
             rbdId={savedRbdId}
             graph={{ nodes, edges, unit: rbdUnit }}
@@ -146,6 +147,7 @@ export default function ResultPanels({
               setNodes((nds) => nds.map((n) => (updates[n.id] ? { ...n, data: { ...n.data, ...updates[n.id] } } : n)))
             }
           />
+          )}
         </Suspense>
       </div>
     )}

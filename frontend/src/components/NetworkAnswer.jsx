@@ -33,20 +33,23 @@ export default function NetworkAnswer({ result, unit, name, dim, labels }) {
   const simulated = result.method === "simulated";
   const rows = networkRows(result.importance); // the most to gain first, as a block diagram's table
   const gain = tiedTop(result.importance, "improvement");
+  const lead = tiedTop(result.importance, "birnbaum");
   const pairs = result.pairs || [];
+  const cuts = result.cut_sets;
   const place = (id) => labels?.get(id) || result.terminals?.find((p) => p.id === id)?.label || id;
   const how = [
     simulated
       ? `Simulated from ${result.simulation?.n_samples ? formatCount(result.simulation.n_samples) : "many"} networks.`
       : "Worked out exactly.",
-    "Nothing is repaired: a failed block stays failed.",
+    "Nothing is repaired: a failed block stays failed. With repairs the chance would be higher.",
     result.t_given === false ? "No time was given, so it's read where it's about 90%." : null,
   ].filter(Boolean).join(" ");
   const stats = [
     { label: `Reliability at ${time(result.t)}`, value: pct(result.reliability),
       hint: connectedWords((result.terminals || [result.source, result.target]).map(term)) },
     { label: "Mean time until they part", value: result.mttf == null ? "—" : time(result.mttf) },
-    leadTile("Most important block", "Most important blocks", tiedTop(result.importance, "birnbaum"), "highest Birnbaum importance"),
+    leadTile("Most important block", "Most important blocks", lead, lead.length
+      && `${pointsOf(lead[0].birnbaum)} points between it working and failed (Birnbaum)`),
     leadTile("Most to gain", "Most to gain", gain, gain.length
       && `${pointsOf(gain[0].improvement)} points if ${gain.length > 1 ? "one of them" : "it"} never failed`),
   ];
@@ -106,7 +109,7 @@ export default function NetworkAnswer({ result, unit, name, dim, labels }) {
               {pairs.length > PAIRS_SHOWN && ` — lowest ${PAIRS_SHOWN} of ${formatCount(pairs.length)}`}
               <ColumnTip about="Each two points">The chance these two are connected, whatever happens to the other points, the lowest first</ColumnTip>
             </div>
-            <ScrollCue className="rbd-avail-imp-scroll">
+            <ScrollCue className="rbd-avail-imp-scroll rbd-net-pairs">
               <table className="table table-numbers">
                 <thead><tr><th>Points</th><th>Connected at {time(result.t)}</th></tr></thead>
                 <tbody>
@@ -118,16 +121,17 @@ export default function NetworkAnswer({ result, unit, name, dim, labels }) {
             </ScrollCue>
           </div>
         )}
-        {result.cut_sets?.n > 0 && (
+        {cuts?.n > 0 && (
           <div className="rbd-set">
             <div className="rbd-section-head">
               What parts them
-              {result.cut_sets.n > result.cut_sets.sets.length &&
-                ` — smallest ${formatCount(result.cut_sets.sets.length)} of ${formatCount(result.cut_sets.n)}`}
+              {cuts.n > cuts.sets.length && ` — smallest ${formatCount(cuts.sets.length)} of ${formatCount(cuts.n)}`}
+              {cuts.up_to ? ` — up to ${formatCount(cuts.up_to)} blocks together` : ""}
               <ColumnTip about="What parts them">Minimal cut sets: the blocks on a line all failing is enough to part the points, and none of them can be left out</ColumnTip>
             </div>
             <ul>
-              {result.cut_sets.sets.map((s, i) => <li key={i}>{s.join(" · ")}</li>)}
+              {!cuts.sets.some((s) => s.length === 1) && <li>One block alone (N-1): none</li>}
+              {cuts.sets.map((s, i) => <li key={i}>{s.join(" · ")}</li>)}
             </ul>
           </div>
         )}

@@ -31,6 +31,7 @@ network and are refused in plain words, as is a repairable diagram.
 from __future__ import annotations
 
 from itertools import combinations
+from math import comb
 from typing import Any, Callable, Optional
 
 import numpy as np
@@ -45,9 +46,9 @@ SIM_NETWORKS = 20_000
 SIM_SEED = 1
 #: Points on the reliability curve.
 GRID_POINTS = 120
-# The groups of blocks whose failing parts the points: looked for up to three together (two on a network of more
-# than PAIRS_FROM blocks, none past CUT_BLOCKS), and so many listed.
-CUT_BLOCKS, PAIRS_FROM, CUTS_LISTED = 80, 30, 20
+# The groups of blocks whose failing parts the points: looked for up to the largest size that keeps the groups
+# tried within GROUPS_TRIED (every size up to 12 blocks, three together at 30, none past CUT_BLOCKS), and so many listed.
+CUT_BLOCKS, GROUPS_TRIED, CUTS_LISTED = 80, 4_600, 20
 #: Every two of the points asked about, up to this many points on a network of up to this many blocks.
 PAIR_POINTS, PAIR_BLOCKS = 12, 40
 #: The prefix of the links' names (each connection is a link of its own).
@@ -531,7 +532,7 @@ def _pairs(network, ids: list, models: dict, t: float) -> Optional[list[dict]]:
 def _cut_sets(network, ids: list, models: dict, labels: dict) -> Optional[dict]:
     """The groups of blocks whose failing together parts the points, none of which can be left out, smallest
     first: ``sets`` (up to ``CUTS_LISTED``), ``n`` how many there are and ``up_to`` the largest group looked
-    for. RePyability's own list also counts the connections drawn between blocks, which never fail. None on a
+    for (null: every size). RePyability's own list also counts the connections drawn between blocks, which never fail. None on a
     network with too many blocks, or one already parted by a block set to Failed."""
     from repyability import PerfectReliability, PerfectUnreliability
 
@@ -539,16 +540,19 @@ def _cut_sets(network, ids: list, models: dict, labels: dict) -> Optional[dict]:
     able = [i for i, m in models.items() if m is not PerfectUnreliability and m is not PerfectReliability]
     if not able or len(able) > CUT_BLOCKS or _apart(network, ids, down) is not None:
         return None
-    up_to = 3 if len(able) <= PAIRS_FROM else 2
+    up_to, tried = 0, 0
+    while up_to < len(able) and tried + comb(len(able), up_to + 1) <= GROUPS_TRIED:
+        up_to += 1
+        tried += comb(len(able), up_to)
     found: list[frozenset] = []
-    for size in range(1, min(up_to, len(able)) + 1):
+    for size in range(1, up_to + 1):
         smaller = list(found)
         for group in combinations(able, size):
             chosen = frozenset(group)
             if not any(s <= chosen for s in smaller) and _apart(network, ids, down | chosen) is not None:
                 found.append(chosen)
     return {"sets": [[labels.get(i, i) for i in able if i in s] for s in found[:CUTS_LISTED]], "n": len(found),
-            "up_to": up_to}
+            "up_to": up_to if up_to < len(able) else None}
 
 
 def agent_summary(result: dict) -> dict:
