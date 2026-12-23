@@ -12,7 +12,7 @@ export default function MoreMenu({
   moreBtnRef, full, toggleFull, undo, redo, history, dirtySinceStep, saveStatus, savedRbdId, setModal, autosavePref,
   autosaveHeld, autosave, toggleAutosave, autoLayout, network, repairable, setPhasesOpen, mission, everyInstant,
   toggleAllInstant, diagramCosts, rbdUnit, policies, exportAs, exporting, exportPicture,
-  pane,
+  pane, unitsItems = [],
 }) {
   return (
     <ToolbarMenu label={<MoreIcon />} title="More for the diagram: costs, crews, phases, auto-arrange" aria="More" caret={false} look="ghost sm" triggerRef={moreBtnRef}>
@@ -42,6 +42,7 @@ export default function MoreMenu({
       </button>
       <div className="rbd-menu-sep" role="separator" />
       <button className="ovm-item" onClick={autoLayout}>Auto-arrange</button>
+      {unitsItems.map((it) => <button key={it.id} className="ovm-item" onClick={it.onSelect}>{it.label}</button>)}
       {!network && (
         <button
           className="ovm-item"

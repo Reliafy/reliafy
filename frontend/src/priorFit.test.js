@@ -12,15 +12,15 @@ test("every prior the Explorer offers but the class's history", () => {
   assert.equal(priorAsksDistribution("model"), false);
 });
 
-test("a prior takes one time column and a status column", () => {
+test("a prior takes the times, a last-seen-working / found-failed pair, and a status column", () => {
   assert.equal(priorBlocked(MAP), null);
   assert.match(priorBlocked(MAP, { hasCovariates: true }), /no covariates/);
   assert.match(priorBlocked(MAP, { tvc: "intervals" }), /no covariates/);
   assert.match(priorBlocked({ ...MAP, e: "mode" }), /failure-mode/);
-  assert.match(priorBlocked({ ...MAP, x: "", xl: "a", xr: "b" }), /one time column/);
+  assert.equal(priorBlocked({ ...MAP, x: "", xl: "a", xr: "b" }), null);
+  assert.match(priorBlocked({ ...MAP, x: "" }), /^Change the reading/);
   assert.match(priorBlocked({ ...MAP, n: "count" }), /count column/);
   assert.match(priorBlocked({ ...MAP, tl: "from" }), /truncation/);
-  assert.match(priorBlocked(MAP, { foundBefore: true }), /not ones found at an inspection/); // <50: a flag of −1
 });
 
 test("what's missing: the data's unit first, then the prior's own", () => {
@@ -29,6 +29,15 @@ test("what's missing: the data's unit first, then the prior's own", () => {
   assert.equal(priorProblem(s, "Hours"), "Pick the model to use as the prior.");
   assert.equal(priorProblem({ ...s, modelId: "m1" }, "Hours"), null);
   assert.equal(priorProblem({ ...s, priorKind: "params" }, "Hours"), "Give the prior's numbers.");
+});
+
+test("the request carries what was found at a check: the pair of columns, a status of −1", () => {
+  const s = { ...initialFit({ method: "bayes", priorKind: "params" }), params: { alpha: "1000", beta: "2" } };
+  const windows = priorRequest(s, { ...MAP, x: "", xl: "seen", xr: "found" }, "Hours", { datasetId: "d1" });
+  assert.deepEqual([windows.time_column, windows.xl_column, windows.xr_column], ["", "seen", "found"]);
+  const words = priorRequest(s, { ...MAP, c_map: { clear: 1, crack: -1 } }, "Hours", { datasetId: "d1" });
+  assert.deepEqual(words.c_map, { clear: 1, crack: -1 });
+  assert.equal("xl_column" in words, false);
 });
 
 test("the request: a saved dataset or the table's text, its columns, the prior in the data's unit", () => {

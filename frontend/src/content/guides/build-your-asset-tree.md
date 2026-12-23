@@ -68,11 +68,16 @@ After you add one, the fan unit stays picked and the new row is marked under
 it, so choosing **New position inside** again adds another beside it, not
 inside the one you just made.
 
-Eight motors or four legs alike? **Add several…**, under **Directly inside**
-on a position's Summary, makes them from a name and a count: `Motor {n}` × 8
-makes Motor 1 to Motor 8. **Check** shows the names first, a name already there
-is skipped, and **Undo** takes them back. The tree's last row has it too,
-beside **New position inside**.
+Several parts at once? **Add several…**, under **Directly inside** on a
+position's Summary and beside **New position inside** in the tree's last row,
+takes **A list of parts**: one a row, typed or pasted from a spreadsheet, each
+with its Weibull scale and shape if you know its life. One **Add** makes the
+positions and puts a life model on each part that has one. **Undo** takes them
+all back.
+
+Eight motors or four legs alike? Choose **Like parts, numbered** there: a name
+and a count, so `Motor {n}` × 8 makes Motor 1 to Motor 8. **Check** shows the
+names first, and a name already there is skipped.
 
 ### Add a backup
 
@@ -174,7 +179,7 @@ Items built from a product's design are on a sheet of
 their own, **Built items**: every position of each one, with its counters and
 their last readings. Type new readings there and import the file to record them.
 A built item's row is found by its **ID**, or by a **Path** that starts with its
-name or its serial (`HT-01 > Engine`), on that sheet or on Hierarchy. An import
+name or its serial (`FL-03 > Mast`), on that sheet or on Hierarchy. An import
 records readings on a built item and nothing else: its parts, names and classes
 come from its design, so change them there. The export leaves out the designs
 themselves, tasks, failure modes and history.
@@ -232,7 +237,7 @@ Each part's **Summary** then shows its age under **Life model**, in its life's
 unit and read on the counter that counts it ("Age now: 400 flight hours, from
 Airframe flight hours on Survey aircraft"). A part with no counter of its own
 says which of the asset's counters it's counted on. An item's own hour meter
-(added on the truck built from a product, say) ages the parts inside it the same
+(added on the forklift built from a product, say) ages the parts inside it the same
 way, for as long as that item is the only one its place has held.
 
 For later readings, or earlier ones from a logbook, press **Readings…** beside

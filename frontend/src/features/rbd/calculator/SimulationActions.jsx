@@ -4,7 +4,9 @@ import { forwardRef, useEffect, useRef, useState } from "react";
 import RbdRunsQuote from "../../../components/RbdRunsQuote.jsx";
 import Chip from "../../../components/ui/Chip.jsx";
 import ProTag from "../../../components/ProTag.jsx";
-import ProPrompt from "../../../components/ui/ProPrompt.jsx";
+import ProPrompt, { ProLink } from "../../../components/ui/ProPrompt.jsx";
+import Button from "../../../components/ui/Button.jsx";
+import Callout from "../../../components/ui/Callout.jsx";
 import { jobStatusText, quickSeconds } from "./availabilityText.js";
 
 // The way to run the simulation (Pro) — for a user without Pro, a
@@ -75,11 +77,12 @@ export function QuickTag() {
   );
 }
 
-// The Pro offer: shown when a free user asks for the simulation, and instead
-// of an error for a diagram whose figures need it (no exact ones). The full
-// simulation is a paid feature; a quick, time-capped one is free a few times
-// a day (#147) — offered here when ``offer`` (the 402's) says so.
-export const AvailabilityUpgrade = forwardRef(function AvailabilityUpgrade({ graph, offer = null, capMessage = null, onQuick = null, running = false, what = "availability estimate" }, ref) {
+// Shown when a free user asks for the simulation, and instead of an error for a
+// diagram whose figures need it (no exact ones). The full simulation is a paid
+// feature; a quick, time-capped one is free a few times a day (#147). While one
+// is left (``offer``, the 402's) it's the next step to the answer and is led by
+// that, Pro a line under it; with none left, or none on offer, it's the Pro offer.
+export const AvailabilityUpgrade = forwardRef(function AvailabilityUpgrade({ graph, offer = null, capMessage = null, onQuick = null, running = false, what = "availability" }, ref) {
   const exportDiagram = () => {
     // RbdBuilder listens for this event and downloads the saved diagram as a
     // standalone SurPyval + RePyability script (free for every viewer).
@@ -87,31 +90,32 @@ export const AvailabilityUpgrade = forwardRef(function AvailabilityUpgrade({ gra
   };
   const canQuick = !!onQuick && offer && offer.remaining_today > 0 && !capMessage;
   const seconds = quickSeconds(offer);
+  const download = <Button variant="secondary" onClick={exportDiagram}>Download and run it yourself</Button>;
+  if (canQuick) {
+    return (
+      <Callout
+        ref={ref}
+        tone="info"
+        role="status"
+        title={`Next: run a quick simulation, free, for this diagram's ${what}.`}
+        actions={(
+          <>
+            <Button onClick={onQuick} disabled={running}>{running ? "Simulating…" : `Run quick simulation (free, ~${seconds} s)`}</Button>
+            {download}
+          </>
+        )}
+      >
+        <p>
+          It has no exact answer, so it's simulated. The answer says how many runs it's from and how precise it is.{" "}
+          {offer.remaining_today} of {offer.per_day} free runs left today.
+        </p>
+        <p className="text-muted sm">Pro runs the full simulation, for a tighter estimate. <ProLink /></p>
+      </Callout>
+    );
+  }
   return (
-    <ProPrompt
-      ref={ref}
-      title={canQuick ? <>Run a quick {what} — free.</> : capMessage ? null
-        : "The full simulation is part of Pro."}
-      actions={(
-        <>
-          {canQuick && (
-            <button type="button" onClick={onQuick} disabled={running}>
-              {running ? "Simulating…" : `Run quick simulation (free, ~${seconds} s)`}
-            </button>
-          )}
-          <button type="button" className="secondary" onClick={exportDiagram}>
-            Download and run it yourself
-          </button>
-        </>
-      )}
-    >
-      {canQuick ? (
-        <>
-          This diagram's figures need the simulation. A quick one runs for about {seconds} s and reports how many
-          replications it ran and how precise the estimate is. {offer.remaining_today} of {offer.per_day} free runs
-          left today. Pro runs the full simulation for a tighter estimate.
-        </>
-      ) : capMessage || "It runs to a precision target, for as long as its time budget allows; a quick run stops after a few seconds. You can also download the diagram and run it yourself."}
+    <ProPrompt ref={ref} title={capMessage ? null : "The full simulation is part of Pro."} actions={download}>
+      {capMessage || "It runs to a precision target, for as long as its time budget allows; a quick run stops after a few seconds. You can also download the diagram and run it yourself."}
     </ProPrompt>
   );
 });

@@ -23,7 +23,7 @@ import {
 } from "../../treeRowMenu.js";
 import { canIsolate, isolateIncompleteItem } from "../../treeIsolate.js";
 import { removeTaskFromMode } from "../../components/RcmModeTasks.jsx";
-import { designActions } from "../../products.js";
+import { buildItems, designActions } from "../../products.js";
 import { classKey } from "../../positionClass.js";
 import { TOP } from "./pieces.js";
 
@@ -85,7 +85,7 @@ export function rowMenus(scope) {
       if (missionTabOn && r.type === "pos") {
         const own = summaryActions(r, { mode, viewOnly }).filter((it) => MODEL_POSITION_ITEMS.includes(it.id));
         return [...positionMissionActions(display.rows.get(r.key) || r, { viewOnly }).map((it) => (it.id === "mission-new" || it.id === "mission-none" ? { ...it, label: "New mission…" } : it)),
-          { separator: true }, ...own, ...isolateItem(r), ...pinItem(r)];
+          { separator: true }, ...buildItems(designScope, { row: r, viewOnly }), ...own, ...isolateItem(r), ...pinItem(r)];
       }
       // The Maintenance tab: a task's own (Open…); a level's: Add task…, then Rename…, Focus ›, Pin
       // this branch. No Forecast… (Derryn, 23 Nov 2026: it's the left menu's Spares forecast).
@@ -112,7 +112,7 @@ export function rowMenus(scope) {
         const own = summaryActions(r, { mode, viewOnly }).filter((it) => MODEL_POSITION_ITEMS.includes(it.id));
         // Import maintenance plan…: the plan the position has, as tasks on it (the RCM tab's Import
         // worksheet… is the FMEA / RCM worksheet's).
-        return [...maintenanceLead(r, { viewOnly }), ...openInItem(r, { design: !!designScope }), ...draftItem(r), ...maintenanceImport(r, { viewOnly }), { separator: true }, ...own, ...isolateItem(r), ...pinItem(r)];
+        return [...maintenanceLead(r, { viewOnly }), ...openInItem(r, { design: !!designScope }), ...draftItem(r), ...maintenanceImport(r, { viewOnly }), { separator: true }, ...buildItems(designScope, { row: r, viewOnly }), ...own, ...isolateItem(r), ...pinItem(r)];
       }
       // The Operations tab: a position's operating plan (its details), then the position items that
       // make sense here, Focus and Pin. An item runs as its position: Focus and Pin only.
@@ -126,7 +126,7 @@ export function rowMenus(scope) {
         // Two levels (Derryn, 9 Nov 2026): Life model ›, RBD ›, Prediction ›, Mission ›, a line, then
         // only the position items that make sense here (Rename…, Focus ›, Pin this branch).
         const own = summaryActions(r, { mode, viewOnly }).filter((it) => MODEL_POSITION_ITEMS.includes(it.id));
-        return [...modelGroups(r.key, classKey(r.ref)), ...missionGroup(display.rows.get(r.key) || r), { separator: true }, ...own, ...isolateItem(r), ...pinItem(r)];
+        return [...modelGroups(r.key, classKey(r.ref)), ...missionGroup(display.rows.get(r.key) || r), { separator: true }, ...buildItems(designScope, { row: r, viewOnly }), ...own, ...isolateItem(r), ...pinItem(r)];
       }
       if (measOn || modelsOn) {
         if (isMeasRow(r)) return measRowActions(r);

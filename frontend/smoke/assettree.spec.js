@@ -589,6 +589,20 @@ test("Add several… from the tree's last row, and a class set where the costs a
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, `/asset-register/explorer?arrange=positions&root=${dredge.id}`);
   await page.locator(".tp-addrow-several").click();
+  // A list of parts with their lives, pasted with its heading; the other way makes numbered ones.
+  const list = page.getByRole("form", { name: `Add a list of parts inside Dredge ${tag}` });
+  await list.getByRole("textbox", { name: "Part, row 1" }).evaluate((el, text) => {
+    const data = new DataTransfer();
+    data.setData("text", text);
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, "Part\tScale\tShape\nImpeller\t9,000\t2.1\nGearbox\t30,000\t1.6\nHull");
+  await list.getByRole("button", { name: "Add 3 parts and 2 life models" }).click();
+  await expect(page.getByText(`Added 3 positions and 2 life models inside Dredge ${tag}.`)).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("Undone: 3 positions taken back.")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.locator(".tp-addrow-several").click();
+  await page.getByRole("radio", { name: "Like parts, numbered" }).click();
   await expect(page.getByRole("form", { name: `Add several positions inside Dredge ${tag}` })).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
   // No class yet: the costs fold asks for one, in place.

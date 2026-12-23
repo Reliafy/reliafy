@@ -13,19 +13,22 @@ import RbdSaveModal from "../../../components/RbdSaveModal.jsx";
 import RbdCostsModal from "../../../components/RbdCostsModal.jsx";
 import RbdCrewsModal from "../../../components/RbdCrewsModal.jsx";
 import { BLOCK_TYPES } from "../../../components/RbdNodes.jsx";
-import { blockName, connectTargets, modelsAmong } from "../../../rbdBuilderOps.js";
+import { blockName, connectTargets, modelsAmong, voteFedBy } from "../../../rbdBuilderOps.js";
 import { hasCapacity } from "../../../rbdCapacity.js";
 import { treeRow } from "../../../rbdTreePlan.js";
 import ConnectToModal from "./ConnectToModal.jsx";
-import { SAMPLE_SUFFIX, policyFields } from "./constants.js";
+import { SAMPLE_SUFFIX, crewLimit, policyFields } from "./constants.js";
 
 export default function EditorDialogs({
   modal, setModal, nodes, edges, rbdUnit, repairable, policies, setPolicies, setRepairable, conditions, groupNames,
   treePlan, pane, modalNodeId, setModalNodeId, setNodeModel, openPlanFor, togglePlan, ccfCtx, setCcfCtx, labelFor, submitCcf,
-  fresh = false, unitIds = null, setUnitIds, togetherIds = null, setTogetherIds, knodeCtx, setKnodeCtx, submitKnode, countCtx, setCountCtx, submitCount, loadshareCtx, setLoadshareCtx,
+  fresh = false, unitIds = null, setUnitIds, togetherIds = null, setTogetherIds, knodeCtx, setKnodeCtx, submitKnode, voteUnits = null, unitsAt, drawnList, countCtx, setCountCtx, submitCount, loadshareCtx, setLoadshareCtx,
   onDesignTab = null, submitLoadshare, standbyCtx, setStandbyCtx, submitStandby, connectFrom, setConnectFrom, connectTo,
   setSubsystemNodeId, pickSubsystem, diagramCosts, setDiagramCosts, savedRbdId, savedRbdName, saveError, onSaveRbd,
 }) {
+  // The blocks edited together are all of a vote's units: how many there are is a number on the vote.
+  const vote = togetherIds?.length ? voteFedBy(nodes, edges, togetherIds[0]) : null;
+  const allOfVote = !!vote && unitsAt(vote.id)?.ids.length === togetherIds.length;
   return (
     <>
       {modal === "lifemodel" && (
@@ -34,9 +37,10 @@ export default function EditorDialogs({
           units={unitIds?.length ?? null}
           fresh={fresh}
           together={togetherIds?.length ?? null}
+          countAt={allOfVote ? "How many there are is set on the vote they go into: double-click it on the diagram." : ""}
           togetherModels={togetherIds ? modelsAmong(nodes, togetherIds) : 1}
           repairable={repairable}
-          crews={Number(policies.repair_crews?.crews ?? policies.repair_crews) || 0}
+          crews={crewLimit(policies)}
           groups={groupNames}
           safety={repairable && !!policies.safety_function}
           capacity={nodes.find((n) => n.id === modalNodeId)?.type === "component"}
@@ -82,6 +86,7 @@ export default function EditorDialogs({
       {modal === "knode" && (
         <KNodeModal
           initial={knodeCtx}
+          units={voteUnits}
           onClose={() => {
             setModal(null);
             setKnodeCtx(null);
@@ -121,7 +126,7 @@ export default function EditorDialogs({
       {connectFrom && (
         <ConnectToModal
           from={blockName(nodes.find((n) => n.id === connectFrom) || { id: connectFrom })}
-          targets={connectTargets(nodes, edges, connectFrom)}
+          targets={drawnList(connectTargets(nodes, edges, connectFrom))}
           onClose={() => setConnectFrom(null)}
           onConnect={(target) => { connectTo(connectFrom, target); setConnectFrom(null); }}
         />

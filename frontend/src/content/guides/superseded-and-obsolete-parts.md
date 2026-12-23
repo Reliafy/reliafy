@@ -68,7 +68,8 @@ yourself as below.
 
 On the old part's page:
 
-- **Items of it** says how many items of that part are in service.
+- **Items of it** says how many items of that part the register has, linked to it
+  or with its part number typed in.
 - **Where used** lists the assemblies whose structure includes it, the positions
   whose parts lists name it, and where items of it are fitted.
 

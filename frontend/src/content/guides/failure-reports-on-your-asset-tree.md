@@ -66,7 +66,8 @@ Say what happened in a line, and add the detail if there is any. The
 date is today unless you change it, and the person signed in is who found it.
 **Which part** starts on the position you picked and lists what's inside it, so a fault
 found at the fan can be put on its belt. If a report is already open there, on what
-it's in or inside it, the form names it with a link.
+it's in or inside it, the form names it with a link. Tick **The same failure as…** and what
+you write goes on that report as a note, under your name.
 The item fitted at the position is recorded with the report, so the report
 still says what was there even if the item is replaced later. A position with
 nothing fitted takes a report too: it's kept at the position, with no item.
@@ -129,7 +130,8 @@ pick it yourself from the drop-down beside **Give to…**.
   number or link kept in another system (the job that carries it out, say)
   goes in the reference box. **Done…** asks for the day the work was done (often
   not today: repeat failures are counted from it) and what was done; **Drop it**,
-  in the action's **⋯**, is for one that isn't needed after all.
+  in the action's **⋯**, is for one that isn't needed any more: say why, and it
+  stays on the report as dropped.
 - **Verification** — first say what will show it worked: how long it must run
   without failing again, the day that's counted from, and when to look. Reliafy
   shows the repeat check beside it: whether the same position has failed again
@@ -211,4 +213,5 @@ from report to sign-off.
 
 Under the list, **Failed, with no report** shows the failures in the history that
 nobody reported (an item removed for a failure, say). **Report it…** opens the form
-on that position and day.
+with what the history says already: the item that failed, the day, how it failed and who
+recorded it.

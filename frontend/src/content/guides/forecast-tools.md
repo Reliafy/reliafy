@@ -103,13 +103,26 @@ The lead time keeps the time you typed: 16 weeks stays 16 weeks when a longer
 window counts in quarters. At a constant failure rate (an exponential life) the
 age makes no difference, so it's optional.
 
-**Parts worked out here** keeps a row for each part you name and work out:
-hold, in stock, short by, and the chance of running out with what's in stock,
-the highest first. **+ Another part** clears the form for the next one, a part's
-name opens it again, and **Export CSV** saves the table. It's kept until the
-browser tab is closed, not saved to the workspace.
+### A list of parts at once
 
-This is one part at a time. To see what the spares of several parts do for one
+A list of critical spares goes in whole. **Paste a list of parts**, at the top,
+takes rows copied from Excel: each part's name, its units, its MTBF or failure
+rate, its lead time and the stock on hand. The columns are found by their
+headings (**How the columns were read** changes one), and a row that can't be
+read is named with why. **Calculate** then works them all out. Every part in the
+list runs as **Running** in the form says, at the form's service level. An MTBF
+on its own is a constant failure rate, so no ages are asked for.
+
+**Parts worked out here** has a row for each part, pasted or worked out in the
+form under it: how many it's short by (tagged when it's any), the chance of
+running out with what's in stock, the highest first, then how many to hold and
+how many are in stock. Above it, **Short: 2 of 4 parts** counts the parts with
+fewer in stock than the hold.
+**+ Another part** clears the form for the next one, a part's name opens it
+again, and **Export CSV** saves the table. It's kept until the browser tab is
+closed, not saved to the workspace.
+
+Each part here is on its own. To see what the spares of several parts do for one
 system's availability, draw them as standby groups: see
 [Spares on the shelf](/guides/repairable-availability).
 
@@ -136,7 +149,7 @@ card's header. Then:
   With no duty and no hours counter, a life in hours is taken to run 24 h a
   day (since it was fitted and through the forecast), and the figure says so:
   set a duty in Operations, or record an hours reading, for a truer number. A life
-  in km or cycles goes by the km a day in the duty (**Other use**), else its
+  in km or cycles goes by the km a day in the duty (**Km or cycles**, or **Other use** beside its hours), else its
   counter's readings; with neither it's under **Not counted**, never assumed.
   When the labour hours or costs aren't recorded, **Failures expected** leads
   and the line under the tiles says what isn't counted. A certain line has none; in a total it's added to both ends of the
@@ -220,12 +233,17 @@ found**, on the Maintenance tab). The same
   through with no failure 94.8% of the time. With a check counted, it's the
   chance every failure there would have been is found in time.
 
-On **Spares**, **Spares: how many to hold** comes first. Put the part's lead time
-in **Hold for** (it's the forecast's window) and pick a **Service level** (the
-chance of not running out in it). It gives, for each part, the stock that reaches
-it, through each position's own plan. A part goes by its positions' name, with
-the part number of the items fitted, and the life model it's forecast from under
-it. With one part, a chart draws the chance of running out at each stock.
+On **Spares**, **Spares: how many to hold** comes first. It takes the time to
+**Hold for** and a **Service level** (the chance of not running out in that time).
+It opens on the page's window: for a part's lead time, type it (11 weeks, say) and
+press **Calculate**, and the rest of the page keeps its own window. **Running**
+beside them says the hours it rests on: the duty as you set it, the rate of the
+hours readings, or all the time where nothing says, with the link to change it.
+Fewer hours a year can mean one fewer to hold. It gives, for each part, the stock
+that reaches it, through each position's own plan. A part goes by its positions'
+name, with the part number of the items fitted, and the life model it's forecast
+from beside it. With one part, a chart draws the chance of running out at each
+stock, so you can see what one more or one fewer buys.
 For example, five laundry dryers' drum belts, each dryer on its own
 plan, 4.81 failures expected in the year: hold 7 for 95% (98.0% chance of
 enough; 6 gives 90.9%).
@@ -277,19 +295,20 @@ on weekday shifts with a nine-day harvest of 17-hour runs reads 288 h in
 October (18 h of shifts, 153 h of harvest, 117 h of shifts) and 189 h in
 November. Opened on something with no plan of its own, such as a fleet whose
 rigs each have their own, it shows each position's hours instead (up to four
-columns on screen). Where the lives go by distance or a count (door engines on
+columns on screen). Where the lives go by distance or a count (taxi clutches on
 a life in km, with the km a week in the operating plan), the table leads with
 the failures and gives each one's **Distance** in the month instead of hours
 nothing goes by. On **Spares** a chart above it shows the failures month by
-month. **Export CSV** saves the table with every column. Nothing
+month. A column with nothing in it (no tasks, no labour hours, no costs) is
+left out; **Export CSV** saves the table with every column. Nothing
 is written back to the Explorer.
 
 **Operating plan: what if** tries a different way of running without
 changing the real plan: pick the position (the one opened, or one inside it),
 set how it would run with the same **It runs** fields as Operations (a
 every week, a roster, a rate, runs only, all the time, with set runs
-first if you like), the distance or count it does under **Other use** (4,000 km
-a week in place of 3,220), and **What-if from** when it would take over, then
+first if you like), the distance or count it does under **Other use** (3,000 km
+a week in place of 2,400), and **What-if from** when it would take over, then
 **Compare**.
 A position with no plan of its own (a part that runs when its machine does) runs
 as the position above it until that day, then to the what-if.

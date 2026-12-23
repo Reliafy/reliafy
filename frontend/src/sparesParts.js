@@ -6,7 +6,7 @@ import { typedNumber } from "./typedNumber.js";
 import { formatDecimals } from "./format.js";
 
 export const PARTS_KEY = "forecast-quick:parts";
-export const MOST_PARTS = 50;
+export const MOST_PARTS = 100;
 
 // "8 weeks", as typed.
 function spanOf(spares, key) {
@@ -44,7 +44,14 @@ export const byRisk = (list) => list.map((r, i) => [r, i])
 
 export const partName = (r) => r.name || "Not named";
 
+// How many of the parts the stock in hand falls short for, over the table: {short, of (the parts with a stock typed),
+// unknown (with none)}; null where no part has a stock.
+export function shortCount(list) {
+  const stocked = list.filter((r) => r.short != null);
+  return stocked.length ? { short: stocked.filter((r) => r.short > 0).length, of: stocked.length, unknown: list.length - stocked.length } : null;
+}
+
 export function partsCsv(list) {
-  return [["part", "units", "lead time", "expected use", "hold", "in stock", "short by", "chance of running out with the stock"],
-    ...byRisk(list).map((r) => [partName(r), r.units, r.repairable ? `${r.wait} (repair)` : r.wait, r.expected, r.hold, r.stock ?? "", r.short ?? "", r.risk ?? ""])];
+  return [["part", "short by", "chance of running out with the stock", "hold", "in stock", "expected use", "units", "lead time"],
+    ...byRisk(list).map((r) => [partName(r), r.short ?? "", r.risk ?? "", r.hold, r.stock ?? "", r.expected, r.units, r.repairable ? `${r.wait} (repair)` : r.wait])];
 }

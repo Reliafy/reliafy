@@ -27,7 +27,7 @@ from backend.services import rbd_jobs as rbd_jobs_service
 from backend.services import rbd_measures
 from backend.services import rbd_repair_availability as rra
 from backend.services import rbd_runs as rbd_runs_service
-from backend.services import rbd_sensitivity
+from backend.services import rbd_sensitivity, rbd_sensitivity_alike
 from backend.services import rbd_standby
 from backend.services import rbds as rbds_service
 from backend.services.access import AccessCtx
@@ -539,7 +539,7 @@ def sensitivity_payload(session, ctx: AccessCtx, graph: dict, rbd: Optional[Rbd]
         return 200, {**result, "can_simulate": entitled}
     models = rbds_service.model_fingerprints(session, graph, resolve_owners)
     key = ("sensitivity|" + rbds_service.availability_cache_key(graph, None, models) + "|"
-           + json.dumps(options, sort_keys=True, default=float))
+           + json.dumps(options, sort_keys=True, default=float) + rbd_sensitivity_alike.cache_part(graph, resolve_model))
     code, payload = rbd_jobs_service.run_sensitivity(
         session, uid=ctx.uid, graph=graph, options=options, cache_key=key,
         rbd_id=rbd.id if rbd is not None else None, resolve_model=resolve_model, resolve_owners=resolve_owners)

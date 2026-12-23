@@ -189,3 +189,106 @@ def test_api_fits_saves_and_exports_one_system(monkeypatch):
         assert bad.status_code == 422 and "G9" in json.dumps(bad.json())
     finally:
         app.dependency_overrides.clear()
+
+
+# ---- Which systems are counted ---------------------------------------------------
+
+REMOVALS = pd.DataFrame({"serial": ["SN 00412", "0407", "412", "419", "SN 00412"], "fh": [900.0, 2100.0, 3300.0, 4000.0, 5200.0]})
+SERIALS = {"i": "serial", "x": "fh"}
+FLEET_FH = 6000.0
+
+
+def _hpp(df, mapping, **kw):
+    return rec.fit(df, mapping, "hpp", "fh", gof_test=False, **{"record_end": FLEET_FH, **kw})[0]
+
+
+def test_ids_typed_two_ways_are_read_as_one_system_when_told_to():
+    apart = _hpp(REMOVALS, SERIALS)
+    one = _hpp(REMOVALS, {**SERIALS, "same_ids": True})
+    assert (apart["n_systems"], one["n_systems"]) == (4, 3)
+    top = one["system_residuals"][0]
+    assert (top["system"], top["failures"]) == ("SN 00412", 3)
+    assert top["expected"] == pytest.approx(5 / 3)
+    note = next(w for w in one["warnings"] if w["id"] == "systems_read_as_one")
+    assert note["systems"] == [["SN 00412", "412"]]
+    assert not any(w["id"] == "systems_typed_two_ways" for w in one["warnings"])
+    # Chosen by either spelling, it is the one system with all its failures.
+    alone = _hpp(REMOVALS, {**SERIALS, "same_ids": True}, systems=["412"])
+    assert (alone["n_systems"], alone["n_events"]) == (1, 3)
+    assert list(REMOVALS["serial"]) == ["SN 00412", "0407", "412", "419", "SN 00412"]  # the data is as it was
+
+
+@pytest.mark.parametrize("model", ["hpp", "crow_amsaa", "renewal"])
+def test_systems_with_no_failures_count_in_the_fit_and_not_in_its_lists(model):
+    """Three failing serials and 17 that never did are the same fit as 20 with an end-of-record row each."""
+    mapping = {**SERIALS, "same_ids": True, "event_free": 17}
+    got = rec.fit(REMOVALS, mapping, model, "fh", gof_test=False, record_end=FLEET_FH)[0]
+    named = pd.concat([REMOVALS.assign(c=0), pd.DataFrame({"serial": [f"P{k}" for k in range(17)], "fh": FLEET_FH, "c": 1})])
+    want = rec.fit(named, {**SERIALS, "same_ids": True, "c": "c"}, model, "fh", gof_test=False, record_end=FLEET_FH)[0]
+    assert got["n_systems"] == want["n_systems"] == 20 and got["n_events"] == 5
+    for a, b in zip(got["params"], want["params"]):
+        assert a["value"] == pytest.approx(b["value"], rel=1e-9)
+    assert got["event_free"]["n"] == 17
+    rows = got["system_residuals"] or (got.get("next_failure") or {}).get("units")
+    assert {r["system"] for r in rows} == {"SN 00412", "0407", "419"}
+    if model == "hpp":
+        assert got["event_free"]["expected"] == pytest.approx(5 / 20)
+        assert got["rocof"] == pytest.approx(5 / (20 * FLEET_FH))
+
+
+def test_systems_with_no_failures_need_one_end_and_no_covariates():
+    with pytest.raises(FitError, match="Say when the record ended"):
+        _hpp(REMOVALS, {**SERIALS, "event_free": 3}, record_end=None)
+    with pytest.raises(FitError, match="different times"):
+        _hpp(REMOVALS, {**SERIALS, "event_free": 3}, record_end={"SN 00412": 6000, "412": 5000, "0407": 6000, "419": 6000})
+    with pytest.raises(FitError, match="whole number"):
+        _hpp(REMOVALS, {**SERIALS, "event_free": -1})
+    with pytest.raises(FitError, match="gaps"):
+        _hpp(REMOVALS, {**SERIALS, "event_free": 3}, windows={"419": [(0, 6000)]})
+
+
+def test_each_system_takes_its_own_typed_end_and_shows_its_own_rate():
+    """Each system's rate, exact interval and trend test are what it gives fitted alone."""
+    df = _frame()[["unit", "days"]]
+    ends = {u: G3_END if u == "G3" else T for u in FAILURES}
+    fleet = _hpp(df, {"i": "unit", "x": "days"}, record_end=ends)
+    typed = _hpp(_frame(g3_end=G3_END), MAPPING, record_end=None)
+    assert fleet["rocof"] == pytest.approx(typed["rocof"])
+    rows = {r["system"]: r for r in fleet["system_rates"]}
+    assert set(rows) == set(FAILURES)
+    assert fleet["system_name"] == "unit"  # what the file calls a system, for the page's words
+    for unit in ("G3", "G6"):
+        alone = _hpp(df, {"i": "unit", "x": "days"}, record_end=ends, systems=[unit])
+        row = rows[unit]
+        assert row["time"] == ends[unit] and row["rate"] == pytest.approx(alone["rocof"])
+        assert row["ci"] == pytest.approx(alone["rocof_ci"])
+        laplace = alone["trend_tests"][0]
+        assert row["p_value"] == pytest.approx(laplace["p_value"]) and row["halves"] == laplace["halves"]
+    with pytest.raises(FitError, match="G8 has no end of record"):
+        _hpp(df, {"i": "unit", "x": "days"}, record_end={u: e for u, e in ends.items() if u != "G8"})
+    with pytest.raises(FitError, match="G3's record is said to end at 800"):
+        _hpp(df, {"i": "unit", "x": "days"}, record_end={**ends, "G3": 800})
+
+
+def test_api_keeps_who_is_counted_and_the_script_reruns_it(monkeypatch, tmp_path):
+    from backend.tests import python_scripts
+
+    client, app = _client(monkeypatch, mongomock.MongoClient()["reliafy_test"])
+    from backend.auth import get_current_user
+
+    app.dependency_overrides[get_current_user] = lambda: {"uid": A, "email": "x@x.com", "name": "X"}
+    form = {"name": "Pumps", "model": "hpp", "i": "serial", "x": "fh", "unit": "hours", "record_end": "6000",
+            "same_ids": "true", "event_free": "17"}
+    csv = REMOVALS.to_csv(index=False)
+    r = client.post("/api/recurrent/models", data=form, files={"file": ("e.csv", csv, "text/csv")})
+    assert r.status_code == 200, r.text
+    saved = r.json()
+    assert saved["spec"]["mapping"]["same_ids"] is True and saved["spec"]["mapping"]["event_free"] == 17
+    assert saved["results"]["n_systems"] == 20
+    out = python_scripts.run(client.get(f"/api/recurrent/models/{saved['id']}/export.py").text, tmp_path)
+    python_scripts.close(out["ROCOF at end"]["value"], saved["results"]["rocof"])
+    own = {**form, "event_free": "", "record_end": json.dumps({"SN 00412": 6000, "0407": 6000, "419": 5000})}
+    r = client.post("/api/recurrent/fit", data=own, files={"file": ("e.csv", csv, "text/csv")})
+    assert r.status_code == 200, r.text
+    assert r.json()["results"]["rocof"] == pytest.approx(5 / 17000)
+    app.dependency_overrides.clear()

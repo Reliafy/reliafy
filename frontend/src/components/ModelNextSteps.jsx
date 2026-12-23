@@ -6,6 +6,8 @@ import Select from "./Select.jsx";
 import Field from "./ui/Field.jsx";
 import { getModel, listRbds } from "../api.js";
 import { STEP_LABELS, STEP_WHAT, nextStepLink, plainName, savedModelRef, stepsFor } from "../modelNext.js";
+import { useCmms } from "../RolesProvider.jsx";
+import PutOnPositionsModal from "./PutOnPositionsModal.jsx";
 
 // "Use this model" (#294): the tools a fitted non-repairable model feeds, each opened
 // with the model chosen. One quiet button in the panel beside the plot
@@ -22,6 +24,7 @@ export function useNextStep({ result, modelId = null, onUse = null }) {
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
   const [rbdOpen, setRbdOpen] = useState(false);
+  const [onPositions, setOnPositions] = useState(null); // {id, name}: the model being put on positions
 
   const resolve = async () => modelId || (onUse ? await onUse() : null);
 
@@ -32,6 +35,8 @@ export function useNextStep({ result, modelId = null, onUse = null }) {
     if (step === "rbd") {
       const full = await getModel(id);
       navigate(rbdId ? `/systems/b/${rbdId}` : "/systems/b", { state: { addModel: savedModelRef({ ...full, id }) } });
+    } else if (step === "positions") {
+      setOnPositions({ id, name: plainName((await getModel(id)).name) });
     } else {
       navigate(nextStepLink(step, id, { unit: result?.unit || "" }));
     }
@@ -50,7 +55,7 @@ export function useNextStep({ result, modelId = null, onUse = null }) {
   };
 
   const open = (step, done = null) => (step === "rbd" ? setRbdOpen(true) : go(step, done));
-  const modal = rbdOpen && (
+  const modal = onPositions ? <PutOnPositionsModal model={onPositions} onClose={() => setOnPositions(null)} /> : rbdOpen && (
     <AddToRbdModal onClose={() => setRbdOpen(false)} onAdd={(rbdId) => openStep("rbd", rbdId)} />
   );
   return { open, busy, error, modal };
@@ -58,9 +63,10 @@ export function useNextStep({ result, modelId = null, onUse = null }) {
 
 export default function ModelNextSteps({ result, modelId = null, onUse = null, skip = [], variant = "button" }) {
   const [listOpen, setListOpen] = useState(false);
+  const register = useCmms();
   const { open, busy, error, modal } = useNextStep({ result, modelId, onUse });
   if (!modelId && !onUse) return null;
-  const steps = stepsFor(result, skip);
+  const steps = stepsFor(result, skip, { register });
   if (!steps.length) return null;
 
   if (variant === "menu") {
@@ -75,10 +81,10 @@ export default function ModelNextSteps({ result, modelId = null, onUse = null, s
       </>
     );
   }
-  // The diagram picker replaces the list rather than opening over it.
+  // The diagram picker (and the positions') replaces the list rather than opening over it.
   const pick = (s) => {
     if (s === "rbd") setListOpen(false);
-    open(s, s === "adjust" ? () => setListOpen(false) : null);
+    open(s, s === "adjust" || s === "positions" ? () => setListOpen(false) : null);
   };
   return (
     <>

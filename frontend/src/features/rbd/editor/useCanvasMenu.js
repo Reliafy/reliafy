@@ -6,6 +6,7 @@ import { blockName, connectMenuItems, connectTargets, copyBesideLabel, splitIden
 import { isRepeat, originalId } from "../../../rbdRepeats.js";
 import { treePositionPath } from "../../../rbdTreePlan.js";
 import { inputCounts } from "../../../rbdVotes.js";
+import { boxMenu } from "../../../rbdFold.js";
 import { EDGE_OPTIONS, REPAIRABLE_GREYED } from "./constants.js";
 
 export default function useCanvasMenu({
@@ -13,7 +14,7 @@ export default function useCanvasMenu({
   fitWhenMeasured, setConnectHint, network, repairable, treePlan, pane, navigate, addComponent, addKNode, addBlock,
   askCount, autoLayout, deleteNode, deleteEdge, connectTo, setConnectFrom, setNodeState, repeatNode, cloneNode, addInPlaceRef,
   setModal, setModalNodeId, setKnodeCtx, setCountCtx, setStandbyCtx, setLoadshareCtx, setSubsystemNodeId,
-  editTogether,
+  editTogether, units, setCount, deleteBlocks,
 }) {
   // The canvas's menus, to the standard (menuStandard.js), drawn by the shared RowMenu: a block's
   // Open in the tree and Rename… on top, its edits in the middle, Delete… last after a line; the
@@ -63,16 +64,16 @@ export default function useCanvasMenu({
           { id: "add-parallel", label: "Add parallel node…", onSelect: () => askCount("parallel", flow) },
           { id: "add-subsystem", label: "Add sub-system", onSelect: () => addBlock("subsystem", flow) },
         ],
-        actions: [{ id: "auto-arrange", label: "Auto-arrange", onSelect: () => autoLayout() }],
+        actions: [{ id: "auto-arrange", label: "Auto-arrange", onSelect: () => autoLayout() }, ...units.items],
       });
     }
     if (menu.kind === "edge") {
-      return buildMenu({ destroy: { id: "edge-delete", kind: "delete", onSelect: () => deleteEdge(menu.id) } });
+      return buildMenu({ destroy: { id: "edge-delete", kind: "delete", onSelect: () => deleteEdge(units.linesOf(menu.id)) } });
     }
     // Connect to ›: a line from this block to the one picked (the way to wire
     // without dragging between dots, and on a phone).
     const connectItem = (from) => {
-      const targets = connectTargets(nodes, edges, from);
+      const targets = units.drawnList(connectTargets(nodes, edges, from));
       if (menu.nodeType === "output") return null;
       return targets.length
         ? { id: "node-connect", label: "Connect to", items: connectMenuItems(targets).map((tg) => (tg.more
@@ -80,6 +81,9 @@ export default function useCanvasMenu({
           : { id: `connect-${tg.id}`, label: tg.label, onSelect: () => connectTo(from, tg.id) })) }
         : { id: "node-connect", label: "Connect to", disabled: true, reason: "It already feeds every block." };
     };
+    const box = units.drawn.boxes.get(menu.id);
+    if (box) return buildMenu(boxMenu(box, liveRef.current, { editTogether, setCount, showAll: units.showAll, remove: deleteBlocks }));
+    if (menu.nodeType === "units") return []; // its units have been shown one by one since
     if (menu.protectedNode) {
       return buildMenu({
         // A network's two ends are places: they can be named.
@@ -112,6 +116,7 @@ export default function useCanvasMenu({
           onSelect: () => { setModalNodeId(originalId(nodes, id)); setModal("lifemodel"); } }] : []),
         ...(group.ids.length ? [{ id: "node-together", onSelect: () => editTogether(group.ids),
           label: group.selected ? `Edit the ${group.ids.length} selected together` : `Edit all ${group.ids.length} like it together` }] : []),
+        units.asOneItem(id),
         ...(t === "series" || t === "parallel" ? [{ id: "node-count", label: "Set count (n)…",
           onSelect: () => { setCountCtx({ nodeId: id, kind: node?.type, label: node?.data.label, n: node?.data.n ?? 2 }); setModal("count"); } },
           splitItem(id, node)] : []),

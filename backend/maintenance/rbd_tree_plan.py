@@ -558,8 +558,8 @@ def _unfitted_age(m: Maintenance, position: dict, u: str) -> dict:
     counter_row = {"id": counter["id"], "name": counter["name"], "reading": last["value"], "read_on": last["on"]}
     return {"position": name, "item": None, "fitted_on": None, "no_item": True,
             "age": max(0.0, float(last["value"])), "basis": "counter", "counter": counter_row,
-            "note": f"from its {counter['name']} (read {last['on']}), counted from the counter's 0: nothing is fitted "
-                    f"at {name}, so the part is taken as in since the counter started"}
+            "note": f"from its {counter['name']} (read {last['on']}), counted from the counter's 0: no item is "
+                    f"recorded as fitted at {name}, so what's there is taken to have been in since then"}
 
 
 COUNT_MEASURES = ("landings", "cycles", "starts")

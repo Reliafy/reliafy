@@ -404,11 +404,12 @@ def _no_class_model(m: Maintenance, name: str) -> str:
             typed += 1
     if typed:
         # They are forecast, position by position, from the asset: said first.
-        whose = "carries a saved model of its own: its" if typed == 1 else "carry a saved model of their own: their"
-        return (f"{label} has no fitted life model yet, so there's no forecast for the class. "
-                f"{typed} of its {len(positions)} positions {whose} failures, and how many spares to hold for them, are "
-                "on the Spares forecast opened from the asset (Forecast: Spares, above its tabs). To forecast the "
-                f"whole class, fit its pooled history: {fit}")
+        all_of = typed == len(positions) and typed > 1
+        whose = "has a life model of its own: its" if typed == 1 else "have a life model of their own: their"
+        return (f"{'All ' if all_of else ''}{typed} {'' if all_of else f'of the {len(positions)} '}{label} positions {whose} "
+                "failures, and how many spares to hold for them, are on the Spares forecast opened from the asset "
+                "(Forecast: Spares, above its tabs). The class as a whole has no fitted life model yet: to forecast it "
+                f"as one, fit its pooled history: {fit}")
     return (f"{label} has no fitted life model yet, so there's nothing to forecast from. "
             f"Fit one from the class's pooled history: {fit} With no history to fit, a data-sheet model works in "
             "Fleet forecasts or the Spares forecast, with each unit's age.")
@@ -561,7 +562,7 @@ STOCKING_NOTE = (
     "Stock levels are read off the simulated demand itself, not a normal approximation. Hold covers each part's "
     "lead time plus the review period at its service level; reorder at covers the lead time alone. Usable stock in "
     "every store counts as one stock: a single site. A repairable part's pool covers its repair turnaround (one "
-    "repair shop, every unit sent comes back).")
+    "repair shop, counting every unit sent as coming back, so none scrapped).")
 
 
 def _days(v: float) -> str:

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { endOperatingPlan, getOperatingPlan, setOperatingPlan } from "../api.js";
 import { saveErrorText } from "../confirm.js";
-import { formatDate } from "../dates.js";
+import { formatDate, formatMonth } from "../dates.js";
 import {
-  PLAN_KINDS, RATE_PER, WEEKDAYS, dailyRuns, formFromPlan, hoursByDay, hoursShort, hoursWords, overnightTimes, parseRuns, planFromForm, planWords,
-  typicalWeek, otherUseWords,
+  PLAN_KINDS, RATE_PER, WEEKDAYS, dailyRuns, dutyWords, formFromPlan, hoursByDay, hoursShort, hoursWords, overnightTimes, parseRuns, planFromForm, planWords,
+  typicalWeek, otherUseWords, onlyByUse, ratesOfUse, monthsOfUse,
 } from "../operatingPlan.js";
+import Plot from "./Plot.jsx";
+import { ACCENT } from "../plotTheme.js";
 import { today as workspaceToday } from "./MaintenanceParts.jsx";
 import { timeZoneOptions } from "../workspaceDate.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
@@ -19,7 +21,7 @@ import { ResultDetails } from "./ui/ResultSummary.jsx";
 import "./OperatingPlanPane.css";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
-import { formatCount } from "../format.js";
+import { formatCount, formatNumber } from "../format.js";
 import EmptyState from "./ui/EmptyState.jsx";
 import { CardHeader } from "./ui/Card.jsx";
 import Legend from "./ui/Legend.jsx";
@@ -60,6 +62,27 @@ function Strip({ days }) {
   );
 }
 
+// What a plan's km (or cycles) come to: at a day, a week, a month and a year, to check it against what you know,
+// and in each of the next 12 months, as the forecast by month will count it.
+function UsePicture({ meter, today, name }) {
+  const months = monthsOfUse(meter, today);
+  const text = months.map((m) => formatNumber(m.amount, { sig: 3 }));
+  const years = new Set(months.map((m) => m.month.slice(0, 4))).size;
+  return (
+    <figure className="m-0">
+      <p className="op-text mt-0">{ratesOfUse(meter)}</p>
+      <Plot label={`${meter.meter} in each of the next 12 months`} download={`${name}: ${meter.meter} a month`}
+            data={[{ type: "bar", x: months.map((_, k) => k), y: months.map((m) => m.amount), marker: { color: ACCENT },
+              text, textposition: "outside", cliponaxis: false,
+              customdata: months.map((m, k) => `${formatMonth(m.month)}: ${text[k]} ${meter.meter}`), hovertemplate: "%{customdata}<extra></extra>" }]}
+            layout={{ height: 220, bargap: 0.35, showlegend: false, uniformtext: { mode: "hide", minsize: 9 },
+              xaxis: { tickmode: "array", tickvals: months.map((_, k) => k), ticktext: months.map((m) => formatMonth(m.month).split(" ")[0]),
+                title: { text: years > 1 ? `${formatMonth(months[0].month)} to ${formatMonth(months[11].month)}` : `Month of ${months[0].month.slice(0, 4)}` } },
+              yaxis: { title: { text: `${meter.meter} a month` }, rangemode: "tozero" } }} />
+    </figure>
+  );
+}
+
 function RunsBox({ label, hint, value, onChange, disabled }) {
   const file = useRef(null);
   const parsed = useMemo(() => parseRuns(value), [value]);
@@ -88,6 +111,14 @@ function RunsBox({ label, hint, value, onChange, disabled }) {
 function KindForm({ form, set, disabled }) {
   if (!form.kind) return null;
   if (form.kind === "continuous") return <p className="text-muted">It runs around the clock, every day.</p>;
+  if (form.kind === "use") {
+    return (
+      <div className="op-col">
+        <UseRow form={form} set={set} disabled={disabled} />
+        <p className="text-muted op-hint">Every life and task in that unit goes on dates by this. Anything here that goes by hours is taken to run around the clock: if it doesn&apos;t, pick when it runs above and give the km under Other use.</p>
+      </div>
+    );
+  }
   if (form.kind === "rate") {
     return (
       <div className="op-row">
@@ -171,11 +202,11 @@ export function PlanKind({ form, set, disabled, fresh = false }) {
         <span className="op-label" id="op-kinds-label">It runs</span>
         <ChoiceChips label="It runs" value={form.kind} disabled={disabled} className="op-kind-list"
                      options={PLAN_KINDS.map(([value, label, title]) => ({ value, label, title }))}
-                     onChange={(k) => k && set({ kind: k })} />
+                     onChange={(k) => k && set({ kind: k, ...(k === "use" && !form.use.meter && !form.use.amount ? { use: { ...form.use, meter: "km" } } : {}) })} />
         {form.kind ? (
           <p className="text-muted op-hint">
             {PLAN_KINDS.find(([k]) => k === form.kind)?.[2]}.
-            {fresh && form.kind !== "continuous" ? " The values below are a starting point: change them to how it runs." : ""}
+            {fresh && form.kind !== "continuous" && form.kind !== "use" ? " The values below are a starting point: change them to how it runs." : ""}
           </p>
         ) : <p className="text-muted op-hint">Pick one to start.</p>}
       </div>
@@ -184,28 +215,37 @@ export function PlanKind({ form, set, disabled, fresh = false }) {
   );
 }
 
-// Use that isn't time, at a rate (about 3,220 km a week): what lays a life in km or landings on dates. Entered
-// here for the saved plan and for the forecast's unsaved what-if, as the rest of the plan is.
-export function OtherUse({ form, set, disabled }) {
+// "About [3,220] [km] a [week]".
+function UseRow({ form, set, disabled }) {
   const put = (patch) => set({ use: { ...form.use, ...patch } });
+  return (
+    <div className="op-row">
+      <span>About</span>
+      <TextInput className="op-num" type="number" min="0" step="any" inputMode="decimal" value={form.use.amount}
+                 disabled={disabled} aria-label="How much" placeholder="e.g. 400"
+                 onChange={(e) => put({ amount: e.target.value })} />
+      <TextInput className="op-unit" value={form.use.meter} maxLength={24} disabled={disabled}
+                 aria-label="Unit, such as km or cycles" placeholder="unit, e.g. km"
+                 onChange={(e) => put({ meter: e.target.value })} />
+      <span>a</span>
+      <Select className="op-per" value={form.use.per} disabled={disabled} aria-label="Per"
+              onChange={(e) => put({ per: e.target.value })}>
+        {Object.keys(RATE_PER).map((p) => <option key={p} value={p}>{p}</option>)}
+      </Select>
+    </div>
+  );
+}
+
+// Use that isn't time, at a rate (about 3,220 km a week): what lays a life in km or landings on dates. Entered
+// here for the saved plan and for the forecast's unsaved what-if, as the rest of the plan is. With "Km or cycles"
+// picked under It runs, that's where it's entered, so not again here.
+export function OtherUse({ form, set, disabled }) {
+  if (form.kind === "use") return null;
   return (
     <div className="op-kinds op-use" role="group" aria-labelledby="op-use-label">
       <span className="op-label" id="op-use-label">Other use <span className="field-opt">optional</span></span>
       <p className="text-muted op-hint op-text">Distance or counts it does in a day, week, month or year, so a life in km or cycles goes on dates: its forecasts, spares and ages.</p>
-      <div className="op-row">
-        <span>About</span>
-        <TextInput className="op-num" type="number" min="0" step="any" inputMode="decimal" value={form.use.amount}
-                   disabled={disabled} aria-label="How much" placeholder="e.g. 400"
-                   onChange={(e) => put({ amount: e.target.value })} />
-        <TextInput className="op-unit" value={form.use.meter} maxLength={24} disabled={disabled}
-                   aria-label="Unit, such as km or cycles" placeholder="unit, e.g. km"
-                   onChange={(e) => put({ meter: e.target.value })} />
-        <span>a</span>
-        <Select className="op-per" value={form.use.per} disabled={disabled} aria-label="Per"
-                onChange={(e) => put({ per: e.target.value })}>
-          {Object.keys(RATE_PER).map((p) => <option key={p} value={p}>{p}</option>)}
-        </Select>
-      </div>
+      <UseRow form={form} set={set} disabled={disabled} />
     </div>
   );
 }
@@ -213,7 +253,7 @@ export function OtherUse({ form, set, disabled }) {
 // Add runs on top (optional): runs known about (a campaign, a restart), laid over the plan above for
 // their span; the plan runs before and after them.
 export function SetRunsFirst({ form, set, disabled }) {
-  if (form.kind === "runs") return null;
+  if (form.kind === "runs" || form.kind === "use") return null;
   const add = (lines) => set({ specific: [form.specific.trim(), ...lines].filter(Boolean).join("\n") });
   return (
     <ResultDetails summary="Add runs on top (optional): a campaign or runs you know about" open={!!form.specific.trim()}>
@@ -295,7 +335,7 @@ export default function OperatingPlanPane({ position, root = null, phone = false
   const set = (patch) => edit({ ...form, ...patch });
   const built = form ? planFromForm(form) : null;
   const preview = built?.plan || null;
-  const days = useMemo(() => (preview ? hoursByDay(preview, data?.today || today, STRIP_DAYS) : null), [preview, data?.today]); // eslint-disable-line react-hooks/exhaustive-deps
+  const days = useMemo(() => (preview && !onlyByUse(preview) ? hoursByDay(preview, data?.today || today, STRIP_DAYS) : null), [preview, data?.today]); // eslint-disable-line react-hooks/exhaustive-deps
   const week = preview ? typicalWeek(preview) : null;
   const total = days ? days.reduce((t, d) => t + d.hours, 0) : 0;
 
@@ -307,7 +347,7 @@ export default function OperatingPlanPane({ position, root = null, phone = false
       await setOperatingPlan(position.id, { plan: preview, name: form.name.trim(), from: form.from || null, time_zone: form.timeZone || null });
       edit(null);
       setN((x) => x + 1);
-      onChanged?.(`Saved how ${position.name} runs: ${planWords(preview)}.`);
+      onChanged?.(`Saved how ${position.name} runs: ${dutyWords(preview)}.`);
     } catch (e) {
       setFailed(saveErrorText(e, { offline: navigator.onLine === false }));
     } finally {
@@ -352,15 +392,18 @@ export default function OperatingPlanPane({ position, root = null, phone = false
               <>
                 <p className="op-answer">
                   {/* A fleet that counts in km reads its km first, then when it runs and its hours. */}
-                  {otherUseWords(plan.plan) ? <><strong>{otherUseWords(plan.plan)}</strong> · {planWords(plan.plan, { use: false })}</> : <strong>{planWords(plan.plan)}</strong>}
-                  {plan.hours_per_week != null && <> · {hoursWords(plan.hours_per_week)}</>}
+                  {onlyByUse(plan.plan) ? <strong>{otherUseWords(plan.plan)}</strong>
+                    : otherUseWords(plan.plan) ? <><strong>{otherUseWords(plan.plan)}</strong> · {planWords(plan.plan, { use: false })}</> : <strong>{planWords(plan.plan)}</strong>}
+                  {plan.hours_per_week != null && !onlyByUse(plan.plan) && <> · {hoursWords(plan.hours_per_week)}</>}
                 </p>
                 {data.inherited_from ? (
                   <p className="text-muted">From {data.inherited_from.name}: it has no plan of its own, so it runs as that does.</p>
                 ) : (
-                  <p className="text-muted">Its own plan, since {formatDate(plan.from)}{plan.name ? ` (${plan.name})` : ""}. Times are {plan.time_zone || "the site's"} clock times.</p>
+                  <p className="text-muted">Its own plan, since {formatDate(plan.from)}{plan.name ? ` (${plan.name})` : ""}.{onlyByUse(plan.plan) ? "" : ` Times are ${plan.time_zone || "the site's"} clock times.`}</p>
                 )}
-                {data.days?.length > 0 && (
+                {plan.plan.meters?.length > 0 && <UsePicture meter={plan.plan.meters[0]} today={data.today || today} name={position.name} />}
+                {onlyByUse(plan.plan) && <p className="text-muted">Its {plan.plan.meters.map((m) => m.meter).join(" or ")} go on dates by this rate. Anything here that goes by hours is taken to run around the clock.</p>}
+                {data.days?.length > 0 && !onlyByUse(plan.plan) && (
                   <>
                     <CardHeader level={3} spaced title={<>The next two weeks · {hoursShort(data.days.reduce((t, d) => t + d.hours, 0))}</>} />
                     <Strip days={data.days} />
@@ -406,7 +449,7 @@ export default function OperatingPlanPane({ position, root = null, phone = false
               {!plan && (
                 <>
                   <p className="op-answer op-text"><strong>No operating plan here or above it.</strong></p>
-                  <p className="text-muted op-text">Say how {position.name} runs. Tasks that fall due by operating hours go on dates from it. Nothing is saved until you press Save.</p>
+                  <p className="text-muted op-text">Say how {position.name} runs. What goes by its hours, km or cycles goes on dates from it. Nothing is saved until you press Save.</p>
                 </>
               )}
               {plan && data.inherited_from && <p className="text-muted op-text">Starting from {data.inherited_from.name}&apos;s plan: change what differs here.</p>}
@@ -428,8 +471,9 @@ export default function OperatingPlanPane({ position, root = null, phone = false
             {built?.empty ? null : built?.problem ? <p className="field-error op-result" role="alert">{built.problem}</p> : (
               <section className="op-preview op-result" aria-live="polite" aria-label="What it comes to">
                 {!plan && <p className="text-muted sm">Not saved yet: a preview of what you&apos;ve entered.</p>}
-                <ReadsAs>{planWords(preview)}</ReadsAs>
-                <p className="op-answer">
+                <ReadsAs>{dutyWords(preview)}</ReadsAs>
+                {preview.meters?.length > 0 && <UsePicture meter={preview.meters[0]} today={data?.today || today} name={position.name} />}
+                {!onlyByUse(preview) && <><p className="op-answer">
                   {otherUseWords(preview) && <><strong>{otherUseWords(preview)}</strong>{" · "}</>}
                   <strong>{week != null ? hoursWords(week)[0].toUpperCase() + hoursWords(week).slice(1) : "Runs only when listed"}</strong>
                   {" · "}{hoursShort(total)} in the next two weeks
@@ -440,15 +484,15 @@ export default function OperatingPlanPane({ position, root = null, phone = false
                   { label: "the plan", shape: "bar", color: "color-mix(in srgb, var(--accent) 55%, transparent)" },
                   form.kind === "rate" && { label: "a rate, spread over the day", shape: "bar", className: "op-spread-key" },
                 ]} />
-                <p className="text-muted op-text">A quick preview in clock hours; once saved, the hours are worked out in the site&apos;s time zone (daylight saving counted).</p>
+                <p className="text-muted op-text">A quick preview in clock hours; once saved, the hours are worked out in the site&apos;s time zone (daylight saving counted).</p></>}
               </section>
             )}
             <div className="op-actions">
               {failed && <p className="field-error" role="alert">{failed}</p>}
               <button type="submit" disabled={saving || !!built?.problem}>{saving ? "Saving…" : "Save"}</button>
               {/* Nothing picked under It runs, at the top and often out of sight: said here, where the greyed Save is. */}
-              {built?.empty && <Reason>Pick how it runs, at the top, to save.</Reason>}
-              {built?.empty && Number(form.use.amount) > 0 && (
+              {built?.empty && <Reason>{form.kind ? built.problem : "Pick how it runs, at the top, to save."}</Reason>}
+              {built?.empty && !form.kind && Number(form.use.amount) > 0 && (
                 <button type="button" className="link" onClick={() => set({ kind: "continuous" })}>It runs all the time</button>
               )}
               {plan && <button type="button" className="secondary" onClick={() => edit(null)} disabled={saving}>Cancel</button>}
@@ -461,7 +505,7 @@ export default function OperatingPlanPane({ position, root = null, phone = false
             <ul className="td-rows">
               {[...data.own].reverse().map((p) => (
                 <li key={p.id} className="op-hist-row">
-                  <span>{planWords(p.plan)}</span>
+                  <span>{dutyWords(p.plan)}</span>
                   <span className="text-muted sm">
                     {p.status === "planned" ? `From ${formatDate(p.from)}` : `${formatDate(p.from)} to ${p.until ? formatDate(p.until) : "now"}`}
                     {p.status === "current" ? ` · ${STATUS.current}` : ""}

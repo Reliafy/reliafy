@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clampNote, clampVotes, inputCounts, voteNote, voteState } from "./rbdVotes.js";
+import { clampNote, clampVotes, inputCounts, voteNote, voteState, voteUp } from "./rbdVotes.js";
 
 test("a vote node is judged by the inputs wired into it", () => {
   assert.equal(voteState(2, 1), "too_many");
@@ -55,4 +55,22 @@ test("a vote node's label stamped from its id is no name; its words say k of n",
   assert.equal(junctionTip(null, 3), "Junction (voting node: any 1 of 3 must work): merges branches back into one path.\n"
     + "Double-click to set how many must work, e.g. 2 of 3.");
   assert.ok(!junctionTip("J", 2, false).includes("Double-click"));
+});
+
+test("a diagram that is one vote says what it needs in its question's words", () => {
+  const vote = (need, n, change = (g) => g) => change({
+    nodes: [{ id: "in", type: "input" }, ...Array.from({ length: n }, (_, i) => ({ id: `b${i}`, type: "component", data: {} })),
+      { id: "v", type: "knode", data: { n: need } }, { id: "out", type: "output" }],
+    edges: [...Array.from({ length: n }, (_, i) => [{ source: "in", target: `b${i}` }, { source: `b${i}`, target: "v" }]).flat(), { source: "v", target: "out" }],
+  });
+  assert.equal(voteUp(vote(17, 20)), "At least 17 of 20 up");
+  assert.equal(voteUp(vote(1, 2)), "At least 1 of 2 up");
+  assert.equal(voteUp(vote(3, 3)), "All 3 up");
+  // Not where the vote isn't the whole of it: a block after it, two in a line into it, one drawn twice, too many needed.
+  assert.equal(voteUp(vote(2, 3, (g) => ({ nodes: [...g.nodes, { id: "c", type: "component" }],
+    edges: [...g.edges.slice(0, -1), { source: "v", target: "c" }, { source: "c", target: "out" }] }))), "");
+  assert.equal(voteUp(vote(2, 3, (g) => ({ nodes: g.nodes, edges: [...g.edges.slice(2), { source: "in", target: "b0" }, { source: "b0", target: "b1" }] }))), "");
+  assert.equal(voteUp(vote(2, 3, (g) => ({ ...g, nodes: g.nodes.map((n) => (n.id === "b2" ? { ...n, data: { repeat_of: "b1" } } : n)) }))), "");
+  assert.equal(voteUp(vote(4, 3)), "");
+  assert.equal(voteUp(null), "");
 });

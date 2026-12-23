@@ -137,8 +137,8 @@ export const SYNONYMS = {
   "/forecasts": ["fleet forecast", "forecast", "spares", "spare parts", "demand", "how many failures", "warranty returns", "financial year", "budget",
     "provisioning", "initial provisioning list", "initial spares", "recommended spares", "stock level",
     "rotable pool", "repair pool", "depot", "deliveries", "fleet entering service"],
-  "/forecasts/spares": ["critical spares", "spares to hold", "how many to hold", "stock to hold", "stock on hand", "lead time",
-    "repair turnaround", "spares availability", "minimum stock"],
+  "/forecasts/spares": ["spares", "stock", "inventory", "critical spares", "spares to hold", "how many to hold", "stock to hold", "stock on hand", "lead time",
+    "critical spares short", "spares short", "short spares", "parts short", "short", "spares below minimum", "repair turnaround", "spares availability", "minimum stock"],
   "/risk": ["condition monitoring", "remaining life", "rul", "alarms", "tracked items"],
   "/reports": ["report", "share", "export", "evidence", "evidence pack", "design review", "gate review", "sign off", "approve", "approval",
     "customer", "print"],
@@ -217,8 +217,12 @@ export function featureList({ live = [], has = {}, billing = false, team = false
       add({ label: t.label, path: t.path, context: "Strategy › Test planning", words: ["test planning", "test plan", ...(TEST_PLAN_WORDS[t.id] || [])] });
     }
   }
-  // Home's "Critical spares short" card is there with Maintenance alone.
-  if (has.maintenance) seen.get("/home")?.words.push("critical spares short", "spares short", "short spares", "spares below minimum");
+  // Home's "Critical spares short" is there with Maintenance alone: an entry of its own, so it says why it's Home. It
+  // comes after the page that works it out, as it's empty until parts are marked critical.
+  if (has.maintenance && seen.has("/home")) {
+    out.push({ kind: "feature", id: "/home#critical-spares", label: "Critical spares short", path: "/home", after: true,
+      context: "On Home: the parts marked critical with fewer in stock than they keep", words: ["spares short", "short spares", "spares below minimum"] });
+  }
   const ok = { billing, team, dataModel: !!(has.graph && has.preview) };
   for (const p of OTHER_PAGES) if (!p.needs || ok[p.needs]) add({ ...p, context: p.context ? `Page in ${p.context}` : "Page" });
   // With the asset tree alone: its own tabs (explorerTabs.js TREE_ONLY_TABS).
@@ -230,6 +234,7 @@ export function featureList({ live = [], has = {}, billing = false, team = false
         kind: "feature", id: `tab:${t.id}`, label: t.label, tab: t.id, path: explorerPath(arrange, { tab: t.id }),
         // A tab only an item class has (Forecast, Spares) says so: on an asset's positions there's no such tab
         // (SPC-J07 looked for Spares there).
+        classOnly: !t.kinds.includes("pos"),
         context: t.kinds.includes("pos") ? "Tab in the Explorer, on an asset"
           : "Tab in the Explorer, on an item class (an asset arranged by Classes) whose positions have a position class",
         words: [...(SYNONYMS[`tab:${t.id}`] || [])], about: t.title,
@@ -244,10 +249,13 @@ export function searchFeatures(features, q, limit = 5) {
   const hits = [];
   features.forEach((f, i) => {
     const tier = matchTier(q, [f.label, ...(f.words || [])], [f.context, f.about]);
-    // On a tie, a page named so beats one that only has it among its other words.
-    if (tier != null) hits.push({ ...f, name: f.label, tier, i, named: matchTier(q, [f.label]) === tier ? 0 : 1 });
+    // On a tie: a page that opens as it is, before a tab that needs an item class picked first or a list empty until it's filled; one named so, before
+    // one that only has it among its other words; then the one whose name is nearer to it.
+    if (tier == null) return;
+    const label = matchTier(q, [f.label]) ?? 9;
+    hits.push({ ...f, name: f.label, tier, i, last: f.classOnly || f.after ? 1 : 0, named: label === tier ? 0 : 1, byName: label });
   });
-  hits.sort((a, b) => a.tier - b.tier || a.named - b.named || a.i - b.i);
+  hits.sort((a, b) => a.tier - b.tier || a.last - b.last || a.named - b.named || a.byName - b.byName || a.i - b.i);
   return { kind: "feature", label: "Pages and tabs", total: hits.length, results: hits.slice(0, limit) };
 }
 

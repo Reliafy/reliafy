@@ -251,7 +251,11 @@ def test_one_more_spare_of_a_standby_group_against_its_closed_form():
     assert row["change"] == "one more spare" and row["plain"].startswith("One more spare for Fans raises")
     # The value counts the running units too, and its name says so.
     assert (row["name"], row["shown_value"], row["shown_to"]) == ("Units, running and spare", 4, 5)
-    assert row["effect"]["availability"] == pytest.approx(available(3, 2) - available(3, 1), rel=1e-6)
+    gain = available(3, 2) - available(3, 1)
+    assert row["effect"]["availability"] == pytest.approx(gain, rel=1e-6)
+    # With a price for the spare, what it gains for the money (the Design tab sends people here for it).
+    priced = _rows(rs.analyze_sensitivity(_series(fans), costs={"fans|standby.units": 1500.0}, order="benefit_per_cost"))
+    assert priced["fans|standby.units"]["benefit_per_cost"] == pytest.approx(gain / 1500, rel=1e-6)
 
 
 def test_over_a_window_the_derivatives_are_repyabilitys():

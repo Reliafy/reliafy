@@ -11,6 +11,8 @@ test("timeExtrapolation: before the first failure, past the oldest age, or nothi
   assert.match(timeExtrapolation({ first_failure: 1, last_seen: 6 }, 12, 12, "months"),
     /^12 months is past the oldest age in the data \(6 months\)/);
   assert.equal(timeExtrapolation(RANGE, 2000, 5000, "hours"), null);
+  // With a prior the answer there is the prior's too.
+  assert.match(timeExtrapolation(RANGE, 7500, 7500, "hours", { prior: true }), /comes from the prior and the fitted curve's shape, not from failures/);
   assert.equal(timeExtrapolation(null, 1, 1), null);
   assert.equal(timeExtrapolation(RANGE, null, null), null);
 });

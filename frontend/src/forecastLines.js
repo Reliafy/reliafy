@@ -5,7 +5,7 @@
 // (worked out, with ranges), a total, and what's not counted with where to fix it. Pure parts,
 // tested in forecastLines.test.js; drawn by views/ForecastTool.jsx.
 
-import { formatBound, formatCount, formatDecimals, formatNumber, roundSig } from "./format.js";
+import { formatBound, formatCount, formatDecimals, formatNumber, formatPercentDecimals, roundSig } from "./format.js";
 import { LEVEL_TEXT } from "./levels.js";
 import { formatDate, formatDateTime, formatDay } from "./dates.js";
 import { typedNumber } from "./typedNumber.js";
@@ -203,6 +203,17 @@ export function percentText(p) {
   if (n < 0.001) return "under 0.1%";
   if (n > 0.999 && n < 1) return "over 99.9%";
   return `${formatNumber(n * 100)}%`;
+}
+
+// A stock's chance of being enough beside a service level: one decimal, more where rounding would put it on the
+// other side of the level (one fewer's 94.96% isn't "95.0%" at 95%).
+export function enoughText(p, level) {
+  const n = Number(p);
+  if (p == null || !Number.isFinite(n) || n < 0.001 || n > 0.999) return percentText(p ?? NaN);
+  const shows = (d) => Math.round(n * 100 * 10 ** d) / 10 ** d >= level * 100 - 1e-9;
+  let decimals = 1;
+  while (decimals < 6 && shows(decimals) !== n >= level - 1e-9) decimals += 1;
+  return formatPercentDecimals(n, { decimals });
 }
 
 // The chance of no failure at all across every life here as a tile (the server's own rounding,
@@ -460,6 +471,15 @@ export function assumes24hText(a) {
   return `${who} ${a.lives === 1 ? "is" : "are"} counted at 24 h a day: no duty is set, and no hours counter has the two readings a rate needs.`;
 }
 
+// How the lives here run, a fact beside the stock to hold: [text], the most common first (three at most, then how many
+// more ways); each with its lives where they differ. [] where none is counted by its hours or use.
+export function runningWords(running) {
+  const ways = running?.ways || [];
+  if (ways.length <= 1) return ways.map((w) => w.text);
+  const said = ways.slice(0, 3).map((w) => `${w.lives === 1 ? "1 life" : `${formatCount(w.lives)} lives`}: ${w.text[0].toLowerCase()}${w.text.slice(1)}`);
+  return ways.length > 3 ? [...said, `and ${countWord(ways.length - 3, "other way")} of running`] : said;
+}
+
 // The window's last day ("2026-12-24") from its first day and {value, unit} (days, weeks, months), as the
 // server counts it (forecast_lines.window_end): 11 days from 14 Dec ends 24 Dec; a month from 1 Dec ends
 // 31 Dec. Null for operating hours (only the server can put those on dates) or a value that isn't a number.
@@ -496,11 +516,13 @@ export function spanToDay(first, last) {
 
 // The line under the Explorer forecast's window: an hours window's sum ("2,000 h ≈ 547 days at 3.66 h a
 // day, ..."), said where the window is set; otherwise that the window can be in operating hours, so it's
-// found without opening the unit list. Nothing while a refusal says why instead.
+// found without opening the unit list. Nothing while a refusal says why instead, or where nothing here goes by
+// hours (doors that wear by the km).
 export function windowNote(span, out, refused) {
   if (refused) return "";
   const conv = out?.of?.window?.conversion;
   if (span.unit === "operating hours") return conv || "Operating hours go on dates by this position's operating plan, else its hours readings' rate.";
+  if (out && !hoursCount(out)) return "";
   return "The window can also be in operating hours: pick it beside the number.";
 }
 

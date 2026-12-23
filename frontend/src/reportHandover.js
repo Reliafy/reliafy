@@ -2,7 +2,8 @@
 // fix worked, and what an attached address is. Pure functions (no React), tested in
 // reportHandover.test.js; the server's side is backend/maintenance/ops/report_handover.py.
 
-import { STATUSES, isOpen, itemText, resultLabel, rootCauseLabel, statusLabel } from "./failureReports.js";
+import { STATUSES, isOpen, itemText, resultLabel, rootCauseLabel, statusLabel, stillOpen } from "./failureReports.js";
+import { dayOf } from "./dates.js";
 import { formatCount } from "./format.js";
 
 const tidy = (s) => String(s || "").trim().replace(/\s+/g, " ");
@@ -19,13 +20,13 @@ export function isMe(name, user, uid = null) {
 // "you" for the person signed in, else the name.
 export const youOr = (name, user, uid = null) => (isMe(name, user, uid) ? "you" : tidy(name));
 
-// Who has the report, for its facts: {value, bound}: "You, by 22 Jan 2027" over what they're asked
-// and who asked.
-export function withFact(given, user, fmt = (d) => d) {
+// Who has the report, for its facts: {value, bound}: "You, by 22 Jan 2027" ("was due" once it's past `today`) over
+// what they're asked and who asked.
+export function withFact(given, user, fmt = (d) => d, today = "") {
   if (!given?.name) return { value: "Nobody yet", bound: null };
   const who = isMe(given.name, user, given.uid) ? "You" : given.name;
   return {
-    value: given.due ? `${who}, by ${fmt(given.due)}` : who,
+    value: given.due ? `${who}, ${today && given.due < today ? "was due" : "by"} ${fmt(given.due)}` : who,
     bound: `given by ${given.by || "someone"}, ${fmt(given.on)}`,
   };
 }
@@ -40,6 +41,15 @@ export function positionPath(position) {
 // Its last two names, to tell one "Mechanical seal" from another where there's little room.
 export function shortPath(position) {
   return positionPath(position).split(" › ").slice(-2).join(" › ");
+}
+
+// Where one of the tree's positions ({id, name, tag, parent_id}) sits, the nearest with its tag:
+// "Raw materials › Mixer 2 (MX-2)". "" at the top. A picked "Gearbox" doesn't say which mixer it's in.
+export function sitsIn(rows, id) {
+  const by = new Map((rows || []).map((p) => [p.id, p]));
+  const above = [];
+  for (let p = by.get(by.get(id)?.parent_id); p && !above.includes(p); p = by.get(p.parent_id)) above.unshift(p);
+  return above.map((p, i) => (i === above.length - 1 && p.tag && p.tag !== p.name ? `${p.name} (${p.tag})` : p.name)).join(" › ");
 }
 
 // The open reports that may be about the same failure as one being written at `position`: those on it,
@@ -65,19 +75,28 @@ export function checkPlanText(check, fmt = (d) => d) {
 export function whoDidWhat(report, today = "") {
   if (!report) return [];
   const rows = [];
-  const add = (step, what, who, on) => rows.push({ step, what: what || "", who: who || "Not recorded", on: on || null });
+  // `at`: the moment, for what's done in the app itself (filed, taken up, passed on, signed off). A day somebody
+  // typed (when a job was done) has none. A report brought in from elsewhere came with days alone.
+  const add = (step, what, who, on, at = null) => rows.push({
+    step, what: what || "", who: who || "Not recorded", on: on || null, ...(at && !/T00:00:00(\.0+)?(Z|\+00:00)$/.test(at) ? { at } : {}) });
   const first = (report.history || [])[0];
   if (report.found_by) add("Found by", "", report.found_by, report.occurred_on);
-  add("Reported by", "", first?.by || report.found_by, report.filed_on);
-  // Whoever first moved it on from Reported, and each person who passed it on, the first time they did: looking
-  // at a report and handing it to the right person is a step of its own, and isn't taking it up. The rest of the
-  // hand-overs are in the list of changes, and what was asked is with the notes.
+  add("Reported by", "", first?.by || report.found_by, report.filed_on, first?.at);
+  // Whoever first moved it on from Reported, and each time it was passed on: looking at a report and handing it to
+  // the right person is a step of its own, and isn't taking it up. Given again to whoever has it (the question put
+  // another way) isn't passing it on. What was asked is with the notes.
   const later = (report.history || []).slice(1);
   const taken = later.find((h) => /^(Investigating|Corrective action|Verifying)/.test(h.change));
-  const passed = later.filter((h, i) => GIVEN.test(h.change) && later.findIndex((x) => GIVEN.test(x.change) && x.by === h.by) === i);
-  for (const h of later.filter((x) => x === taken || passed.includes(x))) {
-    if (h === taken) add("Taken up by", h.change, h.by, h.at?.slice(0, 10));
-    else add("Passed on by", `To ${GIVEN.exec(h.change)[1]}`, h.by, h.at?.slice(0, 10));
+  const given = later.filter((h) => GIVEN.test(h.change));
+  const passed = given.filter((h, i) => !i || GIVEN.exec(given[i - 1].change)[1] !== GIVEN.exec(h.change)[1]);
+  // Reviewed: the first person other than who filed it to move it on from Reported, or to pass it on having been
+  // given it. Somebody who only names an owner hasn't said they looked.
+  const acted = later.filter((x) => x === taken || passed.includes(x));
+  const had = (h) => given.some((g) => g !== h && later.indexOf(g) < later.indexOf(h) && same(GIVEN.exec(g.change)[1], h.by));
+  const reviewed = acted.find((h) => h.by && !same(h.by, first?.by) && (h === taken || had(h)));
+  for (const h of acted) {
+    const [step, what] = h === taken ? ["Taken up by", h.change] : ["Passed on by", `To ${GIVEN.exec(h.change)[1]}`];
+    add(h === reviewed ? `Reviewed and ${step[0].toLowerCase()}${step.slice(1)}` : step, what, h.by, dayOf(h.at), h.at);
   }
   // The new part, which is recorded on the position and not in the report's own list of changes.
   const since = report.fitted_since;
@@ -91,7 +110,7 @@ export function whoDidWhat(report, today = "") {
       add("Done by", [a.what, a.done_note && `Done: ${a.done_note}`].filter(Boolean).join("\n"), a.ended?.by || a.owner, on);
       if (a.ended?.on && on && a.ended.on > on) rows.at(-1).recorded = a.ended.on;
     }
-    else if (a.status === "dropped") add("Dropped by", a.what, a.ended?.by, a.ended?.on);
+    else if (a.status === "dropped") add("Dropped by", [a.what, a.done_note && `Dropped: ${a.done_note}`].filter(Boolean).join("\n"), a.ended?.by, a.ended?.on);
     else {
       add("Still to do", a.what, a.owner || "Nobody named", null);
       if (a.due) Object.assign(rows.at(-1), { due: a.due, late: !!today && a.due < today });
@@ -108,20 +127,28 @@ export function whoDidWhat(report, today = "") {
   const order = rows.map((r, i) => {
     day = r.on || day;
     // Passing it on and taking it up keep the order they were recorded in.
-    if (/^(Passed on|Taken up) by$/.test(r.step)) {
-      const own = r.step === "Taken up by" ? i : rows.reduce((last, x, k) => (x.who === r.who && x.on === r.on && x.step !== r.step ? k + 0.5 : last), i);
+    if (/(passed on|taken up) by$/i.test(r.step)) {
+      const own = /taken up by$/i.test(r.step) ? i : rows.reduce((last, x, k) => (x.who === r.who && x.on === r.on && x.step !== r.step ? k + 0.5 : last), i);
       chain = Math.max(own, chain + 0.001);
       return { r, day, at: chain };
     }
     return { r, day: r.step === "Still to do" ? "9999" : day, at: i };
   });
   rows.splice(0, rows.length, ...order.sort((a, b) => a.day.localeCompare(b.day) || a.at - b.at).map((x) => x.r));
-  if (end && !isOpen(report.status)) add(report.status === "closed" ? "Signed off by" : `${statusLabel(report.status)} by`, end.note, end.by, end.on);
+  if (end && !isOpen(report.status)) add(report.status === "closed" ? "Signed off by" : `${statusLabel(report.status)} by`, end.note, end.by, end.on,
+    [...later].reverse().find((h) => /^(Closed|Rejected|No fault found)/.test(h.change))?.at);
   if (isOpen(report.status) && !report.to_look_at) {
     const n = (report.actions || []).filter((a) => a.status === "open").length;
     rows.push({ step: "Signed off by", what: n ? `${formatCount(n)} ${n === 1 ? "action" : "actions"} still open` : "", who: "Nobody yet", on: null });
   }
   return rows;
+}
+
+// The day the last action was done, when the check was set to count from another day; else null.
+export function otherDay(report) {
+  const done = (report?.actions || []).filter((a) => a.status === "done").map((a) => a.done_on).filter(Boolean).sort().at(-1);
+  const check = report?.repeat_check;
+  return done && check?.set && check.since && done !== check.since ? done : null;
 }
 
 // Where a report stands, one step of the loop at a time: what's been recorded at each, by whom and
@@ -134,7 +161,9 @@ export function standing(report, today, fmt = (d) => d) {
   const step = (i, key, label, value, bound, more = {}) => (
     { key, label, value, bound: bound || null, late: false, now: at === i, done: workRecorded(report, STATUSES[i]) && (at < 0 || at > i), ...more });
   const inv = report.investigation;
-  const actions = (report.actions || []).filter((a) => a.status !== "dropped");
+  // Every action there was: one dropped is said, not left out of the count.
+  const actions = report.actions || [];
+  const dropped = actions.filter((a) => a.status === "dropped").length;
   const open = actions.filter((a) => a.status === "open");
   const late = open.filter((a) => a.due && today && a.due < today).length;
   const next = open.map((a) => a.due).filter(Boolean).sort()[0];
@@ -144,8 +173,12 @@ export function standing(report, today, fmt = (d) => d) {
   const plan = report.check?.due;
   const repeated = (n) => `${formatCount(n)} repeat ${n === 1 ? "failure" : "failures"}`;
   const repeats = days && !v ? `${repeated(check.repeats || 0)} in ${days}` : null;
-  // Said beside the count: days run with part of the fix not in yet.
-  const waiting = repeats && open.length ? `${formatCount(open.length)} ${open.length === 1 ? "action" : "actions"} still open${next ? `, due ${fmt(next)}` : ""}` : null;
+  // Said beside the count, as Verification says it: the day it counts from, who chose that day, and what isn't in
+  // yet. "0 repeat failures in 178 days" on its own reads as the check done.
+  const from = repeats ? `since ${fmt(check.since)}${check.set ? ", the day set for the check" : ""}` : null;
+  // The fix was in on another day than the one the check counts from: both, for whoever looks.
+  const lastIn = repeats && otherDay(report);
+  const waiting = repeats && open.length ? stillOpen(open.length, actions.length) : null;
   // Checked, and it failed the same way since: said beside the result, whoever recorded it.
   const since = v && check?.repeats ? `${repeated(check.repeats)} since, the last on ${fmt(check.latest)}` : null;
   const end = report.closed || report.rejected || report.no_fault_found;
@@ -153,10 +186,12 @@ export function standing(report, today, fmt = (d) => d) {
   return [
     step(0, null, "Reported", fmt(report.filed_on), (report.history || [])[0]?.by || report.found_by, { done: true }),
     step(1, "investigation", "Investigation", inv ? rootCauseLabel(inv.root_cause_category) || "Recorded" : "Not recorded", inv && by(inv.by, inv.on)),
-    step(2, "actions", "Corrective actions", actions.length ? `${formatCount(actions.length - open.length)} of ${formatCount(actions.length)} done` : "None",
+    step(2, "actions", "Corrective actions", !actions.length ? "None"
+      : dropped ? [`${formatCount(actions.length - open.length - dropped)} done`, `${formatCount(dropped)} dropped`, open.length && `${formatCount(open.length)} open`].filter(Boolean).join(", ")
+        : `${formatCount(actions.length - open.length)} of ${formatCount(actions.length)} done`,
       late ? `${formatCount(late)} overdue` : next ? `next by ${fmt(next)}` : null, { late: late > 0 }),
     step(3, "verification", "Verification", v ? resultLabel(v.result) : "Not checked",
-      v ? [by(v.by, v.verified_on), since].filter(Boolean).join(" · ") : [repeats, waiting, plan && `check on ${fmt(plan)}`].filter(Boolean).join(" · "), { late: !v && !ended && !!plan && !!today && plan < today }),
+      v ? [by(v.by, v.verified_on), since].filter(Boolean).join(" · ") : [[repeats, from].filter(Boolean).join(" "), lastIn && `last action done ${fmt(lastIn)}`, waiting, plan && `check on ${fmt(plan)}`].filter(Boolean).join(" · "), { late: !v && !ended && !!plan && !!today && plan < today }),
     step(4, ended ? null : "close", ended && report.status !== "closed" ? statusLabel(report.status) : "Sign-off", ended ? end.by || "Not recorded" : "Not signed off",
       ended ? end.on && fmt(end.on) : null, { now: !!ended, done: !!ended }),
   ];
@@ -185,7 +220,7 @@ export function closingText(closing) {
   // Failures: one looked at and found to be nothing is counted under Closed, not here.
   if (!closing.longest_days) return `${formatCount(closing.closed)} ${closing.closed === 1 ? "failure closed, " : "failures closed, each "}on the day it was reported`;
   if (closing.closed === 1) return `1 failure closed, ${days(closing.longest_days)} from report to sign-off`;
-  return `${formatCount(closing.closed)} failures closed, ${days(closing.median_days)} from report to sign-off (median; longest ${days(closing.longest_days)})`;
+  return `${formatCount(closing.closed)} failures closed. From report to sign-off: median ${days(closing.median_days)}, longest ${days(closing.longest_days)}`;
 }
 
 // What's typed in "Attach an analysis": an address, as the server keeps it (a page of this site as
@@ -200,7 +235,7 @@ export function attachAsk(text, origin = "") {
 
 export const LINK_LABELS = {
   model: "Model", comparison: "Comparison", dataset: "Data", diagram: "Diagram", forecast: "Forecast",
-  analysis: "Analysis", report: "Report", document: "Document", link: "Link",
+  analysis: "Analysis", test_plan: "Test plan", report: "Report", document: "Document", link: "Link",
 };
 
 // The kinds a search for an analysis looks through (global_search.py KINDS).

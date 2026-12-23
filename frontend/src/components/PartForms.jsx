@@ -211,7 +211,7 @@ export function PartStockingModal({ part, onClose, onDone }) {
       </Field>
       <p className="text-muted">
         Hold covers the lead time (plus the review period). A repairable part’s pool covers its repair turnaround
-        instead: one site, every unit sent comes back.
+        instead: one site, counting every unit sent as coming back, so none scrapped.
       </p>
     </FormModal>
   );

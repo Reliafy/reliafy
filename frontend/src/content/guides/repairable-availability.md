@@ -184,7 +184,7 @@ Then switch to **Calculator**. It asks two questions, each with its own input:
   0 to t and the failures and downtime by t under it.
 
 Times are in the diagram's unit (hours, unless you set another). Press
-**Calculate**. Both answers are exact, worked out from the failure and repair
+**Calculate**. **Times the system fails** counts the whole system stopping, not each block's failures. Both answers are exact, worked out from the failure and repair
 models with no simulation, so they carry no sampling range; **What to improve**
 shows how the fitted models' own uncertainty widens them (90% two-sided).
 
@@ -212,6 +212,11 @@ says why, naming the blocks, and offers the simulation beside it (a quick one is
 free a few times a day; the full one is Pro). Once it has run, the answer gives the
 share of simulated windows with **no downtime at all**, which counts planned work
 too, and the simulated availability on a line of its own beside the exact one.
+
+The answer names what it took the **Repair crews** to be: **No limit**, or the
+number set. Every repair starts at once unless you limit the **repair crews**, which every block shares: open the
+diagram's settings in the toolbar and press **Repair crews**. The button then names the limit ("Days ·
+Repairable · 1 repair crew").
 
 Many blocks sharing busy repair crews have no exact long-run answer either. With
 **Long run** chosen, the simulation runs past its start: failed blocks queue, and the
@@ -278,15 +283,20 @@ band on the curve is two-sided 90%.
 ![Availability results: 99.384% in the long run, the weakest link and the largest single gain](/guides/img/availability-07-results.png)
 
 The headline is the **long-run availability** — the fraction of time the system
-is up — with the downtime it means in hours a year. For the example, a
+is up — with the downtime it means in a year, in the diagram's unit or in hours. Where the
+whole diagram is one vote, what it needs is under it (*At least 17 of 20 up*). For the example, a
 controller in series with two redundant pumps, that's **99.384%**, about
 **54 hours down a year**. The chart under it is availability over time, A(t),
 settling from 100% when everything is new to its long-run value.
 
+Change the diagram and calculate again, and **Before** shows the answer it had just before, beside the new one,
+with what changed (*MTTR 2 d, not 3 d, on 20 blocks*). It's one earlier answer, kept in this browser tab only.
+
 **Weakest link** names the block behind most of the downtime: here the
 **controller, with 97%**, because it sits alone in series while the pumps cover
-for each other. **Largest single gain** names the change from **What to improve**
-with the largest effect: a 10% shorter mean repair
+for each other. It's left out
+where every block is alike, as none is weaker than the rest. **Largest single gain** names the change from **What to improve**
+with the largest effect (**Largest gain** where that's alike blocks moved together): a 10% shorter mean repair
 time on the controller lifts availability to 99.444% and saves about 5 hours of
 downtime a year.
 
@@ -295,8 +305,10 @@ life, its repair time, its proof-test interval, a common-cause β, one more repa
 crew. Blocks replaced together in a maintenance group have one interval
 lever for the group, moved together, so the group's stop is never split. A
 lever whose step changes nothing is listed as **No effect**, not ranked. Blocks that are
-alike and joined the same way (32 identical units at one vote) are one row: *any one of
-the 32*. On a
+alike and joined the same way (20 identical taxis at one vote) are one row: *any one of
+the 20*. **All 20 together** beside it is the same step on every one of them, worked out as one
+change to the diagram: a 10% shorter repair on 20 taxis (one failure every 45 days, 3 days to repair, 17 needed)
+lifts 96.70% to 97.60%, where on one of them it adds 0.05 points. On a
 simulated diagram, a step the simulation can't tell from no change goes the
 way the lever helps (a longer life, a shorter repair) and ranks below the
 gains it can tell. In the example the pumps' levers are worth about a thirtieth of the

@@ -297,8 +297,12 @@ def test_no_class_model_names_the_routes_for_a_typed_model(m):
     with pytest.raises(Invalid) as typed:
         forecast.class_forecast(m, "Pump", "month", 10)
     text = str(typed.value)
-    assert "1 of its 3 positions carries a saved model of its own: its failures, and how many spares to hold" in text
+    assert text.startswith("1 of the 3 Pump positions has a life model of its own: its failures, and how many spares to hold")
     assert "the Spares forecast opened from the asset" in text and "Fit a life model" in text
+    for pid in pids[1:]:
+        m.link_position_model(pid, "model", "typed-1", name="Bearing data sheet")
+    with pytest.raises(Invalid, match="^All 3 Pump positions have a life model of their own: their failures"):
+        forecast.class_forecast(m, "Pump", "month", 10)
 
 
 def test_a_class_with_lives_on_its_positions_says_which_and_where_their_forecast_is(m):

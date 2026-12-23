@@ -363,11 +363,12 @@ export const REPAIRS_WHERE = "For a system that's mended, set A block that fails
 //               one, every life is labelled "with common cause" and the one without goes to Details
 //   timeChosen  false: ``t`` is a default nobody chose (a shared page): a Details row, not a key figure
 //   mttf, blife, band, designLife, counts, shot ({ low, blocks, level }) as on the result
+//   before      the answer the diagram had before its last change ({ label, value, hint? }), beside the answer
 // Returns { tiles: [{ key, label, value, hint? }], rows: [{ label, value }], figures: every key figure in
 // order, the ones past the tiles too }.
 export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 0, t = null, r = null, bound = null,
                                 ccf = null, mttf = null, blife = null, band = null, designLife = null,
-                                counts = null, shot = null, anyTime = false, timeChosen = true } = {}) {
+                                counts = null, shot = null, anyTime = false, timeChosen = true, before = null } = {}) {
   const u = unitInText(unit || "");
   const time = (v) => `${formatNumber(v, { sig: 4 })}${u ? ` ${u}` : ""}`;
   const level = band?.level;
@@ -389,6 +390,7 @@ export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 
     const both = relBound(bound) || (shot?.low != null ? relBound({ value: shot.low, level: shot.level }) : null);
     const tiles = [{ key: "answer", label: "Reliability", value: reliabilityPct(r), hint: both }];
     if (hasCcf) tiles[0].label += ", with common cause";
+    if (before) tiles.push({ key: "before", ...before });
     if (hasCcf) tiles.push({ key: "ccf-without", label: "Reliability, without common cause", value: reliabilityPct(ccf.reliability_without) });
     return { tiles, rows: [{ label: "Failure probability", value: formatChanceSig(1 - r) }] };
   }
@@ -397,6 +399,7 @@ export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 
     // time than this. (A first stoppage has its repairs in it.)
     cands.push({ key: "answer", label: `${chance} over ${a.over}${ccfAtT ? ", with common cause" : ""}`, value: reliabilityPct(r),
       hint: relBound(bound), basis: kind === "first_failure" ? null : NO_REPAIRS });
+    if (before) cands.push({ key: "before", ...before });
   }
   if (hasCcf) {
     if (!ccfAtT) cands.push({ key: "ccf-with", label: `${chance} over ${ccfOver}, with common cause`, value: reliabilityPct(ccf.reliability_with) });

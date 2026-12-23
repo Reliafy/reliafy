@@ -7,6 +7,7 @@ import {
 import {
   OPEN_STATUSES, fmtWhen, historyRows, isOpen, lifeDataText, reportLink, rootCauseLabel, signOffText, stageOf, statusLabel,
 } from "../failureReports.js";
+import { shortened } from "../changes.js";
 import { conversation, isMe, keepRecorder, positionPath, shortPath, standing, whoDidWhat, withFact } from "../reportHandover.js";
 import { useAuth } from "../AuthProvider.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
@@ -15,7 +16,7 @@ import { explorerCmms } from "../explorerTabs.js";
 import { explorerPath } from "../assetTree.js";
 import { fmtDate } from "./MaintenanceParts.jsx";
 import { Actions, Attached, Finish, Investigation, Notes, ReportFacts, Said, Standing, Verification, WhoDidWhat } from "./FailureReportCards.jsx";
-import { AttachModal, CheckModal, DoneModal, EditActionModal, GiveModal, MoveModal, useTeamMembers } from "./FailureReportForms.jsx";
+import { AttachModal, CheckModal, DoneModal, DropModal, EditActionModal, GiveModal, MoveModal, useTeamMembers } from "./FailureReportForms.jsx";
 import NewFailureReportModal from "./NewFailureReportModal.jsx";
 import Button from "./ui/Button.jsx";
 import { Select } from "./ui/Controls.jsx";
@@ -110,7 +111,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
   const say = (text, tone = "ok", card = null) => setMessage({ text, tone, card, at: Date.now() });
   useEffect(() => {
     if (!message || message.tone === "error") return undefined;
-    const t = setTimeout(() => setMessage((m) => (m === message ? null : m)), 6000);
+    const t = setTimeout(() => setMessage((m) => (m === message ? null : m)), Math.max(6000, message.text.length * 90));
     return () => clearTimeout(t);
   }, [message]);
 
@@ -199,6 +200,8 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
     requestAnimationFrame(() => document.getElementById(`fr-${key}`)?.scrollIntoView({ block: "start" }));
   };
   const steps = standing(report, today, fmtDate);
+  // Just filed, read on a phone: the row of steps is mostly "Not recorded", and what happened was below it.
+  const whatFirst = phone && report.status === "reported";
   const said = Object.fromEntries(steps.map((x) => [x.key, [x.value, x.bound].filter(Boolean).join(" · ")]));
   const actions = report.actions || [];
   const inv = report.investigation;
@@ -208,7 +211,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
   const p = report.position || {};
   // (One to look at says it isn't counted on its own card.)
   const lifeText = report.to_look_at ? "" : lifeDataText(report.life_data, fmtDate);
-  const given = withFact(report.with, user, fmtDate);
+  const given = withFact(report.with, user, fmtDate, today);
   const duplicate = report.rejected?.duplicate_report;
   const history = historyRows(report.history, fmtDate, report.actions);
   const last = history[0];
@@ -221,7 +224,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
   const signoff = report.status === "rejected" && report.rejected ? (
     <span className="fr-signoff">
       {signOffText("Rejected", report.rejected, fmtDate)}
-      {duplicate && <> · the same failure as <Link to={reportLink(duplicate)}>{duplicate.label} {duplicate.title}</Link></>}
+      {duplicate && <> · the same failure as <Link to={reportLink(duplicate)} state={{ treeDetail: duplicate.position_id }}>{duplicate.label} {duplicate.title}</Link></>}
     </span>
   ) : report.status === "closed" && report.closed ? <span className="fr-signoff td-ok">{signOffText("Closed", report.closed, fmtDate)}</span>
     : report.status === "no_fault_found" && report.no_fault_found ? (
@@ -285,7 +288,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
             </div>
           )}
         </Panel.Section>
-      ) : <Standing steps={steps} onGo={goTo} />}
+      ) : !whatFirst && <Standing steps={steps} onGo={goTo} />}
       <Panel.Section className="fr-card" title="What happened" fold={false}>
         {report.description && <p className="fr-pre m-0">{report.description}</p>}
         <ReportFacts report={report} />
@@ -293,10 +296,11 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
         {/* A changed part is recorded on the part's own page, and nothing here said so. */}
         {editable && !report.to_look_at && !report.fitted_since && p.id && report.item && (
           <p className="text-muted sm m-0">
-            Changed it? Record that with Replace… on <Link to={explorerPath("positions", { sel: p.id })}>{shortPath(p)}</Link>.
+            Changed it? Record that with Replace… on <Link to={explorerPath("positions", { sel: p.id })} state={{ treeDetail: p.id }}>{shortPath(p)}</Link>.
           </p>
         )}
       </Panel.Section>
+      {whatFirst && <Standing steps={steps} onGo={goTo} />}
 
       <div className="fr-loop">
         {/* First, not last: who has done what so far is what each new person reads before they add to it. */}
@@ -323,7 +327,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
                    next={editable ? nextStage : null}
                    onAdd={(body) => run(() => along(() => addCorrectiveAction(report.id, body), "corrective_action"), movedTo("Action added."), { card: "actions" })}
                    onUpdate={(aid, body, text) => run(() => updateCorrectiveAction(report.id, aid, body), text, { card: "actions" })}
-                   onDone={(action) => setDialog({ what: "done", action })} onEdit={(action) => setDialog({ what: "action", action })}
+                   onDone={(action) => setDialog({ what: "done", action })} onDrop={(action) => setDialog({ what: "drop", action })} onEdit={(action) => setDialog({ what: "action", action })}
                    onRaise={(aid) => run(() => raiseActionWorkOrder(report.id, aid),
                      (view) => `Raised work order #${view.actions.find((x) => x.id === aid)?.work_order?.number ?? ""}, linked to this action.`, { card: "actions" })} />
         </Fold>
@@ -366,7 +370,10 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
       {dialog?.what === "attach" && <AttachModal report={report} onClose={() => setDialog(null)} onDone={(view, text) => saved(view, text, "links")} />}
       {dialog?.what === "check" && <CheckModal report={report} onClose={() => setDialog(null)} onDone={(view, text) => saved(view, text, "verification")} />}
       {dialog?.what === "done" && (
-        <DoneModal report={report} action={dialog.action} today={today} onClose={() => setDialog(null)} onDone={(view, text) => saved(view, text, dialog.own ? null : "actions")} />
+        <DoneModal report={report} action={dialog.action} today={today} onClose={() => setDialog(null)} onDone={(view, text, note) => saved(view, dialog.own && note ? text.replace(/\.$/, `: “${shortened(note, 160)}”`) : text, dialog.own ? null : "actions")} />
+      )}
+      {dialog?.what === "drop" && (
+        <DropModal report={report} action={dialog.action} onClose={() => setDialog(null)} onDone={(view, text) => saved(view, text, "actions")} />
       )}
       {dialog?.what === "action" && (
         <EditActionModal report={report} action={dialog.action} members={members} onClose={() => setDialog(null)} onDone={(view, text) => saved(view, text, "actions")} />

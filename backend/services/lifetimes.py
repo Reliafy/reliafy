@@ -29,6 +29,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from backend.codes import typed_two_ways, unit_key
 from backend.fitting import FitError
 
 #: The most lines sent to the browser; past it an even sample of the lines
@@ -39,6 +40,8 @@ MAX_LINES = 5000
 MAX_GROUP_LEVELS = 12
 ROW_COLUMN = "__lifetimes_row__"
 STATUS_COLUMN = "__lifetimes_status__"
+# Pairs typed two ways named one by one, and rows named in each.
+_LISTED = 5
 
 _KIND = {0: "failed", 1: "running", -1: "before", 2: "window"}
 
@@ -61,6 +64,38 @@ def repeated_rows(df: pd.DataFrame) -> list[int]:
         return []
     keyed = df.astype(str).apply(lambda col: col.str.strip())
     return [int(k) + 1 for k in np.flatnonzero(keyed.duplicated(keep="first").to_numpy())]
+
+
+def typed_two_ways_rows(df: pd.DataFrame, i: str | None = None, *, lives: bool = True) -> list[str]:
+    """Rows that look like one unit typed two ways, said and left alone: rows the same as another but for how
+    something is typed ("MS-109" and "ms-109": both counted, with nothing said, where an exact repeat is
+    named), and ids in the unit column ``i`` that differ that way alone. ``lives``: each row is one life."""
+    raw = df.astype(str).apply(lambda col: col.str.strip())
+    text = [c for c in df.columns if not pd.api.types.is_numeric_dtype(df[c])]
+    if df.empty or not text:
+        return []
+    keyed = raw.assign(**{c: raw[c].map({v: " ".join(unit_key(v)) or v for v in raw[c].unique()}) for c in text})
+    said, seen = [], set()
+    alike = keyed[keyed.duplicated(keep=False).to_numpy()]
+    if lives and not alike.empty:
+        for _, at in alike.groupby(list(alike.columns), sort=False, dropna=False).indices.items():
+            rows = alike.index[at]
+            group = raw.loc[rows]
+            typed = next((list(dict.fromkeys(group[c])) for c in text if group[c].nunique() > 1
+                          and (c == i or any(ch.isdigit() for v in group[c] for ch in v))), None)
+            if typed:  # an id: "North" and "north" in a site column are two units, as two alike rows are
+                seen.add(frozenset(typed))
+                numbers = [int(r) + 1 for r in rows]
+                said.append(f"Counted as {len(numbers)} lives: {_rows_words(numbers)}, the same but for "
+                            f"{' and '.join(f'“{v}”' for v in typed)}. If they are one unit typed two ways, take "
+                            f"{'one' if len(numbers) == 2 else 'all but one'} out of the data.")
+    for ids in typed_two_ways(raw[i][df[i].notna()]) if i in raw.columns else []:
+        if frozenset(ids) not in seen:
+            numbers = [int(k) + 1 for k in np.flatnonzero(raw[i].isin(ids).to_numpy())]
+            said.append(f"Counted as different units: {' and '.join(f'“{v}”' for v in ids)} ({_rows_words(numbers[:_LISTED])}"
+                        f"{'…' if len(numbers) > _LISTED else ''}). If they are one unit typed two ways, make them the same in the data.")
+    more = len(said) - _LISTED
+    return said[:_LISTED] + ([f"And {more} more like {'that' if more == 1 else 'those'}."] if more > 0 else [])
 
 
 def _rows_words(rows: list[int]) -> str:
@@ -357,7 +392,7 @@ def _thin(lines: list, groups: dict, limit: int) -> tuple[list, dict]:
 def for_frame(df: pd.DataFrame, reading: dict, *, repairable: bool = False, limit: int = MAX_LINES) -> dict:
     """The Lifetimes payload for a table read with ``reading``:
     ``{mode, lines, summary, floor, ceiling, unit, total, sampled, groups,
-    left_out, notes}``. ``mode``: "rows" (one line per row, a row with a
+    left_out, notes, repeated_rows, typed_two_ways}``. ``mode``: "rows" (one line per row, a row with a
     count for several units), "items" (an item's rows on its line) or
     "repairable" (a system's events on its line). Raises LifetimesError."""
     reading = dict(reading or {})
@@ -365,6 +400,7 @@ def for_frame(df: pd.DataFrame, reading: dict, *, repairable: bool = False, limi
         raise LifetimesError("Say which column holds x (the time each unit failed or was last seen), then the "
                              "lifetimes show here.")
     df = df.dropna(how="all").reset_index(drop=True)
+    typed = df  # as it was typed, before a status or a time is worked out from it
     notes = []
     df, note = _units(df, reading)
     if note:
@@ -426,7 +462,8 @@ def for_frame(df: pd.DataFrame, reading: dict, *, repairable: bool = False, limi
     return {
         "mode": mode, "lines": lines, "summary": summary, "floor": drawn["floor"], "ceiling": drawn["ceiling"],
         "unit": reading.get("unit") or "", "total": total, "sampled": sampled, "groups": groups,
-        "left_out": left_out, "notes": notes, "repeated_rows": repeats,
+        "left_out": left_out, "notes": notes, "repeated_rows": repeats, 
+        "typed_two_ways": typed_two_ways_rows(typed, reading.get("i"), lives=mode == "rows"),
     }
 
 

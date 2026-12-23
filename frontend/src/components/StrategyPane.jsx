@@ -70,7 +70,8 @@ export default function StrategyPane({ link, position, saved = [], how = null, o
       case "conditionMonitoring":
         body = (
           <p className="sp-link">
-            {tool.words} <Link to={explorerPath("positions", { root: position.root || null, sel: position.id, tab: "condition" })}>Open {tabPlace("condition")} →</Link>
+            {tool.words} <Link to={explorerPath("positions", { root: position.root || null, sel: position.id, tab: "condition" })}
+                                state={{ treeDetail: position.id }}>Open {tabPlace("condition")} →</Link>
           </p>
         );
         break;
