@@ -37,7 +37,7 @@ const OUTCOMES = [
 //
 // ``mode="plan"`` (the Maintenance tab's Import maintenance plan…): the same
 // file, sheet and preview, but the mapping is a task's own columns only (Task,
-// Interval and its unit, task type, Task ID, trade, labour hours) and each row
+// Interval and its unit, task type, Task ID, trade, labour hours, tools, spares…) and each row
 // becomes a task on the position: no functions, failures, consequences or
 // decision values (rcmImport.js planFields).
 // ``dirtyRef``: set while closing would lose something (a file chosen), so the
@@ -180,7 +180,8 @@ export default function RcmImportPane({ position, onClose, onImported, mode = "r
             <>
               <p className="text-muted import-pane-intro">
                 The maintenance plan you have, one task per row — columns like Task, Interval and
-                Interval unit, and optionally Task ID, Trade and Labour hours.
+                Interval unit, and optionally Task ID, Trade, Labour hours, Tools, Spares, Consumables, Permits,
+                Downtime hours and Cost each time.
               </p>
               <p className="text-muted import-pane-intro">
                 Each task is added to {clip(position.name)}, ready to link to the failure modes it prevents on

@@ -93,7 +93,10 @@ row, choose **Import maintenance plan…** in the position's **…** menu (under
 **More**), or in the heading's **…**. Drop in the workbook or CSV, pick the
 sheet and header row for a workbook, and map the task's columns: **Task** and
 **Interval** (required), then **Interval unit**, **Task type**, **Task ID**,
-**Trade** and **Labour hours** if the sheet has them. An interval can be a
+**Trade**, **Labour hours**, **Tools**, **Spares**, **Consumables**, **Permits**,
+**Downtime hours** and **Cost each time** if the sheet has them. A cell with
+several separates them with a semicolon, and a quantity comes after ×: *Seal kit
+SK-75 × 1; O-ring × 4*. An interval can be a
 number with a unit column, or text such as *6 months* or *weekly*; a row with no
 interval is left out and the preview says which.
 

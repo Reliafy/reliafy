@@ -51,7 +51,8 @@ export function importSummary(counts) {
 // task's own columns (each row a task on the position, no failure modes). The
 // columns the plain-task path reads, in the order the mapper shows them: Task
 // and Interval required, the rest optional; the decision column is the task's type.
-export const PLAN_FIELDS = ["task", "interval", "interval_unit", "outcome", "task_ref", "trade", "labour_hours"];
+export const PLAN_FIELDS = ["task", "interval", "interval_unit", "outcome", "task_ref", "trade", "labour_hours",
+  "tools", "spares", "consumables", "permits", "downtime_hours", "cost_each"];
 const PLAN_REQUIRED = new Set(["task", "interval"]);
 const PLAN_LABEL = { outcome: "Task type", task: "Task" };
 const PLAN_HELP = {

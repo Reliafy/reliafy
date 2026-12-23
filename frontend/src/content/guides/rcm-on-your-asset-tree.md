@@ -729,8 +729,8 @@ An existing maintenance plan, one task per row with no failure modes yet, is
 imported on the **Maintenance** tab, not here: choose **Import maintenance
 plan…** in the position's **⋯** menu there (under **More**). Each row becomes a
 task on the position, with its interval, unit, task type, **Task ID**,
-**Trade** and **Labour hours**, matched by Task ID (or name) so importing it
-again adds nothing. (A worksheet here with a row that
+**Trade**, **Labour hours**, tools, spares and the rest of what it takes, matched
+by Task ID (or name) so importing it again adds nothing. (A worksheet here with a row that
 has a task and a blank **Failure mode** still adds that row as a task on the
 position, as before.)
 

@@ -239,22 +239,25 @@ const SERVER_FIELDS = [
   { id: "consequence", label: "Consequence" }, { id: "outcome", label: "Decision / task type", help: "x" },
   { id: "task", label: "Task", help: "The proposed RCM task" }, { id: "interval", label: "Interval" },
   { id: "interval_unit", label: "Interval unit" }, { id: "task_ref", label: "Task ID" },
-  { id: "labour_hours", label: "Labour hours" }, { id: "trade", label: "Trade" }, { id: "notes", label: "Notes" },
+  { id: "labour_hours", label: "Labour hours" }, { id: "trade", label: "Trade" }, { id: "tools", label: "Tools" }, { id: "spares", label: "Spares" },
+  { id: "consumables", label: "Consumables" }, { id: "permits", label: "Permits" }, { id: "downtime_hours", label: "Downtime hours" },
+  { id: "cost_each", label: "Cost each time" }, { id: "notes", label: "Notes" },
 ];
 
 test("a plan maps a task's own columns only: Task and Interval required, the decision column is the task type", () => {
   const f = planFields(SERVER_FIELDS);
-  assert.deepEqual(f.map((x) => x.id), ["task", "interval", "interval_unit", "outcome", "task_ref", "trade", "labour_hours"]);
+  assert.deepEqual(f.map((x) => x.id), ["task", "interval", "interval_unit", "outcome", "task_ref", "trade", "labour_hours",
+    "tools", "spares", "consumables", "permits", "downtime_hours", "cost_each"]);
   assert.deepEqual(f.filter((x) => x.required).map((x) => x.id), ["task", "interval"]);
   assert.equal(f.find((x) => x.id === "outcome").label, "Task type");
   assert.ok(!f.some((x) => ["mode", "function", "consequence", "notes"].includes(x.id)));
   assert.deepEqual(planFields(null), []);
-  assert.deepEqual(PLAN_FIELDS.length, 7);
+  assert.deepEqual(PLAN_FIELDS.length, 13);
 });
 
 test("a plan keeps only the guessed task columns (a Failure mode column in the file is left out)", () => {
-  assert.deepEqual(planMapping({ mode: "Failure mode", function: "Function", task: "Task", interval: "Every", trade: "Craft" }),
-    { task: "Task", interval: "Every", trade: "Craft" });
+  assert.deepEqual(planMapping({ mode: "Failure mode", function: "Function", task: "Task", interval: "Every", trade: "Craft", spares: "Parts needed" }),
+    { task: "Task", interval: "Every", trade: "Craft", spares: "Parts needed" });
   assert.deepEqual(planMapping(null), {});
 });
 
